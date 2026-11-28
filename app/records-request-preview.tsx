@@ -76,7 +76,6 @@ export function RecordsRequestPreview() {
   return (
     <div className={styles.idrFields}>
       <div className={styles.recordsNote}>
-        <p>Choose your state to draft the email.</p>
         <label>
           <span className="sr-only">Select your property state</span>
           <select
