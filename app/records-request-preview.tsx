@@ -6,19 +6,37 @@ import styles from "./home.module.css";
 
 const providers = ["Gmail", "Outlook / Hotmail", "Other"];
 
-const stateLaws: Record<string, { citation: string }> = {
-  Arizona: { citation: "A.R.S. §33-1805" },
-  California: { citation: "California Civil Code §§5200–5210" },
-  Colorado: { citation: "C.R.S. §38-33.3-317" },
-  Delaware: { citation: "25 Del. C. §81-318" },
-  Florida: { citation: "Florida Statutes §720.303(4)–(5)" },
-  Illinois: { citation: "765 ILCS 160/1-30" },
-  Maryland: { citation: "Md. Code, Real Prop. §11B-112" },
-  Nevada: { citation: "NRS §116.31175" },
+const stateLaws: Record<string, string> = {
+  Arizona: "A.R.S. §33-1805",
+  California: "California Civil Code §§5200–5210",
+  Colorado: "C.R.S. §38-33.3-317",
+  Delaware: "25 Del. C. §81-318",
+  Florida: "Florida Statutes §720.303(4)–(5)",
+  Illinois: "765 ILCS 160/1-30",
+  Maryland: "Md. Code, Real Prop. §11B-112",
+  Nevada: "NRS §116.31175",
 };
 
-function makeDraft(citation: string) {
-  return `Dear HOA Board,\n\nPlease send the HOA’s current budget, latest financial statements, and available financial records from the past three years, as applicable under ${citation}. Electronic copies are fine.`;
+const states = [
+  "Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado",
+  "Connecticut", "Delaware", "Florida", "Georgia", "Hawaii", "Idaho",
+  "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana",
+  "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota",
+  "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada",
+  "New Hampshire", "New Jersey", "New Mexico", "New York",
+  "North Carolina", "North Dakota", "Ohio", "Oklahoma", "Oregon",
+  "Pennsylvania", "Rhode Island", "South Carolina", "South Dakota",
+  "Tennessee", "Texas", "Utah", "Vermont", "Virginia", "Washington",
+  "West Virginia", "Wisconsin", "Wyoming",
+];
+
+function makeDraft(state: string) {
+  const citation = stateLaws[state];
+  const legalReference = citation
+    ? `\n\nFor reference, ${citation} addresses access to association records.`
+    : "";
+
+  return `Dear HOA Board,\n\nCould you send me the current budget, latest financial statements, and any financial records available for the past three years? If the records are online or available to review in person, please let me know where I can find them.${legalReference}\n\nThank you.`;
 }
 
 export function RecordsRequestPreview() {
@@ -35,8 +53,7 @@ export function RecordsRequestPreview() {
     return () => media.removeEventListener("change", update);
   }, []);
 
-  const law = state ? stateLaws[state] : undefined;
-  const draft = law ? drafts[state] ?? makeDraft(law.citation) : "";
+  const draft = state ? drafts[state] ?? makeDraft(state) : "";
 
   const params = new URLSearchParams({
     cc: "contact@fretgone.com",
@@ -69,13 +86,11 @@ export function RecordsRequestPreview() {
             <option value="" disabled>
               Select your state
             </option>
-            {Object.keys(stateLaws)
-              .sort((a, b) => a.localeCompare(b))
-              .map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
+            {states.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
           </select>
         </label>
       </div>
