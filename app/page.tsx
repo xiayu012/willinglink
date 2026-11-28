@@ -3,6 +3,7 @@ import Image from "next/image";
 import { ArrowRight, ChevronDown, X } from "lucide-react";
 import styles from "./home.module.css";
 import { IdrIntakePreview } from "./idr-intake-preview";
+import { RecordsRequestPreview } from "./records-request-preview";
 
 export const metadata: Metadata = {
   title: "FretGone — Free HOA IDR & ADR",
@@ -78,6 +79,15 @@ export default function Home() {
               </div>
             </div>
             <p className={styles.freeUseNote}>* One free case per homeowner.</p>
+            <div className={styles.recordsEntry}>
+              <div>
+                <h2>HOA financial records</h2>
+                <p>Ask your board for budgets and financial statements.</p>
+              </div>
+              <a className={styles.recordsLink} href="#records-preview">
+                Request financial records <ArrowRight size={16} aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </section>
         <section
@@ -144,6 +154,31 @@ export default function Home() {
             </li>
           </ol>
           <IdrIntakePreview subject="Formal IDR Request" />
+        </div>
+      </section>
+      <section
+        id="records-preview"
+        className={styles.idrPreview}
+        aria-label="HOA financial records request"
+      >
+        <a
+          href="#resolution"
+          className={styles.idrClose}
+          aria-label="Close records request"
+        >
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <ol className={styles.idrProgress}>
+            <li aria-current="step" aria-label="Step 1" />
+            <li>
+              <span>Prepare your request</span>
+            </li>
+            <li>
+              <span>Send it to your HOA</span>
+            </li>
+          </ol>
+          <RecordsRequestPreview />
         </div>
       </section>
       <section

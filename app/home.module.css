@@ -868,6 +868,42 @@
   gap: 15px;
   white-space: nowrap;
 }
+.recordsEntry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  max-width: 570px;
+  margin-top: 26px;
+  padding-top: 19px;
+  border-top: 1px solid #ccd5c6;
+}
+.recordsEntry h2 {
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 650;
+}
+.recordsEntry p {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.recordsLink {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid #aab9a7;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.recordsLink:hover {
+  background: #dce5d9;
+}
 .stepsTrigger {
   align-self: flex-start;
   display: inline-flex;
@@ -1248,4 +1284,21 @@
   width: 17px;
   height: 17px;
   accent-color: var(--teal);
+}
+.recordsNote {
+  max-width: 760px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+@media (max-width: 760px) {
+  .recordsEntry {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .recordsLink {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
