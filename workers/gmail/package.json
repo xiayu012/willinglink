@@ -1,1 +1,17 @@
-{"name":"fretgone-gmail-poller","private":true,"type":"module","scripts":{"test":"node reply.test.mjs && node sender-names.test.mjs && node gmail-send.test.mjs && node apps-script.test.mjs && node apps-script-source.test.mjs"},"dependencies":{"google-auth-library":"^9.15.1","postgres":"^3.4.5"}}
+{
+  "name": "fretgone-gmail-poller",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node reply.test.mjs && node sender-names.test.mjs && node gmail-send.test.mjs && node apps-script.test.mjs && node apps-script-source.test.mjs && node financial-records.test.mjs"
+  },
+  "dependencies": {
+    "exceljs": "4.4.0",
+    "google-auth-library": "^9.15.1",
+    "pdfjs-dist": "6.5.438",
+    "postgres": "^3.4.5"
+  },
+  "overrides": {
+    "uuid": "11.1.1"
+  }
+}

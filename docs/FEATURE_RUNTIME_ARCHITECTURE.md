@@ -601,6 +601,98 @@ the shared living room` / `Same deal for everyone in the house.`）。**这一�
 直接抛错，不给生产留一个"超时可调"的口子。无投递回调 = **离线准备**：不占位、不落库、
 不写历史；评测的回归路径自己把那条记成 `sent`（零真实短信）。
 
+## 独立报房号、并进同一套房（2026-10-05）
+
+**老板口径**：一套房里**任何一个人**都能自己报出 Unit 并进到**同一个**协调上下文里——
+不必等第一个人先把所有人的手机号报上来。角色、有没有名字、是不是"正式住户"都不是资格闸
+（「A208 — I'm the RA, not a resident」也算数）。住户能看的那一面写在
+`docs/USER_FACING_CAPABILITY_TRUTH.md`（同一轮同步）。
+
+**这是主生成之前一次有界的归属判定，不是工具、不是分类器、也不是新流程**：
+`runColivingTurn` 的顺序就是下面这三步，**位置本身就是设计**——
+
+```
+① 首条固定介绍的投递闸（claimFirstIntroduction → 投递 / 等待）
+   └ 没送到 → IntroductionNotDelivered 终止本轮：
+     这一轮任何模型调用、任何入站落库都不发生（首条没到，第二条不许发，也不许先花钱判房号）
+② 报房号前置阶段（只在 !sender.unit 时跑）
+   extractStatedUnit（unit-intake.ts：一次极小的语义抽取，带他这条会话线最近几轮的私密上下文）
+   → repo.joinHouseholdByUnit（事务 + 并发锁，库里改完"谁属于哪套房"）
+   → 权威重认（repo.resolveSender；joined / recorded / not_a_member 三种都要重认）
+③ 原来那条完整流程（功能前门 → buildContext → doctrine + 主生成）
+   ——名册、规则、未结的事、在等谁回话、以及所有工具的落库，全都长在最终那栋房子上
+```
+
+② 在 ③ 之前**就是它的全部意义**：不存在"这一轮中途换身份"的窗口，所以不需要重跑、
+不需要重放。第一版把这一步做成 `recordUnit` 工具、并在并房后带着新上下文**整轮重跑**，
+撞上的正是这两个问题——同一回合里工具顺序不可控（`addResident` 可能先跑、捕获旧屋），
+以及"重跑 = 把已经发出去的话再发一遍"；**那条路已被否决，不再是运行时**。
+
+**抽取（`extractStatedUnit`，`lib/chat/coliving/unit-intake.ts`）**：
+
+- **只在"归属还没确定"这一种状态下跑**（`!sender.unit`）。认出来之后，往后的消息**一次
+  都不再抽**——所以它**不是"每条消息一个分类器"**，也不会在已成形的房子上按主题分叉。
+- **没有"这句话里必须带数字"这道闸**（第一版按数字筛，被驳回了）：房号不是数字的形态，
+  住户答我们上一句问话时会说「the Annex」「Maple Court」「B 座」——都是干净的答案，却
+  一个数字都没有。语言里的答案不能靠字符类型判，所以前置闸（`shouldAttemptUnitIntake`）
+  **只排掉纯空白**（`trim()` 后为空才不值得花一次调用；**纯表情照样会去抽一次**，
+  判"是不是空话"要靠理解，不靠字符类型）。
+- **看得到他自己这条会话线的最近几轮**（私密，不是名册）："the Annex" 是对上一句问话的
+  回答、"Maple Court" 补的是他前一句自己报过的那个房号——都要放回上下文才判得准。
+- **失败不外抛**：模型没吐合格 JSON / 被截断 / 超时 → 回 `null`，这一轮照常按"房号还不知道"
+  走、下一轮再问；**已经花掉的用量照带回去记账**（`usageOfFeatureError`）。
+- **角色不是门槛，居住不改写**：他说自己住哪套、或自称宿管 / 管理员 / 房东 / RA 报出
+  **他关联的那套房**，都算；顺口提**别人**的房号、替人打听、问某房号在哪、他管着但不住的
+  另一套房，都不算。这里只给房号，`resides` 由名册关系**原样**带过去（不在这里猜）。
+
+**并房判定（`repo.joinHouseholdByUnit` 是单点事实源，实现与注释同步）**：
+
+- **匹配键 `normalizeUnit`**：NFKC + 去首尾空白 + 去掉一个单位标签词（unit / apt / # …，
+  必须有词边界）+ 去空白 + 小写；连字符 / 点 / 逗号 / 斜杠 / 下划线 / 非开头的 `#` 一律
+  **保留**（「12-3」不是 123，「B.2」「101/2」同理）。**不做**近似匹配、**不剥数字前导零**
+  （「08」≠「8」）——宁可多问一句，不合并错两套房。
+- **楼 / 物业 / 地址**用现成的 `place.address_line`（`normalizePlaceName`，比房号宽松）。
+  **同一个房号在不同楼里是两套不同的房**：说了就用它排除**明确不同楼**的候选；没说、
+  或候选自己没记楼，算"可能"。**没有加迁移**：这一列的语义本来就装得下。
+- **只有源屋是 `provisional`（临时落脚点：陌生号码自己那栋）时才并**：按归一化房号在
+  **同 `is_test`** 的活跃房子里找候选（自己那栋除外）——**恰好一栋**就把源屋**全体在职
+  成员**搬过去，会话按人改挂新房（会话是 `(person_id, channel)` 唯一的，历史一条不删），
+  **household 级的事实**（记忆、未结的事及其 party / share / position、事件、判断、义务）
+  **一起跟着人走**（否则他报房号**之前**说过的话会留在一栋停用的空壳里）。**`rule` 故意
+  不搬**：起始屋里的规则不能悄悄变成目标那栋的共同规则。
+- **既有名册的房子不会被一句话搬走**：源屋**不是** `provisional`（合作方导入的、事先替你
+  建好的名册、测试屋——**哪怕它 `unit` 也是空的、哪怕里面只有一个人**）**一律不并**，只把
+  房号记在它自己名下。**判据是 `provisional` 这一列，不是成员数**（"在职成员 ≤ 1 才并"那版
+  已否决）。代价是"两栋其实是同一套"的导入房子不会自动合并——**宁可让两栋不合并，也不搬
+  别人家名册**。
+- **"自动起步"一律是临时的，角色不决定来源**：房东自己发第一条消息起的头，跟室友、宿管、
+  物业、还没被登记过的人发的第一条消息走的是**同一条** `enrollFirstContact`，新开的都标成
+  `provisional` 起始屋（`repo.enrollFirstContact`）。所以**「房东报的房」不是既有名册**——
+  旧文档把它跟"合作方导入的"并列是错的，已删。**同一个人、同一个角色，既可以是"第一个
+  开口、先落一处临时落脚点"的那个，也可以是"房号对上之后并进既有名册"的那个**——起头与
+  并入都不看角色，只看这栋房子是不是 `provisional`。
+- **这栋已经写着房号**：与报上来的一致（楼也对得上、或他这次没说楼）就是**幂等**
+  （`recorded`，只补还空着的楼）；房号一致但他给的楼跟这套房登记的**明确冲突** →
+  `building_conflict`；房号不一致 → `unit_conflict`——**一句话不覆盖、也不并走一栋已经
+  识别好的房子**。
+- **一栋都没有** → 房号记在自己这栋（`recorded`），后来的人并进来。
+- **多于一栋** → `ambiguous`：只说"要问楼"，**不并、不列任何住户信息**。
+- **并发**：全程在 `pg_advisory_xact_lock`（先按 `is_test + 房号`、再按 `personId`）里查 + 写，
+  两个同房号的陌生号码同时报进来**收敛到同一栋**，不会各建一栋同名房子；目标那一行另外
+  按行锁重读一次，以它**自己**的权威状态过闸。
+- **测试屋隔离 / 认人认死**：候选只查 `is_test` 与源屋相同的房子（并过去时目标自己再过一次
+  `assertCanWrite`）；`repo.resolveSender` 补了
+  `order by pc.is_primary desc, m.valid_from asc, h.created_at asc`——没有排序的 `limit 1`
+  会让同一轮出现「名册用 A 栋、写入落 B 栋」这种错位。
+- **关掉长思考（可选窄档位）**：这一步只是两个字段的有界语义抽取、不需要规划，因此经
+  `feature-llm.ts` 的 `thinking: "disabled"` 档位**只对这一次调用**关掉 DeepSeek 的长思考
+  （**仅当调用方显式打开且模型名以 `deepseek/` 开头**才生效，其余调用不带这个键、请求逐字
+  不变；输出上限照旧 4096）——避免推理把额度耗尽而 `finishReason: "length"`、一个字段都
+  产不出来（真实 corpus-057 复现过）。
+- **造价如实入账**：这次抽取是一次真实的模型调用，用量并进本轮 `TurnUsage`
+  （`frontDoorUsage` 的**初值**就是它，下面所有返回点照旧带上）。代价是**还没报房号的人、
+  入门那几次会多一次极小的抽取调用**——认出来之后就不再花这笔钱。
+
 ## 机械检查证明什么、证明不了什么（新增功能必须走人工语言审阅）
 
 **`pnpm coliving:quality` 里的断言只证明结构**：谁收到、有没有出站、**字段有没有被收窄**
@@ -693,6 +785,16 @@ schema 与工具选择仪式），又让「能不能发」变成事后把关。�
   `selectUnsentContactFallback`）；共同规则另有 `claimsSharedRuleSettled`（未定案不得声称已生效）
 - 已停用的自由文本出站：`lib/chat/coliving/outreach.ts`（入口返回空，不调模型、不入队）
 - 运行时上下文对模型的表述：`lib/chat/coliving/context.ts`
+- **独立报房号、并进同一套房（主生成之前的有界前置阶段，不是工具）**：
+  `lib/chat/coliving/unit-intake.ts`（`extractStatedUnit` 语义抽取 + `shouldAttemptUnitIntake`
+  廉价前置闸 + `unitIntakeUserMessage` 的私密上下文拼接；任何失败回 `null`、不上抛）、
+  `lib/chat/coliving/repo.ts` 的 `joinHouseholdByUnit`（判定 + 事务 + 并发锁 + `provisional`
+  源屋约束 + 测试屋隔离；实现与注释即单点事实源）、`normalizeUnit` / `normalizePlaceName`
+  （匹配键，纯函数，可离线测）、`UnitJoinOutcome`（`joined` / `recorded` / `ambiguous` /
+  `unchanged` 四种如实回执）；运行时接线在 `lib/chat/coliving/turn.ts`——固定在首条固定介绍
+  的投递闸**之后**、`buildContext` 与主生成**之前**，并房后一律 `repo.resolveSender` 权威
+  重认；对模型的表述在 `lib/chat/coliving/context.ts` 的 unit-join 分节；准则在
+  `lib/ai/brains/coliving/doctrine/domain/onboarding.md`
 - 免费结构闸：`scripts/coliving-quality-inspect.ts`
 - 隔离场景：`lib/chat/coliving/evals/scenarios/personal-item-reminder-2026-09-12.json`、
   `corpus-033-personal-item-reminder-2026-09-12.json`、
@@ -783,3 +885,23 @@ conversation / communication / membership / household / person / dwelling；可�
 调度器、假数据库客户端，零数据库）：
 `lib/coordination-history/live-updates.test.ts`、`direct-url.test.ts`、
 `change-listener.test.ts`。
+
+## HOA 财务记录附件初步核对（2026-11-28）
+
+- 活跃 Gmail 消息仍由 `workers/gmail/poller.mjs` 的 History API 轮询接收。只有显式设置
+  `FRETGONE_FINANCIAL_ANALYSIS_ENABLED=1`、AI Gateway key 有效、且手动迁移存在时，财务分析才运行；
+  新功能默认关闭。不开启时旧收件与 IDR 回复行为不变。
+- 案件来源必须在同一 Gmail thread 里找到一封业主发起、同时发给 HOA 并抄送 watched mailbox 的
+  财务记录请求。附件所在 thread 无法与这种请求对应时只留“未关联”元数据，不下载、不分析、不发报告；
+  不用 subject 单独判定。不自动猜测转发邮件归属。
+- 支持文本 PDF、CSV 和 XLSX。每封最多处理 5 个文件；每个文件最多 8 MiB、PDF 40 页、提取文本
+  20,000 字符。超限、扫描无文本和不支持类型都有明确状态。附件字节和整份提取文本不入库；数据库保留
+  文件名、MIME、大小、SHA-256、解析/处理状态、模型版本及结构化发现（含原文短引和页/表格位置）。
+- 文件提取文本会发给 Vercel AI Gateway 的 `openai/gpt-4.1-mini`。模型输出必须带有原文中可逐字验证的
+  位置标记和证据引文；无证据或含舞弊/犯罪/违法等指控的输出会被丢弃。重复条目固定表述成“可能重复”，
+  不说已重复付款。报告说明它不是审计，并指出预算/实际支出、发票/付款、储备金/营运资金的区别。
+- 报告以独立新邮件发给起始请求的 From 地址，MIME 不含 Cc/Bcc/原 thread 回复头；不发给 HOA。邮件发送
+  先占唯一 case+source-message 记录；发送结果未知时不自动重发。无法确认的发送留给人工排查。
+- 当前没有跨社区可比价格数据，不判断收费是否高于市场；也不 OCR 扫描件、不验证发票支付、不认定欺诈或
+  法律违规。下一步需手动执行 `lib/db/migrations/manual/fretgone-gmail-financial-records.sql`，再配置 worker
+  的 AI Gateway key 和 feature flag；未迁移/未开启前生产行为不变。

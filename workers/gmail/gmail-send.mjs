@@ -95,6 +95,66 @@ export function composeIdrReplyMime(reply) {
   return Buffer.from(mime, 'utf8').toString('base64url');
 }
 
+/** Builds a private, new-message report. Deliberately emits no Cc or thread headers. */
+export function composeFinancialReportMime(report) {
+  if (!report || typeof report !== 'object') throw rejected('Invalid financial report payload');
+  const mailbox = typeof report.mailbox === 'string' ? report.mailbox.trim() : '';
+  const recipient = typeof report.recipient === 'string' ? report.recipient.trim() : '';
+  if (!ADDRESS.test(mailbox) || mailbox.length > 254) throw rejected('Invalid mailbox address');
+  if (!ADDRESS.test(recipient) || recipient.length > 254 || /[\r\n]/.test(recipient)) throw rejected('Invalid recipient address');
+  const subject = typeof report.subject === 'string' ? report.subject : '';
+  const body = typeof report.body === 'string' ? report.body : '';
+  const mime = [
+    `From: ${mailbox}`,
+    `To: ${recipient}`,
+    `Subject: ${encodedSubject(subject)}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    encodedBody(body),
+  ].join('\r\n');
+  return Buffer.from(mime, 'utf8').toString('base64url');
+}
+
+/** Sends a separate homeowner-only report; it never replies to or copies the HOA. */
+export async function sendFinancialReportViaGmailApi(report, deps) {
+  if (!deps || typeof deps.accessToken !== 'function' || typeof deps.request !== 'function') {
+    throw rejected('Invalid Gmail transport');
+  }
+  const raw = composeFinancialReportMime(report);
+  let token;
+  try {
+    token = await deps.accessToken();
+  } catch (error) {
+    throw rejected(`Gmail authorization failed before sending: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (!token) throw rejected('Gmail access token unavailable before sending');
+
+  let response;
+  try {
+    response = await deps.request(SEND_URL, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ raw }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new GmailReplySendError('Gmail API request failed; send outcome is unknown', 'unknown');
+  }
+  if (!response.ok) {
+    throw new GmailReplySendError(`Gmail API HTTP ${response.status}; send outcome is unknown`, 'unknown', response.status);
+  }
+  let result;
+  try { result = await response.json(); } catch {
+    throw new GmailReplySendError('Gmail API response could not be read; send outcome is unknown', 'unknown');
+  }
+  if (!result || typeof result.id !== 'string' || !result.id) {
+    throw new GmailReplySendError('Gmail API returned an incomplete result; send outcome is unknown', 'unknown');
+  }
+  return { gmailMessageId: result.id, gmailThreadId: typeof result.threadId === 'string' ? result.threadId : null };
+}
+
 /**
  * Sends the IDR reply through the Gmail API as the authorized mailbox. The
  * `threadId` field keeps the message in the original Gmail thread, and the
