@@ -84,14 +84,14 @@ export default function Home() {
                 <h2>HOA financial records</h2>
                 <p>
                   State law gives homeowners access to certain HOA financial
-                  records. Choose your state to prepare a request.
+                  records. Choose your state to draft an email requesting them.
                 </p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
                 href="#records-preview"
               >
-                Start <ArrowRight size={17} aria-hidden="true" />
+                Request records <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
           </div>

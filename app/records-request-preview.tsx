@@ -177,7 +177,7 @@ const stateLaws: Record<string, { citation: string; note?: string }> = {
 };
 
 function makeDraft(citation: string) {
-  return `Dear HOA Board,\n\nI am [your name], a homeowner at [property address]. I’m requesting the HOA’s current budget, its most recent annual financial statements, and financial records for the past three fiscal years that are available for homeowner inspection under ${citation}, as applicable to this community.\n\nPlease email copies if available, or let me know how and when I can inspect them and any reasonable copying costs. If this request needs to follow a different process, please let me know.\n\nThank you,`;
+  return `Dear HOA Board,\n\nI request the HOA’s current budget, latest annual financial statements, and financial records from the past three fiscal years available for homeowner inspection under ${citation}, as applicable. Please send electronic copies or let me know how I can inspect them.`;
 }
 
 export function RecordsRequestPreview() {
@@ -218,7 +218,7 @@ export function RecordsRequestPreview() {
   return (
     <div className={styles.idrFields}>
       <div className={styles.recordsNote}>
-        <p>Choose your state to prepare a request under its records law.</p>
+        <p>Choose your state to draft an email requesting HOA financial records.</p>
         <label>
           <span className="sr-only">Select your property state</span>
           <select
