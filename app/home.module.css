@@ -885,24 +885,18 @@
 }
 .recordsEntry p {
   margin-top: 3px;
-  font-size: 13px;
+  max-width: 460px;
+  font-size: 14px;
   line-height: 1.55;
   color: var(--muted);
 }
-.recordsLink {
+.recordsEntry .recordsStart {
   flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 12px;
-  border: 1px solid #aab9a7;
-  border-radius: 5px;
-  font-size: 13px;
-  font-weight: 650;
+  margin-top: 0;
+  justify-content: center;
+  gap: 15px;
+  padding: 11px 17px;
   white-space: nowrap;
-}
-.recordsLink:hover {
-  background: #dce5d9;
 }
 .stepsTrigger {
   align-self: flex-start;
@@ -1259,6 +1253,10 @@
   color: var(--cream);
   font-weight: 600;
 }
+.site .idrOpenMail[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .idrProviders {
   margin: 8px 0 0;
   padding: 0;
@@ -1286,10 +1284,22 @@
   accent-color: var(--teal);
 }
 .recordsNote {
+  display: grid;
+  gap: 8px;
   max-width: 760px;
+  margin: 0;
   color: var(--muted);
   font-size: 14px;
   line-height: 1.6;
+}
+.recordsNote select {
+  max-width: 420px;
+}
+.recordsNote p {
+  margin: 0;
+}
+.recordsLawNote {
+  font-size: 14px;
 }
 @media (max-width: 760px) {
   .recordsEntry {
@@ -1297,8 +1307,7 @@
     flex-direction: column;
     gap: 12px;
   }
-  .recordsLink {
-    width: 100%;
-    justify-content: space-between;
+  .recordsEntry .recordsStart {
+    width: auto;
   }
 }

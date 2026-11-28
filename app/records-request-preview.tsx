@@ -6,12 +6,185 @@ import styles from "./home.module.css";
 
 const providers = ["Gmail", "Outlook / Hotmail", "Other"];
 
-const initialDraft = `Dear HOA Board,\n\nI am a homeowner in [community name / unit]. I would like to review the following financial records for [time period]:\n\n• The current approved annual budget\n• The most recent financial statements, including income and expenses and the balance sheet\n• The latest available reserve fund information and reserve study, if maintained\n\nPlease let me know how I can receive or inspect these records, whether any fee applies, and the expected timing. If any requested item is unavailable or cannot be shared, please let me know which item and why.\n\nThank you,\n[Your name]`;
+const stateLaws: Record<string, { citation: string; note?: string }> = {
+  Alabama: {
+    citation: "Ala. Code §35-8A-318",
+    note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
+  },
+  Alaska: {
+    citation: "Alaska Stat. §34.08.490",
+    note: "The cited provision applies to communities covered by Alaska’s Uniform Common Interest Ownership Act.",
+  },
+  Arizona: { citation: "A.R.S. §§33-1258 and 33-1805" },
+  Arkansas: {
+    citation: "Ark. Code §4-28-218",
+    note: "The cited provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  California: { citation: "California Civil Code §§5200–5210" },
+  Colorado: {
+    citation: "Colorado Revised Statutes §38-33.3-317",
+    note: "For the statutory request procedure, send this in writing by certified mail, return receipt requested.",
+  },
+  Delaware: { citation: "25 Del. C. §81-318", note: "Common-interest communities" },
+  Connecticut: {
+    citation: "Conn. Gen. Stat. §47-260",
+    note: "The cited provision applies to common-interest communities.",
+  },
+  Florida: {
+    citation: "Florida Statutes §§718.111(12) and 720.303(4)–(5)",
+    note: "For a rebuttable presumption of willful noncompliance, the written request must be sent by certified mail, return receipt requested.",
+  },
+  Illinois: {
+    citation: "765 ILCS 160/1-30 and 1-45; 765 ILCS 605/19",
+  },
+  Georgia: {
+    citation: "O.C.G.A. §§14-3-1602 and 14-3-1620",
+    note: "The cited nonprofit-corporation provisions apply when the HOA is incorporated as a nonprofit and the homeowner is a member.",
+  },
+  Hawaii: {
+    citation: "Haw. Rev. Stat. §421J-7",
+    note: "The cited provision applies to planned community associations.",
+  },
+  Idaho: {
+    citation: "Idaho Code §30-30-1102",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Indiana: {
+    citation: "Ind. Code §23-17-27-2",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Iowa: {
+    citation: "Iowa Code §504.1602",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Kansas: {
+    citation: "Kan. Stat. Ann. §58-4616",
+    note: "The cited provision applies to communities covered by the Kansas Uniform Common Interest Owners Bill of Rights Act.",
+  },
+  Kentucky: {
+    citation: "KRS §273.233",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Louisiana: {
+    citation: "La. R.S. §12:223",
+    note: "The cited provision applies to voting members of corporations.",
+  },
+  Maine: {
+    citation: "33 M.R.S. §1603-118",
+    note: "Condominiums; the law calls for 10 days’ written notice.",
+  },
+  Maryland: { citation: "Md. Code, Real Prop. §11B-112" },
+  Massachusetts: {
+    citation: "Mass. Gen. Laws ch. 183A, §10(c)",
+    note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
+  },
+  Michigan: { citation: "MCL §559.157", note: "Condominiums" },
+  Minnesota: {
+    citation: "Minn. Stat. §515B.3-118",
+    note: "The cited provision applies to communities under the Minnesota Common Interest Ownership Act.",
+  },
+  Mississippi: {
+    citation: "Miss. Code Ann. §79-11-285",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Missouri: {
+    citation: "Mo. Rev. Stat. §355.821",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Montana: {
+    citation: "Mont. Code Ann. §35-2-907",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Nebraska: {
+    citation: "Neb. Rev. Stat. §21-19,166",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  "New Hampshire": {
+    citation: "N.H. Rev. Stat. §356-B:37",
+    note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
+  },
+  "New Jersey": {
+    citation: "N.J. Stat. §15A:5-24",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  "New Mexico": {
+    citation: "N.M. Stat. §53-8-51",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  "New York": {
+    citation: "N.Y. Not-for-Profit Corp. Law §621",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Nevada: { citation: "NRS §§116.31175 and 116.3118" },
+  "North Carolina": {
+    citation: "N.C. Gen. Stat. §§47F-3-118 and 47C-3-118",
+  },
+  "North Dakota": {
+    citation: "N.D.C.C. §10-33-80",
+    note: "The cited provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Ohio: {
+    citation: "Ohio Rev. Code §§5311.091 and 5312.07",
+  },
+  Oklahoma: {
+    citation: "Okla. Stat. tit. 18, §1065",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Oregon: { citation: "ORS §§94.670 and 100.480" },
+  Pennsylvania: { citation: "68 Pa.C.S. §§3316 and 5316" },
+  "Rhode Island": {
+    citation: "R.I. Gen. Laws §34-36.1-3.18",
+    note: "The cited provision applies to communities under Rhode Island’s Common Interest Ownership Act.",
+  },
+  "South Carolina": {
+    citation: "S.C. Code §33-31-1602",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  "South Dakota": {
+    citation: "S.D. Codified Laws §47-28-20",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Tennessee: {
+    citation: "Tenn. Code §66-27-512",
+    note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
+  },
+  Texas: {
+    citation: "Texas Property Code §209.005",
+    note: "Texas requires a records request by certified mail to the HOA address in its management certificate; this email alone does not meet that delivery requirement.",
+  },
+  Utah: { citation: "Utah Code §§57-8a-227 and 57-8-17" },
+  Vermont: {
+    citation: "11B V.S.A. §16.02",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Virginia: { citation: "Virginia Code §55.1-1815" },
+  Washington: {
+    citation: "RCW 64.38.045 or RCW 64.90.495",
+    note: "Which statute applies depends on when the community was formed or whether it opted into the newer law.",
+  },
+  "West Virginia": {
+    citation: "W. Va. Code §31E-15-1502",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Wisconsin: {
+    citation: "Wis. Stat. §181.1602",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Wyoming: {
+    citation: "Wyo. Stat. §17-19-1602",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+};
+
+function makeDraft(citation: string) {
+  return `Dear HOA Board,\n\nI am [your name], a homeowner at [property address]. I’m requesting the HOA’s current budget, its most recent annual financial statements, and financial records for the past three fiscal years that are available for homeowner inspection under ${citation}, as applicable to this community.\n\nPlease email copies if available, or let me know how and when I can inspect them and any reasonable copying costs. If this request needs to follow a different process, please let me know.\n\nThank you,`;
+}
 
 export function RecordsRequestPreview() {
+  const [state, setState] = useState("");
   const [provider, setProvider] = useState("");
   const [mobile, setMobile] = useState(false);
-  const [draft, setDraft] = useState(initialDraft);
+  const [drafts, setDrafts] = useState<Partial<Record<string, string>>>({});
 
   useEffect(() => {
     const media = window.matchMedia("(pointer: coarse)");
@@ -20,6 +193,9 @@ export function RecordsRequestPreview() {
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
+
+  const law = state ? stateLaws[state] : undefined;
+  const draft = law ? drafts[state] ?? makeDraft(law.citation) : "";
 
   const params = new URLSearchParams({
     cc: "contact@fretgone.com",
@@ -41,6 +217,28 @@ export function RecordsRequestPreview() {
 
   return (
     <div className={styles.idrFields}>
+      <div className={styles.recordsNote}>
+        <p>Choose your state to prepare a request under its records law.</p>
+        <label>
+          <span className="sr-only">Select your property state</span>
+          <select
+            value={state}
+            onChange={(event) => setState(event.target.value)}
+          >
+            <option value="" disabled>
+              Select your state
+            </option>
+            {Object.keys(stateLaws)
+              .sort((a, b) => a.localeCompare(b))
+              .map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+          </select>
+        </label>
+        {law?.note && <span className={styles.recordsLawNote}>{law.note}</span>}
+      </div>
       {!mobile && (
         <fieldset className={styles.idrProviders}>
           <legend>Which email provider do you use?</legend>
@@ -60,21 +258,27 @@ export function RecordsRequestPreview() {
           </div>
         </fieldset>
       )}
-      <p className={styles.recordsNote}>
-        What you can obtain and how long it takes depend on state law and your
-        HOA’s governing documents.
-      </p>
       <div className={styles.idrDraftWrap}>
         <textarea
           className={styles.idrDraft}
           aria-label="Editable financial records request email"
-          rows={12}
+          rows={8}
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            setDrafts((previous) => ({
+              ...previous,
+              [state]: event.target.value,
+            }));
+          }}
+          placeholder="Choose your state to prepare the email."
         />
         <a
           className={styles.idrOpenMail}
           href={emailUrl}
+          aria-disabled={!state}
+          onClick={(event) => {
+            if (!state) event.preventDefault();
+          }}
           target={opensWebMail ? "_blank" : undefined}
           rel={opensWebMail ? "noopener noreferrer" : undefined}
         >

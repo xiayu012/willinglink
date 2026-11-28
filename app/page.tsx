@@ -6,13 +6,13 @@ import { IdrIntakePreview } from "./idr-intake-preview";
 import { RecordsRequestPreview } from "./records-request-preview";
 
 export const metadata: Metadata = {
-  title: "FretGone — Free HOA IDR & ADR",
+  title: "FretGone — HOA Support for Homeowners",
   description:
-    "Free IDR and ADR support for homeowners and HOA. Ongoing HOA mediation, homeowner feedback, and shared decision-making for $1 per unit per month.",
+    "Free IDR and ADR support, HOA financial-records requests, and ongoing mediation for homeowners and HOAs.",
   openGraph: {
-    title: "FretGone — Free HOA IDR & ADR",
+    title: "FretGone — HOA Support for Homeowners",
     description:
-      "Free IDR and ADR support for homeowners and HOA. Ongoing HOA coordination is available separately for $1 per unit per month.",
+      "Free IDR and ADR support, HOA financial-records requests, and ongoing mediation for homeowners and HOAs.",
     images: [
       {
         url: "/images/community-open-gate.webp",
@@ -82,10 +82,16 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>HOA financial records</h2>
-                <p>Ask your board for budgets and financial statements.</p>
+                <p>
+                  State law gives homeowners access to certain HOA financial
+                  records. Choose your state to prepare a request.
+                </p>
               </div>
-              <a className={styles.recordsLink} href="#records-preview">
-                Request financial records <ArrowRight size={16} aria-hidden="true" />
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#records-preview"
+              >
+                Start <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
           </div>
