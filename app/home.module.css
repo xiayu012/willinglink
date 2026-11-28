@@ -1298,9 +1298,6 @@
 .recordsNote p {
   margin: 0;
 }
-.recordsLawNote {
-  font-size: 14px;
-}
 @media (max-width: 760px) {
   .recordsEntry {
     align-items: flex-start;

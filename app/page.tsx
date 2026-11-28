@@ -82,10 +82,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>HOA financial records</h2>
-                <p>
-                  State law gives homeowners access to certain HOA financial
-                  records. Choose your state to draft an email requesting them.
-                </p>
+                <p>Ask your HOA for its financial records.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
