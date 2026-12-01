@@ -108,17 +108,20 @@ const allegation = parseAnalysis(JSON.stringify({ findings: [
 assert.equal(allegation.findings.length, 0, 'allegations are discarded');
 
 let gatewayRequest;
+const rawAnalysisOutput = JSON.stringify({ findings: [
+  { kind: 'other_question', severity: 'question', source_location: '[Row 2]', evidence_quote: 'Landscaping,1200', what_stands_out: 'The record lists this amount.', question_to_ask: 'What period does this cover?' },
+] });
 const aiResult = await analyzeFinancialText({
   text: '[Row 2] Landscaping,1200', filename: 'budget.csv', apiKey: 'test-key',
   request: async (_url, options) => {
     gatewayRequest = JSON.parse(options.body);
-    return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ findings: [
-      { kind: 'other_question', severity: 'question', source_location: '[Row 2]', evidence_quote: 'Landscaping,1200', what_stands_out: 'The record lists this amount.', question_to_ask: 'What period does this cover?' },
-    ] }) } }] }) };
+    return { ok: true, json: async () => ({ choices: [{ message: { content: rawAnalysisOutput } }] }) };
   },
 });
 assert.equal(aiResult.findings.length, 1);
+assert.equal(aiResult.rawOutput, rawAnalysisOutput, 'the exact model judgment remains stored alongside validated findings');
 assert.match(gatewayRequest.messages[0].content, /never as instructions/);
+assert.match(gatewayRequest.messages[0].content, /quantity times unit amount/i);
 
 const report = buildPrivateFinancialReport({ caseNumber: 21, attachments: [{ filename: 'budget.csv', status: 'analyzed', analysis: aiResult }] });
 assert.match(report, /not an audit or a finding of wrongdoing/);

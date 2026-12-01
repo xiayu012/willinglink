@@ -9,6 +9,7 @@ import {
   collectAttachmentParts,
   extractFinancialAttachment,
   findFinancialRequestOrigin,
+  FINANCIAL_ANALYSIS_PROMPT_VERSION,
   isFinancialAttachmentCandidate,
   matchAttachmentPart,
   MAX_ATTACHMENT_BYTES,
@@ -316,7 +317,7 @@ async function processFinancialAttachments() {
         status: 'analyzed',
         analysis,
         modelId: 'openai/gpt-4.1-mini',
-        promptVersion: '2026-11-28.1',
+        promptVersion: FINANCIAL_ANALYSIS_PROMPT_VERSION,
       });
     } catch (error) {
       const errorCode = safeProcessingError(error);
