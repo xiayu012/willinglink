@@ -102,6 +102,15 @@ const grounded = parseAnalysis(JSON.stringify({ findings: [
   { kind: 'arithmetic', severity: 'question', source_location: '[Page 99]', evidence_quote: 'fabricated amount', what_stands_out: 'Invented', question_to_ask: 'Why?' },
 ] }), csv.text);
 assert.equal(grounded.findings.length, 1, 'findings without verbatim evidence and location are discarded');
+const repeatedRows = parseAnalysis(JSON.stringify({ findings: [
+  { kind: 'possible_duplicate', severity: 'question', source_location: 'Row 2 and Row 3', evidence_quote: 'Landscaping,1200', what_stands_out: 'The same entry appears twice.', question_to_ask: 'Could these be duplicate entries?' },
+] }), '[Row 2] Landscaping,1200\n[Row 3] Landscaping,1200');
+assert.equal(repeatedRows.findings.length, 1, 'a multi-row finding is kept when each referenced row marker exists');
+assert.equal(repeatedRows.findings[0].sourceLocation, '[Row 2], [Row 3]');
+const unsupportedRows = parseAnalysis(JSON.stringify({ findings: [
+  { kind: 'possible_duplicate', severity: 'question', source_location: 'Row 2 and Row 99', evidence_quote: 'Landscaping,1200', what_stands_out: 'The same entry appears twice.', question_to_ask: 'Could these be duplicate entries?' },
+] }), '[Row 2] Landscaping,1200\n[Row 3] Landscaping,1200');
+assert.equal(unsupportedRows.findings.length, 0, 'a multi-row finding is discarded if any referenced row is absent');
 const allegation = parseAnalysis(JSON.stringify({ findings: [
   { kind: 'other_question', severity: 'question', source_location: '[Row 2]', evidence_quote: 'Landscaping,1200', what_stands_out: 'This proves fraud.', question_to_ask: 'Why was money stolen?' },
 ] }), csv.text);
