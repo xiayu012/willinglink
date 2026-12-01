@@ -226,7 +226,7 @@ export function parseAnalysis(text, sourceText) {
     if (!quote || !sourceText.includes(quote) || !location) continue;
     if (!sourceText.includes(location)) {
       const rowNumbers = [...location.matchAll(/\bRow\s+(\d+)\b/gi)].map((match) => match[1]);
-      const remainder = location.replace(/\bRow\s+\d+\b/gi, '').replace(/\b(?:and|or)\b/gi, '').replace(/[\s,;&]+/g, '');
+      const remainder = location.replace(/\bRow\s+\d+\b/gi, '').replace(/\b(?:and|or)\b/gi, '').replace(/[\[\]\s,;&]+/g, '');
       const markers = [...new Set(rowNumbers)].map((number) => `[Row ${number}]`);
       if (rowNumbers.length < 2 || remainder || !markers.every((marker) => sourceText.includes(marker))) continue;
       location = markers.join(', ');
