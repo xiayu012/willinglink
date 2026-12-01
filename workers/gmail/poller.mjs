@@ -10,6 +10,7 @@ import {
   extractFinancialAttachment,
   findFinancialRequestOrigin,
   isFinancialAttachmentCandidate,
+  matchAttachmentPart,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS_PER_MESSAGE,
 } from './financial-records.mjs';
@@ -281,10 +282,17 @@ async function processFinancialAttachments() {
     if (!task) break;
     try {
       const message = await api(`/messages/${encodeURIComponent(task.gmail_message_id)}?format=full`);
-      const attachment = collectAttachmentParts(message.payload).find(item => item.attachmentId === task.gmail_attachment_id);
+      const attachment = matchAttachmentPart(collectAttachmentParts(message.payload), {
+        attachmentId: task.gmail_attachment_id,
+        filename: task.filename,
+        mimeType: task.mime_type,
+      });
       if (!attachment) {
         await finishFinancialAttachment(task, { status: 'failed', errorCode: 'attachment_missing' });
         continue;
+      }
+      if (attachment.attachmentId !== task.gmail_attachment_id) {
+        await sql`update fretgone.financial_records_attachment set gmail_attachment_id=${attachment.attachmentId}, updated_at=now() where id=${task.id}`;
       }
       if (Number(task.byte_size) > MAX_ATTACHMENT_BYTES) {
         await finishFinancialAttachment(task, { status: 'too_large', byteSize: task.byte_size, errorCode: 'byte_limit' });
@@ -292,7 +300,7 @@ async function processFinancialAttachments() {
       }
       const downloaded = attachment.inlineData
         ? { data: attachment.inlineData }
-        : await api(`/messages/${encodeURIComponent(task.gmail_message_id)}/attachments/${encodeURIComponent(task.gmail_attachment_id)}`);
+        : await api(`/messages/${encodeURIComponent(task.gmail_message_id)}/attachments/${encodeURIComponent(attachment.attachmentId)}`);
       const extracted = await extractFinancialAttachment({
         filename: task.filename,
         mimeType: task.mime_type || attachment.mimeType,

@@ -7,6 +7,7 @@ import {
   extractFinancialAttachment,
   findFinancialRequestOrigin,
   isFinancialRecordsRequest,
+  matchAttachmentPart,
   MAX_ATTACHMENT_BYTES,
   parseAnalysis,
   parseMailboxAddress,
@@ -19,6 +20,14 @@ assert.equal(isFinancialRecordsRequest('Financial records', 'Here are the files 
 assert.equal(isFinancialRecordsRequest('Financial records request', 'Here are the files you asked for.'), false, 'subject alone is never enough');
 assert.equal(parseMailboxAddress('Board Chair <chair@example.org>'), 'chair@example.org');
 assert.equal(collectAttachmentParts({ filename: 'small.csv', mimeType: 'text/csv', body: { data: encode('A,1') } })[0].inlineData, encode('A,1'));
+const refreshedAttachment = { attachmentId: 'new-id', filename: 'budget.csv', mimeType: 'text/csv', declaredSize: 9 };
+assert.equal(matchAttachmentPart([refreshedAttachment], { attachmentId: 'old-id', filename: 'budget.csv', mimeType: 'text/csv' }), refreshedAttachment,
+  'a refreshed Gmail attachment ID can be matched by a unique filename and MIME type');
+assert.equal(matchAttachmentPart([
+  refreshedAttachment,
+  { ...refreshedAttachment, attachmentId: 'another-id' },
+], { attachmentId: 'old-id', filename: 'budget.csv', mimeType: 'text/csv' }), null,
+  'ambiguous filename and MIME matches are not guessed');
 
 const origin = findFinancialRequestOrigin([
   { id: 'old', threadId: 'thread-1', internalDate: '1', payload: { headers: [

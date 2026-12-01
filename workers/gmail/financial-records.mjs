@@ -81,6 +81,22 @@ export function collectAttachmentParts(part, result = []) {
   return result;
 }
 
+export function matchAttachmentPart(parts, { attachmentId, filename, mimeType }) {
+  const candidates = Array.isArray(parts) ? parts : [];
+  const exact = candidates.filter((part) => part.attachmentId === attachmentId);
+  if (exact.length) return exact.length === 1 ? exact[0] : null;
+
+  // Gmail attachment IDs can differ when the same message payload is fetched
+  // again. Fall back only when filename and MIME type identify one part.
+  const expectedName = String(filename || '').trim().toLowerCase();
+  const expectedType = String(mimeType || '').split(';', 1)[0].trim().toLowerCase();
+  const matches = candidates.filter((part) =>
+    String(part.filename || '').trim().toLowerCase() === expectedName
+    && String(part.mimeType || '').split(';', 1)[0].trim().toLowerCase() === expectedType,
+  );
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function decodeBase64Url(value) {
   if (typeof value !== 'string' || !value) return Buffer.alloc(0);
   return Buffer.from(value, 'base64url');
