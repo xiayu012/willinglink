@@ -3,8 +3,6 @@ import "server-only";
 import type { InspectionConfig } from "../config";
 import type { InspectionEvidence } from "./types";
 
-/** Google documents Search Grounding as supported on Gemini 4 Live's free tier. */
-const SEARCH_MODEL = "gemini-4-live";
 const SEARCH_TIMEOUT_MS = 20_000;
 
 type GroundingChunk = {
@@ -19,7 +17,7 @@ type LiveSearchMessage = {
   };
 };
 type LiveSearchSession = {
-  sendClientContent: (payload: unknown) => void;
+  sendRealtimeInput: (payload: { text: string }) => void;
   close: () => void;
 };
 type LiveSearchClient = {
@@ -60,7 +58,7 @@ export function extractGroundedSources(chunks: GroundingChunk[] = []) {
     .slice(0, 8);
 }
 
-/** Google Search Grounding through the Gemini Live API's free-tier model. */
+/** Google Search Grounding through the configured Gemini Live model. */
 export async function searchReferences(
   config: InspectionConfig,
   rawQuery: string
@@ -94,7 +92,7 @@ export async function searchReferences(
 
       void ai.live
         .connect({
-          model: SEARCH_MODEL,
+          model: config.liveModel,
           config: {
             responseModalities: ["AUDIO"],
             outputAudioTranscription: {},
@@ -162,18 +160,8 @@ export async function searchReferences(
             return;
           }
           try {
-            connected.sendClientContent({
-              turns: [
-                {
-                  role: "user",
-                  parts: [
-                    {
-                      text: `Research this narrow question using Google Search: ${query}`,
-                    },
-                  ],
-                },
-              ],
-              turnComplete: true,
+            connected.sendRealtimeInput({
+              text: `Research this narrow question using Google Search: ${query}`,
             });
           } catch (error) {
             settled = true;
