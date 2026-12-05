@@ -5,7 +5,7 @@ The Live model may request only functions in `registry.ts`. A server route valid
 ## Registered tools
 
 - `decode_vehicle_vin` — calls the NHTSA vPIC `DecodeVinValues` endpoint. Input is a 17-character VIN (optional model year). Output retains queried time, source and limitations. Manufacturer-reported specifications do not prove actual use.
-- `search_reference_sources` — asks Gemini with Google Search Grounding for source-backed definitions and returns grounding URLs and query time. Prefer primary sources and preserve uncertainty about whether a source controls an HOA rule.
+- `search_reference_sources` — opens a short server-side Gemini Live session with built-in Google Search Grounding, then returns its source URLs and query time. This uses the already configured Live model so search stays on the free-tier-supported path; prefer primary sources and preserve uncertainty about whether a source controls an HOA rule.
 
 ## Add a tool
 

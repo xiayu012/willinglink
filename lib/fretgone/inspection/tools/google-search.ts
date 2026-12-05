@@ -3,21 +3,35 @@ import "server-only";
 import type { InspectionConfig } from "../config";
 import type { InspectionEvidence } from "./types";
 
-type SearchResult = {
-  text?: () => string | undefined;
-  candidates?: Array<{
+type LiveSearchMessage = {
+  serverContent?: {
+    modelTurn?: { parts?: Array<{ text?: string }> };
+    outputTranscription?: { text?: string };
     groundingMetadata?: {
       groundingChunks?: Array<{ web?: { title?: string; uri?: string } }>;
+      webSearchQueries?: string[];
     };
-  }>;
+    turnComplete?: boolean;
+  };
 };
-type SearchClient = {
-  models: {
-    generateContent: (args: Record<string, unknown>) => Promise<SearchResult>;
+type LiveSearchSession = {
+  sendClientContent: (payload: unknown) => void;
+  close: () => void;
+};
+type LiveSearchClient = {
+  live: {
+    connect: (params: {
+      model: string;
+      config: Record<string, unknown>;
+      callbacks: {
+        onmessage: (message: LiveSearchMessage) => void;
+        onerror: (error: unknown) => void;
+      };
+    }) => Promise<LiveSearchSession>;
   };
 };
 
-/** Google Search Grounding, invoked only through the registered Live tool. */
+/** Google Search Grounding through Gemini Live's free-tier supported tool. */
 export async function searchReferences(
   config: InspectionConfig,
   rawQuery: string
@@ -30,32 +44,128 @@ export async function searchReferences(
   const ai = new sdk.GoogleGenAI({
     apiKey: config.apiKey,
     httpOptions: { apiVersion: "v1beta" },
-  }) as unknown as SearchClient;
-  const result = await ai.models.generateContent({
-    model: "gemini-3.8-flash",
-    contents: [
-      {
-        role: "user",
-        parts: [
-          {
-            text: [
-              `Research this narrow question: ${query}`,
-              "Use Google Search Grounding. Prefer primary sources: government, statutes, court opinions, recognized standards publishers, and authoritative dictionaries.",
-              "Summarize only what the sources support. Distinguish a source's own definition from whether it governs an HOA rule; do not give legal advice or infer applicability.",
-              "Keep the summary concise and include uncertainties. The application will retain grounding source URLs separately.",
-            ].join("\n"),
+  }) as unknown as LiveSearchClient;
+  let session: LiveSearchSession | undefined;
+  const responsePromise = new Promise<{
+    summary: string;
+    groundingChunks: Array<{ web?: { title?: string; uri?: string } }>;
+  }>((resolve, reject) => {
+    const textParts: string[] = [];
+    const groundingChunks: Array<{
+      web?: { title?: string; uri?: string };
+    }> = [];
+    const seenUrls = new Set<string>();
+    let settled = false;
+    const timeout = setTimeout(() => {
+      settled = true;
+      session?.close();
+      reject(new Error("Google Search timed out."));
+    }, 16_000);
+    void ai.live
+      .connect({
+        model: config.liveModel,
+        config: {
+          responseModalities: ["AUDIO"],
+          outputAudioTranscription: {},
+          tools: [{ googleSearch: {} }],
+          systemInstruction: {
+            parts: [
+              {
+                text: [
+                  "Use Google Search for the user's research question.",
+                  "Prefer primary sources: government, statutes, court opinions, recognized standards publishers, and authoritative dictionaries.",
+                  "Summarize only what the sources support. Distinguish a source's definition from whether it governs an HOA rule; do not give legal advice or infer applicability.",
+                  "Be concise, state uncertainty, and do not claim sources that were not returned by Search.",
+                ].join(" "),
+              },
+            ],
           },
-        ],
-      },
-    ],
-    config: {
-      tools: [{ googleSearch: {} }],
-      temperature: 0.1,
-      maxOutputTokens: 700,
-    },
+          temperature: 0.1,
+        },
+        callbacks: {
+          onmessage(message) {
+            if (settled) return;
+            const serverContent = message.serverContent;
+            if (!serverContent) return;
+            const transcript = serverContent.outputTranscription?.text;
+            if (transcript) {
+              textParts.push(transcript);
+            } else {
+              for (const part of serverContent.modelTurn?.parts ?? []) {
+                if (part.text) textParts.push(part.text);
+              }
+            }
+            for (const chunk of serverContent.groundingMetadata
+              ?.groundingChunks ?? []) {
+              const url = chunk.web?.uri;
+              if (url && !seenUrls.has(url)) {
+                seenUrls.add(url);
+                groundingChunks.push(chunk);
+              }
+            }
+            if (serverContent.turnComplete) {
+              settled = true;
+              clearTimeout(timeout);
+              resolve({
+                summary: textParts.join(" ").trim(),
+                groundingChunks,
+              });
+            }
+          },
+          onerror(error) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeout);
+            reject(
+              error instanceof Error ? error : new Error("Live search failed.")
+            );
+          },
+        },
+      })
+      .then((connected) => {
+        session = connected;
+        if (settled) {
+          connected.close();
+          return;
+        }
+        try {
+          connected.sendClientContent({
+            turns: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    text: `Research this narrow question using Google Search: ${query}`,
+                  },
+                ],
+              },
+            ],
+            turnComplete: true,
+          });
+        } catch (error) {
+          settled = true;
+          clearTimeout(timeout);
+          reject(
+            error instanceof Error ? error : new Error("Live search failed.")
+          );
+        }
+      })
+      .catch((error: unknown) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        reject(
+          error instanceof Error ? error : new Error("Live search failed.")
+        );
+      });
   });
-  const sources = (result.candidates ?? [])
-    .flatMap((candidate) => candidate.groundingMetadata?.groundingChunks ?? [])
+  let result: Awaited<typeof responsePromise>;
+  try {
+    result = await responsePromise;
+  } finally {
+    session?.close();
+  }
+  const sources = result.groundingChunks
     .flatMap((chunk) => {
       const url = chunk.web?.uri;
       if (!url) return [];
@@ -77,11 +187,14 @@ export async function searchReferences(
         all.findIndex((item) => item.url === source.url) === index
     )
     .slice(0, 8);
+  if (sources.length === 0) {
+    throw new Error("Google Search returned no verifiable source URLs.");
+  }
   return {
     id: `google-search-${crypto.randomUUID()}`,
     kind: "google_search",
     title: "Google Search Grounding",
-    summary: (result.text?.() || "No grounded summary was returned.").slice(
+    summary: (result.summary || "No grounded summary was returned.").slice(
       0,
       4_000
     ),

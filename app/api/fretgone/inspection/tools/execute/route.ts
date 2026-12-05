@@ -14,7 +14,7 @@ import { searchReferences } from "@/lib/fretgone/inspection/tools/google-search"
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 20;
+export const maxDuration = 60;
 
 const requestSchema = z
   .object({
