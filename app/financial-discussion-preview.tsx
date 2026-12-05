@@ -1,17 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import styles from "./home.module.css";
 
 export function FinancialDiscussionPreview() {
+  const [reference, setReference] = useState("");
+  useEffect(() => { setReference(crypto.randomUUID()); }, []);
   const [draft, setDraft] = useState(
-    "Dear HOA Board,\n\nPlease forward this message to the homeowners so they can discuss whether the expense(s) below reflect a shared priority for our community.\n\nFinancial record or expense to discuss:\n[Add the line item(s) or describe them]\n\nPlease share the responses with the community and include the range of views in the board’s consideration. This discussion is intended to gather homeowner perspectives; it does not assume that an expense was improper.\n\nThank you,",
+    "Dear HOA Board,\n\nPlease forward this message to the homeowners so they can discuss whether the expense(s) below reflect a shared priority for our community. Please ask homeowners to send their views to contact@fretgone.com and keep the subject line when replying.\n\nFinancial record or expense to discuss:\n[Add the line item(s) or describe them]\n\nThank you,",
   );
   const params = new URLSearchParams({
     cc: "contact@fretgone.com",
-    subject: "Homeowner discussion of HOA expenses",
-    body: draft,
+    subject: `Homeowner discussion of HOA expenses [FG-${reference}]`,
+    body: `${draft}\n\nDiscussion reference: FG-${reference}`,
   });
 
   return (
@@ -27,7 +29,7 @@ export function FinancialDiscussionPreview() {
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <a className={styles.idrOpenMail} href={`mailto:?${params}`}>
+        <a className={styles.idrOpenMail} href={reference ? `mailto:?${params}` : undefined} aria-disabled={!reference}>
           Open email draft <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </div>

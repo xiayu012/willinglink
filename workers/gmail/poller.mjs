@@ -3,6 +3,7 @@ import postgres from 'postgres';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { buildIdrReply, isIdrRequest } from './reply.mjs';
 import { pickSenderName, validateSenderName } from './sender-names.mjs';
+import { discussionMessage, discussionReference, isDiscussionRequest, summarizeDiscussion } from './financial-discussion.mjs';
 import {
   analyzeFinancialText,
   buildPrivateFinancialReport,
@@ -12,6 +13,7 @@ import {
   FINANCIAL_ANALYSIS_PROMPT_VERSION,
   isFinancialAttachmentCandidate,
   matchAttachmentPart,
+  parseAddressList,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS_PER_MESSAGE,
 } from './financial-records.mjs';
@@ -56,7 +58,35 @@ if (financialAnalysisEnabled) {
   console.error('Financial records analysis disabled: AI_GATEWAY_API_KEY is missing');
 }
 let stopping = false;
+let discussionEnabled = true;
+try {
+  await sql`select id from fretgone.financial_discussion limit 0`;
+  await sql`select gmail_message_id from fretgone.financial_discussion_message limit 0`;
+  await sql`select id from fretgone.financial_discussion_summary limit 0`;
+  await sql`select summary_id from fretgone.financial_discussion_delivery limit 0`;
+} catch {
+  discussionEnabled = false;
+  console.warn('Financial discussion storage unavailable; existing mail processing continues');
+}
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { stopping = true; });
+
+// Explicit one-shot fixture execution in the deployed environment, where the
+// production Gmail credential is available. A database claim prevents a
+// daemon restart from importing the same fixture repeatedly.
+const fixtureRun = process.env.FRETGONE_DISCUSSION_FIXTURE_RUN?.trim();
+if (discussionEnabled && fixtureRun && /^[a-z0-9-]{8,64}$/.test(fixtureRun)) {
+  const claimed = await sql`insert into fretgone.financial_discussion_fixture_runs (run_id,status)
+    values (${fixtureRun},'running') on conflict do nothing returning run_id`;
+  if (claimed.length) {
+    try {
+      await import('./import-discussion-fixture.mjs');
+      await sql`update fretgone.financial_discussion_fixture_runs set status='imported',updated_at=now() where run_id=${fixtureRun}`;
+    } catch (error) {
+      await sql`update fretgone.financial_discussion_fixture_runs set status='failed',updated_at=now() where run_id=${fixtureRun}`;
+      console.error('Discussion fixture import failed:', error instanceof Error ? error.message : String(error));
+    }
+  }
+}
 
 async function accessToken() {
   const { token } = await oauth.getAccessToken();
@@ -149,6 +179,39 @@ async function saveMessage(db, id, enableReply = false) {
   const to = h.get('to') || null, cc = h.get('cc') || null;
   await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
     values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing`;
+  if (discussionEnabled) {
+    const item = discussionMessage({ ...m, bodyText: body }, mailbox);
+    if (item) {
+      const reference = discussionReference(item.subject, item.body);
+      if (reference && isDiscussionRequest(item.subject, item.body)) {
+        const boardCandidates = parseAddressList(to).filter(address => address !== mailbox && address !== item.sender);
+        const boardEmail = boardCandidates.length === 1 ? boardCandidates[0] : null;
+        await db`insert into fretgone.financial_discussion (gmail_thread_id, reference, origin_message_id, homeowner_email, board_email)
+          values (${item.threadId}, ${reference}, ${item.messageId}, ${item.sender}, ${boardEmail}) on conflict do nothing`;
+        // Replies can be processed before their originating request (for
+        // example during a history replay). Recover already-stored messages
+        // carrying the exact reference after the discussion is created.
+        const pending = await db`select gmail_message_id, gmail_thread_id, sender, subject, body, received_at
+          from fretgone.gmail_inbound_email where subject ilike ${'%' + reference + '%'} or body ilike ${'%' + reference + '%'}`;
+        const [discussion] = await db`select id from fretgone.financial_discussion where reference=${reference} limit 1`;
+        if (discussion) for (const message of pending) {
+          const candidate = discussionMessage({id:message.gmail_message_id, threadId:message.gmail_thread_id,
+            payload:{headers:[{name:'From',value:message.sender || ''},{name:'Subject',value:message.subject || ''}]},
+            bodyText:message.body}, mailbox);
+          if (!candidate || discussionReference(candidate.subject, candidate.body) !== reference) continue;
+          await db`insert into fretgone.financial_discussion_message (gmail_message_id,discussion_id,sender_email,body,received_at)
+            values (${candidate.messageId},${discussion.id},${candidate.sender},${candidate.body},${message.received_at})
+            on conflict (gmail_message_id) do nothing`;
+        }
+      }
+      const discussions = await db`select id from fretgone.financial_discussion where gmail_thread_id=${item.threadId} or reference=${reference} limit 1`;
+      if (discussions.length) {
+        await db`insert into fretgone.financial_discussion_message (gmail_message_id, discussion_id, sender_email, body, received_at)
+          values (${item.messageId}, ${discussions[0].id}, ${item.sender}, ${item.body}, ${m.internalDate ? new Date(Number(m.internalDate)) : null})
+          on conflict (gmail_message_id) do nothing`;
+      }
+    }
+  }
   await storeFinancialAttachments(db, m, h.get('subject') || '', body);
   if (!enableReply || !isIdrRequest(body)) return null;
   const reply = buildIdrReply(m, mailbox);
@@ -330,6 +393,74 @@ async function processFinancialAttachments() {
   await sendReadyFinancialReports();
 }
 
+const discussionRetryAfter = new Map();
+async function updateDiscussionSummaries() {
+  if (!discussionEnabled || !process.env.AI_GATEWAY_API_KEY?.trim()) return;
+  const discussions = await sql`select d.id, d.origin_message_id
+    from fretgone.financial_discussion d
+    where exists (select 1 from fretgone.financial_discussion_message m
+      where m.discussion_id=d.id and m.gmail_message_id<>d.origin_message_id
+      and not exists (select 1 from fretgone.financial_discussion_summary s
+        where s.discussion_id=d.id and s.created_at >= m.created_at))
+    and not exists (select 1 from fretgone.financial_discussion_message recent
+      where recent.discussion_id=d.id and recent.created_at > now() - interval '5 minutes')
+    order by d.id limit 50`;
+  for (const discussion of discussions) {
+    if ((discussionRetryAfter.get(discussion.id) || 0) > Date.now()) continue;
+    const rows = await sql`select gmail_message_id, sender_email, body from fretgone.financial_discussion_message
+      where discussion_id=${discussion.id} order by created_at, gmail_message_id`;
+    const contributions = rows.filter(row => row.gmail_message_id !== discussion.origin_message_id);
+    if (!contributions.length) continue;
+    const last = contributions[contributions.length - 1];
+    const existing = await sql`select id from fretgone.financial_discussion_summary
+      where discussion_id=${discussion.id} and through_message_id=${last.gmail_message_id} limit 1`;
+    if (existing.length) continue;
+    try {
+      const topic = rows.find(row => row.gmail_message_id === discussion.origin_message_id)?.body || '';
+      const result = await summarizeDiscussion({topic, messages: contributions, apiKey: process.env.AI_GATEWAY_API_KEY});
+      if (result.contributions) await sql`insert into fretgone.financial_discussion_summary
+        (discussion_id, through_message_id, summary, raw_output)
+        values (${discussion.id}, ${last.gmail_message_id}, ${result.summary}, ${result.rawOutput})
+        on conflict (discussion_id, through_message_id) do nothing`;
+      discussionRetryAfter.delete(discussion.id);
+    } catch (error) {
+      discussionRetryAfter.set(discussion.id, Date.now() + 15 * 60 * 1000);
+      console.error('Discussion summary failed; will retry on a later polling cycle', error instanceof Error ? error.message : String(error));
+    }
+  }
+}
+
+async function sendDiscussionSummaries() {
+  if (!discussionEnabled) return;
+  await sql`update fretgone.financial_discussion_delivery set status='unknown', updated_at=now()
+    where status='sending' and updated_at < now() - interval '15 minutes'`;
+  const ready = await sql`select s.id, s.summary, d.board_email, d.reference
+    from fretgone.financial_discussion_summary s
+    join fretgone.financial_discussion d on d.id=s.discussion_id
+    where d.board_email is not null and s.created_at < now() - interval '24 hours'
+      and not exists (select 1 from fretgone.financial_discussion_summary newer
+        where newer.discussion_id=s.discussion_id and newer.id>s.id)
+      and not exists (select 1 from fretgone.financial_discussion_message recent
+        where recent.discussion_id=s.discussion_id and recent.created_at > s.created_at)
+      and not exists (select 1 from fretgone.financial_discussion_delivery delivery where delivery.summary_id=s.id)
+    order by s.id limit 10`;
+  for (const item of ready) {
+    const claimed = await sql`insert into fretgone.financial_discussion_delivery (summary_id, recipient_email, status)
+      values (${item.id}, ${item.board_email}, 'sending') on conflict do nothing returning summary_id`;
+    if (!claimed.length) continue;
+    try {
+      const sent = await sendFinancialReportViaGmailApi({mailbox, recipient:item.board_email,
+        subject:`Homeowner expense discussion summary [FG-${item.reference}]`,
+        body:`Here is a summary of the homeowner responses received so far. It does not represent a vote or a decision by all homeowners.\n\n${item.summary}`}, {accessToken, request:fetch});
+      await sql`update fretgone.financial_discussion_delivery set status='sent', sent_message_id=${sent.gmailMessageId}, updated_at=now() where summary_id=${item.id}`;
+    } catch (error) {
+      const status = error?.outcome === 'rejected' ? 'failed' : 'unknown';
+      await sql`update fretgone.financial_discussion_delivery set status=${status}, updated_at=now() where summary_id=${item.id}`;
+      console.error(`Discussion summary delivery ${status}; no automatic resend`);
+    }
+  }
+}
+
 async function fullSync(db) {
   // Capture cursor before listing so changes during the scan are replayed next poll.
   const start = await profile();
@@ -382,6 +513,8 @@ async function tick() {
   });
   for (const reply of replies) await sendIdrReply(reply);
   await processFinancialAttachments();
+  await updateDiscussionSummaries();
+  await sendDiscussionSummaries();
 }
 let failures = 0;
 while (!stopping) {
