@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         information when you use the WillingLink website and related services.
       </p>
 
-      <p className="text-muted-foreground">Updated November 17, 2026</p>
+      <p className="text-muted-foreground">Updated December 4, 2026</p>
 
       <h2 className="mt-4 font-semibold text-lg">1. Information We Collect</h2>
       <p>
@@ -38,6 +38,10 @@ export default function PrivacyPage() {
           Technical information such as IP address, browser type, and device
           information
         </li>
+        <li>
+          Photos you choose to take for visual inspection (processed as described
+          in Section 3; the original photo is not stored by FretGone)
+        </li>
       </ul>
 
       <h2 className="mt-4 font-semibold text-lg">
@@ -55,6 +59,10 @@ export default function PrivacyPage() {
         </li>
         <li>Send service-related updates you have requested or opted into</li>
         <li>Review applications for volunteer and paid roles</li>
+        <li>
+          Provide a visual standards reference for photos you choose to submit
+          for inspection
+        </li>
         <li>Maintain service records and operate and secure our website</li>
       </ul>
       <p>
@@ -63,7 +71,43 @@ export default function PrivacyPage() {
         related to your inquiry or participation in our services.
       </p>
 
-      <h2 className="mt-4 font-semibold text-lg">3. SMS Communication</h2>
+      <h2 className="mt-4 font-semibold text-lg">
+        3. Visual Inspection Photos
+      </h2>
+      <p>
+        The visual inspection feature uses your browser camera. The camera
+        preview stays in your browser; while it is open, we send only periodic,
+        low-resolution frames to Google&apos;s Gemini Live service for brief
+        capture guidance (for example, move closer, hold still, too dark, or
+        glare). That guidance is about photo quality only; it does not decide
+        whether any work passes or fails.
+      </p>
+      <p>
+        When you choose a full-quality still and ask us to check it, we send
+        that still to Google for analysis. Google acts as an image-processing
+        provider for this feature. This deployment uses Google&apos;s free tier;
+        Google may use submitted content to improve its products. Google&apos;s
+        handling of data it receives is also governed by Google&apos;s own terms
+        and privacy policy.
+      </p>
+      <p>
+        FretGone does not store the original photo in its database or in Vercel
+        Blob. We store only derived findings, the inspection standards and
+        versions used, timestamps, prompt and model version information, and a
+        cryptographic hash (SHA-256) of the photo for audit and result reuse.
+        The report can be opened through a private, unguessable link without an
+        account. Anyone who has that link can read the report.
+      </p>
+      <p>
+        A visual inspection is a standards-based visual reference only. It is
+        not an engineering inspection, workmanship ruling, legal determination,
+        or confirmation of hidden conditions, and photographs cannot establish
+        adhesion, surface-preparation level, moisture, hidden damage,
+        millimeter-level gaps, precise measurements, or who caused a condition.
+        FretGone is not endorsed by the Painting Contractors Association (PCA).
+      </p>
+
+      <h2 className="mt-4 font-semibold text-lg">4. SMS Communication</h2>
       <p>
         If you opt in to text messages from WillingLink, we may send{" "}
         <strong>transactional and informational text messages</strong> from
@@ -103,7 +147,7 @@ export default function PrivacyPage() {
         .
       </p>
 
-      <h2 className="mt-4 font-semibold text-lg">4. Information Sharing</h2>
+      <h2 className="mt-4 font-semibold text-lg">5. Information Sharing</h2>
       <p>
         We do not sell your personal information. Providing dispute-resolution
         support may involve sharing relevant information with the HOA, other
@@ -121,7 +165,7 @@ export default function PrivacyPage() {
       </p>
 
       <h2 className="mt-4 font-semibold text-lg">
-        5. Data Retention and Security
+        6. Data Retention and Security
       </h2>
       <p>
         We retain personal information only as long as necessary to fulfill the
@@ -130,7 +174,7 @@ export default function PrivacyPage() {
         protect your information.
       </p>
 
-      <h2 className="mt-4 font-semibold text-lg">6. Your Rights</h2>
+      <h2 className="mt-4 font-semibold text-lg">7. Your Rights</h2>
       <p>You may contact us to:</p>
       <ul className="list-disc space-y-1 pl-6">
         <li>Request access to or a copy of your personal information</li>
@@ -141,7 +185,7 @@ export default function PrivacyPage() {
         </li>
       </ul>
 
-      <h2 className="mt-4 font-semibold text-lg">7. Contact Us</h2>
+      <h2 className="mt-4 font-semibold text-lg">8. Contact Us</h2>
       <p>
         For questions about this Privacy Policy, please contact:{" "}
         <a

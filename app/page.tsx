@@ -9,11 +9,11 @@ import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
   description:
-    "Free IDR and ADR support, HOA financial-records requests, and ongoing mediation for homeowners and HOAs.",
+    "Free IDR and ADR support, HOA financial-records requests, visual paint inspections, and ongoing mediation for homeowners and HOAs.",
   openGraph: {
     title: "FretGone — HOA Support for Homeowners",
     description:
-      "Free IDR and ADR support, HOA financial-records requests, and ongoing mediation for homeowners and HOAs.",
+      "Free IDR and ADR support, HOA financial-records requests, visual paint inspections, and ongoing mediation for homeowners and HOAs.",
     images: [
       {
         url: "/images/community-open-gate.webp",
@@ -102,6 +102,18 @@ export default function Home() {
                 href="#financial-discussion-preview"
               >
                 Start a discussion <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
+                <h2>Visual inspection</h2>
+                <p>Photograph a painted surface for a standards-based visual check.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="/inspection"
+              >
+                Start inspection <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
           </div>

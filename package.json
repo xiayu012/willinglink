@@ -43,6 +43,7 @@
     "coliving:outreach": "cross-env NODE_OPTIONS=--conditions=react-server tsx scripts/coliving-outreach.ts",
     "coliving:ingest": "cross-env NODE_OPTIONS=--conditions=react-server tsx scripts/coliving-ingest.ts",
     "coliving:watch": "cross-env NODE_OPTIONS=--conditions=react-server tsx scripts/coliving-watch.ts",
+    "fretgone:inspection-selftest": "cross-env NODE_OPTIONS=--conditions=react-server tsx scripts/fretgone-inspection-selftest.ts",
     "fretgone:gmail-selftest": "cross-env NODE_OPTIONS=--conditions=react-server tsx scripts/fretgone-gmail-receipts-selftest.ts",
     "fretgone:gmail-worker-test": "node workers/gmail/reply.test.mjs && node workers/gmail/sender-names.test.mjs && node workers/gmail/gmail-send.test.mjs && node workers/gmail/apps-script.test.mjs && node workers/gmail/apps-script-source.test.mjs"
   },
@@ -57,6 +58,7 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/theme-one-dark": "^6.1.2",
     "@codemirror/view": "^6.35.3",
+    "@google/genai": "^3.2.0",
     "@icons-pack/react-simple-icons": "^13.7.0",
     "@mantine/core": "^8.3.18",
     "@neondatabase/serverless": "^1.1.0",
