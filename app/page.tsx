@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown, X } from "lucide-react";
 import styles from "./home.module.css";
 import { IdrIntakePreview } from "./idr-intake-preview";
 import { RecordsRequestPreview } from "./records-request-preview";
+import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -38,7 +39,7 @@ export default function Home() {
           <a href="/careers">Careers</a>
         </nav>
       </header>
-      <main id="main" className={styles.services} aria-label="Our two services">
+      <main id="main" className={styles.services} aria-label="Our services">
         <section
           id="resolution"
           className={styles.freeService}
@@ -89,6 +90,18 @@ export default function Home() {
                 href="#records-preview"
               >
                 Request records <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
+                <h2>Discuss an HOA expense</h2>
+                <p>Ask the board to invite homeowners into the conversation.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#financial-discussion-preview"
+              >
+                Start a discussion <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
           </div>
@@ -182,6 +195,23 @@ export default function Home() {
             </li>
           </ol>
           <RecordsRequestPreview />
+        </div>
+      </section>
+      <section
+        id="financial-discussion-preview"
+        className={styles.idrPreview}
+        aria-label="Homeowner financial discussion email"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close discussion email">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <ol className={styles.idrProgress}>
+            <li aria-current="step" aria-label="Step 1" />
+            <li><span>Choose the expense</span></li>
+            <li><span>Invite homeowners to discuss</span></li>
+          </ol>
+          <FinancialDiscussionPreview />
         </div>
       </section>
       <section
