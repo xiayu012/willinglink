@@ -2,6 +2,7 @@ import "server-only";
 
 import type { InspectionConfig } from "./config";
 import { INSPECTION_LIMITS } from "./limits";
+import { INSPECTION_TOOL_DECLARATIONS } from "./tools/registry";
 
 /**
  * Server-issued ephemeral Live token. The long-lived Gemini key never reaches
@@ -14,12 +15,12 @@ import { INSPECTION_LIMITS } from "./limits";
  */
 
 export const LIVE_CAPTURE_INSTRUCTIONS = [
-  "You are helping a person aim a phone camera at a painted architectural surface.",
+  "You are helping a person aim a phone camera at an item relevant to an HOA question.",
   "Look only at capture quality: distance, framing, focus, steadiness, lighting, and glare.",
   "Respond with one short English cue from this list and nothing else:",
-  "closer; step back; hold still; too dark; glare; looks good.",
+  "closer; step back; hold still; too dark; glare; looks good; show the VIN label.",
   "Never comment on workmanship, defects, standards, preparation, adhesion, quality, pass/fail, or who caused anything.",
-  "Do not answer questions or add explanations.",
+  "Do not answer questions or add explanations. If the user supplied a rule/question and objective facts are needed, request only registered tools. If a VIN is not legible, ask for a closer view of the VIN label; never guess it.",
 ].join(" ");
 
 export type LiveToken = {
@@ -62,14 +63,13 @@ export async function createLiveToken(
     config: {
       uses: 1,
       expireTime,
-      newSessionExpireTime: new Date(
-        Date.now() + 60 * 1000
-      ).toISOString(),
+      newSessionExpireTime: new Date(Date.now() + 60 * 1000).toISOString(),
       liveConnectConstraints: {
         model: config.liveModel,
         config: {
           responseModalities: ["AUDIO"],
           outputAudioTranscription: {},
+          tools: [{ functionDeclarations: INSPECTION_TOOL_DECLARATIONS }],
           systemInstruction: {
             parts: [{ text: LIVE_CAPTURE_INSTRUCTIONS }],
           },
@@ -79,6 +79,7 @@ export async function createLiveToken(
         "systemInstruction",
         "responseModalities",
         "outputAudioTranscription",
+        "tools",
       ],
     },
   });

@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         information when you use the WillingLink website and related services.
       </p>
 
-      <p className="text-muted-foreground">Updated December 4, 2026</p>
+      <p className="text-muted-foreground">Updated December 5, 2026</p>
 
       <h2 className="mt-4 font-semibold text-lg">1. Information We Collect</h2>
       <p>
@@ -39,8 +39,8 @@ export default function PrivacyPage() {
           information
         </li>
         <li>
-          Photos you choose to take for visual inspection (processed as described
-          in Section 3; the original photo is not stored by FretGone)
+          Photos you choose to take for visual inspection (processed as
+          described in Section 3; the original photo is not stored by FretGone)
         </li>
       </ul>
 
@@ -75,28 +75,30 @@ export default function PrivacyPage() {
         3. Visual Inspection Photos
       </h2>
       <p>
-        The visual inspection feature uses your browser camera. The camera
-        preview stays in your browser; while it is open, we send only periodic,
-        low-resolution frames to Google&apos;s Gemini Live service for brief
-        capture guidance (for example, move closer, hold still, too dark, or
-        glare). That guidance is about photo quality only; it does not decide
-        whether any work passes or fails.
+        The visual inspection feature uses your browser camera. Periodic,
+        low-resolution preview frames are sent to Google&apos;s Gemini Live
+        service for capture guidance. If you enter a rule or question, Live may
+        also request an approved data lookup when needed, such as decoding a
+        clearly visible VIN or searching for a relevant definition. We send only
+        the data needed for that lookup; a VIN is sent to the public NHTSA vPIC
+        database and search queries are processed by Google.
       </p>
       <p>
         When you choose a full-quality still and ask us to check it, we send
-        that still to Google for analysis. Google acts as an image-processing
-        provider for this feature. This deployment uses Google&apos;s free tier;
-        Google may use submitted content to improve its products. Google&apos;s
-        handling of data it receives is also governed by Google&apos;s own terms
-        and privacy policy.
+        that still, your optional question, and any approved tool results to
+        Google for a typed evidence assessment. This deployment uses
+        Google&apos;s free tier; Google may use submitted content to improve its
+        products. Google&apos;s handling of data it receives is also governed by
+        Google&apos;s own terms and privacy policy.
       </p>
       <p>
         FretGone does not store the original photo in its database or in Vercel
-        Blob. We store only derived findings, the inspection standards and
-        versions used, timestamps, prompt and model version information, and a
-        cryptographic hash (SHA-256) of the photo for audit and result reuse.
-        The report can be opened through a private, unguessable link without an
-        account. Anyone who has that link can read the report.
+        Blob. We store derived findings, your optional question, verified tool
+        evidence and source links, the inspection standards and versions used,
+        timestamps, prompt and model version information, and a cryptographic
+        hash (SHA-256) of the photo for audit and result reuse. The report can
+        be opened through a private, unguessable link without an account. Anyone
+        who has that link can read the report.
       </p>
       <p>
         A visual inspection is a standards-based visual reference only. It is

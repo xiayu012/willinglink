@@ -53,7 +53,11 @@ function readJpegDimensions(bytes: Uint8Array): ImageDimensions | null {
     }
     const marker = bytes[offset + 1];
     offset += 2;
-    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+    if (
+      marker === 0xd8 ||
+      marker === 0x01 ||
+      (marker >= 0xd0 && marker <= 0xd7)
+    ) {
       continue;
     }
     if (marker === 0xd9 || marker === 0xda) return null;
@@ -147,6 +151,7 @@ export function inspectionCacheKey(args: {
   standardSignature: string;
   promptVersion: string;
   model: string;
+  contextSignature?: string;
 }): string {
   const encoder = new TextEncoder();
   const hash = nodeCreateHash("sha256");
@@ -154,5 +159,6 @@ export function inspectionCacheKey(args: {
   hash.update(encoder.encode("\0" + args.standardSignature));
   hash.update(encoder.encode("\0" + args.promptVersion));
   hash.update(encoder.encode("\0" + args.model));
+  hash.update(encoder.encode("\0" + (args.contextSignature ?? "")));
   return hash.digest("hex");
 }

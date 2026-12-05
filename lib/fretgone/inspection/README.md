@@ -20,6 +20,8 @@ lib/fretgone/inspection/
   assess.ts             final still → fixed typed answers (vendor boundary)
   live.ts               server-issued ephemeral Live token + fixed instructions
   guidance.ts           allowlist + hysteresis/cooldown for live cues
+  tools/                allowlisted tools, signed evidence receipts and templates
+  knowledge/            source catalog rules and source-entry template
   image.ts              hash, MIME allowlist, header dimension parser
   limits.ts             finite server-side limits
   config.ts             server-only API-key and storage configuration
@@ -62,11 +64,24 @@ questions the standard declares.
 ## Live vs final assessment
 
 - **Live** sees only throttled low-resolution preview frames. Its instructions
-  and the browser allowlist restrict it to capture quality (closer, step back,
-  hold still, too dark, glare, looks good). It never decides pass/fail.
+  and browser allowlist restrict visible cues to capture guidance and asking
+  for a VIN label; it may invoke only the server-registered tools. Tool results
+  are signed before being sent to the final assessment.
 - **Final** runs on the selected full-quality still only, with fixed typed
-  questions and calibrated thresholds. Code composes the result; unconstrained
-  model prose never becomes a finding.
+  questions and calibrated thresholds. With an optional user rule/question it
+  adds one typed comparison answer using verified evidence. Code composes the
+  result; unconstrained model prose never becomes a finding.
+
+## Tools and objective references
+
+- `tools/README.md` documents the allowlisted tool registry and tool template.
+- The only current tools are NHTSA vPIC VIN decode and Google Search Grounding.
+- Search text and tool results are treated as evidence, not authority. The
+  report keeps source URLs and query times. Manufacturer specifications do not
+  prove actual vehicle use; an external legal definition is not assumed to
+  control an HOA's governing documents.
+- `knowledge/README.md` describes how to add original source material while
+  preserving version, jurisdiction, applicability, source text and rights.
 
 ## Verification status
 

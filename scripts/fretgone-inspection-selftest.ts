@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 
 import {
   decisionQuestions,
+  validateObjectiveDecision,
   validateDecisionAnswers,
 } from "../lib/fretgone/inspection/assess";
 import {
@@ -45,6 +46,9 @@ import {
 } from "../lib/fretgone/inspection/registry";
 import { createReportToken, isValidReportToken } from "../lib/fretgone/inspection/token";
 import { readBoundedJson } from "../lib/fretgone/inspection/request";
+import { INSPECTION_TOOL_DECLARATIONS, isAllowedInspectionToolName } from "../lib/fretgone/inspection/tools/registry";
+import { signEvidence, verifyEvidenceReceipt } from "../lib/fretgone/inspection/tools/receipts";
+import { decodeVin } from "../lib/fretgone/inspection/tools/nhtsa-vin";
 
 let checks = 0;
 const pendingChecks: Promise<void>[] = [];
@@ -198,7 +202,46 @@ check("cache key is stable, standard-order independent, and includes prompt/mode
     inspectionCacheKey({ ...base, promptVersion: "other-prompt" })
   );
   assert.notEqual(first, inspectionCacheKey({ ...base, model: "other-model" }));
+  assert.notEqual(first, inspectionCacheKey({ ...base, contextSignature: "rule and evidence" }));
   assert.equal(imageSha256(bytes).length, 64);
+});
+
+check("registered objective tools are a fixed allowlist with no arbitrary URL tool", () => {
+  assert.deepEqual(INSPECTION_TOOL_DECLARATIONS.map((tool) => tool.name), [
+    "decode_vehicle_vin", "search_reference_sources",
+  ]);
+  assert.equal(isAllowedInspectionToolName("decode_vehicle_vin"), true);
+  assert.equal(isAllowedInspectionToolName("fetch_url"), false);
+});
+
+check("NHTSA tool rejects malformed VINs before network access", async () => {
+  await assert.rejects(() => decodeVin("1HGCM82633A00"), /17 valid characters/);
+  await assert.rejects(() => decodeVin("1HGCM82633A00I352"), /17 valid characters/);
+});
+
+check("tool evidence receipts verify and reject edits", () => {
+  const evidence = {
+    id: "test-evidence", kind: "nhtsa_vin" as const, title: "Test", summary: "manufacturer facts",
+    facts: { "Model year": "2020" }, sources: [{ title: "NHTSA", url: "https://vpic.nhtsa.dot.gov/api/" }],
+    queriedAt: "2026-12-05T00:00:00.000Z", limitations: ["Specifications do not establish use."],
+  };
+  const receipt = signEvidence(evidence, "test-secret");
+  assert.equal(verifyEvidenceReceipt(receipt, "test-secret"), true);
+  assert.equal(verifyEvidenceReceipt({ ...receipt, evidence: { ...evidence, facts: { ...evidence.facts, owner: "changed" } } }, "test-secret"), false);
+  assert.equal(verifyEvidenceReceipt(receipt, "wrong-secret"), false);
+});
+
+check("objective decisions are typed and default to cannot determine when missing", () => {
+  const questions = decisionQuestions(standards, "HOA rules prohibit commercial vehicles", []);
+  assert.equal(questions.rule_comparison?.type, "choice");
+  assert.equal(validateObjectiveDecision({}).choice, "cannot_determine");
+  assert.equal(validateObjectiveDecision({ rule_comparison: { type: "choice", choice: "supports", confidence: 0.9, probabilities: { supports: 0.8 } } }).choice, "supports");
+  assert.equal(validateObjectiveDecision({ rule_comparison: { type: "choice", choice: "made_up", confidence: 1, probabilities: { made_up: 1 } } }).choice, "cannot_determine");
+});
+
+check("Live guidance can ask for a VIN without accepting arbitrary output", () => {
+  assert.equal(normalizeGuidance("Please show the VIN label"), "show_vin_label");
+  assert.equal(normalizeGuidance("This is definitely a commercial vehicle"), null);
 });
 
 check("image dimension parser reads real PNG/JPEG headers and rejects junk", () => {

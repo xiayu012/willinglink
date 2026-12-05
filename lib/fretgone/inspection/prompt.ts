@@ -6,7 +6,7 @@ import type { InspectionStandard } from "./types";
  * choices, thresholds, or this prompt must bump this value; the value is part
  * of the image cache key and is persisted with every report for audit.
  */
-export const ASSESSMENT_PROMPT_VERSION = "fretgone-inspection-2026-12-05.1";
+export const ASSESSMENT_PROMPT_VERSION = "fretgone-inspection-2026-12-05.2";
 
 export const DEFAULT_DECISIONS_MODEL = "gemini-decision-1";
 

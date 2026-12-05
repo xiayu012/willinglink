@@ -144,5 +144,22 @@ export type InspectionResult = {
   notAssessed: string[];
   limitations: string[];
   sources: StandardSource[];
+  objectiveAssessment?: {
+    question: string;
+    outcome:
+      | "supports"
+      | "does_not_support"
+      | "cannot_determine"
+      | "not_applicable";
+    confidence: number;
+    facts: Array<{ label: string; value: string; sourceId: string }>;
+    references: Array<{
+      title: string;
+      url: string;
+      publisher?: string;
+      queriedAt: string;
+    }>;
+    limitations: string[];
+  };
   disclaimer: string;
 };

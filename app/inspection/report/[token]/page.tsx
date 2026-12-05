@@ -71,6 +71,66 @@ export default async function InspectionReportPage({ params }: Props) {
           </section>
         )}
 
+        {result.objectiveAssessment && (
+          <section className={styles.reportSection}>
+            <h2>Rule or definition check</h2>
+            <p>
+              <strong>{result.objectiveAssessment.question}</strong>
+            </p>
+            <p>
+              {
+                {
+                  supports: "Evidence supports the described condition",
+                  does_not_support:
+                    "Evidence does not support the described condition",
+                  cannot_determine:
+                    "Cannot determine from the available evidence",
+                  not_applicable: "Question does not apply to this subject",
+                }[result.objectiveAssessment.outcome]
+              }{" "}
+              · {Math.round(result.objectiveAssessment.confidence * 100)}% model
+              confidence
+            </p>
+            {result.objectiveAssessment.facts.length > 0 && (
+              <>
+                <h3>Database facts</h3>
+                <ul>
+                  {result.objectiveAssessment.facts.map((fact, index) => (
+                    <li key={`${fact.sourceId}-${index}`}>
+                      <strong>{fact.label}:</strong> {fact.value}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {result.objectiveAssessment.references.length > 0 && (
+              <>
+                <h3>References checked</h3>
+                <ul className={styles.sourceList}>
+                  {result.objectiveAssessment.references.map(
+                    (source, index) => (
+                      <li key={`${source.url}-${index}`}>
+                        <a href={source.url} rel="noreferrer" target="_blank">
+                          {source.title}
+                        </a>
+                        <span className={styles.sourceMeta}>
+                          {source.publisher ?? "Reference"} · checked{" "}
+                          {new Date(source.queriedAt).toISOString()}
+                        </span>
+                      </li>
+                    )
+                  )}
+                </ul>
+              </>
+            )}
+            <ul>
+              {result.objectiveAssessment.limitations.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <section className={styles.reportSection}>
           <h2>Visible conditions reported</h2>
           {result.findings.length === 0 ? (
@@ -84,7 +144,8 @@ export default async function InspectionReportPage({ params }: Props) {
                 <li key={`${finding.standardId}-${finding.label}`}>
                   <strong>{finding.label}</strong>{" "}
                   <span className={styles.findingMeta}>
-                    ({finding.strength}, confidence {Math.round(finding.confidence * 100)}%)
+                    ({finding.strength}, confidence{" "}
+                    {Math.round(finding.confidence * 100)}%)
                   </span>
                   <br />
                   {finding.detail}
@@ -151,8 +212,9 @@ export default async function InspectionReportPage({ params }: Props) {
             Take another inspection
           </Link>
           <span>
-            This link is private to anyone who has it. FretGone does not store the
-            original photo; this report contains derived findings only.
+            This link is private to anyone who has it. FretGone does not store
+            the original photo; this report contains derived findings and tool
+            evidence.
           </span>
         </footer>
       </article>

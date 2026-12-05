@@ -1,9 +1,9 @@
 import { inspectionConfig } from "@/lib/fretgone/inspection/config";
-import { createLiveToken, LIVE_CAPTURE_INSTRUCTIONS } from "@/lib/fretgone/inspection/live";
 import {
-  HOUR_MS,
-  INSPECTION_LIMITS,
-} from "@/lib/fretgone/inspection/limits";
+  createLiveToken,
+  LIVE_CAPTURE_INSTRUCTIONS,
+} from "@/lib/fretgone/inspection/live";
+import { HOUR_MS, INSPECTION_LIMITS } from "@/lib/fretgone/inspection/limits";
 import { consumeRateLimit } from "@/lib/fretgone/inspection/store";
 import { GUIDANCE_KEYS } from "@/lib/fretgone/inspection/guidance";
 
@@ -24,9 +24,7 @@ export async function POST(request: Request) {
   }
 
   const ip = clientIp(request);
-  const windowStart = new Date(
-    Math.floor(Date.now() / HOUR_MS) * HOUR_MS
-  );
+  const windowStart = new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS);
   try {
     const limit = await consumeRateLimit({
       postgresUrl: config.postgresUrl,
@@ -36,7 +34,10 @@ export async function POST(request: Request) {
     });
     if (!limit.allowed) {
       return Response.json(
-        { error: "rate_limited", message: "Too many camera sessions. Try again later." },
+        {
+          error: "rate_limited",
+          message: "Too many camera sessions. Try again later.",
+        },
         { status: 429, headers: { "Retry-After": "3600" } }
       );
     }
@@ -50,14 +51,20 @@ export async function POST(request: Request) {
     });
     if (!globalLimit.allowed) {
       return Response.json(
-        { error: "rate_limited", message: "Camera guidance is busy right now. Try again tomorrow." },
+        {
+          error: "rate_limited",
+          message: "Camera guidance is busy right now. Try again tomorrow.",
+        },
         { status: 429, headers: { "Retry-After": "3600" } }
       );
     }
   } catch (error) {
     console.error("[fretgone/inspection/live-token] rate-limit failure", error);
     return Response.json(
-      { error: "inspection_unavailable", message: "Inspection is temporarily unavailable." },
+      {
+        error: "inspection_unavailable",
+        message: "Inspection is temporarily unavailable.",
+      },
       { status: 503 }
     );
   }
@@ -74,11 +81,16 @@ export async function POST(request: Request) {
         frameIntervalMs: INSPECTION_LIMITS.liveFrameIntervalMs,
       },
       instructions: LIVE_CAPTURE_INSTRUCTIONS,
+      tools: (await import("@/lib/fretgone/inspection/tools/registry"))
+        .INSPECTION_TOOL_DECLARATIONS,
     });
   } catch (error) {
     console.error("[fretgone/inspection/live-token] failed", error);
     return Response.json(
-      { error: "live_unavailable", message: "Live camera guidance is temporarily unavailable." },
+      {
+        error: "live_unavailable",
+        message: "Live camera guidance is temporarily unavailable.",
+      },
       { status: 502 }
     );
   }

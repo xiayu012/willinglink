@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { AssessmentError, runFinalAssessment } from "@/lib/fretgone/inspection/assess";
+import {
+  AssessmentError,
+  runFinalAssessment,
+} from "@/lib/fretgone/inspection/assess";
 import { inspectionConfig } from "@/lib/fretgone/inspection/config";
 import {
   imageSha256,
@@ -26,6 +29,11 @@ import {
   type StoredReport,
 } from "@/lib/fretgone/inspection/store";
 import { createReportToken } from "@/lib/fretgone/inspection/token";
+import { verifyEvidenceReceipt } from "@/lib/fretgone/inspection/tools/receipts";
+import type {
+  InspectionEvidence,
+  SignedInspectionEvidence,
+} from "@/lib/fretgone/inspection/tools/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +43,8 @@ const assessRequestSchema = z.object({
   imageBase64: z.string().min(32),
   mimeType: z.string().min(1).max(64),
   standardIds: z.array(z.string().min(1).max(64)).max(8).optional(),
+  objectiveQuestion: z.string().trim().min(4).max(600).optional(),
+  evidenceReceipts: z.array(z.unknown()).max(8).optional(),
 });
 
 export async function POST(request: Request) {
@@ -75,7 +85,10 @@ export async function POST(request: Request) {
 
   if (!isAllowedImageMime(parsed.data.mimeType)) {
     return Response.json(
-      { error: "unsupported_image_type", message: "Use a JPEG, PNG, or WebP photo." },
+      {
+        error: "unsupported_image_type",
+        message: "Use a JPEG, PNG, or WebP photo.",
+      },
       { status: 415 }
     );
   }
@@ -121,10 +134,35 @@ export async function POST(request: Request) {
   const standards = selectStandards(parsed.data.standardIds);
   if (standards.length === 0) {
     return Response.json(
-      { error: "no_standards", message: "No inspection standard was available." },
+      {
+        error: "no_standards",
+        message: "No inspection standard was available.",
+      },
       { status: 400 }
     );
   }
+
+  const evidenceReceipts = parsed.data.evidenceReceipts ?? [];
+  if (
+    evidenceReceipts.some(
+      (receipt) => !verifyEvidenceReceipt(receipt, config.apiKey!)
+    )
+  ) {
+    return Response.json(
+      {
+        error: "invalid_evidence_receipt",
+        message: "Tool evidence could not be verified.",
+      },
+      { status: 400 }
+    );
+  }
+  const evidence = evidenceReceipts.map(
+    (receipt) => (receipt as SignedInspectionEvidence).evidence
+  );
+  const contextSignature = JSON.stringify({
+    question: parsed.data.objectiveQuestion ?? "",
+    evidence: evidenceReceipts,
+  });
 
   const ip = clientIp(request);
   const now = Date.now();
@@ -153,7 +191,10 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("[fretgone/inspection/assess] rate-limit failure", error);
     return Response.json(
-      { error: "inspection_unavailable", message: "Inspection is temporarily unavailable." },
+      {
+        error: "inspection_unavailable",
+        message: "Inspection is temporarily unavailable.",
+      },
       { status: 503 }
     );
   }
@@ -164,6 +205,7 @@ export async function POST(request: Request) {
     standardSignature,
     promptVersion: ASSESSMENT_PROMPT_VERSION,
     model: config.decisionsModel,
+    contextSignature,
   });
 
   try {
@@ -174,7 +216,10 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("[fretgone/inspection/assess] cache lookup failure", error);
     return Response.json(
-      { error: "inspection_unavailable", message: "Inspection is temporarily unavailable." },
+      {
+        error: "inspection_unavailable",
+        message: "Inspection is temporarily unavailable.",
+      },
       { status: 503 }
     );
   }
@@ -185,6 +230,8 @@ export async function POST(request: Request) {
       bytes,
       mimeType: parsed.data.mimeType,
       standards,
+      objectiveQuestion: parsed.data.objectiveQuestion,
+      evidence: evidence as InspectionEvidence[],
     });
     const report = await saveReport(config.postgresUrl, {
       publicToken: createReportToken(),
@@ -212,18 +259,25 @@ export async function POST(request: Request) {
     return reportResponse(report, false);
   } catch (error) {
     if (error instanceof AssessmentError) {
-      console.error("[fretgone/inspection/assess] assessment failed", error.message);
+      console.error(
+        "[fretgone/inspection/assess] assessment failed",
+        error.message
+      );
       return Response.json(
         {
           error: "assessment_failed",
-          message: "The photo could not be assessed right now. Please try again.",
+          message:
+            "The photo could not be assessed right now. Please try again.",
         },
         { status: 502 }
       );
     }
     console.error("[fretgone/inspection/assess] unexpected failure", error);
     return Response.json(
-      { error: "inspection_unavailable", message: "Inspection is temporarily unavailable." },
+      {
+        error: "inspection_unavailable",
+        message: "Inspection is temporarily unavailable.",
+      },
       { status: 503 }
     );
   }

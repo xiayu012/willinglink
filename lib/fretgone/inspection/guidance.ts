@@ -14,6 +14,7 @@ export const GUIDANCE_KEYS = [
   "too_dark",
   "glare",
   "looks_good",
+  "show_vin_label",
 ] as const;
 
 export type GuidanceKey = (typeof GUIDANCE_KEYS)[number];
@@ -25,6 +26,7 @@ export const GUIDANCE_LABELS: Record<GuidanceKey, string> = {
   too_dark: "Too dark — add light",
   glare: "Glare — change angle",
   looks_good: "Looks good — take the photo",
+  show_vin_label: "Show the VIN label",
 };
 
 export const HOLD_MS = 1200;
@@ -37,6 +39,10 @@ const PATTERNS: ReadonlyArray<[GuidanceKey, RegExp]> = [
   ["hold_still", /\b(hold still|steady|blurry|blurred|out of focus|focus)\b/i],
   ["too_dark", /\b(too dark|dark|dim|low light|add light|brighter)\b/i],
   ["glare", /\b(glare|glaring|reflection|reflective|shine|hot spot)\b/i],
+  [
+    "show_vin_label",
+    /\b(show|find|bring|frame)\s+(?:the\s+)?(?:vehicle\s+)?vin(?:\s+number)?\s+label\b|\bv(?:e|i)n label\b/i,
+  ],
 ];
 
 /** Map arbitrary model text to a safe fixed cue, or null to ignore it. */

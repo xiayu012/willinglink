@@ -125,6 +125,40 @@
   gap: 20px;
 }
 
+.questionField {
+  display: grid;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.questionField textarea {
+  width: 100%;
+  min-height: 68px;
+  resize: vertical;
+  padding: 11px 13px;
+  border: 1px solid #cbd4ca;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.questionField textarea:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.optionalLabel {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
 .stage {
   position: relative;
   overflow: hidden;

@@ -52,6 +52,7 @@ export async function proxy(request: NextRequest) {
     pathname === "/inspection" ||
     pathname.startsWith("/inspection/report/") ||
     pathname === "/api/fretgone/inspection/live-token" ||
+    pathname === "/api/fretgone/inspection/tools/execute" ||
     pathname === "/api/fretgone/inspection/assess"
   ) {
     return NextResponse.next();
