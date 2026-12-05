@@ -46,6 +46,17 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Public camera-first visual inspection and its unauthenticated API endpoints.
+  // These limit themselves server-side; they do not use a session cookie.
+  if (
+    pathname === "/inspection" ||
+    pathname.startsWith("/inspection/report/") ||
+    pathname === "/api/fretgone/inspection/live-token" ||
+    pathname === "/api/fretgone/inspection/assess"
+  ) {
+    return NextResponse.next();
+  }
+
   // 渠道 adapter（Twilio / 未来其它）走各平台自己的验签，不是会话
   // cookie，别被 guest-auth 重定向掉。路由自身默认关闭
   // （CHANNEL_ADAPTERS_ENABLED），验签在各 adapter 里补。
