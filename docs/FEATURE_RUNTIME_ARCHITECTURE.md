@@ -905,3 +905,9 @@ conversation / communication / membership / household / person / dwelling；可�
 - 当前没有跨社区可比价格数据，不判断收费是否高于市场；也不 OCR 扫描件、不验证发票支付、不认定欺诈或
   法律违规。下一步需手动执行 `lib/db/migrations/manual/fretgone-gmail-financial-records.sql`，再配置 worker
   的 AI Gateway key 和 feature flag；未迁移/未开启前生产行为不变。
+
+### HOA 费用讨论邮件（2026-12-04）
+
+业主回复进入已关联的讨论邮件后，Gmail poller 在本轮已导入的消息处理完毕后汇总新增业主意见，并立即向发起讨论的 HOA 地址发送一份融合摘要；不使用 5 分钟静默期或 24 小时发送等待。下一轮新增业主意见会生成并发送新的累计摘要。
+
+董事会来信仍保存为讨论记录，但不会被当作业主意见、触发新摘要或阻止待发摘要。摘要说明它不是投票或全体业主的决定。投递以 summary ID 幂等占位；发送结果未知时不自动重发，避免重复邮件。

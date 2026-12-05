@@ -3,7 +3,7 @@ import postgres from 'postgres';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { buildIdrReply, isIdrRequest } from './reply.mjs';
 import { pickSenderName, validateSenderName } from './sender-names.mjs';
-import { discussionMessage, discussionReference, isDiscussionRequest, summarizeDiscussion } from './financial-discussion.mjs';
+import { discussionMessage, discussionReference, homeownerContributions, isDiscussionRequest, summarizeDiscussion } from './financial-discussion.mjs';
 import {
   analyzeFinancialText,
   buildPrivateFinancialReport,
@@ -396,20 +396,22 @@ async function processFinancialAttachments() {
 const discussionRetryAfter = new Map();
 async function updateDiscussionSummaries() {
   if (!discussionEnabled || !process.env.AI_GATEWAY_API_KEY?.trim()) return;
-  const discussions = await sql`select d.id, d.origin_message_id
+  // The Gmail poller ingests all changed messages before reaching this step,
+  // so contributions found in the same cycle are summarized together. Do not
+  // add a wall-clock quiet period here: later replies create a newer snapshot.
+  const discussions = await sql`select d.id, d.origin_message_id, d.board_email
     from fretgone.financial_discussion d
     where exists (select 1 from fretgone.financial_discussion_message m
       where m.discussion_id=d.id and m.gmail_message_id<>d.origin_message_id
+      and lower(m.sender_email)<>lower(coalesce(d.board_email,''))
       and not exists (select 1 from fretgone.financial_discussion_summary s
         where s.discussion_id=d.id and s.created_at >= m.created_at))
-    and not exists (select 1 from fretgone.financial_discussion_message recent
-      where recent.discussion_id=d.id and recent.created_at > now() - interval '5 minutes')
     order by d.id limit 50`;
   for (const discussion of discussions) {
     if ((discussionRetryAfter.get(discussion.id) || 0) > Date.now()) continue;
     const rows = await sql`select gmail_message_id, sender_email, body from fretgone.financial_discussion_message
       where discussion_id=${discussion.id} order by created_at, gmail_message_id`;
-    const contributions = rows.filter(row => row.gmail_message_id !== discussion.origin_message_id);
+    const contributions = homeownerContributions(rows, discussion.origin_message_id, discussion.board_email);
     if (!contributions.length) continue;
     const last = contributions[contributions.length - 1];
     const existing = await sql`select id from fretgone.financial_discussion_summary
@@ -434,14 +436,17 @@ async function sendDiscussionSummaries() {
   if (!discussionEnabled) return;
   await sql`update fretgone.financial_discussion_delivery set status='unknown', updated_at=now()
     where status='sending' and updated_at < now() - interval '15 minutes'`;
+  // Send the latest snapshot of messages received so far as soon as this poll
+  // has summarized them. A future reply produces its own newer snapshot.
   const ready = await sql`select s.id, s.summary, d.board_email, d.reference
     from fretgone.financial_discussion_summary s
     join fretgone.financial_discussion d on d.id=s.discussion_id
-    where d.board_email is not null and s.created_at < now() - interval '24 hours'
+    where d.board_email is not null
       and not exists (select 1 from fretgone.financial_discussion_summary newer
         where newer.discussion_id=s.discussion_id and newer.id>s.id)
       and not exists (select 1 from fretgone.financial_discussion_message recent
-        where recent.discussion_id=s.discussion_id and recent.created_at > s.created_at)
+        where recent.discussion_id=s.discussion_id and recent.created_at > s.created_at
+        and lower(recent.sender_email)<>lower(coalesce(d.board_email,'')))
       and not exists (select 1 from fretgone.financial_discussion_delivery delivery where delivery.summary_id=s.id)
     order by s.id limit 10`;
   for (const item of ready) {

@@ -23,6 +23,14 @@ export function discussionMessage(message, mailbox) {
   return { messageId: message.id, threadId: message.threadId, sender, subject: headers.get('subject') || '', body: String(message.bodyText || '') };
 }
 
+// Board replies remain in the conversation record, but they are not homeowner
+// input and must not trigger a fresh summary back to the board.
+export function homeownerContributions(messages, originMessageId, boardEmail) {
+  const board = parseMailboxAddress(boardEmail) || String(boardEmail || '').trim().toLowerCase();
+  return messages.filter(message => message.gmail_message_id !== originMessageId
+    && String(message.sender_email || '').trim().toLowerCase() !== board);
+}
+
 // Quoted earlier emails are not a new opinion. Keep the original message in
 // storage, but provide only the new contribution to the summarizer.
 export function contributionText(body) {
