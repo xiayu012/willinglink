@@ -12,9 +12,9 @@ if (!token) throw new Error('Gmail token unavailable');
 const reference = randomUUID();
 const subject = `Homeowner discussion of HOA expenses [FG-${reference}]`;
 const fixtures = [
-  {from:'contact+fixture-owner@fretgone.com', to:'contact+fixture-board@fretgone.com', body:`TEST ONLY. Dear HOA Board, please forward to homeowners. Discuss the proposed $500 lighting cost. Discussion reference: FG-${reference}`},
-  {from:'contact+fixture-alice@fretgone.com', to:mailbox, body:`TEST ONLY. I support improved lighting for safety. Discussion reference: FG-${reference}`},
-  {from:'contact+fixture-bob@fretgone.com', to:mailbox, body:`TEST ONLY. I think $500 is too much; please compare another quote. Discussion reference: FG-${reference}`},
+  {from:'fixture-owner@example.test', to:'contact+fixture-board@fretgone.com', body:`TEST ONLY. Dear HOA Board, please forward to homeowners. Discuss the proposed $500 lighting cost. Discussion reference: FG-${reference}`},
+  {from:'fixture-alice@example.test', to:mailbox, body:`TEST ONLY. I support improved lighting for safety. Discussion reference: FG-${reference}`},
+  {from:'fixture-bob@example.test', to:mailbox, body:`TEST ONLY. I think $500 is too much; please compare another quote. Discussion reference: FG-${reference}`},
 ];
 for (const [index, fixture] of fixtures.entries()) {
   const raw = [`From: ${fixture.from}`, `To: ${fixture.to}`, `Cc: ${mailbox}`,
