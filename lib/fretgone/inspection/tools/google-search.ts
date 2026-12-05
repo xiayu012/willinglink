@@ -1,20 +1,38 @@
 import "server-only";
 
-import { GoogleGenAI } from "@google/genai";
-
 import type { InspectionConfig } from "../config";
 import type { InspectionEvidence } from "./types";
 
-/**
- * Google lists Search Grounding as free (up to 500 RPD) for this model.
- * Gemini 3.x Search requires the paid API tier even where token inference is
- * free, so keep this reference lookup on the documented free model.
- */
-const SEARCH_MODEL = "gemini-2.5-flash-lite";
+/** Google documents Search Grounding as supported on Gemini 4 Live's free tier. */
+const SEARCH_MODEL = "gemini-4-live";
 const SEARCH_TIMEOUT_MS = 20_000;
 
 type GroundingChunk = {
   web?: { title?: string; uri?: string };
+};
+type LiveSearchMessage = {
+  serverContent?: {
+    modelTurn?: { parts?: Array<{ text?: string }> };
+    outputTranscription?: { text?: string };
+    groundingMetadata?: { groundingChunks?: GroundingChunk[] };
+    turnComplete?: boolean;
+  };
+};
+type LiveSearchSession = {
+  sendClientContent: (payload: unknown) => void;
+  close: () => void;
+};
+type LiveSearchClient = {
+  live: {
+    connect: (params: {
+      model: string;
+      config: Record<string, unknown>;
+      callbacks: {
+        onmessage: (message: LiveSearchMessage) => void;
+        onerror: (error: unknown) => void;
+      };
+    }) => Promise<LiveSearchSession>;
+  };
 };
 
 /** Extract only HTTPS web sources returned in Google's grounding metadata. */
@@ -42,7 +60,7 @@ export function extractGroundedSources(chunks: GroundingChunk[] = []) {
     .slice(0, 8);
 }
 
-/** Google Search Grounding through the Gemini API's free-tier model. */
+/** Google Search Grounding through the Gemini Live API's free-tier model. */
 export async function searchReferences(
   config: InspectionConfig,
   rawQuery: string
@@ -52,42 +70,132 @@ export async function searchReferences(
     throw new Error("Search query must be 4–300 characters.");
   if (!config.apiKey) throw new Error("Google AI is not configured.");
 
-  const ai = new GoogleGenAI({
+  const sdk = await import("@google/genai");
+  const ai = new sdk.GoogleGenAI({
     apiKey: config.apiKey,
-    httpOptions: { apiVersion: "v1beta", timeout: SEARCH_TIMEOUT_MS },
-  });
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), SEARCH_TIMEOUT_MS);
-  let response;
+    httpOptions: { apiVersion: "v1beta" },
+  }) as unknown as LiveSearchClient;
+  let session: LiveSearchSession | undefined;
+  let result: { summary: string; groundingChunks: GroundingChunk[] };
   try {
-    response = await ai.models.generateContent({
-      model: SEARCH_MODEL,
-      contents: `Research this narrow question using Google Search: ${query}`,
-      config: {
-        abortSignal: controller.signal,
-        maxOutputTokens: 900,
-        temperature: 0.1,
-        systemInstruction: [
-          "Use Google Search for the user's research question.",
-          "Prefer primary sources: government, statutes, court opinions, recognized standards publishers, and authoritative dictionaries.",
-          "Summarize only what the sources support. Distinguish a source's definition from whether it governs an HOA rule; do not give legal advice or infer applicability.",
-          "Be concise, state uncertainty, and do not claim sources that were not returned by Search.",
-        ].join(" "),
-        tools: [{ googleSearch: {} }],
-      },
-    });
-  } catch (error) {
-    if (controller.signal.aborted) throw new Error("Google Search timed out.");
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-  }
+    result = await new Promise<{
+      summary: string;
+      groundingChunks: GroundingChunk[];
+    }>((resolve, reject) => {
+      const textParts: string[] = [];
+      const groundingChunks: GroundingChunk[] = [];
+      const seenUrls = new Set<string>();
+      let settled = false;
+      const timeout = setTimeout(() => {
+        settled = true;
+        session?.close();
+        reject(new Error("Google Search timed out."));
+      }, SEARCH_TIMEOUT_MS);
 
-  const sources = extractGroundedSources(
-    response.candidates?.[0]?.groundingMetadata?.groundingChunks as
-      | GroundingChunk[]
-      | undefined
-  );
+      void ai.live
+        .connect({
+          model: SEARCH_MODEL,
+          config: {
+            responseModalities: ["AUDIO"],
+            outputAudioTranscription: {},
+            tools: [{ googleSearch: {} }],
+            systemInstruction: {
+              parts: [
+                {
+                  text: [
+                    "Use Google Search for the user's research question.",
+                    "Prefer primary sources: government, statutes, court opinions, recognized standards publishers, and authoritative dictionaries.",
+                    "Summarize only what the sources support. Distinguish a source's definition from whether it governs an HOA rule; do not give legal advice or infer applicability.",
+                    "Be concise, state uncertainty, and do not claim sources that were not returned by Search.",
+                  ].join(" "),
+                },
+              ],
+            },
+            temperature: 0.1,
+          },
+          callbacks: {
+            onmessage(message) {
+              if (settled) return;
+              const content = message.serverContent;
+              if (!content) return;
+              const transcript = content.outputTranscription?.text;
+              if (transcript) {
+                textParts.push(transcript);
+              } else {
+                for (const part of content.modelTurn?.parts ?? []) {
+                  if (part.text) textParts.push(part.text);
+                }
+              }
+              for (const chunk of content.groundingMetadata?.groundingChunks ??
+                []) {
+                const url = chunk.web?.uri;
+                if (url && !seenUrls.has(url)) {
+                  seenUrls.add(url);
+                  groundingChunks.push(chunk);
+                }
+              }
+              if (content.turnComplete) {
+                settled = true;
+                clearTimeout(timeout);
+                resolve({
+                  summary: textParts.join(" ").trim(),
+                  groundingChunks,
+                });
+              }
+            },
+            onerror(error) {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timeout);
+              reject(
+                error instanceof Error
+                  ? error
+                  : new Error("Live search failed.")
+              );
+            },
+          },
+        })
+        .then((connected) => {
+          session = connected;
+          if (settled) {
+            connected.close();
+            return;
+          }
+          try {
+            connected.sendClientContent({
+              turns: [
+                {
+                  role: "user",
+                  parts: [
+                    {
+                      text: `Research this narrow question using Google Search: ${query}`,
+                    },
+                  ],
+                },
+              ],
+              turnComplete: true,
+            });
+          } catch (error) {
+            settled = true;
+            clearTimeout(timeout);
+            reject(
+              error instanceof Error ? error : new Error("Live search failed.")
+            );
+          }
+        })
+        .catch((error: unknown) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeout);
+          reject(
+            error instanceof Error ? error : new Error("Live search failed.")
+          );
+        });
+    });
+  } finally {
+    session?.close();
+  }
+  const sources = extractGroundedSources(result.groundingChunks);
   if (sources.length === 0) {
     throw new Error("Google Search returned no verifiable source URLs.");
   }
@@ -95,7 +203,7 @@ export async function searchReferences(
     id: `google-search-${crypto.randomUUID()}`,
     kind: "google_search",
     title: "Google Search Grounding",
-    summary: (response.text || "No grounded summary was returned.").slice(
+    summary: (result.summary || "No grounded summary was returned.").slice(
       0,
       4_000
     ),
