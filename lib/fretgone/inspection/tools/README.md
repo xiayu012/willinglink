@@ -5,7 +5,7 @@ The Live model may request only functions in `registry.ts`. A server route valid
 ## Registered tools
 
 - `decode_vehicle_vin` — calls the NHTSA vPIC `DecodeVinValues` endpoint. Input is a 17-character VIN (optional model year). Output retains queried time, source and limitations. Manufacturer-reported specifications do not prove actual use.
-- `search_reference_sources` — opens a short server-side `gemini-4-live` session with built-in Google Search Grounding, then returns only HTTPS source URLs included in Google's grounding metadata and the query time. Google lists Search Grounding as supported on this model's free tier. The lookup uses an independent backend call while the camera Live session keeps its allowlisted custom functions. Prefer primary sources and preserve uncertainty about whether a source controls an HOA rule.
+- `search_reference_sources` — opens a short server-side `gemini-4-live` session with built-in Google Search Grounding, then returns only HTTPS source URLs included in Google's grounding metadata and the query time. Google lists Search Grounding as supported on this model's free tier. However, a production request with the configured API key returned a 429 quota error, so this deployment currently cannot complete grounded searches. It fails closed without creating evidence; do not enable billing or treat model memory as searched evidence to work around this. The lookup uses an independent backend call while the camera Live session keeps its allowlisted custom functions. Prefer primary sources and preserve uncertainty about whether a source controls an HOA rule.
 
 ## Add a tool
 
