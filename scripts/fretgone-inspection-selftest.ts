@@ -49,6 +49,7 @@ import { readBoundedJson } from "../lib/fretgone/inspection/request";
 import { INSPECTION_TOOL_DECLARATIONS, isAllowedInspectionToolName } from "../lib/fretgone/inspection/tools/registry";
 import { signEvidence, verifyEvidenceReceipt } from "../lib/fretgone/inspection/tools/receipts";
 import { decodeVin } from "../lib/fretgone/inspection/tools/nhtsa-vin";
+import { extractGroundedSources } from "../lib/fretgone/inspection/tools/google-search";
 
 let checks = 0;
 const pendingChecks: Promise<void>[] = [];
@@ -217,6 +218,22 @@ check("registered objective tools are a fixed allowlist with no arbitrary URL to
 check("NHTSA tool rejects malformed VINs before network access", async () => {
   await assert.rejects(() => decodeVin("1HGCM82633A00"), /17 valid characters/);
   await assert.rejects(() => decodeVin("1HGCM82633A00I352"), /17 valid characters/);
+});
+
+check("Google grounding sources keep only unique HTTPS URLs from returned metadata", () => {
+  const sources = extractGroundedSources([
+    { web: { title: "Official", uri: "https://www.nhtsa.gov/" } },
+    { web: { title: "Duplicate", uri: "https://www.nhtsa.gov/" } },
+    { web: { title: "Insecure", uri: "http://example.gov/" } },
+    { web: { title: "Malformed", uri: "not a URL" } },
+  ]);
+  assert.deepEqual(sources, [
+    {
+      title: "Official",
+      url: "https://www.nhtsa.gov/",
+      publisher: "www.nhtsa.gov",
+    },
+  ]);
 });
 
 check("tool evidence receipts verify and reject edits", () => {
