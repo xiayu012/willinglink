@@ -58,6 +58,7 @@ assert.equal(await run('3', 'stranger@example.invalid', record.gmail_thread_id, 
 assert.equal(await run('4', record.hoa_email, 'other-thread', mailbox), false);
 assert.equal(await run('5', record.hoa_email, 'new-thread', mailbox, {}, pendingMessageId), false);
 record.gmail_thread_id = null;
+assert.equal(await run('2', record.hoa_email, 'test-thread', mailbox), true);
 assert.equal(await run('5', record.hoa_email, 'new-thread', mailbox, {}, pendingMessageId), true);
 assert.equal(await run('6', 'stranger@example.invalid', 'new-thread', mailbox, {}, pendingMessageId), false);
 assert.deepEqual(mail.map((row) => row[2]), ['owner', 'hoa', 'hoa']);

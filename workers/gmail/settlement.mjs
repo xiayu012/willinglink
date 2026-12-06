@@ -5,6 +5,8 @@ const fileLimit = 4 * 1024 * 1024;
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 export async function storeSettlementMail(db, { message, headers, body, mailbox, api }) {
+  const [existing] = await db`select 1 from fretgone.settlement_mail where gmail_message_id=${message.id}`;
+  if (existing) return true;
   const sender = parseAddressList(headers.get('from'));
   if (sender.length !== 1) return false;
   const at = mailbox.lastIndexOf('@');
@@ -25,8 +27,6 @@ export async function storeSettlementMail(db, { message, headers, body, mailbox,
       else 2
     end limit 1`;
   if (!record) return false;
-  const [existing] = await db`select 1 from fretgone.settlement_mail where gmail_message_id=${message.id}`;
-  if (existing) return true;
   const files = [];
   let total = 0;
   for (const part of collectAttachmentParts(message.payload)) {
