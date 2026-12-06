@@ -355,12 +355,15 @@ export function ClaimCase({
                 </ul>
               </details>
             )}
-            {Boolean(claim.analysis?.missingEvidence.length) && (
-              <ul className={styles.timeline}>
-                {claim.analysis?.missingEvidence.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
+            {claim.analysis && claim.analysis.missingEvidence.length > 0 && (
+              <>
+                <h3>What would help next</h3>
+                <ul className={styles.timeline}>
+                  {claim.analysis.missingEvidence.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </>
             )}
             <button
               className={styles.secondary}

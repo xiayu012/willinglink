@@ -493,7 +493,7 @@ export function composeSettlementAnalysis(
   return {
     status: proposal ? "draft" : "needs_evidence",
     ownerSummary: proposal
-      ? `The records support discussing ${dollars(proposal.recommendedCents)} from the HOA, with a range of ${dollars(proposal.lowCents)} to ${dollars(proposal.highCents)}. This is a settlement proposal for your review.`
+      ? `The records support ${dollars(proposal.totalSupportedCents)} in costs included in this review.`
       : "There isn’t enough documented information to suggest a settlement amount yet.",
     missingEvidence,
     timeline,
