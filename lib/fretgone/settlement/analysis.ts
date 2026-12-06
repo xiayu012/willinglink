@@ -105,6 +105,17 @@ const assessmentSchema = z.object({
 type Citation = z.infer<typeof citation>;
 type Finding = z.infer<typeof finding>;
 type RiskFlag = z.infer<typeof riskFlag>;
+
+function removeInvalidNarrative(raw: unknown) {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return raw;
+  const sections = { timeline: finding, responsibility: finding, riskFlags: riskFlag, comparisons: finding };
+  const draft = { ...raw } as Record<string, unknown>;
+  for (const [section, schema] of Object.entries(sections)) {
+    const entries = draft[section];
+    if (Array.isArray(entries)) draft[section] = entries.filter((entry) => schema.safeParse(entry).success);
+  }
+  return draft;
+}
 type AllocationLine = {
   category: z.infer<typeof assessmentSchema>["costs"][number]["category"];
   quote: Citation;
@@ -231,7 +242,7 @@ export function composeSettlementAnalysis(
   input: SettlementAnalysisInput,
   raw: unknown
 ): SettlementAnalysis {
-  const parsed = assessmentSchema.safeParse(raw);
+  const parsed = assessmentSchema.safeParse(removeInvalidNarrative(raw));
   if (!parsed.success) return unavailable();
   const { evidence, submissions, sources, ownerStatement } = contextFor(input);
   const records = new Map<string, string>();
@@ -512,7 +523,7 @@ export async function analyzeSettlement(
       },
     });
     const raw = JSON.parse(text ?? "null");
-    const parsed = assessmentSchema.safeParse(raw);
+    const parsed = assessmentSchema.safeParse(removeInvalidNarrative(raw));
     if (!parsed.success) {
       console.warn("Settlement Gemini response did not match the schema", parsed.error.issues.slice(0, 4).map((issue) => ({ code: issue.code, field: issue.path.join(".") })));
       return unavailable();

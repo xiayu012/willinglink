@@ -57,6 +57,13 @@ assert.equal(result.status, "draft");
 assert.equal(result.proposal?.lowCents, 30_000);
 assert.equal(result.proposal?.recommendedCents, 60_000);
 assert.equal(result.proposal?.highCents, 90_000);
+const partialNarrative = composeSettlementAnalysis(input, {
+  ...raw,
+  responsibility: [finding, { text: "Unverifiable detail", citations: [{ id: "terms", excerpt: null }] }],
+  riskFlags: [{ type: "fees", text: "Unverifiable fees", citations: [{ id: "terms" }] }],
+});
+assert.equal(partialNarrative.proposal?.recommendedCents, 60_000);
+assert.doesNotMatch(partialNarrative.hoaDraft ?? "", /Unverifiable/);
 assert.match(result.hoaDraft ?? "", /Deck repair \$1,200\.00/);
 assert.match(result.hoaDraft ?? "", /Declaration, article 6/);
 assert.doesNotMatch(
