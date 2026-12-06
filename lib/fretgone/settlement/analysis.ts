@@ -514,7 +514,7 @@ export function composeSettlementAnalysis(
         : null,
       renderSection("Comparable outcomes and their limits", comparisons.filter((item) => !dollarsIn(item.text).length)),
       verifiedMonetaryComparisons.length
-        ? `Verified amounts in comparable cases\n${[...new Set(verifiedMonetaryComparisons.map((item) => `- ${item.text} (${sourceLabels.get(item.citations[0].id)})`))].join("\n")}`
+        ? `Amounts in other cases (for reference)\n${[...new Set(verifiedMonetaryComparisons.map((item) => `- ${item.text} (${sourceLabels.get(item.citations[0].id)})`))].join("\n")}`
         : null,
       renderSection("Issues that may affect either side’s options", riskFlags),
       outgoingReferences.length

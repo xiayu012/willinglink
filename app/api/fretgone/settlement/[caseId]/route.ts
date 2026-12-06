@@ -459,7 +459,7 @@ async function handle(request: Request, context: Context, write: boolean) {
         const share = supportedCosts && supportedCosts > 0 && offer.cents <= supportedCosts
           ? `\nThe proposed payment is ${new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 }).format(offer.cents / supportedCosts)} of the ${dollars(supportedCosts)} in costs supported by the analysis.`
           : "";
-        const text = `Dear HOA Board,\n\n${generated}\n\nHomeowner's proposed settlement: ${dollars(offer.cents)} payable by ${offer.paymentDue}.${share}\nScope: ${offer.scope}\nRepair responsibility: ${offer.repairResponsibility}\n\nPlease respond within 14 days, or let us know when you can respond. If the terms work for the HOA, an authorized representative may reply with ACCEPT ${offer.code} on the first line so we can prepare the written agreement for signature. You can also reply with questions or a counteroffer.\n\nFretGone`;
+        const text = `Dear HOA Board,\n\nHomeowner's proposed settlement for this claim: ${dollars(offer.cents)} payable by ${offer.paymentDue}.${share}\nScope: ${offer.scope}\nRepair responsibility: ${offer.repairResponsibility}\n\n${generated}\n\nPlease respond within 14 days, or let us know when you can respond. If the terms work for the HOA, an authorized representative may reply with ACCEPT ${offer.code} on the first line so we can prepare the written agreement for signature. You can also reply with questions or a counteroffer.\n\nFretGone`;
         const draft = {
           to: record.hoa_email,
           subject:
