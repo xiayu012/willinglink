@@ -257,10 +257,10 @@ const CALIFORNIA_SOURCES: Source[] = [
   {
     id: "ca_affan_portofino",
     title: "Affan v. Portofino Cove Homeowners Assn., 189 Cal. App. 4th 930 (2010)",
-    url: "https://www.casemine.com/judgement/us/5914afe2add7b0493474f8fa/amp",
+    url: "https://static.case.law/cal-app-4th/189/html/0930-01.html",
     kind: "judgment",
     outcomeCents: 3_380_000,
-    outcomeDescription: "The appellate disposition preserved a $33,800 award for unit remediation and restoration under this declaration and remanded other parts of the judgment.",
+    outcomeDescription: "The appellate disposition preserved a $33,800 award for unit remediation and restoration under this declaration and remanded other parts of the judgment. The California Supreme Court denied review.",
     text: "Following repeated sewage backups, the trial court awarded $33,800 for unit remediation and restoration under the declaration's casualty-loss obligation. The appellate disposition preserved that $33,800 finding and reversed and remanded the other parts of the judgment. The amount is preserved damages for documented restoration under those terms, not a settlement, a later remand result, or a market repair estimate. The court also found the record did not support deference to the HOA's maintenance decision.",
   },
   {

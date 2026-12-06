@@ -77,6 +77,17 @@ const noAmount = composeSettlementAnalysis(input, { ...raw, costs: [] });
 assert.equal(noAmount.status, "needs_evidence");
 assert.match(noAmount.hoaDraft ?? "", /waterproofing maintenance/);
 assert.doesNotMatch(noAmount.hoaDraft ?? "", /would accept/);
+const privateAmountInWords = composeSettlementAnalysis({
+  ...input,
+  ownerStatement: "I could live with three fifty.",
+}, {
+  ...raw,
+  timeline: [{
+    text: "The homeowner indicated flexibility.",
+    citations: [{ id: "owner_statement", excerpt: "I could live with three fifty." }],
+  }],
+});
+assert.doesNotMatch(privateAmountInWords.hoaDraft ?? "", /three fifty/);
 
 const duplicate = composeSettlementAnalysis(input, {
   ...raw,
@@ -193,6 +204,22 @@ async function verifyResearch() {
     assert.doesNotMatch(query, /Example Lane|assessment|roof/);
     assert.deepEqual(result.researchLeads.map((lead) => lead.id), ["courtlistener_lead_10"]);
     assert.equal(result.sources.some((source) => source.id === "courtlistener_lead_10"), false);
+
+    const california = await researchSettlement("CA", "Water damaged a condo unit.");
+    const affan = california.sources.find((source) => source.id === "ca_affan_portofino");
+    assert.ok(affan);
+    const withVerifiedAward = composeSettlementAnalysis({ ...input, state: "CA", sources: california.sources }, {
+      ...raw,
+      comparisons: [{
+        text: "The association paid a $33,800 settlement.",
+        citations: [{ id: affan.id, excerpt: "$33,800 for unit remediation and restoration" }],
+      }],
+    });
+    assert.equal(withVerifiedAward.proposal?.totalSupportedCents, 120_000);
+    assert.equal(withVerifiedAward.proposal?.recommendedCents, 60_000);
+    assert.match(withVerifiedAward.hoaDraft ?? "", /preserved a \$33,800 award/);
+    assert.doesNotMatch(withVerifiedAward.hoaDraft ?? "", /paid a \$33,800 settlement|\$350/);
+    assert.ok(withVerifiedAward.hoaDraft?.includes(affan.url));
   } finally {
     globalThis.fetch = originalFetch;
     if (originalToken === undefined) delete process.env.COURTLISTENER_API_TOKEN;

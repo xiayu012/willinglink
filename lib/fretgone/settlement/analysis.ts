@@ -442,7 +442,7 @@ export function composeSettlementAnalysis(
     );
   }
   const isNegotiation = (value: string) =>
-    /\b(?:counteroffer|settlement offer|offer range|negotiation range|opening offer|bottom line|will accept|would accept|recommended contribution)\b/i.test(
+    /\b(?:counteroffer|settlement offer|offer range|negotiation range|opening offer|bottom line|(?:will|would) accept|(?:can|could) (?:accept|live with)|settle for|willing to take|recommended contribution)\b/i.test(
       value
     );
   const hasMoneyOrShare = (value: string) =>
