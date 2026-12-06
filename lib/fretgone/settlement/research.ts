@@ -70,6 +70,13 @@ const MICHIGAN_SOURCES: Source[] = [
 
 const NEW_JERSEY_SOURCES: Source[] = [
   {
+    id: "nj_model_civil_charge_6_12",
+    title: "New Jersey Model Civil Jury Charge 6.12 — concurrent causes",
+    url: "https://www.njcourts.gov/sites/default/files/charges/6.12.pdf#page=1",
+    kind: "jury_instruction",
+    text: "In a negligence claim involving concurrent causes, ask whether the alleged negligent conduct actually contributed to the harm and was a substantial factor, alone or with another cause. Separate the original defect from additional loss attributable to delayed maintenance. The notes point to other charges for foreseeability and superseding causes. Use this as an issue-spotting reference when the theory and facts fit; it does not determine fault percentages or ordinary repair obligations.",
+  },
+  {
     id: "nj_condo_46_8b_14",
     title: "N.J.S.A. 46:8B-14(a) — association maintenance and repair duties",
     url: "https://www.nj.gov/dca/codes/codreg/pdf_regs/46_8B.pdf#page=57",
@@ -433,7 +440,7 @@ const COURTS: Readonly<Record<string, readonly string[]>> = {
   NE: ["neb", "nebctapp"],
   NV: ["nev", "nevapp"],
   NH: ["nh"],
-  NJ: ["nj", "njappdiv"],
+  NJ: ["nj", "njsuperctappdiv"],
   NM: ["nm", "nmctapp"],
   NY: ["ny", "nyappdiv"],
   NC: ["nc", "ncctapp"],

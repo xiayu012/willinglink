@@ -123,7 +123,11 @@ async function main() {
     };
     const threadId = randomUUID();
     await sql`update fretgone.settlement_case
-      set data=${sql.json({ ...data, pendingMail: { messageId: pendingMessageId } })},
+      set data=${sql.json({ ...data,
+        pendingMail: { messageId: pendingMessageId },
+        analysis: { hoaDraft: "Stale analysis fixture" },
+        draft: { text: "Stale email draft fixture" },
+      })},
         gmail_thread_id=${randomUUID()} where id=${owner.caseId}`;
     const inboundId = randomUUID();
     const boardAttachment = Buffer.from("%PDF-1.4\n% Board repair records\n");
@@ -173,6 +177,8 @@ async function main() {
     ).json();
     assert.equal(beforeReceipt.status, "gathering_evidence");
     assert.equal(beforeReceipt.emailDeliveryPending, true);
+    assert.equal(beforeReceipt.analysis, undefined);
+    assert.equal(beforeReceipt.draft, undefined);
     await sql`update fretgone.settlement_case set data=${sql.json({ ...data, sentOfferCode: offerCode })},gmail_thread_id=${threadId} where id=${owner.caseId}`;
     assert.equal(await ingest("board@example.invalid"), true);
     assert.equal(attachmentFetches, 1);

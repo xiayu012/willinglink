@@ -333,33 +333,30 @@ async function handle(request: Request, context: Context, write: boolean) {
         const evidence = await extractSettlementEvidence(
           rows.map((row) => ({ ...row, bytes: row.original }))
         );
+        const submissions = [
+          ...mail.slice(-20).map((row) => ({
+            id: row.gmail_message_id,
+            party: row.party,
+            text: row.body.slice(0, 8000),
+            at: row.received_at.toISOString(),
+          })),
+          ...(data.ownerNotes || []).slice(-10).map((note) => ({
+            id: note.id,
+            party: "owner" as const,
+            text: note.text,
+            at: note.at,
+          })),
+        ];
         const { sources, researchLeads } = await researchSettlement(
           record.state,
-          record.summary
+          [record.summary, ...submissions.map((submission) => submission.text)].join("\n")
         );
         const analysis = await analyzeSettlement({
           state: record.state,
           ownerStatement: record.summary,
           evidence,
           sources,
-          submissions: [
-            ...mail
-              .slice(-20)
-              .map((row) => ({
-                id: row.gmail_message_id,
-                party: row.party,
-                text: row.body.slice(0, 8000),
-                at: row.received_at.toISOString(),
-              })),
-            ...(data.ownerNotes || [])
-              .slice(-10)
-              .map((note) => ({
-                id: note.id,
-                party: "owner" as const,
-                text: note.text,
-                at: note.at,
-              })),
-          ],
+          submissions,
         });
         return await done(
           { ...data, analysis, researchLeads, draft: undefined },
