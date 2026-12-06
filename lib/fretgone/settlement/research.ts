@@ -133,6 +133,13 @@ const NEW_JERSEY_SOURCES: Source[] = [
 
 const UTAH_SOURCES: Source[] = [
   {
+    id: "ut_code_57_8_7",
+    title: "Utah Code § 57-8-7(7) — condominium maintenance and repair",
+    url: "https://le.utah.gov/xcode/Title57/Chapter8/C57-8-S7_1800010120140701.pdf#page=2",
+    kind: "law",
+    text: "The default assigns condominium common-area maintenance, repair and replacement to the association and unit maintenance, repair and replacement to the unit owner, subject to the declaration and § 57-8-43. Read the declaration and plat to classify the failed component and distinguish the duty to repair it from the question of who pays for resulting damage.",
+  },
+  {
     id: "ut_code_57_8_43",
     title: "Utah Code § 57-8-43 — condominium insurance",
     url: "https://le.utah.gov/xcode/Title57/Chapter8/C57-8-S43_2014040320140513.pdf",
@@ -142,7 +149,7 @@ const UTAH_SOURCES: Source[] = [
   {
     id: "ut_hoa_advisory_2026_19",
     title: "Utah Office of the HOA Ombudsman, Levine/Canyon Crossing, Advisory Opinion 2026-19",
-    url: "https://commerce.utah.gov/hoa/issued-advisory-opinion/",
+    url: "https://commerce.utah.gov/wp-content/uploads/2026/05/Advisory-Opinion-2026-19.pdf#page=6",
     kind: "advisory_opinion",
     text: "In a nonjudicial advisory opinion about a broken line serving multiple condominium units, the office separated common-area pipe repair, restoration costs potentially covered by the association policy, and diagnosis costs the owner incurred to protect the unit. It did not treat all invoices as reimbursable or report a court award or settlement. Use it to identify repair scope, coverage and deductible issues in similar Utah condominium claims.",
   },
