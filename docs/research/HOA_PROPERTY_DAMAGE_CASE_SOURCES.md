@@ -31,6 +31,12 @@ The product originated in a [Washington condo owner's account of a decayed deck]
 
 These provisions were checked December 6, 2026. They are condominium law and provide no comparable award or settlement amount.
 
+| Opinion | Result and relevance |
+| --- | --- |
+| [Mosaic Residential North v. 5925 Almeda North Tower](https://law.justia.com/cases/texas/first-court-of-appeals/2018/01-16-00414-cv.html) | Texas appellate court affirmed summary judgment on standing in a construction-related window leak suit. Helpful when distinguishing collective relief from losses that vary by owner. The disposition did not determine repair liability or damages. |
+| [Mcllenan v. Cypress Chase North](https://4dca.flcourts.gov/content/download/2435456/opinion/Opinion_2023-1269.pdf#page=8) | Florida appellate court reversed summary judgment and remanded. An upstairs unit was the leak source, while the association remained responsible for repairing damaged common elements. Unit damages remained disputed. |
+| [Escadote v. Ocean Three](https://3dca.flcourts.gov/content/download/676026/opinion/190500_DC05_10072020_103554_i.pdf) | Florida appellate court affirmed judgment for the defendants. An earlier release covered consequential damage arising from the continuing roof leak. Useful for assessing release scope and the significance of independent roof surveys. |
+
 ## Useful life and condition
 
 The [HUD CNA e-Tool Estimated Useful Life Table](https://www.hud.gov/sites/documents/eul_for_cna_e_tool.pdf#page=6) lists 25 years for balcony or porch wood framing (item 3.3.2.7.7) and 20 years for wood decking (item 3.3.2.7.9), with separate entries for steel or concrete framing, composite decking, and railings. The table describes recommended average useful lives for capital needs assessments. Its first page allows an assessor to record a separately justified remaining life for an existing component. Cite the specific component row, actual installation or replacement date when known, condition, and the basis for any adjustment. A photograph alone does not establish installation age, hidden decay, or remaining life.

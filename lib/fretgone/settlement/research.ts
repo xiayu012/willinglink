@@ -21,6 +21,13 @@ const TEXAS_SOURCES: Source[] = [
     kind: "law",
     text: "Texas condominium law generally assigns upkeep of common elements to the association and upkeep of individual units to their owners, subject to the declaration and statutory exceptions. Section 82.112(d) separately addresses how limited-common-element expenses are assessed. Check the declaration, unit boundaries and applicability under section 82.002, especially for pre-1994 declarations. These provisions are not a general rule for non-condominium HOAs and do not establish damages or a settlement percentage.",
   },
+  {
+    id: "tx_mosaic_011600414",
+    title: "Mosaic Residential North Condominium Association v. 5925 Almeda North Tower, No. 01-16-00414-CV (2018)",
+    url: "https://law.justia.com/cases/texas/first-court-of-appeals/2018/01-16-00414-cv.html",
+    kind: "judgment",
+    text: "The Texas First Court of Appeals affirmed summary judgment in a condominium window-defect and water-intrusion suit brought by an association against construction parties. The appellate court addressed standing, including the difference between common interests and damages that vary by owner. This procedural outcome does not resolve who caused the leaks, who owes repairs under another declaration, or a comparable award.",
+  },
 ];
 
 const FLORIDA_SOURCES: Source[] = [
@@ -30,6 +37,20 @@ const FLORIDA_SOURCES: Source[] = [
     url: "https://www.flsenate.gov/Laws/Statutes/2026/718.113",
     kind: "law",
     text: "For a condominium, the association generally maintains common elements. The declaration can assign maintenance of particular limited common elements to their users or to the association, with the cost shared as a common expense or among those users. Read the declaration for the specific component and verify the law effective when the events occurred. This condominium provision does not establish the duties of a non-condominium HOA or decide consequential damages.",
+  },
+  {
+    id: "fl_mcllenan_4d20231269",
+    title: "Mcllenan v. Cypress Chase North Condominium No. 4 Association, No. 4D2023-1269 (2024)",
+    url: "https://4dca.flcourts.gov/content/download/2435456/opinion/Opinion_2023-1269.pdf#page=8",
+    kind: "judgment",
+    text: "Reversed summary judgment and remanded. Under that declaration and Florida condominium law, the association had to repair damaged common elements even though the leak originated inside an upstairs unit. Disputed facts about damage to the unit remained. This helps distinguish responsibility to repair the common elements from proof of causation and damages. The appellate opinion did not award damages.",
+  },
+  {
+    id: "fl_escadote_3d190500",
+    title: "Escadote I Corp. v. Ocean Three Condominium Association, No. 3D19-0500 (2020)",
+    url: "https://3dca.flcourts.gov/content/download/676026/opinion/190500_DC05_10072020_103554_i.pdf",
+    kind: "judgment",
+    text: "Affirmed final judgment for the defendants in a later roof-leak suit. The record included an earlier settlement release covering consequential damage from the continuing leak and independent surveys supporting the association's position. Check the wording of any earlier release and whether later damage was separate. The appellate opinion gives no comparable settlement award for the new claim.",
   },
 ];
 
