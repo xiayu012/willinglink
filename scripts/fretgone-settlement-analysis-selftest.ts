@@ -120,7 +120,8 @@ const comparisonSource = {
   url: "https://example.invalid/opinion",
   kind: "judgment" as const,
   jurisdiction: "WA",
-  text: "The court upheld the documented repair cost of $4,500.",
+  text: "The court upheld the documented repair cost of $4,500 and awarded $800 in attorney fees.",
+  outcomeCents: 450_000,
   verifiedAt: "2026-12-05",
 };
 const compared = composeSettlementAnalysis({ ...input, sources: [comparisonSource] }, {
@@ -128,6 +129,7 @@ const compared = composeSettlementAnalysis({ ...input, sources: [comparisonSourc
   comparisons: [
     { text: "The opinion upheld $4,500 in documented repair costs.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
     { text: "The opinion awarded $50,000.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
+    { text: "The opinion awarded $800 in repair costs.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
     { text: "An uncited result should not appear.", citations: [{ id: "unverified", excerpt: "The court awarded damages." }] },
   ],
 });

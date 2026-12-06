@@ -33,6 +33,7 @@ export type SettlementSource = {
   kind:
     | "law"
     | "jury_instruction"
+    | "advisory_opinion"
     | "valuation"
     | "judgment"
     | "settlement"
@@ -40,6 +41,7 @@ export type SettlementSource = {
     | "other";
   jurisdiction?: string;
   text: string;
+  /** Verified comparable compensation, excluding fees, demands and reversed awards. */
   outcomeCents?: number;
   verifiedAt: string;
 };
@@ -285,9 +287,13 @@ export function composeSettlementAnalysis(
       const outcomeCitations = item.citations.filter((ref) =>
         outcomeKinds.includes(sourceById.get(ref.id)?.kind ?? "")
       );
-      const supportedAmounts = new Set(
-        outcomeCitations.flatMap((ref) => dollarsIn(ref.excerpt))
-      );
+      const supportedAmounts = new Set(outcomeCitations.flatMap((ref) => {
+        const outcomeCents = sourceById.get(ref.id)?.outcomeCents;
+        if (outcomeCents === undefined) return [];
+        return dollarsIn(ref.excerpt).filter((amount) =>
+          amountFromQuote(amount) === outcomeCents
+        );
+      }));
       return outcomeCitations.length > 0 &&
         dollarsIn(item.text).every((amount) => supportedAmounts.has(amount));
     }
@@ -446,9 +452,13 @@ export function composeSettlementAnalysis(
       .filter(externalFinding)
       .map(
         (item) =>
-          `- ${item.text}\n  Based on ${item.citations.map((ref) => `“${ref.excerpt}” (${sourceById.get(ref.id)?.title ?? evidById.get(ref.id)?.label ?? (submissions.find((submission) => submission.id === ref.id)?.party === "hoa" ? "HOA statement" : "homeowner statement")})`).join(" and ")}`
+          `- ${item.text}\n  Based on ${item.citations.map((ref) => `“${ref.excerpt}” (${sourceLabels.get(ref.id) ?? evidById.get(ref.id)?.label ?? (submissions.find((submission) => submission.id === ref.id)?.party === "hoa" ? "HOA statement" : "homeowner statement")})`).join(" and ")}`
       )
       .join("\n");
+  const sourceLabels = new Map(sources.map((source) => [
+    source.id,
+    source.kind === "advisory_opinion" ? `${source.title} (nonbinding guidance)` : source.title,
+  ]));
   const outgoingFindings = [timeline, findings, comparisons, riskFlags]
     .flat()
     .filter(externalFinding);
@@ -484,7 +494,7 @@ export function composeSettlementAnalysis(
       renderSection("Comparable outcomes and their limits", comparisons),
       renderSection("Issues that may affect either side’s options", riskFlags),
       outgoingReferences.length
-        ? `References\n${outgoingReferences.map((source) => `- ${source.title}: ${source.url}`).join("\n")}`
+        ? `References\n${outgoingReferences.map((source) => `- ${sourceLabels.get(source.id)}: ${source.url}`).join("\n")}`
         : null,
     ]
       .filter(Boolean)

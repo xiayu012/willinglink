@@ -75,6 +75,10 @@ No commercial account or paid test was used in this evaluation. Verified public 
 
 ## Repeatable coverage pilot
 
+### Google Search grounding
+
+Google's [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) lists limited free Search grounding for Gemini 2.5 Flash and Flash-Lite. This only addresses cost. The [grounding terms](https://aistudio.google.com/docs/terms#grounding-with-google-search) limit display to the requesting user together with the associated suggestions, and restrict extracting links, reuse and storage outside specified exceptions. Our workflow would use search results as internal evidence and reuse the resulting analysis in email to a different party. Do not wire Search grounding into that workflow without written permission covering that use. Keep the existing free Gemini analysis and use independently sourced court or legislative records for the case catalog.
+
 ### Public Trellis coverage check (December 6, 2026)
 
 Two public index searches combined the provider domain with homeowners or condominium association, water intrusion, verdict, and settlement. Five relevant Florida trial dockets appeared, including [Miami-Dade 2025-011675-CA-01](https://trellis.law/case/12086/2025-011675-ca-01/armand-amsellem-vs-18201-collins-avenue-condominium-association-inc), [St. Johns CA22-1153](https://trellis.law/case/12109/ca22-1153/shoff-paul-richard-vs-tifton-cove-condominium-association-inc), and [Palm Beach 50-2023-CA-013783-XXXA-MB](https://trellis.law/case/12099/50-2023-ca-013783-xxxa-mb/bradley-robert-v-somerset-at-abacoa-condominium-association-inc). The indexed material showed complaints and allegations. Direct docket reads through the public lookup were unavailable, and none of the five yielded a verified final award or settlement amount in this check. This demonstrates discovery of relevant filings, with actual verdict-product coverage still unverified. Keep these docket leads out of model citations and use them as controls in a licensed pilot.

@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SettlementSource } from "./analysis";
 
-// These summaries were checked against the official sources on this date.
+// Default review date for the curated catalog.
 const REVIEWED_AT = "2026-12-05T00:00:00.000Z";
 type Source = Omit<SettlementSource, "verifiedAt">;
 export type SettlementResearchLead = {
@@ -27,6 +27,92 @@ const TEXAS_SOURCES: Source[] = [
     url: "https://law.justia.com/cases/texas/first-court-of-appeals/2018/01-16-00414-cv.html",
     kind: "judgment",
     text: "The Texas First Court of Appeals affirmed summary judgment in a condominium window-defect and water-intrusion suit brought by an association against construction parties. The appellate court addressed standing, including the difference between common interests and damages that vary by owner. This procedural outcome does not resolve who caused the leaks, who owes repairs under another declaration, or a comparable award.",
+  },
+];
+
+const MICHIGAN_SOURCES: Source[] = [
+  {
+    id: "mi_bishop_313239",
+    title: "Bishop v. Westchester Place Association, No. 313239 (2014, unpublished)",
+    url: "https://www.courts.michigan.gov/siteassets/case-documents/uploads/opinions/final/coa/20140715_c313239_57_313239.opn.pdf#page=1",
+    kind: "judgment",
+    text: "After ice dams caused roof and attic leaks, the owner hired a contractor without permission. Case evaluation resolved the association's duty to reimburse the disputed repairs, which cost approximately $2,600. On a separate bylaw enforcement counterclaim the appeals court affirmed $10,801.26 in costs and reasonable attorney fees for the association. The fee award is separate from repair costs and does not establish a comparable damages award or confirmed payment. Check both the maintenance obligation and authority to commission work.",
+  },
+  {
+    id: "mi_hering_187514",
+    title: "Hering v. Wildwood Condominium Association, No. 187514 (1997, unpublished)",
+    url: "https://www.courts.michigan.gov/siteassets/case-documents/uploads/opinions/final/COA/19970425_C187514%280031%29_187514.OPN.PDF#page=1",
+    kind: "judgment",
+    text: "A tenant claimed mold damage to furniture after a foundation leak. The appeals court reversed the $1,089.91 trial judgment, which included costs and interest, and directed entry of judgment for the association. The few photographs failed to establish a reasonable basis for valuing the claimed loss. The reversed award is not a compensation benchmark. Seek proportionate valuation evidence for personal property in addition to evidence of visible damage.",
+  },
+  {
+    id: "mi_square_lake_360405",
+    title: "Square Lake Hills Association v. Garland, No. 360405 (2023, unpublished)",
+    url: "https://www.courts.michigan.gov/siteassets/case-documents/uploads/OPINIONS/FINAL/COA/20230323_C360405_42_360405.OPN.PDF#page=2",
+    kind: "judgment",
+    text: "The appeals court affirmed summary disposition against a condominium owner's contract and negligence claims concerning a water leak. Speculation about ventilation did not connect it to the damage in that unit, and the record did not support a finding that the earlier leak had been handled negligently. Examine evidence linking the specific maintenance failure to the specific loss, independent of whether preventive work was later performed.",
+  },
+  {
+    id: "mi_mcl_559_169",
+    title: "Michigan Compiled Laws § 559.169 — condominium common expenses",
+    url: "https://legislature.mi.gov/Laws/MCL?objectName=mcl-559-169",
+    kind: "law",
+    text: "Michigan condominium law generally assesses limited-common-element repair and replacement expenses against the units to which the element was assigned when the expenses were incurred, subject to the condominium documents. Identify the assigned units and read the master deed and bylaws. A common expense assessment rule does not establish who controls the repairs, caused the loss, or owes consequential damages. Do not apply this condominium provision to an ordinary homeowners association without establishing applicability.",
+  },
+  {
+    id: "mi_mcl_559_160",
+    title: "Michigan Compiled Laws § 559.160 — association claims and settlements",
+    url: "https://legislature.mi.gov/Laws/MCL?objectName=mcl-559-160",
+    kind: "law",
+    text: "A condominium association may assert, defend, or settle claims on behalf of all co-owners in connection with common elements. This authority does not establish the merits, release scope, or compensation amount for a particular claim.",
+  },
+];
+
+const UTAH_SOURCES: Source[] = [
+  {
+    id: "ut_code_57_8_43",
+    title: "Utah Code § 57-8-43 — condominium insurance",
+    url: "https://le.utah.gov/xcode/Title57/Chapter8/C57-8-S43_2014040320140513.pdf",
+    kind: "law",
+    text: "For a covered loss under both applicable condominium property policies, the association policy generally provides primary coverage. Deductible allocation depends on unit damage and notice. Subsection (9)(j) addresses losses reasonably expected to remain below the association deductible. Compare the policies, deductible notices and covered damage, and distinguish insurance allocation from maintenance duty and fault. Verify the version applicable to the loss and whether this condominium statute governs the community.",
+  },
+  {
+    id: "ut_hoa_advisory_2026_19",
+    title: "Utah Office of the HOA Ombudsman, Levine/Canyon Crossing, Advisory Opinion 2026-19",
+    url: "https://commerce.utah.gov/hoa/issued-advisory-opinion/",
+    kind: "advisory_opinion",
+    text: "In a nonjudicial advisory opinion about a broken line serving multiple condominium units, the office separated common-area pipe repair, restoration costs potentially covered by the association policy, and diagnosis costs the owner incurred to protect the unit. It did not treat all invoices as reimbursable or report a court award or settlement. Use it to identify repair scope, coverage and deductible issues in similar Utah condominium claims.",
+  },
+];
+
+const NEW_YORK_SOURCES: Source[] = [
+  {
+    id: "ny_gottesman_2015_50570",
+    title: "Gottesman v. Graham Apts., Inc., 2015 NY Slip Op 50570(U)",
+    url: "https://www.nycourts.gov/reporter/3dseries/2015/2015_50570.htm",
+    kind: "judgment",
+    text: "In a cooperative apartment water-damage dispute, the Civil Court directed entry of $11,636.80 plus interest and costs against the cooperative. The principal combined rent abatement and contract damages under a proprietary lease. The court denied the personal property claim for lack of valuation evidence and distinguished the losses before and after repairs. The principal is not a comparable condominium repair award; use this decision to check notice, mitigation, and evidence of the value of damaged property.",
+  },
+  {
+    id: "ny_rpp_339_m",
+    title: "New York Real Property Law § 339-m — condominium common expenses",
+    url: "https://www.nysenate.gov/legislation/laws/RPP/339-M",
+    kind: "law",
+    text: "Common expenses generally follow each unit's common interest. Special allocation based on exclusive use, availability or control may apply if authorized by the declaration and bylaws. Identify the applicable documents and component before treating an expense as unit-specific. Expense allocation does not on its own determine liability for resulting damage.",
+  },
+  {
+    id: "ny_rpp_339_v",
+    title: "New York Real Property Law § 339-v — condominium bylaws",
+    url: "https://www.nysenate.gov/legislation/laws/RPP/339-V",
+    kind: "law",
+    text: "For condominiums covered by Article 9-B, the bylaws address board powers and duties, property operations, common expenses and rules concerning maintenance and use. Check the declaration and bylaws for who must arrange the specific repair and whether they authorize delegating that duty. The statute does not assign every repair to the board or establish a compensation amount.",
+  },
+  {
+    id: "ny_golub_2009_30631",
+    title: "Golub v. Board of Managers of Greentree at Murray Hill, 2009 NY Slip Op 30631(U)",
+    url: "https://www.nycourts.gov/reporter/pdfs/2009/2009_30631.pdf#page=7",
+    kind: "settlement",
+    text: "In a later dispute about mediation and fees, the New York trial court recounted a $225,000 partial settlement at a JAMS session involving the condo owner, association and insurers. The later written agreement specifically carved out reimbursement for certain common-area roof and wall repairs, certain hallway water damage claims and fee disputes. The combined settlement does not reveal an association-only payment, a repair-only figure, a fault percentage, or proof of payment. Use this example to check the scope of releases and reserved repair obligations; no comparable compensation amount is established for a single repair claim.",
   },
 ];
 
@@ -424,13 +510,16 @@ export async function researchSettlement(
     CO: COLORADO_SOURCES,
     TX: TEXAS_SOURCES,
     FL: FLORIDA_SOURCES,
+    MI: MICHIGAN_SOURCES,
+    NY: NEW_YORK_SOURCES,
+    UT: UTAH_SOURCES,
   };
   const localSources = (Object.hasOwn(stateSources, relevantState)
     ? stateSources[relevantState]
     : []).map((source) => ({
     ...source,
     jurisdiction: relevantState,
-    verifiedAt: relevantState === "TX" || relevantState === "FL"
+    verifiedAt: ["TX", "FL", "MI", "NY", "UT"].includes(relevantState)
       ? "2026-12-06T00:00:00.000Z"
       : REVIEWED_AT,
   }));
