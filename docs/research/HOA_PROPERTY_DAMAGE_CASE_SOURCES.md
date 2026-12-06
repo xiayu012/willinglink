@@ -75,6 +75,10 @@ No commercial account or paid test was used in this evaluation. Verified public 
 
 ## Repeatable coverage pilot
 
+### Washington post-remand docket access
+
+On December 6, 2026, an exact search for King County Superior Court no. 20-2-10799-9 SEA surfaced the appellate proceedings and the seller-side trial result from before remand, with no verified post-remand judgment or settlement. The [King County Clerk](https://kingcounty.gov/courts/clerk/access-records/) reports a KC Script Portal outage through December 6. The [clerk's case-search notice](https://cdn.kingcounty.gov/-/media/king-county/depts/dja/alerts-news/26-012.pdf) also confirms that the portal has required a free login for case search since June 19, 2026. Keep the post-remand result unknown until the case register and relevant orders can be reviewed. Do not attribute the seller-side result to the association.
+
 ### Harvard Caselaw Access Project bulk data
 
 Harvard releases the [CAP case text and metadata under CC0](https://case.law/terms/) and requests attribution. It supplies [downloadable bulk files](https://case.law/caselaw/), while the [hosted search and API moved to CourtListener](https://lil.law.harvard.edu/blog/2024/03/26/transitions-for-the-caselaw-access-project/). Local processing of CAP data does not depend on CourtListener product credentials. The corpus is historical published case law, with no guarantee of current-law coverage, trial filings, or private settlement terms. Use a single jurisdiction or reporter volume to validate the feed first. Track court, date, reporter, coverage cutoff and provenance, and independently verify any case outcome before the product uses it. Do not use CAP to infer that recent judgments or settlement amounts are available.

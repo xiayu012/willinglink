@@ -253,6 +253,20 @@ async function main() {
     assert.equal(stored.data_type, "object");
     assert.equal(stored.agreement, agreement.agreement);
 
+    assert.equal(await sql.begin((tx) => storeSettlementMail(tx, {
+      message: { id: randomUUID(), threadId, payload: {} },
+      headers: new Map([
+        ["from", "board@example.invalid"],
+        ["subject", "Signed agreement follow-up"],
+      ]),
+      body: "We have signed the agreement.",
+      mailbox: "contact@fretgone.com",
+      api: async () => { throw new Error("No attachments expected"); },
+    })), true);
+    const afterSigningReply = await (await GET(new Request(caseUrl, { headers }), context)).json();
+    assert.equal(afterSigningReply.status, "awaiting_signatures");
+    assert.equal(afterSigningReply.agreement, agreement.agreement);
+
     const unsigned = await GET(
       new Request(`${caseUrl}?document=agreement`, { headers }), context
     );
@@ -262,7 +276,7 @@ async function main() {
     assert.equal(returnedPdf.subarray(0, 5).toString(), "%PDF-");
     const uploadAgreement = (
       confirmed: boolean,
-      version = agreement.version,
+      version = afterSigningReply.version,
       bytes = returnedPdf,
     ) => {
       const form = new FormData();
@@ -274,13 +288,13 @@ async function main() {
     };
     assert.equal((await uploadAgreement(false)).status, 400);
     assert.equal((await uploadAgreement(true, 1)).status, 409);
-    const corrupt = await uploadAgreement(true, agreement.version, returnedPdf.subarray(0, 12));
+    const corrupt = await uploadAgreement(true, afterSigningReply.version, returnedPdf.subarray(0, 12));
     assert.equal(corrupt.status, 400);
     assert.match(await corrupt.text(), /readable copy/);
     const afterRejectedUpload = await (await GET(new Request(caseUrl, { headers }), context)).json();
     assert.equal(afterRejectedUpload.status, "awaiting_signatures");
-    assert.equal(afterRejectedUpload.version, agreement.version);
-    assert.equal((await action("payment_received", agreement.version)).status, 400);
+    assert.equal(afterRejectedUpload.version, afterSigningReply.version);
+    assert.equal((await action("payment_received", afterSigningReply.version)).status, 400);
     const signed = await uploadAgreement(true);
     assert.equal(signed.status, 200, await signed.clone().text());
     const pdf = await GET(new Request(signedUrl, { headers }), context);

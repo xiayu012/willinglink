@@ -68,6 +68,23 @@ const MICHIGAN_SOURCES: Source[] = [
   },
 ];
 
+const MISSISSIPPI_SOURCES: Source[] = [
+  {
+    id: "ms_code_89_9_17",
+    title: "Mississippi Code § 89-9-17 — condominium declaration and management",
+    url: "https://law.justia.com/codes/mississippi/title-89/chapter-9/section-89-9-17/",
+    kind: "law",
+    text: "The recorded condominium declaration may give the management body responsibility for insurance, common-area maintenance and repair, post-casualty reconstruction costs and access for work. Review the actual declaration, bylaws and applicable insurance policy. The statute identifies matters the declaration may address; it does not by itself allocate every repair or insurance loss to the association.",
+  },
+  {
+    id: "ms_mortera_2023_ca_01297",
+    title: "Mortera v. Kona Villa Owners Association, No. 2023-CA-01297-COA (2025)",
+    url: "https://www.courts.ms.gov/images/Opinions/CO182969.pdf#page=9",
+    kind: "judgment",
+    text: "After a water heater in an upstairs unit failed, the Mississippi Court of Appeals reversed summary judgment for the association and remanded. The bylaws placed water heater maintenance on owners, but a dispute remained about whether the association had a separate fiduciary duty to pursue an insurance claim under the policy and its insurance-trustee provisions. Compare maintenance duties, policy coverage and any claims-handling duties separately. The appeal awarded no damages and did not fix a responsibility percentage.",
+  },
+];
+
 const NEW_JERSEY_SOURCES: Source[] = [
   {
     id: "nj_model_civil_charge_6_12",
@@ -564,13 +581,14 @@ export async function researchSettlement(
     NY: NEW_YORK_SOURCES,
     UT: UTAH_SOURCES,
     NJ: NEW_JERSEY_SOURCES,
+    MS: MISSISSIPPI_SOURCES,
   };
   const localSources = (Object.hasOwn(stateSources, relevantState)
     ? stateSources[relevantState]
     : []).map((source) => ({
     ...source,
     jurisdiction: relevantState,
-    verifiedAt: ["TX", "FL", "MI", "NY", "UT", "NJ"].includes(relevantState)
+    verifiedAt: ["TX", "FL", "MI", "NY", "UT", "NJ", "MS"].includes(relevantState)
       ? "2026-12-06T00:00:00.000Z"
       : REVIEWED_AT,
   }));

@@ -143,7 +143,7 @@ async function handle(request: Request, context: Context, write: boolean) {
       ? "closed"
       : data.signedAgreementFileId
         ? "awaiting_payment"
-        : data.agreement && (accepted || data.envelopeId || data.sendingAgreement)
+        : data.agreement
           ? "awaiting_signatures"
           : accepted && !proposalExpired
             ? "agreement_ready"
@@ -225,8 +225,7 @@ async function handle(request: Request, context: Context, write: boolean) {
       if (data.paidAt) return bad("This case is closed.", 409);
       const files = await readFiles(form);
       if (form.get("action") === "upload_signed_agreement") {
-        if (!data.ownerVerified || !data.agreement || data.signedAgreementFileId ||
-            (!accepted && !data.envelopeId && !data.sendingAgreement))
+        if (!data.ownerVerified || !data.agreement || data.signedAgreementFileId)
           return bad("Verify your email and prepare the agreed terms before uploading.", 409);
         if (form.get("bothSigned") !== "yes" || files.length !== 1 || files[0].type !== "application/pdf")
           return bad("Upload one PDF and confirm that both parties signed it.");
