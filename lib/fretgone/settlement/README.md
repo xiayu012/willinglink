@@ -18,6 +18,8 @@ Apply `lib/db/migrations/manual/fretgone-settlement.sql` first, then deploy or r
 
 DocuSign demo envelopes are test documents. Vercel production rejects the demo host, including when no explicit signing host was configured. See [DocuSign developer and production accounts](https://developers.docusign.com/platform/account).
 
+For the current flow, FretGone owns the sending account and homeowners and HOA representatives sign without their own DocuSign accounts. Confirm the integration classification with DocuSign before selecting a plan. DocuSign lists a paid or eligible partner production account, administrator or developer access, and integration-key promotion as Go-Live prerequisites. For its embedded integration classification, DocuSign also lists an ISV Embed license. Configure production OAuth credentials after promotion, since secrets and redirect URIs are not copied automatically. See the [eSignature Go-Live requirements](https://developers.docusign.com/docs/esign-rest-api/go-live) and [production setup](https://developers.docusign.com/platform/go-live).
+
 With signing credentials loaded in the shell, run this read-only account check before sending an envelope. It validates the configured account ID and API host against DocuSign OAuth user info. A passing result does not verify envelope delivery or signatures.
 
 ```sh
