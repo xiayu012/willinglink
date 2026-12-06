@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default function SettlementPage() {
-  const { available, unavailableReason } = inspectionConfig();
+  const { available, unavailableReason } = inspectionConfig("settlement");
   return (
     <main className={styles.page}>
       <header className={styles.header}>

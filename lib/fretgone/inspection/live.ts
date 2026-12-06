@@ -49,7 +49,8 @@ async function genAiClient(apiKey: string): Promise<GenAiLike> {
 }
 
 export async function createLiveToken(
-  config: InspectionConfig
+  config: InspectionConfig,
+  options: { allowTools?: boolean } = {}
 ): Promise<LiveToken> {
   if (!config.apiKey) {
     throw new Error("inspection is not configured");
@@ -69,7 +70,7 @@ export async function createLiveToken(
         config: {
           responseModalities: ["AUDIO"],
           outputAudioTranscription: {},
-          tools: [{ functionDeclarations: INSPECTION_TOOL_DECLARATIONS }],
+          tools: options.allowTools === false ? [] : [{ functionDeclarations: INSPECTION_TOOL_DECLARATIONS }],
           systemInstruction: {
             parts: [{ text: LIVE_CAPTURE_INSTRUCTIONS }],
           },

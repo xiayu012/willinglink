@@ -18,11 +18,13 @@ export type InspectionConfig = {
   unavailableReason: string | null;
 };
 
-export function inspectionConfig(): InspectionConfig {
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || null;
+export function inspectionConfig(mode: "inspection" | "settlement" = "inspection"): InspectionConfig {
+  const apiKey = (mode === "settlement"
+    ? process.env.FRETGONE_SETTLEMENT_GEMINI_API_KEY
+    : process.env.GEMINI_API_KEY)?.trim() || null;
   const postgresUrl = process.env.POSTGRES_URL?.trim() || null;
   const liveModel =
-    process.env.GEMINI_LIVE_MODEL?.trim() || "gemini-3.8-live";
+    mode === "settlement" ? "gemini-3.8-live" : process.env.GEMINI_LIVE_MODEL?.trim() || "gemini-3.8-live";
   const decisionsModel =
     process.env.GEMINI_DECISIONS_MODEL?.trim() || DEFAULT_DECISIONS_MODEL;
 

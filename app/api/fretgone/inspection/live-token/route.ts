@@ -12,7 +12,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 export async function POST(request: Request) {
-  const config = inspectionConfig();
+  const body = (await request.json().catch(() => null)) as { mode?: string } | null;
+  const settlement = body?.mode === "settlement";
+  const config = inspectionConfig(settlement ? "settlement" : "inspection");
   if (!config.available || !config.apiKey || !config.postgresUrl) {
     return Response.json(
       {
@@ -70,7 +72,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const live = await createLiveToken(config);
+    const live = await createLiveToken(config, { allowTools: !settlement });
     return Response.json({
       token: live.token,
       model: live.model,
@@ -81,7 +83,7 @@ export async function POST(request: Request) {
         frameIntervalMs: INSPECTION_LIMITS.liveFrameIntervalMs,
       },
       instructions: LIVE_CAPTURE_INSTRUCTIONS,
-      tools: (await import("@/lib/fretgone/inspection/tools/registry"))
+      tools: settlement ? [] : (await import("@/lib/fretgone/inspection/tools/registry"))
         .INSPECTION_TOOL_DECLARATIONS,
     });
   } catch (error) {

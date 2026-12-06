@@ -319,6 +319,10 @@ export function InspectionCamera({
     try {
       const response = await fetch("/api/fretgone/inspection/live-token", {
         method: "POST",
+        ...(onSelectPhoto && {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "settlement" }),
+        }),
       });
       if (request !== liveRequestRef.current) return;
       if (!response.ok) throw new Error("live token unavailable");
@@ -404,6 +408,7 @@ export function InspectionCamera({
     available,
     consumeGuidance,
     executeLiveFunctionCalls,
+    onSelectPhoto,
     sendPreviewFrame,
     stopLiveGuidance,
   ]);
