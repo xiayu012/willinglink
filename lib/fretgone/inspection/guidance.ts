@@ -30,6 +30,14 @@ export const GUIDANCE_LABELS: Record<GuidanceKey, string> = {
 };
 
 export const HOLD_MS = 1200;
+
+export function isNearlyBlackFrame(pixels: Uint8ClampedArray): boolean {
+  if (pixels.length < 4) return false;
+  for (let i = 0; i < pixels.length; i += 64) {
+    if (Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) > 16) return false;
+  }
+  return true;
+}
 export const COOLDOWN_MS = 2200;
 
 const PATTERNS: ReadonlyArray<[GuidanceKey, RegExp]> = [

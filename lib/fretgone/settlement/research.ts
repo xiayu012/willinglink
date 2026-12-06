@@ -54,6 +54,23 @@ const CALIFORNIA_SOURCES: Source[] = [
   },
 ];
 
+const COLORADO_SOURCES: Source[] = [
+  {
+    id: "co_common_element_upkeep",
+    title: "Colorado Revised Statutes §§ 38-33.3-307 and 38-33.3-315 (2024 compilation)",
+    url: "https://content.leg.colorado.gov/sites/default/files/images/olls/crs2024-title-38.pdf#page=482",
+    kind: "law",
+    text: "Where the Colorado Common Interest Ownership Act applies, section 307 ordinarily assigns common-element upkeep to the association and unit upkeep to the owner, subject to the declaration and statutory exceptions. Section 315 separately addresses common expense assessments, including costs associated with limited common elements and allocation under the declaration. Check the applicable statutory version, community type, declaration and exceptions. Maintenance responsibility and assessment allocation are distinct.",
+  },
+  {
+    id: "co_ganun_epic_roof",
+    title: "GaNun v. Epic on the Park Owners Association, No. 23CA1667 (Colo. App. Aug. 15, 2024, unpublished)",
+    url: "https://law.justia.com/cases/colorado/court-of-appeals/2024/23ca1667.html",
+    kind: "judgment",
+    text: "The Colorado Court of Appeals affirmed the judgment entered on the jury's verdicts for the HOA in a condominium dispute over allegedly inadequate roof repairs. It remanded for determination of the HOA’s reasonable appellate attorney fees. Use the unpublished decision as a fact-specific defense outcome and fee-risk example. It does not establish a homeowner damages figure or a rule that the HOA is never responsible for roof-related losses.",
+  },
+];
+
 const OREGON_SOURCES: Source[] = [
   {
     id: "or_meritage_window_settlement",
@@ -331,7 +348,9 @@ export async function researchSettlement(
         ? CALIFORNIA_SOURCES
         : relevantState === "OR"
           ? OREGON_SOURCES
-          : []
+          : relevantState === "CO"
+            ? COLORADO_SOURCES
+            : []
   ).map((source) => ({
     ...source,
     jurisdiction: relevantState,

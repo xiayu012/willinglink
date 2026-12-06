@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   GUIDANCE_LABELS,
   initialGuidanceState,
+  isNearlyBlackFrame,
   extractLiveText,
   smoothGuidance,
   type GuidanceKey,
@@ -286,6 +287,10 @@ export function InspectionCamera({
     const context = canvas.getContext("2d");
     if (!context) return;
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if (onSelectPhoto && isNearlyBlackFrame(context.getImageData(0, 0, canvas.width, canvas.height).data)) {
+      setCue("too_dark");
+      return;
+    }
     const dataUrl = canvas.toDataURL("image/jpeg", 0.5);
     const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
     try {
@@ -309,7 +314,7 @@ export function InspectionCamera({
       stopLiveGuidance();
       setGuidanceStatus("unavailable");
     }
-  }, [stopLiveGuidance]);
+  }, [onSelectPhoto, stopLiveGuidance]);
 
   const startGuidance = useCallback(async () => {
     if (!available) return;

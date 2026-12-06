@@ -20,9 +20,11 @@ import {
   GUIDANCE_LABELS,
   extractLiveText,
   initialGuidanceState,
+  isNearlyBlackFrame,
   normalizeGuidance,
   smoothGuidance,
 } from "../lib/fretgone/inspection/guidance";
+
 import {
   imageSha256,
   inspectionCacheKey,
@@ -308,6 +310,8 @@ check("report tokens are opaque, valid, and reject tampering", () => {
 
 check("guidance allowlist rejects workmanship conclusions and unknown text", () => {
   assert.equal(normalizeGuidance("Move closer, please"), "closer");
+  assert.equal(isNearlyBlackFrame(new Uint8ClampedArray([9, 9, 9, 255])), true);
+  assert.equal(isNearlyBlackFrame(new Uint8ClampedArray([80, 9, 9, 255])), false);
   assert.equal(normalizeGuidance("Glare on the left"), "glare");
   assert.equal(normalizeGuidance("The work is a pass"), null);
   assert.equal(normalizeGuidance("Coating adhesion looks weak"), null);
