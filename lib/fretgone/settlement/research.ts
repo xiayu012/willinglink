@@ -15,6 +15,22 @@ export type SettlementResearchLead = {
 
 const TEXAS_SOURCES: Source[] = [
   {
+    id: "tx_rosenberger_142400783",
+    title: "Rosenberger v. Walden Pond Owners Association, No. 14-24-00783-CV (2025)",
+    url: "https://law.justia.com/cases/texas/fourteenth-court-of-appeals/2025/14-24-00783-cv.html",
+    kind: "judgment",
+    outcomeCents: 2_135_561,
+    outcomeDescription: "The $21,355.61 roof-leak award was fully offset against delinquent assessments and related charges. The association obtained the net recovery.",
+    text: "The Texas Fourteenth Court of Appeals affirmed as modified. The trial court awarded the condo owner $21,355.61 in damages for the association's breach of fiduciary duty relating to a roof leak. The appellate court credited that entire amount against the owner's delinquent assessments, late fees and interest, leaving a net recovery for the association. The $21,355.61 is the leak-damage component of the judgment and was offset rather than awarded as a net payment to the owner. Use it only for factually similar claims with an explicit distinction between damages and net recovery.",
+  },
+  {
+    id: "tx_riverwalk_142500299",
+    title: "Riverwalk Council of Co-Owners v. Mansour, No. 14-25-00299-CV (2026)",
+    url: "https://app.midpage.ai/document/riverwalk-council-of-co-owners--760c93df-251c-4133-bf6e-b6291b320711",
+    kind: "judgment",
+    text: "The Texas Fourteenth Court of Appeals affirmed a roof-leak judgment requiring repairs and awarding $94,124.24 in undivided actual damages, with fees separate. The claimed losses included prolonged lost rent, testing, and remediation. The court reviewed whether the evidence supported the combined award. The judgment did not assign a repair-only amount. Use it to distinguish documented rental losses from physical repair costs; do not apply the lump sum to a repair-only claim.",
+  },
+  {
     id: "tx_prop_82_107_112",
     title: "Texas Property Code §§ 82.002, 82.107 and 82.112",
     url: "https://tcss.legis.texas.gov/Docs/PR/htm/PR.82.htm",
@@ -227,10 +243,10 @@ const CALIFORNIA_SOURCES: Source[] = [
   {
     id: "ca_civ_4775",
     title:
-      "California Civil Code § 4775 (California Department of Real Estate compilation)",
-    url: "https://dre.ca.gov/files/pdf/relaw/2022/excerpts.pdf#page=290",
+      "California Civil Code § 4775 (California Department of Real Estate, 2026 compilation)",
+    url: "https://dre.ca.gov/files/pdf/relaw/excerpts.pdf#page=258",
     kind: "law",
-    text: "Section 4775 sets default responsibilities for common areas, separate interests, and exclusive use common areas, subject to the declaration and applicable exceptions. For an appurtenant exclusive use common area, the default distinguishes the owner's maintenance from the association's repair and replacement. Check the governing declaration and the text in effect when the events occurred before relying on a default allocation.",
+    text: "Section 4775 sets default responsibilities for common areas, separate interests, and exclusive use common areas, subject to the declaration and applicable exceptions. For appurtenant exclusive use common areas, distinguish owner maintenance from association repair and replacement. The 2026 compilation also addresses restoration of interrupted utility service that begins in common areas and can extend into a unit, with exceptions for declarations and utility-provider obligations. Check when the interruption and loss occurred, the governing declaration and the statutory text then in effect. A duty to restore utility service does not establish compensation for water damage.",
   },
   {
     id: "ca_caci_negligence",
@@ -246,6 +262,7 @@ const CALIFORNIA_SOURCES: Source[] = [
     url: "https://www.casemine.com/judgement/us/5914afe2add7b0493474f8fa/amp",
     kind: "judgment",
     outcomeCents: 3_380_000,
+    outcomeDescription: "The appellate disposition preserved a $33,800 award for unit remediation and restoration under this declaration and remanded other parts of the judgment.",
     text: "Following repeated sewage backups, the trial court awarded $33,800 for unit remediation and restoration under the declaration's casualty-loss obligation. The appellate disposition preserved that $33,800 finding and reversed and remanded the other parts of the judgment. The amount is preserved damages for documented restoration under those terms, not a settlement, a later remand result, or a market repair estimate. The court also found the record did not support deference to the HOA's maintenance decision.",
   },
   {

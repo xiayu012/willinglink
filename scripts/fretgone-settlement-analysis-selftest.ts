@@ -124,12 +124,13 @@ const comparisonSource = {
   jurisdiction: "WA",
   text: "The court upheld the documented repair cost of $4,500 and awarded $800 in attorney fees.",
   outcomeCents: 450_000,
+  outcomeDescription: "The court upheld $4,500 in documented repair costs.",
   verifiedAt: "2026-12-05",
 };
 const compared = composeSettlementAnalysis({ ...input, sources: [comparisonSource] }, {
   ...raw,
   comparisons: [
-    { text: "The opinion upheld $4,500 in documented repair costs.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
+    { text: "The owner received a $4,500.00 settlement.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
     { text: "The opinion awarded $50,000.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
     { text: "The opinion awarded $800 in repair costs.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
     { text: "An uncited result should not appear.", citations: [{ id: "unverified", excerpt: "The court awarded damages." }] },
@@ -138,6 +139,10 @@ const compared = composeSettlementAnalysis({ ...input, sources: [comparisonSourc
 assert.deepEqual(compared.comparisonSources, [{ title: comparisonSource.title, url: comparisonSource.url }]);
 assert.equal(compared.comparisons.length, 1);
 assert.match(compared.comparisons[0].text, /\$4,500/);
+assert.equal(compared.comparisons[0].text, comparisonSource.outcomeDescription);
+assert.match(compared.hoaDraft ?? "", /court upheld \$4,500/);
+assert.match(compared.hoaDraft ?? "", /documented repair costs\. \(Synthetic published opinion\)/);
+assert.doesNotMatch(compared.hoaDraft ?? "", /\$800|received a \$4,500 settlement/);
 assert.doesNotMatch(fabricated.hoaDraft ?? "", /\$9,000/);
 
 const boardText = "The board accepted responsibility for the failed membrane.";

@@ -43,6 +43,7 @@ export type SettlementSource = {
   text: string;
   /** Verified comparable compensation, excluding fees, demands and reversed awards. */
   outcomeCents?: number;
+  outcomeDescription?: string;
   verifiedAt: string;
 };
 
@@ -280,22 +281,29 @@ export function composeSettlementAnalysis(
   const outcomeKinds = ["judgment", "settlement", "arbitration"];
   const dollarsIn = (text: string) =>
     [...text.matchAll(/\$\s*\d[\d,]*(?:\.\d+)?(?:\s+(?:thousand|million|billion)\b)?/gi)]
-      .map(([amount]) => amount.toLowerCase().replace(/[,\s]/g, ""));
-  const comparisons = parsed.data.comparisons.filter(
+      .map(([amount]) => amount);
+  const exactAmount = (amount: string) => /[a-z]/i.test(amount) ? null : amountFromQuote(amount);
+  const comparisons = parsed.data.comparisons.flatMap(
     (item) => {
-      if (!validateFinding(item)) return false;
+      if (!validateFinding(item)) return [];
       const outcomeCitations = item.citations.filter((ref) =>
         outcomeKinds.includes(sourceById.get(ref.id)?.kind ?? "")
       );
-      const supportedAmounts = new Set(outcomeCitations.flatMap((ref) => {
-        const outcomeCents = sourceById.get(ref.id)?.outcomeCents;
-        if (outcomeCents === undefined) return [];
-        return dollarsIn(ref.excerpt).filter((amount) =>
-          amountFromQuote(amount) === outcomeCents
-        );
-      }));
-      return outcomeCitations.length > 0 &&
-        dollarsIn(item.text).every((amount) => supportedAmounts.has(amount));
+      if (!outcomeCitations.length) return [];
+      const proposedAmounts = dollarsIn(item.text);
+      if (!proposedAmounts.length) return [item];
+      const verified = new Map<number, Map<string, Finding>>();
+      for (const ref of outcomeCitations) {
+        const source = sourceById.get(ref.id);
+        if (!source?.outcomeDescription || source.outcomeCents === undefined) continue;
+        if (!dollarsIn(ref.excerpt).some((amount) => exactAmount(amount) === source.outcomeCents)) continue;
+        const matches = verified.get(source.outcomeCents) ?? new Map<string, Finding>();
+        matches.set(source.id, { text: source.outcomeDescription, citations: [ref] });
+        verified.set(source.outcomeCents, matches);
+      }
+      const amounts = [...new Set(proposedAmounts.map(exactAmount))];
+      if (amounts.some((amount) => amount === null || !verified.has(amount))) return [];
+      return amounts.flatMap((amount) => amount === null ? [] : [...(verified.get(amount)?.values() ?? [])]);
     }
   );
   const comparisonSources = [...new Set(comparisons.flatMap(
@@ -462,10 +470,16 @@ export function composeSettlementAnalysis(
   const outgoingFindings = [timeline, findings, comparisons, riskFlags]
     .flat()
     .filter(externalFinding);
+  // Monetary comparisons have already been replaced with curated outcome text.
+  // Keep the model's wording and raw excerpts out of the outgoing draft.
+  const verifiedMonetaryComparisons = comparisons.filter((item) => dollarsIn(item.text).length);
   const outgoingReferences = [
     ...new Set([
       ...outgoingFindings.flatMap((item) =>
         item.citations.map((ref) => ref.id)
+      ),
+      ...verifiedMonetaryComparisons.flatMap((item) =>
+        item.citations.flatMap((ref) => sourceById.get(ref.id)?.outcomeDescription ? [ref.id] : [])
       ),
       ...lines.flatMap((line) =>
         line.life ? [line.life.usefulLifeSource.id] : []
@@ -491,7 +505,10 @@ export function composeSettlementAnalysis(
             })
             .join("\n")}`
         : null,
-      renderSection("Comparable outcomes and their limits", comparisons),
+      renderSection("Comparable outcomes and their limits", comparisons.filter((item) => !dollarsIn(item.text).length)),
+      verifiedMonetaryComparisons.length
+        ? `Verified amounts in comparable cases\n${[...new Set(verifiedMonetaryComparisons.map((item) => `- ${item.text} (${sourceLabels.get(item.citations[0].id)})`))].join("\n")}`
+        : null,
       renderSection("Issues that may affect either side’s options", riskFlags),
       outgoingReferences.length
         ? `References\n${outgoingReferences.map((source) => `- ${sourceLabels.get(source.id)}: ${source.url}`).join("\n")}`
