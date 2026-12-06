@@ -168,6 +168,27 @@ export function ClaimCase({ caseId }: { caseId: string }) {
     }
   }
 
+  async function refreshClaim() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(endpoint, {
+        headers: { Authorization: `Bearer ${token.current}` },
+      });
+      if (!response.ok) {
+        throw new Error("We couldn’t refresh this claim. Try again.");
+      }
+      setClaim((await response.json()) as Claim);
+      setNotice("Claim refreshed.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function download(query: URLSearchParams, filename: string) {
     if (busy) return;
     setError("");
@@ -283,7 +304,7 @@ export function ClaimCase({ caseId }: { caseId: string }) {
               className={styles.textButton}
               type="button"
               disabled={busy}
-              onClick={() => location.reload()}
+              onClick={() => void refreshClaim()}
             >
               Refresh claim
             </button>
@@ -674,9 +695,11 @@ export function ClaimCase({ caseId }: { caseId: string }) {
             )}
           </section>
 
-          {claim.events.length > 0 && (
-            <section className={styles.card}>
-              <h2>Claim activity</h2>
+          <section className={styles.card}>
+            <h2>Claim activity</h2>
+            {claim.events.length === 0 ? (
+              <p>Email replies and claim updates will appear here.</p>
+            ) : (
               <ol className={styles.timeline}>
                 {claim.events.map((event, index) => (
                   <li key={`${event.at}-${index}`}>
@@ -688,8 +711,8 @@ export function ClaimCase({ caseId }: { caseId: string }) {
                   </li>
                 ))}
               </ol>
-            </section>
-          )}
+            )}
+          </section>
         </>
       )}
     </main>
