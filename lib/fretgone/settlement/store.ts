@@ -33,6 +33,7 @@ export type CaseData = {
   priorEnvelopes?: { id: string; status: "declined" | "voided"; at: string; agreement?: string }[];
   sentOfferCode?: string;
   signedAt?: string;
+  signedAgreementFileId?: string;
   paidAt?: string;
 };
 export type CaseRecord = {

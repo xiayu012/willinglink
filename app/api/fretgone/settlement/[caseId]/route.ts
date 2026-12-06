@@ -7,17 +7,10 @@ import {
   sendGmailMessage,
 } from "@/lib/fretgone/gmail-send";
 import { readBoundedJson } from "@/lib/fretgone/inspection/request";
+import { agreementPdf, checkAgreementPdfText } from "@/lib/fretgone/settlement/agreement-pdf";
 import { analyzeSettlement } from "@/lib/fretgone/settlement/analysis";
 import { extractSettlementEvidence } from "@/lib/fretgone/settlement/analysis-evidence";
 import { researchSettlement } from "@/lib/fretgone/settlement/research";
-import {
-  fetchSignedAgreement,
-  recoverEnvelope,
-  requestSignatures,
-  signatureStatus,
-  signingConfigured,
-  SigningRequestError,
-} from "@/lib/fretgone/settlement/signing";
 import {
   acceptedOffer,
   type CaseData,
@@ -49,8 +42,6 @@ const command = z
       "send_email",
       "check_email_delivery",
       "agreement",
-      "send_agreement",
-      "check_signatures",
       "payment_received",
       "verify_owner",
       "request_verification",
@@ -116,12 +107,25 @@ async function handle(request: Request, context: Context, write: boolean) {
           file.name || "evidence"
         );
       }
-      if (query.get("document") === "signed") {
-        const { ownerVerified, signedAt, envelopeId } = record.data;
-        if (!ownerVerified || !signedAt || !envelopeId)
-          return bad("Signed agreement not found.", 404);
+      if (query.get("document") === "agreement") {
+        if (!record.data.agreement)
+          return bad("Agreement not found.", 404);
         return attachment(
-          await fetchSignedAgreement(envelopeId),
+          Buffer.from(await agreementPdf(record.data.agreement)),
+          "application/pdf",
+          "settlement-agreement.pdf"
+        );
+      }
+      if (query.get("document") === "signed") {
+        const { ownerVerified, signedAgreementFileId } = record.data;
+        if (!ownerVerified || !signedAgreementFileId)
+          return bad("Signed agreement not found.", 404);
+        const [file] = await sql<{ original: Buffer }[]>`
+          select original from fretgone.settlement_evidence
+          where id=${signedAgreementFileId} and case_id=${caseId}`;
+        if (!file) return bad("Signed agreement not found.", 404);
+        return attachment(
+          new Uint8Array(file.original),
           "application/pdf",
           "signed-settlement.pdf"
         );
@@ -135,9 +139,9 @@ async function handle(request: Request, context: Context, write: boolean) {
     const accepted = acceptedOffer(record, mail);
     const status = data.paidAt
       ? "closed"
-      : data.signedAt
+      : data.signedAgreementFileId
         ? "awaiting_payment"
-        : data.envelopeId || data.sendingAgreement
+        : data.agreement
           ? "awaiting_signatures"
           : accepted
             ? "agreement_ready"
@@ -146,7 +150,9 @@ async function handle(request: Request, context: Context, write: boolean) {
               : "gathering_evidence";
     if (!write) {
       const evidence =
-        await sql`select id,name,type from fretgone.settlement_evidence where case_id=${caseId} order by created_at desc,id desc`;
+        await sql`select id,name,type from fretgone.settlement_evidence where case_id=${caseId}
+          and id <> ${data.signedAgreementFileId ?? "00000000-0000-0000-0000-000000000000"}
+          order by created_at desc,id desc`;
       return json({
         caseId,
         state: record.state,
@@ -160,10 +166,9 @@ async function handle(request: Request, context: Context, write: boolean) {
         draft: data.draft,
         agreement: data.agreement,
         ownerVerified: Boolean(data.ownerVerified),
-        lastSigningIssue: data.lastSigningIssue,
         emailDeliveryPending: Boolean(data.pendingMail),
         signedAgreementAvailable: Boolean(
-          data.ownerVerified && data.signedAt && data.envelopeId
+          data.ownerVerified && data.signedAgreementFileId
         ),
         forwardAddress: forwardAddress(record.forward_key),
         events: [
@@ -189,8 +194,8 @@ async function handle(request: Request, context: Context, write: boolean) {
                 : "Signature request canceled",
             at: entry.at,
           })),
-          ...(data.signedAt
-            ? [{ type: "Agreement signed", at: data.signedAt }]
+          ...(data.signedAt && data.signedAgreementFileId
+            ? [{ type: "Signed agreement uploaded", at: data.signedAt }]
             : []),
           ...(data.paidAt
             ? [{ type: "Owner confirmed payment", at: data.paidAt }]
@@ -216,6 +221,28 @@ async function handle(request: Request, context: Context, write: boolean) {
         return bad("The case changed. Refresh and try again.", 409);
       if (data.paidAt) return bad("This case is closed.", 409);
       const files = await readFiles(form);
+      if (form.get("action") === "upload_signed_agreement") {
+        if (!data.ownerVerified || !data.agreement || data.signedAgreementFileId ||
+            (!accepted && !data.envelopeId && !data.sendingAgreement))
+          return bad("Verify your email and prepare the agreed terms before uploading.", 409);
+        if (form.get("bothSigned") !== "yes" || files.length !== 1 || files[0].type !== "application/pdf")
+          return bad("Upload one PDF and confirm that both parties signed it.");
+        const [file] = files;
+        const updated = await sql.begin(async (tx) => {
+          const [locked] = await tx`select id from fretgone.settlement_case
+            where id=${caseId} and version=${record.version} for update`;
+          if (!locked) return null;
+          await insertEvidence(tx, caseId, [file]);
+          const [stored] = await tx<{ id: string }[]>`select id from fretgone.settlement_evidence
+            where case_id=${caseId} and digest=${digest(file.bytes)}`;
+          const next = { ...data, signedAgreementFileId: stored.id, signedAt: new Date().toISOString() };
+          const [row] = await tx`update fretgone.settlement_case
+            set data=${JSON.stringify(next)}::text::jsonb, version=version+1
+            where id=${caseId} returning version`;
+          return row;
+        });
+        return updated ? json(updated) : bad("The case changed. Refresh and try again.", 409);
+      }
       const updated = await sql.begin(async (tx) => {
         const [row] =
           await tx`update fretgone.settlement_case set data=data-'analysis'-'draft', version=version+1
@@ -378,8 +405,7 @@ async function handle(request: Request, context: Context, write: boolean) {
         });
       case "offer": {
         if (
-          data.envelopeId ||
-          data.sendingAgreement ||
+          data.signedAgreementFileId ||
           data.sendState === "sending" ||
           data.sendState === "unknown"
         )
@@ -399,6 +425,7 @@ async function handle(request: Request, context: Context, write: boolean) {
             "Enter a proposed amount, scope, payment date and repair responsibilities."
           );
         const cents = Math.round(Number(input.text) * 100);
+        checkAgreementPdfText(input.scope + "\n" + input.repairResponsibility);
         return await done({
           ...data,
           offer: {
@@ -534,101 +561,9 @@ async function handle(request: Request, context: Context, write: boolean) {
         const agreement = `HOA property damage settlement\n\nHomeowner: ${record.owner_email}\nAssociation representative: ${record.hoa_email}\nProperty jurisdiction: ${record.state}\n\nCovered dispute: ${offer.scope}\nPayment: the HOA will pay the homeowner ${dollars(offer.cents)} by ${offer.paymentDue}.\nRepair responsibilities: ${offer.repairResponsibility}\n\nThis agreement covers the dispute described above. Both parties retain their rights concerning unrelated matters. An HOA signer confirms authority to sign for the association. This agreement takes effect once both parties sign.`;
         return await done({ ...data, agreement }, { agreement });
       }
-      case "send_agreement": {
-        if (
-          !data.ownerVerified ||
-          !accepted ||
-          !data.offer ||
-          !data.agreement ||
-          data.envelopeId ||
-          data.sendingAgreement
-        )
-          return bad("Review the agreed terms before requesting signatures.");
-        if (data.offer.paymentDue < new Date().toISOString().slice(0, 10))
-          return bad("The payment date has passed. Send a revised offer with a new date first.");
-        if (!signingConfigured())
-          return bad("Electronic signing is temporarily unavailable.", 503);
-        const signingTransaction = randomUUID();
-        const version = await save({
-          ...data,
-          sendingAgreement: true,
-          signingTransaction,
-        });
-        if (!version)
-          return bad("The case changed. Refresh and try again.", 409);
-        let envelopeId: string;
-        try {
-          envelopeId = await requestSignatures(record, signingTransaction);
-        } catch (error) {
-          if (
-            !(error instanceof SigningRequestError) ||
-            error.outcome === "unknown"
-          ) {
-            return bad(
-              "Signing delivery is unconfirmed. Check signatures before retrying.",
-              502
-            );
-          }
-          await sql`update fretgone.settlement_case set data=data-'sendingAgreement'-'signingTransaction',version=version+1
-            where id=${caseId} and data->>'signingTransaction'=${signingTransaction}`;
-          return bad(error.message, 502);
-        }
-        const [updated] =
-          await sql`update fretgone.settlement_case set data=(data-'sendingAgreement') || ${sql.json({ envelopeId })},version=version+1 where id=${caseId} returning version`;
-        return json(updated);
-      }
-      case "check_signatures": {
-        const envelopeId =
-          data.envelopeId ||
-          (data.sendingAgreement
-            ? await recoverEnvelope(data.signingTransaction || caseId)
-            : undefined);
-        if (!envelopeId)
-          return bad(
-            data.sendingAgreement
-              ? "Signing request could not be confirmed. Contact FretGone before retrying."
-              : "The agreement has not been sent for signature."
-          );
-        if (data.signedAt) return json({ version: record.version });
-        const result = await signatureStatus(envelopeId, record);
-        if (result === "completed")
-          return await done({
-            ...data,
-            envelopeId,
-            sendingAgreement: undefined,
-            signedAt: new Date().toISOString(),
-          });
-        if (result === "declined" || result === "voided") {
-          return await done({
-            ...data,
-            envelopeId: undefined,
-            agreement: undefined,
-            sendingAgreement: undefined,
-            signingTransaction: undefined,
-            sentOfferCode: undefined,
-            lastSigningIssue: result,
-            priorEnvelopes: [
-              ...(data.priorEnvelopes || []),
-              {
-                id: envelopeId,
-                status: result,
-                at: new Date().toISOString(),
-                agreement: data.agreement,
-              },
-            ],
-          });
-        }
-        if (!data.envelopeId)
-          return await done({
-            ...data,
-            envelopeId,
-            sendingAgreement: undefined,
-          });
-        return json({ version: record.version, status: "awaiting_signatures" });
-      }
       case "payment_received":
-        if (!data.signedAt || !data.ownerVerified)
-          return bad("Both signatures are required before recording payment.");
+        if (!data.signedAgreementFileId || !data.ownerVerified)
+          return bad("Upload the signed agreement before recording payment.");
         return await done({ ...data, paidAt: new Date().toISOString() });
     }
   } finally {

@@ -22,7 +22,6 @@ async function main() {
   );
   const sql = postgres(dbUrl, { max: 1 });
   const cases: string[] = [];
-  const liveFetch = globalThis.fetch;
   const original = Buffer.from("%PDF-1.4\n% Synthetic original invoice\n");
   try {
     await sql.unsafe(
@@ -110,7 +109,6 @@ async function main() {
       404
     );
 
-    const envelopeId = randomUUID();
     const offerCode = "FIXTURE";
     const pendingMessageId = "<pending-fixture@example.invalid>";
     const data = {
@@ -246,38 +244,35 @@ async function main() {
     assert.equal(stored.data_type, "object");
     assert.equal(stored.agreement, agreement.agreement);
 
-    process.env.FRETGONE_DOCUSIGN_HOST = "demo.docusign.net";
-    process.env.FRETGONE_DOCUSIGN_ACCOUNT_ID = "synthetic";
-    process.env.FRETGONE_DOCUSIGN_ACCESS_TOKEN = "synthetic";
-    globalThis.fetch = async (input, init) => {
-      const url = new URL(String(input));
-      assert.equal(url.hostname, "demo.docusign.net");
-      if (init?.method === "POST") return Response.json({ envelopeId });
-      if (url.pathname.endsWith("/documents/1"))
-        return new Response(new Uint8Array(original), {
-          headers: { "Content-Type": "application/pdf" },
-        });
-      if (url.pathname.endsWith(`/${envelopeId}/recipients`)) return Response.json({ signers: [
-        { recipientId: "1", email: "owner@example.invalid", status: "completed" },
-        { recipientId: "2", email: "board@example.invalid", status: "completed" },
-      ] });
-      assert.ok(url.pathname.endsWith(envelopeId));
-      return Response.json({ status: "completed" });
-    };
-    const sent = await action("send_agreement", agreement.version);
-    assert.equal(sent.status, 200, await sent.clone().text());
-    const signed = await action(
-      "check_signatures",
-      (await sent.json()).version
+    const unsigned = await GET(
+      new Request(`${caseUrl}?document=agreement`, { headers }), context
     );
+    assert.equal(unsigned.status, 200);
+    assert.equal(unsigned.headers.get("content-type"), "application/pdf");
+    const returnedPdf = Buffer.from(await unsigned.arrayBuffer());
+    assert.equal(returnedPdf.subarray(0, 5).toString(), "%PDF-");
+    const uploadAgreement = (confirmed: boolean, version = agreement.version) => {
+      const form = new FormData();
+      form.set("action", "upload_signed_agreement");
+      form.set("version", String(version));
+      if (confirmed) form.set("bothSigned", "yes");
+      form.set("files", new File([returnedPdf], "fixture-signed.pdf", {type: "application/pdf"}));
+      return updateCase(new Request(caseUrl, { method: "POST", headers, body: form }), context);
+    };
+    assert.equal((await uploadAgreement(false)).status, 400);
+    assert.equal((await uploadAgreement(true, 1)).status, 409);
+    assert.equal((await action("payment_received", agreement.version)).status, 400);
+    const signed = await uploadAgreement(true);
     assert.equal(signed.status, 200, await signed.clone().text());
     const pdf = await GET(new Request(signedUrl, { headers }), context);
     assert.equal(pdf.status, 200);
-    assert.deepEqual(Buffer.from(await pdf.arrayBuffer()), original);
-    assert.equal(
-      (await action("payment_received", (await signed.json()).version)).status,
-      200
-    );
+    assert.deepEqual(Buffer.from(await pdf.arrayBuffer()), returnedPdf);
+    const afterUpload = await (await GET(new Request(caseUrl, { headers }), context)).json();
+    assert.equal(afterUpload.status, "awaiting_payment");
+    assert.ok(afterUpload.events.some((event: {type: string}) => event.type === "Signed agreement uploaded"));
+    assert.equal((await uploadAgreement(true, afterUpload.version)).status, 409);
+    assert.equal((await action("payment_received", afterUpload.version)).status, 200);
+
     const closed = await (
       await GET(new Request(caseUrl, { headers }), context)
     ).json();
@@ -296,10 +291,9 @@ async function main() {
     const [forwarded] = await sql`select case_id from fretgone.settlement_mail where gmail_message_id=${forwardedId}`;
     assert.equal(forwarded?.case_id, other.caseId);
     console.log(
-      "Settlement case integration passed against isolated Neon: cross-case forwarding, evidence access, HOA acceptance, simulated signing, agreement PDF, and payment closure."
+      "Settlement case integration passed against isolated Neon: cross-case forwarding, evidence access, HOA acceptance, agreement PDF generation, signed-file upload, and payment closure."
     );
   } finally {
-    globalThis.fetch = liveFetch;
     for (const id of cases) {
       await sql`delete from fretgone.settlement_mail where case_id=${id}`;
       await sql`delete from fretgone.settlement_evidence where case_id=${id}`;

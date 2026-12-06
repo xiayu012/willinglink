@@ -15,7 +15,6 @@ type Claim = {
   ownerVerified: boolean;
   draft?: Draft & { version: number };
   agreement?: string;
-  lastSigningIssue?: "declined" | "voided";
   emailDeliveryPending?: boolean;
   signedAgreementAvailable?: boolean;
   offer?: {
@@ -57,8 +56,6 @@ type CaseAction =
         | "send_email"
         | "check_email_delivery"
         | "agreement"
-        | "send_agreement"
-        | "check_signatures"
         | "payment_received";
     };
 
@@ -614,16 +611,9 @@ export function ClaimCase({ caseId }: { caseId: string }) {
                 </button>
               </div>
             )}
-            {claim.lastSigningIssue && (
-              <p role="status">
-                {claim.lastSigningIssue === "declined"
-                  ? "A signer declined the agreement. You can discuss revised terms and send a new offer."
-                  : "The signature request was canceled. You can send a new offer when you’re ready."}
-              </p>
+            {claim.status === "negotiating" && (
+              <p>Once your HOA accepts by email, you can prepare the agreement.</p>
             )}
-            <p>
-              Prepare the agreement once your HOA accepts your offer by email.
-            </p>
             <div className={styles.actions}>
               {claim.status === "agreement_ready" && !claim.agreement && (
                 <button
@@ -635,38 +625,54 @@ export function ClaimCase({ caseId }: { caseId: string }) {
                   Prepare agreement
                 </button>
               )}
-              {claim.status === "awaiting_signatures" && (
+              {claim.agreement && (
                 <button
                   className={styles.secondary}
                   type="button"
                   disabled={busy}
-                  onClick={() => void update({ action: "check_signatures" })}
+                  onClick={() => void download(
+                    new URLSearchParams({ document: "agreement" }),
+                    "settlement-agreement.pdf"
+                  )}
                 >
-                  Check signatures
+                  Download agreement PDF
                 </button>
               )}
             </div>
             {claim.agreement && (
               <>
                 <div className={styles.draft}>{claim.agreement}</div>
-                {claim.status === "agreement_ready" && (
-                  <button
-                    className={styles.primary}
-                    type="button"
-                    disabled={busy || !claim.ownerVerified}
-                    onClick={() => void update({ action: "send_agreement" })}
-                  >
-                    Request e-signatures
-                  </button>
-                )}
               </>
             )}
             {claim.status === "closed" ? (
               <p>You confirmed receiving the HOA’s payment. This claim is closed.</p>
             ) : claim.status === "awaiting_payment" ? (
               <p>Confirm here once you’ve received payment from your HOA.</p>
-            ) : (
-              <p>After both sides sign, you can confirm when the HOA pays you.</p>
+            ) : null}
+            {claim.status === "awaiting_signatures" && (
+              <>
+                <p>Share the PDF with your HOA. Sign it however you both prefer, then upload the PDF with both signatures.</p>
+                <form className={styles.timeline} onSubmit={async (event) => {
+                  event.preventDefault();
+                  const form = event.currentTarget;
+                  const data = new FormData(form);
+                  data.set("action", "upload_signed_agreement");
+                  if (await update(data)) form.reset();
+                }}>
+                  <label>
+                    Signed agreement PDF (up to 4 MB)
+                    <input name="files" type="file" accept=".pdf,application/pdf" required />
+                  </label>
+                  <label>
+                    <input name="bothSigned" type="checkbox" value="yes" required />
+                    {" "}Both parties signed this agreement.
+                  </label>
+                  {!claim.ownerVerified && <p>Verify your email above to upload the signed agreement.</p>}
+                  <button className={styles.primary} type="submit" disabled={busy || !claim.ownerVerified}>
+                    Upload signed agreement
+                  </button>
+                </form>
+              </>
             )}
             {claim.signedAgreementAvailable && (
               <button
