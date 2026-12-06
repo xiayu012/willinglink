@@ -7,7 +7,7 @@ import {
   sendGmailMessage,
 } from "@/lib/fretgone/gmail-send";
 import { readBoundedJson } from "@/lib/fretgone/inspection/request";
-import { agreementPdf, checkAgreementPdfText } from "@/lib/fretgone/settlement/agreement-pdf";
+import { agreementPdf, checkAgreementPdfText, isReadableAgreementPdf } from "@/lib/fretgone/settlement/agreement-pdf";
 import { analyzeSettlement } from "@/lib/fretgone/settlement/analysis";
 import { extractSettlementEvidence } from "@/lib/fretgone/settlement/analysis-evidence";
 import { researchSettlement } from "@/lib/fretgone/settlement/research";
@@ -231,6 +231,8 @@ async function handle(request: Request, context: Context, write: boolean) {
         if (form.get("bothSigned") !== "yes" || files.length !== 1 || files[0].type !== "application/pdf")
           return bad("Upload one PDF and confirm that both parties signed it.");
         const [file] = files;
+        if (!(await isReadableAgreementPdf(file.bytes)))
+          return bad("This PDF can’t be opened. Upload a readable copy of the signed agreement.");
         const updated = await sql.begin(async (tx) => {
           const [locked] = await tx`select id from fretgone.settlement_case
             where id=${caseId} and version=${record.version} for update`;

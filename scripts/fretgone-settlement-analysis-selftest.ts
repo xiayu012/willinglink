@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 
+import { agreementPdf, isReadableAgreementPdf } from "../lib/fretgone/settlement/agreement-pdf";
 import { composeSettlementAnalysis } from "../lib/fretgone/settlement/analysis";
 import { researchSettlement } from "../lib/fretgone/settlement/research";
 
@@ -195,7 +196,11 @@ async function verifyResearch() {
 }
 
 verifyResearch().then(() => {
-  console.log("Settlement evidence, allocation, research and outgoing draft checks passed.");
+  return agreementPdf("Fixture agreement\n\nSample terms.");
+}).then(async (pdf) => {
+  assert.equal(await isReadableAgreementPdf(pdf), true);
+  assert.equal(await isReadableAgreementPdf(pdf.subarray(0, 12)), false);
+  console.log("Settlement evidence, allocation, research, PDF and outgoing draft checks passed.");
 }).catch((error) => {
   console.error(error);
   process.exitCode = 1;

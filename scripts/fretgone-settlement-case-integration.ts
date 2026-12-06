@@ -254,16 +254,26 @@ async function main() {
     assert.equal(unsigned.headers.get("content-type"), "application/pdf");
     const returnedPdf = Buffer.from(await unsigned.arrayBuffer());
     assert.equal(returnedPdf.subarray(0, 5).toString(), "%PDF-");
-    const uploadAgreement = (confirmed: boolean, version = agreement.version) => {
+    const uploadAgreement = (
+      confirmed: boolean,
+      version = agreement.version,
+      bytes = returnedPdf,
+    ) => {
       const form = new FormData();
       form.set("action", "upload_signed_agreement");
       form.set("version", String(version));
       if (confirmed) form.set("bothSigned", "yes");
-      form.set("files", new File([returnedPdf], "fixture-signed.pdf", {type: "application/pdf"}));
+      form.set("files", new File([bytes], "fixture-signed.pdf", {type: "application/pdf"}));
       return updateCase(new Request(caseUrl, { method: "POST", headers, body: form }), context);
     };
     assert.equal((await uploadAgreement(false)).status, 400);
     assert.equal((await uploadAgreement(true, 1)).status, 409);
+    const corrupt = await uploadAgreement(true, agreement.version, returnedPdf.subarray(0, 12));
+    assert.equal(corrupt.status, 400);
+    assert.match(await corrupt.text(), /readable copy/);
+    const afterRejectedUpload = await (await GET(new Request(caseUrl, { headers }), context)).json();
+    assert.equal(afterRejectedUpload.status, "awaiting_signatures");
+    assert.equal(afterRejectedUpload.version, agreement.version);
     assert.equal((await action("payment_received", agreement.version)).status, 400);
     const signed = await uploadAgreement(true);
     assert.equal(signed.status, 200, await signed.clone().text());

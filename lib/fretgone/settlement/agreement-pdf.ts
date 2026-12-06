@@ -2,6 +2,15 @@ import "server-only";
 
 import { PDFDocument, type PDFFont, StandardFonts } from "pdf-lib";
 
+export async function isReadableAgreementPdf(bytes: Uint8Array) {
+  try {
+    const document = await PDFDocument.load(bytes, { updateMetadata: false });
+    return document.getPageCount() > 0;
+  } catch {
+    return false;
+  }
+}
+
 export function checkAgreementPdfText(text: string) {
   // The built-in PDF font uses WinAnsi. Refuse unsupported characters instead
   // of silently changing the agreed terms in the downloadable document.

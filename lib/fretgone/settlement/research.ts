@@ -187,6 +187,20 @@ const FLORIDA_SOURCES: Source[] = [
 
 const CALIFORNIA_SOURCES: Source[] = [
   {
+    id: "ca_ridley_h052560",
+    title: "Ridley v. Rancho Palma Grande Homeowners Association, No. H052560 (2025, published)",
+    url: "https://courts.ca.gov/opinion/published-extended-post/2025-09-29/h052560",
+    kind: "judgment",
+    text: "After flooding in an association-controlled common crawlspace, the Court of Appeal affirmed an injunction requiring supplemental repairs and compensation for specified expenses under the declaration. The court upheld rejection of the exculpation defense given the supported gross-negligence finding and rejected deference on this record of investigation and conduct. Examine what the association knew, investigated and controlled and which additional losses delay caused. The appeal concerned the injunction, not a review of all trial damages or a verified lump-sum payment.",
+  },
+  {
+    id: "ca_ritter_b187840",
+    title: "Ritter & Ritter, Inc. Pension & Profit Plan v. Churchill Condominium Association, 166 Cal. App. 4th 103 (2008)",
+    url: "https://law.justia.com/cases/california/court-of-appeal/2008/b187840/",
+    kind: "judgment",
+    text: "In a dispute over unsealed common-area slab penetrations, the jury reported $4,620 in economic loss and allocated responsibility 75 percent to the association and 25 percent to the owners. The court separately ordered the association to pay for fire stopping adjacent to the owners' units, and the Court of Appeal affirmed the judgment. Keep gross economic loss, fault allocation, required remediation and litigation fees separate. The opinion is a useful analogy for separating these categories, with no verified net payment or comparable water-damage amount.",
+  },
+  {
     id: "ca_civ_4775",
     title:
       "California Civil Code § 4775 (California Department of Real Estate compilation)",
