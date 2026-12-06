@@ -32,6 +32,13 @@ const TEXAS_SOURCES: Source[] = [
 
 const FLORIDA_SOURCES: Source[] = [
   {
+    id: "fl_sji_401_12",
+    title: "Florida Standard Jury Instructions in Civil Cases § 401.12 — legal cause",
+    url: "https://www-media.floridabar.org/uploads/2026/07/SJI-Civil-07-06-26.pdf#page=81",
+    kind: "jury_instruction",
+    text: "In a Florida negligence analysis, identify the conduct that caused or substantially contributed to the particular damage. The instructions separately address concurrent and intervening causes. Even when a defect or an earlier leak already existed, check what later conduct contributed to which loss and whether an intervening event was foreseeable. Use the instructions and notes as an analytical reference; determine whether negligence is the relevant theory before applying them.",
+  },
+  {
     id: "fl_stat_720_305",
     title: "Florida Statutes § 720.305(1) — HOA governing documents and remedies",
     url: "https://www.flsenate.gov/Laws/Statutes/2026/720.305",

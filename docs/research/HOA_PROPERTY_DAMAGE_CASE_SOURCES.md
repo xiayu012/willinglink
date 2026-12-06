@@ -41,6 +41,7 @@ These provisions were checked December 6, 2026. They are condominium law and pro
 
 - [Florida Statutes § 720.305(1)](https://www.flsenate.gov/Laws/Statutes/2026/720.305) addresses enforcement of HOA governing documents and fee entitlement in applicable cases. Identify the maintenance covenant before citing it.
 - [Coconut Key Homeowner's Association v. Gonzalez](https://law.justia.com/cases/florida/fourth-district-court-of-appeal/2018/17-0739.html) records zero compensatory damages because the jury did not connect the HOA's maintenance breach to the claimed loss. The appellate court upheld the order to address drainage and held the homeowner prevailed for fees and costs. No comparable positive damages or fee amount is established.
+- [Florida civil jury instruction 401.12](https://www-media.floridabar.org/uploads/2026/07/SJI-Civil-07-06-26.pdf#page=81) helps separate the alleged negligence from its contribution to the specific damage, including other concurrent or intervening causes. Consult the notes on use before applying it.
 
 ## Useful life and condition
 
