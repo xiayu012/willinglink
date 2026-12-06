@@ -96,6 +96,24 @@ const valuationOnly = composeSettlementAnalysis({
   costs: [{ ...line, rationale: { text: "The HOA should contribute.", citations: [{ id: "life", excerpt: "Wood framing: 25 years." }] } }],
 });
 assert.equal(valuationOnly.proposal, null);
+const fullSourceBudget = composeSettlementAnalysis({
+  ...input,
+  sources: [
+    ...Array.from({ length: 15 }, (_, index) => ({
+      id: `law-${index}`, title: "Test statute", url: "https://example.invalid/law",
+      kind: "law" as const, jurisdiction: "WA", text: "Test upkeep provision.",
+      verifiedAt: "2026-12-05",
+    })),
+    { id: "hud", title: "HUD useful life", url: "https://example.invalid/hud",
+      kind: "valuation", text: "Wood framing: 25 years.", verifiedAt: "2026-12-05" },
+  ],
+}, {
+  ...raw,
+  responsibility: [
+    { text: "Use 25 years as a reference.", citations: [{ id: "hud", excerpt: "Wood framing: 25 years." }] },
+  ],
+});
+assert.match(fullSourceBudget.hoaDraft ?? "", /Use 25 years as a reference/);
 const comparisonSource = {
   id: "opinion",
   title: "Synthetic published opinion",

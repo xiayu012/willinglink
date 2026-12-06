@@ -205,6 +205,13 @@ function contextFor(input: SettlementAnalysisInput) {
     ...submissions.filter((item) => item.party === "owner").slice(-6),
     ...submissions.filter((item) => item.party === "hoa").slice(-6),
   ].sort(chronological);
+  const availableSources = safeSources(input.sources ?? [], input.state);
+  const valuationSources = availableSources
+    .filter((source) => source.kind === "valuation")
+    .slice(0, 2);
+  const otherSources = availableSources
+    .filter((source) => source.kind !== "valuation")
+    .slice(0, 15 - valuationSources.length);
   return {
     state: input.state,
     ownerStatement: input.ownerStatement.slice(0, 12_000),
@@ -215,8 +222,7 @@ function contextFor(input: SettlementAnalysisInput) {
       ...item,
       text: item.text.slice(0, 6_000),
     })),
-    sources: safeSources(input.sources ?? [], input.state)
-      .slice(0, 15)
+    sources: [...otherSources, ...valuationSources]
       .map((item) => ({ ...item, text: item.text.slice(0, 6_000) })),
   };
 }
