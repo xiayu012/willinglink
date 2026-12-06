@@ -32,6 +32,20 @@ const TEXAS_SOURCES: Source[] = [
 
 const FLORIDA_SOURCES: Source[] = [
   {
+    id: "fl_stat_720_305",
+    title: "Florida Statutes § 720.305(1) — HOA governing documents and remedies",
+    url: "https://www.flsenate.gov/Laws/Statutes/2026/720.305",
+    kind: "law",
+    text: "For communities governed by Florida's HOA Act, section 720.305(1) permits actions to enforce applicable governing documents and provides for reasonable attorney fees and costs to the prevailing party in such litigation. Identify the specific maintenance covenant and whether the statute applies. A fee entitlement is separate from proving property damage, and neither fees nor damages are automatic consequences of declining a proposal.",
+  },
+  {
+    id: "fl_coconut_key_4d170739",
+    title: "Coconut Key Homeowner's Association v. Gonzalez, Nos. 4D17-739 and 17-1749 (2018)",
+    url: "https://law.justia.com/cases/florida/fourth-district-court-of-appeal/2018/17-0739.html",
+    kind: "judgment",
+    text: "In a Florida HOA stormwater dispute, the jury found that the HOA breached its maintenance duties but did not legally cause the homeowner's claimed damage, so it awarded zero compensatory damages. The appeals court upheld an injunction requiring the HOA to address the ongoing drainage problem and held the homeowner was the prevailing party for fees and costs. Separate prospective repairs, past property losses, and litigation fees. The zero award reflects the case-specific finding on causation and is not a market benchmark.",
+  },
+  {
     id: "fl_stat_718_113",
     title: "Florida Statutes § 718.113(1) — condominium maintenance",
     url: "https://www.flsenate.gov/Laws/Statutes/2026/718.113",
