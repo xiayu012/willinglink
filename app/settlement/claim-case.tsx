@@ -626,10 +626,13 @@ export function ClaimCase({ caseId }: { caseId: string }) {
                 )}
               </>
             )}
-            <p>
-              Once both sides have signed and you’ve received the HOA’s payment,
-              record it here.
-            </p>
+            {claim.status === "closed" ? (
+              <p>You confirmed receiving the HOA’s payment. This claim is closed.</p>
+            ) : claim.status === "awaiting_payment" ? (
+              <p>Confirm here once you’ve received payment from your HOA.</p>
+            ) : (
+              <p>After both sides sign, you can confirm when the HOA pays you.</p>
+            )}
             {claim.signedAgreementAvailable && (
               <button
                 className={styles.secondary}
