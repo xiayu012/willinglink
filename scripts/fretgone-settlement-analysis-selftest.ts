@@ -187,56 +187,37 @@ const withBoard = composeSettlementAnalysis(
 );
 assert.equal(withBoard.timeline[0]?.text, boardText);
 
-async function verifyResearch() {
-  const originalFetch = globalThis.fetch;
-  const originalToken = process.env.COURTLISTENER_API_TOKEN;
-  process.env.COURTLISTENER_API_TOKEN = "offline-fixture";
-  let query = "";
-  globalThis.fetch = async (url) => {
-    query = new URL(String(url)).searchParams.get("q") ?? "";
-    return Response.json({ results: [
-      { absolute_url: "/opinion/10/local-case/", caseName: "Local case", court_id: "washctapp" },
-      { absolute_url: "/opinion/11/other-case/", caseName: "Other case", court_id: "calctapp" },
-    ] });
-  };
-  try {
-    const result = await researchSettlement("WA", "A pipe burst at 42 Example Lane and needs repair.");
-    assert.match(query, /court_id:wash OR court_id:washctapp/);
-    assert.match(query, /supply line/);
-    assert.doesNotMatch(query, /Example Lane|assessment|roof/);
-    assert.deepEqual(result.researchLeads.map((lead) => lead.id), ["courtlistener_lead_10"]);
-    assert.equal(result.researchStatus, "matches");
-    assert.equal(result.sources.some((source) => source.id === "courtlistener_lead_10"), false);
+const california = researchSettlement("CA");
+const affan = california.sources.find((source) => source.id === "ca_affan_portofino");
+assert.ok(affan);
+const withVerifiedAward = composeSettlementAnalysis({ ...input, state: "CA", sources: california.sources }, {
+  ...raw,
+  comparisons: [{
+    text: "The association paid a $33,800 settlement.",
+    citations: [{ id: affan.id, excerpt: "$33,800 for unit remediation and restoration" }],
+  }],
+});
+assert.equal(withVerifiedAward.proposal?.totalSupportedCents, 120_000);
+assert.equal(withVerifiedAward.proposal?.recommendedCents, 60_000);
+assert.match(withVerifiedAward.hoaDraft ?? "", /preserved a \$33,800 award/);
+assert.doesNotMatch(withVerifiedAward.hoaDraft ?? "", /paid a \$33,800 settlement|\$350/);
+assert.ok(withVerifiedAward.hoaDraft?.includes(affan.url));
 
-    const california = await researchSettlement("CA", "Water damaged a condo unit.");
-    const affan = california.sources.find((source) => source.id === "ca_affan_portofino");
-    assert.ok(affan);
-    const withVerifiedAward = composeSettlementAnalysis({ ...input, state: "CA", sources: california.sources }, {
-      ...raw,
-      comparisons: [{
-        text: "The association paid a $33,800 settlement.",
-        citations: [{ id: affan.id, excerpt: "$33,800 for unit remediation and restoration" }],
-      }],
-    });
-    assert.equal(withVerifiedAward.proposal?.totalSupportedCents, 120_000);
-    assert.equal(withVerifiedAward.proposal?.recommendedCents, 60_000);
-    assert.match(withVerifiedAward.hoaDraft ?? "", /preserved a \$33,800 award/);
-    assert.doesNotMatch(withVerifiedAward.hoaDraft ?? "", /paid a \$33,800 settlement|\$350/);
-    assert.ok(withVerifiedAward.hoaDraft?.includes(affan.url));
-    globalThis.fetch = async () => Response.json({ results: [] });
-    assert.equal((await researchSettlement("CA", "Water damage")).researchStatus, "no_matches");
-    globalThis.fetch = async () => new Response(null, { status: 429 });
-    assert.equal((await researchSettlement("CA", "Water damage")).researchStatus, "failed");
-    delete process.env.COURTLISTENER_API_TOKEN;
-    assert.equal((await researchSettlement("CA", "Water damage")).researchStatus, "disabled");
-  } finally {
-    globalThis.fetch = originalFetch;
-    if (originalToken === undefined) delete process.env.COURTLISTENER_API_TOKEN;
-    else process.env.COURTLISTENER_API_TOKEN = originalToken;
-  }
-}
+const noLocalCases = researchSettlement("ND");
+assert.ok(noLocalCases.sources.every((source) => !source.jurisdiction));
+const evidenceOnly = composeSettlementAnalysis({ ...input, state: "ND", sources: noLocalCases.sources }, {
+  ...raw,
+  comparisons: [{
+    text: "The average settlement was $50,000.",
+    citations: [{ id: affan.id, excerpt: "$33,800 for unit remediation and restoration" }],
+  }],
+});
+assert.equal(evidenceOnly.proposal?.totalSupportedCents, 120_000);
+assert.equal(evidenceOnly.proposal?.recommendedCents, 60_000);
+assert.deepEqual(evidenceOnly.comparisons, []);
+assert.doesNotMatch(evidenceOnly.hoaDraft ?? "", /\$50,000/);
 
-verifyResearch().then(() => {
+Promise.resolve().then(() => {
   return agreementPdf("Fixture agreement\n\nSample terms.");
 }).then(async (pdf) => {
   assert.equal(await isReadableAgreementPdf(pdf), true);

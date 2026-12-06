@@ -5,15 +5,6 @@ import type { SettlementSource } from "./analysis";
 // Default review date for the curated catalog.
 const REVIEWED_AT = "2026-12-05T00:00:00.000Z";
 type Source = Omit<SettlementSource, "verifiedAt">;
-export type SettlementResearchLead = {
-  id: string;
-  title: string;
-  url: string;
-  jurisdiction: string;
-  retrievedAt: string;
-};
-export type SettlementResearchStatus = "disabled" | "unsupported" | "failed" | "no_matches" | "matches";
-
 const TEXAS_SOURCES: Source[] = [
   {
     id: "tx_rosenberger_142400783",
@@ -455,148 +446,7 @@ const WASHINGTON_SOURCES: Source[] = [
   },
 ];
 
-// Court IDs are provider identifiers, not postal abbreviations.
-const COURTS: Readonly<Record<string, readonly string[]>> = {
-  AL: ["ala", "alacivapp"],
-  AK: ["alaska", "alaskactapp"],
-  AZ: ["ariz", "arizctapp"],
-  AR: ["ark", "arkctapp"],
-  CA: ["cal", "calctapp"],
-  CO: ["colo", "coloctapp"],
-  CT: ["conn", "connappct"],
-  DE: ["del", "delch"],
-  DC: ["dc"],
-  FL: ["fla", "fladistctapp"],
-  GA: ["ga", "gactapp"],
-  HI: ["haw", "hawapp"],
-  ID: ["idaho", "idahoctapp"],
-  IL: ["ill", "illappct"],
-  IN: ["ind", "indctapp"],
-  IA: ["iowa", "iowactapp"],
-  KS: ["kan", "kanctapp"],
-  KY: ["ky", "kyctapp"],
-  LA: ["la", "lactapp"],
-  ME: ["me"],
-  MD: ["md", "mdctspecapp"],
-  MA: ["mass", "massappct"],
-  MI: ["mich", "michctapp"],
-  MN: ["minn", "minnctapp"],
-  MS: ["miss", "missctapp"],
-  MO: ["mo", "moctapp"],
-  MT: ["mont"],
-  NE: ["neb", "nebctapp"],
-  NV: ["nev", "nevapp"],
-  NH: ["nh"],
-  NJ: ["nj", "njsuperctappdiv"],
-  NM: ["nm", "nmctapp"],
-  NY: ["ny", "nyappdiv"],
-  NC: ["nc", "ncctapp"],
-  ND: ["nd"],
-  OH: ["ohio", "ohioctapp"],
-  OK: ["okla", "oklacivapp"],
-  OR: ["or", "orctapp"],
-  PA: ["pa", "pasuperct", "pacommwct"],
-  RI: ["ri"],
-  SC: ["sc", "scctapp"],
-  SD: ["sd"],
-  TN: ["tenn", "tennctapp"],
-  TX: ["tex", "texapp"],
-  UT: ["utah", "utahctapp"],
-  VT: ["vt"],
-  VA: ["va", "vactapp"],
-  WA: ["wash", "washctapp"],
-  WV: ["wva"],
-  WI: ["wis", "wisctapp"],
-  WY: ["wyo"],
-};
-
-function topicQuery(statement: string) {
-  // Derive search terms from a fixed vocabulary. Do not send case text to the index.
-  const topics: string[] = [];
-  if (/\b(?:balcon\w*|deck\w*|rot\w*)\b/i.test(statement)) {
-    topics.push("balcony", "deck", "rot");
-  }
-  if (/\b(?:roof\w*|flashing|shingl\w*|gutter\w*)\b/i.test(statement)) {
-    topics.push("roof", "flashing", "waterproofing");
-  }
-  if (/\b(?:pipe\w*|plumb\w*|sewag\w*|sprinkler\w*|drain\w*)\b/i.test(statement)) {
-    topics.push("plumbing", '"supply line"', '"sewer backup"', "drainage");
-  }
-  if (/\b(?:wall\w*|siding|facade|façade|stucco|window\w*)\b/i.test(statement)) {
-    topics.push('"exterior wall"', "siding", "windows");
-  }
-  if (!topics.length && /\b(?:leak\w*|water|flood\w*|mold)\b/i.test(statement)) {
-    topics.push('"water intrusion"', "roof", "leak");
-  }
-  if (!topics.length && /\b(?:assessment\w*|repair\w*|maintenance)\b/i.test(statement)) {
-    topics.push('"limited common element"', "maintenance", "assessment");
-  }
-  return [
-    '("condominium association" OR "homeowners association" OR "common elements")',
-    `(${(topics.length ? topics : ['"property damage"', "maintenance", "repair"]).join(" OR ")})`,
-  ].join(" AND ");
-}
-
-async function courtListenerLeads(
-  state: string,
-  statement: string
-): Promise<{ researchLeads: SettlementResearchLead[]; researchStatus: SettlementResearchStatus }> {
-  const token = process.env.COURTLISTENER_API_TOKEN?.trim();
-  const courts = Object.hasOwn(COURTS, state) ? COURTS[state] : undefined;
-  if (!courts) return { researchLeads: [], researchStatus: "unsupported" };
-  if (!token) return { researchLeads: [], researchStatus: "disabled" };
-
-  const url = new URL("https://www.courtlistener.com/api/rest/v4/search/");
-  url.searchParams.set("type", "o");
-  const courtQuery = courts.map((court) => `court_id:${court}`).join(" OR ");
-  url.searchParams.set("q", `${topicQuery(statement)} AND (${courtQuery})`);
-  url.searchParams.set("page_size", "5");
-  try {
-    const response = await fetch(url, {
-      headers: { Authorization: `Token ${token}`, Accept: "application/json" },
-      signal: AbortSignal.timeout(5_000),
-      redirect: "error",
-      cache: "no-store",
-    });
-    if (!response.ok) return { researchLeads: [], researchStatus: "failed" };
-    const body = (await response.json()) as { results?: unknown };
-    if (!Array.isArray(body.results)) return { researchLeads: [], researchStatus: "failed" };
-    const retrievedAt = new Date().toISOString();
-    const leads: SettlementResearchLead[] = [];
-    for (const item of body.results.slice(0, 5)) {
-      if (!item || typeof item !== "object") continue;
-      const { absolute_url: path, caseName, court_id: courtId } = item;
-      if (
-        typeof caseName !== "string" ||
-        !caseName.trim() ||
-        typeof courtId !== "string" ||
-        !courts.includes(courtId) ||
-        typeof path !== "string" ||
-        path.length > 300
-      )
-        continue;
-      const match = path.match(/^\/opinion\/(\d{1,12})\/[a-z0-9_-]+\/$/i);
-      if (!match) continue;
-      const id = `courtlistener_lead_${match[1]}`;
-      if (leads.some((lead) => lead.id === id)) continue;
-      leads.push({
-        id,
-        title: `Search lead — ${caseName.trim().slice(0, 160)}`,
-        url: `https://www.courtlistener.com${path}`,
-        jurisdiction: state,
-        retrievedAt,
-      });
-    }
-    return { researchLeads: leads, researchStatus: leads.length ? "matches" : "no_matches" };
-  } catch {
-    return { researchLeads: [], researchStatus: "failed" };
-  }
-}
-
-export async function researchSettlement(
-  state: string,
-  statement: string
-) {
+export function researchSettlement(state: string) {
   const relevantState =
     state.trim().toUpperCase() === "WASHINGTON"
       ? "WA"
@@ -627,8 +477,5 @@ export async function researchSettlement(
     ...source,
     verifiedAt: REVIEWED_AT,
   }));
-  return {
-    sources: [...localSources, ...hud],
-    ...await courtListenerLeads(relevantState, statement),
-  };
+  return { sources: [...localSources, ...hud] };
 }

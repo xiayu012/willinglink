@@ -18,8 +18,8 @@ export type CaseData = {
   verifyHash?: string;
   verifyAt?: string;
   analysis?: import("./analysis").SettlementAnalysis;
-  researchLeads?: import("./research").SettlementResearchLead[];
-  researchStatus?: import("./research").SettlementResearchStatus;
+  researchLeads?: unknown;
+  researchStatus?: unknown;
   ownerNotes?: { id: string; text: string; at: string }[];
   offer?: Offer;
   draft?: Draft;

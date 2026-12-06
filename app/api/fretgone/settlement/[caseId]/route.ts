@@ -348,10 +348,7 @@ async function handle(request: Request, context: Context, write: boolean) {
             at: note.at,
           })),
         ];
-        const { sources, researchLeads, researchStatus } = await researchSettlement(
-          record.state,
-          [record.summary, ...submissions.map((submission) => submission.text)].join("\n")
-        );
+        const { sources } = researchSettlement(record.state);
         const analysis = await analyzeSettlement({
           state: record.state,
           ownerStatement: record.summary,
@@ -360,7 +357,7 @@ async function handle(request: Request, context: Context, write: boolean) {
           submissions,
         });
         return await done(
-          { ...data, analysis, researchLeads, researchStatus, draft: undefined },
+          { ...data, analysis, researchLeads: undefined, researchStatus: undefined, draft: undefined },
           { analysis }
         );
       }
