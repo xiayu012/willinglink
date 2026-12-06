@@ -24,6 +24,13 @@ The product originated in a [Washington condo owner's account of a decayed deck]
 - In the [Meritage receivership](https://www.govinfo.gov/content/pkg/USCOURTS-ord-6_16-cv-00300/pdf/USCOURTS-ord-6_16-cv-00300-11.pdf), an Oregon federal court approved a window-replacement settlement funded by $75,000 from the HOA's insurer and $99,000 from the bank that owned the unit. The bank also agreed to transfer the unit to the HOA. The negotiated package does not establish damages for an individual homeowner or a market price.
 - In [GaNun v. Epic on the Park](https://law.justia.com/cases/colorado/court-of-appeals/2024/23ca1667.html), an unpublished Colorado decision affirmed verdicts for the HOA in a roof-repair dispute and remanded for a determination of appellate attorney fees. Compare the facts and applicable documents. For the distinction between maintaining common elements and allocating expenses, see [Colorado's 2024 compilation, §§ 38-33.3-307 and 38-33.3-315](https://content.leg.colorado.gov/sites/default/files/images/olls/crs2024-title-38.pdf#page=482).
 
+## Texas and Florida condominium maintenance
+
+- Texas Property Code §§ 82.002, 82.107 and 82.112 distinguish applicability, maintenance duties and assessment of limited-common-element costs. Verify the recorded declaration, community type and creation date before applying the provisions. [Texas Legislature](https://tcss.legis.texas.gov/Docs/PR/htm/PR.82.htm)
+- Florida Statutes § 718.113(1) generally assigns maintenance of common elements to the condominium association and permits the declaration to allocate specified limited-common-element duties and costs. Identify the specific component and governing declaration. [Florida Senate](https://www.flsenate.gov/Laws/Statutes/2026/718.113)
+
+These provisions were checked December 6, 2026. They are condominium law and provide no comparable award or settlement amount.
+
 ## Useful life and condition
 
 The [HUD CNA e-Tool Estimated Useful Life Table](https://www.hud.gov/sites/documents/eul_for_cna_e_tool.pdf#page=6) lists 25 years for balcony or porch wood framing (item 3.3.2.7.7) and 20 years for wood decking (item 3.3.2.7.9), with separate entries for steel or concrete framing, composite decking, and railings. The table describes recommended average useful lives for capital needs assessments. Its first page allows an assessor to record a separately justified remaining life for an existing component. Cite the specific component row, actual installation or replacement date when known, condition, and the basis for any adjustment. A photograph alone does not establish installation age, hidden decay, or remaining life.

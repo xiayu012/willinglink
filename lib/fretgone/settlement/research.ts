@@ -13,6 +13,26 @@ export type SettlementResearchLead = {
   retrievedAt: string;
 };
 
+const TEXAS_SOURCES: Source[] = [
+  {
+    id: "tx_prop_82_107_112",
+    title: "Texas Property Code §§ 82.002, 82.107 and 82.112",
+    url: "https://tcss.legis.texas.gov/Docs/PR/htm/PR.82.htm",
+    kind: "law",
+    text: "Texas condominium law generally assigns upkeep of common elements to the association and upkeep of individual units to their owners, subject to the declaration and statutory exceptions. Section 82.112(d) separately addresses how limited-common-element expenses are assessed. Check the declaration, unit boundaries and applicability under section 82.002, especially for pre-1994 declarations. These provisions are not a general rule for non-condominium HOAs and do not establish damages or a settlement percentage.",
+  },
+];
+
+const FLORIDA_SOURCES: Source[] = [
+  {
+    id: "fl_stat_718_113",
+    title: "Florida Statutes § 718.113(1) — condominium maintenance",
+    url: "https://www.flsenate.gov/Laws/Statutes/2026/718.113",
+    kind: "law",
+    text: "For a condominium, the association generally maintains common elements. The declaration can assign maintenance of particular limited common elements to their users or to the association, with the cost shared as a common expense or among those users. Read the declaration for the specific component and verify the law effective when the events occurred. This condominium provision does not establish the duties of a non-condominium HOA or decide consequential damages.",
+  },
+];
+
 const CALIFORNIA_SOURCES: Source[] = [
   {
     id: "ca_civ_4775",
@@ -355,20 +375,22 @@ export async function researchSettlement(
     state.trim().toUpperCase() === "WASHINGTON"
       ? "WA"
       : state.trim().toUpperCase();
-  const localSources = (
-    relevantState === "WA"
-      ? WASHINGTON_SOURCES
-      : relevantState === "CA"
-        ? CALIFORNIA_SOURCES
-        : relevantState === "OR"
-          ? OREGON_SOURCES
-          : relevantState === "CO"
-            ? COLORADO_SOURCES
-            : []
-  ).map((source) => ({
+  const stateSources: Readonly<Record<string, Source[]>> = {
+    WA: WASHINGTON_SOURCES,
+    CA: CALIFORNIA_SOURCES,
+    OR: OREGON_SOURCES,
+    CO: COLORADO_SOURCES,
+    TX: TEXAS_SOURCES,
+    FL: FLORIDA_SOURCES,
+  };
+  const localSources = (Object.hasOwn(stateSources, relevantState)
+    ? stateSources[relevantState]
+    : []).map((source) => ({
     ...source,
     jurisdiction: relevantState,
-    verifiedAt: REVIEWED_AT,
+    verifiedAt: relevantState === "TX" || relevantState === "FL"
+      ? "2026-12-06T00:00:00.000Z"
+      : REVIEWED_AT,
   }));
   const hud = HUD_SOURCES.map((source) => ({
     ...source,
