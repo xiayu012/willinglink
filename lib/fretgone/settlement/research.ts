@@ -231,6 +231,13 @@ const FLORIDA_SOURCES: Source[] = [
 
 const CALIFORNIA_SOURCES: Source[] = [
   {
+    id: "ca_ccp_338b",
+    title: "California Code of Civil Procedure § 338(b) — injury to real property",
+    url: "https://www.sucorte.ca.gov/civil-lawsuit/statute-limitations",
+    kind: "law",
+    text: "The California Courts guide identifies a three-year limitation for injury to real property under § 338(b). Different claim theories, discovery rules, recurring damage and statutory tolling can affect the analysis. Flag possible urgency if supported by the dates, but do not calculate a filing deadline from a reported leak date alone or assume informal settlement emails extend the time to sue.",
+  },
+  {
     id: "ca_ridley_h052560",
     title: "Ridley v. Rancho Palma Grande Homeowners Association, No. H052560 (2025, published)",
     url: "https://courts.ca.gov/opinion/published-extended-post/2025-09-29/h052560",

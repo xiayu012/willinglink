@@ -226,13 +226,19 @@ async function main() {
     });
     assert.equal(revised.status, 200, await revised.clone().text());
     const { version: revisedVersion } = await revised.json();
-    await sql`update fretgone.settlement_case set data = data || ${sql.json({ analysis: { hoaDraft: "Revised from the board's repair records.", proposal: { totalSupportedCents: 110000 } } })} where id=${owner.caseId}`;
+    const comparator = "Amounts in other cases (for reference)\n- In a separate dispute, the court awarded $33,800.";
+    await sql`update fretgone.settlement_case set data = data || ${sql.json({ analysis: { hoaDraft: comparator, proposal: { totalSupportedCents: 110000 } } })} where id=${owner.caseId}`;
     const draftResponse = await action("draft_email", revisedVersion);
     assert.equal(draftResponse.status, 200, await draftResponse.clone().text());
     const { draft } = await draftResponse.json();
     assert.equal(draft.subject, "HOA reply");
-    assert.match(draft.text, /\$550\.00/);
+    assert.match(draft.text, /^Dear HOA Board,\n\nHomeowner's proposed settlement for this claim: \$550\.00/);
     assert.match(draft.text, /50% of the \$1,100\.00/);
+    assert.ok(draft.text.includes(comparator));
+    assert.ok(draft.text.indexOf("$550.00") < draft.text.indexOf("$33,800"));
+    const preview = await GET(new Request(caseUrl, { headers }), context);
+    assert.equal(preview.status, 200);
+    assert.deepEqual((await preview.json()).draft, draft);
     assert.equal((await action("agreement", draft.version)).status, 400);
     await sql`update fretgone.settlement_case set data=${sql.json({ ...data, sentOfferCode: offerCode })},version=${afterReply.version} where id=${owner.caseId}`;
     assert.equal(
