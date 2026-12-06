@@ -192,6 +192,20 @@ const WASHINGTON_SOURCES: Source[] = [
     text: "Unpublished and nonbinding. Affirmed dismissal because the particular condominium declaration's water damage exclusion covered the owners' claims. The language and loss categories matter; the opinion provides no comparable payment amount.",
   },
   {
+    id: "wa_villas_561448",
+    title: "Villas at Harbour Pointe Owners Association v. Mutual of Enumclaw, 154 P.3d 950 (2007)",
+    url: "https://law.justia.com/cases/washington/court-of-appeals/2007/154-p3d-950.html",
+    kind: "settlement",
+    text: "A published Washington opinion reports about $5.7 million in mediation settlements in a 96-unit condominium construction-defect dispute. A separate settlement with the siding subcontractor included a $3.3 million stipulated judgment, a covenant against execution and assignment of insurance claims. The trial court later set $3 million as reasonable, a figure the parties did not challenge on appeal. These amounts reflect building-wide claims involving construction parties and insurance. They do not establish actual payment of the stipulated judgment, homeowner damages, or a comparable per-unit settlement range.",
+  },
+  {
+    id: "wa_bullinger_684469",
+    title: "Bullinger v. Lilla, No. 68446-9-I (2014)",
+    url: "https://www.courts.wa.gov/opinions/pdf/684469.pdf#page=10",
+    kind: "judgment",
+    text: "Unpublished and nonbinding. Affirmed $28,700 in damages against a condo seller for failing to disclose existing water intrusion. The estimate represented the unit's projected share of the water intrusion assessment, excluding unrelated work. The case illustrates documenting and isolating an attributable cost. The award was against the seller, not the association, and establishes neither an HOA settlement amount nor a reusable payment percentage.",
+  },
+  {
     id: "wa_parisien_402673",
     title:
       "Parisien v. Eighty South Jackson Condominium Association, No. 40267-3-III (2025)",
