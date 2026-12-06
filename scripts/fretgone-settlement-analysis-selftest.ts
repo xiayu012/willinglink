@@ -1,0 +1,143 @@
+import assert from "node:assert/strict";
+
+import { composeSettlementAnalysis } from "../lib/fretgone/settlement/analysis";
+
+const input = {
+  state: "WA",
+  ownerStatement: "Water entered beneath the deck door. I would accept $350.",
+  evidence: [
+    {
+      id: "terms",
+      label: "Declaration, article 6",
+      kind: "governing_documents" as const,
+      text: "The association maintains waterproofing.",
+    },
+    {
+      id: "quote",
+      label: "Contractor quote, page 1",
+      kind: "quote" as const,
+      text: "Deck repair $1,200.00",
+      amountCents: 120_000,
+    },
+  ],
+};
+
+const finding = {
+  text: "The declaration assigns waterproofing maintenance to the HOA.",
+  citations: [
+    { id: "terms", excerpt: "The association maintains waterproofing." },
+  ],
+};
+const line = {
+  category: "normal_maintenance",
+  quote: { id: "quote", excerpt: "Deck repair $1,200.00" },
+  rationale: finding,
+  lowHoaBps: 2_500,
+  recommendedHoaBps: 5_000,
+  highHoaBps: 7_500,
+  life: null,
+};
+
+const raw = {
+  missingEvidence: [],
+  timeline: [
+    {
+      text: "The homeowner is willing to settle.",
+      citations: [{ id: "owner_statement", excerpt: "I would accept $350." }],
+    },
+  ],
+  responsibility: [finding],
+  riskFlags: [],
+  comparisons: [],
+  costs: [line],
+};
+
+const result = composeSettlementAnalysis(input, raw);
+assert.equal(result.status, "draft");
+assert.equal(result.proposal?.lowCents, 30_000);
+assert.equal(result.proposal?.recommendedCents, 60_000);
+assert.equal(result.proposal?.highCents, 90_000);
+assert.match(result.hoaDraft ?? "", /Deck repair \$1,200\.00/);
+assert.match(result.hoaDraft ?? "", /Declaration, article 6/);
+assert.doesNotMatch(
+  result.hoaDraft ?? "",
+  /\$(?:300|350|600|900)|14 days|Dear HOA|Proposed HOA contribution/
+);
+
+const noAmount = composeSettlementAnalysis(input, { ...raw, costs: [] });
+assert.equal(noAmount.status, "needs_evidence");
+assert.match(noAmount.hoaDraft ?? "", /waterproofing maintenance/);
+assert.doesNotMatch(noAmount.hoaDraft ?? "", /would accept/);
+
+const duplicate = composeSettlementAnalysis(input, {
+  ...raw,
+  costs: [line, line],
+});
+assert.equal(duplicate.proposal, null);
+const fabricated = composeSettlementAnalysis(input, {
+  ...raw,
+  costs: [
+    { ...line, quote: { id: "quote", excerpt: "Deck repair $9,000.00" } },
+  ],
+});
+assert.equal(fabricated.proposal, null);
+const valuationOnly = composeSettlementAnalysis({
+  ...input,
+  sources: [{ id: "life", title: "Life table", url: "https://example.invalid/table", kind: "valuation", text: "Wood framing: 25 years.", verifiedAt: "2026-12-05" }],
+}, {
+  ...raw,
+  costs: [{ ...line, rationale: { text: "The HOA should contribute.", citations: [{ id: "life", excerpt: "Wood framing: 25 years." }] } }],
+});
+assert.equal(valuationOnly.proposal, null);
+const comparisonSource = {
+  id: "opinion",
+  title: "Synthetic published opinion",
+  url: "https://example.invalid/opinion",
+  kind: "judgment" as const,
+  jurisdiction: "WA",
+  text: "The court upheld the documented repair cost.",
+  verifiedAt: "2026-12-05",
+};
+const compared = composeSettlementAnalysis({ ...input, sources: [comparisonSource] }, {
+  ...raw,
+  comparisons: [
+    { text: "The opinion involved documented repair costs.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
+    { text: "An uncited result should not appear.", citations: [{ id: "unverified", excerpt: "The court awarded damages." }] },
+  ],
+});
+assert.deepEqual(compared.comparisonSources, [{ title: comparisonSource.title, url: comparisonSource.url }]);
+assert.equal(compared.comparisons.length, 1);
+assert.doesNotMatch(fabricated.hoaDraft ?? "", /\$9,000/);
+
+const boardText = "The board accepted responsibility for the failed membrane.";
+const notes = Array.from({ length: 16 }, (_, index) => ({
+  id: `note-${index}`,
+  party: "owner" as const,
+  text: `Owner update ${index}`,
+  at: new Date(Date.UTC(2026, 10, index + 2)).toISOString(),
+}));
+const withBoard = composeSettlementAnalysis(
+  {
+    ...input,
+    submissions: [
+      {
+        id: "board",
+        party: "hoa",
+        text: boardText,
+        at: "2026-11-01T00:00:00Z",
+      },
+      ...notes,
+    ],
+  },
+  {
+    ...raw,
+    timeline: [
+      { text: boardText, citations: [{ id: "board", excerpt: boardText }] },
+    ],
+  }
+);
+assert.equal(withBoard.timeline[0]?.text, boardText);
+
+console.log(
+  "Settlement evidence, allocation and outgoing draft checks passed."
+);

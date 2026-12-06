@@ -58,9 +58,14 @@ function readLiveFunctionCalls(message: unknown): LiveFunctionCall[] {
 type Props = {
   available: boolean;
   unavailableReason: string | null;
+  onSelectPhoto?: (photo: File) => void;
 };
 
-export function InspectionCamera({ available, unavailableReason }: Props) {
+export function InspectionCamera({
+  available,
+  unavailableReason,
+  onSelectPhoto,
+}: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -490,6 +495,7 @@ export function InspectionCamera({ available, unavailableReason }: Props) {
         <button
           className={styles.secondaryButton}
           onClick={() => void startCamera()}
+          type="button"
         >
           Try camera again
         </button>
@@ -514,6 +520,7 @@ export function InspectionCamera({ available, unavailableReason }: Props) {
         <button
           className={styles.secondaryButton}
           onClick={() => void startCamera()}
+          type="button"
         >
           Try camera again
         </button>
@@ -522,24 +529,26 @@ export function InspectionCamera({ available, unavailableReason }: Props) {
 
   return (
     <div className={styles.cameraShell}>
-      <label className={styles.questionField}>
-        <span>
-          What rule or question should we check?{" "}
-          <span className={styles.optionalLabel}>Optional</span>
-        </span>
-        <textarea
-          value={objectiveQuestion}
-          onChange={(event) => {
-            const value = event.target.value.slice(0, 600);
-            objectiveQuestionRef.current = value;
-            evidenceReceiptsRef.current = [];
-            setObjectiveQuestion(value);
-          }}
-          maxLength={600}
-          rows={2}
-          placeholder="For example: The HOA rules prohibit commercial vehicles."
-        />
-      </label>
+      {!onSelectPhoto && (
+        <label className={styles.questionField}>
+          <span>
+            What rule or question should we check?{" "}
+            <span className={styles.optionalLabel}>Optional</span>
+          </span>
+          <textarea
+            value={objectiveQuestion}
+            onChange={(event) => {
+              const value = event.target.value.slice(0, 600);
+              objectiveQuestionRef.current = value;
+              evidenceReceiptsRef.current = [];
+              setObjectiveQuestion(value);
+            }}
+            maxLength={600}
+            rows={2}
+            placeholder="For example: The HOA rules prohibit commercial vehicles."
+          />
+        </label>
+      )}
       <div className={styles.stage}>
         <video
           ref={videoRef}
@@ -619,11 +628,28 @@ export function InspectionCamera({ available, unavailableReason }: Props) {
             </button>
             <button
               className={styles.primaryButton}
-              onClick={() => void assessStill()}
+              onClick={() => {
+                if (!onSelectPhoto) {
+                  void assessStill();
+                  return;
+                }
+                const bytes = Uint8Array.from(atob(still.base64), (character) =>
+                  character.charCodeAt(0)
+                );
+                onSelectPhoto(
+                  new File([bytes], `damage-${Date.now()}.jpg`, {
+                    type: still.mimeType,
+                  })
+                );
+              }}
               disabled={assessing}
               type="button"
             >
-              {assessing ? "Checking the photo…" : "Check this photo"}
+              {onSelectPhoto
+                ? "Attach this photo"
+                : assessing
+                  ? "Checking the photo…"
+                  : "Check this photo"}
             </button>
           </div>
           <p className={styles.captureMeta}>

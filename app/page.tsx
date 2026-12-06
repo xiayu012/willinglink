@@ -9,11 +9,11 @@ import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
   description:
-    "Free IDR and ADR support, HOA financial-records requests, visual paint inspections, and ongoing mediation for homeowners and HOAs.",
+    "Free IDR and ADR support, HOA property damage claims, financial records requests, visual inspections, and ongoing mediation.",
   openGraph: {
     title: "FretGone — HOA Support for Homeowners",
     description:
-      "Free IDR and ADR support, HOA financial-records requests, visual paint inspections, and ongoing mediation for homeowners and HOAs.",
+      "Free IDR and ADR support, HOA property damage claims, financial records requests, visual inspections, and ongoing mediation.",
     images: [
       {
         url: "/images/community-open-gate.webp",
@@ -114,6 +114,18 @@ export default function Home() {
                 href="/inspection"
               >
                 Start inspection <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
+                <h2>HOA property damage</h2>
+                <p>Work toward an agreement on damage and repair costs.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="/settlement"
+              >
+                Start a claim <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
           </div>

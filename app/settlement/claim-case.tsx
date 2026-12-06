@@ -1,0 +1,680 @@
+"use client";
+
+import Link from "next/link";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { attachmentError, fileAccept } from "./claim-intake";
+import styles from "./settlement.module.css";
+
+type Claim = {
+  state: string;
+  summary: string;
+  hoaEmail?: string | null;
+  forwardAddress?: string | null;
+  version: number;
+  status: string;
+  ownerVerified: boolean;
+  draft?: Draft & { version: number };
+  agreement?: string;
+  lastSigningIssue?: "declined" | "voided";
+  emailDeliveryPending?: boolean;
+  signedAgreementAvailable?: boolean;
+  offer?: {
+    cents: number;
+    paymentDue: string;
+    scope: string;
+    repairResponsibility: string;
+  };
+  evidence: Array<{ id: string; name: string; type: string }>;
+  events: Array<{ type: string; at: string; text?: string }>;
+  analysis?: {
+    ownerSummary: string;
+    missingEvidence: string[];
+    comparisons?: unknown[];
+    comparisonSources?: { title: string; url: string }[];
+    proposal: {
+      recommendedCents: number;
+      lowCents: number;
+      highCents: number;
+    } | null;
+  };
+};
+
+type Draft = { to?: string; subject: string; text: string };
+type CaseAction =
+  | {
+      action: "offer";
+      text: string;
+      scope: string;
+      paymentDue: string;
+      repairResponsibility: string;
+    }
+  | { action: "message" | "hoa_email" | "verify_owner"; text: string }
+  | {
+      action:
+        | "request_analysis"
+        | "request_verification"
+        | "draft_email"
+        | "send_email"
+        | "check_email_delivery"
+        | "agreement"
+        | "send_agreement"
+        | "check_signatures"
+        | "payment_received";
+    };
+
+const dollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+});
+
+function displayStatus(value: string) {
+  return value
+    .replaceAll("_", " ")
+    .replace(/^./, (letter) => letter.toUpperCase());
+}
+
+export function ClaimCase({ caseId }: { caseId: string }) {
+  const [claim, setClaim] = useState<Claim | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const token = useRef("");
+  const endpoint = `/api/fretgone/settlement/${encodeURIComponent(caseId)}`;
+
+  useEffect(() => {
+    const storageKey = `fretgone-claim-${caseId}`;
+    const incoming = new URLSearchParams(location.hash.slice(1)).get("key");
+    try {
+      if (incoming) sessionStorage.setItem(storageKey, incoming);
+      token.current = incoming || sessionStorage.getItem(storageKey) || "";
+    } catch {
+      token.current = incoming || "";
+    }
+    if (!token.current) {
+      setError(
+        "Open the private link you received when you started your claim."
+      );
+      return;
+    }
+    const controller = new AbortController();
+    setError("");
+    void fetch(endpoint, {
+      headers: { Authorization: `Bearer ${token.current}` },
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok)
+          throw new Error(
+            "We couldn’t open this claim. Check your private link and try again."
+          );
+        setClaim((await response.json()) as Claim);
+      })
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "We couldn’t open this claim."
+          );
+        }
+      });
+    return () => controller.abort();
+  }, [caseId, endpoint]);
+
+  async function update(action: CaseAction | FormData) {
+    if (!claim || busy) return false;
+    setError("");
+    setNotice("");
+    setBusy(true);
+    const multipart = action instanceof FormData;
+    if (multipart) action.set("version", String(claim.version));
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token.current}`,
+          ...(!multipart && { "Content-Type": "application/json" }),
+        },
+        body: multipart
+          ? action
+          : JSON.stringify({ version: claim.version, ...action }),
+      });
+      const payload = await response.json();
+      const latest = await fetch(endpoint, {
+        headers: { Authorization: `Bearer ${token.current}` },
+      });
+      if (latest.ok) setClaim((await latest.json()) as Claim);
+      if (!response.ok) {
+        throw new Error(
+          payload.error || "We couldn’t update the claim. Please try again."
+        );
+      }
+      if (!latest.ok)
+        throw new Error(
+          "Your update was received. Refresh to see the latest claim."
+        );
+      setNotice(
+        !multipart && action.action === "request_verification"
+          ? "Check your email for the verification code."
+          : "Claim updated."
+      );
+      return true;
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Please try again.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function download(query: URLSearchParams, filename: string) {
+    if (busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      const response = await fetch(`${endpoint}?${query}`, {
+        headers: { Authorization: `Bearer ${token.current}` },
+      });
+      if (!response.ok)
+        throw new Error("The file couldn’t be downloaded. Please try again.");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "The download failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function note(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const text = String(new FormData(form).get("text") || "").trim();
+    if (text && (await update({ action: "message", text }))) form.reset();
+  }
+
+  async function addEvidence(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const files = data
+      .getAll("files")
+      .filter(
+        (entry): entry is File => entry instanceof File && entry.size > 0
+      );
+    const problem = attachmentError(files);
+    if (problem || !files.length) {
+      setError(problem || "Choose a file first.");
+      return;
+    }
+    if (await update(data)) {
+      form.reset();
+      setPendingFiles([]);
+    }
+  }
+
+  function setHoaEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = new FormData(event.currentTarget).get("text");
+    if (typeof value === "string")
+      void update({ action: "hoa_email", text: value });
+  }
+
+  function offer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    void update({
+      action: "offer",
+      text: String(data.get("amount") || ""),
+      scope: String(data.get("scope") || ""),
+      paymentDue: String(data.get("paymentDue") || ""),
+      repairResponsibility: String(data.get("repairResponsibility") || ""),
+    });
+  }
+
+  async function copyLink() {
+    const url = new URL(location.pathname, location.origin);
+    url.hash = new URLSearchParams({ key: token.current }).toString();
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setNotice("Private claim link copied.");
+    } catch {
+      location.hash = url.hash;
+      setNotice("Copy the private link from your address bar.");
+    }
+  }
+
+  return (
+    <main className={styles.page}>
+      <header className={styles.header}>
+        <Link className={styles.brand} href="/">
+          FretGone.
+        </Link>
+        <Link href="/">Back to services</Link>
+      </header>
+      <h1>Your property damage claim</h1>
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {!claim && !error && <p role="status">Opening your claim…</p>}
+      {claim && (
+        <>
+          <p className={styles.lead}>
+            {displayStatus(claim.status)} · {claim.state} · Keep this link
+            private.{" "}
+            <button
+              className={styles.textButton}
+              type="button"
+              onClick={() => void copyLink()}
+            >
+              Copy link
+            </button>{" "}
+            <button
+              className={styles.textButton}
+              type="button"
+              disabled={busy}
+              onClick={() => location.reload()}
+            >
+              Refresh claim
+            </button>
+          </p>
+          <section className={styles.card}>
+            <h2>{claim.analysis ? "Your claim review" : "What you shared"}</h2>
+            <p>{claim.analysis?.ownerSummary || claim.summary}</p>
+            {claim.analysis?.proposal && (
+              <p>
+                Suggested request{" "}
+                <strong>
+                  {dollars.format(
+                    claim.analysis.proposal.recommendedCents / 100
+                  )}
+                </strong>{" "}
+                ({dollars.format(claim.analysis.proposal.lowCents / 100)} to{" "}
+                {dollars.format(claim.analysis.proposal.highCents / 100)}).
+              </p>
+            )}
+            {claim.analysis?.proposal && !claim.analysis.comparisons?.length && (
+              <p>This estimate has no verified case comparison to show.</p>
+            )}
+            {Boolean(claim.analysis?.comparisonSources?.length) && (
+              <details>
+                <summary>Comparable case sources</summary>
+                <ul>
+                  {claim.analysis?.comparisonSources?.map((source) => (
+                    <li key={source.url}>
+                      <a href={source.url} target="_blank" rel="noreferrer">
+                        {source.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {Boolean(claim.analysis?.missingEvidence.length) && (
+              <ul className={styles.timeline}>
+                {claim.analysis?.missingEvidence.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            )}
+            <button
+              className={styles.secondary}
+              type="button"
+              disabled={busy}
+              onClick={() => void update({ action: "request_analysis" })}
+            >
+              {claim.analysis ? "Update review" : "Review my claim"}
+            </button>
+          </section>
+
+          <section className={styles.card}>
+            <h2>Evidence</h2>
+            {claim.evidence.length > 12 && (
+              <p>
+                Each review uses the 12 most recent files. All files remain
+                available below.
+              </p>
+            )}
+            {claim.forwardAddress && (
+              <p>
+                Forward relevant emails to{" "}
+                <a href={`mailto:${claim.forwardAddress}`}>
+                  {claim.forwardAddress}
+                </a>
+                .
+              </p>
+            )}
+            {claim.evidence.length > 0 && (
+              <ul className={styles.timeline}>
+                {claim.evidence.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      className={styles.secondary}
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void download(
+                          new URLSearchParams({ evidence: item.id }),
+                          item.name || "evidence"
+                        )
+                      }
+                    >
+                      {item.name || "Download evidence"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form className={styles.actions} onSubmit={addEvidence}>
+              <label className={styles.fileLabel}>
+                Add files
+                <input
+                  type="file"
+                  name="files"
+                  accept={fileAccept}
+                  multiple
+                  required
+                  onChange={(event) =>
+                    setPendingFiles(Array.from(event.target.files || []))
+                  }
+                />
+              </label>
+              <button
+                className={styles.secondary}
+                type="submit"
+                disabled={busy}
+              >
+                Upload
+              </button>
+              {pendingFiles.length > 0 && (
+                <p>{pendingFiles.map((file) => file.name).join(", ")}</p>
+              )}
+            </form>
+            <form className={styles.timeline} onSubmit={note}>
+              <label>
+                Add a private note
+                <textarea name="text" rows={3} maxLength={8_000} required />
+              </label>
+              <button
+                className={styles.secondary}
+                type="submit"
+                disabled={busy}
+              >
+                Save note
+              </button>
+            </form>
+          </section>
+
+          <section className={styles.card}>
+            <h2>Proposal to your HOA</h2>
+            {claim.status !== "closed" && !claim.ownerVerified && (
+              <form
+                className={styles.timeline}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const text = String(
+                    new FormData(event.currentTarget).get("code") || ""
+                  );
+                  void update({ action: "verify_owner", text });
+                }}
+              >
+                <p>Verify your email before we contact your HOA.</p>
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void update({ action: "request_verification" })
+                  }
+                >
+                  Email me a verification code
+                </button>
+                <label>
+                  Verification code{" "}
+                  <input
+                    name="code"
+                    autoComplete="one-time-code"
+                    required
+                    maxLength={16}
+                  />
+                </label>
+                <button
+                  className={styles.secondary}
+                  type="submit"
+                  disabled={busy}
+                >
+                  Verify email
+                </button>
+              </form>
+            )}
+            {claim.offer && (
+              <p>
+                Saved proposal{" "}
+                <strong>{dollars.format(claim.offer.cents / 100)}</strong>, due{" "}
+                {claim.offer.paymentDue}.
+              </p>
+            )}
+            {claim.status === "gathering_evidence" && (
+              <form
+                className={styles.timeline}
+                onSubmit={setHoaEmail}
+                key={claim.hoaEmail ?? ""}
+              >
+                <label>
+                  HOA email{" "}
+                  <input
+                    name="text"
+                    type="email"
+                    defaultValue={claim.hoaEmail || ""}
+                    required
+                    maxLength={254}
+                  />
+                </label>
+                <button
+                  className={styles.secondary}
+                  type="submit"
+                  disabled={busy}
+                >
+                  Save HOA email
+                </button>
+              </form>
+            )}
+            {["gathering_evidence", "negotiating"].includes(claim.status) && (
+              <>
+                <form className={styles.timeline} onSubmit={offer}>
+                  <div className={styles.fields}>
+                    <label>
+                      Proposed payment (USD)
+                      <input
+                        name="amount"
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        required
+                      />
+                    </label>
+                    <label>
+                      Proposed payment date
+                      <input type="date" name="paymentDue" required />
+                    </label>
+                  </div>
+                  <label>
+                    What the proposed agreement covers
+                    <textarea
+                      name="scope"
+                      rows={2}
+                      required
+                      maxLength={2_000}
+                    />
+                  </label>
+                  <label>
+                    Who handles the repairs
+                    <textarea
+                      name="repairResponsibility"
+                      rows={2}
+                      required
+                      maxLength={2_000}
+                    />
+                  </label>
+                  <button
+                    className={styles.secondary}
+                    type="submit"
+                    disabled={busy}
+                  >
+                    Save proposal
+                  </button>
+                </form>
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void update({ action: "draft_email" })}
+                >
+                  Prepare HOA email
+                </button>
+                {claim.draft?.version === claim.version && (
+                  <>
+                    <p>
+                      <strong>{claim.draft.subject}</strong>
+                      {claim.draft.to && ` · To ${claim.draft.to}`}
+                    </p>
+                    <div className={styles.draft}>{claim.draft.text}</div>
+                    <button
+                      className={styles.primary}
+                      type="button"
+                      disabled={busy || !claim.ownerVerified}
+                      onClick={() => void update({ action: "send_email" })}
+                    >
+                      Send this email
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </section>
+
+          <section className={styles.card}>
+            <h2>Agreement and payment</h2>
+            {claim.emailDeliveryPending && (
+              <div className={styles.actions}>
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void update({ action: "check_email_delivery" })
+                  }
+                >
+                  Check if the HOA email was sent
+                </button>
+              </div>
+            )}
+            {claim.lastSigningIssue && (
+              <p role="status">
+                {claim.lastSigningIssue === "declined"
+                  ? "A signer declined the agreement. You can discuss revised terms and send a new offer."
+                  : "The signature request was canceled. You can send a new offer when you’re ready."}
+              </p>
+            )}
+            <p>
+              Prepare the agreement once your HOA accepts your offer by email.
+            </p>
+            <div className={styles.actions}>
+              {claim.status === "agreement_ready" && !claim.agreement && (
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void update({ action: "agreement" })}
+                >
+                  Prepare agreement
+                </button>
+              )}
+              {claim.status === "awaiting_signatures" && (
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void update({ action: "check_signatures" })}
+                >
+                  Check signatures
+                </button>
+              )}
+            </div>
+            {claim.agreement && (
+              <>
+                <div className={styles.draft}>{claim.agreement}</div>
+                {claim.status === "agreement_ready" && (
+                  <button
+                    className={styles.primary}
+                    type="button"
+                    disabled={busy || !claim.ownerVerified}
+                    onClick={() => void update({ action: "send_agreement" })}
+                  >
+                    Request e-signatures
+                  </button>
+                )}
+              </>
+            )}
+            <p>
+              Once both sides have signed and you’ve received the HOA’s payment,
+              record it here.
+            </p>
+            {claim.signedAgreementAvailable && (
+              <button
+                className={styles.secondary}
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void download(
+                    new URLSearchParams({ document: "signed" }),
+                    "signed-settlement.pdf"
+                  )
+                }
+              >
+                Download signed agreement
+              </button>
+            )}
+            {claim.status === "awaiting_payment" && (
+              <button
+                className={styles.secondary}
+                type="button"
+                disabled={busy}
+                onClick={() => void update({ action: "payment_received" })}
+              >
+                Confirm I’ve been paid
+              </button>
+            )}
+          </section>
+
+          {claim.events.length > 0 && (
+            <section className={styles.card}>
+              <h2>Claim activity</h2>
+              <ol className={styles.timeline}>
+                {claim.events.map((event, index) => (
+                  <li key={`${event.at}-${index}`}>
+                    <strong>{displayStatus(event.type)}</strong>{" "}
+                    <time className={styles.muted} dateTime={event.at}>
+                      {new Date(event.at).toLocaleString()}
+                    </time>
+                    {event.text && <p>{event.text}</p>}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </>
+      )}
+    </main>
+  );
+}

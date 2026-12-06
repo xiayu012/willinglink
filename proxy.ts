@@ -46,6 +46,14 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  if (
+    pathname === "/settlement" ||
+    pathname === "/api/fretgone/settlement" ||
+    /^\/(?:api\/fretgone\/)?settlement\/[A-Za-z0-9_-]+$/.test(pathname)
+  ) {
+    return NextResponse.next();
+  }
+
   // Public camera-first visual inspection and its unauthenticated API endpoints.
   // These limit themselves server-side; they do not use a session cookie.
   if (

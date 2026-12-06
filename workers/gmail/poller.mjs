@@ -1,5 +1,6 @@
 import { OAuth2Client } from 'google-auth-library';
 import postgres from 'postgres';
+import { storeSettlementMail } from './settlement.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { buildIdrReply, isIdrRequest } from './reply.mjs';
 import { pickSenderName, validateSenderName } from './sender-names.mjs';
@@ -58,6 +59,16 @@ if (financialAnalysisEnabled) {
   console.error('Financial records analysis disabled: AI_GATEWAY_API_KEY is missing');
 }
 let stopping = false;
+let settlementEnabled = true;
+try {
+  await sql`select id from fretgone.settlement_case limit 0`;
+  await sql`select gmail_message_id from fretgone.settlement_mail limit 0`;
+  await sql`select id from fretgone.settlement_evidence limit 0`;
+} catch (error) {
+  if (error?.code !== '42P01' && error?.code !== '3F000') throw error;
+  settlementEnabled = false;
+  console.warn('Settlement migration missing; apply it and restart the poller before enabling settlement intake');
+}
 let discussionEnabled = true;
 try {
   await sql`select id from fretgone.financial_discussion limit 0`;
@@ -179,6 +190,7 @@ async function saveMessage(db, id, enableReply = false) {
   const to = h.get('to') || null, cc = h.get('cc') || null;
   await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
     values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing`;
+  if (settlementEnabled && await storeSettlementMail(db, { message: m, headers: h, body, mailbox, api })) return null;
   if (discussionEnabled) {
     const item = discussionMessage({ ...m, bodyText: body }, mailbox);
     if (item) {

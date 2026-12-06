@@ -1,0 +1,348 @@
+import "server-only";
+
+import type { SettlementSource } from "./analysis";
+
+// These summaries were checked against the official sources on this date.
+const REVIEWED_AT = "2026-12-05T00:00:00.000Z";
+type Source = Omit<SettlementSource, "verifiedAt">;
+export type SettlementResearchLead = {
+  id: string;
+  title: string;
+  url: string;
+  jurisdiction: string;
+  retrievedAt: string;
+};
+
+const CALIFORNIA_SOURCES: Source[] = [
+  {
+    id: "ca_civ_4775",
+    title:
+      "California Civil Code § 4775 (California Department of Real Estate compilation)",
+    url: "https://dre.ca.gov/files/pdf/relaw/2022/excerpts.pdf#page=290",
+    kind: "law",
+    text: "Section 4775 sets default responsibilities for common areas, separate interests, and exclusive use common areas, subject to the declaration and applicable exceptions. For an appurtenant exclusive use common area, the default distinguishes the owner's maintenance from the association's repair and replacement. Check the governing declaration and the text in effect when the events occurred before relying on a default allocation.",
+  },
+  {
+    id: "ca_caci_negligence",
+    title:
+      "California Judicial Council Civil Jury Instructions (CACI), 2026, Nos. 400, 405 and 430",
+    url: "https://courts.ca.gov/system/files/file/judicial_council_of_california_civil_jury_instructions_2026.pdf",
+    kind: "jury_instruction",
+    text: "The instructions describe negligence elements, plaintiff comparative fault and substantial-factor causation when those issues are applicable. They guide analysis of harm attributable to conduct rather than allocating ordinary maintenance costs or proving that this specific owner was at fault.",
+  },
+  {
+    id: "ca_affan_portofino",
+    title: "Affan v. Portofino Cove Homeowners Assn., 189 Cal. App. 4th 930 (2010)",
+    url: "https://www.casemine.com/judgement/us/5914afe2add7b0493474f8fa/amp",
+    kind: "judgment",
+    outcomeCents: 3_380_000,
+    text: "Following repeated sewage backups, the trial court awarded $33,800 for unit remediation and restoration under the declaration's casualty-loss obligation. The appellate disposition preserved that $33,800 finding and reversed and remanded the other parts of the judgment. The amount is preserved damages for documented restoration under those terms, not a settlement, a later remand result, or a market repair estimate. The court also found the record did not support deference to the HOA's maintenance decision.",
+  },
+  {
+    id: "ca_dover_jennison",
+    title: "Dover Village Assn. v. Jennison, 191 Cal. App. 4th 123 (2010)",
+    url: "https://www.epsten.com/dover-village-assn-v-jennison/",
+    kind: "judgment",
+    text: "The court affirmed that the association bore the expense of repairing a pipe under the unit because the declaration classified it as common area. The roughly $17,000 figure described in the opinion was attorney fees and court costs, not a property-loss damages award. The opinion applied the governing documents and statutes then in effect.",
+  },
+  {
+    id: "ca_lamden",
+    title: "Lamden v. La Jolla Shores Clubdominium Homeowners Assn., 21 Cal. 4th 249 (1999)",
+    url: "https://law.justia.com/cases/california/supreme-court/4th/21/249.html",
+    kind: "judgment",
+    text: "The California Supreme Court reversed the appellate judgment and upheld deference to the HOA board's choice of localized termite treatment given reasonable investigation, good faith and a choice within the board's maintenance discretion. The owner waived damages at trial and sought other relief. This example supports a defense about reasonable maintenance choices; the absence of damages is not a zero-dollar liability award.",
+  },
+];
+
+const OREGON_SOURCES: Source[] = [
+  {
+    id: "or_meritage_window_settlement",
+    title: "Meritage Homeowners’ Association v. Bank of New York Mellon, No. 6:16-cv-00300-MC, ECF No. 491 (D. Or. Nov. 3, 2025)",
+    url: "https://www.govinfo.gov/content/pkg/USCOURTS-ord-6_16-cv-00300/pdf/USCOURTS-ord-6_16-cv-00300-11.pdf",
+    kind: "settlement",
+    text: "In a federal receivership involving window defects and water intrusion in an Oregon planned community, the court approved a negotiated agreement. The HOA’s insurer was to contribute $75,000 and the bank that owned the unit was to contribute $99,000, both for window replacement. The bank also agreed to convey the unit to the HOA and the parties agreed to mutual releases. The order approved the package without adjudicating the cause or extent of all damage. Those payments funded a specific repair with a property transfer and do not establish homeowner damages, proof of payment, a general repair price, or an allocation rule.",
+  },
+  {
+    id: "or_condominium_common_elements",
+    title: "ORS 100.540 — Condominium common elements",
+    url: "https://www.oregonlegislature.gov/bills_laws/ors/ors100.html",
+    kind: "law",
+    text: "For condominiums, the association ordinarily maintains, repairs and replaces common elements, and the cost is a common expense, unless the declaration or bylaws provide otherwise. Check component classification and the governing documents. This default does not determine who pays for damage inside a unit.",
+  },
+  {
+    id: "or_planned_community_reserves",
+    title: "ORS 94.595 — Planned community reserve accounts and maintenance plans",
+    url: "https://www.oregonlegislature.gov/bills_laws/ors/ors094.html",
+    kind: "law",
+    text: "The planned community statute addresses reserves and maintenance planning for covered common property and property the association is obligated to maintain. Check applicability, exceptions and the governing documents before drawing conclusions about a component or any reimbursement claim.",
+  },
+  {
+    id: "or_comparative_fault",
+    title: "ORS 31.600 and 31.605 — Comparative fault",
+    url: "https://www.oregonlegislature.gov/bills_laws/ors/ors031.html",
+    kind: "law",
+    text: "Where comparative fault applies, a claimant can recover if their fault is no greater than the combined fault counted under the statute, with damages reduced in proportion to their fault. This framework concerns recoverable damages and does not set routine maintenance shares or settlement percentages.",
+  },
+];
+
+const HUD_SOURCES: Source[] = [
+  {
+    id: "hud_cna_useful_life",
+    title: "HUD CNA e-Tool Estimated Useful Life Table, p. 6",
+    url: "https://www.hud.gov/sites/documents/eul_for_cna_e_tool.pdf#page=6",
+    kind: "valuation",
+    text: "HUD's capital needs assessment planning table lists 25 years for balcony or porch wood framing (3.3.2.7.7), 40 years for steel or concrete framing (3.3.2.7.8), 20 years for wood decking (3.3.2.7.9), and 50 years for composite decking (3.3.2.7.10). These are reference lives for identified components. Actual age, condition, and remaining life require independent evidence. The table is not an HOA damages rule.",
+  },
+  {
+    id: "hud_damage_proration",
+    title: "HUD Special Claims Processing Guide §5-3(D)(5)",
+    url: "https://www.glb.hud.gov/sites/documents/hsg-06-01gc5guid.pdf#page=5",
+    kind: "valuation",
+    text: "A HUD tenant damage example prorates a premature replacement by remaining life: two years remaining out of five yields two-fifths of replacement cost. This is an estimation analogy for early retirement, not an HOA liability or payment rule.",
+  },
+];
+
+const WASHINGTON_SOURCES: Source[] = [
+  {
+    id: "wa_6490360",
+    title: "RCW 64.90.360 — applicability to common interest communities",
+    url: "https://app.leg.wa.gov/RCW/default.aspx?cite=64.90.360",
+    kind: "law",
+    text: "Creation date, election, and type of community matter to applicability. Before January 1, 2028, this chapter generally applies to communities created on or after July 1, 2018 and older communities that elected into it, subject to specified exceptions and provisions in RCW 64.90.365. Review the regime applicable to the loss and assessment dates.",
+  },
+  {
+    id: "wa_6490440",
+    title: "RCW 64.90.440 — maintenance, repair and replacement",
+    url: "https://app.leg.wa.gov/RCW/default.aspx?cite=64.90.440",
+    kind: "law",
+    text: "When applicable, the association generally maintains, repairs and replaces common elements, including limited common elements, subject to the declaration and statutory exceptions. The owner generally maintains the unit. This section does not itself resolve how all related expenses must be assessed.",
+  },
+  {
+    id: "wa_6490480",
+    title: "RCW 64.90.480 — assessments and capital contributions",
+    url: "https://app.leg.wa.gov/RCW/default.aspx?cite=64.90.480",
+    kind: "law",
+    text: "When applicable, common expenses follow common expense liabilities except as provided in this section. The declaration can specify allocation of certain limited common element expenses to assigned units. The section also addresses some damage-related expenses assessable against a particular unit, subject to its conditions.",
+  },
+  {
+    id: "wa_6434328",
+    title: "RCW 64.34.328 — upkeep of condominium",
+    url: "https://app.leg.wa.gov/RCW/default.aspx?cite=64.34.328",
+    kind: "law",
+    text: "For condominiums within the legacy statute's scope, the association generally handles common element maintenance, repair and replacement and the owner handles the unit, subject to the declaration and statutory exceptions. Review RCW 64.34.360 separately for expense allocation. The official text lists repeal effective January 1, 2028.",
+  },
+  {
+    id: "wa_6434360",
+    title: "RCW 64.34.360 — assessments for common expenses",
+    url: "https://app.leg.wa.gov/RCW/default.aspx?cite=64.34.360",
+    kind: "law",
+    text: "When the legacy chapter applies, the statute generally assigns limited common element expenses to the assigned units unless the declaration provides otherwise. It separately addresses costs that benefit fewer than all units and damage caused by misconduct. Compare the actual declaration language.",
+  },
+  {
+    id: "wa_422015",
+    title: "RCW 4.22.015 — comparative fault definition",
+    url: "https://app.leg.wa.gov/RCW/default.aspx?cite=4.22.015",
+    kind: "law",
+    text: "Fault includes negligent or reckless acts or omissions and unreasonable failure to avoid injury or mitigate damages. Legal requirements of causal relation apply to both liability fault and contributory fault. Fault analysis does not by itself determine a settlement payment split.",
+  },
+  {
+    id: "wa_422070",
+    title: "RCW 4.22.070 — allocation of fault",
+    url: "https://app.leg.wa.gov/RCW/default.aspx?cite=4.22.070",
+    kind: "law",
+    text: "In an action involving fault of more than one entity, the trier of fact generally determines percentage of total fault attributable to each entity that caused the claimant's damages, subject to statutory provisions and exceptions. Do not assume the provision governs a contractual expense allocation.",
+  },
+  {
+    id: "wa_wpi_civil",
+    title: "Washington Courts — civil pattern jury instructions",
+    url: "https://www.courts.wa.gov/index.cfm?fa=home.contentDisplay&location=PatternJuryInstructions",
+    kind: "jury_instruction",
+    text: "The committee provides public access to civil instructions, notes on use and comments through its publisher index. Research the instructions on negligence, proximate cause, comparative fault and the applicable damages theory together with their notes on use. The index is a research aid and does not determine which instructions apply.",
+  },
+  {
+    id: "wa_irongate_867172",
+    title: "3710 Irongate v. Judson Plaza Condominium, No. 86717-2-I (2025)",
+    url: "https://www.courts.wa.gov/opinions/pdf/867172.pdf",
+    kind: "judgment",
+    text: "Unpublished and nonbinding. Affirmed the association's summary judgment concerning allocation of a building-wide special assessment. The declaration treated specified limited common element repairs as common expenses; weatherproofing an exclusive-use deck could benefit units below. The project assessment was not homeowner damages or a settlement.",
+  },
+  {
+    id: "wa_pike_834215",
+    title:
+      "Pike & Virginia v. Pike & Virginia Condominium Association, No. 83421-5-I (2023)",
+    url: "https://www.courts.wa.gov/opinions/pdf/834215.pdf",
+    kind: "judgment",
+    text: "Unpublished and nonbinding. Affirmed dismissal because the particular condominium declaration's water damage exclusion covered the owners' claims. The language and loss categories matter; the opinion provides no comparable payment amount.",
+  },
+  {
+    id: "wa_parisien_402673",
+    title:
+      "Parisien v. Eighty South Jackson Condominium Association, No. 40267-3-III (2025)",
+    url: "https://www.courts.wa.gov/opinions/pdf/402673_ord.pdf#page=36",
+    kind: "judgment",
+    text: "Unpublished and nonbinding. Mixed disposition: among other rulings, reversed summary dismissal of the roof and undersized scupper maintenance claim and affirmed the seller's defense verdict. Washington's Supreme Court denied review. Remand did not establish fault or a final award against the association.",
+  },
+];
+
+// Court IDs are provider identifiers, not postal abbreviations.
+const COURTS: Readonly<Record<string, readonly string[]>> = {
+  AL: ["ala", "alacivapp"],
+  AK: ["alaska", "alaskactapp"],
+  AZ: ["ariz", "arizctapp"],
+  AR: ["ark", "arkctapp"],
+  CA: ["cal", "calctapp"],
+  CO: ["colo", "coloctapp"],
+  CT: ["conn", "connappct"],
+  DE: ["del", "delch"],
+  DC: ["dc"],
+  FL: ["fla", "fladistctapp"],
+  GA: ["ga", "gactapp"],
+  HI: ["haw", "hawapp"],
+  ID: ["idaho", "idahoctapp"],
+  IL: ["ill", "illappct"],
+  IN: ["ind", "indctapp"],
+  IA: ["iowa", "iowactapp"],
+  KS: ["kan", "kanctapp"],
+  KY: ["ky", "kyctapp"],
+  LA: ["la", "lactapp"],
+  ME: ["me"],
+  MD: ["md", "mdctspecapp"],
+  MA: ["mass", "massappct"],
+  MI: ["mich", "michctapp"],
+  MN: ["minn", "minnctapp"],
+  MS: ["miss", "missctapp"],
+  MO: ["mo", "moctapp"],
+  MT: ["mont"],
+  NE: ["neb", "nebctapp"],
+  NV: ["nev", "nevapp"],
+  NH: ["nh"],
+  NJ: ["nj", "njappdiv"],
+  NM: ["nm", "nmctapp"],
+  NY: ["ny", "nyappdiv"],
+  NC: ["nc", "ncctapp"],
+  ND: ["nd"],
+  OH: ["ohio", "ohioctapp"],
+  OK: ["okla", "oklacivapp"],
+  OR: ["or", "orctapp"],
+  PA: ["pa", "pasuperct", "pacommwct"],
+  RI: ["ri"],
+  SC: ["sc", "scctapp"],
+  SD: ["sd"],
+  TN: ["tenn", "tennctapp"],
+  TX: ["tex", "texapp"],
+  UT: ["utah", "utahctapp"],
+  VT: ["vt"],
+  VA: ["va", "vactapp"],
+  WA: ["wash", "washctapp"],
+  WV: ["wva"],
+  WI: ["wis", "wisctapp"],
+  WY: ["wyo"],
+};
+
+function topicQuery(statement: string) {
+  // Derive search terms from a fixed vocabulary. Do not send case text to the index.
+  const topics: string[] = [];
+  if (/\b(?:balcon\w*|deck\w*|rot\w*)\b/i.test(statement)) {
+    topics.push("balcony", "deck", "rot");
+  }
+  if (/\b(?:leak\w*|water|roof\w*|flood\w*|drain\w*)\b/i.test(statement)) {
+    topics.push('"water intrusion"', "roof", "leak");
+  }
+  if (
+    /\b(?:assessment\w*|repair\w*|maintenance|wall\w*|siding)\b/i.test(
+      statement
+    )
+  ) {
+    topics.push('"limited common element"', "maintenance", "assessment");
+  }
+  return [
+    '("condominium association" OR "homeowners association" OR "common elements")',
+    `(${(topics.length ? topics : ['"property damage"', "maintenance", "repair"]).join(" OR ")})`,
+  ].join(" AND ");
+}
+
+async function courtListenerLeads(
+  state: string,
+  statement: string
+): Promise<SettlementResearchLead[]> {
+  const token = process.env.COURTLISTENER_API_TOKEN?.trim();
+  const courts = Object.hasOwn(COURTS, state) ? COURTS[state] : undefined;
+  if (!token || !courts) return [];
+
+  const url = new URL("https://www.courtlistener.com/api/rest/v4/search/");
+  url.searchParams.set("type", "o");
+  url.searchParams.set("q", topicQuery(statement));
+  url.searchParams.set("court", courts.join(" "));
+  url.searchParams.set("page_size", "5");
+  try {
+    const response = await fetch(url, {
+      headers: { Authorization: `Token ${token}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(5_000),
+      redirect: "error",
+      cache: "no-store",
+    });
+    if (!response.ok) return [];
+    const body = (await response.json()) as { results?: unknown };
+    if (!Array.isArray(body.results)) return [];
+    const retrievedAt = new Date().toISOString();
+    const leads: SettlementResearchLead[] = [];
+    for (const item of body.results.slice(0, 5)) {
+      if (!item || typeof item !== "object") continue;
+      const { absolute_url: path, caseName, court_id: courtId } = item;
+      if (
+        typeof caseName !== "string" ||
+        !caseName.trim() ||
+        typeof courtId !== "string" ||
+        !courts.includes(courtId) ||
+        typeof path !== "string" ||
+        path.length > 300
+      )
+        continue;
+      const match = path.match(/^\/opinion\/(\d{1,12})\/[a-z0-9_-]+\/$/i);
+      if (!match) continue;
+      const id = `courtlistener_lead_${match[1]}`;
+      if (leads.some((lead) => lead.id === id)) continue;
+      leads.push({
+        id,
+        title: `Search lead — ${caseName.trim().slice(0, 160)}`,
+        url: `https://www.courtlistener.com${path}`,
+        jurisdiction: state,
+        retrievedAt,
+      });
+    }
+    return leads;
+  } catch {
+    return [];
+  }
+}
+
+export async function researchSettlement(
+  state: string,
+  statement: string
+) {
+  const relevantState =
+    state.trim().toUpperCase() === "WASHINGTON"
+      ? "WA"
+      : state.trim().toUpperCase();
+  const localSources = (
+    relevantState === "WA"
+      ? WASHINGTON_SOURCES
+      : relevantState === "CA"
+        ? CALIFORNIA_SOURCES
+        : relevantState === "OR"
+          ? OREGON_SOURCES
+          : []
+  ).map((source) => ({
+    ...source,
+    jurisdiction: relevantState,
+    verifiedAt: REVIEWED_AT,
+  }));
+  const hud = HUD_SOURCES.map((source) => ({
+    ...source,
+    verifiedAt: REVIEWED_AT,
+  }));
+  return {
+    sources: [...localSources, ...hud],
+    researchLeads: await courtListenerLeads(relevantState, statement),
+  };
+}

@@ -911,3 +911,7 @@ conversation / communication / membership / household / person / dwelling；可�
 业主回复进入已关联的讨论邮件后，Gmail poller 在本轮已导入的消息处理完毕后汇总新增业主意见，并立即向发起讨论的 HOA 地址发送一份融合摘要；不使用 5 分钟静默期或 24 小时发送等待。下一轮新增业主意见会生成并发送新的累计摘要。
 
 董事会来信仍保存为讨论记录，但不会被当作业主意见、触发新摘要或阻止待发摘要。摘要说明它不是投票或全体业主的决定。投递以 summary ID 幂等占位；发送结果未知时不自动重发，避免重复邮件。
+
+### HOA 财产损害与庭外和解
+
+案件证据、报价、同线程邮件、签署及收款确认的接线和上线前检查见 [和解功能运行说明](../lib/fretgone/settlement/README.md)。权威资料与商业判例数据的覆盖核查见 [内部来源笔记](research/HOA_PROPERTY_DAMAGE_CASE_SOURCES.md)。

@@ -7,6 +7,7 @@ export type GmailOutgoingMessage = {
   cc?: string[];
   subject: string;
   text: string;
+  messageId?: string;
   reply?: { threadId: string; messageId: string; references?: string };
 };
 
@@ -54,6 +55,7 @@ export function composeGmailMessage(message: GmailOutgoingMessage): string {
   const cc = addresses(message.cc || [], false);
   if (!message.text.trim() || message.text.includes("\0")) throw new Error("Email body is empty or invalid");
   const reply = message.reply;
+  if (message.messageId && !/^<[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+>$/.test(message.messageId)) throw new Error("Invalid outgoing message ID");
   if (reply && (!reply.threadId || !/^<[^<>\s\x00-\x1f\x7f]+>$/.test(reply.messageId) || (reply.references && !/^(<[^<>\s\x00-\x1f\x7f]+>)(\s+<[^<>\s\x00-\x1f\x7f]+>)*$/.test(reply.references)))) {
     throw new Error("Invalid reply headers");
   }
@@ -62,6 +64,7 @@ export function composeGmailMessage(message: GmailOutgoingMessage): string {
     `To: ${to}`,
     ...(cc ? [`Cc: ${cc}`] : []),
     `Subject: ${encodedSubject(message.subject)}`,
+    ...(message.messageId ? [`Message-ID: ${message.messageId}`] : []),
     ...(reply ? [`In-Reply-To: ${reply.messageId}`, `References: ${reply.references ? `${reply.references} ` : ""}${reply.messageId}`] : []),
     "MIME-Version: 1.0",
     "Content-Type: text/plain; charset=UTF-8",
@@ -85,7 +88,9 @@ async function accessToken(): Promise<string> {
 /** Server-only primitive. It never decides when, what, or to whom to send. */
 export async function sendGmailMessage(message: GmailOutgoingMessage, deps: Dependencies = { accessToken, request: fetch }): Promise<GmailSendResult> {
   const raw = composeGmailMessage(message);
-  const token = await deps.accessToken();
+  const token = await deps.accessToken().catch(() => {
+    throw new GmailSendError("Gmail authorization failed before sending.", "rejected");
+  });
   let response: Response;
   try {
     response = await deps.request("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
@@ -105,4 +110,21 @@ export async function sendGmailMessage(message: GmailOutgoingMessage, deps: Depe
   try { result = await response.json(); } catch { throw new GmailSendError("Gmail accepted the request but the result could not be read; check Sent before retrying", "unknown"); }
   if (!result.id || !result.threadId) throw new GmailSendError("Gmail returned an incomplete result; check Sent before retrying", "unknown");
   return { gmailMessageId: result.id, gmailThreadId: result.threadId };
+}
+
+/** Exact Sent lookup for a message whose delivery response was lost. */
+export async function findSentGmailMessage(messageId: string, deps: Dependencies = { accessToken, request: fetch }): Promise<GmailSendResult | null> {
+  if (!/^<[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+>$/.test(messageId)) throw new Error("Invalid outgoing message ID");
+  const token = await deps.accessToken();
+  const query = new URLSearchParams({ q: `rfc822msgid:${messageId}`, labelIds: "SENT", maxResults: "2" });
+  const response = await deps.request(`https://gmail.googleapis.com/gmail/v1/users/me/messages?${query}`, {
+    headers: { authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`Gmail Sent lookup returned HTTP ${response.status}.`);
+  const result = await response.json() as { messages?: { id?: string; threadId?: string }[]; nextPageToken?: string };
+  if (result.nextPageToken || (result.messages?.length ?? 0) > 1) throw new Error("Multiple Gmail Sent results require review.");
+  const match = result.messages?.[0];
+  if (!match?.id || !match.threadId) return null;
+  return { gmailMessageId: match.id, gmailThreadId: match.threadId };
 }

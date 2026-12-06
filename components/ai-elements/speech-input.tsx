@@ -50,12 +50,10 @@ interface SpeechRecognitionErrorEventInternal extends Event {
   error: string;
 }
 
-declare global {
-  interface Window {
-    SpeechRecognition: new () => SpeechRecognitionInternal;
-    webkitSpeechRecognition: new () => SpeechRecognitionInternal;
-  }
-}
+type SpeechRecognitionWindow = {
+  SpeechRecognition?: new () => SpeechRecognitionInternal;
+  webkitSpeechRecognition?: new () => SpeechRecognitionInternal;
+};
 
 type SpeechInputMode = "speech-recognition" | "media-recorder" | "none";
 
@@ -117,8 +115,10 @@ export function SpeechInput({
       return;
     }
 
+    const browser = window as unknown as SpeechRecognitionWindow;
     const SpeechRecognitionCtor =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
+      browser.SpeechRecognition || browser.webkitSpeechRecognition;
+    if (!SpeechRecognitionCtor) return;
     const speechRecognition = new SpeechRecognitionCtor();
 
     speechRecognition.continuous = true;
