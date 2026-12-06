@@ -17,6 +17,7 @@ type Claim = {
   agreement?: string;
   emailDeliveryPending?: boolean;
   signedAgreementAvailable?: boolean;
+  proposalExpired?: boolean;
   offer?: {
     cents: number;
     paymentDue: string;
@@ -509,6 +510,9 @@ export function ClaimCase({ caseId }: { caseId: string }) {
             )}
             {["gathering_evidence", "negotiating"].includes(claim.status) && (
               <>
+                {claim.proposalExpired && (
+                  <p>The payment date has passed. Choose a new date and send the revised proposal to your HOA.</p>
+                )}
                 <form
                   className={styles.timeline}
                   onSubmit={offer}
@@ -625,7 +629,7 @@ export function ClaimCase({ caseId }: { caseId: string }) {
                   Prepare agreement
                 </button>
               )}
-              {claim.agreement && (
+              {claim.agreement && claim.status !== "negotiating" && (
                 <button
                   className={styles.secondary}
                   type="button"
@@ -639,7 +643,7 @@ export function ClaimCase({ caseId }: { caseId: string }) {
                 </button>
               )}
             </div>
-            {claim.agreement && (
+            {claim.agreement && claim.status !== "negotiating" && (
               <>
                 <div className={styles.draft}>{claim.agreement}</div>
               </>

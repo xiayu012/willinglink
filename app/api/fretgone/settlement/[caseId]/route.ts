@@ -137,15 +137,17 @@ async function handle(request: Request, context: Context, write: boolean) {
       from fretgone.settlement_mail where case_id=${caseId} order by received_at,gmail_message_id`;
     const { data } = record;
     const accepted = acceptedOffer(record, mail);
+    const today = new Date().toISOString().slice(0, 10);
+    const proposalExpired = Boolean(data.offer && data.offer.paymentDue < today);
     const status = data.paidAt
       ? "closed"
       : data.signedAgreementFileId
         ? "awaiting_payment"
-        : data.agreement
+        : data.agreement && (accepted || data.envelopeId || data.sendingAgreement)
           ? "awaiting_signatures"
-          : accepted
+          : accepted && !proposalExpired
             ? "agreement_ready"
-            : record.gmail_thread_id
+            : record.gmail_thread_id || accepted
               ? "negotiating"
               : "gathering_evidence";
     if (!write) {
@@ -163,6 +165,7 @@ async function handle(request: Request, context: Context, write: boolean) {
         evidence,
         analysis: data.analysis,
         offer: data.offer,
+        proposalExpired,
         draft: data.draft,
         agreement: data.agreement,
         ownerVerified: Boolean(data.ownerVerified),
@@ -419,7 +422,7 @@ async function handle(request: Request, context: Context, write: boolean) {
           !input.scope ||
           !input.paymentDue ||
           !input.repairResponsibility ||
-          input.paymentDue < new Date().toISOString().slice(0, 10)
+          input.paymentDue < today
         )
           return bad(
             "Enter a proposed amount, scope, payment date and repair responsibilities."
@@ -556,7 +559,7 @@ async function handle(request: Request, context: Context, write: boolean) {
         const offer = data.offer;
         if (!accepted || !offer || !record.hoa_email || data.agreement)
           return bad("The HOA must confirm the current offer first.");
-        if (offer.paymentDue < new Date().toISOString().slice(0, 10))
+        if (proposalExpired)
           return bad("The payment date has passed. Send a revised offer with a new date first.");
         const agreement = `HOA property damage settlement\n\nHomeowner: ${record.owner_email}\nAssociation representative: ${record.hoa_email}\nProperty jurisdiction: ${record.state}\n\nCovered dispute: ${offer.scope}\nPayment: the HOA will pay the homeowner ${dollars(offer.cents)} by ${offer.paymentDue}.\nRepair responsibilities: ${offer.repairResponsibility}\n\nThis agreement covers the dispute described above. Both parties retain their rights concerning unrelated matters. An HOA signer confirms authority to sign for the association. This agreement takes effect once both parties sign.`;
         return await done({ ...data, agreement }, { agreement });

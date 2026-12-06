@@ -233,6 +233,9 @@ async function main() {
     const expired = await action("agreement", afterReply.version);
     assert.equal(expired.status, 400);
     assert.match(await expired.text(), /payment date has passed/);
+    const expiredCase = await (await GET(new Request(caseUrl, { headers }), context)).json();
+    assert.equal(expiredCase.status, "negotiating");
+    assert.equal(expiredCase.proposalExpired, true);
     await sql`update fretgone.settlement_case set data=jsonb_set(data,'{offer,paymentDue}',to_jsonb(${data.offer.paymentDue}::text)) where id=${owner.caseId}`;
     const prepared = await action("agreement", afterReply.version);
     assert.equal(prepared.status, 200, await prepared.clone().text());
