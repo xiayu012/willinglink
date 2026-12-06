@@ -102,18 +102,20 @@ const comparisonSource = {
   url: "https://example.invalid/opinion",
   kind: "judgment" as const,
   jurisdiction: "WA",
-  text: "The court upheld the documented repair cost.",
+  text: "The court upheld the documented repair cost of $4,500.",
   verifiedAt: "2026-12-05",
 };
 const compared = composeSettlementAnalysis({ ...input, sources: [comparisonSource] }, {
   ...raw,
   comparisons: [
-    { text: "The opinion involved documented repair costs.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
+    { text: "The opinion upheld $4,500 in documented repair costs.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
+    { text: "The opinion awarded $50,000.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
     { text: "An uncited result should not appear.", citations: [{ id: "unverified", excerpt: "The court awarded damages." }] },
   ],
 });
 assert.deepEqual(compared.comparisonSources, [{ title: comparisonSource.title, url: comparisonSource.url }]);
 assert.equal(compared.comparisons.length, 1);
+assert.match(compared.comparisons[0].text, /\$4,500/);
 assert.doesNotMatch(fabricated.hoaDraft ?? "", /\$9,000/);
 
 const boardText = "The board accepted responsibility for the failed membrane.";

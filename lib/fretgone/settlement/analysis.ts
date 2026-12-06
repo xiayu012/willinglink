@@ -269,20 +269,28 @@ export function composeSettlementAnalysis(
       item.citations.every((ref) => !sourceById.has(ref.id))
   );
   const findings = parsed.data.responsibility.filter(validateFinding);
+  const outcomeKinds = ["judgment", "settlement", "arbitration"];
+  const dollarsIn = (text: string) =>
+    [...text.matchAll(/\$\s*\d[\d,]*(?:\.\d+)?(?:\s+(?:thousand|million|billion)\b)?/gi)]
+      .map(([amount]) => amount.toLowerCase().replace(/[,\s]/g, ""));
   const comparisons = parsed.data.comparisons.filter(
-    (item) =>
-      validateFinding(item) &&
-      item.citations.some((ref) =>
-        ["judgment", "settlement", "arbitration"].includes(
-          sourceById.get(ref.id)?.kind ?? ""
-        )
-      )
+    (item) => {
+      if (!validateFinding(item)) return false;
+      const outcomeCitations = item.citations.filter((ref) =>
+        outcomeKinds.includes(sourceById.get(ref.id)?.kind ?? "")
+      );
+      const supportedAmounts = new Set(
+        outcomeCitations.flatMap((ref) => dollarsIn(ref.excerpt))
+      );
+      return outcomeCitations.length > 0 &&
+        dollarsIn(item.text).every((amount) => supportedAmounts.has(amount));
+    }
   );
   const comparisonSources = [...new Set(comparisons.flatMap(
     (item) => item.citations.map((ref) => ref.id)
   ))].flatMap((id) => {
     const source = sourceById.get(id);
-    return source && ["judgment", "settlement", "arbitration"].includes(source.kind)
+    return source && outcomeKinds.includes(source.kind)
       ? [{ title: source.title, url: source.url }]
       : [];
   });
