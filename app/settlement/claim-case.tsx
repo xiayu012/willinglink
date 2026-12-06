@@ -491,7 +491,11 @@ export function ClaimCase({ caseId }: { caseId: string }) {
             )}
             {["gathering_evidence", "negotiating"].includes(claim.status) && (
               <>
-                <form className={styles.timeline} onSubmit={offer}>
+                <form
+                  className={styles.timeline}
+                  onSubmit={offer}
+                  key={JSON.stringify(claim.offer ?? null)}
+                >
                   <div className={styles.fields}>
                     <label>
                       Proposed payment (USD)
@@ -500,18 +504,27 @@ export function ClaimCase({ caseId }: { caseId: string }) {
                         type="number"
                         min="0.01"
                         step="0.01"
+                        defaultValue={
+                          claim.offer ? (claim.offer.cents / 100).toFixed(2) : undefined
+                        }
                         required
                       />
                     </label>
                     <label>
                       Proposed payment date
-                      <input type="date" name="paymentDue" required />
+                      <input
+                        type="date"
+                        name="paymentDue"
+                        defaultValue={claim.offer?.paymentDue}
+                        required
+                      />
                     </label>
                   </div>
                   <label>
                     What the proposed agreement covers
                     <textarea
                       name="scope"
+                      defaultValue={claim.offer?.scope}
                       rows={2}
                       required
                       maxLength={2_000}
@@ -521,6 +534,7 @@ export function ClaimCase({ caseId }: { caseId: string }) {
                     Who handles the repairs
                     <textarea
                       name="repairResponsibility"
+                      defaultValue={claim.offer?.repairResponsibility}
                       rows={2}
                       required
                       maxLength={2_000}
@@ -531,7 +545,7 @@ export function ClaimCase({ caseId }: { caseId: string }) {
                     type="submit"
                     disabled={busy}
                   >
-                    Save proposal
+                    {claim.offer ? "Save revised proposal" : "Save proposal"}
                   </button>
                 </form>
                 <button
