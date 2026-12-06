@@ -1,6 +1,6 @@
 import "server-only";
 
-import PDFDocument from "pdfkit";
+import { PDFDocument, type PDFFont, StandardFonts } from "pdf-lib";
 
 export function checkAgreementPdfText(text: string) {
   // The built-in PDF font uses WinAnsi. Refuse unsupported characters instead
@@ -12,23 +12,47 @@ export function checkAgreementPdfText(text: string) {
 
 export async function agreementPdf(agreement: string): Promise<Uint8Array> {
   checkAgreementPdfText(agreement);
-  const pdf = new PDFDocument({ size: "LETTER", margin: 54 });
-  const chunks: Buffer[] = [];
-  const result = new Promise<Uint8Array>((resolve, reject) => {
-    pdf.on("data", (chunk: Buffer) => chunks.push(chunk));
-    pdf.once("error", reject);
-    pdf.once("end", () => resolve(new Uint8Array(Buffer.concat(chunks))));
-  });
+  const pdf = await PDFDocument.create();
+  const normal = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const width = 612;
+  const height = 792;
+  const margin = 54;
+  let page = pdf.addPage([width, height]);
+  let y = height - margin;
+  function nextPage() {
+    page = pdf.addPage([width, height]);
+    y = height - margin;
+  }
+  function draw(line: string, font: PDFFont, size: number) {
+    if (y - size < margin) nextPage();
+    if (line) page.drawText(line, { x: margin, y: y - size, size, font });
+    y -= size + 6;
+  }
+  function wrap(line: string) {
+    let remaining = line.trim();
+    while (normal.widthOfTextAtSize(remaining, 11) > width - 2 * margin) {
+      let end = 1;
+      while (
+        end < remaining.length &&
+        normal.widthOfTextAtSize(remaining.slice(0, end + 1), 11) <= width - 2 * margin
+      ) end++;
+      const space = remaining.lastIndexOf(" ", end);
+      if (space > 0) end = space;
+      draw(remaining.slice(0, end), normal, 11);
+      remaining = remaining.slice(end).trimStart();
+    }
+    draw(remaining, normal, 11);
+  }
   const [title, ...body] = agreement.split("\n");
-  pdf.font("Helvetica-Bold").fontSize(19).text(title).moveDown();
-  pdf.font("Helvetica").fontSize(11).text(body.join("\n").trim(), { lineGap: 4 });
-  pdf.moveDown(2);
-  if (pdf.y + 140 > pdf.page.height - pdf.page.margins.bottom) pdf.addPage();
-  pdf.text("Homeowner signature: __________________________    Date: ______________");
-  pdf.moveDown(2);
-  pdf.text("HOA representative name and title: _____________________________________");
-  pdf.moveDown();
-  pdf.text("HOA representative signature: ___________________    Date: ______________");
-  pdf.end();
-  return result;
+  draw(title, bold, 19);
+  for (const line of body) wrap(line);
+  if (y - 112 < margin) nextPage();
+  y -= 24;
+  draw("Homeowner signature: __________________________    Date: ______________", normal, 11);
+  y -= 20;
+  draw("HOA representative name and title: _____________________________________", normal, 11);
+  y -= 12;
+  draw("HOA representative signature: ___________________    Date: ______________", normal, 11);
+  return pdf.save();
 }
