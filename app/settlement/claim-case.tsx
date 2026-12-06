@@ -726,7 +726,7 @@ export function ClaimCase({
             ) : null}
             {claim.status === "awaiting_signatures" && (
               <>
-                <p>Share the PDF with your HOA. Sign it however you both prefer, then upload the PDF with both signatures.</p>
+                <p>Attach the downloaded PDF to your email conversation with the HOA. Sign it however you both prefer, then upload one PDF with both signatures.</p>
                 <form className={styles.timeline} onSubmit={async (event) => {
                   event.preventDefault();
                   const form = event.currentTarget;

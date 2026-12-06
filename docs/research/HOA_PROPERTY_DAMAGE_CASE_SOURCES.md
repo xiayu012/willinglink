@@ -75,6 +75,8 @@ No commercial account or paid test was used in this evaluation. Verified public 
 
 ## Repeatable coverage pilot
 
+**Docket Alarm public check.** Public index searches did not return matching trial records for Rosenberger (Galveston 16-CV-0524), Parisien (King County 20-2-10799-9 SEA), or Schechter (Middlesex SC-001003-23). Public search indexing does not measure subscribed coverage. The provider advertises [limited free access to material already in its system](https://www.docketalarm.com/welcome/login-fastcase), while its [terms](https://www.docketalarm.com/TermsOfService2024) direct API buyers to request pricing and describe court-access fees. Use these exact trial identifiers in an authenticated evaluation. Skip any result that requests a purchase until the cost is authorized.
+
 Use this set to check whether a provider retrieves the underlying records and preserves the outcome type. Search by case number after a topic search, so a missed topic match can be distinguished from a missing record.
 
 | Control | Expected result | What the provider must distinguish |
