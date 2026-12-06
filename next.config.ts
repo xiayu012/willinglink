@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
   // doctrine 下有子目录（always/ domain/ 等），用 **/*.md 覆盖嵌套文件。
   outputFileTracingIncludes: {
     "/**": ["./lib/ai/brains/**/doctrine/**/*.md"],
+    "/api/fretgone/settlement/*": [
+      "./node_modules/pdfkit/js/standard-fonts/*.cjs",
+      "./node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/standard-fonts/*.cjs",
+    ],
   },
   async headers() {
     return [
