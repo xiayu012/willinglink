@@ -181,6 +181,13 @@ const NEW_YORK_SOURCES: Source[] = [
 
 const FLORIDA_SOURCES: Source[] = [
   {
+    id: "fl_stat_718_1255",
+    title: "Florida Statutes § 718.1255(1) — scope of condominium dispute resolution",
+    url: "https://www.flsenate.gov/laws/statutes/2026/718.1255",
+    kind: "law",
+    text: "This section excludes disputes primarily seeking damages to a unit based on an association's alleged failure to maintain common elements or condominium property from its definition of a dispute. Identify the primary relief sought before relying on this procedure. The exclusion explains why a dismissal in the Florida DBPR arbitration archive may say nothing about liability or damages. Private negotiation remains a distinct process.",
+  },
+  {
     id: "fl_sji_401_12",
     title: "Florida Standard Jury Instructions in Civil Cases § 401.12 — legal cause",
     url: "https://www-media.floridabar.org/uploads/2026/07/SJI-Civil-07-06-26.pdf#page=81",
