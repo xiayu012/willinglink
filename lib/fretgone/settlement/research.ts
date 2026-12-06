@@ -68,6 +68,30 @@ const MICHIGAN_SOURCES: Source[] = [
   },
 ];
 
+const NEW_JERSEY_SOURCES: Source[] = [
+  {
+    id: "nj_condo_46_8b_14",
+    title: "N.J.S.A. 46:8B-14(a) — association maintenance and repair duties",
+    url: "https://www.nj.gov/dca/codes/codreg/pdf_regs/46_8B.pdf#page=57",
+    kind: "law",
+    text: "A condominium association is responsible for maintenance, repair and replacement of common elements. Use the master deed and bylaws to identify the affected element, and distinguish the duty to repair it from causation and liability for loss inside the unit.",
+  },
+  {
+    id: "nj_condo_46_8b_18",
+    title: "N.J.S.A. 46:8B-18 — work on common elements",
+    url: "https://www.nj.gov/dca/codes/codreg/pdf_regs/46_8B.pdf#page=81",
+    kind: "law",
+    text: "The statute directs unit owners to arrange work on common elements through the association and its officers. Check notices, access, authorization and the circumstances of any owner-arranged work before treating an invoice as reimbursable.",
+  },
+  {
+    id: "nj_lechler_a1095_16",
+    title: "Lechler v. 303 Sunset Avenue Condominium Association, No. A-1095-16T3 (2017, published)",
+    url: "https://www.njcourts.gov/system/files/court-opinions/2017/a1095-16.pdf#page=14",
+    kind: "judgment",
+    text: "The New Jersey Appellate Division recognized a statutory duty to maintain condominium common areas, including identifying and correcting dangerous conditions. The appeal concerned a resident's injury on common stairs. The court reversed the directed verdict and remanded for a new trial after finding sufficient evidence for the jury to consider. Check whether any applicable bylaw limits negligence claims. The opinion did not decide leak-related damages or award an amount.",
+  },
+];
+
 const UTAH_SOURCES: Source[] = [
   {
     id: "ut_code_57_8_43",
@@ -424,14 +448,19 @@ function topicQuery(statement: string) {
   if (/\b(?:balcon\w*|deck\w*|rot\w*)\b/i.test(statement)) {
     topics.push("balcony", "deck", "rot");
   }
-  if (/\b(?:leak\w*|water|roof\w*|flood\w*|drain\w*)\b/i.test(statement)) {
+  if (/\b(?:roof\w*|flashing|shingl\w*|gutter\w*)\b/i.test(statement)) {
+    topics.push("roof", "flashing", "waterproofing");
+  }
+  if (/\b(?:pipe\w*|plumb\w*|sewag\w*|sprinkler\w*|drain\w*)\b/i.test(statement)) {
+    topics.push("plumbing", '"supply line"', '"sewer backup"', "drainage");
+  }
+  if (/\b(?:wall\w*|siding|facade|façade|stucco|window\w*)\b/i.test(statement)) {
+    topics.push('"exterior wall"', "siding", "windows");
+  }
+  if (!topics.length && /\b(?:leak\w*|water|flood\w*|mold)\b/i.test(statement)) {
     topics.push('"water intrusion"', "roof", "leak");
   }
-  if (
-    /\b(?:assessment\w*|repair\w*|maintenance|wall\w*|siding)\b/i.test(
-      statement
-    )
-  ) {
+  if (!topics.length && /\b(?:assessment\w*|repair\w*|maintenance)\b/i.test(statement)) {
     topics.push('"limited common element"', "maintenance", "assessment");
   }
   return [
@@ -450,8 +479,8 @@ async function courtListenerLeads(
 
   const url = new URL("https://www.courtlistener.com/api/rest/v4/search/");
   url.searchParams.set("type", "o");
-  url.searchParams.set("q", topicQuery(statement));
-  url.searchParams.set("court", courts.join(" "));
+  const courtQuery = courts.map((court) => `court_id:${court}`).join(" OR ");
+  url.searchParams.set("q", `${topicQuery(statement)} AND (${courtQuery})`);
   url.searchParams.set("page_size", "5");
   try {
     const response = await fetch(url, {
@@ -513,13 +542,14 @@ export async function researchSettlement(
     MI: MICHIGAN_SOURCES,
     NY: NEW_YORK_SOURCES,
     UT: UTAH_SOURCES,
+    NJ: NEW_JERSEY_SOURCES,
   };
   const localSources = (Object.hasOwn(stateSources, relevantState)
     ? stateSources[relevantState]
     : []).map((source) => ({
     ...source,
     jurisdiction: relevantState,
-    verifiedAt: ["TX", "FL", "MI", "NY", "UT"].includes(relevantState)
+    verifiedAt: ["TX", "FL", "MI", "NY", "UT", "NJ"].includes(relevantState)
       ? "2026-12-06T00:00:00.000Z"
       : REVIEWED_AT,
   }));

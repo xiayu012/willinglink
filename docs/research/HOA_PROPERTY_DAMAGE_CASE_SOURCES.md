@@ -75,6 +75,14 @@ No commercial account or paid test was used in this evaluation. Verified public 
 
 ## Repeatable coverage pilot
 
+### New Jersey judgment for a documented single repair
+
+[Schechter v. Society Hill East Condominium Association, No. A-2687-23 (2025), pp. 17–21](https://law.justia.com/cases/new-jersey/appellate-division-unpublished/2025/a-2687-23.html) affirmed $1,600 in repair damages. The dispute arose when missing common-area wall insulation caused a supply line to freeze. The owner notified the association. The court relied on the plumber's invoice together with detailed testimony tying the work to the missing insulation. This is a single-repair judgment, with payment and any fault percentage unverified. Retain as an internal coverage-pilot control, not a price benchmark or binding authority. The [official PDF](https://www.njcourts.gov/system/files/court-opinions/2025/a2687-23.pdf#page=18) was indexed, and the full opinion was checked using the linked mirror.
+
+### California court-documented settlement and follow-on judgment
+
+[Longmire v. 1022 10th Street, Inc., No. B288063 (2019), pp. 2–4](https://www.mitchellwilliamslaw.com/webfiles/Longmire.pdf#page=2) recounts an August 2012 settlement promising the owner $85,000 for unit-interior water damage plus association-performed common-area repairs. The opinion does not establish that the settlement sum was paid. When the association delayed the promised repairs and additional leaks occurred, a separate jury award of $308,150 was affirmed. That later award involved a different period and included claims beyond a repair invoice. Keep the original settlement, promised repair work, and later award as separate observations. The opinion is unpublished and flags California Rule of Court 8.1115. Retain the case for internal research and test it as a known control in a coverage pilot. Do not cite it as authority in correspondence or use either figure as a default for other claims.
+
 ### Google Search grounding
 
 Google's [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) lists limited free Search grounding for Gemini 2.5 Flash and Flash-Lite. This only addresses cost. The [grounding terms](https://aistudio.google.com/docs/terms#grounding-with-google-search) limit display to the requesting user together with the associated suggestions, and restrict extracting links, reuse and storage outside specified exceptions. Our workflow would use search results as internal evidence and reuse the resulting analysis in email to a different party. Do not wire Search grounding into that workflow without written permission covering that use. Keep the existing free Gemini analysis and use independently sourced court or legislative records for the case catalog.

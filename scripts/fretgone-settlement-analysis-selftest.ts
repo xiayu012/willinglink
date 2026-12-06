@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { composeSettlementAnalysis } from "../lib/fretgone/settlement/analysis";
+import { researchSettlement } from "../lib/fretgone/settlement/research";
 
 const input = {
   state: "WA",
@@ -167,6 +168,35 @@ const withBoard = composeSettlementAnalysis(
 );
 assert.equal(withBoard.timeline[0]?.text, boardText);
 
-console.log(
-  "Settlement evidence, allocation and outgoing draft checks passed."
-);
+async function verifyResearch() {
+  const originalFetch = globalThis.fetch;
+  const originalToken = process.env.COURTLISTENER_API_TOKEN;
+  process.env.COURTLISTENER_API_TOKEN = "offline-fixture";
+  let query = "";
+  globalThis.fetch = async (url) => {
+    query = new URL(String(url)).searchParams.get("q") ?? "";
+    return Response.json({ results: [
+      { absolute_url: "/opinion/10/local-case/", caseName: "Local case", court_id: "washctapp" },
+      { absolute_url: "/opinion/11/other-case/", caseName: "Other case", court_id: "calctapp" },
+    ] });
+  };
+  try {
+    const result = await researchSettlement("WA", "A pipe burst at 42 Example Lane and needs repair.");
+    assert.match(query, /court_id:wash OR court_id:washctapp/);
+    assert.match(query, /supply line/);
+    assert.doesNotMatch(query, /Example Lane|assessment|roof/);
+    assert.deepEqual(result.researchLeads.map((lead) => lead.id), ["courtlistener_lead_10"]);
+    assert.equal(result.sources.some((source) => source.id === "courtlistener_lead_10"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalToken === undefined) delete process.env.COURTLISTENER_API_TOKEN;
+    else process.env.COURTLISTENER_API_TOKEN = originalToken;
+  }
+}
+
+verifyResearch().then(() => {
+  console.log("Settlement evidence, allocation, research and outgoing draft checks passed.");
+}).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
