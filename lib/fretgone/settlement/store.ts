@@ -19,6 +19,7 @@ export type CaseData = {
   verifyAt?: string;
   analysis?: import("./analysis").SettlementAnalysis;
   researchLeads?: import("./research").SettlementResearchLead[];
+  researchStatus?: import("./research").SettlementResearchStatus;
   ownerNotes?: { id: string; text: string; at: string }[];
   offer?: Offer;
   draft?: Draft;

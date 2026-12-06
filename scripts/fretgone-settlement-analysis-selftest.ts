@@ -203,6 +203,7 @@ async function verifyResearch() {
     assert.match(query, /supply line/);
     assert.doesNotMatch(query, /Example Lane|assessment|roof/);
     assert.deepEqual(result.researchLeads.map((lead) => lead.id), ["courtlistener_lead_10"]);
+    assert.equal(result.researchStatus, "matches");
     assert.equal(result.sources.some((source) => source.id === "courtlistener_lead_10"), false);
 
     const california = await researchSettlement("CA", "Water damaged a condo unit.");
@@ -220,6 +221,12 @@ async function verifyResearch() {
     assert.match(withVerifiedAward.hoaDraft ?? "", /preserved a \$33,800 award/);
     assert.doesNotMatch(withVerifiedAward.hoaDraft ?? "", /paid a \$33,800 settlement|\$350/);
     assert.ok(withVerifiedAward.hoaDraft?.includes(affan.url));
+    globalThis.fetch = async () => Response.json({ results: [] });
+    assert.equal((await researchSettlement("CA", "Water damage")).researchStatus, "no_matches");
+    globalThis.fetch = async () => new Response(null, { status: 429 });
+    assert.equal((await researchSettlement("CA", "Water damage")).researchStatus, "failed");
+    delete process.env.COURTLISTENER_API_TOKEN;
+    assert.equal((await researchSettlement("CA", "Water damage")).researchStatus, "disabled");
   } finally {
     globalThis.fetch = originalFetch;
     if (originalToken === undefined) delete process.env.COURTLISTENER_API_TOKEN;

@@ -12,6 +12,7 @@ export type SettlementResearchLead = {
   jurisdiction: string;
   retrievedAt: string;
 };
+export type SettlementResearchStatus = "disabled" | "unsupported" | "failed" | "no_matches" | "matches";
 
 const TEXAS_SOURCES: Source[] = [
   {
@@ -525,10 +526,11 @@ function topicQuery(statement: string) {
 async function courtListenerLeads(
   state: string,
   statement: string
-): Promise<SettlementResearchLead[]> {
+): Promise<{ researchLeads: SettlementResearchLead[]; researchStatus: SettlementResearchStatus }> {
   const token = process.env.COURTLISTENER_API_TOKEN?.trim();
   const courts = Object.hasOwn(COURTS, state) ? COURTS[state] : undefined;
-  if (!token || !courts) return [];
+  if (!courts) return { researchLeads: [], researchStatus: "unsupported" };
+  if (!token) return { researchLeads: [], researchStatus: "disabled" };
 
   const url = new URL("https://www.courtlistener.com/api/rest/v4/search/");
   url.searchParams.set("type", "o");
@@ -542,9 +544,9 @@ async function courtListenerLeads(
       redirect: "error",
       cache: "no-store",
     });
-    if (!response.ok) return [];
+    if (!response.ok) return { researchLeads: [], researchStatus: "failed" };
     const body = (await response.json()) as { results?: unknown };
-    if (!Array.isArray(body.results)) return [];
+    if (!Array.isArray(body.results)) return { researchLeads: [], researchStatus: "failed" };
     const retrievedAt = new Date().toISOString();
     const leads: SettlementResearchLead[] = [];
     for (const item of body.results.slice(0, 5)) {
@@ -571,9 +573,9 @@ async function courtListenerLeads(
         retrievedAt,
       });
     }
-    return leads;
+    return { researchLeads: leads, researchStatus: leads.length ? "matches" : "no_matches" };
   } catch {
-    return [];
+    return { researchLeads: [], researchStatus: "failed" };
   }
 }
 
@@ -613,6 +615,6 @@ export async function researchSettlement(
   }));
   return {
     sources: [...localSources, ...hud],
-    researchLeads: await courtListenerLeads(relevantState, statement),
+    ...await courtListenerLeads(relevantState, statement),
   };
 }

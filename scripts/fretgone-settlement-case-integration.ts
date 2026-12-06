@@ -127,6 +127,8 @@ async function main() {
         pendingMail: { messageId: pendingMessageId },
         analysis: { hoaDraft: "Stale analysis fixture" },
         draft: { text: "Stale email draft fixture" },
+        researchLeads: [{ id: "stale-lead" }],
+        researchStatus: "matches",
       })},
         gmail_thread_id=${randomUUID()} where id=${owner.caseId}`;
     const inboundId = randomUUID();
@@ -179,6 +181,9 @@ async function main() {
     assert.equal(beforeReceipt.emailDeliveryPending, true);
     assert.equal(beforeReceipt.analysis, undefined);
     assert.equal(beforeReceipt.draft, undefined);
+    const [research] = await sql`select data->>'researchStatus' as status, data->'researchLeads' as leads from fretgone.settlement_case where id=${owner.caseId}`;
+    assert.equal(research.status, null);
+    assert.equal(research.leads, null);
     await sql`update fretgone.settlement_case set data=${sql.json({ ...data, sentOfferCode: offerCode })},gmail_thread_id=${threadId} where id=${owner.caseId}`;
     assert.equal(await ingest("board@example.invalid"), true);
     assert.equal(attachmentFetches, 1);

@@ -75,6 +75,10 @@ No commercial account or paid test was used in this evaluation. Verified public 
 
 ## Repeatable coverage pilot
 
+### Illinois judgment separating actual and punitive damages
+
+[Schuh v. Plaza Des Plaines Condominium Association, 2014 IL App (1st) 131999-U, ¶¶ 1–2, 62](https://www.illinoiscourts.gov/resources/ef41c8bc-bbcd-4121-9e18-bb86b0b17315/1131999_R23.pdf#page=2) affirmed $5,497 in actual damages and $22,000 in punitive damages in an owner's water-infiltration case against her condo association. Preserve those categories separately. The $27,497 combined judgment is neither the cost of repairs nor a verified payment. The opinion is an unpublished Rule 23 order and expressly warns against citation except in the circumstances the rule permits. Keep it as an internal coverage-pilot control and out of outgoing case citations.
+
 ### Washington post-remand docket access
 
 On December 6, 2026, an exact search for King County Superior Court no. 20-2-10799-9 SEA surfaced the appellate proceedings and the seller-side trial result from before remand, with no verified post-remand judgment or settlement. The [King County Clerk](https://kingcounty.gov/courts/clerk/access-records/) reports a KC Script Portal outage through December 6. The [clerk's case-search notice](https://cdn.kingcounty.gov/-/media/king-county/depts/dja/alerts-news/26-012.pdf) also confirms that the portal has required a free login for case search since June 19, 2026. Keep the post-remand result unknown until the case register and relevant orders can be reviewed. Do not attribute the seller-side result to the association.

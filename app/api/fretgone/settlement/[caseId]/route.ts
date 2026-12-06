@@ -249,7 +249,7 @@ async function handle(request: Request, context: Context, write: boolean) {
       }
       const updated = await sql.begin(async (tx) => {
         const [row] =
-          await tx`update fretgone.settlement_case set data=data-'analysis'-'draft', version=version+1
+          await tx`update fretgone.settlement_case set data=data-'analysis'-'draft'-'researchLeads'-'researchStatus', version=version+1
           where id=${caseId} and version=${record.version} returning version`;
         if (row) await insertEvidence(tx, caseId, files);
         return row;
@@ -298,6 +298,8 @@ async function handle(request: Request, context: Context, write: boolean) {
         return await done({
           ...data,
           analysis: undefined,
+          researchLeads: undefined,
+          researchStatus: undefined,
           draft: undefined,
           ownerNotes: [
             ...(data.ownerNotes || []),
@@ -346,7 +348,7 @@ async function handle(request: Request, context: Context, write: boolean) {
             at: note.at,
           })),
         ];
-        const { sources, researchLeads } = await researchSettlement(
+        const { sources, researchLeads, researchStatus } = await researchSettlement(
           record.state,
           [record.summary, ...submissions.map((submission) => submission.text)].join("\n")
         );
@@ -358,7 +360,7 @@ async function handle(request: Request, context: Context, write: boolean) {
           submissions,
         });
         return await done(
-          { ...data, analysis, researchLeads, draft: undefined },
+          { ...data, analysis, researchLeads, researchStatus, draft: undefined },
           { analysis }
         );
       }

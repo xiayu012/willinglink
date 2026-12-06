@@ -58,7 +58,7 @@ export async function storeSettlementMail(db, { message, headers, body, mailbox,
         values (${randomUUID()},${record.id},${file.name},${file.type},${file.bytes},${digest(file.bytes)})
         on conflict (case_id,digest) do nothing`;
     }
-    await tx`update fretgone.settlement_case set data=data-'draft'-'analysis',version=version+1 where id=${record.id}`;
+    await tx`update fretgone.settlement_case set data=data-'draft'-'analysis'-'researchLeads'-'researchStatus',version=version+1 where id=${record.id}`;
   });
   return true;
 }
