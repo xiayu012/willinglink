@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { inspectionConfig } from "@/lib/fretgone/inspection/config";
 import { ClaimCase } from "../claim-case";
 
 export const metadata: Metadata = {
@@ -13,5 +14,12 @@ export default async function SettlementCasePage({
   params: Promise<{ caseId: string }>;
 }) {
   const { caseId } = await params;
-  return <ClaimCase caseId={caseId} />;
+  const { available, unavailableReason } = inspectionConfig("settlement");
+  return (
+    <ClaimCase
+      caseId={caseId}
+      cameraAvailable={available}
+      cameraUnavailableReason={unavailableReason}
+    />
+  );
 }

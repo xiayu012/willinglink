@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { InspectionCamera } from "../inspection/inspection-camera";
 import { attachmentError, fileAccept } from "./claim-intake";
 import styles from "./settlement.module.css";
 
@@ -71,12 +72,22 @@ function displayStatus(value: string) {
     .replace(/^./, (letter) => letter.toUpperCase());
 }
 
-export function ClaimCase({ caseId }: { caseId: string }) {
+export function ClaimCase({
+  caseId,
+  cameraAvailable,
+  cameraUnavailableReason,
+}: {
+  caseId: string;
+  cameraAvailable: boolean;
+  cameraUnavailableReason: string | null;
+}) {
   const [claim, setClaim] = useState<Claim | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [showCamera, setShowCamera] = useState(false);
   const token = useRef("");
   const endpoint = `/api/fretgone/settlement/${encodeURIComponent(caseId)}`;
 
@@ -228,14 +239,19 @@ export function ClaimCase({ caseId }: { caseId: string }) {
       .filter(
         (entry): entry is File => entry instanceof File && entry.size > 0
       );
+    files.push(...photos);
     const problem = attachmentError(files);
     if (problem || !files.length) {
       setError(problem || "Choose a file first.");
       return;
     }
+    data.delete("files");
+    for (const file of files) data.append("files", file);
     if (await update(data)) {
       form.reset();
       setPendingFiles([]);
+      setPhotos([]);
+      setShowCamera(false);
     }
   }
 
@@ -394,6 +410,40 @@ export function ClaimCase({ caseId }: { caseId: string }) {
                 ))}
               </ul>
             )}
+            {claim.status !== "closed" && cameraAvailable && (
+              <>
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setShowCamera(!showCamera)}
+                >
+                  {showCamera ? "Close camera" : "Take a photo with live tips"}
+                </button>
+                {showCamera && (
+                  <div className={styles.camera}>
+                    <p className={styles.muted}>
+                      Live photo tips send camera previews to Google Gemini. Google
+                      may use them to improve its services.
+                    </p>
+                    <InspectionCamera
+                      available={cameraAvailable}
+                      unavailableReason={cameraUnavailableReason}
+                      onSelectPhoto={(photo) => {
+                        const problem = attachmentError([...pendingFiles, ...photos, photo]);
+                        if (problem) {
+                          setError(problem);
+                          return;
+                        }
+                        setError("");
+                        setPhotos([...photos, photo]);
+                        setShowCamera(false);
+                      }}
+                    />
+                  </div>
+                )}
+              </>
+            )}
             <form className={styles.actions} onSubmit={addEvidence}>
               <label className={styles.fileLabel}>
                 Add files
@@ -402,7 +452,7 @@ export function ClaimCase({ caseId }: { caseId: string }) {
                   name="files"
                   accept={fileAccept}
                   multiple
-                  required
+                  required={photos.length === 0}
                   onChange={(event) =>
                     setPendingFiles(Array.from(event.target.files || []))
                   }
@@ -417,6 +467,24 @@ export function ClaimCase({ caseId }: { caseId: string }) {
               </button>
               {pendingFiles.length > 0 && (
                 <p>{pendingFiles.map((file) => file.name).join(", ")}</p>
+              )}
+              {photos.length > 0 && (
+                <ul className={styles.fileList}>
+                  {photos.map((photo, index) => (
+                    <li key={`${photo.name}-${index}`}>
+                      <span>{photo.name}</span>
+                      <button
+                        type="button"
+                        className={styles.textButton}
+                        disabled={busy}
+                        aria-label={`Remove ${photo.name}`}
+                        onClick={() => setPhotos(photos.filter((_, position) => index !== position))}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
             </form>
             <form className={styles.timeline} onSubmit={note}>
