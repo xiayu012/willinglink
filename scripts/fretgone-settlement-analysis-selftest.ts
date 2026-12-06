@@ -144,6 +144,7 @@ const compared = composeSettlementAnalysis({ ...input, sources: [comparisonSourc
     { text: "The owner received a $4,500.00 settlement.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
     { text: "The opinion awarded $50,000.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
     { text: "The opinion awarded $800 in repair costs.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
+    { text: "The owner received fifty thousand dollars.", citations: [{ id: "opinion", excerpt: comparisonSource.text }] },
     { text: "An uncited result should not appear.", citations: [{ id: "unverified", excerpt: "The court awarded damages." }] },
   ],
 });
@@ -154,6 +155,7 @@ assert.equal(compared.comparisons[0].text, comparisonSource.outcomeDescription);
 assert.match(compared.hoaDraft ?? "", /court upheld \$4,500/);
 assert.match(compared.hoaDraft ?? "", /documented repair costs\. \(Synthetic published opinion\)/);
 assert.doesNotMatch(compared.hoaDraft ?? "", /\$800|received a \$4,500 settlement/);
+assert.doesNotMatch(compared.hoaDraft ?? "", /fifty thousand/);
 assert.doesNotMatch(fabricated.hoaDraft ?? "", /\$9,000/);
 
 const boardText = "The board accepted responsibility for the failed membrane.";

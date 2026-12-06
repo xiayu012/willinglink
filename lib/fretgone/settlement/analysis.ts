@@ -291,7 +291,13 @@ export function composeSettlementAnalysis(
       );
       if (!outcomeCitations.length) return [];
       const proposedAmounts = dollarsIn(item.text);
-      if (!proposedAmounts.length) return [item];
+      if (!proposedAmounts.length) {
+        return outcomeCitations.flatMap((ref) => {
+          const source = sourceById.get(ref.id);
+          const text = source?.outcomeDescription ?? source?.text;
+          return text && !dollarsIn(text).length ? [{ text, citations: [ref] }] : [];
+        });
+      }
       const verified = new Map<number, Map<string, Finding>>();
       for (const ref of outcomeCitations) {
         const source = sourceById.get(ref.id);
