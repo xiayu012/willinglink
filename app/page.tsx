@@ -25,6 +25,22 @@ export const metadata: Metadata = {
   },
 };
 
+const recommendToHoaSubject = "Recommendation: FretGone for our HOA";
+const recommendToHoaBody = [
+  "Hello Board,",
+  "",
+  "I'd like to recommend that our HOA sign up for FretGone's ongoing HOA mediation plan (https://fretgone.com).",
+  "",
+  "It costs $1 per unit per month, billed to the HOA. In return, every homeowner gets unlimited IDR & ADR cases, financial records requests, HOA expense discussions, visual inspections, property damage claims, and rule amendment campaigns.",
+  "",
+  "It would help us resolve disputes early and make community decisions together. You can reach FretGone at contact@fretgone.com.",
+  "",
+  "Thank you,",
+].join("\n");
+const recommendToHoaHref = `mailto:?cc=contact@fretgone.com&subject=${encodeURIComponent(
+  recommendToHoaSubject,
+)}&body=${encodeURIComponent(recommendToHoaBody)}`;
+
 export default function Home() {
   return (
     <div className={styles.site}>
@@ -157,18 +173,20 @@ export default function Home() {
             mediation.
           </h2>
           <ul className={styles.serviceFeatures}>
-            <li>Unlimited IDR &amp; ADR</li>
-            <li>Collect homeowner feedback</li>
-            <li>Help the community make decisions together</li>
-            <li>Send the HOA a consolidated summary</li>
+            <li>Unlimited IDR &amp; ADR cases</li>
+            <li>Unlimited HOA financial records requests</li>
+            <li>Unlimited HOA expense discussions</li>
+            <li>Unlimited visual inspections</li>
+            <li>Unlimited HOA property damage claims</li>
+            <li>Unlimited rule amendment campaigns</li>
           </ul>
           <div className={styles.paidServiceAction}>
-            <p>Billed to your HOA based on its total unit count.</p>
-            <a
-              className={styles.serviceButton}
-              href="mailto:contact@fretgone.com?subject=Ongoing%20HOA%20coordination"
-            >
-              Contact us <ArrowRight size={18} aria-hidden="true" />
+            <p>
+              Your HOA pays, based on its total unit count. Every homeowner
+              gets unlimited access.
+            </p>
+            <a className={styles.serviceButton} href={recommendToHoaHref}>
+              Recommend to my HOA <ArrowRight size={18} aria-hidden="true" />
             </a>
           </div>
         </section>
