@@ -50,11 +50,8 @@ export function boardEmail(c: CampaignView, link: string): { subject: string; te
           "",
         ]
       : [...law.notes, ""]),
-    "---- Invitation to forward ----",
-    "",
-    inviteText(c, link),
-    "",
-    "---- End of invitation ----",
+    "We are sending a separate email titled \"Invitation for owners\" that contains only the invitation, so the Board can forward it to owners as is. Owners can also answer here:",
+    link,
     "",
     "This message was sent by FretGone on the owner's request, and the owner is copied. Please reply to all.",
   ];
@@ -71,6 +68,58 @@ export function ownerVerifyEmail(community: string, link: string): { subject: st
       link,
       "",
       "If you did not make this request, ignore this email and nothing will be sent.",
+    ].join("\n"),
+  };
+}
+
+/** 只含邀请的邮件：董事会原样转发即可，不带董事会信件内容，也不抄送发起人邮箱。 */
+export function invitationEmail(c: CampaignView, link: string): { subject: string; text: string } {
+  return { subject: `Invitation for owners: proposed amendment in ${c.community}`, text: inviteText(c, link) };
+}
+
+export function milestoneEmail(
+  kind: "special" | "pass",
+  c: CampaignView & { boardEmail: string },
+  units: string[],
+  t: { total: number; specialMeeting: number | null; pass: number | null }
+): { subject: string; text: string } {
+  const list = units.map((u) => `- ${u}`).join("\n");
+  if (kind === "special") {
+    return {
+      subject: `${units.length} units support your amendment in ${c.community}: you can ask for a special meeting`,
+      text: [
+        `Good news: ${units.length} of ${t.total} units have said they support "${c.title}". That reaches the ${t.specialMeeting} units (10 percent of voting interests) that Florida law, Fla. Stat. 720.306(3), requires to call a special meeting of members, unless your governing documents set a different percentage.`,
+        "",
+        "A click on our page is not a signature or a vote. To call the meeting, the supporting owners need to sign a written request. A draft you can circulate to them:",
+        "",
+        `To the Board of ${c.community}:`,
+        `The undersigned owners, holding at least 10 percent of the voting interests, call a special meeting of the members under Fla. Stat. 720.306(3) and our governing documents to consider and vote on the following amendment:`,
+        c.proposal,
+        "Owner name / Unit / Signature / Date",
+        "",
+        "Units that said they support it so far:",
+        list,
+        "",
+        `When the request is signed, send it to the Board (${c.boardEmail}) and keep a copy. The meeting needs at least 14 days' notice by default.`,
+        "",
+        "This is general information, not legal advice. Check your declaration and bylaws for different thresholds.",
+      ].join("\n"),
+    };
+  }
+  return {
+    subject: `${units.length} units support your amendment in ${c.community}: enough to pass if they vote`,
+    text: [
+      `${units.length} of ${t.total} units have said they support "${c.title}". That reaches the ${t.pass} units (two-thirds of voting interests) that Fla. Stat. 720.306(1)(b) requires to adopt an amendment, unless your governing documents say otherwise.`,
+      "",
+      "Support on our page is not a vote. Next steps:",
+      "1. Ask the Board to put the amendment, with its full text, to a vote at a properly noticed members' meeting or by the ballot method your documents allow.",
+      "2. Make sure the supporting owners actually vote or give a proxy.",
+      "3. After it passes, the association records it in the county public records. It takes effect when recorded, and owners must receive a copy within 30 days.",
+      "",
+      "Units that said they support it:",
+      list,
+      "",
+      "This is general information, not legal advice.",
     ].join("\n"),
   };
 }

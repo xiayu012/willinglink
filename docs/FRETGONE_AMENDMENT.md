@@ -9,3 +9,7 @@ Flow: owner fills `/amendment` → server stores the campaign and emails only th
 - Mail is plain text (the Gmail primitive is text only), so the "button" is a link.
 - Production needs `lib/db/migrations/manual/fretgone-amendment.sql` and `fretgone-amendment-verify.sql` applied by hand, and optionally `AMENDMENT_BASE_URL`.
 - Offline check: `pnpm fretgone:amendment-selftest`. It sends no mail.
+
+## After confirmation (simulated end to end on production, 2026-12-07)
+- The Board gets two emails: a letter (owner in Cc) and a separate "Invitation for owners" containing only the invitation and link, so forwarding it does not expose the Board letter or the initiator's email.
+- Milestones: the first time support reaches 10% of voting interests, the initiator is emailed a draft signed petition to call a special meeting (720.306(3)) with the supporting units; at two-thirds, the initiator is emailed the voting and recording steps (720.306(1)(b), (1)(e)). Each milestone is claimed once (`special_notified_at`, `pass_notified_at`); needs `fretgone-amendment-milestones.sql`.

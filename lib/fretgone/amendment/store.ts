@@ -89,7 +89,29 @@ export async function respond(publicKey: string, answer: { unit: string; name: s
     await sql`insert into fretgone.amendment_response (campaign_id,unit_key,unit,name,choice)
       values (${c.id},${normalizeUnit(answer.unit)},${answer.unit},${answer.name},${answer.choice})
       on conflict (campaign_id,unit_key) do update set name=excluded.name, unit=excluded.unit, choice=excluded.choice, updated_at=now()`;
-    return progress(thresholds(lawFor(c.state), c.total_units), await summary(sql, c.id));
+    return { campaignId: c.id, progress: progress(thresholds(lawFor(c.state), c.total_units), await summary(sql, c.id)) };
+  } finally {
+    await sql.end();
+  }
+}
+
+export type Milestone = "special" | "pass";
+export type MilestoneCampaign = Claimed & { units: string[] };
+
+/** 每个门槛只认领一次；认领成功才发通知，所以重复点击不会重复发信。 */
+export async function claimMilestone(id: string, kind: Milestone): Promise<MilestoneCampaign | null> {
+  const sql = db();
+  try {
+    const column = kind === "special" ? "special_notified_at" : "pass_notified_at";
+    const [row] = await sql.unsafe<Claimed[]>(
+      `update fretgone.amendment_campaign set ${column}=now() where id=$1 and ${column} is null
+       returning id,public_key,owner_email,owner_name,board_email,community,state,title,proposal,total_units`,
+      [id]
+    );
+    if (!row) return null;
+    const units = await sql<{ unit: string }[]>`select unit from fretgone.amendment_response
+      where campaign_id=${id} and choice='support' order by unit`;
+    return { ...row, units: units.map((u) => u.unit) };
   } finally {
     await sql.end();
   }
