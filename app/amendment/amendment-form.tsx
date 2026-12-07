@@ -7,6 +7,7 @@ import styles from "../settlement/settlement.module.css";
 export function AmendmentForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,12 +28,16 @@ export function AmendmentForm() {
         }),
       });
       const result = await response.json();
-      if (!response.ok || !result.id || !result.ownerToken) throw new Error(result.error || "We couldn’t send your request. Please try again.");
-      window.location.assign(`/amendment/owner/${encodeURIComponent(result.id)}#key=${encodeURIComponent(result.ownerToken)}`);
+      if (!response.ok || !result.id) throw new Error(result.error || "We couldn’t send your request. Please try again.");
+      setSent(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Please try again.");
       setBusy(false);
     }
+  }
+
+  if (sent) {
+    return <div className={styles.card}><p className={styles.lead}>Check your email. We sent you a link to confirm the request. Nothing goes to the Board until you confirm.</p></div>;
   }
 
   return (
@@ -59,8 +64,8 @@ export function AmendmentForm() {
           placeholder="Paste the exact wording of the provision as it would read after the amendment." />
       </label>
       <p className={styles.muted}>
-        We email the Board from FretGone and copy you. The email explains the amendment and meeting rules that apply in your
-        state where we have checked them, and otherwise points to your own documents. This is not legal advice.
+        We email the Board from FretGone and copy you. The email asks the Board to put the amendment to an owner vote, explains
+        the formal steps in your state, and includes a petition owners can sign. This is not legal advice.
       </p>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       <div className={styles.actions}>

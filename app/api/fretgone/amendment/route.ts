@@ -46,5 +46,5 @@ export async function POST(request: Request) {
       return Response.json({ error: "The confirmation email could not be sent." }, { status: 502 });
     }
   }
-  return Response.json({ id: created.id, ownerToken: created.ownerToken }, { status: 201, headers: { "Cache-Control": "no-store" } });
+  return Response.json({ id: created.id }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }

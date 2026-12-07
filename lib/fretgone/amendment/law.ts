@@ -21,11 +21,13 @@ export type AmendmentLaw = {
   specialCite: string | null;
   /** 会议通知天数 [最少, 最多]，最多为 null 表示法条未写上限。 */
   noticeDays: [number, number | null] | null;
+  /** 本州正式表决方式与通过后的签署、登记步骤（已对照法条）；空数组表示按本社区章程。 */
+  procedure: string[];
   notes: string[];
   sources: string[];
 };
 
-type Entry = Omit<AmendmentLaw, "state" | "reviewed"> & { reviewed?: boolean };
+type Entry = Omit<AmendmentLaw, "state" | "reviewed" | "procedure"> & { reviewed?: boolean };
 
 const f = (num: number, den: number): Fraction => ({ num, den });
 const none = (name: string, act: string | null, notes: string[] = []): Entry => ({
@@ -174,14 +176,70 @@ const STATES: Record<string, Entry> = {
   WY: none("Wyoming", null),
 };
 
+
+/** 正式程序：怎么表决、通过后谁签字、去哪登记。2026-12-07 对照法条原文。 */
+const PROCEDURES: Record<string, string[]> = {
+  "FL": [
+    "The vote is taken at a members' meeting. Each owner must receive notice at least 14 days ahead, by mail, hand delivery, or email if the owner consented, and the notice must state the purpose (720.306(5)).",
+    "Owners may vote in person or by a signed, dated proxy, unless the governing documents say otherwise (720.306(8)).",
+    "The proposal must show the full text of the provision, with new words underlined and deleted words struck through (720.306(1)(e)).",
+    "After it passes, the amendment is recorded in the county public records, and owners get a copy or a notice of adoption within 30 days (720.306(1)(e))."
+  ],
+  "CA": [
+    "Amendments must be decided by secret ballot (Civ. Code 5100(a)). The association mails every owner a ballot, two envelopes and the full text of the amendment at least 30 days before the voting deadline. The owner signs the outer envelope, not the ballot (Civ. Code 5115).",
+    "No one has to attend a meeting to vote. The inspector of elections opens and counts the ballots in public at a properly noticed meeting (Civ. Code 5120).",
+    "After it passes, the designated officer (or the president) signs and acknowledges a certificate of approval, and the amendment is recorded in each county where the community lies (Civ. Code 4270)."
+  ],
+  "TX": [
+    "The vote follows the declaration and bylaws, at a meeting or by written ballot. Owners must be allowed to vote by absentee or electronic ballot (Tex. Prop. Code 209.00592).",
+    "After it passes, the amendment is filed in the county real property records (Tex. Prop. Code 202.006)."
+  ],
+  "AZ": [
+    "The vote follows the declaration. Owners may vote by absentee ballot (A.R.S. 33-1812).",
+    "After it passes, the amendment is recorded with the county recorder (A.R.S. 33-1817)."
+  ],
+  "NV": [
+    "Owners approve by vote or by written agreement (NRS 116.2117(1)).",
+    "After it passes, an officer prepares, signs, records and certifies the amendment. It takes effect only when recorded in the county (NRS 116.2117(3), (5))."
+  ],
+  "CO": [
+    "Owners approve by vote or by written agreement (C.R.S. 38-33.3-217(1)).",
+    "After it passes, an officer prepares, signs, records and certifies the amendment. It takes effect only when recorded, and a challenge must be filed within one year after recording (C.R.S. 38-33.3-217)."
+  ],
+  "NC": [
+    "Owners approve by vote or by written agreement (N.C.G.S. 47F-2-117(a)).",
+    "After it passes, an officer prepares, signs and records the amendment. It takes effect when recorded (N.C.G.S. 47F-2-117)."
+  ],
+  "VA": [
+    "Owners approve by vote at a meeting, or by signed ballots or written consent where the declaration allows (Va. Code 55.1-1829).",
+    "After it passes, the amendment is signed for the association and recorded with the circuit court clerk (Va. Code 55.1-1829)."
+  ],
+  "PA": [
+    "Owners approve by vote or by written agreement (68 Pa.C.S. 5219(a)).",
+    "After it passes, an officer prepares, signs, records and certifies the amendment. It takes effect only when recorded (68 Pa.C.S. 5219)."
+  ],
+  "WA": [
+    "Owners approve by vote or by written agreement (RCW 64.90.285(1)).",
+    "After it passes, the association prepares, signs and records the amendment. It takes effect only when recorded (RCW 64.90.285)."
+  ],
+  "GA": [
+    "Owners approve by vote or by written agreement (O.C.G.A. 44-3-226).",
+    "After it passes, the president signs the amendment, the secretary attests it, and it is recorded in the county (O.C.G.A. 44-3-226)."
+  ],
+  "IL": [
+    "The vote follows the declaration and bylaws.",
+    "After it passes, the amendment is recorded in the county (765 ILCS 160/1-20)."
+  ]
+};
+
 export const STATE_CODES = Object.keys(STATES).sort();
 export const stateName = (code: string) => STATES[code.toUpperCase()]?.name ?? code.toUpperCase();
 
 export function lawFor(state: string): AmendmentLaw {
   const code = state.toUpperCase();
   const e = STATES[code];
-  if (!e) return { ...none(code, null), state: code, reviewed: false };
-  return { ...e, state: code, reviewed: e.reviewed ?? false };
+  if (!e) return { ...none(code, null), state: code, reviewed: false, procedure: [] };
+  return { ...e, state: code, reviewed: e.reviewed ?? false, procedure: PROCEDURES[code] ?? [] };
 }
 
 /** 邮件里写给董事会/发起人的本州规则摘要。 */
@@ -217,15 +275,5 @@ export function thresholds(law: AmendmentLaw, total: number | null): Thresholds 
     pass: law.passFraction
       ? law.passFraction.num * 2 === law.passFraction.den ? Math.floor(total / 2) + 1 : ceilFrac(total, law.passFraction)
       : null,
-  };
-}
-
-export type SupportSummary = { supporting: number; notNow: number; questions: number; units: number };
-
-export function progress(t: Thresholds | null, s: SupportSummary) {
-  return {
-    ...s,
-    toSpecialMeeting: t?.specialMeeting != null ? Math.max(0, t.specialMeeting - s.supporting) : null,
-    toPass: t?.pass != null ? Math.max(0, t.pass - s.supporting) : null,
   };
 }
