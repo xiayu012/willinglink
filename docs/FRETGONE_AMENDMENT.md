@@ -13,3 +13,6 @@ Flow: owner fills `/amendment` → server stores the campaign and emails only th
 ## After confirmation (simulated end to end on production, 2026-12-07)
 - The Board gets two emails: a letter (owner in Cc) and a separate "Invitation for owners" containing only the invitation and link, so forwarding it does not expose the Board letter or the initiator's email.
 - Milestones: the first time support reaches 10% of voting interests, the initiator is emailed a draft signed petition to call a special meeting (720.306(3)) with the supporting units; at two-thirds, the initiator is emailed the voting and recording steps (720.306(1)(b), (1)(e)). Each milestone is claimed once (`special_notified_at`, `pass_notified_at`); needs `fretgone-amendment-milestones.sql`.
+
+## State coverage (2026-12-07)
+`lib/fretgone/amendment/law.ts` lists all 50 states and DC. Thresholds were checked against statute text for FL, CA, TX, AZ, NV, CO, NC, VA, PA, WA, GA and IL (sources in each entry). Every other state names its main HOA statute (or says none was found) and has no thresholds: emails tell the parties to follow their own declaration and bylaws, and no milestone emails are sent. Add a state by checking the statute text and filling its numbers and `sources`.

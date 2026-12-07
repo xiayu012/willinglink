@@ -1,5 +1,5 @@
 // 修改章程：邮件文案（纯函数）。gmail-send 只支持纯文本，所以「按钮」是一条链接。
-import { lawFor, thresholds } from "./law";
+import { lawFor, lawSummary, thresholds } from "./law";
 
 export type CampaignView = {
   community: string;
@@ -34,22 +34,19 @@ export function boardEmail(c: CampaignView, link: string): { subject: string; te
     "",
     `${c.ownerName} is an owner in your community and asks the Board to forward the invitation below to all owners.`,
     "",
-    "Why we ask the Board to forward it: owners cannot obtain each other's email addresses from the official records, so the Board is the only party that can reach everyone.",
+    "Why we ask the Board to forward it: owners usually cannot get each other's email addresses, so the Board is the only party that can reach everyone.",
     "",
     "What the owner is asking for:",
     "1. Forward the invitation below to all owners (and post it where meeting notices are posted, if you prefer).",
     "2. Tell the owner, by replying to this email, whether the Board will do so and by when.",
     "",
-    ...(law.supported
-      ? [
-          "Relevant rules (Florida, summarized, not legal advice):",
-          ...law.notes.map((n) => `- ${n}`),
-          ...(t?.specialMeeting != null && t.pass != null
-            ? [`- With ${t.total} voting interests: ${t.specialMeeting} can call a special meeting, and ${t.pass} affirmative votes pass an amendment, unless your documents say otherwise.`]
-            : []),
-          "",
-        ]
-      : [...law.notes, ""]),
+    `Rules that apply in ${law.name} (summarized, not legal advice):`,
+    ...lawSummary(law).map((n) => `- ${n}`),
+    ...(t?.specialMeeting != null || t?.pass != null
+      ? [`- With ${t.total} voting interests: ${[t.specialMeeting != null ? `${t.specialMeeting} can call a special meeting` : "", t.pass != null ? `${t.pass} affirmative votes pass an amendment` : ""].filter(Boolean).join(", and ")}, unless your documents say otherwise.`]
+      : []),
+    "- Answers on our page show support only. They are not votes.",
+    "",
     "We are sending a separate email titled \"Invitation for owners\" that contains only the invitation, so the Board can forward it to owners as is. Owners can also answer here:",
     link,
     "",
@@ -84,23 +81,24 @@ export function milestoneEmail(
   t: { total: number; specialMeeting: number | null; pass: number | null }
 ): { subject: string; text: string } {
   const list = units.map((u) => `- ${u}`).join("\n");
+  const law = lawFor(c.state);
   if (kind === "special") {
     return {
       subject: `${units.length} units support your amendment in ${c.community}: you can ask for a special meeting`,
       text: [
-        `Good news: ${units.length} of ${t.total} units have said they support "${c.title}". That reaches the ${t.specialMeeting} units (10 percent of voting interests) that Florida law, Fla. Stat. 720.306(3), requires to call a special meeting of members, unless your governing documents set a different percentage.`,
+        `Good news: ${units.length} of ${t.total} units have said they support "${c.title}". That reaches the ${t.specialMeeting} units that ${law.specialCite} requires to call a special meeting of members in ${law.name}, unless your governing documents set a lower percentage.`,
         "",
         "A click on our page is not a signature or a vote. To call the meeting, the supporting owners need to sign a written request. A draft you can circulate to them:",
         "",
         `To the Board of ${c.community}:`,
-        `The undersigned owners, holding at least 10 percent of the voting interests, call a special meeting of the members under Fla. Stat. 720.306(3) and our governing documents to consider and vote on the following amendment:`,
+        `The undersigned owners call a special meeting of the members under ${law.specialCite} and our governing documents to consider and vote on the following amendment:`,
         c.proposal,
         "Owner name / Unit / Signature / Date",
         "",
         "Units that said they support it so far:",
         list,
         "",
-        `When the request is signed, send it to the Board (${c.boardEmail}) and keep a copy. The meeting needs at least 14 days' notice by default.`,
+        `When the request is signed, send it to the Board (${c.boardEmail}) and keep a copy.${law.noticeDays ? ` The meeting needs at least ${law.noticeDays[0]} days' notice.` : ""}`,
         "",
         "This is general information, not legal advice. Check your declaration and bylaws for different thresholds.",
       ].join("\n"),
@@ -109,12 +107,12 @@ export function milestoneEmail(
   return {
     subject: `${units.length} units support your amendment in ${c.community}: enough to pass if they vote`,
     text: [
-      `${units.length} of ${t.total} units have said they support "${c.title}". That reaches the ${t.pass} units (two-thirds of voting interests) that Fla. Stat. 720.306(1)(b) requires to adopt an amendment, unless your governing documents say otherwise.`,
+      `${units.length} of ${t.total} units have said they support "${c.title}". That reaches the ${t.pass} units that ${law.passCite} requires to adopt an amendment in ${law.name}, unless your governing documents say otherwise.`,
       "",
       "Support on our page is not a vote. Next steps:",
       "1. Ask the Board to put the amendment, with its full text, to a vote at a properly noticed members' meeting or by the ballot method your documents allow.",
       "2. Make sure the supporting owners actually vote or give a proxy.",
-      "3. After it passes, the association records it in the county public records. It takes effect when recorded, and owners must receive a copy within 30 days.",
+      "3. After it passes, record the amendment in the county public records as your documents and state law require.",
       "",
       "Units that said they support it:",
       list,
