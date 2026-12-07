@@ -7,7 +7,7 @@
     },
     {
       "path": "/api/cron/coliving",
-      "schedule": "0 3,19 * * *"
+      "schedule": "0 19 * * *"
     }
   ],
   "daemons": {
