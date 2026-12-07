@@ -56,7 +56,7 @@ export function boardEmail(c: CampaignView, link: string): { subject: string; te
     "",
     "---- End of invitation ----",
     "",
-    "This message was sent by WillingLink on the owner's request, and the owner is copied. Please reply to all.",
+    "This message was sent by FretGone on the owner's request, and the owner is copied. Please reply to all.",
   ];
   return { subject: `Owner request: please forward an invitation to amend the governing documents (${c.community})`, text: lines.join("\n") };
 }
