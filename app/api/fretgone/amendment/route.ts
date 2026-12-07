@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ownerVerifyEmail } from "@/lib/fretgone/amendment/compose";
+import { STATE_CODES } from "@/lib/fretgone/amendment/law";
 import { createCampaign, setMailState } from "@/lib/fretgone/amendment/store";
 import { GmailSendError, sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { mailbox } from "@/lib/fretgone/settlement/store";
@@ -11,7 +12,7 @@ const intake = z.object({
   ownerName: z.string().trim().min(2).max(100),
   boardEmail: z.string().email().max(254),
   community: z.string().trim().min(2).max(150),
-  state: z.string().regex(/^[A-Z]{2}$/),
+  state: z.string().refine((v) => STATE_CODES.includes(v)),
   title: z.string().trim().min(5).max(200),
   proposal: z.string().trim().min(20).max(8000),
   totalUnits: z.number().int().min(1).max(100000).nullable(),

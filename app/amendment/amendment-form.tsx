@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { STATE_CODES, stateName } from "@/lib/fretgone/amendment/law";
 import styles from "../settlement/settlement.module.css";
 
 export function AmendmentForm() {
@@ -42,7 +43,10 @@ export function AmendmentForm() {
         <label>Board or management email<input name="boardEmail" type="email" required maxLength={254} /></label>
         <label>Community name<input name="community" required minLength={2} maxLength={150} /></label>
         <label>State
-          <input name="state" required pattern="[A-Za-z]{2}" maxLength={2} placeholder="FL" />
+          <select name="state" defaultValue="" required>
+            <option value="" disabled>Select a state</option>
+            {STATE_CODES.map((code) => <option key={code} value={code}>{stateName(code)}</option>)}
+          </select>
         </label>
         <label>Homes in the community <span className={styles.muted}>(optional)</span>
           <input name="totalUnits" type="number" min={1} max={100000} />
@@ -55,8 +59,8 @@ export function AmendmentForm() {
           placeholder="Paste the exact wording of the provision as it would read after the amendment." />
       </label>
       <p className={styles.muted}>
-        We email the Board from FretGone and copy you. Florida is fully supported; for other states we only relay your
-        request. This is not legal advice.
+        We email the Board from FretGone and copy you. The email explains the amendment and meeting rules that apply in your
+        state where we have checked them, and otherwise points to your own documents. This is not legal advice.
       </p>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       <div className={styles.actions}>
