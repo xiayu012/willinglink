@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { boardEmail, inviteText } from "../lib/fretgone/amendment/compose";
+import { boardEmail, inviteText, ownerVerifyEmail } from "../lib/fretgone/amendment/compose";
 import { lawFor, progress, thresholds } from "../lib/fretgone/amendment/law";
 import { composeGmailMessage } from "../lib/fretgone/gmail-send";
 
@@ -24,4 +24,7 @@ assert.ok(mail.text.includes(link));
 assert.ok(inviteText(view, link).includes(view.proposal));
 assert.doesNotMatch(boardEmail({ ...view, state: "TX", totalUnits: null }, link).text, /two-thirds/);
 composeGmailMessage({ to: ["board@example.com"], cc: ["owner@example.com"], ...mail }); // 能编码、无头注入
+const verify = ownerVerifyEmail("Palm Court HOA", "https://fretgone.com/amendment/confirm/x#key=y");
+assert.match(verify.text, /Nothing has been sent to the Board yet/);
+composeGmailMessage({ to: ["owner@example.com"], ...verify });
 console.log("amendment selftest ok");

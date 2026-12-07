@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { boardEmail } from "@/lib/fretgone/amendment/compose";
+import { ownerVerifyEmail } from "@/lib/fretgone/amendment/compose";
 import { createCampaign, setMailState } from "@/lib/fretgone/amendment/store";
 import { GmailSendError, sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { mailbox } from "@/lib/fretgone/settlement/store";
@@ -18,6 +18,7 @@ const intake = z.object({
 });
 const noCtl = (s: string) => !/[\r\n\x00-\x1f\x7f]/.test(s);
 
+/** 只给发起人发一封验证信；董事会要等发起人点了确认才会收到邮件（见 confirm 路由）。 */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = intake.safeParse(body && { ...body, ownerEmail: String(body.ownerEmail || "").toLowerCase().trim(), boardEmail: String(body.boardEmail || "").toLowerCase().trim(), state: String(body.state || "").toUpperCase() });
@@ -33,19 +34,16 @@ export async function POST(request: Request) {
   }
   if (!created) return Response.json({ error: "Please try again tomorrow." }, { status: 429 });
   const base = (process.env.AMENDMENT_BASE_URL || "https://fretgone.com").replace(/\/$/, "");
-  const mail = boardEmail(
-    { community: parsed.data.community, state: parsed.data.state, title: parsed.data.title, proposal: parsed.data.proposal, totalUnits: parsed.data.totalUnits, ownerName: parsed.data.ownerName },
-    `${base}/amendment/${created.publicKey}`
-  );
+  const mail = ownerVerifyEmail(parsed.data.community, `${base}/amendment/confirm/${created.id}#key=${created.verifyToken}`);
   const domain = mailbox.slice(mailbox.lastIndexOf("@") + 1);
   try {
-    await setMailState(created.id, "sending");
-    const sent = await sendGmailMessage({ to: [parsed.data.boardEmail], cc: [parsed.data.ownerEmail], messageId: `<amendment-${created.id}@${domain}>`, ...mail });
-    await setMailState(created.id, "sent", sent.gmailThreadId);
+    await sendGmailMessage({ to: [parsed.data.ownerEmail], messageId: `<amendment-verify-${created.id}@${domain}>`, ...mail });
   } catch (error) {
     const unknown = error instanceof GmailSendError && error.outcome === "unknown";
-    await setMailState(created.id, unknown ? "unknown" : "failed").catch(() => {});
-    if (!unknown) return Response.json({ error: "The email to the Board could not be sent." }, { status: 502 });
+    if (!unknown) {
+      await setMailState(created.id, "failed").catch(() => {});
+      return Response.json({ error: "The confirmation email could not be sent." }, { status: 502 });
+    }
   }
   return Response.json({ id: created.id, ownerToken: created.ownerToken }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }

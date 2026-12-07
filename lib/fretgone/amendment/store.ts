@@ -24,6 +24,7 @@ export async function createCampaign(input: CampaignInput, ip: string) {
   const id = randomUUID();
   const publicKey = randomBytes(18).toString("base64url");
   const ownerToken = randomBytes(32).toString("base64url");
+  const verifyToken = randomBytes(32).toString("base64url");
   const day = new Date().toISOString().slice(0, 10);
   try {
     const [ipCount] = await sql<{ count: number }[]>`
@@ -35,10 +36,10 @@ export async function createCampaign(input: CampaignInput, ip: string) {
       where board_email = ${input.boardEmail} and created_at > now() - interval '1 day'`;
     if (recent && recent.n >= 2) return null;
     await sql`insert into fretgone.amendment_campaign
-      (id,public_key,owner_hash,owner_email,owner_name,board_email,community,state,title,proposal,total_units)
-      values (${id},${publicKey},${digest(ownerToken)},${input.ownerEmail},${input.ownerName},${input.boardEmail},
+      (id,public_key,owner_hash,verify_hash,owner_email,owner_name,board_email,community,state,title,proposal,total_units)
+      values (${id},${publicKey},${digest(ownerToken)},${digest(verifyToken)},${input.ownerEmail},${input.ownerName},${input.boardEmail},
       ${input.community},${input.state},${input.title},${input.proposal},${input.totalUnits})`;
-    return { id, publicKey, ownerToken };
+    return { id, publicKey, ownerToken, verifyToken };
   } finally {
     await sql.end();
   }
@@ -101,6 +102,27 @@ export async function ownerView(id: string, ownerToken: string) {
       from fretgone.amendment_campaign where id=${id} and owner_hash=${digest(ownerToken)}`;
     if (!c) return null;
     return { campaign: c, progress: progress(thresholds(lawFor(c.state), c.total_units), await summary(sql, c.id)) };
+  } finally {
+    await sql.end();
+  }
+}
+
+export type Claimed = {
+  id: string; public_key: string; owner_email: string; owner_name: string; board_email: string;
+  community: string; state: string; title: string; proposal: string; total_units: number | null;
+};
+
+/** 验证口令只能用一次：pending → sending 原子切换，重复点击拿到 "already"。 */
+export async function claimVerification(id: string, verifyToken: string) {
+  const sql = db();
+  try {
+    const [row] = await sql<Claimed[]>`update fretgone.amendment_campaign
+      set verified_at = now(), mail_state = 'sending'
+      where id=${id} and verify_hash=${digest(verifyToken)} and mail_state='pending'
+      returning id,public_key,owner_email,owner_name,board_email,community,state,title,proposal,total_units`;
+    if (row) return { kind: "claimed" as const, campaign: row };
+    const [known] = await sql<{ mail_state: string }[]>`select mail_state from fretgone.amendment_campaign where id=${id} and verify_hash=${digest(verifyToken)}`;
+    return known ? { kind: "already" as const, state: known.mail_state } : null;
   } finally {
     await sql.end();
   }

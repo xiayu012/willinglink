@@ -21,7 +21,8 @@ export function OwnerStatus({ id }: { id: string }) {
   if (error) return <main className={styles.page}><p className={styles.error}>{error}</p></main>;
   if (!view) return <main className={styles.page}><p className={styles.muted}>Loading…</p></main>;
   const { campaign: c, progress: p } = view;
-  const mail = c.mail_state === "sent" ? `Sent to ${c.board_email}. Replies from the Board go to your inbox.`
+  const mail = c.mail_state === "pending" ? "Check your inbox and confirm the request. Nothing has been sent to the Board yet."
+    : c.mail_state === "sent" ? `Sent to ${c.board_email}. Replies from the Board go to your inbox.`
     : c.mail_state === "unknown" ? "We could not confirm the email to the Board was delivered. Check your inbox for the copy before resending."
     : "The email to the Board was not sent.";
   return (
