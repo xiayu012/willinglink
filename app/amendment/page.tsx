@@ -5,7 +5,7 @@ import { AmendmentForm } from "./amendment-form";
 
 export const metadata: Metadata = {
   title: "Amend your community's rules | FretGone",
-  description: "Invite your neighbors to amend your HOA's governing documents together.",
+  description: "Ask your HOA Board to put an amendment to an owner vote, with the steps your state requires.",
 };
 
 export default function AmendmentPage() {
@@ -17,9 +17,9 @@ export default function AmendmentPage() {
       </header>
       <h1>Amend your community’s rules</h1>
       <p className={styles.lead}>
-        Write the change you want. We email your Board and ask it to forward an
-        invitation to every owner. Neighbors answer with one click, and you see
-        how close you are to the numbers that matter.
+        Write the change you want. We email your Board, ask it to put the
+        amendment to an owner vote, and explain the formal steps your state
+        requires. Owners who agree can sign a printable petition.
       </p>
       <AmendmentForm />
     </main>

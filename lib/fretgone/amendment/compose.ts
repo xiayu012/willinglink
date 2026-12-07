@@ -1,5 +1,6 @@
 // 修改章程：邮件文案（纯函数）。gmail-send 只支持纯文本，所以「按钮」是一条链接。
-import { lawFor, lawSummary, thresholds } from "./law";
+// 没有网页表态：法律上有效的只有书面签名请愿、正式选票 / 会议表决、签署登记，邮件只引导这些步骤。
+import { type AmendmentLaw, lawFor, lawSummary, thresholds, type Thresholds } from "./law";
 
 export type CampaignView = {
   community: string;
@@ -10,49 +11,62 @@ export type CampaignView = {
   ownerName: string;
 };
 
-export function inviteText(c: CampaignView, link: string): string {
-  return [
-    `A neighbor in ${c.community} proposes to amend the community's governing documents.`,
-    "",
-    `Proposal: ${c.title}`,
-    "",
-    "Proposed text:",
-    c.proposal,
-    "",
-    "Tell us where you stand. It takes one click and you do not need an account:",
-    link,
-    "",
-    "Your answer shows support only. It is not a vote. Any amendment still needs a properly noticed meeting or ballot under your governing documents.",
-  ].join("\n");
+const pct = (law: AmendmentLaw, which: "pass" | "special") => {
+  const fr = which === "pass" ? law.passFraction : law.specialMeetingFraction;
+  if (!fr) return null;
+  return fr.num === 2 && fr.den === 3 ? "two-thirds" : fr.num * 2 === fr.den ? "more than half" : `${Math.round((fr.num / fr.den) * 100)} percent`;
+};
+
+/** 本州修改章程的正式步骤：启动表决 → 本州表决方式 → 通过门槛 → 签署登记。 */
+export function formalSteps(law: AmendmentLaw, t: Thresholds | null): string[] {
+  const of = (n: number | null | undefined) => (n != null && t ? ` (${n} of ${t.total} homes)` : "");
+  const special = pct(law, "special");
+  const pass = pct(law, "pass");
+  const start = special && law.specialCite
+    ? `Start the vote. The Board can put the amendment to the owners. If it does not, owners holding ${special} of the votes${of(t?.specialMeeting)} can require a special meeting by signing a written request to the Board (${law.specialCite}).`
+    : "Start the vote. The Board can put the amendment to the owners. If it does not, owners can require a special meeting by a signed written request as your bylaws provide.";
+  const threshold = pass && law.passCite
+    ? `To pass, ${pass} of all voting interests${of(t?.pass)} must vote yes, not just of those who vote, unless your declaration sets a different number (${law.passCite}).`
+    : law.passCite
+      ? `To pass, the amendment needs the percentage set in your declaration (${law.passCite}).`
+      : "To pass, the amendment needs the percentage set in your declaration.";
+  const how = law.procedure.length
+    ? law.procedure
+    : [
+        "Notice, the meeting or ballot, and proxies follow your declaration and bylaws. Every owner must get the full text of the amendment before voting.",
+        "After it passes, an officer signs the amendment and it is recorded in the county public records. It usually takes effect only when recorded.",
+      ];
+  const [voting, ...rest] = how;
+  return [start, voting, threshold, ...rest];
 }
 
-export function boardEmail(c: CampaignView, link: string): { subject: string; text: string } {
+const numbered = (steps: string[]) => steps.map((s, i) => `${i + 1}. ${s}`);
+
+export function boardEmail(c: CampaignView, petitionLink: string): { subject: string; text: string } {
   const law = lawFor(c.state);
-  const t = thresholds(law, c.totalUnits);
   const lines = [
     `Dear Board of ${c.community},`,
     "",
-    `${c.ownerName} is an owner in your community and asks the Board to forward the invitation below to all owners.`,
+    `${c.ownerName}, an owner, asks the Board to put the following amendment to a vote of the owners.`,
     "",
-    "Why we ask the Board to forward it: owners usually cannot get each other's email addresses, so the Board is the only party that can reach everyone.",
+    `Proposal: ${c.title}`,
     "",
-    "What the owner is asking for:",
-    "1. Forward the invitation below to all owners (and post it where meeting notices are posted, if you prefer).",
-    "2. Tell the owner, by replying to this email, whether the Board will do so and by when.",
+    "Full text:",
+    c.proposal,
     "",
-    `Rules that apply in ${law.name} (summarized, not legal advice):`,
-    ...lawSummary(law).map((n) => `- ${n}`),
-    ...(t?.specialMeeting != null || t?.pass != null
-      ? [`- With ${t.total} voting interests: ${[t.specialMeeting != null ? `${t.specialMeeting} can call a special meeting` : "", t.pass != null ? `${t.pass} affirmative votes pass an amendment` : ""].filter(Boolean).join(", and ")}, unless your documents say otherwise.`]
-      : []),
-    "- Answers on our page show support only. They are not votes.",
+    `How an amendment is adopted in ${law.name} (summary, not legal advice):`,
+    ...numbered(formalSteps(law, thresholds(law, c.totalUnits))),
+    ...(law.reviewed ? [] : ["", ...lawSummary(law)]),
     "",
-    "We are sending a separate email titled \"Invitation for owners\" that contains only the invitation, so the Board can forward it to owners as is. Owners can also answer here:",
-    link,
+    "The owner asks the Board to:",
+    "1. Reply to all and say whether the Board will put the amendment to a vote, and when.",
+    "2. Forward the separate email titled \"Notice to owners\" to all owners, so owners who support the change can sign the petition.",
     "",
-    "This message was sent by FretGone on the owner's request, and the owner is copied. Please reply to all.",
+    `Signed petitions go to the Board. The printable petition is here: ${petitionLink}`,
+    "",
+    "Sent by FretGone at the owner's request. The owner is copied.",
   ];
-  return { subject: `Owner request: please forward an invitation to amend the governing documents (${c.community})`, text: lines.join("\n") };
+  return { subject: `Request to put an amendment to an owner vote (${c.community})`, text: lines.join("\n") };
 }
 
 export function ownerVerifyEmail(community: string, link: string): { subject: string; text: string } {
@@ -69,55 +83,28 @@ export function ownerVerifyEmail(community: string, link: string): { subject: st
   };
 }
 
-/** 只含邀请的邮件：董事会原样转发即可，不带董事会信件内容，也不抄送发起人邮箱。 */
-export function invitationEmail(c: CampaignView, link: string): { subject: string; text: string } {
-  return { subject: `Invitation for owners: proposed amendment in ${c.community}`, text: inviteText(c, link) };
-}
-
-export function milestoneEmail(
-  kind: "special" | "pass",
-  c: CampaignView & { boardEmail: string },
-  units: string[],
-  t: { total: number; specialMeeting: number | null; pass: number | null }
-): { subject: string; text: string } {
-  const list = units.map((u) => `- ${u}`).join("\n");
-  const law = lawFor(c.state);
-  if (kind === "special") {
-    return {
-      subject: `${units.length} units support your amendment in ${c.community}: you can ask for a special meeting`,
-      text: [
-        `Good news: ${units.length} of ${t.total} units have said they support "${c.title}". That reaches the ${t.specialMeeting} units that ${law.specialCite} requires to call a special meeting of members in ${law.name}, unless your governing documents set a lower percentage.`,
-        "",
-        "A click on our page is not a signature or a vote. To call the meeting, the supporting owners need to sign a written request. A draft you can circulate to them:",
-        "",
-        `To the Board of ${c.community}:`,
-        `The undersigned owners call a special meeting of the members under ${law.specialCite} and our governing documents to consider and vote on the following amendment:`,
-        c.proposal,
-        "Owner name / Unit / Signature / Date",
-        "",
-        "Units that said they support it so far:",
-        list,
-        "",
-        `When the request is signed, send it to the Board (${c.boardEmail}) and keep a copy.${law.noticeDays ? ` The meeting needs at least ${law.noticeDays[0]} days' notice.` : ""}`,
-        "",
-        "This is general information, not legal advice. Check your declaration and bylaws for different thresholds.",
-      ].join("\n"),
-    };
-  }
+/** 给业主的通知：董事会原样转发。只写提案、全文和签名请愿书，不带发起人邮箱。 */
+export function invitationEmail(c: CampaignView, petitionLink: string): { subject: string; text: string } {
   return {
-    subject: `${units.length} units support your amendment in ${c.community}: enough to pass if they vote`,
+    subject: `Notice to owners: proposed amendment (${c.community})`,
     text: [
-      `${units.length} of ${t.total} units have said they support "${c.title}". That reaches the ${t.pass} units that ${law.passCite} requires to adopt an amendment in ${law.name}, unless your governing documents say otherwise.`,
+      `An owner proposes this amendment to the governing documents of ${c.community}:`,
       "",
-      "Support on our page is not a vote. Next steps:",
-      "1. Ask the Board to put the amendment, with its full text, to a vote at a properly noticed members' meeting or by the ballot method your documents allow.",
-      "2. Make sure the supporting owners actually vote or give a proxy.",
-      "3. After it passes, record the amendment in the county public records as your documents and state law require.",
+      c.title,
       "",
-      "Units that said they support it:",
-      list,
+      c.proposal,
       "",
-      "This is general information, not legal advice.",
+      "If you support putting it to a vote, print and sign the petition and return it to the Board:",
+      petitionLink,
+      "",
+      "Signing is not a vote. Every owner will receive formal notice and can vote before anything changes.",
     ].join("\n"),
   };
+}
+
+/** 请愿书正文（网页打印用）。 */
+export function petitionText(c: CampaignView): string {
+  const law = lawFor(c.state);
+  const basis = law.specialCite && law.specialMeetingFraction ? `${law.specialCite} and our governing documents` : "our governing documents";
+  return `To the Board of ${c.community}: We, the undersigned owners, request a special meeting of the members under ${basis}, to consider and vote on the amendment below, and ask that every owner receive notice and the full text of the amendment as the law and our governing documents require.`;
 }

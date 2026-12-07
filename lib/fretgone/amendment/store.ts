@@ -2,11 +2,8 @@ import "server-only";
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import postgres from "postgres";
-import { lawFor, progress, thresholds, type SupportSummary } from "./law";
 
 const digest = (v: string) => createHash("sha256").update(v).digest("hex");
-export const normalizeUnit = (unit: string) => unit.toLowerCase().replace(/[^a-z0-9]/g, "");
-export type Choice = "support" | "not_now" | "question";
 export type CampaignInput = {
   ownerEmail: string; ownerName: string; boardEmail: string; community: string;
   state: string; title: string; proposal: string; totalUnits: number | null;
@@ -69,66 +66,6 @@ export async function publicCampaign(publicKey: string) {
     await sql.end();
   }
 }
-
-export async function summary(sql: ReturnType<typeof db>, id: string): Promise<SupportSummary> {
-  const [r] = await sql<{ supporting: number; not_now: number; questions: number; units: number }[]>`
-    select count(*) filter (where choice='support')::int as supporting,
-           count(*) filter (where choice='not_now')::int as not_now,
-           count(*) filter (where choice='question')::int as questions,
-           count(*)::int as units
-    from fretgone.amendment_response where campaign_id=${id}`;
-  return { supporting: r?.supporting ?? 0, notNow: r?.not_now ?? 0, questions: r?.questions ?? 0, units: r?.units ?? 0 };
-}
-
-/** 一套房一票信号：同一套房再次回答会覆盖上一次。 */
-export async function respond(publicKey: string, answer: { unit: string; name: string; choice: Choice }) {
-  const sql = db();
-  try {
-    const [c] = await sql<Row[]>`select id,total_units,state from fretgone.amendment_campaign where public_key=${publicKey} and mail_state in ('sent','unknown')`;
-    if (!c) return null;
-    await sql`insert into fretgone.amendment_response (campaign_id,unit_key,unit,name,choice)
-      values (${c.id},${normalizeUnit(answer.unit)},${answer.unit},${answer.name},${answer.choice})
-      on conflict (campaign_id,unit_key) do update set name=excluded.name, unit=excluded.unit, choice=excluded.choice, updated_at=now()`;
-    return { campaignId: c.id, progress: progress(thresholds(lawFor(c.state), c.total_units), await summary(sql, c.id)) };
-  } finally {
-    await sql.end();
-  }
-}
-
-export type Milestone = "special" | "pass";
-export type MilestoneCampaign = Claimed & { units: string[] };
-
-/** 每个门槛只认领一次；认领成功才发通知，所以重复点击不会重复发信。 */
-export async function claimMilestone(id: string, kind: Milestone): Promise<MilestoneCampaign | null> {
-  const sql = db();
-  try {
-    const column = kind === "special" ? "special_notified_at" : "pass_notified_at";
-    const [row] = await sql.unsafe<Claimed[]>(
-      `update fretgone.amendment_campaign set ${column}=now() where id=$1 and ${column} is null
-       returning id,public_key,owner_email,owner_name,board_email,community,state,title,proposal,total_units`,
-      [id]
-    );
-    if (!row) return null;
-    const units = await sql<{ unit: string }[]>`select unit from fretgone.amendment_response
-      where campaign_id=${id} and choice='support' order by unit`;
-    return { ...row, units: units.map((u) => u.unit) };
-  } finally {
-    await sql.end();
-  }
-}
-
-export async function ownerView(id: string, ownerToken: string) {
-  const sql = db();
-  try {
-    const [c] = await sql<(Row & { board_email: string })[]>`select id,owner_name,community,state,title,proposal,total_units,mail_state,board_email
-      from fretgone.amendment_campaign where id=${id} and owner_hash=${digest(ownerToken)}`;
-    if (!c) return null;
-    return { campaign: c, progress: progress(thresholds(lawFor(c.state), c.total_units), await summary(sql, c.id)) };
-  } finally {
-    await sql.end();
-  }
-}
-
 export type Claimed = {
   id: string; public_key: string; owner_email: string; owner_name: string; board_email: string;
   community: string; state: string; title: string; proposal: string; total_units: number | null;
