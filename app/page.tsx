@@ -128,6 +128,18 @@ export default function Home() {
                 Start a claim <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
+            <div className={styles.recordsEntry}>
+              <div>
+                <h2>Amend the rules</h2>
+                <p>Invite your neighbors to change your governing documents together.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="/amendment"
+              >
+                Start an amendment <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </section>
         <section

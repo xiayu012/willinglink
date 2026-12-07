@@ -60,3 +60,17 @@ export function boardEmail(c: CampaignView, link: string): { subject: string; te
   ];
   return { subject: `Owner request: please forward an invitation to amend the governing documents (${c.community})`, text: lines.join("\n") };
 }
+
+export function ownerVerifyEmail(community: string, link: string): { subject: string; text: string } {
+  return {
+    subject: `Confirm your request to amend the rules of ${community}`,
+    text: [
+      "You asked FretGone to email your Board about amending your community's governing documents.",
+      "",
+      "Nothing has been sent to the Board yet. Confirm that this request is yours and we will send it, with you copied:",
+      link,
+      "",
+      "If you did not make this request, ignore this email and nothing will be sent.",
+    ].join("\n"),
+  };
+}
