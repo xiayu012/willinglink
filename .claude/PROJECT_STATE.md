@@ -11,13 +11,10 @@ WillingLink 是合租/多人 AI 协调系统：LLM 理解查询，合租「大�
 多人排班、规则、冲突与入住。核心资产是分层提示词（doctrine）、critic 与确定性
 闸，不是通信管道。
 
-## 铁律（老板死命令，不可省）
+## 当前开发方式
 
-- Claude Code 是唯一实现者（源码/提示词/测试/迁移/依赖/运行配置）；默认
-  `--model sonnet --effort medium`，用短会话和最小必要上下文。
-- Codex 是领导/监工/验收：调查、拆解、把边界清楚的任务写进 `.claude/CODEX_TASK.md`
-  下派、读完整 diff、跑验证、判断达成、commit+push。
-- 发现问题退回 Claude 改；Codex 不自改实现。Claude 不可用就停并报告阻塞。
+- Codex 直接负责项目调查、方案、实现、验证与交付；不要求 Claude Code 或双模型流程。
+- 继续遵守本项目的测试成本纪律、数据安全边界，并保留与任务无关的既有改动。
 
 ## 当前工作线（倒序）
 
@@ -350,15 +347,15 @@ WillingLink 是合租/多人 AI 协调系统：LLM 理解查询，合租「大�
 
 - 本文件是唯一入口；每次会话开始先读它，再按工作线读对应最近 1-2 条 `AGENT_LOG.md`。
 - 每条工作线完成或推进一个里程碑，就回来更新上面的「当前工作线」和进度。
-- 重要决策/事故追加 `AGENT_LOG.md`；老板意图更新 `OWNER_TO_CLAUDE.md`（仅本地）。
-- 本文件是协调文档，不属「产品实现」，Codex 可直接维护；产品行为改动仍走双模型。
+- 重要决策/事故追加 `AGENT_LOG.md`；老板意图更新 `OWNER_TO_CLAUDE.md`。
+- 每项工作由当前 Codex 会话自行推进实现、复核与交付。
 
 ## 最快恢复路径
 
 1. `git status --short` 与 `git log --oneline -10` 看指针。
 2. 读本文件 + 对应工作线的 `AGENT_LOG.md` 最近条目。
-3. 产品行为改动 → 派 `.claude/CODEX_TASK.md` 给 Claude Code。
-4. Codex 验收后 commit + push origin main。
+3. 按当前任务直接实施并运行适当验证。
+4. 验收后按用户授权 commit + push origin main。
 
 ## 2026-09-11 当前工作线：Reddit 连续一对一传话 corpus-031
 
