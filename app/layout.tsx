@@ -10,9 +10,9 @@ import { SessionProvider } from "next-auth/react";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://fretgone.com"),
-  title: "WillingLink",
+  title: "FretGone",
   description:
-    "WillingLink helps Bay Area renters find housing options and coordinate service-related follow-up.",
+    "FretGone helps homeowners resolve HOA issues and coordinate community matters.",
   manifest: "/manifest.webmanifest",
 };
 

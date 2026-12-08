@@ -3,7 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import styles from "../home.module.css";
 
 export const metadata: Metadata = {
-  title: "Work with WillingLink — Global Remote Opportunities",
+  title: "Work with FretGone — Global Remote Opportunities",
   description:
     "Ongoing applications for Community Dialogue Volunteers and professional Mediators & Community Coordinators at $20/hour. Remote, worldwide. Apply by email.",
 };
@@ -14,8 +14,8 @@ export default function Careers() {
         Skip to content
       </a>
       <header className={styles.header}>
-        <a className={styles.brand} href="/" aria-label="WillingLink home">
-          WillingLink<span>.</span>
+        <a className={styles.brand} href="/" aria-label="FretGone home">
+          FretGone<span>.</span>
         </a>
         <nav aria-label="Main navigation">
           <a href="mailto:contact@fretgone.com">Contact</a>
@@ -23,9 +23,9 @@ export default function Careers() {
       </header>
       <main id="main" className={styles.careers}>
         <a className={styles.backLink} href="/">
-          ← Back to WillingLink
+          ← Back to FretGone
         </a>
-        <h1>Work with WillingLink.</h1>
+        <h1>Work with FretGone.</h1>
         <p className={styles.careersLead}>
           Remote opportunities in community mediation and coordination.
         </p>
@@ -110,7 +110,7 @@ export default function Careers() {
       <footer className={styles.footer}>
         <div>
           <a className={styles.brand} href="/">
-            WillingLink<span>.</span>
+            FretGone<span>.</span>
           </a>
           <span>© {new Date().getFullYear()} FretGone LLC</span>
         </div>
