@@ -5,7 +5,7 @@
 // 董事会决议 + 会议记录 + 章程（2026-12-08 调研）。所以文书对全美各州通用，只有核对过
 // 法条原文的州（目前加州）才额外写州法提醒，其它州只提醒按本社区章程开会，不编造法条。
 
-import { STATE_CODES, stateName } from "@/lib/fretgone/amendment/law";
+import { STATE_CODES } from "@/lib/fretgone/amendment/law";
 
 export const FIELD_NAMES = [
   "association", "state", "bank", "accountName", "accountLast4", "meetingDate", "meetingPlace",
@@ -49,19 +49,9 @@ const people = (v: string | undefined, n: number) => {
 
 export type Section = { title: string; lines: string[] };
 
-export function stateNotes(state: string | undefined): string[] {
-  if (state === "CA") {
-    return [
-      "California: the board may act only at a properly noticed board meeting, except in an emergency (Civ. Code 4910). Give members at least 4 days' notice of the meeting (Civ. Code 4920). The online confirmations in this package record that each director agrees the minutes are accurate; they are not a vote outside a meeting.",
-      "California: association funds may be held in the association's name or in the manager's name as trustee for the association (Civ. Code 5380). If the account is in the manager's name, ask the bank to move it into the association's name.",
-      "California: withdrawals from reserve accounts need the signatures of two directors, or one director and one officer who is not a director (Civ. Code 5510). Name at least two signers.",
-      "California: once you can see the account, the board must review the bank statements every month (Civ. Code 5500).",
-    ];
-  }
-  const where = state ? stateName(state) : "your state";
-  return [
-    `Adopt this resolution at a board meeting called and held the way your bylaws and ${where} law require (notice, quorum, majority). If your bylaws allow the board to act by unanimous written consent instead, every director must sign.`,
-  ];
+/** 全美通用、最小必要（jimmy 2026-12-08：不分州，按大多数银行常见要求）。 */
+export function stateNotes(_state?: string): string[] {
+  return ["Adopt this resolution at a board meeting held the way your bylaws require (notice, quorum, majority)."];
 }
 
 export function buildPackage(f: BankAccessFields): Section[] {

@@ -11,7 +11,6 @@ assert.ok(empty[1].lines.join("\n").includes("______"));
 const filled = buildPackage(cleanFields({ association: "Oak HOA", state: "ca", bank: "Chase", revoke: "ABC Mgmt", signers: "Jane Doe, President\nBob Roe, Treasurer", accountLast4: "1234" })!);
 const text = filled.map((s) => s.lines.join("\n")).join("\n");
 assert.ok(text.includes("Jane Doe, President") && text.includes("Bob Roe, Treasurer") && text.includes("ending in 1234") && text.includes("revoked"));
-assert.ok(text.includes("Civ. Code 4910") && text.includes("5380"));
 // 不合法输入拒绝。
 assert.equal(cleanFields({ state: "ZZ" }), null);
 assert.equal(cleanFields({ accountLast4: "12a" }), null);
@@ -23,6 +22,6 @@ assert.ok(STATE_CODES.length >= 51);
 for (const code of STATE_CODES) {
   const pkg = buildPackage(cleanFields({ state: code })!);
   assert.equal(pkg.length, 4);
-  if (code !== "CA") assert.ok(!stateNotes(code).join(" ").includes("Civ. Code"));
+  assert.ok(!stateNotes(code).join(" ").includes("Civ. Code"));
 }
 console.log(`bank-access selftest ok (${STATE_CODES.length} states)`);
