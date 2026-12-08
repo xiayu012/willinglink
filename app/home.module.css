@@ -1221,6 +1221,7 @@
   gap: 12px;
 }
 .idrFields select,
+.idrFields input,
 .idrDraft {
   width: 100%;
   min-height: 46px;
