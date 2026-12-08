@@ -5,6 +5,7 @@ import styles from "./home.module.css";
 import { IdrIntakePreview } from "./idr-intake-preview";
 import { RecordsRequestPreview } from "./records-request-preview";
 import { FinancialDiscussionPreview } from "./financial-discussion-preview";
+import { BankAccessPreview } from "./bank-access-preview";
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -163,7 +164,7 @@ export default function Home() {
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="/bank-access"
+                href="#bank-access-preview"
               >
                 Prepare the package <ArrowRight size={17} aria-hidden="true" />
               </a>
@@ -261,6 +262,23 @@ export default function Home() {
             </li>
           </ol>
           <RecordsRequestPreview />
+        </div>
+      </section>
+      <section
+        id="bank-access-preview"
+        className={styles.idrPreview}
+        aria-label="Bank access package"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close bank access package">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <ol className={styles.idrProgress}>
+            <li aria-current="step" aria-label="Step 1" />
+            <li><span>Prepare the board resolution</span></li>
+            <li><span>Directors confirm, take it to the bank</span></li>
+          </ol>
+          <BankAccessPreview />
         </div>
       </section>
       <section
