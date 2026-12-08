@@ -15,12 +15,12 @@ assert.ok(classifyAttachment('gl.csv', 'General Ledger').includes('register'));
 
 const all = ['op_recon', 'res_recon', 'budget', 'bank', 'income', 'register'];
 const complete = buildBoardReviewReply({ state: 'CA', attachments: [{ filename: 'pack.pdf', status: 'ok', items: all }] });
-assert.match(complete, /All of them are included/);
+assert.match(complete, /All six are covered/);
 assert.match(complete, /Civil Code section 5500/);
 const partial = buildBoardReviewReply({ state: 'CA', attachments: [{ filename: 'a.pdf', status: 'ok', items: ['bank'] }] });
-assert.match(partial, /could not find/);
-assert.match(partial, /5500\(a\)/);
-assert.doesNotMatch(partial, /All of them/);
+assert.match(partial, /glad to review/);
+assert.match(partial, /Reconciliation of the operating/);
+assert.doesNotMatch(partial, /All six/);
 const other = buildBoardReviewReply({ state: null, attachments: [{ filename: 'a.pdf', status: 'ok', items: all }] });
-assert.doesNotMatch(other, /All of them|meet this review/);
+assert.doesNotMatch(other, /All six|completed this review/);
 console.log('board-review tests passed');

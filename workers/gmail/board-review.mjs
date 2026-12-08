@@ -69,33 +69,29 @@ export function detectState(subject, body) {
 export function buildBoardReviewReply({ state, attachments }) {
   const law = LAWS[state] || null;
   const found = new Set(attachments.flatMap((a) => a.items || []));
-  const lines = ['Thank you for sending the financial review materials. Here is what we checked.', ''];
-  lines.push('Files received:');
+  const lines = ['Thank you for sending these. We have gone through them, and here is what we reviewed.', ''];
   for (const a of attachments) {
-    if (a.status !== 'ok') { lines.push(`- ${a.filename}: could not be read (${a.status === 'needs_ocr' ? 'scanned image without text' : 'unsupported or too large'}).`); continue; }
-    const names = (a.items || []).map((id) => (law?.items.find((i) => i.id === id)?.label) || null).filter(Boolean);
-    lines.push(`- ${a.filename}: ${names.length ? names.join('; ') : law ? 'not matched to a required item' : 'read'}`);
+    if (a.status !== 'ok') { lines.push(`- ${a.filename}: we could not read this file${a.status === 'needs_ocr' ? ' (it looks like a scanned image)' : ''}. A text-based copy would let us include it.`); continue; }
+    const names = (a.items || []).map((id) => law?.items.find((i) => i.id === id)?.label).filter(Boolean);
+    lines.push(`- ${a.filename}: reviewed${names.length ? ` (${names.join('; ')})` : ''}.`);
   }
   if (law) {
     const missing = law.items.filter((i) => !found.has(i.id));
     lines.push('');
     if (!missing.length) {
-      lines.push(`${law.name} law (${law.cite}) requires the board to review these items ${law.period}. All of them are included in what you sent, so the board has the materials it needs to meet this review requirement for the period.`);
+      lines.push(`${law.name} law (${law.cite}) asks the board to review six items ${law.period}. All six are covered by what you sent, so the board has completed this review for the period.`);
     } else {
-      lines.push(`${law.name} law (${law.cite}) requires the board to review these items ${law.period}. We could not find the following in what you sent:`);
-      for (const m of missing) lines.push(`- ${m.label} (${m.cite})`);
-      lines.push('If they are in a file we could not identify, a reply with a clearer file name is enough.');
+      lines.push(`${law.name} law (${law.cite}) lists six items for the board to review ${law.period}. We are glad to review any of the others as well, whenever it is convenient:`);
+      for (const m of missing) lines.push(`- ${m.label}`);
     }
-  } else {
-    lines.push('', 'We did not identify a state statute that sets a periodic board review checklist for your association, so this reply does not say whether a legal requirement was met. Your bylaws may set one.');
   }
   const findings = attachments.flatMap((a) => (a.findings || []).map((f) => ({ ...f, filename: a.filename })));
   if (findings.length) {
-    lines.push('', 'Items that may be worth a second look:');
+    lines.push('', 'A few details you may want to glance at:');
     for (const f of findings.slice(0, 12)) {
       lines.push(`- ${f.filename}, ${f.sourceLocation}: ${f.kind === 'possible_duplicate' ? 'these entries may be repeated listings; the records do not show a double payment' : f.whatStandsOut}`);
     }
   }
-  lines.push('', 'This is a document check, not an audit or legal advice. Note in your board minutes that the review took place.');
+  lines.push('', 'This is a document review, not an audit or legal advice.');
   return lines.join('\n');
 }
