@@ -156,6 +156,18 @@ export default function Home() {
                 Start an amendment <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
+            <div className={styles.recordsEntry}>
+              <div>
+                <h2>Get bank access back</h2>
+                <p>Board resolution and bank package to put your board back on the HOA’s accounts.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="/bank-access"
+              >
+                Prepare the package <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </section>
         <section

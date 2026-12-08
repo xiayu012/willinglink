@@ -69,6 +69,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // 取回银行权限：公开表格与董事确认，靠链接口令，不用会话 cookie。
+  if (pathname.startsWith("/api/fretgone/bank-access")) {
+    return NextResponse.next();
+  }
+
   // Public camera-first visual inspection and its unauthenticated API endpoints.
   // These limit themselves server-side; they do not use a session cookie.
   if (
