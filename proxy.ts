@@ -2,8 +2,23 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { guestRegex, isDevelopmentEnvironment } from "./lib/constants";
 
+const STREAM_HOSTS = new Set(["willinglink.com", "www.willinglink.com"]);
+const FRETGONE_HOSTS = new Set(["fretgone.com", "www.fretgone.com"]);
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // willinglink.com 首页是竖屏 AI 图片信息流（app/stream）；fretgone.com 首页仍是 HOA 服务。
+  // 两个域名指向同一个 Vercel 项目，只改写首页，其它路径（接口、短信回调等）照旧。
+  const host = (request.headers.get("host") ?? "").toLowerCase().split(":")[0];
+  if (STREAM_HOSTS.has(host) && pathname === "/") {
+    return NextResponse.rewrite(new URL("/stream", request.url));
+  }
+  // 信息流只属于 willinglink.com：在 fretgone.com 上打开 /stream 就送回 willinglink.com。
+  // 本地开发和 Vercel 预览域名照常能直接访问 /stream。
+  if (FRETGONE_HOSTS.has(host) && pathname === "/stream") {
+    return NextResponse.redirect("https://willinglink.com/", 308);
+  }
 
   /*
    * Playwright starts the dev server and requires a 200 status to
@@ -79,7 +94,11 @@ export async function proxy(request: NextRequest) {
   }
 
   // 静态服务首页与现有公开介绍/法律页无需建立访客账号。
-  if (["/", "/about", "/privacy", "/terms", "/careers"].includes(pathname)) {
+  if (
+    ["/", "/stream", "/about", "/privacy", "/terms", "/careers"].includes(
+      pathname
+    )
+  ) {
     return NextResponse.next();
   }
 
