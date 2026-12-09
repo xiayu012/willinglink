@@ -272,12 +272,7 @@ export default function Home() {
         <a href="#resolution" className={styles.idrClose} aria-label="Close bank access package">
           <X size={36} aria-hidden="true" />
         </a>
-        <div className={styles.idrPanel}>
-          <ol className={styles.idrProgress}>
-            <li aria-current="step" aria-label="Step 1" />
-            <li><span>Online board meeting</span></li>
-            <li><span>Take the papers to the bank</span></li>
-          </ol>
+        <div className={`${styles.idrPanel} ${styles.idrPanelFit}`}>
           <BankAccessPreview />
         </div>
       </section>
