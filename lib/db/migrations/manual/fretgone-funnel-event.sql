@@ -1,0 +1,21 @@
+-- 流程检查点：每一步记一行，供每日巡检找出卡住/退出的环节（jimmy 2026-12-08）。仅新增表。
+create table if not exists fretgone.funnel_event (
+  id bigserial primary key,
+  flow text not null,
+  step text not null,
+  ref text,
+  detail text,
+  created_at timestamptz not null default now()
+);
+create index if not exists funnel_event_flow_step_idx on fretgone.funnel_event (flow, step, created_at);
+create index if not exists funnel_event_ref_idx on fretgone.funnel_event (ref);
+-- 看门狗警报：收信程序每 10 分钟用纯代码检查一次，同一 (kind, ref) 只记一次。
+create table if not exists fretgone.funnel_alert (
+  id bigserial primary key,
+  kind text not null,
+  ref text not null,
+  detail text,
+  seen_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (kind, ref)
+);

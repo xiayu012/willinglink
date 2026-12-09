@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { displayName, formatWhen, outcome, votingState } from "@/lib/fretgone/board-meeting/rules";
+import { recordStep } from "@/lib/fretgone/funnel";
 import { loadByToken } from "@/lib/fretgone/board-meeting/store";
 import styles from "../../../settlement/settlement.module.css";
 import { MemberActions } from "./member-actions";
@@ -12,6 +13,7 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
   const { token } = await params;
   const m = /^[A-Za-z0-9_-]{20,64}$/.test(token) ? await loadByToken(token).catch(() => null) : null;
   if (!m) notFound();
+  void recordStep("board_meeting", "member_page_open", m.id, m.me.email);
   const at = new Date(m.meeting_at);
   const state = votingState(at);
   const o = outcome(m.members);
