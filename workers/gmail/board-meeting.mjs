@@ -62,7 +62,9 @@ export function displayNameOf(from) {
 
 function nameFrom(text, from) {
   const line = /^\s*(?:name|full name)\s*[:：]\s*(.{2,100})$/im.exec(text)?.[1]?.trim();
-  return line || displayNameOf(from);
+  // 同一行里写了角色词（"Name: Jane Doe, SIGNER"）时去掉，只留名字。
+  const clean = line?.replace(/[\s,;:/&+-]*\b(?:signer|secretary|none|and)\b.*$/i, '').trim();
+  return (clean && clean.length >= 2 ? clean : null) || displayNameOf(from);
 }
 
 /** 会前回信：愿意当什么 + 名字。 */
@@ -110,27 +112,23 @@ export function outcomeOf(members) {
 const tag = (id) => `[FG-BM-${id}]`;
 const who = (m) => m.name || m.email;
 
-export function openingEmail(id, members, pageUrl = null) {
+export function openingEmail(id, members, pageUrl = null, meet = {}) {
   const o = outcomeOf(members);
-  const signers = o.signers.length ? o.signers.join(', ') : '(nobody volunteered yet; say at the meeting who will sign)';
+  const signers = o.signers.length ? o.signers.join(' and ') : 'the directors you name at the meeting';
+  const sec = o.secretary ? who(o.secretary) : 'the first director who votes YES';
   return {
-    subject: `The board meeting is open: please vote by reply ${tag(id)}`,
+    subject: `The board meeting is starting ${tag(id)}`,
     body: [
-      'The board meeting about the association\'s bank account is starting now.',
+      'The board meeting is starting now.',
+      ...(meet.url ? [`Join: ${meet.url}`] : []),
+      ...(meet.dial ? [`Or call: ${meet.dial}`] : []),
       '',
-      'Join with the link or phone number in your meeting notice. FretGone\'s AI host is calling in now: it will read the proposal and ask each director, by name, to answer yes or no out loud. That\'s all you need to do. Nothing is recorded.',
+      ...(meet.dial ? ['The AI host will ask each director yes or no.', ''] : []),
+      `Proposal: ${signers} ${o.signers.length === 1 ? 'becomes an authorized signer' : 'become authorized signers'} on the association's accounts. ${sec} certifies the papers as secretary. The management company keeps access only as the board directs.`,
       '',
-      'Can\'t join or talk right now? Reply to this email with YES or NO. It counts the same as answering on the call.',
-      '',
-      `Proposed signers: ${signers}`,
-      `Secretary to certify the papers: ${o.secretary ? who(o.secretary) : '(nobody volunteered yet; the first director who votes YES will be asked)'}`,
-      'The management company keeps access only as the board directs, unless most YES voters write REVOKE.',
-      '',
-      'To vote by email, reply with one word at the top: YES or NO.',
-      'Add the word REVOKE if you also want the management company to lose access.',
-      '',
-      ...(pageUrl ? [`Meeting page with the votes so far: ${pageUrl}`, ''] : []),
-      'Voting by reply stays open for 3 hours. Your reply is your roll-call vote and goes into the minutes.',
+      `${meet.dial ? 'Can\'t join? ' : ''}Reply YES or NO. Add REVOKE to remove the management company's access.`,
+      'Voting closes in 3 hours.',
+      ...(pageUrl ? ['', `Meeting page (optional): ${pageUrl}`] : []),
     ].join('\n'),
   };
 }

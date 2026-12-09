@@ -92,6 +92,13 @@ try {
 }
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { stopping = true; });
 
+const dialIn = (e164, pin) => {
+  if (!e164 || !pin) return null;
+  const d = String(e164).replace(/\D/g, '');
+  const n = d.length === 11 && d.startsWith('1') ? `(${d.slice(1, 4)}) ${d.slice(4, 7)}-${d.slice(7)}` : e164;
+  return `${n}, PIN ${String(pin).replace(/(\d{3})(?=\d)/g, '$1 ')}#`;
+};
+
 // Explicit one-shot fixture execution in the deployed environment, where the
 // production Gmail credential is available. A database claim prevents a
 // daemon restart from importing the same fixture repeatedly.
@@ -328,12 +335,12 @@ async function meetingClock() {
   if (Date.now() - lastClock < 60_000) return;
   lastClock = Date.now();
   const due = await sql`update fretgone.board_meeting set opened_mail_at=now() where status='scheduled' and opened_mail_at is null
-    and meeting_at - interval '10 minutes' <= now() and meeting_at + interval '3 hours' > now() returning id, view_key`;
+    and meeting_at - interval '10 minutes' <= now() and meeting_at + interval '3 hours' > now() returning id, view_key, meet_url, meet_phone, meet_pin`;
   const base = (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
-  for (const { id, view_key } of due) {
+  for (const { id, view_key, meet_url, meet_phone, meet_pin } of due) {
     const members = await meetingMembers(sql, id);
     const page = view_key ? `${base}/board-meeting/s/${view_key}` : null;
-    for (const x of members) await sendPlain(x.email, openingEmail(id, members, page)).catch(() => {});
+    for (const x of members) await sendPlain(x.email, openingEmail(id, members, page, { url: meet_url, dial: dialIn(meet_phone, meet_pin) })).catch(() => {});
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('board_meeting', 'opening_emailed', ${id})`.catch(() => {});
   }
   // 到点：让电话主持人拨进会议（只拨一次）。
