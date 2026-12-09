@@ -1,0 +1,12 @@
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 4px 0 8px; }
+.card { position: relative; display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 12px; padding: 16px 40px 16px 16px; border: 2px solid #d6dcd4; border-radius: 14px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s; }
+.card:hover { border-color: #8fa58c; }
+.card input { position: absolute; opacity: 0; pointer-events: none; }
+.icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #eef2ec; color: #3f5a3c; }
+.title { display: block; font-weight: 700; font-size: 1rem; color: #1f2a1e; }
+.sub { display: block; margin-top: 4px; font-size: .88rem; line-height: 1.35; color: #5b6659; font-weight: 400; }
+.check { position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #c3cbc1; display: grid; place-items: center; color: transparent; }
+.card:has(input:checked) { border-color: #3f5a3c; background: #f3f7f1; }
+.card:has(input:checked) .icon { background: #3f5a3c; color: #fff; }
+.card:has(input:checked) .check { background: #3f5a3c; border-color: #3f5a3c; color: #fff; }
+.card:has(input:focus-visible) { outline: 3px solid #9cb898; outline-offset: 2px; }
