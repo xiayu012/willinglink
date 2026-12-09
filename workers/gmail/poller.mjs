@@ -2,6 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import postgres from 'postgres';
 import { storeSettlementMail } from './settlement.mjs';
+import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, doneReply as fineDoneReply, fineDisputeReference, fineToday, followUpEmail, hearingAck, hearingReminder, parseFineDisputeBody, parseFineDisputeSubject, parseFineReply, sentAck as fineSentAck } from './fine-dispute.mjs';
+import { fineRule } from './fine-dispute-states.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { filingAttachments } from './court-forms.mjs';
@@ -350,6 +352,28 @@ async function courtRecordsClock() {
   }
 }
 
+/** 罚款异议个案到期：董事会到期没回音发跟进信；听证前一天发清单。先改状态再发，绝不重复发。 */
+let lastFineClock = 0;
+async function fineDisputeClock() {
+  if (Date.now() - lastFineClock < 600_000) return;
+  lastFineClock = Date.now();
+  const today = fineToday();
+  const tomorrow = fineAddDays(today, 1);
+  const cols = sql`reference, owner_email, owner_name, state, kind, hoa_name, fines, to_char(letter_sent_on,'YYYY-MM-DD') as letter_sent_on, to_char(follow_due,'YYYY-MM-DD') as follow_due, to_char(hearing_on,'YYYY-MM-DD') as hearing_on`;
+  const late = await sql`update fretgone.fine_dispute_case set stage='followup_sent', updated_at=now()
+    where stage='waiting' and follow_due < ${today} returning ${cols}`;
+  for (const c of late) {
+    await sendPlain(c.owner_email, followUpEmail(c.reference, c)).catch(e => console.error('Fine follow-up email failed:', c.reference, e.message));
+    await sql`insert into fretgone.funnel_event (flow, step, ref) values ('fine_dispute', 'followup_emailed', ${c.reference})`.catch(() => {});
+  }
+  const soon = await sql`update fretgone.fine_dispute_case set stage='reminded', updated_at=now()
+    where stage='hearing' and hearing_on <= ${tomorrow} and hearing_on >= ${today} returning ${cols}`;
+  for (const c of soon) {
+    await sendPlain(c.owner_email, hearingReminder(c.reference, c)).catch(e => console.error('Fine hearing reminder failed:', c.reference, e.message));
+    await sql`insert into fretgone.funnel_event (flow, step, ref) values ('fine_dispute', 'hearing_reminded', ${c.reference})`.catch(() => {});
+  }
+}
+
 /** 会议开始前 10 分钟：给每位董事发"会议开始，请回信投票"。 */
 let lastClock = 0;
 async function meetingClock() {
@@ -415,6 +439,45 @@ async function saveMessage(db, id, enableReply = false) {
       mail = sentAckEmail(crRef, { sentOn: r.date, ...d });
     }
     if (mail) await sendPlain(sender, mail).catch(e => console.error('Court records reply failed:', e.message));
+    return null;
+  }
+  // HOA 罚款异议：首页浮层发来的 [FG-FN-…] 邮件，回一封按州写好的异议信；之后只认业主本人第一行的 SENT / HEARING / DONE。
+  const fnRef = fineDisputeReference(h.get('subject'));
+  if (fnRef) {
+    const sender = parseMailboxAddress(h.get('from'));
+    if (!enableReply || !inserted.length || !sender || sender === mailbox) return null;
+    const opening = parseFineDisputeSubject(h.get('subject'));
+    if (opening) {
+      const parsed = { ...opening, ...parseFineDisputeBody(body) };
+      const created = await db`insert into fretgone.fine_dispute_case (reference, owner_email, owner_name, state, kind, hoa_name, fines)
+        values (${fnRef}, ${sender}, ${parsed.name || null}, ${parsed.state}, ${parsed.kind}, ${parsed.hoaName || null}, ${db.array(parsed.fines)}::text[]) on conflict do nothing returning reference`;
+      if (created.length) {
+        await sendPlain(sender, buildFineDisputeEmail(fnRef, parsed)).catch(e => console.error('Fine dispute letter needs review; not retried:', e.message));
+        await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('fine_dispute', 'letter_emailed', ${fnRef}, ${`${parsed.state} ${parsed.kind}`})`.catch(() => {});
+      }
+      return null;
+    }
+    const [c] = await db`select * from fretgone.fine_dispute_case where reference=${fnRef} and owner_email=${sender} and stage <> 'closed'`;
+    const today = fineToday();
+    const r = c && parseFineReply(replyText(body), today);
+    if (!r) return null;
+    let mail;
+    if (r.kind === 'done') {
+      await db`update fretgone.fine_dispute_case set stage='closed', updated_at=now() where reference=${fnRef}`;
+      mail = fineDoneReply(fnRef);
+    } else if (r.kind === 'bad_date') mail = badDateReply(fnRef, r.what);
+    else if (r.kind === 'hearing') {
+      await db`update fretgone.fine_dispute_case set stage='hearing', hearing_on=${r.date}, updated_at=now() where reference=${fnRef}`;
+      mail = hearingAck(fnRef, r.date);
+    } else if (r.kind === 'sent' && (c.stage === 'letter' || c.stage === 'waiting')) {
+      const followDue = fineAddDays(r.date, fineRule(c.state, c.kind)?.replyDays || 30);
+      await db`update fretgone.fine_dispute_case set stage='waiting', letter_sent_on=${r.date}, follow_due=${followDue}, updated_at=now() where reference=${fnRef}`;
+      mail = fineSentAck(fnRef, r.date, followDue);
+    }
+    if (mail) {
+      await sendPlain(sender, mail).catch(e => console.error('Fine dispute reply failed:', e.message));
+      await db`insert into fretgone.funnel_event (flow, step, ref) values ('fine_dispute', ${`reply_${r.kind}`}, ${fnRef})`.catch(() => {});
+    }
     return null;
   }
   let meetingRef = meetingReference(h.get('subject'));
@@ -873,6 +936,7 @@ while (!stopping) {
   await watchdog().catch(e => console.error('Watchdog failed:', e.message));
   await meetingClock().catch(e => console.error('Meeting clock failed:', e.message));
   await courtRecordsClock().catch(e => console.error('Court records clock failed:', e.message));
+  await fineDisputeClock().catch(e => console.error('Fine dispute clock failed:', e.message));
   if (!stopping) await new Promise(resolve => setTimeout(resolve, failures ? Math.min(300000, 15000 * 2 ** Math.min(failures - 1, 5)) : 15000));
 }
 await sql.end({ timeout: 10 });

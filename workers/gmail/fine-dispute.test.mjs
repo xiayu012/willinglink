@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { FINE_RULES, FINE_STATES, fineRule, hasSeparateCondoRule } from './fine-dispute-states.mjs';
+import {
+  addDays, buildFineDisputeEmail, fineDisputeReference, followUpEmail, hearingReminder,
+  parseFineDisputeBody, parseFineDisputeSubject, parseFineReply,
+} from './fine-dispute.mjs';
+
+// 50 州 + DC，每个都有规则；有法可依的五栏都填了，没法可依的有说明。
+assert.equal(FINE_STATES.length, 51);
+for (const s of FINE_STATES) {
+  assert.ok(FINE_RULES[s], s);
+  for (const k of ['hoa', 'condo']) {
+    const r = fineRule(s, k);
+    if (r.none) assert.match(r.note, /no law/, `${s} ${k}`);
+    else for (const f of ['law', 'hearing', 'ask', 'who', 'cap', 'worst', 'basis']) assert.ok(r[f], `${s} ${k} ${f}`);
+  }
+}
+assert.equal(hasSeparateCondoRule('Illinois'), true);
+assert.equal(hasSeparateCondoRule('Georgia'), false);
+assert.equal(hasSeparateCondoRule('Alaska'), false);
+assert.match(fineRule('Illinois', 'condo').worst, /9-102\(a\)\(7\)/);
+assert.equal(fineRule('Missouri', 'hoa').none, true);
+assert.equal(fineRule('Missouri', 'condo').none, undefined);
+
+// 主题：只认首页草稿原始主题；没法可依的州、回复都不算。
+const subject = 'HOA fine dispute — Illinois condo [FG-FN-ab12cd34]';
+assert.equal(fineDisputeReference(subject), 'ab12cd34');
+assert.deepEqual(parseFineDisputeSubject(subject), { state: 'Illinois', kind: 'condo' });
+assert.deepEqual(parseFineDisputeSubject('HOA fine dispute — District of Columbia condo [FG-FN-ab12cd34]'), { state: 'District of Columbia', kind: 'condo' });
+assert.deepEqual(parseFineDisputeSubject('HOA fine dispute — Texas HOA [FG-FN-ab12cd34]'), { state: 'Texas', kind: 'hoa' });
+assert.equal(parseFineDisputeSubject('Re: HOA fine dispute — Illinois condo [FG-FN-ab12cd34]'), null);
+assert.equal(parseFineDisputeSubject('HOA fine dispute — Georgia HOA [FG-FN-ab12cd34]'), null);
+assert.equal(parseFineDisputeSubject('Your Illinois fine dispute letter [FG-FN-ab12cd34]'), null);
+
+const body = [
+  'Hello FretGone,', '',
+  'Fines I want to dispute (amount, date, and reason, one per line):',
+  '- $100 smoking, 2026-11-02', '- $100 noise', '- $300 no 2026 census card', '',
+  'HOA name: Lakeview Towers Condominium Association',
+  'Date on the fine notice (if there was one): 2026-12-01',
+  'Your name: Sam Rivera',
+  "Signing as (owner, or executor of the owner's estate): Executor of the Estate of Maria Rivera",
+].join('\n');
+const parsed = parseFineDisputeBody(body);
+assert.deepEqual(parsed.fines, ['$100 smoking, 2026-11-02', '$100 noise', '$300 no 2026 census card']);
+assert.equal(parsed.hoaName, 'Lakeview Towers Condominium Association');
+assert.equal(parsed.noticeDate, '2026-12-01');
+assert.equal(parsed.name, 'Sam Rivera');
+assert.match(parsed.signingAs, /Executor/);
+
+const empty = parseFineDisputeBody('Fines I want to dispute (amount, date, and reason, one per line):\n- \n- \n\nHOA name: \nYour name: ');
+assert.deepEqual(empty.fines, []);
+assert.equal(empty.hoaName, '');
+
+const now = new Date('2026-12-09T20:00:00Z');
+const il = buildFineDisputeEmail('ab12cd34', { state: 'Illinois', kind: 'condo', ...parsed }, now);
+assert.match(il.subject, /\[FG-FN-ab12cd34\]$/);
+assert.match(il.body, /765 ILCS 605\/18\.4\(l\)/);
+assert.match(il.body, /- \$300 no 2026 census card/);
+assert.match(il.body, /Lakeview Towers/);
+assert.match(il.body, /Executor of the Estate of Maria Rivera/);
+assert.match(il.body, /eviction/);
+assert.doesNotMatch(il.body, /\[HOA name\]/);
+
+// 有申请窗口的州：按通知日期算截止日；过期也照样叫他今天发。
+const oh = buildFineDisputeEmail('x1y2z3w4', { state: 'Ohio', kind: 'hoa', ...parsed }, now);
+assert.match(oh.body, /send this by 2026-12-11 \(10 days\)/);
+const late = buildFineDisputeEmail('x1y2z3w4', { state: 'Ohio', kind: 'hoa', ...parsed, noticeDate: '2026-11-01' }, now);
+assert.match(late.body, /ended on 2026-11-11/);
+const blank = buildFineDisputeEmail('x1y2z3w4', { state: 'Florida', kind: 'hoa', ...empty }, now);
+assert.match(blank.body, /\[HOA name\]/);
+assert.match(blank.body, /committee of at least three/);
+
+// 回信解析
+const today = '2026-12-09';
+assert.deepEqual(parseFineReply('SENT', today), { kind: 'sent', date: today });
+assert.deepEqual(parseFineReply('sent 12/8\n\n> quoted', today), { kind: 'sent', date: '2026-12-08' });
+assert.deepEqual(parseFineReply('SENT 2026-12-20', today), { kind: 'bad_date', what: 'SENT' });
+assert.deepEqual(parseFineReply('Hearing 2026-12-20', today), { kind: 'hearing', date: '2026-12-20' });
+assert.deepEqual(parseFineReply('HEARING next week', today), { kind: 'bad_date', what: 'HEARING' });
+assert.deepEqual(parseFineReply('Done, they dropped it', today), { kind: 'done' });
+assert.equal(parseFineReply('Thanks!', today), null);
+assert.equal(addDays('2026-12-09', 30), '2027-01-08');
+
+const c = { state: 'Illinois', kind: 'condo', hoa_name: 'Lakeview', fines: ['$300 census card'], letter_sent_on: '2026-12-09', owner_name: 'Sam Rivera', hearing_on: '2026-12-20' };
+const f = followUpEmail('ab12cd34', c);
+assert.match(f.body, /On 2026-12-09 I disputed/);
+assert.match(f.body, /18\.4\(l\)/);
+assert.match(hearingReminder('ab12cd34', c).body, /tomorrow, 2026-12-20/);
+
+console.log('fine-dispute tests passed');

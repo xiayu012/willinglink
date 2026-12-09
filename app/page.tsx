@@ -7,6 +7,7 @@ import { RecordsRequestPreview } from "./records-request-preview";
 import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 import { BankAccessPreview } from "./bank-access-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
+import { FineDisputePreview } from "./fine-dispute-preview";
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -118,6 +119,18 @@ export default function Home() {
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
                 href="#court-records-preview"
+              >
+                Choose your state <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
+                <h2>Dispute an HOA fine</h2>
+                <p>Make the board show the rule and give you the hearing your state requires.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#fine-dispute-preview"
               >
                 Choose your state <ArrowRight size={17} aria-hidden="true" />
               </a>
@@ -287,6 +300,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <CourtRecordsPreview />
+        </div>
+      </section>
+      <section
+        id="fine-dispute-preview"
+        className={styles.idrPreview}
+        aria-label="HOA fine dispute"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close HOA fine dispute">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <FineDisputePreview />
         </div>
       </section>
       <section

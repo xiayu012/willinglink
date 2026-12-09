@@ -1,0 +1,245 @@
+// HOA 罚款异议（jimmy 2026-12-09 敲定）：业主从首页浮层发来带 [FG-FN-xxxx] 的邮件，
+// 收信程序回一封写好的异议信（按州引法条，业主自己从自己邮箱发给董事会），然后按业主回信推进：
+// SENT [日期] → 等董事会回应；到期没回音就发一封跟进信 → HEARING [日期] → 听证前一天发准备清单 → DONE 结案。
+// 全部是确定性模板，只填业主自己写的内容，不调模型、不替业主给 HOA 发信。
+import { fineRule } from './fine-dispute-states.mjs';
+
+const TAG = /\[FG-FN-([a-z0-9]{6,12})\]/i;
+
+export function fineDisputeReference(subject) {
+  return String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
+}
+
+/** 只认首页草稿的原始主题："HOA fine dispute — Illinois condo [FG-FN-…]"。回复（Re: …）不算。 */
+export function parseFineDisputeSubject(subject) {
+  const s = String(subject || '').trim();
+  if (!fineDisputeReference(s)) return null;
+  const m = s.match(/^HOA fine dispute\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-FN-/i);
+  if (!m) return null;
+  const kind = m[2].toLowerCase() === 'condo' ? 'condo' : 'hoa';
+  const rule = fineRule(m[1].trim(), kind);
+  if (!rule || rule.none) return null;
+  return { state: m[1].trim(), kind };
+}
+
+/** 只取业主在模板里填的部分；没填就留占位，绝不编。 */
+export function parseFineDisputeBody(body) {
+  const text = String(body || '').replace(/\r\n?/g, '\n');
+  const block = text.match(/Fines I want to dispute[^\n]*\n([\s\S]*?)(?:\n\s*\n|\nHOA name:)/i)?.[1] || '';
+  const fines = block.split('\n').map(line => line.replace(/^\s*[-*•\d.)]+\s*/, '').trim())
+    .filter(line => line && line.length <= 300).slice(0, 20);
+  const field = (label) => {
+    const value = text.match(new RegExp(`^\\s*${label}:[ \\t]*(.*)$`, 'im'))?.[1]?.trim() || '';
+    return value.length > 200 ? '' : value;
+  };
+  return {
+    fines,
+    hoaName: field('HOA name'),
+    noticeDate: field('Date on the fine notice[^:]*'),
+    name: field('Your name'),
+    signingAs: field('Signing as[^:]*'),
+  };
+}
+
+const day = (d) => d.toISOString().slice(0, 10);
+const asDate = (ymd) => new Date(`${ymd}T00:00:00Z`);
+export const addDays = (ymd, n) => day(new Date(asDate(ymd).getTime() + n * 864e5));
+
+/** 美国本土最西边的日历日（不会比业主当地日期早到）。 */
+export function fineToday(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+/** 读 YYYY-MM-DD 或 M/D[/YY]；读不出返回 null。 */
+export function parseDate(raw, today) {
+  const s = String(raw || '').trim();
+  let date = null;
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  const us = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+  if (iso) date = `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+  else if (us) {
+    const y = us[3] ? (us[3].length === 2 ? `20${us[3]}` : us[3]) : today.slice(0, 4);
+    date = `${y}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}`;
+  }
+  if (!date) return null;
+  const d = asDate(date);
+  return Number.isNaN(d.getTime()) || day(d) !== date ? null : date;
+}
+
+const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
+const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
+
+function letterText({ state, kind, fines, hoaName, name, signingAs }) {
+  const rule = fineRule(state, kind);
+  const hoa = hoaName || '[HOA name]';
+  const list = fines.length ? fines.map(f => `- ${f}`).join('\n') : '- [each fine: amount, date, and reason]';
+  const role = signingAs && !/^owner$/i.test(signingAs) ? `\n${signingAs}` : '';
+  return [
+    `To the Board of Directors, ${hoa}`,
+    '',
+    'I dispute the following fines on my account:',
+    '',
+    list,
+    '',
+    rule.basis,
+    '',
+    'Until this is resolved, please:',
+    '1. Tell me in writing which provision of the declaration, bylaws, or rules each fine is based on, the date of each alleged violation, and the evidence, including who reported it.',
+    '2. Give me written notice of a hearing where I can respond.',
+    '3. Treat these amounts as disputed: no late fees, interest, or collection action while the dispute is open, and list them as disputed on any resale or payoff statement.',
+    '',
+    'Please reply in writing to this email address.',
+    '',
+    name || '[Your name]',
+    `${role ? role.slice(1) + '\n' : ''}[Your address and unit]`,
+  ].join('\n');
+}
+
+/** 第一封回信：州法五栏 + 写好的异议信 + 怎么回我们。 */
+export function buildFineDisputeEmail(ref, parsed, now = new Date()) {
+  const { state, kind } = parsed;
+  const rule = fineRule(state, kind);
+  const today = fineToday(now);
+  const notice = parseDate(parsed.noticeDate, today);
+  let deadline = '';
+  if (rule.windowDays && notice) {
+    const due = addDays(notice, rule.windowDays);
+    deadline = due < today
+      ? `Your notice is dated ${notice}, so the ${rule.windowDays}-day window to respond ended on ${due}. Send the letter anyway, today: it puts your dispute on record before any collection or sale.`
+      : `Your notice is dated ${notice}, so send this by ${due} (${rule.windowDays} days). Sooner is better.`;
+  } else if (rule.windowDays) {
+    deadline = `In ${state} you have ${rule.windowDays} days from the fine notice to respond, so send this today.`;
+  }
+  return {
+    subject: subjectFor(ref, `Your ${state} fine dispute letter`),
+    body: [
+      `Here is your ${state} ${KIND_LABEL[kind]} fine dispute letter. Send it to your board from your own email and keep a copy.${deadline ? `\n\n${deadline}` : ''}`,
+      '',
+      `${state} law (${rule.law}):`,
+      `- Notice and hearing: ${rule.hearing}`,
+      `- Deadline: ${rule.ask}`,
+      `- Who decides: ${rule.who}`,
+      `- Cap: ${rule.cap}`,
+      `- If you don't pay: ${rule.worst}`,
+      '',
+      '---',
+      letterText(parsed),
+      '---',
+      '',
+      'Then reply to this email:',
+      '- SENT when you have sent it (add the date if it was not today, like SENT 2026-12-10). If the board stays silent, we will send you a follow-up letter.',
+      '- HEARING and the date when they give you one, like HEARING 2026-12-20. We will send you a checklist the day before.',
+      '- DONE when it is settled.',
+      '',
+      'General information, not legal advice.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+/** 回信第一行：SENT [日期] / HEARING 日期 / DONE。别的都不算（不猜）。 */
+export function parseFineReply(text, today) {
+  const first = String(text || '').split('\n').map(l => l.trim()).find(Boolean) || '';
+  if (/^(done|resolved|settled|closed|dropped|paid)\b/i.test(first)) return { kind: 'done' };
+  const hearing = first.match(/^hearing\b[\s:,-]*(.*)$/i);
+  if (hearing) {
+    const date = parseDate(hearing[1], today);
+    return date && date >= today ? { kind: 'hearing', date } : { kind: 'bad_date', what: 'HEARING' };
+  }
+  const sent = first.match(/^sent\b[\s:,-]*(.*)$/i);
+  if (!sent) return null;
+  if (!sent[1].trim()) return { kind: 'sent', date: today };
+  const date = parseDate(sent[1], today);
+  return date && date <= today ? { kind: 'sent', date } : { kind: 'bad_date', what: 'SENT' };
+}
+
+export function sentAck(ref, sentOn, followDue) {
+  return {
+    subject: subjectFor(ref, 'Noted: your fine dispute'),
+    body: [
+      `Noted. You sent your dispute on ${sentOn}.`,
+      '',
+      `If the board has not offered you a hearing by ${followDue}, we will email you the next day with a follow-up letter ready to send.`,
+      '',
+      'Reply HEARING and the date when you get one, or DONE when it is settled.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+export function badDateReply(ref, what) {
+  const example = what === 'HEARING' ? 'HEARING 2026-12-20' : 'SENT 2026-12-10';
+  return {
+    subject: subjectFor(ref, 'Which date?'),
+    body: `We could not read that date. Reply ${what} with the date, like ${example}.${what === 'SENT' ? ' Leave the date off if it was today.' : ' It has to be today or later.'}\n\nFretGone`,
+  };
+}
+
+export function doneReply(ref) {
+  return { subject: subjectFor(ref, 'Closed: your fine dispute'), body: 'Good. We closed this dispute and will not email you about it again.\n\nFretGone' };
+}
+
+export function hearingAck(ref, hearingOn) {
+  return {
+    subject: subjectFor(ref, 'Noted: your fine hearing'),
+    body: `Noted. Your hearing is on ${hearingOn}. We will email you a checklist the day before.\n\nReply DONE when it is settled.\n\nFretGone`,
+  };
+}
+
+/** 董事会到期没回音：跟进信（日期已填）。 */
+export function followUpEmail(ref, c) {
+  const rule = fineRule(c.state, c.kind);
+  const hoa = c.hoa_name || '[HOA name]';
+  const list = (c.fines || []).length ? c.fines.map(f => `- ${f}`).join('\n') : '- [the fines]';
+  return {
+    subject: subjectFor(ref, 'No answer yet: send this follow-up'),
+    body: [
+      `You sent your dispute on ${c.letter_sent_on} and the board has not offered a hearing. If it has, reply HEARING and the date. If it is settled, reply DONE.`,
+      '',
+      'If not, send this to your board today, from your own email, and keep a copy:',
+      '',
+      '---',
+      `To the Board of Directors, ${hoa}`,
+      '',
+      `On ${c.letter_sent_on} I disputed these fines in writing and asked for the basis and a hearing:`,
+      '',
+      list,
+      '',
+      `I have not received a response. ${rule.basis} Until that happens, these fines are disputed and should not be collected, charged late fees or interest, or listed as owed on any resale or payoff statement.`,
+      '',
+      'Please confirm in writing within 10 days either that the fines are withdrawn or the date of my hearing.',
+      '',
+      c.owner_name || '[Your name]',
+      '---',
+      '',
+      `Keep both letters. If the board later sends the account to collection, a lawyer, or a resale statement, these letters show you disputed the fines and asked for the process ${c.state} law requires.`,
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+/** 听证前一天：准备清单。 */
+export function hearingReminder(ref, c) {
+  const rule = fineRule(c.state, c.kind);
+  return {
+    subject: subjectFor(ref, 'Your fine hearing is tomorrow'),
+    body: [
+      `Your hearing is tomorrow, ${c.hearing_on}. Who decides: ${rule.who}`,
+      '',
+      'Bring:',
+      '- The fine notice(s) and your dispute letter, with the date you sent it.',
+      '- The rule each fine is based on. If the board never told you, say so: a fine needs a written rule behind it.',
+      '- Your side of each fine in one or two sentences, with photos, messages, or witnesses if you have them.',
+      `- The cap in ${c.state}: ${rule.cap}`,
+      '',
+      'At the hearing, ask for the decision in writing. If a fine is reduced or withdrawn, ask them to correct your account and any resale or payoff statement.',
+      '',
+      'Reply DONE when it is settled.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
