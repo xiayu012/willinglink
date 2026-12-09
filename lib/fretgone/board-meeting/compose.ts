@@ -16,46 +16,33 @@ export function initiatorVerifyEmail(link: string) {
 
 export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: string; support: string; pageUrl?: string; phone?: string }) {
   const when = formatWhen(o.at, o.tz);
+  // 只留法律和这件事本身需要的：时间地点、议程、会前要回什么、开会时怎么投票、转告业主。
   return {
-    subject: `Board meeting notice: ${when} [FG-BM-${o.id}]`,
+    subject: `Board meeting: ${when} [FG-BM-${o.id}]`,
     text: [
-      "Notice of a meeting of the Board of Directors",
+      "A short board meeting to update who can sign on the association's bank account.",
       "",
-      ...(o.phone
-        ? [
-            "You don't have to run this meeting. FretGone's AI host joins by phone at the start, keeps it on track, and asks each director one simple question: yes or no. Just show up and answer. Most boards are done in about 10 minutes.",
-            "",
-          ]
-        : []),
       `When: ${when}`,
-      `Join on a computer or phone: ${o.meetUrl}`,
-      ...(o.phone ? [`Or call in from any phone: ${o.phone}`] : []),
-      "No account is needed.",
-      `Technical help before or during the meeting: ${o.support}`,
-      ...(o.pageUrl ? ["", `Meeting page (who has replied, the votes and the result): ${o.pageUrl}`, "You never need to open it; everything also works by email. The page is deleted 30 days after the meeting."] : []),
+      `Join: ${o.meetUrl} (no account needed)`,
+      ...(o.phone ? [`Or call: ${o.phone}`] : []),
       "",
-      "Agenda (about 15 minutes):",
-      "1. Choose which directors will be authorized signers on the association's bank accounts.",
-      "2. Decide whether the management company keeps access to the accounts as the board directs, or loses it.",
-      "3. Choose a director to act as secretary and certify the resolution for the bank.",
+      o.phone
+        ? "An AI host joins the call, reads the proposal and asks each director yes or no. About 10 minutes. Nothing is recorded."
+        : "When the meeting starts, each director gets an email and votes by replying YES or NO. About 10 minutes. Nothing is recorded.",
       "",
-      "Before the meeting, please reply to this email with:",
-      "Name: Your Full Name",
-      "and the word SIGNER if you are willing to be an authorized signer, SECRETARY if you are willing to certify the papers, or NONE.",
+      "Agenda",
+      "1. Authorized signers on the bank accounts",
+      "2. The management company's access to the accounts",
+      "3. A secretary to certify the papers for the bank",
       "",
-      ...(o.phone
-        ? [
-            "How the meeting works:",
-            "- Join by link or phone at the time above. The AI host calls in too and greets everyone.",
-            "- It reads the proposal, then calls each director by name. You answer out loud: yes or no.",
-            "- Can't talk at that moment? Reply YES or NO to the email we send when the meeting starts. It counts the same.",
-            "- We write the minutes and email everyone the bank papers as a PDF. Nothing is recorded.",
-          ]
-        : [
-            "At the meeting, FretGone keeps the written record. When the meeting starts, each director gets an email and votes by replying YES or NO. That reply is your roll-call vote. We prepare the minutes and the bank papers and email you the PDF.",
-          ]),
+      "Before the meeting, reply with your name and one word: SIGNER, SECRETARY or NONE.",
+      "Example: Name: Jane Doe, SIGNER",
       "",
-      `This notice is sent at least ${NOTICE_DAYS} days before the meeting. If your bylaws require owners to be told about board meetings, please share this notice with them too. The meeting is not recorded; written minutes are prepared from the roll-call votes.`,
+      ...(o.phone ? ["Can't talk during the meeting? Reply YES or NO to the email we send when it starts.", ""] : []),
+      "Afterwards everyone gets the bank papers as a PDF.",
+      "If your bylaws require telling owners about board meetings, forward this notice to them.",
+      ...(o.pageUrl ? ["", `Meeting page (optional): ${o.pageUrl}`] : []),
+      `Questions: ${o.support}`,
     ].join("\n"),
   };
 }
