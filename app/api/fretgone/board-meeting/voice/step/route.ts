@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const signers = members.filter((m) => m.willing_signer && m.name).map((m) => m.name).join(" and ");
     if (s === "open") {
       return twiml(
-        say("Hello. This is the FretGone meeting assistant. I am joining by phone to help run the vote. Nothing is recorded.") +
+        say("Hello. I am FretGone's A.I. meeting host, an automated assistant. I am joining by phone to help run the vote. Nothing is recorded.") +
         say(`This board meeting is about who can sign on the association's bank accounts. There are ${members.length} directors: ${members.map(spokenName).join(", ")}.`) +
         say(signers ? `The proposed signers are ${signers}.` : "Please agree out loud on who will be the signers.") +
         say("Could one director please say: I move that the directors who volunteered become authorized signers. And another director: I second. I will wait about twenty seconds.") +
