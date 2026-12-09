@@ -1,7 +1,7 @@
 // AI 秘书会议：纯函数自测。
 import assert from "node:assert/strict";
 import { buildPackage, cleanFields } from "../lib/fretgone/bank-access/documents";
-import { type Member, outcome, packageFields, validMeetingTime, votingState } from "../lib/fretgone/board-meeting/rules";
+import { formatWhen, type Member, outcome, packageFields, validMeetingTime, votingState } from "../lib/fretgone/board-meeting/rules";
 
 const now = new Date("2027-01-01T00:00:00Z");
 assert.equal(validMeetingTime(new Date("2027-01-04T00:00:00Z"), now), false);
@@ -31,4 +31,5 @@ const text = buildPackage(fields).map((s) => s.lines.join("\n")).join("\n");
 assert.ok(text.includes("For 3") && text.includes("ann") && text.includes("revoked"));
 const keep = buildPackage({ ...fields, managerAccess: "keep" }).map((s) => s.lines.join("\n")).join("\n");
 assert.ok(keep.includes("only as the Board directs") && !keep.includes("is revoked"));
+assert.match(formatWhen(at, "America/Los_Angeles"), /^Sunday, January 10, 2027 at 10:00 AM PST$/);
 console.log("board-meeting selftest ok");

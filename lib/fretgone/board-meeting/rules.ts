@@ -44,7 +44,7 @@ export function outcome(members: Member[]) {
 
 export function formatWhen(at: Date, tz: string) {
   try {
-    return new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeStyle: "short", timeZone: tz, timeZoneName: "short" }).format(at).replace(/[\u202f\u2009\u00a0]/g, " ");
+    return new Intl.DateTimeFormat("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz, timeZoneName: "short" }).format(at).replace(/[\u202f\u2009\u00a0]/g, " ");
   } catch {
     return at.toUTCString();
   }
