@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { Check, FileCheck2, PenLine } from "lucide-react";
 import styles from "../../../settlement/settlement.module.css";
+import choice from "./choice.module.css";
 
 type Me = { name: string; willingSigner: boolean; willingSecretary: boolean; vote: string | null; signed: boolean };
 
@@ -51,8 +53,21 @@ export function MemberActions({ token, state, me, canSign, packageKey }: { token
         <form className={styles.card} onSubmit={(e) => send(e, "profile")}>
           <h2>About you</h2>
           <label>Your full name<input name="name" defaultValue={me.name} required minLength={2} maxLength={100} /></label>
-          <label style={row}><input type="checkbox" name="willingSigner" defaultChecked={me.willingSigner} style={{ width: "auto" }} />I am willing to be an authorized signer on the HOA’s bank account.</label>
-          <label style={row}><input type="checkbox" name="willingSecretary" defaultChecked={me.willingSecretary} style={{ width: "auto" }} />I am willing to act as secretary and certify the resolution for the bank.</label>
+          <p>What are you willing to do? Pick any, or none.</p>
+          <div className={choice.grid}>
+            <label className={choice.card}>
+              <input type="checkbox" name="willingSigner" defaultChecked={me.willingSigner} />
+              <span className={choice.icon}><PenLine size={20} aria-hidden="true" /></span>
+              <span><span className={choice.title}>Bank signer</span><span className={choice.sub}>Sign checks and approve payments on the HOA’s bank account.</span></span>
+              <span className={choice.check}><Check size={14} aria-hidden="true" /></span>
+            </label>
+            <label className={choice.card}>
+              <input type="checkbox" name="willingSecretary" defaultChecked={me.willingSecretary} />
+              <span className={choice.icon}><FileCheck2 size={20} aria-hidden="true" /></span>
+              <span><span className={choice.title}>Secretary</span><span className={choice.sub}>Sign the certificate for the bank after the vote.</span></span>
+              <span className={choice.check}><Check size={14} aria-hidden="true" /></span>
+            </label>
+          </div>
           <div className={styles.actions}><button className={styles.secondary} disabled={busy} type="submit">Save</button></div>
         </form>
       ) : null}
