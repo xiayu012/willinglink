@@ -64,10 +64,10 @@ export async function claimMeeting(id: string, verifyToken: string) {
   }
 }
 
-export async function finishScheduling(id: string, status: "scheduled" | "failed", meetUrl: string | null) {
+export async function finishScheduling(id: string, status: "scheduled" | "failed", meetUrl: string | null, viewKey: string | null = null) {
   const sql = db();
   try {
-    await sql`update fretgone.board_meeting set status=${status}, meet_url=${meetUrl} where id=${id}`;
+    await sql`update fretgone.board_meeting set status=${status}, meet_url=${meetUrl}, view_key=coalesce(${viewKey}, view_key) where id=${id}`;
   } finally {
     await sql.end();
   }
@@ -112,6 +112,23 @@ export async function setPackageKey(id: string, key: string) {
   const sql = db();
   try {
     await sql`update fretgone.board_meeting set package_key=${key} where id=${id} and package_key is null`;
+  } finally {
+    await sql.end();
+  }
+}
+
+export const newViewKey = () => randomBytes(18).toString("base64url");
+export const viewUrl = (key: string) => `${(process.env.AMENDMENT_BASE_URL || "https://fretgone.com").replace(/\/$/, "")}/board-meeting/s/${key}`;
+
+/** 只读会议页：凭邮件里的口令查看，不需要个人身份。会后 30 天数据整体删除，页面随之消失。 */
+export async function loadByViewKey(key: string) {
+  const sql = db();
+  try {
+    const [m] = await sql<{ id: string; meeting_at: Date; tz: string; meet_url: string | null; package_key: string | null; status: string }[]>`
+      select id, meeting_at, tz, meet_url, package_key, status from fretgone.board_meeting where view_key=${key}`;
+    if (!m || m.status !== "scheduled") return null;
+    const members = await sql.unsafe<Member[]>(`select ${memberCols} from fretgone.board_meeting_member where meeting_id=$1 order by email`, [m.id]);
+    return { ...m, members: [...members] };
   } finally {
     await sql.end();
   }

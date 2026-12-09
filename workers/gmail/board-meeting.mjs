@@ -110,7 +110,7 @@ export function outcomeOf(members) {
 const tag = (id) => `[FG-BM-${id}]`;
 const who = (m) => m.name || m.email;
 
-export function openingEmail(id, members) {
+export function openingEmail(id, members, pageUrl = null) {
   const o = outcomeOf(members);
   const signers = o.signers.length ? o.signers.join(', ') : '(nobody volunteered yet; say at the meeting who will sign)';
   return {
@@ -132,6 +132,7 @@ export function openingEmail(id, members) {
       'To vote, reply with one word at the top: YES or NO.',
       'Add the word REVOKE if you also want the management company to lose access.',
       '',
+      ...(pageUrl ? [`Meeting page with the votes so far: ${pageUrl}`, ''] : []),
       'Voting by reply stays open for 3 hours. Your reply is your roll-call vote and goes into the minutes.',
     ].join('\n'),
   };
