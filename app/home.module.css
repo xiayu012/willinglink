@@ -1309,3 +1309,13 @@
     width: auto;
   }
 }
+
+/* 只有一段草稿的浮层：高度随内容，桌面一屏内看到草稿和发送按钮，不用在浮层里再滚 */
+.idrPanelFit {
+  height: auto;
+  max-height: min(90dvh, 760px);
+  padding-top: 64px;
+}
+.idrPanelFit .idrDraft {
+  padding-bottom: 12px;
+}

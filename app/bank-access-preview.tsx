@@ -51,7 +51,7 @@ export function BankAccessPreview() {
         <textarea
           className={styles.idrDraft}
           aria-label="Editable email to the other directors"
-          rows={12}
+          rows={9}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
