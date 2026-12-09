@@ -23,9 +23,9 @@ export default async function MeetingStatusPage({ params }: { params: Promise<{ 
       <h1>Board meeting about the bank account</h1>
       <p className={styles.lead}>{formatWhen(at, m.tz)}</p>
       {m.meet_url && state !== "closed" ? (
-        <div className={styles.actions} style={{ marginBottom: 16 }}>
+        <div className={styles.actions} style={{ marginBottom: 16, alignItems: "center" }}>
           <a className={styles.primary} href={m.meet_url}>Join the meeting</a>
-          {dial ? <p className={styles.lead}>Or call <a href={`tel:${m.meet_phone},,${m.meet_pin}#`}>{dial}</a></p> : null}
+          {dial ? <p className={styles.lead} style={{ margin: 0 }}>Or call <a href={`tel:${m.meet_phone},,${m.meet_pin}#`}>{dial}</a></p> : null}
         </div>
       ) : null}
       <section className={styles.card}>
