@@ -21,6 +21,12 @@ export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: stri
     text: [
       "Notice of a meeting of the Board of Directors",
       "",
+      ...(o.phone
+        ? [
+            "You don't have to run this meeting. FretGone's AI host joins by phone at the start, keeps it on track, and asks each director one simple question: yes or no. Just show up and answer. Most boards are done in about 10 minutes.",
+            "",
+          ]
+        : []),
       `When: ${when}`,
       `Join on a computer or phone: ${o.meetUrl}`,
       ...(o.phone ? [`Or call in from any phone: ${o.phone}`] : []),
@@ -37,12 +43,17 @@ export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: stri
       "Name: Your Full Name",
       "and the word SIGNER if you are willing to be an authorized signer, SECRETARY if you are willing to certify the papers, or NONE.",
       "",
-      "At the meeting, FretGone joins as the meeting assistant and keeps the written record. When the meeting starts, each director gets an email and votes by replying YES or NO. That reply is your roll-call vote. We prepare the minutes and the bank papers from those replies and email you the PDF.",
-      "",
-      "What you might say at the meeting, if helpful:",
-      "- \"I move that the directors who volunteered become authorized signers on the association's accounts.\"",
-      "- \"I second.\"",
-      "- Then each director replies YES or NO to the meeting email.",
+      ...(o.phone
+        ? [
+            "How the meeting works:",
+            "- Join by link or phone at the time above. The AI host calls in too and greets everyone.",
+            "- It reads the proposal, then calls each director by name. You answer out loud: yes or no.",
+            "- Can't talk at that moment? Reply YES or NO to the email we send when the meeting starts. It counts the same.",
+            "- We write the minutes and email everyone the bank papers as a PDF. Nothing is recorded.",
+          ]
+        : [
+            "At the meeting, FretGone keeps the written record. When the meeting starts, each director gets an email and votes by replying YES or NO. That reply is your roll-call vote. We prepare the minutes and the bank papers and email you the PDF.",
+          ]),
       "",
       `This notice is sent at least ${NOTICE_DAYS} days before the meeting. If your bylaws require owners to be told about board meetings, please share this notice with them too. The meeting is not recorded; written minutes are prepared from the roll-call votes.`,
     ].join("\n"),
