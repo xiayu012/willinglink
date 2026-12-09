@@ -12,6 +12,5 @@ COPY reply.mjs ./
 COPY gmail-send.mjs ./
 COPY apps-script.mjs ./
 COPY sender-names.mjs ./
-COPY board-review.mjs ./
 USER node
 CMD ["node", "poller.mjs"]

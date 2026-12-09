@@ -4,7 +4,6 @@ import { storeSettlementMail } from './settlement.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { buildIdrReply, isIdrRequest } from './reply.mjs';
 import { pickSenderName, validateSenderName } from './sender-names.mjs';
-import { buildBoardReviewReply, classifyAttachment, detectState, isBoardReviewRequest } from './board-review.mjs';
 import { discussionMessage, discussionReference, homeownerContributions, isDiscussionRequest, summarizeDiscussion } from './financial-discussion.mjs';
 import {
   analyzeFinancialText,
@@ -16,7 +15,6 @@ import {
   isFinancialAttachmentCandidate,
   matchAttachmentPart,
   parseAddressList,
-  parseMailboxAddress,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS_PER_MESSAGE,
 } from './financial-records.mjs';
@@ -80,13 +78,6 @@ try {
 } catch {
   discussionEnabled = false;
   console.warn('Financial discussion storage unavailable; existing mail processing continues');
-}
-let boardReviewEnabled = true;
-try {
-  await sql`select gmail_message_id from fretgone.board_review limit 0`;
-} catch {
-  boardReviewEnabled = false;
-  console.warn('Board review storage unavailable; existing mail processing continues');
 }
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { stopping = true; });
 
@@ -199,15 +190,6 @@ async function saveMessage(db, id, enableReply = false) {
   const to = h.get('to') || null, cc = h.get('cc') || null;
   await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
     values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing`;
-  if (boardReviewEnabled && isBoardReviewRequest(h.get('subject'), body)) {
-    const sender = parseMailboxAddress(h.get('from'));
-    const files = collectAttachmentParts(m.payload).filter(p => /\.(pdf|csv|xlsx)$/i.test(p.filename));
-    if (sender && sender !== mailbox && files.length) {
-      await db`insert into fretgone.board_review (gmail_message_id, gmail_thread_id, board_email, state)
-        values (${m.id}, ${m.threadId}, ${sender}, ${detectState(h.get('subject'), body)}) on conflict do nothing`;
-      return null;
-    }
-  }
   if (settlementEnabled && await storeSettlementMail(db, { message: m, headers: h, body, mailbox, api })) return null;
   if (discussionEnabled) {
     const item = discussionMessage({ ...m, bodyText: body }, mailbox);
@@ -496,51 +478,6 @@ async function sendDiscussionSummaries() {
   }
 }
 
-async function processBoardReviews() {
-  if (!boardReviewEnabled) return;
-  // 中途崩溃：处理中超时退回待处理（最多 3 次）；发送中超时记为 unknown，绝不自动重发。
-  await sql`update fretgone.board_review set status=case when attempt_count < 3 then 'pending' else 'failed' end, updated_at=now()
-    where status='processing' and updated_at < now() - interval '15 minutes'`;
-  await sql`update fretgone.board_review set status='unknown', updated_at=now() where status='sending' and updated_at < now() - interval '15 minutes'`;
-  for (let n = 0; n < 5 && !stopping; n++) {
-    const [task] = await sql`update fretgone.board_review set status='processing', attempt_count=attempt_count+1, updated_at=now()
-      where gmail_message_id=(select gmail_message_id from fretgone.board_review where status='pending' order by created_at for update skip locked limit 1)
-      returning gmail_message_id, board_email, state`;
-    if (!task) return;
-    let body;
-    let result;
-    try {
-      const message = await api(`/messages/${encodeURIComponent(task.gmail_message_id)}?format=full`);
-      const parts = collectAttachmentParts(message.payload).filter(p => /\.(pdf|csv|xlsx)$/i.test(p.filename)).slice(0, MAX_ATTACHMENTS_PER_MESSAGE);
-      const attachments = [];
-      for (const part of parts) {
-        const data = part.inlineData || (await api(`/messages/${encodeURIComponent(task.gmail_message_id)}/attachments/${encodeURIComponent(part.attachmentId)}`)).data;
-        const extracted = await extractFinancialAttachment({ filename: part.filename, mimeType: part.mimeType, base64url: data });
-        const item = { filename: part.filename, status: extracted.status, items: extracted.status === 'ok' ? classifyAttachment(part.filename, extracted.text) : [] };
-        if (financialAnalysisEnabled && extracted.status === 'ok') {
-          try { item.findings = (await analyzeFinancialText({ text: extracted.text, filename: part.filename, apiKey: process.env.AI_GATEWAY_API_KEY })).findings; } catch { /* 只做完整性核对 */ }
-        }
-        attachments.push(item);
-      }
-      result = { attachments: attachments.map(({ filename, status, items, findings }) => ({ filename, status, items, findingCount: findings?.length || 0 })) };
-      body = buildBoardReviewReply({ state: task.state, attachments });
-    } catch (error) {
-      await sql`update fretgone.board_review set status=case when attempt_count < 3 then 'pending' else 'failed' end, updated_at=now() where gmail_message_id=${task.gmail_message_id}`;
-      console.error('Board review processing failed:', error instanceof Error ? error.message : String(error));
-      continue;
-    }
-    await sql`update fretgone.board_review set status='sending', result=${sql.json(result)}, updated_at=now() where gmail_message_id=${task.gmail_message_id}`;
-    try {
-      const sent = await sendFinancialReportViaGmailApi({ mailbox, recipient: task.board_email, subject: 'Your HOA financial review materials', body }, { accessToken, request: fetch });
-      await sql`update fretgone.board_review set status='sent', sent_message_id=${sent.gmailMessageId}, updated_at=now() where gmail_message_id=${task.gmail_message_id}`;
-    } catch (error) {
-      const status = error?.outcome === 'rejected' ? 'failed' : 'unknown';
-      await sql`update fretgone.board_review set status=${status}, updated_at=now() where gmail_message_id=${task.gmail_message_id}`;
-      console.error(`Board review reply ${status}; no automatic resend`);
-    }
-  }
-}
-
 async function fullSync(db) {
   // Capture cursor before listing so changes during the scan are replayed next poll.
   const start = await profile();
@@ -593,7 +530,6 @@ async function tick() {
   });
   for (const reply of replies) await sendIdrReply(reply);
   await processFinancialAttachments();
-  await processBoardReviews();
   await updateDiscussionSummaries();
   await sendDiscussionSummaries();
 }
