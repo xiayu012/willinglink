@@ -15,5 +15,7 @@ COPY sender-names.mjs ./
 COPY board-review.mjs ./
 COPY board-meeting.mjs ./
 COPY court-records.mjs ./
+COPY court-forms.mjs ./
+COPY forms/ ./forms/
 USER node
 CMD ["node", "poller.mjs"]

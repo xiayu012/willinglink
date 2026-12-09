@@ -6,6 +6,8 @@ const ADDRESS = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[
 const MESSAGE_ID = /^<[^<>\s\x00-\x1f\x7f]+>$/;
 const REFERENCES = /^(<[^<>\s\x00-\x1f\x7f]+>)(\s+<[^<>\s\x00-\x1f\x7f]+>)*$/;
 const THREAD_ID = /^[^\s\x00-\x1f\x7f]+$/;
+const ATTACHMENT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const CONTENT_TYPE = /^[a-z]+\/[a-z0-9.+-]+$/i;
 
 /**
  * Any failure after the send request is attempted is reported as an unknown
@@ -104,16 +106,21 @@ export function composeFinancialReportMime(report) {
   if (!ADDRESS.test(recipient) || recipient.length > 254 || /[\r\n]/.test(recipient)) throw rejected('Invalid recipient address');
   const subject = typeof report.subject === 'string' ? report.subject : '';
   const body = typeof report.body === 'string' ? report.body : '';
-  const mime = [
-    `From: FretGone <${mailbox}>`,
-    `To: ${recipient}`,
-    `Subject: ${encodedSubject(subject)}`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    encodedBody(body),
-  ].join('\r\n');
+  const head = [`From: FretGone <${mailbox}>`, `To: ${recipient}`, `Subject: ${encodedSubject(subject)}`, 'MIME-Version: 1.0'];
+  const text = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', encodedBody(body)];
+  const attachments = report.attachments ?? [];
+  if (!Array.isArray(attachments) || attachments.length > 10) throw rejected('Invalid attachments');
+  if (!attachments.length) return Buffer.from([...head, ...text].join('\r\n'), 'utf8').toString('base64url');
+  // 带附件（如加州起诉表格）：multipart/mixed，文件名只收安全字符，不拼接用户内容进头部。
+  const boundary = `fg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const parts = attachments.map((a) => {
+    const filename = typeof a?.filename === 'string' ? a.filename : '';
+    const type = typeof a?.contentType === 'string' ? a.contentType : '';
+    if (!ATTACHMENT_NAME.test(filename) || !CONTENT_TYPE.test(type) || !a.bytes?.length) throw rejected('Invalid attachment');
+    return [`--${boundary}`, `Content-Type: ${type}; name="${filename}"`, `Content-Disposition: attachment; filename="${filename}"`,
+      'Content-Transfer-Encoding: base64', '', Buffer.from(a.bytes).toString('base64').match(/.{1,76}/g).join('\r\n')].join('\r\n');
+  });
+  const mime = [...head, `Content-Type: multipart/mixed; boundary="${boundary}"`, '', `--${boundary}`, ...text, ...parts, `--${boundary}--`, ''].join('\r\n');
   return Buffer.from(mime, 'utf8').toString('base64url');
 }
 
