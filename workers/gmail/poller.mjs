@@ -213,7 +213,7 @@ async function scheduleMeetingFromEmail(db, id, sender, addresses, body) {
   }
   const key = randomBytes(32).toString('base64url');
   const hash = (v) => createHash('sha256').update(v).digest('hex');
-  const created = await db.begin(async (tx) => {
+  const created = await sql.begin(async (tx) => { // 外层 db 已是事务对象，没有 begin；用独立事务提交后再调确认接口
     const [row] = await tx`insert into fretgone.board_meeting (id, initiator_email, meeting_at, tz, verify_hash)
       values (${id}, ${sender}, ${when.at}, ${when.tz}, ${hash(key)}) on conflict (id) do nothing returning id`;
     if (!row) return false;
