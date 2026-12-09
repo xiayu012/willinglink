@@ -6,6 +6,8 @@ assert.equal(courtRecordsReference(subject), 'ab12cd34');
 assert.equal(isCaliforniaCourtRecords(subject, ''), true);
 assert.equal(isCaliforniaCourtRecords('Court-backed HOA records request — Texas [FG-CR-ab12cd34]', 'Texas process'), false);
 assert.equal(isCaliforniaCourtRecords('Re: hello', 'California'), false);
+assert.equal(isCaliforniaCourtRecords('Re: Your California records packet [FG-CR-ab12cd34]', 'California'), false);
+assert.equal(isCaliforniaCourtRecords('Re: Court-backed HOA records request — California [FG-CR-ab12cd34]', 'California'), false);
 
 const body = 'Hello FretGone,\n\nRecords I want (one per line):\n- Roof repair contract 2025\n- Invoices for unit 12 subfloor\n\nHOA name: Maple Court HOA\nDate I first asked the HOA in writing (if I already did): 2026-10-01\n\nCalifornia process:\n...';
 const parsed = parseCourtRecordsBody(body);
