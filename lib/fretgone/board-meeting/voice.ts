@@ -56,11 +56,14 @@ export async function placeCall(to: string, pin: string, url: string) {
   const auth = `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`;
   const from = process.env.TWILIO_VOICE_FROM?.trim() || (await serviceNumber(sid, auth));
   if (!from) throw new Error("No Twilio number to call from");
+  // Meet 接通后先播欢迎语再要 PIN：等几秒再按键。
+  const params = new URLSearchParams({ To: to, From: from, Url: url, SendDigits: `wwwwwwww${pin}#`, Timeout: "30", TimeLimit: "2700", StatusCallback: `${base()}/api/fretgone/board-meeting/voice/status` });
+  // 状态回调事件要分多个参数传（一个空格分隔的值会被 Twilio 拒绝，错误 21626）。
+  for (const ev of ["initiated", "ringing", "answered", "completed"]) params.append("StatusCallbackEvent", ev);
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
     method: "POST",
     headers: { authorization: auth, "content-type": "application/x-www-form-urlencoded" },
-    // Meet 接通后先播欢迎语再要 PIN：等几秒再按键。
-    body: new URLSearchParams({ To: to, From: from, Url: url, SendDigits: `wwwwwwww${pin}#`, Timeout: "30", TimeLimit: "2700", StatusCallback: `${base()}/api/fretgone/board-meeting/voice/status`, StatusCallbackEvent: "initiated ringing answered completed" }),
+    body: params,
   });
   const body = await res.json().catch(() => ({}));
   console.log(`voice call placed: from=${from.slice(0, 5)}… status=${res.status} ${body?.status ?? ""}`);

@@ -1,6 +1,9 @@
 import type { Member } from "@/lib/fretgone/board-meeting/rules";
 import { checkStep, db, outcome, parseSpokenVote, say, spokenName, stepUrl, twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
 
+// TwiML 是 XML，地址里的 & 必须转义，否则 Twilio 解析失败（错误 12100）。
+const xu = (...a: Parameters<typeof stepUrl>) => stepUrl(...a).replace(/&/g, "&amp;");
+
 export const runtime = "nodejs";
 
 const cols = "email, name, willing_signer, willing_secretary, vote, manager_choice, voted_at, signed_name, signed_at";
@@ -23,17 +26,17 @@ export async function POST(request: Request) {
         say(signers ? `The proposed signers are ${signers}.` : "Please agree out loud on who will be the signers.") +
         say("Could one director please say: I move that the directors who volunteered become authorized signers. And another director: I second. I will wait about twenty seconds.") +
         `<Pause length="20"/>` + say("Thank you. Now I will call each director by name. Please answer yes or no.") +
-        `<Redirect method="POST">${stepUrl(id, "vote", 0)}</Redirect>`,
+        `<Redirect method="POST">${xu(id, "vote", 0)}</Redirect>`,
       );
     }
     if (s === "vote") {
-      if (i >= members.length) return twiml(`<Redirect method="POST">${stepUrl(id, "done")}</Redirect>`);
+      if (i >= members.length) return twiml(`<Redirect method="POST">${xu(id, "done")}</Redirect>`);
       const m = members[i];
-      if (m.vote) return twiml(say(`${spokenName(m, i)} already voted ${m.vote} by email.`) + `<Redirect method="POST">${stepUrl(id, "vote", i + 1)}</Redirect>`);
+      if (m.vote) return twiml(say(`${spokenName(m, i)} already voted ${m.vote} by email.`) + `<Redirect method="POST">${xu(id, "vote", i + 1)}</Redirect>`);
       return twiml(
-        `<Gather input="speech" language="en-US" hints="yes, no, aye, nay" speechTimeout="auto" timeout="8" method="POST" action="${stepUrl(id, "heard", i, r).replace(/&/g, "&amp;")}">` +
+        `<Gather input="speech" language="en-US" hints="yes, no, aye, nay" speechTimeout="auto" timeout="8" method="POST" action="${xu(id, "heard", i, r)}">` +
         say(`${spokenName(m, i)}, how do you vote? Yes or no?`) + `</Gather>` +
-        `<Redirect method="POST">${stepUrl(id, "heard", i, r).replace(/&/g, "&amp;")}</Redirect>`,
+        `<Redirect method="POST">${xu(id, "heard", i, r)}</Redirect>`,
       );
     }
     if (s === "heard") {
@@ -42,11 +45,11 @@ export async function POST(request: Request) {
       if (m && v) {
         await sql`update fretgone.board_meeting_member set vote=${v}, manager_choice=coalesce(manager_choice, 'keep'), voted_at=now() where meeting_id=${id} and email=${m.email} and vote is null`;
         await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('board_meeting', 'vote_voice', ${id}, ${v})`.catch(() => {});
-        return twiml(say(`Thank you. I recorded ${v} from ${spokenName(m, i)}.`) + `<Redirect method="POST">${stepUrl(id, "vote", i + 1).replace(/&/g, "&amp;")}</Redirect>`);
+        return twiml(say(`Thank you. I recorded ${v} from ${spokenName(m, i)}.`) + `<Redirect method="POST">${xu(id, "vote", i + 1)}</Redirect>`);
       }
-      if (m && r < 1) return twiml(say("Sorry, I did not catch that.") + `<Redirect method="POST">${stepUrl(id, "vote", i, 1).replace(/&/g, "&amp;")}</Redirect>`);
+      if (m && r < 1) return twiml(say("Sorry, I did not catch that.") + `<Redirect method="POST">${xu(id, "vote", i, 1)}</Redirect>`);
       return twiml(say(`I will mark ${m ? spokenName(m, i) : "this director"} as not voted for now. You can still vote by replying YES or NO to the meeting email.`) +
-        `<Redirect method="POST">${stepUrl(id, "vote", i + 1).replace(/&/g, "&amp;")}</Redirect>`);
+        `<Redirect method="POST">${xu(id, "vote", i + 1)}</Redirect>`);
     }
     // done
     const o = outcome(members);
