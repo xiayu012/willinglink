@@ -2,11 +2,45 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
+import postgres from "postgres";
 import { readToken } from "@/lib/fretgone/google-token";
 
 // 用 Google Meet 接口直接创建会议链接（只需 meetings.space.created 权限，不碰日历）。
 // 没有该授权时退回免费的 Jitsi 会议链接，流程照常进行；提醒由我们的邮件负责。
-export async function createMeetingLink(_o: { start: Date; attendees: string[] }): Promise<{ url: string; provider: "google-meet" | "jitsi"; phone?: string; phoneE164?: string; pin?: string }> {
+type Link = { url: string; provider: "google-meet" | "jitsi"; phone?: string; phoneE164?: string; pin?: string };
+
+// 每个 HOA 固定一个会议室：董事里至少有两位（只有一位时就那一位）和以前某个会议室重合，就复用它，
+// 链接、拨入号码、PIN 都不变。谷歌在最后一次使用 365 天后回收，这里 300 天没用就换新的。
+export async function createMeetingLink(o: { start: Date; attendees: string[] }): Promise<Link> {
+  const emails = [...new Set(o.attendees.map((e) => e.trim().toLowerCase()))];
+  const url = process.env.POSTGRES_URL?.trim();
+  const sql = url ? postgres(url, { max: 1, idle_timeout: 5 }) : null;
+  try {
+    if (sql) {
+      const need = Math.min(2, emails.length);
+      const [room] = await sql<{ id: string; meet_url: string; meet_phone: string | null; meet_pin: string | null }[]>`
+        select id, meet_url, meet_phone, meet_pin from fretgone.hoa_room
+        where last_used_at > now() - interval '300 days'
+          and (select count(*) from unnest(emails) e where e = any(${emails})) >= ${need}
+        order by last_used_at desc limit 1`.catch(() => []);
+      if (room) {
+        await sql`update fretgone.hoa_room set last_used_at=now(),
+          emails=(select array_agg(distinct e) from unnest(emails || ${emails}::text[]) e) where id=${room.id}`;
+        return { url: room.meet_url, provider: "google-meet", phoneE164: room.meet_phone ?? undefined, pin: room.meet_pin ?? undefined,
+          phone: room.meet_phone && room.meet_pin ? formatDialIn(room.meet_phone, room.meet_pin) : undefined };
+      }
+    }
+    const link = await newMeetingLink();
+    if (sql && link.provider === "google-meet") {
+      await sql`insert into fretgone.hoa_room (emails, meet_url, meet_phone, meet_pin) values (${emails}, ${link.url}, ${link.phoneE164 ?? null}, ${link.pin ?? null})`.catch(() => {});
+    }
+    return link;
+  } finally {
+    await sql?.end();
+  }
+}
+
+async function newMeetingLink(): Promise<Link> {
   const { GOOGLE_GMAIL_CLIENT_ID: id, GOOGLE_GMAIL_CLIENT_SECRET: secret } = process.env;
   // 优先用数据库里最新授权的令牌（/api/fretgone/google/meet-auth 写入），没有再用旧环境变量。
   const refresh = (await readToken("meet")) || process.env.GOOGLE_MEET_REFRESH_TOKEN;
