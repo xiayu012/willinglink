@@ -20,7 +20,11 @@ export function BankAccessPreview() {
   useEffect(() => {
     const ref = crypto.randomUUID();
     setReference(ref);
-    send("draft_open", ref);
+    // 浮层随首页一起渲染，只在真正打开（#bank-access-preview）时记一次。
+    let sent = false;
+    const onHash = () => { if (!sent && location.hash === "#bank-access-preview") { sent = true; send("draft_open", ref); } };
+    onHash();
+    window.addEventListener("hashchange", onHash);
     const d = new Date(Date.now() + 5 * 864e5);
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     setDraft(
@@ -31,6 +35,7 @@ export function BankAccessPreview() {
       `Meeting time: ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 7:00 PM ${tz}\n` +
       "(Change the date or time if you like; keep at least 4 days' notice.)\n\nThank you,",
     );
+    return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const params = new URLSearchParams({
     cc: "contact@fretgone.com",
