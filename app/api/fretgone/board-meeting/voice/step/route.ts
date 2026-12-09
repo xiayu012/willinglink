@@ -42,6 +42,7 @@ export async function POST(request: Request) {
     if (s === "heard") {
       const m = members[i];
       const v = parseSpokenVote(params.SpeechResult || "");
+      console.log(`voice heard: i=${i} r=${r} conf=${params.Confidence ?? ""} text="${(params.SpeechResult || "").slice(0, 80)}" -> ${v ?? "unclear"}`);
       if (m && v) {
         await sql`update fretgone.board_meeting_member set vote=${v}, manager_choice=coalesce(manager_choice, 'keep'), voted_at=now() where meeting_id=${id} and email=${m.email} and vote is null`;
         await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('board_meeting', 'vote_voice', ${id}, ${v})`.catch(() => {});
