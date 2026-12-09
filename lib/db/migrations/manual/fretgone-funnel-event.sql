@@ -19,3 +19,6 @@ create table if not exists fretgone.funnel_alert (
   created_at timestamptz not null default now(),
   unique (kind, ref)
 );
+-- 全程邮件引导：会议邮件发送标记（仅新增列）。
+alter table fretgone.board_meeting add column if not exists opened_mail_at timestamptz,
+  add column if not exists result_mail_at timestamptz, add column if not exists papers_mail_at timestamptz;
