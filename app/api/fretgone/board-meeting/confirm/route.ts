@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const link = await createMeetingLink({ start: new Date(meeting.meeting_at), attendees: tokens.map((t) => t.email) });
   let sent = 0;
   for (const t of tokens) {
-    const mail = noticeEmail({ at: new Date(meeting.meeting_at), tz: meeting.tz, meetUrl: link.url, personalLink: `${base}/board-meeting/m/${t.token}`, support: mailbox });
+    const mail = noticeEmail({ id: meeting.id, at: new Date(meeting.meeting_at), tz: meeting.tz, meetUrl: link.url, support: mailbox });
     try {
       await sendGmailMessage({ to: [t.email], messageId: `<meeting-${meeting.id}-${sent}-${Date.now()}@${domain}>`, ...mail });
       sent++;

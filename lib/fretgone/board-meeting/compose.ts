@@ -14,10 +14,10 @@ export function initiatorVerifyEmail(link: string) {
   };
 }
 
-export function noticeEmail(o: { at: Date; tz: string; meetUrl: string; personalLink: string; support: string }) {
+export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: string; support: string }) {
   const when = formatWhen(o.at, o.tz);
   return {
-    subject: `Board meeting notice: ${when}`,
+    subject: `Board meeting notice: ${when} [FG-BM-${o.id}]`,
     text: [
       "Notice of a meeting of the Board of Directors",
       "",
@@ -31,13 +31,16 @@ export function noticeEmail(o: { at: Date; tz: string; meetUrl: string; personal
       "2. Decide whether the management company keeps access to the accounts as the board directs, or loses it.",
       "3. Choose a director to act as secretary and certify the resolution for the bank.",
       "",
-      `Your personal page: ${o.personalLink}`,
-      "Before the meeting, you can say there whether you are willing to be a signer or the secretary. During the meeting, each director records their vote there by name, which serves as the roll call. We prepare the minutes and the bank papers from those votes.",
+      "Before the meeting, please reply to this email with:",
+      "Name: Your Full Name",
+      "and the word SIGNER if you are willing to be an authorized signer, SECRETARY if you are willing to certify the papers, or NONE.",
+      "",
+      "At the meeting, FretGone joins as the meeting assistant and keeps the written record. When the meeting starts, each director gets an email and votes by replying YES or NO. That reply is your roll-call vote. We prepare the minutes and the bank papers from those replies and email you the PDF.",
       "",
       "What you might say at the meeting, if helpful:",
       "- \"I move that the directors who volunteered become authorized signers on the association's accounts.\"",
       "- \"I second.\"",
-      "- Then each director votes on their personal page.",
+      "- Then each director replies YES or NO to the meeting email.",
       "",
       `This notice is sent at least ${NOTICE_DAYS} days before the meeting. If your bylaws require owners to be told about board meetings, please share this notice with them too. The meeting is not recorded; written minutes are prepared from the roll-call votes.`,
     ].join("\n"),

@@ -6,7 +6,7 @@ import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail
 import { buildIdrReply, isIdrRequest } from './reply.mjs';
 import { pickSenderName, validateSenderName } from './sender-names.mjs';
 import { buildBoardReviewReply, classifyAttachment, detectState, isBoardReviewRequest } from './board-review.mjs';
-import { meetingDirectors, meetingReference, parseMeetingTime } from './board-meeting.mjs';
+import { certifyRequestEmail, meetingDirectors, meetingReference, mimeWithPdf, openingEmail, outcomeOf, papersEmail, parseCertify, parseMeetingTime, parseVote, parseWillingness, resultEmail, willingnessAck } from './board-meeting.mjs';
 import { discussionMessage, discussionReference, homeownerContributions, isDiscussionRequest, summarizeDiscussion } from './financial-discussion.mjs';
 import {
   analyzeFinancialText,
@@ -232,6 +232,103 @@ async function confirmPendingMeetings() {
   }
 }
 
+// ---- 全程邮件引导的董事会会议（jimmy 2026-12-09）：意愿、投票、秘书确认都靠回信，最后邮件附 PDF ----
+const meetingBase = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
+const sendPlain = (recipient, mail) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mail.subject, body: mail.body }, { accessToken, request: fetch });
+const pendingCertify = [];
+
+async function meetingMembers(db, id) {
+  return db`select email, name, willing_signer, willing_secretary, vote, manager_choice, signed_name from fretgone.board_meeting_member where meeting_id=${id} order by email`;
+}
+
+/** 已有会议的董事回信：返回 true 表示已处理（不再当作新会议邮件）。 */
+async function handleMeetingReply(db, id, sender, from, body) {
+  const [m] = await db`select id, meeting_at, status, package_key, result_mail_at from fretgone.board_meeting where id=${id}`;
+  if (!m) return false;
+  const [me] = await db`select email from fretgone.board_meeting_member where meeting_id=${id} and email=${sender}`;
+  if (!me || m.status !== 'scheduled') return true;
+  const t = Date.now() - new Date(m.meeting_at).getTime();
+  const phase = t < -10 * 6e4 ? 'before' : t > 3 * 36e5 ? 'closed' : 'open';
+  const step = (s, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('board_meeting', ${s}, ${id}, ${detail ?? null})`.catch(() => {});
+  const vote = phase === 'open' ? parseVote(body) : null;
+  if (vote) {
+    await db`update fretgone.board_meeting_member set vote=${vote.vote}, manager_choice=${vote.managerChoice}, voted_at=now() where meeting_id=${id} and email=${sender}`;
+    await step('vote_reply', vote.vote);
+    let members = await meetingMembers(db, id);
+    const o = outcomeOf(members);
+    if (o.passed && !m.result_mail_at) {
+      if (!o.secretary) {
+        const first = members.find((x) => x.vote === 'yes');
+        await db`update fretgone.board_meeting_member set willing_secretary=true where meeting_id=${id} and email=${first.email}`;
+        members = await meetingMembers(db, id);
+      }
+      await db`update fretgone.board_meeting set result_mail_at=now() where id=${id}`;
+      const sec = outcomeOf(members).secretary;
+      for (const x of members) await sendPlain(x.email, resultEmail(id, members)).catch(() => {});
+      await sendPlain(sec.email, certifyRequestEmail(id, sec)).catch(() => {});
+    }
+    return true;
+  }
+  const cert = m.result_mail_at && !m.package_key ? parseCertify(body, from) : null;
+  if (cert) {
+    const members = await meetingMembers(db, id);
+    if (outcomeOf(members).secretary?.email === sender) {
+      await step('certify_reply');
+      pendingCertify.push({ id, sender, name: cert.name });
+    }
+    return true;
+  }
+  if (phase === 'before') {
+    const w = parseWillingness(body, from);
+    if (w.said || w.name) {
+      if (w.name) await db`update fretgone.board_meeting_member set name=${w.name} where meeting_id=${id} and email=${sender}`;
+      if (w.said) await db`update fretgone.board_meeting_member set willing_signer=${w.signer}, willing_secretary=${w.secretary} where meeting_id=${id} and email=${sender}`;
+      await step('willingness_reply');
+      await sendPlain(sender, { subject: `We noted your reply [FG-BM-${id}]`, body: willingnessAck(w.name, w) }).catch(() => {});
+    }
+  }
+  return true;
+}
+
+/** 事务提交后：秘书确认 → 调网站生成文件 → 邮件把 PDF 发给每位董事。 */
+async function finishCertified() {
+  for (const { id, sender, name } of pendingCertify.splice(0)) {
+    const token = randomBytes(24).toString('base64url');
+    await sql`update fretgone.board_meeting_member set token_hash=${createHash('sha256').update(token).digest('hex')} where meeting_id=${id} and email=${sender}`;
+    const res = await fetch(`${meetingBase()}/api/fretgone/board-meeting/member`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token, action: 'sign', name, agree: true }), signal: AbortSignal.timeout(60_000) }).catch(() => null);
+    const [m] = await sql`select package_key, papers_mail_at from fretgone.board_meeting where id=${id}`;
+    console.log(`Board meeting ${id} certified by email: ${res?.status ?? 'no response'}`);
+    if (!m?.package_key || m.papers_mail_at) continue;
+    const pdf = await fetch(`${meetingBase()}/api/fretgone/bank-access/${m.package_key}/pdf`, { signal: AbortSignal.timeout(60_000) }).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+    if (!pdf) continue;
+    await sql`update fretgone.board_meeting set papers_mail_at=now() where id=${id}`;
+    const members = await meetingMembers(sql, id);
+    const mail = papersEmail(id, members);
+    const token2 = await accessToken();
+    for (const x of members) {
+      const raw = mimeWithPdf({ from: `FretGone <${mailbox}>`, to: x.email, subject: mail.subject, body: mail.body, pdf, filename: 'bank-papers.pdf' });
+      await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST',
+        headers: { authorization: `Bearer ${token2}`, 'content-type': 'application/json' }, body: JSON.stringify({ raw }) }).catch(() => {});
+    }
+    await sql`insert into fretgone.funnel_event (flow, step, ref) values ('board_meeting', 'papers_emailed', ${id})`.catch(() => {});
+  }
+}
+
+/** 会议开始前 10 分钟：给每位董事发"会议开始，请回信投票"。 */
+let lastClock = 0;
+async function meetingClock() {
+  if (Date.now() - lastClock < 60_000) return;
+  lastClock = Date.now();
+  const due = await sql`update fretgone.board_meeting set opened_mail_at=now() where status='scheduled' and opened_mail_at is null
+    and meeting_at - interval '10 minutes' <= now() and meeting_at + interval '3 hours' > now() returning id`;
+  for (const { id } of due) {
+    const members = await meetingMembers(sql, id);
+    for (const x of members) await sendPlain(x.email, openingEmail(id, members)).catch(() => {});
+    await sql`insert into fretgone.funnel_event (flow, step, ref) values ('board_meeting', 'opening_emailed', ${id})`.catch(() => {});
+  }
+}
+
 async function saveMessage(db, id, enableReply = false) {
   let m;
   try { m = await api(`/messages/${encodeURIComponent(id)}?format=full`); } catch (e) { if (e.status === 404) { console.warn('Message no longer available', id); return; } throw e; }
@@ -244,7 +341,10 @@ async function saveMessage(db, id, enableReply = false) {
   const meetingRef = meetingReference(h.get('subject'));
   if (meetingRef) {
     const sender = parseMailboxAddress(h.get('from'));
-    if (sender && sender !== mailbox) await scheduleMeetingFromEmail(db, meetingRef, sender, [...parseAddressList(to), ...parseAddressList(cc)], body);
+    if (sender && sender !== mailbox) {
+      const handled = await handleMeetingReply(db, meetingRef, sender, h.get('from'), body);
+      if (!handled) await scheduleMeetingFromEmail(db, meetingRef, sender, [...parseAddressList(to), ...parseAddressList(cc)], body);
+    }
     return null;
   }
   if (boardReviewEnabled && isBoardReviewRequest(h.get('subject'), body)) {
@@ -645,6 +745,7 @@ async function tick() {
     if (ids.size) console.log(`Gmail processed ${ids.size} changed messages`);
   });
   await confirmPendingMeetings();
+  await finishCertified().catch(e => console.error('Certify failed:', e.message));
   for (const reply of replies) await sendIdrReply(reply);
   await processFinancialAttachments();
   await processBoardReviews();
@@ -672,6 +773,7 @@ async function watchdog() {
 while (!stopping) {
   try { await tick(); failures = 0; } catch (e) { failures++; console.error('Gmail polling failed:', e.message); }
   await watchdog().catch(e => console.error('Watchdog failed:', e.message));
+  await meetingClock().catch(e => console.error('Meeting clock failed:', e.message));
   if (!stopping) await new Promise(resolve => setTimeout(resolve, failures ? Math.min(300000, 15000 * 2 ** Math.min(failures - 1, 5)) : 15000));
 }
 await sql.end({ timeout: 10 });
