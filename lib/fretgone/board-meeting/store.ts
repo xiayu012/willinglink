@@ -64,10 +64,10 @@ export async function claimMeeting(id: string, verifyToken: string) {
   }
 }
 
-export async function finishScheduling(id: string, status: "scheduled" | "failed", meetUrl: string | null, viewKey: string | null = null) {
+export async function finishScheduling(id: string, status: "scheduled" | "failed", meetUrl: string | null, viewKey: string | null = null, dial?: { phone?: string; pin?: string }) {
   const sql = db();
   try {
-    await sql`update fretgone.board_meeting set status=${status}, meet_url=${meetUrl}, view_key=coalesce(${viewKey}, view_key) where id=${id}`;
+    await sql`update fretgone.board_meeting set status=${status}, meet_url=${meetUrl}, view_key=coalesce(${viewKey}, view_key), meet_phone=${dial?.phone ?? null}, meet_pin=${dial?.pin ?? null} where id=${id}`;
   } finally {
     await sql.end();
   }

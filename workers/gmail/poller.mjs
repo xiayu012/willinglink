@@ -241,6 +241,25 @@ async function meetingMembers(db, id) {
   return db`select email, name, willing_signer, willing_secretary, vote, manager_choice, signed_name from fretgone.board_meeting_member where meeting_id=${id} order by email`;
 }
 
+/** 决议一通过（回信投票或电话里口头投票都算）：只发一次结果邮件和秘书确认请求。 */
+async function announceIfPassed(db, id) {
+  const [m] = await db`select result_mail_at from fretgone.board_meeting where id=${id}`;
+  if (!m || m.result_mail_at) return;
+  let members = await meetingMembers(db, id);
+  const o = outcomeOf(members);
+  if (!o.passed) return;
+  if (!o.secretary) {
+    const first = members.find((x) => x.vote === 'yes');
+    await db`update fretgone.board_meeting_member set willing_secretary=true where meeting_id=${id} and email=${first.email}`;
+    members = await meetingMembers(db, id);
+  }
+  const [claimed] = await db`update fretgone.board_meeting set result_mail_at=now() where id=${id} and result_mail_at is null returning id`;
+  if (!claimed) return;
+  const sec = outcomeOf(members).secretary;
+  for (const x of members) await sendPlain(x.email, resultEmail(id, members)).catch(() => {});
+  await sendPlain(sec.email, certifyRequestEmail(id, sec)).catch(() => {});
+}
+
 /** 已有会议的董事回信：返回 true 表示已处理（不再当作新会议邮件）。 */
 async function handleMeetingReply(db, id, sender, from, body) {
   const [m] = await db`select id, meeting_at, status, package_key, result_mail_at from fretgone.board_meeting where id=${id}`;
@@ -254,19 +273,7 @@ async function handleMeetingReply(db, id, sender, from, body) {
   if (vote) {
     await db`update fretgone.board_meeting_member set vote=${vote.vote}, manager_choice=${vote.managerChoice}, voted_at=now() where meeting_id=${id} and email=${sender}`;
     await step('vote_reply', vote.vote);
-    let members = await meetingMembers(db, id);
-    const o = outcomeOf(members);
-    if (o.passed && !m.result_mail_at) {
-      if (!o.secretary) {
-        const first = members.find((x) => x.vote === 'yes');
-        await db`update fretgone.board_meeting_member set willing_secretary=true where meeting_id=${id} and email=${first.email}`;
-        members = await meetingMembers(db, id);
-      }
-      await db`update fretgone.board_meeting set result_mail_at=now() where id=${id}`;
-      const sec = outcomeOf(members).secretary;
-      for (const x of members) await sendPlain(x.email, resultEmail(id, members)).catch(() => {});
-      await sendPlain(sec.email, certifyRequestEmail(id, sec)).catch(() => {});
-    }
+    await announceIfPassed(db, id);
     return true;
   }
   const cert = m.result_mail_at && !m.package_key ? parseCertify(body, from) : null;
@@ -329,6 +336,17 @@ async function meetingClock() {
     for (const x of members) await sendPlain(x.email, openingEmail(id, members, page)).catch(() => {});
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('board_meeting', 'opening_emailed', ${id})`.catch(() => {});
   }
+  // 到点：让电话主持人拨进会议（只拨一次）。
+  const ring = await sql`update fretgone.board_meeting set voice_started_at=now() where status='scheduled' and voice_started_at is null
+    and meet_phone is not null and meeting_at <= now() and meeting_at + interval '30 minutes' > now() returning id`;
+  for (const { id } of ring) {
+    await fetch(`${base}/api/fretgone/board-meeting/voice/start`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })
+      .then((r) => sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('board_meeting', 'voice_started', ${id}, ${String(r.status)})`)
+      .catch((e) => console.warn('voice start failed', id, e?.message));
+  }
+  // 电话里口头投票通过的会议：补发结果邮件。
+  const voted = await sql`select id from fretgone.board_meeting where status='scheduled' and result_mail_at is null and voice_started_at is not null and meeting_at + interval '3 hours' > now()`;
+  for (const { id } of voted) await announceIfPassed(sql, id).catch(() => {});
 }
 
 async function saveMessage(db, id, enableReply = false) {

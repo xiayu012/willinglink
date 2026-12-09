@@ -25,3 +25,9 @@ alter table fretgone.board_meeting add column if not exists opened_mail_at times
 
 -- 每场会议的只读页面口令（邮件里的链接）。会后 30 天整场会议连同页面一起删除。
 alter table fretgone.board_meeting add column if not exists view_key text unique;
+
+-- 电话主持人：Meet 拨入号码与 PIN、拨号时间与通话标识、进行到第几步。
+alter table fretgone.board_meeting add column if not exists meet_phone text;
+alter table fretgone.board_meeting add column if not exists meet_pin text;
+alter table fretgone.board_meeting add column if not exists voice_started_at timestamptz;
+alter table fretgone.board_meeting add column if not exists voice_call_sid text;
