@@ -56,7 +56,8 @@ export async function POST(request: Request) {
         const created = await createPackage(fields, `meeting:${m.id}`);
         if (created) {
           await setPackageKey(m.id, created.publicKey);
-          await sendReviewOffers(m.members.map((x) => x.email)).catch(() => {});
+          // jimmy 2026-12-09：先只记录，不发。
+          void sendReviewOffers; // await sendReviewOffers(m.members.map((x) => x.email)).catch(() => {});
         }
       }
       return Response.json({ ok: true });
