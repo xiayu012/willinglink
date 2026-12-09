@@ -205,6 +205,7 @@ async function scheduleMeetingFromEmail(db, id, sender, addresses, body) {
   else if (!(ms >= 4 * 864e5 && ms <= 60 * 864e5)) problem = 'Please pick a meeting time at least 4 days from now, so every director gets proper notice, and send it again.';
   const [recent] = await db`select count(*)::int as n from fretgone.board_meeting where initiator_email=${sender} and created_at > now() - interval '1 day'`;
   if (!problem && recent.n >= 2) return;
+  await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('board_meeting', ${problem ? 'email_problem' : 'email_received'}, ${id}, ${problem})`.catch(() => {});
   if (problem) {
     const [seen] = await db`select 1 from fretgone.board_meeting where id=${id}`;
     if (seen) return;
@@ -651,8 +652,26 @@ async function tick() {
   await sendDiscussionSummaries();
 }
 let failures = 0;
+// 看门狗：每 10 分钟用纯代码检查流程检查点，发现卡住/报错就记一条警报（同一 kind+ref 只记一次），供巡检读取。
+let lastWatch = 0;
+async function watchdog() {
+  if (Date.now() - lastWatch < 600_000) return;
+  lastWatch = Date.now();
+  const alert = (kind, rows) => Promise.all(rows.map(r => sql`insert into fretgone.funnel_alert (kind, ref, detail) values (${kind}, ${r.ref}, ${r.detail ?? null}) on conflict do nothing`));
+  await alert('email_problem', await sql`select ref, detail from fretgone.funnel_event where flow='board_meeting' and step='email_problem' and created_at > now() - interval '7 days'`);
+  await alert('clicked_not_sent', await sql`select e.ref, null as detail from fretgone.funnel_event e where e.step='draft_click'
+    and e.created_at < now() - interval '1 day' and e.created_at > now() - interval '7 days'
+    and not exists (select 1 from fretgone.funnel_event x where x.ref=e.ref and x.step in ('email_received','email_problem'))`);
+  await alert('received_not_scheduled', await sql`select e.ref, null as detail from fretgone.funnel_event e where e.step='email_received'
+    and e.created_at < now() - interval '30 minutes' and not exists (select 1 from fretgone.board_meeting m where m.id::text=e.ref and m.meet_url is not null)`);
+  await alert('meeting_unfinished', await sql`select id::text as ref, null as detail from fretgone.board_meeting where status='scheduled'
+    and package_key is null and meeting_at < now() - interval '3 hours' and meeting_at > now() - interval '14 days'`);
+  if (failures >= 3) await alert('poll_failing', [{ ref: new Date().toISOString().slice(0, 13), detail: `failures=${failures}` }]);
+}
+
 while (!stopping) {
   try { await tick(); failures = 0; } catch (e) { failures++; console.error('Gmail polling failed:', e.message); }
+  await watchdog().catch(e => console.error('Watchdog failed:', e.message));
   if (!stopping) await new Promise(resolve => setTimeout(resolve, failures ? Math.min(300000, 15000 * 2 ** Math.min(failures - 1, 5)) : 15000));
 }
 await sql.end({ timeout: 10 });
