@@ -18,7 +18,7 @@ export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: stri
   const when = formatWhen(o.at, o.tz);
   // 只留法律和这件事本身需要的：时间地点、议程、会前要回什么、开会时怎么投票、转告业主。
   return {
-    subject: `Board meeting: ${when} [FG-BM-${o.id}]`,
+    subject: `Board meeting: ${when} [FG-BM-${o.id.slice(0, 8)}]`,
     text: [
       "Board meeting to update who can sign on the association's bank account.",
       "",
