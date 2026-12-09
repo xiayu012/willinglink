@@ -2,12 +2,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import postgres from 'postgres';
 import { storeSettlementMail } from './settlement.mjs';
-import { buildCaliforniaPacket, courtRecordsReference, isCaliforniaCourtRecords, parseCourtRecordsBody } from './court-records.mjs';
+import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { buildIdrReply, isIdrRequest } from './reply.mjs';
 import { pickSenderName, validateSenderName } from './sender-names.mjs';
 import { buildBoardReviewReply, classifyAttachment, detectState, isBoardReviewRequest } from './board-review.mjs';
-import { tag, certifyRequestEmail, meetingDirectors, meetingReference, mimeWithPdf, openingEmail, outcomeOf, papersEmail, parseCertify, parseMeetingTime, parseVote, parseWillingness, resultEmail, willingnessAck } from './board-meeting.mjs';
+import { replyText, tag, certifyRequestEmail, meetingDirectors, meetingReference, mimeWithPdf, openingEmail, outcomeOf, papersEmail, parseCertify, parseMeetingTime, parseVote, parseWillingness, resultEmail, willingnessAck } from './board-meeting.mjs';
 import { discussionMessage, discussionReference, homeownerContributions, isDiscussionRequest, summarizeDiscussion } from './financial-discussion.mjs';
 import {
   analyzeFinancialText,
@@ -330,6 +330,21 @@ async function finishCertified() {
   }
 }
 
+/** 加州记录个案到期：10 个工作日过了发最后通知；最后通知 10 天过了发起诉材料。先改状态再发，绝不重复发。 */
+let lastCourtClock = 0;
+async function courtRecordsClock() {
+  if (Date.now() - lastCourtClock < 600_000) return;
+  lastCourtClock = Date.now();
+  const today = californiaToday();
+  const finalDue = new Date(Date.parse(`${today}T00:00:00Z`) + 10 * 864e5).toISOString().slice(0, 10);
+  const late = await sql`update fretgone.court_records_case set stage='final_sent', final_sent_on=${today}, final_due=${finalDue}, updated_at=now()
+    where stage='waiting' and due10 < ${today} returning reference, owner_email, hoa_name, records, to_char(request_sent_on,'YYYY-MM-DD') as request_sent_on, to_char(due10,'YYYY-MM-DD') as due10, to_char(final_sent_on,'YYYY-MM-DD') as final_sent_on, to_char(final_due,'YYYY-MM-DD') as final_due`;
+  for (const c of late) await sendPlain(c.owner_email, finalNoticeEmail(c.reference, c, today)).catch(e => console.error('Final notice email failed:', c.reference, e.message));
+  const file = await sql`update fretgone.court_records_case set stage='filing_sent', updated_at=now()
+    where stage='final_sent' and final_due < ${today} returning reference, owner_email, hoa_name, records, to_char(request_sent_on,'YYYY-MM-DD') as request_sent_on, to_char(due10,'YYYY-MM-DD') as due10, to_char(final_sent_on,'YYYY-MM-DD') as final_sent_on, to_char(final_due,'YYYY-MM-DD') as final_due`;
+  for (const c of file) await sendPlain(c.owner_email, filingEmail(c.reference, c)).catch(e => console.error('Filing email failed:', c.reference, e.message));
+}
+
 /** 会议开始前 10 分钟：给每位董事发"会议开始，请回信投票"。 */
 let lastClock = 0;
 async function meetingClock() {
@@ -368,13 +383,33 @@ async function saveMessage(db, id, enableReply = false) {
     values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing returning gmail_message_id`;
   // 加州"靠法院要记录"：首页浮层发来的 [FG-CR-…] 邮件，回一份材料包。
   // 只在这封信第一次入库时回（重放、全量同步都不重复发）；其它州只入库，等人工处理。
-  if (courtRecordsReference(h.get('subject'))) {
+  const crRef = courtRecordsReference(h.get('subject'));
+  if (crRef) {
     const sender = parseMailboxAddress(h.get('from'));
-    if (enableReply && inserted.length && sender && sender !== mailbox && isCaliforniaCourtRecords(h.get('subject'), body)) {
-      const packet = buildCaliforniaPacket(parseCourtRecordsBody(body));
-      await sendFinancialReportViaGmailApi({ mailbox, recipient: sender, subject: `Your California records packet [FG-CR-${courtRecordsReference(h.get('subject'))}]`, body: packet }, { accessToken, request: fetch })
+    if (!enableReply || !inserted.length || !sender || sender === mailbox) return null;
+    if (isCaliforniaCourtRecords(h.get('subject'), body)) {
+      const parsed = parseCourtRecordsBody(body);
+      const created = await db`insert into fretgone.court_records_case (reference, owner_email, hoa_name, records)
+        values (${crRef}, ${sender}, ${parsed.hoaName || null}, ${db.array(parsed.records)}::text[]) on conflict do nothing returning reference`;
+      if (created.length) await sendPlain(sender, { subject: `Your California records packet [FG-CR-${crRef}]`, body: buildCaliforniaPacket(parsed) })
         .catch(e => console.error('California records packet needs review; not retried:', e.message));
+      return null;
     }
+    // 业主回信：只认这个个案的业主本人，只认第一行的 SENT [日期] / GOT THEM。
+    const [c] = await db`select * from fretgone.court_records_case where reference=${crRef} and owner_email=${sender} and stage <> 'closed'`;
+    const r = c && parseCaseReply(replyText(body), californiaToday());
+    if (!r) return null;
+    let mail;
+    if (r.kind === 'got') {
+      await db`update fretgone.court_records_case set stage='closed', updated_at=now() where reference=${crRef}`;
+      mail = gotThemEmail(crRef);
+    } else if (r.kind === 'bad_date') mail = badDateEmail(crRef);
+    else if (c.stage === 'packet' || c.stage === 'waiting') {
+      const d = caseDeadlines(r.date);
+      await db`update fretgone.court_records_case set stage='waiting', request_sent_on=${r.date}, due10=${d.due10}, due30=${d.due30}, updated_at=now() where reference=${crRef}`;
+      mail = sentAckEmail(crRef, { sentOn: r.date, ...d });
+    }
+    if (mail) await sendPlain(sender, mail).catch(e => console.error('Court records reply failed:', e.message));
     return null;
   }
   let meetingRef = meetingReference(h.get('subject'));
@@ -832,6 +867,7 @@ while (!stopping) {
   try { await tick(); failures = 0; } catch (e) { failures++; console.error('Gmail polling failed:', e.message); }
   await watchdog().catch(e => console.error('Watchdog failed:', e.message));
   await meetingClock().catch(e => console.error('Meeting clock failed:', e.message));
+  await courtRecordsClock().catch(e => console.error('Court records clock failed:', e.message));
   if (!stopping) await new Promise(resolve => setTimeout(resolve, failures ? Math.min(300000, 15000 * 2 ** Math.min(failures - 1, 5)) : 15000));
 }
 await sql.end({ timeout: 10 });
