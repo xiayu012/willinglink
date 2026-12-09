@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     }
   }
   await rememberContacts(tokens.map((t) => t.email), { isBoard: true, source: "board_meeting" }).catch(() => {});
-  await finishScheduling(meeting.id, sent ? "scheduled" : "failed", link.url, viewKey).catch(() => {});
+  await finishScheduling(meeting.id, sent ? "scheduled" : "failed", link.url, viewKey, { phone: link.phoneE164, pin: link.pin }).catch(() => {});
   if (!sent) return Response.json({ error: "The meeting notices could not be sent." }, { status: 502 });
   return Response.json({ ok: true, status: "scheduled", sent, total: tokens.length });
 }

@@ -6,7 +6,7 @@ import { readToken } from "@/lib/fretgone/google-token";
 
 // 用 Google Meet 接口直接创建会议链接（只需 meetings.space.created 权限，不碰日历）。
 // 没有该授权时退回免费的 Jitsi 会议链接，流程照常进行；提醒由我们的邮件负责。
-export async function createMeetingLink(_o: { start: Date; attendees: string[] }): Promise<{ url: string; provider: "google-meet" | "jitsi"; phone?: string }> {
+export async function createMeetingLink(_o: { start: Date; attendees: string[] }): Promise<{ url: string; provider: "google-meet" | "jitsi"; phone?: string; phoneE164?: string; pin?: string }> {
   const { GOOGLE_GMAIL_CLIENT_ID: id, GOOGLE_GMAIL_CLIENT_SECRET: secret } = process.env;
   // 优先用数据库里最新授权的令牌（/api/fretgone/google/meet-auth 写入），没有再用旧环境变量。
   const refresh = (await readToken("meet")) || process.env.GOOGLE_MEET_REFRESH_TOKEN;
@@ -28,7 +28,7 @@ export async function createMeetingLink(_o: { start: Date; attendees: string[] }
           // 谷歌给了美国拨入号码就带上，写成"(415) 555-0123, PIN 123 456#"；没有就不显示电话那一行。
           const us = Array.isArray(space.phoneAccess) ? space.phoneAccess.find((p: { regionCode?: string }) => p?.regionCode === "US") ?? space.phoneAccess[0] : null;
           console.info(`Meet space created; phone access: ${Array.isArray(space.phoneAccess) ? space.phoneAccess.length : 0}`);
-          return { url: space.meetingUri, provider: "google-meet", phone: us?.phoneNumber && us?.pin ? formatDialIn(us.phoneNumber, us.pin) : undefined };
+          return { url: space.meetingUri, provider: "google-meet", phone: us?.phoneNumber && us?.pin ? formatDialIn(us.phoneNumber, us.pin) : undefined, phoneE164: us?.phoneNumber, pin: us?.pin };
         }
       } else {
         console.warn(`Google Meet space creation failed (${res.status}); using Jitsi`);

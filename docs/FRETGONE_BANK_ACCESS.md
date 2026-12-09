@@ -18,3 +18,4 @@
 - 过半数董事赞成即通过；物业"保留（听董事会安排）/撤销"按赞成票多数，平局保留。愿意当秘书的第一位董事签字后自动生成填好名字的银行文件 PDF。
 - 代码 `lib/fretgone/board-meeting/`，表 `board_meeting` / `board_meeting_member`，自测 `pnpm fretgone:board-meeting-selftest`。
 - 每场会议一个只读页面 `/board-meeting/s/<view_key>`（谁回了信、投票、结果、下一步），链接放在会议通知和开会邮件里，所有操作仍靠回信。会后 30 天 gmail-poller 看门狗把整场会议（成员、银行文件记录、检查点）连同页面一起删除。
+- 电话主持人：建会时保存 Meet 拨入号码和 PIN（meet_phone/meet_pin）。到开会时间 gmail-poller 调 `/api/fretgone/board-meeting/voice/start`，用 Twilio 拨进 Meet 电话、自动按 PIN；`voice/step` 用固定流程开场、点名、请人提议附议、逐个口头表决（复述确认），票写进同一张成员表，通过后由 poller 补发结果和秘书确认邮件。不录音。需要 Vercel 环境变量 TWILIO_ACCOUNT_SID、TWILIO_AUTH_TOKEN（验签和步骤签名）、TWILIO_VOICE_FROM（能打电话的 Twilio 号码），可选 TWILIO_API_KEY_SID/SECRET。
