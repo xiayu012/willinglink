@@ -105,7 +105,7 @@ export function composeFinancialReportMime(report) {
   const subject = typeof report.subject === 'string' ? report.subject : '';
   const body = typeof report.body === 'string' ? report.body : '';
   const mime = [
-    `From: ${mailbox}`,
+    `From: FretGone <${mailbox}>`,
     `To: ${recipient}`,
     `Subject: ${encodedSubject(subject)}`,
     'MIME-Version: 1.0',
