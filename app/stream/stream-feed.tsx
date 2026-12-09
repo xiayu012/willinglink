@@ -16,7 +16,7 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { StreamItem } from "@/lib/stream/items";
 import styles from "./stream.module.css";
@@ -78,6 +78,146 @@ type Drag = {
   velocity: number;
   moved: boolean;
 };
+
+type SlideProps = {
+  item: StreamItem;
+  position: number;
+  active: boolean;
+  liked: boolean;
+  saved: boolean;
+  burst: boolean;
+  onLike: (id: string) => void;
+  onSave: (id: string) => void;
+  onShare: (item: StreamItem) => void;
+};
+
+// 单张卡片。用 memo 包起来：翻页时只有新进入窗口的那张会渲染，其余几张不动，
+// 避免翻页那一帧做多余的工作而掉帧。
+const Slide = memo(function Slide({
+  item,
+  position,
+  active,
+  liked,
+  saved,
+  burst,
+  onLike,
+  onSave,
+  onShare,
+}: SlideProps) {
+  return (
+    <section
+      aria-hidden={!active}
+      aria-label={item.caption}
+      className={styles.slide}
+      style={{ transform: `translate3d(0, ${position * 100}%, 0)` }}
+    >
+      <div className={styles.stage}>
+        <div
+          className={styles.media}
+          style={
+            item.imageUrl
+              ? undefined
+              : {
+                  background: `linear-gradient(160deg, ${item.placeholder[0]}, ${item.placeholder[1]})`,
+                }
+          }
+        >
+          {item.imageUrl ? (
+            // biome-ignore lint/performance/noImgElement: 生成图来自外部存储，尺寸固定 9:16，不走 next/image 优化。
+            <img
+              alt={item.alt}
+              className={styles.image}
+              decoding="async"
+              draggable={false}
+              loading="eager"
+              src={item.imageUrl}
+            />
+          ) : (
+            <span className={styles.placeholderLabel}>
+              AI image placeholder
+            </span>
+          )}
+          {burst && (
+            <Heart aria-hidden className={styles.burst} fill="currentColor" />
+          )}
+          <div className={styles.info}>
+            <p className={styles.author}>WillingLink AI</p>
+            <p className={styles.caption}>
+              {item.caption}{" "}
+              {item.tags.map((tag) => (
+                <span className={styles.tag} key={tag}>
+                  #{tag}{" "}
+                </span>
+              ))}
+            </p>
+          </div>
+        </div>
+
+        <div className={styles.actions}>
+          <div className={styles.avatar} aria-hidden>
+            W
+          </div>
+          <button
+            aria-label={liked ? "Unlike" : "Like"}
+            aria-pressed={liked}
+            className={styles.action}
+            onClick={() => onLike(item.id)}
+            type="button"
+          >
+            <span className={styles.actionIcon}>
+              <Heart
+                aria-hidden
+                className={liked ? styles.liked : undefined}
+                fill="currentColor"
+                size={30}
+              />
+            </span>
+            <span className={styles.count}>{liked ? 1 : 0}</span>
+          </button>
+          <button
+            aria-label="Comments"
+            className={styles.action}
+            onClick={() => comingSoon("Comments")}
+            type="button"
+          >
+            <span className={styles.actionIcon}>
+              <MessageCircle aria-hidden fill="currentColor" size={30} />
+            </span>
+            <span className={styles.count}>0</span>
+          </button>
+          <button
+            aria-label={saved ? "Remove from saved" : "Save"}
+            aria-pressed={saved}
+            className={styles.action}
+            onClick={() => onSave(item.id)}
+            type="button"
+          >
+            <span className={styles.actionIcon}>
+              <Bookmark
+                aria-hidden
+                className={saved ? styles.saved : undefined}
+                fill="currentColor"
+                size={28}
+              />
+            </span>
+            <span className={styles.count}>{saved ? 1 : 0}</span>
+          </button>
+          <button
+            aria-label="Share"
+            className={styles.action}
+            onClick={() => onShare(item)}
+            type="button"
+          >
+            <span className={styles.actionIcon}>
+              <Share2 aria-hidden size={28} />
+            </span>
+            <span className={styles.count}>Share</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+});
 
 export function StreamFeed({ items }: { items: StreamItem[] }) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -164,6 +304,8 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
         const image = new Image();
         image.decoding = "async";
         image.src = url;
+        // 提前解码，翻过去时不用在那一帧现解大图。
+        image.decode().catch(() => {});
       }
     }
   }, [index, itemAt]);
@@ -313,28 +455,36 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
     (_, k) => windowStart + k
   );
 
-  const toggle = (
-    key: string,
-    id: string,
-    setState: React.Dispatch<React.SetStateAction<Set<string>>>,
-    force?: boolean
-  ) => {
-    setState((previous) => {
-      const next = new Set(previous);
-      const shouldAdd = force ?? !next.has(id);
-      if (shouldAdd) {
-        next.add(id);
-      } else {
-        next.delete(id);
-      }
-      writeSet(key, next);
-      return next;
-    });
-  };
+  const toggle = useCallback(
+    (
+      key: string,
+      id: string,
+      setState: React.Dispatch<React.SetStateAction<Set<string>>>,
+      force?: boolean
+    ) => {
+      setState((previous) => {
+        const next = new Set(previous);
+        const shouldAdd = force ?? !next.has(id);
+        if (shouldAdd) {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
+        writeSet(key, next);
+        return next;
+      });
+    },
+    []
+  );
 
-  const like = (id: string, force?: boolean) =>
-    toggle(LIKES_KEY, id, setLikes, force);
-  const save = (id: string) => toggle(SAVES_KEY, id, setSaves);
+  const like = useCallback(
+    (id: string, force?: boolean) => toggle(LIKES_KEY, id, setLikes, force),
+    [toggle]
+  );
+  const save = useCallback(
+    (id: string) => toggle(SAVES_KEY, id, setSaves),
+    [toggle]
+  );
 
   function onDoubleTap(id: string) {
     like(id, true);
@@ -342,7 +492,7 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
     window.setTimeout(() => setBurstId(null), 700);
   }
 
-  const share = async (item: StreamItem) => {
+  const share = useCallback(async (item: StreamItem) => {
     // 单张图的永久链接等内容入库后再做，现在先分享首页。
     const url = `${window.location.origin}/`;
     try {
@@ -359,7 +509,7 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
     } catch {
       // 用户取消分享时不提示。
     }
-  };
+  }, []);
 
   return (
     <div className={styles.shell}>
@@ -435,129 +585,19 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
         <div className={styles.track} ref={trackRef}>
           {windowIndices.map((position) => {
             const item = itemAt(position);
-            const liked = likes.has(item.id);
-            const saved = saves.has(item.id);
             return (
-              <section
-                aria-hidden={position !== index}
-                aria-label={item.caption}
-                className={styles.slide}
+              <Slide
+                active={position === index}
+                burst={burstId === item.id}
+                item={item}
                 key={position}
-                style={{ transform: `translate3d(0, ${position * 100}%, 0)` }}
-              >
-                <div className={styles.stage}>
-                  <div
-                    className={styles.media}
-                    style={
-                      item.imageUrl
-                        ? undefined
-                        : {
-                            background: `linear-gradient(160deg, ${item.placeholder[0]}, ${item.placeholder[1]})`,
-                          }
-                    }
-                  >
-                    {item.imageUrl ? (
-                      // biome-ignore lint/performance/noImgElement: 生成图来自外部存储，尺寸固定 9:16，不走 next/image 优化。
-                      <img
-                        alt={item.alt}
-                        className={styles.image}
-                        decoding="async"
-                        draggable={false}
-                        loading="eager"
-                        src={item.imageUrl}
-                      />
-                    ) : (
-                      <span className={styles.placeholderLabel}>
-                        AI image placeholder
-                      </span>
-                    )}
-                    {burstId === item.id && (
-                      <Heart
-                        aria-hidden
-                        className={styles.burst}
-                        fill="currentColor"
-                      />
-                    )}
-                    <div className={styles.info}>
-                      <p className={styles.author}>WillingLink AI</p>
-                      <p className={styles.caption}>
-                        {item.caption}{" "}
-                        {item.tags.map((tag) => (
-                          <span className={styles.tag} key={tag}>
-                            #{tag}{" "}
-                          </span>
-                        ))}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className={styles.actions}>
-                    <div className={styles.avatar} aria-hidden>
-                      W
-                    </div>
-                    <button
-                      aria-label={liked ? "Unlike" : "Like"}
-                      aria-pressed={liked}
-                      className={styles.action}
-                      onClick={() => like(item.id)}
-                      type="button"
-                    >
-                      <span className={styles.actionIcon}>
-                        <Heart
-                          aria-hidden
-                          className={liked ? styles.liked : undefined}
-                          fill="currentColor"
-                          size={30}
-                        />
-                      </span>
-                      <span className={styles.count}>{liked ? 1 : 0}</span>
-                    </button>
-                    <button
-                      aria-label="Comments"
-                      className={styles.action}
-                      onClick={() => comingSoon("Comments")}
-                      type="button"
-                    >
-                      <span className={styles.actionIcon}>
-                        <MessageCircle
-                          aria-hidden
-                          fill="currentColor"
-                          size={30}
-                        />
-                      </span>
-                      <span className={styles.count}>0</span>
-                    </button>
-                    <button
-                      aria-label={saved ? "Remove from saved" : "Save"}
-                      aria-pressed={saved}
-                      className={styles.action}
-                      onClick={() => save(item.id)}
-                      type="button"
-                    >
-                      <span className={styles.actionIcon}>
-                        <Bookmark
-                          aria-hidden
-                          className={saved ? styles.saved : undefined}
-                          fill="currentColor"
-                          size={28}
-                        />
-                      </span>
-                      <span className={styles.count}>{saved ? 1 : 0}</span>
-                    </button>
-                    <button
-                      aria-label="Share"
-                      className={styles.action}
-                      onClick={() => share(item)}
-                      type="button"
-                    >
-                      <span className={styles.actionIcon}>
-                        <Share2 aria-hidden size={28} />
-                      </span>
-                      <span className={styles.count}>Share</span>
-                    </button>
-                  </div>
-                </div>
-              </section>
+                liked={likes.has(item.id)}
+                onLike={like}
+                onSave={save}
+                onShare={share}
+                position={position}
+                saved={saves.has(item.id)}
+              />
             );
           })}
         </div>
