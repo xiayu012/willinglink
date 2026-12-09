@@ -52,6 +52,7 @@ export function BankAccessPreview() {
           className={styles.idrDraft}
           aria-label="Editable email to the other directors"
           rows={9}
+          ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; } }}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
