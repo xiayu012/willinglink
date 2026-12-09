@@ -1,7 +1,8 @@
 // 发起人抄送 contact@ 的会议邮件 → 安排线上董事会会议（jimmy 2026-12-08：网页上只放草稿）。
 // 只做解析；建会议和发通知复用网站的确认接口，保证与网页流程同一套逻辑。
 
-const REF = /\[FG-BM-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\]/i;
+// 发起人第一封邮件带完整 uuid（建会议用）；我们发出的邮件只带前 8 位，主题短一点。
+const REF = /\[FG-BM-([0-9a-f]{8}(?:-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)\]/i;
 const TIME = /Meeting time:\s*(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})\s*(AM|PM)?\s*([A-Za-z]+\/[A-Za-z_\/]+)?/i;
 
 export function meetingReference(subject) {
@@ -109,7 +110,7 @@ export function outcomeOf(members) {
   };
 }
 
-const tag = (id) => `[FG-BM-${id}]`;
+export const tag = (id) => `[FG-BM-${String(id).slice(0, 8)}]`;
 const who = (m) => m.name || m.email;
 
 export function openingEmail(id, members, pageUrl = null, meet = {}) {

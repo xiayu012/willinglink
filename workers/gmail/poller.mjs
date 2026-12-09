@@ -6,7 +6,7 @@ import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail
 import { buildIdrReply, isIdrRequest } from './reply.mjs';
 import { pickSenderName, validateSenderName } from './sender-names.mjs';
 import { buildBoardReviewReply, classifyAttachment, detectState, isBoardReviewRequest } from './board-review.mjs';
-import { certifyRequestEmail, meetingDirectors, meetingReference, mimeWithPdf, openingEmail, outcomeOf, papersEmail, parseCertify, parseMeetingTime, parseVote, parseWillingness, resultEmail, willingnessAck } from './board-meeting.mjs';
+import { tag, certifyRequestEmail, meetingDirectors, meetingReference, mimeWithPdf, openingEmail, outcomeOf, papersEmail, parseCertify, parseMeetingTime, parseVote, parseWillingness, resultEmail, willingnessAck } from './board-meeting.mjs';
 import { discussionMessage, discussionReference, homeownerContributions, isDiscussionRequest, summarizeDiscussion } from './financial-discussion.mjs';
 import {
   analyzeFinancialText,
@@ -298,7 +298,7 @@ async function handleMeetingReply(db, id, sender, from, body) {
       if (w.name) await db`update fretgone.board_meeting_member set name=${w.name} where meeting_id=${id} and email=${sender}`;
       if (w.said) await db`update fretgone.board_meeting_member set willing_signer=${w.signer}, willing_secretary=${w.secretary} where meeting_id=${id} and email=${sender}`;
       await step('willingness_reply');
-      await sendPlain(sender, { subject: `We noted your reply [FG-BM-${id}]`, body: willingnessAck(w.name, w) }).catch(() => {});
+      await sendPlain(sender, { subject: `We noted your reply ${tag(id)}`, body: willingnessAck(w.name, w) }).catch(() => {});
     }
   }
   return true;
@@ -365,12 +365,19 @@ async function saveMessage(db, id, enableReply = false) {
   const to = h.get('to') || null, cc = h.get('cc') || null;
   await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
     values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing`;
-  const meetingRef = meetingReference(h.get('subject'));
+  let meetingRef = meetingReference(h.get('subject'));
+  const shortRef = meetingRef && meetingRef.length === 8;
+  if (shortRef) {
+    // 短编号只出现在我们发出的邮件里：只对已存在的会议有效，绝不拿来新建会议。
+    const [row] = await db`select id::text from fretgone.board_meeting where id::text like ${meetingRef + '%'} order by created_at desc limit 1`;
+    meetingRef = row?.id || null;
+    if (!meetingRef) return null;
+  }
   if (meetingRef) {
     const sender = parseMailboxAddress(h.get('from'));
     if (sender && sender !== mailbox) {
       const handled = await handleMeetingReply(db, meetingRef, sender, h.get('from'), body);
-      if (!handled) await scheduleMeetingFromEmail(db, meetingRef, sender, [...parseAddressList(to), ...parseAddressList(cc)], body);
+      if (!handled && !shortRef) await scheduleMeetingFromEmail(db, meetingRef, sender, [...parseAddressList(to), ...parseAddressList(cc)], body);
     }
     return null;
   }
