@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   const viewKey = newViewKey();
   let sent = 0;
   for (const t of tokens) {
-    const mail = noticeEmail({ id: meeting.id, at: new Date(meeting.meeting_at), tz: meeting.tz, meetUrl: link.url, support: mailbox, pageUrl: viewUrl(viewKey) });
+    const mail = noticeEmail({ id: meeting.id, at: new Date(meeting.meeting_at), tz: meeting.tz, meetUrl: link.url, support: mailbox, pageUrl: viewUrl(viewKey), phone: link.phone });
     try {
       await sendGmailMessage({ to: [t.email], messageId: `<meeting-${meeting.id}-${sent}-${Date.now()}@${domain}>`, ...mail });
       sent++;

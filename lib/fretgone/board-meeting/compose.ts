@@ -14,7 +14,7 @@ export function initiatorVerifyEmail(link: string) {
   };
 }
 
-export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: string; support: string; pageUrl?: string }) {
+export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: string; support: string; pageUrl?: string; phone?: string }) {
   const when = formatWhen(o.at, o.tz);
   return {
     subject: `Board meeting notice: ${when} [FG-BM-${o.id}]`,
@@ -22,8 +22,9 @@ export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: stri
       "Notice of a meeting of the Board of Directors",
       "",
       `When: ${when}`,
-      `Where: online video meeting. Join here: ${o.meetUrl}`,
-      o.meetUrl.includes("meet.google.com") ? "No account is needed. To join by phone instead, open the link: Google Meet shows a dial-in number there when one is available." : "No account is needed.",
+      `Join on a computer or phone: ${o.meetUrl}`,
+      ...(o.phone ? [`Or call in from any phone: ${o.phone}`] : []),
+      "No account is needed.",
       `Technical help before or during the meeting: ${o.support}`,
       ...(o.pageUrl ? ["", `Meeting page (who has replied, the votes and the result): ${o.pageUrl}`, "You never need to open it; everything also works by email. The page is deleted 30 days after the meeting."] : []),
       "",
