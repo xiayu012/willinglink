@@ -27,7 +27,7 @@ export async function createMeetingLink(_o: { start: Date; attendees: string[] }
         if (typeof space?.meetingUri === "string" && space.meetingUri.startsWith("https://")) {
           // 谷歌给了美国拨入号码就带上，写成"(415) 555-0123, PIN 123 456#"；没有就不显示电话那一行。
           const us = Array.isArray(space.phoneAccess) ? space.phoneAccess.find((p: { regionCode?: string }) => p?.regionCode === "US") ?? space.phoneAccess[0] : null;
-          console.info(`Meet space created; phone access: ${Array.isArray(space.phoneAccess) ? space.phoneAccess.length : 0}`);
+          console.info(`Meet space created; phone access: ${Array.isArray(space.phoneAccess) ? space.phoneAccess.length : 0}; sip access: ${Array.isArray(space.gatewaySipAccess) ? space.gatewaySipAccess.length : 0}`);
           return { url: space.meetingUri, provider: "google-meet", phone: us?.phoneNumber && us?.pin ? formatDialIn(us.phoneNumber, us.pin) : undefined, phoneE164: us?.phoneNumber, pin: us?.pin };
         }
       } else {
