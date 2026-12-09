@@ -2,11 +2,14 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
+import { readToken } from "@/lib/fretgone/google-token";
 
 // 用 Google Meet 接口直接创建会议链接（只需 meetings.space.created 权限，不碰日历）。
 // 没有该授权时退回免费的 Jitsi 会议链接，流程照常进行；提醒由我们的邮件负责。
 export async function createMeetingLink(_o: { start: Date; attendees: string[] }): Promise<{ url: string; provider: "google-meet" | "jitsi" }> {
-  const { GOOGLE_GMAIL_CLIENT_ID: id, GOOGLE_GMAIL_CLIENT_SECRET: secret, GOOGLE_MEET_REFRESH_TOKEN: refresh } = process.env;
+  const { GOOGLE_GMAIL_CLIENT_ID: id, GOOGLE_GMAIL_CLIENT_SECRET: secret } = process.env;
+  // 优先用数据库里最新授权的令牌（/api/fretgone/google/meet-auth 写入），没有再用旧环境变量。
+  const refresh = (await readToken("meet")) || process.env.GOOGLE_MEET_REFRESH_TOKEN;
   if (id && secret && refresh) {
     try {
       const oauth = new OAuth2Client(id.trim(), secret.trim());
