@@ -60,9 +60,10 @@ export async function placeCall(to: string, pin: string, url: string) {
     method: "POST",
     headers: { authorization: auth, "content-type": "application/x-www-form-urlencoded" },
     // Meet 接通后先播欢迎语再要 PIN：等几秒再按键。
-    body: new URLSearchParams({ To: to, From: from, Url: url, SendDigits: `wwwwwwww${pin}#`, Timeout: "30", TimeLimit: "2700" }),
+    body: new URLSearchParams({ To: to, From: from, Url: url, SendDigits: `wwwwwwww${pin}#`, Timeout: "30", TimeLimit: "2700", StatusCallback: `${base()}/api/fretgone/board-meeting/voice/status`, StatusCallbackEvent: "initiated ringing answered completed" }),
   });
   const body = await res.json().catch(() => ({}));
+  console.log(`voice call placed: from=${from.slice(0, 5)}… status=${res.status} ${body?.status ?? ""}`);
   if (!res.ok) throw new Error(`Twilio ${res.status}: ${body?.message ?? ""}`.slice(0, 200));
   return body.sid as string;
 }
