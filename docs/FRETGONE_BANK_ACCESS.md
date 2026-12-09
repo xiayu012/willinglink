@@ -9,3 +9,11 @@
 - 不发邮件，不联系银行，AI 不参与。
 - 代码：`lib/fretgone/bank-access/`，接口 `app/api/fretgone/bank-access/`，表 `lib/db/migrations/manual/fretgone-bank-access.sql`（已建在生产库）。
 - 自测：`pnpm fretgone:bank-access-selftest`。
+
+## AI 秘书线上会议（2026-12-08 起，首页浮层默认入口）
+
+- 浮层只问：董事邮箱（发起人第一行）、会议时间（≥4 天后，按加州 4920 最严通知期统一）。发起人邮件确认后才联系其他董事。
+- 会议链接：用 contact@ 的谷歌日历生成 Google Meet（需要 calendar.events 权限，可放 `GOOGLE_CALENDAR_REFRESH_TOKEN`）；没权限时自动退回 Jitsi 链接。
+- 通知邮件写明入会方式、技术支持联系、电话入会、议程和会上可以怎么说（加州 4926 线上会议条件）。不录音；每位董事在个人页面（`/board-meeting/m/<token>`）会议时段内（开会前 10 分钟到后 3 小时）记名表决 = 点名表决。
+- 过半数董事赞成即通过；物业"保留（听董事会安排）/撤销"按赞成票多数，平局保留。愿意当秘书的第一位董事签字后自动生成填好名字的银行文件 PDF。
+- 代码 `lib/fretgone/board-meeting/`，表 `board_meeting` / `board_meeting_member`，自测 `pnpm fretgone:board-meeting-selftest`。
