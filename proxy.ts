@@ -70,7 +70,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // 取回银行权限：公开表格与董事确认，靠链接口令，不用会话 cookie。
-  if (pathname.startsWith("/api/fretgone/bank-access") || pathname.startsWith("/api/fretgone/board-meeting")) {
+  if (pathname.startsWith("/api/fretgone/bank-access") || pathname.startsWith("/api/fretgone/board-meeting") || pathname === "/api/fretgone/unsubscribe") {
     return NextResponse.next();
   }
 

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import postgres from 'postgres';
 import { storeSettlementMail } from './settlement.mjs';
@@ -205,6 +206,11 @@ async function saveMessage(db, id, enableReply = false) {
     if (sender && sender !== mailbox && files.length) {
       await db`insert into fretgone.board_review (gmail_message_id, gmail_thread_id, board_email, state)
         values (${m.id}, ${m.threadId}, ${sender}, ${detectState(h.get('subject'), body)}) on conflict do nothing`;
+      // 后台联系人：发审查材料的人按董事记，州能认出就记（jimmy 2026-12-08）。
+      await db`insert into fretgone.hoa_contact (email, state, is_board, sources, unsubscribe_token)
+        values (${sender}, ${detectState(h.get('subject'), body)}, true, ${['board_review']}, ${randomBytes(18).toString('base64url')})
+        on conflict (email) do update set state=coalesce(excluded.state, fretgone.hoa_contact.state), is_board=true,
+          sources=(select array(select distinct unnest(fretgone.hoa_contact.sources || excluded.sources))), updated_at=now()`.catch(() => {});
       return null;
     }
   }

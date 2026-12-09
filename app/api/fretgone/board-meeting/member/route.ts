@@ -2,6 +2,20 @@ import { buildPackage } from "@/lib/fretgone/bank-access/documents";
 import { createPackage } from "@/lib/fretgone/bank-access/store";
 import { outcome, packageFields, votingState } from "@/lib/fretgone/board-meeting/rules";
 import { loadByToken, setPackageKey, updateMember } from "@/lib/fretgone/board-meeting/store";
+import { reviewOfferEmail } from "@/lib/fretgone/contacts/offer";
+import { claimOffers } from "@/lib/fretgone/contacts/store";
+import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
+
+/** 银行文件生成后给每位董事发一次审查功能推荐（终身一次、可退订；未配置邮寄地址不发）。 */
+async function sendReviewOffers(emails: string[]) {
+  const postalAddress = process.env.FRETGONE_POSTAL_ADDRESS?.trim();
+  if (!postalAddress) return;
+  const base = (process.env.AMENDMENT_BASE_URL || "https://fretgone.com").replace(/\/$/, "");
+  for (const c of await claimOffers(emails)) {
+    const mail = reviewOfferEmail({ state: c.state, postalAddress, unsubscribeLink: `${base}/api/fretgone/unsubscribe?t=${c.unsubscribe_token}` });
+    await sendGmailMessage({ to: [c.email], ...mail }).catch(() => {});
+  }
+}
 
 export const runtime = "nodejs";
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim().length >= 2 && v.trim().length <= max && !/[^\x20-\x7e\xa0-\xff‘’]/u.test(v) ? v.trim() : null);
@@ -40,7 +54,11 @@ export async function POST(request: Request) {
         const fields = packageFields(members, new Date(m.meeting_at), m.tz, m.meet_url);
         buildPackage(fields); // 先确认能生成
         const created = await createPackage(fields, `meeting:${m.id}`);
-        if (created) await setPackageKey(m.id, created.publicKey);
+        if (created) {
+          await setPackageKey(m.id, created.publicKey);
+          // jimmy 2026-12-09：先只记录，不发。
+          void sendReviewOffers; // await sendReviewOffers(m.members.map((x) => x.email)).catch(() => {});
+        }
       }
       return Response.json({ ok: true });
     }

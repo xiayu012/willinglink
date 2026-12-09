@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { boardEmail, invitationEmail } from "@/lib/fretgone/amendment/compose";
 import { claimVerification, setMailState } from "@/lib/fretgone/amendment/store";
+import { rememberContacts } from "@/lib/fretgone/contacts/store";
 import { GmailSendError, sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { mailbox } from "@/lib/fretgone/settlement/store";
 
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
   try {
     const sent = await sendGmailMessage({ to: [c.board_email], cc: [c.owner_email], messageId: `<amendment-${c.id}@${domain}>`, ...mail });
     await setMailState(c.id, "sent", sent.gmailThreadId);
+    // 董事会或物业的邮箱，不能确定是董事本人：只记州，不标董事。
+    await rememberContacts([c.board_email], { state: c.state, isBoard: false, source: "amendment" }).catch(() => {});
     // 干净的邀请单独发给董事会（不抄送发起人），转发给业主时不会带出董事会信件和发起人邮箱。
     // 失败不影响主流程：董事会信件里已有同一链接。
     await sendGmailMessage({ to: [c.board_email], messageId: `<amendment-invite-${c.id}@${domain}>`, ...invitationEmail(view, link) }).catch(() => {});
