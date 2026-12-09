@@ -88,4 +88,26 @@ assert.match(f.body, /On 2026-12-09 I disputed/);
 assert.match(f.body, /18\.4\(l\)/);
 assert.match(hearingReminder('ab12cd34', c).body, /tomorrow, 2026-12-20/);
 
+// Gmail 纯文本会把长行折开（2026-12-09 生产实测抓到："Executor of the" 被截断）
+const wrapped = parseFineDisputeBody([
+  'Fines I want to dispute (amount, date, and reason, one per line):',
+  '- $300 no 2026 census card, which the board says was due in',
+  'January',
+  '- $100 noise',
+  '',
+  'HOA name: FretGone Test Condominium Association of the Greater North Shore',
+  'Area',
+  'Date on the fine notice (if there was one): 2026-12-05',
+  'Your name: Test Owner',
+  "Signing as (owner, or executor of the owner's estate): Executor of the",
+  'Estate of Test Parent',
+  '',
+  'On Tue, someone wrote:',
+].join('\n'));
+assert.deepEqual(wrapped.fines, ['$300 no 2026 census card, which the board says was due in January', '$100 noise']);
+assert.equal(wrapped.hoaName, 'FretGone Test Condominium Association of the Greater North Shore Area');
+assert.equal(wrapped.noticeDate, '2026-12-05');
+assert.equal(wrapped.name, 'Test Owner');
+assert.equal(wrapped.signingAs, 'Executor of the Estate of Test Parent');
+
 console.log('fine-dispute tests passed');

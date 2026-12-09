@@ -22,18 +22,33 @@ export function parseFineDisputeSubject(subject) {
   return { state: m[1].trim(), kind };
 }
 
-/** 只取业主在模板里填的部分；没填就留占位，绝不编。 */
+/** 只取业主在模板里填的部分；没填就留占位，绝不编。
+ * 邮件程序会把长行折成几行（Gmail 纯文本大约 76 字符一折），所以续行要接回上一行。 */
 export function parseFineDisputeBody(body) {
   const text = String(body || '').replace(/\r\n?/g, '\n');
-  const block = text.match(/Fines I want to dispute[^\n]*\n([\s\S]*?)(?:\n\s*\n|\nHOA name:)/i)?.[1] || '';
-  const fines = block.split('\n').map(line => line.replace(/^\s*[-*•\d.)]+\s*/, '').trim())
-    .filter(line => line && line.length <= 300).slice(0, 20);
+  const lines = text.split('\n');
+  const isLabel = (l) => /^\s*[A-Z][^:\n]{0,80}:/.test(l);
+  const start = lines.findIndex(l => /^\s*Fines I want to dispute/i.test(l));
+  const fines = [];
+  if (start >= 0) {
+    for (const raw of lines.slice(start + 1)) {
+      if (!raw.trim() || /^\s*HOA name:/i.test(raw)) break;
+      if (/^\s*[-*•]|^\s*\d+[.)]\s/.test(raw) || !fines.length) fines.push(raw.replace(/^\s*[-*•\d.)]+\s*/, '').trim());
+      else fines[fines.length - 1] = `${fines[fines.length - 1]} ${raw.trim()}`.trim();
+    }
+  }
   const field = (label) => {
-    const value = text.match(new RegExp(`^\\s*${label}:[ \\t]*(.*)$`, 'im'))?.[1]?.trim() || '';
+    const i = lines.findIndex(l => new RegExp(`^\\s*${label}:`, 'i').test(l));
+    if (i < 0) return '';
+    let value = lines[i].replace(new RegExp(`^\\s*${label}:[ \\t]*`, 'i'), '').trim();
+    for (const next of lines.slice(i + 1)) {
+      if (!next.trim() || isLabel(next) || /^\s*>/.test(next)) break;
+      value = `${value} ${next.trim()}`.trim();
+    }
     return value.length > 200 ? '' : value;
   };
   return {
-    fines,
+    fines: fines.filter(f => f && f.length <= 300).slice(0, 20),
     hoaName: field('HOA name'),
     noticeDate: field('Date on the fine notice[^:]*'),
     name: field('Your name'),
