@@ -44,6 +44,7 @@
     "coliving:ingest": "cross-env NODE_OPTIONS=--conditions=react-server tsx scripts/coliving-ingest.ts",
     "coliving:watch": "cross-env NODE_OPTIONS=--conditions=react-server tsx scripts/coliving-watch.ts",
     "fretgone:inspection-selftest": "cross-env NODE_OPTIONS=--conditions=react-server tsx scripts/fretgone-inspection-selftest.ts",
+    "fretgone:board-meeting-selftest": "tsx scripts/fretgone-board-meeting-selftest.ts",
     "fretgone:bank-access-selftest": "tsx scripts/fretgone-bank-access-selftest.ts",
     "fretgone:amendment-selftest": "cross-env NODE_OPTIONS=--conditions=react-server tsx scripts/fretgone-amendment-selftest.ts",
     "fretgone:gmail-selftest": "cross-env NODE_OPTIONS=--conditions=react-server tsx scripts/fretgone-gmail-receipts-selftest.ts",

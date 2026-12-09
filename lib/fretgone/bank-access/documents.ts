@@ -9,14 +9,14 @@ import { STATE_CODES } from "@/lib/fretgone/amendment/law";
 
 export const FIELD_NAMES = [
   "association", "state", "bank", "accountName", "accountLast4", "meetingDate", "meetingPlace",
-  "directors", "signers", "viewers", "revoke", "secretary",
+  "directors", "signers", "viewers", "revoke", "secretary", "managerAccess", "voteTally",
 ] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];
 export type BankAccessFields = Partial<Record<FieldName, string>>;
 
 const LIMITS: Record<FieldName, number> = {
   association: 150, state: 2, bank: 120, accountName: 150, accountLast4: 4, meetingDate: 40, meetingPlace: 200,
-  directors: 600, signers: 600, viewers: 600, revoke: 300, secretary: 100,
+  directors: 600, signers: 600, viewers: 600, revoke: 300, secretary: 300, managerAccess: 6, voteTally: 120,
 };
 
 /** 全部选填：只做长度、字符和州代码检查，返回清洗后的字段；不合法返回 null。 */
@@ -34,6 +34,7 @@ export function cleanFields(input: unknown): BankAccessFields | null {
     if (/[^\n\x20-\x7e\xa0-\xff‘’“”–—•…]/u.test(value)) return null;
     if (name !== "directors" && name !== "signers" && name !== "viewers" && value.includes("\n")) return null;
     if (name === "state" && !STATE_CODES.includes(value.toUpperCase())) return null;
+    if (name === "managerAccess" && value !== "keep" && value !== "revoke") return null;
     if (name === "accountLast4" && !/^\d{1,4}$/.test(value)) return null;
     out[name] = name === "state" ? value.toUpperCase() : value;
   }
@@ -61,7 +62,8 @@ export function buildPackage(f: BankAccessFields): Section[] {
   const date = f.meetingDate || BLANK;
   const signers = people(f.signers, 2);
   const viewers = list(f.viewers);
-  const revoke = f.revoke || BLANK;
+  const revoke = f.revoke || (f.managerAccess ? "the management company" : BLANK);
+  const keep = f.managerAccess === "keep";
   const directors = people(f.directors, 4);
   const secretary = f.secretary || BLANK;
 
@@ -101,7 +103,9 @@ export function buildPackage(f: BankAccessFields): Section[] {
       ...(viewers.length
         ? ["RESOLVED, that the following persons are authorized to receive statements and to have view-only online banking access to these accounts:", ...viewers.map((s) => `    ${s}`), ""]
         : []),
-      `RESOLVED, that all signing, payment and online banking authority previously given to ${revoke} on these accounts is revoked, effective immediately. ${revoke} may keep view-only access only if the Board later approves it in writing.`,
+      keep
+        ? `RESOLVED, that ${revoke} may continue to act on these accounts only as the Board directs, and that the Board may limit or end that access at any time by written notice to the bank.`
+        : `RESOLVED, that all signing, payment and online banking authority previously given to ${revoke} on these accounts is revoked, effective immediately. ${revoke} may keep view-only access only if the Board later approves it in writing.`,
       "",
       "RESOLVED, that statements for these accounts shall be sent to the association's mailing address or to the persons named above, and that the bank may rely on this resolution until it receives written notice from the Board that it has been changed.",
       "",
@@ -118,8 +122,8 @@ export function buildPackage(f: BankAccessFields): Section[] {
       ...directors.map((d) => `    ${d}`),
       "",
       "A quorum of the Board was present. The meeting was called to order.",
-      `The Board discussed access to the association's accounts at ${bank}. Upon a motion duly made and seconded, the Board adopted the attached resolution updating the authorized signers and online banking access and revoking the authority of ${revoke}.`,
-      "Vote: For ____   Against ____   Abstain ____",
+      `The Board discussed access to the association's accounts at ${bank}. Upon a motion duly made and seconded, the Board adopted the attached resolution updating the authorized signers and online banking access${keep ? "" : ` and revoking the authority of ${revoke}`}.`,
+      `Vote: ${f.voteTally || "For ____   Against ____   Abstain ____"}`,
       "There being no further business, the meeting was adjourned.",
       "",
       `Recorded by: ${secretary}, Secretary`,

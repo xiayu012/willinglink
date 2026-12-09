@@ -160,13 +160,13 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Get bank access back</h2>
-                <p>Board resolution and bank package to put your board back on the HOA’s accounts.</p>
+                <p>Our AI secretary runs a short online board meeting and prepares the bank papers.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
                 href="#bank-access-preview"
               >
-                Prepare the package <ArrowRight size={17} aria-hidden="true" />
+                Set up the meeting <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
           </div>
@@ -275,8 +275,8 @@ export default function Home() {
         <div className={styles.idrPanel}>
           <ol className={styles.idrProgress}>
             <li aria-current="step" aria-label="Step 1" />
-            <li><span>Prepare the board resolution</span></li>
-            <li><span>Directors confirm, take it to the bank</span></li>
+            <li><span>Online board meeting</span></li>
+            <li><span>Take the papers to the bank</span></li>
           </ol>
           <BankAccessPreview />
         </div>
