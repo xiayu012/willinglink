@@ -61,5 +61,6 @@ export function packageFields(members: Member[], at: Date, tz: string, meetUrl: 
     secretary: o.secretary?.signed_name || (o.secretary ? displayName(o.secretary) : undefined),
     managerAccess: o.managerAccess,
     voteTally: `For ${o.yes}   Against ${o.no}   Absent ${o.absent} (roll call)`,
+    signedOn: o.secretary?.signed_name ? formatWhen(new Date(), tz) : undefined,
   };
 }

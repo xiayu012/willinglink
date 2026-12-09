@@ -23,7 +23,7 @@ export function noticeEmail(o: { at: Date; tz: string; meetUrl: string; personal
       "",
       `When: ${when}`,
       `Where: online video meeting. Join here: ${o.meetUrl}`,
-      "You can also join by phone using the dial-in details shown on the meeting page or calendar invitation.",
+      "No account is needed. To join by phone instead, open the link: Google Meet shows a dial-in number there when one is available.",
       `Technical help before or during the meeting: ${o.support}`,
       "",
       "Agenda (about 15 minutes):",
