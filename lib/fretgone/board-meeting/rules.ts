@@ -55,7 +55,7 @@ export function packageFields(members: Member[], at: Date, tz: string, meetUrl: 
   const present = members.filter((m) => m.vote).map(displayName);
   return {
     meetingDate: formatWhen(at, tz),
-    meetingPlace: meetUrl ? `By video conference (${meetUrl})` : "By video conference",
+    meetingPlace: meetUrl ? `By video and telephone conference (${meetUrl})` : "By video and telephone conference",
     directors: present.join("\n"),
     signers: o.signers.join("\n"),
     secretary: o.secretary?.signed_name || (o.secretary ? displayName(o.secretary) : undefined),
