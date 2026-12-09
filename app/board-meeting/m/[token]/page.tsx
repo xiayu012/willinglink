@@ -20,7 +20,7 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
     <main className={styles.page}>
       <h1>Board meeting</h1>
       <p className={styles.lead}>{formatWhen(at, m.tz)}</p>
-      {m.meet_url ? <p><a href={m.meet_url}>Join the video meeting</a></p> : null}
+      {m.meet_url ? <div className={styles.actions}><a className={styles.primary} href={m.meet_url}>Join the video meeting</a></div> : null}
       <section className={styles.card}>
         <h2>Directors</h2>
         <ul>

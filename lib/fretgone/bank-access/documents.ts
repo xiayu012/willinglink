@@ -9,14 +9,14 @@ import { STATE_CODES } from "@/lib/fretgone/amendment/law";
 
 export const FIELD_NAMES = [
   "association", "state", "bank", "accountName", "accountLast4", "meetingDate", "meetingPlace",
-  "directors", "signers", "viewers", "revoke", "secretary", "managerAccess", "voteTally",
+  "directors", "signers", "viewers", "revoke", "secretary", "managerAccess", "voteTally", "signedOn",
 ] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];
 export type BankAccessFields = Partial<Record<FieldName, string>>;
 
 const LIMITS: Record<FieldName, number> = {
   association: 150, state: 2, bank: 120, accountName: 150, accountLast4: 4, meetingDate: 40, meetingPlace: 200,
-  directors: 600, signers: 600, viewers: 600, revoke: 300, secretary: 300, managerAccess: 6, voteTally: 120,
+  directors: 600, signers: 600, viewers: 600, revoke: 300, secretary: 300, managerAccess: 6, voteTally: 120, signedOn: 60,
 };
 
 /** 全部选填：只做长度、字符和州代码检查，返回清洗后的字段；不合法返回 null。 */
@@ -77,7 +77,7 @@ export function buildPackage(f: BankAccessFields): Section[] {
       "1. Board resolution updating who can sign on and view the association's accounts.",
       "2. Minutes of the board meeting that adopted it.",
       "3. Secretary's certificate confirming the resolution and the minutes.",
-      "4. Online confirmations from the directors (last page), if they confirmed online.",
+      ...(f.voteTally ? [] : ["4. Online confirmations from the directors (last page), if they confirmed online."]),
       "",
       "Bring these too (banks set their own requirements; call the branch first)",
       "- The association's bylaws and articles of incorporation.",
@@ -86,7 +86,8 @@ export function buildPackage(f: BankAccessFields): Section[] {
       "- Any signature card or form the bank uses. Some banks use only their own form.",
       "",
       "Before you go",
-      ...stateNotes(f.state).map((n) => `- ${n}`),
+      // 会议已在线开过（有记名投票结果）时，不再提醒"去开会通过"。
+      ...(f.voteTally ? [] : stateNotes(f.state)).map((n) => `- ${n}`),
       "- Blank lines are for handwriting. If the bank wants ink signatures, sign the printed pages.",
       "This package is a template, not legal advice.",
     ],
@@ -138,7 +139,9 @@ export function buildPackage(f: BankAccessFields): Section[] {
       "Specimen signatures of the authorized signers:",
       ...signers.map((s) => `    ${s}:  ____________________________`),
       "",
-      "Secretary signature: ____________________________    Date: ______________",
+      f.signedOn
+        ? `Secretary signature: /s/ ${secretary} (signed electronically on ${f.signedOn})`
+        : "Secretary signature: ____________________________    Date: ______________",
     ],
   };
 
