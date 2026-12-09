@@ -28,11 +28,11 @@ export function BankAccessPreview() {
     const d = new Date(Date.now() + 5 * 864e5);
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     setDraft(
-      "Dear fellow directors,\n\n" +
-      "Let's hold a short board meeting to update who can sign on the association's bank account. " +
-      "FretGone (copied) will send the notice and join link, and its AI host will run the vote. About 10 minutes.\n\n" +
+      "Directors,\n\n" +
+      "We need to update who can sign on the association's bank account. That takes a short board meeting, about 10 minutes. " +
+      "FretGone (copied) sends the notice and link; its AI host runs the vote.\n\n" +
       `Meeting time: ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 7:00 PM ${tz}\n` +
-      "(Change the time if you like; keep at least 4 days' notice.)\n\nThank you,",
+      "(Keep at least 4 days' notice.)",
     );
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
