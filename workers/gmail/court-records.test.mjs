@@ -30,3 +30,25 @@ assert.match(packet, /sc107\.pdf/);
 assert.match(packet, /2026-10-01/);
 assert.doesNotMatch(buildCaliforniaPacket(empty), /undefined/);
 console.log('court-records tests passed');
+
+// 个案往下推
+import { caseDeadlines, californiaToday, filingEmail, finalNoticeEmail, parseCaseReply } from './court-records.mjs';
+assert.equal(californiaToday(new Date('2026-12-10T05:00:00Z')), '2026-12-09');
+assert.deepEqual(parseCaseReply('SENT', '2026-12-09'), { kind: 'sent', date: '2026-12-09' });
+assert.deepEqual(parseCaseReply('\n sent 2026-12-01\nthanks', '2026-12-09'), { kind: 'sent', date: '2026-12-01' });
+assert.deepEqual(parseCaseReply('Sent 12/3', '2026-12-09'), { kind: 'sent', date: '2026-12-03' });
+assert.deepEqual(parseCaseReply('SENT 2026-12-20', '2026-12-09'), { kind: 'bad_date' });
+assert.deepEqual(parseCaseReply('SENT 2026-02-30', '2026-12-09'), { kind: 'bad_date' });
+assert.deepEqual(parseCaseReply('Got them, thanks', '2026-12-09'), { kind: 'got' });
+assert.equal(parseCaseReply('The HOA said they will send it next week', '2026-12-09'), null);
+assert.equal(parseCaseReply('sentence about nothing', '2026-12-09'), null);
+assert.deepEqual(caseDeadlines('2026-12-09'), { due10: '2026-12-23', due30: '2027-01-08' });
+const c = { hoa_name: 'Oak HOA', records: ['Invoices'], request_sent_on: '2026-12-09', due10: '2026-12-23', final_sent_on: '2026-12-24', final_due: '2027-01-03' };
+const fin = finalNoticeEmail('ab12cd34', c, '2026-12-24');
+assert.equal(fin.finalDue, '2027-01-03');
+assert.match(fin.body, /requested in writing on 2026-12-09/);
+assert.match(fin.subject, /\[FG-CR-ab12cd34\]/);
+const fil = filingEmail('ab12cd34', c);
+assert.match(fil.body, /dated 2026-12-09 and 2026-12-24/);
+assert.match(fil.body, /- Invoices/);
+console.log('court-records case tests passed');

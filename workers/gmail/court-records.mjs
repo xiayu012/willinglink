@@ -107,6 +107,132 @@ export function buildCaliforniaPacket({ records, hoaName, firstAsked }, now = ne
     '',
     'Your county also has a free small claims advisor. This is general information, not legal advice.',
     '',
+    'When you have sent the STEP 1 request, reply SENT (add the date if it was not today, like SENT 2026-12-10). We will email you the day the deadline passes with your final notice ready to send. Reply GOT THEM any time the records arrive.',
+    '',
     'FretGone',
   ].join('\n');
+}
+
+// ---- 个案往下推：业主回信 + 到期提醒（jimmy 2026-12-09"继续干下一步"）----
+
+/** 加州日历上的"今天"（YYYY-MM-DD）。 */
+export function californiaToday(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+const asDate = (ymd) => new Date(`${ymd}T00:00:00Z`);
+const addDays = (ymd, n) => day(new Date(asDate(ymd).getTime() + n * 864e5));
+
+/** 只看回信第一行有字的内容：SENT [日期] 或 GOT THEM。别的都不算（不猜）。 */
+export function parseCaseReply(text, today) {
+  const first = String(text || '').split('\n').map(l => l.trim()).find(Boolean) || '';
+  if (/^(got them|got it|received|records (came|arrived))\b/i.test(first)) return { kind: 'got' };
+  const m = first.match(/^sent\b[\s:,-]*(.*)$/i);
+  if (!m) return null;
+  const rest = m[1].trim();
+  let date = today;
+  const iso = rest.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  const us = rest.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+  if (iso) date = `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+  else if (us) {
+    const y = us[3] ? (us[3].length === 2 ? `20${us[3]}` : us[3]) : today.slice(0, 4);
+    date = `${y}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}`;
+  }
+  const d = asDate(date);
+  if (Number.isNaN(d.getTime()) || day(d) !== date) return { kind: 'bad_date' };
+  if (date > today) return { kind: 'bad_date' };
+  return { kind: 'sent', date };
+}
+
+export function caseDeadlines(sentOn) {
+  return { due10: day(addBusinessDays(asDate(sentOn), 10)), due30: addDays(sentOn, 30) };
+}
+
+const subjectFor = (ref, what) => `${what} [FG-CR-${ref}]`;
+
+export function sentAckEmail(ref, { sentOn, due10, due30 }) {
+  return {
+    subject: subjectFor(ref, 'Noted: your HOA records request'),
+    body: [
+      `Noted. You sent your request on ${sentOn}.`,
+      '',
+      `Current-year records are due by ${due10}. Older records are due by ${due30}.`,
+      `If nothing arrives by ${due10}, we will email you that day with your final notice ready to send.`,
+      '',
+      'Reply GOT THEM any time the records arrive.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+export function gotThemEmail(ref) {
+  return { subject: subjectFor(ref, 'Closed: your HOA records request'), body: 'Good. We closed this request and will not email you about it again.\n\nFretGone' };
+}
+
+export function badDateEmail(ref) {
+  return { subject: subjectFor(ref, 'Which date did you send it?'), body: 'We could not read that date. Reply SENT with the date you sent the request, like SENT 2026-12-10. Leave the date off if it was today.\n\nFretGone' };
+}
+
+/** 10 个工作日过了：最后通知（已填日期），10 天后我们再发起诉材料。 */
+export function finalNoticeEmail(ref, c, today) {
+  const hoa = c.hoa_name || '[HOA name]';
+  const finalDue = addDays(today, 10);
+  return {
+    finalDue,
+    subject: subjectFor(ref, 'Deadline passed: send your final notice'),
+    body: [
+      `Your HOA's deadline was ${c.due10}. If the records came, reply GOT THEM and we will stop.`,
+      '',
+      'If not, send this to your HOA today, from your own email, and keep a copy:',
+      '',
+      '---',
+      `To the Board of Directors, ${hoa}`,
+      '',
+      `You have not provided the records I requested in writing on ${c.request_sent_on}. If I do not receive them by ${finalDue}, I will file in small claims court under Civil Code §5235, which allows a civil penalty of up to $500 for each denied written request, plus costs.`,
+      '---',
+      '',
+      `If nothing arrives by ${finalDue}, we will email you that day with what to file.`,
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+/** 最后通知也过期：起诉材料（SC-100 原因已填好、SC-107 记录清单）。 */
+export function filingEmail(ref, c) {
+  const hoa = c.hoa_name || '[HOA name]';
+  const list = (c.records || []).length ? c.records.map(r => `- ${r}`).join('\n') : '- [the records you want]';
+  return {
+    subject: subjectFor(ref, 'Time to file in small claims court'),
+    body: [
+      `Your final notice ran out on ${c.final_due}. If the records came, reply GOT THEM and we will stop.`,
+      '',
+      'If not, file now. Take this to your county small claims clerk (most counties also take e-filing):',
+      '',
+      'SC-100 (start the case)',
+      `- Defendant: ${hoa}. Serve its agent for service of process (search the HOA's name on the Secretary of State site below).`,
+      '- Amount: $500 for each written request it ignored. Count both your request and your final notice if each one asked for the records.',
+      `- Why: "${hoa} unreasonably denied my written requests dated ${c.request_sent_on} and ${c.final_sent_on} to inspect and copy association records under Civil Code §5205. I ask for a civil penalty of up to $500 per denied request and costs under Civil Code §5235."`,
+      '- Did you ask the defendant to pay before filing? Yes, on the dates above.',
+      '- Filing fee is usually $30 to $75. If money is tight, file FW-001 to ask for a waiver.',
+      '',
+      'SC-107 (make them bring the records)',
+      '- Ask the clerk to issue it when you file. Fill in pages 1 and 2. Records to list:',
+      list,
+      '- Serve it in person on whoever holds the records (the HOA or its management company). Anyone 18 or older can serve it, including you. Mail does not count.',
+      '',
+      'After the HOA is served, file SC-104 (proof of service). At the hearing, bring your request, final notice, proof of delivery, and this timeline:',
+      `- ${c.request_sent_on}: written request sent`,
+      `- ${c.due10}: deadline passed (Civil Code §5210)`,
+      `- ${c.final_sent_on}: final notice sent`,
+      `- ${c.final_due}: final notice ran out`,
+      '',
+      'Official forms:',
+      ...FORMS.map(f => `- ${f}`),
+      '',
+      'This is general information, not legal advice. Your county has a free small claims advisor.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
 }
