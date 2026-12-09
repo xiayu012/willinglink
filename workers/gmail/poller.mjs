@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import postgres from 'postgres';
 import { storeSettlementMail } from './settlement.mjs';
@@ -6,6 +6,7 @@ import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail
 import { buildIdrReply, isIdrRequest } from './reply.mjs';
 import { pickSenderName, validateSenderName } from './sender-names.mjs';
 import { buildBoardReviewReply, classifyAttachment, detectState, isBoardReviewRequest } from './board-review.mjs';
+import { meetingDirectors, meetingReference, parseMeetingTime } from './board-meeting.mjs';
 import { discussionMessage, discussionReference, homeownerContributions, isDiscussionRequest, summarizeDiscussion } from './financial-discussion.mjs';
 import {
   analyzeFinancialText,
@@ -191,6 +192,41 @@ async function storeFinancialAttachments(db, message, subject, body) {
   }
 }
 
+// 发起人从自己邮箱发出的会议邮件（抄送 contact@）。邮件本身就证明了发起人身份，
+// 所以直接按确认处理：写入会议后调用网站确认接口，生成 Meet 链接并给每位董事发通知。
+async function scheduleMeetingFromEmail(db, id, sender, addresses, body) {
+  const directors = meetingDirectors(sender, addresses, mailbox);
+  const when = parseMeetingTime(body);
+  const ms = when ? when.at.getTime() - Date.now() : NaN;
+  let problem = null;
+  if (directors.length < 2) problem = 'Please put the other directors in the To line, keep contact@fretgone.com in Cc, and send it again.';
+  else if (directors.length > 15) problem = 'This works for boards of up to 15 directors.';
+  else if (!when) problem = 'Please keep a line like "Meeting time: 2026-12-20 7:00 PM America/Los_Angeles" in the email and send it again.';
+  else if (!(ms >= 4 * 864e5 && ms <= 60 * 864e5)) problem = 'Please pick a meeting time at least 4 days from now, so every director gets proper notice, and send it again.';
+  const [recent] = await db`select count(*)::int as n from fretgone.board_meeting where initiator_email=${sender} and created_at > now() - interval '1 day'`;
+  if (!problem && recent.n >= 2) return;
+  if (problem) {
+    const [seen] = await db`select 1 from fretgone.board_meeting where id=${id}`;
+    if (seen) return;
+    await sendFinancialReportViaGmailApi({ mailbox, recipient: sender, subject: 'Your board meeting was not scheduled yet', body: problem }, { accessToken, request: fetch }).catch(() => {});
+    return;
+  }
+  const key = randomBytes(32).toString('base64url');
+  const hash = (v) => createHash('sha256').update(v).digest('hex');
+  const created = await db.begin(async (tx) => {
+    const [row] = await tx`insert into fretgone.board_meeting (id, initiator_email, meeting_at, tz, verify_hash)
+      values (${id}, ${sender}, ${when.at}, ${when.tz}, ${hash(key)}) on conflict (id) do nothing returning id`;
+    if (!row) return false;
+    for (const email of directors) await tx`insert into fretgone.board_meeting_member (meeting_id, email, token_hash) values (${id}, ${email}, ${hash(randomBytes(16).toString('hex'))})`;
+    return true;
+  });
+  if (!created) return;
+  const base = (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
+  const res = await fetch(`${base}/api/fretgone/board-meeting/confirm`, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id, key }), signal: AbortSignal.timeout(60_000) }).catch(() => null);
+  console.log(`Board meeting ${id} scheduled from email: ${res?.status ?? 'no response'}`);
+}
+
 async function saveMessage(db, id, enableReply = false) {
   let m;
   try { m = await api(`/messages/${encodeURIComponent(id)}?format=full`); } catch (e) { if (e.status === 404) { console.warn('Message no longer available', id); return; } throw e; }
@@ -200,6 +236,12 @@ async function saveMessage(db, id, enableReply = false) {
   const to = h.get('to') || null, cc = h.get('cc') || null;
   await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
     values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing`;
+  const meetingRef = meetingReference(h.get('subject'));
+  if (meetingRef) {
+    const sender = parseMailboxAddress(h.get('from'));
+    if (sender && sender !== mailbox) await scheduleMeetingFromEmail(db, meetingRef, sender, [...parseAddressList(to), ...parseAddressList(cc)], body);
+    return null;
+  }
   if (boardReviewEnabled && isBoardReviewRequest(h.get('subject'), body)) {
     const sender = parseMailboxAddress(h.get('from'));
     const files = collectAttachmentParts(m.payload).filter(p => /\.(pdf|csv|xlsx)$/i.test(p.filename));
