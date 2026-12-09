@@ -17,5 +17,7 @@ COPY board-meeting.mjs ./
 COPY court-records.mjs ./
 COPY fine-dispute-states.mjs ./
 COPY fine-dispute.mjs ./
+COPY court-forms.mjs ./
+COPY forms/ ./forms/
 USER node
 CMD ["node", "poller.mjs"]

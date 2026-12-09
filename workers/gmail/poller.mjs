@@ -6,6 +6,7 @@ import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, doneReply 
 import { fineRule } from './fine-dispute-states.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
+import { filingAttachments } from './court-forms.mjs';
 import { buildIdrReply, isIdrRequest } from './reply.mjs';
 import { pickSenderName, validateSenderName } from './sender-names.mjs';
 import { buildBoardReviewReply, classifyAttachment, detectState, isBoardReviewRequest } from './board-review.mjs';
@@ -244,7 +245,7 @@ async function confirmPendingMeetings() {
 
 // ---- 全程邮件引导的董事会会议（jimmy 2026-12-09）：意愿、投票、秘书确认都靠回信，最后邮件附 PDF ----
 const meetingBase = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
-const sendPlain = (recipient, mail) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mail.subject, body: mail.body }, { accessToken, request: fetch });
+const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mail.subject, body: mail.body, attachments }, { accessToken, request: fetch });
 const pendingCertify = [];
 
 async function meetingMembers(db, id) {
@@ -344,7 +345,11 @@ async function courtRecordsClock() {
   for (const c of late) await sendPlain(c.owner_email, finalNoticeEmail(c.reference, c, today)).catch(e => console.error('Final notice email failed:', c.reference, e.message));
   const file = await sql`update fretgone.court_records_case set stage='filing_sent', updated_at=now()
     where stage='final_sent' and final_due < ${today} returning reference, owner_email, hoa_name, records, to_char(request_sent_on,'YYYY-MM-DD') as request_sent_on, to_char(due10,'YYYY-MM-DD') as due10, to_char(final_sent_on,'YYYY-MM-DD') as final_sent_on, to_char(final_due,'YYYY-MM-DD') as final_due`;
-  for (const c of file) await sendPlain(c.owner_email, filingEmail(c.reference, c)).catch(e => console.error('Filing email failed:', c.reference, e.message));
+  for (const c of file) {
+    // 预填好的法院表格随信附上；填表出错就照旧只发文字版，不耽误业主。
+    const files = await filingAttachments(c).catch(e => { console.error('Filing forms failed:', c.reference, e.message); return []; });
+    await sendPlain(c.owner_email, filingEmail(c.reference, c, files.map(f => f.filename)), files).catch(e => console.error('Filing email failed:', c.reference, e.message));
+  }
 }
 
 /** 罚款异议个案到期：董事会到期没回音发跟进信；听证前一天发清单。先改状态再发，绝不重复发。 */
