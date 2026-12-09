@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node reply.test.mjs && node sender-names.test.mjs && node gmail-send.test.mjs && node apps-script.test.mjs && node apps-script-source.test.mjs && node financial-records.test.mjs && node financial-discussion.test.mjs && node board-review.test.mjs"
+    "test": "node reply.test.mjs && node sender-names.test.mjs && node gmail-send.test.mjs && node apps-script.test.mjs && node apps-script-source.test.mjs && node financial-records.test.mjs && node financial-discussion.test.mjs && node board-review.test.mjs && node court-records.test.mjs"
   },
   "dependencies": {
     "exceljs": "4.4.0",
