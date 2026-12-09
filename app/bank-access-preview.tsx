@@ -30,7 +30,7 @@ export function BankAccessPreview() {
     setDraft(
       "Dear fellow directors,\n\n" +
       "I'd like us to hold a short online board meeting (about 15 minutes) to update who can sign on the association's bank account. " +
-      "FretGone, copied here, will send each of us the meeting notice, a Google Meet link and a page where we each vote by name. " +
+      "FretGone, copied here, will send each of us the meeting notice with a Google Meet link and a dial-in number. Its AI host joins the call and simply asks each of us yes or no. " +
       "Afterwards it fills in the resolution, minutes and secretary's certificate for the bank.\n\n" +
       `Meeting time: ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 7:00 PM ${tz}\n` +
       "(Change the date or time if you like; keep at least 4 days' notice.)\n\nThank you,",
