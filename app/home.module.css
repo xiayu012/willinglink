@@ -1319,3 +1319,6 @@
 .idrPanelFit .idrDraft {
   padding-bottom: 12px;
 }
+@media (max-width: 600px) {
+  .idrPanelFit { padding-top: 52px; }
+}
