@@ -198,10 +198,20 @@ export function finalNoticeEmail(ref, c, today) {
   };
 }
 
-/** 最后通知也过期：起诉材料（SC-100 原因已填好、SC-107 记录清单）。 */
-export function filingEmail(ref, c) {
+/** 起诉邮件附件的一两句用法：这是什么、业主还要自己填什么。键是 court-forms.mjs 里的文件名。 */
+const FILE_HOWTO = {
+  'SC-100-claim.pdf': 'SC-100-claim.pdf: your claim. We filled in the HOA, the amount, why, and the yes/no answers we know. You add your name, address and phone, the HOA\'s street address and agent for service, the court and item 9, then sign page 4.',
+  'SC-107-subpoena.pdf': 'SC-107-subpoena.pdf: makes the HOA bring the records. We filled in the records and why you need them. You add your name and phone, then sign page 2. The clerk fills in the hearing date and issues it.',
+  'MC-025-attachment-2a.pdf': 'MC-025-attachment-2a.pdf: the rest of your records list for SC-107. Staple it behind SC-107 and add the case number once you have it.',
+  'SC-104-proof-of-service.pdf': 'SC-104-proof-of-service.pdf: for whoever serves the HOA with your claim (not you). They fill in page 2 and sign it, then you file it.',
+  'FW-001-fee-waiver.pdf': 'FW-001-fee-waiver.pdf: blank. Only if you want the court to waive the filing fee.',
+};
+
+/** 最后通知也过期：起诉材料（SC-100 原因已填好、SC-107 记录清单）；files 是随信附上的已填表格文件名。 */
+export function filingEmail(ref, c, files = []) {
   const hoa = c.hoa_name || '[HOA name]';
   const list = (c.records || []).length ? c.records.map(r => `- ${r}`).join('\n') : '- [the records you want]';
+  const attached = files.filter((f) => FILE_HOWTO[f]);
   return {
     subject: subjectFor(ref, 'Time to file in small claims court'),
     body: [
@@ -209,6 +219,13 @@ export function filingEmail(ref, c) {
       '',
       'If not, file now. Take this to your county small claims clerk (most counties also take e-filing):',
       '',
+      ...(attached.length ? [
+        'The court forms are attached, already filled in with what we know. Check every filled-in line is true before you sign:',
+        ...attached.map((f) => `- ${FILE_HOWTO[f]}`),
+        '',
+        'Details for each form:',
+        '',
+      ] : []),
       'SC-100 (start the case)',
       `- Defendant: ${hoa}. Serve its agent for service of process (search the HOA's name on the Secretary of State site below).`,
       '- Amount: $500 for each written request it ignored. Count both your request and your final notice if each one asked for the records.',
