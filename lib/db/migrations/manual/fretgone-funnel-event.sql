@@ -22,3 +22,6 @@ create table if not exists fretgone.funnel_alert (
 -- 全程邮件引导：会议邮件发送标记（仅新增列）。
 alter table fretgone.board_meeting add column if not exists opened_mail_at timestamptz,
   add column if not exists result_mail_at timestamptz, add column if not exists papers_mail_at timestamptz;
+
+-- 每场会议的只读页面口令（邮件里的链接）。会后 30 天整场会议连同页面一起删除。
+alter table fretgone.board_meeting add column if not exists view_key text unique;

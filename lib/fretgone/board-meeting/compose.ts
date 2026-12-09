@@ -14,7 +14,7 @@ export function initiatorVerifyEmail(link: string) {
   };
 }
 
-export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: string; support: string }) {
+export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: string; support: string; pageUrl?: string }) {
   const when = formatWhen(o.at, o.tz);
   return {
     subject: `Board meeting notice: ${when} [FG-BM-${o.id}]`,
@@ -23,8 +23,9 @@ export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: stri
       "",
       `When: ${when}`,
       `Where: online video meeting. Join here: ${o.meetUrl}`,
-      "No account is needed. To join by phone instead, open the link: Google Meet shows a dial-in number there when one is available.",
+      o.meetUrl.includes("meet.google.com") ? "No account is needed. To join by phone instead, open the link: Google Meet shows a dial-in number there when one is available." : "No account is needed.",
       `Technical help before or during the meeting: ${o.support}`,
+      ...(o.pageUrl ? ["", `Meeting page (who has replied, the votes and the result): ${o.pageUrl}`, "You never need to open it; everything also works by email. The page is deleted 30 days after the meeting."] : []),
       "",
       "Agenda (about 15 minutes):",
       "1. Choose which directors will be authorized signers on the association's bank accounts.",

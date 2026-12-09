@@ -321,10 +321,12 @@ async function meetingClock() {
   if (Date.now() - lastClock < 60_000) return;
   lastClock = Date.now();
   const due = await sql`update fretgone.board_meeting set opened_mail_at=now() where status='scheduled' and opened_mail_at is null
-    and meeting_at - interval '10 minutes' <= now() and meeting_at + interval '3 hours' > now() returning id`;
-  for (const { id } of due) {
+    and meeting_at - interval '10 minutes' <= now() and meeting_at + interval '3 hours' > now() returning id, view_key`;
+  const base = (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
+  for (const { id, view_key } of due) {
     const members = await meetingMembers(sql, id);
-    for (const x of members) await sendPlain(x.email, openingEmail(id, members)).catch(() => {});
+    const page = view_key ? `${base}/board-meeting/s/${view_key}` : null;
+    for (const x of members) await sendPlain(x.email, openingEmail(id, members, page)).catch(() => {});
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('board_meeting', 'opening_emailed', ${id})`.catch(() => {});
   }
 }
@@ -758,6 +760,18 @@ let lastWatch = 0;
 async function watchdog() {
   if (Date.now() - lastWatch < 600_000) return;
   lastWatch = Date.now();
+  // 会后 30 天：整场会议连同只读页面、银行文件记录、检查点一并删除（PDF 已经发到董事邮箱）。
+  const old = await sql`select id, package_key from fretgone.board_meeting where meeting_at < now() - interval '30 days'`;
+  for (const m of old) {
+    await sql.begin(async (tx) => {
+      await tx`delete from fretgone.funnel_event where ref = ${m.id} or (${m.package_key}::text is not null and ref = ${m.package_key})`;
+      if (m.package_key) {
+        await tx`delete from fretgone.bank_access_confirmation where package_id::text = ${m.package_key}`;
+        await tx`delete from fretgone.bank_access_package where id::text = ${m.package_key}`;
+      }
+      await tx`delete from fretgone.board_meeting where id = ${m.id}`;
+    }).catch((e) => console.warn('meeting purge failed', m.id, e?.message));
+  }
   const alert = (kind, rows) => Promise.all(rows.map(r => sql`insert into fretgone.funnel_alert (kind, ref, detail) values (${kind}, ${r.ref}, ${r.detail ?? null}) on conflict do nothing`));
   await alert('email_problem', await sql`select ref, detail from fretgone.funnel_event where flow='board_meeting' and step='email_problem' and created_at > now() - interval '7 days'`);
   await alert('clicked_not_sent', await sql`select e.ref, null as detail from fretgone.funnel_event e where e.step='draft_click'

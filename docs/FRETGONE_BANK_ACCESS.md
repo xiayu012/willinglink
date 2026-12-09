@@ -17,3 +17,4 @@
 - 通知邮件写明入会方式、技术支持联系、电话入会、议程和会上可以怎么说（加州 4926 线上会议条件）。不录音；每位董事在个人页面（`/board-meeting/m/<token>`）会议时段内（开会前 10 分钟到后 3 小时）记名表决 = 点名表决。
 - 过半数董事赞成即通过；物业"保留（听董事会安排）/撤销"按赞成票多数，平局保留。愿意当秘书的第一位董事签字后自动生成填好名字的银行文件 PDF。
 - 代码 `lib/fretgone/board-meeting/`，表 `board_meeting` / `board_meeting_member`，自测 `pnpm fretgone:board-meeting-selftest`。
+- 每场会议一个只读页面 `/board-meeting/s/<view_key>`（谁回了信、投票、结果、下一步），链接放在会议通知和开会邮件里，所有操作仍靠回信。会后 30 天 gmail-poller 看门狗把整场会议（成员、银行文件记录、检查点）连同页面一起删除。

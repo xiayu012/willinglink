@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { noticeEmail } from "@/lib/fretgone/board-meeting/compose";
 import { createMeetingLink } from "@/lib/fretgone/board-meeting/meeting-link";
-import { claimMeeting, finishScheduling } from "@/lib/fretgone/board-meeting/store";
+import { claimMeeting, finishScheduling, newViewKey, viewUrl } from "@/lib/fretgone/board-meeting/store";
 import { rememberContacts } from "@/lib/fretgone/contacts/store";
 import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { mailbox } from "@/lib/fretgone/settlement/store";
@@ -24,9 +24,10 @@ export async function POST(request: Request) {
   const base = (process.env.AMENDMENT_BASE_URL || "https://fretgone.com").replace(/\/$/, "");
   const domain = mailbox.slice(mailbox.lastIndexOf("@") + 1);
   const link = await createMeetingLink({ start: new Date(meeting.meeting_at), attendees: tokens.map((t) => t.email) });
+  const viewKey = newViewKey();
   let sent = 0;
   for (const t of tokens) {
-    const mail = noticeEmail({ id: meeting.id, at: new Date(meeting.meeting_at), tz: meeting.tz, meetUrl: link.url, support: mailbox });
+    const mail = noticeEmail({ id: meeting.id, at: new Date(meeting.meeting_at), tz: meeting.tz, meetUrl: link.url, support: mailbox, pageUrl: viewUrl(viewKey) });
     try {
       await sendGmailMessage({ to: [t.email], messageId: `<meeting-${meeting.id}-${sent}-${Date.now()}@${domain}>`, ...mail });
       sent++;
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
     }
   }
   await rememberContacts(tokens.map((t) => t.email), { isBoard: true, source: "board_meeting" }).catch(() => {});
-  await finishScheduling(meeting.id, sent ? "scheduled" : "failed", link.url).catch(() => {});
+  await finishScheduling(meeting.id, sent ? "scheduled" : "failed", link.url, viewKey).catch(() => {});
   if (!sent) return Response.json({ error: "The meeting notices could not be sent." }, { status: 502 });
   return Response.json({ ok: true, status: "scheduled", sent, total: tokens.length });
 }
