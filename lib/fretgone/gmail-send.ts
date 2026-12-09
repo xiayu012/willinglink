@@ -60,7 +60,9 @@ export function composeGmailMessage(message: GmailOutgoingMessage): string {
     throw new Error("Invalid reply headers");
   }
   const body = Buffer.from(message.text.replace(/\r\n|\r|\n/g, "\r\n"), "utf8").toString("base64").match(/.{1,76}/g)?.join("\r\n") || "";
+  // 明确指定发件身份，不依赖 Gmail 账号里的默认"发送邮件的身份"。
   const mime = [
+    `From: FretGone <${(process.env.GOOGLE_GMAIL_WATCHED_ADDRESS || "contact@fretgone.com").trim()}>`,
     `To: ${to}`,
     ...(cc ? [`Cc: ${cc}`] : []),
     `Subject: ${encodedSubject(message.subject)}`,
