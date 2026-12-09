@@ -3,7 +3,7 @@ import { db } from "@/lib/fretgone/board-meeting/voice";
 export const runtime = "nodejs";
 
 // 测试用"假董事"：再拨一通电话进同一个 Meet，隔几秒说一次 yes，用来验证电话主持人能否听到并记票。
-// 只对董事全部是 contact+…@fretgone.com 测试地址、且主持人电话正在进行的会议生效。
+// 只对至少两位、且最多一位不是 contact+…@fretgone.com 测试地址的董事、且主持人电话正在进行的会议生效。
 export async function POST(request: Request) {
   const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!/^[0-9a-f-]{36}$/.test(id)) return Response.json({ error: "bad id" }, { status: 400 });
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
       select b.meet_phone, b.meet_pin, count(*)::int n, count(*) filter (where x.email like 'contact+%@fretgone.com')::int t
       from fretgone.board_meeting b join fretgone.board_meeting_member x on x.meeting_id=b.id
       where b.id=${id} and b.voice_call_sid like 'CA%' group by 1, 2`;
-    if (!m || m.n !== m.t || !m.meet_phone) return Response.json({ error: "not a live test meeting" }, { status: 403 });
+    if (!m || m.t < 2 || m.t < m.n - 1 || !m.meet_phone) return Response.json({ error: "not a live test meeting" }, { status: 403 });
     const sid = process.env.TWILIO_ACCOUNT_SID!.trim();
     const user = process.env.TWILIO_API_KEY_SID?.trim() || sid;
     const pass = process.env.TWILIO_API_KEY_SECRET?.trim() || process.env.TWILIO_AUTH_TOKEN!.trim();
