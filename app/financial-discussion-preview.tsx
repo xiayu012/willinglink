@@ -1,7 +1,7 @@
 "use client";
 
+import { DraftLinks } from "./webmail-links";
 import { useEffect, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
 import styles from "./home.module.css";
 
 export function FinancialDiscussionPreview() {
@@ -29,9 +29,7 @@ export function FinancialDiscussionPreview() {
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <a className={styles.idrOpenMail} href={reference ? `mailto:?${params}` : undefined} aria-disabled={!reference}>
-          Open email draft <ArrowUpRight size={16} aria-hidden="true" />
-        </a>
+        <DraftLinks className={styles.idrOpenMail} cc={params.get("cc") ?? ""} subject={params.get("subject") ?? ""} body={params.get("body") ?? draft} disabled={!reference} />
       </div>
     </div>
   );

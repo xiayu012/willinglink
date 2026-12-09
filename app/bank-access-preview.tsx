@@ -1,7 +1,7 @@
 "use client";
 
+import { DraftLinks } from "./webmail-links";
 import { useEffect, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
 import styles from "./home.module.css";
 
 // 首页浮层：和 IDR/ADR、费用讨论一样，网页上只给一封可改的邮件草稿。
@@ -56,9 +56,7 @@ export function BankAccessPreview() {
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <a className={styles.idrOpenMail} href={reference ? `mailto:?${params}` : undefined} aria-disabled={!reference} onClick={() => reference && send("draft_click", reference)}>
-          Open email draft <ArrowUpRight size={16} aria-hidden="true" />
-        </a>
+        <DraftLinks className={styles.idrOpenMail} cc="contact@fretgone.com" subject={params.get("subject") ?? ""} body={draft} disabled={!reference} onOpen={() => reference && send("draft_click", reference)} />
       </div>
     </div>
   );
