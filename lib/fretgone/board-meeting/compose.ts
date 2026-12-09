@@ -20,14 +20,14 @@ export function noticeEmail(o: { id: string; at: Date; tz: string; meetUrl: stri
   return {
     subject: `Board meeting: ${when} [FG-BM-${o.id}]`,
     text: [
-      "A short board meeting to update who can sign on the association's bank account.",
+      "Board meeting to update who can sign on the association's bank account.",
       "",
       `When: ${when}`,
       `Join: ${o.meetUrl} (no account needed)`,
       ...(o.phone ? [`Or call: ${o.phone}`] : []),
       "",
       o.phone
-        ? "An AI host joins the call, reads the proposal and asks each director yes or no. About 10 minutes. Nothing is recorded."
+        ? "You don't run it. An AI host joins, reads the proposal and asks each director yes or no. About 10 minutes. Not recorded."
         : "When the meeting starts, each director gets an email and votes by replying YES or NO. About 10 minutes. Nothing is recorded.",
       "",
       "Agenda",
