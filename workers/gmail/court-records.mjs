@@ -9,8 +9,13 @@ export function courtRecordsReference(subject) {
   return String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
 }
 
+// 只认首页草稿的原始主题；业主回复材料包（"Re: Your California records packet [FG-CR-…]"）
+// 不能再触发一份材料包，否则每回一次信就收到一封重复的长邮件。
 export function isCaliforniaCourtRecords(subject, body) {
-  return Boolean(courtRecordsReference(subject)) && /california/i.test(`${subject}\n${String(body || '').slice(0, 400)}`);
+  const s = String(subject || '').trim();
+  return Boolean(courtRecordsReference(s))
+    && /^court-backed hoa records request\b/i.test(s)
+    && /california/i.test(`${s}\n${String(body || '').slice(0, 400)}`);
 }
 
 // 只取业主在模板里填的部分；没填就用通用措辞，绝不编。
@@ -101,8 +106,6 @@ export function buildCaliforniaPacket({ records, hoaName, firstAsked }, now = ne
     ...FORMS.map(f => `- ${f}`),
     '',
     'Your county also has a free small claims advisor. This is general information, not legal advice.',
-    '',
-    'Reply to this email with any HOA response and we will help with the next step.',
     '',
     'FretGone',
   ].join('\n');
