@@ -25,8 +25,8 @@ export async function createMeetingLink(_o: { start: Date; attendees: string[] }
       } else {
         console.warn(`Google Meet space creation failed (${res.status}); using Jitsi`);
       }
-    } catch {
-      console.warn("Google Meet unavailable; using Jitsi");
+    } catch (error) {
+      console.warn(`Google Meet unavailable (${error instanceof Error ? error.message.slice(0, 120) : "error"}); using Jitsi`);
     }
   }
   return { url: `https://meet.jit.si/FretGoneBoard-${randomBytes(9).toString("base64url")}`, provider: "jitsi" };
