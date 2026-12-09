@@ -89,21 +89,22 @@
   left: 0;
   right: 0;
   bottom: var(--nav-h);
-  overflow-y: auto;
-  scroll-snap-type: y mandatory;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
+  overflow: hidden;
+  /* 手势全部自己处理，浏览器不要滚动、缩放或等双击判断。 */
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
 }
 
-.feed::-webkit-scrollbar {
-  display: none;
+.track {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
 }
 
 .slide {
-  position: relative;
-  height: 100%;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
+  position: absolute;
+  inset: 0;
 }
 
 .stage {
@@ -360,7 +361,6 @@
   }
 
   .slide {
-    height: 100vh;
     display: grid;
     place-items: center;
   }
