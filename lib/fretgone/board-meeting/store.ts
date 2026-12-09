@@ -86,8 +86,8 @@ export async function loadByToken(token: string): Promise<MeetingView | null> {
     const [me] = await sql.unsafe<(Member & { meeting_id: string })[]>(
       `select meeting_id, ${memberCols} from fretgone.board_meeting_member where token_hash=$1`, [digest(token)]);
     if (!me) return null;
-    const [m] = await sql<{ id: string; meeting_at: Date; tz: string; meet_url: string | null; package_key: string | null; status: string }[]>`
-      select id, meeting_at, tz, meet_url, package_key, status from fretgone.board_meeting where id=${me.meeting_id}`;
+    const [m] = await sql<{ id: string; meeting_at: Date; tz: string; meet_url: string | null; meet_phone: string | null; meet_pin: string | null; package_key: string | null; status: string }[]>`
+      select id, meeting_at, tz, meet_url, meet_phone, meet_pin, package_key, status from fretgone.board_meeting where id=${me.meeting_id}`;
     if (!m || m.status !== "scheduled") return null;
     const members = await sql.unsafe<Member[]>(`select ${memberCols} from fretgone.board_meeting_member where meeting_id=$1 order by email`, [m.id]);
     return { ...m, me, members: [...members] };
@@ -124,8 +124,8 @@ export const viewUrl = (key: string) => `${(process.env.AMENDMENT_BASE_URL || "h
 export async function loadByViewKey(key: string) {
   const sql = db();
   try {
-    const [m] = await sql<{ id: string; meeting_at: Date; tz: string; meet_url: string | null; package_key: string | null; status: string }[]>`
-      select id, meeting_at, tz, meet_url, package_key, status from fretgone.board_meeting where view_key=${key}`;
+    const [m] = await sql<{ id: string; meeting_at: Date; tz: string; meet_url: string | null; meet_phone: string | null; meet_pin: string | null; package_key: string | null; status: string }[]>`
+      select id, meeting_at, tz, meet_url, meet_phone, meet_pin, package_key, status from fretgone.board_meeting where view_key=${key}`;
     if (!m || m.status !== "scheduled") return null;
     const members = await sql.unsafe<Member[]>(`select ${memberCols} from fretgone.board_meeting_member where meeting_id=$1 order by email`, [m.id]);
     return { ...m, members: [...members] };
