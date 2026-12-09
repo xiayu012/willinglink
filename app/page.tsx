@@ -6,6 +6,7 @@ import { IdrIntakePreview } from "./idr-intake-preview";
 import { RecordsRequestPreview } from "./records-request-preview";
 import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 import { BankAccessPreview } from "./bank-access-preview";
+import { CourtRecordsPreview } from "./court-records-preview";
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -107,6 +108,18 @@ export default function Home() {
                 href="#records-preview"
               >
                 Request records <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
+                <h2>Make your HOA hand over records</h2>
+                <p>Use your state&apos;s courts when the HOA ignores a records request.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#court-records-preview"
+              >
+                Choose your state <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
             <div className={styles.recordsEntry}>
@@ -262,6 +275,18 @@ export default function Home() {
             </li>
           </ol>
           <RecordsRequestPreview />
+        </div>
+      </section>
+      <section
+        id="court-records-preview"
+        className={styles.idrPreview}
+        aria-label="Court-backed HOA records request"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close court-backed records request">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <CourtRecordsPreview />
         </div>
       </section>
       <section

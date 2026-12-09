@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import postgres from 'postgres';
 import { storeSettlementMail } from './settlement.mjs';
+import { buildCaliforniaPacket, courtRecordsReference, isCaliforniaCourtRecords, parseCourtRecordsBody } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { buildIdrReply, isIdrRequest } from './reply.mjs';
 import { pickSenderName, validateSenderName } from './sender-names.mjs';
@@ -363,8 +364,19 @@ async function saveMessage(db, id, enableReply = false) {
   const h = headerMap(m);
   const body = await bodyOf(m.payload, id);
   const to = h.get('to') || null, cc = h.get('cc') || null;
-  await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
-    values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing`;
+  const inserted = await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
+    values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing returning gmail_message_id`;
+  // 加州"靠法院要记录"：首页浮层发来的 [FG-CR-…] 邮件，回一份材料包。
+  // 只在这封信第一次入库时回（重放、全量同步都不重复发）；其它州只入库，等人工处理。
+  if (courtRecordsReference(h.get('subject'))) {
+    const sender = parseMailboxAddress(h.get('from'));
+    if (enableReply && inserted.length && sender && sender !== mailbox && isCaliforniaCourtRecords(h.get('subject'), body)) {
+      const packet = buildCaliforniaPacket(parseCourtRecordsBody(body));
+      await sendFinancialReportViaGmailApi({ mailbox, recipient: sender, subject: `Your California records packet [FG-CR-${courtRecordsReference(h.get('subject'))}]`, body: packet }, { accessToken, request: fetch })
+        .catch(e => console.error('California records packet needs review; not retried:', e.message));
+    }
+    return null;
+  }
   let meetingRef = meetingReference(h.get('subject'));
   const shortRef = meetingRef && meetingRef.length === 8;
   if (shortRef) {
