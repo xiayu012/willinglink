@@ -52,11 +52,13 @@ export async function placeCall(to: string, pin: string, url: string) {
   const sid = process.env.TWILIO_ACCOUNT_SID?.trim();
   const user = process.env.TWILIO_API_KEY_SID?.trim() || sid;
   const pass = process.env.TWILIO_API_KEY_SECRET?.trim() || process.env.TWILIO_AUTH_TOKEN?.trim();
-  const from = process.env.TWILIO_VOICE_FROM?.trim();
-  if (!sid || !user || !pass || !from) throw new Error("Twilio voice is not configured");
+  if (!sid || !user || !pass) throw new Error("Twilio voice is not configured");
+  const auth = `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`;
+  const from = process.env.TWILIO_VOICE_FROM?.trim() || (await serviceNumber(sid, auth));
+  if (!from) throw new Error("No Twilio number to call from");
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
     method: "POST",
-    headers: { authorization: `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`, "content-type": "application/x-www-form-urlencoded" },
+    headers: { authorization: auth, "content-type": "application/x-www-form-urlencoded" },
     // Meet 接通后先播欢迎语再要 PIN：等几秒再按键。
     body: new URLSearchParams({ To: to, From: from, Url: url, SendDigits: `wwwwwwww${pin}#`, Timeout: "30", TimeLimit: "2700" }),
   });
@@ -76,3 +78,17 @@ export function spokenName(m: Member, i: number) {
   return m.name ? displayName(m) : `director number ${i + 1}`;
 }
 export { outcome };
+
+/** 没单独配打电话号码时，用短信服务里的号码（同一个号码通常也能打电话）。 */
+async function serviceNumber(sid: string, auth: string) {
+  const svc = process.env.TWILIO_MESSAGING_SERVICE_SID?.trim();
+  const url = svc
+    ? `https://messaging.twilio.com/v1/Services/${svc}/PhoneNumbers?PageSize=20`
+    : `https://api.twilio.com/2010-04-01/Accounts/${sid}/IncomingPhoneNumbers.json?PageSize=20`;
+  const res = await fetch(url, { headers: { authorization: auth } });
+  const body = await res.json().catch(() => ({}));
+  const list: { phone_number?: string; capabilities?: unknown }[] = body.phone_numbers ?? body.incoming_phone_numbers ?? [];
+  const voice = list.find((n) => JSON.stringify(n.capabilities ?? "").toLowerCase().includes("voice")) ?? list[0];
+  console.info(`twilio numbers found: ${list.length}`);
+  return voice?.phone_number ?? null;
+}
