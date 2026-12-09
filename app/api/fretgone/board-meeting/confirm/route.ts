@@ -2,6 +2,7 @@ import { z } from "zod";
 import { noticeEmail } from "@/lib/fretgone/board-meeting/compose";
 import { createMeetingLink } from "@/lib/fretgone/board-meeting/meeting-link";
 import { claimMeeting, finishScheduling } from "@/lib/fretgone/board-meeting/store";
+import { rememberContacts } from "@/lib/fretgone/contacts/store";
 import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { mailbox } from "@/lib/fretgone/settlement/store";
 
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
       // 某一封失败不影响其他人；状态里不记口令，失败的人可以由发起人转发通知。
     }
   }
+  await rememberContacts(tokens.map((t) => t.email), { isBoard: true, source: "board_meeting" }).catch(() => {});
   await finishScheduling(meeting.id, sent ? "scheduled" : "failed", link.url).catch(() => {});
   if (!sent) return Response.json({ error: "The meeting notices could not be sent." }, { status: 502 });
   return Response.json({ ok: true, status: "scheduled", sent, total: tokens.length });
