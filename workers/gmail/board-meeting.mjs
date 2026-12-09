@@ -143,7 +143,7 @@ export function resultEmail(id, members) {
       `Authorized signers: ${o.signers.join(', ') || '(none named)'}`,
       `Secretary: ${o.secretary ? who(o.secretary) : '(to be named)'}`,
       '',
-      'Next, the secretary confirms by email. Once that arrives, everyone gets the filled-in bank papers as a PDF.',
+      'Next: the secretary confirms by email, then everyone gets the bank papers as a PDF.',
     ].join('\n'),
   };
 }
@@ -188,10 +188,10 @@ export function papersEmail(id, members) {
 }
 
 export function willingnessAck(name, w) {
-  const roles = [w.signer && 'a bank signer', w.secretary && 'the secretary'].filter(Boolean);
+  const roles = [w.signer && 'bank signer', w.secretary && 'secretary'].filter(Boolean);
   return [
-    `Thank you${name ? `, ${name}` : ''}. We noted: ${roles.length ? `willing to be ${roles.join(' and ')}` : 'not volunteering for a role'}.`,
-    'You can change this by replying again before the meeting.',
+    `Got it${name ? `, ${name}` : ''}: ${roles.length ? roles.join(' and ') : 'no role'}.`,
+    'Reply again before the meeting to change it.',
   ].join('\n');
 }
 
