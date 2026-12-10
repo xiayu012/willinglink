@@ -29,6 +29,7 @@ const LAW = {
   },
   Florida: {
     order: 'Under Fla. Stat. §720.3085(3)(b), a payment is applied first to interest, then late fees, then costs and attorney fees, then the assessment. Please show that order in the statement.',
+    collection: 'Under Fla. Stat. §720.3085, the association may not charge me attorney fees on a past-due assessment without first sending a written notice of late assessment that gives me 30 days to pay.',
   },
 };
 const FLORIDA_CONDO = { order: 'Under Fla. Stat. §718.116(3), a payment is applied first to interest, then late fees, then costs and attorney fees, then the assessment. Please show that order in the statement.' };
@@ -53,7 +54,10 @@ const FACTS = {
     'No collection agency or lawyer without 45 days\' notice by certified mail (§209.0064).',
   ],
   Colorado: ['Before collections, the HOA must offer a payment plan of at least 18 months (C.R.S. §38-33.3-316.3).'],
-  Florida: ['Payments go to interest, late fees and costs before the assessment (Fla. Stat. §720.3085(3)(b)). Ask for a statement that shows it.'],
+  Florida: [
+    'Payments go to interest, late fees and costs before the assessment (Fla. Stat. §720.3085(3)(b)). Ask for a statement that shows it.',
+    'No attorney fees on a late assessment without a written notice first that gives you 30 days to pay (§720.3085).',
+  ],
 };
 const FACTS_FL_CONDO = ['Payments go to interest, late fees and costs before the assessment (Fla. Stat. §718.116(3)). Ask for a statement that shows it.'];
 
