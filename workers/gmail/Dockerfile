@@ -22,6 +22,7 @@ COPY special-meeting.mjs ./
 COPY account-dispute.mjs ./
 COPY emergency-repair.mjs ./
 COPY ai-call.mjs ./
+COPY follow-up.mjs ./
 COPY court-forms.mjs ./
 COPY forms/ ./forms/
 USER node

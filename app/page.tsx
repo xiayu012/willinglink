@@ -12,6 +12,7 @@ import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { AccountDisputePreview } from "./account-dispute-preview";
 import { EmergencyPlanPreview } from "./emergency-plan-preview";
 import { ContractorNoticePreview } from "./contractor-notice-preview";
+import { FollowUpPreview } from "./follow-up-preview";
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -213,6 +214,18 @@ export default function Home() {
             </div>
             <div className={styles.recordsEntry}>
               <div>
+                <h2>Get your manager to answer</h2>
+                <p>Calls and emails ignored? We send your request, and if there is no answer in 2 business days, your AI assistant calls their office.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#follow-up-preview"
+              >
+                Choose your state <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
                 <h2>Tell the contractor directly</h2>
                 <p>Crew starting at 6 a.m., working on your lot, or blocking your driveway? Email them yourself and copy the association.</p>
               </div>
@@ -388,6 +401,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <AccountDisputePreview />
+        </div>
+      </section>
+      <section
+        id="follow-up-preview"
+        className={styles.idrPreview}
+        aria-label="Get your manager to answer"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Get your manager to answer">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <FollowUpPreview />
         </div>
       </section>
       <section
