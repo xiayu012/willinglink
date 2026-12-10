@@ -44,12 +44,12 @@ export function EmergencyPlanPreview() {
           <p>List your vendors and a spending limit. It takes effect when a majority of directors reply APPROVE.</p>
         </li>
         <li>
-          <h3>Owners reach the vendor directly</h3>
-          <p>An owner reports by email and gets the right vendor&apos;s 24-hour phone at once. The vendor gets the job by email.</p>
+          <h3>Our AI calls the vendor at once</h3>
+          <p>An owner reports and gets the right vendor&apos;s 24-hour phone. Our AI assistant calls the vendor the same minute and the vendor presses 1 to take the job. The details also go by email.</p>
         </li>
         <li>
           <h3>Directors step in only if needed</h3>
-          <p>Directors get a copy. We ask them only if the vendor has not confirmed in 30 minutes or the cost is over the limit.</p>
+          <p>Directors get a copy. If the vendor can&apos;t take it or doesn&apos;t answer, our AI calls the directors in order. Vendors and directors agree to these calls first, and can stop them any time.</p>
         </li>
       </ol>
       <div className={styles.idrDraftWrap}>

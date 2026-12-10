@@ -70,7 +70,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // 取回银行权限：公开表格与董事确认，靠链接口令，不用会话 cookie。
-  if (pathname.startsWith("/api/fretgone/bank-access") || pathname.startsWith("/api/fretgone/board-meeting") || pathname === "/api/fretgone/unsubscribe" || pathname === "/api/fretgone/event") {
+  if (pathname.startsWith("/api/fretgone/bank-access") || pathname.startsWith("/api/fretgone/board-meeting") || pathname.startsWith("/api/fretgone/emergency/") || pathname === "/api/fretgone/call-consent" || pathname === "/api/fretgone/unsubscribe" || pathname === "/api/fretgone/event") {
     return NextResponse.next();
   }
 
@@ -104,7 +104,10 @@ export async function proxy(request: NextRequest) {
       pathname
     ) ||
     // 联名请愿的邻居签名页：靠链接里的随机编号，不用账号。
-    /^\/petition\/[a-z0-9]{6,12}$/.test(pathname)
+    /^\/petition\/[a-z0-9]{6,12}$/.test(pathname) ||
+    // 紧急维修：业主报修页（方案编号）、供应商 / 董事同意 AI 来电页（随机口令）。
+    /^\/emergency\/[a-z0-9]{6,12}$/.test(pathname) ||
+    /^\/call-consent\/[a-z0-9]{24}$/.test(pathname)
   ) {
     return NextResponse.next();
   }

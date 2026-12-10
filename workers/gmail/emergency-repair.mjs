@@ -11,7 +11,12 @@
 // 3. 供应商回 CONFIRMED（或任何第一行"收到 / 在路上"）→ 告诉业主；之后双方的话由我们互相转。
 // 4. 30 分钟供应商没确认、或这个工种没有供应商：提醒全体董事（回 TAKE 接手），并把其它供应商电话发给业主。
 // 5. 供应商（或接手的董事）回 DONE 金额 → 结案，全体董事收到一行记录（超过上限注明需董事会追认）。
+// 6. 我们的 AI 打电话（同意证据流程见 ai-call.mjs）：方案生效后请供应商和董事点同意；
+//    同意了的，报修一进来 AI 就给供应商打电话派工（按 1 接单），没确认 / 没合适的供应商就按顺序打给董事。
+//    没同意的照旧只发邮件。
 // 全部确定性模板，不调模型。火灾、燃气味、有人受伤：第一句就是先打 911。
+
+import { isStopCalls, placeEmergencyCall, requestConsents, revokeByEmail, toE164 } from './ai-call.mjs';
 
 const PLAN_TAG = /\[FG-EP-([a-z0-9]{6,12})\]/i;
 const REPORT_TAG = /\[FG-EM-([a-z0-9]{6,12})(?:-(\d{1,5}))?\]/i;
@@ -139,8 +144,8 @@ export function planSummary(p, directors) {
     'Approved vendors (owners call these directly in an emergency):',
     ...(vendors.length ? vendors.map(v => `- ${vendorLine(v)}`) : ['- none listed yet']),
     '',
-    `How it works: an owner reports by email. We reply at once with the right vendor's 24-hour phone, and email that vendor the job with the board's authorization up to ${money(p.cap)}. Every director gets a copy.`,
-    `A director is needed only if the cost is above ${money(p.cap)}, or the vendor has not confirmed within 30 minutes. Then every director is asked, and the first to reply TAKE handles it.`,
+    `How it works: an owner reports by email. We reply at once with the right vendor's 24-hour phone, and email that vendor the job with the board's authorization up to ${money(p.cap)}. Our AI assistant also calls the vendor right away (only vendors who agree to be called). Every director gets a copy.`,
+    `A director is needed only if the cost is above ${money(p.cap)}, the vendor cannot take it, or the vendor has not confirmed within 30 minutes. Then our AI calls the directors in order (those who agree), and every director gets an email. The first to take it handles it.`,
     '',
     'Directors, in order:',
     ...directors.map((d, i) => `${i + 1}. ${d.name}${d.phone ? `, ${d.phone}` : ''}`),
@@ -192,9 +197,11 @@ export function parseVote(text) {
 }
 
 /** 给全体业主的通知：董事会转发。报修链接打开一封写好主题的邮件。 */
+export const reportPage = (ref) => `${(process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '')}/emergency/${ref}`;
+export const reportSubjectLine = (ref) => `Emergency [FG-EM-${ref}]`;
+export const reportBodyTemplate = () => ['What is happening: ', 'Where (unit or area): ', 'Your phone: '].join('\n');
+
 export function ownerNotice(ref, p, directors) {
-  const body = ['What is happening: ', 'Where (unit or area): ', 'Your phone: '].join('\n');
-  const link = `mailto:contact@fretgone.com?subject=${encodeURIComponent(`Emergency [FG-EM-${ref}]`)}&body=${encodeURIComponent(body)}`;
   const vendors = vendorList(p.vendors);
   return [
     `Owners of ${p.community || 'our association'}: how to report an emergency repair`,
@@ -203,12 +210,12 @@ export function ownerNotice(ref, p, directors) {
     '',
     `Emergencies are: ${p.definition}`,
     '',
-    'To report one, email us here (it opens a ready-to-send email):',
-    link,
+    'To report one, open this page. It shows the vendors to call and opens a ready-to-send email:',
+    reportPage(ref),
     '',
     `Or email contact@fretgone.com with the subject "Emergency [FG-EM-${ref}]", and say what is happening, where, and your phone number.`,
     '',
-    `You get the right vendor's 24-hour phone right away, and the vendor gets your report. The board approved these vendors for emergencies up to ${money(p.cap)}:`,
+    `You get the right vendor's 24-hour phone right away. Vendors who agreed to it also get a call from our AI assistant the moment your report comes in, so nothing waits on email. The board approved these vendors for emergencies up to ${money(p.cap)}:`,
     ...vendors.map(v => `- ${vendorLine(v)}`),
   ].join('\n');
 }
@@ -263,7 +270,7 @@ export function reportCopyToDirectors(ref, n, p, r, vendor) {
   };
 }
 
-export function reportAckToOwner(ref, n, p, vendor) {
+export function reportAckToOwner(ref, n, p, vendor, calling = false) {
   const others = vendorList(p.vendors).filter(v => !vendor || v.name !== vendor.name);
   return {
     subject: reportSubject(ref, n, vendor ? `Emergency #${n}: call ${vendor.name}${vendor.phone ? ` at ${vendor.phone}` : ''}` : `Emergency #${n} received`),
@@ -273,7 +280,7 @@ export function reportAckToOwner(ref, n, p, vendor) {
       ...(vendor
         ? [
             `Call ${vendor.name} now${vendor.phone ? `: ${vendor.phone}` : ''}. The board approved them for emergencies up to ${money(p.cap)}.`,
-            vendor.email ? 'We also emailed them your report. We will tell you when they confirm.' : '',
+            vendor.email || calling ? `We also sent them your report${calling ? ', and our AI assistant is calling them now' : ''}. We will tell you when they confirm.` : '',
           ]
         : ['We sent your report to the directors. You will hear from the one who takes it.']),
       ...(TRADES[0].test(`${vendor?.trade || ''}`) ? ['', 'If water is leaking and you can reach the shutoff valve, turn it off.'] : []),
@@ -403,6 +410,11 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender }, { 
     await event('approval_requested', String(p.directors.length));
     return;
   }
+  if (isStopCalls(replyText(body))) {
+    await revokeByEmail(db, sender);
+    await send(sender, { subject: planSubject(ref, 'Calls stopped'), body: 'Our AI assistant will not call you anymore. You will still get emails.\n\nFretGone' });
+    return;
+  }
   const plan = await loadPlan(db, ref);
   if (!plan || plan.status !== 'proposed') return;
   const directors = await loadDirectors(db, ref);
@@ -424,6 +436,13 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender }, { 
   const to = [...new Set([plan.organizer_email, ...directors.map(d => d.email)])];
   for (const x of to) await send(x, mail);
   await event('adopted', `${approvals}/${directors.length}`);
+  // 请供应商和董事同意被我们的 AI 打电话（不同意就只发邮件）。
+  const people = [
+    ...vendorList(plan.vendors).map(v => ({ role: 'vendor', name: v.name, email: v.email, phone: v.phone })),
+    ...directors.map(d => ({ role: 'director', name: d.name, email: d.email, phone: d.phone })),
+  ];
+  const consentMails = await requestConsents(db, { ...plan, reference: ref }, people).catch(e => { console.error('Consent requests failed:', ref, e.message); return []; });
+  for (const m of consentMails) await send(m.to, m.mail);
 }
 
 /** [FG-EM-…]：新报修、供应商 CONFIRMED / DONE、董事 TAKE / DONE、互相转话。 */
@@ -435,6 +454,11 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
   if (!plan || plan.status !== 'active') return;
   const directors = await loadDirectors(db, ref);
   const text = replyText(body);
+  if (isStopCalls(text)) {
+    await revokeByEmail(db, sender);
+    await send(sender, { subject: reportSubject(ref, number ?? 0, 'Calls stopped'), body: 'Our AI assistant will not call you anymore. You will still get emails.\n\nFretGone' });
+    return;
+  }
 
   if (number == null) {
     const r = parseReport(text);
@@ -443,10 +467,15 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
     const status = vendor?.email ? 'dispatched' : 'open';
     await db`insert into fretgone.emergency_report (reference, number, reporter_email, what, location, phone, status, vendor_name, vendor_email)
       values (${ref}, ${n}, ${sender}, ${r.what || null}, ${r.where || null}, ${r.phone || null}, ${status}, ${vendor?.name || null}, ${vendor?.email || null})`;
-    await send(sender, reportAckToOwner(ref, n, plan, vendor));
+    // 我们的 AI 先打电话（有合适的供应商就打给供应商，否则按顺序打给第一位同意过的董事），再发邮件。
+    const call = vendor
+      ? await placeEmergencyCall(db, { planRef: ref, number: n, role: 'vendor', person: vendor }).catch(e => { console.error('Emergency call failed:', ref, e.message); return null; })
+      : await callNextDirector(db, ref, n, directors, -1);
+    await send(sender, reportAckToOwner(ref, n, plan, vendor, Boolean(call && vendor)));
     if (vendor?.email) await send(vendor.email, vendorDispatch(ref, n, plan, r, vendor));
     for (const d of directors) await send(d.email, reportCopyToDirectors(ref, n, plan, r, vendor));
     await event(vendor ? 'dispatched' : 'reported', String(n));
+    if (call) await event('ai_call', vendor ? 'vendor' : 'director');
     return;
   }
 
@@ -505,6 +534,37 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
   if (sender === report.reporter_email && text) {
     const targets = [report.taken_by, report.vendor_email].filter(Boolean);
     for (const t of targets.length ? targets : directors.map(d => d.email)) await send(t, relayEmail(ref, number, 'the owner who reported it', text));
+  }
+}
+
+/** 按顺序给下一位同意过的董事打电话（after = 上一位的序号）。网站的通话结果回调也用它。 */
+export async function callNextDirector(sql, ref, number, directors, after) {
+  for (const [i, d] of directors.entries()) {
+    if (i <= after || !toE164(d.phone)) continue;
+    const t = await placeEmergencyCall(sql, { planRef: ref, number, role: 'director', person: d, position: i }).catch(() => null);
+    if (t) return t;
+  }
+  return null;
+}
+
+/** 电话里接下的单（网站只改库）：发邮件告诉业主和其他董事。 */
+export async function phoneOutcomeClock({ sql, sendPlain }) {
+  const rows = await sql`update fretgone.emergency_report set owner_told_at=now()
+    where confirmed_via is not null and owner_told_at is null and status in ('confirmed', 'taken')
+    returning reference, number, reporter_email, status, taken_by, vendor_name, vendor_email, confirmed_via`;
+  for (const r of rows) {
+    const plan = await loadPlan(sql, r.reference);
+    if (!plan) continue;
+    const directors = await loadDirectors(sql, r.reference);
+    if (r.status === 'confirmed') {
+      const v = vendorList(plan.vendors).find(x => x.email === r.vendor_email || x.name === r.vendor_name) || { name: r.vendor_name, phone: '' };
+      await sendPlain(r.reporter_email, confirmedToOwner(r.reference, r.number, v)).catch(() => {});
+    } else {
+      const d = directors.find(x => x.email === r.taken_by);
+      if (!d) continue;
+      await sendPlain(r.reporter_email, takenToOwner(r.reference, r.number, d)).catch(() => {});
+      for (const o of directors) if (o.email !== d.email) await sendPlain(o.email, takenToOthers(r.reference, r.number, d)).catch(() => {});
+    }
   }
 }
 

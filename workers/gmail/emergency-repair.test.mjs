@@ -53,7 +53,8 @@ assert.doesNotMatch(summary, /dispatch@harbor/);
 const notice = ownerNotice('ab12cd34', p, p.directors);
 assert.match(notice, /call 911 first/);
 assert.match(notice, /right vendor's 24-hour phone right away/);
-assert.match(notice, /Emergency%20%5BFG-EM-ab12cd34%5D/);
+assert.match(notice, /https:\/\/fretgone\.com\/emergency\/ab12cd34/);
+assert.doesNotMatch(notice, /mailto:/);
 assert.doesNotMatch(notice, /pat@example\.com|dispatch@harbor/);
 
 const ack = reportAckToOwner('ab12cd34', 1, p, vendorFor(p.vendors, 'leak'));
@@ -75,10 +76,12 @@ assert.match(closedLog('ab12cd34', 2, { cap: 1500 }, { name: 'Harbor Plumbing' }
 // 假数据库：发起 → 两票生效 → 报漏水（直接派给水管工）→ 水管工确认 → 转话 → DONE；
 // 报电路（没有电工）→ 董事 TAKE；30 分钟没确认 → 叫董事。
 function fakeDb() {
-  const plans = new Map(), directors = [], reports = [];
+  const plans = new Map(), directors = [], reports = [], consents = [];
   const db = (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ').trim();
     if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
+    if (q.startsWith('insert into fretgone.call_consent')) { consents.push({ token: v[0], role: v[2], email: v[4], phone: v[5] }); return Promise.resolve([{ token: v[0] }]); }
+    if (q.startsWith('update fretgone.call_consent set revoked_at')) { const hit = consents.filter(c => c.email === v[1] && !c.revoked); for (const c of hit) c.revoked = v[0]; return Promise.resolve(hit); }
     if (q.startsWith('insert into fretgone.emergency_plan ')) {
       if (plans.has(v[0])) return Promise.resolve([]);
       plans.set(v[0], { reference: v[0], organizer_email: v[1], community: v[2], cap: v[3], vendors: v[5], definition: v[6], status: v[7], next_report: 1 });
@@ -120,7 +123,7 @@ function fakeDb() {
     throw new Error(`unexpected query: ${q}`);
   };
   db.array = (a) => a;
-  return { db, plans, reports };
+  return { db, plans, reports, consents };
 }
 const f = fakeDb();
 const sent = [];
@@ -133,6 +136,15 @@ assert.equal(sent.length, 0); // 生效前不受理
 await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Approve [FG-EP-ab12cd34]', body: 'APPROVE', sender: 'pat@example.com' }, deps);
 await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Approve [FG-EP-ab12cd34]', body: 'yes', sender: 'lee@example.com' }, deps);
 assert.equal(f.plans.get('ab12cd34').status, 'active');
+// 生效后：请有电话 + 邮箱的供应商和董事同意被 AI 打电话（KeyFast 没邮箱、Ana 没电话：不请）
+assert.deepEqual(f.consents.map(c => `${c.role}:${c.email}`), ['vendor:dispatch@harbor.test', 'director:pat@example.com', 'director:lee@example.com']);
+const consentMail = sent.find(m => m.to === 'dispatch@harbor.test');
+assert.match(consentMail.subject, /lists you as an emergency vendor/);
+assert.match(consentMail.body, /\/call-consent\/[a-z0-9]{24}/);
+// 邮件回 STOP CALLS：撤回
+await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Let our AI call you [FG-EP-ab12cd34]', body: 'STOP CALLS', sender: 'lee@example.com' }, deps);
+assert.equal(f.consents.find(c => c.email === 'lee@example.com').revoked, 'email STOP CALLS');
+assert.match(sent.at(-1).subject, /Calls stopped/);
 sent.length = 0;
 
 // 漏水：业主马上拿到水管工电话，水管工收到派工，董事只收抄送
