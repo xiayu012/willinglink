@@ -110,4 +110,34 @@ assert.match(sent[0].body, /Missing: the manager's email/);
   assert.match(out[0].subject, /Called your manager: no answer/);
 }
 
+// 业主直接写给物业、抄送我们
+{
+  const { isDirectOpening, directState, parseDirectBody } = await import('./follow-up.mjs');
+  const subj2 = 'Owner request — Rhode Island [FG-FU-dd12cd34]';
+  assert.equal(isDirectOpening(subj2), true);
+  assert.equal(directState(subj2), 'Rhode Island');
+  const letter = ['Hello,', '', 'I own Unit 12 in Harbor View Condo.', '', "My request: A copy of this year's budget by Friday.", '', 'I tried your office at (401) 555-0100 and have not heard back.', 'Please reply by email (Reply All) with an answer or a date.', '', 'Thank you,', 'Dana Ortiz'].join('\n');
+  const d = parseDirectBody(letter, { sender: 'dana@example.com', recipients: ['office@harbormgmt.test', 'contact@fretgone.com'] });
+  assert.deepEqual(d, { managerEmail: 'office@harbormgmt.test', managerPhone: '(401) 555-0100', need: "A copy of this year's budget by Friday.", name: 'Dana Ortiz', home: 'Unit 12', hoaName: 'Harbor View Condo' });
+  // 没填的占位不算
+  assert.equal(parseDirectBody('My request: [one sentence: what you need, and by when]\nI tried your office at [office phone]', { recipients: [] }).need, '');
+  const cases2 = new Map(), sent2 = [];
+  const db2 = (strings, ...v) => {
+    const q = strings.join('?').replace(/\s+/g, ' ').trim();
+    if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
+    if (q.startsWith('insert into fretgone.follow_up_case')) { cases2.set(v[0], { reference: v[0], owner_email: v[1], manager_email: v[6], stage: v[12], direct: true }); return Promise.resolve([{ reference: v[0] }]); }
+    if (q.startsWith('select * from fretgone.follow_up_case where reference')) return Promise.resolve([cases2.get(v[0])].filter(Boolean));
+    if (q.startsWith("update fretgone.follow_up_case set stage='answered'")) { cases2.get(v[0]).stage = 'answered'; return Promise.resolve([]); }
+    throw new Error(q);
+  };
+  const deps2 = { ...deps, db: db2, sendPlain: async (to, m) => sent2.push({ to, ...m }) };
+  await handleFollowUpMail({ ref: 'dd12cd34', subject: subj2, body: letter, sender: 'dana@example.com', recipients: ['office@harbormgmt.test', 'contact@fretgone.com'] }, deps2);
+  assert.deepEqual(sent2.map(m => m.to), ['dana@example.com']); // 不替业主发给物业
+  assert.match(sent2[0].body, /We see your request to office@harbormgmt\.test/);
+  assert.match(sent2[0].body, /reply DONE so we do not call/);
+  await handleFollowUpMail({ ref: 'dd12cd34', subject: `Re: ${subj2}`, body: 'Budget attached.', sender: 'office@harbormgmt.test' }, deps2);
+  assert.equal(cases2.get('dd12cd34').stage, 'answered');
+  assert.equal(sent2.length, 1); // 业主已经收到 Reply All，不再转一遍
+}
+
 console.log('follow-up tests passed');

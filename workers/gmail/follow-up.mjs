@@ -14,6 +14,25 @@ import { base, newToken, startCall, toE164 } from './ai-call.mjs';
 
 const TAG = /\[FG-FU-([a-z0-9]{6,12})\]/i;
 export const followUpReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
+// 2026-12-10 jimmy：业主是有动力的一方，信应该由业主自己写给物业（抄送我们），不是先写给我们、再由我们转达。
+// 新版首页草稿的主题："Owner request — Rhode Island [FG-FU-…]"，收件人是物业、抄送我们。
+export const isDirectOpening = (subject) => /^Owner request\s*[—–-]\s*.+\[FG-FU-[a-z0-9]{6,12}\]\s*$/i.test(String(subject || '').trim());
+export const directState = (subject) => String(subject || '').match(/^Owner request\s*[—–-]\s*(.+?)\s*\[FG-FU-/i)?.[1]?.trim() || null;
+
+/** 业主写给物业的那封信（首页草稿的格式）里取出要的东西。物业邮箱从收件人里取。 */
+export function parseDirectBody(body, { sender, recipients = [], mailbox = 'contact@fretgone.com' } = {}) {
+  const text = String(body || '').replace(/\r\n?/g, '\n');
+  const own = text.match(/I own\s+(.+?)\s+in\s+(.+?)\.\s*$/im);
+  const need = text.match(/^\s*My request:[ \t]*(.+(?:\n(?!\s*\n).+)*)/im)?.[1]?.replace(/\s+/g, ' ').trim() || '';
+  const phone = text.match(/tried (?:calling )?your office at\s+([+()\d][\d ()+.-]{6,20}\d)/i)?.[1]?.trim() || '';
+  const lines = text.split('\n');
+  const thanks = lines.findIndex(l => /^\s*(thank you|thanks|best|regards)[,.!]?\s*$/i.test(l));
+  const name = thanks >= 0 ? (lines.slice(thanks + 1).find(l => l.trim()) || '').trim().slice(0, 100) : '';
+  const manager = recipients.map(x => String(x).toLowerCase()).find(x => x !== sender && x !== mailbox) || '';
+  const clean = (v) => (/^\[.*\]$/.test(v) ? '' : v);
+  return { managerEmail: manager, managerPhone: clean(phone), need: /^\[.*\]$/.test(need) ? '' : need.slice(0, 300), name: clean(name), home: clean(own?.[1]?.trim() || ''), hoaName: clean(own?.[2]?.trim() || '') };
+}
+
 export const isFollowUpOpening = (subject) => /^Get the manager to answer\s*[—–-]\s*.+\[FG-FU-[a-z0-9]{6,12}\]\s*$/i.test(String(subject || '').trim());
 /** 首封主题里的州："Get the manager to answer — Rhode Island [FG-FU-…]"。 */
 export const followUpState = (subject) => String(subject || '').match(/^Get the manager to answer\s*[—–-]\s*(.+?)\s*\[FG-FU-/i)?.[1]?.trim() || null;
@@ -119,6 +138,26 @@ export function ownerAck(ref, c, missing) {
   };
 }
 
+/** 业主自己发给物业之后，回业主一句：什么时候、怎么跟进。 */
+export function directAck(ref, c, missing) {
+  return {
+    subject: subj(ref, missing.length ? 'We need one more thing' : 'Got it: we are watching for their reply'),
+    body: missing.length
+      ? `We are copied, but could not find ${missing.join(' or ')} in your email, so we cannot follow up. Send it again from the homepage with it filled in.\n\nFretGone`
+      : [
+          `We see your request to ${c.manager_email}.`,
+          '',
+          c.callable
+            ? `No reply by ${c.call_due}? Your AI assistant calls their office (${c.manager_phone}) in business hours and emails you what they say.`
+            : `No reply by ${c.call_due}? We email you a follow-up you can send.${c.manager_phone ? ' We only call office landlines, and this number does not look like one.' : ''}`,
+          '',
+          'If they answer only you, reply DONE so we do not call.',
+          '',
+          'FretGone',
+        ].join('\n'),
+  };
+}
+
 export function relayToOwner(ref, text) {
   return { subject: subj(ref, 'Your manager replied'), body: `Your manager replied:\n\n${String(text).slice(0, 3000)}\n\nReply DONE if this resolves it.\n\nFretGone` };
 }
@@ -196,9 +235,25 @@ export function parseOwnerReply(text) {
 
 // ---------------- 收信程序接线 ----------------
 
-export async function handleFollowUpMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox, today, checkLine = isCallableLine }) {
+export async function handleFollowUpMail({ ref, subject, body, sender, recipients = [] }, { db, sendPlain, replyText, mailbox, today, checkLine = isCallableLine }) {
   if (!sender || sender === mailbox) return;
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('follow_up', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
+  if (isDirectOpening(subject)) {
+    const state = directState(subject);
+    const p = parseDirectBody(body, { sender, recipients, mailbox });
+    const missing = [];
+    if (!p.managerEmail) missing.push("your manager's email in the To line");
+    if (!p.need) missing.push('your request');
+    const callable = p.managerPhone ? await checkLine(p.managerPhone).catch(() => false) : false;
+    const c = { manager_email: p.managerEmail, manager_phone: p.managerPhone, callable, call_due: twoBusinessDaysAfter(today) };
+    const created = await db`insert into fretgone.follow_up_case (reference, owner_email, owner_name, home, state, hoa_name, manager_email, manager_phone, need, callable, call_due, emailed_on, stage, direct)
+      values (${ref}, ${sender}, ${p.name || null}, ${p.home || null}, ${state || null}, ${p.hoaName || null}, ${p.managerEmail || null}, ${p.managerPhone || null}, ${p.need || null}, ${callable}, ${c.call_due}, ${today}, ${missing.length ? 'incomplete' : 'waiting'}, true)
+      on conflict do nothing returning reference`;
+    if (!created.length) return;
+    await sendPlain(sender, directAck(ref, c, missing)).catch(() => {});
+    await event(missing.length ? 'incomplete' : 'owner_emailed_manager', callable ? 'landline' : 'email_only');
+    return;
+  }
   if (isFollowUpOpening(subject)) {
     const state = followUpState(subject);
     const p = parseFollowUpBody(body);
@@ -227,10 +282,10 @@ export async function handleFollowUpMail({ ref, subject, body, sender }, { db, s
     }
     return;
   }
-  // 物业（或任何别人）回了这封信：转给业主，停止催办电话。
+  // 物业（或任何别人）回了这封信：停止催办电话；业主自己发的信，物业 Reply All 时业主已经收到了，不再转一遍。
   if (text) {
     await db`update fretgone.follow_up_case set stage='answered', replied_at=now() where reference=${ref}`;
-    await sendPlain(c.owner_email, relayToOwner(ref, text)).catch(() => {});
+    if (!c.direct) await sendPlain(c.owner_email, relayToOwner(ref, text)).catch(() => {});
     await event('manager_replied');
   }
 }

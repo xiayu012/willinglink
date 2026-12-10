@@ -10,6 +10,49 @@ export function fineDisputeReference(subject) {
   return String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
 }
 
+// 2026-12-10 jimmy：信应该由业主直接发给董事会（抄送我们），不是先发给我们、我们回信、业主再转发。
+// 新版首页在网页上直接生成异议信，主题："Dispute of fines — Illinois condo [FG-FN-…]"。
+// 我们收到抄送就知道他已经发了：直接按"已寄出"开始计时，不用再回 SENT。
+export function parseDirectFineSubject(subject) {
+  const s = String(subject || '').trim();
+  const m = s.match(/^Dispute of fines\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-FN-[a-z0-9]{6,12}\]\s*$/i);
+  if (!m) return null;
+  const kind = m[2].toLowerCase() === 'condo' ? 'condo' : 'hoa';
+  const rule = fineRule(m[1].trim(), kind);
+  if (!rule || rule.none) return null;
+  return { state: m[1].trim(), kind };
+}
+
+/** 直接发给董事会的那封信里取出罚款和 HOA 名（信是 letterText 的格式）。 */
+export function parseDirectFineLetter(body) {
+  const lines = String(body || '').replace(/\r\n?/g, '\n').split('\n');
+  const hoa = lines.find(l => /^\s*To the Board of Directors,/i.test(l))?.replace(/^\s*To the Board of Directors,\s*/i, '').trim() || '';
+  const start = lines.findIndex(l => /^\s*I dispute the following fines/i.test(l));
+  const fines = [];
+  if (start >= 0) for (const raw of lines.slice(start + 1)) {
+    if (!raw.trim()) { if (fines.length) break; continue; }
+    if (!/^\s*[-*•]/.test(raw)) break;
+    const f = raw.replace(/^\s*[-*•]\s*/, '').trim();
+    if (f && !/^\[.*\]$/.test(f)) fines.push(f.slice(0, 300));
+  }
+  return { hoaName: /^\[.*\]$/.test(hoa) ? '' : hoa.slice(0, 120), fines: fines.slice(0, 20) };
+}
+
+export function directSentAck(ref, sentOn, followDue) {
+  return {
+    subject: subjectFor(ref, 'Got it: your dispute is on record'),
+    body: [
+      `We see your dispute went to the board on ${sentOn}.`,
+      '',
+      `No hearing offered by ${followDue}? We email you a follow-up letter the next day.`,
+      '',
+      'Reply HEARING and the date when you get one (like HEARING 2026-12-20), or DONE when it is settled.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
 /** 只认首页草稿的原始主题："HOA fine dispute — Illinois condo [FG-FN-…]"。回复（Re: …）不算。 */
 export function parseFineDisputeSubject(subject) {
   const s = String(subject || '').trim();
@@ -84,7 +127,7 @@ export function parseDate(raw, today) {
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 
-function letterText({ state, kind, fines, hoaName, name, signingAs }) {
+export function letterText({ state, kind, fines, hoaName, name, signingAs }) {
   const rule = fineRule(state, kind);
   const hoa = hoaName || '[HOA name]';
   const list = fines.length ? fines.map(f => `- ${f}`).join('\n') : '- [each fine: amount, date, and reason]';

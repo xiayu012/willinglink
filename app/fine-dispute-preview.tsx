@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
 import { FINE_STATES, fineRule, hasSeparateCondoRule } from "@/workers/gmail/fine-dispute-states.mjs";
+import { letterText } from "@/workers/gmail/fine-dispute.mjs";
 import styles from "./home.module.css";
 
-// 首页浮层：选州（50 州 + DC 都有）→ 有法可依：五栏 + 发给 FretGone 的草稿（[FG-FN-…]），收信程序回写好的异议信；
+// 首页浮层：选州（50 州 + DC 都有）→ 有法可依：五栏 + 网页上直接生成的异议信，业主一键发给董事会、抄送我们（[FG-FN-…]）。
+// 2026-12-10 jimmy：不再先发给我们、我们回信、业主再转发；抄送到我们就记成已寄出并开始计时。
 // 法律上没有这回事的州：只显示几行说明，不给草稿（jimmy 2026-12-09）。
 type Kind = "hoa" | "condo";
 
@@ -16,35 +18,31 @@ const send = (step: string, ref: string, detail?: string) => {
   }
 };
 
-const TEMPLATE = [
-  "Hello FretGone,",
-  "",
-  "Fines I want to dispute (amount, date, and reason, one per line):",
-  "- ",
-  "- ",
-  "",
-  "HOA name: ",
-  "Date on the fine notice (if there was one): ",
-  "Your name: ",
-  "Signing as (owner, or executor of the owner's estate): owner",
-].join("\n");
+
 
 export function FineDisputePreview() {
   const [state, setState] = useState("");
   const [kind, setKind] = useState<Kind>("hoa");
-  const [draft, setDraft] = useState(TEMPLATE);
+  const [draft, setDraft] = useState("");
+  const [board, setBoard] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const split = state ? hasSeparateCondoRule(state) : false;
   const rule = state ? fineRule(state, split ? kind : "hoa") : null;
   const kindLabel = kind === "condo" ? "condo" : "HOA";
   const subject = useMemo(
-    () => (state ? `HOA fine dispute — ${state} ${split ? kindLabel : "HOA"} [FG-FN-${reference}]` : ""),
+    () => (state ? `Dispute of fines — ${state} ${split ? kindLabel : "HOA"} [FG-FN-${reference}]` : ""),
     [state, split, kindLabel, reference],
   );
 
   useEffect(() => {
     if (state) send("state_chosen", reference, `${state} ${split ? kind : "hoa"}`);
   }, [state, kind, split, reference]);
+
+  // 选州 / 类型后在网页上直接生成异议信（同一个 letterText，跟以前邮件回过去的信一字不差），业主在框里改。
+  useEffect(() => {
+    const r = state ? fineRule(state, split ? kind : "hoa") : null;
+    if (r && !r.none) setDraft(letterText({ state, kind: split ? kind : "hoa", fines: [], hoaName: "", name: "", signingAs: "owner" }));
+  }, [state, kind, split]);
 
   return (
     <div className={styles.idrFields}>
@@ -98,19 +96,26 @@ export function FineDisputePreview() {
             </li>
           </ol>
           <p className={styles.recordsNote}>
-            Send us the fines below. We email back a dispute letter citing {rule.law}, ready to send to your board, and follow up if they stay silent.
+            Your letter citing {rule.law} is below. Fill in the brackets and send it to your board. We are copied, so we can send you a follow-up letter if they stay silent.
           </p>
+          <div className={styles.recordsNote}>
+            <label>
+              <span className="sr-only">Board or manager email</span>
+              <input type="email" placeholder="Board or manager email" value={board} onChange={(event) => setBoard(event.target.value)} />
+            </label>
+          </div>
           <div className={styles.idrDraftWrap}>
             <textarea
               className={styles.idrDraft}
-              aria-label="Editable email to FretGone"
-              rows={10}
+              aria-label="Editable dispute letter to your board"
+              rows={14}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
             />
             <DraftLinks
               className={styles.idrOpenMail}
-              to="contact@fretgone.com"
+              to={board}
+              cc="contact@fretgone.com"
               subject={subject}
               body={draft}
               onOpen={() => send("draft_click", reference, `${state} ${split ? kind : "hoa"}`)}
