@@ -102,7 +102,9 @@ export async function proxy(request: NextRequest) {
   if (
     ["/", "/stream", "/about", "/privacy", "/terms", "/careers"].includes(
       pathname
-    )
+    ) ||
+    // 联名请愿的邻居签名页：靠链接里的随机编号，不用账号。
+    /^\/petition\/[a-z0-9]{6,12}$/.test(pathname)
   ) {
     return NextResponse.next();
   }
