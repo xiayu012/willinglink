@@ -104,8 +104,10 @@ export async function placeEmergencyCall(sql, { planRef, number, role, person, p
   const sid = process.env.TWILIO_ACCOUNT_SID?.trim();
   const user = process.env.TWILIO_API_KEY_SID?.trim() || sid;
   const pass = process.env.TWILIO_API_KEY_SECRET?.trim() || process.env.TWILIO_AUTH_TOKEN?.trim();
-  const from = process.env.TWILIO_VOICE_FROM?.trim();
-  if (!sid || !user || !pass || !from) return null;
+  if (!sid || !user || !pass) return null;
+  const auth = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
+  const from = process.env.TWILIO_VOICE_FROM?.trim() || (await serviceNumber(sid, auth));
+  if (!from) return null;
   const t = token();
   await sql`insert into fretgone.emergency_call (token, plan_ref, report_number, role, position, name, phone, consent_token, status)
     values (${t}, ${planRef}, ${number}, ${role}, ${position}, ${person.name || null}, ${consent.phone}, ${consent.token}, 'placing')`;
@@ -114,7 +116,7 @@ export async function placeEmergencyCall(sql, { planRef, number, role, person, p
   params.append('StatusCallbackEvent', 'completed');
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
     method: 'POST',
-    headers: { authorization: `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`, 'content-type': 'application/x-www-form-urlencoded' },
+    headers: { authorization: auth, 'content-type': 'application/x-www-form-urlencoded' },
     body: params,
   });
   const body = await res.json().catch(() => ({}));
@@ -124,6 +126,19 @@ export async function placeEmergencyCall(sql, { planRef, number, role, person, p
   }
   await sql`update fretgone.emergency_call set status='ringing', call_sid=${body.sid} where token=${t}`;
   return t;
+}
+
+/** 没单独配打电话号码时，用短信服务里能打电话的号码（和董事会电话主持人同一个办法）。 */
+async function serviceNumber(sid, auth) {
+  const svc = process.env.TWILIO_MESSAGING_SERVICE_SID?.trim();
+  const url = svc
+    ? `https://messaging.twilio.com/v1/Services/${svc}/PhoneNumbers?PageSize=20`
+    : `https://api.twilio.com/2010-04-01/Accounts/${sid}/IncomingPhoneNumbers.json?PageSize=20`;
+  const res = await fetch(url, { headers: { authorization: auth } }).catch(() => null);
+  const body = res ? await res.json().catch(() => ({})) : {};
+  const list = body.phone_numbers ?? body.incoming_phone_numbers ?? [];
+  const voice = list.find(n => JSON.stringify(n.capabilities ?? '').toLowerCase().includes('voice')) ?? list[0];
+  return voice?.phone_number ?? null;
 }
 
 /** 每通电话说的话。开头三件事：我是谁（FretGone 的 AI）、自动语音、为什么打来；结尾告诉怎么不再接到。 */
