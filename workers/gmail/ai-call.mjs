@@ -80,8 +80,10 @@ export function consentRequestEmail(plan, p, t) {
       '',
       'If you do not reply, we keep using email only. Reply STOP any time to end calls and texts.',
       '',
-      'FretGone',
+      `${c} board`,
     ].join('\n'),
+    // 对供应商这类 HOA 以外的人，以董事会的名义发，不报 FretGone（同意条款里如实写明工具由谁提供）。
+    ...(p.role === 'vendor' ? { senderName: `${c} board` } : {}),
   };
 }
 

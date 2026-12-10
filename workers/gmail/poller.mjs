@@ -250,7 +250,7 @@ async function confirmPendingMeetings() {
 
 // ---- 全程邮件引导的董事会会议（jimmy 2026-12-09）：意愿、投票、秘书确认都靠回信，最后邮件附 PDF ----
 const meetingBase = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
-const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mail.subject, body: mail.body, attachments }, { accessToken, request: fetch });
+const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mail.subject, body: mail.body, senderName: mail.senderName, attachments }, { accessToken, request: fetch });
 const pendingCertify = [];
 
 async function meetingMembers(db, id) {
