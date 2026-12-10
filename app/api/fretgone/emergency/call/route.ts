@@ -48,7 +48,7 @@ export async function POST(request: Request) {
         await finish("already handled", false);
         return twiml(say(`${script.intro} This emergency has already been handled. Thank you. Goodbye.`) + "<Hangup/>");
       }
-      return twiml(say(script.intro) + say(script.facts) + gather(c, script.ask) + `<Redirect method="POST">${url(c, "gather", 1)}</Redirect>`);
+      return twiml(gather(c, `${script.intro} ${script.facts} ${script.ask}`) + `<Redirect method="POST">${url(c, "gather", 1)}</Redirect>`);
     }
 
     if (step === "gather") {
@@ -72,8 +72,10 @@ export async function POST(request: Request) {
         await finish("declined", true);
         return twiml(say(call.role === "vendor" ? "Understood. We will reach a director. Goodbye." : "Understood. I will call the next director. Goodbye.") + "<Hangup/>");
       }
-      if (round < 2) return twiml(gather(c, script.ask, round + 1) + `<Redirect method="POST">${url(c, "gather", round + 1)}</Redirect>`);
-      await finish("no answer to the question", true);
+      const heard = `${params.Digits || ""}|${params.SpeechResult || ""}`.slice(0, 120);
+      console.log(`emergency call ${c.slice(0, 6)} round ${round} heard: ${heard}`);
+      if (round < 2) return twiml(gather(c, `Sorry, I did not catch that. ${script.ask}`, round + 1) + `<Redirect method="POST">${url(c, "gather", round + 1)}</Redirect>`);
+      await finish(`no answer to the question (heard: ${heard})`, true);
       return twiml(say("We emailed you the details. Goodbye.") + "<Hangup/>");
     }
 
@@ -92,13 +94,13 @@ export async function POST(request: Request) {
 /** 按键优先；没按键才听说话。先听"停"，再听"不行"（"I can't take it" 里也有 take），最后才是"接"。 */
 function spokenChoice(digits: string, speech: string): "yes" | "no" | "stop" | null {
   if (digits) return digits === "1" ? "yes" : digits === "2" ? "no" : digits === "9" ? "stop" : null;
-  const s = ` ${speech.toLowerCase().replace(/[^a-z' ]/g, " ")} `;
-  if (/\bstop\b|don'?t call/.test(s)) return "stop";
-  if (/\bno\b|can'?t|cannot|not available|unable/.test(s)) return "no";
-  if (/\b(yes|yeah|yep|sure|take it|i'?ll take|accept|on it|on my way)\b/.test(s)) return "yes";
+  const s = ` ${speech.toLowerCase().replace(/[^a-z0-9' ]/g, " ")} `;
+  if (/\bstop\b|don'?t call|\bnine\b|\b9\b/.test(s)) return "stop";
+  if (/\bno\b|can'?t|cannot|not available|unable|\btwo\b|\b2\b/.test(s)) return "no";
+  if (/\b(yes|yeah|yep|sure|take it|i'?ll take|accept|on it|on my way|one|1)\b/.test(s)) return "yes";
   return null;
 }
 
 function gather(c: string, ask: string, round = 1) {
-  return `<Gather input="dtmf speech" numDigits="1" timeout="8" speechTimeout="auto" hints="yes, no, take, stop" action="${url(c, "gather", round)}" method="POST">${say(ask)}</Gather>`;
+  return `<Gather input="dtmf speech" numDigits="1" timeout="10" speechTimeout="auto" hints="yes, no, take, stop" action="${url(c, "gather", round)}" method="POST">${say(ask)}</Gather>`;
 }
