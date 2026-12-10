@@ -111,3 +111,15 @@ assert.equal(wrapped.name, 'Test Owner');
 assert.equal(wrapped.signingAs, 'Executor of the Estate of Test Parent');
 
 console.log('fine-dispute tests passed');
+
+// 直接发给董事会的新版主题与信
+{
+  const m = await import('./fine-dispute.mjs');
+  assert.deepEqual(m.parseDirectFineSubject('Dispute of fines — Illinois condo [FG-FN-ab12cd34]'), { state: 'Illinois', kind: 'condo' });
+  assert.equal(m.parseDirectFineSubject('Re: Dispute of fines — Illinois condo [FG-FN-ab12cd34]'), null);
+  const t = m.letterText({ state: 'Illinois', kind: 'condo', fines: [], hoaName: '', name: '', signingAs: 'owner' });
+  assert.deepEqual(m.parseDirectFineLetter(t), { hoaName: '', fines: [] }); // 占位不算
+  assert.deepEqual(m.parseDirectFineLetter(t.replace('- [each fine: amount, date, and reason]', '- $100, 2026-11-02, trash cans\n- $50, 2026-11-09, parking').replace('[HOA name]', 'Lakeview')), { hoaName: 'Lakeview', fines: ['$100, 2026-11-02, trash cans', '$50, 2026-11-09, parking'] });
+  assert.match(m.directSentAck('ab12cd34', '2026-12-10', '2027-01-09').body, /No hearing offered by 2027-01-09/);
+  console.log('fine-dispute direct tests passed');
+}

@@ -81,6 +81,21 @@ export function accountDisputeReference(subject) {
   return String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
 }
 
+// 2026-12-10 jimmy：信应由业主直接发给董事会和物业（抄送我们），不是先发给我们、我们回信、业主再转发。
+// 新版首页在网页上直接生成信，主题："Account dispute — Tennessee HOA [FG-AC-…]"；收到抄送即记成已寄出。
+export function parseDirectAccountSubject(subject) {
+  const m = String(subject || '').trim().match(/^Account dispute\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-AC-[a-z0-9]{6,12}\]\s*$/i);
+  if (!m || !accountLaw(m[1].trim())) return null;
+  return { state: m[1].trim(), kind: m[2].toLowerCase() === 'condo' ? 'condo' : 'hoa' };
+}
+
+export function directSentAck(ref, sentOn, due) {
+  return {
+    subject: subjectFor(ref, 'Got it: your letter is on record'),
+    body: `We see your letter went out on ${sentOn}.\n\nNo written answer by ${due}? We email you a follow-up letter the next day.\n\nReply DONE when it is fixed.\n\nFretGone`,
+  };
+}
+
 /** 只认首页草稿的原始主题："HOA account dispute — Tennessee HOA [FG-AC-…]"。 */
 export function parseAccountDisputeSubject(subject) {
   const s = String(subject || '').trim();
@@ -261,6 +276,19 @@ export async function handleAccountDisputeMail({ ref, subject, body, sender }, {
   if (!sender || sender === mailbox) return;
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('account_dispute', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   const send = (mail) => sendPlain(sender, mail).catch(e => console.error('Account dispute email failed:', ref, e.message));
+  const direct = parseDirectAccountSubject(subject);
+  if (direct) {
+    const today = fineToday();
+    const due = addDays(today, 30);
+    const hoa = String(body || '').match(/^\s*To the Board of Directors and the manager,\s*(.+)$/im)?.[1]?.trim() || '';
+    const created = await db`insert into fretgone.account_dispute_case (reference, owner_email, state, kind, hoa_name, problems, stage, letter_sent_on, follow_due)
+      values (${ref}, ${sender}, ${direct.state}, ${direct.kind}, ${/^\[.*\]$/.test(hoa) ? null : hoa.slice(0, 120) || null}, ${db.array([])}::text[], 'waiting', ${today}, ${due})
+      on conflict do nothing returning reference`;
+    if (!created.length) return;
+    await send(directSentAck(ref, today, due));
+    await event('sent_to_board', direct.state);
+    return;
+  }
   const opening = parseAccountDisputeSubject(subject);
   if (opening) {
     const p = { ...opening, ...parseAccountDisputeBody(body) };

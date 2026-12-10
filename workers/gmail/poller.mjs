@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import postgres from 'postgres';
 import { storeSettlementMail } from './settlement.mjs';
-import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, doneReply as fineDoneReply, fineDisputeReference, fineToday, followUpEmail, hearingAck, hearingReminder, parseFineDisputeBody, parseFineDisputeSubject, parseFineReply, sentAck as fineSentAck } from './fine-dispute.mjs';
+import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, directSentAck as fineDirectSentAck, parseDirectFineLetter, parseDirectFineSubject, doneReply as fineDoneReply, fineDisputeReference, fineToday, followUpEmail, hearingAck, hearingReminder, parseFineDisputeBody, parseFineDisputeSubject, parseFineReply, sentAck as fineSentAck } from './fine-dispute.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
@@ -470,6 +470,20 @@ async function saveMessage(db, id, enableReply = false) {
   if (fnRef) {
     const sender = parseMailboxAddress(h.get('from'));
     if (!enableReply || !inserted.length || !sender || sender === mailbox) return null;
+    // 业主直接发给董事会、抄送我们：记成已寄出，开始计时，只回业主一句。
+    const direct = parseDirectFineSubject(h.get('subject'));
+    if (direct) {
+      const letter = parseDirectFineLetter(body);
+      const today = fineToday();
+      const followDue = fineAddDays(today, fineRule(direct.state, direct.kind)?.replyDays || 30);
+      const created = await db`insert into fretgone.fine_dispute_case (reference, owner_email, state, kind, hoa_name, fines, stage, letter_sent_on, follow_due)
+        values (${fnRef}, ${sender}, ${direct.state}, ${direct.kind}, ${letter.hoaName || null}, ${db.array(letter.fines)}::text[], 'waiting', ${today}, ${followDue}) on conflict do nothing returning reference`;
+      if (created.length) {
+        await sendPlain(sender, fineDirectSentAck(fnRef, today, followDue)).catch(e => console.error('Fine dispute ack failed:', e.message));
+        await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('fine_dispute', 'sent_to_board', ${fnRef}, ${`${direct.state} ${direct.kind}`})`.catch(() => {});
+      }
+      return null;
+    }
     const opening = parseFineDisputeSubject(h.get('subject'));
     if (opening) {
       const parsed = { ...opening, ...parseFineDisputeBody(body) };
@@ -517,7 +531,7 @@ async function saveMessage(db, id, enableReply = false) {
   const fuRef = followUpReference(h.get('subject'));
   if (fuRef) {
     if (!enableReply || !inserted.length) return null;
-    await handleFollowUpMail({ ref: fuRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')) }, { db, sendPlain, replyText, mailbox, today: fineToday() }).catch(e => console.error('Follow-up mail failed:', e.message));
+    await handleFollowUpMail({ ref: fuRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [] }, { db, sendPlain, replyText, mailbox, today: fineToday() }).catch(e => console.error('Follow-up mail failed:', e.message));
     return null;
   }
   const smRef = specialMeetingReference(h.get('subject'));

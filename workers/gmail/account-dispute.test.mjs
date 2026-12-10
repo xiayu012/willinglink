@@ -87,3 +87,24 @@ assert.match(f.body, /45 days/);
 }
 
 console.log('account-dispute tests passed');
+
+// 直接发给董事会和物业的新版：收到抄送即记成已寄出，只回业主一句
+{
+  const m = await import('./account-dispute.mjs');
+  assert.deepEqual(m.parseDirectAccountSubject('Account dispute — Tennessee HOA [FG-AC-ab12cd34]'), { state: 'Tennessee', kind: 'hoa' });
+  assert.equal(m.parseDirectAccountSubject('Re: Account dispute — Tennessee HOA [FG-AC-ab12cd34]'), null);
+  const rows = [], out = [];
+  const db = (strings, ...v) => {
+    const q = strings.join('?').replace(/\s+/g, ' ').trim();
+    if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
+    if (q.startsWith('insert into fretgone.account_dispute_case')) { rows.push({ ref: v[0], hoa: v[4], stage: 'waiting' }); return Promise.resolve([{ reference: v[0] }]); }
+    throw new Error(q);
+  };
+  db.array = (x) => x;
+  const letter = m.letterText({ state: 'Tennessee', kind: 'hoa', problems: ['misapplied'], hoaName: 'Oak Ridge HOA', home: '', details: '', name: '' });
+  await m.handleAccountDisputeMail({ ref: 'ab12cd34', subject: 'Account dispute — Tennessee HOA [FG-AC-ab12cd34]', body: letter, sender: 'owner@example.com' }, { db, sendPlain: async (to, mail) => out.push({ to, ...mail }), replyText: (b) => b, mailbox: 'contact@fretgone.com' });
+  assert.equal(rows[0].hoa, 'Oak Ridge HOA');
+  assert.deepEqual(out.map(x => x.to), ['owner@example.com']);
+  assert.match(out[0].body, /We see your letter went out on/);
+  console.log('account-dispute direct tests passed');
+}

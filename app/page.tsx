@@ -215,7 +215,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Get your manager to answer</h2>
-                <p>Calls and emails ignored? We send your request, and if there is no answer in 2 business days, your AI assistant calls their office.</p>
+                <p>Calls and emails ignored? Email them from here with us copied. No answer in 2 business days, and your AI assistant calls their office.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
