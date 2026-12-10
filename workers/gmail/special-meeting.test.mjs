@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict';
+import { MEETING_RULES, MEETING_STATES, hasSeparateCondoMeetingRule, meetingRule, petitionNeedLine, signaturesNeeded } from './special-meeting-states.mjs';
+import {
+  boardSilentEmail, buildOpeningEmail, effectivePct, handleSpecialMeetingMail, homeKey, invitationText, isWithdraw, meetingReminder,
+  neededFor, parseOrganizerReply, parseSignature, parseSpecialMeetingBody, parseSpecialMeetingSubject, petitionReadyEmail,
+  petitionText, signLink, specialMeetingReference, statusEmail,
+} from './special-meeting.mjs';
+
+// 50 州 + DC 都有一条；有数字的都有条文。
+assert.equal(MEETING_STATES.length, 51);
+for (const s of MEETING_STATES) {
+  assert.ok(MEETING_RULES[s], s);
+  for (const k of ['hoa', 'condo']) {
+    const r = meetingRule(s, k);
+    if (r.pct) assert.ok(r.cite, `${s} ${k}`);
+    assert.ok(petitionNeedLine(r).length > 20);
+  }
+}
+assert.equal(meetingRule('California').pct, 5);
+assert.equal(meetingRule('California').boardDays, 20);
+assert.equal(hasSeparateCondoMeetingRule('Florida'), true);
+assert.equal(meetingRule('Florida', 'condo').pct, null);
+assert.equal(hasSeparateCondoMeetingRule('North Carolina'), true);
+assert.equal(hasSeparateCondoMeetingRule('Ohio'), false);
+assert.match(petitionNeedLine(meetingRule('Colorado')), /20% of the votes must sign, or fewer if your bylaws allow it \(C\.R\.S\. §38-33\.3-308\)/);
+assert.match(petitionNeedLine(meetingRule('Ohio')), /Your bylaws set/);
+assert.equal(signaturesNeeded(48, 5), 3);
+assert.equal(signaturesNeeded(40, 5), 2);
+assert.equal(signaturesNeeded(50, 10), 5);
+assert.equal(signaturesNeeded(4, 25), 1);
+assert.equal(signaturesNeeded(null, 10), null);
+assert.equal(signaturesNeeded(10, 0), null);
+
+// 主题
+const subject = 'Special meeting petition — North Carolina condo [FG-SM-ab12cd34]';
+assert.equal(specialMeetingReference(subject), 'ab12cd34');
+assert.deepEqual(parseSpecialMeetingSubject(subject), { state: 'North Carolina', kind: 'condo' });
+assert.deepEqual(parseSpecialMeetingSubject('Special meeting petition — Ohio HOA [FG-SM-ab12cd34]'), { state: 'Ohio', kind: 'hoa' });
+assert.equal(parseSpecialMeetingSubject('Re: Special meeting petition — Ohio HOA [FG-SM-ab12cd34]'), null);
+assert.equal(parseSpecialMeetingSubject('Sign: special meeting petition [FG-SM-ab12cd34]'), null);
+assert.equal(parseSpecialMeetingSubject('Special meeting petition — Narnia HOA [FG-SM-ab12cd34]'), null);
+
+// 发起人首封信（Gmail 会把长行折开）
+const body = [
+  'Hello FretGone,', '',
+  'Community name: Easton Park Homeowners',
+  'Association',
+  'Number of homes (units or lots): 1,200',
+  'What the meeting should decide (one per line):',
+  '- Postpone the vote on the mandatory bulk internet contract until owners see',
+  'the price, term and opt-out',
+  '- Ask the developer directors to disclose any interest in the provider',
+  '',
+  'Your name: Dana Ortiz',
+  'Your home (address or unit): 14 Willow Bend',
+  'Percentage your bylaws require to call a special meeting (if you know): 10%',
+].join('\n');
+const p = parseSpecialMeetingBody(body);
+assert.equal(p.community, 'Easton Park Homeowners Association');
+assert.equal(p.homes, 1200);
+assert.deepEqual(p.items, [
+  'Postpone the vote on the mandatory bulk internet contract until owners see the price, term and opt-out',
+  'Ask the developer directors to disclose any interest in the provider',
+]);
+assert.equal(p.name, 'Dana Ortiz');
+assert.equal(p.home, '14 Willow Bend');
+assert.equal(p.bylawsPct, 10);
+const blank = parseSpecialMeetingBody('Community name: \nNumber of homes (units or lots): many\nWhat the meeting should decide (one per line):\n- \n\nYour name: \nPercentage your bylaws require to call a special meeting (if you know): ');
+assert.equal(blank.community, '');
+assert.equal(blank.homes, null);
+assert.deepEqual(blank.items, []);
+assert.equal(blank.bylawsPct, null);
+
+// 州法有数字用州法，没有用章程里抄的
+const tx = { state: 'Texas', kind: 'hoa', ...p };
+assert.equal(effectivePct(tx), 10);
+assert.equal(neededFor(tx), 120);
+assert.equal(effectivePct({ state: 'Texas', kind: 'hoa', bylaws_pct: '25' }), 25);
+assert.equal(effectivePct({ state: 'California', kind: 'hoa', bylaws_pct: 25 }), 5);
+
+const opening = buildOpeningEmail('ab12cd34', tx);
+assert.match(opening.subject, /^Your special meeting petition: Easton Park Homeowners Association \[FG-SM-ab12cd34\]$/);
+assert.match(opening.body, /bylaws require owners holding 10% of the votes to sign\. With 1200 homes, that is 120 homes\./);
+assert.match(opening.body, /You are the first signature/);
+assert.doesNotMatch(opening.body, /Missing:/);
+assert.match(opening.body, /mailto:contact@fretgone\.com\?subject=Sign%3A%20special%20meeting%20petition%20%5BFG-SM-ab12cd34%5D/);
+const missing = buildOpeningEmail('ab12cd34', { state: 'Ohio', kind: 'hoa', ...blank });
+assert.match(missing.body, /Missing: the community name, the number of homes, what the meeting should decide, the percentage your bylaws require/);
+
+// 邀请里不带任何邮箱（除了我们的收件地址）
+const invite = invitationText('ab12cd34', { state: 'California', kind: 'hoa', ...p });
+assert.match(invite, /Under Cal\. Corp\. Code §7510\(e\), owners holding 5% of the votes/);
+assert.match(invite, /It is not a vote/);
+assert.deepEqual([...invite.matchAll(/[\w.+-]+@[\w-]+\.[\w.]+/g)].map(m => m[0]).filter((e, i, a) => a.indexOf(e) === i), ['contact@fretgone.com']);
+assert.match(decodeURIComponent(signLink('ab12cd34', p)), /Typing my name above is my signature/);
+
+// 签名信与房屋去重
+const sig = parseSignature(['Name: Lee Chen', 'Home (address or unit): Unit 4-B', '', 'I sign the petition...'].join('\n'));
+assert.deepEqual(sig, { name: 'Lee Chen', home: 'Unit 4-B' });
+assert.equal(homeKey('Unit 4-B'), homeKey('#4b'));
+assert.equal(homeKey('Apt. 4B'), homeKey('4B'));
+assert.notEqual(homeKey('4B'), homeKey('4C'));
+assert.equal(isWithdraw('Withdraw\n\n> quoted'), true);
+assert.equal(isWithdraw('I support this'), false);
+
+// 发起人回信
+const today = '2026-12-10';
+assert.deepEqual(parseOrganizerReply('STATUS', today), { kind: 'status' });
+assert.deepEqual(parseOrganizerReply('ready please', today), { kind: 'ready' });
+assert.deepEqual(parseOrganizerReply('SENT', today), { kind: 'sent', date: today });
+assert.deepEqual(parseOrganizerReply('sent 12/8', today), { kind: 'sent', date: '2026-12-08' });
+assert.deepEqual(parseOrganizerReply('SENT 2026-12-30', today), { kind: 'bad_date', what: 'SENT' });
+assert.deepEqual(parseOrganizerReply('Meeting 2027-01-15', today), { kind: 'meeting', date: '2027-01-15' });
+assert.deepEqual(parseOrganizerReply('MEETING soon', today), { kind: 'bad_date', what: 'MEETING' });
+assert.deepEqual(parseOrganizerReply('Done', today), { kind: 'done' });
+assert.equal(parseOrganizerReply('Thanks!', today), null);
+
+// 请愿书：只有姓名、房屋、日期，没有邮箱
+const signers = [
+  { name: 'Dana Ortiz', home: '14 Willow Bend', signed_on: '2026-12-10' },
+  { name: 'Lee Chen', home: 'Unit 4-B', signed_on: '2026-12-11' },
+];
+const ca = { state: 'California', kind: 'hoa', community: 'Lakeview HOA', homes: 40, items: ['Recall directors A and B'], organizer_name: 'Dana Ortiz' };
+const text = petitionText(ca, signers);
+assert.match(text, /under Cal\. Corp\. Code §7510\(e\) and the association's bylaws/);
+assert.match(text, /within 20 days of receiving this request/);
+assert.match(text, /2\. Lee Chen \(Unit 4-B\), signed by email on 2026-12-11/);
+assert.doesNotMatch(text, /@/);
+const ready = petitionReadyEmail('ab12cd34', ca, signers, 2);
+assert.match(ready.body, /2 homes have signed\. That meets the 2 needed\./);
+assert.match(statusEmail('ab12cd34', ca, 1).body, /1 of the 2 homes needed have signed\. 1 to go\./);
+assert.match(statusEmail('ab12cd34', { ...ca, state: 'Ohio' }, 3).body, /Check your bylaws/);
+
+const silent = boardSilentEmail('ab12cd34', { ...ca, board_sent_on: '2026-12-11' }, 2);
+assert.match(silent.body, /owners who signed may give the notice themselves \(Cal\. Corp\. Code §7511\(c\)\)/);
+assert.match(silent.body, /signed by 2 homes/);
+assert.match(boardSilentEmail('ab12cd34', { ...ca, state: 'Ohio', board_sent_on: '2026-12-11' }, 2).body, /nonprofit corporation law/);
+assert.match(meetingReminder('ab12cd34', { ...ca, meeting_on: '2027-01-15' }).body, /tomorrow, 2027-01-15/);
+
+// 处理流程（假数据库）：发起人开请愿 → 邻居签名到门槛 → 发起人收到请愿书一次。
+function fakeDb() {
+  const petitions = new Map();
+  const sigs = [];
+  const sent = [];
+  const db = (strings, ...values) => {
+    const q = strings.join('?').replace(/\s+/g, ' ').trim();
+    if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
+    if (q.startsWith('insert into fretgone.special_meeting_petition')) {
+      const [reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct] = values;
+      if (petitions.has(reference)) return Promise.resolve([]);
+      petitions.set(reference, { reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct, stage: 'collecting', notified_at: null });
+      return Promise.resolve([{ reference }]);
+    }
+    if (q.startsWith('insert into fretgone.special_meeting_signature')) {
+      const [reference, email, name, home, home_key] = values;
+      const old = sigs.find(s => s.reference === reference && s.email === email);
+      if (old) { if (/do update/.test(q)) Object.assign(old, { name, home, home_key }); }
+      else sigs.push({ reference, email, name, home, home_key, signed_on: '2026-12-10' });
+      return Promise.resolve([]);
+    }
+    if (q.startsWith('select reference, organizer_email')) {
+      const r = petitions.get(values[0]);
+      return Promise.resolve(r && r.stage !== 'closed' ? [r] : []);
+    }
+    if (q.startsWith('select name, home')) return Promise.resolve(sigs.filter(s => s.reference === values[0]));
+    if (q.startsWith('update fretgone.special_meeting_petition set notified_at')) {
+      const r = petitions.get(values[0]);
+      if (r.notified_at) return Promise.resolve([]);
+      r.notified_at = 'now';
+      return Promise.resolve([{ reference: r.reference }]);
+    }
+    if (q.startsWith('select 1 from fretgone.special_meeting_signature')) return Promise.resolve(sigs.filter(s => s.reference === values[0] && s.email === values[1]));
+    if (q.startsWith('delete from fretgone.special_meeting_signature')) {
+      const i = sigs.findIndex(s => s.reference === values[0] && s.email === values[1]);
+      return Promise.resolve(i >= 0 ? sigs.splice(i, 1) : []);
+    }
+    throw new Error(`unexpected query: ${q}`);
+  };
+  db.array = (a) => a;
+  return { db, sent, sigs, petitions };
+}
+const f = fakeDb();
+const deps = { db: f.db, mailbox: 'contact@fretgone.com', replyText: (b) => b, sendPlain: async (to, mail) => { f.sent.push({ to, ...mail }); } };
+const openBody = ['Community name: Lakeview HOA', 'Number of homes (units or lots): 40', 'What the meeting should decide (one per line):', '- Recall directors A and B', '', 'Your name: Dana Ortiz', 'Your home (address or unit): 14 Willow Bend'].join('\n');
+await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Special meeting petition — California HOA [FG-SM-ab12cd34]', body: openBody, sender: 'dana@example.com' }, deps);
+assert.equal(f.sent.length, 1);
+assert.equal(f.sent[0].to, 'dana@example.com');
+assert.equal(f.sigs.length, 1);
+// 重复投递同一封首封信：不重复回
+await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Special meeting petition — California HOA [FG-SM-ab12cd34]', body: openBody, sender: 'dana@example.com' }, deps);
+assert.equal(f.sent.length, 1);
+// 没写姓名的邻居：请他补
+await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Sign: special meeting petition [FG-SM-ab12cd34]', body: 'I support this!', sender: 'kim@example.com' }, deps);
+assert.match(f.sent.at(-1).subject, /Please add your name and home/);
+// 同一套房第二人：仍是 1 户
+await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Sign: special meeting petition [FG-SM-ab12cd34]', body: 'Name: Pat Ortiz\nHome (address or unit): 14 willow bend', sender: 'pat@example.com' }, deps);
+assert.match(f.sent.at(-1).body, /1 home has signed so far/);
+// 第二户：达到 2 户门槛 → 签名人回执 + 发起人收到请愿书
+await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Sign: special meeting petition [FG-SM-ab12cd34]', body: 'Name: Lee Chen\nHome (address or unit): Unit 4-B', sender: 'lee@example.com' }, deps);
+const toDana = f.sent.filter(m => m.to === 'dana@example.com');
+assert.equal(toDana.length, 2);
+assert.match(toDana[1].subject, /Your petition is ready/);
+assert.doesNotMatch(toDana[1].body, /lee@example\.com|pat@example\.com/);
+// 再来一户：不再重复通知发起人
+await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Sign: special meeting petition [FG-SM-ab12cd34]', body: 'Name: Ana Ruiz\nHome (address or unit): 9 Oak', sender: 'ana@example.com' }, deps);
+assert.equal(f.sent.filter(m => m.to === 'dana@example.com').length, 2);
+// 撤回
+await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Re: You signed [FG-SM-ab12cd34]', body: 'WITHDRAW', sender: 'ana@example.com' }, deps);
+assert.match(f.sent.at(-1).subject, /removed/);
+assert.equal(f.sigs.length, 3);
+
+console.log('special-meeting tests passed');

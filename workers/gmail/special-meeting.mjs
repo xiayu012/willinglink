@@ -1,0 +1,480 @@
+// 业主联名请愿召开特别会议（2026-12-10，从 Reddit 案例提炼：罢免董事、反对预算、
+// 表决合同、换物业、董事会不回信，最后都落到"凑够法定比例的业主，逼董事会开会"这一步）。
+//
+// 我们只做信息节点：发起人从首页发来带 [FG-SM-xxxx] 的邮件 → 回他一段可以转给邻居的邀请
+// （带一个"用邮件签名"的链接）→ 每位邻居用自己的邮箱发一封签名信，我们记账、按房屋去重计数
+// → 够了法定比例就把整理好的请愿书发给发起人，由他从自己的邮箱发给董事会 → SENT 后按州法
+// 期限盯着，董事会不理就发下一步；MEETING 日期 → 前一天发清单 → DONE 结案。
+// 邻居的邮箱只留在我们这里，发起人只拿到姓名和房号。全部确定性模板，不调模型、不替任何人给 HOA 发信。
+import { addDays, fineToday, parseDate } from './fine-dispute.mjs';
+import { meetingRule, petitionNeedLine, signaturesNeeded } from './special-meeting-states.mjs';
+
+const TAG = /\[FG-SM-([a-z0-9]{6,12})\]/i;
+export const CONTACT = 'contact@fretgone.com';
+
+export function specialMeetingReference(subject) {
+  return String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
+}
+
+/** 只认首页草稿的原始主题："Special meeting petition — Ohio HOA [FG-SM-…]"。回复（Re: …）不算。 */
+export function parseSpecialMeetingSubject(subject) {
+  const s = String(subject || '').trim();
+  if (!specialMeetingReference(s)) return null;
+  const m = s.match(/^Special meeting petition\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-SM-/i);
+  if (!m || !meetingRule(m[1].trim())) return null;
+  return { state: m[1].trim(), kind: m[2].toLowerCase() === 'condo' ? 'condo' : 'hoa' };
+}
+
+const norm = (body) => String(body || '').replace(/\r\n?/g, '\n').split('\n');
+const isLabel = (l) => /^\s*[A-Z][^:\n]{0,90}:/.test(l);
+
+/** 读"标签: 值"，接回被邮件程序折行的续行；没填返回 ''。 */
+function field(lines, label, max = 200) {
+  const re = new RegExp(`^\\s*${label}:`, 'i');
+  const i = lines.findIndex(l => re.test(l));
+  if (i < 0) return '';
+  let value = lines[i].replace(new RegExp(`^\\s*${label}:[ \\t]*`, 'i'), '').trim();
+  for (const next of lines.slice(i + 1)) {
+    if (!next.trim() || isLabel(next) || /^\s*[>-]/.test(next)) break;
+    value = `${value} ${next.trim()}`.trim();
+  }
+  return value.length > max ? '' : value;
+}
+
+/** "- 第一项" 列表，从某个标签的下一行开始，到空行或下一个标签为止；续行接回上一项。 */
+function listAfter(lines, label) {
+  const start = lines.findIndex(l => new RegExp(`^\\s*${label}`, 'i').test(l));
+  const out = [];
+  if (start < 0) return out;
+  for (const raw of lines.slice(start + 1)) {
+    if (!raw.trim() || (isLabel(raw) && !/^\s*[-*•]/.test(raw))) break;
+    if (/^\s*[-*•]|^\s*\d+[.)]\s/.test(raw) || !out.length) out.push(raw.replace(/^\s*[-*•\d.)]+\s*/, '').trim());
+    else out[out.length - 1] = `${out[out.length - 1]} ${raw.trim()}`.trim();
+  }
+  return out.filter(x => x && x.length <= 300).slice(0, 10);
+}
+
+/** 发起人的首封信。比例只收 0 < p <= 100 的数字。 */
+export function parseSpecialMeetingBody(body) {
+  const lines = norm(body);
+  const homesRaw = field(lines, 'Number of homes[^:]*').replace(/[, ]/g, '');
+  const homes = /^\d{1,6}$/.test(homesRaw) ? Number(homesRaw) : null;
+  const pctRaw = field(lines, 'Percentage your bylaws require[^:]*').match(/(\d{1,3}(?:\.\d+)?)/);
+  const pct = pctRaw ? Number(pctRaw[1]) : null;
+  return {
+    community: field(lines, 'Community name'),
+    homes: homes && homes > 0 ? homes : null,
+    items: listAfter(lines, 'What the meeting should decide'),
+    name: field(lines, 'Your name', 100),
+    home: field(lines, 'Your home[^:]*', 150),
+    bylawsPct: pct && pct > 0 && pct <= 100 ? pct : null,
+  };
+}
+
+/** 邻居的签名信：只要姓名和房屋。 */
+export function parseSignature(body) {
+  const lines = norm(body);
+  return { name: field(lines, 'Name', 100), home: field(lines, 'Home[^:]*', 150) };
+}
+
+/** 同一套房多人签名只算一户："Unit 4B" / "unit 4-b" / "#4B" 视为同一户。 */
+export function homeKey(home) {
+  return String(home || '').toLowerCase().replace(/\b(unit|apt|apartment|suite|ste|lot|no|number)\b\.?/g, '').replace(/[^a-z0-9]/g, '');
+}
+
+/** 发起人回信第一行：STATUS / READY / SENT [日期] / MEETING 日期 / DONE。签名人回信：WITHDRAW。别的不猜。 */
+export function parseOrganizerReply(text, today) {
+  const first = String(text || '').split('\n').map(l => l.trim()).find(Boolean) || '';
+  if (/^(done|closed|cancel|cancelled|canceled)\b/i.test(first)) return { kind: 'done' };
+  if (/^status\b/i.test(first)) return { kind: 'status' };
+  if (/^ready\b/i.test(first)) return { kind: 'ready' };
+  const meeting = first.match(/^meeting\b[\s:,-]*(.*)$/i);
+  if (meeting) {
+    const date = parseDate(meeting[1], today);
+    return date && date >= today ? { kind: 'meeting', date } : { kind: 'bad_date', what: 'MEETING' };
+  }
+  const sent = first.match(/^sent\b[\s:,-]*(.*)$/i);
+  if (!sent) return null;
+  if (!sent[1].trim()) return { kind: 'sent', date: today };
+  const date = parseDate(sent[1], today);
+  return date && date <= today ? { kind: 'sent', date } : { kind: 'bad_date', what: 'SENT' };
+}
+
+export const isWithdraw = (text) => /^\s*(withdraw|remove me|unsign)\b/i.test(String(text || '').split('\n').find(l => l.trim()) || '');
+
+const subjectFor = (ref, what) => `${what} [FG-SM-${ref}]`;
+const bullets = (items) => (items.length ? items.map(i => `- ${i}`).join('\n') : '- [what the meeting should decide]');
+const numberedItems = (items) => (items.length ? items.map((x, i) => `${i + 1}. ${x}`).join('\n') : '1. [what the meeting should decide]');
+
+/** 这个请愿实际用的比例：州法有数字用州法；没有就用发起人从章程里抄的。 */
+export function effectivePct(p) {
+  const rule = meetingRule(p.state, p.kind);
+  if (rule?.pct) return rule.pct;
+  const own = p.bylaws_pct ?? p.bylawsPct;
+  return own == null ? null : Number(own);
+}
+
+export function neededFor(p) {
+  return signaturesNeeded(p.homes, effectivePct(p));
+}
+
+function needSentence(p) {
+  const rule = meetingRule(p.state, p.kind);
+  const need = neededFor(p);
+  const pct = effectivePct(p);
+  const base = rule.pct ? petitionNeedLine(rule) : pct ? `Your bylaws require owners holding ${pct}% of the votes to sign.` : petitionNeedLine(rule);
+  return need ? `${base} With ${p.homes} homes, that is ${need} homes.` : base;
+}
+
+export function signLink(ref, p) {
+  const body = [
+    'Name: ',
+    'Home (address or unit): ',
+    '',
+    `I sign the petition asking the Board of ${p.community || 'our association'} to call a special meeting of the members to consider:`,
+    bullets(p.items),
+    '',
+    'Typing my name above is my signature.',
+  ].join('\n');
+  return `mailto:${CONTACT}?subject=${encodeURIComponent(`Sign: special meeting petition [FG-SM-${ref}]`)}&body=${encodeURIComponent(body)}`;
+}
+
+/** 给邻居看的邀请（发起人自己转发）：不带任何人的邮箱。 */
+export function invitationText(ref, p) {
+  const rule = meetingRule(p.state, p.kind);
+  return [
+    `Neighbors at ${p.community || '[community name]'},`,
+    '',
+    `${p.name || 'An owner'}${p.home ? ` (${p.home})` : ''} is asking our board to call a special meeting of the members to consider:`,
+    bullets(p.items),
+    '',
+    rule.pct ? `Under ${rule.cite}, owners holding ${rule.pct}% of the votes can require the board to call this meeting.` : 'Under our bylaws, enough owners together can require the board to call this meeting.',
+    'Signing asks for a meeting. It is not a vote: every owner gets notice and votes at the meeting.',
+    '',
+    'Sign by email (takes a minute):',
+    signLink(ref, p),
+    '',
+    `Or email ${CONTACT} with the subject "Sign: special meeting petition [FG-SM-${ref}]" and write your name and home.`,
+    'Your email address is not shared with the organizer or the board. Only your name and home go on the petition.',
+  ].join('\n');
+}
+
+/** 第一封回信：规则、要多少户、转给邻居的那一段。 */
+export function buildOpeningEmail(ref, p) {
+  const rule = meetingRule(p.state, p.kind);
+  const missing = [];
+  if (!p.community) missing.push('the community name');
+  if (!p.homes) missing.push('the number of homes');
+  if (!p.items.length) missing.push('what the meeting should decide');
+  if (!rule.pct && !p.bylawsPct) missing.push('the percentage your bylaws require');
+  return {
+    subject: subjectFor(ref, `Your special meeting petition: ${p.community || p.state}`),
+    body: [
+      needSentence(p),
+      p.name && p.home ? 'You are the first signature.' : 'Reply with your name and home so you count as the first signature.',
+      ...(missing.length ? ['', `Missing: ${missing.join(', ')}. Reply with them on separate lines (like "Number of homes: 48") and we will update the count.`] : []),
+      '',
+      'How it works:',
+      '1. Forward the part between the lines to your neighbors: email, group chat, or a printed flyer.',
+      '2. Each neighbor signs by email. We count one signature per home and email you when you have enough.',
+      '3. You send the petition to the board from your own email. We follow up if the board does not call the meeting.',
+      '',
+      'Reply STATUS any time for the count, or READY to get the petition with the signatures so far.',
+      '',
+      '---',
+      invitationText(ref, p),
+      '---',
+      '',
+      'General information, not legal advice.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+export function signatureAck(ref, community, count) {
+  return {
+    subject: subjectFor(ref, 'You signed the special meeting petition'),
+    body: [
+      `Thank you. You signed the petition for a special meeting of ${community || 'your association'}. ${count} ${count === 1 ? 'home has' : 'homes have'} signed so far.`,
+      '',
+      'Only your name and home go on the petition. Reply WITHDRAW to take your name off.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+export function signatureNeedsDetails(ref) {
+  return {
+    subject: subjectFor(ref, 'Please add your name and home'),
+    body: 'To sign, reply with two lines:\n\nName: your full name\nHome (address or unit): your address or unit\n\nTyping your name is your signature.\n\nFretGone',
+  };
+}
+
+export function withdrawAck(ref) {
+  return { subject: subjectFor(ref, 'Your signature was removed'), body: 'Done. Your name is off the petition.\n\nFretGone' };
+}
+
+export function statusEmail(ref, p, count) {
+  const need = neededFor(p);
+  return {
+    subject: subjectFor(ref, `Petition count: ${count}${need ? ` of ${need}` : ''} homes`),
+    body: [
+      need
+        ? count >= need ? `${count} homes have signed. You have enough (${need}). Reply READY for the petition.` : `${count} of the ${need} homes needed have signed. ${need - count} to go.`
+        : `${count} ${count === 1 ? 'home has' : 'homes have'} signed. Check your bylaws for the number needed, then reply READY.`,
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+/** 整理好的请愿书：只有姓名、房屋、签名日期。 */
+export function petitionText(p, signers) {
+  const rule = meetingRule(p.state, p.kind);
+  const basis = rule.pct ? `under ${rule.cite} and the association's bylaws` : "under the association's bylaws";
+  const list = signers.length
+    ? signers.map((s, i) => `${i + 1}. ${s.name} (${s.home}), signed by email on ${s.signed_on}`).join('\n')
+    : '1. [no signatures yet]';
+  return [
+    `To the Board of Directors, ${p.community || '[community name]'}`,
+    '',
+    `We, the owners listed below, request a special meeting of the members ${basis}, to consider:`,
+    '',
+    numberedItems(p.items),
+    '',
+    `Please send every owner written notice of the meeting with its date, time, place and these items, as the bylaws and the law require.${rule.boardDays ? ` The law requires the board to give that notice within ${rule.boardDays} days of receiving this request.` : ''}`,
+    '',
+    `Signed (${signers.length} ${signers.length === 1 ? 'owner' : 'owners'}):`,
+    list,
+    '',
+    'Each owner signed by sending an email with their typed name. FretGone keeps those emails as the record.',
+    '',
+    p.organizer_name || p.name || '[Your name]',
+  ].join('\n');
+}
+
+export function petitionReadyEmail(ref, p, signers, homesCount) {
+  const need = neededFor(p);
+  return {
+    subject: subjectFor(ref, `Your petition is ready: ${p.community || 'special meeting'}`),
+    body: [
+      need && homesCount >= need
+        ? `${homesCount} homes have signed. That meets the ${need} needed.`
+        : `${homesCount} ${homesCount === 1 ? 'home has' : 'homes have'} signed so far${need ? ` (${need} needed)` : ''}. You asked for the petition now.`,
+      '',
+      'Send the petition below to your board from your own email, to every director and the manager if there is one. Keep a copy. Then reply SENT (add the date if it was not today).',
+      '',
+      '---',
+      petitionText(p, signers),
+      '---',
+      '',
+      'If the board insists on ink signatures, print this list and have each owner sign next to their name.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+export function sentAck(ref, sentOn, due, rule) {
+  return {
+    subject: subjectFor(ref, 'Noted: petition delivered'),
+    body: [
+      `Noted. You delivered the petition on ${sentOn}.`,
+      '',
+      rule.boardDays
+        ? `The board has ${rule.boardDays} days to give notice of the meeting. If it has not by ${due}, we will email you the next step.`
+        : `If the board has not set a meeting date by ${due}, we will email you a follow-up letter.`,
+      '',
+      'Reply MEETING and the date when the board sets one, or DONE.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+export function meetingAck(ref, on) {
+  return {
+    subject: subjectFor(ref, 'Noted: special meeting date'),
+    body: `Noted. The special meeting is on ${on}. We will email you a checklist the day before.\n\nReply DONE when it is over.\n\nFretGone`,
+  };
+}
+
+export function doneReply(ref) {
+  return { subject: subjectFor(ref, 'Closed: special meeting petition'), body: 'Closed. We will not email you or the signers about this petition again.\n\nFretGone' };
+}
+
+export function badDateReply(ref, what) {
+  const example = what === 'MEETING' ? 'MEETING 2027-01-15' : 'SENT 2026-12-10';
+  return { subject: subjectFor(ref, 'Which date?'), body: `We could not read that date. Reply ${what} with the date, like ${example}.\n\nFretGone` };
+}
+
+/** 董事会到期没开会：下一步 + 跟进信。 */
+export function boardSilentEmail(ref, p, homesCount) {
+  const rule = meetingRule(p.state, p.kind);
+  return {
+    subject: subjectFor(ref, 'No meeting yet: next step'),
+    body: [
+      `You delivered the petition on ${p.board_sent_on} and the board has not set a meeting. If it has, reply MEETING and the date.`,
+      '',
+      rule.ifIgnored || 'Your bylaws or your state\'s nonprofit corporation law may let the owners who signed call the meeting themselves, or ask a court to order it. First, send the letter below.',
+      '',
+      'Send this to the board today, from your own email, and keep a copy:',
+      '',
+      '---',
+      `To the Board of Directors, ${p.community || '[community name]'}`,
+      '',
+      `On ${p.board_sent_on} we delivered a petition signed by ${homesCount} homes asking for a special meeting of the members to consider:`,
+      '',
+      numberedItems(p.items || []),
+      '',
+      `We have not received notice of a meeting. Please confirm in writing within 10 days the date, time and place of the meeting, and send notice to every owner.${rule.cite ? ` (${rule.cite})` : ''}`,
+      '',
+      p.organizer_name || '[Your name]',
+      '---',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+export function meetingReminder(ref, p) {
+  return {
+    subject: subjectFor(ref, 'Your special meeting is tomorrow'),
+    body: [
+      `The special meeting of ${p.community || 'your association'} is tomorrow, ${p.meeting_on}.`,
+      '',
+      'Before the meeting:',
+      '- Remind the neighbors who signed. A vote needs a quorum: ask anyone who cannot come to give a proxy if your bylaws allow proxies.',
+      '- Bring a copy of the petition and the notice of the meeting.',
+      '- Check that the notice lists every item from the petition. Usually only items in the notice can be voted on.',
+      '',
+      'At the meeting, ask that the minutes record each vote and how many votes were cast. Ask for a copy of the minutes afterwards.',
+      '',
+      'Reply DONE when it is over.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+const signersOf = (db, ref) => db`select name, home, to_char(signed_at at time zone 'America/Los_Angeles','YYYY-MM-DD') as signed_on, home_key
+  from fretgone.special_meeting_signature where reference=${ref} order by signed_at`;
+const homesOf = (signers) => new Set(signers.map(s => s.home_key)).size;
+
+/**
+ * 收信程序调用：带 [FG-SM-…] 的信都归这里。deps: { db, sendPlain, replyText, mailbox }。
+ * 只在这封信第一次入库时处理（重放、全量同步都不重复发）。
+ */
+export async function handleSpecialMeetingMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox }) {
+  if (!sender || sender === mailbox) return;
+  const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('special_meeting', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
+  const send = (to, mail) => sendPlain(to, mail).catch(e => console.error('Special meeting email failed:', ref, e.message));
+  const opening = parseSpecialMeetingSubject(subject);
+  if (opening) {
+    const p = { ...opening, ...parseSpecialMeetingBody(body) };
+    const created = await db`insert into fretgone.special_meeting_petition (reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct)
+      values (${ref}, ${sender}, ${p.name || null}, ${p.state}, ${p.kind}, ${p.community || null}, ${p.homes}, ${db.array(p.items)}::text[], ${p.bylawsPct})
+      on conflict do nothing returning reference`;
+    if (!created.length) return;
+    if (p.name && p.home) {
+      await db`insert into fretgone.special_meeting_signature (reference, email, name, home, home_key) values (${ref}, ${sender}, ${p.name}, ${p.home}, ${homeKey(p.home)}) on conflict do nothing`;
+    }
+    await send(sender, buildOpeningEmail(ref, p));
+    await event('invitation_emailed', `${p.state} ${p.kind}`);
+    return;
+  }
+  const [p] = await db`select reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct, stage, notified_at,
+    to_char(board_sent_on,'YYYY-MM-DD') as board_sent_on, to_char(meeting_on,'YYYY-MM-DD') as meeting_on
+    from fretgone.special_meeting_petition where reference=${ref} and stage <> 'closed'`;
+  if (!p) return;
+  const text = replyText(body);
+  const today = fineToday();
+
+  if (sender === p.organizer_email) {
+    // 发起人补资料（"Number of homes: 48" 这类）：有就更新，然后回最新计数。
+    const fix = parseSpecialMeetingBody(text);
+    if (fix.homes || fix.bylawsPct || fix.community || (fix.name && fix.home)) {
+      await db`update fretgone.special_meeting_petition set homes=coalesce(${fix.homes}, homes), bylaws_pct=coalesce(${fix.bylawsPct}, bylaws_pct),
+        community=coalesce(${fix.community || null}, community), organizer_name=coalesce(${fix.name || null}, organizer_name), updated_at=now() where reference=${ref}`;
+      if (fix.name && fix.home) await db`insert into fretgone.special_meeting_signature (reference, email, name, home, home_key) values (${ref}, ${sender}, ${fix.name}, ${fix.home}, ${homeKey(fix.home)}) on conflict (reference, email) do update set name=excluded.name, home=excluded.home, home_key=excluded.home_key`;
+      const [fresh] = await db`select * from fretgone.special_meeting_petition where reference=${ref}`;
+      const signers = await signersOf(db, ref);
+      await send(sender, statusEmail(ref, fresh, homesOf(signers)));
+      return;
+    }
+    const r = parseOrganizerReply(text, today);
+    if (!r) return;
+    const rule = meetingRule(p.state, p.kind);
+    let mail;
+    if (r.kind === 'done') {
+      await db`update fretgone.special_meeting_petition set stage='closed', updated_at=now() where reference=${ref}`;
+      mail = doneReply(ref);
+    } else if (r.kind === 'bad_date') mail = badDateReply(ref, r.what);
+    else if (r.kind === 'status' || r.kind === 'ready') {
+      const signers = await signersOf(db, ref);
+      mail = r.kind === 'status' ? statusEmail(ref, p, homesOf(signers)) : petitionReadyEmail(ref, p, signers, homesOf(signers));
+    } else if (r.kind === 'meeting') {
+      await db`update fretgone.special_meeting_petition set stage='meeting', meeting_on=${r.date}, updated_at=now() where reference=${ref}`;
+      mail = meetingAck(ref, r.date);
+    } else if (r.kind === 'sent' && ['collecting', 'waiting'].includes(p.stage)) {
+      const due = addDays(r.date, (rule.boardDays || 30) + 1);
+      await db`update fretgone.special_meeting_petition set stage='waiting', board_sent_on=${r.date}, board_due=${due}, updated_at=now() where reference=${ref}`;
+      mail = sentAck(ref, r.date, due, rule);
+    }
+    if (mail) {
+      await send(sender, mail);
+      await event(`reply_${r.kind}`);
+    }
+    return;
+  }
+
+  // 邻居：签名或撤回。
+  if (isWithdraw(text)) {
+    const gone = await db`delete from fretgone.special_meeting_signature where reference=${ref} and email=${sender} returning email`;
+    if (gone.length) { await send(sender, withdrawAck(ref)); await event('signature_withdrawn'); }
+    return;
+  }
+  const s = parseSignature(text);
+  if (!s.name || !s.home || !homeKey(s.home)) {
+    const [known] = await db`select 1 from fretgone.special_meeting_signature where reference=${ref} and email=${sender}`;
+    if (!known) await send(sender, signatureNeedsDetails(ref));
+    return;
+  }
+  await db`insert into fretgone.special_meeting_signature (reference, email, name, home, home_key) values (${ref}, ${sender}, ${s.name}, ${s.home}, ${homeKey(s.home)})
+    on conflict (reference, email) do update set name=excluded.name, home=excluded.home, home_key=excluded.home_key`;
+  const signers = await signersOf(db, ref);
+  const count = homesOf(signers);
+  await send(sender, signatureAck(ref, p.community, count));
+  await event('signed');
+  const need = neededFor(p);
+  if (need && count >= need && !p.notified_at) {
+    const claimed = await db`update fretgone.special_meeting_petition set notified_at=now() where reference=${ref} and notified_at is null returning reference`;
+    if (claimed.length) {
+      await send(p.organizer_email, petitionReadyEmail(ref, p, signers, count));
+      await event('threshold_reached', String(count));
+    }
+  }
+}
+
+/** 到期：董事会没开会 → 下一步；会议前一天 → 清单。先改状态再发，绝不重复发。 */
+export async function specialMeetingClock({ sql, sendPlain }) {
+  const today = fineToday();
+  const tomorrow = addDays(today, 1);
+  const cols = sql`reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct,
+    to_char(board_sent_on,'YYYY-MM-DD') as board_sent_on, to_char(meeting_on,'YYYY-MM-DD') as meeting_on`;
+  const late = await sql`update fretgone.special_meeting_petition set stage='followup_sent', updated_at=now()
+    where stage='waiting' and board_due <= ${today} returning ${cols}`;
+  for (const p of late) {
+    const signers = await signersOf(sql, p.reference);
+    await sendPlain(p.organizer_email, boardSilentEmail(p.reference, p, homesOf(signers))).catch(e => console.error('Special meeting follow-up failed:', p.reference, e.message));
+    await sql`insert into fretgone.funnel_event (flow, step, ref) values ('special_meeting', 'followup_emailed', ${p.reference})`.catch(() => {});
+  }
+  const soon = await sql`update fretgone.special_meeting_petition set stage='reminded', updated_at=now()
+    where stage='meeting' and meeting_on <= ${tomorrow} and meeting_on >= ${today} returning ${cols}`;
+  for (const p of soon) {
+    await sendPlain(p.organizer_email, meetingReminder(p.reference, p)).catch(e => console.error('Special meeting reminder failed:', p.reference, e.message));
+    await sql`insert into fretgone.funnel_event (flow, step, ref) values ('special_meeting', 'meeting_reminded', ${p.reference})`.catch(() => {});
+  }
+}
