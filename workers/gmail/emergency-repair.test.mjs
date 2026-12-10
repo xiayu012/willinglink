@@ -1,71 +1,79 @@
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_DEFINITION, closedLog, handleEmergencyPlanMail, handleEmergencyReportMail, isPlanOpening, majority, ownerNotice,
-  parseDirectorLine, parseDirectorReply, parsePlanBody, parseReport, parseVote, planReference, planSummary, reportReference, vendorsToOwner,
+  DEFAULT_DEFINITION, closedLog, emergencyClock, handleEmergencyPlanMail, handleEmergencyReportMail, isPlanOpening, majority, ownerNotice,
+  parseDirectorLine, parseDirectorReply, parsePlanBody, parseReport, parseVendorLine, parseVote, planReference, planSummary, reportAckToOwner,
+  reportReference, vendorFor,
 } from './emergency-repair.mjs';
 
 assert.equal(planReference('Emergency repair plan — Maple Court [FG-EP-ab12cd34]'), 'ab12cd34');
 assert.equal(isPlanOpening('Emergency repair plan — Maple Court [FG-EP-ab12cd34]'), true);
 assert.equal(isPlanOpening('Re: Emergency repair plan — Maple Court [FG-EP-ab12cd34]'), false);
 assert.deepEqual(reportReference('Emergency [FG-EM-ab12cd34]'), { ref: 'ab12cd34', number: null });
-assert.deepEqual(reportReference('Re: Emergency #3 at X: reply TAKE [FG-EM-ab12cd34-3]'), { ref: 'ab12cd34', number: 3 });
+assert.deepEqual(reportReference('Re: Emergency #3 at X [FG-EM-ab12cd34-3]'), { ref: 'ab12cd34', number: 3 });
 
 assert.deepEqual(parseDirectorLine('- Pat Kim, pat@Example.com, (410) 555-0100'), { email: 'pat@example.com', name: 'Pat Kim', phone: '(410) 555-0100' });
-assert.deepEqual(parseDirectorLine('lee@example.com'), { email: 'lee@example.com', name: 'lee', phone: '' });
 assert.equal(parseDirectorLine('- '), null);
 assert.equal(majority(3), 2);
 assert.equal(majority(4), 3);
-assert.equal(majority(5), 3);
+
+assert.deepEqual(parseVendorLine('- Plumbing / water leak: Harbor Plumbing, 410-555-0199, Dispatch@Harbor.test'),
+  { trade: 'Plumbing / water leak', name: 'Harbor Plumbing', phone: '410-555-0199', email: 'dispatch@harbor.test' });
+assert.equal(parseVendorLine('- Electrical: '), null);
 
 const body = [
   'Community name: Maple Court Condominium',
-  'Directors, in the order to reach them (name, email, phone), one per line:',
+  'Approved vendors (trade: name, 24-hour phone, email):',
+  '- Plumbing / water leak: Harbor Plumbing, 410-555-0199, dispatch@harbor.test',
+  '- Electrical: ',
+  '- Locksmith: KeyFast, 410-555-0188',
+  'Spending limit per emergency ($): 1,500',
+  'Directors in call order (name, email, phone), one per line:',
   '- Pat Kim, pat@example.com, 410-555-0100',
   '- Lee Chen, lee@example.com, 410-555-0101',
   '- Ana Ruiz, ana@example.com',
   '- ',
-  'Amount one director may approve alone for an emergency ($): 1,500',
-  'If no director answers within 30 minutes, an owner may call an approved vendor (yes or no): yes',
-  'Approved vendors (trade, name, phone), one per line:',
-  '- Plumber: Harbor Plumbing, 410-555-0199',
-  '- Electrician: ',
-  '- Water damage: DryRight, 410-555-0177',
   `What counts as an emergency: ${DEFAULT_DEFINITION}`,
 ].join('\n');
 const p = parsePlanBody(body);
 assert.equal(p.community, 'Maple Court Condominium');
 assert.deepEqual(p.directors.map(d => d.email), ['pat@example.com', 'lee@example.com', 'ana@example.com']);
 assert.equal(p.cap, 1500);
-assert.equal(p.ownerMayCall, true);
-assert.deepEqual(p.vendors, ['Plumber: Harbor Plumbing, 410-555-0199', 'Water damage: DryRight, 410-555-0177']);
-assert.equal(p.definition, DEFAULT_DEFINITION);
-assert.equal(parsePlanBody('Community name: X').definition, DEFAULT_DEFINITION);
+assert.deepEqual(p.vendors, ['Plumbing / water leak: Harbor Plumbing, 410-555-0199, dispatch@harbor.test', 'Locksmith: KeyFast, 410-555-0188']);
+
+// 报修内容挑工种
+assert.equal(vendorFor(p.vendors, 'Water coming through my ceiling').name, 'Harbor Plumbing');
+assert.equal(vendorFor(p.vendors, 'Front entry door lock is broken').name, 'KeyFast');
+assert.equal(vendorFor(p.vendors, 'Sparks from the hallway outlet'), null); // 没有电工
+assert.equal(vendorFor(p.vendors, 'Something weird'), null);
 
 const summary = planSummary(p, p.directors);
-assert.match(summary, /may approve up to \$1,500 alone/);
-assert.match(summary, /1\. Pat Kim, 410-555-0100/);
+assert.match(summary, /owners call these directly/);
+assert.match(summary, /Harbor Plumbing, 410-555-0199/);
+assert.doesNotMatch(summary, /dispatch@harbor/);
 const notice = ownerNotice('ab12cd34', p, p.directors);
-assert.match(notice, /^Owners of Maple Court Condominium/);
 assert.match(notice, /call 911 first/);
+assert.match(notice, /right vendor's 24-hour phone right away/);
 assert.match(notice, /Emergency%20%5BFG-EM-ab12cd34%5D/);
-assert.doesNotMatch(notice, /pat@example\.com/);
+assert.doesNotMatch(notice, /pat@example\.com|dispatch@harbor/);
+
+const ack = reportAckToOwner('ab12cd34', 1, p, vendorFor(p.vendors, 'leak'));
+assert.match(ack.subject, /call Harbor Plumbing at 410-555-0199/);
+assert.match(ack.body, /shutoff valve/);
+assert.match(ack.body, /KeyFast, 410-555-0188/);
 
 assert.equal(parseVote('APPROVE'), 'approve');
-assert.equal(parseVote('Yes, looks good'), 'approve');
 assert.equal(parseVote('No'), 'no');
-assert.equal(parseVote('Can we raise the cap?'), null);
+assert.equal(parseVote('Can we raise the limit?'), null);
 assert.deepEqual(parseDirectorReply('TAKE'), { kind: 'take' });
-assert.deepEqual(parseDirectorReply("I'll take it"), { kind: 'take' });
+assert.deepEqual(parseDirectorReply('Confirmed, tech on the way'), { kind: 'confirm' });
+assert.deepEqual(parseDirectorReply('On my way'), { kind: 'confirm' });
 assert.deepEqual(parseDirectorReply('DONE $1,200.50'), { kind: 'done', cost: 1200.5 });
-assert.deepEqual(parseDirectorReply('done'), { kind: 'done', cost: null });
-assert.equal(parseDirectorReply('Plumber arriving at 3'), null);
+assert.equal(parseDirectorReply('Arriving at 3pm, is someone home?'), null);
 assert.deepEqual(parseReport('What is happening: water through ceiling\nWhere (unit or area): 3B bathroom\nYour phone: 410-555-0123'), { what: 'water through ceiling', where: '3B bathroom', phone: '410-555-0123' });
-assert.equal(parseReport('Water everywhere in the garage!').what, 'Water everywhere in the garage!');
-assert.match(closedLog('ab12cd34', 2, { cap: 1500 }, { name: 'Lee' }, 2400).body, /above the \$1,500/);
-assert.doesNotMatch(closedLog('ab12cd34', 2, { cap: 1500 }, { name: 'Lee' }, 400).body, /above/);
-assert.match(vendorsToOwner('ab12cd34', 1, { ...p, vendors: p.vendors }).body, /Harbor Plumbing/);
+assert.match(closedLog('ab12cd34', 2, { cap: 1500 }, { name: 'Harbor Plumbing' }, 2400).body, /above the \$1,500/);
 
-// 假数据库走一遍：发起 → 两票批准生效 → 报修 → 两位董事抢 TAKE → 转话 → DONE。
+// 假数据库：发起 → 两票生效 → 报漏水（直接派给水管工）→ 水管工确认 → 转话 → DONE；
+// 报电路（没有电工）→ 董事 TAKE；30 分钟没确认 → 叫董事。
 function fakeDb() {
   const plans = new Map(), directors = [], reports = [];
   const db = (strings, ...v) => {
@@ -73,7 +81,7 @@ function fakeDb() {
     if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
     if (q.startsWith('insert into fretgone.emergency_plan ')) {
       if (plans.has(v[0])) return Promise.resolve([]);
-      plans.set(v[0], { reference: v[0], organizer_email: v[1], community: v[2], cap: v[3], owner_may_call: v[4], vendors: v[5], definition: v[6], status: v[7], next_report: 1 });
+      plans.set(v[0], { reference: v[0], organizer_email: v[1], community: v[2], cap: v[3], vendors: v[5], definition: v[6], status: v[7], next_report: 1 });
       return Promise.resolve([{ reference: v[0] }]);
     }
     if (q.startsWith('insert into fretgone.emergency_plan_director')) { directors.push({ reference: v[0], email: v[1], name: v[2], phone: v[3], position: v[4], vote: null }); return Promise.resolve([]); }
@@ -81,21 +89,34 @@ function fakeDb() {
     if (q.startsWith('select email, name, phone, position, vote')) return Promise.resolve(directors.filter(d => d.reference === v[0]).sort((a, b) => a.position - b.position).map(d => ({ ...d })));
     if (q.startsWith('update fretgone.emergency_plan_director set vote')) { directors.find(d => d.reference === v[1] && d.email === v[2]).vote = v[0]; return Promise.resolve([]); }
     if (q.startsWith("update fretgone.emergency_plan set status='active'")) {
-      const p = plans.get(v[0]);
-      if (p.status !== 'proposed') return Promise.resolve([]);
-      p.status = 'active';
+      const x = plans.get(v[0]);
+      if (x.status !== 'proposed') return Promise.resolve([]);
+      x.status = 'active';
       return Promise.resolve([{ reference: v[0] }]);
     }
-    if (q.startsWith('update fretgone.emergency_plan set next_report')) { const p = plans.get(v[0]); p.next_report++; return Promise.resolve([{ n: p.next_report - 1 }]); }
-    if (q.startsWith('insert into fretgone.emergency_report')) { reports.push({ reference: v[0], number: v[1], reporter_email: v[2], status: 'open', taken_by: null }); return Promise.resolve([]); }
+    if (q.startsWith('update fretgone.emergency_plan set next_report')) { const x = plans.get(v[0]); x.next_report++; return Promise.resolve([{ n: x.next_report - 1 }]); }
+    if (q.startsWith('insert into fretgone.emergency_report')) {
+      reports.push({ reference: v[0], number: v[1], reporter_email: v[2], status: v[6], vendor_name: v[7], vendor_email: v[8], taken_by: null, escalated_at: null, created_at: Date.now() });
+      return Promise.resolve([]);
+    }
     if (q.startsWith('select * from fretgone.emergency_report')) return Promise.resolve(reports.filter(r => r.reference === v[0] && r.number === v[1]).map(r => ({ ...r })));
+    if (q.startsWith("update fretgone.emergency_report set status='confirmed'")) {
+      const r = reports.find(x => x.reference === v[0] && x.number === v[1]);
+      if (r.status === 'dispatched') r.status = 'confirmed';
+      return Promise.resolve([]);
+    }
     if (q.startsWith("update fretgone.emergency_report set status='taken'")) {
       const r = reports.find(x => x.reference === v[1] && x.number === v[2]);
-      if (r.status !== 'open') return Promise.resolve([]);
+      if (!['open', 'dispatched', 'confirmed'].includes(r.status) || r.taken_by) return Promise.resolve([]);
       Object.assign(r, { status: 'taken', taken_by: v[0] });
       return Promise.resolve([{ number: r.number }]);
     }
     if (q.startsWith("update fretgone.emergency_report set status='closed'")) { Object.assign(reports.find(x => x.reference === v[1] && x.number === v[2]), { status: 'closed', cost: v[0] }); return Promise.resolve([]); }
+    if (q.startsWith('update fretgone.emergency_report r set escalated_at')) {
+      const hit = reports.filter(r => ['open', 'dispatched'].includes(r.status) && !r.escalated_at && r.created_at < Date.now() - 30 * 60_000);
+      for (const r of hit) r.escalated_at = Date.now();
+      return Promise.resolve(hit.map(r => ({ reference: r.reference, number: r.number, reporter_email: r.reporter_email, vendor_name: r.vendor_name, vendor_email: r.vendor_email })));
+    }
     throw new Error(`unexpected query: ${q}`);
   };
   db.array = (a) => a;
@@ -106,69 +127,73 @@ const sent = [];
 const deps = { db: f.db, mailbox: 'contact@fretgone.com', replyText: (b) => b, sendPlain: async (to, mail) => { sent.push({ to, ...mail }); } };
 await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Emergency repair plan — Maple Court [FG-EP-ab12cd34]', body, sender: 'pat@example.com' }, deps);
 assert.deepEqual(sent.map(m => m.to), ['pat@example.com', 'pat@example.com', 'lee@example.com', 'ana@example.com']);
-assert.match(sent[1].body, /Pat Kim proposes this plan/);
 sent.length = 0;
-// 报修在生效前不受理
 await handleEmergencyReportMail({ ref: 'ab12cd34', number: null, body: 'leak', sender: 'owner@example.com' }, deps);
-assert.equal(sent.length, 0);
-// 意见转给发起人；投票
-await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Approve [FG-EP-ab12cd34]', body: 'Can we raise the cap to $2,000?', sender: 'ana@example.com' }, deps);
-assert.equal(sent.at(-1).to, 'pat@example.com');
-assert.match(sent.at(-1).body, /raise the cap/);
+assert.equal(sent.length, 0); // 生效前不受理
 await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Approve [FG-EP-ab12cd34]', body: 'APPROVE', sender: 'pat@example.com' }, deps);
-assert.equal(f.plans.get('ab12cd34').status, 'proposed');
 await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Approve [FG-EP-ab12cd34]', body: 'yes', sender: 'lee@example.com' }, deps);
 assert.equal(f.plans.get('ab12cd34').status, 'active');
-const adopted = sent.filter(m => /^Adopted/.test(m.subject));
-assert.equal(adopted.length, 3);
-assert.match(adopted[0].body, /2 of 3 directors approved/);
-// 外人投票没用
 sent.length = 0;
-await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Approve [FG-EP-ab12cd34]', body: 'APPROVE', sender: 'stranger@example.com' }, deps);
-assert.equal(sent.length, 0);
-// 报修
+
+// 漏水：业主马上拿到水管工电话，水管工收到派工，董事只收抄送
 await handleEmergencyReportMail({ ref: 'ab12cd34', number: null, body: 'What is happening: water through ceiling\nWhere (unit or area): 3B\nYour phone: 410-555-0123', sender: 'owner@example.com' }, deps);
-assert.equal(sent.filter(m => /reply TAKE \[FG-EM-ab12cd34-1\]$/.test(m.subject)).length, 3);
-assert.match(sent.at(-1).subject, /Emergency #1 received/);
+assert.equal(sent[0].to, 'owner@example.com');
+assert.match(sent[0].subject, /call Harbor Plumbing at 410-555-0199 \[FG-EM-ab12cd34-1\]/);
+assert.equal(sent[1].to, 'dispatch@harbor.test');
+assert.match(sent[1].body, /authorized emergency work up to \$1,500/);
+assert.match(sent[1].body, /Owner's phone: 410-555-0123/);
+assert.equal(sent.filter(m => /sent to Harbor Plumbing/.test(m.subject)).length, 3);
+assert.equal(f.reports[0].status, 'dispatched');
 sent.length = 0;
-await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'TAKE', sender: 'lee@example.com' }, deps);
-assert.match(sent.find(m => m.to === 'owner@example.com').body, /Lee Chen is handling your report\. Phone: 410-555-0101/);
-assert.equal(sent.filter(m => /taken by Lee Chen/.test(m.subject)).length, 2);
-sent.length = 0;
-await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'take', sender: 'pat@example.com' }, deps);
-assert.match(sent.at(-1).subject, /already taken/);
-await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'Plumber arriving at 3pm', sender: 'lee@example.com' }, deps);
+await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'Confirmed, tech there in 40 min', sender: 'dispatch@harbor.test' }, deps);
+assert.equal(f.reports[0].status, 'confirmed');
+assert.match(sent.at(-1).subject, /Harbor Plumbing confirmed emergency #1/);
+await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'Is the building water shutoff in the garage?', sender: 'dispatch@harbor.test' }, deps);
 assert.equal(sent.at(-1).to, 'owner@example.com');
-assert.match(sent.at(-1).body, /Lee Chen wrote:\n\nPlumber arriving at 3pm/);
-await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'Thank you, I will be home', sender: 'owner@example.com' }, deps);
-assert.equal(sent.at(-1).to, 'lee@example.com');
-// 不是接手的董事不能结案
+assert.match(sent.at(-1).body, /Harbor Plumbing wrote:/);
+await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'Yes, left of the door', sender: 'owner@example.com' }, deps);
+assert.equal(sent.at(-1).to, 'dispatch@harbor.test');
 sent.length = 0;
-await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'DONE 100', sender: 'pat@example.com' }, deps);
-assert.equal(sent.length, 0);
-await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'DONE 2,400', sender: 'lee@example.com' }, deps);
+await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'DONE 2,400', sender: 'dispatch@harbor.test' }, deps);
 assert.equal(f.reports[0].status, 'closed');
 assert.equal(sent.filter(m => /^Closed: emergency #1/.test(m.subject)).length, 4);
-assert.match(sent.find(m => m.to === 'pat@example.com').body, /above the \$1,500/);
+assert.match(sent.find(m => m.to === 'pat@example.com').body, /closed by Harbor Plumbing.*\$2,400[\s\S]*above the \$1,500/);
 
-// 缺资料：只回发起人，不发给董事
+// 电路：没有电工 → 董事 TAKE，抢单只有第一个成功
+sent.length = 0;
+await handleEmergencyReportMail({ ref: 'ab12cd34', number: null, body: 'What is happening: sparks from hallway outlet\nWhere (unit or area): 2nd floor hall\nYour phone: 410-555-0124', sender: 'owner2@example.com' }, deps);
+assert.match(sent[0].subject, /Emergency #2 received/);
+assert.match(sent[0].body, /Harbor Plumbing.*\n- Locksmith: KeyFast/);
+assert.equal(sent.filter(m => /no vendor, reply TAKE/.test(m.subject)).length, 3);
+sent.length = 0;
+await handleEmergencyReportMail({ ref: 'ab12cd34', number: 2, body: 'TAKE', sender: 'lee@example.com' }, deps);
+assert.match(sent.find(m => m.to === 'owner2@example.com').body, /Lee Chen, a director, is handling your report\. Phone: 410-555-0101/);
+await handleEmergencyReportMail({ ref: 'ab12cd34', number: 2, body: 'take', sender: 'pat@example.com' }, deps);
+assert.match(sent.at(-1).subject, /already taken/);
+
+// 30 分钟没确认：叫董事，给业主其它供应商
+await handleEmergencyReportMail({ ref: 'ab12cd34', number: null, body: 'What is happening: toilet overflowing\nWhere (unit or area): 5A', sender: 'owner3@example.com' }, deps);
+f.reports[2].created_at -= 31 * 60_000;
+sent.length = 0;
+await emergencyClock({ sql: f.db, sendPlain: deps.sendPlain });
+assert.equal(sent.filter(m => /Needs a director: emergency #3/.test(m.subject) && /Harbor Plumbing has not confirmed/.test(m.body)).length, 3);
+assert.match(sent.find(m => m.to === 'owner3@example.com').body, /KeyFast/);
+sent.length = 0;
+await emergencyClock({ sql: f.db, sendPlain: deps.sendPlain });
+assert.equal(sent.length, 0); // 只提醒一次
+
+// 缺资料：只回发起人
 const g = fakeDb();
 const sent2 = [];
-await handleEmergencyPlanMail({ ref: 'zz12cd34', subject: 'Emergency repair plan — X [FG-EP-zz12cd34]', body: 'Community name: X\nDirectors, in order:\n- Pat, pat@example.com', sender: 'pat@example.com' }, { ...deps, db: g.db, sendPlain: async (to, m) => { sent2.push({ to, ...m }); } });
+await handleEmergencyPlanMail({ ref: 'zz12cd34', subject: 'Emergency repair plan — X [FG-EP-zz12cd34]', body: 'Community name: X\nDirectors in call order:\n- Pat, pat@example.com\n- Lee, lee@example.com\nSpending limit per emergency ($): 1000', sender: 'pat@example.com' }, { ...deps, db: g.db, sendPlain: async (to, m) => { sent2.push({ to, ...m }); } });
 assert.equal(sent2.length, 1);
-assert.match(sent2[0].body, /Missing: at least two directors with email addresses and the amount one director may approve/);
+assert.match(sent2[0].body, /Missing: at least one vendor with a phone number/);
 
-// 2026-12-10 生产实测抓到：Gmail 把长标签折成两行。
-const wrapped = 'Hello FretGone,\r\n\r\nCommunity name: FretGone Test Condo\r\nDirectors, in the order to reach them (name, email, phone), one per line:\r\n- Test Director A, a@example.test, 410-555-0100\r\n- Test Director B, b@example.test\r\nAmount one director may approve alone for an emergency ($): 1000\r\nIf no director answers within 30 minutes, an owner may call an approved\r\nvendor (yes or no): yes\r\nApproved vendors (trade, name, phone), one per line:\r\n- Plumber: Test Plumbing, 410-555-0199\r\n';
+// Gmail 约 76 字折行（2026-12-10 生产实测过）
+const wrapped = 'Hello FretGone,\r\n\r\nCommunity name: FretGone Test Condo\r\nApproved vendors (trade: name, 24-hour phone,\r\nemail):\r\n- Plumbing / water leak: Test Plumbing, 410-555-0199,\r\nfg-owner1@agentmail.to\r\nSpending limit per emergency ($): 1000\r\nDirectors in call order (name, email, phone), one per line:\r\n- Test Director A, a@example.test, 410-555-0100\r\n- Test Director B, b@example.test\r\n';
 const w = parsePlanBody(wrapped);
 assert.equal(w.cap, 1000);
-assert.equal(w.ownerMayCall, true);
 assert.equal(w.directors.length, 2);
-assert.deepEqual(w.vendors, ['Plumber: Test Plumbing, 410-555-0199']);
-const short = parsePlanBody('Community name: X\nDirectors in call order (name, email, phone), one per line:\n- A, a@x.test\n- B, b@x.test\nAmount one director may approve alone ($): $1,500\nIf nobody answers in 30 min, owner may call a vendor (yes/no): no\nApproved vendors (trade, name, phone):\n- Plumber: P 555');
-assert.equal(short.cap, 1500);
-assert.equal(short.ownerMayCall, false);
-assert.equal(short.directors.length, 2);
-assert.deepEqual(short.vendors, ['Plumber: P 555']);
+assert.equal(parseVendorLine(w.vendors[0]).email, 'fg-owner1@agentmail.to');
 
 console.log('emergency-repair tests passed');

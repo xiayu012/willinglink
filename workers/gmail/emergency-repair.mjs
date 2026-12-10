@@ -2,16 +2,16 @@
 // 卸任的会长以前一个人接所有紧急电话、找工人、付钱；新会长和副会长都不肯 24 小时待命，
 // 董事会在讨论"业主自己找批准过的工人、事后报销"，评论里提了轮值、应答服务、金额上限、批准名单）。
 //
-// 我们做的是信息协调层，不是急救：
-// 1. 一位董事从首页发来带 [FG-EP-xxxx] 的邮件：董事名单（按联系顺序）、一人可批准的金额上限、
-//    没人接时业主能不能自己叫批准过的工人、批准的工人名单。
-// 2. 我们把方案发给每位董事，回 APPROVE / NO；过半数批准方案生效，发一段给全体业主的通知
-//    （报修就是给我们发一封带 [FG-EM-xxxx] 的邮件）。董事回别的话，原样转给发起人。
-// 3. 业主报修 → 同时发给全体董事（标明谁排第一）→ 第一个回 TAKE 的董事接手，业主马上知道是谁、电话多少；
-//    之后双方的回信由我们互相转（业主和董事都不用知道对方邮箱以外的东西）。
-// 4. 30 分钟没人接：再提醒全体董事；方案允许的话，把批准的工人名单和金额上限发给业主。
-// 5. 接手的董事回 DONE 金额 → 结案，全体董事收到一行记录（超过上限的注明需董事会追认）。
-// 全部确定性模板，不调模型。火灾、燃气味、有人受伤：通知里第一句就是先打 911。
+// 2026-12-10 jimmy 纠正："你干嘛想联系董事会而不是供应商呢？"漏水时最要紧的是马上有人上门，
+// 不是等董事回邮件。所以改成"董事会平时批一次，出事直接找供应商"：
+// 1. 一位董事从首页发来带 [FG-EP-xxxx] 的邮件：按工种列的供应商（名字、24 小时电话、派工邮箱）、
+//    单次授权上限、董事名单。董事回 APPROVE / NO，过半数生效，发一段给全体业主的通知。
+// 2. 业主报修 → 立刻回信给出对应工种供应商的 24 小时电话（真漏水打电话最快）；
+//    同时给该供应商发派工邮件（地址、情况、业主电话、授权上限）；董事只收一封抄送。
+// 3. 供应商回 CONFIRMED（或任何第一行"收到 / 在路上"）→ 告诉业主；之后双方的话由我们互相转。
+// 4. 30 分钟供应商没确认、或这个工种没有供应商：提醒全体董事（回 TAKE 接手），并把其它供应商电话发给业主。
+// 5. 供应商（或接手的董事）回 DONE 金额 → 结案，全体董事收到一行记录（超过上限注明需董事会追认）。
+// 全部确定性模板，不调模型。火灾、燃气味、有人受伤：第一句就是先打 911。
 
 const PLAN_TAG = /\[FG-EP-([a-z0-9]{6,12})\]/i;
 const REPORT_TAG = /\[FG-EM-([a-z0-9]{6,12})(?:-(\d{1,5}))?\]/i;
@@ -46,6 +46,37 @@ export function parseDirectorLine(line) {
   return { email, name: name || email.split('@')[0], phone };
 }
 
+/** 供应商一行："Plumbing / water leak: Harbor Plumbing, 410-555-0199, dispatch@harbor.com"。 */
+export function parseVendorLine(line) {
+  const raw = String(line || '').replace(/^\s*[-*•\d.)]+\s*/, '').trim();
+  const colon = raw.indexOf(':');
+  const trade = colon > 0 ? raw.slice(0, colon).trim() : '';
+  const rest = colon > 0 ? raw.slice(colon + 1) : raw;
+  const email = rest.match(EMAIL)?.[0]?.toLowerCase() || '';
+  const noEmail = rest.replace(EMAIL, ' ');
+  const phone = noEmail.match(/\+?\(?\d[\d\s().-]{6,}\d/)?.[0]?.trim() || '';
+  const name = noEmail.replace(phone, ' ').replace(/[,;|]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!name && !phone && !email) return null;
+  return { trade, name: name || trade || 'Vendor', phone, email };
+}
+
+// 报修内容 → 工种。只用来挑"最可能对的那家"排第一，挑不中就把全部供应商列给业主。
+const TRADES = [
+  /leak|water|pipe|flood|plumb|sewage|sewer|toilet|drain|burst|overflow|ceiling/i,
+  /power|electric|outlet|spark|breaker|outage|wiring|lights? out/i,
+  /lock|door|key|break-?in|broken entry/i,
+  /heat|furnace|boiler|hvac|freez|no hot water|a\/c|air condition/i,
+  /roof|storm|tree|window|glass|tarp/i,
+];
+export function vendorFor(vendors, what) {
+  const list = (vendors || []).map(v => (typeof v === 'string' ? parseVendorLine(v) : v)).filter(Boolean);
+  const bucket = TRADES.find(re => re.test(String(what || '')));
+  if (!bucket) return null;
+  return list.find(v => bucket.test(`${v.trade} ${v.name}`)) || null;
+}
+export const vendorList = (vendors) => (vendors || []).map(v => (typeof v === 'string' ? parseVendorLine(v) : v)).filter(Boolean);
+const vendorLine = (v) => `${v.trade ? `${v.trade}: ` : ''}${v.name}${v.phone ? `, ${v.phone}` : ''}`;
+
 export function parsePlanBody(body) {
   const lines = String(body || '').replace(/\r\n?/g, '\n').split('\n');
   const isLabel = (l) => /^\s*[A-Z][^:\n]{0,120}:/.test(l) && !/^\s*[-*•]/.test(l);
@@ -76,13 +107,13 @@ export function parsePlanBody(body) {
     if (d && !directors.some(x => x.email === d.email)) directors.push(d);
   }
   // 只留填了名字或电话的工人行（"Plumber:" 这种空模板行不要）。
-  const vendors = listAfter('Approved vendors').filter(v => /:\s*\S/.test(v) || !/:\s*$/.test(v)).filter(v => v.length <= 200).slice(0, 12);
+  const vendors = listAfter('Approved vendors').filter(v => v.length <= 250 && parseVendorLine(v)?.phone).slice(0, 12);
   // 邮件程序约 76 字一折行（2026-12-10 生产实测：标签被折成两行、下一行被当成上一栏的续行，
   // 金额读不出来，方案被判"缺资料"）。所以数字和 yes/no 栏只取值里的第一个数字 / 第一个词，
   // 标签允许跨行（[^:]* 能跨过换行）。
   const text = lines.join('\n');
   const raw = (label) => text.match(new RegExp(`(?:^|\\n)[ \\t]*${label}:[ \\t]*([^\\n]*(?:\\n(?![ \\t]*[-*•])(?![ \\t]*[A-Z][^:\\n]{0,120}:)[^\\n]+)*)`, 'i'))?.[1] || '';
-  const capRaw = raw('Amount one director may approve[^:]*').match(/\$?\s*([\d,]{1,9})/)?.[1]?.replace(/,/g, '') || '';
+  const capRaw = raw('(?:Amount one director may approve|Spending limit per emergency)[^:]*').match(/\$?\s*([\d,]{1,9})/)?.[1]?.replace(/,/g, '') || '';
   const cap = /^\d{1,7}$/.test(capRaw) ? Number(capRaw) : null;
   const may = (raw('If (?:no director|nobody) answers[^:]*').match(/\b(yes|no|y|n)\b/i)?.[1] || '').toLowerCase();
   return {
@@ -99,21 +130,20 @@ export const majority = (n) => Math.floor(n / 2) + 1;
 const money = (n) => (n == null ? 'no limit set' : `$${Number(n).toLocaleString('en-US')}`);
 
 export function planSummary(p, directors) {
+  const vendors = vendorList(p.vendors);
   return [
     `Emergency repair plan for ${p.community || 'the association'}`,
     '',
     `What counts as an emergency: ${p.definition}`,
     '',
-    'Directors, in the order owners reach them:',
+    'Approved vendors (owners call these directly in an emergency):',
+    ...(vendors.length ? vendors.map(v => `- ${vendorLine(v)}`) : ['- none listed yet']),
+    '',
+    `How it works: an owner reports by email. We reply at once with the right vendor's 24-hour phone, and email that vendor the job with the board's authorization up to ${money(p.cap)}. Every director gets a copy.`,
+    `A director is needed only if the cost is above ${money(p.cap)}, or the vendor has not confirmed within 30 minutes. Then every director is asked, and the first to reply TAKE handles it.`,
+    '',
+    'Directors, in order:',
     ...directors.map((d, i) => `${i + 1}. ${d.name}${d.phone ? `, ${d.phone}` : ''}`),
-    '',
-    `How it works: an owner reports by email. Every director gets the report at once. The first director who replies TAKE handles it and may approve up to ${money(p.cap)} alone. Larger costs need the board.`,
-    p.owner_may_call ?? p.ownerMayCall
-      ? `If no director takes it within 30 minutes, the owner may call a vendor from the approved list and the association pays up to ${money(p.cap)} if the repair is the association's responsibility.`
-      : 'If no director takes it within 30 minutes, every director is reminded. Owners do not hire vendors themselves.',
-    '',
-    'Approved vendors:',
-    ...(p.vendors?.length ? p.vendors.map(v => `- ${v}`) : ['- none listed yet']),
   ].join('\n');
 }
 
@@ -140,7 +170,8 @@ export function approvalRequest(ref, p, directors, organizerName) {
 export function organizerAck(ref, p, directors) {
   const missing = [];
   if (directors.length < 2) missing.push('at least two directors with email addresses');
-  if (p.cap == null) missing.push('the amount one director may approve');
+  if (p.cap == null) missing.push('the spending limit per emergency');
+  if (!p.vendors?.length) missing.push('at least one vendor with a phone number');
   return {
     subject: planSubject(ref, 'Sent to your directors: emergency repair plan'),
     body: [
@@ -164,6 +195,7 @@ export function parseVote(text) {
 export function ownerNotice(ref, p, directors) {
   const body = ['What is happening: ', 'Where (unit or area): ', 'Your phone: '].join('\n');
   const link = `mailto:contact@fretgone.com?subject=${encodeURIComponent(`Emergency [FG-EM-${ref}]`)}&body=${encodeURIComponent(body)}`;
+  const vendors = vendorList(p.vendors);
   return [
     `Owners of ${p.community || 'our association'}: how to report an emergency repair`,
     '',
@@ -176,9 +208,8 @@ export function ownerNotice(ref, p, directors) {
     '',
     `Or email contact@fretgone.com with the subject "Emergency [FG-EM-${ref}]", and say what is happening, where, and your phone number.`,
     '',
-    `Every director gets it at once. You will get an email with the name and phone of the director handling it.${p.owner_may_call ?? p.ownerMayCall ? ` If no director answers within 30 minutes, you will get the list of vendors the board approved.` : ''}`,
-    '',
-    `Directors on call, in order: ${directors.map(d => d.name).join(', ')}.`,
+    `You get the right vendor's 24-hour phone right away, and the vendor gets your report. The board approved these vendors for emergencies up to ${money(p.cap)}:`,
+    ...vendors.map(v => `- ${vendorLine(v)}`),
   ].join('\n');
 }
 
@@ -215,35 +246,73 @@ export function parseReport(body) {
   return { what, where: field('Where[^:]*'), phone: field('Your phone') };
 }
 
-export function reportToDirectors(ref, n, p, r, directors) {
+export function reportCopyToDirectors(ref, n, p, r, vendor) {
   return {
-    subject: reportSubject(ref, n, `Emergency #${n} at ${p.community || 'the association'}: reply TAKE`),
+    subject: reportSubject(ref, n, `Emergency #${n} at ${p.community || 'the association'}${vendor ? `: sent to ${vendor.name}` : ': no vendor, reply TAKE'}`),
     body: [
       `What: ${r.what || '(not given)'}`,
       `Where: ${r.where || '(not given)'}`,
       `Owner's phone: ${r.phone || '(not given)'}`,
       '',
-      `First on call: ${directors[0]?.name || '(none)'}. Whoever can handle it, reply TAKE on the first line. The first TAKE gets it and everyone else is told.`,
-      `You may approve up to ${money(p.cap)} alone.`,
-      '',
-      'After TAKE, anything you write here goes to the owner. Reply DONE and the cost (like DONE 450) when it is fixed.',
+      vendor
+        ? `We gave the owner ${vendor.name}'s phone${vendor.email ? ' and emailed them the job' : ''}, authorized up to ${money(p.cap)}. Nothing for you to do unless we write again. To take over anyway, reply TAKE.`
+        : 'No approved vendor matches this report. Whoever can handle it, reply TAKE on the first line. The first TAKE gets it.',
       '',
       'FretGone',
     ].join('\n'),
   };
 }
 
-export function reportAckToOwner(ref, n) {
+export function reportAckToOwner(ref, n, p, vendor) {
+  const others = vendorList(p.vendors).filter(v => !vendor || v.name !== vendor.name);
   return {
-    subject: reportSubject(ref, n, `Emergency #${n} received`),
-    body: 'We sent your report to every director. You will get an email as soon as one of them takes it. Reply here to add details.\n\nFire, a gas smell, or someone hurt: call 911.\n\nFretGone',
+    subject: reportSubject(ref, n, vendor ? `Emergency #${n}: call ${vendor.name}${vendor.phone ? ` at ${vendor.phone}` : ''}` : `Emergency #${n} received`),
+    body: [
+      'Fire, a gas smell, or someone hurt: call 911 first.',
+      '',
+      ...(vendor
+        ? [
+            `Call ${vendor.name} now${vendor.phone ? `: ${vendor.phone}` : ''}. The board approved them for emergencies up to ${money(p.cap)}.`,
+            vendor.email ? 'We also emailed them your report. We will tell you when they confirm.' : '',
+          ]
+        : ['We sent your report to the directors. You will hear from the one who takes it.']),
+      ...(TRADES[0].test(`${vendor?.trade || ''}`) ? ['', 'If water is leaking and you can reach the shutoff valve, turn it off.'] : []),
+      ...(others.length ? ['', 'Other vendors the board approved:', ...others.map(v => `- ${vendorLine(v)}`)] : []),
+      '',
+      'Reply here to add details.',
+      '',
+      'FretGone',
+    ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n'),
   };
+}
+
+export function vendorDispatch(ref, n, p, r, vendor) {
+  return {
+    subject: reportSubject(ref, n, `Emergency job at ${p.community || 'an association you serve'}: please confirm`),
+    body: [
+      `${p.community || 'The association'} lists you as an approved emergency vendor. An owner reported:`,
+      '',
+      `What: ${r.what || '(not given)'}`,
+      `Where: ${r.where || '(not given)'}`,
+      `Owner's phone: ${r.phone || '(not given)'}`,
+      '',
+      `The board authorized emergency work up to ${money(p.cap)}. Above that, reply here first and a director will decide.`,
+      '',
+      'Reply CONFIRMED on the first line when you are on it. Anything else you write goes to the owner. When it is fixed, reply DONE and the amount (like DONE 450).',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+export function confirmedToOwner(ref, n, vendor) {
+  return { subject: reportSubject(ref, n, `${vendor.name} confirmed emergency #${n}`), body: `${vendor.name} confirmed and is on it.${vendor.phone ? ` Phone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone` };
 }
 
 export function takenToOwner(ref, n, d) {
   return {
     subject: reportSubject(ref, n, `${d.name} is handling emergency #${n}`),
-    body: `${d.name} is handling your report.${d.phone ? ` Phone: ${d.phone}.` : ''} Reply here to reach them.\n\nFretGone`,
+    body: `${d.name}, a director, is handling your report.${d.phone ? ` Phone: ${d.phone}.` : ''} Reply here to reach them.\n\nFretGone`,
   };
 }
 
@@ -259,45 +328,49 @@ export function relayEmail(ref, n, fromLabel, text) {
   return { subject: reportSubject(ref, n, `Emergency #${n}: message from ${fromLabel}`), body: `${fromLabel} wrote:\n\n${text.slice(0, 2000)}\n\nReply here to answer.\n\nFretGone` };
 }
 
-/** DONE 后面的金额：DONE 450 / DONE $1,200.50；没有金额也能结案。 */
+/** 董事 / 供应商回信的第一行：TAKE、CONFIRMED、DONE 金额。 */
 export function parseDirectorReply(text) {
   const first = String(text || '').split('\n').map(l => l.trim()).find(Boolean) || '';
-  if (/^(take|taking|i'?ll take it|on it|mine)\b/i.test(first)) return { kind: 'take' };
-  const done = first.match(/^(done|fixed|closed)\b[\s:,-]*\$?([\d,]+(?:\.\d{1,2})?)?/i);
+  if (/^(take|taking|i'?ll take it|mine)\b/i.test(first)) return { kind: 'take' };
+  const done = first.match(/^(done|fixed|closed|completed)\b[\s:,-]*\$?([\d,]+(?:\.\d{1,2})?)?/i);
   if (done) return { kind: 'done', cost: done[2] ? Number(done[2].replace(/,/g, '')) : null };
+  if (/^(confirm(ed)?|on (it|my way|our way)|on the way|en route|received|got it|yes|ok(ay)?)\b/i.test(first)) return { kind: 'confirm' };
   return null;
 }
 
-export function closedLog(ref, n, p, d, cost) {
+export function closedLog(ref, n, p, who, cost) {
   const over = cost != null && p.cap != null && cost > p.cap;
   return {
     subject: reportSubject(ref, n, `Closed: emergency #${n}`),
     body: [
-      `Emergency #${n} at ${p.community || 'the association'} was closed by ${d.name}. Cost: ${cost == null ? 'not given' : money(cost)}.`,
-      ...(over ? ['', `That is above the ${money(p.cap)} a director may approve alone. Put it on the next board meeting agenda for approval.`] : []),
+      `Emergency #${n} at ${p.community || 'the association'} was closed by ${who.name}. Cost: ${cost == null ? 'not given' : money(cost)}.`,
+      ...(over ? ['', `That is above the ${money(p.cap)} the board authorized for emergencies. Put it on the next board meeting agenda for approval.`] : []),
       '',
       'FretGone',
     ].join('\n'),
   };
 }
 
-export function closedToOwner(ref, n, d) {
-  return { subject: reportSubject(ref, n, `Closed: emergency #${n}`), body: `${d.name} marked your report as fixed. If it is not, reply here and every director will see it.\n\nFretGone` };
+export function closedToOwner(ref, n, who) {
+  return { subject: reportSubject(ref, n, `Closed: emergency #${n}`), body: `${who.name} marked your report as fixed. If it is not, reply here and every director will see it.\n\nFretGone` };
 }
 
-export function escalateToDirectors(ref, n) {
-  return { subject: reportSubject(ref, n, `Still unassigned after 30 minutes: emergency #${n}`), body: 'No director has taken this emergency yet. Reply TAKE if you can handle it.\n\nFretGone' };
-}
-
-export function vendorsToOwner(ref, n, p) {
+export function escalateToDirectors(ref, n, vendor) {
   return {
-    subject: reportSubject(ref, n, `No director yet: approved vendors for emergency #${n}`),
+    subject: reportSubject(ref, n, `Needs a director: emergency #${n}`),
+    body: `${vendor ? `${vendor.name} has not confirmed in 30 minutes.` : 'No vendor or director has this emergency after 30 minutes.'} Reply TAKE if you can handle it.\n\nFretGone`,
+  };
+}
+
+export function escalateToOwner(ref, n, p, vendor) {
+  const others = vendorList(p.vendors).filter(v => !vendor || v.name !== vendor.name);
+  return {
+    subject: reportSubject(ref, n, `Emergency #${n}: no confirmation yet`),
     body: [
-      'No director has taken your report in 30 minutes. Under the plan the board adopted, you may call one of these approved vendors now:',
+      `${vendor ? `${vendor.name} has not confirmed yet.` : 'No one has taken your report yet.'} We asked every director to step in.`,
+      ...(others.length ? ['', 'You may also call another vendor the board approved:', ...others.map(v => `- ${vendorLine(v)}`)] : []),
       '',
-      ...(p.vendors?.length ? p.vendors.map(v => `- ${v}`) : ['- (the board has not listed vendors; call a licensed, insured professional)']),
-      '',
-      `The association pays up to ${money(p.cap)} if the repair is the association's responsibility. Keep the invoice and photos. Reply here with what you did, and every director will see it.`,
+      `The board authorized emergency work up to ${money(p.cap)}. Keep the invoice and photos.`,
       '',
       'FretGone',
     ].join('\n'),
@@ -318,10 +391,10 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender }, { 
     const p = parsePlanBody(body);
     const created = await db`insert into fretgone.emergency_plan (reference, organizer_email, community, cap, owner_may_call, vendors, definition, status)
       values (${ref}, ${sender}, ${p.community || null}, ${p.cap}, ${p.ownerMayCall}, ${db.array(p.vendors)}::text[], ${p.definition},
-      ${p.directors.length >= 2 && p.cap != null ? 'proposed' : 'incomplete'}) on conflict do nothing returning reference`;
+      ${p.directors.length >= 2 && p.cap != null && p.vendors.length ? 'proposed' : 'incomplete'}) on conflict do nothing returning reference`;
     if (!created.length) return;
     await send(sender, organizerAck(ref, p, p.directors));
-    if (p.directors.length < 2 || p.cap == null) return;
+    if (p.directors.length < 2 || p.cap == null || !p.vendors.length) return;
     for (const [i, d] of p.directors.entries()) {
       await db`insert into fretgone.emergency_plan_director (reference, email, name, phone, position) values (${ref}, ${d.email}, ${d.name}, ${d.phone || null}, ${i + 1}) on conflict do nothing`;
     }
@@ -353,7 +426,7 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender }, { 
   await event('adopted', `${approvals}/${directors.length}`);
 }
 
-/** [FG-EM-…]：新报修、董事 TAKE / DONE、双方互相转话。 */
+/** [FG-EM-…]：新报修、供应商 CONFIRMED / DONE、董事 TAKE / DONE、互相转话。 */
 export async function handleEmergencyReportMail({ ref, number, body, sender }, { db, sendPlain, replyText, mailbox }) {
   if (!sender || sender === mailbox) return;
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_report', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
@@ -365,21 +438,47 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
 
   if (number == null) {
     const r = parseReport(text);
+    const vendor = vendorFor(plan.vendors, `${r.what} ${r.where}`);
     const [{ n }] = await db`update fretgone.emergency_plan set next_report = next_report + 1 where reference=${ref} returning next_report - 1 as n`;
-    await db`insert into fretgone.emergency_report (reference, number, reporter_email, what, location, phone) values (${ref}, ${n}, ${sender}, ${r.what || null}, ${r.where || null}, ${r.phone || null})`;
-    for (const d of directors) await send(d.email, reportToDirectors(ref, n, plan, r, directors));
-    await send(sender, reportAckToOwner(ref, n));
-    await event('reported', String(n));
+    const status = vendor?.email ? 'dispatched' : 'open';
+    await db`insert into fretgone.emergency_report (reference, number, reporter_email, what, location, phone, status, vendor_name, vendor_email)
+      values (${ref}, ${n}, ${sender}, ${r.what || null}, ${r.where || null}, ${r.phone || null}, ${status}, ${vendor?.name || null}, ${vendor?.email || null})`;
+    await send(sender, reportAckToOwner(ref, n, plan, vendor));
+    if (vendor?.email) await send(vendor.email, vendorDispatch(ref, n, plan, r, vendor));
+    for (const d of directors) await send(d.email, reportCopyToDirectors(ref, n, plan, r, vendor));
+    await event(vendor ? 'dispatched' : 'reported', String(n));
     return;
   }
 
   const [report] = await db`select * from fretgone.emergency_report where reference=${ref} and number=${number}`;
   if (!report || report.status === 'closed') return;
+  const r = parseDirectorReply(text);
+  const vendor = report.vendor_email ? vendorList(plan.vendors).find(v => v.email === report.vendor_email) || { name: report.vendor_name, email: report.vendor_email, phone: '' } : null;
+
+  // 派过工的供应商
+  if (vendor && sender === report.vendor_email) {
+    if (r?.kind === 'confirm' && report.status === 'dispatched') {
+      await db`update fretgone.emergency_report set status='confirmed', confirmed_at=now() where reference=${ref} and number=${number} and status='dispatched'`;
+      await send(report.reporter_email, confirmedToOwner(ref, number, vendor));
+      await event('confirmed', String(number));
+      return;
+    }
+    if (r?.kind === 'done') {
+      await db`update fretgone.emergency_report set status='closed', cost=${r.cost}, closed_at=now() where reference=${ref} and number=${number}`;
+      await send(report.reporter_email, closedToOwner(ref, number, vendor));
+      const log = closedLog(ref, number, plan, vendor, r.cost);
+      for (const d of directors) await send(d.email, log);
+      await event('closed', r.cost == null ? null : String(r.cost));
+      return;
+    }
+    if (text) await send(report.reporter_email, relayEmail(ref, number, vendor.name, text));
+    return;
+  }
+
   const me = directors.find(d => d.email === sender);
   if (me) {
-    const r = parseDirectorReply(text);
     if (r?.kind === 'take') {
-      const won = await db`update fretgone.emergency_report set status='taken', taken_by=${sender}, taken_at=now() where reference=${ref} and number=${number} and status='open' returning number`;
+      const won = await db`update fretgone.emergency_report set status='taken', taken_by=${sender}, taken_at=now() where reference=${ref} and number=${number} and status in ('open', 'dispatched', 'confirmed') and taken_by is null returning number`;
       if (!won.length) {
         const owner = directors.find(d => d.email === report.taken_by);
         if (owner && owner.email !== sender) await send(sender, alreadyTaken(ref, number, owner));
@@ -402,24 +501,25 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
     if (report.taken_by === sender && text) await send(report.reporter_email, relayEmail(ref, number, me.name, text));
     return;
   }
-  // 报修的业主补充：转给接手的董事；还没人接就给全体董事。
+  // 报修的业主补充：转给接手的董事和派过工的供应商；都没有就给全体董事。
   if (sender === report.reporter_email && text) {
-    const targets = report.taken_by ? [report.taken_by] : directors.map(d => d.email);
-    for (const t of targets) await send(t, relayEmail(ref, number, 'the owner who reported it', text));
+    const targets = [report.taken_by, report.vendor_email].filter(Boolean);
+    for (const t of targets.length ? targets : directors.map(d => d.email)) await send(t, relayEmail(ref, number, 'the owner who reported it', text));
   }
 }
 
-/** 30 分钟没人接：提醒全体董事；方案允许的话把批准的工人名单发给业主。只做一次。 */
+/** 30 分钟供应商没确认、或没人接：提醒全体董事，把其它供应商发给业主。只做一次。 */
 export async function emergencyClock({ sql, sendPlain }) {
   const stale = await sql`update fretgone.emergency_report r set escalated_at=now()
-    where r.status='open' and r.escalated_at is null and r.created_at < now() - interval '30 minutes'
-    returning r.reference, r.number, r.reporter_email`;
+    where r.status in ('open', 'dispatched') and r.escalated_at is null and r.created_at < now() - interval '30 minutes'
+    returning r.reference, r.number, r.reporter_email, r.vendor_name, r.vendor_email`;
   for (const r of stale) {
     const plan = await loadPlan(sql, r.reference);
     if (!plan) continue;
     const directors = await loadDirectors(sql, r.reference);
-    for (const d of directors) await sendPlain(d.email, escalateToDirectors(r.reference, r.number)).catch(() => {});
-    if (plan.owner_may_call) await sendPlain(r.reporter_email, vendorsToOwner(r.reference, r.number, plan)).catch(() => {});
+    const vendor = r.vendor_name ? { name: r.vendor_name, email: r.vendor_email } : null;
+    for (const d of directors) await sendPlain(d.email, escalateToDirectors(r.reference, r.number, vendor)).catch(() => {});
+    await sendPlain(r.reporter_email, escalateToOwner(r.reference, r.number, plan, vendor)).catch(() => {});
     await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_report', 'escalated', ${r.reference}, ${String(r.number)})`.catch(() => {});
   }
 }
