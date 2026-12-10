@@ -32,6 +32,8 @@ export function verifyTwilioSignature(args: {
   request: Request;
   params: Record<string, string>;
   signature: string | null;
+  /** 用实际收到请求的地址验（不看 TWILIO_WEBHOOK_URL）。只给 FretGone 紧急维修短信回复用，见 messages/route.ts。 */
+  useRequestUrl?: boolean;
 }): VerifyResult {
   const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
 
@@ -53,7 +55,7 @@ export function verifyTwilioSignature(args: {
     return { ok: false, reason: "缺少 X-Twilio-Signature 头" };
   }
 
-  const url = resolveWebhookUrl(args.request);
+  const url = args.useRequestUrl ? requestUrl(args.request) : resolveWebhookUrl(args.request);
   const sorted = Object.keys(args.params).sort();
   let payload = url;
   for (const key of sorted) {
@@ -79,6 +81,10 @@ function resolveWebhookUrl(request: Request): string {
   if (override) {
     return override;
   }
+  return requestUrl(request);
+}
+
+function requestUrl(request: Request): string {
   const url = new URL(request.url);
   const proto = request.headers.get("x-forwarded-proto");
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");

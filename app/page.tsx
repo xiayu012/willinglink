@@ -11,6 +11,7 @@ import { FineDisputePreview } from "./fine-dispute-preview";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { AccountDisputePreview } from "./account-dispute-preview";
 import { EmergencyPlanPreview } from "./emergency-plan-preview";
+import { ContractorNoticePreview } from "./contractor-notice-preview";
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -212,6 +213,18 @@ export default function Home() {
             </div>
             <div className={styles.recordsEntry}>
               <div>
+                <h2>Tell the contractor directly</h2>
+                <p>Crew starting at 6 a.m., working on your lot, or blocking your driveway? Email them yourself and copy the association.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#contractor-notice-preview"
+              >
+                Write to the crew <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
                 <h2>Emergency repairs without a manager</h2>
                 <p>For self-managed boards: our AI calls your approved vendor the minute an owner reports, and calls a director only when needed.</p>
               </div>
@@ -375,6 +388,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <AccountDisputePreview />
+        </div>
+      </section>
+      <section
+        id="contractor-notice-preview"
+        className={styles.idrPreview}
+        aria-label="Tell the contractor directly"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Tell the contractor directly">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <ContractorNoticePreview />
         </div>
       </section>
       <section
