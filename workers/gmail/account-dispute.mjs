@@ -72,6 +72,7 @@ export const PROBLEMS = {
   fees: 'Late fees or interest I should not owe',
   chargeback: 'A charge for damage or repairs I dispute',
   plan: 'I want a payment plan',
+  collection: 'My account was sent to a collection agency or lawyer',
 };
 
 const TAG = /\[FG-AC-([a-z0-9]{6,12})\]/i;
@@ -123,7 +124,11 @@ export function letterText(p) {
   const asks = ['Send me an itemized statement of my account for the last 24 months: every charge, every payment, the date of each, and how each payment was applied.'];
   if (problems.includes('misapplied')) asks.push(`Correct how my payment was applied, and reverse any late fee or interest charged because of it.${law.order ? ` ${law.order}` : ''}`);
   if (problems.includes('fees')) asks.push('Reverse the late fees and interest I describe above, or show me the rule and the date of each missed payment that caused them.');
-  if (problems.includes('chargeback')) asks.push(`Before any charge for damage or repairs is made or voted on, send me the invoice, the evidence that I or my household caused the damage, and the provision of the governing documents that allows the charge, and give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
+  if (problems.includes('chargeback')) {
+    asks.push(`Before any charge for damage or repairs is made or voted on, send me the invoice, the evidence that I or my household caused the damage, and the provision of the governing documents that allows the charge, and give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
+    // 2026-12-10 重读 IL 车碰门禁案：证据会消失（监控通常几周就被覆盖），先要求保全，比事后要发票更要紧。
+    asks.push('Keep all evidence about this incident: camera recordings, gate or access logs, and the repair company\'s inspection notes and photos. Security cameras often record over footage within weeks, so please save it now and do not delete it while this is open.');
+  }
   if (problems.includes('plan')) asks.push(law.plan || 'Offer me a payment plan for any amount I owe, in writing, with the monthly amount and the number of months.');
   return [
     `To the Board of Directors and the manager, ${p.hoaName || '[HOA name]'}`,
@@ -143,6 +148,31 @@ export function letterText(p) {
   ].join('\n');
 }
 
+/**
+ * 寄给催收公司 / 律所的那封（2026-12-10 重读 TX $300 年费欠到 $7k 案：真正在收钱的是催收方，信要直接给它）。
+ * 联邦 FDCPA：第三方催收公司收 HOA 欠费时适用（Mashiri v. Epsten Grinnell & Howell, 9th Cir. 2017 等）；
+ * 收到第一次催收通知后 30 天内书面异议，催收方在寄出核实材料前必须停止催收（15 U.S.C. §1692g(b)）。
+ */
+export function collectorLetter(p) {
+  const law = accountLaw(p.state, p.kind) || {};
+  return [
+    'To the collection agency or law firm collecting for ' + (p.hoaName || '[HOA name]'),
+    '',
+    `Re: the account for ${p.home || '[your address and unit]'}`,
+    '',
+    'I dispute this debt and request verification under 15 U.S.C. §1692g(b). Please send me:',
+    '1. An itemized statement of every amount you claim, with the date and the reason for each, separating assessments from late fees, interest, collection costs and attorney fees.',
+    '2. The name of the creditor and a copy of your agreement or authorization to collect for it.',
+    '3. Any notice the association sent me before referring the account to you.',
+    '',
+    `Until you mail me verification, please stop collection, as the law requires after a timely dispute. Do not report this debt as undisputed or record a lien in the meantime.${law.collection ? ` ${law.collection} If that notice was not sent, I do not owe your fees.` : ''}`,
+    '',
+    'Please reply in writing to this email address.',
+    '',
+    p.name || '[Your name]',
+  ].join('\n');
+}
+
 export function buildAccountDisputeEmail(ref, p) {
   return {
     subject: subjectFor(ref, `Your ${p.state} HOA account letter`),
@@ -152,6 +182,15 @@ export function buildAccountDisputeEmail(ref, p) {
       '---',
       letterText(p),
       '---',
+      ...(p.problems.includes('collection') ? [
+        '',
+        'Because a collection agency or lawyer is involved, send this second letter to them too, within 30 days of their first notice to you if you can (that deadline matters):',
+        '',
+        '---',
+        collectorLetter(p),
+        '---',
+      ] : []),
+      ...(p.problems.includes('chargeback') ? ['', 'Today, if you can: take your own photos and measurements of the place it happened (for example the posted clearance height), with the date.'] : []),
       '',
       'Then reply to this email:',
       '- SENT when you have sent it (add the date if it was not today, like SENT 2026-12-10). If they stay silent for 30 days, we will send you a follow-up letter.',

@@ -188,8 +188,8 @@ export default function Home() {
             </div>
             <div className={styles.recordsEntry}>
               <div>
-                <h2>Call a special meeting</h2>
-                <p>Gather your neighbors&apos; signatures so the board must call an owners&apos; meeting.</p>
+                <h2>Get neighbors behind your request</h2>
+                <p>Collect signatures to make the board call an owners&apos; meeting, or to send it a letter many owners sign.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}

@@ -34,8 +34,9 @@ assert.equal(signaturesNeeded(10, 0), null);
 // 主题
 const subject = 'Special meeting petition — North Carolina condo [FG-SM-ab12cd34]';
 assert.equal(specialMeetingReference(subject), 'ab12cd34');
-assert.deepEqual(parseSpecialMeetingSubject(subject), { state: 'North Carolina', kind: 'condo' });
-assert.deepEqual(parseSpecialMeetingSubject('Special meeting petition — Ohio HOA [FG-SM-ab12cd34]'), { state: 'Ohio', kind: 'hoa' });
+assert.deepEqual(parseSpecialMeetingSubject(subject), { state: 'North Carolina', kind: 'condo', mode: 'meeting' });
+assert.deepEqual(parseSpecialMeetingSubject('Special meeting petition — Ohio HOA [FG-SM-ab12cd34]'), { state: 'Ohio', kind: 'hoa', mode: 'meeting' });
+assert.deepEqual(parseSpecialMeetingSubject('Joint letter to the board — Texas HOA [FG-SM-ab12cd34]'), { state: 'Texas', kind: 'hoa', mode: 'letter' });
 assert.equal(parseSpecialMeetingSubject('Re: Special meeting petition — Ohio HOA [FG-SM-ab12cd34]'), null);
 assert.equal(parseSpecialMeetingSubject('Sign: special meeting petition [FG-SM-ab12cd34]'), null);
 assert.equal(parseSpecialMeetingSubject('Special meeting petition — Narnia HOA [FG-SM-ab12cd34]'), null);
@@ -149,9 +150,9 @@ function fakeDb() {
     const q = strings.join('?').replace(/\s+/g, ' ').trim();
     if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
     if (q.startsWith('insert into fretgone.special_meeting_petition')) {
-      const [reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct] = values;
+      const [reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct, mode, deadline] = values;
       if (petitions.has(reference)) return Promise.resolve([]);
-      petitions.set(reference, { reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct, stage: 'collecting', notified_at: null });
+      petitions.set(reference, { reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct, mode, deadline, stage: 'collecting', notified_at: null });
       return Promise.resolve([{ reference }]);
     }
     if (q.startsWith('insert into fretgone.special_meeting_signature')) {
@@ -231,6 +232,7 @@ assert.match(budgetTool('Illinois', 'condo'), /605\/18\(a\)\(8\)/);
 assert.match(budgetTool('Illinois', 'hoa'), /160\/1-45/);
 assert.match(budgetTool('North Carolina', 'condo'), /47C-3-103\(c\)/);
 assert.equal(budgetTool('Ohio'), null);
+assert.match(budgetTool('Washington'), /14 to 50 days later.*RCW 64\.90\.525/);
 assert.match(developerTool('Texas'), /209\.00591\(c\)/);
 assert.equal(aboutBudget(['Reject the 20% dues increase']), true);
 assert.equal(aboutBudget(['Recall directors']), false);
@@ -251,5 +253,37 @@ assert.equal(meetingRule('Illinois', 'condo').pct, 20);
 assert.match(petitionNeedLine(meetingRule('Minnesota')), /20% of the votes must sign, unless your governing documents set a different number/);
 const covered = MEETING_STATES.filter(s => meetingRule(s, 'hoa').pct || meetingRule(s, 'condo').pct);
 assert.ok(covered.length >= 17, String(covered.length));
+
+// 联名信（2026-12-10 重读案例：TX 投票前要求暂缓宽带合同、PA 反对预算、SC 要物业合同）
+{
+  const m = await import('./special-meeting.mjs');
+  const g = fakeDb();
+  const d2 = { db: g.db, mailbox: 'contact@fretgone.com', replyText: (b) => b, sendPlain: async (to, mail) => { g.sent.push({ to, ...mail }); } };
+  const letterBody = ['Community name: Easton Park', 'What we ask the board (one per line):', '- Postpone the vote on the bulk internet contract', '- Publish the contract terms, price, length and opt-out', 'Deliver by: 2099-01-10', '', 'Your name: Sam Diaz', 'Your home (address or unit): 7 Creek Rd'].join('\n');
+  await m.handleSpecialMeetingMail({ ref: 'jl12cd34', subject: 'Joint letter to the board — Texas HOA [FG-SM-jl12cd34]', body: letterBody, sender: 'sam@example.com' }, d2);
+  const open = g.sent[0];
+  assert.match(open.subject, /^Your joint letter: Easton Park/);
+  assert.match(open.body, /^A joint letter has no legal minimum/);
+  assert.doesNotMatch(open.body, /Missing:/); // 联名信不需要户数、章程比例
+  assert.match(open.body, /co-sign a letter to our board asking it to:\n- Postpone the vote/);
+  assert.match(open.body, /It goes to the board before 2099-01-10\./);
+  assert.match(open.body, /We will remind you two days before 2099-01-10/);
+  assert.equal(g.petitions.get('jl12cd34').mode, 'letter');
+  assert.equal(g.petitions.get('jl12cd34').deadline, '2099-01-10');
+  await m.handleSpecialMeetingMail({ ref: 'jl12cd34', subject: 'Sign: joint letter to the board [FG-SM-jl12cd34]', body: 'Name: Ana Ruiz\nHome (address or unit): 9 Oak', sender: 'ana@example.com' }, d2);
+  assert.match(g.sent.at(-1).subject, /You signed the joint letter/);
+  assert.match(m.signBody({ mode: 'letter', community: 'Easton Park', items: ['Postpone the vote'] }), /I sign the joint letter asking the Board of Easton Park to:/);
+  assert.equal(m.signSubject('jl12cd34', 'letter'), 'Sign: joint letter to the board [FG-SM-jl12cd34]');
+  const text = m.petitionText({ mode: 'letter', community: 'Easton Park', items: ['Postpone the vote'], deadline: '2099-01-10', organizer_name: 'Sam Diaz' }, [{ name: 'Sam Diaz', home: '7 Creek Rd', signed_on: '2026-12-10' }]);
+  assert.match(text, /We, the owners listed below, ask the board to:\n\n1\. Postpone the vote/);
+  assert.match(text, /Please answer in writing within 14 days, and before acting on this matter, which we understand is planned for 2099-01-10\./);
+  assert.doesNotMatch(text, /special meeting/);
+  g.sent.length = 0;
+  await m.handleSpecialMeetingMail({ ref: 'jl12cd34', subject: 'Re: Your joint letter [FG-SM-jl12cd34]', body: 'SEND board@eastonpark.test', sender: 'sam@example.com' }, d2);
+  assert.match(g.sent[0].subject, /Joint letter from owners of Easton Park/);
+  assert.match(g.sent.at(-1).body, /We delivered the letter on .*If the board has not answered in writing by/s);
+  assert.match(m.boardSilentEmail('jl12cd34', { mode: 'letter', community: 'Easton Park', items: ['Postpone the vote'], board_sent_on: '2026-12-10', organizer_name: 'Sam' }, 2).body, /sent you a letter asking the board to:[\s\S]*Please answer within 10 days/);
+  assert.match(m.deadlineReminder('jl12cd34', { deadline: '2099-01-10' }).subject, /Two days to 2099-01-10/);
+}
 
 console.log('special-meeting tests passed');

@@ -70,4 +70,20 @@ const f = followUpEmail('ab12cd34', { state: 'Texas', kind: 'hoa', hoa_name: 'Br
 assert.match(f.body, /On 2026-12-10 I disputed charges on my account for 22 Briarwood Ct/);
 assert.match(f.body, /45 days/);
 
+// 2026-12-10 重读案例后：赔偿扣款先保全证据；有催收方时给催收方单独一封核实请求
+{
+  const { buildAccountDisputeEmail: build, collectorLetter: coll, letterText: lt, PROBLEMS: P } = await import('./account-dispute.mjs');
+  assert.equal(P.collection, 'My account was sent to a collection agency or lawyer');
+  const cb = lt({ state: 'Illinois', kind: 'condo', problems: ['chargeback'], hoaName: 'Lake Towers', home: 'Unit 9', name: 'Kim' });
+  assert.match(cb, /Keep all evidence about this incident: camera recordings, gate or access logs/);
+  const tx = { state: 'Texas', kind: 'hoa', problems: ['collection', 'plan'], hoaName: 'Oak HOA', home: '5 Elm', name: 'Lee', details: '$300 dues became $7,000' };
+  const cl = coll(tx);
+  assert.match(cl, /request verification under 15 U\.S\.C\. §1692g\(b\)/);
+  assert.match(cl, /§209\.0064.*If that notice was not sent, I do not owe your fees\./s);
+  const mail = build('ab12cd34', tx).body;
+  assert.match(mail, /send this second letter to them too, within 30 days of their first notice/);
+  assert.doesNotMatch(build('ab12cd34', { ...tx, problems: ['plan'] }).body, /second letter/);
+  assert.match(build('ab12cd34', { ...tx, problems: ['chargeback'] }).body, /take your own photos and measurements/);
+}
+
 console.log('account-dispute tests passed');
