@@ -247,6 +247,28 @@ export function parseTextReply(text) {
   return null;
 }
 
+/** 通用拨号：给一个号码打电话，TwiML 从 url 取，结束回调到 statusCallback。返回 call sid；没配置返回 null。 */
+export async function startCall({ to, url, statusCallback, machineDetection = true }) {
+  const sid = process.env.TWILIO_ACCOUNT_SID?.trim();
+  const user = process.env.TWILIO_API_KEY_SID?.trim() || sid;
+  const pass = process.env.TWILIO_API_KEY_SECRET?.trim() || process.env.TWILIO_AUTH_TOKEN?.trim();
+  if (!sid || !user || !pass) return null;
+  const auth = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
+  const from = process.env.TWILIO_VOICE_FROM?.trim() || (await serviceNumber(sid, auth));
+  if (!from) return null;
+  const params = new URLSearchParams({ To: to, From: from, Url: url, Timeout: '40', TimeLimit: '300', StatusCallback: statusCallback });
+  if (machineDetection) params.set('MachineDetection', 'Enable');
+  params.append('StatusCallbackEvent', 'completed');
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
+    method: 'POST', headers: { authorization: auth, 'content-type': 'application/x-www-form-urlencoded' }, body: params,
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Twilio ${res.status}: ${body?.message ?? ''}`.slice(0, 200));
+  return body.sid;
+}
+
+export const newToken = () => token();
+
 /** 没单独配打电话号码时，用短信服务里能打电话的号码（和董事会电话主持人同一个办法）。 */
 async function serviceNumber(sid, auth) {
   const svc = process.env.TWILIO_MESSAGING_SERVICE_SID?.trim();

@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import {
+  callResultEmail, followUpCallResultClock, followUpClock, followUpOpening, followUpReference, followUpState, followUpSystem, handleFollowUpMail,
+  isBusinessHours, isCallableLine, isFollowUpOpening, managerEmail, nextBusinessDay, parseFollowUpBody, twoBusinessDaysAfter,
+} from './follow-up.mjs';
+
+const subject = 'Get the manager to answer — Rhode Island [FG-FU-ab12cd34]';
+assert.equal(followUpReference(subject), 'ab12cd34');
+assert.equal(isFollowUpOpening(subject), true);
+assert.equal(isFollowUpOpening(`Re: ${subject}`), false);
+assert.equal(followUpState(subject), 'Rhode Island');
+
+const body = ['HOA name: Harbor View Condo', 'Manager email: Office@HarborMgmt.test', 'Manager office phone: (401) 555-0100', 'What you need (one sentence): A copy of this year\'s budget and when the parking lot will be finished.', '', 'Your name: Dana Ortiz', 'Your home (address or unit): Unit 12'].join('\n');
+const p = parseFollowUpBody(body);
+assert.deepEqual(p, { hoaName: 'Harbor View Condo', managerEmail: 'office@harbormgmt.test', managerPhone: '(401) 555-0100', need: "A copy of this year's budget and when the parking lot will be finished.", name: 'Dana Ortiz', home: 'Unit 12' });
+
+// 工作日
+assert.equal(twoBusinessDaysAfter('2026-12-10'), '2026-12-14'); // 周四 → 下周一
+assert.equal(nextBusinessDay('2026-12-11'), '2026-12-14'); // 周五 → 周一
+assert.equal(isBusinessHours('Rhode Island', new Date('2026-12-10T16:00:00Z')), true); // 东部 11 点
+assert.equal(isBusinessHours('Rhode Island', new Date('2026-12-10T02:00:00Z')), false);
+assert.equal(isBusinessHours('California', new Date('2026-12-12T20:00:00Z')), false); // 周六
+
+// 话术：以业主的助理说话，不报 FretGone
+const c = { owner_name: 'Dana Ortiz', home: 'Unit 12', hoa_name: 'Harbor View Condo', manager_email: 'office@harbormgmt.test', need: 'the budget', emailed_on: '2026-12-10', manager_phone: '(401) 555-0100', calls_made: 1 };
+assert.equal(followUpOpening(c), "Hi, I'm calling for Dana Ortiz at Unit 12, Harbor View Condo. They emailed on 2026-12-10 and have no answer yet. When can they expect it?");
+assert.doesNotMatch(followUpOpening(c) + followUpSystem(c) + managerEmail('ab12cd34', c).body, /FretGone/);
+assert.match(managerEmail('ab12cd34', c).body, /Dana Ortiz \(Unit 12\) asks:\n\nthe budget\n\nPlease reply to this email/);
+assert.match(callResultEmail('ab12cd34', c, [{ who: 'assistant', text: 'x' }], 'no answer').body, /nobody answered\. It will try once more next business day\./);
+assert.match(callResultEmail('ab12cd34', c, [{ who: 'them', text: 'We will send it Friday.' }], 'answered').body, /What they said:\n\n- We will send it Friday\./);
+
+// 线路类型：只打座机一类
+process.env.TWILIO_ACCOUNT_SID = 'ACx'; process.env.TWILIO_AUTH_TOKEN = 'y';
+const lookup = (type) => async () => ({ ok: true, json: async () => ({ line_type_intelligence: { type } }) });
+assert.equal(await isCallableLine('401-555-0100', lookup('landline')), true);
+assert.equal(await isCallableLine('401-555-0100', lookup('mobile')), false);
+assert.equal(await isCallableLine('401-555-0100', async () => ({ ok: false })), false);
+
+// 流程：发起 → 发给物业 + 回业主 → 物业回信转给业主
+const cases = new Map(), sent = [];
+const db = (strings, ...v) => {
+  const q = strings.join('?').replace(/\s+/g, ' ').trim();
+  if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
+  if (q.startsWith('insert into fretgone.follow_up_case')) {
+    if (cases.has(v[0])) return Promise.resolve([]);
+    cases.set(v[0], { reference: v[0], owner_email: v[1], owner_name: v[2], home: v[3], state: v[4], hoa_name: v[5], manager_email: v[6], manager_phone: v[7], need: v[8], callable: v[9], call_due: v[10], emailed_on: v[11], stage: v[12], calls_made: 0 });
+    return Promise.resolve([{ reference: v[0] }]);
+  }
+  if (q.startsWith('select * from fretgone.follow_up_case where reference')) return Promise.resolve([cases.get(v[0])].filter(x => x && x.stage !== 'closed'));
+  if (q.startsWith("update fretgone.follow_up_case set stage='answered'")) { cases.get(v[0]).stage = 'answered'; return Promise.resolve([]); }
+  if (q.startsWith("update fretgone.follow_up_case set stage='closed'")) { cases.get(v[0]).stage = 'closed'; return Promise.resolve([]); }
+  throw new Error(q);
+};
+const deps = { db, mailbox: 'contact@fretgone.com', replyText: (b) => b, sendPlain: async (to, m) => sent.push({ to, ...m }), today: '2026-12-10', checkLine: async () => true };
+await handleFollowUpMail({ ref: 'ab12cd34', subject, body, sender: 'dana@example.com' }, deps);
+assert.deepEqual(sent.map(m => m.to), ['office@harbormgmt.test', 'dana@example.com']);
+assert.match(sent[1].body, /your assistant will call their office \(\(401\) 555-0100\) during business hours/);
+assert.equal(cases.get('ab12cd34').state, 'Rhode Island');
+assert.equal(cases.get('ab12cd34').call_due, '2026-12-14');
+await handleFollowUpMail({ ref: 'ab12cd34', subject: `Re: ${managerEmail('ab12cd34', c).subject}`, body: 'Budget attached. Paving finishes next week.', sender: 'office@harbormgmt.test' }, deps);
+assert.equal(sent.at(-1).to, 'dana@example.com');
+assert.match(sent.at(-1).body, /Your manager replied:\n\nBudget attached/);
+assert.equal(cases.get('ab12cd34').stage, 'answered');
+
+// 缺物业邮箱：不发，告诉业主缺什么
+sent.length = 0;
+await handleFollowUpMail({ ref: 'zz12cd34', subject: 'Get the manager to answer — Texas [FG-FU-zz12cd34]', body: 'What you need: budget', sender: 'x@example.com' }, deps);
+assert.deepEqual(sent.map(m => m.to), ['x@example.com']);
+assert.match(sent[0].body, /Missing: the manager's email/);
+
+// 时钟：不能打 → 跟进信；能打且在工作时间 → 打（只打一次）
+{
+  const rows = [
+    { reference: 'a1', owner_email: 'o1@x', callable: false, stage: 'waiting', state: 'Texas', emailed_on: '2026-12-08', manager_email: 'm@x', need: 'n' },
+    { reference: 'a2', owner_email: 'o2@x', callable: true, stage: 'waiting', state: 'Texas', emailed_on: '2026-12-08' },
+  ];
+  const out = [], calls = [];
+  const sql = (strings, ...v) => {
+    const q = strings.join('?').replace(/\s+/g, ' ').trim();
+    if (q.startsWith('select * from fretgone.follow_up_case where stage=')) return Promise.resolve(rows.filter(r => r.stage === 'waiting'));
+    if (q.startsWith("update fretgone.follow_up_case set stage='letter_sent'")) { const r = rows.find(x => x.reference === v[0]); if (r.stage !== 'waiting') return Promise.resolve([]); r.stage = 'letter_sent'; return Promise.resolve([r]); }
+    if (q.startsWith("update fretgone.follow_up_case set stage='calling'")) { const r = rows.find(x => x.reference === v[0]); if (r.stage !== 'waiting') return Promise.resolve([]); r.stage = 'calling'; return Promise.resolve([r]); }
+    throw new Error(q);
+  };
+  const realNow = Date.now;
+  Date.now = () => new Date('2026-12-14T17:00:00Z').getTime();
+  const RealDate = Date;
+  globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [new RealDate('2026-12-14T17:00:00Z')])); } static now() { return new RealDate('2026-12-14T17:00:00Z').getTime(); } };
+  await followUpClock({ sql, sendPlain: async (to, m) => out.push({ to, ...m }), today: '2026-12-14', call: async (c) => calls.push(c.reference) });
+  await followUpClock({ sql, sendPlain: async (to, m) => out.push({ to, ...m }), today: '2026-12-14', call: async (c) => calls.push(c.reference) });
+  globalThis.Date = RealDate; Date.now = realNow;
+  assert.deepEqual(out.map(m => m.to), ['o1@x']);
+  assert.match(out[0].subject, /No answer yet: send this follow-up/);
+  assert.deepEqual(calls, ['a2']);
+}
+
+// 电话结果：发给业主；没人接且只打过一次 → 下个工作日再打
+{
+  const out = [], updates = [];
+  const sql = (strings, ...v) => {
+    const q = strings.join('?').replace(/\s+/g, ' ').trim();
+    if (q.startsWith('update fretgone.follow_up_call set owner_told_at')) return Promise.resolve([{ token: 't', reference: 'a2', result: 'no answer', turns: [{ who: 'assistant', text: 'hi' }] }]);
+    if (q.startsWith('select * from fretgone.follow_up_case where reference')) return Promise.resolve([{ reference: 'a2', owner_email: 'o2@x', calls_made: 1, manager_phone: '401', emailed_on: '2026-12-10' }]);
+    if (q.startsWith('update fretgone.follow_up_case')) { updates.push({ q, v }); return Promise.resolve([]); }
+    throw new Error(q);
+  };
+  await followUpCallResultClock({ sql, sendPlain: async (to, m) => out.push({ to, ...m }), today: '2026-12-14' });
+  assert.match(updates[0].q, /stage='waiting', call_due=/);
+  assert.equal(updates[0].v[0], '2026-12-15');
+  assert.match(out[0].subject, /Called your manager: no answer/);
+}
+
+console.log('follow-up tests passed');

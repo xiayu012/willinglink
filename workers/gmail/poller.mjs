@@ -7,6 +7,7 @@ import { fineRule } from './fine-dispute-states.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
 import { alertClock, consentReference, handleConsentReply } from './ai-call.mjs';
+import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
@@ -389,10 +390,12 @@ async function redditFeatureClocks() {
   await phoneOutcomeClock({ sql, sendPlain }).catch(e => console.error('Phone outcome clock failed:', e.message));
   // 短信发出两分钟没回：打电话。
   await alertClock({ sql }).catch(e => console.error('Alert clock failed:', e.message));
+  await followUpCallResultClock({ sql, sendPlain, today: fineToday() }).catch(e => console.error('Follow-up result clock failed:', e.message));
   if (Date.now() - lastCaseClock < 600_000) return;
   lastCaseClock = Date.now();
   await specialMeetingClock({ sql, sendPlain }).catch(e => console.error('Special meeting clock failed:', e.message));
   await accountDisputeClock({ sql, sendPlain }).catch(e => console.error('Account dispute clock failed:', e.message));
+  await followUpClock({ sql, sendPlain, today: fineToday(), call: (c) => placeFollowUpCall(sql, c) }).catch(e => console.error('Follow-up clock failed:', e.message));
 }
 
 /** 会议开始前 10 分钟：给每位董事发"会议开始，请回信投票"。 */
@@ -508,6 +511,13 @@ async function saveMessage(db, id, enableReply = false) {
   if (ccRef) {
     if (!enableReply || !inserted.length) return null;
     await handleConsentReply({ token: ccRef, body, sender: parseMailboxAddress(h.get('from')), messageId: h.get('message-id') || '', receivedAt: new Date() }, { db, sendPlain, replyText }).catch(e => console.error('Consent reply failed:', e.message));
+    return null;
+  }
+  // 让物业回话 [FG-FU]：业主发起、物业回信、业主 DONE。
+  const fuRef = followUpReference(h.get('subject'));
+  if (fuRef) {
+    if (!enableReply || !inserted.length) return null;
+    await handleFollowUpMail({ ref: fuRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')) }, { db, sendPlain, replyText, mailbox, today: fineToday() }).catch(e => console.error('Follow-up mail failed:', e.message));
     return null;
   }
   const smRef = specialMeetingReference(h.get('subject'));
