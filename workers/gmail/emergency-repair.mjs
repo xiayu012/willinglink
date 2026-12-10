@@ -16,7 +16,7 @@
 //    没同意的照旧只发邮件。
 // 全部确定性模板，不调模型。火灾、燃气味、有人受伤：第一句就是先打 911。
 
-import { alertPerson, emergencyText, isStopCalls, requestConsents, revokeByEmail, toE164 } from './ai-call.mjs';
+import { alertPerson, emergencyText, isStopCalls, requestConsents, revokeByEmail, shortLabel as shortLabelOf, toE164 } from './ai-call.mjs';
 
 const PLAN_TAG = /\[FG-EP-([a-z0-9]{6,12})\]/i;
 const REPORT_TAG = /\[FG-EM-([a-z0-9]{6,12})(?:-(\d{1,5}))?\]/i;
@@ -294,20 +294,28 @@ export function reportAckToOwner(ref, n, p, vendor, calling = false) {
 }
 
 export function vendorDispatch(ref, n, p, r, vendor) {
+  // jimmy 2026-12-10："供应商看到的文字挤在一起。"邮件程序约 76 字折一行，长句会被折成一坨；
+  // 所以每行一样东西、行短、多空行，像短信一样；不报 FretGone（我们是 HOA 的工具）。
   return {
-    subject: reportSubject(ref, n, `Emergency job at ${p.community || 'an association you serve'}: please confirm`),
+    subject: reportSubject(ref, n, `${p.community || 'HOA'} emergency job: please confirm`),
     body: [
-      `${p.community || 'The association'} lists you as an approved emergency vendor. An owner reported:`,
+      `Emergency job: ${shortLabelOf(r.what)}`,
       '',
-      `What: ${r.what || '(not given)'}`,
-      `Where: ${r.where || '(not given)'}`,
-      `Owner's phone: ${r.phone || '(not given)'}`,
+      `Where: ${r.where || 'not given'}`,
+      `Owner: ${r.phone || 'not given'}`,
+      `Approved up to ${money(p.cap)}`,
       '',
-      `The board authorized emergency work up to ${money(p.cap)}. Above that, reply here first and a director will decide.`,
+      'What the owner wrote:',
+      `${r.what || 'not given'}`,
       '',
-      'Reply CONFIRMED on the first line when you are on it. Anything else you write goes to the owner. When it is fixed, reply DONE and the amount (like DONE 450).',
+      'Reply YES to take it, or NO.',
       '',
-      'FretGone',
+      'When it is fixed, reply DONE',
+      'and the amount (like DONE 450).',
+      '',
+      `Over ${money(p.cap)}? Reply here first.`,
+      '',
+      `${p.community || 'HOA'} board`,
     ].join('\n'),
   };
 }
@@ -498,6 +506,15 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
       const log = closedLog(ref, number, plan, vendor, r.cost);
       for (const d of directors) await send(d.email, log);
       await event('closed', r.cost == null ? null : String(r.cost));
+      return;
+    }
+    // 回 NO：转给下一位董事（先短信，两分钟没回再打电话），并发邮件请全体董事接手。
+    if (/^\s*(no|nope|can'?t|cannot|not available|unable)\b/i.test(text)) {
+      await db`update fretgone.emergency_report set status='open' where reference=${ref} and number=${number} and status='dispatched'`;
+      for (const d of directors) await send(d.email, escalateToDirectors(ref, number, vendor));
+      await callNextDirector(db, ref, number, directors, -1).catch(() => null);
+      await send(vendor.email, { subject: reportSubject(ref, number, 'Noted'), body: 'Thanks, we will find someone else.' });
+      await event('vendor_declined', String(number));
       return;
     }
     if (text) await send(report.reporter_email, relayEmail(ref, number, vendor.name, text));
