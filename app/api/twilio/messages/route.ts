@@ -64,9 +64,16 @@ export async function POST(request: Request) {
     params,
     signature: request.headers.get("x-twilio-signature"),
   });
+  // 2026-12-10 实测：Twilio 现在打到 willinglink.com，而 TWILIO_WEBHOOK_URL 写的是 www，按它验必然失败。
+  // 合租房这条照旧（不改它的行为，等老板决定）；用实际地址验过的，只让 FretGone 紧急维修的短信回复通过。
+  let emergencyOnly = false;
   if (!verified.ok) {
-    console.log("[twilio] 验签失败：", verified.reason);
-    return new Response("signature verification failed", { status: 403 });
+    const viaRequestUrl = verifyTwilioSignature({ request, params, signature: request.headers.get("x-twilio-signature"), useRequestUrl: true });
+    if (!viaRequestUrl.ok) {
+      console.log("[twilio] 验签失败：", verified.reason);
+      return new Response("signature verification failed", { status: 403 });
+    }
+    emergencyOnly = true;
   }
 
   const from = (params.From ?? "").trim();
@@ -84,6 +91,10 @@ export async function POST(request: Request) {
     console.error("[twilio] emergency sms failed:", e.message);
     return null;
   });
+  if (!emergencyReply && emergencyOnly) {
+    console.log("[twilio] 验签失败（按 TWILIO_WEBHOOK_URL），且不是紧急维修短信回复");
+    return new Response("signature verification failed", { status: 403 });
+  }
   if (emergencyReply) {
     const esc = emergencyReply.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
     return new Response(`<?xml version="1.0" encoding="UTF-8"?><Response><Message>${esc}</Message></Response>`, {

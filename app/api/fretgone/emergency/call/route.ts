@@ -1,4 +1,4 @@
-import { gateway } from "@ai-sdk/gateway";
+import { createGateway } from "@ai-sdk/gateway";
 import { generateText } from "ai";
 import { twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
@@ -12,6 +12,8 @@ import { callNextDirector } from "@/workers/gmail/emergency-repair.mjs";
 // 没人接、不接、不要再打、答录机：只升级一次（result 从空变成有值的那一下），按顺序打给下一位同意过的董事。
 
 const MODEL = () => process.env.FRETGONE_CALL_MODEL?.trim() || "openai/gpt-4.1-mini";
+// 2026-12-10 实测一次 "Unauthenticated"：显式带上 key（去掉可能的空白），没有 key 再退回 Vercel OIDC。
+const gateway = createGateway(process.env.AI_GATEWAY_API_KEY?.trim() ? { apiKey: process.env.AI_GATEWAY_API_KEY.trim() } : {});
 const MAX_TURNS = 8;
 
 const esc = (t: string) => t.replace(/[<>&"']/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[ch]!);

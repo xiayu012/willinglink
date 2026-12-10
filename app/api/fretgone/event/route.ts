@@ -10,6 +10,8 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   special_meeting: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   account_dispute: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   emergency_plan: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
+  // 直接告诉承包商（没有后台流程，ref 固定为 home；detail 只记哪种情况）。
+  contractor_notice: { steps: new Set(["situation_chosen", "draft_click"]), ref: /^home$/ },
 };
 
 export async function POST(request: Request) {

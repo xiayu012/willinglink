@@ -180,21 +180,26 @@ async function sendText(to, body, sid, auth) {
  * 要紧信息都在这里；回 YES / NO 就是答复（我们的号码收到的回复由网站先认领，见 lib/fretgone/emergency/sms.ts）。
  */
 export function emergencyText({ role, community, what, where, ownerPhone, cap }) {
+  // jimmy 2026-12-10："排版还是挤成一坨，供应商读起来很困难。"所以每行只放一样东西、行要短，
+  // 中间多空行；长描述放邮件里。
   const c = String(community || 'Your HOA').trim();
   const who = /\b(hoa|condo|condominium|association|owners)$/i.test(c) ? c : `${c} HOA`;
-  const money = cap ? `up to $${Number(cap).toLocaleString('en-US')}` : "up to the board's limit";
   return [
-    `${who}: emergency${role === 'director' ? ', no vendor yet' : ''}`,
+    `${who}`,
+    role === 'director' ? 'Emergency, no vendor yet' : 'Emergency job',
     '',
-    `What: ${String(what || 'not given').replace(/^test only\s*/i, 'TEST: ').slice(0, 140)}`,
-    `Where: ${String(where || 'not given').slice(0, 80)}`,
+    shortLabel(what),
+    String(where || 'Location not given').split(/[,;]/)[0].slice(0, 40),
+    '',
     `Owner: ${ownerPhone || 'not given'}`,
-    ...(role === 'vendor' ? [`Approved: ${money}`] : []),
+    ...(role === 'vendor' ? [cap ? `Approved up to $${Number(cap).toLocaleString('en-US')}` : "Approved up to the board's limit"] : []),
     '',
     role === 'vendor' ? 'Reply YES to take it, or NO.' : 'Reply YES to handle it, or NO.',
-    'No reply in 2 minutes? We\'ll call you.',
     '',
-    'Details are also in your email.',
+    'No reply in 2 minutes,',
+    "we'll call you.",
+    '',
+    'Details: see your email.',
   ].join('\n');
 }
 
@@ -328,9 +333,19 @@ export function digitOutcome(digits) {
   return digits === '1' ? 'accept' : digits === '2' ? 'decline' : digits === '9' ? 'stop' : null;
 }
 
-/** 一轮对话：先看按键，再交给模型（generate 由调用方注入，便于测试）。 */
+/** 短短一句明确的"是 / 不 / 别打了"：不用问模型（更快，模型出错时也不会听不懂"Yes"）。 */
+export function clearAnswer(heard) {
+  const s = ` ${String(heard || '').toLowerCase().replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim()} `;
+  if (s.trim().split(' ').length > 5) return null;
+  if (/ (stop|don'?t call|do not call|no more calls) /.test(s)) return 'stop';
+  if (/ (no|nope|can'?t|cannot|not available|busy) /.test(s)) return 'decline';
+  if (/ (yes|yeah|yep|yup|sure|ok|okay|i'?ll take it|take it|on it|on my way|got it) /.test(s)) return 'accept';
+  return null;
+}
+
+/** 一轮对话：先看按键和明确的一句话，再交给模型（generate 由调用方注入，便于测试）。 */
 export async function nextTurn({ facts, history, heard, digits, generate }) {
-  const d = digitOutcome(digits);
+  const d = digitOutcome(digits) || clearAnswer(heard);
   if (d) return { say: d === 'accept' ? 'Thank you. I will let the owner know now. Goodbye.' : d === 'decline' ? 'Understood, thank you. Goodbye.' : 'Okay, no more calls. Goodbye.', outcome: d };
   const messages = [
     ...history.map(t => ({ role: t.who === 'assistant' ? 'assistant' : 'user', content: t.text })),

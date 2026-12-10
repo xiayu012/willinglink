@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { activeConsent, alertClock, alertPerson, parseTextReply, consentReference, handleConsentReply, parseConsentReply, shortLabel, callVoice, conversationSystem, digitOutcome, emergencyText, nextTurn, openingLine, parseTurn, consentRequestEmail, consentText, isStopCalls, placeEmergencyCall, requestConsents, toE164 } from './ai-call.mjs';
+import { activeConsent, clearAnswer, alertClock, alertPerson, parseTextReply, consentReference, handleConsentReply, parseConsentReply, shortLabel, callVoice, conversationSystem, digitOutcome, emergencyText, nextTurn, openingLine, parseTurn, consentRequestEmail, consentText, isStopCalls, placeEmergencyCall, requestConsents, toE164 } from './ai-call.mjs';
 
 assert.equal(toE164('410-555-0199'), '+14105550199');
 assert.equal(toE164('(410) 555-0199'), '+14105550199');
@@ -37,10 +37,15 @@ assert.equal(parseTurn('not json').outcome, 'continue');
 assert.equal(parseTurn('{"say":"x","outcome":"maybe"}').outcome, 'continue');
 assert.equal(digitOutcome('1'), 'accept');
 assert.equal(digitOutcome('9'), 'stop');
-// 一轮：按键不问模型；说话交给模型，带上历史
+assert.equal(clearAnswer('Yes.'), 'accept');
+assert.equal(clearAnswer("No, I can't tonight"), 'decline');
+assert.equal(clearAnswer('please stop calling me'), 'stop');
+assert.equal(clearAnswer('where exactly is the leak in the building'), null);
+// 一轮：按键、明确的一句话不问模型；其它交给模型，带上历史
 let seen = null;
 const gen = async (x) => { seen = x; return '{"say":"It is in unit 3B. Can you take it?","outcome":"continue"}'; };
 assert.equal((await nextTurn({ facts: {}, history: [], heard: '', digits: '1', generate: gen })).outcome, 'accept');
+assert.equal((await nextTurn({ facts: {}, history: [], heard: 'Yes.', digits: '', generate: gen })).outcome, 'accept');
 assert.equal(seen, null);
 const turn = await nextTurn({ facts: { role: 'vendor', community: 'Maple Court' }, history: [{ who: 'assistant', text: open }], heard: 'where exactly?', digits: '', generate: gen });
 assert.deepEqual(turn, { say: 'It is in unit 3B. Can you take it?', outcome: 'continue' });
@@ -48,18 +53,23 @@ assert.deepEqual(seen.messages, [{ role: 'assistant', content: open }, { role: '
 // 短信：多换行；写明两分钟没回就打电话；不报 FretGone
 const sms = emergencyText({ role: 'vendor', community: 'Maple Court', what: 'water through ceiling', where: 'Unit 3B', ownerPhone: '410-555-0123', cap: 1000 });
 assert.equal(sms, [
-  'Maple Court HOA: emergency',
+  'Maple Court HOA',
+  'Emergency job',
   '',
-  'What: water through ceiling',
-  'Where: Unit 3B',
+  'Water leak',
+  'Unit 3B',
+  '',
   'Owner: 410-555-0123',
-  'Approved: up to $1,000',
+  'Approved up to $1,000',
   '',
   'Reply YES to take it, or NO.',
-  "No reply in 2 minutes? We'll call you.",
   '',
-  'Details are also in your email.',
+  'No reply in 2 minutes,',
+  "we'll call you.",
+  '',
+  'Details: see your email.',
 ].join('\n'));
+assert.ok(sms.split('\n').every(l => l.length <= 32)); // 每行短，手机上不挤
 assert.doesNotMatch(sms, /FretGone/);
 assert.equal(parseTextReply('Yes'), 'yes');
 assert.equal(parseTextReply('on my way'), 'yes');
