@@ -145,7 +145,8 @@ export async function placeEmergencyCall(sql, { planRef, number, role, person, p
   await sql`insert into fretgone.emergency_call (token, plan_ref, report_number, role, position, name, phone, consent_token, status)
     values (${t}, ${planRef}, ${number}, ${role}, ${position}, ${person.name || null}, ${consent.phone}, ${consent.token}, 'placing')`;
   const url = `${base()}/api/fretgone/emergency/call?c=${t}&s=answer`;
-  const params = new URLSearchParams({ To: consent.phone, From: from, Url: url, Timeout: '40', TimeLimit: '300', MachineDetection: 'Enable', StatusCallback: `${base()}/api/fretgone/emergency/call?c=${t}&s=status` });
+  const params = new URLSearchParams({ To: consent.phone, From: from, Url: url, Timeout: '40', TimeLimit: '300', StatusCallback: `${base()}/api/fretgone/emergency/call?c=${t}&s=status` });
+  // 2026-12-10 jimmy：接通后等了 8 秒才有声音。那是答录机检测在等；不开它，接通就说话（语音信箱也只会听到开头那句）。
   params.append('StatusCallbackEvent', 'completed');
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
     method: 'POST',
@@ -248,7 +249,7 @@ export function parseTextReply(text) {
 }
 
 /** 通用拨号：给一个号码打电话，TwiML 从 url 取，结束回调到 statusCallback。返回 call sid；没配置返回 null。 */
-export async function startCall({ to, url, statusCallback, machineDetection = true }) {
+export async function startCall({ to, url, statusCallback, machineDetection = false }) {
   const sid = process.env.TWILIO_ACCOUNT_SID?.trim();
   const user = process.env.TWILIO_API_KEY_SID?.trim() || sid;
   const pass = process.env.TWILIO_API_KEY_SECRET?.trim() || process.env.TWILIO_AUTH_TOKEN?.trim();
