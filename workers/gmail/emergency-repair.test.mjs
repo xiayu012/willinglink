@@ -103,6 +103,8 @@ function fakeDb() {
       return Promise.resolve([]);
     }
     if (q.startsWith('select * from fretgone.emergency_report')) return Promise.resolve(reports.filter(r => r.reference === v[0] && r.number === v[1]).map(r => ({ ...r })));
+    if (q.startsWith("update fretgone.emergency_report set status='open'")) { const r = reports.find(x => x.reference === v[0] && x.number === v[1]); if (r.status === 'dispatched') r.status = 'open'; return Promise.resolve([]); }
+    if (q.startsWith('select r.what, r.location')) return Promise.resolve([]);
     if (q.startsWith("update fretgone.emergency_report set status='confirmed'")) {
       const r = reports.find(x => x.reference === v[0] && x.number === v[1]);
       if (r.status === 'dispatched') r.status = 'confirmed';
@@ -151,8 +153,10 @@ await handleEmergencyReportMail({ ref: 'ab12cd34', number: null, body: 'What is 
 assert.equal(sent[0].to, 'owner@example.com');
 assert.match(sent[0].subject, /call Harbor Plumbing at 410-555-0199 \[FG-EM-ab12cd34-1\]/);
 assert.equal(sent[1].to, 'dispatch@harbor.test');
-assert.match(sent[1].body, /authorized emergency work up to \$1,500/);
-assert.match(sent[1].body, /Owner's phone: 410-555-0123/);
+assert.match(sent[1].body, /^Emergency job: Water leak\n\nWhere: 3B\nOwner: 410-555-0123\nApproved up to \$1,500\n/);
+assert.ok(sent[1].body.split('\n').every(l => l.length <= 70)); // 不被邮件程序折行
+assert.doesNotMatch(sent[1].body + sent[1].subject, /FretGone/);
+
 assert.equal(sent.filter(m => /sent to Harbor Plumbing/.test(m.subject)).length, 3);
 assert.equal(f.reports[0].status, 'dispatched');
 sent.length = 0;
@@ -206,5 +210,21 @@ const w = parsePlanBody(wrapped);
 assert.equal(w.cap, 1000);
 assert.equal(w.directors.length, 2);
 assert.equal(parseVendorLine(w.vendors[0]).email, 'fg-owner1@agentmail.to');
+
+// 供应商邮件回 NO：交给董事
+{
+  const g2 = fakeDb();
+  const s2 = [];
+  const d2 = { ...deps, db: g2.db, sendPlain: async (to, m) => { s2.push({ to, ...m }); } };
+  await handleEmergencyPlanMail({ ref: 'cd12cd34', subject: 'Emergency repair plan — Maple Court [FG-EP-cd12cd34]', body, sender: 'pat@example.com' }, d2);
+  await handleEmergencyPlanMail({ ref: 'cd12cd34', subject: 'Re: Approve [FG-EP-cd12cd34]', body: 'APPROVE', sender: 'pat@example.com' }, d2);
+  await handleEmergencyPlanMail({ ref: 'cd12cd34', subject: 'Re: Approve [FG-EP-cd12cd34]', body: 'APPROVE', sender: 'lee@example.com' }, d2);
+  await handleEmergencyReportMail({ ref: 'cd12cd34', number: null, body: 'What is happening: pipe burst\nWhere (unit or area): 2C', sender: 'owner@example.com' }, d2);
+  s2.length = 0;
+  await handleEmergencyReportMail({ ref: 'cd12cd34', number: 1, body: "No, can't tonight", sender: 'dispatch@harbor.test' }, d2);
+  assert.equal(g2.reports[0].status, 'open');
+  assert.equal(s2.filter(m => /Needs a director/.test(m.subject)).length, 3);
+  assert.match(s2.at(-1).body, /find someone else/);
+}
 
 console.log('emergency-repair tests passed');
