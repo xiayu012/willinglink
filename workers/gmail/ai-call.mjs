@@ -112,7 +112,7 @@ export async function placeEmergencyCall(sql, { planRef, number, role, person, p
   await sql`insert into fretgone.emergency_call (token, plan_ref, report_number, role, position, name, phone, consent_token, status)
     values (${t}, ${planRef}, ${number}, ${role}, ${position}, ${person.name || null}, ${consent.phone}, ${consent.token}, 'placing')`;
   const url = `${base()}/api/fretgone/emergency/call?c=${t}&s=answer`;
-  const params = new URLSearchParams({ To: consent.phone, From: from, Url: url, Timeout: '25', TimeLimit: '300', MachineDetection: 'Enable', StatusCallback: `${base()}/api/fretgone/emergency/call?c=${t}&s=status` });
+  const params = new URLSearchParams({ To: consent.phone, From: from, Url: url, Timeout: '40', TimeLimit: '300', MachineDetection: 'Enable', StatusCallback: `${base()}/api/fretgone/emergency/call?c=${t}&s=status` });
   params.append('StatusCallbackEvent', 'completed');
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
     method: 'POST',
