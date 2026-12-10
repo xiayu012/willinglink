@@ -213,7 +213,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Emergency repairs without a manager</h2>
-                <p>For self-managed boards: owners report by email and the first director free takes it.</p>
+                <p>For self-managed boards: owners reach your approved vendor at once, and directors step in only when needed.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}

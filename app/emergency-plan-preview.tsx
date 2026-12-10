@@ -6,8 +6,8 @@ import { DEFAULT_DEFINITION } from "@/workers/gmail/emergency-repair.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：自管董事会的紧急维修值班（2026-12-10，从马里兰 50 户自管公寓的 Reddit 案例提炼）。
-// 一位董事填好董事名单、金额上限和批准的工人 → 发给 FretGone（[FG-EP-…]）→ 我们请每位董事回 APPROVE，
-// 过半数生效后给一段业主通知；之后业主报修，全体董事同时收到，第一个回 TAKE 的接手。
+// 董事会平时批一次供应商名单和单次上限（过半数 APPROVE 生效）；出事时业主一报修，
+// 立刻拿到对应供应商的 24 小时电话，供应商同时收到派工邮件；董事只在超上限或供应商没确认时才介入。
 const send = (step: string, ref: string) => {
   const data = JSON.stringify({ flow: "emergency_plan", step, ref });
   if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
@@ -19,16 +19,15 @@ const TEMPLATE = [
   "Hello FretGone,",
   "",
   "Community name: ",
+  "Approved vendors (trade: name, 24-hour phone, email):",
+  "- Plumbing / water leak: ",
+  "- Electrical: ",
+  "- Locksmith: ",
+  "Spending limit per emergency ($): 1000",
   "Directors in call order (name, email, phone), one per line:",
   "- ",
   "- ",
   "- ",
-  "Amount one director may approve alone ($): 1000",
-  "If nobody answers in 30 min, owner may call a vendor (yes/no): yes",
-  "Approved vendors (trade, name, phone):",
-  "- Plumber: ",
-  "- Electrician: ",
-  "- Water damage: ",
   `What counts as an emergency: ${DEFAULT_DEFINITION}`,
 ].join("\n");
 
@@ -41,16 +40,16 @@ export function EmergencyPlanPreview() {
     <div className={styles.idrFields}>
       <ol className={styles.processList}>
         <li>
-          <h3>The board approves</h3>
-          <p>We email the plan to every director. It takes effect when a majority replies APPROVE.</p>
+          <h3>The board approves once</h3>
+          <p>List your vendors and a spending limit. It takes effect when a majority of directors reply APPROVE.</p>
         </li>
         <li>
-          <h3>Owners report by email</h3>
-          <p>Every director gets the report at once. The first to reply TAKE handles it, and the owner gets their name and phone.</p>
+          <h3>Owners reach the vendor directly</h3>
+          <p>An owner reports by email and gets the right vendor&apos;s 24-hour phone at once. The vendor gets the job by email.</p>
         </li>
         <li>
-          <h3>Nobody answers in 30 minutes</h3>
-          <p>We remind the board and, if you allow it, send the owner your approved vendors and spending limit.</p>
+          <h3>Directors step in only if needed</h3>
+          <p>Directors get a copy. We ask them only if the vendor has not confirmed in 30 minutes or the cost is over the limit.</p>
         </li>
       </ol>
       <div className={styles.idrDraftWrap}>
