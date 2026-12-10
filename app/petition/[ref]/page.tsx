@@ -4,7 +4,6 @@ import { loadPublicPetition } from "@/lib/fretgone/special-meeting/store";
 import { meetingRule } from "@/workers/gmail/special-meeting-states.mjs";
 import { signBody, signSubject } from "@/workers/gmail/special-meeting.mjs";
 import { DraftLinks } from "../../webmail-links";
-import home from "../../home.module.css";
 import styles from "../../settlement/settlement.module.css";
 
 export const metadata: Metadata = { title: "Sign the petition | FretGone", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -36,7 +35,7 @@ export default async function PetitionSignPage({ params }: { params: Promise<{ r
         Signing asks for a meeting. It is not a vote: every owner gets notice and votes at the meeting.
       </p>
       <p className={styles.lead}>Sign with one email. Add your name and home, then send it.</p>
-      <DraftLinks className={home.idrOpenMail} to="contact@fretgone.com" subject={signSubject(p.reference)} body={signBody(view)} />
+      <DraftLinks className={styles.primary} to="contact@fretgone.com" subject={signSubject(p.reference)} body={signBody(view)} />
       <p className={styles.muted}>Your email address is not shared with the organizer or the board. Only your name and home go on the petition.</p>
     </main>
   );
