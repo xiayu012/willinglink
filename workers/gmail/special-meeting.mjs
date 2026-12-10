@@ -323,7 +323,8 @@ export function boardDelivery(ref, p, signers) {
 
 export function deliveredAck(ref, emails, sentOn, due, rule) {
   const ack = sentAck(ref, sentOn, due, rule);
-  return { subject: subjectFor(ref, 'Delivered to your board'), body: `We delivered the petition on ${sentOn} to: ${emails.join(', ')}. You were copied.\n\n${ack.body}` };
+  const rest = ack.body.split('\n').slice(2).join('\n');
+  return { subject: subjectFor(ref, 'Delivered to your board'), body: `We delivered the petition on ${sentOn} to: ${emails.join(', ')}. You were copied, and we keep the delivery record.\n\n${rest}` };
 }
 
 export function sendMissingReply(ref) {

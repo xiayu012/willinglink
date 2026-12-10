@@ -221,6 +221,8 @@ assert.match(f.sent[0].body, /delivering this petition on behalf of Dana Ortiz.*
 assert.doesNotMatch(f.sent[0].body, /pat@example|lee@example|kim@example/);
 assert.match(f.sent[0].body, /Pat Ortiz/);
 assert.match(f.sent.at(-1).subject, /Delivered to your board/);
+assert.doesNotMatch(f.sent.at(-1).body, /Noted\./);
+assert.match(f.sent.at(-1).body, /^We delivered the petition on .* to: board@lakeview\.org, mgr@acme\.test\. You were copied, and we keep the delivery record\.\n\n(The board has|If the board)/);
 assert.equal(f.petitions.get('ab12cd34').stage, 'waiting');
 
 // 第二轮：按会议要决定的事附上本州现成工具
