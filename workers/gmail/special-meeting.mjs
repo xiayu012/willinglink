@@ -88,6 +88,11 @@ export function parseOrganizerReply(text, today) {
   if (/^(done|closed|cancel|cancelled|canceled)\b/i.test(first)) return { kind: 'done' };
   if (/^status\b/i.test(first)) return { kind: 'status' };
   if (/^ready\b/i.test(first)) return { kind: 'ready' };
+  // SEND 董事会邮箱：我们替发起人投递，并留下投递时间作为法定期限起算的证据。
+  if (/^send\b/i.test(first)) {
+    const emails = [...new Set((String(text).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).map(e => e.toLowerCase()))].slice(0, 15);
+    return emails.length ? { kind: 'send', emails } : { kind: 'send_missing' };
+  }
   const meeting = first.match(/^meeting\b[\s:,-]*(.*)$/i);
   if (meeting) {
     const date = parseDate(meeting[1], today);
@@ -283,7 +288,9 @@ export function petitionReadyEmail(ref, p, signers, homesCount) {
         ? `${homesCount} homes have signed. That meets the ${need} needed.`
         : `${homesCount} ${homesCount === 1 ? 'home has' : 'homes have'} signed so far${need ? ` (${need} needed)` : ''}. You asked for the petition now.`,
       '',
-      'Send the petition below to your board from your own email, to every director and the manager if there is one. Keep a copy. Then reply SENT (add the date if it was not today).',
+      'The deadline for the board usually starts when it receives the petition, so a delivery record matters. Two ways to deliver it:',
+      '1. Reply SEND and the email addresses of every director and the manager (like: SEND board@example.com, manager@example.com). We deliver it today from our address with you copied, and keep the delivery time as the record.',
+      '2. Or send the petition below from your own email, keep a copy, and reply SENT (add the date if it was not today).',
       '',
       '---',
       petitionText(p, signers),
@@ -294,6 +301,33 @@ export function petitionReadyEmail(ref, p, signers, homesCount) {
       'FretGone',
     ].join('\n'),
   };
+}
+
+/** 我们替发起人投递给董事会的那封。邻居的邮箱一个都不放；董事会直接回发起人。 */
+export function boardDelivery(ref, p, signers) {
+  return {
+    subject: subjectFor(ref, `Petition for a special meeting of ${p.community || 'the members'}`),
+    body: [
+      `To the Board of Directors${p.community ? ` of ${p.community}` : ''}:`,
+      '',
+      `FretGone is delivering this petition on behalf of ${p.organizer_name || 'the organizing owner'} and the owners who signed it. Please reply to ${p.organizer_name || 'the organizer'} at ${p.organizer_email}.`,
+      '',
+      '---',
+      petitionText(p, signers),
+      '---',
+      '',
+      'FretGone records the time of this delivery.',
+    ].join('\n'),
+  };
+}
+
+export function deliveredAck(ref, emails, sentOn, due, rule) {
+  const ack = sentAck(ref, sentOn, due, rule);
+  return { subject: subjectFor(ref, 'Delivered to your board'), body: `We delivered the petition on ${sentOn} to: ${emails.join(', ')}. You were copied.\n\n${ack.body}` };
+}
+
+export function sendMissingReply(ref) {
+  return { subject: subjectFor(ref, 'Which addresses?'), body: 'Reply SEND followed by the email address of every director and the manager, like: SEND board@example.com, manager@example.com\n\nFretGone' };
 }
 
 export function sentAck(ref, sentOn, due, rule) {
@@ -437,6 +471,15 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
     } else if (r.kind === 'meeting') {
       await db`update fretgone.special_meeting_petition set stage='meeting', meeting_on=${r.date}, updated_at=now() where reference=${ref}`;
       mail = meetingAck(ref, r.date);
+    } else if (r.kind === 'send_missing') mail = sendMissingReply(ref);
+    else if (r.kind === 'send' && ['collecting', 'waiting'].includes(p.stage)) {
+      const signers = await signersOf(db, ref);
+      const delivery = boardDelivery(ref, p, signers);
+      for (const to of r.emails) await send(to, delivery);
+      await send(sender, { subject: `Copy: ${delivery.subject}`, body: delivery.body });
+      const due = addDays(today, (rule.boardDays || 30) + 1);
+      await db`update fretgone.special_meeting_petition set stage='waiting', board_sent_on=${today}, board_due=${due}, updated_at=now() where reference=${ref}`;
+      mail = deliveredAck(ref, r.emails, today, due, rule);
     } else if (r.kind === 'sent' && ['collecting', 'waiting'].includes(p.stage)) {
       const due = addDays(r.date, (rule.boardDays || 30) + 1);
       await db`update fretgone.special_meeting_petition set stage='waiting', board_sent_on=${r.date}, board_due=${due}, updated_at=now() where reference=${ref}`;

@@ -114,6 +114,8 @@ assert.deepEqual(parseOrganizerReply('SENT 2026-12-30', today), { kind: 'bad_dat
 assert.deepEqual(parseOrganizerReply('Meeting 2027-01-15', today), { kind: 'meeting', date: '2027-01-15' });
 assert.deepEqual(parseOrganizerReply('MEETING soon', today), { kind: 'bad_date', what: 'MEETING' });
 assert.deepEqual(parseOrganizerReply('Done', today), { kind: 'done' });
+assert.deepEqual(parseOrganizerReply('SEND board@Lakeview.org, mgr@acme.test\nthanks', today), { kind: 'send', emails: ['board@lakeview.org', 'mgr@acme.test'] });
+assert.deepEqual(parseOrganizerReply('send it', today), { kind: 'send_missing' });
 assert.equal(parseOrganizerReply('Thanks!', today), null);
 
 // 请愿书：只有姓名、房屋、日期，没有邮箱
@@ -171,6 +173,7 @@ function fakeDb() {
       return Promise.resolve([{ reference: r.reference }]);
     }
     if (q.startsWith('select 1 from fretgone.special_meeting_signature')) return Promise.resolve(sigs.filter(s => s.reference === values[0] && s.email === values[1]));
+    if (q.startsWith("update fretgone.special_meeting_petition set stage='waiting'")) { Object.assign(petitions.get(values[2]), { stage: 'waiting', board_sent_on: values[0], board_due: values[1] }); return Promise.resolve([]); }
     if (q.startsWith('delete from fretgone.special_meeting_signature')) {
       const i = sigs.findIndex(s => s.reference === values[0] && s.email === values[1]);
       return Promise.resolve(i >= 0 ? sigs.splice(i, 1) : []);
@@ -209,6 +212,16 @@ assert.equal(f.sent.filter(m => m.to === 'dana@example.com').length, 2);
 await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Re: You signed [FG-SM-ab12cd34]', body: 'WITHDRAW', sender: 'ana@example.com' }, deps);
 assert.match(f.sent.at(-1).subject, /removed/);
 assert.equal(f.sigs.length, 3);
+
+// SEND：我们替发起人投递给董事会，抄送发起人，记下投递日期；邻居邮箱不出现。
+f.sent.length = 0;
+await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Re: Your petition is ready [FG-SM-ab12cd34]', body: 'SEND board@lakeview.org, mgr@acme.test', sender: 'dana@example.com' }, deps);
+assert.deepEqual(f.sent.map(m => m.to), ['board@lakeview.org', 'mgr@acme.test', 'dana@example.com', 'dana@example.com']);
+assert.match(f.sent[0].body, /delivering this petition on behalf of Dana Ortiz.*reply to Dana Ortiz at dana@example\.com/s);
+assert.doesNotMatch(f.sent[0].body, /pat@example|lee@example|kim@example/);
+assert.match(f.sent[0].body, /Pat Ortiz/);
+assert.match(f.sent.at(-1).subject, /Delivered to your board/);
+assert.equal(f.petitions.get('ab12cd34').stage, 'waiting');
 
 // 第二轮：按会议要决定的事附上本州现成工具
 const { budgetTool, developerTool, aboutBudget } = await import('./special-meeting-states.mjs');
