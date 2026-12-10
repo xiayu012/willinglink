@@ -526,7 +526,8 @@ async function saveMessage(db, id, enableReply = false) {
   const emRef = !smRef && !acRef && !epRef && reportReference(h.get('subject'));
   if (smRef || acRef || epRef || emRef) {
     if (!enableReply || !inserted.length) return null;
-    const mail = { subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')) };
+    const recipients = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
+    const mail = { subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients };
     const deps = { db, sendPlain, replyText, mailbox };
     if (smRef) await handleSpecialMeetingMail({ ...mail, ref: smRef }, deps);
     else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, deps);

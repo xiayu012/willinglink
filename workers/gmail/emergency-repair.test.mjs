@@ -227,4 +227,19 @@ assert.equal(parseVendorLine(w.vendors[0]).email, 'fg-owner1@agentmail.to');
   assert.match(s2.at(-1).body, /find someone else/);
 }
 
+// 业主直接写给董事会、抄送我们：不再另发审批信，只回业主；董事 Reply All 批准照样生效
+{
+  const g3 = fakeDb();
+  const s3 = [];
+  const d3 = { ...deps, db: g3.db, sendPlain: async (to, m) => { s3.push({ to, ...m }); } };
+  const proposal = `Dear board,\n\nWe have no manager. I propose this plan.\n\nTo adopt it, please reply APPROVE (use Reply All).\n\n${body}\n\nThank you,\nDana, Unit 4`;
+  await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: proposal, sender: 'dana@example.com', recipients: ['pat@example.com', 'lee@example.com', 'ana@example.com', 'contact@fretgone.com'] }, d3);
+  assert.deepEqual(s3.map(m => m.to), ['dana@example.com']);
+  assert.match(s3[0].subject, /Your board has the plan/);
+  assert.match(s3[0].body, /takes effect when 2 of them reply APPROVE/);
+  await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Re: Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: 'APPROVE', sender: 'pat@example.com' }, d3);
+  await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Re: Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: 'Approve', sender: 'lee@example.com' }, d3);
+  assert.ok(s3.some(m => /adopted/i.test(m.subject)));
+}
+
 console.log('emergency-repair tests passed');

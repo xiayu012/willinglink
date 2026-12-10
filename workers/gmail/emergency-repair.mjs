@@ -172,6 +172,23 @@ export function approvalRequest(ref, p, directors, organizerName) {
   };
 }
 
+/** 业主把方案直接发给了董事会（我们只是抄送）：只回业主一句，告诉他董事怎么批。 */
+export function boardHasItAck(ref, p, directors) {
+  return {
+    subject: planSubject(ref, 'Your board has the plan'),
+    body: [
+      `Your plan went straight to ${directors.length} directors. We are copied to keep count.`,
+      '',
+      `It takes effect when ${majority(directors.length)} of them reply APPROVE.`,
+      'Ask them to use Reply All, so we see it.',
+      '',
+      'We will email you when it is adopted, with a notice for all owners.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
 export function organizerAck(ref, p, directors) {
   const missing = [];
   if (directors.length < 2) missing.push('at least two directors with email addresses');
@@ -398,7 +415,7 @@ const loadPlan = async (db, ref) => (await db`select * from fretgone.emergency_p
 const loadDirectors = (db, ref) => db`select email, name, phone, position, vote from fretgone.emergency_plan_director where reference=${ref} order by position`;
 
 /** [FG-EP-…]：发起方案、董事投票、董事意见。 */
-export async function handleEmergencyPlanMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox }) {
+export async function handleEmergencyPlanMail({ ref, subject, body, sender, recipients = [] }, { db, sendPlain, replyText, mailbox }) {
   if (!sender || sender === mailbox) return;
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_plan', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   const send = (to, mail) => sendPlain(to, mail).catch(e => console.error('Emergency plan email failed:', ref, e.message));
@@ -408,11 +425,17 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender }, { 
       values (${ref}, ${sender}, ${p.community || null}, ${p.cap}, ${p.ownerMayCall}, ${db.array(p.vendors)}::text[], ${p.definition},
       ${p.directors.length >= 2 && p.cap != null && p.vendors.length ? 'proposed' : 'incomplete'}) on conflict do nothing returning reference`;
     if (!created.length) return;
-    await send(sender, organizerAck(ref, p, p.directors));
-    if (p.directors.length < 2 || p.cap == null || !p.vendors.length) return;
+    const complete = p.directors.length >= 2 && p.cap != null && p.vendors.length;
+    // 2026-12-10 jimmy：业主是有动力的一方，方案应该像 IDR 一样由业主直接写给董事会（抄送我们）。
+    // 董事们已经从业主那里收到了，就不再另发一封审批信，只回业主一句。
+    const got = new Set((recipients || []).map(x => String(x).toLowerCase()));
+    const boardHasIt = complete && p.directors.every(d => got.has(d.email) || d.email === sender);
+    await send(sender, boardHasIt ? boardHasItAck(ref, p, p.directors) : organizerAck(ref, p, p.directors));
+    if (!complete) return;
     for (const [i, d] of p.directors.entries()) {
       await db`insert into fretgone.emergency_plan_director (reference, email, name, phone, position) values (${ref}, ${d.email}, ${d.name}, ${d.phone || null}, ${i + 1}) on conflict do nothing`;
     }
+    if (boardHasIt) { await event('board_emailed_directly', String(p.directors.length)); return; }
     const organizer = p.directors.find(d => d.email === sender);
     for (const d of p.directors) await send(d.email, approvalRequest(ref, p, p.directors, organizer?.name));
     await event('approval_requested', String(p.directors.length));
