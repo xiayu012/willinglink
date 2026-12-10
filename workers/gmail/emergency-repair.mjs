@@ -340,7 +340,10 @@ export function vendorDispatch(ref, n, p, r, vendor) {
 
 /** 供应商在 YES / DONE 后面写的话（比如"20 分钟到"、"换了水管"）：业主和董事最想知道的就是这句，原样带上。 */
 export function noteAfterFirstLine(text) {
-  const lines = String(text || '').split('\n').map(l => l.trim());
+  // 签名不要：标准分隔线 "-- " 之后的全部，以及 "Sent from my iPhone" 这类。
+  let lines = String(text || '').split('\n').map(l => l.trim());
+  const sig = lines.findIndex(l => /^--\s*$/.test(l) || /^(sent (from|via|with) |get outlook for )/i.test(l));
+  if (sig >= 0) lines = lines.slice(0, sig);
   const i = lines.findIndex(Boolean);
   const first = (lines[i] || '').replace(/^(yes|confirm(ed)?|ok(ay)?|on it|got it|done|fixed|closed|completed)\b[\s:,.!-]*\$?[\d,]*(?:\.\d{1,2})?[\s:,.!-]*/i, '').trim();
   return [first, ...lines.slice(i + 1)].join(' ').replace(/\s+/g, ' ').trim().slice(0, 500);
