@@ -175,17 +175,71 @@ async function sendText(to, body, sid, auth) {
   return data.sid;
 }
 
-/** 短信正文：要紧的信息都在这里（地址、情况、业主电话、上限）。不请对方回短信（我们的号码收短信走别的程序），接单按电话里的 1 或回邮件。 */
+/**
+ * 短信正文（jimmy 2026-12-10："先发短信，两分钟没回复再打电话，短信里也说清楚；排版多换行"）。
+ * 要紧信息都在这里；回 YES / NO 就是答复（我们的号码收到的回复由网站先认领，见 lib/fretgone/emergency/sms.ts）。
+ */
 export function emergencyText({ role, community, what, where, ownerPhone, cap }) {
-  const money = cap ? `$${Number(cap).toLocaleString('en-US')}` : 'the board\'s limit';
+  const c = String(community || 'Your HOA').trim();
+  const who = /\b(hoa|condo|condominium|association|owners)$/i.test(c) ? c : `${c} HOA`;
+  const money = cap ? `up to $${Number(cap).toLocaleString('en-US')}` : "up to the board's limit";
   return [
-    `${community || 'HOA'} emergency${role === 'director' ? ' needs a director' : ''} (automated message from the board's assistant).`,
-    `What: ${String(what || 'not given').slice(0, 160)}`,
-    `Where: ${String(where || 'not given').slice(0, 120)}`,
-    `Owner phone: ${ownerPhone || 'not given'}`,
-    role === 'vendor' ? `Authorized up to ${money}. Take it: press 1 on our call or reply to our email.` : 'Take it: press 1 on our call or reply TAKE to our email.',
-    'Reply STOP to stop texts.',
+    `${who}: emergency${role === 'director' ? ', no vendor yet' : ''}`,
+    '',
+    `What: ${String(what || 'not given').replace(/^test only\s*/i, 'TEST: ').slice(0, 140)}`,
+    `Where: ${String(where || 'not given').slice(0, 80)}`,
+    `Owner: ${ownerPhone || 'not given'}`,
+    ...(role === 'vendor' ? [`Approved: ${money}`] : []),
+    '',
+    role === 'vendor' ? 'Reply YES to take it, or NO.' : 'Reply YES to handle it, or NO.',
+    'No reply in 2 minutes? We\'ll call you.',
+    '',
+    'Details are also in your email.',
   ].join('\n');
+}
+
+/**
+ * 先发短信、记一条待打电话（emergency_alert）；两分钟没回，收信程序的时钟再打电话（alertClock）。
+ * 没同意、没配置 → 返回 null，调用方照常只发邮件。
+ */
+export async function alertPerson(sql, { planRef, number, role, person, position = 0, text }) {
+  if (process.env.FRETGONE_AI_CALLS !== '1') return null;
+  const consent = await activeConsent(sql, planRef, person.phone, role);
+  if (!consent) return null;
+  const sid = process.env.TWILIO_ACCOUNT_SID?.trim();
+  const user = process.env.TWILIO_API_KEY_SID?.trim() || sid;
+  const pass = process.env.TWILIO_API_KEY_SECRET?.trim() || process.env.TWILIO_AUTH_TOKEN?.trim();
+  if (!sid || !user || !pass) return null;
+  const auth = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
+  const t = token();
+  await sql`insert into fretgone.emergency_alert (token, plan_ref, report_number, role, position, name, phone, consent_token)
+    values (${t}, ${planRef}, ${number}, ${role}, ${position}, ${person.name || null}, ${consent.phone}, ${consent.token})`;
+  await sendText(consent.phone, text, sid, auth).catch(e => console.error('Emergency text failed:', e.message));
+  return t;
+}
+
+/** 两分钟没回短信：打电话。每条提醒只打一次；事情已经有人接了就不打。 */
+export async function alertClock({ sql }) {
+  const due = await sql`update fretgone.emergency_alert a set called_at=now()
+    from fretgone.emergency_report r
+    where r.reference=a.plan_ref and r.number=a.report_number and a.called_at is null and a.result is null
+      and a.texted_at < now() - interval '2 minutes' and r.status in ('open', 'dispatched')
+    returning a.plan_ref, a.report_number, a.role, a.position, a.name, a.phone`;
+  for (const a of due) {
+    await placeEmergencyCall(sql, { planRef: a.plan_ref, number: a.report_number, role: a.role, person: { name: a.name, phone: a.phone }, position: a.position })
+      .catch(e => console.error('Emergency call after text failed:', e.message));
+  }
+  // 事情已经有人接了的：不再打。
+  await sql`update fretgone.emergency_alert a set result='resolved before call' from fretgone.emergency_report r
+    where r.reference=a.plan_ref and r.number=a.report_number and a.called_at is null and a.result is null and r.status not in ('open', 'dispatched')`;
+}
+
+/** 回短信：YES / NO（STOP 由 Twilio 自己处理，到不了这里）。 */
+export function parseTextReply(text) {
+  const t = String(text || '').trim().toLowerCase();
+  if (/^(yes|y|yep|yeah|ok|okay|on it|on my way|omw|i'?ll take it|take it|confirmed?)\b/.test(t)) return 'yes';
+  if (/^(no|n|nope|can'?t|cannot|not available|busy|pass)\b/.test(t)) return 'no';
+  return null;
 }
 
 /** 没单独配打电话号码时，用短信服务里能打电话的号码（和董事会电话主持人同一个办法）。 */

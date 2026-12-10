@@ -9,6 +9,7 @@ import { markCommunication, hasNewInboundSince } from "@/lib/chat/coliving/repo"
 import { runShadowTurn, shadowEnabled } from "@/lib/chat/coliving/shadow";
 import { runColivingTurn } from "@/lib/chat/coliving/turn";
 import { emptyTwiml, sendSms, verifyTwilioSignature } from "@/lib/chat/twilio";
+import { handleEmergencySms } from "@/lib/fretgone/emergency/sms";
 
 // 与 /api/xhs/messages 同理：AI 那段跑在 after() 里，仍算在这个预算内。
 //
@@ -75,6 +76,20 @@ export async function POST(request: Request) {
   // 送达回执等非消息回调也会打到这里，静默收下
   if (!(from && body)) {
     return emptyTwiml();
+  }
+
+  // FretGone 紧急维修：供应商 / 董事回我们发的派工短信（YES / NO）。只认领 24 小时内收过
+  // 未结紧急维修短信的号码；其它短信照旧交给下面的合租房 / 租房大脑。
+  const emergencyReply = await handleEmergencySms(from, body).catch((e: Error) => {
+    console.error("[twilio] emergency sms failed:", e.message);
+    return null;
+  });
+  if (emergencyReply) {
+    const esc = emergencyReply.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
+    return new Response(`<?xml version="1.0" encoding="UTF-8"?><Response><Message>${esc}</Message></Response>`, {
+      status: 200,
+      headers: { "Content-Type": "text/xml; charset=utf-8" },
+    });
   }
 
   const brain = (process.env.TWILIO_BRAIN ?? "coliving").trim();
