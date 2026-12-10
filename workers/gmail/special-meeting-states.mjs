@@ -92,6 +92,9 @@ const BUDGET = {
     hoa: 'The budget is ratified at an owners\' meeting unless a majority of all lot owners rejects it, and no quorum is needed (N.C.G.S. §47F-3-103(c), communities created since 1999). If it is rejected, last year\'s budget continues.',
     condo: 'The budget is ratified at an owners\' meeting unless a majority of all unit owners rejects it, and no quorum is needed (N.C.G.S. §47C-3-103(c)). If it is rejected, last year\'s budget continues.',
   },
+  // 2026-12-10 重读 WA 月费 $578→$730 案后核对 RCW 64.90.525：董事会通过预算后 30 天内要发给全体业主，
+  // 并在发出后 14–50 天内开认可会议；不需要法定人数。否决所需比例 2025 年刚修过（HB 2354），没核对到新数字，不写。
+  Washington: { hoa: 'The board must send every owner the proposed budget within 30 days of adopting it and hold a meeting 14 to 50 days later where owners can reject it, with no quorum needed (RCW 64.90.525). If owners reject it, the last ratified budget continues. Check the current text of the statute for how many votes it takes to reject.' },
   'New Hampshire': { hoa: 'A condo budget is ratified unless two-thirds of all unit owners reject it at the meeting (RSA 356-B:40-c).' },
   Illinois: {
     hoa: 'If this year\'s assessments exceed 115% of last year\'s, owners holding 20% of the votes can petition within 14 days of adoption. The board must then hold a meeting within 30 days, and the increase fails if a majority of all owners votes no (765 ILCS 160/1-45).',

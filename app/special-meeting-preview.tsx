@@ -8,6 +8,8 @@ import styles from "./home.module.css";
 // 首页浮层：业主联名请愿召开特别会议（2026-12-10，从 Reddit 案例提炼）。
 // 选州 → 显示要多少业主联名 → 给 FretGone 的草稿（[FG-SM-…]），收信程序回一段可以转给邻居的签名邀请。
 type Kind = "hoa" | "condo";
+type Mode = "meeting" | "letter";
+// 2026-12-10 重读案例后加"联名信"：投票前要求暂缓、公开合同、反对预算，不一定要开会。
 
 const send = (step: string, ref: string, detail?: string) => {
   const data = JSON.stringify({ flow: "special_meeting", step, ref, detail });
@@ -16,32 +18,35 @@ const send = (step: string, ref: string, detail?: string) => {
   }
 };
 
-const template = (bylaws: boolean) =>
-  [
-    "Hello FretGone,",
-    "",
-    "Community name: ",
-    "Number of homes (units or lots): ",
-    "What the meeting should decide (one per line):",
-    "- ",
-    "",
-    "Your name: ",
-    "Your home (address or unit): ",
-    ...(bylaws ? ["Percentage your bylaws require to call a special meeting (if you know): "] : []),
-  ].join("\n");
+const template = (bylaws: boolean, mode: Mode) =>
+  mode === "letter"
+    ? ["Hello FretGone,", "", "Community name: ", "What we ask the board (one per line):", "- ", "", "Deliver by (for example the date of the board vote, if any): ", "", "Your name: ", "Your home (address or unit): "].join("\n")
+    : [
+        "Hello FretGone,",
+        "",
+        "Community name: ",
+        "Number of homes (units or lots): ",
+        "What the meeting should decide (one per line):",
+        "- ",
+        "",
+        "Your name: ",
+        "Your home (address or unit): ",
+        ...(bylaws ? ["Percentage your bylaws require to call a special meeting (if you know): "] : []),
+      ].join("\n");
 
 export function SpecialMeetingPreview() {
   const [state, setState] = useState("");
   const [kind, setKind] = useState<Kind>("hoa");
+  const [mode, setMode] = useState<Mode>("meeting");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const split = state ? hasSeparateCondoMeetingRule(state) : false;
   const rule = state ? meetingRule(state, split ? kind : "hoa") : null;
-  const [draft, setDraft] = useState(template(true));
+  const [draft, setDraft] = useState(template(true, "meeting"));
   const needsBylaws = !rule?.pct;
-  useEffect(() => setDraft(template(needsBylaws)), [needsBylaws]);
+  useEffect(() => setDraft(template(needsBylaws, mode)), [needsBylaws, mode]);
   const subject = useMemo(
-    () => (state ? `Special meeting petition — ${state} ${split && kind === "condo" ? "condo" : "HOA"} [FG-SM-${reference}]` : ""),
-    [state, split, kind, reference],
+    () => (state ? `${mode === "letter" ? "Joint letter to the board" : "Special meeting petition"} — ${state} ${split && kind === "condo" ? "condo" : "HOA"} [FG-SM-${reference}]` : ""),
+    [state, split, kind, reference, mode],
   );
 
   useEffect(() => {
@@ -64,6 +69,13 @@ export function SpecialMeetingPreview() {
             ))}
           </select>
         </label>
+        <label>
+          <span className="sr-only">What do you need</span>
+          <select value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
+            <option value="meeting">Make the board call a meeting</option>
+            <option value="letter">Send the board a letter many owners sign</option>
+          </select>
+        </label>
         {split && (
           <label>
             <span className="sr-only">Type of community</span>
@@ -79,7 +91,7 @@ export function SpecialMeetingPreview() {
           <ol className={styles.processList}>
             <li>
               <h3>Who must sign</h3>
-              <p>{petitionNeedLine(rule)}</p>
+              <p>{mode === "letter" ? "No legal minimum for a letter. The more homes sign, the harder it is to ignore. Use it to ask the board to postpone a vote, publish a contract, or rethink a budget." : petitionNeedLine(rule)}</p>
             </li>
             {budgetTool(state, split ? kind : "hoa") && (
               <li>
@@ -98,9 +110,9 @@ export function SpecialMeetingPreview() {
               <p>We send you an invitation to forward. Each neighbor signs with one email. We count one per home and tell you when you have enough. Their email addresses stay with us.</p>
             </li>
             <li>
-              <h3>You send the petition</h3>
+              <h3>{mode === "letter" ? "We deliver the letter" : "You send the petition"}</h3>
               <p>
-                {rule.boardDays
+                {mode === "letter" ? "When you are ready, we deliver it to the board with you copied and keep the delivery time. If there is no written answer in 14 days, we send you a follow-up." : rule.boardDays
                   ? `The board then has ${rule.boardDays} days to give notice of the meeting. We follow up if it doesn't.`
                   : "We follow up if the board doesn't set a meeting."}
               </p>
