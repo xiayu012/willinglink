@@ -32,7 +32,7 @@ export function consentText({ phone, community, role }) {
   const why = role === 'vendor'
     ? `to dispatch emergency repair jobs for ${community || 'the association'}`
     : `about emergency repairs for ${community || 'the association'}, when an approved vendor has not confirmed or no vendor fits`;
-  return `I agree that FretGone's AI assistant may call and text ${phone} at any hour, using an automated, AI-generated voice and automated texts, ${why}. These are not sales calls or texts. I can stop them at any time by pressing 9 during a call, replying STOP to a text, replying STOP CALLS by email, or on this page.`;
+  return `I agree that the ${community || 'association'} board's automated assistant (an AI tool the board uses, provided by FretGone) may call and text ${phone} at any hour, using an AI-generated voice and automated texts, ${why}. These are not sales calls or texts. I can stop them at any time by pressing 9 during a call, replying STOP to a text, replying STOP CALLS by email, or on this page.`;
 }
 
 const token = () => Array.from({ length: 24 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('');
@@ -65,8 +65,8 @@ export function consentRequestEmail(plan, p, t) {
         : `The emergency repair plan for ${c} is in effect. Owners now reach the approved vendor directly. We bring in a director only when a vendor has not confirmed or no vendor fits.`,
       '',
       p.role === 'vendor'
-        ? 'Our AI assistant can also text you the details and call your 24-hour line the moment a job comes in, so nothing waits on email. The call is one short sentence; you press 1 to take the job.'
-        : 'Our AI assistant can text you the details and call you when that happens, so you hear about it in a minute instead of finding an email later. You press 1 to take it, or 2 and it calls the next director.',
+        ? "The board's automated assistant can also text you the details and call your 24-hour line the moment a job comes in, so nothing waits on email. It tells you briefly what happened, answers your questions, and asks if you can take it."
+        : "The board's automated assistant can text you the details and call you when that happens, so you hear about it in a minute instead of finding an email later. It asks if you can handle it; if not, it calls the next director.",
       '',
       'We only call if you say yes here (it takes one click):',
       consentUrl(t),
@@ -148,7 +148,7 @@ async function sendText(to, body, sid, auth) {
 export function emergencyText({ role, community, what, where, ownerPhone, cap }) {
   const money = cap ? `$${Number(cap).toLocaleString('en-US')}` : 'the board\'s limit';
   return [
-    `FretGone AI assistant: emergency at ${community || 'an association'}${role === 'director' ? ' needs a director' : ''}.`,
+    `${community || 'HOA'} emergency${role === 'director' ? ' needs a director' : ''} (automated message from the board's assistant).`,
     `What: ${String(what || 'not given').slice(0, 160)}`,
     `Where: ${String(where || 'not given').slice(0, 120)}`,
     `Owner phone: ${ownerPhone || 'not given'}`,
@@ -173,16 +173,74 @@ async function serviceNumber(sid, auth) {
 /** 电话用的声音：新闻主播那种清楚的（jimmy 2026-12-10："口齿清晰的，不用担心像机器人"）。可用 FRETGONE_CALL_VOICE 换。 */
 export const callVoice = () => process.env.FRETGONE_CALL_VOICE?.trim() || 'Google.en-US-Chirp3-HD-Charon';
 
-/**
- * 每通电话说的话：只说一句要点（jimmy："电话只是把事情简短说一下，要紧的信息在短信和邮件里"）。
- * 开头仍然说明是 FretGone 的 AI；按 9 可以停。
- */
-export function callScript({ role, community, what, where }) {
-  const c = community || 'an association';
-  const short = String(what || 'an emergency').replace(/^test only\s*/i, '').split(/[.,;\n]/)[0].slice(0, 60);
-  const intro = `Hi, FretGone's A I assistant here, for ${c}. Emergency: ${short}${where ? `, at ${String(where).slice(0, 40)}` : ''}. Details are in your texts.`;
-  const ask = role === 'vendor'
-    ? 'Press 1 to take it, 2 if you can\'t, 9 to stop calls.'
-    : 'Press 1 to handle it, 2 for the next director, 9 to stop calls.';
-  return { intro, facts: '', ask };
+// ---------------- 电话里怎么说（2026-12-10 jimmy 纠正两次后的版本） ----------------
+// 1) 对 HOA 以外的人不报 FretGone 的名字："我们是工具，像闹钟、像电话，不需要说自己是哪个牌子，
+//    对方听到还要懵几秒。"所以以「某某 HOA 董事会的自动助理」说话。法规要求人工语音电话开头说明
+//    发起方是谁；发起方是 HOA 董事会（用我们这个工具），这样说正好对。
+// 2) 电话要像聊天："先简短大概介绍一下，然后询问一下，再按对方想了解的告诉细节，问对方最终态度。
+//    电话主要像个闹钟，起通知作用；短信和邮件照发。"所以开场一句话 + 一个问题，之后每一轮
+//    由模型根据对方说的话回答（只用下面给的事实），直到拿到接 / 不接 / 不要再打。
+
+const shortWhat = (what) => String(what || 'an emergency').replace(/^test only\s*/i, '').split(/[.,;\n]/)[0].trim().slice(0, 70) || 'an emergency';
+const sayDigits = (phone) => String(phone || '').replace(/\D/g, '').split('').join(' ');
+
+/** 开场：一句话说明发生了什么，再问一个问题。 */
+export function openingLine({ role, community, what, where, name }) {
+  const who = `the ${community || 'association'} board's automated assistant`;
+  const place = where ? ` at ${String(where).slice(0, 50)}` : '';
+  return role === 'vendor'
+    ? `Hi, this is ${who}. There's an emergency${place}: ${shortWhat(what)}. Can you take this job?`
+    : `Hi${name ? ` ${String(name).split(' ')[0]}` : ''}, this is ${who}. An emergency${place} needs a director: ${shortWhat(what)}. Can you handle it?`;
+}
+
+/** 模型这一轮能用的全部事实和目标。只陈述事实与目标，不给它写台词。 */
+export function conversationSystem(f) {
+  return [
+    `You are on a live phone call as the ${f.community || 'association'} board's automated assistant. You speak for the board. You are a tool the board uses; do not mention any company or product name, and do not call yourself a representative.`,
+    `You are calling ${f.role === 'vendor' ? `${f.name || 'an approved emergency vendor'}, a vendor the board approved for emergencies` : `${f.name || 'a director'}, a director of the board, because the approved vendor did not take the job or none fits`}.`,
+    'Facts you may use (nothing else; if asked something not here, say you do not know and that the owner can answer):',
+    `- What the owner reported: ${f.what || 'not given'}`,
+    `- Where: ${f.where || 'not given'}`,
+    `- Owner's phone: ${f.ownerPhone || 'not given'} (when you say a phone number, say the digits one by one: ${sayDigits(f.ownerPhone)})`,
+    f.role === 'vendor' ? `- The board authorized emergency work up to ${f.cap ? `${f.cap} dollars` : 'its set limit'}; above that a director decides.` : `- The vendor spending limit is ${f.cap ? `${f.cap} dollars` : 'set by the board'}.`,
+    '- The same details were just sent to them by text and email.',
+    'Goal: get a clear answer: will they take it (accept), not take it (decline), or do they want no more of these calls (stop). Answer their questions briefly first if they ask. Ask again if their answer is unclear.',
+    'Speak like a calm person on the phone: one or two short sentences per turn, plain words, no lists, no markdown.',
+    'Reply with JSON only: {"say": "what you say next", "outcome": "accept" | "decline" | "stop" | "continue"}. Use accept/decline/stop only when they clearly said so; then "say" is a short closing line.',
+  ].join('\n');
+}
+
+/** 模型回复 → {say, outcome}；解析不了就当继续问。 */
+export function parseTurn(text) {
+  const m = String(text || '').match(/\{[\s\S]*\}/);
+  try {
+    const j = JSON.parse(m ? m[0] : '');
+    const outcome = ['accept', 'decline', 'stop', 'continue'].includes(j.outcome) ? j.outcome : 'continue';
+    const say = String(j.say || '').replace(/[*_#`]/g, '').trim().slice(0, 400);
+    return { say: say || 'Sorry, could you say that again?', outcome };
+  } catch {
+    return { say: 'Sorry, could you say that again?', outcome: 'continue' };
+  }
+}
+
+/** 按键直接算（不问模型）：1 接、2 不接、9 不要再打。 */
+export function digitOutcome(digits) {
+  return digits === '1' ? 'accept' : digits === '2' ? 'decline' : digits === '9' ? 'stop' : null;
+}
+
+/** 一轮对话：先看按键，再交给模型（generate 由调用方注入，便于测试）。 */
+export async function nextTurn({ facts, history, heard, digits, generate }) {
+  const d = digitOutcome(digits);
+  if (d) return { say: d === 'accept' ? 'Thank you. I will let the owner know now. Goodbye.' : d === 'decline' ? 'Understood, thank you. Goodbye.' : 'Okay, no more calls. Goodbye.', outcome: d };
+  const messages = [
+    ...history.map(t => ({ role: t.who === 'assistant' ? 'assistant' : 'user', content: t.text })),
+    { role: 'user', content: heard || '(silence)' },
+  ];
+  const text = await generate({ system: conversationSystem(facts), messages });
+  return parseTurn(text);
+}
+
+/** 旧接口：开场和退出语（留给语音信箱、已处理等一句话就挂的情况）。 */
+export function callScript({ role, community, what, where, name }) {
+  return { intro: openingLine({ role, community, what, where, name }), facts: '', ask: '' };
 }

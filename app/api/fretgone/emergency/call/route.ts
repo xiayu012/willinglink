@@ -1,19 +1,28 @@
+import { gateway } from "@ai-sdk/gateway";
+import { generateText } from "ai";
 import { twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
-import { base, callScript, callVoice } from "@/workers/gmail/ai-call.mjs";
+import { base, callVoice, nextTurn, openingLine } from "@/workers/gmail/ai-call.mjs";
 import { callNextDirector } from "@/workers/gmail/emergency-repair.mjs";
 
-// 我们的 AI 打紧急电话时 Twilio 回来要话术（s=answer）、交按键结果（s=gather）、报通话结束（s=status）。
-// 所有说出口的话来自 ai-call.mjs 的固定话术；不录音。
+// AI 紧急电话（2026-12-10 改成对话）：Twilio 回来要开场（s=answer）、交每一轮对方说的话（s=turn）、报通话结束（s=status）。
+// 开场一句话 + 一个问题（不调模型，越快越好）；之后每一轮由模型按 ai-call.mjs 给的事实和目标回答，直到接 / 不接 / 不要再打。
+// 对外以「某某 HOA 董事会的自动助理」说话，不报 FretGone 的名字。不录音；来回的文字记在 emergency_call.turns。
 // 电话里接下的单只改库（confirmed_via），收信程序 15 秒内发邮件告诉业主。
-// 没人接、对方按 2、按 9、或答录机：只升级一次（result 从空变成有值的那一下），按顺序打给下一位同意过的董事。
+// 没人接、不接、不要再打、答录机：只升级一次（result 从空变成有值的那一下），按顺序打给下一位同意过的董事。
+
+const MODEL = () => process.env.FRETGONE_CALL_MODEL?.trim() || "openai/gpt-4.1-mini";
+const MAX_TURNS = 8;
 
 const esc = (t: string) => t.replace(/[<>&"']/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[ch]!);
 const say = (t: string) => `<Say voice="${callVoice()}">${esc(t)}</Say>`;
-
-type CallRow = { token: string; plan_ref: string; report_number: number; role: "vendor" | "director"; position: number; consent_token: string; result: string | null };
-
 const url = (c: string, s: string, r = 0) => `${base()}/api/fretgone/emergency/call?c=${c}&amp;s=${s}&amp;r=${r}`;
+const listen = (c: string, line: string, r: number) =>
+  `<Gather input="speech dtmf" numDigits="1" timeout="6" speechTimeout="auto" language="en-US" action="${url(c, "turn", r)}" method="POST">${say(line)}</Gather>` +
+  `<Redirect method="POST">${url(c, "turn", r)}</Redirect>`;
+
+type Turn = { who: "assistant" | "them"; text: string };
+type CallRow = { token: string; plan_ref: string; report_number: number; role: "vendor" | "director"; position: number; name: string | null; consent_token: string; result: string | null; turns: Turn[] };
 
 export async function POST(request: Request) {
   const u = new URL(request.url);
@@ -24,12 +33,14 @@ export async function POST(request: Request) {
   if (!/^[a-z0-9]{24}$/.test(c)) return new Response("not found", { status: 404 });
   const sql = sqlClient();
   try {
-    const [call] = await sql<CallRow[]>`select token, plan_ref, report_number, role, position, consent_token, result from fretgone.emergency_call where token=${c}`;
+    const [call] = await sql<CallRow[]>`select token, plan_ref, report_number, role, position, name, consent_token, result, turns from fretgone.emergency_call where token=${c}`;
     if (!call) return twiml("<Hangup/>");
     const [plan] = await sql`select reference, community, cap from fretgone.emergency_plan where reference=${call.plan_ref}`;
     const [report] = await sql`select what, location, phone, status from fretgone.emergency_report where reference=${call.plan_ref} and number=${call.report_number}`;
     if (!plan || !report) return twiml("<Hangup/>");
-    const script = callScript({ role: call.role, community: plan.community, what: report.what, where: report.location });
+    const facts = { role: call.role, name: call.name, community: plan.community, what: report.what, where: report.location, ownerPhone: report.phone, cap: plan.cap };
+    const turns: Turn[] = Array.isArray(call.turns) ? call.turns : [];
+    const save = (t: Turn[]) => sql`update fretgone.emergency_call set turns=${sql.json(t)} where token=${c}`;
 
     // 只升级一次：result 还空着才写，写成功的那一个请求负责打下一通。
     const finish = async (result: string, escalate: boolean) => {
@@ -43,25 +54,44 @@ export async function POST(request: Request) {
 
     if (step === "answer") {
       await sql`update fretgone.emergency_call set status='answered' where token=${c}`;
+      const opening = openingLine(facts);
       if (/^machine/.test(params.AnsweredBy || "")) {
         await finish("voicemail", true);
-        return twiml(say(`${script.intro} Please call back or reply to the email. Goodbye.`) + "<Hangup/>");
+        return twiml(say(`${opening.replace(/ Can you .*$/, "")} The details are in your texts. Thank you.`) + "<Hangup/>");
       }
       if (["confirmed", "taken", "closed"].includes(report.status)) {
         await finish("already handled", false);
-        return twiml(say(`${script.intro} This emergency has already been handled. Thank you. Goodbye.`) + "<Hangup/>");
+        return twiml(say(`Hi, this is the ${plan.community || "association"} board's automated assistant. The emergency we texted about is already handled. Thank you.`) + "<Hangup/>");
       }
-      return twiml(gather(c, `${script.intro} ${script.ask}`) + `<Redirect method="POST">${url(c, "gather", 1)}</Redirect>`);
+      await save([{ who: "assistant", text: opening }]);
+      return twiml(listen(c, opening, 1));
     }
 
-    if (step === "gather") {
-      const choice = spokenChoice(params.Digits || "", params.SpeechResult || "");
-      if (choice === "stop") {
-        await sql`update fretgone.call_consent set revoked_at=now(), revoked_how='pressed 9 on a call' where token=${call.consent_token} and revoked_at is null`;
-        await finish("stopped calls", true);
-        return twiml(say("Done. No more calls. Goodbye.") + "<Hangup/>");
+    if (step === "turn") {
+      const heard = (params.SpeechResult || "").trim();
+      const digits = (params.Digits || "").trim();
+      if (!heard && !digits) {
+        // 没听到：再问一次；第二次还没声音就结束（短信、邮件里有全部信息）。
+        const ASK_AGAIN = "Sorry, are you there? Can you take it?";
+        if (turns.at(-1)?.text === ASK_AGAIN) {
+          await finish("no reply", true);
+          return twiml(say("I'll leave it in your texts. Goodbye.") + "<Hangup/>");
+        }
+        await save([...turns, { who: "assistant", text: ASK_AGAIN }]);
+        return twiml(listen(c, ASK_AGAIN, round + 1));
       }
-      if (choice === "yes") {
+      const history = [...turns];
+      const reply = await nextTurn({
+        facts, history, heard, digits,
+        generate: async ({ system, messages }: { system: string; messages: { role: "user" | "assistant"; content: string }[] }) =>
+          (await generateText({ model: gateway.languageModel(MODEL()), system, messages, maxOutputTokens: 200, temperature: 0.3 })).text,
+      }).catch((e: Error) => {
+        console.error("call turn failed:", e.message);
+        return { say: "Sorry, I didn't catch that. Can you take it? Press 1 for yes, 2 for no.", outcome: "continue" as const };
+      });
+      await save([...history, { who: "them", text: heard || `pressed ${digits}` }, { who: "assistant", text: reply.say }]);
+
+      if (reply.outcome === "accept") {
         if (call.role === "vendor") {
           await sql`update fretgone.emergency_report set status='confirmed', confirmed_at=now(), confirmed_via='phone' where reference=${call.plan_ref} and number=${call.report_number} and status in ('open', 'dispatched')`;
         } else {
@@ -69,17 +99,22 @@ export async function POST(request: Request) {
           if (d) await sql`update fretgone.emergency_report set status='taken', taken_by=${d.email}, taken_at=now(), confirmed_via='phone' where reference=${call.plan_ref} and number=${call.report_number} and status in ('open', 'dispatched', 'confirmed') and taken_by is null`;
         }
         await finish("accepted", false);
-        return twiml(say("Thank you. We will tell the owner now. Goodbye.") + "<Hangup/>");
+        return twiml(say(reply.say) + "<Hangup/>");
       }
-      if (choice === "no") {
+      if (reply.outcome === "stop") {
+        await sql`update fretgone.call_consent set revoked_at=now(), revoked_how='asked on a call' where token=${call.consent_token} and revoked_at is null`;
+        await finish("stopped calls", true);
+        return twiml(say(reply.say) + "<Hangup/>");
+      }
+      if (reply.outcome === "decline") {
         await finish("declined", true);
-        return twiml(say(call.role === "vendor" ? "Understood. We will reach a director. Goodbye." : "Understood. I will call the next director. Goodbye.") + "<Hangup/>");
+        return twiml(say(reply.say) + "<Hangup/>");
       }
-      const heard = `${params.Digits || ""}|${params.SpeechResult || ""}`.slice(0, 120);
-      console.log(`emergency call ${c.slice(0, 6)} round ${round} heard: ${heard}`);
-      if (round < 2) return twiml(gather(c, `Sorry? ${script.ask}`, round + 1) + `<Redirect method="POST">${url(c, "gather", round + 1)}</Redirect>`);
-      await finish(`no answer to the question (heard: ${heard})`, true);
-      return twiml(say("Details are in your texts. Goodbye.") + "<Hangup/>");
+      if (history.length >= MAX_TURNS * 2) {
+        await finish("no clear answer", true);
+        return twiml(say(`${reply.say} I'll leave the rest in your texts. Goodbye.`) + "<Hangup/>");
+      }
+      return twiml(listen(c, reply.say, round + 1));
     }
 
     if (step === "status") {
@@ -92,18 +127,4 @@ export async function POST(request: Request) {
   } finally {
     await sql.end();
   }
-}
-
-/** 按键优先；没按键才听说话。先听"停"，再听"不行"（"I can't take it" 里也有 take），最后才是"接"。 */
-function spokenChoice(digits: string, speech: string): "yes" | "no" | "stop" | null {
-  if (digits) return digits === "1" ? "yes" : digits === "2" ? "no" : digits === "9" ? "stop" : null;
-  const s = ` ${speech.toLowerCase().replace(/[^a-z0-9' ]/g, " ")} `;
-  if (/\bstop\b|don'?t call|\bnine\b|\b9\b/.test(s)) return "stop";
-  if (/\bno\b|can'?t|cannot|not available|unable|\btwo\b|\b2\b/.test(s)) return "no";
-  if (/\b(yes|yeah|yep|sure|take it|i'?ll take|accept|on it|on my way|one|1)\b/.test(s)) return "yes";
-  return null;
-}
-
-function gather(c: string, ask: string, round = 1) {
-  return `<Gather input="dtmf speech" numDigits="1" timeout="10" speechTimeout="auto" hints="yes, no, take, stop" action="${url(c, "gather", round)}" method="POST">${say(ask)}</Gather>`;
 }

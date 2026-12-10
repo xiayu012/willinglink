@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { activeConsent, callScript, callVoice, emergencyText, consentRequestEmail, consentText, isStopCalls, placeEmergencyCall, requestConsents, toE164 } from './ai-call.mjs';
+import { activeConsent, callVoice, conversationSystem, digitOutcome, emergencyText, nextTurn, openingLine, parseTurn, consentRequestEmail, consentText, isStopCalls, placeEmergencyCall, requestConsents, toE164 } from './ai-call.mjs';
 
 assert.equal(toE164('410-555-0199'), '+14105550199');
 assert.equal(toE164('(410) 555-0199'), '+14105550199');
@@ -8,7 +8,7 @@ assert.equal(toE164('+14105550199'), '+14105550199');
 assert.equal(toE164('555-0199'), null);
 
 const text = consentText({ phone: '+14105550199', community: 'Maple Court', role: 'vendor' });
-assert.match(text, /FretGone's AI assistant may call and text \+14105550199 at any hour, using an automated, AI-generated voice and automated texts, to dispatch emergency repair jobs for Maple Court/);
+assert.match(text, /the Maple Court board's automated assistant \(an AI tool the board uses, provided by FretGone\) may call and text \+14105550199 at any hour, using an AI-generated voice and automated texts, to dispatch emergency repair jobs for Maple Court/);
 assert.match(text, /not sales calls or texts/);
 assert.match(text, /pressing 9 during a call, replying STOP to a text, replying STOP CALLS by email, or on this page/);
 
@@ -16,15 +16,36 @@ assert.equal(isStopCalls('STOP CALLS'), true);
 assert.equal(isStopCalls('stop call please'), true);
 assert.equal(isStopCalls('Please stop the leak'), false);
 
-// 电话只说一句要点；要紧的信息在短信里
-const s = callScript({ role: 'vendor', community: 'Maple Court', what: 'TEST ONLY water through ceiling, dripping fast', where: 'Unit 3B' });
-assert.equal(s.intro, "Hi, FretGone's A I assistant here, for Maple Court. Emergency: water through ceiling, at Unit 3B. Details are in your texts.");
-assert.equal(s.ask, "Press 1 to take it, 2 if you can't, 9 to stop calls.");
-assert.ok(`${s.intro} ${s.ask}`.length < 180);
-assert.match(callScript({ role: 'director', community: 'X' }).ask, /2 for the next director/);
+// 电话：以 HOA 董事会的自动助理说话，不报 FretGone；开场一句话 + 一个问题
+const open = openingLine({ role: 'vendor', community: 'Maple Court', what: 'TEST ONLY water through ceiling, dripping fast', where: 'Unit 3B' });
+assert.equal(open, "Hi, this is the Maple Court board's automated assistant. There's an emergency at Unit 3B: water through ceiling. Can you take this job?");
+assert.doesNotMatch(open, /FretGone/);
+assert.match(openingLine({ role: 'director', name: 'Pat Kim', community: 'X', what: 'no heat' }), /^Hi Pat, this is the X board's automated assistant\. An emergency needs a director: no heat\. Can you handle it\?$/);
+const sys = conversationSystem({ role: 'vendor', community: 'Maple Court', what: 'water through ceiling', where: 'Unit 3B', ownerPhone: '410-555-0123', cap: 1000 });
+assert.match(sys, /board's automated assistant/);
+assert.match(sys, /do not mention any company or product name/);
+assert.match(sys, /4 1 0 5 5 5 0 1 2 3/);
+assert.match(sys, /up to 1000 dollars/);
+assert.doesNotMatch(sys, /FretGone/);
 assert.equal(callVoice(), 'Google.en-US-Chirp3-HD-Charon');
+assert.deepEqual(parseTurn('{"say":"Sure, it is unit 3B.","outcome":"continue"}'), { say: 'Sure, it is unit 3B.', outcome: 'continue' });
+assert.deepEqual(parseTurn('Here: {"say":"Great, thanks!","outcome":"accept"}'), { say: 'Great, thanks!', outcome: 'accept' });
+assert.equal(parseTurn('not json').outcome, 'continue');
+assert.equal(parseTurn('{"say":"x","outcome":"maybe"}').outcome, 'continue');
+assert.equal(digitOutcome('1'), 'accept');
+assert.equal(digitOutcome('9'), 'stop');
+// 一轮：按键不问模型；说话交给模型，带上历史
+let seen = null;
+const gen = async (x) => { seen = x; return '{"say":"It is in unit 3B. Can you take it?","outcome":"continue"}'; };
+assert.equal((await nextTurn({ facts: {}, history: [], heard: '', digits: '1', generate: gen })).outcome, 'accept');
+assert.equal(seen, null);
+const turn = await nextTurn({ facts: { role: 'vendor', community: 'Maple Court' }, history: [{ who: 'assistant', text: open }], heard: 'where exactly?', digits: '', generate: gen });
+assert.deepEqual(turn, { say: 'It is in unit 3B. Can you take it?', outcome: 'continue' });
+assert.deepEqual(seen.messages, [{ role: 'assistant', content: open }, { role: 'user', content: 'where exactly?' }]);
+// 短信：要紧信息都在，不报 FretGone
 const sms = emergencyText({ role: 'vendor', community: 'Maple Court', what: 'water through ceiling', where: 'Unit 3B', ownerPhone: '410-555-0123', cap: 1000 });
-assert.match(sms, /^FretGone AI assistant: emergency at Maple Court\./);
+assert.match(sms, /^Maple Court emergency \(automated message from the board's assistant\)\./);
+assert.doesNotMatch(sms, /FretGone/);
 assert.match(sms, /Where: Unit 3B\nOwner phone: 410-555-0123\nAuthorized up to \$1,000\. Take it: press 1 on our call or reply to our email\./);
 assert.match(sms, /Reply STOP to stop texts\.$/);
 
