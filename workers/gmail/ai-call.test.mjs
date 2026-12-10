@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { activeConsent, consentReference, handleConsentReply, parseConsentReply, shortLabel, callVoice, conversationSystem, digitOutcome, emergencyText, nextTurn, openingLine, parseTurn, consentRequestEmail, consentText, isStopCalls, placeEmergencyCall, requestConsents, toE164 } from './ai-call.mjs';
+import { activeConsent, alertClock, alertPerson, parseTextReply, consentReference, handleConsentReply, parseConsentReply, shortLabel, callVoice, conversationSystem, digitOutcome, emergencyText, nextTurn, openingLine, parseTurn, consentRequestEmail, consentText, isStopCalls, placeEmergencyCall, requestConsents, toE164 } from './ai-call.mjs';
 
 assert.equal(toE164('410-555-0199'), '+14105550199');
 assert.equal(toE164('(410) 555-0199'), '+14105550199');
@@ -45,12 +45,26 @@ assert.equal(seen, null);
 const turn = await nextTurn({ facts: { role: 'vendor', community: 'Maple Court' }, history: [{ who: 'assistant', text: open }], heard: 'where exactly?', digits: '', generate: gen });
 assert.deepEqual(turn, { say: 'It is in unit 3B. Can you take it?', outcome: 'continue' });
 assert.deepEqual(seen.messages, [{ role: 'assistant', content: open }, { role: 'user', content: 'where exactly?' }]);
-// 短信：要紧信息都在，不报 FretGone
+// 短信：多换行；写明两分钟没回就打电话；不报 FretGone
 const sms = emergencyText({ role: 'vendor', community: 'Maple Court', what: 'water through ceiling', where: 'Unit 3B', ownerPhone: '410-555-0123', cap: 1000 });
-assert.match(sms, /^Maple Court emergency \(automated message from the board's assistant\)\./);
+assert.equal(sms, [
+  'Maple Court HOA: emergency',
+  '',
+  'What: water through ceiling',
+  'Where: Unit 3B',
+  'Owner: 410-555-0123',
+  'Approved: up to $1,000',
+  '',
+  'Reply YES to take it, or NO.',
+  "No reply in 2 minutes? We'll call you.",
+  '',
+  'Details are also in your email.',
+].join('\n'));
 assert.doesNotMatch(sms, /FretGone/);
-assert.match(sms, /Where: Unit 3B\nOwner phone: 410-555-0123\nAuthorized up to \$1,000\. Take it: press 1 on our call or reply to our email\./);
-assert.match(sms, /Reply STOP to stop texts\.$/);
+assert.equal(parseTextReply('Yes'), 'yes');
+assert.equal(parseTextReply('on my way'), 'yes');
+assert.equal(parseTextReply('no, booked tonight'), 'no');
+assert.equal(parseTextReply('what address?'), null);
 
 // 同意：回邮件 YES（2026-12-10 jimmy：不用网页链接）
 const tok = 'a'.repeat(24);
@@ -123,7 +137,7 @@ assert.ok(t);
 assert.equal(placed.length, 2); // 先短信，再电话
 assert.match(placed[0].url, /Accounts\/ACtest\/Messages\.json$/);
 assert.match(placed[0].body, /MessagingServiceSid=MGtest/);
-assert.match(placed[0].body, /Owner\+phone%3A\+410-555-0123/);
+assert.match(placed[0].body, /Owner%3A\+410-555-0123/);
 assert.match(placed[1].url, /Accounts\/ACtest\/Calls\.json$/);
 assert.match(placed[1].body, /To=%2B14105550199/);
 assert.match(placed[1].body, /emergency%2Fcall%3Fc%3D/);
@@ -133,6 +147,37 @@ assert.equal(await placeEmergencyCall(sql, { planRef: 'ab12cd34', number: 2, rol
 process.env.FRETGONE_AI_CALLS = '0';
 rows[0].revoked_at = null;
 assert.equal(await placeEmergencyCall(sql, { planRef: 'ab12cd34', number: 3, role: 'vendor', person: vendor }), null); // 总开关关着不打
+// 先发短信、记待打；两分钟后时钟才打电话
+{
+  process.env.FRETGONE_AI_CALLS = '1';
+  rows[0].revoked_at = null; rows[0].granted_at = new Date();
+  placed.length = 0;
+  const alerts = [];
+  const sql2 = (strings, ...v) => {
+    const q = strings.join('?').replace(/\s+/g, ' ').trim();
+    if (q.startsWith('insert into fretgone.emergency_alert')) { alerts.push({ token: v[0], plan_ref: v[1], report_number: v[2], role: v[3], position: v[4], name: v[5], phone: v[6], texted: Date.now(), called: null }); return Promise.resolve([]); }
+    if (q.startsWith('update fretgone.emergency_alert a set called_at=now()')) {
+      const due = alerts.filter(a => !a.called && a.texted < Date.now() - 120_000);
+      for (const a of due) a.called = Date.now();
+      return Promise.resolve(due);
+    }
+    if (q.startsWith("update fretgone.emergency_alert a set result='resolved before call'")) return Promise.resolve([]);
+    return sql(strings, ...v);
+  };
+  const t1 = await alertPerson(sql2, { planRef: 'ab12cd34', number: 5, role: 'vendor', person: vendor, text: sms });
+  assert.ok(t1);
+  assert.equal(placed.length, 1); // 只发了短信
+  assert.match(placed[0].url, /Messages\.json$/);
+  await alertClock({ sql: sql2 });
+  assert.equal(placed.length, 1); // 还没到两分钟，不打
+  alerts[0].texted -= 121_000;
+  await alertClock({ sql: sql2 });
+  assert.equal(placed.length, 2);
+  assert.match(placed[1].url, /Calls\.json$/);
+  await alertClock({ sql: sql2 });
+  assert.equal(placed.length, 2); // 只打一次
+  process.env.FRETGONE_AI_CALLS = '0';
+}
 globalThis.fetch = realFetch;
 
 console.log('ai-call tests passed');

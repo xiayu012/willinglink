@@ -16,7 +16,7 @@
 //    没同意的照旧只发邮件。
 // 全部确定性模板，不调模型。火灾、燃气味、有人受伤：第一句就是先打 911。
 
-import { emergencyText, isStopCalls, placeEmergencyCall, requestConsents, revokeByEmail, toE164 } from './ai-call.mjs';
+import { alertPerson, emergencyText, isStopCalls, requestConsents, revokeByEmail, toE164 } from './ai-call.mjs';
 
 const PLAN_TAG = /\[FG-EP-([a-z0-9]{6,12})\]/i;
 const REPORT_TAG = /\[FG-EM-([a-z0-9]{6,12})(?:-(\d{1,5}))?\]/i;
@@ -280,7 +280,7 @@ export function reportAckToOwner(ref, n, p, vendor, calling = false) {
       ...(vendor
         ? [
             `Call ${vendor.name} now${vendor.phone ? `: ${vendor.phone}` : ''}. The board approved them for emergencies up to ${money(p.cap)}.`,
-            vendor.email || calling ? `We also sent them your report${calling ? ', and our AI assistant is calling them now' : ''}. We will tell you when they confirm.` : '',
+            vendor.email || calling ? `We also sent them your report${calling ? ', and our AI assistant is texting them now and will call if they do not answer in 2 minutes' : ''}. We will tell you when they confirm.` : '',
           ]
         : ['We sent your report to the directors. You will hear from the one who takes it.']),
       ...(TRADES[0].test(`${vendor?.trade || ''}`) ? ['', 'If water is leaking and you can reach the shutoff valve, turn it off.'] : []),
@@ -469,7 +469,7 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
       values (${ref}, ${n}, ${sender}, ${r.what || null}, ${r.where || null}, ${r.phone || null}, ${status}, ${vendor?.name || null}, ${vendor?.email || null})`;
     // 我们的 AI 先打电话（有合适的供应商就打给供应商，否则按顺序打给第一位同意过的董事），再发邮件。
     const call = vendor
-      ? await placeEmergencyCall(db, { planRef: ref, number: n, role: 'vendor', person: vendor, text: emergencyText({ role: 'vendor', community: plan.community, what: r.what, where: r.where, ownerPhone: r.phone, cap: plan.cap }) }).catch(e => { console.error('Emergency call failed:', ref, e.message); return null; })
+      ? await alertPerson(db, { planRef: ref, number: n, role: 'vendor', person: vendor, text: emergencyText({ role: 'vendor', community: plan.community, what: r.what, where: r.where, ownerPhone: r.phone, cap: plan.cap }) }).catch(e => { console.error('Emergency alert failed:', ref, e.message); return null; })
       : await callNextDirector(db, ref, n, directors, -1, { community: plan.community, what: r.what, where: r.where, ownerPhone: r.phone });
     await send(sender, reportAckToOwner(ref, n, plan, vendor, Boolean(call && vendor)));
     if (vendor?.email) await send(vendor.email, vendorDispatch(ref, n, plan, r, vendor));
@@ -537,7 +537,7 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
   }
 }
 
-/** 按顺序给下一位同意过的董事打电话（after = 上一位的序号）。网站的通话结果回调也用它。 */
+/** 按顺序提醒下一位同意过的董事：先短信，两分钟没回再打电话（after = 上一位的序号）。网站的通话结果、短信回复也用它。 */
 export async function callNextDirector(sql, ref, number, directors, after, facts = null) {
   if (!facts) {
     const [r] = await sql`select r.what, r.location, r.phone, p.community from fretgone.emergency_report r join fretgone.emergency_plan p on p.reference=r.reference where r.reference=${ref} and r.number=${number}`;
@@ -546,7 +546,7 @@ export async function callNextDirector(sql, ref, number, directors, after, facts
   const text = emergencyText({ role: 'director', ...facts });
   for (const [i, d] of directors.entries()) {
     if (i <= after || !toE164(d.phone)) continue;
-    const t = await placeEmergencyCall(sql, { planRef: ref, number, role: 'director', person: d, position: i, text }).catch(() => null);
+    const t = await alertPerson(sql, { planRef: ref, number, role: 'director', person: d, position: i, text }).catch(() => null);
     if (t) return t;
   }
   return null;

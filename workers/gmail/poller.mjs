@@ -6,7 +6,7 @@ import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, doneReply 
 import { fineRule } from './fine-dispute-states.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
-import { consentReference, handleConsentReply } from './ai-call.mjs';
+import { alertClock, consentReference, handleConsentReply } from './ai-call.mjs';
 import { emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
@@ -387,6 +387,8 @@ async function redditFeatureClocks() {
   }
   // 电话里接下的单：每轮都查（15 秒一轮），业主越早知道越好。
   await phoneOutcomeClock({ sql, sendPlain }).catch(e => console.error('Phone outcome clock failed:', e.message));
+  // 短信发出两分钟没回：打电话。
+  await alertClock({ sql }).catch(e => console.error('Alert clock failed:', e.message));
   if (Date.now() - lastCaseClock < 600_000) return;
   lastCaseClock = Date.now();
   await specialMeetingClock({ sql, sendPlain }).catch(e => console.error('Special meeting clock failed:', e.message));
