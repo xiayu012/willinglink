@@ -8,6 +8,9 @@ import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 import { BankAccessPreview } from "./bank-access-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
 import { FineDisputePreview } from "./fine-dispute-preview";
+import { SpecialMeetingPreview } from "./special-meeting-preview";
+import { AccountDisputePreview } from "./account-dispute-preview";
+import { EmergencyPlanPreview } from "./emergency-plan-preview";
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -137,6 +140,18 @@ export default function Home() {
             </div>
             <div className={styles.recordsEntry}>
               <div>
+                <h2>Fix my HOA account</h2>
+                <p>Payments applied to the wrong charge, late fees, a repair charge, or a payment plan.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#account-dispute-preview"
+              >
+                Choose your state <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
                 <h2>Discuss an HOA expense</h2>
                 <p>Ask the board to invite homeowners into the conversation.</p>
               </div>
@@ -173,6 +188,18 @@ export default function Home() {
             </div>
             <div className={styles.recordsEntry}>
               <div>
+                <h2>Call a special meeting</h2>
+                <p>Gather your neighbors&apos; signatures so the board must call an owners&apos; meeting.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#special-meeting-preview"
+              >
+                Choose your state <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
                 <h2>Amend the rules</h2>
                 <p>Invite your neighbors to change your governing documents together.</p>
               </div>
@@ -181,6 +208,18 @@ export default function Home() {
                 href="/amendment"
               >
                 Start an amendment <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
+                <h2>Emergency repairs without a manager</h2>
+                <p>For self-managed boards: owners report by email and the first director free takes it.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#emergency-plan-preview"
+              >
+                Set up the plan <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
             <div className={styles.recordsEntry}>
@@ -312,6 +351,42 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <FineDisputePreview />
+        </div>
+      </section>
+      <section
+        id="special-meeting-preview"
+        className={styles.idrPreview}
+        aria-label="Special meeting petition"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Special meeting petition">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <SpecialMeetingPreview />
+        </div>
+      </section>
+      <section
+        id="account-dispute-preview"
+        className={styles.idrPreview}
+        aria-label="HOA account dispute"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close HOA account dispute">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <AccountDisputePreview />
+        </div>
+      </section>
+      <section
+        id="emergency-plan-preview"
+        className={styles.idrPreview}
+        aria-label="Emergency repair plan"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Emergency repair plan">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <EmergencyPlanPreview />
         </div>
       </section>
       <section

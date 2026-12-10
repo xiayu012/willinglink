@@ -4,6 +4,9 @@ import postgres from 'postgres';
 import { storeSettlementMail } from './settlement.mjs';
 import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, doneReply as fineDoneReply, fineDisputeReference, fineToday, followUpEmail, hearingAck, hearingReminder, parseFineDisputeBody, parseFineDisputeSubject, parseFineReply, sentAck as fineSentAck } from './fine-dispute.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
+import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
+import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
+import { emergencyClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { filingAttachments } from './court-forms.mjs';
@@ -374,6 +377,19 @@ async function fineDisputeClock() {
   }
 }
 
+/** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
+let lastCaseClock = 0, lastEmergencyClock = 0;
+async function redditFeatureClocks() {
+  if (Date.now() - lastEmergencyClock >= 60_000) {
+    lastEmergencyClock = Date.now();
+    await emergencyClock({ sql, sendPlain }).catch(e => console.error('Emergency clock failed:', e.message));
+  }
+  if (Date.now() - lastCaseClock < 600_000) return;
+  lastCaseClock = Date.now();
+  await specialMeetingClock({ sql, sendPlain }).catch(e => console.error('Special meeting clock failed:', e.message));
+  await accountDisputeClock({ sql, sendPlain }).catch(e => console.error('Account dispute clock failed:', e.message));
+}
+
 /** 会议开始前 10 分钟：给每位董事发"会议开始，请回信投票"。 */
 let lastClock = 0;
 async function meetingClock() {
@@ -478,6 +494,22 @@ async function saveMessage(db, id, enableReply = false) {
       await sendPlain(sender, mail).catch(e => console.error('Fine dispute reply failed:', e.message));
       await db`insert into fretgone.funnel_event (flow, step, ref) values ('fine_dispute', ${`reply_${r.kind}`}, ${fnRef})`.catch(() => {});
     }
+    return null;
+  }
+  // 2026-12-10 从 Reddit 案例来的三项：业主联名请愿开特别会议 [FG-SM]、纠正 HOA 账户 [FG-AC]、
+  // 自管董事会紧急维修值班 [FG-EP] 方案 / [FG-EM] 报修。只在这封信第一次入库时处理。
+  const smRef = specialMeetingReference(h.get('subject'));
+  const acRef = !smRef && accountDisputeReference(h.get('subject'));
+  const epRef = !smRef && !acRef && planReference(h.get('subject'));
+  const emRef = !smRef && !acRef && !epRef && reportReference(h.get('subject'));
+  if (smRef || acRef || epRef || emRef) {
+    if (!enableReply || !inserted.length) return null;
+    const mail = { subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')) };
+    const deps = { db, sendPlain, replyText, mailbox };
+    if (smRef) await handleSpecialMeetingMail({ ...mail, ref: smRef }, deps);
+    else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, deps);
+    else if (epRef) await handleEmergencyPlanMail({ ...mail, ref: epRef }, deps);
+    else await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number }, deps);
     return null;
   }
   let meetingRef = meetingReference(h.get('subject'));
@@ -937,6 +969,7 @@ while (!stopping) {
   await meetingClock().catch(e => console.error('Meeting clock failed:', e.message));
   await courtRecordsClock().catch(e => console.error('Court records clock failed:', e.message));
   await fineDisputeClock().catch(e => console.error('Fine dispute clock failed:', e.message));
+  await redditFeatureClocks().catch(e => console.error('Case clocks failed:', e.message));
   if (!stopping) await new Promise(resolve => setTimeout(resolve, failures ? Math.min(300000, 15000 * 2 ** Math.min(failures - 1, 5)) : 15000));
 }
 await sql.end({ timeout: 10 });

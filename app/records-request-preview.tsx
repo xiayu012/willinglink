@@ -176,8 +176,25 @@ const stateLaws: Record<string, { citation: string; note?: string }> = {
   },
 };
 
-function makeDraft(citation: string) {
-  return `Dear HOA Board,\n\nI request the HOA’s current budget, latest annual financial statements, and financial records from the past three fiscal years available for homeowner inspection under ${citation}, as applicable. Please send electronic copies or let me know how I can inspect them.`;
+// 2026-12-10 用 Reddit 案例丰富：业主要的常常不是整套财务记录，而是某一份——
+// 强制宽带合同的价格和退出条款（TX）、物业合同（SC）、授权砍树的会议纪要（砍树案）、
+// 一笔 $7k 赔偿扣款的发票和证据（IL）。同一条州法记录权都能用，只是草稿要点名那一份。
+const needs = {
+  financial: "Financial records",
+  contract: "A contract",
+  minutes: "Minutes of a decision",
+  invoice: "Invoices behind a charge",
+} as const;
+type Need = keyof typeof needs;
+
+function makeDraft(citation: string, need: Need = "financial") {
+  const ask: Record<Need, string> = {
+    financial: "the HOA’s current budget, latest annual financial statements, and financial records from the past three fiscal years",
+    contract: "a copy of the contract for [name it, e.g. property management or bulk internet service], including the price, the term, how it can be ended or opted out of, and any disclosure that a director or the developer has an interest in the vendor",
+    minutes: "the minutes, written consents and votes of the board that authorized [describe the decision, e.g. removing the tree in front of my home], and the notice of the meeting where it was decided",
+    invoice: "the invoices, estimates, photos and reports supporting the charge of [amount] on my account for [what it is for]",
+  };
+  return `Dear HOA Board,\n\nI request ${ask[need]} available for homeowner inspection under ${citation}, as applicable. Please send electronic copies or let me know how I can inspect them.`;
 }
 
 export function RecordsRequestPreview() {
@@ -185,6 +202,7 @@ export function RecordsRequestPreview() {
   const [provider, setProvider] = useState("");
   const [mobile, setMobile] = useState(false);
   const [drafts, setDrafts] = useState<Partial<Record<string, string>>>({});
+  const [need, setNeed] = useState<Need>("financial");
 
   useEffect(() => {
     const media = window.matchMedia("(pointer: coarse)");
@@ -195,11 +213,12 @@ export function RecordsRequestPreview() {
   }, []);
 
   const law = state ? stateLaws[state] : undefined;
-  const draft = law ? drafts[state] ?? makeDraft(law.citation) : "";
+  const draftKey = `${state}:${need}`;
+  const draft = law ? drafts[draftKey] ?? makeDraft(law.citation, need) : "";
 
   const params = new URLSearchParams({
     cc: "contact@fretgone.com",
-    subject: "HOA Financial Records Request",
+    subject: need === "contract" || need === "minutes" ? "HOA Records Request" : "HOA Financial Records Request",
     body: draft,
   });
   const emailUrl =
@@ -208,7 +227,7 @@ export function RecordsRequestPreview() {
       : !mobile && provider === "Outlook / Hotmail"
         ? `https://outlook.live.com/mail/0/deeplink/compose?${new URLSearchParams({
             cc: "contact@fretgone.com",
-            subject: "HOA Financial Records Request",
+            subject: need === "contract" || need === "minutes" ? "HOA Records Request" : "HOA Financial Records Request",
             body: draft,
           }).toString()}`
         : `mailto:?${params.toString()}`;
@@ -234,6 +253,16 @@ export function RecordsRequestPreview() {
                   {name}
                 </option>
               ))}
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">What do you need?</span>
+          <select value={need} onChange={(event) => setNeed(event.target.value as Need)}>
+            {(Object.keys(needs) as Need[]).map((k) => (
+              <option key={k} value={k}>
+                {needs[k]}
+              </option>
+            ))}
           </select>
         </label>
       </div>
@@ -265,7 +294,7 @@ export function RecordsRequestPreview() {
           onChange={(event) => {
             setDrafts((previous) => ({
               ...previous,
-              [state]: event.target.value,
+              [draftKey]: event.target.value,
             }));
           }}
           placeholder="Choose your state to prepare the email."

@@ -1,0 +1,258 @@
+// 纠正 HOA 账户（2026-12-10，从 Reddit 案例提炼）：
+//   TN：特别摊派的付款被记进了普通月费，再被收 $50 滞纳金、威胁留置权；
+//   IL：车碰了车库门禁，物业说董事会要表决向业主收 ~$7k，没给发票和证据；
+//   TX：年费 ~$300 却欠到 ~$7k 催收，想谈减免和分期。
+// 都是"账户上有一笔不该这样记的钱"：要明细账、要按法律顺序入账、退滞纳金、赔偿扣款先给证据和申辩、
+// 要分期。业主从首页发来带 [FG-AC-xxxx] 的邮件 → 回一封写好的信（业主自己从自己邮箱发给董事会/物业）
+// → SENT [日期] → 30 天没回音发跟进信 → DONE 结案。全部确定性模板，不调模型、不替业主给 HOA 发信。
+import { addDays, fineToday, parseDate } from './fine-dispute.mjs';
+import { MEETING_STATES } from './special-meeting-states.mjs';
+
+export const ACCOUNT_STATES = MEETING_STATES;
+
+// 只写 2026-12-10 核对过的条文；没有核对的州不写州法句子，信照样能用（要明细、要证据、要申辩是通用要求）。
+// order = 法律规定的付款入账顺序；plan = 分期还款；dispute = 书面异议；chargeback = 赔偿扣款前的程序。
+const LAW = {
+  California: {
+    order: 'Under Civil Code §5655(a), a payment must be applied to assessments owed first, and only then to collection costs, attorney fees, late charges or interest.',
+    plan: 'Under Civil Code §5665, I may ask to meet with the board to discuss a payment plan, and I ask for that meeting.',
+    dispute: 'Under Civil Code §5658, I may dispute this debt in writing, and I ask the board to respond in writing.',
+    chargeback: 'Under Civil Code §5855, before the board imposes a charge to reimburse the association for repairing damage, I must get written notice at least 10 days before the meeting and a chance to be heard.',
+  },
+  Texas: {
+    order: 'Under Texas Property Code §209.0063, a payment must be applied first to delinquent assessments, then current assessments, and only later to attorney fees, fines and other amounts. A fine may not be given priority over any other amount owed.',
+    plan: 'Under Texas Property Code §209.0062, the association must offer a payment plan of at least three months, and I ask for one.',
+    collection: 'Under Texas Property Code §209.0064, the association may not refer my account to a collection agent or attorney without first sending written notice by certified mail that gives me at least 45 days to cure or to enter a payment plan.',
+  },
+  Colorado: {
+    plan: 'Under C.R.S. §38-33.3-316.3, before referring my account to collection, the association must offer me a payment plan of at least 18 months, and I ask for one.',
+  },
+  Florida: {
+    order: 'Under Fla. Stat. §720.3085(3)(b), a payment is applied first to interest, then late fees, then costs and attorney fees, then the assessment. Please show that order in the statement.',
+  },
+};
+const FLORIDA_CONDO = { order: 'Under Fla. Stat. §718.116(3), a payment is applied first to interest, then late fees, then costs and attorney fees, then the assessment. Please show that order in the statement.' };
+
+export function accountLaw(state, kind = 'hoa') {
+  if (!ACCOUNT_STATES.includes(state)) return null;
+  if (state === 'Florida' && kind === 'condo') return FLORIDA_CONDO;
+  return LAW[state] || {};
+}
+
+// 首页浮层上给业主看的要点（第二人称、短）；信里用的是上面第一人称的整句。
+const FACTS = {
+  California: [
+    'Payments go to assessments first, before fees, late charges or interest (Civ. Code §5655).',
+    'You can dispute the debt in writing, and the board must answer in writing (§5658).',
+    'You can ask to meet the board about a payment plan (§5665).',
+    'A repair charge needs 10 days\' notice and a hearing first (§5855).',
+  ],
+  Texas: [
+    'Payments go to assessments first; fines come last (Prop. Code §209.0063).',
+    'The HOA must offer a payment plan of at least 3 months (§209.0062).',
+    'No collection agency or lawyer without 45 days\' notice by certified mail (§209.0064).',
+  ],
+  Colorado: ['Before collections, the HOA must offer a payment plan of at least 18 months (C.R.S. §38-33.3-316.3).'],
+  Florida: ['Payments go to interest, late fees and costs before the assessment (Fla. Stat. §720.3085(3)(b)). Ask for a statement that shows it.'],
+};
+const FACTS_FL_CONDO = ['Payments go to interest, late fees and costs before the assessment (Fla. Stat. §718.116(3)). Ask for a statement that shows it.'];
+
+/** 首页上显示的州法要点（没有就返回空数组）。 */
+export function accountLawLines(state, kind = 'hoa') {
+  if (state === 'Florida' && kind === 'condo') return FACTS_FL_CONDO;
+  return FACTS[state] || [];
+}
+
+export const PROBLEMS = {
+  misapplied: 'A payment was applied to the wrong charge',
+  fees: 'Late fees or interest I should not owe',
+  chargeback: 'A charge for damage or repairs I dispute',
+  plan: 'I want a payment plan',
+};
+
+const TAG = /\[FG-AC-([a-z0-9]{6,12})\]/i;
+
+export function accountDisputeReference(subject) {
+  return String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
+}
+
+/** 只认首页草稿的原始主题："HOA account dispute — Tennessee HOA [FG-AC-…]"。 */
+export function parseAccountDisputeSubject(subject) {
+  const s = String(subject || '').trim();
+  if (!accountDisputeReference(s)) return null;
+  const m = s.match(/^HOA account dispute\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-AC-/i);
+  if (!m || !accountLaw(m[1].trim())) return null;
+  return { state: m[1].trim(), kind: m[2].toLowerCase() === 'condo' ? 'condo' : 'hoa' };
+}
+
+export function parseAccountDisputeBody(body) {
+  const lines = String(body || '').replace(/\r\n?/g, '\n').split('\n');
+  const isLabel = (l) => /^\s*[A-Z][^:\n]{0,80}:/.test(l);
+  const field = (label, max = 200) => {
+    const i = lines.findIndex(l => new RegExp(`^\\s*${label}:`, 'i').test(l));
+    if (i < 0) return '';
+    let value = lines[i].replace(new RegExp(`^\\s*${label}:[ \\t]*`, 'i'), '').trim();
+    for (const next of lines.slice(i + 1)) {
+      if (!next.trim() || isLabel(next) || /^\s*[>-]/.test(next)) break;
+      value = `${value} ${next.trim()}`.trim();
+    }
+    return value.length > max ? '' : value;
+  };
+  // 业主保留的那几行勾选项（删掉不适用的）；一行都没留就当他什么都没选。
+  const problems = Object.entries(PROBLEMS)
+    .filter(([, label]) => lines.some(l => l.replace(/^\s*[-*•]\s*/, '').trim().toLowerCase() === label.toLowerCase()))
+    .map(([k]) => k);
+  return {
+    problems,
+    details: field('Details[^:]*', 1500),
+    hoaName: field('HOA name'),
+    name: field('Your name', 100),
+    home: field('Your home[^:]*', 150),
+  };
+}
+
+const subjectFor = (ref, what) => `${what} [FG-AC-${ref}]`;
+
+export function letterText(p) {
+  const law = accountLaw(p.state, p.kind) || {};
+  const problems = p.problems.length ? p.problems : ['fees'];
+  const asks = ['Send me an itemized statement of my account for the last 24 months: every charge, every payment, the date of each, and how each payment was applied.'];
+  if (problems.includes('misapplied')) asks.push(`Correct how my payment was applied, and reverse any late fee or interest charged because of it.${law.order ? ` ${law.order}` : ''}`);
+  if (problems.includes('fees')) asks.push('Reverse the late fees and interest I describe above, or show me the rule and the date of each missed payment that caused them.');
+  if (problems.includes('chargeback')) asks.push(`Before any charge for damage or repairs is made or voted on, send me the invoice, the evidence that I or my household caused the damage, and the provision of the governing documents that allows the charge, and give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
+  if (problems.includes('plan')) asks.push(law.plan || 'Offer me a payment plan for any amount I owe, in writing, with the monthly amount and the number of months.');
+  return [
+    `To the Board of Directors and the manager, ${p.hoaName || '[HOA name]'}`,
+    '',
+    `I am writing about my account for ${p.home || '[your address and unit]'}.`,
+    '',
+    p.details ? `What is wrong: ${p.details}` : 'What is wrong: [amounts and dates]',
+    '',
+    'Please:',
+    ...asks.map((a, i) => `${i + 1}. ${a}`),
+    '',
+    `Until this is resolved, please treat the amounts I dispute as disputed: no new late fees or interest on them, no referral to collection, no lien, and list them as disputed on any resale or payoff statement.${law.dispute ? ` ${law.dispute}` : ''}${law.collection ? ` ${law.collection}` : ''}`,
+    '',
+    'Please reply in writing to this email address within 30 days.',
+    '',
+    p.name || '[Your name]',
+  ].join('\n');
+}
+
+export function buildAccountDisputeEmail(ref, p) {
+  return {
+    subject: subjectFor(ref, `Your ${p.state} HOA account letter`),
+    body: [
+      'Here is your letter. Send it from your own email to the board and the management company, and keep a copy. Attach the payment receipt or the charge notice if you have one.',
+      '',
+      '---',
+      letterText(p),
+      '---',
+      '',
+      'Then reply to this email:',
+      '- SENT when you have sent it (add the date if it was not today, like SENT 2026-12-10). If they stay silent for 30 days, we will send you a follow-up letter.',
+      '- DONE when it is fixed.',
+      '',
+      'Keep paying the amounts you do not dispute, on time. That keeps the dispute about the disputed amounts only.',
+      '',
+      'General information, not legal advice.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+export function parseAccountReply(text, today) {
+  const first = String(text || '').split('\n').map(l => l.trim()).find(Boolean) || '';
+  if (/^(done|fixed|resolved|settled|closed|paid)\b/i.test(first)) return { kind: 'done' };
+  const sent = first.match(/^sent\b[\s:,-]*(.*)$/i);
+  if (!sent) return null;
+  if (!sent[1].trim()) return { kind: 'sent', date: today };
+  const date = parseDate(sent[1], today);
+  return date && date <= today ? { kind: 'sent', date } : { kind: 'bad_date' };
+}
+
+export function sentAck(ref, sentOn, due) {
+  return {
+    subject: subjectFor(ref, 'Noted: your account letter'),
+    body: `Noted. You sent your letter on ${sentOn}. If you have no written answer by ${due}, we will email you a follow-up letter the next day.\n\nReply DONE when it is fixed.\n\nFretGone`,
+  };
+}
+
+export function badDateReply(ref) {
+  return { subject: subjectFor(ref, 'Which date?'), body: 'We could not read that date. Reply SENT with the date, like SENT 2026-12-10, or just SENT if it was today.\n\nFretGone' };
+}
+
+export function doneReply(ref) {
+  return { subject: subjectFor(ref, 'Closed: your account dispute'), body: 'Good. We closed this and will not email you about it again.\n\nFretGone' };
+}
+
+export function followUpEmail(ref, c) {
+  const law = accountLaw(c.state, c.kind) || {};
+  return {
+    subject: subjectFor(ref, 'No answer yet: send this follow-up'),
+    body: [
+      `You sent your account letter on ${c.letter_sent_on} and have no written answer. If it is fixed, reply DONE.`,
+      '',
+      'If not, send this today from your own email, and keep a copy:',
+      '',
+      '---',
+      `To the Board of Directors and the manager, ${c.hoa_name || '[HOA name]'}`,
+      '',
+      `On ${c.letter_sent_on} I disputed charges on my account for ${c.home || '[your address and unit]'} and asked for an itemized statement. I have not received a response.`,
+      '',
+      `Please send the statement and your answer within 10 days. Until then these amounts are disputed and should not be charged late fees or interest, referred to collection, made a lien, or listed as owed on any resale or payoff statement.${law.collection ? ` ${law.collection}` : ''}`,
+      '',
+      c.owner_name || '[Your name]',
+      '---',
+      '',
+      'Keep both letters and your payment receipts. If the account is sent to a collection agency or lawyer, these letters show you disputed it in writing.',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+/** 收信程序调用：带 [FG-AC-…] 的信。 */
+export async function handleAccountDisputeMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox }) {
+  if (!sender || sender === mailbox) return;
+  const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('account_dispute', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
+  const send = (mail) => sendPlain(sender, mail).catch(e => console.error('Account dispute email failed:', ref, e.message));
+  const opening = parseAccountDisputeSubject(subject);
+  if (opening) {
+    const p = { ...opening, ...parseAccountDisputeBody(body) };
+    const created = await db`insert into fretgone.account_dispute_case (reference, owner_email, owner_name, state, kind, hoa_name, home, problems)
+      values (${ref}, ${sender}, ${p.name || null}, ${p.state}, ${p.kind}, ${p.hoaName || null}, ${p.home || null}, ${db.array(p.problems)}::text[])
+      on conflict do nothing returning reference`;
+    if (!created.length) return;
+    await send(buildAccountDisputeEmail(ref, p));
+    await event('letter_emailed', `${p.state} ${p.problems.join(',') || 'none'}`);
+    return;
+  }
+  const [c] = await db`select * from fretgone.account_dispute_case where reference=${ref} and owner_email=${sender} and stage <> 'closed'`;
+  const today = fineToday();
+  const r = c && parseAccountReply(replyText(body), today);
+  if (!r) return;
+  let mail;
+  if (r.kind === 'done') {
+    await db`update fretgone.account_dispute_case set stage='closed', updated_at=now() where reference=${ref}`;
+    mail = doneReply(ref);
+  } else if (r.kind === 'bad_date') mail = badDateReply(ref);
+  else if (c.stage === 'letter' || c.stage === 'waiting') {
+    const due = addDays(r.date, 30);
+    await db`update fretgone.account_dispute_case set stage='waiting', letter_sent_on=${r.date}, follow_due=${due}, updated_at=now() where reference=${ref}`;
+    mail = sentAck(ref, r.date, due);
+  }
+  if (mail) { await send(mail); await event(`reply_${r.kind}`); }
+}
+
+export async function accountDisputeClock({ sql, sendPlain }) {
+  const today = fineToday();
+  const late = await sql`update fretgone.account_dispute_case set stage='followup_sent', updated_at=now()
+    where stage='waiting' and follow_due < ${today}
+    returning reference, owner_email, owner_name, state, kind, hoa_name, home, to_char(letter_sent_on,'YYYY-MM-DD') as letter_sent_on`;
+  for (const c of late) {
+    await sendPlain(c.owner_email, followUpEmail(c.reference, c)).catch(e => console.error('Account follow-up failed:', c.reference, e.message));
+    await sql`insert into fretgone.funnel_event (flow, step, ref) values ('account_dispute', 'followup_emailed', ${c.reference})`.catch(() => {});
+  }
+}
