@@ -224,4 +224,17 @@ assert.match(ilBody, /About the budget: If this year's assessments exceed 115%/)
 assert.doesNotMatch(buildOpeningEmail('ab12cd34', { state: 'Illinois', kind: 'condo', ...p, items: ['Recall directors'] }).body, /About the budget/);
 assert.match(buildOpeningEmail('ab12cd34', tx).body, /at least one-third of the board/);
 
+// 第二轮深挖：逐州补上的比例
+assert.equal(meetingRule('Connecticut').pct, 20);
+assert.equal(meetingRule('Connecticut').boardDays, 15);
+assert.match(meetingRule('Washington').ifIgnored, /within 30 days.*RCW 64\.90\.445/);
+assert.equal(meetingRule('Georgia', 'condo').pct, 15);
+assert.equal(meetingRule('Georgia', 'hoa').pct, null);
+assert.equal(hasSeparateCondoMeetingRule('Texas'), true);
+assert.equal(meetingRule('Texas', 'condo').pct, 20);
+assert.equal(meetingRule('Illinois', 'condo').pct, 20);
+assert.match(petitionNeedLine(meetingRule('Minnesota')), /20% of the votes must sign, unless your governing documents set a different number/);
+const covered = MEETING_STATES.filter(s => meetingRule(s, 'hoa').pct || meetingRule(s, 'condo').pct);
+assert.ok(covered.length >= 17, String(covered.length));
+
 console.log('special-meeting tests passed');

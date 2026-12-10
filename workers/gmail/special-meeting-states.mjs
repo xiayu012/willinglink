@@ -49,7 +49,36 @@ Object.assign(MEETING_RULES, {
   Colorado: { hoa: uniform(20, 'C.R.S. §38-33.3-308') },
   'North Carolina': { hoa: uniform(10, 'N.C.G.S. §47F-3-108'), condo: uniform(20, 'N.C.G.S. §47C-3-108') },
   'West Virginia': { hoa: uniform(20, 'W. Va. Code §36B-3-108') },
+
+  // ---- 2026-12-10 第二轮深挖：逐州核对条文后补上 ----
+  // 统一法州（CT、DE、VT、WA）条文还写了"协会不发通知时，请求的业主可以自己通知全体业主"。
+  Connecticut: { hoa: selfNotice(20, 'Conn. Gen. Stat. §47-250', 15) },
+  Delaware: { hoa: selfNotice(20, '25 Del. C. §81-308', 30) },
+  Vermont: { hoa: selfNotice(20, '27A V.S.A. §3-108', 30) },
+  Washington: { hoa: selfNotice(20, 'RCW 64.90.445(1)(b)(i)', 30) },
+  // MN：除非章程另有规定，董事会过半数或 20% 业主书面请求即须召开。
+  Minnesota: { hoa: { pct: 20, cite: 'Minn. Stat. §515B.3-108', boardDays: null, ifIgnored: null, lower: false, docs: true } },
+  // 只核对到公寓法的州：独栋 HOA 仍按章程。
+  Illinois: { hoa: BYLAWS, condo: { pct: 20, cite: '765 ILCS 605/18', boardDays: null, ifIgnored: null, lower: false } },
+  'Rhode Island': {
+    hoa: BYLAWS,
+    condo: {
+      pct: 20, cite: 'R.I. Gen. Laws §34-36.1-3.08', boardDays: null, lower: true,
+      ifIgnored: 'Under R.I. Gen. Laws §34-36.1-3.08, the board must call the meeting when owners holding 20% ask for it to amend the declaration or bylaws, reject the budget, remove a director or officer, or vote on any other owner matter.',
+    },
+  },
+  Texas: { hoa: BYLAWS, condo: { pct: 20, cite: 'Tex. Prop. Code §82.108', boardDays: null, ifIgnored: null, lower: false, docs: true } },
+  Missouri: { hoa: BYLAWS, condo: uniform(20, 'RSMo §448.3-108 (condos created after Sept. 28, 1983)') },
+  Georgia: { hoa: BYLAWS, condo: { pct: 15, cite: 'O.C.G.A. §44-3-102 (condo documents recorded on or after July 1, 1990)', boardDays: null, ifIgnored: null, lower: false } },
 });
+
+/** 统一法里"协会 N 天内不通知，请求的业主可以自己通知全体业主"的州。 */
+function selfNotice(pct, cite, days) {
+  return {
+    pct, cite, boardDays: days, lower: true,
+    ifIgnored: `If the association has not notified owners within ${days} days of the request, the owners who asked may notify all owners of the meeting themselves (${cite}).`,
+  };
+}
 
 // ---- 用案例丰富（2026-12-10 第二轮）：凑够人开会，往往是为了某件具体的事，有的州另有现成的法律工具 ----
 
