@@ -158,4 +158,17 @@ await handleEmergencyPlanMail({ ref: 'zz12cd34', subject: 'Emergency repair plan
 assert.equal(sent2.length, 1);
 assert.match(sent2[0].body, /Missing: at least two directors with email addresses and the amount one director may approve/);
 
+// 2026-12-10 生产实测抓到：Gmail 把长标签折成两行。
+const wrapped = 'Hello FretGone,\r\n\r\nCommunity name: FretGone Test Condo\r\nDirectors, in the order to reach them (name, email, phone), one per line:\r\n- Test Director A, a@example.test, 410-555-0100\r\n- Test Director B, b@example.test\r\nAmount one director may approve alone for an emergency ($): 1000\r\nIf no director answers within 30 minutes, an owner may call an approved\r\nvendor (yes or no): yes\r\nApproved vendors (trade, name, phone), one per line:\r\n- Plumber: Test Plumbing, 410-555-0199\r\n';
+const w = parsePlanBody(wrapped);
+assert.equal(w.cap, 1000);
+assert.equal(w.ownerMayCall, true);
+assert.equal(w.directors.length, 2);
+assert.deepEqual(w.vendors, ['Plumber: Test Plumbing, 410-555-0199']);
+const short = parsePlanBody('Community name: X\nDirectors in call order (name, email, phone), one per line:\n- A, a@x.test\n- B, b@x.test\nAmount one director may approve alone ($): $1,500\nIf nobody answers in 30 min, owner may call a vendor (yes/no): no\nApproved vendors (trade, name, phone):\n- Plumber: P 555');
+assert.equal(short.cap, 1500);
+assert.equal(short.ownerMayCall, false);
+assert.equal(short.directors.length, 2);
+assert.deepEqual(short.vendors, ['Plumber: P 555']);
+
 console.log('emergency-repair tests passed');

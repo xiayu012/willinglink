@@ -77,9 +77,14 @@ export function parsePlanBody(body) {
   }
   // 只留填了名字或电话的工人行（"Plumber:" 这种空模板行不要）。
   const vendors = listAfter('Approved vendors').filter(v => /:\s*\S/.test(v) || !/:\s*$/.test(v)).filter(v => v.length <= 200).slice(0, 12);
-  const capRaw = field('Amount one director may approve[^:]*').replace(/[$,\s]/g, '');
+  // 邮件程序约 76 字一折行（2026-12-10 生产实测：标签被折成两行、下一行被当成上一栏的续行，
+  // 金额读不出来，方案被判"缺资料"）。所以数字和 yes/no 栏只取值里的第一个数字 / 第一个词，
+  // 标签允许跨行（[^:]* 能跨过换行）。
+  const text = lines.join('\n');
+  const raw = (label) => text.match(new RegExp(`(?:^|\\n)[ \\t]*${label}:[ \\t]*([^\\n]*(?:\\n(?![ \\t]*[-*•])(?![ \\t]*[A-Z][^:\\n]{0,120}:)[^\\n]+)*)`, 'i'))?.[1] || '';
+  const capRaw = raw('Amount one director may approve[^:]*').match(/\$?\s*([\d,]{1,9})/)?.[1]?.replace(/,/g, '') || '';
   const cap = /^\d{1,7}$/.test(capRaw) ? Number(capRaw) : null;
-  const may = field('If no director answers[^:]*').toLowerCase();
+  const may = (raw('If (?:no director|nobody) answers[^:]*').match(/\b(yes|no|y|n)\b/i)?.[1] || '').toLowerCase();
   return {
     community: field('Community name', 150),
     directors: directors.slice(0, 15),

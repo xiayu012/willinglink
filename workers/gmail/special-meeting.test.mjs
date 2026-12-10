@@ -83,7 +83,8 @@ assert.match(opening.subject, /^Your special meeting petition: Easton Park Homeo
 assert.match(opening.body, /bylaws require owners holding 10% of the votes to sign\. With 1200 homes, that is 120 homes\./);
 assert.match(opening.body, /You are the first signature/);
 assert.doesNotMatch(opening.body, /Missing:/);
-assert.match(opening.body, /mailto:contact@fretgone\.com\?subject=Sign%3A%20special%20meeting%20petition%20%5BFG-SM-ab12cd34%5D/);
+assert.match(opening.body, /https:\/\/fretgone\.com\/petition\/ab12cd34/);
+assert.doesNotMatch(opening.body, /mailto:/);
 const missing = buildOpeningEmail('ab12cd34', { state: 'Ohio', kind: 'hoa', ...blank });
 assert.match(missing.body, /Missing: the community name, the number of homes, what the meeting should decide, the percentage your bylaws require/);
 

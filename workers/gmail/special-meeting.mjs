@@ -126,18 +126,26 @@ function needSentence(p) {
   return need ? `${base} With ${p.homes} homes, that is ${need} homes.` : base;
 }
 
-export function signLink(ref, p) {
-  const body = [
+export const signSubject = (ref) => `Sign: special meeting petition [FG-SM-${ref}]`;
+
+export function signBody(p) {
+  return [
     'Name: ',
     'Home (address or unit): ',
     '',
     `I sign the petition asking the Board of ${p.community || 'our association'} to call a special meeting of the members to consider:`,
-    bullets(p.items),
+    bullets(p.items || []),
     '',
     'Typing my name above is my signature.',
   ].join('\n');
-  return `mailto:${CONTACT}?subject=${encodeURIComponent(`Sign: special meeting petition [FG-SM-${ref}]`)}&body=${encodeURIComponent(body)}`;
 }
+
+export function signLink(ref, p) {
+  return `mailto:${CONTACT}?subject=${encodeURIComponent(signSubject(ref))}&body=${encodeURIComponent(signBody(p))}`;
+}
+
+/** 签名页的短链接（2026-12-10 生产实测：纯文本邮件里一长串 mailto 难看，有的邮件程序还点不开）。 */
+export const signPage = (ref) => `${(process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '')}/petition/${ref}`;
 
 /** 给邻居看的邀请（发起人自己转发）：不带任何人的邮箱。 */
 export function invitationText(ref, p) {
@@ -152,7 +160,7 @@ export function invitationText(ref, p) {
     'Signing asks for a meeting. It is not a vote: every owner gets notice and votes at the meeting.',
     '',
     'Sign by email (takes a minute):',
-    signLink(ref, p),
+    signPage(ref),
     '',
     `Or email ${CONTACT} with the subject "Sign: special meeting petition [FG-SM-${ref}]" and write your name and home.`,
     'Your email address is not shared with the organizer or the board. Only your name and home go on the petition.',
