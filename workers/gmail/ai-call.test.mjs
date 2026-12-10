@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { activeConsent, callScript, consentRequestEmail, consentText, isStopCalls, placeEmergencyCall, requestConsents, toE164 } from './ai-call.mjs';
+import { activeConsent, callScript, callVoice, emergencyText, consentRequestEmail, consentText, isStopCalls, placeEmergencyCall, requestConsents, toE164 } from './ai-call.mjs';
 
 assert.equal(toE164('410-555-0199'), '+14105550199');
 assert.equal(toE164('(410) 555-0199'), '+14105550199');
@@ -8,19 +8,25 @@ assert.equal(toE164('+14105550199'), '+14105550199');
 assert.equal(toE164('555-0199'), null);
 
 const text = consentText({ phone: '+14105550199', community: 'Maple Court', role: 'vendor' });
-assert.match(text, /FretGone's AI assistant may call \+14105550199 at any hour, using an automated, AI-generated voice, to dispatch emergency repair jobs for Maple Court/);
-assert.match(text, /not sales calls/);
-assert.match(text, /pressing 9 during a call, replying STOP CALLS by email, or on this page/);
+assert.match(text, /FretGone's AI assistant may call and text \+14105550199 at any hour, using an automated, AI-generated voice and automated texts, to dispatch emergency repair jobs for Maple Court/);
+assert.match(text, /not sales calls or texts/);
+assert.match(text, /pressing 9 during a call, replying STOP to a text, replying STOP CALLS by email, or on this page/);
 
 assert.equal(isStopCalls('STOP CALLS'), true);
 assert.equal(isStopCalls('stop call please'), true);
 assert.equal(isStopCalls('Please stop the leak'), false);
 
-const s = callScript({ role: 'vendor', community: 'Maple Court', what: 'water through ceiling', where: '3B', ownerPhone: '410-555-0123', cap: 1000 });
-assert.match(s.intro, /^Hello\. This is FretGone's A I assistant, an automated voice, calling for the board of Maple Court/);
-assert.match(s.facts, /4 1 0 5 5 5 0 1 2 3/);
-assert.match(s.ask, /Press 1 to take the job.*Press 9 to stop calls like this/);
-assert.match(callScript({ role: 'director', community: 'X' }).ask, /Press 2 and I will call the next director/);
+// 电话只说一句要点；要紧的信息在短信里
+const s = callScript({ role: 'vendor', community: 'Maple Court', what: 'TEST ONLY water through ceiling, dripping fast', where: 'Unit 3B' });
+assert.equal(s.intro, "Hi, FretGone's A I assistant here, for Maple Court. Emergency: water through ceiling, at Unit 3B. Details are in your texts.");
+assert.equal(s.ask, "Press 1 to take it, 2 if you can't, 9 to stop calls.");
+assert.ok(`${s.intro} ${s.ask}`.length < 180);
+assert.match(callScript({ role: 'director', community: 'X' }).ask, /2 for the next director/);
+assert.equal(callVoice(), 'Google.en-US-Chirp3-HD-Charon');
+const sms = emergencyText({ role: 'vendor', community: 'Maple Court', what: 'water through ceiling', where: 'Unit 3B', ownerPhone: '410-555-0123', cap: 1000 });
+assert.match(sms, /^FretGone AI assistant: emergency at Maple Court\./);
+assert.match(sms, /Where: Unit 3B\nOwner phone: 410-555-0123\nAuthorized up to \$1,000\. Take it: press 1 on our call or reply to our email\./);
+assert.match(sms, /Reply STOP to stop texts\.$/);
 
 const mail = consentRequestEmail({ reference: 'ab12cd34', community: 'Maple Court' }, { role: 'vendor' }, 'tok123');
 assert.match(mail.subject, /Maple Court lists you as an emergency vendor \[FG-EP-ab12cd34\]/);
@@ -63,12 +69,16 @@ assert.equal(await placeEmergencyCall(sql, { planRef: 'ab12cd34', number: 1, rol
 assert.equal(placed.length, 0);
 rows[0].granted_at = new Date();
 assert.ok(await activeConsent(sql, 'ab12cd34', '(410) 555-0199', 'vendor'));
-const t = await placeEmergencyCall(sql, { planRef: 'ab12cd34', number: 1, role: 'vendor', person: vendor });
+process.env.TWILIO_MESSAGING_SERVICE_SID = 'MGtest';
+const t = await placeEmergencyCall(sql, { planRef: 'ab12cd34', number: 1, role: 'vendor', person: vendor, text: sms });
 assert.ok(t);
-assert.equal(placed.length, 1);
-assert.match(placed[0].url, /Accounts\/ACtest\/Calls\.json$/);
-assert.match(placed[0].body, /To=%2B14105550199/);
-assert.match(placed[0].body, /emergency%2Fcall%3Fc%3D/);
+assert.equal(placed.length, 2); // 先短信，再电话
+assert.match(placed[0].url, /Accounts\/ACtest\/Messages\.json$/);
+assert.match(placed[0].body, /MessagingServiceSid=MGtest/);
+assert.match(placed[0].body, /Owner\+phone%3A\+410-555-0123/);
+assert.match(placed[1].url, /Accounts\/ACtest\/Calls\.json$/);
+assert.match(placed[1].body, /To=%2B14105550199/);
+assert.match(placed[1].body, /emergency%2Fcall%3Fc%3D/);
 assert.equal(calls[0].status, 'ringing');
 rows[0].revoked_at = new Date();
 assert.equal(await placeEmergencyCall(sql, { planRef: 'ab12cd34', number: 2, role: 'vendor', person: vendor }), null); // 撤回后不打
