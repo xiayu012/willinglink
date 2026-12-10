@@ -139,8 +139,7 @@ assert.equal(f.plans.get('ab12cd34').status, 'active');
 // 生效后：请有电话 + 邮箱的供应商和董事同意被 AI 打电话（KeyFast 没邮箱、Ana 没电话：不请）
 assert.deepEqual(f.consents.map(c => `${c.role}:${c.email}`), ['vendor:dispatch@harbor.test', 'director:pat@example.com', 'director:lee@example.com']);
 const consentMail = sent.find(m => m.to === 'dispatch@harbor.test');
-assert.match(consentMail.subject, /lists you as an emergency vendor/);
-assert.match(consentMail.body, /\/call-consent\/[a-z0-9]{24}/);
+assert.match(consentMail.subject, /emergency jobs: reply YES to get calls and texts \[FG-CC-[a-z0-9]{24}\]/);
 // 邮件回 STOP CALLS：撤回
 await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Let our AI call you [FG-EP-ab12cd34]', body: 'STOP CALLS', sender: 'lee@example.com' }, deps);
 assert.equal(f.consents.find(c => c.email === 'lee@example.com').revoked, 'email STOP CALLS');
