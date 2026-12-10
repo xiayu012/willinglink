@@ -242,4 +242,16 @@ assert.equal(parseVendorLine(w.vendors[0]).email, 'fg-owner1@agentmail.to');
   assert.ok(s3.some(m => /adopted/i.test(m.subject)));
 }
 
+// 供应商写在 YES / DONE 后面的话要带给业主和董事；给供应商的信以董事会名义发
+{
+  const m = await import('./emergency-repair.mjs');
+  assert.equal(m.noteAfterFirstLine('YES\n\nOn my way, 20 minutes.'), 'On my way, 20 minutes.');
+  assert.equal(m.noteAfterFirstLine('DONE 450\n\nReplaced a cracked supply line.'), 'Replaced a cracked supply line.');
+  assert.equal(m.noteAfterFirstLine('Yes, there in 15'), 'there in 15');
+  assert.equal(m.noteAfterFirstLine('YES'), '');
+  assert.match(m.confirmedToOwner('ab12cd34', 1, { name: 'Harbor', phone: '410' }, 'On my way, 20 minutes.').body, /They wrote: "On my way, 20 minutes\."/);
+  assert.match(m.closedLog('ab12cd34', 1, { community: 'X', cap: 1000 }, { name: 'Harbor' }, 450, 'Replaced a line.').body, /Work done: Replaced a line\./);
+  assert.equal(m.vendorDispatch('ab12cd34', 1, { community: 'Maple Court', cap: 1000 }, { what: 'leak', where: '3B', phone: '410' }, { name: 'H' }).senderName, 'Maple Court board');
+}
+
 console.log('emergency-repair tests passed');

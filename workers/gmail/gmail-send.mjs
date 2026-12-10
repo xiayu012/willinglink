@@ -106,7 +106,9 @@ export function composeFinancialReportMime(report) {
   if (!ADDRESS.test(recipient) || recipient.length > 254 || /[\r\n]/.test(recipient)) throw rejected('Invalid recipient address');
   const subject = typeof report.subject === 'string' ? report.subject : '';
   const body = typeof report.body === 'string' ? report.body : '';
-  const head = [`From: FretGone <${mailbox}>`, `To: ${recipient}`, `Subject: ${encodedSubject(subject)}`, 'MIME-Version: 1.0'];
+  // 对 HOA 以外的人（供应商）不报 FretGone（jimmy 2026-12-10）：可选的显示名，只收安全字符，否则仍用 FretGone。
+  const name = typeof report.senderName === 'string' && /^[A-Za-z0-9 .,'&()-]{2,60}$/.test(report.senderName.trim()) ? `"${report.senderName.trim()}"` : 'FretGone';
+  const head = [`From: ${name} <${mailbox}>`, `To: ${recipient}`, `Subject: ${encodedSubject(subject)}`, 'MIME-Version: 1.0'];
   const text = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', encodedBody(body)];
   const attachments = report.attachments ?? [];
   if (!Array.isArray(attachments) || attachments.length > 10) throw rejected('Invalid attachments');

@@ -334,11 +334,20 @@ export function vendorDispatch(ref, n, p, r, vendor) {
       '',
       `${p.community || 'HOA'} board`,
     ].join('\n'),
+    senderName: `${p.community || 'HOA'} board`,
   };
 }
 
-export function confirmedToOwner(ref, n, vendor) {
-  return { subject: reportSubject(ref, n, `${vendor.name} confirmed emergency #${n}`), body: `${vendor.name} confirmed and is on it.${vendor.phone ? ` Phone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone` };
+/** 供应商在 YES / DONE 后面写的话（比如"20 分钟到"、"换了水管"）：业主和董事最想知道的就是这句，原样带上。 */
+export function noteAfterFirstLine(text) {
+  const lines = String(text || '').split('\n').map(l => l.trim());
+  const i = lines.findIndex(Boolean);
+  const first = (lines[i] || '').replace(/^(yes|confirm(ed)?|ok(ay)?|on it|got it|done|fixed|closed|completed)\b[\s:,.!-]*\$?[\d,]*(?:\.\d{1,2})?[\s:,.!-]*/i, '').trim();
+  return [first, ...lines.slice(i + 1)].join(' ').replace(/\s+/g, ' ').trim().slice(0, 500);
+}
+
+export function confirmedToOwner(ref, n, vendor, note = '') {
+  return { subject: reportSubject(ref, n, `${vendor.name} confirmed emergency #${n}`), body: `${vendor.name} confirmed and is on it.${note ? `\n\nThey wrote: "${note}"` : ''}${vendor.phone ? `\n\nPhone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone` };
 }
 
 export function takenToOwner(ref, n, d) {
@@ -370,12 +379,13 @@ export function parseDirectorReply(text) {
   return null;
 }
 
-export function closedLog(ref, n, p, who, cost) {
+export function closedLog(ref, n, p, who, cost, note = '') {
   const over = cost != null && p.cap != null && cost > p.cap;
   return {
     subject: reportSubject(ref, n, `Closed: emergency #${n}`),
     body: [
       `Emergency #${n} at ${p.community || 'the association'} was closed by ${who.name}. Cost: ${cost == null ? 'not given' : money(cost)}.`,
+      ...(note ? ['', `Work done: ${note}`] : []),
       ...(over ? ['', `That is above the ${money(p.cap)} the board authorized for emergencies. Put it on the next board meeting agenda for approval.`] : []),
       '',
       'FretGone',
@@ -519,14 +529,14 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
   if (vendor && sender === report.vendor_email) {
     if (r?.kind === 'confirm' && report.status === 'dispatched') {
       await db`update fretgone.emergency_report set status='confirmed', confirmed_at=now() where reference=${ref} and number=${number} and status='dispatched'`;
-      await send(report.reporter_email, confirmedToOwner(ref, number, vendor));
+      await send(report.reporter_email, confirmedToOwner(ref, number, vendor, noteAfterFirstLine(text)));
       await event('confirmed', String(number));
       return;
     }
     if (r?.kind === 'done') {
       await db`update fretgone.emergency_report set status='closed', cost=${r.cost}, closed_at=now() where reference=${ref} and number=${number}`;
       await send(report.reporter_email, closedToOwner(ref, number, vendor));
-      const log = closedLog(ref, number, plan, vendor, r.cost);
+      const log = closedLog(ref, number, plan, vendor, r.cost, noteAfterFirstLine(text));
       for (const d of directors) await send(d.email, log);
       await event('closed', r.cost == null ? null : String(r.cost));
       return;

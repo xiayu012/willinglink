@@ -239,13 +239,13 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Emergency repairs without a manager</h2>
-                <p>For self-managed boards: our AI calls your approved vendor the minute an owner reports, and calls a director only when needed.</p>
+                <p>No manager? Propose a plan to your board. Once directors approve, our AI calls the approved vendor the minute an owner reports.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
                 href="#emergency-plan-preview"
               >
-                Set up the plan <ArrowRight size={17} aria-hidden="true" />
+                Propose a plan <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
             <div className={styles.recordsEntry}>
