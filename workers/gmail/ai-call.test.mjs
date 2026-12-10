@@ -53,23 +53,17 @@ assert.deepEqual(seen.messages, [{ role: 'assistant', content: open }, { role: '
 // 短信：多换行；写明两分钟没回就打电话；不报 FretGone
 const sms = emergencyText({ role: 'vendor', community: 'Maple Court', what: 'water through ceiling', where: 'Unit 3B', ownerPhone: '410-555-0123', cap: 1000 });
 assert.equal(sms, [
-  'Maple Court HOA',
-  'Emergency job',
-  '',
-  'Water leak',
-  'Unit 3B',
-  '',
-  'Owner: 410-555-0123',
-  'Approved up to $1,000',
+  'Maple Court HOA: emergency job.',
+  'Water leak, Unit 3B.',
+  'Owner: 410-555-0123.',
+  'Approved up to $1,000.',
   '',
   'Reply YES to take it, or NO.',
-  '',
-  'No reply in 2 minutes,',
-  "we'll call you.",
-  '',
-  'Details: see your email.',
+  "No reply in 2 minutes? We'll call you.",
+  'Details are in your email.',
 ].join('\n'));
-assert.ok(sms.split('\n').every(l => l.length <= 32)); // 每行短，手机上不挤
+// 换行被手机吞掉时也要读得通：每行都以标点结尾
+assert.ok(sms.split('\n').filter(Boolean).every(l => /[.?]$/.test(l)));
 assert.doesNotMatch(sms, /FretGone/);
 assert.equal(parseTextReply('Yes'), 'yes');
 assert.equal(parseTextReply('on my way'), 'yes');
@@ -144,13 +138,15 @@ assert.ok(await activeConsent(sql, 'ab12cd34', '(410) 555-0199', 'vendor'));
 process.env.TWILIO_MESSAGING_SERVICE_SID = 'MGtest';
 const t = await placeEmergencyCall(sql, { planRef: 'ab12cd34', number: 1, role: 'vendor', person: vendor, text: sms });
 assert.ok(t);
-assert.equal(placed.length, 2); // 先短信，再电话
+assert.equal(placed.length, 3); // 先两条短信（事实一条、回复方式一条），再电话
 assert.match(placed[0].url, /Accounts\/ACtest\/Messages\.json$/);
 assert.match(placed[0].body, /MessagingServiceSid=MGtest/);
 assert.match(placed[0].body, /Owner%3A\+410-555-0123/);
-assert.match(placed[1].url, /Accounts\/ACtest\/Calls\.json$/);
-assert.match(placed[1].body, /To=%2B14105550199/);
-assert.match(placed[1].body, /emergency%2Fcall%3Fc%3D/);
+assert.match(placed[1].url, /Messages\.json$/);
+assert.match(placed[1].body, /Reply\+YES/);
+assert.match(placed[2].url, /Accounts\/ACtest\/Calls\.json$/);
+assert.match(placed[2].body, /To=%2B14105550199/);
+assert.match(placed[2].body, /emergency%2Fcall%3Fc%3D/);
 assert.equal(calls[0].status, 'ringing');
 rows[0].revoked_at = new Date();
 assert.equal(await placeEmergencyCall(sql, { planRef: 'ab12cd34', number: 2, role: 'vendor', person: vendor }), null); // 撤回后不打
@@ -176,16 +172,16 @@ assert.equal(await placeEmergencyCall(sql, { planRef: 'ab12cd34', number: 3, rol
   };
   const t1 = await alertPerson(sql2, { planRef: 'ab12cd34', number: 5, role: 'vendor', person: vendor, text: sms });
   assert.ok(t1);
-  assert.equal(placed.length, 1); // 只发了短信
-  assert.match(placed[0].url, /Messages\.json$/);
+  assert.equal(placed.length, 2); // 只发了短信（两条）
+  assert.ok(placed.every(p => /Messages\.json$/.test(p.url)));
   await alertClock({ sql: sql2 });
-  assert.equal(placed.length, 1); // 还没到两分钟，不打
+  assert.equal(placed.length, 2); // 还没到两分钟，不打
   alerts[0].texted -= 121_000;
   await alertClock({ sql: sql2 });
-  assert.equal(placed.length, 2);
-  assert.match(placed[1].url, /Calls\.json$/);
+  assert.equal(placed.length, 3);
+  assert.match(placed[2].url, /Calls\.json$/);
   await alertClock({ sql: sql2 });
-  assert.equal(placed.length, 2); // 只打一次
+  assert.equal(placed.length, 3); // 只打一次
   process.env.FRETGONE_AI_CALLS = '0';
 }
 globalThis.fetch = realFetch;
