@@ -107,7 +107,7 @@ export function SpecialMeetingPreview() {
             )}
             <li>
               <h3>Neighbors sign by email</h3>
-              <p>We send you an invitation to forward. Each neighbor signs with one email. We count one per home and tell you when you have enough. Their email addresses stay with us.</p>
+              <p>{mode === "letter" ? "We send you an invitation to forward. Each neighbor signs with one email, and we count one per home. Their email addresses stay with us." : "We send you an invitation to forward. Each neighbor signs with one email. We count one per home and tell you when you have enough. Their email addresses stay with us."}</p>
             </li>
             <li>
               <h3>{mode === "letter" ? "We deliver the letter" : "You send the petition"}</h3>
