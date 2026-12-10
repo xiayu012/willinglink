@@ -7,7 +7,7 @@
 // 期限盯着，董事会不理就发下一步；MEETING 日期 → 前一天发清单 → DONE 结案。
 // 邻居的邮箱只留在我们这里，发起人只拿到姓名和房号。全部确定性模板，不调模型、不替任何人给 HOA 发信。
 import { addDays, fineToday, parseDate } from './fine-dispute.mjs';
-import { meetingRule, petitionNeedLine, signaturesNeeded } from './special-meeting-states.mjs';
+import { aboutBudget, budgetTool, developerTool, meetingRule, petitionNeedLine, signaturesNeeded } from './special-meeting-states.mjs';
 
 const TAG = /\[FG-SM-([a-z0-9]{6,12})\]/i;
 export const CONTACT = 'contact@fretgone.com';
@@ -180,6 +180,7 @@ export function buildOpeningEmail(ref, p) {
       '3. You send the petition to the board from your own email. We follow up if the board does not call the meeting.',
       '',
       'Reply STATUS any time for the count, or READY to get the petition with the signatures so far.',
+      ...extraTools(p),
       '',
       '---',
       invitationText(ref, p),
@@ -190,6 +191,16 @@ export function buildOpeningEmail(ref, p) {
       'FretGone',
     ].join('\n'),
   };
+}
+
+/** 按会议要决定的事，附上这个州另有的现成工具（反对预算、开发商控制董事会）。 */
+export function extraTools(p) {
+  const out = [];
+  const budget = aboutBudget(p.items) && budgetTool(p.state, p.kind);
+  if (budget) out.push('', `About the budget: ${budget}`);
+  const dev = developerTool(p.state);
+  if (dev && (p.items || []).some(i => /\b(developer|declarant|builder)\b/i.test(i))) out.push('', dev);
+  return out;
 }
 
 export function signatureAck(ref, community, count) {

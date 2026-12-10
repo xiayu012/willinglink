@@ -51,6 +51,44 @@ Object.assign(MEETING_RULES, {
   'West Virginia': { hoa: uniform(20, 'W. Va. Code §36B-3-108') },
 });
 
+// ---- 用案例丰富（2026-12-10 第二轮）：凑够人开会，往往是为了某件具体的事，有的州另有现成的法律工具 ----
+
+// 反对预算 / 涨费（PA 涨 20% 联名、WA 月费涨到 $730、TN 特别摊派）：这些州的预算要业主会议"认可"，
+// 只要全体业主（不是到会的人）过半数（NH 三分之二）投反对，预算就不成立，继续用上一份。
+// 2026-12-10 核对：CT 47-261e；NC 47F-3-103(c)（1999 年后成立的社区）、47C-3-103(c)；NH 356-B:40-c；
+// IL 605/18(a)(8)、160/1-45：一年摊派超过上年 115% 时，20% 业主可在 14 天内请愿，董事会 30 天内开会，全体业主过半数反对即作废。
+const BUDGET = {
+  Connecticut: { hoa: 'A budget is approved unless a majority of all owners (not just those at the meeting) votes to reject it (Conn. Gen. Stat. §47-261e). Get enough neighbors to the budget meeting to vote no.' },
+  'North Carolina': {
+    hoa: 'The budget is ratified at an owners\' meeting unless a majority of all lot owners rejects it, and no quorum is needed (N.C.G.S. §47F-3-103(c), communities created since 1999). If it is rejected, last year\'s budget continues.',
+    condo: 'The budget is ratified at an owners\' meeting unless a majority of all unit owners rejects it, and no quorum is needed (N.C.G.S. §47C-3-103(c)). If it is rejected, last year\'s budget continues.',
+  },
+  'New Hampshire': { hoa: 'A condo budget is ratified unless two-thirds of all unit owners reject it at the meeting (RSA 356-B:40-c).' },
+  Illinois: {
+    hoa: 'If this year\'s assessments exceed 115% of last year\'s, owners holding 20% of the votes can petition within 14 days of adoption. The board must then hold a meeting within 30 days, and the increase fails if a majority of all owners votes no (765 ILCS 160/1-45).',
+    condo: 'If this year\'s assessments exceed 115% of last year\'s, owners holding 20% of the votes can petition within 14 days of adoption. The board must then hold a meeting within 30 days, and the increase fails if a majority of all owners votes no (765 ILCS 605/18(a)(8)).',
+  },
+};
+
+// 开发商还控制董事会（TX 强制宽带合同案）。2026-12-10 核对 Tex. Prop. Code §209.00591(c)。
+const DEVELOPER = {
+  Texas: 'If the developer still controls the board: within 120 days after 75% of the lots are sold to owners, at least one-third of the board must be elected by owners other than the developer (Tex. Prop. Code §209.00591(c)).',
+};
+
+/** 反对预算 / 涨费的现成工具；没有返回 null。 */
+export function budgetTool(state, kind = 'hoa') {
+  const r = BUDGET[state];
+  if (!r) return null;
+  return (kind === 'condo' && r.condo) || r.hoa;
+}
+
+export function developerTool(state) {
+  return DEVELOPER[state] || null;
+}
+
+/** 会议要决定的事是不是跟预算 / 涨费有关。 */
+export const aboutBudget = (items) => (items || []).some(i => /\b(budget|dues|assessment|increase|fee|fees|raise)\b/i.test(i));
+
 /** 这个州公寓和独栋 HOA 的规则是不是不一样（不一样才让用户选）。 */
 export function hasSeparateCondoMeetingRule(state) {
   const r = MEETING_RULES[state];

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
-import { MEETING_STATES, hasSeparateCondoMeetingRule, meetingRule, petitionNeedLine } from "@/workers/gmail/special-meeting-states.mjs";
+import { MEETING_STATES, budgetTool, developerTool, hasSeparateCondoMeetingRule, meetingRule, petitionNeedLine } from "@/workers/gmail/special-meeting-states.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：业主联名请愿召开特别会议（2026-12-10，从 Reddit 案例提炼）。
@@ -81,6 +81,18 @@ export function SpecialMeetingPreview() {
               <h3>Who must sign</h3>
               <p>{petitionNeedLine(rule)}</p>
             </li>
+            {budgetTool(state, split ? kind : "hoa") && (
+              <li>
+                <h3>Fighting a budget or dues increase?</h3>
+                <p>{budgetTool(state, split ? kind : "hoa")}</p>
+              </li>
+            )}
+            {developerTool(state) && (
+              <li>
+                <h3>Developer still runs the board?</h3>
+                <p>{developerTool(state)}</p>
+              </li>
+            )}
             <li>
               <h3>Neighbors sign by email</h3>
               <p>We send you an invitation to forward. Each neighbor signs with one email. We count one per home and tell you when you have enough. Their email addresses stay with us.</p>

@@ -209,4 +209,18 @@ await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Re: You signed [FG-S
 assert.match(f.sent.at(-1).subject, /removed/);
 assert.equal(f.sigs.length, 3);
 
+// 第二轮：按会议要决定的事附上本州现成工具
+const { budgetTool, developerTool, aboutBudget } = await import('./special-meeting-states.mjs');
+assert.match(budgetTool('Illinois', 'condo'), /605\/18\(a\)\(8\)/);
+assert.match(budgetTool('Illinois', 'hoa'), /160\/1-45/);
+assert.match(budgetTool('North Carolina', 'condo'), /47C-3-103\(c\)/);
+assert.equal(budgetTool('Ohio'), null);
+assert.match(developerTool('Texas'), /209\.00591\(c\)/);
+assert.equal(aboutBudget(['Reject the 20% dues increase']), true);
+assert.equal(aboutBudget(['Recall directors']), false);
+const ilBody = buildOpeningEmail('ab12cd34', { state: 'Illinois', kind: 'condo', ...p, items: ['Vote on the special assessment'] }).body;
+assert.match(ilBody, /About the budget: If this year's assessments exceed 115%/);
+assert.doesNotMatch(buildOpeningEmail('ab12cd34', { state: 'Illinois', kind: 'condo', ...p, items: ['Recall directors'] }).body, /About the budget/);
+assert.match(buildOpeningEmail('ab12cd34', tx).body, /at least one-third of the board/);
+
 console.log('special-meeting tests passed');
