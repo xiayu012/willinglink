@@ -138,7 +138,7 @@ export async function placeEmergencyCall(sql, { planRef, number, role, person, p
   if (!sid || !user || !pass) return null;
   const auth = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
   // 2026-12-10 jimmy：电话只说一句，要紧的信息在短信和邮件里。所以先发短信（同一条同意），再打电话。
-  if (text) await sendText(consent.phone, text, sid, auth).catch(e => console.error('Emergency text failed:', e.message));
+  if (text) await sendTexts(consent.phone, text, sid, auth).catch(e => console.error('Emergency text failed:', e.message));
   const from = process.env.TWILIO_VOICE_FROM?.trim() || (await serviceNumber(sid, auth));
   if (!from) return null;
   const t = token();
@@ -181,27 +181,31 @@ async function sendText(to, body, sid, auth) {
  * 要紧信息都在这里；回 YES / NO 就是答复（我们的号码收到的回复由网站先认领，见 lib/fretgone/emergency/sms.ts）。
  */
 export function emergencyText({ role, community, what, where, ownerPhone, cap }) {
-  // jimmy 2026-12-10："排版还是挤成一坨，供应商读起来很困难。"所以每行只放一样东西、行要短，
-  // 中间多空行；长描述放邮件里。
+  // jimmy 2026-12-10 截图：手机上收到的短信换行全被吞掉、挤成一段（换行在我们这边是对的，
+  // 是送达或收信 App 把它压成了一行）。所以不靠换行排版：
+  // 1) 分成两条短信（两个气泡），事实一条、要对方做什么一条——气泡之间的分隔谁也压不掉；
+  // 2) 每行都是以句号结尾的短句，就算换行被吞，读起来也是一句一句的。
+  // 两个气泡之间用空行隔开，sendTexts 按空行拆开逐条发。
   const c = String(community || 'Your HOA').trim();
   const who = /\b(hoa|condo|condominium|association|owners)$/i.test(c) ? c : `${c} HOA`;
-  return [
-    `${who}`,
-    role === 'director' ? 'Emergency, no vendor yet' : 'Emergency job',
-    '',
-    shortLabel(what),
-    String(where || 'Location not given').split(/[,;]/)[0].slice(0, 40),
-    '',
-    `Owner: ${ownerPhone || 'not given'}`,
-    ...(role === 'vendor' ? [cap ? `Approved up to $${Number(cap).toLocaleString('en-US')}` : "Approved up to the board's limit"] : []),
-    '',
+  const place = String(where || 'location not given').split(/[,;]/)[0].trim().slice(0, 40).replace(/[.]+$/, '');
+  const facts = [
+    role === 'director' ? `${who}: emergency, no vendor yet.` : `${who}: emergency job.`,
+    `${shortLabel(what)}, ${place}.`,
+    `Owner: ${ownerPhone || 'not given'}.`,
+    ...(role === 'vendor' ? [cap ? `Approved up to $${Number(cap).toLocaleString('en-US')}.` : "Approved up to the board's limit."] : []),
+  ];
+  const action = [
     role === 'vendor' ? 'Reply YES to take it, or NO.' : 'Reply YES to handle it, or NO.',
-    '',
-    'No reply in 2 minutes,',
-    "we'll call you.",
-    '',
-    'Details: see your email.',
-  ].join('\n');
+    "No reply in 2 minutes? We'll call you.",
+    'Details are in your email.',
+  ];
+  return [facts.join('\n'), action.join('\n')].join('\n\n');
+}
+
+/** 按空行拆成几条短信，依次发出（一条发完再发下一条，保证顺序）。 */
+async function sendTexts(to, text, sid, auth) {
+  for (const part of String(text).split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)) await sendText(to, part, sid, auth);
 }
 
 /**
@@ -220,7 +224,7 @@ export async function alertPerson(sql, { planRef, number, role, person, position
   const t = token();
   await sql`insert into fretgone.emergency_alert (token, plan_ref, report_number, role, position, name, phone, consent_token)
     values (${t}, ${planRef}, ${number}, ${role}, ${position}, ${person.name || null}, ${consent.phone}, ${consent.token})`;
-  await sendText(consent.phone, text, sid, auth).catch(e => console.error('Emergency text failed:', e.message));
+  await sendTexts(consent.phone, text, sid, auth).catch(e => console.error('Emergency text failed:', e.message));
   return t;
 }
 
