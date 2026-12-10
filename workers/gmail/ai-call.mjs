@@ -32,7 +32,7 @@ export function consentText({ phone, community, role }) {
   const why = role === 'vendor'
     ? `to dispatch emergency repair jobs for ${community || 'the association'}`
     : `about emergency repairs for ${community || 'the association'}, when an approved vendor has not confirmed or no vendor fits`;
-  return `I agree that FretGone's AI assistant may call ${phone} at any hour, using an automated, AI-generated voice, ${why}. These are not sales calls. I can stop them at any time by pressing 9 during a call, replying STOP CALLS by email, or on this page.`;
+  return `I agree that FretGone's AI assistant may call and text ${phone} at any hour, using an automated, AI-generated voice and automated texts, ${why}. These are not sales calls or texts. I can stop them at any time by pressing 9 during a call, replying STOP to a text, replying STOP CALLS by email, or on this page.`;
 }
 
 const token = () => Array.from({ length: 24 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('');
@@ -65,8 +65,8 @@ export function consentRequestEmail(plan, p, t) {
         : `The emergency repair plan for ${c} is in effect. Owners now reach the approved vendor directly. We bring in a director only when a vendor has not confirmed or no vendor fits.`,
       '',
       p.role === 'vendor'
-        ? 'Our AI assistant can also call your 24-hour line the moment a job comes in, so nothing waits on email. It tells you what happened and where, and you press 1 to take the job.'
-        : 'Our AI assistant can call you when that happens, so you hear about it in a minute instead of finding an email later. You press 1 to take it, or 2 and it calls the next director.',
+        ? 'Our AI assistant can also text you the details and call your 24-hour line the moment a job comes in, so nothing waits on email. The call is one short sentence; you press 1 to take the job.'
+        : 'Our AI assistant can text you the details and call you when that happens, so you hear about it in a minute instead of finding an email later. You press 1 to take it, or 2 and it calls the next director.',
       '',
       'We only call if you say yes here (it takes one click):',
       consentUrl(t),
@@ -97,7 +97,7 @@ export async function revokeByEmail(sql, email, how = 'email STOP CALLS') {
  * 打一通紧急电话：先查同意，再记一行，再叫 Twilio 拨。没同意 / 没配置 → 返回 null，调用方照常走邮件。
  * TwiML 由网站的 /api/fretgone/emergency/call 给出，按 call token 找到这一行。
  */
-export async function placeEmergencyCall(sql, { planRef, number, role, person, position = 0 }) {
+export async function placeEmergencyCall(sql, { planRef, number, role, person, position = 0, text = '' }) {
   if (process.env.FRETGONE_AI_CALLS !== '1') return null;
   const consent = await activeConsent(sql, planRef, person.phone, role);
   if (!consent) return null;
@@ -106,6 +106,8 @@ export async function placeEmergencyCall(sql, { planRef, number, role, person, p
   const pass = process.env.TWILIO_API_KEY_SECRET?.trim() || process.env.TWILIO_AUTH_TOKEN?.trim();
   if (!sid || !user || !pass) return null;
   const auth = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
+  // 2026-12-10 jimmy：电话只说一句，要紧的信息在短信和邮件里。所以先发短信（同一条同意），再打电话。
+  if (text) await sendText(consent.phone, text, sid, auth).catch(e => console.error('Emergency text failed:', e.message));
   const from = process.env.TWILIO_VOICE_FROM?.trim() || (await serviceNumber(sid, auth));
   if (!from) return null;
   const t = token();
@@ -128,6 +130,33 @@ export async function placeEmergencyCall(sql, { planRef, number, role, person, p
   return t;
 }
 
+/** 用短信服务发一条。回 STOP 由 Twilio 自己处理退订（不进我们的程序）。 */
+async function sendText(to, body, sid, auth) {
+  const svc = process.env.TWILIO_MESSAGING_SERVICE_SID?.trim();
+  if (!svc) return null;
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    method: 'POST',
+    headers: { authorization: auth, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ To: to, MessagingServiceSid: svc, Body: body.slice(0, 600) }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Twilio ${res.status}: ${data?.message ?? ''}`.slice(0, 200));
+  return data.sid;
+}
+
+/** 短信正文：要紧的信息都在这里（地址、情况、业主电话、上限）。不请对方回短信（我们的号码收短信走别的程序），接单按电话里的 1 或回邮件。 */
+export function emergencyText({ role, community, what, where, ownerPhone, cap }) {
+  const money = cap ? `$${Number(cap).toLocaleString('en-US')}` : 'the board\'s limit';
+  return [
+    `FretGone AI assistant: emergency at ${community || 'an association'}${role === 'director' ? ' needs a director' : ''}.`,
+    `What: ${String(what || 'not given').slice(0, 160)}`,
+    `Where: ${String(where || 'not given').slice(0, 120)}`,
+    `Owner phone: ${ownerPhone || 'not given'}`,
+    role === 'vendor' ? `Authorized up to ${money}. Take it: press 1 on our call or reply to our email.` : 'Take it: press 1 on our call or reply TAKE to our email.',
+    'Reply STOP to stop texts.',
+  ].join('\n');
+}
+
 /** 没单独配打电话号码时，用短信服务里能打电话的号码（和董事会电话主持人同一个办法）。 */
 async function serviceNumber(sid, auth) {
   const svc = process.env.TWILIO_MESSAGING_SERVICE_SID?.trim();
@@ -141,13 +170,19 @@ async function serviceNumber(sid, auth) {
   return voice?.phone_number ?? null;
 }
 
-/** 每通电话说的话。开头三件事：我是谁（FretGone 的 AI）、自动语音、为什么打来；结尾告诉怎么不再接到。 */
-export function callScript({ role, community, what, where, ownerPhone, cap }) {
+/** 电话用的声音：新闻主播那种清楚的（jimmy 2026-12-10："口齿清晰的，不用担心像机器人"）。可用 FRETGONE_CALL_VOICE 换。 */
+export const callVoice = () => process.env.FRETGONE_CALL_VOICE?.trim() || 'Google.en-US-Chirp3-HD-Charon';
+
+/**
+ * 每通电话说的话：只说一句要点（jimmy："电话只是把事情简短说一下，要紧的信息在短信和邮件里"）。
+ * 开头仍然说明是 FretGone 的 AI；按 9 可以停。
+ */
+export function callScript({ role, community, what, where }) {
   const c = community || 'an association';
-  const intro = `Hello. This is FretGone's A I assistant, an automated voice, calling for the board of ${c} about an emergency repair.`;
-  const facts = `The owner reported: ${what || 'an emergency'}. Location: ${where || 'not given'}.${ownerPhone ? ` The owner's phone is ${String(ownerPhone).replace(/\D/g, '').split('').join(' ')}.` : ''}`;
+  const short = String(what || 'an emergency').replace(/^test only\s*/i, '').split(/[.,;\n]/)[0].slice(0, 60);
+  const intro = `Hi, FretGone's A I assistant here, for ${c}. Emergency: ${short}${where ? `, at ${String(where).slice(0, 40)}` : ''}. Details are in your texts.`;
   const ask = role === 'vendor'
-    ? `The board authorized up to ${cap ? `${cap} dollars` : 'its emergency limit'}. Press 1 to take the job. Press 2 if you cannot. Press 9 to stop calls like this.`
-    : `The approved vendor has not confirmed, or none fits. Press 1 if you will handle it. Press 2 and I will call the next director. Press 9 to stop calls like this.`;
-  return { intro, facts, ask };
+    ? 'Press 1 to take it, 2 if you can\'t, 9 to stop calls.'
+    : 'Press 1 to handle it, 2 for the next director, 9 to stop calls.';
+  return { intro, facts: '', ask };
 }

@@ -1,12 +1,15 @@
-import { say, twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
+import { twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
-import { base, callScript } from "@/workers/gmail/ai-call.mjs";
+import { base, callScript, callVoice } from "@/workers/gmail/ai-call.mjs";
 import { callNextDirector } from "@/workers/gmail/emergency-repair.mjs";
 
 // 我们的 AI 打紧急电话时 Twilio 回来要话术（s=answer）、交按键结果（s=gather）、报通话结束（s=status）。
 // 所有说出口的话来自 ai-call.mjs 的固定话术；不录音。
 // 电话里接下的单只改库（confirmed_via），收信程序 15 秒内发邮件告诉业主。
 // 没人接、对方按 2、按 9、或答录机：只升级一次（result 从空变成有值的那一下），按顺序打给下一位同意过的董事。
+
+const esc = (t: string) => t.replace(/[<>&"']/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[ch]!);
+const say = (t: string) => `<Say voice="${callVoice()}">${esc(t)}</Say>`;
 
 type CallRow = { token: string; plan_ref: string; report_number: number; role: "vendor" | "director"; position: number; consent_token: string; result: string | null };
 
@@ -26,7 +29,7 @@ export async function POST(request: Request) {
     const [plan] = await sql`select reference, community, cap from fretgone.emergency_plan where reference=${call.plan_ref}`;
     const [report] = await sql`select what, location, phone, status from fretgone.emergency_report where reference=${call.plan_ref} and number=${call.report_number}`;
     if (!plan || !report) return twiml("<Hangup/>");
-    const script = callScript({ role: call.role, community: plan.community, what: report.what, where: report.location, ownerPhone: report.phone, cap: plan.cap });
+    const script = callScript({ role: call.role, community: plan.community, what: report.what, where: report.location });
 
     // 只升级一次：result 还空着才写，写成功的那一个请求负责打下一通。
     const finish = async (result: string, escalate: boolean) => {
@@ -42,13 +45,13 @@ export async function POST(request: Request) {
       await sql`update fretgone.emergency_call set status='answered' where token=${c}`;
       if (/^machine/.test(params.AnsweredBy || "")) {
         await finish("voicemail", true);
-        return twiml(say(`${script.intro} ${script.facts} We emailed you the details. Goodbye.`) + "<Hangup/>");
+        return twiml(say(`${script.intro} Please call back or reply to the email. Goodbye.`) + "<Hangup/>");
       }
       if (["confirmed", "taken", "closed"].includes(report.status)) {
         await finish("already handled", false);
         return twiml(say(`${script.intro} This emergency has already been handled. Thank you. Goodbye.`) + "<Hangup/>");
       }
-      return twiml(gather(c, `${script.intro} ${script.facts} ${script.ask}`) + `<Redirect method="POST">${url(c, "gather", 1)}</Redirect>`);
+      return twiml(gather(c, `${script.intro} ${script.ask}`) + `<Redirect method="POST">${url(c, "gather", 1)}</Redirect>`);
     }
 
     if (step === "gather") {
@@ -56,7 +59,7 @@ export async function POST(request: Request) {
       if (choice === "stop") {
         await sql`update fretgone.call_consent set revoked_at=now(), revoked_how='pressed 9 on a call' where token=${call.consent_token} and revoked_at is null`;
         await finish("stopped calls", true);
-        return twiml(say("You will not get these calls again. You will still get emails. Goodbye.") + "<Hangup/>");
+        return twiml(say("Done. No more calls. Goodbye.") + "<Hangup/>");
       }
       if (choice === "yes") {
         if (call.role === "vendor") {
@@ -66,7 +69,7 @@ export async function POST(request: Request) {
           if (d) await sql`update fretgone.emergency_report set status='taken', taken_by=${d.email}, taken_at=now(), confirmed_via='phone' where reference=${call.plan_ref} and number=${call.report_number} and status in ('open', 'dispatched', 'confirmed') and taken_by is null`;
         }
         await finish("accepted", false);
-        return twiml(say("Thank you. We will tell the owner now, and the details are in your email. Goodbye.") + "<Hangup/>");
+        return twiml(say("Thank you. We will tell the owner now. Goodbye.") + "<Hangup/>");
       }
       if (choice === "no") {
         await finish("declined", true);
@@ -74,9 +77,9 @@ export async function POST(request: Request) {
       }
       const heard = `${params.Digits || ""}|${params.SpeechResult || ""}`.slice(0, 120);
       console.log(`emergency call ${c.slice(0, 6)} round ${round} heard: ${heard}`);
-      if (round < 2) return twiml(gather(c, `Sorry, I did not catch that. ${script.ask}`, round + 1) + `<Redirect method="POST">${url(c, "gather", round + 1)}</Redirect>`);
+      if (round < 2) return twiml(gather(c, `Sorry? ${script.ask}`, round + 1) + `<Redirect method="POST">${url(c, "gather", round + 1)}</Redirect>`);
       await finish(`no answer to the question (heard: ${heard})`, true);
-      return twiml(say("We emailed you the details. Goodbye.") + "<Hangup/>");
+      return twiml(say("Details are in your texts. Goodbye.") + "<Hangup/>");
     }
 
     if (step === "status") {
