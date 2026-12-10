@@ -32,7 +32,7 @@ export function consentText({ phone, community, role }) {
   const why = role === 'vendor'
     ? `to dispatch emergency repair jobs for ${community || 'the association'}`
     : `about emergency repairs for ${community || 'the association'}, when an approved vendor has not confirmed or no vendor fits`;
-  return `I agree that the ${community || 'association'} board's automated assistant (an AI tool the board uses, provided by FretGone) may call and text ${phone} at any hour, using an AI-generated voice and automated texts, ${why}. These are not sales calls or texts. I can stop them at any time by pressing 9 during a call, replying STOP to a text, replying STOP CALLS by email, or on this page.`;
+  return `I agree that the ${community || 'association'} board's automated assistant (an AI tool the board uses, provided by FretGone) may call and text ${phone} at any hour, using an AI-generated voice and automated texts, ${why}. These are not sales calls or texts. I can stop them at any time by pressing 9 during a call, replying STOP to a text, or replying STOP to this email.`;
 }
 
 const token = () => Array.from({ length: 24 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('');
@@ -50,32 +50,63 @@ export async function requestConsents(sql, plan, people) {
     const made = await sql`insert into fretgone.call_consent (token, plan_ref, role, name, email, phone, consent_text)
       values (${t}, ${plan.reference}, ${p.role}, ${p.name}, ${p.email.toLowerCase()}, ${phone}, ${text})
       on conflict (plan_ref, phone, role) do nothing returning token`;
-    if (made.length) mails.push({ to: p.email.toLowerCase(), mail: consentRequestEmail(plan, p, t) });
+    if (made.length) mails.push({ to: p.email.toLowerCase(), mail: consentRequestEmail(plan, { ...p, consentText: text }, t) });
   }
   return mails;
 }
 
+// 2026-12-10 jimmy："不要用网页链接点同意，拿电子邮件的回复当作同意证据。"
+// 所以同意请求是一封邮件，原样写出同意的文字和号码；对方回 YES 就算同意。
+// 证据 = 那封回信本身：发件地址（要和我们发去的地址一致）、Message-ID、收到时间、回信原文。
+const CONSENT_TAG = /\[FG-CC-([a-z0-9]{24})\]/i;
+export const consentReference = (subject) => String(subject || '').match(CONSENT_TAG)?.[1]?.toLowerCase() || null;
+
 export function consentRequestEmail(plan, p, t) {
   const c = plan.community || 'an association';
   return {
-    subject: p.role === 'vendor' ? `${c} lists you as an emergency vendor [FG-EP-${plan.reference}]` : `Let our AI call you about emergencies at ${c} [FG-EP-${plan.reference}]`,
+    subject: p.role === 'vendor' ? `${c} emergency jobs: reply YES to get calls and texts [FG-CC-${t}]` : `${c} emergencies: reply YES to get calls and texts [FG-CC-${t}]`,
     body: [
       p.role === 'vendor'
-        ? `The board of ${c} approved you as an emergency vendor. When an owner reports an emergency that fits your trade, we email you the job with the address, the owner's phone and the board's spending limit.`
-        : `The emergency repair plan for ${c} is in effect. Owners now reach the approved vendor directly. We bring in a director only when a vendor has not confirmed or no vendor fits.`,
+        ? `The board of ${c} approved you as an emergency vendor. When an owner reports an emergency in your trade, you get the job by email with the address, the owner's phone and the board's spending limit.`
+        : `The emergency repair plan for ${c} is in effect. Owners reach the approved vendor directly; a director is needed only when no vendor takes it.`,
       '',
       p.role === 'vendor'
-        ? "The board's automated assistant can also text you the details and call your 24-hour line the moment a job comes in, so nothing waits on email. It tells you briefly what happened, answers your questions, and asks if you can take it."
-        : "The board's automated assistant can text you the details and call you when that happens, so you hear about it in a minute instead of finding an email later. It asks if you can handle it; if not, it calls the next director.",
+        ? "The board's automated assistant can also text you and call your 24-hour line the moment a job comes in, so nothing waits on email."
+        : "The board's automated assistant can also text and call you when that happens, so you hear about it in a minute.",
       '',
-      'We only call if you say yes here (it takes one click):',
-      consentUrl(t),
+      'To agree, reply YES to this email. This is what you agree to:',
       '',
-      'If you do not, we keep using email only.',
+      `"${p.consentText}"`,
+      '',
+      'If you do not reply, we keep using email only. Reply STOP any time to end calls and texts.',
       '',
       'FretGone',
     ].join('\n'),
   };
+}
+
+/** 回信第一行：YES / STOP。 */
+export function parseConsentReply(text) {
+  const first = String(text || '').split('\n').map(l => l.trim()).find(Boolean) || '';
+  if (/^(stop|no|unsubscribe|cancel)\b/i.test(first)) return 'stop';
+  if (/^(yes|y|i agree|agree|ok|okay|sure|yes please)\b/i.test(first)) return 'yes';
+  return null;
+}
+
+/** 收信程序：[FG-CC-…] 的回信。只认我们发去的那个邮箱回的信。 */
+export async function handleConsentReply({ token, body, sender, messageId, receivedAt }, { db, sendPlain, replyText }) {
+  const [row] = await db`select token, email, phone, plan_ref from fretgone.call_consent where token=${token}`;
+  if (!row || String(sender || '').toLowerCase() !== row.email) return;
+  const text = replyText(body);
+  const r = parseConsentReply(text);
+  if (r === 'yes') {
+    await db`update fretgone.call_consent set granted_at=${receivedAt || new Date()}, method='email reply', evidence_message_id=${messageId || null},
+      evidence_from=${row.email}, evidence_text=${String(text).slice(0, 2000)}, revoked_at=null, revoked_how=null where token=${token}`;
+    await sendPlain(row.email, { subject: `Calls and texts are on [FG-CC-${token}]`, body: `Thank you. Emergency calls and texts are on for ${row.phone}. Reply STOP any time to end them.\n\nFretGone` }).catch(() => {});
+  } else if (r === 'stop') {
+    await db`update fretgone.call_consent set revoked_at=now(), revoked_how='email STOP' where token=${token} and revoked_at is null`;
+    await sendPlain(row.email, { subject: `Calls and texts are off [FG-CC-${token}]`, body: 'Done. No more calls or texts. You will still get emails.\n\nFretGone' }).catch(() => {});
+  }
 }
 
 /** 这个号码在这个方案下有没有有效同意。 */
@@ -185,12 +216,27 @@ const shortWhat = (what) => String(what || 'an emergency').replace(/^test only\s
 const sayDigits = (phone) => String(phone || '').replace(/\D/g, '').split('').join(' ');
 
 /** 开场：一句话说明发生了什么，再问一个问题。 */
+// 报修内容 → 两三个字的说法（电话开头用；完整内容在短信里）。
+const LABELS = [
+  [/leak|water|pipe|flood|burst|overflow|toilet|drain|sewage|sewer/i, 'Water leak'],
+  [/fire|smoke/i, 'Fire damage'],
+  [/gas/i, 'Gas problem'],
+  [/power|electric|outlet|spark|breaker|outage|wiring|lights? out/i, 'Power problem'],
+  [/lock|door|key|break-?in/i, 'Broken lock'],
+  [/heat|furnace|boiler|freez/i, 'No heat'],
+  [/roof|storm|tree|window|glass/i, 'Storm damage'],
+];
+export const shortLabel = (what) => (LABELS.find(([re]) => re.test(String(what || ''))) || [null, 'Emergency repair'])[1];
+
 export function openingLine({ role, community, what, where, name }) {
-  const who = `the ${community || 'association'} board's automated assistant`;
-  const place = where ? ` at ${String(where).slice(0, 50)}` : '';
+  // jimmy 2026-12-10："开头这句话还是太冗长……极度精简，像闹钟。" 先报谁（HOA 名，法规要求开头说明发起方），
+  // 再报什么事、在哪，最后一个问题。其余细节在短信里，对方问了再说。
+  const c = String(community || 'Your HOA').trim();
+  const who = /\b(hoa|condo|condominium|association|owners)$/i.test(c) ? c : `${c} HOA`;
+  const place = where ? `, ${String(where).split(/[,;]/)[0].split(/\s+/).slice(0, 2).join(' ')}` : '';
   return role === 'vendor'
-    ? `Hi, this is ${who}. There's an emergency${place}: ${shortWhat(what)}. Can you take this job?`
-    : `Hi${name ? ` ${String(name).split(' ')[0]}` : ''}, this is ${who}. An emergency${place} needs a director: ${shortWhat(what)}. Can you handle it?`;
+    ? `${who} here. ${shortLabel(what)}${place}. Can you take it?`
+    : `${who} here${name ? `, ${String(name).split(' ')[0]}` : ''}. ${shortLabel(what)}${place}, no vendor yet. Can you handle it?`;
 }
 
 /** 模型这一轮能用的全部事实和目标。只陈述事实与目标，不给它写台词。 */

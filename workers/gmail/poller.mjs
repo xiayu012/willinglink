@@ -6,6 +6,7 @@ import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, doneReply 
 import { fineRule } from './fine-dispute-states.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
+import { consentReference, handleConsentReply } from './ai-call.mjs';
 import { emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
@@ -500,6 +501,13 @@ async function saveMessage(db, id, enableReply = false) {
   }
   // 2026-12-10 从 Reddit 案例来的三项：业主联名请愿开特别会议 [FG-SM]、纠正 HOA 账户 [FG-AC]、
   // 自管董事会紧急维修值班 [FG-EP] 方案 / [FG-EM] 报修。只在这封信第一次入库时处理。
+  // 同意被紧急电话 / 短信联系：回 YES 的那封信就是证据（2026-12-10 jimmy：用邮件回复，不用网页链接）。
+  const ccRef = consentReference(h.get('subject'));
+  if (ccRef) {
+    if (!enableReply || !inserted.length) return null;
+    await handleConsentReply({ token: ccRef, body, sender: parseMailboxAddress(h.get('from')), messageId: h.get('message-id') || '', receivedAt: new Date() }, { db, sendPlain, replyText }).catch(e => console.error('Consent reply failed:', e.message));
+    return null;
+  }
   const smRef = specialMeetingReference(h.get('subject'));
   const acRef = !smRef && accountDisputeReference(h.get('subject'));
   const epRef = !smRef && !acRef && planReference(h.get('subject'));

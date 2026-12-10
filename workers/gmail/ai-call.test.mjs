@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { activeConsent, callVoice, conversationSystem, digitOutcome, emergencyText, nextTurn, openingLine, parseTurn, consentRequestEmail, consentText, isStopCalls, placeEmergencyCall, requestConsents, toE164 } from './ai-call.mjs';
+import { activeConsent, consentReference, handleConsentReply, parseConsentReply, shortLabel, callVoice, conversationSystem, digitOutcome, emergencyText, nextTurn, openingLine, parseTurn, consentRequestEmail, consentText, isStopCalls, placeEmergencyCall, requestConsents, toE164 } from './ai-call.mjs';
 
 assert.equal(toE164('410-555-0199'), '+14105550199');
 assert.equal(toE164('(410) 555-0199'), '+14105550199');
@@ -10,7 +10,7 @@ assert.equal(toE164('555-0199'), null);
 const text = consentText({ phone: '+14105550199', community: 'Maple Court', role: 'vendor' });
 assert.match(text, /the Maple Court board's automated assistant \(an AI tool the board uses, provided by FretGone\) may call and text \+14105550199 at any hour, using an AI-generated voice and automated texts, to dispatch emergency repair jobs for Maple Court/);
 assert.match(text, /not sales calls or texts/);
-assert.match(text, /pressing 9 during a call, replying STOP to a text, replying STOP CALLS by email, or on this page/);
+assert.match(text, /pressing 9 during a call, replying STOP to a text, or replying STOP to this email/);
 
 assert.equal(isStopCalls('STOP CALLS'), true);
 assert.equal(isStopCalls('stop call please'), true);
@@ -18,9 +18,12 @@ assert.equal(isStopCalls('Please stop the leak'), false);
 
 // 电话：以 HOA 董事会的自动助理说话，不报 FretGone；开场一句话 + 一个问题
 const open = openingLine({ role: 'vendor', community: 'Maple Court', what: 'TEST ONLY water through ceiling, dripping fast', where: 'Unit 3B' });
-assert.equal(open, "Hi, this is the Maple Court board's automated assistant. There's an emergency at Unit 3B: water through ceiling. Can you take this job?");
+assert.equal(open, 'Maple Court HOA here. Water leak, Unit 3B. Can you take it?');
+assert.ok(open.split(' ').length <= 12); // 像闹钟：一句话
+assert.equal(openingLine({ role: 'vendor', community: 'Oak Condo', what: 'front door lock broken', where: 'Building A, lobby' }), 'Oak Condo here. Broken lock, Building A. Can you take it?');
+assert.equal(shortLabel('something odd'), 'Emergency repair');
 assert.doesNotMatch(open, /FretGone/);
-assert.match(openingLine({ role: 'director', name: 'Pat Kim', community: 'X', what: 'no heat' }), /^Hi Pat, this is the X board's automated assistant\. An emergency needs a director: no heat\. Can you handle it\?$/);
+assert.equal(openingLine({ role: 'director', name: 'Pat Kim', community: 'X', what: 'no heat' }), 'X HOA here, Pat. No heat, no vendor yet. Can you handle it?');
 const sys = conversationSystem({ role: 'vendor', community: 'Maple Court', what: 'water through ceiling', where: 'Unit 3B', ownerPhone: '410-555-0123', cap: 1000 });
 assert.match(sys, /board's automated assistant/);
 assert.match(sys, /do not mention any company or product name/);
@@ -49,10 +52,34 @@ assert.doesNotMatch(sms, /FretGone/);
 assert.match(sms, /Where: Unit 3B\nOwner phone: 410-555-0123\nAuthorized up to \$1,000\. Take it: press 1 on our call or reply to our email\./);
 assert.match(sms, /Reply STOP to stop texts\.$/);
 
-const mail = consentRequestEmail({ reference: 'ab12cd34', community: 'Maple Court' }, { role: 'vendor' }, 'tok123');
-assert.match(mail.subject, /Maple Court lists you as an emergency vendor \[FG-EP-ab12cd34\]/);
-assert.match(mail.body, /https:\/\/fretgone\.com\/call-consent\/tok123/);
-assert.match(mail.body, /only call if you say yes/);
+// 同意：回邮件 YES（2026-12-10 jimmy：不用网页链接）
+const tok = 'a'.repeat(24);
+const mail = consentRequestEmail({ reference: 'ab12cd34', community: 'Maple Court' }, { role: 'vendor', consentText: text }, tok);
+assert.match(mail.subject, /^Maple Court emergency jobs: reply YES to get calls and texts \[FG-CC-a{24}\]$/);
+assert.equal(consentReference(mail.subject), tok);
+assert.match(mail.body, /To agree, reply YES to this email\. This is what you agree to:/);
+assert.ok(mail.body.includes(text));
+assert.doesNotMatch(mail.body, /https?:\/\//);
+assert.equal(parseConsentReply('Yes\n\nOn Tue... wrote:'), 'yes');
+assert.equal(parseConsentReply('STOP'), 'stop');
+assert.equal(parseConsentReply('who is this?'), null);
+{
+  const rows2 = [{ token: tok, email: 'dispatch@harbor.test', phone: '+14105550199', plan_ref: 'ab12cd34' }];
+  const updates = [], out = [];
+  const db2 = (strings, ...v) => {
+    const q = strings.join('?').replace(/\s+/g, ' ').trim();
+    if (q.startsWith('select token, email, phone, plan_ref')) return Promise.resolve(rows2.filter(r => r.token === v[0]));
+    if (q.startsWith('update fretgone.call_consent')) { updates.push({ q, v }); return Promise.resolve([]); }
+    throw new Error(q);
+  };
+  const deps2 = { db: db2, replyText: (b) => b, sendPlain: async (to, m) => out.push({ to, ...m }) };
+  await handleConsentReply({ token: tok, body: 'YES', sender: 'someone@else.test', messageId: '<x>' }, deps2);
+  assert.equal(updates.length, 0); // 别人回的不算
+  await handleConsentReply({ token: tok, body: 'yes', sender: 'Dispatch@Harbor.test', messageId: '<m1@mail>' }, deps2);
+  assert.match(updates[0].q, /granted_at=.*method='email reply', evidence_message_id=/);
+  assert.ok(updates[0].v.includes('<m1@mail>'));
+  assert.match(out[0].subject, /Calls and texts are on/);
+}
 
 // 假库：同意请求只给有电话 + 邮箱的人；没同意不打；同意了才打。
 const rows = [], calls = [];
