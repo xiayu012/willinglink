@@ -19,18 +19,35 @@ async function main() {
   assert.equal(fallbackThink("my fence is broken").intent === "feedback", false);
   assert.equal(fallbackThink("I need the HOA financial records").feature, "records");
   assert.equal(fallbackThink("hello").intent, "smalltalk");
-  assert.match(fallbackThink("how much does it cost?").reply ?? "", /\$1 per unit/);
+  assert.match(fallbackThink("can I just pay myself?").reply ?? "", /don't take individual payments/);
+  assert.match(fallbackThink("how much does it cost?").reply ?? "", /first use.*free[\s\S]*\$1 per unit/);
 
   // 出信：没有模型也能多轮拼齐
   let r = await chat({ text: "I got fined by my HOA and want to dispute it" }, { think: noModel });
   assert.equal(r.intent, "letter");
   r = await chat({ text: "Florida, it's a condo", contextId: r.contextId }, { think: noModel });
   assert.equal(r.intent, "letter");
-  const mailto = r.actions.find((a) => a.type === "mailto");
-  assert.ok(mailto, `expected a letter, got: ${r.text}`);
-  assert.match(mailto.href, /cc=contact%40fretgone\.com|cc=contact@fretgone\.com/);
-  assert.match(mailto.href, /FG-FN-/);
+  assert.deepEqual(r.actions, [], "no buttons for people to click");
   assert.ok(!/mailto:/.test(r.spoken), "spoken text should not read links");
+  // 像聊天：短，只问一个问题，信在页面上自动打开
+  assert.ok(r.text.length < 300, `too long for chat: ${r.text}`);
+  assert.equal((r.text.match(/\?/g) ?? []).length, 1, r.text);
+  assert.match(r.text, /board's email/);
+  assert.ok(r.go && r.go.href.startsWith("/open/fine-dispute/florida"), JSON.stringify(r.go));
+  assert.match(r.text, /lien/, "fine letters tell the owner the worst case");
+  // 给了邮箱，下一问换成罚款内容
+  r = await chat({ text: "board@example.org", contextId: r.contextId }, { think: async () => ({ intent: "other", facts: { to: "board@example.org" } }) });
+  assert.equal(r.intent, "letter", r.text);
+  assert.match(r.text, /fine for/);
+  assert.match(r.go?.href ?? "", /to=board%40example\.org|board@example/);
+  // 说"send"：直接打开邮箱应用，收件人和抄送都在
+  const sent = await chat({ text: "ok send it", contextId: r.contextId }, { think: noModel });
+  assert.equal(sent.go?.type, "mailto", sent.text);
+  assert.match(sent.go?.href ?? "", /board%40example\.org|board@example\.org/);
+  assert.match(sent.go?.href ?? "", /cc=contact%40fretgone\.com|cc=contact@fretgone\.com/);
+  assert.match(sent.go?.href ?? "", /FG-FN-/);
+  const zh = await chat({ text: "发吧", contextId: r.contextId }, { think: noModel });
+  assert.equal(zh.go?.type, "mailto");
 
   // 打开功能：模型说要看检查功能
   const open = await chat(
@@ -38,6 +55,7 @@ async function main() {
     { think: async () => ({ intent: "open_feature", feature: "inspection", reply: "Here it is.", facts: {} }) },
   );
   assert.deepEqual(open.actions, [{ type: "open", href: "/inspection", label: FEATURES.find((f) => f.id === "inspection")?.title }]);
+  assert.equal(open.go?.href, "/inspection", "opening a feature happens on its own");
 
   // 反馈：存库，没留邮箱就请他留
   const fb = await chat(

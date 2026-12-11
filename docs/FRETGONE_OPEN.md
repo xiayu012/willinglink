@@ -53,5 +53,8 @@ jimmy 2026-12-10 敲定：比 MCP 更 open。别人在 ChatGPT / Claude / Gemini
   - 出信：仍由 `converse()` 的确定性模板生成，按钮是 mailto（自带抄送 contact@）和信件页。
   - 打开功能：`FEATURES` 目录里的锚点或页面，在首页直接切 hash 打开对应弹窗。
   - 反馈：写进 `fretgone.site_feedback`，并抄一封到 contact@fretgone.com（主题 "Site feedback"）；没留邮箱会请他留，下一句给的邮箱自动补进去。
+- 像日常聊天（jimmy 2026-12-11）：聊天框里没有任何按钮；说"发/send"就直接打开邮箱应用（信、收件人、抄送都填好）。一次一两句、只问一个问题；出信不把信塞进聊天框，而是回 `go` 让页面自己打开信件页，每补一条信息页面刷新成新信；要某个功能就直接打开。自动操作时聊天框缩成右下角一条（最新一句 + 麦克风），眼睛看页面。
+- 声音：不自己开口。用户按过麦克风，之后的回答才读出来，读完再翻页；标题栏喇叭随时开关。
+- 价格（jimmy 定）：每个业主每个功能第一次免费；同一功能第二次起，须小区在付 $1/户/月才免费；不接受个人付费。
 - 检查点：funnel_event flow='open_guide'，step=chat，detail 是意图。
 - 测试：`pnpm exec tsx lib/fretgone/open/assistant.test.ts`。
