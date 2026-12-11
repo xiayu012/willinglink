@@ -108,185 +108,207 @@ export default function Home() {
               </div>
             </div>
             <p className={styles.freeUseNote}>* One free case per homeowner.</p>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>HOA financial records</h2>
-                <p>Ask your HOA for its financial records.</p>
+            {/* 2026-12-11 首页瘦身（jimmy 同意）：按「我遇到什么事」分组，每组先露最常用的两项，其余收在 More 里。 */}
+            <div className={styles.cardGroup}>
+              <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Dispute an HOA fine</h2>
+                  <p>Make the board show the rule and give you a hearing.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#fine-dispute-preview"
+                >
+                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                </a>
               </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#records-preview"
-              >
-                Request records <ArrowRight size={17} aria-hidden="true" />
-              </a>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Fix my HOA account</h2>
+                  <p>Wrong charges, late fees, a repair bill, or a payment plan.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#account-dispute-preview"
+                >
+                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              <details className={styles.cardGroupMore}>
+                <summary>More (2)</summary>
+                <div className={styles.recordsEntry}>
+                  <div>
+                    <h2>HOA financial records</h2>
+                    <p>Ask your HOA for its financial records.</p>
+                  </div>
+                  <a
+                    className={`${styles.serviceButton} ${styles.recordsStart}`}
+                    href="#records-preview"
+                  >
+                    Request records <ArrowRight size={17} aria-hidden="true" />
+                  </a>
+                </div>
+                <div className={styles.recordsEntry}>
+                  <div>
+                    <h2>Discuss an HOA expense</h2>
+                    <p>Ask the board to invite homeowners into the conversation.</p>
+                  </div>
+                  <a
+                    className={`${styles.serviceButton} ${styles.recordsStart}`}
+                    href="#financial-discussion-preview"
+                  >
+                    Start a discussion <ArrowRight size={17} aria-hidden="true" />
+                  </a>
+                </div>
+              </details>
             </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Make your HOA hand over records</h2>
-                <p>Use your state&apos;s courts when the HOA ignores a records request.</p>
+            <div className={styles.cardGroup}>
+              <h3 className={styles.cardGroupTitle}>Repairs and damage</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Get a repair done</h2>
+                  <p>Asked for months and still waiting? Send the board a written repair request with every date you already asked and a date to answer by. If it stays silent, we send you the next step.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#repair-preview"
+                >
+                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                </a>
               </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#court-records-preview"
-              >
-                Choose your state <ArrowRight size={17} aria-hidden="true" />
-              </a>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Emergency repairs without a manager</h2>
+                  <p>No manager means an emergency waits until a volunteer answers the phone. Ask your board to approve repair companies and a spending limit ahead of time, so a leak at 2 a.m. goes straight to a plumber and our AI calls them in minutes.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#emergency-plan-preview"
+                >
+                  Propose a plan <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              <details className={styles.cardGroupMore}>
+                <summary>More (3)</summary>
+                <div className={styles.recordsEntry}>
+                  <div>
+                    <h2>HOA property damage</h2>
+                    <p>Work toward an agreement on damage and repair costs.</p>
+                  </div>
+                  <a
+                    className={`${styles.serviceButton} ${styles.recordsStart}`}
+                    href="/settlement"
+                  >
+                    Start a claim <ArrowRight size={17} aria-hidden="true" />
+                  </a>
+                </div>
+                <div className={styles.recordsEntry}>
+                  <div>
+                    <h2>Visual inspection</h2>
+                    <p>Photograph a painted surface for a standards-based visual check.</p>
+                  </div>
+                  <a
+                    className={`${styles.serviceButton} ${styles.recordsStart}`}
+                    href="/inspection"
+                  >
+                    Start inspection <ArrowRight size={17} aria-hidden="true" />
+                  </a>
+                </div>
+                <div className={styles.recordsEntry}>
+                  <div>
+                    <h2>Tell the contractor directly</h2>
+                    <p>Crew starting at 6 a.m., working on your lot, or blocking your driveway? The contractor can fix it fastest. Email them yourself and copy your board for the record.</p>
+                  </div>
+                  <a
+                    className={`${styles.serviceButton} ${styles.recordsStart}`}
+                    href="#contractor-notice-preview"
+                  >
+                    Write to the crew <ArrowRight size={17} aria-hidden="true" />
+                  </a>
+                </div>
+              </details>
             </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Dispute an HOA fine</h2>
-                <p>Make the board show the rule and give you a hearing.</p>
+            <div className={styles.cardGroup}>
+              <h3 className={styles.cardGroupTitle}>The board or manager won’t act</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Get your manager to answer</h2>
+                  <p>Calls and emails ignored? Email your manager from here. If there is no reply in 2 business days, our AI calls their office and tells you what they said.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#follow-up-preview"
+                >
+                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                </a>
               </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#fine-dispute-preview"
-              >
-                Choose your state <ArrowRight size={17} aria-hidden="true" />
-              </a>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Get neighbors to sign</h2>
+                  <p>Collect signatures to make the board call an owners&apos; meeting, or send it a letter many owners sign.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#special-meeting-preview"
+                >
+                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              <details className={styles.cardGroupMore}>
+                <summary>More (2)</summary>
+                <div className={styles.recordsEntry}>
+                  <div>
+                    <h2>Make your HOA hand over records</h2>
+                    <p>Use your state&apos;s courts when the HOA ignores a records request.</p>
+                  </div>
+                  <a
+                    className={`${styles.serviceButton} ${styles.recordsStart}`}
+                    href="#court-records-preview"
+                  >
+                    Choose your state <ArrowRight size={17} aria-hidden="true" />
+                  </a>
+                </div>
+                <div className={styles.recordsEntry}>
+                  <div>
+                    <h2>Amend the rules</h2>
+                    <p>Invite your neighbors to change your governing documents together.</p>
+                  </div>
+                  <a
+                    className={`${styles.serviceButton} ${styles.recordsStart}`}
+                    href="/amendment"
+                  >
+                    Start an amendment <ArrowRight size={17} aria-hidden="true" />
+                  </a>
+                </div>
+              </details>
             </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Fix my HOA account</h2>
-                <p>Wrong charges, late fees, a repair bill, or a payment plan.</p>
+            <div className={styles.cardGroup}>
+              <h3 className={styles.cardGroupTitle}>Approvals and board tasks</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Get an EV charger approved</h2>
+                  <p>Want to charge at home? Send your board a request that agrees to every condition the law lets them set, so they have little reason to say no.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#ev-charger-preview"
+                >
+                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                </a>
               </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#account-dispute-preview"
-              >
-                Choose your state <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Discuss an HOA expense</h2>
-                <p>Ask the board to invite homeowners into the conversation.</p>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Get bank access back</h2>
+                  <p>Our AI secretary runs a short online board meeting and prepares the bank papers.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#bank-access-preview"
+                >
+                  Set up the meeting <ArrowRight size={17} aria-hidden="true" />
+                </a>
               </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#financial-discussion-preview"
-              >
-                Start a discussion <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Visual inspection</h2>
-                <p>Photograph a painted surface for a standards-based visual check.</p>
-              </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="/inspection"
-              >
-                Start inspection <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>HOA property damage</h2>
-                <p>Work toward an agreement on damage and repair costs.</p>
-              </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="/settlement"
-              >
-                Start a claim <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Get neighbors to sign</h2>
-                <p>Collect signatures to make the board call an owners&apos; meeting, or send it a letter many owners sign.</p>
-              </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#special-meeting-preview"
-              >
-                Choose your state <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Amend the rules</h2>
-                <p>Invite your neighbors to change your governing documents together.</p>
-              </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="/amendment"
-              >
-                Start an amendment <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Get a repair done</h2>
-                <p>Asked for months and still waiting? Send the board a written repair request with every date you already asked and a date to answer by. If it stays silent, we send you the next step.</p>
-              </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#repair-preview"
-              >
-                Choose your state <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Get your manager to answer</h2>
-                <p>Calls and emails ignored? Email your manager from here. If there is no reply in 2 business days, our AI calls their office and tells you what they said.</p>
-              </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#follow-up-preview"
-              >
-                Choose your state <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Get an EV charger approved</h2>
-                <p>Want to charge at home? Send your board a request that agrees to every condition the law lets them set, so they have little reason to say no.</p>
-              </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#ev-charger-preview"
-              >
-                Choose your state <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Tell the contractor directly</h2>
-                <p>Crew starting at 6 a.m., working on your lot, or blocking your driveway? The contractor can fix it fastest. Email them yourself and copy your board for the record.</p>
-              </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#contractor-notice-preview"
-              >
-                Write to the crew <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Emergency repairs without a manager</h2>
-                <p>No manager means an emergency waits until a volunteer answers the phone. Ask your board to approve repair companies and a spending limit ahead of time, so a leak at 2 a.m. goes straight to a plumber and our AI calls them in minutes.</p>
-              </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#emergency-plan-preview"
-              >
-                Propose a plan <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            </div>
-            <div className={styles.recordsEntry}>
-              <div>
-                <h2>Get bank access back</h2>
-                <p>Our AI secretary runs a short online board meeting and prepares the bank papers.</p>
-              </div>
-              <a
-                className={`${styles.serviceButton} ${styles.recordsStart}`}
-                href="#bank-access-preview"
-              >
-                Set up the meeting <ArrowRight size={17} aria-hidden="true" />
-              </a>
             </div>
           </div>
         </section>
