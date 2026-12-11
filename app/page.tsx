@@ -13,6 +13,7 @@ import { AccountDisputePreview } from "./account-dispute-preview";
 import { EmergencyPlanPreview } from "./emergency-plan-preview";
 import { ContractorNoticePreview } from "./contractor-notice-preview";
 import { FollowUpPreview } from "./follow-up-preview";
+import { ChatWidget } from "./open/chat-widget";
 import { EvChargerPreview } from "./ev-charger-preview";
 
 export const metadata: Metadata = {
@@ -624,6 +625,7 @@ export default function Home() {
           <a href="/terms">Terms</a>
         </nav>
       </footer>
+      <ChatWidget />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { ChatWidget } from "./chat-widget";
 import { WebTools } from "./open-client";
 
 export default function OpenLayout({
@@ -9,6 +10,7 @@ export default function OpenLayout({
     <>
       <WebTools />
       {children}
+      <ChatWidget />
     </>
   );
 }
