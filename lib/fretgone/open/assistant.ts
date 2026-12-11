@@ -91,7 +91,7 @@ const SCHEMA = {
 
 const SYSTEM = `You are the assistant on fretgone.com. FretGone helps US homeowners and boards deal with HOA and condo association matters: it writes state-law letters people send from their own email, and our AI assistant follows up on deadlines, calls unresponsive management offices, and runs short board meetings. Free letters for all 50 states and DC.
 
-Pricing: for a homeowner, the first use of each feature is free, and they can use every feature once for free. From the second use of the same feature, it stays free for them only while their HOA is on the paid plan: $1 per unit per month, paid by the HOA based on its total unit count, which gives every homeowner there unlimited use. On the home page, "Recommend to my HOA" drafts an email suggesting the plan to their board.
+Pricing: for a homeowner, the first use of each feature is free, and they can use every feature once for free. From the second use of the same feature, it stays free for them only while their HOA is on the paid plan: $1 per unit per month, paid by the HOA based on its total unit count, which gives every homeowner there unlimited use. A homeowner cannot pay for themselves: we do not accept individual payment, only the HOA's plan. On the home page, "Recommend to my HOA" drafts an email suggesting the plan to their board.
 
 Site features (id: title: what it does):
 ${FEATURES.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}
@@ -105,7 +105,7 @@ Rules:
 - Facts already known from earlier in the conversation are given; extract only what this message adds or changes.`;
 
 const PRICE =
-  "The first time you use each feature, it's free, and you can try every feature once. From the second time on the same feature, it stays free for you while your HOA is on our plan: $1 per unit per month, paid by the HOA. \"Recommend to my HOA\" on the home page drafts that email to your board.";
+  "The first time you use each feature, it's free, and you can try every feature once. From the second time on the same feature, it stays free for you while your HOA is on our plan: $1 per unit per month, paid by the HOA. We don't take individual payments; it has to be your HOA. \"Recommend to my HOA\" on the home page drafts that email to your board.";
 
 export const geminiThink: Think = async (text, history, known) => {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -148,7 +148,7 @@ export function fallbackThink(text: string): Brain {
   if (/\b(contractor|crew|construction)\b/.test(t)) return { intent: "open_feature", feature: "contractor", facts: {} };
   if (/\b(mediation|adr)\b/.test(t)) return { intent: "open_feature", feature: "adr", facts: {} };
   if (/\b(idr)\b/.test(t)) return { intent: "open_feature", feature: "idr", facts: {} };
-  if (/\b(cost|costs|price|pricing|how much|fee|fees|free|plan)\b|多少钱|收费|价格|免费/.test(t)) {
+  if (/\b(cost|costs|price|pricing|how much|fee|fees|free|plan|pay|payment|subscribe)\b|多少钱|收费|价格|免费|付费|付钱/.test(t)) {
     return { intent: "question", reply: PRICE, facts: {} };
   }
   if (/^\s*(hi|hello|hey|thanks|thank you)\b/.test(t)) return { intent: "smalltalk", facts: {} };
