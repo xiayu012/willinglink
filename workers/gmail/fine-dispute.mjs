@@ -13,8 +13,11 @@ export function fineDisputeReference(subject) {
 // 2026-12-10 jimmy：信应该由业主直接发给董事会（抄送我们），不是先发给我们、我们回信、业主再转发。
 // 新版首页在网页上直接生成异议信，主题："Dispute of fines — Illinois condo [FG-FN-…]"。
 // 我们收到抄送就知道他已经发了：直接按"已寄出"开始计时，不用再回 SENT。
+// 忘了抄送的业主把寄出的信转发给我们（"Fwd: Dispute of fines — …"），也照样立案（开放页面 2026-12-10）。
+export const stripForward = (subject) => String(subject || '').trim().replace(/^(?:(?:fwd?|fw)\s*:\s*)+/i, '');
+
 export function parseDirectFineSubject(subject) {
-  const s = String(subject || '').trim();
+  const s = stripForward(subject);
   const m = s.match(/^Dispute of fines\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-FN-[a-z0-9]{6,12}\]\s*$/i);
   if (!m) return null;
   const kind = m[2].toLowerCase() === 'condo' ? 'condo' : 'hoa';

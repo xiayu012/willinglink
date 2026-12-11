@@ -20,6 +20,23 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect("https://willinglink.com/", 308);
   }
 
+  // 开放给任意 AI 直接使用（app/open）：公开信件页、Markdown 版、JSON、llms.txt / robots / sitemap，
+  // 谁都能打开，不建访客账号。/open/{flow}.md、/open/{flow}/{state}.md 改写到 Markdown 接口。
+  const openMd = pathname.match(/^\/open\/([a-z-]+)(?:\/([a-z-]+))?\.md$/);
+  if (openMd) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/api/open/md/${openMd[1]}${openMd[2] ? `/${openMd[2]}` : ""}`;
+    return NextResponse.rewrite(url);
+  }
+  if (
+    pathname === "/open" ||
+    pathname.startsWith("/open/") ||
+    pathname.startsWith("/api/open/") ||
+    ["/llms.txt", "/robots.txt", "/sitemap.xml"].includes(pathname)
+  ) {
+    return NextResponse.next();
+  }
+
   /*
    * Playwright starts the dev server and requires a 200 status to
    * begin the tests, so this ensures that the tests can start.
@@ -70,7 +87,14 @@ export async function proxy(request: NextRequest) {
   }
 
   // 取回银行权限：公开表格与董事确认，靠链接口令，不用会话 cookie。
-  if (pathname.startsWith("/api/fretgone/bank-access") || pathname.startsWith("/api/fretgone/board-meeting") || pathname.startsWith("/api/fretgone/emergency/") || pathname === "/api/fretgone/call-consent" || pathname === "/api/fretgone/unsubscribe" || pathname === "/api/fretgone/event") {
+  if (
+    pathname.startsWith("/api/fretgone/bank-access") ||
+    pathname.startsWith("/api/fretgone/board-meeting") ||
+    pathname.startsWith("/api/fretgone/emergency/") ||
+    pathname === "/api/fretgone/call-consent" ||
+    pathname === "/api/fretgone/unsubscribe" ||
+    pathname === "/api/fretgone/event"
+  ) {
     return NextResponse.next();
   }
 
