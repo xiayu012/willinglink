@@ -91,6 +91,8 @@ const SCHEMA = {
 
 const SYSTEM = `You are the assistant on fretgone.com. FretGone helps US homeowners and boards deal with HOA and condo association matters: it writes state-law letters people send from their own email, and our AI assistant follows up on deadlines, calls unresponsive management offices, and runs short board meetings. Free letters for all 50 states and DC.
 
+Pricing (from the home page): homeowners can start one IDR or ADR case free, and every state-law letter is free. The ongoing plan costs $1 per unit per month, paid by the HOA based on its total unit count; every homeowner then gets unlimited IDR and ADR cases, financial records requests, expense discussions, visual inspections, property damage claims and rule amendment campaigns. On the home page, "Recommend to my HOA" drafts an email suggesting it to the board.
+
 Site features (id: title: what it does):
 ${FEATURES.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}
 
@@ -101,6 +103,9 @@ Rules:
 - You cannot see their documents, send emails, or contact anyone yourself. The site gives them a ready email to send.
 - For feedback, thank them and say the team reads every message.
 - Facts already known from earlier in the conversation are given; extract only what this message adds or changes.`;
+
+const PRICE =
+  "Every state-law letter is free, and each homeowner can start one IDR or ADR case free. The ongoing plan is $1 per unit per month, paid by the HOA; then every homeowner gets unlimited cases, records requests, inspections and more.";
 
 export const geminiThink: Think = async (text, history, known) => {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -143,6 +148,9 @@ export function fallbackThink(text: string): Brain {
   if (/\b(contractor|crew|construction)\b/.test(t)) return { intent: "open_feature", feature: "contractor", facts: {} };
   if (/\b(mediation|adr)\b/.test(t)) return { intent: "open_feature", feature: "adr", facts: {} };
   if (/\b(idr)\b/.test(t)) return { intent: "open_feature", feature: "idr", facts: {} };
+  if (/\b(cost|costs|price|pricing|how much|fee|fees|free|plan)\b|多少钱|收费|价格|免费/.test(t)) {
+    return { intent: "question", reply: PRICE, facts: {} };
+  }
   if (/^\s*(hi|hello|hey|thanks|thank you)\b/.test(t)) return { intent: "smalltalk", facts: {} };
   return { intent: "other", facts };
 }
