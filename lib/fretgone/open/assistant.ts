@@ -5,7 +5,7 @@
 // 反馈存库并抄一份到 contact@ 邮箱。模型不可用时退回关键词识别，照样能出信、能收反馈。
 import { GoogleGenAI } from "@google/genai";
 import { converse, decodeContext, encodeContext, guess, type Known, merge, sanitize } from "./agent";
-import { FLOW_IDS, PROBLEM_IDS, SITE } from "./guides";
+import { buildDraft, FLOW_IDS, FLOWS, newReference, PROBLEM_IDS, SITE } from "./guides";
 
 /** 首页上的功能（跟 app/page.tsx 的按钮一一对应；href 是打开它的锚点或页面）。 */
 export const FEATURES = [
@@ -38,6 +38,8 @@ export type ChatReply = {
   /** 给语音朗读的一两句（不念整封信、不念链接）。 */
   spoken: string;
   actions: ChatAction[];
+  /** 页面应当自动做的一步（打开功能、打开信件页），聊着聊着就操作页面。 */
+  go?: ChatAction;
   contextId: string;
   intent: Intent;
   feedback?: string;
@@ -69,7 +71,7 @@ const SCHEMA = {
     reply: {
       type: "string",
       description:
-        "Your answer to them: 1 to 3 short sentences, plain words, in the language they wrote in. Only facts from the site description. No legal conclusions about their case. Never say you sent, filed or emailed anything.",
+        "Your next chat message: like a person texting back, usually one sentence, at most two. Answer only what they asked, in the language they wrote in; ask at most one question; never list policies or features. Only facts from the site description. No legal conclusions about their case. Never say you sent, filed or emailed anything.",
     },
     feedback: { type: "string", description: "intent=feedback: their feedback, faithfully, in their words." },
     contact: { type: "string", description: "An email address they gave so we can reply, if any." },
@@ -98,14 +100,14 @@ ${FEATURES.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}
 
 Rules:
 - Extract only facts the person states. Never guess a state, name or amount.
-- Your reply is short, warm and plain, in the person's language. Point to the feature that fits.
+- Talk like a normal chat, one turn at a time: a short, warm, plain reply in the person's language, usually one sentence. Say only what this message needs; details come later if they ask. When a feature fits, the page opens it for them, so just say so briefly.
 - You give general information, not legal advice. Do not judge who is right in their case.
 - You cannot see their documents, send emails, or contact anyone yourself. The site gives them a ready email to send.
 - For feedback, thank them and say the team reads every message.
 - Facts already known from earlier in the conversation are given; extract only what this message adds or changes.`;
 
 const PRICE =
-  "The first time you use each feature, it's free, and you can try every feature once. From the second time on the same feature, it stays free for you while your HOA is on our plan: $1 per unit per month, paid by the HOA. We don't take individual payments; it has to be your HOA. \"Recommend to my HOA\" on the home page drafts that email to your board.";
+  "Your first use of each feature is free. After that it stays free while your HOA is on our plan, $1 per unit a month; we don't take individual payments, it has to be your HOA.";
 
 export const geminiThink: Think = async (text, history, known) => {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -167,6 +169,52 @@ const firstSentence = (s: string) => (s.match(/^[^.!?\n]*[.!?]?/)?.[0] ?? s).tri
 const HELLO =
   "I can write your HOA a letter that cites your state's law (a fine, wrong charges, a manager who won't answer), open any tool on this site, or pass your feedback to the team. What's going on?";
 
+// 出信像聊天：一次只说要紧的一两句、只问一个问题；信本身直接在页面上打开（go），不塞进聊天框。
+async function letterTurn(known: Known, shown: boolean): Promise<ChatReply> {
+  const ctx = encodeContext(known);
+  if (!known.flow || !known.state) {
+    const r = await converse({ data: known, contextId: encodeContext({}) }, async () => ({}));
+    const need = (r.data.need as string[] | undefined) ?? [];
+    const t = !known.flow
+      ? known.state
+        ? `${known.state}, got it. Is this about a fine, wrong charges on your account, or a manager who won't answer?`
+        : "Sure. Is it a fine, wrong charges on your account, or a manager who won't answer? And which state is the home in?"
+      : need.includes("state") || !known.state
+        ? "Which state is the home in?"
+        : firstSentence(r.text);
+    return { text: t, spoken: t, actions: [], contextId: ctx, intent: "letter" };
+  }
+  const flow = known.flow;
+  const d = buildDraft({ ...known, flow, state: known.state }, newReference());
+  if (!d.ok) {
+    const t = `${firstSentence(d.note)} So there's no letter I can write for ${known.state} on this one.`;
+    return { text: t, spoken: t, actions: [], contextId: ctx, intent: "letter" };
+  }
+  const go: ChatAction = { type: "link", href: d.url.replace(SITE, ""), label: "Open the letter page" };
+  const actions: ChatAction[] = [{ type: "mailto", href: d.links.mailto, label: "Open in my email app" }, go];
+  const where = d.kindChoice && !known.kind ? `${known.state} HOA` : `${known.state}${d.kindChoice ? ` ${d.kind === "condo" ? "condo" : "HOA"}` : ""}`;
+  // 罚款那条把"最坏会怎样"直接告诉业主（jimmy 认可的第五栏），其它线不加
+  const worst = flow === "fine-dispute" ? d.facts.find((f) => f.label === "If you don't pay")?.text : undefined;
+  const ask = !known.to
+    ? `What's ${flow === "owner-request" ? "the manager's" : "the board's"} email? I'll put it in.`
+    : flow === "fine-dispute" && !known.fines?.length
+      ? "What was the fine for, and how much?"
+      : flow === "account-dispute" && !known.details
+        ? "What's wrong on the account? Amounts and dates help."
+        : flow === "owner-request" && !known.request
+          ? "What do you need from them, and by when?"
+          : !known.name
+            ? "What name should I sign it with?"
+            : !known.hoaName
+              ? "What's the association called?"
+              : "It's ready. Tap Open in my email app to send it from your own email.";
+  const condo = d.kindChoice && !known.kind ? " Condo? Tell me, the rules differ." : "";
+  // 第一次出信才说"信开好了"和最坏后果；之后每补一条只说"加上了"，再问下一个
+  const text = shown ? `Added, the letter on the page is updated. ${ask}` : [`Your ${where} letter is open on the page.${condo}`, worst && firstSentence(worst), ask].filter(Boolean).join(" ");
+  const spoken = shown ? `Added. ${ask}` : [`Your ${where} letter is ready.`, ask].join(" ");
+  return { text, spoken, actions, go, contextId: ctx, intent: "letter" };
+}
+
 export async function chat(
   { text, history = [], contextId, page }: { text: string; history?: ChatTurn[]; contextId?: unknown; page?: string },
   deps: { think?: Think; saveFeedback?: SaveFeedback } = {},
@@ -178,24 +226,15 @@ export async function chat(
   const brain = (await (deps.think ?? geminiThink)(msg, history, known)) ?? fallbackThink(msg);
   const words = guess(msg);
   // 已经在出信的对话里（知道是哪条线），补一句"Florida""condo"之类也算出信
-  const continuing = known.flow && (brain.intent === "other" || brain.intent === "smalltalk" || brain.intent === "question") && (words.state || words.kind || brain.facts.state || brain.facts.fines || brain.facts.hoaName);
+  const continuing = known.flow && (brain.intent === "other" || brain.intent === "smalltalk" || brain.intent === "question") && (Object.values(words).some(Boolean) || Object.values(brain.facts).some(Boolean) || /@/.test(msg));
   const intent: Intent = continuing ? "letter" : brain.intent;
 
   if (intent === "letter" || (intent === "open_feature" && (FLOW_IDS as string[]).includes(brain.feature ?? ""))) {
     const facts: Known = { ...words, ...brain.facts };
     if (!facts.flow && (FLOW_IDS as string[]).includes(brain.feature ?? "")) facts.flow = brain.feature as Known["flow"];
     known = merge(known, facts);
-    const r = await converse({ data: known, contextId: encodeContext({}) }, async () => ({}));
-    const d = r.data.draft as { ok?: boolean; links?: { mailto: string }; url?: string; title?: string } | undefined;
-    const actions: ChatAction[] = [];
-    if (d?.ok && d.links) {
-      actions.push({ type: "mailto", href: d.links.mailto, label: "Open in my email app" });
-      if (d.url) actions.push({ type: "link", href: d.url.replace(SITE, ""), label: "Open the letter page" });
-    } else if (known.flow) actions.push(...openAction(known.flow));
-    const spoken = d?.ok
-      ? `Here is your ${known.state} letter. Tap "Open in my email app" to send it from your own email.`
-      : firstSentence(r.text);
-    return { text: r.text, spoken, actions, contextId: r.contextId, intent: "letter" };
+    const shown = history.some((h) => h.role === "assistant" && h.text.includes("letter is open on the page"));
+    return letterTurn(known, shown);
   }
 
   // 上一句我们请他留邮箱，这一句给了邮箱：把联系方式补进反馈
@@ -221,7 +260,8 @@ export async function chat(
     };
   }
 
-  const t = brain.reply || (intent === "open_feature" ? `Here's ${feature(brain.feature)?.title ?? "that"}.` : HELLO);
-  return { text: t, spoken: t, actions: openAction(brain.feature), contextId: encodeContext(known), intent };
+  const t = brain.reply || (intent === "open_feature" ? `Opening ${feature(brain.feature)?.title ?? "it"} for you.` : HELLO);
+  const acts = openAction(brain.feature);
+  return { text: t, spoken: t, actions: acts, go: intent === "open_feature" ? acts[0] : undefined, contextId: encodeContext(known), intent };
 }
 
