@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
+import { FillIn, type Field } from "./fill-in";
 import { DEFAULT_DEFINITION } from "@/workers/gmail/emergency-repair.mjs";
 import styles from "./home.module.css";
 
@@ -16,31 +17,44 @@ const send = (step: string, ref: string) => {
 };
 
 // 2026-12-10 jimmy：业主才是有动力发起的人，信要像 IDR 一样直接写给董事会（抄送我们记票），不是写给我们。
-const TEMPLATE = [
-  "Dear board,",
-  "",
-  "We have no manager, so emergencies land on whoever picks up the phone. I propose we approve vendors and a spending limit once, so an owner's report goes straight to the vendor.",
-  "",
-  "To adopt it, please reply APPROVE (use Reply All).",
-  "",
-  "Community name: ",
-  "Approved vendors (trade: name, 24-hour phone, email):",
-  "- Plumbing / water leak: ",
-  "- Electrical: ",
-  "- Locksmith: ",
-  "Spending limit per emergency ($): 1000",
-  "Directors in call order (name, email, phone), one per line:",
-  "- ",
-  "- ",
-  "- ",
-  `What counts as an emergency: ${DEFAULT_DEFINITION}`,
-  "",
-  "Thank you,",
-  "[Your name], [your unit]",
-].join("\n");
+// 2026-12-11 jimmy：要填的放进醒目的填写框；不填也能发——没填的行整行省掉（格式仍是收信程序认的 "标签: 值"）。
+const FIELDS: Field[] = [
+  { key: "community", label: "Community name" },
+  { key: "plumber", label: "Plumber: name, 24-hour phone, email" },
+  { key: "electrician", label: "Electrician: name, 24-hour phone, email" },
+  { key: "locksmith", label: "Locksmith: name, 24-hour phone, email" },
+  { key: "cap", label: "Spending limit per emergency ($)" },
+  { key: "d1", label: "Director 1: name, email, phone" },
+  { key: "d2", label: "Director 2: name, email, phone" },
+  { key: "d3", label: "Director 3: name, email, phone" },
+  { key: "me", label: "Your name and unit" },
+];
+
+function letter(v: Record<string, string>) {
+  const vendors = [["Plumbing / water leak", v.plumber], ["Electrical", v.electrician], ["Locksmith", v.locksmith]].filter(([, x]) => x?.trim());
+  const directors = [v.d1, v.d2, v.d3].filter((x) => x?.trim());
+  return [
+    "Dear board,",
+    "",
+    "We have no manager, so emergencies land on whoever picks up the phone. I propose we approve vendors and a spending limit once, so an owner's report goes straight to the vendor.",
+    "",
+    "To adopt it, please reply APPROVE (use Reply All).",
+    "",
+    ...(v.community?.trim() ? [`Community name: ${v.community.trim()}`] : []),
+    ...(vendors.length ? ["Approved vendors (trade: name, 24-hour phone, email):", ...vendors.map(([t, x]) => `- ${t}: ${x.trim()}`)] : []),
+    `Spending limit per emergency ($): ${v.cap?.trim() || "1000"}`,
+    ...(directors.length ? ["Directors in call order (name, email, phone), one per line:", ...directors.map((x) => `- ${x.trim()}`)] : []),
+    `What counts as an emergency: ${DEFAULT_DEFINITION}`,
+    "",
+    "Thank you,",
+    ...(v.me?.trim() ? [v.me.trim()] : []),
+  ].join("\n").replace(/\n+$/, "");
+}
 
 export function EmergencyPlanPreview() {
-  const [draft, setDraft] = useState(TEMPLATE);
+  const [values, setValues] = useState<Record<string, string>>({ cap: "1000" });
+  const [draft, setDraft] = useState(letter({ cap: "1000" }));
+  useEffect(() => setDraft(letter(values)), [values]);
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const community = /Community name:[ \t]*(.+)/.exec(draft)?.[1]?.trim().slice(0, 80) || "our association";
   const subject = useMemo(() => `Emergency repair plan — ${community} [FG-EP-${reference}]`, [community, reference]);
@@ -65,6 +79,7 @@ export function EmergencyPlanPreview() {
           <p>For example, if the plumber can&apos;t come.</p>
         </li>
       </ol>
+      <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
       <div className={styles.idrDraftWrap}>
         <textarea
           className={styles.idrDraft}

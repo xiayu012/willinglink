@@ -55,9 +55,9 @@ export function evLetter({ state, kind, where, hoaName = '', name = '', home = '
   ];
   if (where === 'common') conditions.push('No cable crosses the sidewalk: the line runs in buried conduit or along a route you approve.');
   return [
-    `To the Board of Directors, ${hoaName || '[HOA name]'}`,
+    hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    `I ask for approval to install an electric vehicle charger ${WHERE[where] || WHERE.assigned}, ${home || '[your address and unit]'}.`,
+    `I ask for approval to install an electric vehicle charger ${WHERE[where] || WHERE.assigned}${home ? `, ${home}` : ''}.`,
     '',
     // 法律站在协会一边时（如弗吉尼亚公共区可以禁止），信里不引用它：引了只会提醒对方可以说不。
     ...(rule.law && rule.cite !== false ? [`${rule.law} applies.`, ''] : []),
@@ -68,8 +68,8 @@ export function evLetter({ state, kind, where, hoaName = '', name = '', home = '
       ? `Please answer in writing by ${due}. Under California Civil Code §4745(e), an application not denied in writing within 60 days is deemed approved.`
       : `Please answer in writing by ${due}. If you deny it, please say why and what would make it acceptable.`,
     '',
-    name || '[Your name]',
-  ].join('\n');
+    ...(name ? [name] : []),
+  ].join('\n').replace(/\n+$/, '');
 }
 
 // ---------------- 收信程序 ----------------

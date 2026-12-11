@@ -2,12 +2,19 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
+import { FillIn, type Field } from "./fill-in";
 import { ACCOUNT_STATES, PROBLEMS, accountLawLines, collectorLetter, letterText } from "@/workers/gmail/account-dispute.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：纠正 HOA 账户（2026-12-10，从 Reddit 案例提炼：付款入错账、滞纳金、赔偿扣款、分期还款）。
 // 勾选问题 → 网页上直接生成那封信（同一个 letterText）→ 业主一键发给董事会和物业、抄送我们（2026-12-10 jimmy：不再绕我们一圈）。
 type Problem = keyof typeof PROBLEMS;
+const ACCOUNT_FIELDS: Field[] = [
+  { key: "details", label: "What is wrong (amounts and dates)", multiline: true },
+  { key: "hoa", label: "HOA name" },
+  { key: "home", label: "Your address or unit" },
+  { key: "name", label: "Your name" },
+];
 
 const send = (step: string, ref: string, detail?: string) => {
   const data = JSON.stringify({ flow: "account_dispute", step, ref, detail });
@@ -26,13 +33,14 @@ export function AccountDisputePreview() {
   const [collector, setCollector] = useState("");
   const [board, setBoard] = useState("");
   const [agency, setAgency] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   useEffect(() => {
     if (!state) return;
-    const p = { state, kind, problems, hoaName: "", home: "", details: "", name: "" };
+    const p = { state, kind, problems, hoaName: values.hoa || "", home: values.home || "", details: (values.details || "").replace(/\s+/g, " ").trim(), name: values.name || "" };
     setDraft(letterText(p));
     setCollector(problems.includes("collection" as Problem) ? collectorLetter(p) : "");
-  }, [state, kind, problems]);
+  }, [state, kind, problems, values]);
   const lines = state ? accountLawLines(state, kind) : [];
   const subject = useMemo(
     () => (state ? `Account dispute — ${state} ${kind === "condo" ? "condo" : "HOA"} [FG-AC-${reference}]` : ""),
@@ -90,7 +98,7 @@ export function AccountDisputePreview() {
             </ol>
           )}
           <p className={styles.recordsNote}>
-            Your letter. Fill in the brackets and send. No answer in 30 days? We send you a follow-up.
+            Your letter. No answer in 30 days? We send you a follow-up.
           </p>
           <div className={styles.recordsNote}>
             <label>
@@ -98,6 +106,7 @@ export function AccountDisputePreview() {
               <input type="email" multiple placeholder="Board and manager emails" value={board} onChange={(event) => setBoard(event.target.value)} />
             </label>
           </div>
+          <FillIn fields={ACCOUNT_FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
           <div className={styles.idrDraftWrap}>
             <textarea
               className={styles.idrDraft}

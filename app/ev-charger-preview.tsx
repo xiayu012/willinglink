@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
+import { FillIn, type Field } from "./fill-in";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { evLetter, evRule } from "@/workers/gmail/ev-charger.mjs";
 import styles from "./home.module.css";
@@ -15,6 +16,11 @@ const send = (step: string, ref: string, detail?: string) => {
 };
 
 type Where = "own" | "assigned" | "common";
+const EV_FIELDS: Field[] = [
+  { key: "home", label: "Your address or unit" },
+  { key: "hoa", label: "HOA name" },
+  { key: "name", label: "Your name" },
+];
 
 export function EvChargerPreview() {
   const [state, setState] = useState("");
@@ -22,11 +28,12 @@ export function EvChargerPreview() {
   const [where, setWhere] = useState<Where>("assigned");
   const [board, setBoard] = useState("");
   const [draft, setDraft] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const rule = state ? evRule(state, kind, where) : null;
   useEffect(() => {
-    if (state) setDraft(evLetter({ state, kind, where }));
-  }, [state, kind, where]);
+    if (state) setDraft(evLetter({ state, kind, where, hoaName: values.hoa || "", home: values.home || "", name: values.name || "" }));
+  }, [state, kind, where, values]);
   const subject = useMemo(() => (state ? `EV charger request — ${state} ${kind === "condo" ? "condo" : "HOA"}, ${where} [FG-EV-${reference}]` : ""), [state, kind, where, reference]);
   return (
     <div className={styles.idrFields}>
@@ -86,6 +93,7 @@ export function EvChargerPreview() {
               <input type="email" placeholder="Board or manager email" value={board} onChange={(event) => setBoard(event.target.value)} />
             </label>
           </div>
+          <FillIn fields={EV_FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
           <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable charger request to your board" rows={14} value={draft} onChange={(event) => setDraft(event.target.value)} />
             <DraftLinks className={styles.idrOpenMail} to={board} cc="contact@fretgone.com" subject={subject} body={draft} onOpen={() => send("draft_click", reference, `${state} ${kind} ${where}`)} />

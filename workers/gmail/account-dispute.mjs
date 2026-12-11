@@ -138,19 +138,19 @@ export function letterText(p) {
   const problems = p.problems.length ? p.problems : ['fees'];
   const asks = ['Send me an itemized statement of my account for the last 24 months: every charge, every payment, the date of each, and how each payment was applied.'];
   if (problems.includes('misapplied')) asks.push(`Correct how my payment was applied, and reverse any late fee or interest charged because of it.${law.order ? ` ${law.order}` : ''}`);
-  if (problems.includes('fees')) asks.push('Reverse the late fees and interest I describe above, or show me the rule and the date of each missed payment that caused them.');
+  if (problems.includes('fees')) asks.push(p.details ? 'Reverse the late fees and interest I describe above, or show me the rule and the date of each missed payment that caused them.' : 'Reverse any late fees and interest on my account that are not supported, or show me the rule and the date of each missed payment that caused them.');
   if (problems.includes('chargeback')) {
     asks.push(`Before any charge for damage or repairs is made or voted on, send me the invoice, the evidence that I or my household caused the damage, and the provision of the governing documents that allows the charge, and give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
     // 2026-12-10 重读 IL 车碰门禁案：证据会消失（监控通常几周就被覆盖），先要求保全，比事后要发票更要紧。
     asks.push('Keep all evidence about this incident: camera recordings, gate or access logs, and the repair company\'s inspection notes and photos. Security cameras often record over footage within weeks, so please save it now and do not delete it while this is open.');
   }
   if (problems.includes('plan')) asks.push(law.plan || 'Offer me a payment plan for any amount I owe, in writing, with the monthly amount and the number of months.');
+  // jimmy 2026-12-11：不填也能直接发，信里不留 [方括号]，没填就整句省掉。
   return [
-    `To the Board of Directors and the manager, ${p.hoaName || '[HOA name]'}`,
+    p.hoaName ? `To the Board of Directors and the manager, ${p.hoaName}` : 'To the Board of Directors and the manager',
     '',
-    `I am writing about my account for ${p.home || '[your address and unit]'}.`,
-    '',
-    p.details ? `What is wrong: ${p.details}` : 'What is wrong: [amounts and dates]',
+    p.home ? `I am writing about my account for ${p.home}.` : 'I am writing about my account.',
+    ...(p.details ? ['', `What is wrong: ${p.details}`] : []),
     '',
     'Please:',
     ...asks.map((a, i) => `${i + 1}. ${a}`),
@@ -158,8 +158,7 @@ export function letterText(p) {
     `Until this is resolved, please treat the amounts I dispute as disputed: no new late fees or interest on them, no referral to collection, no lien, and list them as disputed on any resale or payoff statement.${law.dispute ? ` ${law.dispute}` : ''}${law.collection ? ` ${law.collection}` : ''}`,
     '',
     'Please reply in writing to this email address within 30 days.',
-    '',
-    p.name || '[Your name]',
+    ...(p.name ? ['', p.name] : []),
   ].join('\n');
 }
 
@@ -171,9 +170,9 @@ export function letterText(p) {
 export function collectorLetter(p) {
   const law = accountLaw(p.state, p.kind) || {};
   return [
-    'To the collection agency or law firm collecting for ' + (p.hoaName || '[HOA name]'),
+    p.hoaName ? `To the collection agency or law firm collecting for ${p.hoaName}` : 'To the collection agency or law firm collecting for my homeowners association',
     '',
-    `Re: the account for ${p.home || '[your address and unit]'}`,
+    p.home ? `Re: the account for ${p.home}` : 'Re: my homeowners association account',
     '',
     'I dispute this debt and request verification under 15 U.S.C. §1692g(b). Please send me:',
     '1. An itemized statement of every amount you claim, with the date and the reason for each, separating assessments from late fees, interest, collection costs and attorney fees.',
@@ -183,8 +182,7 @@ export function collectorLetter(p) {
     `Until you mail me verification, please stop collection, as the law requires after a timely dispute. Do not report this debt as undisputed or record a lien in the meantime.${law.collection ? ` ${law.collection} If that notice was not sent, I do not owe your fees.` : ''}`,
     '',
     'Please reply in writing to this email address.',
-    '',
-    p.name || '[Your name]',
+    ...(p.name ? ['', p.name] : []),
   ].join('\n');
 }
 
