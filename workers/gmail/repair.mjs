@@ -11,20 +11,22 @@ export const REPAIR_DAYS = 14;
 
 export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', today = fineToday() }) {
   const due = addDays(today, REPAIR_DAYS);
+  // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
+  const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
   const timeline = String(history || '').split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    problem ? `I am asking in writing for a repair: ${problem.trim()}${where ? `, at ${where.trim()}` : ''}.` : `I am asking in writing for a repair${where ? ` at ${where.trim()}` : ''}.`,
-    ...(firstReported ? [`I first reported it on ${firstReported.trim()}.`] : []),
+    problem ? `I am asking in writing for a repair: ${t(problem)}${where ? `, at ${t(where)}` : ''}.` : `I am asking in writing for a repair${where ? ` at ${t(where)}` : ''}.`,
+    ...(firstReported ? [`First reported: ${t(firstReported)}.`] : []),
     ...(timeline.length ? ['', 'Since then:', ...timeline.map(t => `- ${t}`)] : []),
-    ...(damage ? ['', `It is already causing damage: ${damage.trim()}`] : []),
+    ...(damage ? ['', `It is already causing damage: ${t(damage)}.`] : []),
     '',
     'Please:',
     `1. Tell me in writing, by ${due}, when the repair will be done.`,
     '2. Tell me who will do it.',
     '3. Keep this request in the association\'s records.',
-    ...(access ? ['', `You can reach the area ${access.trim()}.`] : []),
+    ...(access ? ['', `You can reach the area ${t(access)}.`] : []),
     '',
     'Please reply to this email.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
