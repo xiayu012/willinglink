@@ -25,7 +25,7 @@ function letter(v: Record<string, string>) {
     ...(own ? [own, ""] : []),
     ...(v.request ? [`My request: ${v.request.replace(/\s+/g, " ").trim()}`, ""] : []),
     v.phone ? `I tried your office at ${v.phone} and have not heard back.` : "I have not heard back.",
-    "Please reply by email (Reply All) with an answer or a date.",
+    "Please reply with an answer or a date. Use Reply All.",
     "",
     "Thank you,",
     ...(v.name ? [v.name] : []),

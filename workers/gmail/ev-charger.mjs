@@ -46,14 +46,15 @@ export function evLetter({ state, kind, where, hoaName = '', name = '', home = '
   const rule = evRule(state, kind, where);
   const due = addDays(today, rule.days);
   const conditions = [
-    'A licensed electrician installs it, with any permit the county requires.',
+    'A licensed electrician installs it, with any required permit.',
     'I pay for the installation and the electricity' + (state === 'Florida' || (state === 'Virginia' && kind === 'condo') ? ', on a separate meter.' : '.'),
-    'I keep liability insurance and send you the certificate within 14 days of approval.',
-    'I am responsible for any damage, maintenance and repair, and I hold the association harmless.',
-    'If I remove it, I pay to restore the area.',
-    'I follow your architectural standards for its size and placement.',
+    'I carry liability insurance and send you the certificate within 14 days of approval.',
+    'I pay for any damage, maintenance and repair.',
+    'I hold the association harmless.',
+    'If I remove it, I restore the area at my cost.',
+    'I follow your architectural standards.',
   ];
-  if (where === 'common') conditions.push('No cable crosses the sidewalk: the line runs in buried conduit or along a route you approve.');
+  if (where === 'common') conditions.push('No cable crosses the sidewalk. The line runs underground or along a route you approve.');
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
@@ -65,8 +66,8 @@ export function evLetter({ state, kind, where, hoaName = '', name = '', home = '
     ...conditions.map((c, i) => `${i + 1}. ${c}`),
     '',
     rule.deemed
-      ? `Please answer in writing by ${due}. Under California Civil Code §4745(e), an application not denied in writing within 60 days is deemed approved.`
-      : `Please answer in writing by ${due}. If you deny it, please say why and what would make it acceptable.`,
+      ? `Please answer in writing by ${due}.\nUnder California Civil Code §4745(e), a request not denied in writing within 60 days is approved.`
+      : `Please answer in writing by ${due}.\nIf you deny it, please tell me why and what would make it acceptable.`,
     '',
     ...(name ? [name] : []),
   ].join('\n').replace(/\n+$/, '');

@@ -75,7 +75,7 @@ assert.match(f.body, /45 days/);
   const { buildAccountDisputeEmail: build, collectorLetter: coll, letterText: lt, PROBLEMS: P } = await import('./account-dispute.mjs');
   assert.equal(P.collection, 'My account was sent to a collection agency or lawyer');
   const cb = lt({ state: 'Illinois', kind: 'condo', problems: ['chargeback'], hoaName: 'Lake Towers', home: 'Unit 9', name: 'Kim' });
-  assert.match(cb, /Keep all evidence about this incident: camera recordings, gate or access logs/);
+  assert.match(cb, /Keep all evidence: camera recordings, gate or access logs/);
   const tx = { state: 'Texas', kind: 'hoa', problems: ['collection', 'plan'], hoaName: 'Oak HOA', home: '5 Elm', name: 'Lee', details: '$300 dues became $7,000' };
   const cl = coll(tx);
   assert.match(cl, /request verification under 15 U\.S\.C\. §1692g\(b\)/);

@@ -136,15 +136,15 @@ const subjectFor = (ref, what) => `${what} [FG-AC-${ref}]`;
 export function letterText(p) {
   const law = accountLaw(p.state, p.kind) || {};
   const problems = p.problems.length ? p.problems : ['fees'];
-  const asks = ['Send me an itemized statement of my account for the last 24 months: every charge, every payment, the date of each, and how each payment was applied.'];
-  if (problems.includes('misapplied')) asks.push(`Correct how my payment was applied, and reverse any late fee or interest charged because of it.${law.order ? ` ${law.order}` : ''}`);
-  if (problems.includes('fees')) asks.push(p.details ? 'Reverse the late fees and interest I describe above, or show me the rule and the date of each missed payment that caused them.' : 'Reverse any late fees and interest on my account that are not supported, or show me the rule and the date of each missed payment that caused them.');
+  const asks = ['Send me an itemized statement for the last 24 months. Show every charge, every payment, and how each payment was applied.'];
+  if (problems.includes('misapplied')) asks.push(`Correct how my payment was applied. Reverse any late fee or interest caused by the error.${law.order ? ` ${law.order}` : ''}`);
+  if (problems.includes('fees')) asks.push(p.details ? 'Reverse the late fees and interest described above, or show me the rule and the missed payment behind each one.' : 'Reverse any late fees and interest that are not supported, or show me the rule and the missed payment behind each one.');
   if (problems.includes('chargeback')) {
-    asks.push(`Before any charge for damage or repairs is made or voted on, send me the invoice, the evidence that I or my household caused the damage, and the provision of the governing documents that allows the charge, and give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
+    asks.push(`Before any damage charge is made or voted on, send me the invoice, the evidence that my household caused it, and the rule that allows it. Then give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
     // 2026-12-10 重读 IL 车碰门禁案：证据会消失（监控通常几周就被覆盖），先要求保全，比事后要发票更要紧。
-    asks.push('Keep all evidence about this incident: camera recordings, gate or access logs, and the repair company\'s inspection notes and photos. Security cameras often record over footage within weeks, so please save it now and do not delete it while this is open.');
+    asks.push('Keep all evidence: camera recordings, gate or access logs, and the repair company\'s notes and photos. Cameras often record over footage within weeks.');
   }
-  if (problems.includes('plan')) asks.push(law.plan || 'Offer me a payment plan for any amount I owe, in writing, with the monthly amount and the number of months.');
+  if (problems.includes('plan')) asks.push(law.plan || 'Offer me a written payment plan, with the monthly amount and the number of months.');
   // jimmy 2026-12-11：不填也能直接发，信里不留 [方括号]，没填就整句省掉。
   return [
     p.hoaName ? `To the Board of Directors and the manager, ${p.hoaName}` : 'To the Board of Directors and the manager',
@@ -155,9 +155,13 @@ export function letterText(p) {
     'Please:',
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     '',
-    `Until this is resolved, please treat the amounts I dispute as disputed: no new late fees or interest on them, no referral to collection, no lien, and list them as disputed on any resale or payoff statement.${law.dispute ? ` ${law.dispute}` : ''}${law.collection ? ` ${law.collection}` : ''}`,
+    'Until this is resolved, please treat the amounts I dispute as disputed:',
+    '- No new late fees or interest on them.',
+    '- No collection and no lien.',
+    '- List them as disputed on any resale or payoff statement.',
+    ...(law.dispute || law.collection ? ['', `${law.dispute || ''}${law.dispute && law.collection ? ' ' : ''}${law.collection || ''}`] : []),
     '',
-    'Please reply in writing to this email address within 30 days.',
+    'Please reply in writing within 30 days.',
     ...(p.name ? ['', p.name] : []),
   ].join('\n');
 }
@@ -175,11 +179,14 @@ export function collectorLetter(p) {
     p.home ? `Re: the account for ${p.home}` : 'Re: my homeowners association account',
     '',
     'I dispute this debt and request verification under 15 U.S.C. §1692g(b). Please send me:',
-    '1. An itemized statement of every amount you claim, with the date and the reason for each, separating assessments from late fees, interest, collection costs and attorney fees.',
-    '2. The name of the creditor and a copy of your agreement or authorization to collect for it.',
-    '3. Any notice the association sent me before referring the account to you.',
+    '1. An itemized statement of every amount you claim, with the date and reason for each.',
+    '2. Assessments listed apart from late fees, interest, collection costs and attorney fees.',
+    '3. The name of the creditor, and your authorization to collect for it.',
+    '4. Any notice the association sent me before referring the account to you.',
     '',
-    `Until you mail me verification, please stop collection, as the law requires after a timely dispute. Do not report this debt as undisputed or record a lien in the meantime.${law.collection ? ` ${law.collection} If that notice was not sent, I do not owe your fees.` : ''}`,
+    'Until you mail me verification, please stop collection, as the law requires after a timely dispute.',
+    'Do not report this debt as undisputed or record a lien in the meantime.',
+    ...(law.collection ? ['', `${law.collection} If that notice was not sent, I do not owe your fees.`] : []),
     '',
     'Please reply in writing to this email address.',
     ...(p.name ? ['', p.name] : []),

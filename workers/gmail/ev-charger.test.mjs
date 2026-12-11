@@ -16,12 +16,12 @@ const ca = evLetter({ state: 'California', kind: 'condo', where: 'assigned', tod
 assert.match(ca, /^To the Board of Directors\n\nI ask for approval to install an electric vehicle charger at my assigned parking space\./);
 assert.doesNotMatch(ca, /\[/); // 不填也能发
 assert.match(ca, /licensed electrician/);
-assert.match(ca, /Please answer in writing by 2027-02-09\. Under California Civil Code §4745\(e\), an application not denied in writing within 60 days is deemed approved\./);
+assert.match(ca, /Please answer in writing by 2027-02-09\.\nUnder California Civil Code §4745\(e\), a request not denied in writing within 60 days is approved\./);
 const va = evLetter({ state: 'Virginia', kind: 'hoa', where: 'common', today: '2026-12-11' });
 assert.match(va, /No cable crosses the sidewalk/);
 assert.doesNotMatch(va, /55\.1-1823\.1 applies/); // 公共区法律偏向协会，不引用
 assert.match(evLetter({ state: 'Virginia', kind: 'hoa', where: 'own' }), /Virginia Code §55\.1-1823\.1 applies\./);
-assert.match(va, /by 2027-01-10\. If you deny it, please say why/);
+assert.match(va, /by 2027-01-10\.\nIf you deny it, please tell me why/);
 assert.doesNotMatch(va, /deemed approved/);
 assert.match(evLetter({ state: 'Florida', kind: 'condo', where: 'assigned' }), /on a separate meter/);
 assert.doesNotMatch(evLetter({ state: 'Texas', kind: 'hoa', where: 'assigned' }), /applies\./);
