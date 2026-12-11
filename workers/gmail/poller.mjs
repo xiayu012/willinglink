@@ -6,11 +6,12 @@ import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, directSent
 import { fineRule } from './fine-dispute-states.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
-import { alertClock, consentReference, handleConsentReply } from './ai-call.mjs';
+import { alertClock, consentReference, handleConsentReply, ourNumber, phoneWorks } from './ai-call.mjs';
+import { beat, checkinClock, handleHealthMail, healthReference } from './health.mjs';
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
 import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
+import { emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference, vendorList } from './emergency-repair.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { filingAttachments } from './court-forms.mjs';
@@ -382,7 +383,7 @@ async function fineDisputeClock() {
 }
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
-let lastCaseClock = 0, lastEmergencyClock = 0;
+let lastCaseClock = 0, lastEmergencyClock = 0, ourSmsNumber = null;
 async function redditFeatureClocks() {
   if (Date.now() - lastEmergencyClock >= 60_000) {
     lastEmergencyClock = Date.now();
@@ -399,6 +400,9 @@ async function redditFeatureClocks() {
   await accountDisputeClock({ sql, sendPlain }).catch(e => console.error('Account dispute clock failed:', e.message));
   await evClock({ sql, sendPlain }).catch(e => console.error('EV charger clock failed:', e.message));
   await repairClock({ sql, sendPlain }).catch(e => console.error('Repair clock failed:', e.message));
+  // 每月体检邮件（生效满 30 天的紧急维修方案）。
+  ourSmsNumber ??= await ourNumber().catch(() => null);
+  await checkinClock({ sql, sendPlain, lookup: phoneWorks, number: ourSmsNumber || '', vendorList }).catch(e => console.error('Check-in clock failed:', e.message));
   await followUpClock({ sql, sendPlain, today: fineToday(), call: (c) => placeFollowUpCall(sql, c) }).catch(e => console.error('Follow-up clock failed:', e.message));
 }
 
@@ -438,6 +442,12 @@ async function saveMessage(db, id, enableReply = false) {
   const to = h.get('to') || null, cc = h.get('cc') || null;
   const inserted = await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
     values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing returning gmail_message_id`;
+  // 链路自检的演练邮件 [FG-HC-…]（health.mjs）：只认指定的 AgentMail 邮箱，记下收到并回 OK。
+  const hcRef = healthReference(h.get('subject'));
+  if (hcRef) {
+    if (enableReply && inserted.length) await handleHealthMail({ ref: hcRef, sender: parseMailboxAddress(h.get('from')) }, { db, sendPlain }).catch(e => console.error('Health mail failed:', e.message));
+    return null;
+  }
   // 加州"靠法院要记录"：首页浮层发来的 [FG-CR-…] 邮件，回一份材料包。
   // 只在这封信第一次入库时回（重放、全量同步都不重复发）；其它州只入库，等人工处理。
   const crRef = courtRecordsReference(h.get('subject'));
@@ -1019,7 +1029,8 @@ async function watchdog() {
 }
 
 while (!stopping) {
-  try { await tick(); failures = 0; } catch (e) { failures++; console.error('Gmail polling failed:', e.message); }
+  // 心跳只在这一圈真正读完邮件后写：Gmail 读不了的时候心跳也停，网站的定时检查就会报警。
+  try { await tick(); failures = 0; await beat(sql).catch(e => console.error('Heartbeat failed:', e.message)); } catch (e) { failures++; console.error('Gmail polling failed:', e.message); }
   await watchdog().catch(e => console.error('Watchdog failed:', e.message));
   await meetingClock().catch(e => console.error('Meeting clock failed:', e.message));
   await courtRecordsClock().catch(e => console.error('Court records clock failed:', e.message));
