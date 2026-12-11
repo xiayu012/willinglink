@@ -15,6 +15,7 @@ import { ContractorNoticePreview } from "./contractor-notice-preview";
 import { FollowUpPreview } from "./follow-up-preview";
 import { ChatWidget } from "./open/chat-widget";
 import { EvChargerPreview } from "./ev-charger-preview";
+import { AutoGrowDrafts } from "./auto-grow-drafts";
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -319,6 +320,7 @@ export default function Home() {
           />
         </div>
       </main>
+      <AutoGrowDrafts />
       <section
         id="idr-preview"
         className={styles.idrPreview}

@@ -1143,6 +1143,8 @@
   width: min(100%, 1080px);
   height: min(78dvh, 760px);
   overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 78px clamp(16px, 5vw, 64px) 32px;
   border-radius: 16px;
   background: #fafbf8;
