@@ -98,19 +98,13 @@ export function checkinEmail(ref, plan, { vendors = [], drills = { total: 0, pas
       ...(lines.length ? lines : ['- None yet. Reply with a company name, phone and email to add one.']),
       ...(bad.length ? ['', `Please send us a new number for ${bad.map(v => v.name).join(' and ')}. Otherwise we can't call them in an emergency.`] : []),
       '',
-      'Our checks this month:',
+      "What we checked this month, so you don't have to:",
       drills.total
-        ? `- We tested the email and call system ${drills.total} times. ${drills.passed === drills.total ? 'All passed.' : `${drills.passed} passed. We fixed the rest.`}`
-        : '- We test the email and call system every 6 hours.',
+        ? `- We tested the system that receives emergency reports ${drills.total} times. ${drills.passed === drills.total ? 'All passed.' : `${drills.passed} passed. We fixed the rest.`}`
+        : '- We test the system that receives emergency reports every 6 hours.',
       reports.count ? `- ${reports.count} emergenc${reports.count === 1 ? 'y was' : 'ies were'} reported.${reports.medianMinutes != null ? ` Someone took it within ${reports.medianMinutes} minutes.` : ''}` : '- No emergencies were reported.',
-      ...(number
-        ? [
-            '',
-            'Want to check it yourself?',
-            `Text TEST to ${number}. Our AI assistant will call you within a minute. It won't call any repair company.`,
-            `Owners can do the same: text TEST ${ref} to ${number}.`,
-          ]
-        : []),
+      // jimmy 2026-12-11：「演练对用户来说太重了，是额外的劳动」。所以这封信只读、不叫人做任何事；
+      // 短信 TEST 演练保留但不在这里宣传。
       '',
       'FretGone',
     ].join('\n'),

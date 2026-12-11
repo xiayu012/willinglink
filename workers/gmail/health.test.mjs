@@ -50,10 +50,9 @@ assert.match(drillResultText({ status: 'no-answer' }), /not answered/);
   assert.match(m.body, /Plumber: Joe's Plumbing, 555-0100\. Number works\./);
   assert.match(m.body, /Electrician: Volt Co, 555-0199\. This number does not work\./);
   assert.match(m.body, /Please send us a new number for Volt Co\./);
-  assert.match(m.body, /tested the email and call system 120 times\. All passed\./);
+  assert.match(m.body, /tested the system that receives emergency reports 120 times\. All passed\./);
   assert.match(m.body, /1 emergency was reported\. Someone took it within 9 minutes\./);
-  assert.match(m.body, /Text TEST to \+14155550123\./);
-  assert.match(m.body, /Owners can do the same: text TEST ab12cd34 to \+14155550123\./);
+  assert.doesNotMatch(m.body, /Text TEST/); // 不叫用户做任何事
   assert.doesNotMatch(m.body, /\[(?!FG)/);
 }
 
