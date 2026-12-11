@@ -53,16 +53,16 @@ export function EmergencyPlanPreview() {
     <div className={styles.idrFields}>
       <ol className={styles.processList}>
         <li>
-          <h3>Send your board this plan</h3>
-          <p>Without a manager, an emergency waits until a volunteer picks up the phone. This email asks your board to approve repair companies and a spending limit ahead of time. Fill in the blanks and click Send.</p>
+          <h3>Send this plan to your board</h3>
+          <p>Directors approve repair companies and a spending limit once.</p>
         </li>
         <li>
-          <h3>Directors reply APPROVE</h3>
-          <p>Once most directors agree, the plan is in effect. We email you a short notice to share with every owner.</p>
+          <h3>An owner reports an emergency</h3>
+          <p>Our AI texts and calls the approved company right away.</p>
         </li>
         <li>
-          <h3>Emergencies go straight to the repair company</h3>
-          <p>When an owner reports a leak, our AI texts and calls the approved plumber within minutes. A director gets a call only if the plumber can&apos;t come.</p>
+          <h3>A director steps in only if needed</h3>
+          <p>For example, if the plumber can&apos;t come.</p>
         </li>
       </ol>
       <div className={styles.idrDraftWrap}>

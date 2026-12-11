@@ -72,12 +72,12 @@ export function EvChargerPreview() {
           </p>
           <ol className={styles.processList}>
             <li>
-              <h3>Ask your board for approval</h3>
-              <p>This letter asks to install a charger and agrees to every condition the law lets your HOA require: a licensed electrician, you pay for it, you carry insurance, and you restore the spot if you remove it. That leaves the board little reason to say no.</p>
+              <h3>Send your request</h3>
+              <p>It agrees to every condition the law lets your HOA set.</p>
             </li>
             <li>
-              <h3>{rule.deemed ? "If they stay silent for 60 days, it is approved" : "We follow up if they don't answer"}</h3>
-              <p>{rule.deemed ? "California law treats a request as approved if the board does not deny it in writing within 60 days. We email you that day." : `If you have no answer in ${rule.days} days, we email you a follow-up letter to send.`}</p>
+              <h3>{rule.deemed ? "No written denial in 60 days" : `No answer in ${rule.days} days`}</h3>
+              <p>{rule.deemed ? "It counts as approved. We remind you that day." : "We send you a follow-up letter."}</p>
             </li>
           </ol>
           <div className={styles.recordsNote}>
