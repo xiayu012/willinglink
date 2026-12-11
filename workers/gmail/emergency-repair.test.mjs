@@ -47,12 +47,12 @@ assert.equal(vendorFor(p.vendors, 'Sparks from the hallway outlet'), null); // �
 assert.equal(vendorFor(p.vendors, 'Something weird'), null);
 
 const summary = planSummary(p, p.directors);
-assert.match(summary, /owners call these directly/);
+assert.match(summary, /Approved vendors, up to \$1,500:/);
 assert.match(summary, /Harbor Plumbing, 410-555-0199/);
 assert.doesNotMatch(summary, /dispatch@harbor/);
 const notice = ownerNotice('ab12cd34', p, p.directors);
 assert.match(notice, /call 911 first/);
-assert.match(notice, /right vendor's 24-hour phone right away/);
+assert.match(notice, /Report one here:/);
 assert.match(notice, /https:\/\/fretgone\.com\/emergency\/ab12cd34/);
 assert.doesNotMatch(notice, /mailto:/);
 assert.doesNotMatch(notice, /pat@example\.com|dispatch@harbor/);
@@ -202,7 +202,7 @@ const g = fakeDb();
 const sent2 = [];
 await handleEmergencyPlanMail({ ref: 'zz12cd34', subject: 'Emergency repair plan — X [FG-EP-zz12cd34]', body: 'Community name: X\nDirectors in call order:\n- Pat, pat@example.com\n- Lee, lee@example.com\nSpending limit per emergency ($): 1000', sender: 'pat@example.com' }, { ...deps, db: g.db, sendPlain: async (to, m) => { sent2.push({ to, ...m }); } });
 assert.equal(sent2.length, 1);
-assert.match(sent2[0].body, /Missing: at least one vendor with a phone number/);
+assert.match(sent2[0].body, /Missing: a vendor with a phone number/);
 
 // Gmail 约 76 字折行（2026-12-10 生产实测过）
 const wrapped = 'Hello FretGone,\r\n\r\nCommunity name: FretGone Test Condo\r\nApproved vendors (trade: name, 24-hour phone,\r\nemail):\r\n- Plumbing / water leak: Test Plumbing, 410-555-0199,\r\nfg-owner1@agentmail.to\r\nSpending limit per emergency ($): 1000\r\nDirectors in call order (name, email, phone), one per line:\r\n- Test Director A, a@example.test, 410-555-0100\r\n- Test Director B, b@example.test\r\n';
@@ -236,7 +236,7 @@ assert.equal(parseVendorLine(w.vendors[0]).email, 'fg-owner1@agentmail.to');
   await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: proposal, sender: 'dana@example.com', recipients: ['pat@example.com', 'lee@example.com', 'ana@example.com', 'contact@fretgone.com'] }, d3);
   assert.deepEqual(s3.map(m => m.to), ['dana@example.com']);
   assert.match(s3[0].subject, /Your board has the plan/);
-  assert.match(s3[0].body, /takes effect when 2 of them reply APPROVE/);
+  assert.match(s3[0].body, /takes effect when 2 directors reply APPROVE/);
   await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Re: Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: 'APPROVE', sender: 'pat@example.com' }, d3);
   await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Re: Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: 'Approve', sender: 'lee@example.com' }, d3);
   assert.ok(s3.some(m => /adopted/i.test(m.subject)));

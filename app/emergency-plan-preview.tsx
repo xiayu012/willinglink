@@ -53,16 +53,16 @@ export function EmergencyPlanPreview() {
     <div className={styles.idrFields}>
       <ol className={styles.processList}>
         <li>
-          <h3>You send it to your board</h3>
-          <p>Fill in vendors, a spending limit and the directors. The email goes to the directors, with us copied to count the votes. It takes effect when a majority reply APPROVE.</p>
+          <h3>Your board approves vendors once</h3>
+          <p>A plumber, an electrician and a locksmith, plus a dollar limit.</p>
         </li>
         <li>
-          <h3>Our AI calls the vendor at once</h3>
-          <p>An owner reports and gets the right vendor&apos;s 24-hour phone. Our AI assistant calls the vendor the same minute and the vendor presses 1 to take the job. The details also go by email.</p>
+          <h3>Then a leak goes straight to the plumber</h3>
+          <p>Our AI texts and calls them within a minute.</p>
         </li>
         <li>
-          <h3>Directors step in only if needed</h3>
-          <p>Directors get a copy. If the vendor can&apos;t take it or doesn&apos;t answer, our AI calls the directors in order. Vendors and directors agree to these calls first, and can stop them any time.</p>
+          <h3>Directors only if needed</h3>
+          <p>Plumber can&apos;t come? Our AI calls a director.</p>
         </li>
       </ol>
       <div className={styles.idrDraftWrap}>
@@ -75,7 +75,7 @@ export function EmergencyPlanPreview() {
         />
         <DraftLinks className={styles.idrOpenMail} to={directorEmails} cc="contact@fretgone.com" subject={subject} body={draft} onOpen={() => send("draft_click", reference)} />
       </div>
-      <p className={styles.freeUseNote}>For fire, a gas smell, or injury, owners should call 911 first. Each closed report is emailed to all directors as the board&apos;s record.</p>
+      <p className={styles.freeUseNote}>Fire, gas, or injury: call 911 first.</p>
     </div>
   );
 }

@@ -139,15 +139,16 @@ export function planSummary(p, directors) {
   return [
     `Emergency repair plan for ${p.community || 'the association'}`,
     '',
-    `What counts as an emergency: ${p.definition}`,
+    `Emergencies: ${p.definition}`,
     '',
-    'Approved vendors (owners call these directly in an emergency):',
+    `Approved vendors, up to ${money(p.cap)}:`,
     ...(vendors.length ? vendors.map(v => `- ${vendorLine(v)}`) : ['- none listed yet']),
     '',
-    `How it works: an owner reports by email. We reply at once with the right vendor's 24-hour phone, and email that vendor the job with the board's authorization up to ${money(p.cap)}. Our AI assistant also calls the vendor right away (only vendors who agree to be called). Every director gets a copy.`,
-    `A director is needed only if the cost is above ${money(p.cap)}, the vendor cannot take it, or the vendor has not confirmed within 30 minutes. Then our AI calls the directors in order (those who agree), and every director gets an email. The first to take it handles it.`,
+    'How it works:',
+    '- An owner reports. The vendor gets the job, plus a text and a call from our AI.',
+    `- A director steps in only if the vendor can't come, it costs over ${money(p.cap)}, or no one confirms in 30 minutes.`,
     '',
-    'Directors, in order:',
+    'Directors, in call order:',
     ...directors.map((d, i) => `${i + 1}. ${d.name}${d.phone ? `, ${d.phone}` : ''}`),
   ].join('\n');
 }
@@ -159,9 +160,10 @@ export function approvalRequest(ref, p, directors, organizerName) {
   return {
     subject: planSubject(ref, `Approve: emergency repair plan for ${p.community || 'your association'}`),
     body: [
-      `${organizerName || 'A director'} proposes this plan. Reply APPROVE or NO on the first line. Anything else you write goes to ${organizerName || 'the director who proposed it'}.`,
+      `${organizerName || 'A director'} proposes the plan below.`,
       '',
-      `It takes effect when ${majority(directors.length)} of the ${directors.length} directors approve.`,
+      'Reply APPROVE or NO.',
+      `It takes effect when ${majority(directors.length)} of ${directors.length} directors approve.`,
       '',
       '---',
       planSummary(p, directors),
@@ -177,12 +179,10 @@ export function boardHasItAck(ref, p, directors) {
   return {
     subject: planSubject(ref, 'Your board has the plan'),
     body: [
-      `Your plan went straight to ${directors.length} directors. We are copied to keep count.`,
+      'Your board has the plan.',
       '',
-      `It takes effect when ${majority(directors.length)} of them reply APPROVE.`,
-      'Ask them to use Reply All, so we see it.',
-      '',
-      'We will email you when it is adopted, with a notice for all owners.',
+      `It takes effect when ${majority(directors.length)} directors reply APPROVE (Reply All).`,
+      "We'll email you then, with a notice for owners.",
       '',
       'FretGone',
     ].join('\n'),
@@ -191,15 +191,15 @@ export function boardHasItAck(ref, p, directors) {
 
 export function organizerAck(ref, p, directors) {
   const missing = [];
-  if (directors.length < 2) missing.push('at least two directors with email addresses');
-  if (p.cap == null) missing.push('the spending limit per emergency');
-  if (!p.vendors?.length) missing.push('at least one vendor with a phone number');
+  if (directors.length < 2) missing.push('two directors with email addresses');
+  if (p.cap == null) missing.push('a spending limit');
+  if (!p.vendors?.length) missing.push('a vendor with a phone number');
   return {
-    subject: planSubject(ref, 'Sent to your directors: emergency repair plan'),
+    subject: planSubject(ref, missing.length ? 'Something is missing' : 'Sent to your directors'),
     body: [
       missing.length
-        ? `We could not send the plan yet. Missing: ${missing.join(' and ')}. Send a new request from the homepage with them filled in.`
-        : `We sent the plan to ${directors.length} directors. It takes effect when ${majority(directors.length)} approve. We will email you then, with a notice for all owners.`,
+        ? `Not sent yet. Missing: ${missing.join(' and ')}. Send it again from the homepage.`
+        : `Sent to ${directors.length} directors. It takes effect when ${majority(directors.length)} approve. We'll email you then.`,
       '',
       'FretGone',
     ].join('\n'),
@@ -221,18 +221,18 @@ export const reportBodyTemplate = () => ['What is happening: ', 'Where (unit or 
 export function ownerNotice(ref, p, directors) {
   const vendors = vendorList(p.vendors);
   return [
-    `Owners of ${p.community || 'our association'}: how to report an emergency repair`,
+    `${p.community || 'Our association'}: emergency repairs`,
     '',
-    'Fire, a gas smell, or someone hurt: call 911 first.',
+    'Fire, gas, or someone hurt: call 911 first.',
     '',
-    `Emergencies are: ${p.definition}`,
+    `Emergencies: ${p.definition}`,
     '',
-    'To report one, open this page. It shows the vendors to call and opens a ready-to-send email:',
+    'Report one here:',
     reportPage(ref),
     '',
-    `Or email contact@fretgone.com with the subject "Emergency [FG-EM-${ref}]", and say what is happening, where, and your phone number.`,
+    `Or email contact@fretgone.com, subject: Emergency [FG-EM-${ref}]`,
     '',
-    `You get the right vendor's 24-hour phone right away. Vendors who agreed to it also get a call from our AI assistant the moment your report comes in, so nothing waits on email. The board approved these vendors for emergencies up to ${money(p.cap)}:`,
+    `Approved vendors, up to ${money(p.cap)}:`,
     ...vendors.map(v => `- ${vendorLine(v)}`),
   ].join('\n');
 }
@@ -241,15 +241,15 @@ export function adoptedEmail(ref, p, directors, approvals) {
   return {
     subject: planSubject(ref, `Adopted: emergency repair plan for ${p.community || 'your association'}`),
     body: [
-      `${approvals} of ${directors.length} directors approved the emergency repair plan. It is in effect now.`,
+      `Adopted. ${approvals} of ${directors.length} directors approved.`,
       '',
-      'Send the notice below to all owners (email, newsletter, or posted in the lobby):',
+      'Send this to all owners:',
       '',
       '---',
       ownerNotice(ref, p, directors),
       '---',
       '',
-      'Each report, who handled it and what it cost will be emailed to all directors as it closes. Keep those emails as the board\'s record.',
+      "Each closed job is emailed to all directors. That's the board's record.",
       '',
       'FretGone',
     ].join('\n'),
@@ -274,13 +274,13 @@ export function reportCopyToDirectors(ref, n, p, r, vendor) {
   return {
     subject: reportSubject(ref, n, `Emergency #${n} at ${p.community || 'the association'}${vendor ? `: sent to ${vendor.name}` : ': no vendor, reply TAKE'}`),
     body: [
-      `What: ${r.what || '(not given)'}`,
-      `Where: ${r.where || '(not given)'}`,
-      `Owner's phone: ${r.phone || '(not given)'}`,
+      `What: ${r.what || 'not given'}`,
+      `Where: ${r.where || 'not given'}`,
+      `Owner: ${r.phone || 'not given'}`,
       '',
       vendor
-        ? `We gave the owner ${vendor.name}'s phone${vendor.email ? ' and emailed them the job' : ''}, authorized up to ${money(p.cap)}. Nothing for you to do unless we write again. To take over anyway, reply TAKE.`
-        : 'No approved vendor matches this report. Whoever can handle it, reply TAKE on the first line. The first TAKE gets it.',
+        ? `Sent to ${vendor.name}. Nothing for you to do. To take over, reply TAKE.`
+        : 'No vendor on the list for this. Reply TAKE if you can handle it.',
       '',
       'FretGone',
     ].join('\n'),
@@ -292,16 +292,17 @@ export function reportAckToOwner(ref, n, p, vendor, calling = false) {
   return {
     subject: reportSubject(ref, n, vendor ? `Emergency #${n}: call ${vendor.name}${vendor.phone ? ` at ${vendor.phone}` : ''}` : `Emergency #${n} received`),
     body: [
-      'Fire, a gas smell, or someone hurt: call 911 first.',
+      'Fire, gas, or someone hurt: call 911 first.',
       '',
       ...(vendor
         ? [
-            `Call ${vendor.name} now${vendor.phone ? `: ${vendor.phone}` : ''}. The board approved them for emergencies up to ${money(p.cap)}.`,
-            vendor.email || calling ? `We also sent them your report${calling ? ', and our AI assistant is texting them now and will call if they do not answer in 2 minutes' : ''}. We will tell you when they confirm.` : '',
+            `Call ${vendor.name} now${vendor.phone ? `: ${vendor.phone}` : ''}.`,
+            calling ? 'Our AI is texting them too, and calls if no reply in 2 minutes.' : vendor.email ? 'We emailed them your report too.' : '',
+            "We'll tell you when they confirm.",
           ]
-        : ['We sent your report to the directors. You will hear from the one who takes it.']),
-      ...(TRADES[0].test(`${vendor?.trade || ''}`) ? ['', 'If water is leaking and you can reach the shutoff valve, turn it off.'] : []),
-      ...(others.length ? ['', 'Other vendors the board approved:', ...others.map(v => `- ${vendorLine(v)}`)] : []),
+        : ['Sent to the directors. The one who takes it will contact you.']),
+      ...(TRADES[0].test(`${vendor?.trade || ''}`) ? ['', 'Water leaking? Turn off the shutoff valve if you can reach it.'] : []),
+      ...(others.length ? ['', 'Other approved vendors:', ...others.map(v => `- ${vendorLine(v)}`)] : []),
       '',
       'Reply here to add details.',
       '',
@@ -397,7 +398,7 @@ export function closedLog(ref, n, p, who, cost, note = '') {
 }
 
 export function closedToOwner(ref, n, who) {
-  return { subject: reportSubject(ref, n, `Closed: emergency #${n}`), body: `${who.name} marked your report as fixed. If it is not, reply here and every director will see it.\n\nFretGone` };
+  return { subject: reportSubject(ref, n, `Closed: emergency #${n}`), body: `${who.name} says it's fixed. If not, reply here and the directors will see it.\n\nFretGone` };
 }
 
 export function escalateToDirectors(ref, n, vendor) {

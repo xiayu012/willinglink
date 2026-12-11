@@ -91,7 +91,7 @@ export function SpecialMeetingPreview() {
           <ol className={styles.processList}>
             <li>
               <h3>Who must sign</h3>
-              <p>{mode === "letter" ? "No legal minimum for a letter. The more homes sign, the harder it is to ignore. Use it to ask the board to postpone a vote, publish a contract, or rethink a budget." : petitionNeedLine(rule)}</p>
+              <p>{mode === "letter" ? "No minimum. The more homes sign, the harder it is to ignore." : petitionNeedLine(rule)}</p>
             </li>
             {budgetTool(state, split ? kind : "hoa") && (
               <li>
@@ -107,14 +107,14 @@ export function SpecialMeetingPreview() {
             )}
             <li>
               <h3>Neighbors sign by email</h3>
-              <p>{mode === "letter" ? "We send you an invitation to forward. Each neighbor signs with one email, and we count one per home. Their email addresses stay with us." : "We send you an invitation to forward. Each neighbor signs with one email. We count one per home and tell you when you have enough. Their email addresses stay with us."}</p>
+              <p>{mode === "letter" ? "Forward the invite. One email per home. Their addresses stay private." : "Forward the invite. One email per home. We tell you when you have enough."}</p>
             </li>
             <li>
               <h3>{mode === "letter" ? "We deliver the letter" : "You send the petition"}</h3>
               <p>
-                {mode === "letter" ? "When you are ready, we deliver it to the board with you copied and keep the delivery time. If there is no written answer in 14 days, we send you a follow-up." : rule.boardDays
-                  ? `The board then has ${rule.boardDays} days to give notice of the meeting. We follow up if it doesn't.`
-                  : "We follow up if the board doesn't set a meeting."}
+                {mode === "letter" ? "We deliver it with you copied. No answer in 14 days? We follow up." : rule.boardDays
+                  ? `The board then has ${rule.boardDays} days to call it. We follow up if it doesn't.`
+                  : "No meeting set? We follow up."}
               </p>
             </li>
           </ol>
@@ -134,7 +134,7 @@ export function SpecialMeetingPreview() {
               onOpen={() => send("draft_click", reference, `${state} ${split ? kind : "hoa"}`)}
             />
           </div>
-          <p className={styles.freeUseNote}>Use it to recall directors, vote on a budget or contract, or replace management. General information, not legal advice.</p>
+          <p className={styles.freeUseNote}>General information, not legal advice.</p>
         </>
       )}
     </div>

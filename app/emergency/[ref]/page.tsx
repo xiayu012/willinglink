@@ -22,7 +22,7 @@ export default async function EmergencyReportPage({ params }: { params: Promise<
       <p className={styles.lead}>Emergencies are: {plan.definition}</p>
       {vendors.length > 0 && (
         <>
-          <p className={styles.lead}>The board approved these vendors{plan.cap ? ` for emergencies up to $${Number(plan.cap).toLocaleString("en-US")}` : ""}. You can call them now:</p>
+          <p className={styles.lead}>Call now{plan.cap ? ` (approved up to $${Number(plan.cap).toLocaleString("en-US")})` : ""}:</p>
           <ul>
             {vendors.map((v: { trade: string; name: string; phone: string }) => (
               <li key={`${v.name}${v.phone}`}>
@@ -33,9 +33,9 @@ export default async function EmergencyReportPage({ params }: { params: Promise<
           </ul>
         </>
       )}
-      <p className={styles.lead}>Then send us the report. We send it to the right vendor, and our AI assistant calls them if they agreed to calls. Directors get a copy.</p>
+      <p className={styles.lead}>Then send the report. Our AI calls the vendor too.</p>
       <DraftLinks className={styles.primary} to="contact@fretgone.com" subject={reportSubjectLine(plan.reference)} body={reportBodyTemplate()} />
-      <p className={styles.muted}>Write what is happening, where, and your phone number.</p>
+      <p className={styles.muted}>What, where, and your phone.</p>
     </main>
   );
 }
