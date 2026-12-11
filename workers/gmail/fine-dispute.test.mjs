@@ -124,3 +124,12 @@ console.log('fine-dispute tests passed');
   assert.match(m.directSentAck('ab12cd34', '2026-12-10', '2027-01-09').body, /No hearing offered by 2027-01-09/);
   console.log('fine-dispute direct tests passed');
 }
+
+// 跟进信不留占位符
+{
+  const m = await import('./fine-dispute.mjs');
+  const f = m.followUpEmail('ab12cd34', { state: 'Illinois', kind: 'hoa', letter_sent_on: '2026-12-11', fines: [] });
+  assert.doesNotMatch(f.body, /\[/);
+  assert.match(f.body, /I disputed the fines on my account in writing/);
+  console.log('fine follow-up tests passed');
+}
