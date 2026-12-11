@@ -13,6 +13,7 @@ import { AccountDisputePreview } from "./account-dispute-preview";
 import { EmergencyPlanPreview } from "./emergency-plan-preview";
 import { ContractorNoticePreview } from "./contractor-notice-preview";
 import { FollowUpPreview } from "./follow-up-preview";
+import { EvChargerPreview } from "./ev-charger-preview";
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -226,6 +227,18 @@ export default function Home() {
             </div>
             <div className={styles.recordsEntry}>
               <div>
+                <h2>Get an EV charger approved</h2>
+                <p>Offer every condition the law lets your HOA require. Nothing left to say no to.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#ev-charger-preview"
+              >
+                Choose your state <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
                 <h2>Tell the contractor directly</h2>
                 <p>Crew at 6 a.m.? Blocking your driveway? Tell them yourself.</p>
               </div>
@@ -413,6 +426,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <FollowUpPreview />
+        </div>
+      </section>
+      <section
+        id="ev-charger-preview"
+        className={styles.idrPreview}
+        aria-label="Get an EV charger approved"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Get an EV charger approved">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <EvChargerPreview />
         </div>
       </section>
       <section

@@ -7,6 +7,7 @@ import { fineRule } from './fine-dispute-states.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
 import { alertClock, consentReference, handleConsentReply } from './ai-call.mjs';
+import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
@@ -395,6 +396,7 @@ async function redditFeatureClocks() {
   lastCaseClock = Date.now();
   await specialMeetingClock({ sql, sendPlain }).catch(e => console.error('Special meeting clock failed:', e.message));
   await accountDisputeClock({ sql, sendPlain }).catch(e => console.error('Account dispute clock failed:', e.message));
+  await evClock({ sql, sendPlain }).catch(e => console.error('EV charger clock failed:', e.message));
   await followUpClock({ sql, sendPlain, today: fineToday(), call: (c) => placeFollowUpCall(sql, c) }).catch(e => console.error('Follow-up clock failed:', e.message));
 }
 
@@ -525,6 +527,13 @@ async function saveMessage(db, id, enableReply = false) {
   if (ccRef) {
     if (!enableReply || !inserted.length) return null;
     await handleConsentReply({ token: ccRef, body, sender: parseMailboxAddress(h.get('from')), messageId: h.get('message-id') || '', receivedAt: new Date() }, { db, sendPlain, replyText }).catch(e => console.error('Consent reply failed:', e.message));
+    return null;
+  }
+  // 申请装充电桩 [FG-EV]：业主写给董事会、抄送我们；之后只认业主的 APPROVED / DENIED / DONE。
+  const evRef = evReference(h.get('subject'));
+  if (evRef) {
+    if (!enableReply || !inserted.length) return null;
+    await handleEvMail({ ref: evRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')) }, { db, sendPlain, replyText, mailbox }).catch(e => console.error('EV charger mail failed:', e.message));
     return null;
   }
   // 让物业回话 [FG-FU]：业主发起、物业回信、业主 DONE。

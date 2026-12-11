@@ -179,20 +179,24 @@ const stateLaws: Record<string, { citation: string; note?: string }> = {
 // 2026-12-10 用 Reddit 案例丰富：业主要的常常不是整套财务记录，而是某一份——
 // 强制宽带合同的价格和退出条款（TX）、物业合同（SC）、授权砍树的会议纪要（砍树案）、
 // 一笔 $7k 赔偿扣款的发票和证据（IL）。同一条州法记录权都能用，只是草稿要点名那一份。
+// 2026-12-11 加州两帖（1yhbi2n、1ybchd4）：买家贷款被拒，因为 HOA 拿不出阳台检查报告；卖家也卖不掉。
+// 加州 Civ. Code §5551 要求公寓在 2025-01-01 前做完阳台等外部高架构件检查、每 9 年一次，报告要留档。
 const needs = {
   financial: "Financial records",
   contract: "A contract",
   minutes: "Minutes of a decision",
   invoice: "Invoices behind a charge",
+  inspection: "Balcony inspection and reserve study",
 } as const;
 type Need = keyof typeof needs;
 
-function makeDraft(citation: string, need: Need = "financial") {
+function makeDraft(citation: string, need: Need = "financial", state = "") {
   const ask: Record<Need, string> = {
     financial: "the HOA’s current budget, latest annual financial statements, and financial records from the past three fiscal years",
     contract: "a copy of the contract for [name it, e.g. property management or bulk internet service], including the price, the term, how it can be ended or opted out of, and any disclosure that a director or the developer has an interest in the vendor",
     minutes: "the minutes, written consents and votes of the board that authorized [describe the decision, e.g. removing the tree in front of my home], and the notice of the meeting where it was decided",
     invoice: "the invoices, estimates, photos and reports supporting the charge of [amount] on my account for [what it is for]",
+    inspection: `the most recent inspection reports for balconies, decks and other exterior elevated elements${state === "California" ? " (including the inspection required by California Civil Code §5551)" : ""}, the latest reserve study, and any repair plan, bids or timeline for the work they recommend`,
   };
   return `Dear HOA Board,\n\nI request ${ask[need]} available for homeowner inspection under ${citation}, as applicable. Please send electronic copies or let me know how I can inspect them.`;
 }
@@ -214,11 +218,11 @@ export function RecordsRequestPreview() {
 
   const law = state ? stateLaws[state] : undefined;
   const draftKey = `${state}:${need}`;
-  const draft = law ? drafts[draftKey] ?? makeDraft(law.citation, need) : "";
+  const draft = law ? drafts[draftKey] ?? makeDraft(law.citation, need, state) : "";
 
   const params = new URLSearchParams({
     cc: "contact@fretgone.com",
-    subject: need === "contract" || need === "minutes" ? "HOA Records Request" : "HOA Financial Records Request",
+    subject: need === "financial" || need === "invoice" ? "HOA Financial Records Request" : "HOA Records Request",
     body: draft,
   });
   const emailUrl =
@@ -227,7 +231,7 @@ export function RecordsRequestPreview() {
       : !mobile && provider === "Outlook / Hotmail"
         ? `https://outlook.live.com/mail/0/deeplink/compose?${new URLSearchParams({
             cc: "contact@fretgone.com",
-            subject: need === "contract" || need === "minutes" ? "HOA Records Request" : "HOA Financial Records Request",
+            subject: need === "financial" || need === "invoice" ? "HOA Financial Records Request" : "HOA Records Request",
             body: draft,
           }).toString()}`
         : `mailto:?${params.toString()}`;
