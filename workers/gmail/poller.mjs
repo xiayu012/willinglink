@@ -6,12 +6,11 @@ import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, directSent
 import { fineRule } from './fine-dispute-states.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
-import { activeConsent, alertClock, consentReference, handleConsentReply, newToken, phoneWorks, textTo } from './ai-call.mjs';
-import { beat, checkinClock, handleHealthMail, healthReference, recordVendorAnswer, vendorCheckReference } from './health.mjs';
+import { alertClock, consentReference, handleConsentReply } from './ai-call.mjs';
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
 import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference, vendorList } from './emergency-repair.mjs';
+import { emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { filingAttachments } from './court-forms.mjs';
@@ -400,8 +399,6 @@ async function redditFeatureClocks() {
   await accountDisputeClock({ sql, sendPlain }).catch(e => console.error('Account dispute clock failed:', e.message));
   await evClock({ sql, sendPlain }).catch(e => console.error('EV charger clock failed:', e.message));
   await repairClock({ sql, sendPlain }).catch(e => console.error('Repair clock failed:', e.message));
-  // 每月问修理公司「还接吗」，三天后给董事一封只读的月度邮件（生效满 30 天的紧急维修方案）。
-  await checkinClock({ sql, sendPlain, text: textTo, consent: (ref, phone) => activeConsent(sql, ref, phone, 'vendor'), lookup: phoneWorks, vendorList, newToken }).catch(e => console.error('Check-in clock failed:', e.message));
   await followUpClock({ sql, sendPlain, today: fineToday(), call: (c) => placeFollowUpCall(sql, c) }).catch(e => console.error('Follow-up clock failed:', e.message));
 }
 
@@ -441,22 +438,6 @@ async function saveMessage(db, id, enableReply = false) {
   const to = h.get('to') || null, cc = h.get('cc') || null;
   const inserted = await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
     values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing returning gmail_message_id`;
-  // 修理公司回每月那句「还接我们的紧急维修吗」[FG-VC-…]：记下 YES / NO，回一句谢谢（以董事会名义）。
-  const vcRef = vendorCheckReference(h.get('subject'));
-  if (vcRef) {
-    if (enableReply && inserted.length) {
-      const from = parseMailboxAddress(h.get('from'));
-      const reply = await recordVendorAnswer(db, { token: vcRef, email: from, body: replyText(body) }).catch(e => { console.error('Vendor answer failed:', e.message); return null; });
-      if (reply) await sendPlain(from, { subject: `Re: ${h.get('subject')}`, body: reply }).catch(() => {});
-    }
-    return null;
-  }
-  // 链路自检的演练邮件 [FG-HC-…]（health.mjs）：只认指定的 AgentMail 邮箱，记下收到并回 OK。
-  const hcRef = healthReference(h.get('subject'));
-  if (hcRef) {
-    if (enableReply && inserted.length) await handleHealthMail({ ref: hcRef, sender: parseMailboxAddress(h.get('from')) }, { db, sendPlain }).catch(e => console.error('Health mail failed:', e.message));
-    return null;
-  }
   // 加州"靠法院要记录"：首页浮层发来的 [FG-CR-…] 邮件，回一份材料包。
   // 只在这封信第一次入库时回（重放、全量同步都不重复发）；其它州只入库，等人工处理。
   const crRef = courtRecordsReference(h.get('subject'));
@@ -1038,8 +1019,7 @@ async function watchdog() {
 }
 
 while (!stopping) {
-  // 心跳只在这一圈真正读完邮件后写：Gmail 读不了的时候心跳也停，网站的定时检查就会报警。
-  try { await tick(); failures = 0; await beat(sql).catch(e => console.error('Heartbeat failed:', e.message)); } catch (e) { failures++; console.error('Gmail polling failed:', e.message); }
+  try { await tick(); failures = 0; } catch (e) { failures++; console.error('Gmail polling failed:', e.message); }
   await watchdog().catch(e => console.error('Watchdog failed:', e.message));
   await meetingClock().catch(e => console.error('Meeting clock failed:', e.message));
   await courtRecordsClock().catch(e => console.error('Court records clock failed:', e.message));
