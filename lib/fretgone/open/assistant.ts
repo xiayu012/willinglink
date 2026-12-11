@@ -106,6 +106,9 @@ Rules:
 - For feedback, thank them and say the team reads every message.
 - Facts already known from earlier in the conversation are given; extract only what this message adds or changes.`;
 
+// 出信过程中说"发/寄/打开邮箱"：直接打开邮箱应用
+const SEND = /^\s*(ok(ay)?[,!. ]*)?(send( it)?|email it|open (it )?in (my )?email( app)?|go ahead( and send)?|i'?m ready|yes,? send)\b|^\s*(发送?|发吧|寄出?|打开邮箱|可以发了)/i;
+
 const PRICE =
   "Your first use of each feature is free. After that it stays free while your HOA is on our plan, $1 per unit a month; we don't take individual payments, it has to be your HOA.";
 
@@ -170,7 +173,7 @@ const HELLO =
   "I can write your HOA a letter that cites your state's law (a fine, wrong charges, a manager who won't answer), open any tool on this site, or pass your feedback to the team. What's going on?";
 
 // 出信像聊天：一次只说要紧的一两句、只问一个问题；信本身直接在页面上打开（go），不塞进聊天框。
-async function letterTurn(known: Known, shown: boolean): Promise<ChatReply> {
+async function letterTurn(known: Known, shown: boolean, send = false): Promise<ChatReply> {
   const ctx = encodeContext(known);
   if (!known.flow || !known.state) {
     const r = await converse({ data: known, contextId: encodeContext({}) }, async () => ({}));
@@ -190,8 +193,13 @@ async function letterTurn(known: Known, shown: boolean): Promise<ChatReply> {
     const t = `${firstSentence(d.note)} So there's no letter I can write for ${known.state} on this one.`;
     return { text: t, spoken: t, actions: [], contextId: ctx, intent: "letter" };
   }
+  // 说"发""send"就直接打开他的邮箱应用，信、收件人、抄送都已填好；不让人去点按钮
+  if (send) {
+    const t = known.to ? "Opening it in your email app now. Check it and hit send." : "Opening it in your email app now. Add the board's email in the To line, then send.";
+    return { text: t, spoken: t, actions: [], go: { type: "mailto", href: d.links.mailto, label: "Email app" }, contextId: ctx, intent: "letter" };
+  }
   const go: ChatAction = { type: "link", href: d.url.replace(SITE, ""), label: "Open the letter page" };
-  const actions: ChatAction[] = [{ type: "mailto", href: d.links.mailto, label: "Open in my email app" }, go];
+  const actions: ChatAction[] = [];
   const where = d.kindChoice && !known.kind ? `${known.state} HOA` : `${known.state}${d.kindChoice ? ` ${d.kind === "condo" ? "condo" : "HOA"}` : ""}`;
   // 罚款那条把"最坏会怎样"直接告诉业主（jimmy 认可的第五栏），其它线不加
   const worst = flow === "fine-dispute" ? d.facts.find((f) => f.label === "If you don't pay")?.text : undefined;
@@ -207,7 +215,7 @@ async function letterTurn(known: Known, shown: boolean): Promise<ChatReply> {
             ? "What name should I sign it with?"
             : !known.hoaName
               ? "What's the association called?"
-              : "It's ready. Tap Open in my email app to send it from your own email.";
+              : "It's ready. Say send and I'll open it in your email app.";
   const condo = d.kindChoice && !known.kind ? " Condo? Tell me, the rules differ." : "";
   // 第一次出信才说"信开好了"和最坏后果；之后每补一条只说"加上了"，再问下一个
   const text = shown ? `Added, the letter on the page is updated. ${ask}` : [`Your ${where} letter is open on the page.${condo}`, worst && firstSentence(worst), ask].filter(Boolean).join(" ");
@@ -227,14 +235,15 @@ export async function chat(
   const words = guess(msg);
   // 已经在出信的对话里（知道是哪条线），补一句"Florida""condo"之类也算出信
   const continuing = known.flow && (brain.intent === "other" || brain.intent === "smalltalk" || brain.intent === "question") && (Object.values(words).some(Boolean) || Object.values(brain.facts).some(Boolean) || /@/.test(msg));
-  const intent: Intent = continuing ? "letter" : brain.intent;
+  const wantsSend = Boolean(known.flow && known.state) && SEND.test(msg);
+  const intent: Intent = continuing || wantsSend ? "letter" : brain.intent;
 
   if (intent === "letter" || (intent === "open_feature" && (FLOW_IDS as string[]).includes(brain.feature ?? ""))) {
     const facts: Known = { ...words, ...brain.facts };
     if (!facts.flow && (FLOW_IDS as string[]).includes(brain.feature ?? "")) facts.flow = brain.feature as Known["flow"];
     known = merge(known, facts);
     const shown = history.some((h) => h.role === "assistant" && h.text.includes("letter is open on the page"));
-    return letterTurn(known, shown);
+    return letterTurn(known, shown, wantsSend);
   }
 
   // 上一句我们请他留邮箱，这一句给了邮箱：把联系方式补进反馈

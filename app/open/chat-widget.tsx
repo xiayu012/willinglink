@@ -90,7 +90,10 @@ export function ChatWidget() {
 
   // 聊天里的"自动操作页面"：首页的功能直接切锚点打开；别的页面就翻过去。聊天框缩成一条。
   const perform = (a: Action) => {
-    if (a.type === "mailto") return;
+    if (a.type === "mailto") {
+      location.href = a.href;
+      return;
+    }
     if (a.href.startsWith("/#") && location.pathname === "/") {
       setView("mini");
       if (location.hash === a.href.slice(1)) location.hash = "";
@@ -179,14 +182,6 @@ export function ChatWidget() {
     r.start();
   };
 
-  const act = (a: Action) => {
-    if (a.type === "mailto") {
-      location.href = a.href;
-      return;
-    }
-    perform(a);
-  };
-
   const last = [...msgs].reverse().find((m) => m.role === "assistant");
 
   return (
@@ -255,15 +250,6 @@ export function ChatWidget() {
               <div key={`${i}-${m.role}`} className={m.role === "user" ? "flex justify-end" : ""}>
                 <div className={m.role === "user" ? "max-w-[85%] rounded-2xl bg-neutral-900 px-3 py-2 text-white" : "max-w-full"}>
                   <p className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words">{m.text}</p>
-                  {!!m.actions?.length && (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {m.actions.map((a) => (
-                        <button key={a.href} type="button" onClick={() => act(a)} className="rounded-full border border-neutral-900 px-3 py-1.5 text-xs">
-                          {a.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
               </div>
             ))}
