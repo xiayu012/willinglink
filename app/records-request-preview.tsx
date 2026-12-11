@@ -181,12 +181,14 @@ const stateLaws: Record<string, { citation: string; note?: string }> = {
 // 一笔 $7k 赔偿扣款的发票和证据（IL）。同一条州法记录权都能用，只是草稿要点名那一份。
 // 2026-12-11 加州两帖（1yhbi2n、1ybchd4）：买家贷款被拒，因为 HOA 拿不出阳台检查报告；卖家也卖不掉。
 // 加州 Civ. Code §5551 要求公寓在 2025-01-01 前做完阳台等外部高架构件检查、每 9 年一次，报告要留档。
+// 2026-12-11 佛州 1y2x2z7 / 1ya57u0：被指控遛狗不清理，HOA 不给录像，又口头说"只能走人行道"，业主找不到这条规定。
 const needs = {
   financial: "Financial records",
   contract: "A contract",
   minutes: "Minutes of a decision",
   invoice: "Invoices behind a charge",
   inspection: "Balcony inspection and reserve study",
+  evidence: "The rule and evidence behind a warning",
 } as const;
 type Need = keyof typeof needs;
 
@@ -196,9 +198,10 @@ function makeDraft(citation: string, need: Need = "financial", state = "") {
     contract: "a copy of the contract for [name it, e.g. property management or bulk internet service], including the price, the term, how it can be ended or opted out of, and any disclosure that a director or the developer has an interest in the vendor",
     minutes: "the minutes, written consents and votes of the board that authorized [describe the decision, e.g. removing the tree in front of my home], and the notice of the meeting where it was decided",
     invoice: "the invoices, estimates, photos and reports supporting the charge of [amount] on my account for [what it is for]",
+    evidence: "the exact rule I am said to have broken, with the date the board adopted it and the minutes of that meeting, and the evidence behind the warning I received, including any photos or video,",
     inspection: `the most recent inspection reports for balconies, decks and other exterior elevated elements${state === "California" ? " (including the inspection required by California Civil Code §5551)" : ""}, the latest reserve study, and any repair plan, bids or timeline for the work they recommend`,
   };
-  return `Dear HOA Board,\n\nI request ${ask[need]} available for homeowner inspection under ${citation}, as applicable. Please send electronic copies or let me know how I can inspect them.`;
+  return `Dear HOA Board,\n\nI request ${ask[need]} available for homeowner inspection under ${citation}, as applicable. Please send electronic copies or let me know how I can inspect them.${need === "evidence" ? "\n\nPlease keep any video of the incident and do not delete it while this is open." : ""}`;
 }
 
 export function RecordsRequestPreview() {

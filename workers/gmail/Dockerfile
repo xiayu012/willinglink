@@ -24,6 +24,7 @@ COPY emergency-repair.mjs ./
 COPY ai-call.mjs ./
 COPY follow-up.mjs ./
 COPY ev-charger.mjs ./
+COPY repair.mjs ./
 COPY court-forms.mjs ./
 COPY forms/ ./forms/
 USER node

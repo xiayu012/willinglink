@@ -14,6 +14,7 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   contractor_notice: { steps: new Set(["situation_chosen", "draft_click"]), ref: /^home$/ },
   follow_up: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   ev_charger: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
+  repair: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
 };
 
 export async function POST(request: Request) {
