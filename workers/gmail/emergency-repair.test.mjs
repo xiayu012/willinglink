@@ -257,3 +257,26 @@ assert.equal(parseVendorLine(w.vendors[0]).email, 'fg-owner1@agentmail.to');
 }
 
 console.log('emergency-repair tests passed');
+
+// 2026-12-11 抄送发起的业主：附原始证据
+{
+  const m = await import('./emergency-repair.mjs');
+  const at = new Date('2026-12-11T02:01:00Z');
+  const v = m.voteToOwner('ab12cd34', { name: 'Dana Lee', email: 'dana@x.com' }, 'approve', 1, 2, 'APPROVE\nLooks good to me.', at);
+  assert.match(v.subject, /Dana Lee voted APPROVE \[FG-EP-ab12cd34\]/);
+  assert.match(v.body, /^Dana Lee voted APPROVE\.\n1 of 2 approvals so far\. 1 more needed\./);
+  assert.match(v.body, /Dana Lee's email, as we received it \(Dec 11, 2026, 2:01 AM UTC\):\n---\nFrom: dana@x.com\n\nAPPROVE\nLooks good to me\.\n---/);
+  const c = m.consentToOwner({ plan_ref: 'ab12cd34', role: 'vendor', name: "Joe's Plumbing", email: 'joe@x.com', phone: '+14155550142', consent_text: 'I agree that ...', granted_at: at, method: 'email reply', evidence_from: 'joe@x.com', evidence_text: 'YES' });
+  assert.match(c.body, /^Joe's Plumbing agreed to take emergency calls and texts at \+14155550142\./);
+  assert.match(c.body, /When: Dec 11, 2026, 2:01 AM UTC\nHow: replied to our email from joe@x.com/);
+  assert.match(c.body, /What they agreed to:\n"I agree that \.\.\."\n\nTheir reply:\nYES\n---/);
+  const page = m.consentToOwner({ plan_ref: 'p', role: 'director', name: 'Mike Chen', email: 'm@x.com', phone: '+1', consent_text: 'x', granted_at: at, method: null });
+  assert.match(page.body, /Mike Chen \(director\) agreed/);
+  assert.match(page.body, /How: clicked Agree on their consent page/);
+  const d = m.dispatchCopyToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '+14155550142' }, { subject: 'Job [FG-EM-ab12cd34-3]', body: 'Emergency job: Water leak' }, 'Bay Vista HOA: emergency job.', at);
+  assert.match(d.subject, /Copy: what we sent Joe's Plumbing/);
+  assert.match(d.body, /Text to \+14155550142:\n---\nBay Vista HOA: emergency job\.\n---\n\nEmail to joe@x.com:\n---\nSubject: Job \[FG-EM-ab12cd34-3\]\n\nEmergency job: Water leak\n---/);
+  const conf = m.confirmedToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '' }, 'on my way', 'YES on my way, 20 min');
+  assert.match(conf.body, /Their reply, as we received it \(.+ UTC\):\n---\nFrom: joe@x.com\n\nYES on my way, 20 min\n---/);
+  console.log('owner copy tests passed');
+}

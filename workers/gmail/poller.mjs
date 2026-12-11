@@ -10,7 +10,7 @@ import { alertClock, consentReference, handleConsentReply } from './ai-call.mjs'
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
 import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
+import { consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { filingAttachments } from './court-forms.mjs';
@@ -387,6 +387,7 @@ async function redditFeatureClocks() {
   if (Date.now() - lastEmergencyClock >= 60_000) {
     lastEmergencyClock = Date.now();
     await emergencyClock({ sql, sendPlain }).catch(e => console.error('Emergency clock failed:', e.message));
+    await consentToOwnerClock({ sql, sendPlain }).catch(e => console.error('Consent copy clock failed:', e.message));
   }
   // 电话里接下的单：每轮都查（15 秒一轮），业主越早知道越好。
   await phoneOutcomeClock({ sql, sendPlain }).catch(e => console.error('Phone outcome clock failed:', e.message));

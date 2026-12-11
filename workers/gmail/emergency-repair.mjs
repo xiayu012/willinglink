@@ -350,8 +350,12 @@ export function noteAfterFirstLine(text) {
   return [first, ...lines.slice(i + 1)].join(' ').replace(/\s+/g, ' ').trim().slice(0, 500);
 }
 
-export function confirmedToOwner(ref, n, vendor, note = '') {
-  return { subject: reportSubject(ref, n, `${vendor.name} confirmed emergency #${n}`), body: `${vendor.name} confirmed and is on it.${note ? `\n\nThey wrote: "${note}"` : ''}${vendor.phone ? `\n\nPhone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone` };
+export function confirmedToOwner(ref, n, vendor, note = '', original = '') {
+  // 有原信就附原信（原始证据），没有（电话、短信里接的单）就照旧。
+  const body = original
+    ? `${vendor.name} confirmed and is on it.\n\nTheir reply, as we received it (${evidenceTime()}):\n---\nFrom: ${vendor.email || vendor.name}\n\n${quoted(original)}\n---${vendor.phone ? `\n\nPhone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone`
+    : `${vendor.name} confirmed and is on it.${note ? `\n\nThey wrote: "${note}"` : ''}${vendor.phone ? `\n\nPhone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone`;
+  return { subject: reportSubject(ref, n, `${vendor.name} confirmed emergency #${n}`), body };
 }
 
 export function takenToOwner(ref, n, d) {
@@ -474,6 +478,8 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
   await db`update fretgone.emergency_plan_director set vote=${vote}, voted_at=now() where reference=${ref} and email=${sender}`;
   await event(`vote_${vote}`);
   const approvals = directors.filter(d => (d.email === sender ? vote : d.vote) === 'approve').length;
+  // 抄送发起的业主：谁投了什么、还差几票，附董事的原信。
+  if (plan.organizer_email !== sender) await send(plan.organizer_email, voteToOwner(ref, me, vote, approvals, majority(directors.length), text));
   if (approvals < majority(directors.length)) return;
   const adopted = await db`update fretgone.emergency_plan set status='active', adopted_at=now() where reference=${ref} and status='proposed' returning reference`;
   if (!adopted.length) return;
@@ -517,7 +523,13 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
       ? await alertPerson(db, { planRef: ref, number: n, role: 'vendor', person: vendor, text: emergencyText({ role: 'vendor', community: plan.community, what: r.what, where: r.where, ownerPhone: r.phone, cap: plan.cap }) }).catch(e => { console.error('Emergency alert failed:', ref, e.message); return null; })
       : await callNextDirector(db, ref, n, directors, -1, { community: plan.community, what: r.what, where: r.where, ownerPhone: r.phone });
     await send(sender, reportAckToOwner(ref, n, plan, vendor, Boolean(call && vendor)));
-    if (vendor?.email) await send(vendor.email, vendorDispatch(ref, n, plan, r, vendor));
+    if (vendor?.email) {
+      const dispatch = vendorDispatch(ref, n, plan, r, vendor);
+      await send(vendor.email, dispatch);
+      // 抄送报修的业主：我们发给修理公司的原信和短信。
+      const sms = call ? emergencyText({ role: 'vendor', community: plan.community, what: r.what, where: r.where, ownerPhone: r.phone, cap: plan.cap }) : '';
+      await send(sender, dispatchCopyToOwner(ref, n, vendor, dispatch, sms));
+    }
     for (const d of directors) await send(d.email, reportCopyToDirectors(ref, n, plan, r, vendor));
     await event(vendor ? 'dispatched' : 'reported', String(n));
     if (call) await event('ai_call', vendor ? 'vendor' : 'director');
@@ -533,7 +545,7 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
   if (vendor && sender === report.vendor_email) {
     if (r?.kind === 'confirm' && report.status === 'dispatched') {
       await db`update fretgone.emergency_report set status='confirmed', confirmed_at=now() where reference=${ref} and number=${number} and status='dispatched'`;
-      await send(report.reporter_email, confirmedToOwner(ref, number, vendor, noteAfterFirstLine(text)));
+      await send(report.reporter_email, confirmedToOwner(ref, number, vendor, noteAfterFirstLine(text), text));
       await event('confirmed', String(number));
       return;
     }
@@ -640,5 +652,88 @@ export async function emergencyClock({ sql, sendPlain }) {
     for (const d of directors) await sendPlain(d.email, escalateToDirectors(r.reference, r.number, vendor)).catch(() => {});
     await sendPlain(r.reporter_email, escalateToOwner(r.reference, r.number, plan, vendor)).catch(() => {});
     await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_report', 'escalated', ${r.reference}, ${String(r.number)})`.catch(() => {});
+  }
+}
+
+// ---------------- 抄送发起的业主：原始证据，不是我们的转述（jimmy 2026-12-11） ----------------
+// "我们不要作为一个小公司单方面的说，我们要拿出原始证据。"所以每一份抄送都附上原件：
+// 董事的原信、修理公司同意时签下的原文和时间、我们发给修理公司的原信和短信。
+
+/** 证据里的时间：写明 UTC，不猜对方时区。 */
+export const evidenceTime = (d = new Date()) => new Date(d).toLocaleString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' UTC';
+
+const quoted = (text) => String(text || '').trim().split('\n').map(l => l.trimEnd()).join('\n');
+
+export function voteToOwner(ref, director, vote, approvals, needed, text, at = new Date()) {
+  const left = Math.max(0, needed - approvals);
+  return {
+    subject: planSubject(ref, `${director.name} voted ${vote === 'approve' ? 'APPROVE' : 'NO'}`),
+    body: [
+      `${director.name} voted ${vote === 'approve' ? 'APPROVE' : 'NO'}.`,
+      left ? `${approvals} of ${needed} approvals so far. ${left} more needed.` : `${approvals} of ${needed} approvals. The plan is adopted.`,
+      '',
+      `${director.name}'s email, as we received it (${evidenceTime(at)}):`,
+      '---',
+      `From: ${director.email}`,
+      '',
+      quoted(text),
+      '---',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+export function consentToOwner(c) {
+  const who = c.role === 'vendor' ? c.name || 'A repair company' : `${c.name || 'A director'} (director)`;
+  return {
+    subject: planSubject(c.plan_ref, `${c.name || 'They'} agreed to emergency calls and texts`),
+    body: [
+      `${who} agreed to take emergency calls and texts at ${c.phone}.`,
+      '',
+      'Their agreement, as recorded:',
+      '---',
+      `When: ${evidenceTime(c.granted_at)}`,
+      `How: ${c.method === 'email reply' ? `replied to our email from ${c.evidence_from || c.email}` : 'clicked Agree on their consent page'}`,
+      '',
+      'What they agreed to:',
+      `"${c.consent_text}"`,
+      ...(c.evidence_text ? ['', 'Their reply:', quoted(c.evidence_text)] : []),
+      '---',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+/** 派工的原件：发给修理公司的邮件，以及（有的话）短信。 */
+export function dispatchCopyToOwner(ref, n, vendor, mail, smsText = '', at = new Date()) {
+  return {
+    subject: reportSubject(ref, n, `Copy: what we sent ${vendor.name}`),
+    body: [
+      `We sent this to ${vendor.name} at ${evidenceTime(at)}.`,
+      ...(smsText ? ['', `Text to ${vendor.phone}:`, '---', quoted(smsText), '---'] : []),
+      '',
+      `Email to ${vendor.email}:`,
+      '---',
+      `Subject: ${mail.subject}`,
+      '',
+      quoted(mail.body),
+      '---',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+/** 新的同意（网页点同意或回邮件）：抄送发起的业主，附原文。每条只发一次。 */
+export async function consentToOwnerClock({ sql, sendPlain }) {
+  const rows = await sql`update fretgone.call_consent c set owner_told_at = now()
+    from fretgone.emergency_plan p
+    where p.reference = c.plan_ref and c.granted_at is not null and c.revoked_at is null and c.owner_told_at is null
+    returning c.plan_ref, c.role, c.name, c.email, c.phone, c.consent_text, c.granted_at, c.method, c.evidence_from, c.evidence_text, p.organizer_email`;
+  for (const c of rows) {
+    if (c.organizer_email === c.email) continue;
+    await sendPlain(c.organizer_email, consentToOwner(c)).catch(e => console.error('Consent copy failed:', c.plan_ref, e.message));
   }
 }
