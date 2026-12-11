@@ -1360,3 +1360,28 @@
   font-size: 16px;
   font-family: inherit;
 }
+
+/* 2026-12-11 首页按「我遇到什么事」分组 */
+.cardGroup {
+  display: grid;
+  margin-top: 18px;
+}
+.cardGroupTitle {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--teal);
+}
+.cardGroupMore > summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  list-style: none;
+}
+.cardGroupMore > summary::-webkit-details-marker { display: none; }
+.cardGroupMore > summary::after { content: " ▾"; }
+.cardGroupMore[open] > summary::after { content: " ▴"; }
