@@ -6,6 +6,10 @@
       "schedule": "0 12 * * *"
     },
     {
+      "path": "/api/cron/fretgone-health",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/coliving",
       "schedule": "0 19 * * *"
     }
