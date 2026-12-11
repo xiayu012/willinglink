@@ -42,14 +42,12 @@ async function notify(text: string) {
 }
 
 export async function GET(request: Request) {
-  // 项目里没设 CRON_SECRET（设了会顺带唤醒已停用的合租房定时任务），所以没设时认 Vercel Cron 的 user-agent。
-  // 这个检查是幂等的：被人冒充调用，最多是提前做一次本来就会做的检查，报警也有去重。
+  // Vercel 免费版定时任务一天只能跑一次（带 CRON_SECRET），每 5 分钟由 GitHub Actions 来敲（.github/workflows/fretgone-health.yml，
+  // 公开仓库放不了密钥，靠 user-agent 认）。这个检查是幂等的：被人冒充调用，最多是提前做一次本来就会做的检查，报警也有去重。
   const secret = process.env.CRON_SECRET?.trim();
-  // Vercel 免费版定时任务一天只能跑一次，所以每 5 分钟由 GitHub Actions 来敲（.github/workflows/fretgone-health.yml），
-  // Vercel 每天一次作为兜底。
-  if (secret ? request.headers.get("authorization") !== `Bearer ${secret}` : !/vercel-cron|fretgone-health-check/i.test(request.headers.get("user-agent") || "")) {
-    return new Response("unauthorized", { status: 401 });
-  }
+  const viaVercel = secret ? request.headers.get("authorization") === `Bearer ${secret}` : /vercel-cron/i.test(request.headers.get("user-agent") || "");
+  const viaGithub = /fretgone-health-check/i.test(request.headers.get("user-agent") || "");
+  if (!viaVercel && !viaGithub) return new Response("unauthorized", { status: 401 });
   const sql = sqlClient();
   const problems: Problem[] = [];
   // 这一轮真正检查过的项：只有查过、且这次没问题，才算「恢复」（Twilio 每小时才查一次，中间几轮不算恢复）。
