@@ -277,6 +277,6 @@ console.log('emergency-repair tests passed');
   assert.match(d.subject, /Copy: what we sent Joe's Plumbing/);
   assert.match(d.body, /Text to \+14155550142:\n---\nBay Vista HOA: emergency job\.\n---\n\nEmail to joe@x.com:\n---\nSubject: Job \[FG-EM-ab12cd34-3\]\n\nEmergency job: Water leak\n---/);
   const conf = m.confirmedToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '' }, 'on my way', 'YES on my way, 20 min');
-  assert.match(conf.body, /Their reply, as we received it \(.+ UTC\):\n---\nFrom: joe@x.com\n\nYES on my way, 20 min\n---/);
+  assert.match(conf.body, /Their reply, as we received it \(.+ UTC\):\n---\nFrom: joe@x.com\n\nYES on my way, 20 min\n---\n\nReply here to reach them\./);
   console.log('owner copy tests passed');
 }

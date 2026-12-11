@@ -353,7 +353,7 @@ export function noteAfterFirstLine(text) {
 export function confirmedToOwner(ref, n, vendor, note = '', original = '') {
   // 有原信就附原信（原始证据），没有（电话、短信里接的单）就照旧。
   const body = original
-    ? `${vendor.name} confirmed and is on it.\n\nTheir reply, as we received it (${evidenceTime()}):\n---\nFrom: ${vendor.email || vendor.name}\n\n${quoted(original)}\n---${vendor.phone ? `\n\nPhone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone`
+    ? `${vendor.name} confirmed and is on it.\n\nTheir reply, as we received it (${evidenceTime()}):\n---\nFrom: ${vendor.email || vendor.name}\n\n${quoted(original)}\n---\n\n${vendor.phone ? `Phone: ${vendor.phone}. ` : ''}Reply here to reach them.\n\nFretGone`
     : `${vendor.name} confirmed and is on it.${note ? `\n\nThey wrote: "${note}"` : ''}${vendor.phone ? `\n\nPhone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone`;
   return { subject: reportSubject(ref, n, `${vendor.name} confirmed emergency #${n}`), body };
 }
