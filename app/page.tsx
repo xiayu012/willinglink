@@ -14,6 +14,7 @@ import { EmergencyPlanPreview } from "./emergency-plan-preview";
 import { ContractorNoticePreview } from "./contractor-notice-preview";
 import { FollowUpPreview } from "./follow-up-preview";
 import { ChatWidget } from "./open/chat-widget";
+import { EvChargerPreview } from "./ev-charger-preview";
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -132,7 +133,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Dispute an HOA fine</h2>
-                <p>Make the board show the rule and give you the hearing your state requires.</p>
+                <p>Make the board show the rule and give you a hearing.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -144,7 +145,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Fix my HOA account</h2>
-                <p>Payments applied to the wrong charge, late fees, a repair charge, or a payment plan.</p>
+                <p>Wrong charges, late fees, a repair bill, or a payment plan.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -191,8 +192,8 @@ export default function Home() {
             </div>
             <div className={styles.recordsEntry}>
               <div>
-                <h2>Get neighbors behind your request</h2>
-                <p>Collect signatures to make the board call an owners&apos; meeting, or to send it a letter many owners sign.</p>
+                <h2>Get neighbors to sign</h2>
+                <p>Collect signatures to make the board call an owners&apos; meeting, or send it a letter many owners sign.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -216,7 +217,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Get your manager to answer</h2>
-                <p>Calls and emails ignored? Email them from here with us copied. No answer in 2 business days, and your AI assistant calls their office.</p>
+                <p>Email your manager from here. If there is no reply in 2 business days, our AI calls their office.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -227,8 +228,20 @@ export default function Home() {
             </div>
             <div className={styles.recordsEntry}>
               <div>
+                <h2>Get an EV charger approved</h2>
+                <p>Ask your board with a letter that agrees to every condition the law lets your HOA set.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#ev-charger-preview"
+              >
+                Choose your state <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
                 <h2>Tell the contractor directly</h2>
-                <p>Crew starting at 6 a.m., working on your lot, or blocking your driveway? Email them yourself and copy the association.</p>
+                <p>Crew starting at 6 a.m. or blocking your driveway? Email them yourself and copy your board.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -240,7 +253,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Emergency repairs without a manager</h2>
-                <p>No manager? Propose a plan to your board. Once directors approve, our AI calls the approved vendor the minute an owner reports.</p>
+                <p>Ask your board to approve repair companies ahead of time, so a leak at 2 a.m. goes straight to a plumber.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -414,6 +427,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <FollowUpPreview />
+        </div>
+      </section>
+      <section
+        id="ev-charger-preview"
+        className={styles.idrPreview}
+        aria-label="Get an EV charger approved"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Get an EV charger approved">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <EvChargerPreview />
         </div>
       </section>
       <section

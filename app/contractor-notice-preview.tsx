@@ -81,12 +81,12 @@ export function ContractorNoticePreview() {
         <>
           <ol className={styles.processList}>
             <li>
-              <h3>Tell the crew directly</h3>
-              <p>The contractor can fix it today. Their email is often on the truck, the work notice, or the company website.</p>
+              <h3>Email the crew directly</h3>
+              <p>The contractor can fix this today, often faster than the HOA can. Their email is usually on the truck or on the work notice.</p>
             </li>
             <li>
-              <h3>Copy the association</h3>
-              <p>Add the manager or board, so there is a record if it happens again.</p>
+              <h3>Copy your board</h3>
+              <p>Copying the manager or the board puts it on record, in case it happens again.</p>
             </li>
           </ol>
           <div className={styles.recordsNote}>

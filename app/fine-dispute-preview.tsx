@@ -96,7 +96,7 @@ export function FineDisputePreview() {
             </li>
           </ol>
           <p className={styles.recordsNote}>
-            Your letter citing {rule.law} is below. Fill in the brackets and send it to your board. We are copied, so we can send you a follow-up letter if they stay silent.
+            Your letter, citing {rule.law}. Fill in the brackets and send. Board silent? We send you a follow-up.
           </p>
           <div className={styles.recordsNote}>
             <label>

@@ -53,16 +53,16 @@ export function EmergencyPlanPreview() {
     <div className={styles.idrFields}>
       <ol className={styles.processList}>
         <li>
-          <h3>You send it to your board</h3>
-          <p>Fill in vendors, a spending limit and the directors. The email goes to the directors, with us copied to count the votes. It takes effect when a majority reply APPROVE.</p>
+          <h3>Send your board this plan</h3>
+          <p>Without a manager, an emergency waits until a volunteer picks up the phone. This email asks your board to approve repair companies and a spending limit ahead of time. Fill in the blanks and click Send.</p>
         </li>
         <li>
-          <h3>Our AI calls the vendor at once</h3>
-          <p>An owner reports and gets the right vendor&apos;s 24-hour phone. Our AI assistant calls the vendor the same minute and the vendor presses 1 to take the job. The details also go by email.</p>
+          <h3>Directors reply APPROVE</h3>
+          <p>Once most directors agree, the plan is in effect. We email you a short notice to share with every owner.</p>
         </li>
         <li>
-          <h3>Directors step in only if needed</h3>
-          <p>Directors get a copy. If the vendor can&apos;t take it or doesn&apos;t answer, our AI calls the directors in order. Vendors and directors agree to these calls first, and can stop them any time.</p>
+          <h3>Emergencies go straight to the repair company</h3>
+          <p>When an owner reports a leak, our AI texts and calls the approved plumber within minutes. A director gets a call only if the plumber can&apos;t come.</p>
         </li>
       </ol>
       <div className={styles.idrDraftWrap}>
@@ -75,7 +75,7 @@ export function EmergencyPlanPreview() {
         />
         <DraftLinks className={styles.idrOpenMail} to={directorEmails} cc="contact@fretgone.com" subject={subject} body={draft} onOpen={() => send("draft_click", reference)} />
       </div>
-      <p className={styles.freeUseNote}>For fire, a gas smell, or injury, owners should call 911 first. Each closed report is emailed to all directors as the board&apos;s record.</p>
+      <p className={styles.freeUseNote}>For fire, a gas smell or an injury, call 911 first.</p>
     </div>
   );
 }

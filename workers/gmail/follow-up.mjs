@@ -147,17 +147,15 @@ export function ownerAck(ref, c, missing) {
 /** 业主自己发给物业之后，回业主一句：什么时候、怎么跟进。 */
 export function directAck(ref, c, missing) {
   return {
-    subject: subj(ref, missing.length ? 'We need one more thing' : 'Got it: we are watching for their reply'),
+    subject: subj(ref, missing.length ? 'Something is missing' : 'Got it'),
     body: missing.length
-      ? `We are copied, but could not find ${missing.join(' or ')} in your email, so we cannot follow up. Send it again from the homepage with it filled in.\n\nFretGone`
+      ? `We can't follow up: ${missing.join(' and ')} is missing. Send it again from the homepage.\n\nFretGone`
       : [
-          `We see your request to ${c.manager_email}.`,
-          '',
           c.callable
-            ? `No reply by ${c.call_due}? Your AI assistant calls their office (${c.manager_phone}) in business hours and emails you what they say.`
-            : `No reply by ${c.call_due}? We email you a follow-up you can send.${c.manager_phone ? ' We only call office landlines, and this number does not look like one.' : ''}`,
+            ? `No reply by ${c.call_due}? Our AI calls ${c.manager_phone} and emails you what they say.`
+            : `No reply by ${c.call_due}? We send you a follow-up letter.${c.manager_phone ? ' (We only call office lines, and that number looks like a cell.)' : ''}`,
           '',
-          'If they answer only you, reply DONE so we do not call.',
+          "If they answer you directly, reply DONE so we don't call.",
           '',
           'FretGone',
         ].join('\n'),
@@ -174,13 +172,11 @@ export function callResultEmail(ref, c, turns, result) {
     subject: subj(ref, result === 'no answer' ? 'Called your manager: no answer' : 'Called your manager'),
     body: [
       result === 'no answer'
-        ? `Your assistant called ${c.manager_phone} and nobody answered.${c.calls_made < 2 ? ' It will try once more next business day.' : ''}`
-        : `Your assistant called ${c.manager_phone}. What they said:`,
+        ? `Our AI called ${c.manager_phone}. No answer.${c.calls_made < 2 ? ' It tries once more next business day.' : ''}`
+        : `Our AI called ${c.manager_phone}. They said:`,
       ...(said.length ? ['', ...said] : []),
       '',
-      'Your request in writing stays on record. If this goes nowhere, the homepage has a records request and a joint letter with your neighbors.',
-      '',
-      'Reply DONE if it is resolved.',
+      'Reply DONE when it is resolved.',
       '',
       'FretGone',
     ].join('\n'),
@@ -189,14 +185,14 @@ export function callResultEmail(ref, c, turns, result) {
 
 export function followUpLetter(ref, c) {
   return {
-    subject: subj(ref, 'No answer yet: send this follow-up'),
+    subject: subj(ref, 'No reply yet: send this'),
     body: [
-      `${c.manager_email} has not answered your request from ${c.emailed_on}. Send this from your own email, or forward it to the board:`,
+      'No reply yet. Send this from your own email:',
       '',
       '---',
       `On ${c.emailed_on} I asked: ${c.need}`,
       '',
-      'I have not received an answer. Please reply within 5 business days.',
+      'I have not heard back. Please reply within 5 business days.',
       '',
       c.owner_name || '[Your name]',
       '---',

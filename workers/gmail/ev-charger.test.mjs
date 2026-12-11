@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { evAck, evClock, evDueEmail, evLetter, evReference, evRule, handleEvMail, parseEvReply, parseEvSubject } from './ev-charger.mjs';
+
+// 州法规则（只写读过原文的州）
+assert.equal(evRule('California', 'condo', 'assigned').deemed, true);
+assert.equal(evRule('California', 'condo', 'assigned').days, 60);
+assert.match(evRule('California', 'hoa', 'common').law, /§4745\(g\)/);
+assert.match(evRule('Virginia', 'hoa', 'common').can, /may restrict or prohibit chargers on the common area/);
+assert.match(evRule('Virginia', 'hoa', 'own').can, /cannot prohibit it on property you own/);
+assert.match(evRule('Virginia', 'condo', 'assigned').law, /55\.1-1962\.1/);
+assert.match(evRule('Florida', 'condo', 'assigned').law, /718\.113\(8\)/);
+assert.equal(evRule('Texas', 'hoa', 'assigned').law, '');
+
+// 信：主动答应全部条件；加州写 60 天视为批准；公共区写不跨人行道
+const ca = evLetter({ state: 'California', kind: 'condo', where: 'assigned', today: '2026-12-11' });
+assert.match(ca, /^To the Board of Directors, \[HOA name\]/);
+assert.match(ca, /licensed electrician/);
+assert.match(ca, /Please answer in writing by 2027-02-09\. Under California Civil Code §4745\(e\), an application not denied in writing within 60 days is deemed approved\./);
+const va = evLetter({ state: 'Virginia', kind: 'hoa', where: 'common', today: '2026-12-11' });
+assert.match(va, /No cable crosses the sidewalk/);
+assert.doesNotMatch(va, /55\.1-1823\.1 applies/); // 公共区法律偏向协会，不引用
+assert.match(evLetter({ state: 'Virginia', kind: 'hoa', where: 'own' }), /Virginia Code §55\.1-1823\.1 applies\./);
+assert.match(va, /by 2027-01-10\. If you deny it, please say why/);
+assert.doesNotMatch(va, /deemed approved/);
+assert.match(evLetter({ state: 'Florida', kind: 'condo', where: 'assigned' }), /on a separate meter/);
+assert.doesNotMatch(evLetter({ state: 'Texas', kind: 'hoa', where: 'assigned' }), /applies\./);
+
+// 主题
+const subject = 'EV charger request — Virginia HOA, common [FG-EV-ab12cd34]';
+assert.equal(evReference(subject), 'ab12cd34');
+assert.deepEqual(parseEvSubject(subject), { state: 'Virginia', kind: 'hoa', where: 'common' });
+assert.equal(parseEvSubject(`Re: ${subject}`), null);
+assert.equal(parseEvReply('Approved!'), 'approved');
+assert.equal(parseEvReply('Denied, sorry'), 'denied');
+
+// 流程：抄送到达 → 记期限、回业主；业主 DENIED → 下一步建议
+const rows = new Map(), out = [];
+const db = (strings, ...v) => {
+  const q = strings.join('?').replace(/\s+/g, ' ').trim();
+  if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
+  if (q.startsWith('insert into fretgone.ev_charger_case')) { rows.set(v[0], { reference: v[0], owner_email: v[1], state: v[2], kind: v[3], location: v[4], hoa_name: v[5], sent_on: v[6], due_on: v[7], stage: 'waiting' }); return Promise.resolve([{ reference: v[0] }]); }
+  if (q.startsWith('select * from fretgone.ev_charger_case')) return Promise.resolve([rows.get(v[0])].filter(r => r && r.owner_email === v[1] && r.stage !== 'closed'));
+  if (q.startsWith('update fretgone.ev_charger_case set stage=\'closed\'')) { const r = rows.get(v.at(-1)); r.stage = 'closed'; return Promise.resolve([]); }
+  throw new Error(q);
+};
+const deps = { db, sendPlain: async (to, m) => out.push({ to, ...m }), replyText: (b) => b, mailbox: 'contact@fretgone.com', today: '2026-12-11' };
+await handleEvMail({ ref: 'ab12cd34', subject, body: va.replace('[HOA name]', 'Oak Glen HOA'), sender: 'sam@example.com' }, deps);
+assert.equal(rows.get('ab12cd34').hoa_name, 'Oak Glen HOA');
+assert.equal(rows.get('ab12cd34').due_on, '2027-01-10');
+assert.deepEqual(out.map(m => m.to), ['sam@example.com']);
+assert.match(out[0].body, /Answer due by 2027-01-10/);
+await handleEvMail({ ref: 'ab12cd34', subject: `Re: ${subject}`, body: 'DENIED', sender: 'board@example.com' }, deps); // 只认业主
+assert.equal(out.length, 1);
+await handleEvMail({ ref: 'ab12cd34', subject: `Re: ${subject}`, body: 'DENIED', sender: 'sam@example.com' }, deps);
+assert.match(out.at(-1).subject, /Denied: what next/);
+assert.equal(rows.get('ab12cd34').stage, 'closed');
+
+// 到期：加州"视为批准"通知
+const due = evDueEmail('cc12cd34', { state: 'California', kind: 'condo', location: 'assigned', sent_on: '2026-12-11' });
+assert.match(due.subject, /counts as approved/);
+assert.match(due.body, /deemed approved/);
+assert.match(evDueEmail('dd12cd34', { state: 'Virginia', kind: 'hoa', location: 'common', sent_on: '2026-12-11' }).subject, /No answer yet/);
+{
+  const sent = [];
+  const sql = (strings, ...v) => Promise.resolve(strings.join('?').includes("set stage='due_sent'") ? [{ reference: 'cc12cd34', owner_email: 'o@x', state: 'California', kind: 'condo', location: 'assigned', sent_on: '2026-12-11' }] : []);
+  await evClock({ sql, sendPlain: async (to, m) => sent.push({ to, ...m }), today: '2027-02-09' });
+  assert.equal(sent[0].to, 'o@x');
+}
+assert.match(evAck('x', evRule('California', 'condo', 'assigned'), '2027-02-09').body, /counts as approved/);
+console.log('ev-charger tests passed');

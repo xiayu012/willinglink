@@ -23,6 +23,7 @@ export const FEATURES = [
   { id: "owner-request", title: "Get your manager to answer", href: "/#follow-up-preview", what: "Calls and emails ignored? Email them with us copied; no answer in 2 business days and your AI assistant calls their office." },
   { id: "contractor", title: "Tell the contractor directly", href: "/#contractor-notice-preview", what: "Crew starting at 6 a.m., working on your lot, or blocking your driveway? Email them and copy the association." },
   { id: "emergency", title: "Emergency repairs without a manager", href: "/#emergency-plan-preview", what: "Propose a plan to your board; once directors approve, our AI calls the approved vendor when an owner reports." },
+  { id: "ev-charger", title: "Get an EV charger approved", href: "/#ev-charger-preview", what: "Ask your board to approve an EV charger with a letter that accepts every condition your state lets the HOA set." },
   { id: "bank-access", title: "Get bank access back", href: "/#bank-access-preview", what: "Our AI secretary runs a short online board meeting and prepares the bank papers." },
   { id: "letters", title: "Free letters for every state", href: "/open", what: "All state-law letters in one place." },
 ] as const;

@@ -67,18 +67,16 @@ export function consentRequestEmail(plan, p, t) {
     subject: p.role === 'vendor' ? `${c} emergency jobs: reply YES to get calls and texts [FG-CC-${t}]` : `${c} emergencies: reply YES to get calls and texts [FG-CC-${t}]`,
     body: [
       p.role === 'vendor'
-        ? `The board of ${c} approved you as an emergency vendor. When an owner reports an emergency in your trade, you get the job by email with the address, the owner's phone and the board's spending limit.`
-        : `The emergency repair plan for ${c} is in effect. Owners reach the approved vendor directly; a director is needed only when no vendor takes it.`,
+        ? `${c} approved you as an emergency vendor. Jobs come by email.`
+        : `${c}'s emergency plan is in effect. You're needed only when no vendor takes a job.`,
       '',
-      p.role === 'vendor'
-        ? "The board's automated assistant can also text you and call your 24-hour line the moment a job comes in, so nothing waits on email."
-        : "The board's automated assistant can also text and call you when that happens, so you hear about it in a minute.",
+      p.role === 'vendor' ? 'Want a text and a call the minute a job comes in? Reply YES.' : 'Want a text and a call when that happens? Reply YES.',
       '',
-      'To agree, reply YES to this email. This is what you agree to:',
+      'By replying YES you agree to:',
       '',
       `"${p.consentText}"`,
       '',
-      'If you do not reply, we keep using email only. Reply STOP any time to end calls and texts.',
+      'No reply means email only. Reply STOP any time.',
       '',
       `${c} board`,
     ].join('\n'),
