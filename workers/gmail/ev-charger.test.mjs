@@ -18,6 +18,8 @@ assert.match(ca, /licensed electrician/);
 assert.match(ca, /Please answer in writing by 2027-02-09\. Under California Civil Code §4745\(e\), an application not denied in writing within 60 days is deemed approved\./);
 const va = evLetter({ state: 'Virginia', kind: 'hoa', where: 'common', today: '2026-12-11' });
 assert.match(va, /No cable crosses the sidewalk/);
+assert.doesNotMatch(va, /55\.1-1823\.1 applies/); // 公共区法律偏向协会，不引用
+assert.match(evLetter({ state: 'Virginia', kind: 'hoa', where: 'own' }), /Virginia Code §55\.1-1823\.1 applies\./);
 assert.match(va, /by 2027-01-10\. If you deny it, please say why/);
 assert.doesNotMatch(va, /deemed approved/);
 assert.match(evLetter({ state: 'Florida', kind: 'condo', where: 'assigned' }), /on a separate meter/);

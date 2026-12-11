@@ -22,11 +22,11 @@ export function evRule(state, kind, where) {
   }
   if (state === 'Virginia') {
     if (kind === 'condo') {
-      if (where === 'common') return { law: 'Virginia Code §55.1-1962.1', can: 'The law protects chargers in your unit or your limited common element space. General common areas are up to the association.', days: 30, deemed: false };
+      if (where === 'common') return { law: 'Virginia Code §55.1-1962.1', can: 'The law protects chargers in your unit or your limited common element space. General common areas are up to the association.', days: 30, deemed: false, cite: false };
       return { law: 'Virginia Code §55.1-1962.1', can: 'Unless your condo documents say otherwise, the association cannot prohibit it in your unit or your limited common element space, except for real safety, structural or engineering problems.', days: 30, deemed: false };
     }
     if (where === 'own') return { law: 'Virginia Code §55.1-1823.1', can: 'Unless your recorded documents say otherwise, the HOA cannot prohibit it on property you own. It can set reasonable rules on size, place and installation.', days: 30, deemed: false };
-    return { law: 'Virginia Code §55.1-1823.1', can: 'The HOA may restrict or prohibit chargers on the common area. Your best case is to offer every condition the law lets it require.', days: 30, deemed: false };
+    return { law: 'Virginia Code §55.1-1823.1', can: 'The HOA may restrict or prohibit chargers on the common area. Your best case is to offer every condition the law lets it require.', days: 30, deemed: false, cite: false };
   }
   if (state === 'Florida' && kind === 'condo') {
     if (where === 'common') return { law: 'Florida Statutes §718.113(8)', can: 'The law protects chargers in your limited common element or exclusively designated space, with an easement across common elements to run power.', days: 30, deemed: false };
@@ -59,7 +59,8 @@ export function evLetter({ state, kind, where, hoaName = '', name = '', home = '
     '',
     `I ask for approval to install an electric vehicle charger ${WHERE[where] || WHERE.assigned}, ${home || '[your address and unit]'}.`,
     '',
-    ...(rule.law ? [`${rule.law} applies.`, ''] : []),
+    // 法律站在协会一边时（如弗吉尼亚公共区可以禁止），信里不引用它：引了只会提醒对方可以说不。
+    ...(rule.law && rule.cite !== false ? [`${rule.law} applies.`, ''] : []),
     'I agree to these conditions:',
     ...conditions.map((c, i) => `${i + 1}. ${c}`),
     '',
