@@ -6,8 +6,8 @@ import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, directSent
 import { fineRule } from './fine-dispute-states.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
-import { alertClock, consentReference, handleConsentReply, ourNumber, phoneWorks } from './ai-call.mjs';
-import { beat, checkinClock, handleHealthMail, healthReference } from './health.mjs';
+import { activeConsent, alertClock, consentReference, handleConsentReply, newToken, phoneWorks, textTo } from './ai-call.mjs';
+import { beat, checkinClock, handleHealthMail, healthReference, recordVendorAnswer, vendorCheckReference } from './health.mjs';
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
 import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
@@ -383,7 +383,7 @@ async function fineDisputeClock() {
 }
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
-let lastCaseClock = 0, lastEmergencyClock = 0, ourSmsNumber = null;
+let lastCaseClock = 0, lastEmergencyClock = 0;
 async function redditFeatureClocks() {
   if (Date.now() - lastEmergencyClock >= 60_000) {
     lastEmergencyClock = Date.now();
@@ -400,9 +400,8 @@ async function redditFeatureClocks() {
   await accountDisputeClock({ sql, sendPlain }).catch(e => console.error('Account dispute clock failed:', e.message));
   await evClock({ sql, sendPlain }).catch(e => console.error('EV charger clock failed:', e.message));
   await repairClock({ sql, sendPlain }).catch(e => console.error('Repair clock failed:', e.message));
-  // 每月体检邮件（生效满 30 天的紧急维修方案）。
-  ourSmsNumber ??= await ourNumber().catch(() => null);
-  await checkinClock({ sql, sendPlain, lookup: phoneWorks, number: ourSmsNumber || '', vendorList }).catch(e => console.error('Check-in clock failed:', e.message));
+  // 每月问修理公司「还接吗」，三天后给董事一封只读的月度邮件（生效满 30 天的紧急维修方案）。
+  await checkinClock({ sql, sendPlain, text: textTo, consent: (ref, phone) => activeConsent(sql, ref, phone, 'vendor'), lookup: phoneWorks, vendorList, newToken }).catch(e => console.error('Check-in clock failed:', e.message));
   await followUpClock({ sql, sendPlain, today: fineToday(), call: (c) => placeFollowUpCall(sql, c) }).catch(e => console.error('Follow-up clock failed:', e.message));
 }
 
@@ -442,6 +441,16 @@ async function saveMessage(db, id, enableReply = false) {
   const to = h.get('to') || null, cc = h.get('cc') || null;
   const inserted = await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
     values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing returning gmail_message_id`;
+  // 修理公司回每月那句「还接我们的紧急维修吗」[FG-VC-…]：记下 YES / NO，回一句谢谢（以董事会名义）。
+  const vcRef = vendorCheckReference(h.get('subject'));
+  if (vcRef) {
+    if (enableReply && inserted.length) {
+      const from = parseMailboxAddress(h.get('from'));
+      const reply = await recordVendorAnswer(db, { token: vcRef, email: from, body: replyText(body) }).catch(e => { console.error('Vendor answer failed:', e.message); return null; });
+      if (reply) await sendPlain(from, { subject: `Re: ${h.get('subject')}`, body: reply }).catch(() => {});
+    }
+    return null;
+  }
   // 链路自检的演练邮件 [FG-HC-…]（health.mjs）：只认指定的 AgentMail 邮箱，记下收到并回 OK。
   const hcRef = healthReference(h.get('subject'));
   if (hcRef) {

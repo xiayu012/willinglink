@@ -93,8 +93,6 @@ export async function GET(request: Request) {
     }
     const failed = await sql`select token, result from fretgone.emergency_call where status = 'failed' and created_at > now() - interval '1 day'`;
     for (const f of failed) problems.push({ kind: "call_failed", detail: String(f.result || ""), bucket: f.token });
-    const drills = await sql`select token from fretgone.emergency_drill where status in ('failed', 'canceled') and created_at > now() - interval '1 day'`;
-    for (const x of drills) problems.push({ kind: "call_failed", detail: "A TEST drill call could not be placed.", bucket: x.token });
 
     // 报警：可恢复的问题在恢复前只报一次；一次性的问题按 bucket 去重。
     for (const p of problems) {
