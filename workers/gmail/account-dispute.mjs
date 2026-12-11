@@ -5,7 +5,7 @@
 // 都是"账户上有一笔不该这样记的钱"：要明细账、要按法律顺序入账、退滞纳金、赔偿扣款先给证据和申辩、
 // 要分期。业主从首页发来带 [FG-AC-xxxx] 的邮件 → 回一封写好的信（业主自己从自己邮箱发给董事会/物业）
 // → SENT [日期] → 30 天没回音发跟进信 → DONE 结案。全部确定性模板，不调模型、不替业主给 HOA 发信。
-import { addDays, fineToday, parseDate } from './fine-dispute.mjs';
+import { addDays, fineToday, parseDate, stripForward } from './fine-dispute.mjs';
 import { MEETING_STATES } from './special-meeting-states.mjs';
 
 export const ACCOUNT_STATES = MEETING_STATES;
@@ -84,7 +84,7 @@ export function accountDisputeReference(subject) {
 // 2026-12-10 jimmy：信应由业主直接发给董事会和物业（抄送我们），不是先发给我们、我们回信、业主再转发。
 // 新版首页在网页上直接生成信，主题："Account dispute — Tennessee HOA [FG-AC-…]"；收到抄送即记成已寄出。
 export function parseDirectAccountSubject(subject) {
-  const m = String(subject || '').trim().match(/^Account dispute\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-AC-[a-z0-9]{6,12}\]\s*$/i);
+  const m = stripForward(subject).match(/^Account dispute\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-AC-[a-z0-9]{6,12}\]\s*$/i);
   if (!m || !accountLaw(m[1].trim())) return null;
   return { state: m[1].trim(), kind: m[2].toLowerCase() === 'condo' ? 'condo' : 'hoa' };
 }

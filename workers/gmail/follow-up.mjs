@@ -9,17 +9,20 @@
 // 电话规则：只打企业座机。AI 语音按 TCPA 算人工语音，打手机要事先同意，打企业座机不需要；
 // 所以打之前用 Twilio 号码查询看线路类型，只有 landline / fixedVoip / tollFree 才打，其它只发邮件。
 // 对外以「某某业主的助理」说话，不报 FretGone 的名字（我们是业主手里的工具）。
-import { addDays } from './fine-dispute.mjs';
+import { addDays, stripForward } from './fine-dispute.mjs';
 import { base, newToken, startCall, toE164 } from './ai-call.mjs';
 
 const TAG = /\[FG-FU-([a-z0-9]{6,12})\]/i;
 export const followUpReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
 // 2026-12-10 jimmy：业主是有动力的一方，信应该由业主自己写给物业（抄送我们），不是先写给我们、再由我们转达。
 // 新版首页草稿的主题："Owner request — Rhode Island [FG-FU-…]"，收件人是物业、抄送我们。
-export const isDirectOpening = (subject) => /^Owner request\s*[—–-]\s*.+\[FG-FU-[a-z0-9]{6,12}\]\s*$/i.test(String(subject || '').trim());
-export const directState = (subject) => String(subject || '').match(/^Owner request\s*[—–-]\s*(.+?)\s*\[FG-FU-/i)?.[1]?.trim() || null;
+// 忘了抄送、事后把寄出的信转发给我们（"Fwd: Owner request — …"）也算，物业邮箱从转发头里的 To: 取。
+export const isDirectOpening = (subject) => /^Owner request\s*[—–-]\s*.+\[FG-FU-[a-z0-9]{6,12}\]\s*$/i.test(stripForward(subject));
+export const directState = (subject) => stripForward(subject).match(/^Owner request\s*[—–-]\s*(.+?)\s*\[FG-FU-/i)?.[1]?.trim() || null;
 
-/** 业主写给物业的那封信（首页草稿的格式）里取出要的东西。物业邮箱从收件人里取。 */
+/** 业主写给物业的那封信（首页草稿的格式）里取出要的东西。物业邮箱从收件人里取。
+ * @param {string} body
+ * @param {{ sender?: string, recipients?: string[], mailbox?: string }} [opts] */
 export function parseDirectBody(body, { sender, recipients = [], mailbox = 'contact@fretgone.com' } = {}) {
   const text = String(body || '').replace(/\r\n?/g, '\n');
   const own = text.match(/I own\s+(.+?)\s+in\s+(.+?)\.\s*$/im);
@@ -28,7 +31,10 @@ export function parseDirectBody(body, { sender, recipients = [], mailbox = 'cont
   const lines = text.split('\n');
   const thanks = lines.findIndex(l => /^\s*(thank you|thanks|best|regards)[,.!]?\s*$/i.test(l));
   const name = thanks >= 0 ? (lines.slice(thanks + 1).find(l => l.trim()) || '').trim().slice(0, 100) : '';
-  const manager = recipients.map(x => String(x).toLowerCase()).find(x => x !== sender && x !== mailbox) || '';
+  const others = (list) => list.map(x => String(x).toLowerCase()).find(x => x !== sender && x !== mailbox) || '';
+  // 转发的信：收件人只有我们，物业在转发头那行 "To: …" 里。
+  const forwardedTo = text.match(/^\s*To:\s*(.+)$/im)?.[1]?.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
+  const manager = others(recipients) || others(forwardedTo);
   const clean = (v) => (/^\[.*\]$/.test(v) ? '' : v);
   return { managerEmail: manager, managerPhone: clean(phone), need: /^\[.*\]$/.test(need) ? '' : need.slice(0, 300), name: clean(name), home: clean(own?.[1]?.trim() || ''), hoaName: clean(own?.[2]?.trim() || '') };
 }
