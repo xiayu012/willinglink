@@ -30,7 +30,7 @@ export function parseDirectFineSubject(subject) {
 export function parseDirectFineLetter(body) {
   const lines = String(body || '').replace(/\r\n?/g, '\n').split('\n');
   const hoa = lines.find(l => /^\s*To the Board of Directors,/i.test(l))?.replace(/^\s*To the Board of Directors,\s*/i, '').trim() || '';  // 没写 HOA 名时这一行是 "To the Board of Directors"，取到空
-  const start = lines.findIndex(l => /^\s*I dispute the following fines/i.test(l));
+  const start = lines.findIndex(l => /^\s*I dispute (the following|these) fines/i.test(l));
   const fines = [];
   if (start >= 0) for (const raw of lines.slice(start + 1)) {
     if (!raw.trim()) { if (fines.length) break; continue; }
@@ -137,16 +137,18 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    ...(fines.length ? ['I dispute the following fines on my account:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the fines on my account.']),
+    ...(fines.length ? ['I dispute these fines on my account:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the fines on my account.']),
     '',
     rule.basis,
     '',
     'Until this is resolved, please:',
-    '1. Tell me in writing which provision of the declaration, bylaws, or rules each fine is based on, the date of each alleged violation, and the evidence, including who reported it.',
-    '2. Give me written notice of a hearing where I can respond.',
-    '3. Treat these amounts as disputed: no late fees, interest, or collection action while the dispute is open, and list them as disputed on any resale or payoff statement.',
+    '1. Tell me in writing which rule each fine is based on.',
+    '2. Send me the date of each violation and the evidence, including who reported it.',
+    '3. Give me written notice of a hearing where I can respond.',
+    '4. Treat these amounts as disputed. No late fees, interest or collection while this is open.',
+    '5. List them as disputed on any resale or payoff statement.',
     '',
-    'Please reply in writing to this email address.',
+    'Please reply in writing to this email.',
     ...[name, role, home].filter(Boolean).length ? ['', ...[name, role, home].filter(Boolean)] : [],
   ].join('\n');
 }
