@@ -45,7 +45,9 @@ export async function GET(request: Request) {
   // 项目里没设 CRON_SECRET（设了会顺带唤醒已停用的合租房定时任务），所以没设时认 Vercel Cron 的 user-agent。
   // 这个检查是幂等的：被人冒充调用，最多是提前做一次本来就会做的检查，报警也有去重。
   const secret = process.env.CRON_SECRET?.trim();
-  if (secret ? request.headers.get("authorization") !== `Bearer ${secret}` : !/vercel-cron/i.test(request.headers.get("user-agent") || "")) {
+  // Vercel 免费版定时任务一天只能跑一次，所以每 5 分钟由 GitHub Actions 来敲（.github/workflows/fretgone-health.yml），
+  // Vercel 每天一次作为兜底。
+  if (secret ? request.headers.get("authorization") !== `Bearer ${secret}` : !/vercel-cron|fretgone-health-check/i.test(request.headers.get("user-agent") || "")) {
     return new Response("unauthorized", { status: 401 });
   }
   const sql = sqlClient();
@@ -82,8 +84,10 @@ export async function GET(request: Request) {
       if (sent) await sql`insert into fretgone.health_drill (id) values (${id})`;
     }
 
-    // 3) Twilio：每小时一次（这一轮落在整点后 5 分钟内时）
-    if (new Date().getUTCMinutes() < 5) {
+    // 3) Twilio：每小时一次（GitHub 的定时会晚几分钟，所以按上次检查时间算，不按整点）
+    const [tw] = await sql`select 1 from fretgone.health_beat where name = 'twilio-check' and at > now() - interval '55 minutes'`;
+    if (!tw) {
+      await sql`insert into fretgone.health_beat (name, at) values ('twilio-check', now()) on conflict (name) do update set at = now()`;
       checked.add("twilio_account");
       const t = await twilioHealth().catch((e: Error) => ({ ok: false, detail: e.message, balance: null }));
       if (!t.ok) problems.push({ kind: "twilio_account", detail: "detail" in t ? String(t.detail) : "" });
