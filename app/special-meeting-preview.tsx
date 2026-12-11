@@ -91,7 +91,7 @@ export function SpecialMeetingPreview() {
           <ol className={styles.processList}>
             <li>
               <h3>Who must sign</h3>
-              <p>{mode === "letter" ? "No minimum. The more homes sign, the harder it is to ignore." : petitionNeedLine(rule)}</p>
+              <p>{mode === "letter" ? "A letter needs no minimum number of signatures. The more homes sign, the harder it is for the board to ignore." : petitionNeedLine(rule)}</p>
             </li>
             {budgetTool(state, split ? kind : "hoa") && (
               <li>
@@ -107,14 +107,14 @@ export function SpecialMeetingPreview() {
             )}
             <li>
               <h3>Neighbors sign by email</h3>
-              <p>{mode === "letter" ? "Forward the invite. One email per home. Their addresses stay private." : "Forward the invite. One email per home. We tell you when you have enough."}</p>
+              <p>{mode === "letter" ? "We send you an invitation to forward to your neighbors. Each one signs with an email, we count one signature per home, and their email addresses stay private." : "We send you an invitation to forward to your neighbors. Each one signs with an email, we count one signature per home, and we tell you when you have enough."}</p>
             </li>
             <li>
               <h3>{mode === "letter" ? "We deliver the letter" : "You send the petition"}</h3>
               <p>
-                {mode === "letter" ? "We deliver it with you copied. No answer in 14 days? We follow up." : rule.boardDays
-                  ? `The board then has ${rule.boardDays} days to call it. We follow up if it doesn't.`
-                  : "No meeting set? We follow up."}
+                {mode === "letter" ? "When you are ready, we email the letter to the board with you copied. If there is no written answer in 14 days, we send you a follow-up." : rule.boardDays
+                  ? `You send the signed petition to the board. It then has ${rule.boardDays} days to call the meeting, and if it doesn't, we send you the next step.`
+                  : "You send the signed petition to the board. If no meeting is set, we send you the next step."}
               </p>
             </li>
           </ol>

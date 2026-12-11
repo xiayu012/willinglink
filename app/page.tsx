@@ -192,7 +192,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Get neighbors to sign</h2>
-                <p>Enough names, and the board must call a meeting.</p>
+                <p>Collect signatures to make the board call an owners&apos; meeting, or send it a letter many owners sign.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -216,7 +216,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Get your manager to answer</h2>
-                <p>No reply in 2 business days? Our AI calls their office.</p>
+                <p>Email your manager from here. If there is no reply in 2 business days, our AI calls their office.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -228,7 +228,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Get an EV charger approved</h2>
-                <p>Offer every condition the law lets your HOA require. Nothing left to say no to.</p>
+                <p>Ask your board with a letter that agrees to every condition the law lets your HOA set.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -240,7 +240,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Tell the contractor directly</h2>
-                <p>Crew at 6 a.m.? Blocking your driveway? Tell them yourself.</p>
+                <p>Crew starting at 6 a.m. or blocking your driveway? Email them yourself and copy your board.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -251,8 +251,8 @@ export default function Home() {
             </div>
             <div className={styles.recordsEntry}>
               <div>
-                <h2>Emergency repairs, no manager</h2>
-                <p>The board approves a plumber once. A leak at 2 a.m. goes straight to them.</p>
+                <h2>Emergency repairs without a manager</h2>
+                <p>Ask your board to approve repair companies ahead of time, so a leak at 2 a.m. goes straight to a plumber.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
