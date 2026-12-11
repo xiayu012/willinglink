@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
+import { FillIn } from "./fill-in";
 import { courtEmailBody, courtRoute, STATES } from "@/lib/fretgone/court-records/states";
 import styles from "./home.module.css";
 
@@ -9,10 +10,11 @@ import styles from "./home.module.css";
 // 加州的邮件带 [FG-CR-…] 编号，收信程序会回一份完整的加州小额法庭材料包。
 export function CourtRecordsPreview() {
   const [state, setState] = useState("");
-  const [drafts, setDrafts] = useState<Partial<Record<string, string>>>({});
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [draft, setDraftText] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const route = state ? courtRoute(state) : null;
-  const draft = route ? drafts[state] ?? courtEmailBody(state, route) : "";
+  useEffect(() => { if (route) setDraftText(courtEmailBody(state, route, values)); }, [state, values]); // eslint-disable-line react-hooks/exhaustive-deps
   const subject = useMemo(
     () => (state ? `Court-backed HOA records request — ${state} [FG-CR-${reference}]` : ""),
     [state, reference],
@@ -46,13 +48,22 @@ export function CourtRecordsPreview() {
               </li>
             ))}
           </ol>
+          <FillIn
+            fields={[
+              { key: "records", label: "Records you want, one per line", multiline: true },
+              { key: "hoa", label: "HOA name" },
+              ...(state === "California" ? [{ key: "asked", label: "When you first asked in writing (if you did)" }] : []),
+            ]}
+            values={values}
+            onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))}
+          />
           <div className={styles.idrDraftWrap}>
             <textarea
               className={styles.idrDraft}
               aria-label="Editable email to FretGone"
               rows={9}
               value={draft}
-              onChange={(event) => setDrafts((previous) => ({ ...previous, [state]: event.target.value }))}
+              onChange={(event) => setDraftText(event.target.value)}
             />
             <DraftLinks
               className={styles.idrOpenMail}
