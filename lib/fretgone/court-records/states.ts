@@ -148,10 +148,14 @@ export function courtRoute(state: string): CourtRoute | null {
   return tier1[s] ?? courtOrderRoute(s);
 }
 
-export function courtEmailBody(state: string, route: CourtRoute) {
+// 2026-12-11：不填也能发，信里不留空的「标签:」行；填了才写（格式仍是收信程序认的「标签: 值」）。
+export function courtEmailBody(state: string, route: CourtRoute, v: Record<string, string> = {}) {
   const steps = route.steps.map((step, i) => `${i + 1}. ${step.title}: ${step.text}`).join("\n");
-  const ask = state === "California"
-    ? "Records I want (one per line):\n- \n- \n\nHOA name: \nDate I first asked the HOA in writing (if I already did): "
-    : "Records I want: ";
-  return `Hello FretGone,\n\nI want my HOA to hand over its records. Please help me use the ${state} process below.\n\n${ask}\n\n${state} process:\n${route.headline}\n${steps}`;
+  const records = (v.records || "").split("\n").map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean);
+  const ask = [
+    ...(records.length ? [state === "California" ? "Records I want (one per line):" : "Records I want:", ...records.map((r) => `- ${r}`)] : []),
+    ...(v.hoa?.trim() ? [`HOA name: ${v.hoa.trim()}`] : []),
+    ...(v.asked?.trim() ? [`Date I first asked the HOA in writing (if I already did): ${v.asked.trim()}`] : []),
+  ].join("\n");
+  return `Hello FretGone,\n\nI want my HOA to hand over its records. Please help me use the ${state} process below.${ask ? `\n\n${ask}` : ""}\n\n${state} process:\n${route.headline}\n${steps}`;
 }
