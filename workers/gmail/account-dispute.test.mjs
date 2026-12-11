@@ -108,3 +108,11 @@ console.log('account-dispute tests passed');
   assert.match(out[0].body, /We see your letter went out on/);
   console.log('account-dispute direct tests passed');
 }
+
+// 跟进信不留占位符
+{
+  const m = await import('./account-dispute.mjs');
+  const f = m.followUpEmail('ab12cd34', { state: 'Texas', kind: 'hoa', letter_sent_on: '2026-12-11' });
+  assert.doesNotMatch(f.body, /\[/);
+  console.log('account follow-up tests passed');
+}

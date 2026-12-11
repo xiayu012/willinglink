@@ -249,30 +249,33 @@ export function hearingAck(ref, hearingOn) {
 /** 董事会到期没回音：跟进信（日期已填）。 */
 export function followUpEmail(ref, c) {
   const rule = fineRule(c.state, c.kind);
-  const hoa = c.hoa_name || '[HOA name]';
-  const list = (c.fines || []).length ? c.fines.map(f => `- ${f}`).join('\n') : '- [the fines]';
+  const fines = (c.fines || []).filter(Boolean);
   return {
     subject: subjectFor(ref, 'No answer yet: send this follow-up'),
     body: [
-      `You sent your dispute on ${c.letter_sent_on} and the board has not offered a hearing. If it has, reply HEARING and the date. If it is settled, reply DONE.`,
+      `You sent your dispute on ${c.letter_sent_on}. The board has not offered a hearing.`,
+      'If it has, reply HEARING and the date. If it is settled, reply DONE.',
       '',
-      'If not, send this to your board today, from your own email, and keep a copy:',
+      'If not, send this to your board today, and keep a copy:',
       '',
       '---',
-      `To the Board of Directors, ${hoa}`,
+      c.hoa_name ? `To the Board of Directors, ${c.hoa_name}` : 'To the Board of Directors',
       '',
-      `On ${c.letter_sent_on} I disputed these fines in writing and asked for the basis and a hearing:`,
+      `On ${c.letter_sent_on} I disputed ${fines.length ? 'these fines' : 'the fines on my account'} in writing and asked for a hearing.`,
+      ...(fines.length ? ['', ...fines.map(f => `- ${f}`)] : []),
       '',
-      list,
+      'I have not received a response.',
+      rule.basis,
       '',
-      `I have not received a response. ${rule.basis} Until that happens, these fines are disputed and should not be collected, charged late fees or interest, or listed as owed on any resale or payoff statement.`,
+      'Until I get a hearing, these fines are disputed:',
+      '- Do not collect them or add late fees or interest.',
+      '- Do not list them as owed on any resale or payoff statement.',
       '',
-      'Please confirm in writing within 10 days either that the fines are withdrawn or the date of my hearing.',
-      '',
-      c.owner_name || '[Your name]',
+      'Within 10 days, please confirm in writing that the fines are withdrawn, or give me a hearing date.',
+      ...(c.owner_name ? ['', c.owner_name] : []),
       '---',
       '',
-      `Keep both letters. If the board later sends the account to collection, a lawyer, or a resale statement, these letters show you disputed the fines and asked for the process ${c.state} law requires.`,
+      'Keep both letters. They show you disputed the fines in writing.',
       '',
       'FretGone',
     ].join('\n'),

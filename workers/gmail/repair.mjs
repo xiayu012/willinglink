@@ -6,6 +6,8 @@
 // 要一个书面的维修日期；抄送我们记期限；14 天没回就给业主下一步（加州是 IDR：Civ. Code §5915，
 // 业主书面要求面谈，协会不能拒绝；首页就有我们的免费 IDR）。信里不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+// postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
+const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
 
 export const REPAIR_DAYS = 14;
 
@@ -47,7 +49,7 @@ export function repairAck(ref, due) {
 }
 
 export function repairDueEmail(ref, c) {
-  const sentOn = String(c.sent_on).slice(0, 10);
+  const sentOn = ymd(c.sent_on);
   const ca = c.state === 'California';
   return {
     subject: subj(ref, 'No answer yet: next step'),

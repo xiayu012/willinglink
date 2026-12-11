@@ -7,6 +7,8 @@
 // 只写 2026-12-11 读过原文的州：加州 Civ. Code §4745、弗吉尼亚 §55.1-1823.1（HOA）/ §55.1-1962.1（公寓）、
 // 佛州公寓 §718.113(8)。其它州不写州法句子，信照样能用（只是按"合理条件"去请求）。
 import { addDays, fineToday } from './fine-dispute.mjs';
+// postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
+const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
 
 export const EV_STATES = ['California', 'Florida', 'Virginia'];
 
@@ -104,7 +106,7 @@ export function evAck(ref, rule, due) {
 
 export function evDueEmail(ref, c) {
   const rule = evRule(c.state, c.kind, c.location);
-  const sentOn = String(c.sent_on).slice(0, 10);
+  const sentOn = ymd(c.sent_on);
   if (rule.deemed) {
     return {
       subject: subj(ref, '60 days passed: your charger request counts as approved'),

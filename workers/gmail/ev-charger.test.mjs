@@ -69,3 +69,7 @@ assert.match(evDueEmail('dd12cd34', { state: 'Virginia', kind: 'hoa', location: 
 }
 assert.match(evAck('x', evRule('California', 'condo', 'assigned'), '2027-02-09').body, /counts as approved/);
 console.log('ev-charger tests passed');
+
+// 2026-12-11 全流程实测：数据库的 date 是 Date 对象，不能显示成 "Fri Dec 11"
+assert.match(evDueEmail('x', { state: 'California', kind: 'condo', location: 'assigned', sent_on: new Date('2026-12-11') }).body, /since 2026-12-11\./);
+console.log('ev-charger date tests passed');

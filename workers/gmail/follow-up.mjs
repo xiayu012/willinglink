@@ -10,6 +10,8 @@
 // 所以打之前用 Twilio 号码查询看线路类型，只有 landline / fixedVoip / tollFree 才打，其它只发邮件。
 // 对外以「某某业主的助理」说话，不报 FretGone 的名字（我们是业主手里的工具）。
 import { addDays, stripForward } from './fine-dispute.mjs';
+// postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
+const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
 import { base, newToken, startCall, toE164 } from './ai-call.mjs';
 
 const TAG = /\[FG-FU-([a-z0-9]{6,12})\]/i;
@@ -153,9 +155,9 @@ export function directAck(ref, c, missing) {
       : [
           c.callable
             ? `No reply by ${c.call_due}? Our AI calls ${c.manager_phone} and emails you what they say.`
-            : `No reply by ${c.call_due}? We send you a follow-up letter.${c.manager_phone ? ' (We only call office lines, and that number looks like a cell.)' : ''}`,
+            : `No reply by ${c.call_due}? We send you a follow-up letter.${c.manager_phone ? " We only call office landlines, and we couldn't confirm that number is one." : ''}`,
           '',
-          "If they answer you directly, reply DONE so we don't call.",
+          c.callable ? "If they answer you directly, reply DONE so we don't call." : 'If they answer you directly, reply DONE.',
           '',
           'FretGone',
         ].join('\n'),
@@ -298,7 +300,7 @@ export async function followUpClock({ sql, sendPlain, today, call }) {
   for (const c of due) {
     if (!c.callable) {
       const moved = await sql`update fretgone.follow_up_case set stage='letter_sent' where reference=${c.reference} and stage='waiting' returning reference`;
-      if (moved.length) await sendPlain(c.owner_email, followUpLetter(c.reference, { ...c, emailed_on: String(c.emailed_on).slice(0, 10) })).catch(() => {});
+      if (moved.length) await sendPlain(c.owner_email, followUpLetter(c.reference, { ...c, emailed_on: ymd(c.emailed_on) })).catch(() => {});
       continue;
     }
     if (!isBusinessHours(c.state)) continue;
@@ -331,6 +333,6 @@ export async function followUpCallResultClock({ sql, sendPlain, today }) {
     const noAnswer = !turns.some(t => t.who === 'them');
     if (noAnswer && c.calls_made < 2) await sql`update fretgone.follow_up_case set stage='waiting', call_due=${nextBusinessDay(today)} where reference=${r.reference} and stage='calling'`;
     else await sql`update fretgone.follow_up_case set stage='called' where reference=${r.reference} and stage='calling'`;
-    await sendPlain(c.owner_email, callResultEmail(r.reference, { ...c, emailed_on: String(c.emailed_on).slice(0, 10) }, turns, noAnswer ? 'no answer' : r.result)).catch(() => {});
+    await sendPlain(c.owner_email, callResultEmail(r.reference, { ...c, emailed_on: ymd(c.emailed_on) }, turns, noAnswer ? 'no answer' : r.result)).catch(() => {});
   }
 }
