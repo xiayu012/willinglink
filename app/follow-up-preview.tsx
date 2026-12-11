@@ -32,6 +32,7 @@ const TEMPLATE = [
 export function FollowUpPreview() {
   const [state, setState] = useState("");
   const [manager, setManager] = useState("");
+  const [board, setBoard] = useState("");
   const [draft, setDraft] = useState(TEMPLATE);
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const subject = useMemo(() => (state ? `Owner request — ${state} [FG-FU-${reference}]` : ""), [state, reference]);
@@ -69,10 +70,14 @@ export function FollowUpPreview() {
               <span className="sr-only">Manager email</span>
               <input type="email" placeholder="Manager email" value={manager} onChange={(event) => setManager(event.target.value)} />
             </label>
+            <label>
+              <span className="sr-only">Board email (copy)</span>
+              <input type="email" placeholder="Board email (copy, optional)" value={board} onChange={(event) => setBoard(event.target.value)} />
+            </label>
           </div>
           <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable email to your manager" rows={11} value={draft} onChange={(event) => setDraft(event.target.value)} />
-            <DraftLinks className={styles.idrOpenMail} to={manager} cc="contact@fretgone.com" subject={subject} body={draft} onOpen={() => send("draft_click", reference)} />
+            <DraftLinks className={styles.idrOpenMail} to={manager} cc={[board.trim(), "contact@fretgone.com"].filter(Boolean).join(",")} subject={subject} body={draft} onOpen={() => send("draft_click", reference)} />
           </div>
         </>
       )}
