@@ -1,0 +1,103 @@
+// 把维修办下来（2026-12-11，从 Reddit 案例来：加州 1y7zq5j 阳台门漏水三年、短信和会议都只换来"会去看看"；
+// 康州 1yc06fz 公共门坏了，物业说"会排期"但不管排期）。
+//
+// 谁最有动力：家里在漏水 / 漏风的业主。谁能拍板：董事会（有物业就同时给物业）。
+// 我们的价值：一封带完整时间线的书面维修要求（第一次报修日期、之后几次、已经造成的损失、可以上门的时间），
+// 要一个书面的维修日期；抄送我们记期限；14 天没回就给业主下一步（加州是 IDR：Civ. Code §5915，
+// 业主书面要求面谈，协会不能拒绝；首页就有我们的免费 IDR）。信里不留 [方括号]，没填的整句省掉。
+import { addDays, fineToday } from './fine-dispute.mjs';
+
+export const REPAIR_DAYS = 14;
+
+export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', today = fineToday() }) {
+  const due = addDays(today, REPAIR_DAYS);
+  const timeline = String(history || '').split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
+  return [
+    hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
+    '',
+    problem ? `I am asking in writing for a repair: ${problem.trim()}${where ? `, at ${where.trim()}` : ''}.` : `I am asking in writing for a repair${where ? ` at ${where.trim()}` : ''}.`,
+    ...(firstReported ? [`I first reported it on ${firstReported.trim()}.`] : []),
+    ...(timeline.length ? ['', 'Since then:', ...timeline.map(t => `- ${t}`)] : []),
+    ...(damage ? ['', `It is already causing damage: ${damage.trim()}`] : []),
+    '',
+    'Please:',
+    `1. Tell me in writing, by ${due}, when the repair will be done.`,
+    '2. Tell me who will do it.',
+    '3. Keep this request in the association\'s records.',
+    ...(access ? ['', `You can reach the area ${access.trim()}.`] : []),
+    '',
+    'Please reply to this email.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+}
+
+const TAG = /\[FG-RP-([a-z0-9]{6,12})\]/i;
+export const repairReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
+/** 首页草稿主题："Repair request — California [FG-RP-…]"。 */
+export const repairState = (subject) => String(subject || '').trim().match(/^Repair request\s*[—–-]\s*(.+?)\s*\[FG-RP-[a-z0-9]{6,12}\]\s*$/i)?.[1]?.trim() || null;
+const subj = (ref, what) => `${what} [FG-RP-${ref}]`;
+
+export function repairAck(ref, due) {
+  return {
+    subject: subj(ref, 'Got it: your repair request'),
+    body: `Your board has it. Answer due by ${due}.\n\nNo answer by then? We'll email you the next step.\n\nReply DONE when it is fixed.\n\nFretGone`,
+  };
+}
+
+export function repairDueEmail(ref, c) {
+  const sentOn = String(c.sent_on).slice(0, 10);
+  const ca = c.state === 'California';
+  return {
+    subject: subj(ref, 'No answer yet: next step'),
+    body: [
+      `No written answer since ${sentOn}.`,
+      '',
+      ...(ca
+        ? [
+            'Next step: ask the board to meet with you.',
+            'Under California Civil Code §5915, an owner can ask in writing to meet and confer, and the association cannot refuse. It costs you nothing.',
+            '',
+            'Send this from your own email:',
+          ]
+        : ['Send this from your own email:']),
+      '',
+      '---',
+      ca
+        ? `On ${sentOn} I asked in writing for a repair and have had no answer. Under Civil Code §5915, I request to meet and confer about it. Please name the director who will meet with me and propose a time within 10 days.`
+        : `On ${sentOn} I asked in writing for a repair and have had no answer. Please tell me within 7 days when it will be done and who will do it.`,
+      '---',
+      '',
+      'If that goes nowhere, our free IDR service can take it from there: https://fretgone.com/#idr-preview',
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
+}
+
+export async function handleRepairMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox, today = fineToday() }) {
+  if (!sender || sender === mailbox) return;
+  const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('repair', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
+  const send = (mail) => sendPlain(sender, mail).catch(e => console.error('Repair email failed:', ref, e.message));
+  const state = repairState(subject);
+  if (state) {
+    const due = addDays(today, REPAIR_DAYS);
+    const created = await db`insert into fretgone.repair_case (reference, owner_email, state, sent_on, due_on, stage)
+      values (${ref}, ${sender}, ${state}, ${today}, ${due}, 'waiting') on conflict do nothing returning reference`;
+    if (!created.length) return;
+    await send(repairAck(ref, due));
+    await event('sent_to_board', state);
+    return;
+  }
+  const [c] = await db`select * from fretgone.repair_case where reference=${ref} and owner_email=${sender} and stage <> 'closed'`;
+  if (!c) return;
+  if (/^\s*(done|fixed|repaired|closed|resolved)\b/i.test(String(replyText(body) || '').split('\n').find(l => l.trim()) || '')) {
+    await db`update fretgone.repair_case set stage='closed' where reference=${ref}`;
+    await send({ subject: subj(ref, 'Closed'), body: "Good. Closed. We won't email you about this again.\n\nFretGone" });
+    await event('closed');
+  }
+}
+
+export async function repairClock({ sql, sendPlain, today = fineToday() }) {
+  const due = await sql`update fretgone.repair_case set stage='due_sent' where stage='waiting' and due_on <= ${today} returning *`;
+  for (const c of due) await sendPlain(c.owner_email, repairDueEmail(c.reference, c)).catch(e => console.error('Repair due email failed:', c.reference, e.message));
+}

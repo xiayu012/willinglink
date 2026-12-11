@@ -15,6 +15,7 @@ import { ContractorNoticePreview } from "./contractor-notice-preview";
 import { FollowUpPreview } from "./follow-up-preview";
 import { ChatWidget } from "./open/chat-widget";
 import { EvChargerPreview } from "./ev-charger-preview";
+import { RepairPreview } from "./repair-preview";
 import { AutoGrowDrafts } from "./auto-grow-drafts";
 
 export const metadata: Metadata = {
@@ -213,6 +214,18 @@ export default function Home() {
                 href="/amendment"
               >
                 Start an amendment <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.recordsEntry}>
+              <div>
+                <h2>Get a repair done</h2>
+                <p>Asked for months and still waiting? Send the board a written repair request with every date you already asked and a date to answer by. If it stays silent, we send you the next step.</p>
+              </div>
+              <a
+                className={`${styles.serviceButton} ${styles.recordsStart}`}
+                href="#repair-preview"
+              >
+                Choose your state <ArrowRight size={17} aria-hidden="true" />
               </a>
             </div>
             <div className={styles.recordsEntry}>
@@ -429,6 +442,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <FollowUpPreview />
+        </div>
+      </section>
+      <section
+        id="repair-preview"
+        className={styles.idrPreview}
+        aria-label="Get a repair done"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Get a repair done">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <RepairPreview />
         </div>
       </section>
       <section
