@@ -47,8 +47,7 @@ export function draftMarkdown(d: Draft) {
     "## Send it",
     "",
     `- One tap, email app (To, CC, subject and letter filled in): ${d.links.mailto}`,
-    `- Gmail on the web: ${d.links.gmail}`,
-    `- Outlook on the web: ${d.links.outlook}`,
+    "- Gmail / Outlook on the web: open the page link below; it has a button for each.",
     `- This page with the details filled in (shareable): ${d.url}`,
     ""
   );
