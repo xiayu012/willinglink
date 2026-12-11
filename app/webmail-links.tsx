@@ -10,7 +10,32 @@ export function DraftLinks({ to = "", cc = "", subject, body, className, onOpen,
   const e = encodeURIComponent;
   // 手机上 mailto 会打开自带邮件 App，最顺手，放第一个；电脑上先给网页版。
   const [mobile, setMobile] = useState(false);
-  useEffect(() => setMobile(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || matchMedia("(max-width: 600px)").matches), []);
+  const [os, setOs] = useState<"ios" | "android" | "">("");
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    setMobile(/Android|iPhone|iPad|iPod|Mobile/i.test(ua) || matchMedia("(max-width: 600px)").matches);
+    setOs(/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : /Android/i.test(ua) ? "android" : "");
+  }, []);
+  // 2026-12-11 jimmy：手机上点 Gmail 竟然打开网页版。手机上改成直接打开 Gmail / Outlook App；
+  // 没装 App 时（页面 1.5 秒后还在前台）退回网页版。电脑照旧开网页版。
+  const mailto = `${e(to)}?cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`;
+  const appHref = (app: "gmail" | "outlook", web: string) => {
+    if (os === "ios") return app === "gmail"
+      ? `googlegmail://co?to=${e(to)}&cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`
+      : `ms-outlook://compose?to=${e(to)}&cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`;
+    if (os === "android") return `intent:${mailto}#Intent;scheme=mailto;package=${app === "gmail" ? "com.google.android.gm" : "com.microsoft.office.outlook"};S.browser_fallback_url=${e(web)};end`;
+    return web;
+  };
+  const openApp = (href: string, web: string) => (event: React.MouseEvent) => {
+    if (disabled) return;
+    onOpen?.();
+    if (os !== "ios" || href === web) return;
+    // iOS 没装 App 时自定义链接没反应：1.5 秒后页面还在前台，就打开网页版。
+    event.preventDefault();
+    const t = setTimeout(() => { if (!document.hidden) window.location.href = web; }, 1500);
+    document.addEventListener("visibilitychange", () => clearTimeout(t), { once: true });
+    window.location.href = href;
+  };
   const links = [
     { label: "Open in Gmail", href: `https://mail.google.com/mail/?view=cm&fs=1&to=${e(to)}&cc=${e(cc)}&su=${e(subject)}&body=${e(body)}`, web: true },
     { label: "Open in Outlook", href: `https://outlook.live.com/mail/0/deeplink/compose?to=${e(to)}&cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`, web: true },
@@ -27,12 +52,14 @@ export function DraftLinks({ to = "", cc = "", subject, body, className, onOpen,
           {main.label} <ArrowUpRight size={16} aria-hidden="true" />
         </a>
         <p style={{ margin: 0, textAlign: "center", fontSize: 14 }}>
-          {rest.map((l, i) => (
-            <span key={l.label}>{i ? " · " : "Or "}
-              <a href={disabled ? undefined : l.href} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}
-                onClick={() => !disabled && onOpen?.()}>{l.label.replace("Open in ", "")}</a>
-            </span>
-          ))}
+          {rest.map((l, i) => {
+            const href = appHref(l.label.includes("Gmail") ? "gmail" : "outlook", l.href);
+            return (
+              <span key={l.label}>{i ? " · " : "Or "}
+                <a href={disabled ? undefined : href} style={{ textDecoration: "underline" }} onClick={openApp(href, l.href)}>{l.label.replace("Open in ", "")}</a>
+              </span>
+            );
+          })}
         </p>
       </div>
     );
