@@ -91,9 +91,9 @@ assert.match(missing.body, /Missing: the community name, the number of homes, wh
 
 // 邀请里不带任何邮箱（除了我们的收件地址）
 const invite = invitationText('ab12cd34', { state: 'California', kind: 'hoa', ...p });
-assert.match(invite, /Under Cal\. Corp\. Code §7510\(e\), owners holding 5% of the votes/);
-assert.match(invite, /It is not a vote/);
-assert.deepEqual([...invite.matchAll(/[\w.+-]+@[\w-]+\.[\w.]+/g)].map(m => m[0]).filter((e, i, a) => a.indexOf(e) === i), ['contact@fretgone.com']);
+assert.match(invite, /Under Cal\. Corp\. Code §7510\(e\), owners with 5% of the votes can require it\./);
+assert.match(invite, /It.s not a vote/);
+assert.deepEqual([...invite.matchAll(/[\w.+-]+@[\w-]+\.[\w.]+/g)].map(m => m[0]), []);
 assert.match(decodeURIComponent(signLink('ab12cd34', p)), /Typing my name above is my signature/);
 
 // 签名信与房屋去重
@@ -199,7 +199,7 @@ await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Sign: special meetin
 assert.match(f.sent.at(-1).subject, /Please add your name and home/);
 // 同一套房第二人：仍是 1 户
 await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Sign: special meeting petition [FG-SM-ab12cd34]', body: 'Name: Pat Ortiz\nHome (address or unit): 14 willow bend', sender: 'pat@example.com' }, deps);
-assert.match(f.sent.at(-1).body, /1 home has signed so far/);
+assert.match(f.sent.at(-1).body, /Signed\. 1 home so far\./);
 // 第二户：达到 2 户门槛 → 签名人回执 + 发起人收到请愿书
 await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Sign: special meeting petition [FG-SM-ab12cd34]', body: 'Name: Lee Chen\nHome (address or unit): Unit 4-B', sender: 'lee@example.com' }, deps);
 const toDana = f.sent.filter(m => m.to === 'dana@example.com');
@@ -265,9 +265,9 @@ assert.ok(covered.length >= 17, String(covered.length));
   assert.match(open.subject, /^Your joint letter: Easton Park/);
   assert.match(open.body, /^A joint letter has no legal minimum/);
   assert.doesNotMatch(open.body, /Missing:/); // 联名信不需要户数、章程比例
-  assert.match(open.body, /co-sign a letter to our board asking it to:\n- Postpone the vote/);
+  assert.match(open.body, /sign a letter asking the board to:\n- Postpone the vote/);
   assert.match(open.body, /It goes to the board before 2099-01-10\./);
-  assert.match(open.body, /We will remind you two days before 2099-01-10/);
+  assert.match(open.body, /We remind you two days before 2099-01-10/);
   assert.equal(g.petitions.get('jl12cd34').mode, 'letter');
   assert.equal(g.petitions.get('jl12cd34').deadline, '2099-01-10');
   await m.handleSpecialMeetingMail({ ref: 'jl12cd34', subject: 'Sign: joint letter to the board [FG-SM-jl12cd34]', body: 'Name: Ana Ruiz\nHome (address or unit): 9 Oak', sender: 'ana@example.com' }, d2);

@@ -26,8 +26,8 @@ const c = { owner_name: 'Dana Ortiz', home: 'Unit 12', hoa_name: 'Harbor View Co
 assert.equal(followUpOpening(c), "Hi, I'm calling for Dana Ortiz at Unit 12, Harbor View Condo. They emailed on 2026-12-10 and have no answer yet. When can they expect it?");
 assert.doesNotMatch(followUpOpening(c) + followUpSystem(c) + managerEmail('ab12cd34', c).body, /FretGone/);
 assert.match(managerEmail('ab12cd34', c).body, /Dana Ortiz \(Unit 12\) asks:\n\nthe budget\n\nPlease reply to this email/);
-assert.match(callResultEmail('ab12cd34', c, [{ who: 'assistant', text: 'x' }], 'no answer').body, /nobody answered\. It will try once more next business day\./);
-assert.match(callResultEmail('ab12cd34', c, [{ who: 'them', text: 'We will send it Friday.' }], 'answered').body, /What they said:\n\n- We will send it Friday\./);
+assert.match(callResultEmail('ab12cd34', c, [{ who: 'assistant', text: 'x' }], 'no answer').body, /No answer\. It tries once more next business day\./);
+assert.match(callResultEmail('ab12cd34', c, [{ who: 'them', text: 'We will send it Friday.' }], 'answered').body, /They said:\n\n- We will send it Friday\./);
 
 // 线路类型：只打座机一类
 process.env.TWILIO_ACCOUNT_SID = 'ACx'; process.env.TWILIO_AUTH_TOKEN = 'y';
@@ -90,7 +90,7 @@ assert.match(sent[0].body, /Missing: the manager's email/);
   await followUpClock({ sql, sendPlain: async (to, m) => out.push({ to, ...m }), today: '2026-12-14', call: async (c) => calls.push(c.reference) });
   globalThis.Date = RealDate; Date.now = realNow;
   assert.deepEqual(out.map(m => m.to), ['o1@x']);
-  assert.match(out[0].subject, /No answer yet: send this follow-up/);
+  assert.match(out[0].subject, /No reply yet: send this/);
   assert.deepEqual(calls, ['a2']);
 }
 
@@ -133,8 +133,8 @@ assert.match(sent[0].body, /Missing: the manager's email/);
   const deps2 = { ...deps, db: db2, sendPlain: async (to, m) => sent2.push({ to, ...m }) };
   await handleFollowUpMail({ ref: 'dd12cd34', subject: subj2, body: letter, sender: 'dana@example.com', recipients: ['office@harbormgmt.test', 'contact@fretgone.com'] }, deps2);
   assert.deepEqual(sent2.map(m => m.to), ['dana@example.com']); // 不替业主发给物业
-  assert.match(sent2[0].body, /We see your request to office@harbormgmt\.test/);
-  assert.match(sent2[0].body, /reply DONE so we do not call/);
+  assert.match(sent2[0].body, /Our AI calls \(401\) 555-0100/);
+  assert.match(sent2[0].body, /reply DONE so we don't call/);
   await handleFollowUpMail({ ref: 'dd12cd34', subject: `Re: ${subj2}`, body: 'Budget attached.', sender: 'office@harbormgmt.test' }, deps2);
   assert.equal(cases2.get('dd12cd34').stage, 'answered');
   assert.equal(sent2.length, 1); // 业主已经收到 Reply All，不再转一遍

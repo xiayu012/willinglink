@@ -75,7 +75,7 @@ const tok = 'a'.repeat(24);
 const mail = consentRequestEmail({ reference: 'ab12cd34', community: 'Maple Court' }, { role: 'vendor', consentText: text }, tok);
 assert.match(mail.subject, /^Maple Court emergency jobs: reply YES to get calls and texts \[FG-CC-a{24}\]$/);
 assert.equal(consentReference(mail.subject), tok);
-assert.match(mail.body, /To agree, reply YES to this email\. This is what you agree to:/);
+assert.match(mail.body, /Reply YES\.\n\nBy replying YES you agree to:/);
 assert.ok(mail.body.includes(text));
 assert.doesNotMatch(mail.body, /https?:\/\//);
 assert.equal(parseConsentReply('Yes\n\nOn Tue... wrote:'), 'yes');

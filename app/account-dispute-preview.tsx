@@ -90,7 +90,7 @@ export function AccountDisputePreview() {
             </ol>
           )}
           <p className={styles.recordsNote}>
-            Your letter is below. Fill in the brackets and send it to your board and manager. We are copied, so we can send you a follow-up letter if they stay silent for 30 days.
+            Your letter. Fill in the brackets and send. No answer in 30 days? We send you a follow-up.
           </p>
           <div className={styles.recordsNote}>
             <label>
@@ -119,7 +119,7 @@ export function AccountDisputePreview() {
           {collector && (
             <>
               <p className={styles.recordsNote}>
-                A collection agency or lawyer is involved, so send them this letter too, within 30 days of their first notice if you can. That deadline matters.
+                Collector involved? Send them this too, within 30 days of their first notice.
               </p>
               <div className={styles.recordsNote}>
                 <label>
@@ -134,9 +134,9 @@ export function AccountDisputePreview() {
             </>
           )}
           {problems.includes("chargeback" as Problem) && (
-            <p className={styles.recordsNote}>Today, if you can: take your own photos and measurements of the place it happened, with the date.</p>
+            <p className={styles.recordsNote}>Today: photograph the spot, with the date.</p>
           )}
-          <p className={styles.recordsNote}>Keep paying the amounts you do not dispute, on time.</p>
+          <p className={styles.recordsNote}>Keep paying what you don&apos;t dispute.</p>
           <p className={styles.freeUseNote}>{problems.length ? "General information, not legal advice." : "Check at least one problem above."}</p>
         </>
       )}

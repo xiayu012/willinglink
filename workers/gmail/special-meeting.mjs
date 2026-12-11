@@ -164,35 +164,34 @@ export const signPage = (ref) => `${(process.env.AMENDMENT_BASE_URL || 'https://
 /** 给邻居看的邀请（发起人自己转发）：不带任何人的邮箱。 */
 export function invitationText(ref, p) {
   const rule = meetingRule(p.state, p.kind);
+  const who = `${p.name || 'An owner'}${p.home ? ` (${p.home})` : ''}`;
   if (isLetter(p)) {
     return [
       `Neighbors at ${p.community || '[community name]'},`,
       '',
-      `${p.name || 'An owner'}${p.home ? ` (${p.home})` : ''} is asking neighbors to co-sign a letter to our board asking it to:`,
+      `${who} is asking neighbors to sign a letter asking the board to:`,
       bullets(p.items),
       ...(p.deadline ? ['', `It goes to the board before ${p.deadline}.`] : []),
       '',
-      'Sign by email (takes a minute):',
+      'Sign here (one minute):',
       signPage(ref),
       '',
-      `Or email ${CONTACT} with the subject "${signSubject(ref, 'letter')}" and write your name and home.`,
-      'Your email address is not shared with the organizer or the board. Only your name and home go on the letter.',
+      'Your email stays private. Only your name and home are shared.',
     ].join('\n');
   }
   return [
     `Neighbors at ${p.community || '[community name]'},`,
     '',
-    `${p.name || 'An owner'}${p.home ? ` (${p.home})` : ''} is asking our board to call a special meeting of the members to consider:`,
+    `${who} is asking the board to call an owners' meeting about:`,
     bullets(p.items),
     '',
-    rule.pct ? `Under ${rule.cite}, owners holding ${rule.pct}% of the votes can require the board to call this meeting.` : 'Under our bylaws, enough owners together can require the board to call this meeting.',
-    'Signing asks for a meeting. It is not a vote: every owner gets notice and votes at the meeting.',
+    rule.pct ? `Under ${rule.cite}, owners with ${rule.pct}% of the votes can require it.` : 'Under our bylaws, enough owners can require it.',
+    "Signing asks for a meeting. It's not a vote.",
     '',
-    'Sign by email (takes a minute):',
+    'Sign here (one minute):',
     signPage(ref),
     '',
-    `Or email ${CONTACT} with the subject "Sign: special meeting petition [FG-SM-${ref}]" and write your name and home.`,
-    'Your email address is not shared with the organizer or the board. Only your name and home go on the petition.',
+    'Your email stays private. Only your name and home are shared.',
   ].join('\n');
 }
 
@@ -212,13 +211,13 @@ export function buildOpeningEmail(ref, p) {
         p.name && p.home ? 'You are the first signature.' : 'Reply with your name and home so you count as the first signature.',
         ...(missing.length ? ['', `Missing: ${missing.join(', ')}. Reply with them on separate lines and we will update the letter.`] : []),
         '',
-        'How it works:',
-        '1. Forward the part between the lines to your neighbors: email, group chat, or a printed flyer.',
-        '2. Each neighbor signs by email. We count one signature per home. Their email addresses stay with us.',
-        `3. Reply READY when you want the letter, then SEND with the board's email addresses and we deliver it with you copied.${p.deadline ? ` We will remind you two days before ${p.deadline}.` : ''}`,
-        `4. If the board has not answered in writing within ${LETTER_ANSWER_DAYS} days, we send you a follow-up letter.`,
+        'Next:',
+        '1. Forward the invite below to your neighbors.',
+        '2. They sign by email. One per home.',
+        `3. Reply READY, then SEND with the board's emails. We deliver it, you're copied.${p.deadline ? ` We remind you two days before ${p.deadline}.` : ''}`,
+        `4. No written answer in ${LETTER_ANSWER_DAYS} days? We send you a follow-up.`,
         '',
-        'Reply STATUS any time for the count.',
+        'Reply STATUS for the count.',
         ...extraTools(p),
         '',
         '---',
@@ -238,12 +237,12 @@ export function buildOpeningEmail(ref, p) {
       p.name && p.home ? 'You are the first signature.' : 'Reply with your name and home so you count as the first signature.',
       ...(missing.length ? ['', `Missing: ${missing.join(', ')}. Reply with them on separate lines (like "Number of homes: 48") and we will update the count.`] : []),
       '',
-      'How it works:',
-      '1. Forward the part between the lines to your neighbors: email, group chat, or a printed flyer.',
-      '2. Each neighbor signs by email. We count one signature per home and email you when you have enough.',
-      '3. You send the petition to the board from your own email. We follow up if the board does not call the meeting.',
+      'Next:',
+      '1. Forward the invite below to your neighbors.',
+      '2. They sign by email. One per home. We tell you when you have enough.',
+      "3. You send the petition to the board. We follow up if they don't call the meeting.",
       '',
-      'Reply STATUS any time for the count, or READY to get the petition with the signatures so far.',
+      'Reply STATUS for the count, or READY for the petition so far.',
       ...extraTools(p),
       '',
       '---',
@@ -268,13 +267,12 @@ export function extraTools(p) {
 }
 
 export function signatureAck(ref, community, count, mode = 'meeting') {
-  const what = mode === 'letter' ? 'joint letter' : 'petition';
   return {
     subject: subjectFor(ref, mode === 'letter' ? 'You signed the joint letter' : 'You signed the special meeting petition'),
     body: [
-      `Thank you. You signed the ${mode === 'letter' ? `joint letter to the board of ${community || 'your association'}` : `petition for a special meeting of ${community || 'your association'}`}. ${count} ${count === 1 ? 'home has' : 'homes have'} signed so far.`,
+      `Signed. ${count} ${count === 1 ? 'home' : 'homes'} so far.`,
       '',
-      `Only your name and home go on the ${what}. Reply WITHDRAW to take your name off.`,
+      'Only your name and home are shared. Reply WITHDRAW to remove it.',
       '',
       'FretGone',
     ].join('\n'),

@@ -38,12 +38,12 @@ export default async function PetitionSignPage({ params }: { params: Promise<{ r
         {rule?.pct
           ? `Under ${rule.cite}, owners holding ${rule.pct}% of the votes can require the board to call this meeting.`
           : "Under the bylaws, enough owners together can require the board to call this meeting."}{" "}
-        Signing asks for a meeting. It is not a vote: every owner gets notice and votes at the meeting.
+        Signing asks for a meeting. It is not a vote.
       </p>
       )}
-      <p className={styles.lead}>Sign with one email. Add your name and home, then send it.</p>
+      <p className={styles.lead}>Add your name and home, then send.</p>
       <DraftLinks className={styles.primary} to="contact@fretgone.com" subject={signSubject(p.reference, p.mode)} body={signBody(view)} />
-      <p className={styles.muted}>Your email address is not shared with the organizer or the board. Only your name and home go on the {letter ? "letter" : "petition"}.</p>
+      <p className={styles.muted}>Only your name and home are shared. Your email stays private.</p>
     </main>
   );
 }

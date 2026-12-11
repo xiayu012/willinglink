@@ -131,7 +131,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Dispute an HOA fine</h2>
-                <p>Make the board show the rule and give you the hearing your state requires.</p>
+                <p>Make the board show the rule and give you a hearing.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -143,7 +143,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Fix my HOA account</h2>
-                <p>Payments applied to the wrong charge, late fees, a repair charge, or a payment plan.</p>
+                <p>Wrong charges, late fees, a repair bill, or a payment plan.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -190,8 +190,8 @@ export default function Home() {
             </div>
             <div className={styles.recordsEntry}>
               <div>
-                <h2>Get neighbors behind your request</h2>
-                <p>Collect signatures to make the board call an owners&apos; meeting, or to send it a letter many owners sign.</p>
+                <h2>Get neighbors to sign</h2>
+                <p>Enough names, and the board must call a meeting.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -215,7 +215,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Get your manager to answer</h2>
-                <p>Calls and emails ignored? Email them from here with us copied. No answer in 2 business days, and your AI assistant calls their office.</p>
+                <p>No reply in 2 business days? Our AI calls their office.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -227,7 +227,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Tell the contractor directly</h2>
-                <p>Crew starting at 6 a.m., working on your lot, or blocking your driveway? Email them yourself and copy the association.</p>
+                <p>Crew at 6 a.m.? Blocking your driveway? Tell them yourself.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -238,8 +238,8 @@ export default function Home() {
             </div>
             <div className={styles.recordsEntry}>
               <div>
-                <h2>Emergency repairs without a manager</h2>
-                <p>No manager? Propose a plan to your board. Once directors approve, our AI calls the approved vendor the minute an owner reports.</p>
+                <h2>Emergency repairs, no manager</h2>
+                <p>The board approves a plumber once. A leak at 2 a.m. goes straight to them.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
