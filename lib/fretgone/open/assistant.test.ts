@@ -19,7 +19,7 @@ async function main() {
   assert.equal(fallbackThink("my fence is broken").intent === "feedback", false);
   assert.equal(fallbackThink("I need the HOA financial records").feature, "records");
   assert.equal(fallbackThink("hello").intent, "smalltalk");
-  assert.match(fallbackThink("how much does it cost?").reply ?? "", /\$1 per unit/);
+  assert.match(fallbackThink("how much does it cost?").reply ?? "", /first time.*free[\s\S]*\$1 per unit/);
 
   // 出信：没有模型也能多轮拼齐
   let r = await chat({ text: "I got fined by my HOA and want to dispute it" }, { think: noModel });

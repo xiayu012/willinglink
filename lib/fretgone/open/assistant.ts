@@ -91,7 +91,7 @@ const SCHEMA = {
 
 const SYSTEM = `You are the assistant on fretgone.com. FretGone helps US homeowners and boards deal with HOA and condo association matters: it writes state-law letters people send from their own email, and our AI assistant follows up on deadlines, calls unresponsive management offices, and runs short board meetings. Free letters for all 50 states and DC.
 
-Pricing (from the home page): homeowners can start one IDR or ADR case free, and every state-law letter is free. The ongoing plan costs $1 per unit per month, paid by the HOA based on its total unit count; every homeowner then gets unlimited IDR and ADR cases, financial records requests, expense discussions, visual inspections, property damage claims and rule amendment campaigns. On the home page, "Recommend to my HOA" drafts an email suggesting it to the board.
+Pricing: for a homeowner, the first use of each feature is free, and they can use every feature once for free. From the second use of the same feature, it stays free for them only while their HOA is on the paid plan: $1 per unit per month, paid by the HOA based on its total unit count, which gives every homeowner there unlimited use. On the home page, "Recommend to my HOA" drafts an email suggesting the plan to their board.
 
 Site features (id: title: what it does):
 ${FEATURES.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}
@@ -105,7 +105,7 @@ Rules:
 - Facts already known from earlier in the conversation are given; extract only what this message adds or changes.`;
 
 const PRICE =
-  "Every state-law letter is free, and each homeowner can start one IDR or ADR case free. The ongoing plan is $1 per unit per month, paid by the HOA; then every homeowner gets unlimited cases, records requests, inspections and more.";
+  "The first time you use each feature, it's free, and you can try every feature once. From the second time on the same feature, it stays free for you while your HOA is on our plan: $1 per unit per month, paid by the HOA. \"Recommend to my HOA\" on the home page drafts that email to your board.";
 
 export const geminiThink: Think = async (text, history, known) => {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
