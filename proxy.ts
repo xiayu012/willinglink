@@ -32,7 +32,7 @@ export async function proxy(request: NextRequest) {
     pathname === "/open" ||
     pathname.startsWith("/open/") ||
     pathname.startsWith("/api/open/") ||
-    ["/llms.txt", "/robots.txt", "/sitemap.xml"].includes(pathname)
+    ["/llms.txt", "/llms-full.txt", "/openapi.json", "/robots.txt", "/sitemap.xml"].includes(pathname)
   ) {
     return NextResponse.next();
   }

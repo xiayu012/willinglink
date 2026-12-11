@@ -23,6 +23,14 @@ jimmy 2026-12-10 敲定：比 MCP 更 open。别人在 ChatGPT / Claude / Gemini
   claude-user、perplexity-user、googlebot、browser…，只按 User-Agent 认，不记 IP）。ref 与邮件主题里的个案编号相同，
   跟收信程序的 `sent_to_board` / `owner_emailed_manager` 用 ref 一连，就是"AI 打开页面 → 业主真的寄出"的转化。
 
+## 给 AI 的说明书（jimmy 2026-12-10 追问"robots 那类给 AI 看的地方"）
+
+- `robots.txt`（路由 `app/robots.txt/route.ts`，因为要写 `Content-Signal: search=yes, ai-input=yes, ai-train=yes`，Next 的 robots.ts 写不出）。
+- `llms.txt`：使用说明书，每条线列出可用参数；`llms-full.txt`：每条线每个州的规则一次给全（约 90 KB），信本身仍每页现取，因为个案编号一次性。
+- `openapi.json`：`/api/open/draft` 的 OpenAPI 3.1 说明，GPT Actions / agent 框架可直接用。
+- 信件页带 schema.org `HowTo` JSON-LD。
+- 不做 A2A agent card：那是声明有一个能对话的代理，我们没有。
+
 ## 规则
 
 - 每次打开生成新的 10 位个案编号（页面 force-dynamic、no-store），不同业主不会共用编号。

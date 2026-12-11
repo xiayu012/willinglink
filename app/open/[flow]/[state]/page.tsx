@@ -58,8 +58,52 @@ export default async function GuidePage({ params, searchParams }: Props) {
   const meta = FLOWS[flow];
   const base = `/open/${flow}/${stateSlug(state)}`;
 
+  // 结构化数据（schema.org HowTo）：让搜索引擎和 AI 搜索认出"这是一份给某州业主的办事指南"。
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    name: `${meta.title} in ${state}`,
+    description: meta.when,
+    inLanguage: "en-US",
+    isAccessibleForFree: true,
+    url: `${SITE}${base}`,
+    about: { "@type": "AdministrativeArea", name: state },
+    publisher: {
+      "@type": "Organization",
+      name: "FretGone",
+      url: SITE,
+      email: "contact@fretgone.com",
+    },
+    step: [
+      {
+        "@type": "HowToStep",
+        name: "Fill in the letter",
+        text: "Add your name, address, association name and the details in the brackets.",
+      },
+      {
+        "@type": "HowToStep",
+        name: "Send it from your own email",
+        text: `Send it to ${meta.recipient}. Copy contact@fretgone.com if you want free deadline tracking.`,
+      },
+      ...(d.ok
+        ? d.afterSending.map((text, n) => ({
+            "@type": "HowToStep",
+            name: n ? "Next step" : "After it is sent",
+            text,
+          }))
+        : []),
+    ],
+  };
+
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-8 text-[15px] leading-relaxed">
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD 只来自我们自己的数据
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <nav className="text-sm text-muted-foreground">
         <Link className="underline" href="/open">
           FretGone letters
