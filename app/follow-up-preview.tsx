@@ -57,12 +57,12 @@ export function FollowUpPreview() {
         <>
           <ol className={styles.processList}>
             <li>
-              <h3>Email your manager from here</h3>
-              <p>This email asks your manager for a clear answer or a date. It goes from your own email address, so they reply to you.</p>
+              <h3>Email your manager</h3>
+              <p>They reply to you directly.</p>
             </li>
             <li>
-              <h3>No reply? Our AI calls them</h3>
-              <p>After 2 business days without a reply, our AI calls their office during business hours, asks when you will get an answer, and emails you what they said.</p>
+              <h3>No reply in 2 business days</h3>
+              <p>Our AI calls their office and emails you what they said.</p>
             </li>
           </ol>
           <div className={styles.recordsNote}>

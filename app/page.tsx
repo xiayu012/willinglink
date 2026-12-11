@@ -217,7 +217,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Get your manager to answer</h2>
-                <p>Email your manager from here. If there is no reply in 2 business days, our AI calls their office.</p>
+                <p>Calls and emails ignored? Email your manager from here. If there is no reply in 2 business days, our AI calls their office and tells you what they said.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -229,7 +229,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Get an EV charger approved</h2>
-                <p>Ask your board with a letter that agrees to every condition the law lets your HOA set.</p>
+                <p>Want to charge at home? Send your board a request that agrees to every condition the law lets them set, so they have little reason to say no.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -241,7 +241,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Tell the contractor directly</h2>
-                <p>Crew starting at 6 a.m. or blocking your driveway? Email them yourself and copy your board.</p>
+                <p>Crew starting at 6 a.m., working on your lot, or blocking your driveway? The contractor can fix it fastest. Email them yourself and copy your board for the record.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -253,7 +253,7 @@ export default function Home() {
             <div className={styles.recordsEntry}>
               <div>
                 <h2>Emergency repairs without a manager</h2>
-                <p>Ask your board to approve repair companies ahead of time, so a leak at 2 a.m. goes straight to a plumber.</p>
+                <p>No manager means an emergency waits until a volunteer answers the phone. Ask your board to approve repair companies and a spending limit ahead of time, so a leak at 2 a.m. goes straight to a plumber and our AI calls them in minutes.</p>
               </div>
               <a
                 className={`${styles.serviceButton} ${styles.recordsStart}`}
