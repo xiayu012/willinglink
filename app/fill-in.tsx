@@ -6,7 +6,7 @@ import styles from "./home.module.css";
 // 所以要填的东西都放在这个醒目的框里，信由它们生成：填了就写进去，没填的整句省掉，信里不留 [方括号]。
 export type Field = { key: string; label: string; multiline?: boolean; type?: string };
 
-export function FillIn({ fields, values, onChange, title = "Fill in (anything left blank is simply left out)" }: {
+export function FillIn({ fields, values, onChange, title = "Fill in (optional, blanks are left out)" }: {
   fields: Field[];
   values: Record<string, string>;
   onChange: (key: string, value: string) => void;
