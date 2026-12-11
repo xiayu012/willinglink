@@ -45,3 +45,13 @@ jimmy 2026-12-10 敲定：比 MCP 更 open。别人在 ChatGPT / Claude / Gemini
 - 法律内容只来自 `workers/gmail/*-states.mjs` 和各流程的 `letterText`，这里不另写；改首页的信，公开页面跟着变。
 - `lib/fretgone/open/guides.test.ts`：3 个流程 × 51 州 × HOA/condo 共 306 份草稿，逐份用收信程序的解析器对一遍。
   跑法 `pnpm exec tsx lib/fretgone/open/guides.test.ts`。新增流程时先在这里加对照。
+
+## 给人用的聊天框（首页和 /open 右下角 "Ask"）
+
+- 前端 `app/open/chat-widget.tsx`：文字 + 语音（浏览器自带的 SpeechRecognition；用语音提问时回答会读出来，只读一两句）。对话只存在本标签页的 sessionStorage。
+- 后端 `POST /api/open/chat` → `lib/fretgone/open/assistant.ts` 的 `chat()`：一次 Gemini 免费档调用判断意图（出信 / 打开功能 / 反馈 / 问题 / 闲聊），没 key 或失败时走关键词兜底。
+  - 出信：仍由 `converse()` 的确定性模板生成，按钮是 mailto（自带抄送 contact@）和信件页。
+  - 打开功能：`FEATURES` 目录里的锚点或页面，在首页直接切 hash 打开对应弹窗。
+  - 反馈：写进 `fretgone.site_feedback`，并抄一封到 contact@fretgone.com（主题 "Site feedback"）；没留邮箱会请他留，下一句给的邮箱自动补进去。
+- 检查点：funnel_event flow='open_guide'，step=chat，detail 是意图。
+- 测试：`pnpm exec tsx lib/fretgone/open/assistant.test.ts`。

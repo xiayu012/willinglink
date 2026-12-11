@@ -8,7 +8,7 @@ import { agentName } from "@/lib/fretgone/open/guides";
 // 之后收信程序记的 sent_to_board 用同一个 ref，就能算出"AI 打开页面 → 业主真的寄出"的转化。
 // 只记 AI 名字，不记 IP、不记用户填的内容。在响应发出之后再写库，不拖慢页面。
 export function logOpen(
-  step: "page" | "md" | "json" | "index" | "llms" | "a2a" | "mcp",
+  step: "page" | "md" | "json" | "index" | "llms" | "a2a" | "mcp" | "chat",
   ua: string | null,
   ref: string | null,
   detail: string
