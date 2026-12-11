@@ -1,10 +1,12 @@
 // 公开页面的 Markdown / llms.txt 版本：给 AI 抓取用，内容跟 HTML 页面同源（buildDraft）。
 import {
+  buildDraft,
   type Draft,
   factsHeading,
   FLOW_IDS,
   FLOWS,
   type FlowId,
+  hasKindChoice,
   HOW_TO_USE,
   MAILBOX,
   SITE,
@@ -108,18 +110,79 @@ export function llmsTxt() {
     "## Letters",
     "",
     ...FLOW_IDS.map(
-      (id) => `- [${FLOWS[id].title}](${SITE}/open/${id}.md): ${FLOWS[id].when}`
+      (id) =>
+        `- [${FLOWS[id].title}](${SITE}/open/${id}.md) (flow \`${id}\`): ${FLOWS[id].when} Parameters: ${prefillHelp(
+          id
+        )
+          .map((p) => `\`${p.param}\``)
+          .join(", ")}.`
     ),
     "",
     "## Direct links",
     "",
     `- One state, one letter: ${SITE}/open/{flow}/{state}.md, for example ${SITE}/open/fine-dispute/illinois.md?kind=condo`,
     `- JSON: ${SITE}/api/open/draft?flow={flow}&state={state} returns to, cc, subject, body and mailto / Gmail / Outlook links.`,
-    "- Query parameters fill in the owner's details: to, hoa, name, home, and per letter fines, problems, details, request, phone. Each page lists them.",
+    "- Query parameters fill in the owner's details (the list per letter is above; each page explains them). Unknown parameters are ignored.",
     "",
     "## Optional",
     "",
+    `- [Every state's rules in one file](${SITE}/llms-full.txt)`,
+    `- [OpenAPI description of the JSON endpoint](${SITE}/openapi.json)`,
     `- [Everything on one page](${SITE}/open)`,
     `- [FretGone home](${SITE}/)`,
   ].join("\n");
+}
+
+/** llms-full.txt：每条线、每个州的规则一次给全；信本身每页现取（每次一个新个案编号，才能追踪）。 */
+export function llmsFullTxt() {
+  const out = [
+    llmsTxt(),
+    "",
+    "# Full reference",
+    "",
+    "Below: every letter type and every state's rules. To get the ready-to-send letter with a fresh case code and one-tap email link, open the state's page (add `.md` for Markdown) or call the JSON endpoint. Each case code is single-use, so do not copy a subject line from one owner to another.",
+  ];
+  for (const flow of FLOW_IDS) {
+    const f = FLOWS[flow];
+    out.push(
+      "",
+      `## ${f.title}`,
+      "",
+      f.when,
+      "",
+      `To: ${f.recipient}. CC (optional, free tracking): ${MAILBOX}.`
+    );
+    const sample = buildDraft(
+      {
+        flow,
+        state:
+          f.states.find((s) => buildDraft({ flow, state: s }).ok) ??
+          f.states[0],
+      },
+      "xxxxxxxxxx"
+    );
+    if (sample.ok)
+      out.push(
+        "",
+        "After it is sent, if FretGone is copied:",
+        ...sample.afterSending.map((s) => `- ${s}`)
+      );
+    for (const state of f.states) {
+      for (const kind of hasKindChoice(flow, state)
+        ? (["hoa", "condo"] as const)
+        : (["hoa"] as const)) {
+        const d = buildDraft({ flow, state, kind }, "xxxxxxxxxx");
+        const label = d.kindChoice
+          ? `${state} (${kind === "condo" ? "condo" : "HOA"})`
+          : state;
+        const page = `${SITE}/open/${flow}/${stateSlug(state)}.md${kind === "condo" ? "?kind=condo" : ""}`;
+        out.push("", `### ${label}`, "", `Letter: ${page}`);
+        if (!d.ok) out.push("", d.note);
+        else if (flow !== "owner-request")
+          for (const x of d.facts)
+            out.push(x.label ? `- ${x.label}: ${x.text}` : `- ${x.text}`);
+      }
+    }
+  }
+  return out.join("\n");
 }

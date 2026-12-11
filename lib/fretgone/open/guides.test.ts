@@ -21,7 +21,8 @@ import {
   stateFromSlug,
   stateSlug,
 } from "./guides";
-import { draftMarkdown, flowMarkdown, llmsTxt } from "./markdown";
+import { draftMarkdown, flowMarkdown, llmsFullTxt, llmsTxt } from "./markdown";
+import { openApi } from "./openapi";
 
 let pages = 0;
 for (const flow of FLOW_IDS) {
@@ -206,3 +207,20 @@ assert.ok(llmsTxt().includes("/open/fine-dispute.md"));
 console.log(
   `open guides ok: ${pages} drafts checked against the poller parsers`
 );
+
+// 给 AI 的说明书们。
+{
+  const full = llmsFullTxt();
+  assert.ok(
+    full.includes("### Illinois (condo)") && full.includes("### Wyoming")
+  );
+  assert.ok(
+    !full.includes("FG-FN-xxxxxxxxxx"),
+    "llms-full must not carry a reusable case code"
+  );
+  assert.ok(full.length < 400_000, `llms-full too big: ${full.length}`);
+  const api = openApi();
+  assert.equal(api.paths["/api/open/draft"].get.operationId, "draftHoaLetter");
+  assert.ok(llmsTxt().includes("Parameters: `kind`, `to`"));
+  console.log(`llms-full ${Math.round(full.length / 1024)} KB`);
+}

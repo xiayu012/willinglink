@@ -23,6 +23,22 @@ jimmy 2026-12-10 敲定：比 MCP 更 open。别人在 ChatGPT / Claude / Gemini
   claude-user、perplexity-user、googlebot、browser…，只按 User-Agent 认，不记 IP）。ref 与邮件主题里的个案编号相同，
   跟收信程序的 `sent_to_board` / `owner_emailed_manager` 用 ref 一连，就是"AI 打开页面 → 业主真的寄出"的转化。
 
+## 给 AI 的说明书（jimmy 2026-12-10 追问"robots 那类给 AI 看的地方"）
+
+- `robots.txt`（路由 `app/robots.txt/route.ts`，因为要写 `Content-Signal: search=yes, ai-input=yes, ai-train=yes`，Next 的 robots.ts 写不出）。
+- `llms.txt`：使用说明书，每条线列出可用参数；`llms-full.txt`：每条线每个州的规则一次给全（约 90 KB），信本身仍每页现取，因为个案编号一次性。
+- `openapi.json`：`/api/open/draft` 的 OpenAPI 3.1 说明，GPT Actions / agent 框架可直接用。
+- 信件页带 schema.org `HowTo` JSON-LD。
+
+## 能对话的代理（jimmy 2026-12-10："做了也没坏处，直接动手"）
+
+- A2A：agent card 在 `/.well-known/agent-card.json`（旧路径 `agent.json` 同一份），JSON-RPC 入口 `/api/a2a`，
+  同时认 v1.0（`SendMessage`、部件按成员名、`ROLE_AGENT`）和 v0.3（`message/send`、`kind`、`agent`）。只回 Message，不建 Task、不流式。
+- MCP：`/api/mcp`，Streamable HTTP 无状态只回 JSON，不需要登录。工具 `draft_hoa_letter`（结构化，跟 WebMCP 同一份 schema）和 `ask_fretgone`（一句人话 + context 多轮）。
+- 大脑（`lib/fretgone/open/agent.ts`）：模型只抽事实（Gemini 免费档 `GEMINI_API_KEY`，`gemini-3.5-flash-lite`，可用 `FRETGONE_AGENT_MODEL` 换），
+  回信是确定性模板；没 key / 出错退回关键词识别。多轮不入库：已知事实编码进 contextId（`fg1.` + base64url），对方原样带回。
+- 测试：`pnpm exec tsx lib/fretgone/open/agent.test.ts`（不调模型）。
+
 ## 规则
 
 - 每次打开生成新的 10 位个案编号（页面 force-dynamic、no-store），不同业主不会共用编号。

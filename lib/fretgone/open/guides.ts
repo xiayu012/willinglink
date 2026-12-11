@@ -28,6 +28,7 @@ export const MAILBOX = "contact@fretgone.com";
 export type FlowId = "fine-dispute" | "account-dispute" | "owner-request";
 export type Kind = "hoa" | "condo";
 export type ProblemId = keyof typeof PROBLEMS;
+export const PROBLEM_IDS = Object.keys(PROBLEMS) as ProblemId[];
 
 type FlowMeta = {
   id: FlowId;
