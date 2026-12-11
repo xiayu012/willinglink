@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
+import { FillIn, type Field } from "./fill-in";
 import { FINE_STATES, fineRule, hasSeparateCondoRule } from "@/workers/gmail/fine-dispute-states.mjs";
 import { letterText } from "@/workers/gmail/fine-dispute.mjs";
 import styles from "./home.module.css";
@@ -10,6 +11,12 @@ import styles from "./home.module.css";
 // 2026-12-10 jimmy：不再先发给我们、我们回信、业主再转发；抄送到我们就记成已寄出并开始计时。
 // 法律上没有这回事的州：只显示几行说明，不给草稿（jimmy 2026-12-09）。
 type Kind = "hoa" | "condo";
+const FINE_FIELDS: Field[] = [
+  { key: "fines", label: "Each fine: amount, date, reason (one per line)", multiline: true },
+  { key: "hoa", label: "HOA name" },
+  { key: "name", label: "Your name" },
+  { key: "home", label: "Your address or unit" },
+];
 
 const send = (step: string, ref: string, detail?: string) => {
   const data = JSON.stringify({ flow: "fine_dispute", step, ref, detail });
@@ -25,6 +32,7 @@ export function FineDisputePreview() {
   const [kind, setKind] = useState<Kind>("hoa");
   const [draft, setDraft] = useState("");
   const [board, setBoard] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const split = state ? hasSeparateCondoRule(state) : false;
   const rule = state ? fineRule(state, split ? kind : "hoa") : null;
@@ -41,8 +49,9 @@ export function FineDisputePreview() {
   // 选州 / 类型后在网页上直接生成异议信（同一个 letterText，跟以前邮件回过去的信一字不差），业主在框里改。
   useEffect(() => {
     const r = state ? fineRule(state, split ? kind : "hoa") : null;
-    if (r && !r.none) setDraft(letterText({ state, kind: split ? kind : "hoa", fines: [], hoaName: "", name: "", signingAs: "owner" }));
-  }, [state, kind, split]);
+    const fines = (values.fines || "").split("\n").map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean);
+    if (r && !r.none) setDraft(letterText({ state, kind: split ? kind : "hoa", fines, hoaName: values.hoa || "", name: values.name || "", home: values.home || "", signingAs: "owner" }));
+  }, [state, kind, split, values]);
 
   return (
     <div className={styles.idrFields}>
@@ -96,7 +105,7 @@ export function FineDisputePreview() {
             </li>
           </ol>
           <p className={styles.recordsNote}>
-            Your letter, citing {rule.law}. Fill in the brackets and send. Board silent? We send you a follow-up.
+            Your letter, citing {rule.law}. Board silent? We send you a follow-up.
           </p>
           <div className={styles.recordsNote}>
             <label>
@@ -104,6 +113,7 @@ export function FineDisputePreview() {
               <input type="email" placeholder="Board or manager email" value={board} onChange={(event) => setBoard(event.target.value)} />
             </label>
           </div>
+          <FillIn fields={FINE_FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
           <div className={styles.idrDraftWrap}>
             <textarea
               className={styles.idrDraft}

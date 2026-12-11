@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
+import { FillIn, type Field } from "./fill-in";
 import styles from "./home.module.css";
 
 // 首页浮层：直接告诉承包商（2026-12-10 重读 Reddit 案例：TN 早上 6 点开工、砍树案后院那棵也可能被砍）。
@@ -21,10 +22,12 @@ const SUBJECTS: Record<Situation, string> = {
   access: "Your work is blocking access to my home",
 };
 
-function body(s: Situation) {
+type Values = Record<string, string>;
+// 不填也能发：没填的整句省掉，不留 [方括号]。
+function body(s: Situation, v: Values) {
   const ask: Record<Situation, string[]> = {
     noise: [
-      "Your crew started work at [time] on [date] near my home.",
+      v.when ? `Your crew started work ${v.when} near my home.` : "Your crew has been starting work very early near my home.",
       "Please don't start before 7 a.m. from now on, and post the schedule for residents ahead of time.",
     ],
     lot: [
@@ -32,12 +35,20 @@ function body(s: Situation) {
       "If a work order includes my lot, please send me a copy before you start.",
     ],
     access: [
-      "Your work at [where] is blocking my [driveway / parking / mailbox].",
+      v.when ? `Your work is blocking ${v.when}.` : "Your work is blocking access to my home.",
       "Please keep access open, or tell me today when it will be cleared.",
     ],
   };
-  return ["Hello,", "", "I own the home at [your address] in [community name].", "", ...ask[s], "", "I'm copying the association so they have a record.", "", "Thank you,", "[Your name]", "[Your phone]"].join("\n");
+  const own = v.home || v.community ? `I own the home${v.home ? ` at ${v.home}` : ""}${v.community ? ` in ${v.community}` : ""}.` : "";
+  const sign = [v.name, v.phone].filter(Boolean);
+  return ["Hello,", "", ...(own ? [own, ""] : []), ...ask[s], "", "I'm copying the association so they have a record.", "", "Thank you,", ...sign].join("\n").replace(/\n+$/, "");
 }
+
+const WHEN_LABEL: Record<Situation, string> = {
+  noise: "When it happened (e.g. at 6 a.m. on December 9)",
+  lot: "",
+  access: "What it blocks (e.g. my driveway at 12 Oak Lane)",
+};
 
 const send = (step: string, detail?: string) => {
   const data = JSON.stringify({ flow: "contractor_notice", step, ref: "home", detail });
@@ -51,7 +62,16 @@ export function ContractorNoticePreview() {
   const [to, setTo] = useState("");
   const [cc, setCc] = useState("");
   const [draft, setDraft] = useState("");
+  const [values, setValues] = useState<Values>({});
   const subject = useMemo(() => (situation ? SUBJECTS[situation] : ""), [situation]);
+  useEffect(() => { if (situation) setDraft(body(situation, values)); }, [situation, values]);
+  const fields: Field[] = [
+    ...(situation && WHEN_LABEL[situation] ? [{ key: "when", label: WHEN_LABEL[situation] }] : []),
+    { key: "home", label: "Your address" },
+    { key: "community", label: "Community name" },
+    { key: "name", label: "Your name" },
+    { key: "phone", label: "Your phone", type: "tel" },
+  ];
   return (
     <div className={styles.idrFields}>
       <div className={styles.recordsNote}>
@@ -62,7 +82,6 @@ export function ContractorNoticePreview() {
             onChange={(event) => {
               const s = event.target.value as Situation;
               setSituation(s);
-              setDraft(body(s));
               send("situation_chosen", s);
             }}
           >
@@ -99,6 +118,7 @@ export function ContractorNoticePreview() {
               <input type="email" placeholder="Manager or board email (copy)" value={cc} onChange={(event) => setCc(event.target.value)} />
             </label>
           </div>
+          <FillIn fields={fields} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
           <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable email to the contractor" rows={10} value={draft} onChange={(event) => setDraft(event.target.value)} />
             <DraftLinks className={styles.idrOpenMail} to={to} cc={cc} subject={subject} body={draft} onOpen={() => send("draft_click", situation)} />

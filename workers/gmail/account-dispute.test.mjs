@@ -53,7 +53,7 @@ const tx = letterText({ state: 'Texas', kind: 'hoa', ...p, problems: ['plan'] })
 assert.match(tx, /at least three months/);
 assert.match(tx, /§209\.0064/);
 // 什么都没选也能出一封信
-assert.match(letterText({ state: 'Ohio', kind: 'hoa', problems: [], details: '', hoaName: '', name: '', home: '' }), /\[HOA name\]/);
+assert.match(letterText({ state: 'Ohio', kind: 'hoa', problems: [], details: '', hoaName: '', name: '', home: '' }), /^To the Board of Directors and the manager\n\nI am writing about my account\.\n\nPlease:/); // 不填也能发
 
 const mail = buildAccountDisputeEmail('ab12cd34', { state: 'Tennessee', kind: 'hoa', ...p });
 assert.match(mail.subject, /\[FG-AC-ab12cd34\]$/);

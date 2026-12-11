@@ -68,7 +68,8 @@ assert.match(oh.body, /send this by 2026-12-11 \(10 days\)/);
 const late = buildFineDisputeEmail('x1y2z3w4', { state: 'Ohio', kind: 'hoa', ...parsed, noticeDate: '2026-11-01' }, now);
 assert.match(late.body, /ended on 2026-11-11/);
 const blank = buildFineDisputeEmail('x1y2z3w4', { state: 'Florida', kind: 'hoa', ...empty }, now);
-assert.match(blank.body, /\[HOA name\]/);
+assert.match(blank.body, /To the Board of Directors\n\nI dispute the fines on my account\./); // 不填也能发：没有方括号
+assert.doesNotMatch(blank.body, /\[[^\]]*\]\n|\[HOA|\[Your/);
 assert.match(blank.body, /committee of at least three/);
 
 // 回信解析
@@ -119,7 +120,7 @@ console.log('fine-dispute tests passed');
   assert.equal(m.parseDirectFineSubject('Re: Dispute of fines — Illinois condo [FG-FN-ab12cd34]'), null);
   const t = m.letterText({ state: 'Illinois', kind: 'condo', fines: [], hoaName: '', name: '', signingAs: 'owner' });
   assert.deepEqual(m.parseDirectFineLetter(t), { hoaName: '', fines: [] }); // 占位不算
-  assert.deepEqual(m.parseDirectFineLetter(t.replace('- [each fine: amount, date, and reason]', '- $100, 2026-11-02, trash cans\n- $50, 2026-11-09, parking').replace('[HOA name]', 'Lakeview')), { hoaName: 'Lakeview', fines: ['$100, 2026-11-02, trash cans', '$50, 2026-11-09, parking'] });
+  assert.deepEqual(m.parseDirectFineLetter(m.letterText({ state: 'Illinois', kind: 'condo', fines: ['$100, 2026-11-02, trash cans', '$50, 2026-11-09, parking'], hoaName: 'Lakeview' })), { hoaName: 'Lakeview', fines: ['$100, 2026-11-02, trash cans', '$50, 2026-11-09, parking'] });
   assert.match(m.directSentAck('ab12cd34', '2026-12-10', '2027-01-09').body, /No hearing offered by 2027-01-09/);
   console.log('fine-dispute direct tests passed');
 }

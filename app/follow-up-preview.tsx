@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
+import { FillIn, type Field } from "./fill-in";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import styles from "./home.module.css";
 
@@ -15,25 +16,37 @@ const send = (step: string, ref: string, detail?: string) => {
   }
 };
 
-const TEMPLATE = [
-  "Hello,",
-  "",
-  "I own [your address or unit] in [HOA name].",
-  "",
-  "My request: [one sentence: what you need, and by when]",
-  "",
-  "I tried your office at [office phone] and have not heard back.",
-  "Please reply by email (Reply All) with an answer or a date.",
-  "",
-  "Thank you,",
-  "[Your name]",
-].join("\n");
+// 不填也能发（jimmy 2026-12-11）：信由填写框生成，没填的整句省掉。格式和收信程序 parseDirectBody 对得上。
+function letter(v: Record<string, string>) {
+  const own = v.home || v.hoa ? `I own ${v.home || "a home"}${v.hoa ? ` in ${v.hoa}` : ""}.` : "";
+  return [
+    "Hello,",
+    "",
+    ...(own ? [own, ""] : []),
+    ...(v.request ? [`My request: ${v.request.replace(/\s+/g, " ").trim()}`, ""] : []),
+    v.phone ? `I tried your office at ${v.phone} and have not heard back.` : "I have not heard back.",
+    "Please reply by email (Reply All) with an answer or a date.",
+    "",
+    "Thank you,",
+    ...(v.name ? [v.name] : []),
+  ].join("\n").replace(/\n+$/, "");
+}
+
+const FIELDS: Field[] = [
+  { key: "request", label: "What you need, and by when", multiline: true },
+  { key: "phone", label: "Their office phone (our AI calls it if they stay silent)", type: "tel" },
+  { key: "home", label: "Your address or unit" },
+  { key: "hoa", label: "HOA name" },
+  { key: "name", label: "Your name" },
+];
 
 export function FollowUpPreview() {
   const [state, setState] = useState("");
   const [manager, setManager] = useState("");
   const [board, setBoard] = useState("");
-  const [draft, setDraft] = useState(TEMPLATE);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState(letter({}));
+  useEffect(() => setDraft(letter(values)), [values]);
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const subject = useMemo(() => (state ? `Owner request — ${state} [FG-FU-${reference}]` : ""), [state, reference]);
   return (
@@ -75,6 +88,7 @@ export function FollowUpPreview() {
               <input type="email" placeholder="Board email (copy, optional)" value={board} onChange={(event) => setBoard(event.target.value)} />
             </label>
           </div>
+          <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
           <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable email to your manager" rows={11} value={draft} onChange={(event) => setDraft(event.target.value)} />
             <DraftLinks className={styles.idrOpenMail} to={manager} cc={[board.trim(), "contact@fretgone.com"].filter(Boolean).join(",")} subject={subject} body={draft} onOpen={() => send("draft_click", reference)} />

@@ -13,7 +13,8 @@ assert.equal(evRule('Texas', 'hoa', 'assigned').law, '');
 
 // 信：主动答应全部条件；加州写 60 天视为批准；公共区写不跨人行道
 const ca = evLetter({ state: 'California', kind: 'condo', where: 'assigned', today: '2026-12-11' });
-assert.match(ca, /^To the Board of Directors, \[HOA name\]/);
+assert.match(ca, /^To the Board of Directors\n\nI ask for approval to install an electric vehicle charger at my assigned parking space\./);
+assert.doesNotMatch(ca, /\[/); // 不填也能发
 assert.match(ca, /licensed electrician/);
 assert.match(ca, /Please answer in writing by 2027-02-09\. Under California Civil Code §4745\(e\), an application not denied in writing within 60 days is deemed approved\./);
 const va = evLetter({ state: 'Virginia', kind: 'hoa', where: 'common', today: '2026-12-11' });
@@ -44,7 +45,7 @@ const db = (strings, ...v) => {
   throw new Error(q);
 };
 const deps = { db, sendPlain: async (to, m) => out.push({ to, ...m }), replyText: (b) => b, mailbox: 'contact@fretgone.com', today: '2026-12-11' };
-await handleEvMail({ ref: 'ab12cd34', subject, body: va.replace('[HOA name]', 'Oak Glen HOA'), sender: 'sam@example.com' }, deps);
+await handleEvMail({ ref: 'ab12cd34', subject, body: va.replace('To the Board of Directors', 'To the Board of Directors, Oak Glen HOA'), sender: 'sam@example.com' }, deps);
 assert.equal(rows.get('ab12cd34').hoa_name, 'Oak Glen HOA');
 assert.equal(rows.get('ab12cd34').due_on, '2027-01-10');
 assert.deepEqual(out.map(m => m.to), ['sam@example.com']);
