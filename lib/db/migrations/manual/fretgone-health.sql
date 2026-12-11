@@ -29,3 +29,20 @@ create table if not exists fretgone.emergency_drill (
 );
 create index if not exists emergency_drill_phone on fretgone.emergency_drill (phone, created_at);
 alter table fretgone.emergency_plan add column if not exists checkin_at timestamptz;
+
+-- 2026-12-11 jimmy："演练"是认知负担：去掉短信 TEST 演练，改成每月以董事会名义问修理公司「还接吗」。
+create table if not exists fretgone.vendor_check (
+  token text primary key,
+  plan_ref text not null references fretgone.emergency_plan (reference) on delete cascade,
+  vendor_name text,
+  trade text,
+  phone text,
+  email text,
+  phone_ok boolean,
+  via text not null,
+  asked_at timestamptz not null default now(),
+  answer text check (answer in ('yes', 'no')),
+  answered_at timestamptz
+);
+create index if not exists vendor_check_phone on fretgone.vendor_check (phone, asked_at) where answer is null;
+alter table fretgone.emergency_plan add column if not exists vendor_ask_at timestamptz;
