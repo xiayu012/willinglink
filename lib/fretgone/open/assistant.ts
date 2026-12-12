@@ -14,7 +14,7 @@ export const FEATURES = [
   { id: "records", title: "HOA financial records", href: "/#records-preview", what: "Ask your HOA for its financial records." },
   { id: "court-records", title: "Make your HOA hand over records", href: "/#court-records-preview", what: "Use your state's courts when the HOA ignores a records request." },
   { id: "fine-dispute", title: "Dispute an HOA fine", href: "/#fine-dispute-preview", what: "Make the board show the rule and give you the hearing your state requires." },
-  { id: "account-dispute", title: "Fix my HOA account", href: "/#account-dispute-preview", what: "Payments applied to the wrong charge, late fees, a repair charge, or a payment plan." },
+  { id: "account-dispute", title: "Dispute what your HOA says you owe", href: "/#account-dispute-preview", what: "Wrong charges, late fees, a repair charge, a payment plan, collection or court papers over dues." },
   { id: "expense-discussion", title: "Discuss an HOA expense", href: "/#financial-discussion-preview", what: "Ask the board to invite homeowners into the conversation about an expense." },
   { id: "inspection", title: "Visual inspection", href: "/inspection", what: "Photograph a painted surface for a standards-based visual check." },
   { id: "damage", title: "HOA property damage", href: "/settlement", what: "Work toward an agreement on damage and repair costs." },
