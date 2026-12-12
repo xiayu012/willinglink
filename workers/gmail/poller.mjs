@@ -6,6 +6,7 @@ import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, directSent
 import { fineRule } from './fine-dispute-states.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
 import { handleInjunctiveMail, injunctiveReference } from './injunctive-relief.mjs';
+import { bindingReference, handleBindingMail } from './binding-order.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
 import { alertClock, consentReference, handleConsentReply  } from './ai-call.mjs';
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
@@ -576,6 +577,13 @@ async function saveMessage(db, id, enableReply = false) {
   if (irRef) {
     if (!enableReply || !inserted.length) return null;
     await handleInjunctiveMail({ ref: irRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')) }, { db, sendPlain, mailbox }).catch(e => console.error('Injunctive relief mail failed:', e.message));
+    return null;
+  }
+  // Get a binding order [FG-BO]（2026-12-12 xia）：亚利桑那 / 内华达回申请材料包，其它州指向 Injunctive relief。只处理第一次入库。
+  const boRef = bindingReference(h.get('subject'));
+  if (boRef) {
+    if (!enableReply || !inserted.length) return null;
+    await handleBindingMail({ ref: boRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')) }, { db, sendPlain, mailbox }).catch(e => console.error('Binding order mail failed:', e.message));
     return null;
   }
   const smRef = specialMeetingReference(h.get('subject'));

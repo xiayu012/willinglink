@@ -18,7 +18,31 @@ import { EvChargerPreview } from "./ev-charger-preview";
 import { RepairPreview } from "./repair-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
+import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
+import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { AutoGrowDrafts } from "./auto-grow-drafts";
+
+// 2026-12-12 xia：和 ChatGPT 讨论出的「有推动力」的功能（法院命令、有执行权的州机构、董事会不做业主自己做、够票直接生效）。
+// 名字直接说要干成的事；小字说大意，各州的事在浮层里处理（owner-powers.mjs）。
+function PowerEntries({ ids }: { ids: PowerId[] }) {
+  return (
+    <>
+      {ids.map((id) => (
+        <div className={styles.recordsEntry} key={id}>
+          <div>
+            <h2>{POWERS[id].title}</h2>
+            <p>{POWERS[id].blurb}</p>
+          </div>
+          <a className={`${styles.serviceButton} ${styles.recordsStart}`} href={`#${id}-preview`}>
+            Choose your state <ArrowRight size={17} aria-hidden="true" />
+          </a>
+        </div>
+      ))}
+    </>
+  );
+}
+
+const POWER_IDS: PowerId[] = ["reject-budget", "hoa-audit", "hold-meeting", "hold-election", "reverse-rule", "binding-order"];
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -188,6 +212,7 @@ export default function Home() {
                     Start a discussion <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
+              <PowerEntries ids={["reject-budget", "hoa-audit"]} />
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Repairs and damage</h3>
@@ -302,6 +327,7 @@ export default function Home() {
                     Start an amendment <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
+              <PowerEntries ids={["hold-meeting", "hold-election", "reverse-rule", "binding-order"]} />
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Approvals and board tasks</h3>
@@ -597,6 +623,16 @@ export default function Home() {
           <InjunctiveReliefPreview />
         </div>
       </section>
+      {POWER_IDS.map((id) => (
+        <section key={id} id={`${id}-preview`} className={styles.idrPreview} aria-label={POWERS[id].title}>
+          <a href="#resolution" className={styles.idrClose} aria-label={`Close ${POWERS[id].title}`}>
+            <X size={36} aria-hidden="true" />
+          </a>
+          <div className={styles.idrPanel}>
+            <OwnerPowerPreview id={id} />
+          </div>
+        </section>
+      ))}
       <section
         id="adr-preview"
         className={styles.idrPreview}
