@@ -10,9 +10,12 @@ import { addDays, fineToday } from './fine-dispute.mjs';
 const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
 
 export const REPAIR_DAYS = 14;
+// 2026-12-11 晚 加州 1yhtbre：下水道倒灌、家里不能用水，问"临时找自己的水管工、费用算协会的行不行"没人回。
+// 急事不等 14 天：两天内要日期和人，并请协会对「我先找人临时处理、费用由协会出」给一个明确的行或不行。
+export const URGENT_DAYS = 2;
 
-export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', today = fineToday() }) {
-  const due = addDays(today, REPAIR_DAYS);
+export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', today = fineToday() }) {
+  const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
   const timeline = String(history || '').split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
@@ -23,11 +26,20 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
     ...(firstReported ? [`First reported: ${t(firstReported)}.`] : []),
     ...(timeline.length ? ['', 'Since then:', ...timeline.map(t => `- ${t}`)] : []),
     ...(damage ? ['', `It is already causing damage: ${t(damage)}.`] : []),
+    ...(urgent ? ['', `This is urgent.${cannot ? ` Because of it, ${t(cannot)}.` : ''}`] : []),
     '',
     'Please:',
-    `1. Tell me in writing, by ${due}, when the repair will be done.`,
-    '2. Tell me who will do it.',
-    '3. Keep this request in the association\'s records.',
+    ...(urgent
+      ? [
+          `1. Tell me by ${due} the date work will start and who will do it.`,
+          `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
+          '3. Keep this request in the association\'s records.',
+        ]
+      : [
+          `1. Tell me in writing, by ${due}, when the repair will be done.`,
+          '2. Tell me who will do it.',
+          '3. Keep this request in the association\'s records.',
+        ]),
     ...(access ? ['', `You can reach the area ${t(access)}.`] : []),
     '',
     'Please reply to this email.',
@@ -38,7 +50,8 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
 const TAG = /\[FG-RP-([a-z0-9]{6,12})\]/i;
 export const repairReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
 /** 首页草稿主题："Repair request — California [FG-RP-…]"。 */
-export const repairState = (subject) => String(subject || '').trim().match(/^Repair request\s*[—–-]\s*(.+?)\s*\[FG-RP-[a-z0-9]{6,12}\]\s*$/i)?.[1]?.trim() || null;
+export const repairState = (subject) => String(subject || '').trim().match(/^(?:Urgent )?repair request\s*[—–-]\s*(.+?)\s*\[FG-RP-[a-z0-9]{6,12}\]\s*$/i)?.[1]?.trim() || null;
+export const isUrgentRepair = (subject) => /^\s*urgent repair request/i.test(String(subject || ''));
 const subj = (ref, what) => `${what} [FG-RP-${ref}]`;
 
 export function repairAck(ref, due) {
@@ -84,7 +97,7 @@ export async function handleRepairMail({ ref, subject, body, sender }, { db, sen
   const send = (mail) => sendPlain(sender, mail).catch(e => console.error('Repair email failed:', ref, e.message));
   const state = repairState(subject);
   if (state) {
-    const due = addDays(today, REPAIR_DAYS);
+    const due = addDays(today, isUrgentRepair(subject) ? URGENT_DAYS : REPAIR_DAYS);
     const created = await db`insert into fretgone.repair_case (reference, owner_email, state, sent_on, due_on, stage)
       values (${ref}, ${sender}, ${state}, ${today}, ${due}, 'waiting') on conflict do nothing returning reference`;
     if (!created.length) return;
