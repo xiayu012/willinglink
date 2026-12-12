@@ -270,8 +270,7 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
                 />
               </div>
               {petition && sheet && (
-                <div className={styles.idrDraftWrap}>
-                  <textarea className={styles.idrDraft} aria-label="Printable petition" rows={10} value={sheet} onChange={(event) => setSheet(event.target.value)} />
+                <>
                   <button
                     type="button"
                     className={styles.serviceButton}
@@ -282,7 +281,8 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
                   >
                     Print signature sheet
                   </button>
-                </div>
+                  <p className={styles.recordsNote}>25 signature lines, filled in with the names above.</p>
+                </>
               )}
             </>
           )}
