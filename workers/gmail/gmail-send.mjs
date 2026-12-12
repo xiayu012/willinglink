@@ -112,6 +112,13 @@ export function composeFinancialReportMime(report) {
   const text = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', encodedBody(body)];
   const attachments = report.attachments ?? [];
   if (!Array.isArray(attachments) || attachments.length > 10) throw rejected('Invalid attachments');
+  // 带按钮的信：纯文字和 HTML 两份放一起（不支持 HTML 的邮件程序看纯文字）。
+  if (!attachments.length && typeof report.html === 'string' && report.html) {
+    const alt = `fga-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const mime = [...head, `Content-Type: multipart/alternative; boundary="${alt}"`, '', `--${alt}`, ...text, `--${alt}`,
+      'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', encodedBody(report.html), `--${alt}--`, ''].join('\r\n');
+    return Buffer.from(mime, 'utf8').toString('base64url');
+  }
   if (!attachments.length) return Buffer.from([...head, ...text].join('\r\n'), 'utf8').toString('base64url');
   // 带附件（如加州起诉表格）：multipart/mixed，文件名只收安全字符，不拼接用户内容进头部。
   const boundary = `fg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
