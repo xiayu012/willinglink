@@ -74,11 +74,14 @@ const TRADES = [
   /heat|furnace|boiler|hvac|freez|no hot water|a\/c|air condition/i,
   /roof|storm|tree|window|glass|tarp/i,
 ];
+// 什么都管的那家（工种没填、或写着 general / handyman / 24 小时维修热线之类）。
+const GENERAL = /^$|all repairs|general|handy|anything|everything|maintenance|^repairs$|24.?h(ou)?r/i;
 export function vendorFor(vendors, what) {
   const list = (vendors || []).map(v => (typeof v === 'string' ? parseVendorLine(v) : v)).filter(Boolean);
+  // 只有一家（很多小区就一个维修电话）：什么都找它。
+  if (list.length === 1) return list[0];
   const bucket = TRADES.find(re => re.test(String(what || '')));
-  if (!bucket) return null;
-  return list.find(v => bucket.test(`${v.trade} ${v.name}`)) || null;
+  return (bucket && list.find(v => bucket.test(`${v.trade} ${v.name}`))) || list.find(v => GENERAL.test(v.trade || '')) || null;
 }
 export const vendorList = (vendors) => (vendors || []).map(v => (typeof v === 'string' ? parseVendorLine(v) : v)).filter(Boolean);
 const vendorLine = (v) => `${v.trade ? `${v.trade}: ` : ''}${v.name}${v.phone ? `, ${v.phone}` : ''}`;

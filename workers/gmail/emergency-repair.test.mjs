@@ -344,3 +344,13 @@ console.log('emergency-repair tests passed');
   assert.doesNotMatch(m.ownerNotice('ab12cd34', { definition: 'x', vendors: ['Plumbing: Joe, 415-555-0142'], cap: null }, []), /415-555-0142/);
   console.log('board form tests passed');
 }
+
+// 2026-12-12 jimmy：别预设水管工和电工；可能就一个维修电话
+{
+  const m = await import('./emergency-repair.mjs');
+  assert.equal(m.vendorFor(['Plumbing: Joe, 415-555-0142'], 'sparks from an outlet').name, 'Joe');
+  assert.equal(m.vendorFor(['All repairs: Fix-It, 415-555-0100', 'Plumbing: Joe, 415-555-0142'], 'the lights are out').name, 'Fix-It');
+  assert.equal(m.vendorFor(['All repairs: Fix-It, 415-555-0100', 'Plumbing: Joe, 415-555-0142'], 'pipe leak').name, 'Joe');
+  assert.equal(m.vendorFor(['Plumbing: Joe, 415-555-0142', 'Electrical: Bright, 415-555-0188'], 'something odd'), null);
+  console.log('single repair line tests passed');
+}

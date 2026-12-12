@@ -10,7 +10,7 @@ const digits = (x: string) => x.replace(/\D/g, "");
 
 export function BoardForm({ token, form }: { token: string; form: BoardFormData | null }) {
   const [open, setOpen] = useState(true);
-  const [rows, setRows] = useState<Company[]>(() => (form?.companies.length ? form.companies : [blank("Plumbing"), blank("Electrical")]));
+  const [rows, setRows] = useState<Company[]>(() => (form?.companies.length ? form.companies : [blank()]));
   const [phone, setPhone] = useState(form?.phone ?? "");
   const [pasted, setPasted] = useState("");
   const [reading, setReading] = useState(false);
@@ -99,7 +99,7 @@ export function BoardForm({ token, form }: { token: string; form: BoardFormData 
             {rows.map((c, i) => (
               <fieldset key={i} className={styles.group}>
                 <legend>Company {i + 1}</legend>
-                <input aria-label={`Company ${i + 1} type`} placeholder="What they fix (plumbing, electrical…)" value={c.trade} onChange={(e) => set(i, "trade", e.target.value)} />
+                <input aria-label={`Company ${i + 1} type`} placeholder="What they fix (leave empty if everything)" value={c.trade} onChange={(e) => set(i, "trade", e.target.value)} />
                 <input aria-label={`Company ${i + 1} name`} placeholder="Company name" value={c.name} onChange={(e) => set(i, "name", e.target.value)} />
                 <input aria-label={`Company ${i + 1} phone`} type="tel" placeholder="24-hour phone" value={c.phone} onChange={(e) => set(i, "phone", e.target.value)} />
                 <input aria-label={`Company ${i + 1} email`} type="email" placeholder="Email" value={c.email} onChange={(e) => set(i, "email", e.target.value)} />
