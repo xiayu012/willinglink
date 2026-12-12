@@ -20,7 +20,8 @@ export default async function EmergencyReportPage({ params }: { params: Promise<
       <h1>Report an emergency repair{plan.community ? ` at ${plan.community}` : ""}</h1>
       <p className={styles.lead}><strong>Fire, a gas smell, or someone hurt: call 911 first.</strong></p>
       <p className={styles.lead}>Emergencies are: {plan.definition}</p>
-      {vendors.length > 0 && (
+      {/* 2026-12-12 jimmy：业主不能自己叫修理公司；只有董事会在方案里允许（owner_may_call）才列号码。 */}
+      {vendors.length > 0 && plan.owner_may_call && (
         <>
           <p className={styles.lead}>Call now{plan.cap ? ` (approved up to $${Number(plan.cap).toLocaleString("en-US")})` : ""}:</p>
           <ul>
@@ -33,7 +34,7 @@ export default async function EmergencyReportPage({ params }: { params: Promise<
           </ul>
         </>
       )}
-      <p className={styles.lead}>Then send the report. Our AI calls the vendor too.</p>
+      <p className={styles.lead}>{plan.owner_may_call ? "Then send the report. Our AI calls the vendor too." : "Send the report below. Our AI contacts the right repair company right away."}</p>
       <DraftLinks className={styles.primary} to="contact@fretgone.com" subject={reportSubjectLine(plan.reference)} body={reportBodyTemplate()} />
       <p className={styles.muted}>What, where, and your phone.</p>
     </main>

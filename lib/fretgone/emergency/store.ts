@@ -9,13 +9,13 @@ export function sqlClient() {
   return postgres(url, { max: 1, idle_timeout: 5 });
 }
 
-export type PublicPlan = { reference: string; community: string | null; definition: string; vendors: string[]; cap: number | null };
+export type PublicPlan = { reference: string; community: string | null; definition: string; vendors: string[]; cap: number | null; owner_may_call: boolean };
 
 /** 业主报修页：只给生效中的方案。 */
 export async function loadActivePlan(reference: string): Promise<PublicPlan | null> {
   const sql = sqlClient();
   try {
-    const [row] = await sql<PublicPlan[]>`select reference, community, definition, vendors, cap from fretgone.emergency_plan where reference=${reference} and status='active'`;
+    const [row] = await sql<PublicPlan[]>`select reference, community, definition, vendors, cap, owner_may_call from fretgone.emergency_plan where reference=${reference} and status='active'`;
     return row ?? null;
   } finally {
     await sql.end();

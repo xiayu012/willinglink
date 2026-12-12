@@ -302,3 +302,13 @@ console.log('emergency-repair tests passed');
   assert.match(conf.body, /Their reply, as we received it \(.+ UTC\):\n---\nFrom: joe@x.com\n\nYES on my way, 20 min\n---\n\nReply here to reach them\./);
   console.log('owner copy tests passed');
 }
+
+// 2026-12-12：业主不能自己叫修理公司：没允许就不给号码
+{
+  const m = await import('./emergency-repair.mjs');
+  const v = { name: "Joe's Plumbing", email: 'joe@x.com', phone: '415-555-0142' };
+  assert.doesNotMatch(m.confirmedToOwner('ab12cd34', 1, v, 'on my way', 'YES on my way').body, /415-555-0142/);
+  assert.doesNotMatch(m.confirmedToOwner('ab12cd34', 1, v, 'on my way').body, /415-555-0142/);
+  assert.match(m.confirmedToOwner('ab12cd34', 1, v, 'on my way', 'YES on my way', true).body, /Phone: 415-555-0142\./);
+  console.log('owner phone tests passed');
+}
