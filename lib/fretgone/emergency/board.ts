@@ -43,7 +43,7 @@ export async function saveBoardForm(input: { token?: unknown; vote?: unknown; ph
   const sql = sqlClient();
   try {
     const rows = await sql`insert into fretgone.emergency_board_form (token, vendors, phone, vote)
-      select ${token}::text, ${sql.array(vendors)}::text[], ${clean(input.phone, 30)}::text, ${vote}::text
+      select ${token}::text, array(select jsonb_array_elements_text(${JSON.stringify(vendors)}::text::jsonb)), ${clean(input.phone, 30)}::text, ${vote}::text
       where exists (select 1 from fretgone.emergency_plan_director where form_token = ${token}::text)
         and (select count(*) from fretgone.emergency_board_form where token = ${token}::text and created_at > now() - interval '1 hour') < 10
       returning id`;
