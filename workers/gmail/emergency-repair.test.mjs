@@ -312,3 +312,16 @@ console.log('emergency-repair tests passed');
   assert.match(m.confirmedToOwner('ab12cd34', 1, v, 'on my way', 'YES on my way', true).body, /Phone: 415-555-0142\./);
   console.log('owner phone tests passed');
 }
+
+// 2026-12-12：首页草稿是一封大白话的信
+{
+  const m = await import('./emergency-repair.mjs');
+  const body = "Hi everyone,\n\nOur plumber (name, phone, email): Joe's Plumbing 415-555-0142 joe@x.com\nSpending limit per emergency: $1500\n\nThanks,";
+  const fake = async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ vendors: [{ trade: 'Plumbing', name: "Joe's Plumbing", phone: '415-555-0142', email: 'joe@x.com' }, { trade: 'x', name: 'Invented', phone: '999-999-9999' }], cap: 1500 }) } }] }) });
+  const p = await m.readPlanLetter(m.parsePlanBody(body), { body, sender: 'ana@x.com', recipients: ['dana@x.com', 'mike@x.com', 'contact@fretgone.com'], mailbox: 'contact@fretgone.com', apiKey: 'k', request: fake });
+  assert.deepEqual(p.directors.map(d => d.email), ['dana@x.com', 'mike@x.com']);
+  assert.equal(p.cap, 1500);
+  assert.equal(p.vendors.length, 1);
+  assert.equal(m.parseVendorLine(p.vendors[0]).phone, '415-555-0142');
+  console.log('plain letter tests passed');
+}
