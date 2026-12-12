@@ -24,11 +24,8 @@ const LETTER = [
   "",
   "It also keeps things clear. The tool belongs to the board, so when it sends for a repair, it's the HOA asking, for our common areas. Homeowners just let us know what they see.",
   "",
-  "Our plumber (name, phone, email): ",
-  "Our electrician (name, phone, email): ",
-  "Spending limit per emergency: $1000",
-  "",
-  "If you agree, please reply APPROVE (Reply All).",
+  // 2026-12-12 jimmy：业主不接收修理公司信息、也不指挥董事回复全部；董事收到我们的短链接后在表单里填。
+  "If you're open to it, a short link will reach you where you can approve it and add our repair companies.",
   "",
   "Thank you,",
 ].join("\n");
@@ -44,7 +41,7 @@ export function EmergencyPlanPreview() {
         <textarea
           className={styles.idrDraft}
           aria-label="Editable email to your board"
-          rows={16}
+          rows={12}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />

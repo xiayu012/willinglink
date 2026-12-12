@@ -227,6 +227,106 @@ export function approvalRequest(ref, p, directors, organizerName) {
   };
 }
 
+const site = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
+export const boardPage = (token) => `${site()}/board/${token}`;
+
+/** 董事收到的短信件：一个按钮，点开是首页上的表单（2026-12-12 jimmy）。 */
+export function boardLinkEmail(ref, name, token, { missingVendor = false } = {}) {
+  const url = boardPage(token);
+  const lead = missingVendor
+    ? 'The board approved emergency repairs. One thing is left: which repair company should we send?'
+    : 'A homeowner suggested a tool for emergency repairs. When something breaks, it dispatches your repair company right away.';
+  const button = missingVendor ? 'Add your repair company' : 'Review and approve';
+  return {
+    subject: planSubject(ref, missingVendor ? 'Add your repair company' : 'Emergency repairs: review and approve'),
+    body: [`Hi ${name},`, '', lead, '', `${button} (about a minute, no sign-in):`, url, '', 'Or just reply to this email.', '', 'FretGone'].join('\n'),
+    html: [
+      `<p>Hi ${esc(name)},</p>`,
+      `<p>${lead}</p>`,
+      `<p><a href="${url}" style="display:inline-block;padding:12px 22px;background:#123c2e;color:#ffffff;border-radius:6px;text-decoration:none;font-weight:600">${button}</a></p>`,
+      '<p style="color:#666;font-size:13px">About a minute, no sign-in. Or just reply to this email.</p>',
+      '<p>FretGone</p>',
+    ].join(''),
+  };
+}
+const esc = (x) => String(x || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const newFormToken = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
+
+/** 业主只被告知董事会开通了，不给任何人的电话（业主不能自己叫修理公司）。 */
+export function organizerAdoptedEmail(ref) {
+  return {
+    subject: planSubject(ref, 'Your board turned on emergency repairs'),
+    body: ['Your board approved it.', '', 'When something urgent breaks, report it here:', reportPage(ref), '', 'FretGone'].join('\n'),
+  };
+}
+
+/** 修理公司名单合并：同一工种以新的为准。 */
+export function mergeVendors(current, added) {
+  const out = [...(current || [])];
+  for (const line of added || []) {
+    const v = parseVendorLine(line);
+    if (!v?.phone) continue;
+    const i = out.findIndex(x => (parseVendorLine(x)?.trade || '').toLowerCase() === (v.trade || '').toLowerCase());
+    if (i >= 0) out[i] = line; else out.push(line);
+  }
+  return out.slice(0, 12);
+}
+
+/** 过半数同意且至少有一家修理公司才生效；只差公司就向董事要一次。 */
+export async function settlePlan(ref, { db, sendPlain }) {
+  const send = (to, mail) => sendPlain(to, mail).catch(e => console.error('Emergency plan email failed:', ref, e.message));
+  const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_plan', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
+  const plan = await loadPlan(db, ref);
+  if (!plan || plan.status !== 'proposed') return;
+  const directors = await loadDirectors(db, ref);
+  const approvals = directors.filter(d => d.vote === 'approve').length;
+  if (approvals < needed(directors.length)) return;
+  if (!vendorList(plan.vendors).length) {
+    const asked = await db`insert into fretgone.funnel_event (flow, step, ref, detail) select 'emergency_plan', 'asked_vendor', ${ref}, null
+      where not exists (select 1 from fretgone.funnel_event where ref = ${ref} and step = 'asked_vendor') returning ref`;
+    if (asked.length) for (const d of directors) if (d.form_token) await send(d.email, boardLinkEmail(ref, d.name, d.form_token, { missingVendor: true }));
+    return;
+  }
+  const adopted = await db`update fretgone.emergency_plan set status='active', adopted_at=now() where reference=${ref} and status='proposed' returning reference`;
+  if (!adopted.length) return;
+  const mail = adoptedEmail(ref, plan, directors, approvals);
+  for (const d of directors) await send(d.email, mail);
+  if (!directors.some(d => d.email === plan.organizer_email)) await send(plan.organizer_email, organizerAdoptedEmail(ref));
+  await event('adopted', `${approvals}/${directors.length}`);
+  // 请供应商和董事同意被我们的 AI 打电话（不同意就只发邮件）。
+  const people = [
+    ...vendorList(plan.vendors).map(v => ({ role: 'vendor', name: v.name, email: v.email, phone: v.phone })),
+    ...directors.map(d => ({ role: 'director', name: d.name, email: d.email, phone: d.phone })),
+  ];
+  const consentMails = await requestConsents(db, { ...plan, reference: ref }, people).catch(e => { console.error('Consent requests failed:', ref, e.message); return []; });
+  for (const m of consentMails) await send(m.to, m.mail);
+}
+
+/** 董事在网页表单里交上来的：修理公司、自己的电话、同意与否。由收信程序处理。 */
+export async function processBoardForms({ db, sendPlain }) {
+  const rows = await db`select * from fretgone.emergency_board_form where processed_at is null order by id limit 10`;
+  for (const f of rows) {
+    const [claimed] = await db`update fretgone.emergency_board_form set processed_at = now() where id = ${f.id} and processed_at is null returning id`;
+    if (!claimed) continue;
+    const [me] = await db`select * from fretgone.emergency_plan_director where form_token = ${f.token}`;
+    if (!me) continue;
+    const ref = me.reference;
+    const plan = await loadPlan(db, ref);
+    if (!plan) continue;
+    const vendors = mergeVendors(plan.vendors, f.vendors);
+    await db`update fretgone.emergency_plan set vendors = ${db.array(vendors)}::text[] where reference = ${ref}`;
+    if (f.phone) await db`update fretgone.emergency_plan_director set phone = ${f.phone} where reference = ${ref} and email = ${me.email}`;
+    if (f.vote) await db`update fretgone.emergency_plan_director set vote = ${f.vote}, voted_at = now() where reference = ${ref} and email = ${me.email}`;
+    await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_plan', 'board_form', ${ref}, ${f.vote || 'vendors'})`.catch(() => {});
+    if (f.vote && plan.organizer_email !== me.email && plan.status === 'proposed') {
+      const directors = await loadDirectors(db, ref);
+      const approvals = directors.filter(d => d.vote === 'approve').length;
+      await sendPlain(plan.organizer_email, voteToOwner(ref, me, f.vote, approvals, needed(directors.length))).catch(e => console.error('Vote copy failed:', ref, e.message));
+    }
+    await settlePlan(ref, { db, sendPlain });
+  }
+}
+
 /** 业主把方案直接发给了董事会（我们只是抄送）：只回业主一句，告诉他董事怎么批。 */
 export function boardHasItAck(ref, p, directors) {
   return {
@@ -234,8 +334,8 @@ export function boardHasItAck(ref, p, directors) {
     body: [
       'Your board has the plan.',
       '',
-      `It takes effect when ${majority(directors.length)} directors reply APPROVE (Reply All).`,
-      "We'll email you then, with a notice for owners.",
+      'We are sending each director a short link to approve it and add the repair company.',
+      "We'll email you when they turn it on.",
       '',
       'FretGone',
     ].join('\n'),
@@ -285,9 +385,8 @@ export function ownerNotice(ref, p, directors) {
     '',
     `Or email contact@fretgone.com, subject: Emergency [FG-EM-${ref}]`,
     '',
-    `Approved vendors, up to ${money(p.cap)}:`,
-    ...vendors.map(v => `- ${vendorLine(v)}`),
-  ].join('\n');
+    ...((p.owner_may_call ?? p.ownerMayCall) ? [`Approved vendors, up to ${money(p.cap)}:`, ...vendors.map(v => `- ${vendorLine(v)}`)] : []),
+  ].join('\n').trim();
 }
 
 export function adoptedEmail(ref, p, directors, approvals) {
@@ -495,7 +594,7 @@ export function escalateToOwner(ref, n, p, vendor) {
 // ---------------- 收信程序接线 ----------------
 
 const loadPlan = async (db, ref) => (await db`select * from fretgone.emergency_plan where reference=${ref}`)[0] || null;
-const loadDirectors = (db, ref) => db`select email, name, phone, position, vote from fretgone.emergency_plan_director where reference=${ref} order by position`;
+const loadDirectors = (db, ref) => db`select email, name, phone, position, vote, form_token from fretgone.emergency_plan_director where reference=${ref} order by position`;
 
 /** [FG-EP-…]：发起方案、董事投票、董事意见。 */
 export async function handleEmergencyPlanMail({ ref, subject, body, sender, recipients = [] }, { db, sendPlain, replyText, mailbox, letterDeps = {} }) {
@@ -506,22 +605,18 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
     const p = await readPlanLetter(parsePlanBody(body), { body: replyText(body) || body, sender, recipients, mailbox, ...letterDeps });
     const created = await db`insert into fretgone.emergency_plan (reference, organizer_email, community, cap, owner_may_call, vendors, definition, status)
       values (${ref}, ${sender}, ${p.community || null}, ${p.cap}, ${p.ownerMayCall}, ${db.array(p.vendors)}::text[], ${p.definition},
-      ${p.directors.length >= 2 && p.cap != null && p.vendors.length ? 'proposed' : 'incomplete'}) on conflict do nothing returning reference`;
+      ${p.directors.length >= 2 ? 'proposed' : 'incomplete'}) on conflict do nothing returning reference`;
     if (!created.length) return;
-    const complete = p.directors.length >= 2 && p.cap != null && p.vendors.length;
-    // 2026-12-10 jimmy：业主是有动力的一方，方案应该像 IDR 一样由业主直接写给董事会（抄送我们）。
-    // 董事们已经从业主那里收到了，就不再另发一封审批信，只回业主一句。
-    const got = new Set((recipients || []).map(x => String(x).toLowerCase()));
-    const boardHasIt = complete && p.directors.every(d => got.has(d.email) || d.email === sender);
-    await send(sender, boardHasIt ? boardHasItAck(ref, p, p.directors) : organizerAck(ref, p, p.directors));
-    if (!complete) return;
+    // 2026-12-12 jimmy：业主发推荐信给董事会（抄送我们），我们给每位董事发一个带按钮的短链接，
+    // 董事在网页表单里同意并填修理公司。缺公司 / 金额不再挡住开头。
+    if (p.directors.length < 2) { await send(sender, organizerAck(ref, p, p.directors)); return; }
+    await send(sender, boardHasItAck(ref, p, p.directors));
     for (const [i, d] of p.directors.entries()) {
-      await db`insert into fretgone.emergency_plan_director (reference, email, name, phone, position) values (${ref}, ${d.email}, ${d.name}, ${d.phone || null}, ${i + 1}) on conflict do nothing`;
+      const token = newFormToken();
+      await db`insert into fretgone.emergency_plan_director (reference, email, name, phone, position, form_token) values (${ref}, ${d.email}, ${d.name}, ${d.phone || null}, ${i + 1}, ${token}) on conflict do nothing`;
+      await send(d.email, boardLinkEmail(ref, d.name, token));
     }
-    if (boardHasIt) { await event('board_emailed_directly', String(p.directors.length)); return; }
-    const organizer = p.directors.find(d => d.email === sender);
-    for (const d of p.directors) await send(d.email, approvalRequest(ref, p, p.directors, organizer?.name));
-    await event('approval_requested', String(p.directors.length));
+    await event('board_link_sent', String(p.directors.length));
     return;
   }
   if (isStopCalls(replyText(body))) {
@@ -557,29 +652,25 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
   if (!me) return;
   const text = replyText(body);
   const vote = parseVote(text);
+  // 直接回信写修理公司也算数。
+  let added = false;
+  if (text && text.replace(/\D/g, '').length >= 7) {
+    const read = await readPlanLetter({ directors, vendors: [], cap: plan.cap, ownerMayCall: false }, { body: text, sender, mailbox, ...letterDeps });
+    if (read.vendors.length) {
+      await db`update fretgone.emergency_plan set vendors = ${db.array(mergeVendors(plan.vendors, read.vendors))}::text[] where reference = ${ref}`;
+      added = true;
+    }
+  }
   if (!vote) {
-    if (text) await send(plan.organizer_email, directorCommentEmail(ref, me.name, text));
+    if (added) await settlePlan(ref, { db, sendPlain });
+    else if (text) await send(plan.organizer_email, directorCommentEmail(ref, me.name, text));
     return;
   }
   await db`update fretgone.emergency_plan_director set vote=${vote}, voted_at=now() where reference=${ref} and email=${sender}`;
   await event(`vote_${vote}`);
   const approvals = directors.filter(d => (d.email === sender ? vote : d.vote) === 'approve').length;
-  // 抄送发起的业主：谁投了什么、还差几票，附董事的原信。
   if (plan.organizer_email !== sender) await send(plan.organizer_email, voteToOwner(ref, me, vote, approvals, needed(directors.length), text));
-  if (approvals < needed(directors.length)) return;
-  const adopted = await db`update fretgone.emergency_plan set status='active', adopted_at=now() where reference=${ref} and status='proposed' returning reference`;
-  if (!adopted.length) return;
-  const mail = adoptedEmail(ref, plan, directors, approvals);
-  const to = [...new Set([plan.organizer_email, ...directors.map(d => d.email)])];
-  for (const x of to) await send(x, mail);
-  await event('adopted', `${approvals}/${directors.length}`);
-  // 请供应商和董事同意被我们的 AI 打电话（不同意就只发邮件）。
-  const people = [
-    ...vendorList(plan.vendors).map(v => ({ role: 'vendor', name: v.name, email: v.email, phone: v.phone })),
-    ...directors.map(d => ({ role: 'director', name: d.name, email: d.email, phone: d.phone })),
-  ];
-  const consentMails = await requestConsents(db, { ...plan, reference: ref }, people).catch(e => { console.error('Consent requests failed:', ref, e.message); return []; });
-  for (const m of consentMails) await send(m.to, m.mail);
+  await settlePlan(ref, { db, sendPlain });
 }
 
 /** [FG-EM-…]：新报修、供应商 CONFIRMED / DONE、董事 TAKE / DONE、互相转话。 */
@@ -764,20 +855,16 @@ export const evidenceTime = (d = new Date()) => new Date(d).toLocaleString('en-U
 
 const quoted = (text) => String(text || '').trim().split('\n').map(l => l.trimEnd()).join('\n');
 
-export function voteToOwner(ref, director, vote, approvals, needed, text, at = new Date()) {
+export function voteToOwner(ref, director, vote, approvals, needed, text = '', at = new Date()) {
   const left = Math.max(0, needed - approvals);
+  // 业主看得到董事的原信（要原始证据），但修理公司的电话和邮箱遮掉：业主不能自己叫修理公司。
+  const hidden = String(text || '').replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '(email hidden)').replace(/\+?\(?\d[\d\s().-]{6,}\d/g, '(number hidden)');
   return {
     subject: planSubject(ref, `${director.name} voted ${vote === 'approve' ? 'APPROVE' : 'NO'}`),
     body: [
       `${director.name} voted ${vote === 'approve' ? 'APPROVE' : 'NO'}.`,
-      left ? `${approvals} of ${needed} approvals so far. ${left} more needed.` : `${approvals} of ${needed} approvals. The plan is adopted.`,
-      '',
-      `${director.name}'s email, as we received it (${evidenceTime(at)}):`,
-      '---',
-      `From: ${director.email}`,
-      '',
-      quoted(text),
-      '---',
+      left ? `${approvals} of ${needed} approvals so far. ${left} more needed.` : `${approvals} of ${needed} approvals.`,
+      ...(hidden ? ['', `${director.name}'s email, as we received it (${evidenceTime(at)}):`, '---', `From: ${director.email}`, '', quoted(hidden), '---'] : []),
       '',
       'FretGone',
     ].join('\n'),

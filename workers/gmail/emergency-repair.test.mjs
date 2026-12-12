@@ -101,7 +101,7 @@ function fakeDb() {
       plans.set(v[0], { reference: v[0], organizer_email: v[1], community: v[2], cap: v[3], vendors: v[5], definition: v[6], status: v[7], next_report: 1 });
       return Promise.resolve([{ reference: v[0] }]);
     }
-    if (q.startsWith('insert into fretgone.emergency_plan_director')) { directors.push({ reference: v[0], email: v[1], name: v[2], phone: v[3], position: v[4], vote: null }); return Promise.resolve([]); }
+    if (q.startsWith('insert into fretgone.emergency_plan_director')) { directors.push({ reference: v[0], email: v[1], name: v[2], phone: v[3], position: v[4], form_token: v[5], vote: null }); return Promise.resolve([]); }
     if (q.startsWith('select * from fretgone.emergency_plan ')) return Promise.resolve(plans.has(v[0]) ? [plans.get(v[0])] : []);
     if (q.startsWith('select email, name, phone, position, vote')) return Promise.resolve(directors.filter(d => d.reference === v[0]).sort((a, b) => a.position - b.position).map(d => ({ ...d })));
     if (q.startsWith('update fretgone.emergency_plan_director set vote')) { directors.find(d => d.reference === v[1] && d.email === v[2]).vote = v[0]; return Promise.resolve([]); }
@@ -216,12 +216,12 @@ sent.length = 0;
 await emergencyClock({ sql: f.db, sendPlain: deps.sendPlain });
 assert.equal(sent.length, 0); // 只提醒一次
 
-// 缺资料：只回发起人
+// 只有一位董事：只回发起人
 const g = fakeDb();
 const sent2 = [];
-await handleEmergencyPlanMail({ ref: 'zz12cd34', subject: 'Emergency repair plan — X [FG-EP-zz12cd34]', body: 'Community name: X\nDirectors in call order:\n- Pat, pat@example.com\n- Lee, lee@example.com\nSpending limit per emergency ($): 1000', sender: 'pat@example.com' }, { ...deps, db: g.db, sendPlain: async (to, m) => { sent2.push({ to, ...m }); } });
+await handleEmergencyPlanMail({ ref: 'zz12cd34', subject: 'Emergency repair plan — X [FG-EP-zz12cd34]', body: 'Hi', sender: 'pat@example.com', recipients: ['lee@example.com'] }, { ...deps, db: g.db, sendPlain: async (to, m) => { sent2.push({ to, ...m }); } });
 assert.equal(sent2.length, 1);
-assert.match(sent2[0].body, /Missing: a vendor with a phone number/);
+assert.match(sent2[0].body, /two directors/);
 
 // Gmail 约 76 字折行（2026-12-10 生产实测过）
 const wrapped = 'Hello FretGone,\r\n\r\nCommunity name: FretGone Test Condo\r\nApproved vendors (trade: name, 24-hour phone,\r\nemail):\r\n- Plumbing / water leak: Test Plumbing, 410-555-0199,\r\nfg-owner1@agentmail.to\r\nSpending limit per emergency ($): 1000\r\nDirectors in call order (name, email, phone), one per line:\r\n- Test Director A, a@example.test, 410-555-0100\r\n- Test Director B, b@example.test\r\n';
@@ -246,19 +246,24 @@ assert.equal(parseVendorLine(w.vendors[0]).email, 'fg-owner1@agentmail.to');
   assert.match(s2.at(-1).body, /find someone else/);
 }
 
-// 业主直接写给董事会、抄送我们：不再另发审批信，只回业主；董事 Reply All 批准照样生效
+// 业主直接写给董事会、抄送我们：回业主一句，给每位董事发带按钮的链接；回信批准照样生效
 {
   const g3 = fakeDb();
   const s3 = [];
   const d3 = { ...deps, db: g3.db, sendPlain: async (to, m) => { s3.push({ to, ...m }); } };
   const proposal = `Dear board,\n\nWe have no manager. I propose this plan.\n\nTo adopt it, please reply APPROVE (use Reply All).\n\n${body}\n\nThank you,\nDana, Unit 4`;
   await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: proposal, sender: 'dana@example.com', recipients: ['pat@example.com', 'lee@example.com', 'ana@example.com', 'contact@fretgone.com'] }, d3);
-  assert.deepEqual(s3.map(m => m.to), ['dana@example.com']);
+  assert.deepEqual(s3.map(m => m.to), ['dana@example.com', 'pat@example.com', 'lee@example.com', 'ana@example.com']);
+  assert.match(s3[1].html, /\/board\/[0-9a-f]{36}/);
   assert.match(s3[0].subject, /Your board has the plan/);
-  assert.match(s3[0].body, /takes effect when 2 directors reply APPROVE/);
+  assert.match(s3[0].body, /short link/);
   await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Re: Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: 'APPROVE', sender: 'pat@example.com' }, d3);
   await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Re: Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: 'Approve', sender: 'lee@example.com' }, d3);
   assert.ok(s3.some(m => /adopted/i.test(m.subject)));
+  // 业主（不是董事）只被告知开通了，不给电话
+  const toOwner = s3.filter(m => m.to === 'dana@example.com');
+  assert.match(toOwner.at(-1).subject, /turned on emergency repairs/);
+  assert.ok(toOwner.every(m => !/\d{3}-\d{3}-\d{4}/.test(m.body)));
 }
 
 // 供应商写在 YES / DONE 后面的话要带给业主和董事；给供应商的信以董事会名义发
@@ -324,4 +329,17 @@ console.log('emergency-repair tests passed');
   assert.equal(p.vendors.length, 1);
   assert.equal(m.parseVendorLine(p.vendors[0]).phone, '415-555-0142');
   console.log('plain letter tests passed');
+}
+
+// 2026-12-12：董事点链接填表
+{
+  const m = await import('./emergency-repair.mjs');
+  const link = m.boardLinkEmail('ab12cd34', 'Dana', 'abc123');
+  assert.match(link.html, /href="https:\/\/fretgone\.com\/board\/abc123"/);
+  assert.match(link.body, /\/board\/abc123/);
+  assert.deepEqual(m.mergeVendors(['Plumbing: Old, 410-555-0000'], ['Plumbing: New, 410-555-1111', 'Electrical: Bright, 410-555-2222', 'Locksmith: nophone']), ['Plumbing: New, 410-555-1111', 'Electrical: Bright, 410-555-2222']);
+  const v = m.voteToOwner('ab12cd34', { name: 'Dana' }, 'approve', 1, 2);
+  assert.doesNotMatch(v.body, /\d{3}-\d{4}/);
+  assert.doesNotMatch(m.ownerNotice('ab12cd34', { definition: 'x', vendors: ['Plumbing: Joe, 415-555-0142'], cap: null }, []), /415-555-0142/);
+  console.log('board form tests passed');
 }
