@@ -21,12 +21,14 @@ const LETTER = [
   "",
   "Can we agree on who we call when something breaks at night?",
   "",
+  // 2026-12-12 jimmy：PDF 太重，直接在信里简短说清楚这是怎么回事。
+  "We can use FretGone for this. An owner reports the problem, and its AI assistant texts and calls our repair company right away. We get a copy of everything, and any director can reply OFF to stop it.",
+  "",
   "Our plumber (name, phone, email): ",
   "Our electrician (name, phone, email): ",
   "Spending limit per emergency: $1000",
   "",
   "If that works for you, reply APPROVE (Reply All).",
-  "One page on how it works: https://fretgone.com/emergency-repairs.pdf",
   "",
   "Thanks,",
 ].join("\n");

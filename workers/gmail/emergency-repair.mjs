@@ -498,7 +498,7 @@ const loadPlan = async (db, ref) => (await db`select * from fretgone.emergency_p
 const loadDirectors = (db, ref) => db`select email, name, phone, position, vote from fretgone.emergency_plan_director where reference=${ref} order by position`;
 
 /** [FG-EP-…]：发起方案、董事投票、董事意见。 */
-export async function handleEmergencyPlanMail({ ref, subject, body, sender, recipients = [] }, { db, sendPlain, replyText, mailbox, letterDeps = {}, guide }) {
+export async function handleEmergencyPlanMail({ ref, subject, body, sender, recipients = [] }, { db, sendPlain, replyText, mailbox, letterDeps = {} }) {
   if (!sender || sender === mailbox) return;
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_plan', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   const send = (to, mail) => sendPlain(to, mail).catch(e => console.error('Emergency plan email failed:', ref, e.message));
@@ -513,18 +513,14 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
     // 董事们已经从业主那里收到了，就不再另发一封审批信，只回业主一句。
     const got = new Set((recipients || []).map(x => String(x).toLowerCase()));
     const boardHasIt = complete && p.directors.every(d => got.has(d.email) || d.email === sender);
-    // 2026-12-12 jimmy：董事收到业主的信还是很懵，附一页流程说明（guide 是那份 PDF）。
-    const withGuide = (to, mail) => sendPlain(to, guide ? { ...mail, body: mail.body.replace(/\n\nFretGone$/, '\n\nHow it works is in the attached page.\n\nFretGone') } : mail, guide ? [guide] : undefined)
-      .catch(e => console.error('Emergency plan email failed:', ref, e.message));
-    if (boardHasIt) for (const x of new Set([sender, ...p.directors.map(d => d.email)])) await withGuide(x, boardHasItAck(ref, p, p.directors));
-    else await send(sender, organizerAck(ref, p, p.directors));
+    await send(sender, boardHasIt ? boardHasItAck(ref, p, p.directors) : organizerAck(ref, p, p.directors));
     if (!complete) return;
     for (const [i, d] of p.directors.entries()) {
       await db`insert into fretgone.emergency_plan_director (reference, email, name, phone, position) values (${ref}, ${d.email}, ${d.name}, ${d.phone || null}, ${i + 1}) on conflict do nothing`;
     }
     if (boardHasIt) { await event('board_emailed_directly', String(p.directors.length)); return; }
     const organizer = p.directors.find(d => d.email === sender);
-    for (const d of p.directors) await withGuide(d.email, approvalRequest(ref, p, p.directors, organizer?.name));
+    for (const d of p.directors) await send(d.email, approvalRequest(ref, p, p.directors, organizer?.name));
     await event('approval_requested', String(p.directors.length));
     return;
   }
