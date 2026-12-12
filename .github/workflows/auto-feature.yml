@@ -41,6 +41,8 @@ jobs:
           ANTHROPIC_AUTH_TOKEN: ${{ secrets.AI_GATEWAY_API_KEY }}
         with:
           anthropic_api_key: ${{ secrets.AI_GATEWAY_API_KEY }}
+          # 不给 github_token 的话这个 action 会去要 OIDC 令牌（我们没开），直接失败（2026-12-12 首次真跑踩到）。
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: |
             You are adding one small feature to FretGone, an HOA tool. Work only in this repository.
 
