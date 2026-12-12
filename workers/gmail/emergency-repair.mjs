@@ -366,11 +366,12 @@ export function noteAfterFirstLine(text) {
   return [first, ...lines.slice(i + 1)].join(' ').replace(/\s+/g, ' ').trim().slice(0, 500);
 }
 
-export function confirmedToOwner(ref, n, vendor, note = '', original = '') {
+export function confirmedToOwner(ref, n, vendor, note = '', original = '', mayCall = false) {
+  // 业主能不能自己打给修理公司由董事会在方案里定（owner_may_call），没允许就不给号码。
   // 有原信就附原信（原始证据），没有（电话、短信里接的单）就照旧。
   const body = original
-    ? `${vendor.name} confirmed and is on it.\n\nTheir reply, as we received it (${evidenceTime()}):\n---\nFrom: ${vendor.email || vendor.name}\n\n${quoted(original)}\n---\n\n${vendor.phone ? `Phone: ${vendor.phone}. ` : ''}Reply here to reach them.\n\nFretGone`
-    : `${vendor.name} confirmed and is on it.${note ? `\n\nThey wrote: "${note}"` : ''}${vendor.phone ? `\n\nPhone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone`;
+    ? `${vendor.name} confirmed and is on it.\n\nTheir reply, as we received it (${evidenceTime()}):\n---\nFrom: ${vendor.email || vendor.name}\n\n${quoted(original)}\n---\n\n${mayCall && vendor.phone ? `Phone: ${vendor.phone}. ` : ''}Reply here to reach them.\n\nFretGone`
+    : `${vendor.name} confirmed and is on it.${note ? `\n\nThey wrote: "${note}"` : ''}${mayCall && vendor.phone ? `\n\nPhone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone`;
   return { subject: reportSubject(ref, n, `${vendor.name} confirmed emergency #${n}`), body };
 }
 
@@ -596,7 +597,7 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
   if (vendor && sender === report.vendor_email) {
     if (r?.kind === 'confirm' && report.status === 'dispatched') {
       await db`update fretgone.emergency_report set status='confirmed', confirmed_at=now() where reference=${ref} and number=${number} and status='dispatched'`;
-      await send(report.reporter_email, confirmedToOwner(ref, number, vendor, noteAfterFirstLine(text), text));
+      await send(report.reporter_email, confirmedToOwner(ref, number, vendor, noteAfterFirstLine(text), text, Boolean(plan.owner_may_call)));
       await event('confirmed', String(number));
       return;
     }
@@ -680,7 +681,7 @@ export async function phoneOutcomeClock({ sql, sendPlain }) {
     const directors = await loadDirectors(sql, r.reference);
     if (r.status === 'confirmed') {
       const v = vendorList(plan.vendors).find(x => x.email === r.vendor_email || x.name === r.vendor_name) || { name: r.vendor_name, phone: '' };
-      await sendPlain(r.reporter_email, confirmedToOwner(r.reference, r.number, v)).catch(() => {});
+      await sendPlain(r.reporter_email, confirmedToOwner(r.reference, r.number, v, '', '', Boolean(plan.owner_may_call))).catch(() => {});
     } else {
       const d = directors.find(x => x.email === r.taken_by);
       if (!d) continue;
