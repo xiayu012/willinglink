@@ -1,7 +1,7 @@
 .veil {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 2147483001;
   overflow-y: auto;
   background: rgba(0, 0, 0, 0.72);
   display: flex;
