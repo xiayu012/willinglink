@@ -1,5 +1,7 @@
 import "server-only";
 
+import { after } from "next/server";
+import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { vendorList } from "@/workers/gmail/emergency-repair.mjs";
 
@@ -26,16 +28,19 @@ export async function loadBoardForm(token: string): Promise<BoardFormData | null
 
 const clean = (x: unknown, max: number) => String(x ?? "").replace(/[,:\r\n]+/g, " ").trim().slice(0, max);
 
+const companyLines = (companies: unknown) =>
+  (Array.isArray(companies) ? companies : [])
+    .slice(0, 20)
+    .map((c) => ({ trade: clean(c?.trade, 30), name: clean(c?.name, 80), phone: clean(c?.phone, 30), email: clean(c?.email, 120) }))
+    .filter((c) => c.phone.replace(/\D/g, "").length >= 7)
+    .map((c) => `${c.trade || "All repairs"}: ${[c.name || c.trade || "Repairs", c.phone, c.email].filter(Boolean).join(", ")}`);
+
 /** 只记下来；生效、发邮件由收信程序处理（和邮件回复走同一套逻辑）。 */
 export async function saveBoardForm(input: { token?: unknown; vote?: unknown; phone?: unknown; companies?: unknown }): Promise<boolean> {
   const token = String(input.token ?? "");
   const vote = input.vote === "approve" || input.vote === "no" ? input.vote : null;
   if (!TOKEN.test(token) || !vote) return false;
-  const vendors = (Array.isArray(input.companies) ? input.companies : [])
-    .slice(0, 20)
-    .map((c) => ({ trade: clean(c?.trade, 30), name: clean(c?.name, 80), phone: clean(c?.phone, 30), email: clean(c?.email, 120) }))
-    .filter((c) => c.phone.replace(/\D/g, "").length >= 7)
-    .map((c) => `${c.trade || "All repairs"}: ${[c.name || c.trade, c.phone, c.email].filter(Boolean).join(", ")}`);
+  const vendors = companyLines(input.companies);
   const sql = sqlClient();
   try {
     const rows = await sql`insert into fretgone.emergency_board_form (token, vendors, phone, vote)
@@ -49,6 +54,64 @@ export async function saveBoardForm(input: { token?: unknown; vote?: unknown; ph
   }
 }
 
+const REF = /^[a-z0-9]{6,12}$/;
+
+/**
+ * 业主信里的公共链接（/board/plan/<编号>）：董事填完就算数，不再要求去邮箱点确认（2026-12-12 jimmy：别加步骤）。
+ * 业主手上也有这个链接，所以只认发信收件人里的邮箱，并给那位董事发一封回执（列出填了什么），冒名能被本人发现。
+ */
+export async function saveSharedBoardForm(input: { ref?: unknown; email?: unknown; vote?: unknown; phone?: unknown; companies?: unknown }): Promise<"sent" | "unknown_email" | "bad"> {
+  const ref = String(input.ref ?? "");
+  const email = String(input.email ?? "").trim().toLowerCase();
+  const vote = input.vote === "approve" || input.vote === "no" ? input.vote : null;
+  if (!REF.test(ref) || !email.includes("@") || !vote) return "bad";
+  const sql = sqlClient();
+  let token: string;
+  try {
+    const [d] = await sql<{ form_token: string }[]>`select form_token from fretgone.emergency_plan_director where reference = ${ref} and lower(email) = ${email} and form_token is not null`;
+    if (!d) return "unknown_email";
+    token = d.form_token;
+  } finally {
+    await sql.end().catch(() => {});
+  }
+  if (!(await saveBoardForm({ token, vote, phone: input.phone, companies: input.companies }))) return "bad";
+  const lines = companyLines(input.companies);
+  after(() =>
+    sendGmailMessage({
+      to: [email],
+      subject: `We recorded your answer [FG-EP-${ref}]`,
+      text: [`Your answer on emergency repairs: ${vote === "approve" ? "APPROVE" : "NO"}.`, ...(lines.length ? ["", "Repair companies:", ...lines.map((l) => `- ${l}`)] : []), "", "If that wasn't you, reply to this email.", "", "FretGone"].join("\n"),
+    }).then(() => {}, (e) => console.error("[board] receipt failed", e instanceof Error ? e.message.slice(0, 120) : "unknown")),
+  );
+  return "sent";
+}
+
+export async function planExists(ref: string): Promise<{ community: string | null } | null> {
+  if (!REF.test(ref)) return null;
+  const sql = sqlClient();
+  try {
+    const [p] = await sql<{ community: string | null }[]>`select community from fretgone.emergency_plan where reference = ${ref} and status <> 'incomplete'`;
+    return p ?? null;
+  } finally {
+    await sql.end().catch(() => {});
+  }
+}
+
+/** 读名单的次数限制（公共链接按方案编号）。 */
+export async function allowSharedRead(ref: string): Promise<boolean> {
+  if (!REF.test(ref)) return false;
+  const sql = sqlClient();
+  try {
+    const [p] = await sql`select 1 from fretgone.emergency_plan where reference = ${ref}`;
+    if (!p) return false;
+    const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from fretgone.funnel_event where ref = ${ref} and step = 'vendor_list_read' and created_at > now() - interval '1 hour'`;
+    if (n >= 15) return false;
+    await sql`insert into fretgone.funnel_event (flow, step, ref) values ('emergency_plan', 'vendor_list_read', ${ref})`;
+    return true;
+  } finally {
+    await sql.end().catch(() => {});
+  }
+}
 /** 读名单的次数限制：链接有效，且同一方案一小时不超过 15 次。 */
 export async function allowBoardRead(token: string): Promise<boolean> {
   if (!TOKEN.test(token)) return false;
