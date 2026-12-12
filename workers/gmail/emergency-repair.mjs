@@ -256,6 +256,9 @@ export function adoptedEmail(ref, p, directors, approvals) {
       '---',
       '',
       "Each closed job is emailed to all directors. That's the board's record.",
+      // 2026-12-12 法律复核：批准请求只在业主没直接发给董事时才由我们发，所以这句也放在这封（董事一定会收到）。
+      'If your governing documents require a meeting to make this decision, please follow them.',
+      'These replies can serve as the record.',
       '',
       'FretGone',
     ].join('\n'),
