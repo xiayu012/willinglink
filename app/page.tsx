@@ -326,6 +326,9 @@ export default function Home() {
             <li>Unlimited visual inspections</li>
             <li>Unlimited HOA property damage claims</li>
             <li>Unlimited rule amendment campaigns</li>
+            <li className={styles.featureRequest}>
+              Anything else you need: suggest it any time and we build it, free.
+            </li>
           </ul>
           <div className={styles.paidServiceAction}>
             <p>

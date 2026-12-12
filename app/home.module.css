@@ -759,6 +759,10 @@
   color: var(--teal);
   font-weight: 600;
 }
+.serviceFeatures li.featureRequest {
+  grid-column: 1 / -1;
+  font-style: italic;
+}
 .paidServiceAction {
   margin-top: auto;
   padding-top: 30px;
