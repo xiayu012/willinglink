@@ -32,6 +32,8 @@ COPY intake.mjs ./
 COPY owner-chat.mjs ./
 COPY financial-obligations.mjs ./
 COPY injunctive-relief.mjs ./
+COPY owner-powers.mjs ./
+COPY binding-order.mjs ./
 COPY court-forms.mjs ./
 COPY forms/ ./forms/
 USER node
