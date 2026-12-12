@@ -102,7 +102,9 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/api/fretgone/emergency/") ||
     pathname === "/api/fretgone/call-consent" ||
     pathname === "/api/fretgone/unsubscribe" ||
-    pathname === "/api/fretgone/event"
+    pathname === "/api/fretgone/event" ||
+    // 自动开发流水线的回调：靠 x-pipeline-secret 认人，没有会话 cookie（2026-12-12 首次真跑：被重定向到访客登录）。
+    pathname === "/api/fretgone/feature-request"
   ) {
     return NextResponse.next();
   }

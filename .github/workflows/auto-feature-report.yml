@@ -1,0 +1,24 @@
+# 手动补报需求单进度（自动开发最后一步回调没送到时用）。
+name: Auto feature report
+on:
+  workflow_dispatch:
+    inputs:
+      id: { description: request id, required: true }
+      stage: { description: pr_open, live or failed, required: true, default: live }
+      feature: { description: switch name, required: true }
+permissions: {}
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    env:
+      BODY_ID: ${{ inputs.id }}
+      BODY_STAGE: ${{ inputs.stage }}
+      BODY_FEATURE: ${{ inputs.feature }}
+      SECRET: ${{ secrets.FEATURE_PIPELINE_SECRET }}
+    steps:
+      - name: Report to the site
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST https://fretgone.com/api/fretgone/feature-request \
+            -H "x-pipeline-secret: $SECRET" -H 'content-type: application/json' \
+            -d "$(jq -n --argjson id "$BODY_ID" --arg stage "$BODY_STAGE" --arg feature "$BODY_FEATURE" '{id:$id,stage:$stage,feature:$feature}')")
+          echo "HTTP $code"; test "$code" = 200
