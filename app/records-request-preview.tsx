@@ -183,6 +183,9 @@ const stateLaws: Record<string, { citation: string; note?: string }> = {
 // 加州 Civ. Code §5551 要求公寓在 2025-01-01 前做完阳台等外部高架构件检查、每 9 年一次，报告要留档。
 // 2026-12-11 晚 新罕布什尔 1yeku0a：协会多年前被告、输了官司，从没告诉业主。加「协会涉及的诉讼」，
 // 并去掉 contract / minutes / invoice 里残留的 [方括号]（信不留方括号的规矩）。
+// 2026-12-12 加州 1yisdi7：大额水电费几个月后才被发现，账户在物业手里，董事会设不了提醒。
+// 加州 1yiqdo3（50 户）：物业人员一换再换，董事会每次重讲一遍未结的事。这两项是董事会写给物业经理的，不需要选州。
+const toManager = (need: Need) => need === "utilities" || need === "openitems";
 // 2026-12-11 佛州 1y2x2z7 / 1ya57u0：被指控遛狗不清理，HOA 不给录像，又口头说"只能走人行道"，业主找不到这条规定。
 const needs = {
   financial: "Financial records",
@@ -193,10 +196,18 @@ const needs = {
   evidence: "The rule and evidence behind a warning",
   lawsuit: "Lawsuits the association is part of",
   reserves: "Reserve study and the records behind the financial report",
+  utilities: "Board: utility bills and high-use alerts",
+  openitems: "Board: one list of open issues from our manager",
 } as const;
 type Need = keyof typeof needs;
 
 function makeDraft(citation: string, need: Need = "financial", state = "") {
+  if (need === "utilities") {
+    return "Hi,\n\nOn behalf of the board: a large utility bill can sit for months before anyone on the board sees it. Could you do three things?\n- Give the board view access to each utility account.\n- Turn on high-use alerts and send them to the board too. If a utility has no alerts, please tell us.\n- Send us the last 12 months of bills, and copy us on each new one when it arrives.\n\nPlease reply to all. Thank you.";
+  }
+  if (need === "openitems") {
+    return "Hi,\n\nOn behalf of the board: we want nothing to get lost when staff change. Could you send us one list of every open issue and project, with these for each?\n- what it is\n- who has it now\n- the last step and its date\n- the next step and when it is due\n\nPlease update it before each board meeting. Reply to all. Thank you.";
+  }
   const ask: Record<Need, string> = {
     financial: "the HOA’s current budget, latest annual financial statements, and financial records from the past three fiscal years",
     contract: "a copy of the contract I am asking about, including the price, the term, how it can be ended or opted out of, and any disclosure that a director or the developer has an interest in the vendor",
@@ -204,6 +215,8 @@ function makeDraft(citation: string, need: Need = "financial", state = "") {
     invoice: "the invoices, estimates, photos and reports supporting the charge on my account that I am asking about",
     lawsuit: "",
     reserves: "",
+    utilities: "",
+    openitems: "",
     evidence: "the exact rule I am said to have broken, with the date the board adopted it and the minutes of that meeting, and the evidence behind the warning I received, including any photos or video,",
     inspection: `the most recent inspection reports for balconies, decks and other exterior elevated elements${state === "California" ? " (including the inspection required by California Civil Code §5551)" : ""}, the latest reserve study, and any repair plan, bids or timeline for the work they recommend`,
   };
@@ -235,11 +248,13 @@ export function RecordsRequestPreview() {
 
   const law = state ? stateLaws[state] : undefined;
   const draftKey = `${state}:${need}`;
-  const draft = law ? drafts[draftKey] ?? makeDraft(law.citation, need, state) : "";
+  const ready = Boolean(law) || toManager(need);
+  const draft = ready ? drafts[draftKey] ?? makeDraft(law?.citation ?? "", need, state) : "";
+  const subject = need === "utilities" ? "Utility bills and high-use alerts" : need === "openitems" ? "Our open issues list" : need === "financial" || need === "invoice" ? "HOA Financial Records Request" : "HOA Records Request";
 
   const params = new URLSearchParams({
     cc: "contact@fretgone.com",
-    subject: need === "financial" || need === "invoice" ? "HOA Financial Records Request" : "HOA Records Request",
+    subject,
     body: draft,
   });
   const emailUrl =
@@ -248,7 +263,7 @@ export function RecordsRequestPreview() {
       : !mobile && provider === "Outlook / Hotmail"
         ? `https://outlook.live.com/mail/0/deeplink/compose?${new URLSearchParams({
             cc: "contact@fretgone.com",
-            subject: need === "financial" || need === "invoice" ? "HOA Financial Records Request" : "HOA Records Request",
+            subject,
             body: draft,
           }).toString()}`
         : `mailto:?${params.toString()}`;
@@ -323,9 +338,9 @@ export function RecordsRequestPreview() {
         <a
           className={styles.idrOpenMail}
           href={emailUrl}
-          aria-disabled={!state}
+          aria-disabled={!ready}
           onClick={(event) => {
-            if (!state) event.preventDefault();
+            if (!ready) event.preventDefault();
           }}
           target={opensWebMail ? "_blank" : undefined}
           rel={opensWebMail ? "noopener noreferrer" : undefined}

@@ -103,3 +103,7 @@ jimmy：「你干嘛想联系董事会而不是供应商呢？」原设计是报
 
 - CA 1yis3kx (reserves at 16% of what's needed; the annual financial report came late and its figures don't add up; the board keeps saying no special assessment is planned): new records request option, "Reserve study and the records behind the financial report". It asks for the full reserve study and funding plan (Civil Code §5560), the financial report exactly as the accountant issued it, 12 months of bank statements and reconciliations, and three years of minutes and votes on reserves, dues and assessments.
 - VA 1yc2lpe (buyer finds a dormant HOA with 1970s covenants): nothing built. The buyer has to check the recorded covenants with the county or the title company first, and no association is responding to send a letter to.
+
+## 2026-12-12 08:23 批次
+- CA 1yisdi7（水电费几个月后才发现，账户在物业手里）和 CA 1yiqdo3（50 户，物业人员一换再换）：记录索取浮层加两项「董事会 → 物业经理」的现成请求（账单与超量提醒；未结事项清单），不需要选州。
+- WA 1yin463（储备金要向业主解释）、IL 1yid88j（短租使用费数额）、1yhtke3（买房人问协会没回音）：现有功能或超出范围，未做新东西。
