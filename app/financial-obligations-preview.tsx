@@ -14,7 +14,7 @@ import styles from "./home.module.css";
 
 // 首页浮层：Make your HOA fulfill its financial obligations（jimmy 2026-12-12）。
 // 选州 → 列出这个州要 HOA 做的财务事项（加州带条文，其它州说大意）→ 勾选 → 走现成的联名信流程 [FG-SM]：
-// 邻居用邮件签名、我们投递、14 天没书面答复发跟进信。董事会还不理，同一份清单带去 Injunctive relief。
+// 邻居用邮件签名、我们投递、14 天没书面答复发跟进信。董事会还不理：先提 ADR（不带清单），再到 Injunctive relief 填联名信编号，清单和签名带过去。
 type Duty = { id: string; label: string; text: string; cite?: string };
 
 const FIELDS: Field[] = [
@@ -103,8 +103,8 @@ export function FinancialObligationsPreview() {
             <li>
               <h3>Still ignored?</h3>
               <p>
-                Take the same list to <a href="#adr-preview">ADR</a>, then to{" "}
-                <a href="#injunctive-relief-preview">Injunctive relief</a>, where you ask a court to order the HOA. Nothing to fill in again.
+                Offer <a href="#adr-preview">ADR</a>, then ask a court to order the HOA through{" "}
+                <a href="#injunctive-relief-preview">Injunctive relief</a>. Give it your letter&apos;s reference and the list and signatures carry over.
               </p>
             </li>
           </ol>
