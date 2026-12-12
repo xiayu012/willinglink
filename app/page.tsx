@@ -16,6 +16,8 @@ import { FollowUpPreview } from "./follow-up-preview";
 import { ChatWidget } from "./open/chat-widget";
 import { EvChargerPreview } from "./ev-charger-preview";
 import { RepairPreview } from "./repair-preview";
+import { FinancialObligationsPreview } from "./financial-obligations-preview";
+import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { AutoGrowDrafts } from "./auto-grow-drafts";
 
 export const metadata: Metadata = {
@@ -106,6 +108,19 @@ export default function Home() {
                   ADR steps <ChevronDown size={13} aria-hidden="true" />
                 </button>
               </div>
+              {/* 2026-12-12 jimmy：Injunctive relief 放在 ADR 旁边。ADR 谈不拢时，请法院命令 HOA 履行；事项清单从前面继承。 */}
+              <div className={styles.servicePath}>
+                <a className={styles.serviceButton} href="#injunctive-relief-preview">
+                  Start My Injunctive Relief <ArrowRight size={17} aria-hidden="true" />
+                </a>
+                <button
+                  className={styles.stepsTrigger}
+                  popoverTarget="injunctive-steps"
+                  type="button"
+                >
+                  Injunctive relief steps <ChevronDown size={13} aria-hidden="true" />
+                </button>
+              </div>
             </div>
             <p className={styles.freeUseNote}>* One free case per homeowner.</p>
             {/* 2026-12-12 jimmy：不收进 More，全部铺开，像报纸那样分栏，用户愿意翻着找。按「我遇到什么事」分组。 */}
@@ -132,6 +147,19 @@ export default function Home() {
                 <a
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
                   href="#account-dispute-preview"
+                >
+                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              {/* 2026-12-12 jimmy：名字直接说要干成的事；小字说大意，不念某州条文，各州的事在浮层里处理。 */}
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Make your HOA fulfill its financial obligations</h2>
+                  <p>State laws may require your HOA to assess reserve needs, adopt a funding plan, and disclose financial risks to homeowners. Unite your neighbors to demand compliance.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#financial-obligations-preview"
                 >
                   Choose your state <ArrowRight size={17} aria-hidden="true" />
                 </a>
@@ -537,6 +565,39 @@ export default function Home() {
         </div>
       </section>
       <section
+        id="financial-obligations-preview"
+        className={styles.idrPreview}
+        aria-label="Make your HOA fulfill its financial obligations"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Make your HOA fulfill its financial obligations">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <FinancialObligationsPreview />
+        </div>
+      </section>
+      <section
+        id="injunctive-relief-preview"
+        className={styles.idrPreview}
+        aria-label="Injunctive relief"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Injunctive relief">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <ol className={styles.idrProgress}>
+            <li aria-current="step" aria-label="Step 1" />
+            <li>
+              <span>Prepare your case</span>
+            </li>
+            <li>
+              <span>Ask the court for an order</span>
+            </li>
+          </ol>
+          <InjunctiveReliefPreview />
+        </div>
+      </section>
+      <section
         id="adr-preview"
         className={styles.idrPreview}
         aria-label="ADR preview"
@@ -649,6 +710,52 @@ export default function Home() {
             <li>
               <h3>Agreement or Court</h3>
               <p>If both sides agree, FretGone will email the agreement for you and your HOA to e-sign. Otherwise, we’ll provide a record of your ADR efforts, which may be required before taking your case to court.</p>
+            </li>
+          </ol>
+        </div>
+      </div>
+      <div
+        id="injunctive-steps"
+        popover="auto"
+        role="dialog"
+        aria-labelledby="injunctive-steps-title"
+        className={styles.stepsPopover}
+      >
+        <header className={styles.popoverHeader}>
+          <div>
+            <h2 id="injunctive-steps-title">Injunctive relief steps</h2>
+          </div>
+          <button
+            type="button"
+            popoverTarget="injunctive-steps"
+            popoverTargetAction="hide"
+            className={styles.closePopover}
+            aria-label="Close Injunctive relief steps"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </header>
+        <div className={styles.popoverBody}>
+          <ol className={styles.processList}>
+            <li>
+              <h3>Choose What the HOA Must Do</h3>
+              <p>Pick from your state&apos;s list, write your own, or give the reference of your joint letter. Its list and signatures carry over.</p>
+            </li>
+            <li>
+              <h3>Send an Email</h3>
+              <p>FretGone drafts the email to us. Add anything you already tried and click Send.</p>
+            </li>
+            <li>
+              <h3>Get Your Case File</h3>
+              <p>We email you the final request to send your HOA, the steps your state requires before court, and a case file with everything so far.</p>
+            </li>
+            <li>
+              <h3>Try ADR if Required</h3>
+              <p>Some states, like California, require you to offer ADR first. Our free ADR can be that step.</p>
+            </li>
+            <li>
+              <h3>Ask the Court</h3>
+              <p>If the HOA still won&apos;t act, you or your lawyer ask the court for an order. FretGone cannot order your HOA; a court decides.</p>
             </li>
           </ol>
         </div>
