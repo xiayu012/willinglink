@@ -16,6 +16,17 @@
 const GATEWAY = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 const REPO = () => process.env.FRETGONE_REPO || 'xiayu012/willinglink';
 
+// 埋点（jimmy 2026-12-12："我们这个不一定好用，设埋点检查点，看看哪个环节用户不满意"）。
+// 每一步都记一条 funnel_event（flow = 'feature_request', ref = 需求单编号），不满意的信号单独起名：
+//   corrected        对「我们的理解」回了修改意见（理解错了）
+//   unhappy_after_live 上线后又回信（做出来的不对）
+//   silent_understood / silent_live  发了确认信或上线信，7 天没回（没人理 = 也可能是不满意）
+//   build_failed     自动开发没通过检查
+//   misread          模型判成「不是需求 / 是设置」，但其实是需求（TODO(auto-dev)：要人工抽查才知道，先只记判定结果）
+export async function track(sql, step, id, detail = null) {
+  try { await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('feature_request', ${step}, ${String(id)}, ${detail})`; } catch { /* 埋点失败不影响主流程 */ }
+}
+
 const FR_TAG = /\[FG-FR-(\d{1,12})\]/i;
 export const featureRequestReference = (subject) => {
   const m = String(subject || '').match(FR_TAG);
@@ -99,10 +110,12 @@ export async function handleFeatureRequestReply({ id, sender, text }, { db, send
   if (!r || r.requester !== sender || !String(text || '').trim()) return;
   if (r.status === 'understood' && isYes(text)) {
     await db`update fretgone.feature_request set status = 'confirmed', updated_at = now() where id = ${id} and status = 'understood'`;
+    await track(db, 'confirmed', id);
     await sendPlain(sender, buildingEmail(id)).catch(() => {});
     return;
   }
   if (['understood', 'live', 'pr_open', 'failed'].includes(r.status)) {
+    await track(db, r.status === 'understood' ? 'corrected' : r.status === 'live' ? 'unhappy_after_live' : 'reply_while_building', id, String(text).slice(0, 300));
     // 下一轮：带上新的话重新理解。
     await db`update fretgone.feature_request set original_text = ${`${r.original_text}\n\n[Follow-up]\n${String(text).slice(0, 2000)}`},
       status = 'received', updated_at = now() where id = ${id}`;
@@ -132,17 +145,24 @@ export async function featureRequestClock({ sql, sendPlain, apiKey = process.env
     try { u = await understand({ text: r.original_text, community: r.community, apiKey }); } catch (e) { console.error('Feature request understanding failed:', r.id, e.message); continue; }
     if (u.kind !== 'feature' || !u.understanding) {
       await sql`update fretgone.feature_request set status = ${u.kind === 'setting' ? 'setting' : 'not_a_request'}, updated_at = now() where id = ${r.id}`;
+      await track(sql, u.kind === 'setting' ? 'judged_setting' : 'judged_not_a_request', r.id);
       continue;
     }
     const key = r.feature || featureKey(r.id, u.slug);
     await sql`update fretgone.feature_request set status = 'understood', understanding = ${u.understanding}, feature = ${key}, updated_at = now() where id = ${r.id}`;
     await sendPlain(r.requester, understandingEmail(r.id, u.understanding)).catch(e => console.error('Understanding email failed:', r.id, e.message));
+    await track(sql, 'understood', r.id);
   }
   const confirmed = await sql`select * from fretgone.feature_request where status = 'confirmed' order by id limit 3`;
   for (const r of confirmed) {
     const ok = await dispatch(r).catch(e => { console.error('Feature build dispatch failed:', r.id, e.message); return false; });
-    if (ok) await sql`update fretgone.feature_request set status = 'building', updated_at = now() where id = ${r.id}`;
+    if (ok) { await sql`update fretgone.feature_request set status = 'building', updated_at = now() where id = ${r.id}`; await track(sql, 'dispatched', r.id); }
+    else await track(sql, 'dispatch_blocked', r.id);
   }
+  // 没人理也是信号：确认信或上线信发出 7 天没回（每张单子每种只记一次）。
+  const silent = await sql`select id, status from fretgone.feature_request r where status in ('understood', 'live') and updated_at < now() - interval '7 days'
+    and not exists (select 1 from fretgone.funnel_event e where e.flow = 'feature_request' and e.ref = r.id::text and e.step = ${'silent_'} || r.status)`;
+  for (const r of silent) await track(sql, `silent_${r.status}`, r.id);
   // TODO(auto-dev) 成本上限：每张单子累计的模型和 Actions 花费超过上限就停下来（项目里还没有记花费的地方）。
   // TODO(auto-dev) 合并重复需求：多个小区提同一件事时并成一张单子，开发一次、对这几个小区都打开。
 }

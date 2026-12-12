@@ -86,6 +86,7 @@ export function dispatchOffEmail(ref, plan) {
 export async function recordFeatureRequest(sql, { community, requester, text }) {
   const [row] = await sql`insert into fretgone.feature_request (community, requester, original_text, status)
     values (${community}, ${requester}, ${String(text).slice(0, 4000)}, 'received') returning id`;
+  if (row?.id != null) await sql`insert into fretgone.funnel_event (flow, step, ref) values ('feature_request', 'received', ${String(row.id)})`.catch(() => {});
   // 之后的理解、确认、派给编程任务、上线、验收：见 feature-pipeline.mjs。
   return row?.id ?? null;
 }
