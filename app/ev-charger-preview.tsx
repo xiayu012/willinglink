@@ -84,7 +84,7 @@ export function EvChargerPreview() {
             </li>
             <li>
               <h3>{rule.deemed ? "No written denial in 60 days" : `No answer in ${rule.days} days`}</h3>
-              <p>{rule.deemed ? "It counts as approved. We remind you that day." : "We send you a follow-up letter."}</p>
+              <p>{rule.deemed ? "It may count as approved. We tell you what to check that day." : "We send you a follow-up letter."}</p>
             </li>
           </ol>
           <div className={styles.recordsNote}>
