@@ -74,17 +74,6 @@ assert.match(ack.subject, /call Harbor Plumbing at 410-555-0199/);
   assert.match(smsFail.body, /Our text to Harbor Plumbing could not be sent\. Our AI will call them in 2 minutes\./);
 }
 assert.match(ack.body, /shutoff valve/);
-// 需求 #2：开关关着（默认）时回执不变；开着才多一句
-assert.doesNotMatch(ack.body, /Keep this email for your records/);
-{
-  const v = vendorFor(p.vendors, 'leak');
-  const st = { calling: true, smsOk: true, emailOk: true };
-  const off = reportAckToOwner('ab12cd34', 1, p, v, st);
-  const on = reportAckToOwner('ab12cd34', 1, p, v, { ...st, keepRecord: true });
-  assert.equal(on.subject, off.subject);
-  assert.equal(on.body, off.body.replace('Reply here to add details.\n', 'Reply here to add details.\nKeep this email for your records.\n'));
-  assert.doesNotMatch(on.body, /[[\]]/);
-}
 assert.match(ack.body, /KeyFast, 410-555-0188/);
 
 assert.equal(parseVote('APPROVE'), 'approve');
@@ -101,10 +90,9 @@ assert.match(closedLog('ab12cd34', 2, { cap: 1500 }, { name: 'Harbor Plumbing' }
 // 假数据库：发起 → 两票生效 → 报漏水（直接派给水管工）→ 水管工确认 → 转话 → DONE；
 // 报电路（没有电工）→ 董事 TAKE；30 分钟没确认 → 叫董事。
 function fakeDb() {
-  const plans = new Map(), directors = [], reports = [], consents = [], features = new Map();
+  const plans = new Map(), directors = [], reports = [], consents = [];
   const db = (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ').trim();
-    if (q.startsWith('select enabled from fretgone.community_feature')) { const k = `${v[0]}:${v[1]}`; return Promise.resolve(features.has(k) ? [{ enabled: features.get(k) }] : []); }
     if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
     if (q.startsWith('insert into fretgone.call_consent')) { consents.push({ token: v[0], role: v[2], email: v[4], phone: v[5] }); return Promise.resolve([{ token: v[0] }]); }
     if (q.startsWith('update fretgone.call_consent set revoked_at')) { const hit = consents.filter(c => c.email === v[1] && !c.revoked); for (const c of hit) c.revoked = v[0]; return Promise.resolve(hit); }
@@ -151,7 +139,7 @@ function fakeDb() {
     throw new Error(`unexpected query: ${q}`);
   };
   db.array = (a) => a;
-  return { db, plans, reports, consents, features };
+  return { db, plans, reports, consents };
 }
 const f = fakeDb();
 const sent = [];
@@ -186,7 +174,6 @@ assert.equal(sent[1].to, 'owner@example.com');
 assert.match(sent[1].subject, /\[FG-EM-ab12cd34-1\]/);
 assert.match(sent[1].body, /We emailed Harbor Plumbing your report \(accepted by our email service\)/);
 assert.match(sent[2].subject, /Copy: what we sent Harbor Plumbing/);
-assert.doesNotMatch(sent[1].body, /Keep this email for your records/); // 需求 #2 开关默认关
 
 assert.equal(sent.filter(m => /sent to Harbor Plumbing/.test(m.subject)).length, 3);
 assert.equal(f.reports[0].status, 'dispatched');
@@ -324,28 +311,4 @@ console.log('emergency-repair tests passed');
   assert.doesNotMatch(m.confirmedToOwner('ab12cd34', 1, v, 'on my way').body, /415-555-0142/);
   assert.match(m.confirmedToOwner('ab12cd34', 1, v, 'on my way', 'YES on my way', true).body, /Phone: 415-555-0142\./);
   console.log('owner phone tests passed');
-}
-
-// 需求 #2：只有打开 fr_2_keep_record_line 的小区，业主回执里才多一句；别的小区照旧
-{
-  const gk = fakeDb();
-  const sk = [];
-  const dk = { ...deps, db: gk.db, sendPlain: async (to, m) => { sk.push({ to, ...m }); } };
-  for (const ref of ['kr12cd34', 'kr56cd78']) {
-    await handleEmergencyPlanMail({ ref, subject: `Emergency repair plan — Maple Court [FG-EP-${ref}]`, body, sender: 'pat@example.com' }, dk);
-    await handleEmergencyPlanMail({ ref, subject: `Re: Approve [FG-EP-${ref}]`, body: 'APPROVE', sender: 'pat@example.com' }, dk);
-    await handleEmergencyPlanMail({ ref, subject: `Re: Approve [FG-EP-${ref}]`, body: 'APPROVE', sender: 'lee@example.com' }, dk);
-  }
-  gk.features.set('kr12cd34:fr_2_keep_record_line', true);
-  const ownerAck = async (ref) => {
-    sk.length = 0;
-    await handleEmergencyReportMail({ ref, number: null, body: 'What is happening: sparks\nWhere (unit or area): hall', sender: 'owner@example.com' }, dk);
-    return sk.find(m => m.to === 'owner@example.com');
-  };
-  const on = await ownerAck('kr12cd34');
-  assert.match(on.body, /Reply here to add details\.\nKeep this email for your records\.\n\nFretGone$/);
-  const off = await ownerAck('kr56cd78');
-  assert.doesNotMatch(off.body, /Keep this email/);
-  assert.equal(on.body.replace('Keep this email for your records.\n', ''), off.body);
-  console.log('keep-record line tests passed');
 }
