@@ -19,7 +19,8 @@ export const EV_STATES = ['California', 'Florida', 'Virginia'];
  */
 export function evRule(state, kind, where) {
   if (state === 'California') {
-    if (where === 'common') return { law: 'California Civil Code §4745(g)', can: 'The HOA can allow it in the common area with a license agreement, if your own space is impossible or unreasonably expensive.', days: 60, deemed: true };
+    // 公共区域要先签使用许可协议（§4745(g)），到期信不按「视为批准」处理。
+    if (where === 'common') return { law: 'California Civil Code §4745(g)', can: 'The HOA can allow it in the common area with a license agreement, if your own space is impossible or unreasonably expensive.', days: 60, deemed: false };
     return { law: 'California Civil Code §4745', can: 'The HOA cannot prohibit it in your unit or your designated space. It can set reasonable rules that do not significantly raise the cost.', days: 60, deemed: true };
   }
   if (state === 'Virginia') {
@@ -94,7 +95,7 @@ export function evAck(ref, rule, due) {
       `Your board has it. Answer due by ${due}.`,
       '',
       rule.deemed
-        ? `No written denial by then? Under California Civil Code §4745(e) it counts as approved. We'll email you that day.`
+        ? `No written denial or request for more information by then? Under California Civil Code §4745(e) it may count as approved. We'll email you that day with what to check.`
         : "No answer by then? We'll email you a follow-up.",
       '',
       'Reply APPROVED, DENIED or DONE when you hear back.',
@@ -107,17 +108,27 @@ export function evAck(ref, rule, due) {
 export function evDueEmail(ref, c) {
   const rule = evRule(c.state, c.kind, c.location);
   const sentOn = ymd(c.sent_on);
+  // 2026-12-11 复核：§4745(e) 的 60 天从 HOA 实际收到申请起算；HOA 书面拒绝、或合理要求补材料造成的延误都不算。
+  // 我们只知道自己收到抄送的日子，所以这封信不替业主宣布「视为批准」，而是提醒先核对，再请董事会确认。
   if (rule.deemed) {
     return {
-      subject: subj(ref, '60 days passed: your charger request counts as approved'),
+      subject: subj(ref, '60 days passed: check, then confirm with your board'),
       body: [
-        `No written denial since ${sentOn}. Under California Civil Code §4745(e), your application is now deemed approved.`,
+        `It has been 60 days since you sent your charger request on ${sentOn}.`,
         '',
-        'Send this to your board before you start work:',
+        'Before you start any work, check two things:',
+        '1. Did the board deny it in writing?',
+        '2. Did the board ask you for more information? A reasonable request pauses the 60 days.',
+        '',
+        `If neither happened, California Civil Code §4745(e) treats the request as approved. The 60 days count from the day the board received it, so use that date if it was later than ${sentOn}.`,
+        '',
+        'Then send this to your board, and wait a week before starting:',
         '',
         '---',
-        `My application of ${sentOn} to install an electric vehicle charger was not denied in writing within 60 days. Under California Civil Code §4745(e) it is deemed approved. I will proceed on the conditions in my application and send the insurance certificate within 14 days.`,
+        `On ${sentOn} I applied to install an electric vehicle charger. I have not received a written denial or a request for more information. I understand the application is deemed approved under California Civil Code §4745(e). Unless you tell me within 7 days that I am mistaken, I will proceed on the conditions in my application and send the insurance certificate before work starts.`,
         '---',
+        '',
+        'If the board says it did answer, reply here with what it said.',
         '',
         'FretGone',
       ].join('\n'),

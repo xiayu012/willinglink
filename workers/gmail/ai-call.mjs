@@ -205,14 +205,17 @@ export function emergencyText({ role, community, what, where, ownerPhone, cap })
 
 /** 按空行拆成几条短信，依次发出（一条发完再发下一条，保证顺序）。 */
 async function sendTexts(to, text, sid, auth) {
-  for (const part of String(text).split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)) await sendText(to, part, sid, auth);
+  let ok = true;
+  for (const part of String(text).split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)) ok = Boolean(await sendText(to, part, sid, auth)) && ok;
+  return ok;
 }
 
 /**
  * 先发短信、记一条待打电话（emergency_alert）；两分钟没回，收信程序的时钟再打电话（alertClock）。
  * 没同意、没配置 → 返回 null，调用方照常只发邮件。
  */
-export async function alertPerson(sql, { planRef, number, role, person, position = 0, text }) {
+/** onText(ok)：短信有没有交给运营商（true = Twilio 接收了；不等于对方手机已收到）。 */
+export async function alertPerson(sql, { planRef, number, role, person, position = 0, text, onText = () => {} }) {
   if (process.env.FRETGONE_AI_CALLS !== '1') return null;
   const consent = await activeConsent(sql, planRef, person.phone, role);
   if (!consent) return null;
@@ -224,7 +227,8 @@ export async function alertPerson(sql, { planRef, number, role, person, position
   const t = token();
   await sql`insert into fretgone.emergency_alert (token, plan_ref, report_number, role, position, name, phone, consent_token)
     values (${t}, ${planRef}, ${number}, ${role}, ${position}, ${person.name || null}, ${consent.phone}, ${consent.token})`;
-  await sendTexts(consent.phone, text, sid, auth).catch(e => console.error('Emergency text failed:', e.message));
+  const ok = await sendTexts(consent.phone, text, sid, auth).catch(e => { console.error('Emergency text failed:', e.message); return false; });
+  onText(ok);
   return t;
 }
 

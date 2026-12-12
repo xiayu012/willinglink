@@ -58,8 +58,10 @@ assert.equal(rows.get('ab12cd34').stage, 'closed');
 
 // 到期：加州"视为批准"通知
 const due = evDueEmail('cc12cd34', { state: 'California', kind: 'condo', location: 'assigned', sent_on: '2026-12-11' });
-assert.match(due.subject, /counts as approved/);
-assert.match(due.body, /deemed approved/);
+assert.match(due.subject, /60 days passed: check, then confirm with your board/);
+assert.match(due.body, /Did the board ask you for more information\? A reasonable request pauses the 60 days\./);
+assert.match(due.body, /Unless you tell me within 7 days that I am mistaken/);
+assert.match(evDueEmail('ee12cd34', { state: 'California', kind: 'condo', location: 'common', sent_on: '2026-12-11' }).subject, /No answer yet/); // 公共区域要许可协议，不按视为批准
 assert.match(evDueEmail('dd12cd34', { state: 'Virginia', kind: 'hoa', location: 'common', sent_on: '2026-12-11' }).subject, /No answer yet/);
 {
   const sent = [];
@@ -67,9 +69,9 @@ assert.match(evDueEmail('dd12cd34', { state: 'Virginia', kind: 'hoa', location: 
   await evClock({ sql, sendPlain: async (to, m) => sent.push({ to, ...m }), today: '2027-02-09' });
   assert.equal(sent[0].to, 'o@x');
 }
-assert.match(evAck('x', evRule('California', 'condo', 'assigned'), '2027-02-09').body, /counts as approved/);
+assert.match(evAck('x', evRule('California', 'condo', 'assigned'), '2027-02-09').body, /may count as approved/);
 console.log('ev-charger tests passed');
 
 // 2026-12-11 全流程实测：数据库的 date 是 Date 对象，不能显示成 "Fri Dec 11"
-assert.match(evDueEmail('x', { state: 'California', kind: 'condo', location: 'assigned', sent_on: new Date('2026-12-11') }).body, /since 2026-12-11\./);
+assert.match(evDueEmail('x', { state: 'California', kind: 'condo', location: 'assigned', sent_on: new Date('2026-12-11') }).body, /request on 2026-12-11\./);
 console.log('ev-charger date tests passed');
