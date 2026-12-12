@@ -277,6 +277,70 @@ export const POWERS = {
     },
   },
 
+  // 2026-12-12 晚 佛州 1yhxt4w：前董事说现任董事会违反章程和州法、闭门开会，想「把董事会拿下」，约 400 户里只有少数人知情。
+  // 最硬的手段是罢免董事。条文当天从官方页面读过：Fla. Stat. §720.303(10)、A.R.S. §33-1813、NRS 116.31036、
+  // Cal. Corp. Code §7222、§7510(e)、§7511(c) 和 Civ. Code §5100。签名要按各州的方式送达，邮件收签名不算，
+  // 所以这个功能不走联名信流程：网页上直接生成给邻居的邀请和一张打印签字表。
+  'remove-board': {
+    id: 'remove-board',
+    flow: 'remove_board',
+    title: 'Remove your HOA board members',
+    blurb: 'Board ignoring the rules? Owners can vote directors out. In some states a petition forces the vote.',
+    mode: 'petition',
+    states: {
+      Florida: {
+        cite: 'Fla. Stat. §720.303(10)',
+        scope: 'For HOAs; condos follow different rules.',
+        mechanism: {
+          trigger: 'A majority of all voting interests sign a written recall agreement or ballot. No meeting is needed.',
+          action: 'The board holds a board meeting and certifies the recall, or takes it to arbitration or court.',
+          deadline: 'Within 5 full business days after the signed recall is served by certified mail or in person.',
+          enforcement: 'A board that will not certify must itself file in court or for state arbitration within 5 full business days.',
+          consequence: 'Once certified, those directors are out immediately and must hand over records within 5 business days.',
+        },
+        tip: "Use the state's recall form, not a plain signature sheet. A signature counts for 120 days. If you recall most of the board, the form must list replacement candidates.",
+      },
+      Arizona: {
+        cite: 'A.R.S. §33-1813',
+        scope: 'For planned communities.',
+        mechanism: {
+          trigger: 'A petition signed by 25% of the votes or 100 votes, whichever is less. Over 1,000 members: 10% or 1,000 votes, whichever is less.',
+          action: 'Call and hold a special meeting. A majority of those voting removes the director.',
+          deadline: 'Within 30 days after the board receives the petition.',
+          enforcement: 'If the board does not call and hold it in time, the board members are deemed removed at midnight on day 31.',
+          consequence: 'Directors can be removed with or without cause.',
+        },
+        tip: 'You get one petition per director per term. Developer-appointed directors cannot be removed this way.',
+      },
+      Nevada: {
+        cite: 'NRS 116.31036',
+        mechanism: {
+          trigger: 'A petition signed by 10% of voting members (or less if the bylaws say so), mailed return receipt requested or served on the board or community manager.',
+          action: 'Hold a removal election by secret ballot.',
+          deadline: 'Ballots go out 15 to 60 days after the petition arrives, and are counted within 90 days.',
+          enforcement: 'The HOA may not make rules that unreasonably get in the way of collecting signatures. If it will not hold the vote, see Get a binding order.',
+          consequence: 'Removal needs yes votes from at least 35% of all voting members and a majority of the votes cast.',
+        },
+        tip: 'Developer-appointed directors cannot be removed this way.',
+      },
+      California: {
+        cite: 'Corp. Code §7222, §7510(e), §7511(c)',
+        mechanism: {
+          trigger: 'Owners with 5% of the voting power sign a written request for a special meeting to remove directors, handed to the president, vice president, secretary or board chair.',
+          action: 'Give notice of the meeting and vote by secret ballot (Civil Code §5100).',
+          deadline: 'Notice within 20 days. The meeting is 35 to 150 days after the request.',
+          enforcement: 'If notice is not given in 20 days, the owners who signed may give it, or the superior court orders it.',
+          consequence: 'Under 50 members, removal needs a majority of all members; with 50 or more, a member vote with a quorum.',
+        },
+        tip: 'If your HOA uses cumulative voting, removing a single director is harder.',
+      },
+    },
+    general: {
+      intro: "Most bylaws, and many states' nonprofit corporation laws, let members remove directors by a vote at a meeting. Check your bylaws for the number of signatures that calls a meeting.",
+      asks: [],
+    },
+  },
+
   'binding-order': {
     id: 'binding-order',
     flow: 'binding_order',
@@ -377,5 +441,55 @@ export function bindingDraft({ hoa = '', issues = '', fix = '', discovered = '',
     '',
     `Your name: ${name}`.trimEnd(),
     `Your home (address or unit): ${home}`.trimEnd(),
+  ].join('\n');
+}
+
+// ---- Remove your HOA board members：给邻居的邀请 + 打印签字表（不走邮件收签名） ----
+
+export const RECALL_GUIDE_FL = 'https://www2.myfloridalicense.com/lsc/documents/CorrectedRecallGuideHOA.pdf';
+
+const oneLine = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+
+/** 给邻居的邀请（业主自己从自己邮箱发）。 */
+export function removalInvite({ state = '', community = '', directors = '', reason = '', name = '', home = '' } = {}) {
+  const who = oneLine(directors);
+  return [
+    'Hi neighbor,',
+    '',
+    `I want owners to vote on removing ${who ? who : 'one or more directors'} from the board of ${oneLine(community) || 'our association'}.`,
+    ...(oneLine(reason) ? ['', `Why: ${oneLine(reason)}`] : []),
+    '',
+    state === 'Florida'
+      ? `In Florida this takes a written recall signed by a majority of all voting interests, on the state's form: ${RECALL_GUIDE_FL}`
+      : 'It starts with a signed petition. One signature per home, on paper.',
+    '',
+    'Can you sign? Reply and I will bring it to you.',
+    ...(oneLine(name) ? ['', `${oneLine(name)}${oneLine(home) ? `, ${oneLine(home)}` : ''}`] : []),
+  ].join('\n');
+}
+
+const PETITION_ASK = {
+  Arizona: 'Under A.R.S. §33-1813, we petition for the removal of the director(s) named above and ask the board to call, notice and hold a special meeting within thirty days after receiving this petition.',
+  Nevada: 'Under NRS 116.31036, we petition for a removal election of the director(s) named above.',
+  California: 'Under Corporations Code §7510(e), we request a special meeting of the members for the purpose of removing the director(s) named above under Corporations Code §7222, with a vote by secret ballot (Civil Code §5100). Please give notice within 20 days (§7511(c)).',
+};
+
+/** 打印签字表。佛州要用州里的表，所以返回空。 */
+export function removalPetition({ state = '', community = '', directors = '', lines = 25 } = {}) {
+  if (!state || state === 'Florida') return '';
+  const c = oneLine(community) || '______________________';
+  return [
+    `PETITION TO REMOVE DIRECTOR(S) — ${c}`,
+    '',
+    `To the Board of Directors of ${c}`,
+    '',
+    `Director(s) to be removed: ${oneLine(directors) || '______________________'}`,
+    '',
+    PETITION_ASK[state] || 'Under our bylaws, we request a special meeting of the members to vote on removing the director(s) named above.',
+    '',
+    'Each signer is an owner entitled to vote. One signature per home.',
+    '',
+    'No.   Printed name                 Home address or unit         Signature                    Date',
+    ...Array.from({ length: lines }, (_, i) => `${String(i + 1).padStart(2)}    ______________________       ______________________       ______________________       ________`),
   ].join('\n');
 }

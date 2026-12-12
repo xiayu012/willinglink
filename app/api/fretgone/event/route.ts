@@ -20,7 +20,7 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   injunctive_relief: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-12 xia：六个「有推动力」的功能（owner-powers.mjs）。detail 只记州（和勾了几项）。
   ...Object.fromEntries(
-    ["reverse_rule", "hold_meeting", "hold_election", "reject_budget", "hoa_audit", "binding_order"].map((f) => [f, { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ }]),
+    ["reverse_rule", "hold_meeting", "hold_election", "reject_budget", "hoa_audit", "binding_order", "remove_board"].map((f) => [f, { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ }]),
   ),
 };
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   const ref = String(body?.ref || "");
   const rule = FLOWS[flow];
   if (!rule || !rule.steps.has(step) || !rule.ref.test(ref)) return new Response(null, { status: 400 });
-  const detail = ["fine_dispute", "special_meeting", "account_dispute", "financial_obligations", "injunctive_relief", "reverse_rule", "hold_meeting", "hold_election", "reject_budget", "hoa_audit", "binding_order"].includes(flow) ? String(body?.detail || "").replace(/[^A-Za-z .,]/g, "").slice(0, 60) || null : null;
+  const detail = ["fine_dispute", "special_meeting", "account_dispute", "financial_obligations", "injunctive_relief", "reverse_rule", "hold_meeting", "hold_election", "reject_budget", "hoa_audit", "binding_order", "remove_board"].includes(flow) ? String(body?.detail || "").replace(/[^A-Za-z .,]/g, "").slice(0, 60) || null : null;
   await recordStep(flow, step, ref, detail);
   return new Response(null, { status: 204 });
 }

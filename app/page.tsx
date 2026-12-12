@@ -42,7 +42,7 @@ function PowerEntries({ ids }: { ids: PowerId[] }) {
   );
 }
 
-const POWER_IDS: PowerId[] = ["reject-budget", "hoa-audit", "hold-meeting", "hold-election", "reverse-rule", "binding-order"];
+const POWER_IDS: PowerId[] = ["remove-board", "reject-budget", "hoa-audit", "hold-meeting", "hold-election", "reverse-rule", "binding-order"];
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
