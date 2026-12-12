@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { financialDuties, dutyLine, obligationsLetterDraft, obligationsLetterSubject, injunctiveDraft, injunctiveRoute, injunctiveSubject } from './financial-obligations.mjs';
-import { parseSpecialMeetingBody, parseSpecialMeetingSubject } from './special-meeting.mjs';
+import { buildOpeningEmail, doneReply, parseSpecialMeetingBody, parseSpecialMeetingSubject, petitionReadyEmail, statusEmail, withdrawAck } from './special-meeting.mjs';
 import { buildCaseFile, handleInjunctiveMail, injunctiveReference, mergeOrders, parseInjunctiveBody, parseInjunctiveSubject } from './injunctive-relief.mjs';
 
 // 财务义务：加州四项都带条文；其它州不编条文号。
@@ -100,5 +100,34 @@ function fakeDb(rows) {
   await handleInjunctiveMail({ ref: 'zz9yy8xx', subject: `Re: ${subject}`, body, sender: 'ana@example.com' }, { db, sendPlain: async (to, m) => sent.push(m), mailbox: 'contact@fretgone.com' });
   await handleInjunctiveMail({ ref: 'zz9yy8xx', subject, body, sender: 'contact@fretgone.com' }, { db, sendPlain: async (to, m) => sent.push(m), mailbox: 'contact@fretgone.com' });
   assert.equal(sent.length, 0);
+}
+// 2026-12-12 第二轮：编号的三种情况都要在案卷里回应；信里不承诺免费。
+{
+  const base = { state: 'Texas', hoaName: 'Oak HOA', orders: ['Adopt a funding plan'], name: 'Ana', home: '1 A St', tried: '' };
+  const adr = buildCaseFile('aa11bb22', { ...base, earlier: { kind: 'AD', ref: 'cc33dd44', raw: 'FG-AD-cc33dd44' } }, null, '2026-12-12');
+  assert.match(adr.body, /Earlier FretGone case: FG-AD-cc33dd44\./);
+  assert.doesNotMatch(adr.body, /could not/);
+  const typo = parseInjunctiveBody('Earlier FretGone reference (joint letter, IDR or ADR), if any: my letter from June\n');
+  assert.equal(typo.earlier, null);
+  assert.equal(typo.earlierText, 'my letter from June');
+  assert.match(buildCaseFile('aa11bb22', { ...base, ...typo }, null, '2026-12-12').body, /could not read "my letter from June" as a FretGone reference/);
+  assert.equal(parseInjunctiveBody('Earlier FretGone reference: FG-SM-ab12cd34\n').earlierText, '');
+  assert.doesNotMatch(buildCaseFile('aa11bb22', base, null, '2026-12-12').body, /at no cost|could not read/);
+  assert.ok(injunctiveRoute('California').steps.every(s => !/earlier FretGone cases/.test(s.text)));
+}
+// 联名信模式：给发起人和邻居的信里不写 petition；开会请愿不变。
+{
+  const letter = { mode: 'letter', state: 'California', kind: 'hoa', community: 'Oak', items: ['Adopt a funding plan'], homes: null };
+  assert.equal(statusEmail('ab12cd34', letter, 3).subject, 'Signatures: 3 homes [FG-SM-ab12cd34]');
+  const ready = petitionReadyEmail('ab12cd34', letter, [], 1);
+  assert.doesNotMatch(ready.body.split('---')[0], /petition/i);
+  assert.match(withdrawAck('ab12cd34', 'letter').body, /off the letter/);
+  assert.match(doneReply('ab12cd34', 'letter').subject, /Closed: joint letter/);
+  assert.match(doneReply('ab12cd34').subject, /Closed: special meeting petition/);
+  assert.match(statusEmail('ab12cd34', { ...letter, mode: 'meeting', homes: 10 }, 3).subject, /^Petition count/);
+  const bad = buildOpeningEmail('ab12cd34', { ...letter, name: 'Ana', home: '1 A St', deadlineText: 'Jan 20', deadline: null });
+  assert.match(bad.body, /could not read "Jan 20" as a future date/);
+  const good = buildOpeningEmail('ab12cd34', { ...letter, name: 'Ana', home: '1 A St', deadlineText: '2027-01-20', deadline: '2027-01-20' });
+  assert.doesNotMatch(good.body, /could not read/);
 }
 console.log('injunctive-relief tests passed');

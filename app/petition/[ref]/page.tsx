@@ -6,7 +6,7 @@ import { signBody, signSubject } from "@/workers/gmail/special-meeting.mjs";
 import { DraftLinks } from "../../webmail-links";
 import styles from "../../settlement/settlement.module.css";
 
-export const metadata: Metadata = { title: "Sign the petition | FretGone", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Sign by email | FretGone", robots: { index: false, follow: false }, referrer: "no-referrer" };
 export const dynamic = "force-dynamic";
 
 // 邻居签名页（2026-12-10 生产实测后加）：邀请信里原来是一长串 mailto 链接，难看也不一定能点。

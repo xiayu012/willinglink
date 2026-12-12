@@ -19,7 +19,8 @@ type Duty = { id: string; label: string; text: string; cite?: string };
 
 const FIELDS: Field[] = [
   { key: "community", label: "Community name" },
-  { key: "deliverBy", label: "Deliver by (for example the date of the board vote)" },
+  // 日期框：收信端只认 YYYY-MM-DD 这类写法，随手写的 "Jan 20" 会被悄悄丢掉（2026-12-12 测试发现）。
+  { key: "deliverBy", label: "Deliver by (for example the date of the board vote)", type: "date" },
   { key: "name", label: "Your name" },
   { key: "home", label: "Your home (address or unit)" },
 ];
