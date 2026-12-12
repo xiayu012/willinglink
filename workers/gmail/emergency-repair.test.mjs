@@ -151,6 +151,9 @@ await handleEmergencyReportMail({ ref: 'ab12cd34', number: null, body: 'leak', s
 assert.equal(sent.length, 0); // 生效前不受理
 await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Approve [FG-EP-ab12cd34]', body: 'APPROVE', sender: 'pat@example.com' }, deps);
 await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Approve [FG-EP-ab12cd34]', body: 'yes', sender: 'lee@example.com' }, deps);
+// 2026-12-12：全体董事都同意才生效，多数不够
+assert.equal(f.plans.get('ab12cd34').status, 'proposed');
+await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Approve [FG-EP-ab12cd34]', body: 'APPROVE', sender: 'ana@example.com' }, deps);
 assert.equal(f.plans.get('ab12cd34').status, 'active');
 // 生效后：请有电话 + 邮箱的供应商和董事同意被 AI 打电话（KeyFast 没邮箱、Ana 没电话：不请）
 assert.deepEqual(f.consents.map(c => `${c.role}:${c.email}`), ['vendor:dispatch@harbor.test', 'director:pat@example.com', 'director:lee@example.com']);
@@ -237,6 +240,7 @@ assert.equal(parseVendorLine(w.vendors[0]).email, 'fg-owner1@agentmail.to');
   await handleEmergencyPlanMail({ ref: 'cd12cd34', subject: 'Emergency repair plan — Maple Court [FG-EP-cd12cd34]', body, sender: 'pat@example.com' }, d2);
   await handleEmergencyPlanMail({ ref: 'cd12cd34', subject: 'Re: Approve [FG-EP-cd12cd34]', body: 'APPROVE', sender: 'pat@example.com' }, d2);
   await handleEmergencyPlanMail({ ref: 'cd12cd34', subject: 'Re: Approve [FG-EP-cd12cd34]', body: 'APPROVE', sender: 'lee@example.com' }, d2);
+  await handleEmergencyPlanMail({ ref: 'cd12cd34', subject: 'Re: Approve [FG-EP-cd12cd34]', body: 'APPROVE', sender: 'ana@example.com' }, d2);
   await handleEmergencyReportMail({ ref: 'cd12cd34', number: null, body: 'What is happening: pipe burst\nWhere (unit or area): 2C', sender: 'owner@example.com' }, d2);
   s2.length = 0;
   await handleEmergencyReportMail({ ref: 'cd12cd34', number: 1, body: "No, can't tonight", sender: 'dispatch@harbor.test' }, d2);
@@ -254,9 +258,10 @@ assert.equal(parseVendorLine(w.vendors[0]).email, 'fg-owner1@agentmail.to');
   await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: proposal, sender: 'dana@example.com', recipients: ['pat@example.com', 'lee@example.com', 'ana@example.com', 'contact@fretgone.com'] }, d3);
   assert.deepEqual(s3.map(m => m.to), ['dana@example.com']);
   assert.match(s3[0].subject, /Your board has the plan/);
-  assert.match(s3[0].body, /takes effect when 2 directors reply APPROVE/);
+  assert.match(s3[0].body, /takes effect when all 3 directors reply APPROVE/);
   await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Re: Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: 'APPROVE', sender: 'pat@example.com' }, d3);
   await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Re: Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: 'Approve', sender: 'lee@example.com' }, d3);
+  await handleEmergencyPlanMail({ ref: 'ef12cd34', subject: 'Re: Emergency repair plan — Maple Court [FG-EP-ef12cd34]', body: 'Approve', sender: 'ana@example.com' }, d3);
   assert.ok(s3.some(m => /adopted/i.test(m.subject)));
 }
 
