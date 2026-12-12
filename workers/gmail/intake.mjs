@@ -64,7 +64,7 @@ export function cleanItems(parsed) {
 
 export async function sortIntake(sql, { apiKey, request, onEmergency } = {}) {
   if (!apiKey) return;
-  const rows = await sql`select id, channel, sender, body from fretgone.intake_message where status = 'new' and tries < 3 order by id limit 20`;
+  const rows = await sql`select id, channel, sender, body from fretgone.intake_message where status = 'new' order by tries, id limit 20`;
   for (const m of rows) {
     try {
       const items = cleanItems(await ask({ apiKey, model: SORT_MODEL, system: sortSystem, user: `Channel: ${m.channel}\nMessage:\n${m.body.slice(0, 4000)}`, request }));
