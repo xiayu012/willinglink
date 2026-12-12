@@ -9,6 +9,7 @@ import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail 
 import { alertClock, consentReference, handleConsentReply } from './ai-call.mjs';
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
 import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
+import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
@@ -400,6 +401,7 @@ async function redditFeatureClocks() {
   await accountDisputeClock({ sql, sendPlain }).catch(e => console.error('Account dispute clock failed:', e.message));
   await evClock({ sql, sendPlain }).catch(e => console.error('EV charger clock failed:', e.message));
   await repairClock({ sql, sendPlain }).catch(e => console.error('Repair clock failed:', e.message));
+  await featureRequestClock({ sql, sendPlain }).catch(e => console.error('Feature request clock failed:', e.message));
   await followUpClock({ sql, sendPlain, today: fineToday(), call: (c) => placeFollowUpCall(sql, c) }).catch(e => console.error('Follow-up clock failed:', e.message));
 }
 
@@ -530,6 +532,12 @@ async function saveMessage(db, id, enableReply = false) {
   if (ccRef) {
     if (!enableReply || !inserted.length) return null;
     await handleConsentReply({ token: ccRef, body, sender: parseMailboxAddress(h.get('from')), messageId: h.get('message-id') || '', receivedAt: new Date() }, { db, sendPlain, replyText }).catch(e => console.error('Consent reply failed:', e.message));
+    return null;
+  }
+  // 需求单的回信 [FG-FR-编号]：YES 确认开发；其它话是修改意见（feature-pipeline.mjs）。
+  const frId = featureRequestReference(h.get('subject'));
+  if (frId) {
+    if (enableReply && inserted.length) await handleFeatureRequestReply({ id: frId, sender: parseMailboxAddress(h.get('from')), text: replyText(body) }, { db, sendPlain }).catch(e => console.error('Feature request reply failed:', e.message));
     return null;
   }
   // 把维修办下来 [FG-RP]：业主写给董事会、抄送我们；之后只认业主的 DONE。
