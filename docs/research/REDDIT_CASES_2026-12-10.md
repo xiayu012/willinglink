@@ -112,3 +112,9 @@ jimmy：「你干嘛想联系董事会而不是供应商呢？」原设计是报
 - NJ 1yh5ybf（滞纳金被律师提起止赎）：「Fix my HOA account」加「收到法院文书」：先提示法院答辩期限（NJ 35 天），董事会信和催收信要求对账、结清后撤案和撤 lis pendens。
 - CA 1yirqz1（开发商掌控期的社交活动只限部分人）：现有「Discuss an HOA expense」可用，未改。
 - CA 1yelvwq（邻居停红区、找邻居还是找 HOA）：现有 IDR / 书面请求可用，未改。
+
+## 2026-12-12 20:23 批次
+- FL 1yhxt4w（想把违章的董事会拿下）：新功能「Remove your HOA board members」（FL/AZ/NV/CA 罢免条文、邻居邀请、打印签字表）。
+- 1yiwxvr（董事长被要求随时待命）：紧急维修的业主须知改成「在这里上报，不要打给董事」。
+- CA 1yhxcc0（董事会取消线上会议）：现有「Get neighbors to sign」可用，未改。
+- 1m71qcf、17gpfgd（历史背景帖），未改。

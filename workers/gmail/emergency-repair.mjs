@@ -386,7 +386,7 @@ export function ownerNotice(ref, p, directors) {
     '',
     `Emergencies: ${p.definition}`,
     '',
-    'Report one here:',
+    'Report here instead of calling a director:',
     reportPage(ref),
     '',
     `Or email contact@fretgone.com, subject: Emergency [FG-EM-${ref}]`,

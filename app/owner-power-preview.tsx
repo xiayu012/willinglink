@@ -14,6 +14,9 @@ import {
   powerFor,
   powerLetterDraft,
   powerLetterSubject,
+  RECALL_GUIDE_FL,
+  removalInvite,
+  removalPetition,
 } from "@/workers/gmail/owner-powers.mjs";
 import styles from "./home.module.css";
 
@@ -23,7 +26,7 @@ import styles from "./home.module.css";
 type Ask = { id: string; label: string; text: string; cite?: string };
 type Mechanism = Record<keyof typeof FIELD_LABELS, string>;
 type Plan = { cited: boolean; state: string; cite: string; scope: string; mechanism: Mechanism | null; tip: string; intro?: string; asks: Ask[] };
-export type PowerId = "reverse-rule" | "hold-meeting" | "hold-election" | "reject-budget" | "hoa-audit" | "binding-order";
+export type PowerId = "reverse-rule" | "hold-meeting" | "hold-election" | "reject-budget" | "hoa-audit" | "binding-order" | "remove-board";
 
 const RELATED: Record<PowerId, { label: string; href: string }[]> = {
   "reverse-rule": [
@@ -45,7 +48,32 @@ const RELATED: Record<PowerId, { label: string; href: string }[]> = {
     { label: "Injunctive relief", href: "#injunctive-relief-preview" },
   ],
   "binding-order": [{ label: "Injunctive relief", href: "#injunctive-relief-preview" }],
+  "remove-board": [
+    { label: "Make your HOA hold an election", href: "#hold-election-preview" },
+    { label: "HOA financial records", href: "#records-preview" },
+    { label: "Injunctive relief", href: "#injunctive-relief-preview" },
+  ],
 };
+
+const REMOVAL_FIELDS: Field[] = [
+  { key: "community", label: "Community name" },
+  { key: "directors", label: "Who should be removed (names)" },
+  { key: "reason", label: "Why (for your neighbors)", multiline: true },
+  { key: "name", label: "Your name" },
+  { key: "home", label: "Your home (address or unit)" },
+];
+
+/** 打印签字表：开一个只有这张表的窗口（手机浏览器可以存成 PDF）。 */
+function printText(text: string) {
+  const w = window.open("", "_blank");
+  if (!w) return;
+  const pre = w.document.createElement("pre");
+  pre.style.cssText = "font:11px/2.4 monospace;white-space:pre-wrap";
+  pre.textContent = text;
+  w.document.body.appendChild(pre);
+  w.focus();
+  w.print();
+}
 
 const LETTER_FIELDS: Field[] = [
   { key: "community", label: "Community name" },
@@ -74,16 +102,18 @@ const send = (flow: string, step: string, ref: string, detail?: string) => {
 export function OwnerPowerPreview({ id }: { id: PowerId }) {
   const power = POWERS[id];
   const agency = power.mode === "agency";
+  const petition = power.mode === "petition";
   const [state, setState] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState("");
+  const [sheet, setSheet] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const plan: Plan | null = state ? powerFor(id, state) : null;
   const asks: Ask[] = plan?.asks ?? [];
   // binding order 只在核对过的州（亚利桑那、内华达）给草稿；其它州指向 Injunctive relief。
   const canDraft = !!plan && (agency ? plan.cited : true);
-  const fields: Field[] = agency ? AGENCY_FIELDS : power.extraField ? [LETTER_FIELDS[0], power.extraField, ...LETTER_FIELDS.slice(1)] : LETTER_FIELDS;
+  const fields: Field[] = petition ? REMOVAL_FIELDS : agency ? AGENCY_FIELDS : power.extraField ? [LETTER_FIELDS[0], power.extraField, ...LETTER_FIELDS.slice(1)] : LETTER_FIELDS;
 
   // 换州时默认全选。
   useEffect(() => {
@@ -93,7 +123,10 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
   }, [state, reference, id, power.flow]);
   useEffect(() => {
     if (!state) return;
-    if (agency) setDraft(bindingDraft(values));
+    if (petition) {
+      setDraft(removalInvite({ ...values, state }));
+      setSheet(removalPetition({ ...values, state }));
+    } else if (agency) setDraft(bindingDraft(values));
     else setDraft(powerLetterDraft({ ...values, extra: values.rule, items: asks.filter((a) => picked.includes(a.id)).map(askLine) }));
   }, [state, picked, values]); // eslint-disable-line react-hooks/exhaustive-deps
   const subject = useMemo(() => (!state ? "" : agency ? bindingSubject(state, reference) : powerLetterSubject(state, reference)), [state, reference, agency]);
@@ -141,6 +174,28 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
               {plan.intro} We have checked the law in {checked.join(" and ")}.
             </p>
           )}
+          {petition && (
+            <ol className={styles.processList}>
+              <li>
+                <h3>Invite your neighbors</h3>
+                <p>Send the note below from your own email.</p>
+              </li>
+              <li>
+                <h3>Collect signatures on paper</h3>
+                {state === "Florida" ? (
+                  <p>
+                    Use the <a href={RECALL_GUIDE_FL} target="_blank" rel="noreferrer">state recall guide and forms</a>.
+                  </p>
+                ) : (
+                  <p>Print the sheet. One signature per home.</p>
+                )}
+              </li>
+              <li>
+                <h3>Deliver it and keep proof</h3>
+                <p>{state === "Florida" || state === "Nevada" ? "By certified mail, or have it served. Keep the receipt." : "By certified mail or by hand with a witness. Keep a copy."}</p>
+              </li>
+            </ol>
+          )}
           {!agency && asks.length > 0 && (
             <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 10, justifyItems: "start", textAlign: "left" }}>
               <legend className="sr-only">What to ask the board for</legend>
@@ -160,7 +215,7 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
               ))}
             </fieldset>
           )}
-          {!agency && (
+          {!agency && !petition && (
             <ol className={styles.processList}>
               <li>
                 <h3>Neighbors sign by email</h3>
@@ -200,20 +255,35 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
               <div className={styles.idrDraftWrap}>
                 <textarea
                   className={styles.idrDraft}
-                  aria-label="Editable email to FretGone"
+                  aria-label={petition ? "Editable note to your neighbors" : "Editable email to FretGone"}
                   rows={12}
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
                 />
                 <DraftLinks
                   className={styles.idrOpenMail}
-                  to="contact@fretgone.com"
-                  subject={subject}
+                  to={petition ? "" : "contact@fretgone.com"}
+                  subject={petition ? `Can you sign? ${values.community || "Our board"}` : subject}
                   body={draft}
-                  disabled={!agency && !picked.length}
+                  disabled={!agency && !petition && !picked.length}
                   onOpen={() => send(power.flow, "draft_click", reference, `${state} ${agency ? "agency" : picked.length}`)}
                 />
               </div>
+              {petition && sheet && (
+                <div className={styles.idrDraftWrap}>
+                  <textarea className={styles.idrDraft} aria-label="Printable petition" rows={10} value={sheet} onChange={(event) => setSheet(event.target.value)} />
+                  <button
+                    type="button"
+                    className={styles.serviceButton}
+                    onClick={() => {
+                      send(power.flow, "draft_click", reference, `${state} print`);
+                      printText(sheet);
+                    }}
+                  >
+                    Print signature sheet
+                  </button>
+                </div>
+              )}
             </>
           )}
           <p className={styles.recordsNote}>
@@ -224,7 +294,7 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
               </span>
             ))}
           </p>
-          <p className={styles.freeUseNote}>{!agency && !picked.length ? "Check at least one item above." : "General information, not legal advice."}</p>
+          <p className={styles.freeUseNote}>{!agency && !petition && !picked.length ? "Check at least one item above." : "General information, not legal advice."}</p>
         </>
       )}
     </div>
