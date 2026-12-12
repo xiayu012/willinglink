@@ -355,3 +355,10 @@ console.log('emergency-repair tests passed');
   assert.equal(m.vendorFor(['Plumbing: Joe, 415-555-0142', 'Electrical: Bright, 415-555-0188'], 'something odd'), null);
   console.log('single repair line tests passed');
 }
+
+// 2026-12-12：没设花费上限时不写 "no limit set"
+{
+  const m = await import('./emergency-repair.mjs');
+  assert.doesNotMatch(m.planSummary({ definition: 'x', vendors: [], cap: null }, []), /no limit set/);
+  console.log('no cap wording tests passed');
+}
