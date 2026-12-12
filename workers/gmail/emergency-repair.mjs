@@ -133,9 +133,10 @@ export function parsePlanBody(body) {
 }
 
 export const majority = (n) => Math.floor(n / 2) + 1;
-// 2026-12-12 法律复核：多个州要求董事会不开会做决定时全体书面同意，多数回邮件很可能不算数。
-// 所以生效改成「全体董事都同意」，有人回 NO 就不生效。是否算正式的董事会决定由董事会按章程和当地法律负责。
-export const needed = (n) => n;
+// 2026-12-12 jimmy：我们只是董事会手里的闹钟，不创造任何新权力，也不替董事会判断「算不算有效决定」
+// （董事会和修理公司本来就一直在联系，花钱的权力本来就在董事会）。所以生效回到「过半数董事 APPROVE」，
+// 任何一位董事随时回 OFF 就能关掉。曾经改成全体同意是我把它当成「从零造正式决定」查偏了。
+export const needed = (n) => majority(n);
 const money = (n) => (n == null ? 'no limit set' : `$${Number(n).toLocaleString('en-US')}`);
 
 export function planSummary(p, directors) {
@@ -167,9 +168,7 @@ export function approvalRequest(ref, p, directors, organizerName) {
       `${organizerName || 'A director'} proposes the plan below.`,
       '',
       'Reply APPROVE or NO.',
-      `It takes effect when all ${directors.length} directors approve.`,
-      'If your governing documents require a meeting to make a decision, please follow them.',
-      'These replies can serve as the record.',
+      `It takes effect when ${majority(directors.length)} of ${directors.length} directors approve.`,
       '',
       '---',
       planSummary(p, directors),
@@ -187,7 +186,7 @@ export function boardHasItAck(ref, p, directors) {
     body: [
       'Your board has the plan.',
       '',
-      `It takes effect when all ${directors.length} directors reply APPROVE (Reply All).`,
+      `It takes effect when ${majority(directors.length)} directors reply APPROVE (Reply All).`,
       "We'll email you then, with a notice for owners.",
       '',
       'FretGone',
@@ -205,7 +204,7 @@ export function organizerAck(ref, p, directors) {
     body: [
       missing.length
         ? `Not sent yet. Missing: ${missing.join(' and ')}. Send it again from the homepage.`
-        : `Sent to ${directors.length} directors. It takes effect when all of them approve. We'll email you then.`,
+        : `Sent to ${directors.length} directors. It takes effect when ${majority(directors.length)} approve. We'll email you then.`,
       '',
       'FretGone',
     ].join('\n'),
