@@ -268,10 +268,11 @@ export function mergeVendors(current, added) {
   for (const line of added || []) {
     const v = parseVendorLine(line);
     if (!v?.phone) continue;
-    const i = out.findIndex(x => (parseVendorLine(x)?.trade || '').toLowerCase() === (v.trade || '').toLowerCase());
+    // 同一个电话或同一个名字 = 同一家，以新的为准；同一工种可以有好几家。
+    const i = out.findIndex(x => { const o = parseVendorLine(x); return o && (o.phone.replace(/\D/g, '') === v.phone.replace(/\D/g, '') || o.name.toLowerCase() === v.name.toLowerCase()); });
     if (i >= 0) out[i] = line; else out.push(line);
   }
-  return out.slice(0, 12);
+  return out.slice(0, 20);
 }
 
 /** 过半数同意且至少有一家修理公司才生效；只差公司就向董事要一次。 */
