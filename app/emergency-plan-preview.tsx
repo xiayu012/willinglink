@@ -20,11 +20,9 @@ const LETTER = [
   // 2026-12-12 jimmy 亲自口述的内容：推荐一个工具；董事不用待命；工具属于董事会，所以是 HOA 在叫人修公共区域。
   "Dear Board,",
   "",
-  "I'd like to recommend a tool. It calls our repair company automatically, so no director has to stand by at all hours for emergencies.",
+  "I'd like to recommend a tool for emergency repairs. When an owner reports one, the tool phones our repair company right away. No director has to wait by the phone.",
   "",
-  "It also keeps responsibility clear. The tool belongs to the board, so it is the HOA asking for a repair to our common areas. We owners only report what we see to the board, and that report tells the repair company right away.",
-  "",
-  "So when something urgent breaks in a common area, any owner can report it without worrying. It won't be mistaken for an owner fixing their own private space.",
+  "It also keeps things clear. The tool belongs to the board, so when it calls, it's the HOA calling about our common areas. Owners just let us know what they see.",
   "",
   "Our plumber (name, phone, email): ",
   "Our electrician (name, phone, email): ",
