@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import postgres from 'postgres';
@@ -255,6 +256,9 @@ async function confirmPendingMeetings() {
 
 // ---- 全程邮件引导的董事会会议（jimmy 2026-12-09）：意愿、投票、秘书确认都靠回信，最后邮件附 PDF ----
 const meetingBase = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
+// 紧急维修的一页说明，随信发给董事（scripts/make-emergency-guide.mjs 生成）。读不到就不附。
+const emergencyGuide = () => readFile(new URL('./emergency-repairs.pdf', import.meta.url))
+  .then(bytes => ({ filename: 'emergency-repairs.pdf', contentType: 'application/pdf', bytes }), () => undefined);
 const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mail.subject, body: mail.body, senderName: mail.senderName, attachments }, { accessToken, request: fetch });
 const pendingCertify = [];
 
@@ -581,7 +585,7 @@ async function saveMessage(db, id, enableReply = false) {
     const deps = { db, sendPlain, replyText, mailbox };
     if (smRef) await handleSpecialMeetingMail({ ...mail, ref: smRef }, deps);
     else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, deps);
-    else if (epRef) await handleEmergencyPlanMail({ ...mail, ref: epRef }, deps);
+    else if (epRef) await handleEmergencyPlanMail({ ...mail, ref: epRef }, { ...deps, guide: await emergencyGuide() });
     else await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number }, deps);
     return null;
   }
