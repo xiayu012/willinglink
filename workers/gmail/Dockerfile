@@ -26,6 +26,7 @@ COPY follow-up.mjs ./
 COPY ev-charger.mjs ./
 COPY repair.mjs ./
 COPY self-serve.mjs ./
+COPY feature-pipeline.mjs ./
 COPY court-forms.mjs ./
 COPY forms/ ./forms/
 USER node

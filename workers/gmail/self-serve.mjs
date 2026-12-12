@@ -1,12 +1,12 @@
 // 用户一句话改工具（jimmy 2026-12-12 定方向）。我们贴在用户手边，像扳手；每个小区手感不同，
 // 所以用户提了，就该马上改。一套共用代码 + 每个小区自己的设置，三类改动：
 //   1) 改设置：大多数要求属于这一类，只改这个小区自己的数据，几秒生效，可撤销。（本文件已实现，先接紧急维修）
-//   2) 加规则：用现有积木拼，只对这个小区生效。（TODO(auto-dev)：积木还没做）
+//   2) 加规则：用现有积木拼，只对这个小区生效。（TODO(auto-dev)：积木还没做，现在规则类意见也走第 3 类）
 //   3) 新功能：AI 写代码放在只对这个小区打开的开关后面，自动把关、上线、请提要求的人验收。
 //      推广到别的小区不等 jimmy 点头（"效率不要卡在我这个人身上"），由我们自己判断。
 //
-// 现在还没有真实用户，所以这是有意的半成品：第 3 类的自动开发链路只留了明显的空（搜 TODO(auto-dev)），
-// 数据表和需求单已经在记，等有真实需求时逐个填空。谁说了算、同一小区意见冲突这些先不管（jimmy 说他来解决）。
+// 第 3 类的流水线在 feature-pipeline.mjs + .github/workflows/auto-feature.yml + /api/fretgone/feature-request；
+// 项目里还没有的东西（密钥、关开关行为不变的检查、审查任务等）用 TODO(auto-dev) 留空。谁说了算、同一小区意见冲突这些先不管（jimmy 说他来解决）。
 
 // ---------------- 功能开关：每个小区一份 ----------------
 
@@ -86,16 +86,7 @@ export function dispatchOffEmail(ref, plan) {
 export async function recordFeatureRequest(sql, { community, requester, text }) {
   const [row] = await sql`insert into fretgone.feature_request (community, requester, original_text, status)
     values (${community}, ${requester}, ${String(text).slice(0, 4000)}, 'received') returning id`;
-  // TODO(auto-dev) 第 2 步：让模型把原话复述成一句「我理解你要的是……」，写进 understanding，
-  //   并把这句发给提要求的人，回 YES 才进开发队列（status: received → confirmed）。
-  // TODO(auto-dev) 第 3 步：confirmed 的单子派给后台编程任务（Claude Code 云端会话），在自己的分支上
-  //   写代码，新功能只能挂在 FEATURE_DEFAULTS 里新加的一个开关后面（默认 false），并写测试。
-  // TODO(auto-dev) 第 4 步：自动把关——全部已有测试通过；新测试通过；开关关闭时行为与改动前一致；
-  //   审查任务确认没有绕过开关、没碰别的小区数据。三次不过转人工。
-  // TODO(auto-dev) 第 5 步：合并部署后 setFeature(community, 新开关, true)，只对这个小区打开。
-  // TODO(auto-dev) 第 6 步：请提要求的人验收；他的回复成为同一张单子的下一轮（回到第 3 步）。
-  // TODO(auto-dev) 第 7 步：稳定一段时间后，由我们自己判断要不要开给别的小区或改成默认值（不等 jimmy 点头）。
-  // TODO(auto-dev) 多个小区提同一件事：合并成一张单子；每张单子设成本上限。
+  // 之后的理解、确认、派给编程任务、上线、验收：见 feature-pipeline.mjs。
   return row?.id ?? null;
 }
 
@@ -103,7 +94,7 @@ export function featureRequestAck(ref, id) {
   return {
     subject: subj(ref, 'Got your suggestion'),
     body: [
-      'Thank you. We got your suggestion and will follow up on it.',
+      'Thank you. We got your suggestion. We will email you shortly to check we understood it.',
       '',
       'Some changes take effect right away. Reply OFF or ON to turn emergency repairs off or on, or LIMIT 3000 to change the spending limit.',
       '',
