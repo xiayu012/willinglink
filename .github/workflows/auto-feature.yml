@@ -60,10 +60,14 @@ jobs:
                "fretgone:gmail-worker-test" script in package.json.
             4. Do not touch other communities' data, secrets, or files unrelated to this feature.
             5. Commit your changes on the current branch with a clear message. Do not push and do not open a PR.
-          claude_args: --max-turns 60
+          # 只给读写文件和 git 提交（2026-12-12 首次真跑：默认权限下它改不了文件、一个提交都没有）。
+          # 不给跑任意命令：需求原文是外人写的。测试在下一步由工作流自己跑。
+          claude_args: --max-turns 60 --allowedTools "Read,Glob,Grep,Edit,Write,Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*)"
       - name: Checks
         id: checks
         run: |
+          # 什么都没写出来不能算成功，否则会对用户说「上线了」。
+          test "$(git rev-list --count origin/main..HEAD)" -gt 0 || { echo "No commit was made"; exit 1; }
           pnpm run fretgone:gmail-worker-test
           NODE_OPTIONS=--max-old-space-size=6144 node node_modules/typescript/bin/tsc --noEmit -p .
           git diff --quiet origin/main -- . ':!workers' ':!app' ':!lib' ':!package.json' || { echo "Changed files outside the allowed areas"; exit 1; }
