@@ -50,11 +50,6 @@ export async function proxy(request: NextRequest) {
    * Playwright starts the dev server and requires a 200 status to
    * begin the tests, so this ensures that the tests can start.
    */
-  // 紧急维修的一页说明，董事从邮件里点开，不建访客账号。
-  if (pathname === "/emergency-repairs.pdf") {
-    return NextResponse.next();
-  }
-
   if (pathname.startsWith("/ping")) {
     return new Response("pong", { status: 200 });
   }
