@@ -62,7 +62,7 @@ const CONSENT_TAG = /\[FG-CC-([a-z0-9]{24})\]/i;
 export const consentReference = (subject) => String(subject || '').match(CONSENT_TAG)?.[1]?.toLowerCase() || null;
 
 export function consentRequestEmail(plan, p, t) {
-  const c = plan.community || 'an association';
+  const c = plan.community || 'Your association';
   return {
     subject: p.role === 'vendor' ? `${c} emergency jobs: reply YES to get calls and texts [FG-CC-${t}]` : `${c} emergencies: reply YES to get calls and texts [FG-CC-${t}]`,
     body: [
