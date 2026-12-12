@@ -1374,14 +1374,55 @@
   text-transform: uppercase;
   color: var(--teal);
 }
-.cardGroupMore > summary {
-  cursor: pointer;
-  padding: 12px 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink);
-  list-style: none;
+/* 2026-12-12 报纸式排版：两张卡上下各占整行；功能按组分栏铺开，收费卡做成一条横版。 */
+.services {
+  grid-template-columns: minmax(0, 1fr);
 }
-.cardGroupMore > summary::-webkit-details-marker { display: none; }
-.cardGroupMore > summary::after { content: " ▾"; }
-.cardGroupMore[open] > summary::after { content: " ▴"; }
+.newsColumns {
+  columns: 340px;
+  column-gap: 44px;
+  margin-top: 10px;
+}
+.newsColumns .cardGroup {
+  break-inside: avoid;
+  align-content: start;
+}
+.newsColumns .recordsEntry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+.newsColumns .recordsEntry .recordsStart {
+  margin-top: 12px;
+}
+.paidService {
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr) minmax(230px, 1fr);
+  grid-template-areas: "price list action" "title list action";
+  grid-template-rows: auto 1fr;
+  column-gap: 40px;
+  padding: 32px 36px;
+}
+.paidService > .servicePrice { grid-area: price; }
+.paidService > h2 { grid-area: title; margin-bottom: 0; }
+.paidService > .serviceFeatures {
+  grid-area: list;
+  align-self: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.paidService > .paidServiceAction {
+  grid-area: action;
+  margin-top: 0;
+  padding-top: 0;
+  align-self: center;
+}
+@media (max-width: 900px) {
+  .paidService {
+    display: flex;
+    padding: 27px 25px 29px;
+  }
+  .paidService > h2 { margin-bottom: 22px; }
+  .paidService > .serviceFeatures { align-self: stretch; grid-template-columns: minmax(0, 1fr); }
+  .paidService > .paidServiceAction { align-self: stretch; padding-top: 26px; }
+}
