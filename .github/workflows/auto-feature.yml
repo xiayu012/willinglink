@@ -78,17 +78,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          report() { test "$(curl -sS -o /dev/null -w '%{http_code}' "$@")" = 200; }
           git push -u origin "auto-feature/${FR_ID}"
           url=$(gh pr create --base main --head "auto-feature/${FR_ID}" --title "Auto feature #${FR_ID}: ${FR_FEATURE}" --body "Request #${FR_ID} for one community, behind the switch \`${FR_FEATURE}\` (off for everyone else). Built and checked automatically.")
-          curl -fsS -X POST "$CALLBACK" -H "x-pipeline-secret: ${{ secrets.FEATURE_PIPELINE_SECRET }}" -H 'content-type: application/json' \
+          report -X POST "$CALLBACK" -H "x-pipeline-secret: ${{ secrets.FEATURE_PIPELINE_SECRET }}" -H 'content-type: application/json' \
             -d "{\"id\": ${FR_ID}, \"stage\": \"pr_open\", \"feature\": \"${FR_FEATURE}\", \"pr_url\": \"${url}\"}"
           gh pr merge "$url" --squash
           # TODO(auto-dev) 等 Vercel 部署成功再报 live（现在合并后直接报；部署要几分钟）。
-          curl -fsS -X POST "$CALLBACK" -H "x-pipeline-secret: ${{ secrets.FEATURE_PIPELINE_SECRET }}" -H 'content-type: application/json' \
+          report -X POST "$CALLBACK" -H "x-pipeline-secret: ${{ secrets.FEATURE_PIPELINE_SECRET }}" -H 'content-type: application/json' \
             -d "{\"id\": ${FR_ID}, \"stage\": \"live\", \"feature\": \"${FR_FEATURE}\"}"
       - name: Report failure
         if: failure()
         run: |
-          curl -fsS -X POST "$CALLBACK" -H "x-pipeline-secret: ${{ secrets.FEATURE_PIPELINE_SECRET }}" -H 'content-type: application/json' \
+          report() { test "$(curl -sS -o /dev/null -w '%{http_code}' "$@")" = 200; }
+          report -X POST "$CALLBACK" -H "x-pipeline-secret: ${{ secrets.FEATURE_PIPELINE_SECRET }}" -H 'content-type: application/json' \
             -d "{\"id\": ${FR_ID}, \"stage\": \"failed\", \"feature\": \"${FR_FEATURE}\"}" || true
           # TODO(auto-dev) 失败后自动重试最多三次（重新派发同一张单子，带上失败日志）。
