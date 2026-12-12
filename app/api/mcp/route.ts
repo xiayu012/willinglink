@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { logIntake, rpcText } from "@/lib/fretgone/intake";
 import { logOpen } from "@/app/open/log";
 import { handleMcp } from "@/lib/fretgone/open/mcp";
 
@@ -51,6 +53,7 @@ export async function POST(request: Request) {
       { status: 400, headers: CORS }
     );
   }
+  after(() => logIntake({ channel: "mcp", text: rpcText(body) }));
   const batch = Array.isArray(body) ? body : [body];
   const replies = (await Promise.all(batch.map((m) => handleMcp(m)))).filter(
     Boolean

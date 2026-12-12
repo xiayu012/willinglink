@@ -3,6 +3,7 @@ import postgres from "postgres";
 import { logOpen } from "@/app/open/log";
 import { type ChatTurn, chat } from "@/lib/fretgone/open/assistant";
 import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
+import { logIntake } from "@/lib/fretgone/intake";
 
 // 网页聊天助手的接口（首页和 /open 右下角的聊天框）。公开、无登录；不存对话，只存用户主动给的反馈。
 export const dynamic = "force-dynamic";
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
     .map((t) => ({ role: t.role, text: t.text.slice(0, 1500) }));
   const page = typeof body.page === "string" ? body.page.slice(0, 200) : undefined;
   const reply = await chat({ text, history, contextId: body.contextId, page }, { saveFeedback });
+  after(() => logIntake({ channel: "web_chat", text }));
   logOpen("chat", request.headers.get("user-agent"), null, `${reply.intent}`);
   return Response.json(reply, { headers: { "cache-control": "no-store" } });
 }

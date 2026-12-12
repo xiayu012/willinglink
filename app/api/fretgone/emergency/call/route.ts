@@ -1,3 +1,5 @@
+import { logIntake } from "@/lib/fretgone/intake";
+import { after } from "next/server";
 import { createGateway } from "@ai-sdk/gateway";
 import { generateText } from "ai";
 import { twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
@@ -71,6 +73,7 @@ export async function POST(request: Request) {
 
     if (step === "turn") {
       const heard = (params.SpeechResult || "").trim();
+      after(() => logIntake({ channel: "voice", sender: params.To || null, text: heard }));
       const digits = (params.Digits || "").trim();
       if (!heard && !digits) {
         // 没听到：再问一次；第二次还没声音就结束（短信、邮件里有全部信息）。

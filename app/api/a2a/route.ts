@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { logIntake, rpcText } from "@/lib/fretgone/intake";
 import { logOpen } from "@/app/open/log";
 import { handleRpc, rpcError } from "@/lib/fretgone/open/a2a";
 import { agentCard } from "@/lib/fretgone/open/agent";
@@ -31,6 +33,7 @@ export async function POST(request: Request) {
       headers: CORS,
     });
   }
+  after(() => logIntake({ channel: "a2a", text: rpcText(body) }));
   const { reply, known } = await handleRpc(
     body as Parameters<typeof handleRpc>[0],
     request.headers.get("a2a-version")
