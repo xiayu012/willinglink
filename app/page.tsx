@@ -165,7 +165,7 @@ export default function Home() {
               </div>
               <div className={styles.recordsEntry}>
                 <div>
-                  <h2>Dispute what your HOA says you owe</h2>
+                  <h2>Dispute an HOA bill</h2>
                   <p>Wrong charges, late fees, a repair bill, a payment plan, or court papers over dues.</p>
                 </div>
                 <a
