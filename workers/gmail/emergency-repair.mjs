@@ -231,7 +231,9 @@ const site = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').re
 export const boardPage = (token) => `${site()}/board/${token}`;
 
 /** 董事收到的短信件：一个按钮，点开是首页上的表单（2026-12-12 jimmy）。 */
-export function boardLinkEmail(ref, name, token, { missingVendor = false } = {}) {
+export function boardLinkEmail(ref, name, token, { missingVendor = false, email = '' } = {}) {
+  // 收件人没带显示名时 name 只是邮箱前缀，别拿它打招呼。
+  const hi = name && name !== email.split('@')[0] ? ` ${name}` : '';
   const url = boardPage(token);
   const lead = missingVendor
     ? 'The board approved emergency repairs. One thing is left: which repair company should we send?'
@@ -239,9 +241,9 @@ export function boardLinkEmail(ref, name, token, { missingVendor = false } = {})
   const button = missingVendor ? 'Add your repair company' : 'Review and approve';
   return {
     subject: planSubject(ref, missingVendor ? 'Add your repair company' : 'Emergency repairs: review and approve'),
-    body: [`Hi ${name},`, '', lead, '', `${button} (about a minute, no sign-in):`, url, '', 'Or just reply to this email.', '', 'FretGone'].join('\n'),
+    body: [`Hi${hi},`, '', lead, '', `${button} (about a minute, no sign-in):`, url, '', 'Or just reply to this email.', '', 'FretGone'].join('\n'),
     html: [
-      `<p>Hi ${esc(name)},</p>`,
+      `<p>Hi${esc(hi)},</p>`,
       `<p>${lead}</p>`,
       `<p><a href="${url}" style="display:inline-block;padding:12px 22px;background:#123c2e;color:#ffffff;border-radius:6px;text-decoration:none;font-weight:600">${button}</a></p>`,
       '<p style="color:#666;font-size:13px">About a minute, no sign-in. Or just reply to this email.</p>',
@@ -284,7 +286,7 @@ export async function settlePlan(ref, { db, sendPlain }) {
   if (!vendorList(plan.vendors).length) {
     const asked = await db`insert into fretgone.funnel_event (flow, step, ref, detail) select 'emergency_plan', 'asked_vendor', ${ref}, null
       where not exists (select 1 from fretgone.funnel_event where ref = ${ref} and step = 'asked_vendor') returning ref`;
-    if (asked.length) for (const d of directors) if (d.form_token) await send(d.email, boardLinkEmail(ref, d.name, d.form_token, { missingVendor: true }));
+    if (asked.length) for (const d of directors) if (d.form_token) await send(d.email, boardLinkEmail(ref, d.name, d.form_token, { missingVendor: true, email: d.email }));
     return;
   }
   const adopted = await db`update fretgone.emergency_plan set status='active', adopted_at=now() where reference=${ref} and status='proposed' returning reference`;
@@ -614,7 +616,7 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
     for (const [i, d] of p.directors.entries()) {
       const token = newFormToken();
       await db`insert into fretgone.emergency_plan_director (reference, email, name, phone, position, form_token) values (${ref}, ${d.email}, ${d.name}, ${d.phone || null}, ${i + 1}, ${token}) on conflict do nothing`;
-      await send(d.email, boardLinkEmail(ref, d.name, token));
+      await send(d.email, boardLinkEmail(ref, d.name, token, { email: d.email }));
     }
     await event('board_link_sent', String(p.directors.length));
     return;
