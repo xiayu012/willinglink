@@ -19,16 +19,14 @@ const send = (step: string, ref: string) => {
 const LETTER = [
   "Hi everyone,",
   "",
-  "Can we agree on who we call when something breaks at night?",
-  "",
-  // 2026-12-12 jimmy：PDF 太重，直接在信里简短说清楚这是怎么回事。
-  "We can use FretGone for this. An owner reports the problem, and its AI assistant texts and calls our repair company right away. We get a copy of everything, and any director can reply OFF to stop it.",
+  // 2026-12-12 jimmy：像好兄弟之间随口提一个好用的东西，不提公司名（太像打广告）。
+  "I keep thinking about how hard it is to find someone when something breaks at night. I came across an easy fix: we pick our repair people now, and when an owner reports a problem, an AI texts and calls them right away. We all get a record, and replying OFF stops it.",
   "",
   "Our plumber (name, phone, email): ",
   "Our electrician (name, phone, email): ",
-  "Spending limit per emergency: $1000",
+  "Most we spend each time: $1000",
   "",
-  "If that works for you, reply APPROVE (Reply All).",
+  "If it sounds good to you, just reply APPROVE (Reply All).",
   "",
   "Thanks,",
 ].join("\n");
