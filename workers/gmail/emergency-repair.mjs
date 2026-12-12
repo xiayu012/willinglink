@@ -365,56 +365,6 @@ export function organizerAck(ref, p, directors) {
   };
 }
 
-// ---------------- 需求 #3：回信补上董事，继续推荐给董事会 ----------------
-// 业主的推荐信第一次没写够两位董事时，方案停在 incomplete，原来只能回首页重发。
-// 开关 fr_3_emergency_repair_tool 打开后：告诉业主直接回信写董事邮箱；回信里读到两位以上董事就照常给每位董事发链接。
-
-/** 第一次缺董事时回业主的话（开关打开时用）。 */
-export function needDirectorsEmail(ref) {
-  return {
-    subject: planSubject(ref, 'Who is on your board?'),
-    body: [
-      'Not sent yet. We need at least two directors.',
-      '',
-      'Reply here with their emails, one per line.',
-      'A name and phone help too.',
-      '',
-      'FretGone',
-    ].join('\n'),
-  };
-}
-
-/** 业主回信里的董事：正文每行一位，加上回信的收件人（去掉我们自己和发信人）。 */
-export function directorsFromReply(text, { sender, recipients = [], mailbox } = {}) {
-  const out = [];
-  const add = (d) => { if (d && !out.some(x => x.email === d.email)) out.push(d); };
-  for (const line of String(text || '').split(/\r?\n/)) add(parseDirectorLine(line));
-  const skip = (e) => e === String(mailbox || '').toLowerCase() || e === String(sender || '').toLowerCase() || /@fretgone\.com$/.test(e);
-  for (const r of recipients || []) {
-    const e = String(r).toLowerCase().match(EMAIL)?.[0];
-    if (e && !skip(e)) add({ email: e, name: e.split('@')[0], phone: '' });
-  }
-  return out.slice(0, 15);
-}
-
-/** 返回 true 表示这封信是补董事的回信、已经处理完。 */
-async function recommendWithAddedDirectors(ref, plan, { body, sender, recipients }, { db, replyText, mailbox, send, event }) {
-  if (plan?.status !== 'incomplete' || String(sender).toLowerCase() !== String(plan.organizer_email || '').toLowerCase()) return false;
-  if (!(await featureOn(db, ref, 'fr_3_emergency_repair_tool').catch(() => false))) return false;
-  const directors = directorsFromReply(replyText(body), { sender, recipients, mailbox });
-  if (directors.length < 2) { await send(sender, needDirectorsEmail(ref)); return true; }
-  const moved = await db`update fretgone.emergency_plan set status='proposed' where reference=${ref} and status='incomplete' returning reference`;
-  if (!moved.length) return true;
-  await send(sender, boardHasItAck(ref, plan, directors));
-  for (const [i, d] of directors.entries()) {
-    const token = newFormToken();
-    await db`insert into fretgone.emergency_plan_director (reference, email, name, phone, position, form_token) values (${ref}, ${d.email}, ${d.name}, ${d.phone || null}, ${i + 1}, ${token}) on conflict do nothing`;
-    await send(d.email, boardLinkEmail(ref, d.name, token, { email: d.email }));
-  }
-  await event('board_link_sent', `${directors.length} after reply`);
-  return true;
-}
-
 export function parseVote(text) {
   const first = String(text || '').split('\n').map(l => l.trim()).find(Boolean) || '';
   if (/^(approve|approved|yes|i approve|agree)\b/i.test(first)) return 'approve';
@@ -665,11 +615,7 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
     if (!created.length) return;
     // 2026-12-12 jimmy：业主发推荐信给董事会（抄送我们），我们给每位董事发一个带按钮的短链接，
     // 董事在网页表单里同意并填修理公司。缺公司 / 金额不再挡住开头。
-    if (p.directors.length < 2) {
-      const invite = await featureOn(db, ref, 'fr_3_emergency_repair_tool').catch(() => false);
-      await send(sender, invite ? needDirectorsEmail(ref) : organizerAck(ref, p, p.directors));
-      return;
-    }
+    if (p.directors.length < 2) { await send(sender, organizerAck(ref, p, p.directors)); return; }
     await send(sender, boardHasItAck(ref, p, p.directors));
     for (const [i, d] of p.directors.entries()) {
       const token = newFormToken();
@@ -685,7 +631,6 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
     return;
   }
   const plan = await loadPlan(db, ref);
-  if (await recommendWithAddedDirectors(ref, plan, { body, sender, recipients }, { db, replyText, mailbox, send, event })) return;
   // 2026-12-12 用户一句话改工具（self-serve.mjs）：方案生效后，董事回 OFF / ON / LIMIT 3000 立刻生效；
   // 其它意见记成需求单（第 3 类，自动开发链路是留空的半成品）。
   if (plan?.status === 'active') {

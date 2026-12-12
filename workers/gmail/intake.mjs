@@ -89,16 +89,12 @@ export async function communityFor(sql, email) {
  */
 export async function bridgeRequest(sql, m, items) {
   const item = items.find(i => i.kind === 'new_request' || i.kind === 'feature_feedback');
-  if (!item || m.channel !== 'email' || /\[FG-FR-/i.test(m.body)) return false;
+  // 带任何 [FG-xx-…] 标记的信是某个功能流程里的信（发草稿、投票、报修……），由那个功能处理，
+  // 不当成新需求。2026-12-12：业主发的紧急维修推荐信曾被当成需求，自动开发改了代码并上线。
+  if (!item || m.channel !== 'email' || /\[FG-[A-Z]{2}-/i.test(m.body)) return false;
   const email = (String(m.sender || '').match(/[^\s<>]+@[^\s<>]+/) || [''])[0].toLowerCase();
   const community = await communityFor(sql, email);
   if (!community) return false;
-  const ep = (m.body.match(/\[FG-EP-([a-z0-9]{6,12})\]/i) || [])[1];
-  if (ep) {
-    const [handled] = await sql`select 1 as ok from fretgone.emergency_plan p where p.reference = ${ep} and p.status = 'active'
-      and (lower(p.organizer_email) = ${email} or exists (select 1 from fretgone.emergency_plan_director d where d.reference = p.reference and lower(d.email) = ${email}))`;
-    if (handled) return false;
-  }
   await sql`insert into fretgone.feature_request (community, requester, original_text) values (${community}, ${email}, ${m.body.slice(0, 4000)})`;
   return true;
 }
