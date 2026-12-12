@@ -264,8 +264,7 @@ assert.equal(parseVendorLine(w.vendors[0]).email, 'fg-owner1@agentmail.to');
   const toOwner = s3.filter(m => m.to === 'dana@example.com');
   assert.match(toOwner.at(-1).subject, /turned on emergency repairs/);
   // 只有我们自己的报修电话，没有任何修理公司电话
-  assert.ok(toOwner.every(m => !/\d{3}-\d{3}-\d{4}/.test(m.body.replace('+1 650-686-2424', ''))));
-  assert.match(toOwner.at(-1).body, /call \+1 650-686-2424 and enter code \d{6}\./);
+  assert.ok(toOwner.every(m => !/\d{3}-\d{3}-\d{4}/.test(m.body)));
 }
 
 // 供应商写在 YES / DONE 后面的话要带给业主和董事；给供应商的信以董事会名义发
