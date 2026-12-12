@@ -16,6 +16,7 @@
 //    没同意的照旧只发邮件。
 // 全部确定性模板，不调模型。火灾、燃气味、有人受伤：第一句就是先打 911。
 
+import { applySettingChange, dispatchOffEmail, featureOn, featureRequestAck, parseSettingChange, recordFeatureRequest, settingChangedEmail } from './self-serve.mjs';
 import { alertPerson, emergencyText, isStopCalls, requestConsents, revokeByEmail, shortLabel as shortLabelOf, toE164 } from './ai-call.mjs';
 
 const PLAN_TAG = /\[FG-EP-([a-z0-9]{6,12})\]/i;
@@ -476,6 +477,27 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
     return;
   }
   const plan = await loadPlan(db, ref);
+  // 2026-12-12 用户一句话改工具（self-serve.mjs）：方案生效后，董事回 OFF / ON / LIMIT 3000 立刻生效；
+  // 其它意见记成需求单（第 3 类，自动开发链路是留空的半成品）。
+  if (plan?.status === 'active') {
+    const directors = await loadDirectors(db, ref);
+    const me = directors.find(d => d.email === sender);
+    if (!me && sender !== plan.organizer_email) return;
+    const text = replyText(body);
+    if (!text) return;
+    const change = parseSettingChange(text);
+    if (change && me) {
+      await applySettingChange(db, ref, change, sender);
+      const mail = settingChangedEmail(ref, change, me.name, plan);
+      for (const x of new Set([plan.organizer_email, ...directors.map(d => d.email)])) await send(x, mail);
+      await event(`setting_${change.kind}`);
+      return;
+    }
+    const id = await recordFeatureRequest(db, { community: ref, requester: sender, text }).catch(e => { console.error('Feature request failed:', ref, e.message); return null; });
+    if (id != null) await send(sender, featureRequestAck(ref, id));
+    await event('feature_request', id == null ? null : String(id));
+    return;
+  }
   if (!plan || plan.status !== 'proposed') return;
   const directors = await loadDirectors(db, ref);
   const me = directors.find(d => d.email === sender);
@@ -525,6 +547,13 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
 
   if (number == null) {
     const r = parseReport(text);
+    // 董事会用 OFF 关掉了整条链路：不派工，告诉业主，并把报修原样转给董事。
+    if (!(await featureOn(db, ref, 'emergency_dispatch').catch(() => true))) {
+      await send(sender, dispatchOffEmail(ref, plan));
+      for (const d of directors) await send(d.email, { subject: `Owner report while emergency repairs are off [FG-EM-${ref}]`, body: `An owner reported an emergency, but emergency repairs are turned off, so it went to no repair company.\n\nWhat: ${r.what || 'not given'}\nWhere: ${r.where || 'not given'}\nOwner: ${sender}${r.phone ? `, ${r.phone}` : ''}\n\nReply ON to turn emergency repairs back on.\n\nFretGone` });
+      await event('reported_while_off');
+      return;
+    }
     const vendor = vendorFor(plan.vendors, `${r.what} ${r.where}`);
     const [{ n }] = await db`update fretgone.emergency_plan set next_report = next_report + 1 where reference=${ref} returning next_report - 1 as n`;
     const status = vendor?.email ? 'dispatched' : 'open';
