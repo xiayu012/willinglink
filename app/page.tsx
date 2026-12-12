@@ -327,7 +327,7 @@ export default function Home() {
                     Start an amendment <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
-              <PowerEntries ids={["hold-meeting", "hold-election", "reverse-rule", "binding-order"]} />
+              <PowerEntries ids={["hold-meeting", "hold-election", "remove-board", "reverse-rule", "binding-order"]} />
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Approvals and board tasks</h3>
