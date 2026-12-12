@@ -33,8 +33,12 @@ export function RepairPreview() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
-  useEffect(() => { if (state) setDraft(repairLetter(values)); }, [state, values]);
-  const subject = useMemo(() => (state ? `Repair request — ${state} [FG-RP-${reference}]` : ""), [state, reference]);
+  const [urgent, setUrgent] = useState(false);
+  useEffect(() => { if (state) setDraft(repairLetter({ ...values, urgent })); }, [state, values, urgent]);
+  const subject = useMemo(() => (state ? `${urgent ? "Urgent repair request" : "Repair request"} — ${state} [FG-RP-${reference}]` : ""), [state, reference, urgent]);
+  const fields = urgent
+    ? [...FIELDS.slice(0, 2), { key: "cannot", label: "What you can't do because of it (e.g. I can't use any water)" }, { key: "tempFix", label: "Temporary fix you want to arrange (e.g. my plumber clearing the line)" }, ...FIELDS.slice(2)]
+    : FIELDS;
   return (
     <div className={styles.idrFields}>
       <div className={styles.recordsNote}>
@@ -60,7 +64,7 @@ export function RepairPreview() {
               <p>With the dates you already asked, and a date to answer by.</p>
             </li>
             <li>
-              <h3>No answer in 14 days</h3>
+              <h3>{urgent ? "No answer in 2 days" : "No answer in 14 days"}</h3>
               <p>{state === "California" ? "We send you a meet-and-confer request. The board can't refuse it." : "We send you a follow-up letter."}</p>
             </li>
           </ol>
@@ -70,7 +74,11 @@ export function RepairPreview() {
               <input type="email" multiple placeholder="Board and manager emails" value={to} onChange={(event) => setTo(event.target.value)} />
             </label>
           </div>
-          <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
+          <label className={styles.recordsNote} style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+            <input type="checkbox" checked={urgent} onChange={(event) => setUrgent(event.target.checked)} style={{ width: 20, height: 20 }} />
+            <span>It&apos;s urgent: sewage, no water, no heat, or an active leak. The board gets 2 days instead of 14.</span>
+          </label>
+          <FillIn fields={fields} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
           <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable repair request to your board" rows={14} value={draft} onChange={(event) => setDraft(event.target.value)} />
             <DraftLinks className={styles.idrOpenMail} to={to} cc="contact@fretgone.com" subject={subject} body={draft} onOpen={() => send("draft_click", reference, state)} />

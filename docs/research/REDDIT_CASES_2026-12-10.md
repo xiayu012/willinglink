@@ -91,3 +91,10 @@ jimmy：「你干嘛想联系董事会而不是供应商呢？」原设计是报
 - **申请装充电桩**（VA 1yg0lfc：联排业主车位在公共草地对面，申请被拒、没替代方案）：新功能。业主直接写给董事会、抄送我们。信里一次答应法律允许协会要求的全部条件（持牌电工、自付安装和电费、保险证明、赔偿、拆除复原、遵守外观标准；公共区再加"不跨人行道"）。只写读过原文的州：加州 §4745（专用车位不能禁止；60 天不书面拒绝视为批准）、弗吉尼亚 §55.1-1823.1（HOA：自己地上不能禁止，公共区可以禁止）/ §55.1-1962.1（公寓）、佛州公寓 §718.113(8)。到期：加州提醒"视为批准"并给一段通知；其它州给跟进信。被拒给下一步（问清条件、联名改规则）。
 - **让物业回话加抄送董事会**（CT 1yc06fz：公共门坏了物业说"会排期"但她不管排期，问还能找谁）：浮层多一个可选的"董事会邮箱"，抄送董事会。
 - **调记录加"阳台检查和储备金研究"**（加州 1yhbi2n 买家贷款因缺阳台维修文件被拒、1ybchd4 卖家受贷款限制）：加州写明 Civ. Code §5551 要求的检查。
+
+## 2026-12-12 round (reports 2026-12-11 14:23 and 20:23)
+
+- CA 1yhtbre (sewage backing up, owner can't use water, request to let their own plumber do temporary work went unanswered): "Get a repair done" gets an urgent option. The board gets 2 days instead of 14, and the letter asks for a start date and who will do the work, plus a yes or no on a temporary fix at the association's cost.
+- NH 1yeku0a (association lost a lawsuit and never told owners): new records request option, "Lawsuits the association is part of", covering the complaint, any judgment or settlement, the lawyer's engagement letter and the legal invoices. It asks for the non-privileged pages and a list of what was withheld. Also removed the last [brackets] from the contract, minutes and invoice requests.
+- GA 1yhduq8 (attorney collection kept growing after payments): the account dispute's collection item now asks for a written payoff statement with every attorney fee listed, and confirmation that paying it ends the collection.
+- CT 1yiep3k (siding crew damaged a bedroom wall), TX 1ygv245, MD 1ygpo71, NY co-op 1yi22qe and its history: covered by existing features (property damage, joint letter, emergency plan, records). Nothing new built.

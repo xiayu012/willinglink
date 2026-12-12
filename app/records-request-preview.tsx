@@ -181,6 +181,8 @@ const stateLaws: Record<string, { citation: string; note?: string }> = {
 // 一笔 $7k 赔偿扣款的发票和证据（IL）。同一条州法记录权都能用，只是草稿要点名那一份。
 // 2026-12-11 加州两帖（1yhbi2n、1ybchd4）：买家贷款被拒，因为 HOA 拿不出阳台检查报告；卖家也卖不掉。
 // 加州 Civ. Code §5551 要求公寓在 2025-01-01 前做完阳台等外部高架构件检查、每 9 年一次，报告要留档。
+// 2026-12-11 晚 新罕布什尔 1yeku0a：协会多年前被告、输了官司，从没告诉业主。加「协会涉及的诉讼」，
+// 并去掉 contract / minutes / invoice 里残留的 [方括号]（信不留方括号的规矩）。
 // 2026-12-11 佛州 1y2x2z7 / 1ya57u0：被指控遛狗不清理，HOA 不给录像，又口头说"只能走人行道"，业主找不到这条规定。
 const needs = {
   financial: "Financial records",
@@ -189,18 +191,23 @@ const needs = {
   invoice: "Invoices behind a charge",
   inspection: "Balcony inspection and reserve study",
   evidence: "The rule and evidence behind a warning",
+  lawsuit: "Lawsuits the association is part of",
 } as const;
 type Need = keyof typeof needs;
 
 function makeDraft(citation: string, need: Need = "financial", state = "") {
   const ask: Record<Need, string> = {
     financial: "the HOA’s current budget, latest annual financial statements, and financial records from the past three fiscal years",
-    contract: "a copy of the contract for [name it, e.g. property management or bulk internet service], including the price, the term, how it can be ended or opted out of, and any disclosure that a director or the developer has an interest in the vendor",
-    minutes: "the minutes, written consents and votes of the board that authorized [describe the decision, e.g. removing the tree in front of my home], and the notice of the meeting where it was decided",
-    invoice: "the invoices, estimates, photos and reports supporting the charge of [amount] on my account for [what it is for]",
+    contract: "a copy of the contract I am asking about, including the price, the term, how it can be ended or opted out of, and any disclosure that a director or the developer has an interest in the vendor",
+    minutes: "the minutes, written consents and votes of the board that authorized the decision I am asking about, and the notice of the meeting where it was decided",
+    invoice: "the invoices, estimates, photos and reports supporting the charge on my account that I am asking about",
+    lawsuit: "",
     evidence: "the exact rule I am said to have broken, with the date the board adopted it and the minutes of that meeting, and the evidence behind the warning I received, including any photos or video,",
     inspection: `the most recent inspection reports for balconies, decks and other exterior elevated elements${state === "California" ? " (including the inspection required by California Civil Code §5551)" : ""}, the latest reserve study, and any repair plan, bids or timeline for the work they recommend`,
   };
+  if (need === "lawsuit") {
+    return `Dear HOA Board,\n\nUnder ${citation}, as applicable, I request these records for each lawsuit the association has been part of in the past five years:\n- the complaint\n- any judgment or settlement\n- the engagement letter with the association's lawyer\n- the legal invoices and the amounts paid\n\nIf some pages are privileged, please send the rest and list what was withheld. Please send electronic copies or let me know how I can inspect them.`;
+  }
   return `Dear HOA Board,\n\nI request ${ask[need]} available for homeowner inspection under ${citation}, as applicable. Please send electronic copies or let me know how I can inspect them.${need === "evidence" ? "\n\nPlease keep any video of the incident and do not delete it while this is open." : ""}`;
 }
 

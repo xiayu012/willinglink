@@ -47,3 +47,17 @@ assert.equal(rows.get('ab12cd34').stage, 'closed');
   assert.equal(sent[0].to, 'o@x');
 }
 console.log('repair tests passed');
+
+// 2026-12-11 晚：急事两天
+{
+  const m = await import('./repair.mjs');
+  const u = m.repairLetter({ problem: 'sewage backing up into the laundry room', urgent: true, cannot: "I can't use any water", tempFix: 'my plumber clear the line', today: '2026-12-11' });
+  assert.match(u, /This is urgent\. Because of it, I can't use any water\./);
+  assert.match(u, /1\. Tell me by 2026-12-13 the date work will start and who will do it\./);
+  assert.match(u, /2\. Until then, may I have my plumber clear the line at the association's cost\? Please answer yes or no\./);
+  assert.doesNotMatch(m.repairLetter({ urgent: true, today: '2026-12-11' }), /\[|Because of it/);
+  assert.equal(m.repairState('Urgent repair request — California [FG-RP-ab12cd34]'), 'California');
+  assert.equal(m.isUrgentRepair('Urgent repair request — California [FG-RP-ab12cd34]'), true);
+  assert.equal(m.isUrgentRepair('Re: Urgent repair request — California [FG-RP-ab12cd34]'), false);
+  console.log('urgent repair tests passed');
+}
