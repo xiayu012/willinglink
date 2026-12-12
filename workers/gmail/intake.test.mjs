@@ -36,7 +36,7 @@ assert.equal(await dailyReview(sql, { apiKey: 'k', now: new Date('2026-12-12T12:
   assert.match(made.at(-1)[0], /^u_[0-9a-f]{12}$/);
   assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'who@y.com', body: 'x' }, items), false); // 从没用过
   assert.equal(await bridgeRequest(db, { channel: 'web_chat', sender: 'dana@x.com', body: 'x' }, items), false);
-  assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'dana@x.com', body: 'Re: [FG-EP-c1abcd] x' }, items), false); // 原流程在处理
+  assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'dana@x.com', body: 'Emergency repair plan [FG-EP-zz9999] please send a monthly bill' }, items), false); // 功能流程里的信不算需求
   assert.equal(made.length, 2);
 }
 console.log('intake tests passed');
