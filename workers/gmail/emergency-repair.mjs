@@ -133,6 +133,9 @@ export function parsePlanBody(body) {
 }
 
 export const majority = (n) => Math.floor(n / 2) + 1;
+// 2026-12-12 法律复核：多个州要求董事会不开会做决定时全体书面同意，多数回邮件很可能不算数。
+// 所以生效改成「全体董事都同意」，有人回 NO 就不生效。是否算正式的董事会决定由董事会按章程和当地法律负责。
+export const needed = (n) => n;
 const money = (n) => (n == null ? 'no limit set' : `$${Number(n).toLocaleString('en-US')}`);
 
 export function planSummary(p, directors) {
@@ -164,7 +167,9 @@ export function approvalRequest(ref, p, directors, organizerName) {
       `${organizerName || 'A director'} proposes the plan below.`,
       '',
       'Reply APPROVE or NO.',
-      `It takes effect when ${majority(directors.length)} of ${directors.length} directors approve.`,
+      `It takes effect when all ${directors.length} directors approve.`,
+      'If your governing documents require a meeting to make a decision, please follow them.',
+      'These replies can serve as the record.',
       '',
       '---',
       planSummary(p, directors),
@@ -182,7 +187,7 @@ export function boardHasItAck(ref, p, directors) {
     body: [
       'Your board has the plan.',
       '',
-      `It takes effect when ${majority(directors.length)} directors reply APPROVE (Reply All).`,
+      `It takes effect when all ${directors.length} directors reply APPROVE (Reply All).`,
       "We'll email you then, with a notice for owners.",
       '',
       'FretGone',
@@ -200,7 +205,7 @@ export function organizerAck(ref, p, directors) {
     body: [
       missing.length
         ? `Not sent yet. Missing: ${missing.join(' and ')}. Send it again from the homepage.`
-        : `Sent to ${directors.length} directors. It takes effect when ${majority(directors.length)} approve. We'll email you then.`,
+        : `Sent to ${directors.length} directors. It takes effect when all of them approve. We'll email you then.`,
       '',
       'FretGone',
     ].join('\n'),
@@ -512,8 +517,8 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
   await event(`vote_${vote}`);
   const approvals = directors.filter(d => (d.email === sender ? vote : d.vote) === 'approve').length;
   // 抄送发起的业主：谁投了什么、还差几票，附董事的原信。
-  if (plan.organizer_email !== sender) await send(plan.organizer_email, voteToOwner(ref, me, vote, approvals, majority(directors.length), text));
-  if (approvals < majority(directors.length)) return;
+  if (plan.organizer_email !== sender) await send(plan.organizer_email, voteToOwner(ref, me, vote, approvals, needed(directors.length), text));
+  if (approvals < needed(directors.length)) return;
   const adopted = await db`update fretgone.emergency_plan set status='active', adopted_at=now() where reference=${ref} and status='proposed' returning reference`;
   if (!adopted.length) return;
   const mail = adoptedEmail(ref, plan, directors, approvals);

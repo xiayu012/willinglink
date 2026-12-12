@@ -7,7 +7,7 @@ import { DEFAULT_DEFINITION } from "@/workers/gmail/emergency-repair.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：自管董事会的紧急维修值班（2026-12-10，从马里兰 50 户自管公寓的 Reddit 案例提炼）。
-// 董事会平时批一次供应商名单和单次上限（过半数 APPROVE 生效）；出事时业主一报修，
+// 董事会平时批一次供应商名单和单次上限（全体董事 APPROVE 才生效，有人回 NO 就不生效）；出事时业主一报修，
 // 立刻拿到对应供应商的 24 小时电话，供应商同时收到派工邮件；董事只在超上限或供应商没确认时才介入。
 const send = (step: string, ref: string) => {
   const data = JSON.stringify({ flow: "emergency_plan", step, ref });
@@ -33,15 +33,12 @@ const FIELDS: Field[] = [
 function letter(v: Record<string, string>) {
   const vendors = [["Plumbing / water leak", v.plumber], ["Electrical", v.electrician], ["Locksmith", v.locksmith]].filter(([, x]) => x?.trim());
   const directors = [v.d1, v.d2, v.d3].filter((x) => x?.trim());
+  // 2026-12-12 jimmy：草稿只负责让事情开始走，越短越好；解释放在我们之后发的邮件里。
   return [
-    "Dear board,",
+    "Hi everyone,",
     "",
-    "We have no manager, so an emergency waits until one of us answers the phone.",
-    "",
-    "I propose we approve repair companies and a spending limit now.",
-    "Then an owner's report goes straight to the right company.",
-    "",
-    "To adopt this plan, please reply APPROVE. Use Reply All.",
+    "Can we agree on who we call when something breaks at night, and how much they can spend?",
+    "I put a plan below. If we're all OK with it, reply APPROVE (Reply All).",
     "",
     ...(v.community?.trim() ? [`Community name: ${v.community.trim()}`] : []),
     ...(vendors.length ? ["Approved vendors (trade: name, 24-hour phone, email):", ...vendors.map(([t, x]) => `- ${t}: ${x.trim()}`)] : []),
@@ -49,7 +46,7 @@ function letter(v: Record<string, string>) {
     ...(directors.length ? ["Directors in call order (name, email, phone), one per line:", ...directors.map((x) => `- ${x.trim()}`)] : []),
     `What counts as an emergency: ${DEFAULT_DEFINITION}`,
     "",
-    "Thank you,",
+    "Thanks,",
     ...(v.me?.trim() ? [v.me.trim()] : []),
   ].join("\n").replace(/\n+$/, "");
 }
