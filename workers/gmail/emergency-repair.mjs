@@ -293,7 +293,7 @@ export function reportCopyToDirectors(ref, n, p, r, vendor) {
 }
 
 export function reportAckToOwner(ref, n, p, vendor, status = false) {
-  const { calling = false, smsOk = null, emailOk = null, keepRecord = false } = typeof status === 'boolean' ? { calling: status } : status;
+  const { calling = false, smsOk = null, emailOk = null } = typeof status === 'boolean' ? { calling: status } : status;
   const mayCall = Boolean(p.owner_may_call ?? p.ownerMayCall);
   const others = vendorList(p.vendors).filter(v => !vendor || v.name !== vendor.name);
   // 2026-12-11：每一句都按实际发生的写。发送失败就直说；「交给运营商 / 邮件服务」不等于修理公司已经看到。
@@ -321,8 +321,6 @@ export function reportAckToOwner(ref, n, p, vendor, status = false) {
       ...(others.length && mayCall ? ['', 'Other approved vendors:', ...others.map(v => `- ${vendorLine(v)}`)] : []),
       '',
       'Reply here to add details.',
-      // 需求 #2（开关 fr_2_keep_record_line，默认关）：提醒业主留存这封回执。
-      ...(keepRecord ? ['Keep this email for your records.'] : []),
       '',
       'FretGone',
     ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n'),
@@ -581,8 +579,7 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
     const reached = Boolean(call) || emailOk === true;
     // 供应商一条路都没走通：马上找董事，不干等 30 分钟。
     if (vendor && !reached) await callNextDirector(db, ref, n, directors, -1, { community: plan.community, what: r.what, where: r.where, ownerPhone: r.phone }).catch(() => null);
-    const keepRecord = await featureOn(db, ref, 'fr_2_keep_record_line').catch(() => false);
-    await send(sender, reportAckToOwner(ref, n, plan, vendor, { calling: Boolean(call && vendor), smsOk, emailOk, keepRecord }));
+    await send(sender, reportAckToOwner(ref, n, plan, vendor, { calling: Boolean(call && vendor), smsOk, emailOk }));
     // 抄送报修的业主：我们发给修理公司的原信和短信，以及各自的实际状态。
     if (dispatch || call) await send(sender, dispatchCopyToOwner(ref, n, vendor, dispatch, call ? smsText : '', new Date(), { smsOk, emailOk }));
     for (const d of directors) await send(d.email, reportCopyToDirectors(ref, n, plan, r, vendor));
