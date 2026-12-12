@@ -35,7 +35,7 @@ export async function saveBoardForm(input: { token?: unknown; vote?: unknown; ph
     .slice(0, 20)
     .map((c) => ({ trade: clean(c?.trade, 30), name: clean(c?.name, 80), phone: clean(c?.phone, 30), email: clean(c?.email, 120) }))
     .filter((c) => c.phone.replace(/\D/g, "").length >= 7)
-    .map((c) => `${c.trade || "Repairs"}: ${[c.name || c.trade, c.phone, c.email].filter(Boolean).join(", ")}`);
+    .map((c) => `${c.trade || "All repairs"}: ${[c.name || c.trade, c.phone, c.email].filter(Boolean).join(", ")}`);
   const sql = sqlClient();
   try {
     const rows = await sql`insert into fretgone.emergency_board_form (token, vendors, phone, vote)
