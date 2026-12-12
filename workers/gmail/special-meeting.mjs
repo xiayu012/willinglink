@@ -210,6 +210,8 @@ export function buildOpeningEmail(ref, p) {
         needSentence(p),
         p.name && p.home ? 'You are the first signature.' : 'Reply with your name and home so you count as the first signature.',
         ...(missing.length ? ['', `Missing: ${missing.join(', ')}. Reply with them on separate lines and we will update the letter.`] : []),
+        // 写了截止日但读不出来（或已过期）：说清楚不会提醒，别让人以为有提醒（2026-12-12 测试发现）。
+        ...(p.deadlineText && !p.deadline ? ['', `We could not read "${p.deadlineText}" as a future date, so we will not remind you before it. Deliver the letter in time yourself.`] : []),
         '',
         'Next:',
         '1. Forward the invite below to your neighbors.',
@@ -286,14 +288,15 @@ export function signatureNeedsDetails(ref) {
   };
 }
 
-export function withdrawAck(ref) {
-  return { subject: subjectFor(ref, 'Your signature was removed'), body: 'Done. Your name is off the petition.\n\nFretGone' };
+export function withdrawAck(ref, mode = 'meeting') {
+  return { subject: subjectFor(ref, 'Your signature was removed'), body: `Done. Your name is off the ${mode === 'letter' ? 'letter' : 'petition'}.\n\nFretGone` };
 }
 
 export function statusEmail(ref, p, count) {
   const need = neededFor(p);
   return {
-    subject: subjectFor(ref, `Petition count: ${count}${need ? ` of ${need}` : ''} homes`),
+    // 联名信不是请愿，标题别写 Petition（2026-12-12 测试发现）。
+    subject: subjectFor(ref, isLetter(p) ? `Signatures: ${count} ${count === 1 ? 'home' : 'homes'}` : `Petition count: ${count}${need ? ` of ${need}` : ''} homes`),
     body: [
       need
         ? count >= need ? `${count} homes have signed. You have enough (${need}). Reply READY for the petition.` : `${count} of the ${need} homes needed have signed. ${need - count} to go.`
@@ -354,11 +357,11 @@ export function petitionReadyEmail(ref, p, signers, homesCount) {
     body: [
       need && homesCount >= need
         ? `${homesCount} homes have signed. That meets the ${need} needed.`
-        : `${homesCount} ${homesCount === 1 ? 'home has' : 'homes have'} signed so far${need ? ` (${need} needed)` : ''}. You asked for the petition now.`,
+        : `${homesCount} ${homesCount === 1 ? 'home has' : 'homes have'} signed so far${need ? ` (${need} needed)` : ''}. You asked for the ${isLetter(p) ? 'letter' : 'petition'} now.`,
       '',
       isLetter(p) ? 'A delivery record matters if you need to show the board knew in time. Two ways to deliver it:' : 'The deadline for the board usually starts when it receives the petition, so a delivery record matters. Two ways to deliver it:',
       '1. Reply SEND and the email addresses of every director and the manager (like: SEND board@example.com, manager@example.com). We deliver it today from our address with you copied, and keep the delivery time as the record.',
-      '2. Or send the petition below from your own email, keep a copy, and reply SENT (add the date if it was not today).',
+      `2. Or send the ${isLetter(p) ? 'letter' : 'petition'} below from your own email, keep a copy, and reply SENT (add the date if it was not today).`,
       '',
       '---',
       petitionText(p, signers),
@@ -436,8 +439,9 @@ export function deadlineReminder(ref, p) {
   };
 }
 
-export function doneReply(ref) {
-  return { subject: subjectFor(ref, 'Closed: special meeting petition'), body: 'Closed. We will not email you or the signers about this petition again.\n\nFretGone' };
+export function doneReply(ref, mode = 'meeting') {
+  const what = mode === 'letter' ? 'joint letter' : 'special meeting petition';
+  return { subject: subjectFor(ref, `Closed: ${what}`), body: `Closed. We will not email you or the signers about this ${mode === 'letter' ? 'letter' : 'petition'} again.\n\nFretGone` };
 }
 
 export function badDateReply(ref, what) {
@@ -575,7 +579,7 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
     let mail;
     if (r.kind === 'done') {
       await db`update fretgone.special_meeting_petition set stage='closed', updated_at=now() where reference=${ref}`;
-      mail = doneReply(ref);
+      mail = doneReply(ref, p.mode);
     } else if (r.kind === 'bad_date') mail = badDateReply(ref, r.what);
     else if (r.kind === 'status' || r.kind === 'ready') {
       const signers = await signersOf(db, ref);
@@ -607,7 +611,7 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
   // 邻居：签名或撤回。
   if (isWithdraw(text)) {
     const gone = await db`delete from fretgone.special_meeting_signature where reference=${ref} and email=${sender} returning email`;
-    if (gone.length) { await send(sender, withdrawAck(ref)); await event('signature_withdrawn'); }
+    if (gone.length) { await send(sender, withdrawAck(ref, p.mode)); await event('signature_withdrawn'); }
     return;
   }
   const s = parseSignature(text);
