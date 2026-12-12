@@ -52,6 +52,7 @@ export function parseInjunctiveBody(body) {
   const earlierRaw = field(lines, 'Earlier FretGone reference[^:]*');
   const earlier = earlierRaw.match(/\bFG-(SM|IR|[A-Z]{2})-([a-z0-9]{6,12})\b/i);
   return {
+    earlierText: earlier ? '' : earlierRaw.slice(0, 60),
     hoaName: field(lines, 'HOA name', 200),
     orders: listAfter(lines, 'What the court should order'),
     earlier: earlier ? { kind: earlier[1].toUpperCase(), ref: earlier[2].toLowerCase(), raw: `FG-${earlier[1].toUpperCase()}-${earlier[2].toLowerCase()}` } : null,
@@ -94,9 +95,13 @@ export function buildCaseFile(ref, p, letter, today) {
   const name = p.name || '[Your name]';
   const ca = p.state === 'California';
   const answerBy = addDays(today, 30);
+  // 编号的三种情况都要回应，不能悄悄忽略（2026-12-12 测试发现：填 ADR/IDR 编号或写错格式时案卷里一个字都没有）。
   const missingLetterNote = p.earlier && p.earlier.kind === 'SM' && !letter
     ? [`We could not find joint letter ${p.earlier.raw} under this email address, so nothing was carried over from it. Write from the address that started it, or list what you need below.`, '']
-    : [];
+    : p.earlierText
+      ? [`We could not read "${p.earlierText}" as a FretGone reference (they look like FG-SM-ab12cd34), so nothing was carried over. Only a joint letter's list and signatures carry over.`, '']
+      : [];
+  const otherCase = p.earlier && p.earlier.kind !== 'SM' ? [`Earlier FretGone case: ${p.earlier.raw}. Keep its emails with this file.`, ''] : [];
   const request = [
     '---',
     `To the Board of Directors, ${hoa}`,
@@ -107,7 +112,7 @@ export function buildCaseFile(ref, p, letter, today) {
     numbered(orders),
     '',
     ...(letter?.board_sent_on ? [`Owners of ${letter.homes_signed} homes asked the board for this in a joint letter delivered on ${letter.board_sent_on}.`, ''] : []),
-    'I propose to resolve this through alternative dispute resolution: mediation through FretGone at no cost, or another neutral mediator you prefer.',
+    'I propose to resolve this through alternative dispute resolution: mediation through FretGone, or another neutral mediator you prefer.',
     ca
       ? 'Please accept in writing within 30 days. If you do not, this request is deemed rejected (Civil Code §5935).'
       : 'Please answer in writing within 30 days.',
@@ -153,6 +158,7 @@ export function buildCaseFile(ref, p, letter, today) {
       numbered(orders),
       '',
       ...(letter ? [...letterRecordLines(letter), ''] : []),
+      ...otherCase,
       ...(p.tried ? [`What you already tried: ${p.tried}`, ''] : []),
       'Keep together: the letter and signatures, every email to and from the board, the budget report and reserve study (if this is about reserves), and proof of each delivery date.',
       '',

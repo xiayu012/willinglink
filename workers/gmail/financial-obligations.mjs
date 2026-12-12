@@ -103,7 +103,7 @@ export function injunctiveRoute(state) {
         },
         {
           title: 'Bring the record',
-          text: 'The duties, your letters, the signatures, and every answer from the HOA. We put them together from your earlier FretGone cases, so you do not start over.',
+          text: 'The duties, your letters, the signatures, and every answer from the HOA. Give us the reference of your joint letter and its list and signatures carry over, so you do not start over.',
         },
       ],
     };
@@ -125,7 +125,7 @@ export function injunctiveRoute(state) {
       },
       {
         title: 'Bring the record',
-        text: 'The duties, your letters, the signatures, and every answer from the HOA. We put them together from your earlier FretGone cases, so you do not start over.',
+        text: 'The duties, your letters, the signatures, and every answer from the HOA. Give us the reference of your joint letter and its list and signatures carry over, so you do not start over.',
       },
     ],
   };
