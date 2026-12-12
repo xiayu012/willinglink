@@ -4,15 +4,18 @@ import { useState } from "react";
 import type { BoardFormData, Company } from "@/lib/fretgone/emergency/board";
 import styles from "./board.module.css";
 
-const ROWS = [
-  ["Plumbing", "Plumber"],
-  ["Electrical", "Electrician"],
-] as const;
+const blank = (trade = ""): Company => ({ trade, name: "", phone: "", email: "" });
+const filled = (c: Company) => Boolean(c.name || c.phone || c.email);
+const digits = (x: string) => x.replace(/\D/g, "");
 
 export function BoardForm({ token, form }: { token: string; form: BoardFormData | null }) {
   const [open, setOpen] = useState(true);
-  const [companies, setCompanies] = useState<Record<string, Company>>(() => form?.companies ?? {});
+  const [rows, setRows] = useState<Company[]>(() => (form?.companies.length ? form.companies : [blank("Plumbing"), blank("Electrical")]));
   const [phone, setPhone] = useState(form?.phone ?? "");
+  const [pasted, setPasted] = useState("");
+  const [reading, setReading] = useState(false);
+  const [note, setNote] = useState("");
+  const [over, setOver] = useState(false);
   const [done, setDone] = useState<"" | "approve" | "no">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -22,14 +25,37 @@ export function BoardForm({ token, form }: { token: string; form: BoardFormData 
     setOpen(false);
     window.history.replaceState(null, "", "/");
   };
-  const set = (trade: string, key: keyof Company, value: string) =>
-    setCompanies((c) => ({ ...c, [trade]: { ...(c[trade] ?? { name: "", phone: "", email: "" }), [key]: value } }));
+  const set = (i: number, key: keyof Company, value: string) => setRows((r) => r.map((c, j) => (j === i ? { ...c, [key]: value } : c)));
+
+  const read = async (input: { text?: string; file?: File }) => {
+    if (!input.text?.trim() && !input.file) return;
+    setNote("");
+    if (input.file && input.file.size > 4_000_000) return setNote("That file is over 4 MB. Please paste the list instead.");
+    setReading(true);
+    const body = new FormData();
+    body.set("token", token);
+    if (input.text) body.set("text", input.text);
+    if (input.file) body.set("file", input.file);
+    const res = await fetch("/api/fretgone/emergency/board/read", { method: "POST", body }).catch(() => null);
+    const data = res ? await res.json().catch(() => null) : null;
+    setReading(false);
+    if (!res?.ok) return setNote(data?.error === "unsupported" ? "We can't open that file type. Please paste the list instead." : "We couldn't read that. Please paste it or type it in.");
+    const found = (data?.companies ?? []) as Company[];
+    if (!found.length) return setNote("We didn't find a company with a phone number. Please type it in below.");
+    setRows((r) => {
+      const keep = r.filter((c) => filled(c) && !found.some((f) => digits(f.phone) === digits(c.phone)));
+      return [...keep, ...found];
+    });
+    setPasted("");
+    setNote(`We found ${found.length}. Please check them below and fix anything that's wrong.`);
+  };
+
   const submit = async (vote: "approve" | "no") => {
     setError("");
-    const filled = ROWS.map(([trade]) => ({ trade, ...(companies[trade] ?? { name: "", phone: "", email: "" }) })).filter((c) => c.name || c.phone || c.email);
-    if (vote === "approve" && filled.some((c) => c.phone.replace(/\D/g, "").length < 7)) return setError("Please add a phone number for each company you list.");
+    const companies = rows.filter(filled);
+    if (vote === "approve" && companies.some((c) => digits(c.phone).length < 7)) return setError("Please add a phone number for each company you list, or remove it.");
     setBusy(true);
-    const res = await fetch("/api/fretgone/emergency/board", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, vote, phone, companies: filled }) }).catch(() => null);
+    const res = await fetch("/api/fretgone/emergency/board", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, vote, phone, companies }) }).catch(() => null);
     setBusy(false);
     if (!res?.ok) return setError("That didn't go through. Please try again, or just reply to our email.");
     setDone(vote);
@@ -51,20 +77,42 @@ export function BoardForm({ token, form }: { token: string; form: BoardFormData 
           <>
             <h2>Emergency repairs{form.community ? ` at ${form.community}` : ""}</h2>
             <p>When something breaks, a homeowner reports it and the tool dispatches your repair company right away.</p>
-            {ROWS.map(([trade, label]) => (
-              <fieldset key={trade} className={styles.group}>
-                <legend>{label}</legend>
-                <input aria-label={`${label} company name`} placeholder="Company name" value={companies[trade]?.name ?? ""} onChange={(e) => set(trade, "name", e.target.value)} />
-                <input aria-label={`${label} phone`} type="tel" placeholder="24-hour phone" value={companies[trade]?.phone ?? ""} onChange={(e) => set(trade, "phone", e.target.value)} />
-                <input aria-label={`${label} email`} type="email" placeholder="Email" value={companies[trade]?.email ?? ""} onChange={(e) => set(trade, "email", e.target.value)} />
+            {/* 拖文件或粘贴名单，AI 读出来填进下面的格子 */}
+            <div
+              className={`${styles.drop} ${over ? styles.dropOver : ""}`}
+              onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+              onDragLeave={() => setOver(false)}
+              onDrop={(e) => { e.preventDefault(); setOver(false); const file = e.dataTransfer.files[0]; read(file ? { file } : { text: e.dataTransfer.getData("text") }); }}
+            >
+              <strong>Have a vendor list?</strong>
+              <p>Drop the file here or paste the text. Our AI reads it and fills in the boxes below for you to check. We don't keep the file.</p>
+              <textarea aria-label="Paste your vendor list" rows={3} placeholder="Paste your list here" value={pasted} onChange={(e) => setPasted(e.target.value)} onPaste={(e) => { const file = e.clipboardData.files[0]; if (file) { e.preventDefault(); read({ file }); } }} />
+              <div className={styles.dropActions}>
+                <label className={styles.file}>
+                  Choose a file
+                  <input type="file" accept=".pdf,.xlsx,.xls,.csv,.docx,.txt,.png,.jpg,.jpeg" onChange={(e) => { const file = e.target.files?.[0]; if (file) read({ file }); e.target.value = ""; }} />
+                </label>
+                <button type="button" className={styles.read} disabled={reading || !pasted.trim()} onClick={() => read({ text: pasted })}>Read my list</button>
+              </div>
+              {(reading || note) && <p role="status">{reading ? "Reading your list…" : note}</p>}
+            </div>
+            {rows.map((c, i) => (
+              <fieldset key={i} className={styles.group}>
+                <legend>Company {i + 1}</legend>
+                <input aria-label={`Company ${i + 1} type`} placeholder="What they fix (plumbing, electrical…)" value={c.trade} onChange={(e) => set(i, "trade", e.target.value)} />
+                <input aria-label={`Company ${i + 1} name`} placeholder="Company name" value={c.name} onChange={(e) => set(i, "name", e.target.value)} />
+                <input aria-label={`Company ${i + 1} phone`} type="tel" placeholder="24-hour phone" value={c.phone} onChange={(e) => set(i, "phone", e.target.value)} />
+                <input aria-label={`Company ${i + 1} email`} type="email" placeholder="Email" value={c.email} onChange={(e) => set(i, "email", e.target.value)} />
+                <button type="button" className={styles.remove} onClick={() => setRows((r) => r.filter((_, j) => j !== i))}>Remove</button>
               </fieldset>
             ))}
+            <button type="button" className={styles.secondary} onClick={() => setRows((r) => [...r, blank()])}>+ Add another company</button>
             <fieldset className={styles.group}>
               <legend>Your phone (optional)</legend>
               <input aria-label="Your phone" type="tel" placeholder="In case the company can't come" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </fieldset>
             {error && <p className={styles.error} role="alert">{error}</p>}
-            <button type="button" className={styles.primary} disabled={busy} onClick={() => submit("approve")}>Approve</button>
+            <button type="button" className={styles.primary} disabled={busy || reading} onClick={() => submit("approve")}>Approve</button>
             <button type="button" className={styles.secondary} disabled={busy} onClick={() => submit("no")}>Not for us</button>
           </>
         )}
