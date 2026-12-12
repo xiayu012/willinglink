@@ -62,6 +62,24 @@ export function cleanItems(parsed) {
   return items.length ? items : [{ kind: 'other', summary: '' }];
 }
 
+/**
+ * 第二层（jimmy 2026-12-12）：认得出是哪个小区的人提了新需求或对功能的意见 → 直接进开发流水线，不问确认。
+ * 只认邮件里能对上紧急维修方案董事 / 发起人的人；带 [FG-EP-] / [FG-FR-] 的回信原流程已经在处理。
+ */
+export async function bridgeRequest(sql, m, items) {
+  const item = items.find(i => i.kind === 'new_request' || i.kind === 'feature_feedback');
+  if (!item || m.channel !== 'email' || /\[FG-(EP|FR)-/i.test(m.body)) return false;
+  const email = (String(m.sender || '').match(/[^\s<>]+@[^\s<>]+/) || [''])[0].toLowerCase();
+  if (!email) return false;
+  const [plan] = await sql`select p.reference from fretgone.emergency_plan p
+    where p.status = 'active' and (lower(p.organizer_email) = ${email}
+      or exists (select 1 from fretgone.emergency_plan_director d where d.reference = p.reference and lower(d.email) = ${email}))
+    order by p.adopted_at desc limit 1`;
+  if (!plan) return false;
+  await sql`insert into fretgone.feature_request (community, requester, original_text) values (${plan.reference}, ${email}, ${m.body.slice(0, 4000)})`;
+  return true;
+}
+
 export async function sortIntake(sql, { apiKey, request, onEmergency } = {}) {
   if (!apiKey) return;
   const rows = await sql`select id, channel, sender, body from fretgone.intake_message where status = 'new' order by tries, id limit 20`;
@@ -73,6 +91,7 @@ export async function sortIntake(sql, { apiKey, request, onEmergency } = {}) {
           values (${m.id}, ${it.kind}, ${it.summary}, ${it.kind === 'use_feature' || it.kind === 'other' ? 'done' : 'open'})`;
       }
       await sql`update fretgone.intake_message set status = 'sorted' where id = ${m.id}`;
+      await bridgeRequest(sql, m, items).catch(e => console.error('intake bridge failed:', m.id, e.message));
       // 紧急的话从没有现成处理链路的渠道进来（网页聊天、别人的 AI），不能等到明天。
       const urgent = items.find(i => i.kind === 'emergency');
       if (urgent && onEmergency && ['web_chat', 'mcp', 'a2a'].includes(m.channel)) await onEmergency(m, urgent).catch(e => console.error('intake alert failed:', e.message));

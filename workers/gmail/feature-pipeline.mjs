@@ -95,10 +95,17 @@ export function understandingEmail(id, understanding) {
   };
 }
 
-export function buildingEmail(id) {
+export function buildingEmail(id, understanding = '') {
   return {
-    subject: subj(id, 'We are building it'),
-    body: 'Thank you. We are building it now, only for your community. We will email you when it is live.\n\nFretGone',
+    subject: subj(id, 'We are working on it'),
+    body: [
+      'Thank you. We are working on it now, only for your community.',
+      ...(understanding ? ['', understanding] : []),
+      '',
+      'We will email you when it is done. Reply here if we got it wrong.',
+      '',
+      'FretGone',
+    ].join('\n'),
   };
 }
 
@@ -114,8 +121,8 @@ export async function handleFeatureRequestReply({ id, sender, text }, { db, send
     await sendPlain(sender, buildingEmail(id)).catch(() => {});
     return;
   }
-  if (['understood', 'live', 'pr_open', 'failed'].includes(r.status)) {
-    await track(db, r.status === 'understood' ? 'corrected' : r.status === 'live' ? 'unhappy_after_live' : 'reply_while_building', id, String(text).slice(0, 300));
+  if (['understood', 'confirmed', 'live', 'pr_open', 'failed'].includes(r.status)) {
+    await track(db, ['understood', 'confirmed'].includes(r.status) ? 'corrected' : r.status === 'live' ? 'unhappy_after_live' : 'reply_while_building', id, String(text).slice(0, 300));
     // 下一轮：带上新的话重新理解。
     await db`update fretgone.feature_request set original_text = ${`${r.original_text}\n\n[Follow-up]\n${String(text).slice(0, 2000)}`},
       status = 'received', updated_at = now() where id = ${id}`;
@@ -149,8 +156,9 @@ export async function featureRequestClock({ sql, sendPlain, apiKey = process.env
       continue;
     }
     const key = r.feature || featureKey(r.id, u.slug);
-    await sql`update fretgone.feature_request set status = 'understood', understanding = ${u.understanding}, feature = ${key}, updated_at = now() where id = ${r.id}`;
-    await sendPlain(r.requester, understandingEmail(r.id, u.understanding)).catch(e => console.error('Understanding email failed:', r.id, e.message));
+    // jimmy 2026-12-12：不问对方确认，立即回「正在做」，做完再回一封。
+    await sql`update fretgone.feature_request set status = 'confirmed', understanding = ${u.understanding}, feature = ${key}, updated_at = now() where id = ${r.id}`;
+    await sendPlain(r.requester, buildingEmail(r.id, u.understanding)).catch(e => console.error('Working-on-it email failed:', r.id, e.message));
     await track(sql, 'understood', r.id);
   }
   const confirmed = await sql`select * from fretgone.feature_request where status = 'confirmed' order by id limit 3`;

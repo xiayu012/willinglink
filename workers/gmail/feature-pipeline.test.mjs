@@ -28,7 +28,7 @@ assert.match(understandingEmail(42, 'You want a monthly bill.').body, /^Here is 
   assert.equal(JSON.parse(call.init.body).event_type, 'feature-request');
 }
 
-// 流水线：received → understood（发确认信）→ YES → confirmed → building
+// 流水线：received → 回「正在做」（不问确认）→ 派单
 {
   const rows = new Map([[5, { id: 5, community: 'c1', requester: 'dana@x.com', original_text: 'monthly bill please', status: 'received', feature: null }]]);
   const events = [];
@@ -39,7 +39,7 @@ assert.match(understandingEmail(42, 'You want a monthly bill.').body, /^Here is 
     if (q.includes('set original_text')) { Object.assign(rows.get(v[1]), { original_text: v[0], status: 'received' }); return Promise.resolve([]); }
     if (q.includes("where status = 'received'")) return Promise.resolve([...rows.values()].filter(r => r.status === 'received'));
     if (q.includes("where status = 'confirmed'")) return Promise.resolve([...rows.values()].filter(r => r.status === 'confirmed'));
-    if (q.includes("set status = 'understood'")) { Object.assign(rows.get(v[2]), { status: 'understood', understanding: v[0], feature: v[1] }); return Promise.resolve([]); }
+    if (q.includes("set status = 'confirmed', understanding")) { Object.assign(rows.get(v[2]), { status: 'confirmed', understanding: v[0], feature: v[1] }); return Promise.resolve([]); }
     if (q.includes("set status = 'confirmed'")) { rows.get(v[0]).status = 'confirmed'; return Promise.resolve([]); }
     if (q.includes("set status = 'building'")) { rows.get(v[0]).status = 'building'; return Promise.resolve([]); }
     if (q.includes('select * from fretgone.feature_request where id')) return Promise.resolve([rows.get(v[0])]);
@@ -52,18 +52,13 @@ assert.match(understandingEmail(42, 'You want a monthly bill.').body, /^Here is 
   let dispatched = 0;
   const dispatch = async () => { dispatched++; return true; };
   await featureRequestClock({ sql, sendPlain, understand, dispatch });
-  assert.equal(rows.get(5).status, 'understood');
   assert.equal(rows.get(5).feature, 'fr_5_monthly_bill');
-  assert.match(out[0].subject, /Is this what you want\? \[FG-FR-5\]/);
-  await handleFeatureRequestReply({ id: 5, sender: 'someone@else.com', text: 'YES' }, { db: sql, sendPlain });
-  assert.equal(rows.get(5).status, 'understood'); // 只认提要求的人
-  await handleFeatureRequestReply({ id: 5, sender: 'dana@x.com', text: 'YES' }, { db: sql, sendPlain });
-  assert.equal(rows.get(5).status, 'confirmed');
-  await featureRequestClock({ sql, sendPlain, understand, dispatch });
+  assert.match(out[0].subject, /We are working on it \[FG-FR-5\]/);
+  assert.match(out[0].body, /You want a monthly bill\./);
   assert.equal(rows.get(5).status, 'building');
   assert.equal(dispatched, 1);
   // 埋点：每一步都记了；被拒的人的 YES 不算
-  assert.deepEqual(events, ['understood', 'confirmed', 'dispatched']);
+  assert.deepEqual(events, ['understood', 'dispatched']);
   // 对「理解」回修改意见 = 不满意信号 corrected
   rows.get(5).status = 'understood';
   await handleFeatureRequestReply({ id: 5, sender: 'dana@x.com', text: 'No, weekly instead' }, { db: sql, sendPlain });

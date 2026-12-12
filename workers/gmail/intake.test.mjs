@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cleanItems, dailyReview, recordIntake, sortIntake } from './intake.mjs';
+import { bridgeRequest, cleanItems, dailyReview, recordIntake, sortIntake } from './intake.mjs';
 
 assert.deepEqual(cleanItems({ items: [{ kind: 'new_request', summary: 'x' }, { kind: 'nope' }] }), [{ kind: 'new_request', summary: 'x' }]);
 assert.equal(cleanItems(null)[0].kind, 'other');
@@ -21,4 +21,14 @@ assert.equal(log.filter(([q]) => q.includes('intake_item')).length, 2);
 assert.deepEqual(urgent, [1]);
 assert.deepEqual(await dailyReview(sql, { apiKey: 'k', request: reply({ findings: [{ type: 'missed' }] }), now: new Date('2026-12-12T16:00:00Z') }), [{ type: 'missed' }]);
 assert.equal(await dailyReview(sql, { apiKey: 'k', now: new Date('2026-12-12T12:00:00Z') }), null); // 7 点前不跑
+{
+  const made = [];
+  const db = (s, ...v) => { const q = s.join('?'); if (q.includes('from fretgone.emergency_plan')) return Promise.resolve(v[0] === 'dana@x.com' ? [{ reference: 'c1' }] : []); made.push(v); return Promise.resolve([]); };
+  const items = [{ kind: 'new_request' }];
+  assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'Dana <Dana@x.com>', body: 'please send a monthly bill' }, items), true);
+  assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'who@y.com', body: 'x' }, items), false);
+  assert.equal(await bridgeRequest(db, { channel: 'web_chat', sender: 'dana@x.com', body: 'x' }, items), false);
+  assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'dana@x.com', body: 'Re: [FG-EP-c1] x' }, items), false);
+  assert.equal(made.length, 1);
+}
 console.log('intake tests passed');
