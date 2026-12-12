@@ -9,6 +9,7 @@ import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail 
 import { alertClock, consentReference, handleConsentReply } from './ai-call.mjs';
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
 import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
+import { dropoffClock } from './dropoff.mjs';
 import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
@@ -402,6 +403,7 @@ async function redditFeatureClocks() {
   await evClock({ sql, sendPlain }).catch(e => console.error('EV charger clock failed:', e.message));
   await repairClock({ sql, sendPlain }).catch(e => console.error('Repair clock failed:', e.message));
   await featureRequestClock({ sql, sendPlain }).catch(e => console.error('Feature request clock failed:', e.message));
+  await dropoffClock({ sql }).catch(e => console.error('Drop-off clock failed:', e.message));
   await followUpClock({ sql, sendPlain, today: fineToday(), call: (c) => placeFollowUpCall(sql, c) }).catch(e => console.error('Follow-up clock failed:', e.message));
 }
 
