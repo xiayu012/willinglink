@@ -3,7 +3,7 @@
 # 跑全部检查，过了就开 PR、合并（合并到 main 即自动部署），再回调网站把开关只对这个小区打开、请对方验收。
 #
 # 需要的仓库 Secrets（项目里还没有，TODO(auto-dev)）：
-#   ANTHROPIC_API_KEY       Claude Code 写代码用
+#   AI_GATEWAY_API_KEY      Claude Code 写代码用（走 Vercel AI Gateway，用 Vercel 额度，不另开 Anthropic 账）
 #   FEATURE_PIPELINE_SECRET 回调网站用（和 Vercel 里同名环境变量相同）
 name: Auto feature
 on:
@@ -36,8 +36,11 @@ jobs:
         run: git checkout -b "auto-feature/${FR_ID}"
       - name: Write the feature (Claude Code)
         uses: anthropics/claude-code-action@v1
+        env:
+          ANTHROPIC_BASE_URL: https://ai-gateway.vercel.sh
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.AI_GATEWAY_API_KEY }}
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          anthropic_api_key: ${{ secrets.AI_GATEWAY_API_KEY }}
           prompt: |
             You are adding one small feature to FretGone, an HOA tool. Work only in this repository.
 
