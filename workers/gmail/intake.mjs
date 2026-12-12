@@ -4,6 +4,8 @@
 // 找漏掉的、弄错的、泄露隐私的、可以改进的地方。结果写进 intake_review，由每日汇总发给 jimmy。
 // 这里不自动写代码：写代码的分级门槛还在和 jimmy 讨论。
 
+import { createHash } from 'node:crypto';
+
 export const KINDS = ['use_feature', 'feature_feedback', 'new_request', 'question', 'emergency', 'other'];
 const GATEWAY = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 export const SORT_MODEL = 'openai/gpt-4.1-mini';
@@ -63,20 +65,41 @@ export function cleanItems(parsed) {
 }
 
 /**
- * 第二层（jimmy 2026-12-12）：认得出是哪个小区的人提了新需求或对功能的意见 → 直接进开发流水线，不问确认。
- * 只认邮件里能对上紧急维修方案董事 / 发起人的人；带 [FG-EP-] / [FG-FR-] 的回信原流程已经在处理。
+ * 这个邮箱是谁：用过我们任何一个功能的人都认得出（jimmy 2026-12-12："业主在网页上点功能发了草稿，怎么会认不出"）。
+ * 返回开关用的小区键：在紧急维修方案里（发起人、董事、报修的业主）就用方案编号；
+ * 只用过别的功能的，没有小区编号，就用他自己的键 u_<邮箱摘要>。从没用过任何功能的返回 null。
+ */
+export async function communityFor(sql, email) {
+  const e = String(email || '').toLowerCase();
+  if (!e) return null;
+  const [plan] = await sql`select p.reference from fretgone.emergency_plan p
+    where lower(p.organizer_email) = ${e}
+      or exists (select 1 from fretgone.emergency_plan_director d where d.reference = p.reference and lower(d.email) = ${e})
+      or exists (select 1 from fretgone.emergency_report r where r.reference = p.reference and lower(r.reporter_email) = ${e})
+    order by (p.status = 'active') desc, p.created_at desc limit 1`;
+  if (plan) return plan.reference;
+  const [used] = await sql`select 1 as ok from fretgone.gmail_inbound_email g
+    where lower(g.sender) like ${'%' + e + '%'} and g.subject ~* '\\[FG-[A-Z]{2}-' limit 1`;
+  return used ? `u_${createHash('sha256').update(e).digest('hex').slice(0, 12)}` : null;
+}
+
+/**
+ * 第二层：认得出的人提了新需求或对功能的意见 → 直接进开发流水线，不问确认。
+ * [FG-FR-] 回信，以及已生效方案里董事 / 发起人的 [FG-EP-] 回信，原流程已经在处理。
  */
 export async function bridgeRequest(sql, m, items) {
   const item = items.find(i => i.kind === 'new_request' || i.kind === 'feature_feedback');
-  if (!item || m.channel !== 'email' || /\[FG-(EP|FR)-/i.test(m.body)) return false;
+  if (!item || m.channel !== 'email' || /\[FG-FR-/i.test(m.body)) return false;
   const email = (String(m.sender || '').match(/[^\s<>]+@[^\s<>]+/) || [''])[0].toLowerCase();
-  if (!email) return false;
-  const [plan] = await sql`select p.reference from fretgone.emergency_plan p
-    where p.status = 'active' and (lower(p.organizer_email) = ${email}
-      or exists (select 1 from fretgone.emergency_plan_director d where d.reference = p.reference and lower(d.email) = ${email}))
-    order by p.adopted_at desc limit 1`;
-  if (!plan) return false;
-  await sql`insert into fretgone.feature_request (community, requester, original_text) values (${plan.reference}, ${email}, ${m.body.slice(0, 4000)})`;
+  const community = await communityFor(sql, email);
+  if (!community) return false;
+  const ep = (m.body.match(/\[FG-EP-([a-z0-9]{6,12})\]/i) || [])[1];
+  if (ep) {
+    const [handled] = await sql`select 1 as ok from fretgone.emergency_plan p where p.reference = ${ep} and p.status = 'active'
+      and (lower(p.organizer_email) = ${email} or exists (select 1 from fretgone.emergency_plan_director d where d.reference = p.reference and lower(d.email) = ${email}))`;
+    if (handled) return false;
+  }
+  await sql`insert into fretgone.feature_request (community, requester, original_text) values (${community}, ${email}, ${m.body.slice(0, 4000)})`;
   return true;
 }
 

@@ -23,12 +23,20 @@ assert.deepEqual(await dailyReview(sql, { apiKey: 'k', request: reply({ findings
 assert.equal(await dailyReview(sql, { apiKey: 'k', now: new Date('2026-12-12T12:00:00Z') }), null); // 7 点前不跑
 {
   const made = [];
-  const db = (s, ...v) => { const q = s.join('?'); if (q.includes('from fretgone.emergency_plan')) return Promise.resolve(v[0] === 'dana@x.com' ? [{ reference: 'c1' }] : []); made.push(v); return Promise.resolve([]); };
+  const db = (s, ...v) => {
+    const q = s.join('?');
+    if (q.includes('select p.reference')) return Promise.resolve(v[0] === 'dana@x.com' ? [{ reference: 'c1' }] : []);
+    if (q.includes('gmail_inbound_email')) return Promise.resolve(v[0] === '%owner@z.com%' ? [{ ok: 1 }] : []);
+    if (q.includes('select 1 as ok')) return Promise.resolve(v[0] === 'c1abcd' ? [{ ok: 1 }] : []);
+    made.push(v); return Promise.resolve([]);
+  };
   const items = [{ kind: 'new_request' }];
   assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'Dana <Dana@x.com>', body: 'please send a monthly bill' }, items), true);
-  assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'who@y.com', body: 'x' }, items), false);
+  assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'owner@z.com', body: 'can you remind me' }, items), true); // 用过别的功能的业主
+  assert.match(made.at(-1)[0], /^u_[0-9a-f]{12}$/);
+  assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'who@y.com', body: 'x' }, items), false); // 从没用过
   assert.equal(await bridgeRequest(db, { channel: 'web_chat', sender: 'dana@x.com', body: 'x' }, items), false);
-  assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'dana@x.com', body: 'Re: [FG-EP-c1] x' }, items), false);
-  assert.equal(made.length, 1);
+  assert.equal(await bridgeRequest(db, { channel: 'email', sender: 'dana@x.com', body: 'Re: [FG-EP-c1abcd] x' }, items), false); // 原流程在处理
+  assert.equal(made.length, 2);
 }
 console.log('intake tests passed');
