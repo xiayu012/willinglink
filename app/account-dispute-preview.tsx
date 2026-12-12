@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
 import { FillIn, type Field } from "./fill-in";
-import { ACCOUNT_STATES, PROBLEMS, accountLawLines, collectorLetter, letterText } from "@/workers/gmail/account-dispute.mjs";
+import { ACCOUNT_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, letterText } from "@/workers/gmail/account-dispute.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：纠正 HOA 账户（2026-12-10，从 Reddit 案例提炼：付款入错账、滞纳金、赔偿扣款、分期还款）。
@@ -39,7 +39,7 @@ export function AccountDisputePreview() {
     if (!state) return;
     const p = { state, kind, problems, hoaName: values.hoa || "", home: values.home || "", details: (values.details || "").replace(/\s+/g, " ").trim(), name: values.name || "" };
     setDraft(letterText(p));
-    setCollector(problems.includes("collection" as Problem) ? collectorLetter(p) : "");
+    setCollector(problems.includes("collection" as Problem) || problems.includes("lawsuit" as Problem) ? collectorLetter(p) : "");
   }, [state, kind, problems, values]);
   const lines = state ? accountLawLines(state, kind) : [];
   const subject = useMemo(
@@ -88,6 +88,16 @@ export function AccountDisputePreview() {
               </label>
             ))}
           </fieldset>
+          {problems.includes("lawsuit" as Problem) && (
+            <div role="alert" style={{ border: "2px solid currentColor", borderRadius: 8, padding: "12px 16px", textAlign: "left" }}>
+              <strong>Do this first</strong>
+              <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+                {courtWarning(state).map((l: string) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {lines.length > 0 && (
             <ol className={styles.processList}>
               {lines.map((l: string) => (

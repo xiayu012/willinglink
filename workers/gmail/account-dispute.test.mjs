@@ -116,3 +116,15 @@ console.log('account-dispute tests passed');
   assert.doesNotMatch(f.body, /\[/);
   console.log('account follow-up tests passed');
 }
+
+// 2026-12-12 新泽西 1yh5ybf：收到法院文书
+{
+  const m = await import('./account-dispute.mjs');
+  assert.match(m.courtWarning('New Jersey').join(' '), /35 days/);
+  assert.match(m.courtWarning('Ohio').join(' '), /summons says how many days/);
+  const p = { state: 'New Jersey', kind: 'hoa', problems: ['lawsuit'], hoaName: '', home: '', details: '', name: '' };
+  assert.match(m.letterText(p), /release any lien or lis pendens/);
+  assert.match(m.collectorLetter(p), /not my answer to the court/);
+  assert.match(m.buildAccountDisputeEmail('ab12cd34', p).body, /IMPORTANT, do this first:\n- Court papers have their own deadline/);
+  console.log('account-dispute court papers tests passed');
+}

@@ -166,7 +166,7 @@ export default function Home() {
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Fix my HOA account</h2>
-                  <p>Wrong charges, late fees, a repair bill, or a payment plan.</p>
+                  <p>Wrong charges, late fees, a repair bill, a payment plan, or court papers over dues.</p>
                 </div>
                 <a
                   className={`${styles.serviceButton} ${styles.recordsStart}`}

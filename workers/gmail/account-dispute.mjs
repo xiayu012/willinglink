@@ -73,7 +73,21 @@ export const PROBLEMS = {
   chargeback: 'A charge for damage or repairs I dispute',
   plan: 'I want a payment plan',
   collection: 'My account was sent to a collection agency or lawyer',
+  lawsuit: 'I got court papers (a lawsuit or foreclosure)',
 };
+
+// 2026-12-12 新泽西 1yh5ybf：滞纳金 $700，交了 $1,400 没人回，一年后被律师提起止赎，发邮件没人答。
+// 最要命的不是信怎么写，而是法院文书有自己的答辩期限，写信、交钱都不会让它停。只对核过的州写天数。
+const ANSWER_DAYS = { 'New Jersey': 'In New Jersey you generally have 35 days from the day you were served to file an Answer.' };
+/** 收到法院文书时先说的话（网页和回信都用）。 */
+export function courtWarning(state) {
+  return [
+    'Court papers have their own deadline. Letters and payments do not stop it.',
+    ANSWER_DAYS[state] || 'Your summons says how many days you have to file an answer.',
+    'File the answer before that day, even without a lawyer. If you miss it, you can lose by default.',
+    'Ask a legal aid office, a law school clinic or a lawyer now. Ask what they can do by phone.',
+  ];
+}
 
 const TAG = /\[FG-AC-([a-z0-9]{6,12})\]/i;
 
@@ -148,6 +162,7 @@ export function letterText(p) {
   // 2026-12-11 晚 佐治亚 1yhduq8：年费 $350 晚交，交给律师后付了 $1,025、又付 $4,500，还在追加 $2,500，业主问"什么时候是个头"。
   // 要一张写明「付清这个数就结案」的书面结清单，每一笔律师费和成本都列出来。
   if (problems.includes('collection')) asks.push('Send me a written payoff statement: the total that closes my account, with every attorney fee and cost listed separately, and a written confirmation that paying it ends the collection.');
+  if (problems.includes('lawsuit')) asks.push('A court case has been filed. Show how every payment I made was credited, and tell me in writing what you will file to end the case and to release any lien or lis pendens once the correct amount is paid.');
   // jimmy 2026-12-11：不填也能直接发，信里不留 [方括号]，没填就整句省掉。
   return [
     p.hoaName ? `To the Board of Directors and the manager, ${p.hoaName}` : 'To the Board of Directors and the manager',
@@ -189,6 +204,7 @@ export function collectorLetter(p) {
     '',
     'Until you mail me verification, please stop collection, as the law requires after a timely dispute.',
     'Do not report this debt as undisputed or record a lien in the meantime.',
+    ...(p.problems.includes('lawsuit') ? ['', 'A court case has been filed. Please also send the case number, how my payments were credited against the amount claimed, and what you will file to end the case and release any lis pendens once the correct amount is paid.', 'This letter is not my answer to the court and does not give up any defense.'] : []),
     ...(law.collection ? ['', `${law.collection} If that notice was not sent, I do not owe your fees.`] : []),
     '',
     'Please reply in writing to this email address.',
@@ -205,7 +221,8 @@ export function buildAccountDisputeEmail(ref, p) {
       '---',
       letterText(p),
       '---',
-      ...(p.problems.includes('collection') ? [
+      ...(p.problems.includes('lawsuit') ? ['', 'IMPORTANT, do this first:', ...courtWarning(p.state).map(x => `- ${x}`)] : []),
+      ...(p.problems.includes('collection') || p.problems.includes('lawsuit') ? [
         '',
         'Because a collection agency or lawyer is involved, send this second letter to them too, within 30 days of their first notice to you if you can (that deadline matters):',
         '',
