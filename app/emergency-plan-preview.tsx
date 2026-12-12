@@ -17,20 +17,22 @@ const send = (step: string, ref: string) => {
 // 2026-12-12 jimmy：填写框"看得眼睛疼"。照 IDR 的样子：就一封正常的信，直接在里面打字改，
 // 董事的邮箱像 IDR 一样在自己的邮件程序里填。收信程序从大白话里读出修理公司和金额（readPlanLetter）。
 const LETTER = [
-  "Hi everyone,",
+  // 2026-12-12 jimmy 亲自口述的内容：推荐一个工具；董事不用待命；工具属于董事会，所以是 HOA 在叫人修公共区域。
+  "Dear Board,",
   "",
-  "Can we agree on who we call when something breaks at night?",
+  "I'd like to recommend a tool. It calls our repair company automatically, so no director has to stand by at all hours for emergencies.",
   "",
-  // 2026-12-12 jimmy：PDF 太重，直接在信里简短说清楚这是怎么回事。
-  "We can use an AI assistant for this. An owner reports the problem, and it texts and calls our repair company right away. We get a copy of everything, and any director can reply OFF to stop it.",
+  "It also keeps responsibility clear. The tool belongs to the board, so it is the HOA asking for a repair to our common areas. We owners only report what we see to the board, and that report tells the repair company right away.",
+  "",
+  "So when something urgent breaks in a common area, any owner can report it without worrying. It won't be mistaken for an owner fixing their own private space.",
   "",
   "Our plumber (name, phone, email): ",
   "Our electrician (name, phone, email): ",
   "Spending limit per emergency: $1000",
   "",
-  "If that works for you, reply APPROVE (Reply All).",
+  "If you agree, please reply APPROVE (Reply All).",
   "",
-  "Thanks,",
+  "Thank you,",
 ].join("\n");
 
 export function EmergencyPlanPreview() {
@@ -44,7 +46,7 @@ export function EmergencyPlanPreview() {
         <textarea
           className={styles.idrDraft}
           aria-label="Editable email to your board"
-          rows={12}
+          rows={16}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
