@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DraftLinks } from "./webmail-links";
 import styles from "./home.module.css";
 
@@ -16,23 +16,30 @@ const send = (step: string, ref: string) => {
 
 // 2026-12-12 jimmy：填写框"看得眼睛疼"。照 IDR 的样子：就一封正常的信，直接在里面打字改，
 // 董事的邮箱像 IDR 一样在自己的邮件程序里填。收信程序从大白话里读出修理公司和金额（readPlanLetter）。
-const LETTER = [
+const letter = (reference: string) => [
   // 2026-12-12 jimmy 亲自口述的内容：推荐一个工具；董事不用待命；工具属于董事会，所以是 HOA 在叫人修公共区域。
   "Dear Board,",
   "",
   "I'd like to recommend a tool for emergency repairs. When something breaks, a homeowner reports it and the tool dispatches our repair company right away. No director has to be on call.",
   "",
-  "It also keeps things clear. The tool belongs to the board, so when it sends for a repair, it's the HOA asking, for our common areas. Homeowners just let us know what they see.",
+  "It also keeps things clear. The tool belongs to the board, so when it sends for a repair, it's the HOA asking, for our common areas. Homeowners only need to call the tool to report it, and it notifies our repair company automatically.",
   "",
   // 2026-12-12 jimmy：业主不接收修理公司信息、也不指挥董事回复全部；董事收到我们的短链接后在表单里填。
-  "If you're open to it, a short link will reach you where you can approve it and add our repair companies.",
+  "Approve it and add our repair companies here:",
+  `https://fretgone.com/board/plan/${reference}`,
   "",
   "Thank you,",
 ].join("\n");
 
 export function EmergencyPlanPreview() {
-  const [draft, setDraft] = useState(LETTER);
-  const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
+  // 编号在浏览器里生成（链接写在正文里，服务端生成会和浏览器对不上）。
+  const [reference, setReference] = useState("");
+  const [draft, setDraft] = useState("");
+  useEffect(() => {
+    const r = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+    setReference(r);
+    setDraft(letter(r));
+  }, []);
   const subject = `Emergency repair plan — our association [FG-EP-${reference}]`;
   return (
     <div className={styles.idrFields}>

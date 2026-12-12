@@ -8,7 +8,8 @@ const blank = (trade = ""): Company => ({ trade, name: "", phone: "", email: "" 
 const filled = (c: Company) => Boolean(c.name || c.phone || c.email);
 const digits = (x: string) => x.replace(/\D/g, "");
 
-export function BoardForm({ token, form }: { token: string; form: BoardFormData | null }) {
+export function BoardForm({ token = "", planRef = "", form }: { token?: string; planRef?: string; form: BoardFormData | null }) {
+  const [email, setEmail] = useState("");
   const [open, setOpen] = useState(true);
   const [rows, setRows] = useState<Company[]>(() => (form?.companies.length ? form.companies : [blank()]));
   const [phone, setPhone] = useState(form?.phone ?? "");
@@ -33,7 +34,8 @@ export function BoardForm({ token, form }: { token: string; form: BoardFormData 
     if (input.file && input.file.size > 4_000_000) return setNote("That file is over 4 MB. Please paste the list instead.");
     setReading(true);
     const body = new FormData();
-    body.set("token", token);
+    if (planRef) body.set("ref", planRef);
+    else body.set("token", token);
     if (input.text) body.set("text", input.text);
     if (input.file) body.set("file", input.file);
     const res = await fetch("/api/fretgone/emergency/board/read", { method: "POST", body }).catch(() => null);
@@ -54,9 +56,12 @@ export function BoardForm({ token, form }: { token: string; form: BoardFormData 
     setError("");
     const companies = rows.filter(filled);
     if (vote === "approve" && companies.some((c) => digits(c.phone).length < 7)) return setError("Please add a phone number for each company you list, or remove it.");
+    if (planRef && !email.includes("@")) return setError("Please enter the email address this letter was sent to.");
     setBusy(true);
-    const res = await fetch("/api/fretgone/emergency/board", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, vote, phone, companies }) }).catch(() => null);
+    const res = await fetch("/api/fretgone/emergency/board", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(planRef ? { ref: planRef, email, vote, phone, companies } : { token, vote, phone, companies }) }).catch(() => null);
+    const failed = res && !res.ok ? await res.json().catch(() => null) : null;
     setBusy(false);
+    if (failed?.error === "unknown_email") return setError("We don't have that address on this letter. Please use the one it was sent to.");
     if (!res?.ok) return setError("That didn't go through. Please try again, or just reply to our email.");
     setDone(vote);
   };
@@ -107,6 +112,12 @@ export function BoardForm({ token, form }: { token: string; form: BoardFormData 
               </fieldset>
             ))}
             <button type="button" className={styles.secondary} onClick={() => setRows((r) => [...r, blank()])}>+ Add another company</button>
+            {planRef && (
+              <fieldset className={styles.group}>
+                <legend>Your email (where the letter reached you)</legend>
+                <input aria-label="Your email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+              </fieldset>
+            )}
             <fieldset className={styles.group}>
               <legend>Your phone (optional)</legend>
               <input aria-label="Your phone" type="tel" placeholder="In case the company can't come" value={phone} onChange={(e) => setPhone(e.target.value)} />

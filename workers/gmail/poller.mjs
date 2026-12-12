@@ -6,14 +6,14 @@ import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, directSent
 import { fineRule } from './fine-dispute-states.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
-import { alertClock, consentReference, handleConsentReply } from './ai-call.mjs';
+import { alertClock, consentReference, handleConsentReply , textCaller } from './ai-call.mjs';
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
 import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
 import { dropoffClock } from './dropoff.mjs';
 import { collectEmail, dailyReview, sortIntake } from './intake.mjs';
 import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
+import { consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, processPhoneReports, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { filingAttachments } from './court-forms.mjs';
@@ -255,7 +255,10 @@ async function confirmPendingMeetings() {
 
 // ---- 全程邮件引导的董事会会议（jimmy 2026-12-09）：意愿、投票、秘书确认都靠回信，最后邮件附 PDF ----
 const meetingBase = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
-const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mail.subject, body: mail.body, senderName: mail.senderName, html: mail.html, attachments }, { accessToken, request: fetch });
+// 打电话报修的业主没有邮箱：收件人写作 phone:+1…，改发一条短的短信（发给修理公司的原文副本不发）。
+const sendPlain = (recipient, mail, attachments) => String(recipient).startsWith('phone:')
+  ? (/^Copy:/.test(mail.subject) ? Promise.resolve() : textCaller(String(recipient).slice(6), mail.body.split('\n').map(l => l.trim()).filter(l => l && !/^(FretGone|Reply here|Fire, gas|---)/.test(l)).slice(0, 3).join(' ').slice(0, 300)))
+  : sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mail.subject, body: mail.body, senderName: mail.senderName, html: mail.html, attachments }, { accessToken, request: fetch });
 const pendingCertify = [];
 
 async function meetingMembers(db, id) {
@@ -1039,6 +1042,7 @@ async function watchdog() {
 while (!stopping) {
   // 董事在网页上交的表单，和收信一样每轮看一次。
   await processBoardForms({ db: sql, sendPlain }).catch(e => console.error('Board form failed:', e.message));
+  await processPhoneReports({ db: sql, sendPlain, replyText, mailbox }).catch(e => console.error('Phone report failed:', e.message));
   try { await tick(); failures = 0; } catch (e) { failures++; console.error('Gmail polling failed:', e.message); }
   await watchdog().catch(e => console.error('Watchdog failed:', e.message));
   await meetingClock().catch(e => console.error('Meeting clock failed:', e.message));

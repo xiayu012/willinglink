@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // 自管董事会的紧急维修值班（2026-12-10，从 Reddit 案例提炼：马里兰 50 户自管公寓，
 // 卸任的会长以前一个人接所有紧急电话、找工人、付钱；新会长和副会长都不肯 24 小时待命，
 // 董事会在讨论"业主自己找批准过的工人、事后报销"，评论里提了轮值、应答服务、金额上限、批准名单）。
@@ -258,10 +259,15 @@ const esc = (x) => String(x || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 export const newFormToken = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
 
 /** 业主只被告知董事会开通了，不给任何人的电话（业主不能自己叫修理公司）。 */
+export const PHONE = process.env.FRETGONE_PHONE || '+1 650-686-2424';
+// 电话报修码由方案编号算出来（不用另存）。
+export const phoneCode = (ref) => String(100000 + (parseInt(createHash('sha256').update(`fg-phone-${ref}`).digest('hex').slice(0, 8), 16) % 900000));
+const callLine = (ref) => [`Or call ${PHONE} and enter code ${phoneCode(ref)}.`];
+
 export function organizerAdoptedEmail(ref) {
   return {
     subject: planSubject(ref, 'Your board turned on emergency repairs'),
-    body: ['Your board approved it.', '', 'When something urgent breaks, report it here:', reportPage(ref), '', 'FretGone'].join('\n'),
+    body: ['Your board approved it.', '', 'When something urgent breaks, report it here:', reportPage(ref), ...callLine(ref), '', 'FretGone'].join('\n'),
   };
 }
 
@@ -308,6 +314,20 @@ export async function settlePlan(ref, { db, sendPlain }) {
   for (const m of consentMails) await send(m.to, m.mail);
 }
 
+/** 业主打电话报的紧急情况（app/api/fretgone/emergency/phone 记下，这里派出去）。回执发短信给打电话的人。 */
+export async function processPhoneReports(deps) {
+  const { db } = deps;
+  // 等一下第二个问题（地点）：记下超过 25 秒，或地点已经答了，才派。
+  const rows = await db`select * from fretgone.emergency_phone_report where processed_at is null and (place <> '' or created_at < now() - interval '25 seconds') order by id limit 5`;
+  for (const r of rows) {
+    const [claimed] = await db`update fretgone.emergency_phone_report set processed_at = now() where id = ${r.id} and processed_at is null returning id`;
+    if (!claimed) continue;
+    const body = [`What is happening: ${r.what}`, `Where (unit or area): ${r.place || 'not said'}`, `Your phone: ${r.caller}`].join('\n');
+    await handleEmergencyReportMail({ ref: r.reference, number: null, body, sender: `phone:${r.caller}` }, deps)
+      .catch(e => console.error('Phone report failed:', r.id, e.message));
+  }
+}
+
 /** 董事在网页表单里交上来的：修理公司、自己的电话、同意与否。由收信程序处理。 */
 export async function processBoardForms({ db, sendPlain }) {
   const rows = await db`select * from fretgone.emergency_board_form where processed_at is null order by id limit 10`;
@@ -340,7 +360,7 @@ export function boardHasItAck(ref, p, directors) {
     body: [
       'Your board has the plan.',
       '',
-      'We are sending each director a short link to approve it and add the repair company.',
+      'Directors approve it with the link in your email.',
       "We'll email you when they turn it on.",
       '',
       'FretGone',
@@ -438,6 +458,7 @@ export function ownerNotice(ref, p, directors) {
     '',
     'Report one here:',
     reportPage(ref),
+    ...callLine(ref),
     '',
     `Or email contact@fretgone.com, subject: Emergency [FG-EM-${ref}]`,
     '',
@@ -674,9 +695,9 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
     for (const [i, d] of p.directors.entries()) {
       const token = newFormToken();
       await db`insert into fretgone.emergency_plan_director (reference, email, name, phone, position, form_token) values (${ref}, ${d.email}, ${d.name}, ${d.phone || null}, ${i + 1}, ${token}) on conflict do nothing`;
-      await send(d.email, boardLinkEmail(ref, d.name, token, { email: d.email }));
     }
-    await event('board_link_sent', String(p.directors.length));
+    // 2026-12-12 jimmy：链接直接写在业主的信里（/board/plan/<编号>），我们不再另发一封。
+    await event('proposed', String(p.directors.length));
     return;
   }
   if (isStopCalls(replyText(body))) {

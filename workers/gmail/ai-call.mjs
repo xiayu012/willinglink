@@ -204,6 +204,15 @@ export function emergencyText({ role, community, what, where, ownerPhone, cap })
 }
 
 /** 按空行拆成几条短信，依次发出（一条发完再发下一条，保证顺序）。 */
+/** 发给打电话报修的业主（他主动打来的）。 */
+export async function textCaller(to, text) {
+  const sid = process.env.TWILIO_ACCOUNT_SID?.trim();
+  const user = process.env.TWILIO_API_KEY_SID?.trim() || sid;
+  const pass = process.env.TWILIO_API_KEY_SECRET?.trim() || process.env.TWILIO_AUTH_TOKEN?.trim();
+  if (!sid || !user || !pass) return false;
+  return sendTexts(to, text, sid, `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`);
+}
+
 async function sendTexts(to, text, sid, auth) {
   let ok = true;
   for (const part of String(text).split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)) ok = Boolean(await sendText(to, part, sid, auth)) && ok;
