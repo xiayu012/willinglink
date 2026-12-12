@@ -12,6 +12,16 @@
 
 ---
 
+## 2026-12-12 · 要求 HOA 履行财务义务 + Injunctive relief（来自 jimmy 和 ChatGPT 的讨论）
+
+- 两个功能共用一份事项清单 `workers/gmail/financial-obligations.mjs`：jimmy 原话「要完成的事项」和「推动事项完成的机制」分开，清单、依据、记录继承，业主不用重填。
+- Make your HOA fulfill its financial obligations：首页卡片在 Fines, fees and money；小字用 jimmy 定的「State laws may require…」大意，不念条文。浮层选州后勾选事项，草稿走**现成联名信** `[FG-SM]` 的主题和正文格式（`parseSpecialMeetingSubject` / `parseSpecialMeetingBody` 照常解析），所以签名、投递、14 天跟进全部复用，后台零改动。
+- Injunctive relief：放在首页 ADR 按钮旁边（jimmy 同意的位置）。浮层发 `[FG-IR]` 给我们，`injunctive-relief.mjs` 回一份确定性案卷（不调模型）：最终书面要求、起诉前步骤、案卷摘要。填了之前联名信编号时，只按**同一发件人发起的** `special_meeting_petition` 继承事项和签名记录，别人的编号查不到。联名信 14 天没回的跟进信里加一句指向 Injunctive relief。
+- 只写核对过的加州条文：§5550 / §5560 / §5300 / §5565（储备金），§5930 / §5935 / §5950（起诉前先 ADR、30 天、证明书）。其它州不编条文号，说「各州和章程不一样，先核对」。页面写清 FretGone 不能下命令，由法院决定。
+- 没建新表；IR 只记 funnel_event。遗留：其它州的具体条文还没按州匹配；没有在浏览器里点过（本环境没有浏览器），只验证了 SSR、tsc 和单元测试。
+
+---
+
 ## 2026-09-13 · 用户能力说明与内部运行架构分家
 
 - 老板纠正：长期能力说明不应让住户阅读路由、schema、模型或数据库等专业内容；用户只需要知道有哪些功能、为什么开发、为什么暂不开发，以及自己的要求为何被拒绝。

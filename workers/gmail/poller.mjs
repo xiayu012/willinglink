@@ -5,6 +5,7 @@ import { storeSettlementMail } from './settlement.mjs';
 import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, directSentAck as fineDirectSentAck, parseDirectFineLetter, parseDirectFineSubject, doneReply as fineDoneReply, fineDisputeReference, fineToday, followUpEmail, hearingAck, hearingReminder, parseFineDisputeBody, parseFineDisputeSubject, parseFineReply, sentAck as fineSentAck } from './fine-dispute.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
+import { handleInjunctiveMail, injunctiveReference } from './injunctive-relief.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
 import { alertClock, consentReference, handleConsentReply } from './ai-call.mjs';
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
@@ -568,6 +569,13 @@ async function saveMessage(db, id, enableReply = false) {
   if (fuRef) {
     if (!enableReply || !inserted.length) return null;
     await handleFollowUpMail({ ref: fuRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [] }, { db, sendPlain, replyText, mailbox, today: fineToday() }).catch(e => console.error('Follow-up mail failed:', e.message));
+    return null;
+  }
+  // Injunctive relief [FG-IR]（首页 ADR 旁边）：回一份案卷，事项从业主自己的联名信 [FG-SM] 继承。只处理第一次入库。
+  const irRef = injunctiveReference(h.get('subject'));
+  if (irRef) {
+    if (!enableReply || !inserted.length) return null;
+    await handleInjunctiveMail({ ref: irRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')) }, { db, sendPlain, mailbox }).catch(e => console.error('Injunctive relief mail failed:', e.message));
     return null;
   }
   const smRef = specialMeetingReference(h.get('subject'));

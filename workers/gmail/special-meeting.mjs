@@ -470,6 +470,8 @@ export function boardSilentEmail(ref, p, homesCount) {
         '',
         'If the board keeps ignoring it, the same owners can ask for a special meeting: start one from the homepage.',
         '',
+        `If the law or your governing documents require what you asked, a court can order it. Choose Injunctive relief on the homepage and give it FG-SM-${ref}, so your list and signatures carry over.`,
+        '',
         'FretGone',
       ].join('\n'),
     };
