@@ -108,7 +108,8 @@ export default function Home() {
               </div>
             </div>
             <p className={styles.freeUseNote}>* One free case per homeowner.</p>
-            {/* 2026-12-11 首页瘦身（jimmy 同意）：按「我遇到什么事」分组，每组先露最常用的两项，其余收在 More 里。 */}
+            {/* 2026-12-12 jimmy：不收进 More，全部铺开，像报纸那样分栏，用户愿意翻着找。按「我遇到什么事」分组。 */}
+            <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
               <div className={styles.recordsEntry}>
@@ -135,8 +136,6 @@ export default function Home() {
                   Choose your state <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
-              <details className={styles.cardGroupMore}>
-                <summary>More (2)</summary>
                 <div className={styles.recordsEntry}>
                   <div>
                     <h2>HOA financial records</h2>
@@ -161,7 +160,6 @@ export default function Home() {
                     Start a discussion <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
-              </details>
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Repairs and damage</h3>
@@ -189,8 +187,6 @@ export default function Home() {
                   Propose a plan <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
-              <details className={styles.cardGroupMore}>
-                <summary>More (3)</summary>
                 <div className={styles.recordsEntry}>
                   <div>
                     <h2>HOA property damage</h2>
@@ -227,7 +223,6 @@ export default function Home() {
                     Write to the crew <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
-              </details>
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>The board or manager won’t act</h3>
@@ -255,8 +250,6 @@ export default function Home() {
                   Choose your state <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
-              <details className={styles.cardGroupMore}>
-                <summary>More (2)</summary>
                 <div className={styles.recordsEntry}>
                   <div>
                     <h2>Make your HOA hand over records</h2>
@@ -281,7 +274,6 @@ export default function Home() {
                     Start an amendment <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
-              </details>
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Approvals and board tasks</h3>
@@ -309,6 +301,7 @@ export default function Home() {
                   Set up the meeting <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
+            </div>
             </div>
           </div>
         </section>
