@@ -13,6 +13,8 @@
 /** 功能的默认值。新功能（第 3 类）默认关，只对提要求的小区打开。 */
 export const FEATURE_DEFAULTS = {
   emergency_dispatch: true, // 紧急维修整条链路（报修 → 派工 → 短信电话）
+  // 需求 #3（sim0914a）：业主推荐给董事会时第一次没写够两位董事，回信补上董事邮箱就继续推荐（emergency-repair.mjs）。
+  fr_3_emergency_repair_tool: false,
 };
 
 /** 读一个小区的开关；没设过就用默认值。community = 方案编号（以后有小区表再换）。 */
