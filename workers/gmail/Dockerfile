@@ -29,6 +29,7 @@ COPY self-serve.mjs ./
 COPY feature-pipeline.mjs ./
 COPY dropoff.mjs ./
 COPY intake.mjs ./
+COPY emergency-repairs.pdf ./
 COPY owner-chat.mjs ./
 COPY court-forms.mjs ./
 COPY forms/ ./forms/

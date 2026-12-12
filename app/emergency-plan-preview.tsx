@@ -26,6 +26,7 @@ const LETTER = [
   "Spending limit per emergency: $1000",
   "",
   "If that works for you, reply APPROVE (Reply All).",
+  "One page on how it works: https://fretgone.com/emergency-repairs.pdf",
   "",
   "Thanks,",
 ].join("\n");
