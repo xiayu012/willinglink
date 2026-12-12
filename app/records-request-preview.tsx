@@ -192,6 +192,7 @@ const needs = {
   inspection: "Balcony inspection and reserve study",
   evidence: "The rule and evidence behind a warning",
   lawsuit: "Lawsuits the association is part of",
+  reserves: "Reserve study and the records behind the financial report",
 } as const;
 type Need = keyof typeof needs;
 
@@ -202,10 +203,16 @@ function makeDraft(citation: string, need: Need = "financial", state = "") {
     minutes: "the minutes, written consents and votes of the board that authorized the decision I am asking about, and the notice of the meeting where it was decided",
     invoice: "the invoices, estimates, photos and reports supporting the charge on my account that I am asking about",
     lawsuit: "",
+    reserves: "",
     evidence: "the exact rule I am said to have broken, with the date the board adopted it and the minutes of that meeting, and the evidence behind the warning I received, including any photos or video,",
     inspection: `the most recent inspection reports for balconies, decks and other exterior elevated elements${state === "California" ? " (including the inspection required by California Civil Code §5551)" : ""}, the latest reserve study, and any repair plan, bids or timeline for the work they recommend`,
   };
-  if (need === "lawsuit") {
+  // 2026-12-12 加州 1yis3kx：储备金只有应有的 16%，年度财报晚发、数字对不上，董事一直说「不打算加摊派」。
+  // 要的是能自己核对的底稿，而不是一份封面写着「没问题」的报告。
+  if (need === "reserves") {
+    return `Dear HOA Board,\n\nUnder ${citation}, as applicable, I request:\n- the full current reserve study, with the site-visit date${state === "California" ? ", and the reserve funding plan (Civil Code §5560)" : " and the reserve funding plan"}\n- the annual financial report exactly as the accountant issued it, with the accountant's letter\n- the bank statements and bank reconciliations for the operating and reserve accounts for the last 12 months\n- the minutes and recorded votes of every board meeting in the last three years where reserves, dues or special assessments were discussed\n\nPlease send electronic copies or let me know how I can inspect them.`;
+  }
+
     return `Dear HOA Board,\n\nUnder ${citation}, as applicable, I request these records for each lawsuit the association has been part of in the past five years:\n- the complaint\n- any judgment or settlement\n- the engagement letter with the association's lawyer\n- the legal invoices and the amounts paid\n\nIf some pages are privileged, please send the rest and list what was withheld. Please send electronic copies or let me know how I can inspect them.`;
   }
   return `Dear HOA Board,\n\nI request ${ask[need]} available for homeowner inspection under ${citation}, as applicable. Please send electronic copies or let me know how I can inspect them.${need === "evidence" ? "\n\nPlease keep any video of the incident and do not delete it while this is open." : ""}`;

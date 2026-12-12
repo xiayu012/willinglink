@@ -98,3 +98,8 @@ jimmy：「你干嘛想联系董事会而不是供应商呢？」原设计是报
 - NH 1yeku0a (association lost a lawsuit and never told owners): new records request option, "Lawsuits the association is part of", covering the complaint, any judgment or settlement, the lawyer's engagement letter and the legal invoices. It asks for the non-privileged pages and a list of what was withheld. Also removed the last [brackets] from the contract, minutes and invoice requests.
 - GA 1yhduq8 (attorney collection kept growing after payments): the account dispute's collection item now asks for a written payoff statement with every attorney fee listed, and confirmation that paying it ends the collection.
 - CT 1yiep3k (siding crew damaged a bedroom wall), TX 1ygv245, MD 1ygpo71, NY co-op 1yi22qe and its history: covered by existing features (property damage, joint letter, emergency plan, records). Nothing new built.
+
+## 2026-12-12 02:23 batch
+
+- CA 1yis3kx (reserves at 16% of what's needed; the annual financial report came late and its figures don't add up; the board keeps saying no special assessment is planned): new records request option, "Reserve study and the records behind the financial report". It asks for the full reserve study and funding plan (Civil Code §5560), the financial report exactly as the accountant issued it, 12 months of bank statements and reconciliations, and three years of minutes and votes on reserves, dues and assessments.
+- VA 1yc2lpe (buyer finds a dormant HOA with 1970s covenants): nothing built. The buyer has to check the recorded covenants with the county or the title company first, and no association is responding to send a letter to.
