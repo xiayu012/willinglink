@@ -55,6 +55,8 @@ jobs:
                add it to FEATURE_DEFAULTS in workers/gmail/self-serve.mjs with the value false,
                and check it with featureOn(sql, community, "${{ github.event.client_payload.feature }}") wherever the new behavior runs.
                With the switch off, every community must behave exactly as before.
+               Outside the emergency-repair flow, get the person's community key with
+               communityFor(sql, theirEmail) from workers/gmail/intake.mjs.
             2. Read CLAUDE.md first and follow it. Emails use short sentences, no [brackets].
             3. Add tests next to the code (workers/gmail/*.test.mjs) and add any new test file to the
                "fretgone:gmail-worker-test" script in package.json.
