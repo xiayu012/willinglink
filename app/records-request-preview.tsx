@@ -212,7 +212,7 @@ function makeDraft(citation: string, need: Need = "financial", state = "") {
   if (need === "reserves") {
     return `Dear HOA Board,\n\nUnder ${citation}, as applicable, I request:\n- the full current reserve study, with the site-visit date${state === "California" ? ", and the reserve funding plan (Civil Code §5560)" : " and the reserve funding plan"}\n- the annual financial report exactly as the accountant issued it, with the accountant's letter\n- the bank statements and bank reconciliations for the operating and reserve accounts for the last 12 months\n- the minutes and recorded votes of every board meeting in the last three years where reserves, dues or special assessments were discussed\n\nPlease send electronic copies or let me know how I can inspect them.`;
   }
-
+  if (need === "lawsuit") {
     return `Dear HOA Board,\n\nUnder ${citation}, as applicable, I request these records for each lawsuit the association has been part of in the past five years:\n- the complaint\n- any judgment or settlement\n- the engagement letter with the association's lawyer\n- the legal invoices and the amounts paid\n\nIf some pages are privileged, please send the rest and list what was withheld. Please send electronic copies or let me know how I can inspect them.`;
   }
   return `Dear HOA Board,\n\nI request ${ask[need]} available for homeowner inspection under ${citation}, as applicable. Please send electronic copies or let me know how I can inspect them.${need === "evidence" ? "\n\nPlease keep any video of the incident and do not delete it while this is open." : ""}`;
