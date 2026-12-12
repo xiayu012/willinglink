@@ -31,8 +31,12 @@ assert.match(understandingEmail(42, 'You want a monthly bill.').body, /^Here is 
 // 流水线：received → understood（发确认信）→ YES → confirmed → building
 {
   const rows = new Map([[5, { id: 5, community: 'c1', requester: 'dana@x.com', original_text: 'monthly bill please', status: 'received', feature: null }]]);
+  const events = [];
   const sql = (strings, ...v) => {
     const q = strings.join('?');
+    if (q.includes('insert into fretgone.funnel_event')) { events.push(v[0]); return Promise.resolve([]); }
+    if (q.includes("status in ('understood', 'live')")) return Promise.resolve([]);
+    if (q.includes('set original_text')) { Object.assign(rows.get(v[1]), { original_text: v[0], status: 'received' }); return Promise.resolve([]); }
     if (q.includes("where status = 'received'")) return Promise.resolve([...rows.values()].filter(r => r.status === 'received'));
     if (q.includes("where status = 'confirmed'")) return Promise.resolve([...rows.values()].filter(r => r.status === 'confirmed'));
     if (q.includes("set status = 'understood'")) { Object.assign(rows.get(v[2]), { status: 'understood', understanding: v[0], feature: v[1] }); return Promise.resolve([]); }
@@ -58,5 +62,12 @@ assert.match(understandingEmail(42, 'You want a monthly bill.').body, /^Here is 
   await featureRequestClock({ sql, sendPlain, understand, dispatch });
   assert.equal(rows.get(5).status, 'building');
   assert.equal(dispatched, 1);
+  // 埋点：每一步都记了；被拒的人的 YES 不算
+  assert.deepEqual(events, ['understood', 'confirmed', 'dispatched']);
+  // 对「理解」回修改意见 = 不满意信号 corrected
+  rows.get(5).status = 'understood';
+  await handleFeatureRequestReply({ id: 5, sender: 'dana@x.com', text: 'No, weekly instead' }, { db: sql, sendPlain });
+  assert.equal(events.at(-1), 'corrected');
+  assert.equal(rows.get(5).status, 'received');
 }
 console.log('feature pipeline tests passed');

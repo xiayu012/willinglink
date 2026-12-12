@@ -30,6 +30,8 @@ export async function POST(request: Request) {
     const feature = String(body.feature || r.feature || "");
     if (!/^fr_[a-z0-9_]{1,60}$/.test(feature)) return new Response("bad feature", { status: 400 });
     await sql`update fretgone.feature_request set status = ${body.stage!}, feature = ${feature}, updated_at = now() where id = ${id}`;
+    // 埋点：pr_open / live / build_failed（自动开发没通过）。
+    await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('feature_request', ${body.stage === "failed" ? "build_failed" : body.stage!}, ${String(id)}, ${body.pr_url || null})`.catch(() => {});
     if (body.stage === "live") {
       // 只对提要求的这个小区打开；别的小区默认关。推广由我们自己判断，不等人点头。
       await setFeature(sql, r.community, feature, true, "auto-feature");
