@@ -206,13 +206,13 @@ assert.match(sent.find(m => m.to === 'owner2@example.com').body, /Lee Chen, a di
 await handleEmergencyReportMail({ ref: 'ab12cd34', number: 2, body: 'take', sender: 'pat@example.com' }, deps);
 assert.match(sent.at(-1).subject, /already taken/);
 
-// 30 分钟没确认：叫董事，给业主其它供应商
+// 30 分钟没确认：叫董事
 await handleEmergencyReportMail({ ref: 'ab12cd34', number: null, body: 'What is happening: toilet overflowing\nWhere (unit or area): 5A', sender: 'owner3@example.com' }, deps);
 f.reports[2].created_at -= 31 * 60_000;
 sent.length = 0;
 await emergencyClock({ sql: f.db, sendPlain: deps.sendPlain });
 assert.equal(sent.filter(m => /Needs a director: emergency #3/.test(m.subject) && /Harbor Plumbing has not confirmed/.test(m.body)).length, 3);
-assert.match(sent.find(m => m.to === 'owner3@example.com').body, /KeyFast/);
+assert.doesNotMatch(sent.find(m => m.to === 'owner3@example.com').body, /KeyFast/); // 没允许业主自己叫人：提醒里也不给名单
 sent.length = 0;
 await emergencyClock({ sql: f.db, sendPlain: deps.sendPlain });
 assert.equal(sent.length, 0); // 只提醒一次
@@ -291,21 +291,21 @@ console.log('emergency-repair tests passed');
   assert.match(v.subject, /Dana Lee voted APPROVE \[FG-EP-ab12cd34\]/);
   assert.match(v.body, /^Dana Lee voted APPROVE\.\n1 of 2 approvals so far\. 1 more needed\./);
   assert.match(v.body, /Dana Lee's email, as we received it \(Dec 11, 2026, 2:01 AM UTC\):\n---\nFrom: dana@x.com\n\nAPPROVE\nLooks good to me\.\n---/);
-  const c = m.consentToOwner({ plan_ref: 'ab12cd34', role: 'vendor', name: "Joe's Plumbing", email: 'joe@x.com', phone: '+14155550142', consent_text: 'I agree that ...', granted_at: at, method: 'email reply', evidence_from: 'joe@x.com', evidence_text: 'YES' });
+  const c = m.consentToOwner({ plan_ref: 'ab12cd34', role: 'vendor', name: "Joe's Plumbing", email: 'joe@x.com', phone: '+14155550142', consent_text: 'I agree that ...', granted_at: at, method: 'email reply', evidence_from: 'joe@x.com', evidence_text: 'YES', owner_may_call: true });
   assert.match(c.body, /^Joe's Plumbing agreed to take emergency calls and texts at \+14155550142\./);
   assert.match(c.body, /When: Dec 11, 2026, 2:01 AM UTC\nHow: replied to our email from joe@x.com/);
   assert.match(c.body, /What they agreed to:\n"I agree that \.\.\."\n\nTheir reply:\nYES\n---/);
   const page = m.consentToOwner({ plan_ref: 'p', role: 'director', name: 'Mike Chen', email: 'm@x.com', phone: '+1', consent_text: 'x', granted_at: at, method: null });
   assert.match(page.body, /Mike Chen \(director\) agreed/);
   assert.match(page.body, /How: clicked Agree on their consent page/);
-  const d = m.dispatchCopyToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '+14155550142' }, { subject: 'Job [FG-EM-ab12cd34-3]', body: 'Emergency job: Water leak' }, 'Bay Vista HOA: emergency job.', at);
+  const d = m.dispatchCopyToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '+14155550142' }, { subject: 'Job [FG-EM-ab12cd34-3]', body: 'Emergency job: Water leak' }, 'Bay Vista HOA: emergency job.', at, { mayCall: true });
   assert.match(d.subject, /Copy: what we sent Joe's Plumbing/);
   assert.match(d.body, /Text to \+14155550142: handed to the phone company\.\n---\nBay Vista HOA: emergency job\.\n---\n\nEmail to joe@x.com: accepted by our email service\.\n---\nSubject: Job \[FG-EM-ab12cd34-3\]\n\nEmergency job: Water leak\n---/);
-  const df = m.dispatchCopyToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '+1' }, { subject: 's', body: 'b' }, 'sms', at, { smsOk: false, emailOk: false });
+  const df = m.dispatchCopyToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '+1' }, { subject: 's', body: 'b' }, 'sms', at, { smsOk: false, emailOk: false, mayCall: true });
   assert.match(df.body, /Text to \+1: could not be sent\./);
   assert.match(df.body, /Email to joe@x.com: could not be sent\./);
   const conf = m.confirmedToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '' }, 'on my way', 'YES on my way, 20 min');
-  assert.match(conf.body, /Their reply, as we received it \(.+ UTC\):\n---\nFrom: joe@x.com\n\nYES on my way, 20 min\n---\n\nReply here to reach them\./);
+  assert.match(conf.body, /Their reply, as we received it \(.+ UTC\):\n---\nFrom: Joe's Plumbing\n\nYES on my way, 20 min\n---\n\nReply here to reach them\./);
   console.log('owner copy tests passed');
 }
 
@@ -316,6 +316,12 @@ console.log('emergency-repair tests passed');
   assert.doesNotMatch(m.confirmedToOwner('ab12cd34', 1, v, 'on my way', 'YES on my way').body, /415-555-0142/);
   assert.doesNotMatch(m.confirmedToOwner('ab12cd34', 1, v, 'on my way').body, /415-555-0142/);
   assert.match(m.confirmedToOwner('ab12cd34', 1, v, 'on my way', 'YES on my way', true).body, /Phone: 415-555-0142\./);
+  // 默认（董事会没允许）：抄送、同意回执、提醒里都不带修理公司的电话和邮箱
+  const copy = m.dispatchCopyToOwner('ab12cd34', 1, v, { subject: 's', body: 'b' }, 'sms');
+  const agreed = m.consentToOwner({ plan_ref: 'p', role: 'vendor', name: v.name, email: v.email, phone: '+14155550142', consent_text: 'may call and text +14155550142', granted_at: new Date(), method: 'email reply', evidence_from: v.email, evidence_text: 'YES\nJoe 415-555-0142 joe@x.com' });
+  const late = m.escalateToOwner('ab12cd34', 1, { vendors: ['Plumbing: Joe\'s Plumbing, 415-555-0142, joe@x.com', 'Electrical: Ann Electric, 415-555-0199, ann@x.com'], cap: 1000 }, v);
+  const signed = m.confirmedToOwner('ab12cd34', 1, v, '', 'YES\nJoe 415-555-0142');
+  for (const mail of [copy, agreed, late, signed]) assert.doesNotMatch(mail.body, /555-0142|5550142|555-0199|joe@x\.com/);
   console.log('owner phone tests passed');
 }
 
