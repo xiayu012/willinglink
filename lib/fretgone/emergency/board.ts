@@ -2,10 +2,11 @@ import "server-only";
 
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { vendorList } from "@/workers/gmail/emergency-repair.mjs";
+import { parseOwnerLines } from "@/workers/gmail/emergency-intake.mjs";
 
 // 董事链接表单（app/board/[token]）的读写。凭链接里的随机 token 认人，不用登录。
 export type Company = { trade: string; name: string; phone: string; email: string };
-export type BoardFormData = { community: string | null; address: string; companies: Company[] };
+export type BoardFormData = { community: string | null; address: string; companies: Company[]; owners: number };
 
 const TOKEN = /^[0-9a-f]{36}$/;
 
@@ -13,12 +14,12 @@ export async function loadBoardForm(token: string): Promise<BoardFormData | null
   if (!TOKEN.test(token)) return null;
   const sql = sqlClient();
   try {
-    const [row] = await sql<{ community: string | null; address: string | null; vendors: string[] }[]>`
-      select p.community, p.address, p.vendors from fretgone.emergency_plan_director d
+    const [row] = await sql<{ community: string | null; address: string | null; vendors: string[]; owners: number }[]>`
+      select p.community, p.address, p.vendors, (select count(*)::int from fretgone.emergency_owner o where o.reference = p.reference) as owners from fretgone.emergency_plan_director d
       join fretgone.emergency_plan p on p.reference = d.reference where d.form_token = ${token}`;
     if (!row) return null;
     const companies = (vendorList(row.vendors) as Company[]).map((v) => ({ trade: v.trade, name: v.name, phone: v.phone, email: v.email }));
-    return { community: row.community, address: row.address ?? "", companies };
+    return { community: row.community, address: row.address ?? "", companies, owners: row.owners };
   } finally {
     await sql.end().catch(() => {});
   }
@@ -34,13 +35,24 @@ const companyLines = (companies: unknown) =>
     .map((c) => `${c.trade || "All repairs"}: ${[c.name || c.trade || "Repairs", c.phone, c.email].filter(Boolean).join(", ")}`);
 
 /** 只记下来；生效、发邮件由收信程序处理（和邮件回复走同一套逻辑）。 */
-export async function saveBoardForm(input: { token?: unknown; vote?: unknown; community?: unknown; address?: unknown; companies?: unknown }): Promise<boolean> {
+export async function saveBoardForm(input: { token?: unknown; vote?: unknown; community?: unknown; address?: unknown; companies?: unknown; owners?: unknown }): Promise<boolean> {
   const token = String(input.token ?? "");
   const vote = input.vote === "approve" || input.vote === "no" ? input.vote : null;
   if (!TOKEN.test(token) || !vote) return false;
   const vendors = companyLines(input.companies);
+  const owners = parseOwnerLines(String(input.owners ?? "").slice(0, 200_000));
   const sql = sqlClient();
   try {
+    // 业主名单整份替换；只有认得出这个链接时才写。
+    if (owners.length) {
+      const [d] = await sql<{ reference: string }[]>`select reference from fretgone.emergency_plan_director where form_token = ${token}`;
+      if (d) {
+        await sql`delete from fretgone.emergency_owner where reference = ${d.reference}`;
+        await sql`insert into fretgone.emergency_owner (reference, contact, unit, name)
+          select ${d.reference}::text, x.contact, x.unit, x.name from jsonb_to_recordset(${JSON.stringify(owners)}::text::jsonb) as x(contact text, unit text, name text)
+          on conflict do nothing`;
+      }
+    }
     const rows = await sql`insert into fretgone.emergency_board_form (token, vendors, phone, vote)
       select ${token}::text, array(select jsonb_array_elements_text(${JSON.stringify(vendors)}::text::jsonb)), ''::text, ${vote}::text
       where exists (select 1 from fretgone.emergency_plan_director where form_token = ${token}::text)
@@ -64,7 +76,7 @@ const REF = /^[a-z0-9]{6,12}$/;
  * 业主信里的公共链接（/board/plan/<编号>）：董事填完就算数，不再要求去邮箱点确认（2026-12-12 jimmy：别加步骤）。
  * 业主手上也有这个链接，所以只认发信收件人里的邮箱，并给那位董事发一封回执（列出填了什么），冒名能被本人发现。
  */
-export async function saveSharedBoardForm(input: { ref?: unknown; email?: unknown; vote?: unknown; community?: unknown; address?: unknown; companies?: unknown }): Promise<"sent" | "unknown_email" | "bad"> {
+export async function saveSharedBoardForm(input: { ref?: unknown; email?: unknown; vote?: unknown; community?: unknown; address?: unknown; companies?: unknown; owners?: unknown }): Promise<"sent" | "unknown_email" | "bad"> {
   const ref = String(input.ref ?? "");
   const email = String(input.email ?? "").trim().toLowerCase();
   const vote = input.vote === "approve" || input.vote === "no" ? input.vote : null;
@@ -79,7 +91,7 @@ export async function saveSharedBoardForm(input: { ref?: unknown; email?: unknow
     await sql.end().catch(() => {});
   }
   // 回执由收信程序发（开通时并进开通邮件，董事只收一封）。
-  if (!(await saveBoardForm({ token, vote, community: input.community, address: input.address, companies: input.companies }))) return "bad";
+  if (!(await saveBoardForm({ token, vote, community: input.community, address: input.address, companies: input.companies, owners: input.owners }))) return "bad";
 return "sent";
 }
 

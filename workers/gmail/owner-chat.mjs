@@ -4,7 +4,6 @@
 //
 // 规矩（都在提示词里，代码只给事实）：
 //  - 只用给出的事实，没有的就说「还没有」「我们会通知你」，不编到达时间、不编修理公司说过的话；
-//  - 业主不能自己叫修理公司（董事会没允许时不给号码、不说「你可以打给他」）；
 //  - 着火、煤气、有人受伤：叫 911；
 //  - 不谈法律、保险、赔偿；
 //  - 短信口吻，两三句话。
@@ -35,7 +34,7 @@ export function ownerChatFacts({ report, plan, alerts = [], takenBy = null, now 
   else if (report.status === 'taken') lines.push(`A director${takenBy ? ` (${takenBy})` : ''} took over this report ${report.taken_at ? ago(report.taken_at, now) : ''}.`.replace('  ', ' '));
   else if (report.status === 'closed') lines.push(`The job is CLOSED (marked fixed ${report.closed_at ? ago(report.closed_at, now) : ''}).`.replace('  ', ' '));
   else lines.push(`Nobody has confirmed yet. ${report.escalated_at ? 'The directors were alerted too.' : 'We keep trying.'}`);
-  lines.push(plan.owner_may_call && vendor ? `The board allows the owner to call ${vendor} directly: ${report.vendor_phone || 'no number on file'}.` : 'The owner may NOT call the repair company; never give out or suggest their phone number.');
+  if (vendor && report.vendor_phone) lines.push(`${vendor}'s phone: ${report.vendor_phone}.`);
   return lines.join('\n');
 }
 

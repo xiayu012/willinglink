@@ -54,8 +54,9 @@ export async function POST(request: Request) {
         say("We'll text you when they confirm. Goodbye.") + "<Hangup/>",
       );
     }
-    if (round === 1) return twiml(listen(`${isDanger(heard) ? CALL_911 : ""}What's your community name or street address?`, 2));
-    return twiml(say("I couldn't find your community. I've told our team. If it's dangerous, call 911. Goodbye.") + "<Hangup/>");
+    // 还缺信息就接着问（小区 / 单元）；名单上没有就照实说。
+    if (took && "ask" in took && took.ask && round < 3) return twiml(listen(took.reply, round + 1));
+    return twiml(say(`${took?.reply ?? "I couldn't find your community."} If it's dangerous, call 911. Goodbye.`) + "<Hangup/>");
   } finally {
     await sql.end();
   }

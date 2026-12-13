@@ -3,7 +3,7 @@ import "server-only";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { parseTextReply, toE164 } from "@/workers/gmail/ai-call.mjs";
 import { vendorList } from "@/workers/gmail/emergency-repair.mjs";
-import { takeEmergency } from "@/workers/gmail/emergency-intake.mjs";
+import { confirmVerify, takeEmergency } from "@/workers/gmail/emergency-intake.mjs";
 import { think } from "@/workers/gmail/brain.mjs";
 import { createGateway } from "@ai-sdk/gateway";
 import { generateText } from "ai";
@@ -21,6 +21,9 @@ export async function handleEmergencySms(from: string, body: string): Promise<st
   if (!phone || !process.env.POSTGRES_URL) return null;
   const sql = sqlClient();
   try {
+    // 该单元的人回 YES 确认一张报修。
+    const confirmed = await confirmVerify(sql, phone, body);
+    if (confirmed) return confirmed.reply;
     const [a] = await sql<Alert[]>`select a.token, a.plan_ref, a.report_number, a.role, a.position from fretgone.emergency_alert a
       join fretgone.emergency_report r on r.reference=a.plan_ref and r.number=a.report_number
       where a.phone=${phone} and a.texted_at > now() - interval '24 hours' and a.result is null and r.status in ('open', 'dispatched')
@@ -81,7 +84,7 @@ async function answerOwner(sql: ReturnType<typeof sqlClient>, from: string, body
       and ((status <> 'closed' and created_at > now() - interval '24 hours') or (status = 'closed' and closed_at > now() - interval '3 hours'))
     order by created_at desc limit 1`;
   if (!report) return null;
-  const [plan] = await sql`select community, owner_may_call, vendors from fretgone.emergency_plan where reference=${report.reference}`;
+  const [plan] = await sql`select community, vendors from fretgone.emergency_plan where reference=${report.reference}`;
   if (!plan) return null;
   const alerts = await sql`select name, texted_at, called_at, result from fretgone.emergency_alert where plan_ref=${report.reference} and report_number=${report.number} order by texted_at`;
   let takenBy: string | null = null;
