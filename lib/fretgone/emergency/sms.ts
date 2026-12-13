@@ -4,6 +4,7 @@ import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { parseTextReply, toE164 } from "@/workers/gmail/ai-call.mjs";
 import { vendorList } from "@/workers/gmail/emergency-repair.mjs";
 import { takeEmergency } from "@/workers/gmail/emergency-intake.mjs";
+import { think } from "@/workers/gmail/brain.mjs";
 import { createGateway } from "@ai-sdk/gateway";
 import { generateText } from "ai";
 import { last10, ownerChatClean, ownerChatFacts, ownerChatFallback, ownerChatSystem } from "@/workers/gmail/owner-chat.mjs";
@@ -92,7 +93,16 @@ async function answerOwner(sql: ReturnType<typeof sqlClient>, from: string, body
   const vendorPhone = vendorList(plan.vendors).find((v: { name: string; phone: string }) => v.name === report.vendor_name)?.phone || "";
   const facts = ownerChatFacts({ report: { ...report, vendor_phone: vendorPhone }, plan, alerts, takenBy });
   let reply = ownerChatFallback;
-  try {
+  const smart = await think({
+    sql, purpose: "sms_chat", tools: [], timeout: 11_000,
+    system: `${ownerChatSystem()}\nIf their message adds information the repair company needs (unit, what is happening, how to get in, a phone number), put it in for_vendor in their own words and tell them you are passing it on. If we still miss something important, ask for it.`,
+    user: `Facts:\n${facts}\n\nOwner's text message:\n${body.slice(0, 600)}`,
+    answer: { reply: { type: "string" }, for_vendor: { type: "string" } }, required: ["reply"],
+  });
+  if (smart?.reply) {
+    reply = ownerChatClean(String(smart.reply));
+    if (smart.for_vendor) await sql`insert into fretgone.emergency_inbox (channel, sender, text, reference) values ('to_vendor', ${from}, ${String(smart.for_vendor).slice(0, 600)}, ${report.reference})`;
+  } else try {
     const model = process.env.FRETGONE_CALL_MODEL?.trim() || "openai/gpt-4.1-mini";
     const { text } = await generateText({ model: gateway(model), system: ownerChatSystem(), prompt: `Facts:\n${facts}\n\nOwner's text message:\n${body.slice(0, 600)}`, temperature: 0.2, abortSignal: AbortSignal.timeout(20000) });
     reply = ownerChatClean(text);

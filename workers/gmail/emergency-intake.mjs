@@ -61,7 +61,7 @@ export const CALL_911 = 'If there is fire, gas, or someone hurt, call 911 first.
  */
 export async function takeEmergency(sql, { channel, sender, text, isOtherCustomer = async () => false, onlyIfKnown = false, always = false, subject = '' }) {
   const pending = await sql`select id, text from fretgone.emergency_inbox
-    where sender=${sender} and reference is null and channel=${channel} and created_at > now() - interval '30 minutes' order by id`;
+    where sender=${sender} and reference is null and channel=${channel} and channel <> 'to_vendor' and created_at > now() - interval '30 minutes' order by id`;
   // 邮件标题参与判断和认小区；正文是空的时候才把标题当故障描述（不在派工单里重复一遍）。
   if (!always && !isEmergency(`${subject} ${text}`) && !pending.length) return null;
   const said = String(text || '').trim() || subject;
@@ -75,13 +75,14 @@ export async function takeEmergency(sql, { channel, sender, text, isOtherCustome
 }
 
 /** 收信程序：对上小区的开单；3 分钟还没对上的告诉我们的人；修理公司没接的改问其它家。 */
-export async function processEmergencyInbox({ sql, open, askOthers, tellTeam }) {
+export async function processEmergencyInbox({ sql, open, askOthers, tellTeam, forward }) {
   const rows = await sql`update fretgone.emergency_inbox set processed_at=now()
     where id in (select id from fretgone.emergency_inbox where processed_at is null
-      and (reference is not null or created_at < now() - interval '3 minutes') order by id limit 10)
+      and (reference is not null or channel = 'to_vendor' or created_at < now() - interval '3 minutes') order by id limit 10)
     returning id, channel, sender, text, reference`;
   for (const r of rows) {
     if (r.channel === 'ask_others') await askOthers(r.reference, Number(r.text));
+    else if (r.channel === 'to_vendor') await forward?.(r.sender, r.text);
     else if (r.reference) await open(r.reference, { what: r.text, where: '', phone: r.sender.startsWith('+') ? r.sender : r.text.match(/\+?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/)?.[0] || '' }, r.sender);
     else await tellTeam(r);
   }

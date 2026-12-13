@@ -15,9 +15,11 @@ import { dropoffClock } from './dropoff.mjs';
 import { collectEmail, dailyReview, sortIntake } from './intake.mjs';
 import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers } from './emergency-repair.mjs';
+import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor } from './emergency-repair.mjs';
 import { processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
+import { answerQuestion } from './brain.mjs';
+import { communityFor } from './intake.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { filingAttachments } from './court-forms.mjs';
@@ -393,6 +395,19 @@ async function fineDisputeClock() {
 }
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
+// 邮件里问的问题：认得出的用户，AI 查过代码再回。同一个人一天最多 3 封。
+async function emailAnswer(m) {
+  if (m.channel !== 'email' || !m.source_ref) return;
+  const email = (String(m.sender || '').match(/[^\s<>]+@[^\s<>]+/) || [''])[0].toLowerCase();
+  if (!email || email === mailbox || /no-?reply|mailer-daemon|@fretgone\.com$/.test(email) || !(await communityFor(sql, email))) return;
+  const [{ n }] = await sql`select count(*)::int as n from fretgone.funnel_event where flow = 'ai_email' and ref = ${email} and created_at > now() - interval '1 day'`;
+  if (n >= 3) return;
+  const reply = await answerQuestion({ sql, apiKey: intakeKey, message: m.body });
+  if (!reply) return;
+  const [mail] = await sql`select subject from fretgone.gmail_inbound_email where gmail_message_id = ${m.source_ref}`;
+  await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${email})`;
+  await sendPlain(email, { subject: `Re: ${String(mail?.subject || 'your question').replace(/^re:\s*/i, '')}`, body: `${reply}\n\nFretGone AI assistant` });
+}
 let lastCaseClock = 0, lastEmergencyClock = 0;
 async function redditFeatureClocks() {
   if (Date.now() - lastEmergencyClock >= 60_000) {
@@ -407,6 +422,7 @@ async function redditFeatureClocks() {
     sql,
     open: (ref, r, sender) => openReport(ref, r, sender, { db: sql, sendPlain: sendAny }),
     askOthers: (ref, n) => askOthers(ref, n, { db: sql, sendPlain: sendAny }),
+    forward: (sender, text) => forwardToVendor(sender, text, { db: sql, sendPlain: sendAny }),
     tellTeam: (m) => sendPlain(mailbox, { subject: `Emergency we could not match (${m.channel})`, body: `From: ${m.sender}\n\n${m.text}` }),
   }).catch(e => console.error('Emergency inbox failed:', e.message));
   // 短信发出两分钟没回：打电话。
@@ -423,7 +439,7 @@ async function redditFeatureClocks() {
   // 总收件口：邮件抄进来 → 拆成几件事 → 每天大模型通读一遍。
   const intakeKey = process.env.AI_GATEWAY_API_KEY?.trim();
   await collectEmail(sql)
-    .then(() => sortIntake(sql, { apiKey: intakeKey, onEmergency: (m, item) => sendPlain(mailbox, { subject: `Urgent message from ${m.channel}`, body: `${item.summary}\n\n${m.body}` }) }))
+    .then(() => sortIntake(sql, { apiKey: intakeKey, onQuestion: emailAnswer, onEmergency: (m, item) => sendPlain(mailbox, { subject: `Urgent message from ${m.channel}`, body: `${item.summary}\n\n${m.body}` }) }))
     .then(() => dailyReview(sql, { apiKey: intakeKey }))
     .catch(e => console.error('Intake failed:', e.message));
   await followUpClock({ sql, sendPlain, today: fineToday(), call: (c) => placeFollowUpCall(sql, c) }).catch(e => console.error('Follow-up clock failed:', e.message));

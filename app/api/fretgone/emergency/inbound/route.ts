@@ -5,6 +5,7 @@ import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { logIntake } from "@/lib/fretgone/intake";
 import { callVoice } from "@/workers/gmail/ai-call.mjs";
 import { CALL_911, isDanger, takeEmergency } from "@/workers/gmail/emergency-intake.mjs";
+import { askMissing } from "@/workers/gmail/brain.mjs";
 
 // 业主直接打我们的号码报紧急维修（2026-12-13 jimmy："业主就是直接给我们公司联系就行了"）。
 // 问一句"什么坏了、地址"，认得出小区就立刻交给收信程序派修理公司；认不出再问一次，还认不出告诉我们的人。
@@ -36,9 +37,23 @@ export async function POST(request: Request) {
   after(() => logIntake({ channel: "voice", sender: from, text: heard }));
   const sql = sqlClient();
   try {
+    // 第三句：回答追问的话转给修理公司。
+    if (u.searchParams.get("more")) {
+      await sql`insert into fretgone.emergency_inbox (channel, sender, text) values ('to_vendor', ${from}, ${heard.slice(0, 600)})`;
+      return twiml(say("Thank you. I'm passing that on. Goodbye.") + "<Hangup/>");
+    }
     // 打这条线的人就是来报修的：不管他用什么词，都当报修。
     const took = await takeEmergency(sql, { channel: "voice", sender: from, text: heard, always: true });
-    if (took?.reference) return twiml(say(`${isDanger(heard) ? CALL_911 : ""}Got it. We're contacting your repair company now. We'll text you when they confirm. Goodbye.`) + "<Hangup/>");
+    if (took?.reference) {
+      const got = `${isDanger(heard) ? CALL_911 : ""}Got it. We're contacting your repair company now.`;
+      // 派工不等这个问题：已经排队了。缺什么就顺口问一句。
+      const question = await askMissing({ sql, what: heard, where: "", phone: from });
+      if (!question) return twiml(say(`${got} We'll text you when they confirm. Goodbye.`) + "<Hangup/>");
+      return twiml(
+        `<Gather input="speech" timeout="6" speechTimeout="auto" language="en-US" action="/api/fretgone/emergency/inbound?r=3&amp;more=1" method="POST">${say(`${got} ${question}`)}</Gather>` +
+        say("We'll text you when they confirm. Goodbye.") + "<Hangup/>",
+      );
+    }
     if (round === 1) return twiml(listen(`${isDanger(heard) ? CALL_911 : ""}What's your community name or street address?`, 2));
     return twiml(say("I couldn't find your community. I've told our team. If it's dangerous, call 911. Goodbye.") + "<Hangup/>");
   } finally {

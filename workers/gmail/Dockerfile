@@ -22,6 +22,7 @@ COPY special-meeting.mjs ./
 COPY account-dispute.mjs ./
 COPY emergency-repair.mjs ./
 COPY emergency-intake.mjs ./
+COPY brain.mjs ./
 COPY ai-call.mjs ./
 COPY follow-up.mjs ./
 COPY ev-charger.mjs ./

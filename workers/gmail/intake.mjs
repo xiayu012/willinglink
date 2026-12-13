@@ -99,9 +99,9 @@ export async function bridgeRequest(sql, m, items) {
   return true;
 }
 
-export async function sortIntake(sql, { apiKey, request, onEmergency } = {}) {
+export async function sortIntake(sql, { apiKey, request, onEmergency, onQuestion } = {}) {
   if (!apiKey) return;
-  const rows = await sql`select id, channel, sender, body from fretgone.intake_message where status = 'new' order by tries, id limit 20`;
+  const rows = await sql`select id, channel, sender, body, source_ref from fretgone.intake_message where status = 'new' order by tries, id limit 20`;
   for (const m of rows) {
     try {
       const items = cleanItems(await ask({ apiKey, model: SORT_MODEL, system: sortSystem, user: `Channel: ${m.channel}\nMessage:\n${m.body.slice(0, 4000)}`, request }));
@@ -111,6 +111,7 @@ export async function sortIntake(sql, { apiKey, request, onEmergency } = {}) {
       }
       await sql`update fretgone.intake_message set status = 'sorted' where id = ${m.id}`;
       await bridgeRequest(sql, m, items).catch(e => console.error('intake bridge failed:', m.id, e.message));
+      if (onQuestion && items.some(i => i.kind === 'question') && !items.some(i => i.kind === 'use_feature' || i.kind === 'emergency')) await onQuestion(m).catch(e => console.error('intake answer failed:', m.id, e.message));
       // 紧急的话从没有现成处理链路的渠道进来（网页聊天、别人的 AI），不能等到明天。
       const urgent = items.find(i => i.kind === 'emergency');
       if (urgent && onEmergency && ['web_chat', 'mcp', 'a2a'].includes(m.channel)) await onEmergency(m, urgent).catch(e => console.error('intake alert failed:', e.message));

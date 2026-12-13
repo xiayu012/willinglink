@@ -47,7 +47,7 @@ export type ChatReply = {
 
 type Intent = "letter" | "open_feature" | "feedback" | "question" | "smalltalk" | "other";
 
-type Brain = {
+export type Brain = {
   intent: Intent;
   feature?: FeatureId;
   reply?: string;
@@ -58,7 +58,7 @@ type Brain = {
 
 export type Think = (text: string, history: ChatTurn[], known: Known) => Promise<Brain | null>;
 
-const SCHEMA = {
+export const SCHEMA = {
   type: "object",
   properties: {
     intent: {
@@ -91,7 +91,7 @@ const SCHEMA = {
   required: ["intent", "reply"],
 };
 
-const SYSTEM = `You are the assistant on fretgone.com. FretGone helps US homeowners and boards deal with HOA and condo association matters: it writes state-law letters people send from their own email, and our AI assistant follows up on deadlines, calls unresponsive management offices, and runs short board meetings. Free letters for all 50 states and DC.
+export const SYSTEM = `You are the assistant on fretgone.com. FretGone helps US homeowners and boards deal with HOA and condo association matters: it writes state-law letters people send from their own email, and our AI assistant follows up on deadlines, calls unresponsive management offices, and runs short board meetings. Free letters for all 50 states and DC.
 
 Pricing: for a homeowner, the first use of each feature is free, and they can use every feature once for free. From the second use of the same feature, it stays free for them only while their HOA is on the paid plan: $1 per unit per month, paid by the HOA based on its total unit count, which gives every homeowner there unlimited use. A homeowner cannot pay for themselves: we do not accept individual payment, only the HOA's plan. On the home page, "Recommend to my HOA" drafts an email suggesting the plan to their board.
 
@@ -112,6 +112,20 @@ const SEND = /^\s*(ok(ay)?[,!. ]*)?(send( it)?|email it|open (it )?in (my )?emai
 const PRICE =
   "Your first use of each feature is free. After that it stays free while your HOA is on our plan, $1 per unit a month; we don't take individual payments, it has to be your HOA.";
 
+/** 模型交上来的东西收拾成统一的样子。 */
+export function toBrain(raw: Record<string, unknown> | null): Brain | null {
+  if (!raw || typeof raw !== "object") return null;
+  const intents: Intent[] = ["letter", "open_feature", "feedback", "question", "smalltalk", "other"];
+  return {
+    intent: intents.includes(raw.intent as Intent) ? (raw.intent as Intent) : "other",
+    feature: FEATURE_IDS.includes(raw.feature as string) ? (raw.feature as FeatureId) : undefined,
+    reply: typeof raw.reply === "string" ? raw.reply.trim().slice(0, 800) : undefined,
+    feedback: typeof raw.feedback === "string" ? raw.feedback.trim().slice(0, 4000) : undefined,
+    contact: sanitize({ to: raw.contact as string }).to,
+    facts: sanitize(raw as Known),
+  };
+}
+
 export const geminiThink: Think = async (text, history, known) => {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
@@ -122,17 +136,7 @@ export const geminiThink: Think = async (text, history, known) => {
       contents: JSON.stringify({ known, earlier: history.slice(-8), message: text.slice(0, 2000) }),
       config: { systemInstruction: SYSTEM, responseMimeType: "application/json", responseJsonSchema: SCHEMA, maxOutputTokens: 1024, abortSignal: AbortSignal.timeout(12_000) },
     });
-    const raw = JSON.parse(res.text ?? "null");
-    if (!raw || typeof raw !== "object") return null;
-    const intents: Intent[] = ["letter", "open_feature", "feedback", "question", "smalltalk", "other"];
-    return {
-      intent: intents.includes(raw.intent) ? raw.intent : "other",
-      feature: FEATURE_IDS.includes(raw.feature) ? raw.feature : undefined,
-      reply: typeof raw.reply === "string" ? raw.reply.trim().slice(0, 800) : undefined,
-      feedback: typeof raw.feedback === "string" ? raw.feedback.trim().slice(0, 4000) : undefined,
-      contact: sanitize({ to: raw.contact }).to,
-      facts: sanitize(raw),
-    };
+    return toBrain(JSON.parse(res.text ?? "null"));
   } catch (error) {
     console.warn("Assistant model failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
     return null;
