@@ -20,6 +20,7 @@ import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, ta
 import { sendOwnerText } from './ai-call.mjs';
 import { emailAiClock } from './email-ai.mjs';
 import { memoryClock } from './memory.mjs';
+import { refreshProductNotes } from './brain.mjs';
 import { communityFor } from './intake.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
@@ -1106,6 +1107,7 @@ async function watchdog() {
 
 let emailAiBusy = false;
 let memoryBusy = false;
+let notesBusy = false, notesAt = 0;
 while (!stopping) {
   // 董事在网页上交的表单，和收信一样每轮看一次。
   await processBoardForms({ db: sql, sendPlain }).catch(e => console.error('Board form failed:', e.message));
@@ -1125,6 +1127,13 @@ while (!stopping) {
     memoryBusy = true;
     void memoryClock({ sql, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), send: sendAny })
       .catch(e => console.error('Memory failed:', e.message)).finally(() => { memoryBusy = false; });
+  }
+  // 代码变了就让 AI 重读一遍产品（最多 6 小时一次）。
+  if (!notesBusy && Date.now() - notesAt > 600_000) {
+    notesBusy = true;
+    notesAt = Date.now();
+    void refreshProductNotes({ sql, apiKey: process.env.AI_GATEWAY_API_KEY?.trim() })
+      .catch(e => console.error('Product notes failed:', e.message)).finally(() => { notesBusy = false; });
   }
   await redditFeatureClocks().catch(e => console.error('Case clocks failed:', e.message));
   if (!stopping) await new Promise(resolve => setTimeout(resolve, failures ? Math.min(300000, 15000 * 2 ** Math.min(failures - 1, 5)) : 15000));
