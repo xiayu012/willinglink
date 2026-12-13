@@ -1,7 +1,7 @@
 // 紧急维修（起因是 Reddit 案例：自管公寓没人愿意 24 小时接紧急电话）。现在的流程（2026-12-13）：
 // 1. 业主给董事会发一封推荐信，里面有链接；一位董事在网页上填小区名、地址、修理公司并同意，就开通。
 //    董事只收邮件。修理公司回 YES 之后才会收到我们的 AI 电话和短信。
-// 2. 出事时业主直接打电话或发短信给 (650) 686-2424，或发邮件。业主拿不到修理公司的电话，除非董事会允许。
+// 2. 出事时业主直接打电话或发短信给 (650) 686-2424，或发邮件。修理公司的电话不对业主保密。
 // 3. 我们马上派给工种对得上的修理公司；对不上或没接，问名单上其它家。不找董事。
 // 4. 派工出发后，AI 问业主一句还缺什么（单元号、情况、怎么进门），答复转给修理公司。
 // 5. 修理公司回 DONE 结案，董事收一行记录。不问金额。
@@ -197,7 +197,7 @@ export function planSummary(p, directors) {
     '',
     'How it works:',
     '- An owner reports. The vendor gets the job, plus a text and a call from our AI.',
-    `- A director steps in only if the vendor can't come, ${p.cap != null ? `it costs over ${money(p.cap)}, ` : ''}or no one confirms in 30 minutes.`,
+    '- If the vendor cannot come or has not confirmed in 30 minutes, we ask your other repair companies. Directors get an email for the record.',
     '',
     'Directors, in call order:',
     ...directors.map((d, i) => `${i + 1}. ${d.name}${d.phone ? `, ${d.phone}` : ''}`),
@@ -214,7 +214,7 @@ export function approvalRequest(ref, p, directors, organizerName) {
       `${organizerName || 'A director'} proposes the plan below.`,
       '',
       'Reply APPROVE or NO.',
-      `It takes effect when ${majority(directors.length)} of ${directors.length} directors approve.`,
+      'It takes effect when one director approves.',
       '',
       '---',
       planSummary(p, directors),
