@@ -65,15 +65,15 @@ assert.match(ack.subject, /Emergency #1 received/);
   const noCall = reportAckToOwner('ab12cd34', 1, { ...p, ownerMayCall: false }, v, { calling: true, smsOk: true, emailOk: true });
   assert.match(noCall.subject, /Emergency #1 received/);
   assert.doesNotMatch(noCall.body, /Call Harbor|Other approved vendors/);
-  assert.match(noCall.body, /We texted Harbor Plumbing\. Our AI calls them/);
-  assert.match(noCall.body, /We sent Harbor Plumbing your report\./);
-  assert.match(noCall.body, /Harbor Plumbing has not confirmed yet/);
+  assert.doesNotMatch(noCall.body, /Our AI calls them|911/);
+  assert.match(noCall.body, /Sent to Harbor Plumbing\./);
+  assert.match(noCall.body, /Not confirmed yet\./);
   const failed = reportAckToOwner('ab12cd34', 1, p, v, { calling: false, smsOk: null, emailOk: false });
-  assert.match(failed.body, /Our email to Harbor Plumbing could not be sent\.\nWe are asking your other repair companies\./);
+  assert.match(failed.body, /Email to Harbor Plumbing failed\.\nAsking your other repair companies\./);
   const smsFail = reportAckToOwner('ab12cd34', 1, p, v, { calling: true, smsOk: false, emailOk: true });
-  assert.match(smsFail.body, /Our text to Harbor Plumbing could not be sent\. Our AI will call them in 2 minutes\./);
+  assert.match(smsFail.body, /Text to Harbor Plumbing failed\. Calling in 2 minutes\./);
 }
-assert.match(ack.body, /shutoff valve/);
+assert.match(ack.body, /shut the valve/);
 
 assert.equal(parseVote('APPROVE'), 'approve');
 assert.equal(parseVote('No'), 'no');
@@ -84,7 +84,7 @@ assert.deepEqual(parseDirectorReply('On my way'), { kind: 'confirm' });
 assert.deepEqual(parseDirectorReply('DONE $1,200.50'), { kind: 'done', cost: 1200.5 });
 assert.equal(parseDirectorReply('Arriving at 3pm, is someone home?'), null);
 assert.deepEqual(parseReport('What is happening: water through ceiling\nWhere (unit or area): 3B bathroom\nYour phone: 410-555-0123'), { what: 'water through ceiling', where: '3B bathroom', phone: '410-555-0123' });
-assert.match(closedLog('ab12cd34', 2, { cap: 1500 }, { name: 'Harbor Plumbing' }, 2400).body, /above the \$1,500/);
+assert.match(closedLog('ab12cd34', 2, { cap: 1500 }, { name: 'Harbor Plumbing' }, 2400).body, /Above the board's \$1,500 limit/);
 
 // 假数据库：发起 → 两票生效 → 报漏水（直接派给水管工）→ 水管工确认 → 转话 → DONE；
 // 报电路（没有电工）→ 董事 TAKE；30 分钟没确认 → 叫董事。
@@ -181,8 +181,8 @@ assert.ok(sent[0].body.split('\n').every(l => l.length <= 70)); // 不被邮件�
 assert.doesNotMatch(sent[0].body + sent[0].subject, /FretGone/);
 assert.equal(sent[1].to, 'owner@example.com');
 assert.match(sent[1].subject, /\[FG-EM-ab12cd34-1\]/);
-assert.match(sent[1].body, /We sent Harbor Plumbing your report\./);
-assert.match(sent[1].body, /What we sent Harbor Plumbing at/); // 回执和原件合成一封
+assert.match(sent[1].body, /Sent to Harbor Plumbing\./);
+assert.match(sent[1].body, /Sent to Harbor Plumbing, /); // 回执和原件合成一封
 
 assert.equal(sent.filter(m => /sent to Harbor Plumbing/.test(m.subject)).length, 3);
 assert.equal(f.reports[0].status, 'dispatched');
@@ -192,14 +192,14 @@ assert.equal(f.reports[0].status, 'confirmed');
 assert.match(sent.at(-1).subject, /Harbor Plumbing confirmed emergency #1/);
 await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'Is the building water shutoff in the garage?', sender: 'dispatch@harbor.test' }, deps);
 assert.equal(sent.at(-1).to, 'owner@example.com');
-assert.match(sent.at(-1).body, /Harbor Plumbing wrote:/);
+assert.match(sent.at(-1).body, /From Harbor Plumbing:/);
 await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'Yes, left of the door', sender: 'owner@example.com' }, deps);
 assert.equal(sent.at(-1).to, 'dispatch@harbor.test');
 sent.length = 0;
 await handleEmergencyReportMail({ ref: 'ab12cd34', number: 1, body: 'DONE 2,400', sender: 'dispatch@harbor.test' }, deps);
 assert.equal(f.reports[0].status, 'closed');
 assert.equal(sent.filter(m => /^Closed: emergency #1/.test(m.subject)).length, 4);
-assert.match(sent.find(m => m.to === 'pat@example.com').body, /closed by Harbor Plumbing.*\$2,400[\s\S]*above the \$1,500/);
+assert.match(sent.find(m => m.to === 'pat@example.com').body, /closed by Harbor Plumbing.*\$2,400[\s\S]*Above the board's \$1,500 limit/);
 
 // 电路：没有电工 → 董事 TAKE，抢单只有第一个成功
 sent.length = 0;
@@ -208,7 +208,7 @@ const ack2 = sent.find(m => m.to === 'owner2@example.com');
 assert.match(ack2.subject, /Emergency #2 received/);
 assert.doesNotMatch(ack2.body, /Other approved vendors/); // 董事会没允许业主自己叫人时，不把修理公司名单给业主
 assert.ok(sent.some(m => m.to === 'dispatch@harbor.test')); // 工种对不上：名单上全问一遍
-assert.match(sent.find(m => m.to === 'owner2@example.com').body, /We are asking all your repair companies/);
+assert.match(sent.find(m => m.to === 'owner2@example.com').body, /Sent to all your repair companies/);
 assert.equal(sent.filter(m => /asking the repair companies/.test(m.subject)).length, 3);
 assert.equal(sent.filter(m => /reply TAKE/i.test(m.subject + m.body)).length, 0); // 出事不找董事
 sent.length = 0;
@@ -222,7 +222,7 @@ await handleEmergencyReportMail({ ref: 'ab12cd34', number: null, body: 'What is 
 f.reports[2].created_at -= 31 * 60_000;
 sent.length = 0;
 await emergencyClock({ sql: f.db, sendPlain: deps.sendPlain });
-assert.equal(sent.filter(m => /Still open: emergency #3/.test(m.subject) && /Harbor Plumbing has not confirmed/.test(m.body)).length, 3);
+assert.equal(sent.filter(m => /Still open: emergency #3/.test(m.subject) && /Harbor Plumbing: no confirmation/.test(m.body)).length, 3);
 assert.match(sent.find(m => m.to === 'owner3@example.com').body, /KeyFast, 410-555-0188/);
 sent.length = 0;
 await emergencyClock({ sql: f.db, sendPlain: deps.sendPlain });
@@ -289,7 +289,7 @@ assert.equal(parseVendorLine(w.vendors[0]).email, 'fg-owner1@agentmail.to');
   assert.equal(m.noteAfterFirstLine('YES'), '');
   assert.equal(m.noteAfterFirstLine('YES\n\nThere in 15 minutes.\n\n--\nSent via AgentMail'), 'There in 15 minutes.');
   assert.equal(m.noteAfterFirstLine('DONE 180\nCleared the drain.\n\nSent from my iPhone'), 'Cleared the drain.');
-  assert.match(m.confirmedToOwner('ab12cd34', 1, { name: 'Harbor', phone: '410' }, 'On my way, 20 minutes.').body, /They wrote: "On my way, 20 minutes\."/);
+  assert.match(m.confirmedToOwner('ab12cd34', 1, { name: 'Harbor', phone: '410' }, 'On my way, 20 minutes.').body, /"On my way, 20 minutes\."/);
   assert.match(m.closedLog('ab12cd34', 1, { community: 'X', cap: 1000 }, { name: 'Harbor' }, 450, 'Replaced a line.').body, /Work done: Replaced a line\./);
   assert.equal(m.vendorDispatch('ab12cd34', 1, { community: 'Maple Court', cap: 1000 }, { what: 'leak', where: '3B', phone: '410' }, { name: 'H' }).senderName, 'Maple Court board');
 }
@@ -318,7 +318,7 @@ console.log('emergency-repair tests passed');
   assert.match(df.body, /Text to \+1: could not be sent\./);
   assert.match(df.body, /Email to joe@x.com: could not be sent\./);
   const conf = m.confirmedToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '' }, 'on my way', 'YES on my way, 20 min');
-  assert.match(conf.body, /Their reply, as we received it \(.+ UTC\):\n---\nFrom: joe@x.com\n\nYES on my way, 20 min\n---\n\nReply here to reach them\./);
+  assert.match(conf.body, /Their reply \(.+ UTC\):\n---\nFrom: joe@x.com\n\nYES on my way, 20 min\n---/);
   console.log('owner copy tests passed');
 }
 
@@ -448,7 +448,7 @@ console.log('emergency-repair tests passed');
   assert.equal(g.reports.length, 0);
   assert.ok(!out.some(x => x.to === 'dispatch@harbor.test'));
   assert.match(out.find(x => x.to === 'owner@example.com').subject, /is this repair real\? \[FG-VR-7\]/);
-  assert.match(out.find(x => x.to === 'stranger@evil.test').body, /isn't on the community's list/);
+  assert.match(out.find(x => x.to === 'stranger@evil.test').body, /Not on the list/);
   console.log('stranger gate tests passed');
 }
 
@@ -472,8 +472,8 @@ console.log('emergency-repair tests passed');
   assert.match(mail.body, /Email only until they reply YES: Joe\./);
   assert.match(mail.body, /Email only, no way to ask: Key\./);
   const one = m.withEvidence(m.reportAckToOwner('ab12cd34', 1, { vendors: [] }, { name: 'Joe' }, { emailOk: true }), m.dispatchCopyToOwner('ab12cd34', 1, { name: 'Joe' }, { subject: 's', body: 'b' }, ''));
-  assert.match(one.body, /We sent Joe your report\.[\s\S]*What we sent Joe at/);
-  assert.equal(one.body.match(/has not confirmed yet/g).length, 1);
+  assert.match(one.body, /Sent to Joe\.[\s\S]*Sent to Joe, /);
+  assert.equal(one.body.match(/Not confirmed yet/g).length, 1);
   assert.equal(one.body.match(/FretGone/g).length, 1);
   console.log('one-mail tests passed');
 }

@@ -103,11 +103,11 @@ export function matchPlace(plans, text) {
 
 export const ASK_PLACE = "What's your community name or street address, and your unit?";
 export const ASK_UNIT = 'Which unit are you in?';
-export const ASKED_UNIT_CONTACT = "This number isn't on the community's list, so we asked the contact on file for that unit to confirm. We send the repair company as soon as they reply YES.";
-export const NOT_LISTED = "We don't have you on the community's list, so we can't send anyone. Ask your board to add your number or email.";
+export const ASKED_UNIT_CONTACT = "Not on the list. Asked that unit's contact to confirm.";
+export const NOT_LISTED = "You're not on the community's list. Your board can add you.";
 export const GOT_IT = "Got it. We're contacting your repair company now.";
 export const NOT_FOUND = "We couldn't find your community. We've told our team. Ask your board to add you to the list.";
-export const CALL_911 = 'If there is fire, gas, or someone hurt, call 911 first. ';
+export const CALL_911 = 'Fire, gas, injury: 911. ';
 
 /**
  * 一条进来的求助。不是紧急的返回 null（交给别的程序）。

@@ -58,9 +58,7 @@ assert.equal(sms, [
   'Owner: 410-555-0123.',
   'Approved up to $1,000.',
   '',
-  'Reply YES to take it, or NO.',
-  "No reply in 2 minutes? We'll call you.",
-  'Details are in your email.',
+  'Reply YES or NO.',
 ].join('\n'));
 // 换行被手机吞掉时也要读得通：每行都以标点结尾
 assert.ok(sms.split('\n').filter(Boolean).every(l => /[.?]$/.test(l)));
@@ -75,7 +73,7 @@ const tok = 'a'.repeat(24);
 const mail = consentRequestEmail({ reference: 'ab12cd34', community: 'Maple Court' }, { role: 'vendor', consentText: text }, tok);
 assert.match(mail.subject, /^Maple Court emergency jobs: reply YES to get calls and texts \[FG-CC-a{24}\]$/);
 assert.equal(consentReference(mail.subject), tok);
-assert.match(mail.body, /Reply YES\.\n\nBy replying YES you agree to:/);
+assert.match(mail.body, /For a text and a call too, reply YES:/);
 assert.ok(mail.body.includes(text));
 assert.doesNotMatch(mail.body, /https?:\/\//);
 assert.equal(parseConsentReply('Yes\n\nOn Tue... wrote:'), 'yes');

@@ -36,7 +36,7 @@ assert.equal(w.attachments, photos);
 assert.match(withPhotos({ body: 'a\n\nFretGone' }, photos.slice(0, 1)).body, /The owner sent a photo\. It is attached\.\n\nFretGone$/);
 const same = { body: 'a\n\nFretGone' };
 assert.equal(withPhotos(same, []), same);
-assert.match(withPhotoTip({ body: 'Reply here to add details.\n\nFretGone' }).body, /^Reply here to add details\. You can attach photos\./);
+assert.match(withPhotoTip({ body: 'Reply here to add details.\n\nFretGone' }).body, /Photos welcome\./);
 
 // 整条流程：开关开 / 关各跑一遍
 function fakeDb({ on }) {
@@ -84,7 +84,7 @@ async function run(on) {
   assert.equal(director.attachments, photos);
   const owner = first.find(m => m.to === 'owner@example.com');
   assert.equal(owner.attachments, undefined); // 业主自己的照片不再寄回给他
-  assert.match(owner.body, /Reply here to add details\. You can attach photos\./);
+  assert.match(owner.body, /Photos welcome\./);
   // 只有照片的补充也转给修理公司
   assert.equal(reply.length, 1);
   assert.equal(reply[0].to, 'dispatch@harbor.test');

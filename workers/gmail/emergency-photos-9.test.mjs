@@ -73,7 +73,7 @@ async function run(enabled) {
   assert.equal(sent.find(m => m.to === 'pat@example.com').attachments, photos);
   const owner = sent.find(m => m.to === 'owner@example.com');
   assert.equal(owner.attachments, undefined);
-  assert.match(owner.body, /You can attach photos\./);
+  assert.match(owner.body, /Photos welcome\./);
 }
 
 {

@@ -68,15 +68,13 @@ export function consentRequestEmail(plan, p, t) {
     body: [
       p.role === 'vendor'
         ? `${c} approved you as an emergency vendor. Jobs come by email.`
-        : `${c}'s emergency plan is in effect. You're needed only when no vendor takes a job.`,
+        : `${c}'s emergency plan is in effect.`,
       '',
-      p.role === 'vendor' ? 'Want a text and a call the minute a job comes in? Reply YES.' : 'Want a text and a call when that happens? Reply YES.',
-      '',
-      'By replying YES you agree to:',
+      'For a text and a call too, reply YES:',
       '',
       `"${p.consentText}"`,
       '',
-      'No reply means email only. Reply STOP any time.',
+      'No reply: email only.',
       '',
       `${c} board`,
     ].join('\n'),
@@ -102,10 +100,10 @@ export async function handleConsentReply({ token, body, sender, messageId, recei
   if (r === 'yes') {
     await db`update fretgone.call_consent set granted_at=${receivedAt || new Date()}, method='email reply', evidence_message_id=${messageId || null},
       evidence_from=${row.email}, evidence_text=${String(text).slice(0, 2000)}, revoked_at=null, revoked_how=null where token=${token}`;
-    await sendPlain(row.email, { subject: `Calls and texts are on [FG-CC-${token}]`, body: `Thank you. Emergency calls and texts are on for ${row.phone}. Reply STOP any time to end them.\n\nFretGone` }).catch(() => {});
+    await sendPlain(row.email, { subject: `Calls and texts are on [FG-CC-${token}]`, body: `Calls and texts are on for ${row.phone}. STOP ends them.\n\nFretGone` }).catch(() => {});
   } else if (r === 'stop') {
     await db`update fretgone.call_consent set revoked_at=now(), revoked_how='email STOP' where token=${token} and revoked_at is null`;
-    await sendPlain(row.email, { subject: `Calls and texts are off [FG-CC-${token}]`, body: 'Done. No more calls or texts. You will still get emails.\n\nFretGone' }).catch(() => {});
+    await sendPlain(row.email, { subject: `Calls and texts are off [FG-CC-${token}]`, body: 'Calls and texts are off. Email continues.\n\nFretGone' }).catch(() => {});
   }
 }
 
@@ -197,9 +195,7 @@ export function emergencyText({ role, community, what, where, ownerPhone, cap })
     ...(role === 'vendor' && cap ? [`Approved up to $${Number(cap).toLocaleString('en-US')}.`] : []),
   ];
   const action = [
-    role === 'vendor' ? 'Reply YES to take it, or NO.' : 'Reply YES to handle it, or NO.',
-    "No reply in 2 minutes? We'll call you.",
-    'Details are in your email.',
+    'Reply YES or NO.',
   ];
   return [facts.join('\n'), action.join('\n')].join('\n\n');
 }
