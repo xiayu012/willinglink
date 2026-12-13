@@ -405,3 +405,11 @@ console.log('emergency-repair tests passed');
   assert.match(inbox.at(-1).text, /pipe burst! Maple Court, unit 3/);
   console.log('emergency intake tests passed');
 }
+
+// 邮件签名不带进派工单
+{
+  const { stripSignature } = await import('./emergency-intake.mjs');
+  assert.equal(stripSignature('Water leak in 3B\n\n--\nSent via AgentMail'), 'Water leak in 3B');
+  assert.equal(stripSignature('Burst pipe\nSent from my iPhone'), 'Burst pipe');
+  console.log('signature tests passed');
+}

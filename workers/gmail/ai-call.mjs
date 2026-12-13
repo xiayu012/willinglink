@@ -193,7 +193,7 @@ export function emergencyText({ role, community, what, where, ownerPhone, cap })
     role === 'director' ? `${who}: emergency, no vendor yet.` : `${who}: emergency job.`,
     `${shortLabel(what)}, ${place}.`,
     `Owner: ${ownerPhone || 'not given'}.`,
-    ...(role === 'vendor' ? [cap ? `Approved up to $${Number(cap).toLocaleString('en-US')}.` : "Approved up to the board's limit."] : []),
+    ...(role === 'vendor' && cap ? [`Approved up to $${Number(cap).toLocaleString('en-US')}.`] : []),
   ];
   const action = [
     role === 'vendor' ? 'Reply YES to take it, or NO.' : 'Reply YES to handle it, or NO.',
