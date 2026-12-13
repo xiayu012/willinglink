@@ -258,7 +258,7 @@ export const newFormToken = () => Array.from(crypto.getRandomValues(new Uint8Arr
 export function organizerAdoptedEmail(ref) {
   return {
     subject: planSubject(ref, 'Your board turned on emergency repairs'),
-    body: ['Your board approved it.', '', `When something urgent breaks, call or text ${HOTLINE}, or email contact@fretgone.com. Say your community and what broke.`, '', 'FretGone'].join('\n'),
+    body: [`Call or text ${HOTLINE}`, 'contact@fretgone.com'].join('\n'),
   };
 }
 
@@ -300,7 +300,7 @@ export async function settlePlan(ref, { db, sendPlain, receipt = null }) {
   const adopted = await db`update fretgone.emergency_plan set status='active', adopted_at=now() where reference=${ref} and status='proposed' returning reference`;
   if (!adopted.length) return;
   const mail = adoptedEmail(ref, plan, directors, approvals);
-  for (const d of directors) await send(d.email, receipt?.email === d.email ? { ...mail, body: mail.body.replace(/\nFretGone$/, () => `\n${receipt.text}\n\nFretGone`) } : mail);
+  for (const d of directors) await send(d.email, receipt?.email === d.email ? { ...mail, body: `${mail.body}\n\n${receipt.text}` } : mail);
   if (!directors.some(d => d.email === plan.organizer_email)) await send(plan.organizer_email, organizerAdoptedEmail(ref));
   await event('adopted', `${approvals}/${directors.length}`);
   // 请修理公司同意被我们的 AI 打电话（不同意就只发邮件）。董事只收邮件（2026-12-13 jimmy）。
@@ -333,7 +333,7 @@ export async function processBoardForms({ db, sendPlain }) {
       await sendPlain(plan.organizer_email, voteToOwner(ref, me, f.vote, approvals, needed(directors.length))).catch(e => console.error('Vote copy failed:', ref, e.message));
     }
     // 给填表人的回执（链接是公开的，冒名能被本人发现）：这次正好开通就并进开通邮件，不另发一封。
-    const text = [`Your answer on emergency repairs: ${f.vote === 'no' ? 'NO' : 'APPROVE'}.`, ...(f.vendors?.length ? ['Repair companies:', ...f.vendors.map(v => `- ${v}`)] : []), "If that wasn't you, reply to this email."].join('\n');
+    const text = [`Your answer: ${f.vote === 'no' ? 'NO' : 'APPROVE'}. Not you? Reply.`, ...(f.vendors || [])].join('\n');
     const adopted = await settlePlan(ref, { db, sendPlain, receipt: { email: me.email, text } });
     if (!adopted && f.vote) await sendPlain(me.email, { subject: planSubject(ref, 'We recorded your answer'), body: `${text}\n\nFretGone` }).catch(e => console.error('Board receipt failed:', ref, e.message));
   }
@@ -367,22 +367,16 @@ export const reportSubjectLine = (ref) => `Emergency [FG-EM-${ref}]`;
 /** photos = 这个小区开了需求 #9：写好的报修信多一行，提醒业主附照片。 */
 export const reportBodyTemplate = ({ photos = false } = {}) => ['What is happening: ', 'Where (unit or area): ', 'Your phone: ', ...(photos ? ['Photos: attach them to this email.'] : [])].join('\n');
 
+// 2026-12-13 jimmy："我们是工具……只需要说一些词，大家都是成年人。"不下命令、不解释。
 export function ownerNotice(ref, p, directors) {
-  const vendors = vendorList(p.vendors);
   return [
     `${p.community || 'Our association'}: emergency repairs`,
-    '',
-    'Fire, gas, or someone hurt: call 911 first.',
-    '',
-    `Emergencies: ${p.definition}`,
-    '',
-    'Do not call a director. Tell us, any time:',
     `Call or text ${HOTLINE}`,
-    'Or email contact@fretgone.com',
-    'Use the phone number or email your board has for you.',
-    'Say your unit and what broke.',
-    '',
-  ].join('\n').trim();
+    'contact@fretgone.com',
+    'Unit and what broke. From your number or email on file.',
+    ...(p.definition && p.definition !== DEFAULT_DEFINITION ? [`Covers: ${p.definition}`] : []),
+    'Fire, gas, injury: 911.',
+  ].join('\n');
 }
 
 /** 能发同意请求的修理公司（有邮箱、有可打的电话）。 */
@@ -390,27 +384,25 @@ const canAsk = (v) => Boolean(v.email && toE164(v.phone));
 
 /** 开通时就说清楚：对方回 YES 之前只收邮件，半夜可能没人看。 */
 export function reachLines(vendors) {
-  return vendorList(vendors).map((v) => canAsk(v)
-    ? `Heads up: ${v.name} only gets email until they reply YES to our message. Please ask them to.`
-    : `Heads up: we can't call or text ${v.name}: ${v.email ? 'no phone number' : 'no email on file to ask them first'}.`);
+  const all = vendorList(vendors), wait = all.filter(canAsk), mute = all.filter((v) => !canAsk(v));
+  return [
+    ...(wait.length ? [`Email only until they reply YES: ${wait.map((v) => v.name).join(', ')}.`] : []),
+    ...(mute.length ? [`Email only, no way to ask: ${mute.map((v) => v.name).join(', ')}.`] : []),
+  ];
 }
 
 export function adoptedEmail(ref, p, directors, approvals) {
+  const by = directors.filter(d => d.vote === 'approve').map(d => d.name.replace(/^[a-z]/, (c) => c.toUpperCase())).join(', ') || 'a director';
   return {
-    subject: planSubject(ref, `Adopted: emergency repair plan for ${p.community || 'your association'}`),
+    subject: planSubject(ref, `Emergency repairs on: ${p.community || 'your association'}`),
     body: [
-      'Please send this to all owners. It is how they report an emergency:',
+      'For all owners:',
       '',
-      '---',
       ownerNotice(ref, p, directors),
+      '',
       '---',
-      '',
-      `${directors.filter(d => d.vote === 'approve').map(d => d.name).join(', ') || 'A director'} turned on emergency repairs. Reply OFF to stop it.`,
-      ...reachLines(p.vendors).flatMap(l => ['', l]),
-      '',
-      "Each closed job is emailed to all directors. That's the board's record.",
-      '',
-      'FretGone',
+      `On, by ${by}. Reply OFF to stop.`,
+      ...reachLines(p.vendors),
     ].join('\n'),
   };
 }
