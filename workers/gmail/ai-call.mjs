@@ -188,7 +188,8 @@ export function emergencyText({ role, community, what, where, ownerPhone, cap })
   // 两个气泡之间用空行隔开，sendTexts 按空行拆开逐条发。
   const c = String(community || 'Your HOA').trim();
   const who = /\b(hoa|condo|condominium|association|owners)$/i.test(c) ? c : `${c} HOA`;
-  const place = String(where || 'location not given').split(/[,;]/)[0].trim().slice(0, 40).replace(/[.]+$/, '');
+  // 地点带上单元号（"18 Sample Lane, unit 3B"），只取第一段会把单元号丢掉。
+  const place = String(where || 'location not given').trim().slice(0, 60).replace(/[.]+$/, '');
   const facts = [
     role === 'director' ? `${who}: emergency, no vendor yet.` : `${who}: emergency job.`,
     `${shortLabel(what)}, ${place}.`,

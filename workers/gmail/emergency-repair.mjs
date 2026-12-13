@@ -19,7 +19,7 @@
 // 全部确定性模板，不调模型。火灾、燃气味、有人受伤：第一句就是先打 911。
 
 import { applySettingChange, dispatchOffEmail, featureOn, featureRequestAck, parseSettingChange, recordFeatureRequest, settingChangedEmail } from './self-serve.mjs';
-import { alertPerson, emergencyText, isStopCalls, requestConsents, revokeByEmail, shortLabel as shortLabelOf, toE164 } from './ai-call.mjs';
+import { alertPerson, consentRequestEmail, emergencyText, isStopCalls, requestConsents, revokeByEmail, shortLabel as shortLabelOf, toE164 } from './ai-call.mjs';
 
 import { HOTLINE } from './emergency-intake.mjs';
 
@@ -285,7 +285,7 @@ export function mergeVendors(current, added) {
 }
 
 /** 过半数同意且至少有一家修理公司才生效；只差公司就向董事要一次。 */
-export async function settlePlan(ref, { db, sendPlain }) {
+export async function settlePlan(ref, { db, sendPlain, receipt = null }) {
   const send = (to, mail) => sendPlain(to, mail).catch(e => console.error('Emergency plan email failed:', ref, e.message));
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_plan', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   const plan = await loadPlan(db, ref);
@@ -302,13 +302,14 @@ export async function settlePlan(ref, { db, sendPlain }) {
   const adopted = await db`update fretgone.emergency_plan set status='active', adopted_at=now() where reference=${ref} and status='proposed' returning reference`;
   if (!adopted.length) return;
   const mail = adoptedEmail(ref, plan, directors, approvals);
-  for (const d of directors) await send(d.email, mail);
+  for (const d of directors) await send(d.email, receipt?.email === d.email ? { ...mail, body: mail.body.replace(/\nFretGone$/, () => `\n${receipt.text}\n\nFretGone`) } : mail);
   if (!directors.some(d => d.email === plan.organizer_email)) await send(plan.organizer_email, organizerAdoptedEmail(ref));
   await event('adopted', `${approvals}/${directors.length}`);
   // 请修理公司同意被我们的 AI 打电话（不同意就只发邮件）。董事只收邮件（2026-12-13 jimmy）。
   const people = vendorList(plan.vendors).map(v => ({ role: 'vendor', name: v.name, email: v.email, phone: v.phone }));
   const consentMails = await requestConsents(db, { ...plan, reference: ref }, people).catch(e => { console.error('Consent requests failed:', ref, e.message); return []; });
   for (const m of consentMails) await send(m.to, m.mail);
+  return true;
 }
 
 /** 董事在网页表单里交上来的：修理公司、自己的电话、同意与否。由收信程序处理。 */
@@ -333,7 +334,10 @@ export async function processBoardForms({ db, sendPlain }) {
       const approvals = directors.filter(d => d.vote === 'approve').length;
       await sendPlain(plan.organizer_email, voteToOwner(ref, me, f.vote, approvals, needed(directors.length))).catch(e => console.error('Vote copy failed:', ref, e.message));
     }
-    await settlePlan(ref, { db, sendPlain });
+    // 给填表人的回执（链接是公开的，冒名能被本人发现）：这次正好开通就并进开通邮件，不另发一封。
+    const text = [`Your answer on emergency repairs: ${f.vote === 'no' ? 'NO' : 'APPROVE'}.`, ...(f.vendors?.length ? ['Repair companies:', ...f.vendors.map(v => `- ${v}`)] : []), "If that wasn't you, reply to this email."].join('\n');
+    const adopted = await settlePlan(ref, { db, sendPlain, receipt: { email: me.email, text } });
+    if (!adopted && f.vote) await sendPlain(me.email, { subject: planSubject(ref, 'We recorded your answer'), body: `${text}\n\nFretGone` }).catch(e => console.error('Board receipt failed:', ref, e.message));
   }
 }
 
@@ -382,18 +386,28 @@ export function ownerNotice(ref, p, directors) {
   ].join('\n').trim();
 }
 
+/** 能发同意请求的修理公司（有邮箱、有可打的电话）。 */
+const canAsk = (v) => Boolean(v.email && toE164(v.phone));
+
+/** 开通时就说清楚：对方回 YES 之前只收邮件，半夜可能没人看。 */
+export function reachLines(vendors) {
+  return vendorList(vendors).map((v) => canAsk(v)
+    ? `Heads up: ${v.name} only gets email until they reply YES to our message. Please ask them to.`
+    : `Heads up: we can't call or text ${v.name}: ${v.email ? 'no phone number' : 'no email on file to ask them first'}.`);
+}
+
 export function adoptedEmail(ref, p, directors, approvals) {
   return {
     subject: planSubject(ref, `Adopted: emergency repair plan for ${p.community || 'your association'}`),
     body: [
-      `${directors.filter(d => d.vote === 'approve').map(d => d.name).join(', ') || 'A director'} turned on emergency repairs. Nothing you need to do. Reply OFF to stop it.`,
-      'If your rules need a board vote, record it at your next meeting.',
-      '',
-      'Send this to all owners:',
+      'Please send this to all owners. It is how they report an emergency:',
       '',
       '---',
       ownerNotice(ref, p, directors),
       '---',
+      '',
+      `${directors.filter(d => d.vote === 'approve').map(d => d.name).join(', ') || 'A director'} turned on emergency repairs. Reply OFF to stop it.`,
+      ...reachLines(p.vendors).flatMap(l => ['', l]),
       '',
       "Each closed job is emailed to all directors. That's the board's record.",
       '',
@@ -440,8 +454,8 @@ export function reportAckToOwner(ref, n, p, vendor, status = false) {
   // 2026-12-11：每一句都按实际发生的写。发送失败就直说；「交给运营商 / 邮件服务」不等于修理公司已经看到。
   const lines = [];
   if (vendor) {
-    if (calling) lines.push(smsOk === false ? `Our text to ${vendor.name} could not be sent. Our AI will call them in 2 minutes.` : `We texted ${vendor.name} (handed to the phone company). Our AI calls them if they don't reply in 2 minutes.`);
-    if (emailOk === true) lines.push(`We emailed ${vendor.name} your report (accepted by our email service).`);
+    if (calling) lines.push(smsOk === false ? `Our text to ${vendor.name} could not be sent. Our AI will call them in 2 minutes.` : `We texted ${vendor.name}. Our AI calls them if they don't reply in 2 minutes.`);
+    if (emailOk === true) lines.push(`We sent ${vendor.name} your report.`);
     if (emailOk === false) lines.push(`Our email to ${vendor.name} could not be sent.`);
     if (!calling && emailOk !== true) lines.push('We are asking your other repair companies.');
     lines.push(`${vendor.name} has not confirmed yet. We'll tell you when they do.`);
@@ -775,6 +789,8 @@ async function askVendors(ref, n, plan, r, vendors, { db, send }) {
   return results;
 }
 
+export const unitIn = (text) => String(text || '').match(/\b(?:unit|apt\.?|apartment|suite|bldg\.?|building)\s*#?\s*(?:\d+[a-z]?|[a-z]-?\d+)\b/i)?.[0] || '';
+
 /** 新报修（邮件、电话、短信都走这里）。reporter 是邮箱或手机号。 */
 export async function openReport(ref, r, reporter, { db, sendPlain, plan = null, directors = null }) {
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_report', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
@@ -782,7 +798,8 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
   plan ||= await loadPlan(db, ref);
   if (!plan || plan.status !== 'active') return;
   directors ||= await loadDirectors(db, ref);
-  r = { ...r, where: r.where || plan.address || '' };
+  // 业主话里的单元号一定要进地点：只有街道地址，修理工找不到门。
+  r = { ...r, where: r.where || [plan.address, unitIn(r.what)].filter(Boolean).join(', ') };
   // 董事会用 OFF 关掉了整条链路：不派工，告诉业主，并把报修原样转给董事。
   if (!(await featureOn(db, ref, 'emergency_dispatch').catch(() => true))) {
     await send(reporter, dispatchOffEmail(ref, plan));
@@ -801,9 +818,10 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
   // 指定的那家一条路都没走通：马上问其它家，不干等 30 分钟。
   if (chosen && !sent.some(x => x.reached)) await askOthers(ref, n, { db, sendPlain });
   const one = chosen ? sent[0] : null;
-  await send(reporter, reportAckToOwner(ref, n, plan, chosen, { calling: Boolean(one?.call), smsOk: one?.smsOk ?? null, emailOk: one?.emailOk ?? null }));
-  // 抄送用邮件报修的业主：我们发给修理公司的原信和短信，以及各自的实际状态。
-  if (one && (one.dispatch || one.call) && reporter.includes('@')) await send(reporter, dispatchCopyToOwner(ref, n, chosen, one.dispatch, one.call ? one.smsText : '', new Date(), { smsOk: one.smsOk, emailOk: one.emailOk, mayCall: Boolean(plan.owner_may_call) }));
+  // 用邮件报修的业主只收一封：回执后面直接附我们发给修理公司的原文。
+  let ack = reportAckToOwner(ref, n, plan, chosen, { calling: Boolean(one?.call), smsOk: one?.smsOk ?? null, emailOk: one?.emailOk ?? null });
+  if (one && (one.dispatch || one.call) && reporter.includes('@')) ack = withEvidence(ack, dispatchCopyToOwner(ref, n, chosen, one.dispatch, one.call ? one.smsText : '', new Date(), { smsOk: one.smsOk, emailOk: one.emailOk, mayCall: Boolean(plan.owner_may_call) }));
+  await send(reporter, ack);
   for (const d of directors) await send(d.email, reportCopyToDirectors(ref, n, plan, r, chosen));
   await event(chosen ? 'dispatched' : 'asked_all', String(n));
   if (sent.some(x => x.call)) await event('ai_call', 'vendor');
@@ -909,6 +927,27 @@ export function consentToOwner(c) {
   };
 }
 
+/** 修理公司一天没回 YES：再问一次，并告诉董事现在打不通电话。只催一次。 */
+export async function consentReminderClock({ sql, sendPlain }) {
+  const rows = await sql`update fretgone.call_consent c set reminded_at = now()
+    from fretgone.emergency_plan p
+    where p.reference = c.plan_ref and p.status = 'active' and c.role = 'vendor' and c.granted_at is null and c.revoked_at is null
+      and c.reminded_at is null and c.requested_at < now() - interval '1 day'
+    returning c.token, c.plan_ref, c.name, c.email, c.consent_text, p.community`;
+  for (const c of rows) {
+    await sendPlain(c.email, consentRequestEmail({ community: c.community }, { role: 'vendor', name: c.name, consentText: c.consent_text }, c.token)).catch(e => console.error('Consent reminder failed:', c.plan_ref, e.message));
+    for (const d of await loadDirectors(sql, c.plan_ref)) {
+      await sendPlain(d.email, { subject: planSubject(c.plan_ref, `${c.name || 'Your repair company'} has not said yes to calls`), body: `${c.name || 'Your repair company'} still only gets email from us, which may sit unread at night. Please ask them to reply YES to our message. We just sent it again.\n\nFretGone` }).catch(e => console.error('Consent notice failed:', c.plan_ref, e.message));
+    }
+  }
+}
+
+/** 回执 + 原件合成一封。 */
+export function withEvidence(ack, copy) {
+  const evidence = copy.body.replace(/\n\n[^\n]* has not confirmed yet\. We'll tell you when they do\.\n\nFretGone$/, '');
+  return { ...ack, body: ack.body.replace(/\n\nFretGone$/, () => `\n\n${evidence}\n\nFretGone`) };
+}
+
 /** 派工的原件：发给修理公司的邮件，以及（有的话）短信。 */
 export function dispatchCopyToOwner(ref, n, vendor, mail, smsText = '', at = new Date(), { smsOk = null, emailOk = true, mayCall = false } = {}) {
   const state = (ok, yes) => (ok === false ? 'could not be sent' : yes);
@@ -916,10 +955,10 @@ export function dispatchCopyToOwner(ref, n, vendor, mail, smsText = '', at = new
     subject: reportSubject(ref, n, `Copy: what we sent ${vendor.name}`),
     body: [
       `What we sent ${vendor.name} at ${evidenceTime(at)}, and what happened to it.`,
-      ...(smsText ? ['', `Text to ${mayCall ? vendor.phone : vendor.name}: ${state(smsOk, 'handed to the phone company')}.`, '---', quoted(smsText), '---'] : []),
+      ...(smsText ? ['', `Text to ${mayCall ? vendor.phone : vendor.name}: ${state(smsOk, 'sent')}.`, '---', quoted(smsText), '---'] : []),
       ...(mail ? [
         '',
-        `Email to ${mayCall ? vendor.email : vendor.name}: ${state(emailOk, 'accepted by our email service')}.`,
+        `Email to ${mayCall ? vendor.email : vendor.name}: ${state(emailOk, 'sent')}.`,
         '---',
         `Subject: ${mail.subject}`,
         '',

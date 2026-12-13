@@ -64,8 +64,8 @@ assert.match(ack.subject, /call Harbor Plumbing at 410-555-0199/);
   const noCall = reportAckToOwner('ab12cd34', 1, { ...p, ownerMayCall: false }, v, { calling: true, smsOk: true, emailOk: true });
   assert.match(noCall.subject, /Emergency #1 received/);
   assert.doesNotMatch(noCall.body, /Call Harbor|Other approved vendors/);
-  assert.match(noCall.body, /We texted Harbor Plumbing \(handed to the phone company\)/);
-  assert.match(noCall.body, /We emailed Harbor Plumbing your report \(accepted by our email service\)/);
+  assert.match(noCall.body, /We texted Harbor Plumbing\. Our AI calls them/);
+  assert.match(noCall.body, /We sent Harbor Plumbing your report\./);
   assert.match(noCall.body, /Harbor Plumbing has not confirmed yet/);
   const failed = reportAckToOwner('ab12cd34', 1, p, v, { calling: false, smsOk: null, emailOk: false });
   assert.match(failed.body, /Our email to Harbor Plumbing could not be sent\.\nWe are asking your other repair companies\./);
@@ -175,8 +175,8 @@ assert.ok(sent[0].body.split('\n').every(l => l.length <= 70)); // 不被邮件�
 assert.doesNotMatch(sent[0].body + sent[0].subject, /FretGone/);
 assert.equal(sent[1].to, 'owner@example.com');
 assert.match(sent[1].subject, /\[FG-EM-ab12cd34-1\]/);
-assert.match(sent[1].body, /We emailed Harbor Plumbing your report \(accepted by our email service\)/);
-assert.match(sent[2].subject, /Copy: what we sent Harbor Plumbing/);
+assert.match(sent[1].body, /We sent Harbor Plumbing your report\./);
+assert.match(sent[1].body, /What we sent Harbor Plumbing at/); // 回执和原件合成一封
 
 assert.equal(sent.filter(m => /sent to Harbor Plumbing/.test(m.subject)).length, 3);
 assert.equal(f.reports[0].status, 'dispatched');
@@ -307,7 +307,7 @@ console.log('emergency-repair tests passed');
   assert.match(page.body, /How: clicked Agree on their consent page/);
   const d = m.dispatchCopyToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '+14155550142' }, { subject: 'Job [FG-EM-ab12cd34-3]', body: 'Emergency job: Water leak' }, 'Bay Vista HOA: emergency job.', at, { mayCall: true });
   assert.match(d.subject, /Copy: what we sent Joe's Plumbing/);
-  assert.match(d.body, /Text to \+14155550142: handed to the phone company\.\n---\nBay Vista HOA: emergency job\.\n---\n\nEmail to joe@x.com: accepted by our email service\.\n---\nSubject: Job \[FG-EM-ab12cd34-3\]\n\nEmergency job: Water leak\n---/);
+  assert.match(d.body, /Text to \+14155550142: sent\.\n---\nBay Vista HOA: emergency job\.\n---\n\nEmail to joe@x.com: sent\.\n---\nSubject: Job \[FG-EM-ab12cd34-3\]\n\nEmergency job: Water leak\n---/);
   const df = m.dispatchCopyToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '+1' }, { subject: 's', body: 'b' }, 'sms', at, { smsOk: false, emailOk: false, mayCall: true });
   assert.match(df.body, /Text to \+1: could not be sent\./);
   assert.match(df.body, /Email to joe@x.com: could not be sent\./);
@@ -412,4 +412,21 @@ console.log('emergency-repair tests passed');
   assert.equal(stripSignature('Water leak in 3B\n\n--\nSent via AgentMail'), 'Water leak in 3B');
   assert.equal(stripSignature('Burst pipe\nSent from my iPhone'), 'Burst pipe');
   console.log('signature tests passed');
+}
+
+// 2026-12-13：单元号进地点；开通邮件先请转发、直说谁还打不通；业主只收一封
+{
+  const m = await import('./emergency-repair.mjs');
+  assert.equal(m.unitIn('Water leaking in unit 3B under the sink'), 'unit 3B');
+  assert.equal(m.unitIn('Burst pipe'), '');
+  const mail = m.adoptedEmail('ab12cd34', { community: 'X', definition: 'x', vendors: ['Plumbing: Joe, 415-555-0142, joe@x.com', 'Locks: Key, 415-555-0188'], cap: null }, [{ name: 'Pat', vote: 'approve' }], 1);
+  assert.match(mail.body, /^Please send this to all owners\./);
+  assert.doesNotMatch(mail.body, /board vote|Nothing you need/);
+  assert.match(mail.body, /Joe only gets email until they reply YES/);
+  assert.match(mail.body, /can't call or text Key: no email on file/);
+  const one = m.withEvidence(m.reportAckToOwner('ab12cd34', 1, { vendors: [] }, { name: 'Joe' }, { emailOk: true }), m.dispatchCopyToOwner('ab12cd34', 1, { name: 'Joe' }, { subject: 's', body: 'b' }, ''));
+  assert.match(one.body, /We sent Joe your report\.[\s\S]*What we sent Joe at/);
+  assert.equal(one.body.match(/has not confirmed yet/g).length, 1);
+  assert.equal(one.body.match(/FretGone/g).length, 1);
+  console.log('one-mail tests passed');
 }
