@@ -202,14 +202,14 @@ export default function Home() {
                 </div>
                 <div className={styles.recordsEntry}>
                   <div>
-                    <h2>Get a say in HOA spending</h2>
+                    <h2>Discuss an HOA expense</h2>
                     <p>Ask the board to invite homeowners into the conversation.</p>
                   </div>
                   <a
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="#financial-discussion-preview"
                   >
-                    Get a say in HOA spending <ArrowRight size={17} aria-hidden="true" />
+                    Discuss an HOA expense <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
               <PowerEntries ids={["reject-budget", "hoa-audit"]} />
@@ -254,14 +254,14 @@ export default function Home() {
                 </div>
                 <div className={styles.recordsEntry}>
                   <div>
-                    <h2>Check a paint job</h2>
+                    <h2>Visual inspection</h2>
                     <p>Photograph a painted surface for a standards-based visual check.</p>
                   </div>
                   <a
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="/inspection"
                   >
-                    Check a paint job <ArrowRight size={17} aria-hidden="true" />
+                    Visual inspection <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
                 <div className={styles.recordsEntry}>
