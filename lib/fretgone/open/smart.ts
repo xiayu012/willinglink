@@ -17,7 +17,7 @@ export function smartThink(sql: unknown): SmartThink {
     answered: () => answered,
     think: async (text, history, known) => {
       const out = await think({
-        sql, purpose: "web_chat", tools: ["search_code", "read_file", "web_search", "report_to_team"],
+        sql, purpose: "web_chat", tools: ["search_code", "read_file", "web_search", "open_page", "report_to_team"],
         system: SYSTEM + EXTRA,
         user: JSON.stringify({ known, earlier: history.slice(-8), message: text.slice(0, 2000) }),
         answer: { ...SCHEMA.properties, look_deeper: { type: "boolean" } }, required: SCHEMA.required,
@@ -32,7 +32,7 @@ export function smartThink(sql: unknown): SmartThink {
 /** 对话结束后慢慢翻代码找毛病，结果只报给我们。 */
 export async function reviewConversation(sql: unknown, conversation: string) {
   await think({
-    sql, purpose: "review", tools: ["search_code", "read_file", "web_search", "report_to_team"], maxSteps: 7, budgetMs: 100_000, timeout: 40_000,
+    sql, purpose: "review", tools: ["search_code", "read_file", "web_search", "open_page", "report_to_team"], maxSteps: 7, budgetMs: 100_000, timeout: 40_000,
     system: "Read this conversation from our website, then read the relevant code. Find a real bug, a confusing step or a worthwhile improvement, and report it with report_to_team, saying which file. If there is nothing real, report nothing.",
     user: conversation.slice(0, 6000),
     answer: { done: { type: "boolean" } },

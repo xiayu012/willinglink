@@ -48,14 +48,14 @@ export async function smsAi(from: string, body: string, codeReply: string | null
     const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from fretgone.funnel_event where flow='ai_sms' and ref=${phone} and created_at > now() - interval '1 day'`;
     if (n >= 20) return;
     const { reply, pass_on } = await converse({
-      sql, channel: "text message", message: body, fast: true,
+      sql, channel: "text message", message: body,
       context: await factsFor(sql, phone),
       history: `${await historyWith(phone)}${codeReply ? `\nWe texted (just now): ${codeReply}` : ""}`,
     });
     if (pass_on) await passOn(sql, phone, pass_on);
     if (!reply) return;
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_sms', 'replied', ${phone})`;
-    await sendSms(phone, reply);
+    await sendSms(phone, reply.slice(0, 640));
   } catch (e) {
     console.error("sms ai failed:", (e as Error).message);
   } finally {

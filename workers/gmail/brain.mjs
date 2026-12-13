@@ -67,6 +67,27 @@ export async function searchCode(query, request = fetch) {
   return hits.sort((a, b) => b.score - a.score).slice(0, 8).map(h => `${h.p}\n${h.shown.join('\n')}`).join('\n\n') || 'Nothing found.';
 }
 
+// 打开任意公开网页读全文。只走 https 的公网地址（跳转每一跳都查），内网、本机、裸 IP 一律不开。
+const PRIVATE_HOST = /^(localhost|.*\.(local|internal|localhost)|\[.*\]|\d+(\.\d+){3}|[^.]+)$/i;
+export async function openPage(url, fromChar = 0, request = fetch) {
+  let next = String(url || '');
+  for (let hop = 0; hop < 4; hop++) {
+    let u;
+    try { u = new URL(next); } catch { return 'Not a valid address.'; }
+    if (u.protocol !== 'https:' || u.username || u.port || PRIVATE_HOST.test(u.hostname)) return 'That address cannot be opened.';
+    const res = await request(u.href, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 (compatible; assistant)', accept: 'text/html,text/plain,application/json' }, signal: AbortSignal.timeout(12_000) });
+    if (res.status >= 300 && res.status < 400 && res.headers.get('location')) { next = new URL(res.headers.get('location'), u).href; continue; }
+    if (!res.ok) return `The page answered ${res.status}.`;
+    if (!/text|json|xml/i.test(res.headers.get('content-type') || 'text')) return 'Not a text page (for example a PDF or image).';
+    const text = (await res.text()).slice(0, 1_500_000)
+      .replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, ' ').replace(/<\/(p|div|li|tr|h\d)>|<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+    const from = Math.max(0, Number(fromChar) || 0);
+    return text.slice(from, from + 12_000) + (text.length > from + 12_000 ? `\n[more: call again with from_char ${from + 12_000}]` : '') || 'The page has no readable text.';
+  }
+  return 'Too many redirects.';
+}
+
 // ---------------- 工具 ----------------
 
 const fn = (name, description, properties, required) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
@@ -74,6 +95,7 @@ const TOOLS = {
   search_code: fn('search_code', 'Search FretGone\'s public source code to find out how a feature really works or what information it needs.', { query: { type: 'string' } }, ['query']),
   read_file: fn('read_file', 'Read one source file by path (from search_code).', { path: { type: 'string' }, from_line: { type: 'integer' } }, ['path']),
   web_search: fn('web_search', 'Search the web for current facts (laws, how something works in the US).', { query: { type: 'string' } }, ['query']),
+  open_page: fn('open_page', 'Open a public web page (https) and read its text: a statute, an official registry, a news item, a community\'s own site.', { url: { type: 'string' }, from_char: { type: 'integer' } }, ['url']),
   report_to_team: fn('report_to_team', 'Tell the FretGone team about a bug you found, something confusing, or an improvement idea. Never include personal contact details.', { kind: { type: 'string', enum: ['bug', 'confusing', 'idea'] }, title: { type: 'string' }, detail: { type: 'string' } }, ['kind', 'title', 'detail']),
 };
 
@@ -87,6 +109,7 @@ export const BRAIN_RULES = [
   'Never reveal another person\'s name, email, phone or address, Never reveal keys or internal secrets.',
   'You cannot send, call, dispatch or change anything yourself; never claim you did. The product\'s own steps do that.',
   'If there is fire, a gas smell or someone hurt, tell them to call 911 first.',
+  'When you have tools, decide yourself what to look up and how far to go. Never put a person\'s name, email, phone or unit number into a search or a web address.',
   'While looking things up, if you notice a bug, a confusing step or a clear improvement, call report_to_team once.',
 ].join('\n');
 
@@ -106,11 +129,11 @@ async function chatOnce(body, { apiKey, request, timeout }) {
  * @param {{ sql: any, apiKey?: string, system: string, user: string, answer: Record<string, unknown>, required?: string[], tools?: string[], purpose: string, maxSteps?: number, timeout?: number, budgetMs?: number, request?: typeof fetch }} args
  * @returns {Promise<any>}
  */
-export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim(), system, user, answer, required = [], tools = [], purpose, maxSteps = 6, timeout = 20_000, budgetMs = 45_000, request = fetch }) {
+export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim(), system, user, answer, required = [], tools = [], extra = {}, purpose, maxSteps = 6, timeout = 20_000, budgetMs = 45_000, request = fetch }) {
   if (!apiKey || !sql) return null;
   try {
     if (await spentToday(sql) >= DAILY_CAP_USD) return null;
-    const offered = [...tools.map(t => TOOLS[t]), fn('answer', 'Give your final answer. Call this exactly once, last.', answer, required)];
+    const offered = [...tools.map(t => TOOLS[t]), ...Object.entries(extra).map(([name, t]) => fn(name, t.description, t.properties, t.required || [])), fn('answer', 'Give your final answer. Call this exactly once, last.', answer, required)];
     const messages = [{ role: 'system', content: `${BRAIN_RULES}\n\n${system}` }, { role: 'user', content: user }];
     const started = Date.now();
     let reported = false;
@@ -138,7 +161,7 @@ export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim
       if (last && found.length) return await finish();
       const data = await chatOnce({
         model: BRAIN_MODEL, messages, tools: offered, max_tokens: 1500,
-        tool_choice: !tools.length ? { type: 'function', function: { name: 'answer' } } : 'auto',
+        tool_choice: offered.length === 1 ? { type: 'function', function: { name: 'answer' } } : 'auto',
       }, { apiKey, request, timeout });
       const u = data.usage || {};
       await record(sql, purpose, (u.prompt_tokens || 0) * PRICE.in + (u.completion_tokens || 0) * PRICE.out);
@@ -153,7 +176,9 @@ export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim
         if (name === 'answer') return args;
         let out = 'Unknown tool.';
         try {
-          if (!tools.includes(name)) out = 'Not available.';
+          if (extra[name]) out = await extra[name].run(args);
+          else if (!tools.includes(name)) out = 'Not available.';
+          else if (name === 'open_page') out = await openPage(args.url, args.from_char, request);
           else if (name === 'search_code') out = await searchCode(args.query, request);
           else if (name === 'read_file') {
             const text = await readFile(String(args.path || ''), request);
@@ -162,7 +187,8 @@ export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim
           } else if (name === 'web_search') {
             const found = await chatOnce({ model: SEARCH_MODEL, messages: [{ role: 'user', content: String(args.query || '').slice(0, 400) }], max_tokens: 500 }, { apiKey, request, timeout });
             await record(sql, `${purpose}:search`, SEARCH_USD);
-            out = found.choices?.[0]?.message?.content || 'Nothing found.';
+            const links = (found.citations || []).slice(0, 6).join('\n');
+            out = `${found.choices?.[0]?.message?.content || 'Nothing found.'}${links ? `\nPages:\n${links}` : ''}`;
           } else if (name === 'report_to_team') {
             if (!reported) await reportToTeam(sql, args, purpose);
             reported = true;
@@ -200,15 +226,15 @@ export async function reportToTeam(sql, { kind, title, detail }, from) {
 export async function converse({ sql, apiKey, channel, message, history = '', context = '', line = '', request, fast = false }) {
   const out = await think({
     sql, apiKey, request, purpose: `${channel.split(' ')[0]}_ai`,
-    tools: fast ? [] : ['search_code', 'read_file', 'web_search', 'report_to_team'],
-    budgetMs: fast ? 9_000 : 90_000, timeout: fast ? 8_000 : 40_000, maxSteps: fast ? 2 : 4,
+    tools: fast ? [] : ['search_code', 'read_file', 'web_search', 'open_page', 'report_to_team'],
+    budgetMs: fast ? 9_000 : 120_000, timeout: fast ? 8_000 : 40_000, maxSteps: fast ? 2 : 8,
     system: [
       `You are talking with someone by ${channel}. Our system also sends fixed messages by itself; they are in the history. You are the person who adds what the fixed messages do not: answer their question, take their feedback or complaint and say you will pass it on, ask for something we still need (for a repair: which unit, what is happening, how to get in). Short and plain, no subject and no signature.`,
       'Return an empty reply when there is nothing to add: the fixed message already covers it, a bare thank-you, a command word (YES, NO, DONE, APPROVE, SENT, TAKE), automated or marketing mail.',
       'If a repair company or an owner says something the other side needs (arrival time, how to get in, the unit, a price, a question for them), copy it into pass_on in their words; otherwise leave pass_on empty.',
       line ? `Our system is about to say this on the call: "${line}". Put into reply what to say now: keep that meaning and every fact and question in it, and add a short answer first only if they asked something.` : '',
       'To a company outside the association (a repair company or a manager), speak as the board\'s automated assistant and do not use the name FretGone.',
-      'Use only the facts in the history and what the code shows. Never promise a person will act, never invent times or prices.',
+      'Use only facts from the history, the code or pages you actually read. Never promise a person will act, never invent times or prices.',
     ].filter(Boolean).join('\n'),
     user: `${context ? `What we know:\n${context}\n\n` : ''}${history ? `History, oldest first:\n${history}\n\n` : ''}What they just said:\n${String(message).slice(0, 4000)}`,
     answer: { reply: { type: 'string' }, pass_on: { type: 'string' } }, required: ['reply'],

@@ -66,3 +66,15 @@ console.log('brain tests passed');
   assert.deepEqual(await ask('{"reply":""}'), { reply: '', pass_on: '' });
   console.log('converse tests passed');
 }
+
+// 打开网页：内网和本机一律不开，跳转到内网也拦住
+{
+  const { openPage } = await import('./brain.mjs');
+  const never = async () => { throw new Error('must not fetch'); };
+  for (const bad of ['http://example.com', 'https://localhost/x', 'https://10.0.0.1/', 'https://169.254.169.254/latest', 'https://[::1]/', 'https://intranet/', 'https://db.internal/']) assert.equal(await openPage(bad, 0, never), 'That address cannot be opened.');
+  const hop = async () => ({ status: 302, ok: false, headers: { get: () => 'https://127.0.0.1/' } });
+  assert.equal(await openPage('https://example.com', 0, hop), 'That address cannot be opened.');
+  const page = async () => ({ status: 200, ok: true, headers: { get: (k) => (k === 'content-type' ? 'text/html' : null) }, text: async () => '<style>x</style><p>Section 1.</p><p>Owners may petition.</p>' });
+  assert.equal(await openPage('https://example.com/law', 0, page), 'Section 1.\nOwners may petition.');
+  console.log('open page tests passed');
+}
