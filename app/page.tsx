@@ -103,12 +103,7 @@ export default function Home() {
         >
           <div className={styles.freeServiceContent}>
             <p className={styles.servicePrice}>Free</p>
-            <h1 id="hero-title">IDR &amp; ADR.</h1>
-            <p className={styles.serviceDescription}>
-              We provide free internal dispute resolution (IDR) and
-              mediation-based alternative dispute resolution (ADR) for
-              homeowners and HOA.
-            </p>
+            <h1 id="hero-title" className={styles.titleForReaders}>IDR &amp; ADR.</h1>
             <div className={styles.freeActions}>
               <div className={styles.servicePath}>
                 <a className={styles.serviceButton} href="#idr-preview">
@@ -148,6 +143,11 @@ export default function Home() {
                 </button>
               </div>
             </div>
+            <p className={styles.serviceDescription}>
+              We provide free internal dispute resolution (IDR) and
+              mediation-based alternative dispute resolution (ADR) for
+              homeowners and HOA.
+            </p>
             <p className={styles.freeUseNote}>* One free case per homeowner.</p>
             {/* 2026-12-12 jimmy：不收进 More，全部铺开，像报纸那样分栏，用户愿意翻着找。按「我遇到什么事」分组。 */}
             <div className={styles.newsColumns}>
@@ -382,11 +382,16 @@ export default function Home() {
             <strong>$1</strong>
             <span> / unit / month</span>
           </p>
-          <h2 id="ongoing-title">
+          <h2 id="ongoing-title" className={styles.titleForReaders}>
             Ongoing HOA
             <br />
             mediation.
           </h2>
+          <div className={styles.paidTop}>
+            <a className={styles.serviceButton} href={recommendToHoaHref}>
+              Recommend to my HOA <ArrowRight size={18} aria-hidden="true" />
+            </a>
+          </div>
           <ul className={styles.serviceFeatures}>
             <li>Unlimited IDR &amp; ADR cases</li>
             <li>Unlimited HOA financial records requests</li>
@@ -400,9 +405,6 @@ export default function Home() {
               Your HOA pays, based on its total unit count. Every homeowner
               gets unlimited access.
             </p>
-            <a className={styles.serviceButton} href={recommendToHoaHref}>
-              Recommend to my HOA <ArrowRight size={18} aria-hidden="true" />
-            </a>
           </div>
         </section>
         <div className={styles.servicePhoto}>
