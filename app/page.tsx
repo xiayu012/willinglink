@@ -42,7 +42,7 @@ function PowerEntries({ ids }: { ids: PowerId[] }) {
   );
 }
 
-const POWER_IDS: PowerId[] = ["remove-board", "reject-budget", "hoa-audit", "hold-meeting", "hold-election", "reverse-rule", "binding-order"];
+const POWER_IDS: PowerId[] = ["reject-budget", "hoa-audit", "hold-meeting", "hold-election", "reverse-rule", "binding-order"];
 
 export const metadata: Metadata = {
   title: "FretGone — HOA Support for Homeowners",
@@ -293,8 +293,8 @@ export default function Home() {
               </div>
               <div className={styles.recordsEntry}>
                 <div>
-                  <h2>Get neighbors to sign</h2>
-                  <p>Collect signatures to make the board call an owners&apos; meeting, or send it a letter many owners sign.</p>
+                  <h2>Remove directors or call a vote</h2>
+                  <p>Enough owners sign and the board must hold the meeting. Or send it a letter many owners sign.</p>
                 </div>
                 <a
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -327,7 +327,7 @@ export default function Home() {
                     Start an amendment <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
-              <PowerEntries ids={["hold-meeting", "hold-election", "remove-board", "reverse-rule", "binding-order"]} />
+              <PowerEntries ids={["hold-meeting", "hold-election", "reverse-rule", "binding-order"]} />
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Approvals and board tasks</h3>

@@ -287,3 +287,25 @@ assert.ok(covered.length >= 17, String(covered.length));
 }
 
 console.log('special-meeting tests passed');
+
+// 罢免董事并进联名功能（2026-12-12）
+{
+  const st = await import('./special-meeting-states.mjs');
+  const m = await import('./special-meeting.mjs');
+  const items = ['Remove director(s): Pat Doe'];
+  assert.equal(st.aboutRemoval(items), true);
+  assert.equal(st.aboutRemoval(['Recall directors A and B']), true);
+  assert.equal(st.aboutRemoval(['Remove the speed bumps']), false);
+  const az = { state: 'Arizona', kind: 'hoa', community: 'Maple', homes: 800, items };
+  assert.equal(m.neededFor(az), 100);
+  assert.equal(m.neededFor({ ...az, homes: 40 }), 10);
+  assert.equal(m.neededFor({ ...az, items: ['Talk about fees'] }), 200);
+  assert.match(m.petitionText({ ...az, organizer_name: 'Lee' }, []), /33-1813.*within 30 days/s);
+  assert.match(m.boardSilentEmail('ab12cd34', { ...az, board_sent_on: '2026-12-01' }, 100).body, /deemed removed/);
+  const nv = { state: 'Nevada', kind: 'hoa', community: 'Oak', homes: 100, items, organizer_name: 'Lee' };
+  assert.equal(m.neededFor(nv), 10);
+  assert.match(m.petitionReadyEmail('ab12cd34', nv, [], 12).body, /mailed return receipt requested/);
+  assert.match(st.floridaRecallInvite(), /state's form: https:/);
+  for (const s of ['Arizona', 'California', 'Florida', 'Nevada']) for (const k of ['trigger', 'action', 'deadline', 'enforcement', 'consequence']) assert.ok(st.REMOVAL_FACTS[s].mechanism[k].length > 10, `${s} ${k}`);
+  console.log('removal tests passed');
+}
