@@ -373,7 +373,7 @@ export function ownerNotice(ref, p, directors) {
     `${p.community || 'Our association'}: emergency repairs`,
     `Call or text ${HOTLINE}`,
     'contact@fretgone.com',
-    'Unit and what broke. From your number or email on file.',
+    'What broke and where. From your number or email on file.',
     ...(p.definition && p.definition !== DEFAULT_DEFINITION ? [`Covers: ${p.definition}`] : []),
     'Fire, gas, injury: 911.',
   ].join('\n');

@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     if (took?.reference) {
       const got = `${isDanger(heard) ? CALL_911 : ""}Got it. We're contacting your repair company now.`;
       // 派工已经排队；AI 顺口问还缺的信息，答复转给修理公司。
-      const line = await speak(sql, heard, `${got} ${unitIn(heard) ? "How" : "Which unit is it, and how"} does the repair company get in?`);
+      const line = await speak(sql, heard, `${got} ${unitIn(heard) ? "How" : "Where exactly, and how"} does the repair company get in?`);
       return twiml(
         `<Gather input="speech" timeout="6" speechTimeout="auto" language="en-US" action="/api/fretgone/emergency/inbound?r=3&amp;more=1" method="POST">${say(line)}</Gather>` +
         say("We'll text you when they confirm. Goodbye.") + "<Hangup/>",
