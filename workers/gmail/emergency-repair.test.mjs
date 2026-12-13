@@ -430,3 +430,12 @@ console.log('emergency-repair tests passed');
   assert.equal(one.body.match(/FretGone/g).length, 1);
   console.log('one-mail tests passed');
 }
+
+// 问"紧急维修怎么办"不是报修
+{
+  const { emergencyMail } = await import('./emergency-intake.mjs');
+  assert.equal(emergencyMail('Question about emergency repairs', 'If the plumber does not answer at night, what happens next?'), false);
+  assert.equal(emergencyMail('Emergency: water in the hall', ''), true);
+  assert.equal(emergencyMail('Help', 'A pipe burst in the garage'), true);
+  console.log('mail intake tests passed');
+}

@@ -16,6 +16,9 @@ export const isEmergency = (t) => isHappening(t) || /\bemergency\b/i.test(String
 /** 邮件签名不是故障描述："-- " 之后和 "Sent from my iPhone" 之类都去掉（派工单里实测带进过签名）。 */
 export const stripSignature = (t) => String(t || '').split(/\n-- ?(?:\r?\n|$)|\n(?:sent (?:from|via|with) |get outlook for )/i)[0].trim();
 
+/** 这封没编号的邮件是在报修吗：正在出事，或标题就以 Emergency 开头。只是问"紧急维修怎么办"的交给 AI 回答。 */
+export const emergencyMail = (subject, body) => isHappening(`${subject} ${body || ''}`) || /^\s*emergency\s*([:!\-]|$)/i.test(String(subject || ''));
+
 const norm = (s) => ` ${String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
 const digits10 = (s) => String(s || '').replace(/\D/g, '').slice(-10);
 
