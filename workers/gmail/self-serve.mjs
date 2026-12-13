@@ -14,6 +14,7 @@
 export const FEATURE_DEFAULTS = {
   emergency_dispatch: true, // 紧急维修整条链路（报修 → 派工 → 短信电话）
   fr_6_attach_photo_report: false, // 需求 #6：业主报修邮件里的照片随派工信转给修理公司、随抄送给董事
+  fr_8_attach_photo_report: false, // 需求 #8：业主或董事报漏水时附照片——直接发给我们的报修邮件、董事在报修单里补的照片也转
 };
 
 /** 读一个小区的开关；没设过就用默认值。community = 方案编号（以后有小区表再换）。 */

@@ -727,6 +727,13 @@ export async function handleEmergencyReportMail({ ref, number, body, sender, pho
 
   const me = directors.find(d => d.email === sender);
   if (me) {
+    // 需求 #8：董事补发的照片转给修理公司（关单的 DONE 除外）。之后照常处理 TAKE / 转话。
+    if (photos.length && r?.kind !== 'done' && (await photos8On(db, ref))) {
+      const to = report.vendor_email ? [report.vendor_email] : report.status === 'dispatched' ? vendorList(plan.vendors).map(v => v.email).filter(Boolean) : [];
+      const mail = directorPhotosToVendor(ref, number, plan, me, r ? '' : text, photos);
+      for (const t of to) await send(t, mail);
+      if (to.length) await event('director_photos', String(number));
+    }
     if (r?.kind === 'take') {
       const won = await db`update fretgone.emergency_report set status='taken', taken_by=${sender}, taken_at=now() where reference=${ref} and number=${number} and status in ('open', 'dispatched', 'confirmed') and taken_by is null returning number`;
       if (!won.length) {
@@ -753,7 +760,7 @@ export async function handleEmergencyReportMail({ ref, number, body, sender, pho
   }
   // 报修的业主补充：转给接手的董事和派过工的供应商；都没有就给全体董事。
   // 开关打开时，业主补发的照片一起转（只有照片没有字也转）。
-  const extra = photos.length && sender === report.reporter_email && (await photosOn(db, ref)) ? photos : [];
+  const extra = photos.length && sender === report.reporter_email && (await anyPhotosOn(db, ref)) ? photos : [];
   if (sender === report.reporter_email && (text || extra.length)) {
     const targets = [report.taken_by, report.vendor_email].filter(Boolean);
     const relay = withPhotos(relayEmail(ref, number, 'the owner who reported it', text || 'Photos of the problem.'), extra);
@@ -762,7 +769,7 @@ export async function handleEmergencyReportMail({ ref, number, body, sender, pho
 }
 
 /** 给这些修理公司派这一单：同意过的先发短信（2 分钟没回打电话），都发邮件。返回每家的实际结果。 */
-async function askVendors(ref, n, plan, r, vendors, { db, send, photos = [] }) {
+async function askVendors(ref, n, plan, r, vendors, { db, send, photos = [], photoBy }) {
   const results = [];
   for (const vendor of vendors) {
     const smsText = emergencyText({ role: 'vendor', community: plan.community, what: r.what, where: r.where, ownerPhone: r.phone, cap: plan.cap });
@@ -770,7 +777,7 @@ async function askVendors(ref, n, plan, r, vendors, { db, send, photos = [] }) {
     const call = await alertPerson(db, { planRef: ref, number: n, role: 'vendor', person: vendor, text: smsText, onText: (ok) => { smsOk = ok; } }).catch(e => { console.error('Emergency alert failed:', ref, e.message); return null; });
     let emailOk = null, dispatch = null;
     if (vendor.email) {
-      dispatch = withPhotos(vendorDispatch(ref, n, plan, r, vendor), photos);
+      dispatch = withPhotos(vendorDispatch(ref, n, plan, r, vendor), photos, photoBy);
       emailOk = await send(vendor.email, dispatch);
     }
     results.push({ vendor, call, smsText, smsOk, emailOk, dispatch, reached: Boolean(call) || emailOk === true });
@@ -820,10 +827,60 @@ export async function loadPhotos(parts, download) {
 }
 
 /** 给一封信附上照片，并在落款前写一句。没有照片原样返回。 */
-export function withPhotos(mail, photos) {
+export function withPhotos(mail, photos, who = 'The owner') {
   if (!photos?.length) return mail;
-  const line = photos.length === 1 ? 'The owner sent a photo. It is attached.' : `The owner sent ${photos.length} photos. They are attached.`;
+  const line = photos.length === 1 ? `${who} sent a photo. It is attached.` : `${who} sent ${photos.length} photos. They are attached.`;
   return { ...mail, body: mail.body.replace(/\n\n([^\n]*)$/, (_, end) => `\n\n${line}\n\n${end}`), attachments: photos };
+}
+
+// 需求 #8（开关 fr_8_attach_photo_report，默认关）：业主或董事报漏水时附照片。在 #6 之上补两处：
+// 业主不带编号、直接发给我们的报修邮件里的照片；董事在报修单里补发的照片。开了 #8 也等于开了 #6 的转发。
+export const PHOTO_FEATURE_8 = 'fr_8_attach_photo_report';
+export const photos8On = (db, ref) => featureOn(db, ref, PHOTO_FEATURE_8).catch(() => false);
+/** #6 或 #8 任一打开就转照片。两个都关时和以前一样。 */
+export const anyPhotosOn = async (db, ref) => (await photosOn(db, ref)) || (await photos8On(db, ref));
+
+/** 董事发来的照片转给修理公司。对修理公司不报我们的名字，用董事会落款。 */
+export function directorPhotosToVendor(ref, n, plan, director, text, photos) {
+  const board = `${plan.community || 'HOA'} board`;
+  const one = photos.length === 1;
+  return {
+    subject: reportSubject(ref, n, `Emergency #${n}: ${one ? 'a photo' : 'photos'} from the board`),
+    body: [
+      `${director.name || 'A board director'} sent ${one ? 'a photo' : `${photos.length} photos`} of the problem.`,
+      one ? 'It is attached.' : 'They are attached.',
+      ...(text ? ['', String(text).slice(0, 2000)] : []),
+      '',
+      'Reply here to answer.',
+      '',
+      board,
+    ].join('\n'),
+    senderName: board,
+    attachments: photos,
+  };
+}
+
+/**
+ * 需求 #8：不带编号直接发给我们的报修邮件带了照片。认出小区后（takeEmergency 已放进收件箱），
+ * 把那条认领过来当场开单，照片随派工信发出。开关关、没有照片、或收件箱已经处理了：返回 false，照旧走收件箱。
+ */
+export async function openDirectReportWithPhotos({ db, ref, sender, parts, download, sendPlain }) {
+  if (!pickPhotoParts(parts).length || !(await photos8On(db, ref))) return false;
+  const photos = await loadPhotos(parts, download).catch(e => { console.error('Emergency photos failed:', ref, e.message); return []; });
+  if (!photos.length) return false;
+  const [row] = await db`update fretgone.emergency_inbox set processed_at=now()
+    where id = (select id from fretgone.emergency_inbox where sender=${sender} and reference=${ref} and channel='email' and processed_at is null order by id desc limit 1)
+    returning id, text`;
+  if (!row) return false;
+  const phone = String(row.text).match(/\+?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/)?.[0] || '';
+  try {
+    await openReport(ref, { what: row.text, where: '', phone }, sender, { db, sendPlain, trusted: true, photos });
+  } catch (e) {
+    // 开单失败：放回收件箱，让它照常派工（不带照片也比丢单好）。
+    await db`update fretgone.emergency_inbox set processed_at=null where id=${row.id}`.catch(() => {});
+    throw e;
+  }
+  return true;
 }
 
 /** 开关打开时告诉业主可以补发照片。 */
@@ -865,9 +922,11 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
     await event('reported_while_off');
     return;
   }
-  // 报修照片（需求 #6）：开关关着时一张都不带，回执也不提。
-  const photoOn = await photosOn(db, ref);
+  // 报修照片（需求 #6 / #8）：开关都关着时一张都不带，回执也不提。
+  const photoOn = await anyPhotosOn(db, ref);
   if (!photoOn) photos = [];
+  // 需求 #8：董事自己报修时，信里说「一位董事」发的照片，不说业主。
+  const photoBy = photos.length && directors.some(d => d.email === reporter) && (await photos8On(db, ref)) ? 'A board director' : 'The owner';
   // 工种对得上就找那一家；对不上就把名单上的全问一遍，谁先接算谁的。
   const chosen = vendorFor(plan.vendors, `${r.what} ${r.where}`);
   const list = chosen ? [chosen] : vendorList(plan.vendors);
@@ -875,7 +934,7 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
   const status = list.some(v => v.email) ? 'dispatched' : 'open';
   await db`insert into fretgone.emergency_report (reference, number, reporter_email, what, location, phone, status, vendor_name, vendor_email)
     values (${ref}, ${n}, ${reporter}, ${r.what || null}, ${r.where || null}, ${r.phone || null}, ${status}, ${chosen?.name || null}, ${chosen?.email || null})`;
-  const sent = await askVendors(ref, n, plan, r, list, { db, send, photos });
+  const sent = await askVendors(ref, n, plan, r, list, { db, send, photos, photoBy });
   // 指定的那家一条路都没走通：马上问其它家，不干等 30 分钟。
   if (chosen && !sent.some(x => x.reached)) await askOthers(ref, n, { db, sendPlain });
   const one = chosen ? sent[0] : null;
@@ -884,7 +943,7 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
   if (one && (one.dispatch || one.call) && reporter.includes('@')) ack = withEvidence(ack, dispatchCopyToOwner(ref, n, chosen, one.dispatch, one.call ? one.smsText : '', new Date(), { smsOk: one.smsOk, emailOk: one.emailOk }));
   if (photoOn && reporter.includes('@')) ack = withPhotoTip(ack);
   await send(reporter, ack);
-  for (const d of directors) await send(d.email, withPhotos(reportCopyToDirectors(ref, n, plan, r, chosen), photos));
+  for (const d of directors) await send(d.email, withPhotos(reportCopyToDirectors(ref, n, plan, r, chosen), photos, photoBy));
   await event(chosen ? 'dispatched' : 'asked_all', String(n));
   if (sent.some(x => x.call)) await event('ai_call', 'vendor');
 }

@@ -15,7 +15,7 @@ import { dropoffClock } from './dropoff.mjs';
 import { collectEmail, dailyReview, sortIntake } from './intake.mjs';
 import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
+import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, anyPhotosOn, loadPhotos, openDirectReportWithPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
 import { emailAiClock } from './email-ai.mjs';
@@ -619,8 +619,8 @@ async function saveMessage(db, id, enableReply = false) {
     else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, deps);
     else if (epRef) await handleEmergencyPlanMail({ ...mail, ref: epRef }, deps);
     else {
-      // 报修照片（需求 #6）：只有开了开关的小区才下载、转发邮件里的图片附件。
-      const photos = (await photosOn(db, emRef.ref))
+      // 报修照片（需求 #6 / #8）：只有开了开关的小区才下载、转发邮件里的图片附件。
+      const photos = (await anyPhotosOn(db, emRef.ref))
         ? await loadPhotos(collectAttachmentParts(m.payload), async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data)
           .catch(e => { console.error('Emergency photos failed:', emRef.ref, e.message); return []; })
         : [];
@@ -646,6 +646,12 @@ async function saveMessage(db, id, enableReply = false) {
       const took = await takeEmergency(db, { channel: 'email', sender, subject, text: stripSignature(replyText(body) || '').slice(0, 800), onlyIfKnown: !/\bemergency\b/i.test(subject) })
         .catch(e => { console.error('Emergency email intake failed:', e.message); return null; });
       if (took) {
+        // 需求 #8：带照片、小区开了开关的，当场开单，照片随派工信发出（否则照旧 15 秒内由收件箱派）。
+        if (took.reference) {
+          const download = async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data;
+          await openDirectReportWithPhotos({ db, ref: took.reference, sender, parts: collectAttachmentParts(m.payload), download, sendPlain: sendAny })
+            .catch(e => console.error('Emergency photo report failed:', took.reference, e.message));
+        }
         // 认出小区的不回这封：15 秒内就有带派工结果的回执。
         if (!took.reference) await sendPlain(sender, { subject: `Re: ${subject}`, body: `${took.reply}\n\nFretGone` }).catch(e => console.error('Emergency email reply failed:', e.message));
         return null;
