@@ -1425,3 +1425,40 @@
   .paidService > .serviceFeatures { align-self: stretch; grid-template-columns: minmax(0, 1fr); }
   .paidService > .paidServiceAction { align-self: stretch; padding-top: 26px; }
 }
+
+/* 2026-12-13 jimmy：大标题不要了，按钮放到标题的位置，说明在按钮下面。标题只留给读屏。 */
+.recordsEntry h2,
+.newsColumns .recordsEntry h2,
+.freeService h1.titleForReaders,
+.paidService h2.titleForReaders {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.recordsEntry .recordsStart,
+.newsColumns .recordsEntry .recordsStart {
+  order: -1;
+  margin-top: 0;
+}
+.recordsEntry p,
+.newsColumns .recordsEntry p {
+  margin-top: 10px;
+}
+.paidTop {
+  display: flex;
+  margin: 18px 0 6px;
+}
+.paidTop {
+  grid-area: title;
+  align-self: start;
+}
+.freeServiceContent .freeActions {
+  margin-bottom: 18px;
+}
+.paidTop {
+  margin-bottom: 20px;
+}
