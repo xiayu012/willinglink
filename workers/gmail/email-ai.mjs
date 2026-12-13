@@ -2,6 +2,7 @@
 // 固定代码照常发它的模板；这里独立看每一封来信，读得到双方往来（包括刚发的模板），决定要不要再补一句。
 // 往来记录就是 Gmail 本身，功能代码一行不用改。
 import { converse } from './brain.mjs';
+import { factsFor, profileLink } from './memory.mjs';
 
 const WAIT_SECONDS = 90; // 让固定流程先发完，像 HR：系统邮件先到，人再跟一句。
 const DAILY_PER_PERSON = 6; // 也防两个机器人对聊
@@ -42,7 +43,8 @@ async function answerOne(row, deps) {
     sql, apiKey, request, channel: 'email',
     message: `${h.get('subject') || ''}\n\n${await bodyOf(msg.payload, row.source_ref)}`,
     history: await historyWith(email, row.source_ref, deps),
-    context: vendor ? 'They are a repair company an HOA board uses, outside the association.' : '',
+    context: vendor ? 'They are a repair company an HOA board uses, outside the association.'
+      : [await factsFor(sql, email), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n'),
   });
   if (!reply) return 'nothing to add';
   await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${email})`;

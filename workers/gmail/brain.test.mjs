@@ -33,7 +33,7 @@ const reply = (tool_calls) => ({ ok: true, json: async () => ({ choices: [{ mess
   assert.equal(rows.filter(r => r.q.includes('ai_spend')).length, 3); // 每次调用都记账
 }
 // 到了每天上限：不调模型
-spent = 5;
+spent = 20;
 assert.equal(await think({ sql, apiKey: 'k', system: 's', user: 'u', answer: {}, purpose: 'test', request: async () => { throw new Error('should not be called'); } }), null);
 assert.deepEqual(await converse({ sql, apiKey: 'k', channel: 'email', message: 'hi' }), { reply: '', pass_on: '' });
 spent = 0;

@@ -10,6 +10,7 @@ import { CourtRecordsPreview } from "./court-records-preview";
 import { FineDisputePreview } from "./fine-dispute-preview";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { BoardSeatsPreview } from "./board-seats-preview";
+import { ProfilePrefill } from "./profile-prefill";
 import { AccountDisputePreview } from "./account-dispute-preview";
 import { EmergencyPlanPreview } from "./emergency-plan-preview";
 import { ContractorNoticePreview } from "./contractor-notice-preview";
@@ -502,6 +503,7 @@ export default function Home() {
           <SpecialMeetingPreview />
         </div>
       </section>
+      <ProfilePrefill />
       <section
         id="board-seats-preview"
         className={styles.idrPreview}

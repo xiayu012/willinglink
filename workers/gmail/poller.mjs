@@ -19,6 +19,7 @@ import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcome
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
 import { emailAiClock } from './email-ai.mjs';
+import { memoryClock } from './memory.mjs';
 import { communityFor } from './intake.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
@@ -1104,6 +1105,7 @@ async function watchdog() {
 }
 
 let emailAiBusy = false;
+let memoryBusy = false;
 while (!stopping) {
   // 董事在网页上交的表单，和收信一样每轮看一次。
   await processBoardForms({ db: sql, sendPlain }).catch(e => console.error('Board form failed:', e.message));
@@ -1117,6 +1119,12 @@ while (!stopping) {
     emailAiBusy = true;
     void emailAiClock({ sql, api, bodyOf, send: sendPlain, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), mailbox })
       .catch(e => console.error('Email AI failed:', e.message)).finally(() => { emailAiBusy = false; });
+  }
+  // 小区档案：听到的事记下来，变了就重读、交动作。也不挡收信。
+  if (!memoryBusy) {
+    memoryBusy = true;
+    void memoryClock({ sql, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), send: sendAny })
+      .catch(e => console.error('Memory failed:', e.message)).finally(() => { memoryBusy = false; });
   }
   await redditFeatureClocks().catch(e => console.error('Case clocks failed:', e.message));
   if (!stopping) await new Promise(resolve => setTimeout(resolve, failures ? Math.min(300000, 15000 * 2 ** Math.min(failures - 1, 5)) : 15000));
