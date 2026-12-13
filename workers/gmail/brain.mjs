@@ -131,7 +131,7 @@ async function chatOnce(body, { apiKey, request, timeout }) {
  * @param {{ sql: any, apiKey?: string, system: string, user: string, answer: Record<string, unknown>, required?: string[], tools?: string[], purpose: string, maxSteps?: number, timeout?: number, budgetMs?: number, request?: typeof fetch }} args
  * @returns {Promise<any>}
  */
-export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim(), system, user, answer, required = [], tools = [], extra = {}, purpose, maxSteps = 6, timeout = 20_000, budgetMs = 45_000, request = fetch }) {
+export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim(), system, user, answer, required = [], tools = [], extra = {}, seen = [], purpose, maxSteps = 6, timeout = 20_000, budgetMs = 45_000, request = fetch }) {
   if (!apiKey || !sql) return null;
   try {
     if (await spentToday(sql) >= DAILY_CAP_USD) return null;
@@ -202,6 +202,7 @@ export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim
           out = `Tool failed: ${e.message}`;
         }
         messages.push({ role: 'tool', tool_call_id: c.id, content: out });
+        seen.push(String(out));
         if (name !== 'report_to_team') found.push(`${name} ${c.function?.arguments || ''}\n${String(out).slice(0, 4000)}`);
       }
     }
