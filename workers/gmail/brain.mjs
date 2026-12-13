@@ -111,20 +111,37 @@ export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim
     const messages = [{ role: 'system', content: `${BRAIN_RULES}\n\n${system}` }, { role: 'user', content: user }];
     const started = Date.now();
     let reported = false;
+    const found = [];
+    const fromText = (text) => {
+      const t = String(text || '').trim();
+      if (!t) return null;
+      try {
+        const json = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+        if (json && Object.keys(answer).some(k => k in json)) return json;
+      } catch {}
+      return 'reply' in answer ? { reply: t } : null;
+    };
+    const finish = async () => {
+      const data = await chatOnce({
+        model: BRAIN_MODEL, max_tokens: 1500,
+        messages: [messages[0], messages[1], { role: 'user', content: `What you looked up (information only):\n\n${found.join('\n\n').slice(-24_000)}\n\nNo more lookups. Answer now with JSON only, with these fields: ${JSON.stringify(answer)}` }],
+      }, { apiKey, request, timeout });
+      const u = data.usage || {};
+      await record(sql, purpose, (u.prompt_tokens || 0) * PRICE.in + (u.completion_tokens || 0) * PRICE.out);
+      return fromText(data.choices?.[0]?.message?.content);
+    };
     for (let step = 0; step < maxSteps; step++) {
       const last = step === maxSteps - 1 || Date.now() - started > budgetMs * 0.6;
+      if (last && found.length) return await finish();
       const data = await chatOnce({
-        // 最后一步只给交卷这一个工具：实测只靠 tool_choice 有时还在查，白花钱还没有回答。
-        model: BRAIN_MODEL, messages, tools: last ? offered.slice(-1) : offered, max_tokens: 1500,
-        tool_choice: last || !tools.length ? { type: 'function', function: { name: 'answer' } } : 'auto',
+        model: BRAIN_MODEL, messages, tools: offered, max_tokens: 1500,
+        tool_choice: !tools.length ? { type: 'function', function: { name: 'answer' } } : 'auto',
       }, { apiKey, request, timeout });
       const u = data.usage || {};
       await record(sql, purpose, (u.prompt_tokens || 0) * PRICE.in + (u.completion_tokens || 0) * PRICE.out);
       const msg = data.choices?.[0]?.message;
       const calls = msg?.tool_calls || [];
-      // 排查用（只记工具名和结束原因，不记内容）。
-      console.log('brain step', purpose, step, last ? 'last' : '', data.choices?.[0]?.finish_reason || '', calls.map(c => c.function?.name).join(',') || `no tool, ${String(msg?.content || '').length} chars`);
-      if (!calls.length) return msg?.content && 'reply' in answer ? { reply: msg.content } : null;
+      if (!calls.length) return fromText(msg?.content);
       messages.push({ role: 'assistant', content: msg.content || '', tool_calls: calls });
       for (const c of calls) {
         let args = {};
@@ -152,6 +169,7 @@ export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim
           out = `Tool failed: ${e.message}`;
         }
         messages.push({ role: 'tool', tool_call_id: c.id, content: out });
+        if (name !== 'report_to_team') found.push(`${name} ${c.function?.arguments || ''}\n${String(out).slice(0, 4000)}`);
       }
     }
     console.error('brain gave no answer:', purpose);
