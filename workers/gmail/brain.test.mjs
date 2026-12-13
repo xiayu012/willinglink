@@ -112,3 +112,10 @@ console.log('brain tests passed');
   assert.equal((await ask('who is this?', { outsider: true })).reply, 'the board noted it.');
   console.log('code guard tests passed');
 }
+
+{
+  const { noFalseEta } = await import('./brain.mjs');
+  assert.equal(noFalseEta("I'm passing it on. They're already on the way. Shut the valve.", 'We texted: Harbor has not confirmed yet.'), "I'm passing it on. Shut the valve.");
+  assert.equal(noFalseEta('They are on their way.', 'We texted: Harbor Plumbing confirmed and is on it.'), 'They are on their way.');
+  console.log('no false eta tests passed');
+}
