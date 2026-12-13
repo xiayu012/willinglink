@@ -4,7 +4,7 @@ import { twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { logIntake } from "@/lib/fretgone/intake";
 import { callVoice } from "@/workers/gmail/ai-call.mjs";
-import { CALL_911, isDanger, takeEmergency } from "@/workers/gmail/emergency-intake.mjs";
+import { CALL_911, isDanger, takeEmergency, unitIn } from "@/workers/gmail/emergency-intake.mjs";
 import { converse } from "@/workers/gmail/brain.mjs";
 
 // 业主直接打我们的号码报紧急维修（2026-12-13 jimmy："业主就是直接给我们公司联系就行了"）。
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     if (took?.reference) {
       const got = `${isDanger(heard) ? CALL_911 : ""}Got it. We're contacting your repair company now.`;
       // 派工已经排队；AI 顺口问还缺的信息，答复转给修理公司。
-      const line = await speak(sql, heard, `${got} Which unit is it, and how does the repair company get in?`);
+      const line = await speak(sql, heard, `${got} ${unitIn(heard) ? "How" : "Which unit is it, and how"} does the repair company get in?`);
       return twiml(
         `<Gather input="speech" timeout="6" speechTimeout="auto" language="en-US" action="/api/fretgone/emergency/inbound?r=3&amp;more=1" method="POST">${say(line)}</Gather>` +
         say("We'll text you when they confirm. Goodbye.") + "<Hangup/>",
