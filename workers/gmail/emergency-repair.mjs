@@ -516,11 +516,15 @@ export function noteAfterFirstLine(text) {
   return [first, ...lines.slice(i + 1)].join(' ').replace(/\s+/g, ' ').trim().slice(0, 500);
 }
 
+/** 董事会没允许业主自己叫修理公司时，发给业主的东西里不带修理公司的电话和邮箱。 */
+export const hideContacts = (text) => String(text || '').replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '(email hidden)').replace(/\+?\(?\d[\d\s().-]{6,}\d/g, '(number hidden)');
+
 export function confirmedToOwner(ref, n, vendor, note = '', original = '', mayCall = false) {
+  if (!mayCall) { note = hideContacts(note); original = hideContacts(original); }
   // 业主能不能自己打给修理公司由董事会在方案里定（owner_may_call），没允许就不给号码。
   // 有原信就附原信（原始证据），没有（电话、短信里接的单）就照旧。
   const body = original
-    ? `${vendor.name} confirmed and is on it.\n\nTheir reply, as we received it (${evidenceTime()}):\n---\nFrom: ${vendor.email || vendor.name}\n\n${quoted(original)}\n---\n\n${mayCall && vendor.phone ? `Phone: ${vendor.phone}. ` : ''}Reply here to reach them.\n\nFretGone`
+    ? `${vendor.name} confirmed and is on it.\n\nTheir reply, as we received it (${evidenceTime()}):\n---\nFrom: ${(mayCall && vendor.email) || vendor.name}\n\n${quoted(original)}\n---\n\n${mayCall && vendor.phone ? `Phone: ${vendor.phone}. ` : ''}Reply here to reach them.\n\nFretGone`
     : `${vendor.name} confirmed and is on it.${note ? `\n\nThey wrote: "${note}"` : ''}${mayCall && vendor.phone ? `\n\nPhone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone`;
   return { subject: reportSubject(ref, n, `${vendor.name} confirmed emergency #${n}`), body };
 }
@@ -585,7 +589,7 @@ export function escalateToOwner(ref, n, p, vendor) {
     subject: reportSubject(ref, n, `Emergency #${n}: no confirmation yet`),
     body: [
       `${vendor ? `${vendor.name} has not confirmed yet.` : 'No one has taken your report yet.'} We asked every director to step in.`,
-      ...(others.length ? ['', 'You may also call another vendor the board approved:', ...others.map(v => `- ${vendorLine(v)}`)] : []),
+      ...(others.length && (p.owner_may_call ?? p.ownerMayCall) ? ['', 'You may also call another vendor the board approved:', ...others.map(v => `- ${vendorLine(v)}`)] : []),
       '',
       p.cap != null ? `The board authorized emergency work up to ${money(p.cap)}. Keep the invoice and photos.` : 'Keep the invoice and photos.',
       '',
@@ -723,7 +727,7 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
     if (vendor && !reached) await callNextDirector(db, ref, n, directors, -1, { community: plan.community, what: r.what, where: r.where, ownerPhone: r.phone }).catch(() => null);
     await send(sender, reportAckToOwner(ref, n, plan, vendor, { calling: Boolean(call && vendor), smsOk, emailOk }));
     // 抄送报修的业主：我们发给修理公司的原信和短信，以及各自的实际状态。
-    if (dispatch || call) await send(sender, dispatchCopyToOwner(ref, n, vendor, dispatch, call ? smsText : '', new Date(), { smsOk, emailOk }));
+    if (dispatch || call) await send(sender, dispatchCopyToOwner(ref, n, vendor, dispatch, call ? smsText : '', new Date(), { smsOk, emailOk, mayCall: Boolean(plan.owner_may_call) }));
     for (const d of directors) await send(d.email, reportCopyToDirectors(ref, n, plan, r, vendor));
     await event(vendor ? 'dispatched' : 'reported', String(n));
     if (call) await event('ai_call', vendor ? 'vendor' : 'director');
@@ -760,7 +764,7 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
       await event('vendor_declined', String(number));
       return;
     }
-    if (text) await send(report.reporter_email, relayEmail(ref, number, vendor.name, text));
+    if (text) await send(report.reporter_email, relayEmail(ref, number, vendor.name, plan.owner_may_call ? text : hideContacts(text)));
     return;
   }
 
@@ -861,7 +865,7 @@ const quoted = (text) => String(text || '').trim().split('\n').map(l => l.trimEn
 export function voteToOwner(ref, director, vote, approvals, needed, text = '', at = new Date()) {
   const left = Math.max(0, needed - approvals);
   // 业主看得到董事的原信（要原始证据），但修理公司的电话和邮箱遮掉：业主不能自己叫修理公司。
-  const hidden = String(text || '').replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '(email hidden)').replace(/\+?\(?\d[\d\s().-]{6,}\d/g, '(number hidden)');
+  const hidden = hideContacts(text);
   return {
     subject: planSubject(ref, `${director.name} voted ${vote === 'approve' ? 'APPROVE' : 'NO'}`),
     body: [
@@ -876,19 +880,20 @@ export function voteToOwner(ref, director, vote, approvals, needed, text = '', a
 
 export function consentToOwner(c) {
   const who = c.role === 'vendor' ? c.name || 'A repair company' : `${c.name || 'A director'} (director)`;
+  const show = (x) => (c.owner_may_call ? x : hideContacts(x));
   return {
     subject: planSubject(c.plan_ref, `${c.name || 'They'} agreed to emergency calls and texts`),
     body: [
-      `${who} agreed to take emergency calls and texts at ${c.phone}.`,
+      `${who} agreed to take emergency calls and texts${c.owner_may_call ? ` at ${c.phone}` : ''}.`,
       '',
       'Their agreement, as recorded:',
       '---',
       `When: ${evidenceTime(c.granted_at)}`,
-      `How: ${c.method === 'email reply' ? `replied to our email from ${c.evidence_from || c.email}` : 'clicked Agree on their consent page'}`,
+      `How: ${c.method === 'email reply' ? `replied to our email${c.owner_may_call ? ` from ${c.evidence_from || c.email}` : ''}` : 'clicked Agree on their consent page'}`,
       '',
       'What they agreed to:',
-      `"${c.consent_text}"`,
-      ...(c.evidence_text ? ['', 'Their reply:', quoted(c.evidence_text)] : []),
+      `"${show(c.consent_text)}"`,
+      ...(c.evidence_text ? ['', 'Their reply:', quoted(show(c.evidence_text))] : []),
       '---',
       '',
       'FretGone',
@@ -897,16 +902,16 @@ export function consentToOwner(c) {
 }
 
 /** 派工的原件：发给修理公司的邮件，以及（有的话）短信。 */
-export function dispatchCopyToOwner(ref, n, vendor, mail, smsText = '', at = new Date(), { smsOk = null, emailOk = true } = {}) {
+export function dispatchCopyToOwner(ref, n, vendor, mail, smsText = '', at = new Date(), { smsOk = null, emailOk = true, mayCall = false } = {}) {
   const state = (ok, yes) => (ok === false ? 'could not be sent' : yes);
   return {
     subject: reportSubject(ref, n, `Copy: what we sent ${vendor.name}`),
     body: [
       `What we sent ${vendor.name} at ${evidenceTime(at)}, and what happened to it.`,
-      ...(smsText ? ['', `Text to ${vendor.phone}: ${state(smsOk, 'handed to the phone company')}.`, '---', quoted(smsText), '---'] : []),
+      ...(smsText ? ['', `Text to ${mayCall ? vendor.phone : vendor.name}: ${state(smsOk, 'handed to the phone company')}.`, '---', quoted(smsText), '---'] : []),
       ...(mail ? [
         '',
-        `Email to ${vendor.email}: ${state(emailOk, 'accepted by our email service')}.`,
+        `Email to ${mayCall ? vendor.email : vendor.name}: ${state(emailOk, 'accepted by our email service')}.`,
         '---',
         `Subject: ${mail.subject}`,
         '',
@@ -926,7 +931,7 @@ export async function consentToOwnerClock({ sql, sendPlain }) {
   const rows = await sql`update fretgone.call_consent c set owner_told_at = now()
     from fretgone.emergency_plan p
     where p.reference = c.plan_ref and c.granted_at is not null and c.revoked_at is null and c.owner_told_at is null
-    returning c.plan_ref, c.role, c.name, c.email, c.phone, c.consent_text, c.granted_at, c.method, c.evidence_from, c.evidence_text, p.organizer_email`;
+    returning c.plan_ref, c.role, c.name, c.email, c.phone, c.consent_text, c.granted_at, c.method, c.evidence_from, c.evidence_text, p.organizer_email, p.owner_may_call`;
   for (const c of rows) {
     if (c.organizer_email === c.email) continue;
     await sendPlain(c.organizer_email, consentToOwner(c)).catch(e => console.error('Consent copy failed:', c.plan_ref, e.message));
