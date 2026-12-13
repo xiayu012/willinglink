@@ -54,6 +54,6 @@ console.log('brain tests passed');
   };
   assert.deepEqual(await think({ sql, apiKey: 'k', system: 's', user: 'u', answer: { reply: { type: 'string' } }, tools: ['search_code'], purpose: 'test', maxSteps: 3, request }), { reply: 'final' });
   assert.equal(bodies.length, 3);
-  assert.match(bodies[2].messages.at(-1).content, /Nothing found/);
+  assert.match(bodies[2].messages.at(-1).content, /What you looked up[\s\S]*search_code/);
   console.log('brain final step tests passed');
 }
