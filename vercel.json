@@ -14,8 +14,19 @@
     "gmail-poller": {
       "root": "workers/gmail",
       "entrypoint": "Dockerfile",
-      "instances": { "iad1": 1 },
-      "resources": { "requests": { "memory": "1Gi" } }
+      "instances": {
+        "iad1": 1
+      },
+      "resources": {
+        "requests": {
+          "memory": "1Gi"
+        }
+      }
+    }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "claude/**": false
     }
   }
 }
