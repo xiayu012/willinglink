@@ -95,6 +95,8 @@ const BUDGET = {
   // 2026-12-10 重读 WA 月费 $578→$730 案后核对 RCW 64.90.525：董事会通过预算后 30 天内要发给全体业主，
   // 并在发出后 14–50 天内开认可会议；不需要法定人数。否决所需比例 2025 年刚修过（HB 2354），没核对到新数字，不写。
   Washington: { hoa: 'The board must send every owner the proposed budget within 30 days of adopting it and hold a meeting 14 to 50 days later where owners can reject it, with no quorum needed (RCW 64.90.525). If owners reject it, the last ratified budget continues. Check the current text of the statute for how many votes it takes to reject.' },
+  // 2026-12-13 PA 案 1yfhhh3（涨费 20% + 转售时收近 $4,000）。核对 68 Pa.C.S. §3303(b)/§5303(b)、§3302(a)/§5302(a)。
+  Pennsylvania: { hoa: 'A majority of all unit owners (or a larger share if your declaration says so) can reject a budget or capital expense within 30 days after the board approves it. A fee charged when a home is sold may only be a capital improvement fee, no more than a year of regular dues, kept in a separate account (68 Pa.C.S. §3302, §3303 for condos; §5302, §5303 for planned communities).' },
   'New Hampshire': { hoa: 'A condo budget is ratified unless two-thirds of all unit owners reject it at the meeting (RSA 356-B:40-c).' },
   Illinois: {
     hoa: 'If this year\'s assessments exceed 115% of last year\'s, owners holding 20% of the votes can petition within 14 days of adoption. The board must then hold a meeting within 30 days, and the increase fails if a majority of all owners votes no (765 ILCS 160/1-45).',
