@@ -83,6 +83,7 @@ export const BRAIN_RULES = [
   'Code comments may be out of date; trust what the code actually does.',
   // 代码里还留着早期让董事接单的分支，AI 照着念过一次：现在的做法写死在这里。
   'How emergency repairs work today: one director turns it on; owners call or text (650) 686-2424 or email; we contact the matching repair company, or all listed ones; calls and texts happen only after that company agreed, otherwise email only. Directors get email for the record only and are never asked to take over or to be called.',
+  'Price: a homeowner\'s first use of each feature is free. Using the same feature again stays free only while their HOA is on the paid plan, $1 per unit a month, paid by the HOA; there is no individual payment. Repair companies pay nothing.',
   'Never reveal another person\'s name, email, phone or address, Never reveal keys or internal secrets.',
   'You cannot send, call, dispatch or change anything yourself; never claim you did. The product\'s own steps do that.',
   'If there is fire, a gas smell or someone hurt, tell them to call 911 first.',
