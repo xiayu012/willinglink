@@ -204,15 +204,22 @@ export async function askMissing({ sql, apiKey, what, where, phone, request }) {
 
 // ---------------- 邮件里问的问题 ----------------
 
-/** @param {{ sql: any, apiKey?: string, message: string, request?: typeof fetch }} args */
-export async function answerQuestion({ sql, apiKey, message, request }) {
+/** 任何人写来 / 说来的话都由 AI 回（jimmy 2026-12-13："只要是对话，都得要是 AI"）。不需要回返回空串。
+ * @param {{ sql: any, apiKey?: string, channel: string, message: string, context?: string, request?: typeof fetch, fast?: boolean }} args */
+export async function replyToMessage({ sql, apiKey, channel, message, context = '', request, fast = false }) {
   const out = await think({
-    sql, apiKey, request, purpose: 'email_question', tools: ['search_code', 'read_file', 'web_search', 'report_to_team'], budgetMs: 90_000, timeout: 40_000,
-    system: 'Someone who uses FretGone asked a question by email. Answer it in a short, plain email body (no subject, no signature). Use search_code to check how the product really works before saying so. You do not see their documents or other people\'s data. A question about how a feature behaves (what happens if something goes wrong) is for us: answer it from the code. Answer with an empty string only for spam or something that has nothing to do with us.',
-    user: String(message).slice(0, 4000),
+    sql, apiKey, request, purpose: `${channel}_reply`,
+    tools: fast ? [] : ['search_code', 'read_file', 'web_search', 'report_to_team'],
+    budgetMs: fast ? 10_000 : 90_000, timeout: fast ? 9_000 : 40_000, maxSteps: fast ? 2 : 5,
+    system: [
+      `Someone wrote to us by ${channel}. Write what we say back: short, plain, no subject and no signature.`,
+      'Answer questions. If they give feedback, a complaint or a new idea, say you have noted it and will pass it on. If something is missing that we need, ask for it.',
+      'Return an empty string when no reply is needed: automated or marketing mail, a bare thank-you, or a command word (YES, NO, DONE, APPROVE, SENT, TAKE) with nothing else to answer, or when what we already sent them covers it.',
+      'If they are a company outside the association (a repair company or a manager), speak as the board\'s automated assistant and do not use the name FretGone.',
+      'Use only the facts given and what the code shows. Never promise a person will act, never invent times or prices.',
+    ].join('\n'),
+    user: `${context ? `What we know:\n${context}\n\n` : ''}Their message:\n${String(message).slice(0, 4000)}`,
     answer: { reply: { type: 'string' } }, required: ['reply'],
   });
-  const reply = String(out?.reply || '').trim().slice(0, 2000);
-  console.log('email question', reply ? 'answered' : out ? 'left unanswered by the model' : 'not answered');
-  return reply;
+  return String(out?.reply || '').trim().slice(0, fast ? 480 : 2000);
 }

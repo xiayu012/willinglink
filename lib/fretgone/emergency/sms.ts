@@ -3,8 +3,8 @@ import "server-only";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { parseTextReply, toE164 } from "@/workers/gmail/ai-call.mjs";
 import { vendorList } from "@/workers/gmail/emergency-repair.mjs";
-import { confirmVerify, takeEmergency } from "@/workers/gmail/emergency-intake.mjs";
-import { think } from "@/workers/gmail/brain.mjs";
+import { confirmVerify, knownPlans, takeEmergency } from "@/workers/gmail/emergency-intake.mjs";
+import { replyToMessage, think } from "@/workers/gmail/brain.mjs";
 import { createGateway } from "@ai-sdk/gateway";
 import { generateText } from "ai";
 import { last10, ownerChatClean, ownerChatFacts, ownerChatFallback, ownerChatSystem } from "@/workers/gmail/owner-chat.mjs";
@@ -29,7 +29,7 @@ export async function handleEmergencySms(from: string, body: string): Promise<st
       where a.phone=${phone} and a.texted_at > now() - interval '24 hours' and a.result is null and r.status in ('open', 'dispatched')
       order by a.texted_at desc limit 1`;
     // 不是修理公司或董事：也许是报修的业主在问进度（owner-chat.mjs）。
-    if (!a) return (await answerOwner(sql, from, body)) ?? (await newReport(sql, phone, body));
+    if (!a) return (await answerOwner(sql, from, body)) ?? (await newReport(sql, phone, body)) ?? (await chat(sql, phone, body));
     const reply = parseTextReply(body);
     if (reply === "yes") {
       if (a.role === "vendor") {
@@ -47,10 +47,30 @@ export async function handleEmergencySms(from: string, body: string): Promise<st
       if (a.role === "vendor") await sql`insert into fretgone.emergency_inbox (channel, sender, text, reference) values ('ask_others', ${phone}, ${String(a.report_number)}, ${a.plan_ref})`;
       return "Thanks, we'll find someone else.";
     }
-    return "Reply YES to take it, or NO.";
+    return await talkWithResponder(sql, a, from, body);
   } finally {
     await sql.end();
   }
+}
+
+/** 修理公司 / 董事回的不是 YES、NO：AI 按这张报修的事实回答，要带给业主的话带过去。 */
+async function talkWithResponder(sql: ReturnType<typeof sqlClient>, a: Alert, from: string, body: string): Promise<string> {
+  const fallback = "Reply YES to take it, or NO.";
+  const [r] = await sql`select what, location, phone, status from fretgone.emergency_report where reference=${a.plan_ref} and number=${a.report_number}`;
+  const out = await think({
+    sql, purpose: "sms_vendor", tools: [], timeout: 10_000, budgetMs: 11_000, maxSteps: 2,
+    system: "You text for an HOA board's automated assistant with the repair company or director we asked to take an emergency job. Do not use the name FretGone. Answer in at most 2 short sentences from the facts. If they have not said yes or no yet, end by asking them to reply YES or NO. If their message has something the owner should know (arrival time, a question, a price), put it in for_owner in their words and say you are passing it on.",
+    user: `Facts: problem "${r?.what || "not given"}"; place "${r?.location || "not given"}"; owner phone ${r?.phone || "not given"}.\n\nTheir text:\n${body.slice(0, 500)}`,
+    answer: { reply: { type: "string" }, for_owner: { type: "string" } }, required: ["reply"],
+  });
+  if (out?.for_owner) await sql`insert into fretgone.emergency_inbox (channel, sender, text, reference) values ('to_owner', ${from}, ${`${a.report_number}\n${String(out.for_owner).slice(0, 500)}`}, ${a.plan_ref})`;
+  return String(out?.reply || "").trim().slice(0, 320) || fallback;
+}
+
+/** 我们认得的号码发来别的话（问怎么用、提意见）：AI 回，不交给合租房的聊天程序。 */
+async function chat(sql: ReturnType<typeof sqlClient>, phone: string, body: string): Promise<string | null> {
+  if (!(await knownPlans(sql, phone)).length) return null;
+  return (await replyToMessage({ sql, channel: "sms", message: body, context: "They are on a community's list for emergency repairs.", fast: true })) || null;
 }
 
 /** 这条提醒发给了名单上的哪一家（全问一遍时，谁回 YES 就记谁）。 */
