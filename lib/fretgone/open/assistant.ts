@@ -16,7 +16,7 @@ export const FEATURES = [
   { id: "fine-dispute", title: "Dispute an HOA fine", href: "/#fine-dispute-preview", what: "Make the board show the rule and give you the hearing your state requires." },
   { id: "account-dispute", title: "Dispute an HOA bill", href: "/#account-dispute-preview", what: "Wrong charges, late fees, a repair charge, a payment plan, collection or court papers over dues." },
   { id: "expense-discussion", title: "Discuss an HOA expense", href: "/#financial-discussion-preview", what: "Ask the board to invite homeowners into the conversation about an expense." },
-  { id: "inspection", title: "Visual inspection", href: "/inspection", what: "Photograph a painted surface for a standards-based visual check." },
+  { id: "inspection", title: "Visual inspection", href: "/inspection", what: "Photograph anything in question, add the HOA rule, and see what the evidence supports." },
   { id: "damage", title: "Settle a damage claim", href: "/settlement", what: "Work toward an agreement on damage and repair costs." },
   { id: "petition", title: "Remove directors or call a vote", href: "/#special-meeting-preview", what: "Remove board members, make the board call an owners' meeting, or send a letter many owners sign." },
   { id: "amendment", title: "Change your HOA’s rules", href: "/amendment", what: "Invite your neighbors to change your governing documents together." },
