@@ -21,6 +21,7 @@
 import { applySettingChange, dispatchOffEmail, featureOn, featureRequestAck, parseSettingChange, recordFeatureRequest, settingChangedEmail } from './self-serve.mjs';
 import { alertPerson, consentRequestEmail, emergencyText, isStopCalls, requestConsents, revokeByEmail, shortLabel as shortLabelOf, toE164 } from './ai-call.mjs';
 
+import { askMissing } from './brain.mjs';
 import { HOTLINE } from './emergency-intake.mjs';
 
 const PLAN_TAG = /\[FG-EP-([a-z0-9]{6,12})\]/i;
@@ -821,6 +822,9 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
   // 用邮件报修的业主只收一封：回执后面直接附我们发给修理公司的原文。
   let ack = reportAckToOwner(ref, n, plan, chosen, { calling: Boolean(one?.call), smsOk: one?.smsOk ?? null, emailOk: one?.emailOk ?? null });
   if (one && (one.dispatch || one.call) && reporter.includes('@')) ack = withEvidence(ack, dispatchCopyToOwner(ref, n, chosen, one.dispatch, one.call ? one.smsText : '', new Date(), { smsOk: one.smsOk, emailOk: one.emailOk, mayCall: Boolean(plan.owner_may_call) }));
+  // 派工已经出发；还缺什么（单元、情况、电话、怎么进门）由 AI 问业主一句，答复会转给修理公司。
+  const question = await askMissing({ sql: db, what: r.what, where: r.where, phone: r.phone }).catch(() => '');
+  if (question) ack = { ...ack, body: ack.body.replace('call 911 first.\n', () => `call 911 first.\n\n${question} Just reply.\n`) };
   await send(reporter, ack);
   for (const d of directors) await send(d.email, reportCopyToDirectors(ref, n, plan, r, chosen));
   await event(chosen ? 'dispatched' : 'asked_all', String(n));
@@ -940,6 +944,21 @@ export async function consentReminderClock({ sql, sendPlain }) {
       await sendPlain(d.email, { subject: planSubject(c.plan_ref, `${c.name || 'Your repair company'} has not said yes to calls`), body: `${c.name || 'Your repair company'} still only gets email from us, which may sit unread at night. Please ask them to reply YES to our message. We just sent it again.\n\nFretGone` }).catch(e => console.error('Consent notice failed:', c.plan_ref, e.message));
     }
   }
+}
+
+/** 业主后来在电话 / 短信里补的情况：转给这张单正在找的修理公司。 */
+export async function forwardToVendor(sender, text, { db, sendPlain }) {
+  const tail = String(sender).replace(/\D/g, '').slice(-10);
+  if (tail.length !== 10) return;
+  const [report] = await db`select * from fretgone.emergency_report where status in ('open', 'dispatched', 'confirmed')
+    and right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${tail} and created_at > now() - interval '24 hours' order by created_at desc limit 1`;
+  if (!report) return;
+  const plan = await loadPlan(db, report.reference);
+  if (!plan) return;
+  const all = vendorList(plan.vendors);
+  const to = report.vendor_email ? all.filter(v => v.email === report.vendor_email) : all;
+  const clean = plan.owner_may_call ? text : hideContacts(text);
+  for (const v of to) if (v.email) await sendPlain(v.email, relayEmail(report.reference, report.number, 'the owner who reported it', clean)).catch(e => console.error('Forward to vendor failed:', report.reference, e.message));
 }
 
 /** 回执 + 原件合成一封。 */

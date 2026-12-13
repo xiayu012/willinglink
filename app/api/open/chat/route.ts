@@ -2,12 +2,14 @@ import { after } from "next/server";
 import postgres from "postgres";
 import { logOpen } from "@/app/open/log";
 import { type ChatTurn, chat } from "@/lib/fretgone/open/assistant";
+import { reviewConversation, smartThink } from "@/lib/fretgone/open/smart";
 import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { logIntake } from "@/lib/fretgone/intake";
 import { CALL_911, HOTLINE, isDanger, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 
 // 网页聊天助手的接口（首页和 /open 右下角的聊天框）。公开、无登录；不存对话，只存用户主动给的反馈。
 export const dynamic = "force-dynamic";
+export const maxDuration = 180;
 
 async function saveFeedback(f: { message: string; contact?: string; page?: string }) {
   const url = process.env.POSTGRES_URL?.trim();
@@ -58,7 +60,15 @@ export async function POST(request: Request) {
     .slice(-8)
     .map((t) => ({ role: t.role, text: t.text.slice(0, 1500) }));
   const page = typeof body.page === "string" ? body.page.slice(0, 200) : undefined;
-  const reply = await chat({ text, history, contextId: body.contextId, page }, { saveFeedback });
+  const url = process.env.POSTGRES_URL?.trim();
+  const sql = url ? postgres(url, { max: 1, idle_timeout: 5 }) : null;
+  const smart = sql ? smartThink(sql) : null;
+  const reply = await chat({ text, history, contextId: body.contextId, page }, { saveFeedback, think: smart?.think });
+  after(async () => {
+    const deeper = smart?.deeper();
+    if (deeper && sql) await reviewConversation(sql, deeper);
+    await sql?.end().catch(() => {});
+  });
   // 半成品（2026-12-13 jimmy）：聊天框里说正在出事，现在还不能从这里派工，只告诉他打哪里，并记下来。
   // TODO(emergency-from-chat): 认出小区后走 takeEmergency(channel: "web_chat")，需要先确认他是这个小区的人。
   if (isHappening(text)) {
