@@ -59,14 +59,16 @@ export const CALL_911 = 'If there is fire, gas, or someone hurt, call 911 first.
  * 一条进来的求助。不是紧急的返回 null（交给别的程序）。
  * isOtherCustomer：这个号码是我们别的业务的用户（合租房），认不出小区时不抢。
  */
-export async function takeEmergency(sql, { channel, sender, text, isOtherCustomer = async () => false, onlyIfKnown = false, always = false }) {
+export async function takeEmergency(sql, { channel, sender, text, isOtherCustomer = async () => false, onlyIfKnown = false, always = false, subject = '' }) {
   const pending = await sql`select id, text from fretgone.emergency_inbox
     where sender=${sender} and reference is null and channel=${channel} and created_at > now() - interval '30 minutes' order by id`;
-  if (!always && !isEmergency(text) && !pending.length) return null;
-  const all = [...pending.map((r) => r.text), text].join(' ').slice(0, 800);
-  const reference = await findPlan(sql, { sender, text: all });
+  // 邮件标题参与判断和认小区；正文是空的时候才把标题当故障描述（不在派工单里重复一遍）。
+  if (!always && !isEmergency(`${subject} ${text}`) && !pending.length) return null;
+  const said = String(text || '').trim() || subject;
+  const all = [...pending.map((r) => r.text), said].join(' ').slice(0, 800);
+  const reference = await findPlan(sql, { sender, text: `${subject} ${all}` });
   if (!reference && !pending.length && (onlyIfKnown || (await isOtherCustomer()))) return null;
-  await sql`insert into fretgone.emergency_inbox (channel, sender, text, reference) values (${channel}, ${sender}, ${reference ? all : text.slice(0, 800)}, ${reference})`;
+  await sql`insert into fretgone.emergency_inbox (channel, sender, text, reference) values (${channel}, ${sender}, ${reference ? all : said.slice(0, 800)}, ${reference})`;
   if (reference && pending.length) await sql`update fretgone.emergency_inbox set reference=${reference}, processed_at=coalesce(processed_at, now()) where sender=${sender} and reference is null`;
   const reply = reference ? GOT_IT : pending.length ? NOT_FOUND : ASK_PLACE;
   return { reference, reply: `${isDanger(all) ? CALL_911 : ''}${reply}` };

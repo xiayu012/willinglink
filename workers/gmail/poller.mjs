@@ -15,7 +15,7 @@ import { dropoffClock } from './dropoff.mjs';
 import { collectEmail, dailyReview, sortIntake } from './intake.mjs';
 import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers } from './emergency-repair.mjs';
+import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers } from './emergency-repair.mjs';
 import { processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
@@ -398,6 +398,7 @@ async function redditFeatureClocks() {
   if (Date.now() - lastEmergencyClock >= 60_000) {
     lastEmergencyClock = Date.now();
     await emergencyClock({ sql, sendPlain: sendAny }).catch(e => console.error('Emergency clock failed:', e.message));
+    await consentReminderClock({ sql, sendPlain }).catch(e => console.error('Consent reminder clock failed:', e.message));
     await consentToOwnerClock({ sql, sendPlain }).catch(e => console.error('Consent copy clock failed:', e.message));
   }
   // 电话里接下的单：每轮都查（15 秒一轮），业主越早知道越好。
@@ -619,7 +620,7 @@ async function saveMessage(db, id, enableReply = false) {
     const subject = h.get('subject') || '';
     if (sender && sender !== mailbox && !/^\s*(re|fwd?):/i.test(subject)) {
       // 这里在事务里（连接池只有 1 条）：只能用 db。用 sql 会互相等，整个收信程序卡到数据库超时（2026-12-13 实测 5 分钟）。
-      const took = await takeEmergency(db, { channel: 'email', sender, text: `${subject}. ${stripSignature(replyText(body) || '')}`.slice(0, 800), onlyIfKnown: !/\bemergency\b/i.test(subject) })
+      const took = await takeEmergency(db, { channel: 'email', sender, subject, text: stripSignature(replyText(body) || '').slice(0, 800), onlyIfKnown: !/\bemergency\b/i.test(subject) })
         .catch(e => { console.error('Emergency email intake failed:', e.message); return null; });
       if (took) {
         // 认出小区的不回这封：15 秒内就有带派工结果的回执。

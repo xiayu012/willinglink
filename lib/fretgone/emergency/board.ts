@@ -1,7 +1,5 @@
 import "server-only";
 
-import { after } from "next/server";
-import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { vendorList } from "@/workers/gmail/emergency-repair.mjs";
 
@@ -80,16 +78,9 @@ export async function saveSharedBoardForm(input: { ref?: unknown; email?: unknow
   } finally {
     await sql.end().catch(() => {});
   }
+  // 回执由收信程序发（开通时并进开通邮件，董事只收一封）。
   if (!(await saveBoardForm({ token, vote, community: input.community, address: input.address, companies: input.companies }))) return "bad";
-  const lines = companyLines(input.companies);
-  after(() =>
-    sendGmailMessage({
-      to: [email],
-      subject: `We recorded your answer [FG-EP-${ref}]`,
-      text: [`Your answer on emergency repairs: ${vote === "approve" ? "APPROVE" : "NO"}.`, ...(lines.length ? ["", "Repair companies:", ...lines.map((l) => `- ${l}`)] : []), "", "If that wasn't you, reply to this email.", "", "FretGone"].join("\n"),
-    }).then(() => {}, (e) => console.error("[board] receipt failed", e instanceof Error ? e.message.slice(0, 120) : "unknown")),
-  );
-  return "sent";
+return "sent";
 }
 
 export async function planExists(ref: string): Promise<{ community: string | null } | null> {
