@@ -153,7 +153,7 @@ await handleEmergencyReportMail({ ref: 'ab12cd34', number: null, body: 'leak', s
 assert.equal(sent.length, 0); // 生效前不受理
 await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Approve [FG-EP-ab12cd34]', body: 'APPROVE', sender: 'pat@example.com' }, deps);
 await handleEmergencyPlanMail({ ref: 'ab12cd34', subject: 'Re: Approve [FG-EP-ab12cd34]', body: 'yes', sender: 'lee@example.com' }, deps);
-// 2026-12-12 jimmy：我们只是闹钟，生效仍是过半数
+// 2026-12-13 jimmy：一位董事同意就开通；第二位的同意不算改功能意见
 assert.equal(f.plans.get('ab12cd34').status, 'active');
 // 生效后：请有电话 + 邮箱的供应商和董事同意被 AI 打电话（KeyFast 没邮箱、Ana 没电话：不请）
 assert.deepEqual(f.consents.map(c => `${c.role}:${c.email}`), ['vendor:dispatch@harbor.test']); // 董事只收邮件
