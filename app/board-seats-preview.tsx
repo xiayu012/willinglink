@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { FillIn, type Field } from "./fill-in";
 import { DraftLinks } from "./webmail-links";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import styles from "./home.module.css";
@@ -15,17 +16,37 @@ const FILL: Record<string, string> = {
 };
 const OTHER = "Your bylaws say who fills an empty seat. Look for “Vacancies”.";
 
-const NEIGHBORS = [
-  "Hi neighbors,",
-  "",
-  "Our board has empty seats, so very few people decide everything and repairs wait.",
-  "",
-  "Could you take a seat until the next election? It is one meeting a month and a few emails.",
-  "",
-  "Reply YES and I will bring your name to the board.",
-  "",
-  "Thank you,",
-].join("\n");
+// 2026-12-13 jimmy："太不疼不痒了"。不是招聘广告：把利害摆给全体业主（事实 + 不补人的后果），推动力来自事实本身。
+// 不填也能发；填了的事实写进信里。
+const FIELDS: Field[] = [
+  { key: "directors", label: "Directors left (for example 2)" },
+  { key: "waiting", label: "Repairs or decisions that are stuck" },
+  { key: "reserves", label: "Reserves funded (for example 30%)" },
+];
+
+const SUBJECT = "Our board is stuck. This affects your home.";
+
+function neighborsLetter(v: Record<string, string>) {
+  const clean = (x?: string) => (x || "").replace(/\s+/g, " ").trim().replace(/[.]+$/, "");
+  const directors = clean(v.directors), waiting = clean(v.waiting), reserves = clean(v.reserves);
+  return [
+    "Neighbors,",
+    "",
+    directors ? `Our board is down to ${directors} directors. When they disagree, nothing passes.` : "Our board is short of directors. When the few left disagree, nothing passes.",
+    ...(waiting ? [`Stuck right now: ${waiting}.`] : []),
+    ...(reserves ? [`Money set aside for repairs: about ${reserves} of what is needed.`] : []),
+    "",
+    "What this can cost every one of us:",
+    "- Repairs that wait get more expensive. We all pay, often as a sudden special assessment.",
+    "- Homes get harder to sell or refinance. Lenders can turn buyers down when serious repairs are put off.",
+    "- If the board stops working, a court can put a receiver in charge, and owners pay the bill.",
+    "",
+    "This changes only if more of us serve. Reply YES to take a seat.",
+    "If nobody does, that is where we are heading.",
+    "",
+    "Thank you,",
+  ].join("\n");
+}
 
 const BOARD = [
   "Dear board,",
@@ -47,7 +68,9 @@ const send = (step: string, ref: string, detail?: string) => {
 
 export function BoardSeatsPreview() {
   const [state, setState] = useState("");
-  const [neighbors, setNeighbors] = useState(NEIGHBORS);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [neighbors, setNeighbors] = useState(() => neighborsLetter({}));
+  useEffect(() => setNeighbors(neighborsLetter(values)), [values]);
   const [board, setBoard] = useState(BOARD);
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
 
@@ -72,9 +95,10 @@ export function BoardSeatsPreview() {
         <>
           <p className={styles.recordsNote}>{FILL[state] ?? OTHER}</p>
           <div className={styles.idrDraftWrap}>
-            <h3>1. Ask your neighbors</h3>
-            <textarea className={styles.idrDraft} aria-label="Editable note to your neighbors" rows={10} value={neighbors} onChange={(event) => setNeighbors(event.target.value)} />
-            <DraftLinks className={styles.idrOpenMail} subject="Can you take a board seat?" body={neighbors} onOpen={() => send("draft_click", reference, state)} />
+            <h3>1. Tell every owner what is at stake</h3>
+            <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
+            <textarea className={styles.idrDraft} aria-label="Editable note to your neighbors" rows={16} value={neighbors} onChange={(event) => setNeighbors(event.target.value)} />
+            <DraftLinks className={styles.idrOpenMail} subject={SUBJECT} body={neighbors} onOpen={() => send("draft_click", reference, state)} />
           </div>
           <div className={styles.idrDraftWrap}>
             <h3>2. Ask the board to appoint them</h3>
