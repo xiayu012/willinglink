@@ -966,6 +966,14 @@ export async function forwardToVendor(sender, text, { db, sendPlain }) {
   for (const v of to) if (v.email) await sendPlain(v.email, relayEmail(report.reference, report.number, 'the owner who reported it', clean)).catch(e => console.error('Forward to vendor failed:', report.reference, e.message));
 }
 
+/** 修理公司短信里要带给业主的话（text 是 "报修号\n原话"）。 */
+export async function forwardToOwner(ref, text, { db, sendPlain }) {
+  const [number, ...words] = String(text).split('\n');
+  const [report] = await db`select * from fretgone.emergency_report where reference=${ref} and number=${Number(number)}`;
+  if (!report?.reporter_email || !words.length) return;
+  await sendPlain(report.reporter_email, relayEmail(ref, report.number, report.vendor_name || 'the repair company', words.join('\n'))).catch(e => console.error('Forward to owner failed:', ref, e.message));
+}
+
 /** 回执 + 原件合成一封。 */
 export function withEvidence(ack, copy) {
   const evidence = copy.body.replace(/\n\n[^\n]* has not confirmed yet\. We'll tell you when they do\.\n\nFretGone$/, '');

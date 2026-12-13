@@ -57,3 +57,13 @@ console.log('brain tests passed');
   assert.match(bodies[2].messages.at(-1).content, /What you looked up[\s\S]*search_code/);
   console.log('brain final step tests passed');
 }
+
+// 任何人的话都回；不需要回时返回空串
+{
+  const { replyToMessage } = await import('./brain.mjs');
+  const ask = (content) => replyToMessage({ sql, apiKey: 'k', channel: 'email', message: 'hi', fast: true, request: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content } }], usage: {} }) }) });
+  spent = 0;
+  assert.equal(await ask('{"reply":"Hello there."}'), 'Hello there.');
+  assert.equal(await ask('{"reply":""}'), '');
+  console.log('reply to anyone tests passed');
+}
