@@ -115,7 +115,7 @@ const PERSONAL = /[^\s<>,;"'()]+@[^\s<>,;"'()]+\.[a-z]{2,}|\+?1?[\s.-]?\(?\d{3}\
 export const scrub = (text) => String(text || '').replace(PERSONAL, ' ').replace(/\s+/g, ' ').trim();
 // 没有任何一家确认过，就不许说"在路上了"（实跑时说过）。
 const ON_THE_WAY = /\b(on (the|their|its|his|her) way|is coming|are coming|en route)\b|在路上|马上就到/i;
-const CONFIRMED = /confirmed and is on it|it's yours|I'll be there|已确认|已接单/i;
+const CONFIRMED = /(?<!not )\bconfirmed( and is on it)?[.\n]|it's yours|I'll be there|已确认|已接单/i;
 export const noFalseEta = (reply, history) => (CONFIRMED.test(history) ? reply : reply.split(/(?<=[.!?。！？])\s*/).filter((s) => !ON_THE_WAY.test(s)).join(' ').trim());
 const COMMAND_ONLY = /^\s*(yes|no|y|n|done|approve[d]?|sent|take|hearing|confirm(ed)?|ok(ay)?|thanks?( you)?)\b[\s.!]*$/i;
 

@@ -10,7 +10,7 @@
 import { applySettingChange, dispatchOffEmail, featureOn, featureRequestAck, parseSettingChange, recordFeatureRequest, settingChangedEmail } from './self-serve.mjs';
 import { alertPerson, consentRequestEmail, emergencyText, isStopCalls, requestConsents, revokeByEmail, shortLabel as shortLabelOf, toE164 } from './ai-call.mjs';
 
-import { ASKED_UNIT_CONTACT, HOTLINE, NOT_LISTED, knownPlans, startVerify, unitIn } from './emergency-intake.mjs';
+import { ASKED_UNIT_CONTACT, HOTLINE, NOT_LISTED, isDanger, knownPlans, startVerify, unitIn } from './emergency-intake.mjs';
 
 const PLAN_TAG = /\[FG-EP-([a-z0-9]{6,12})\]/i;
 const REPORT_TAG = /\[FG-EM-([a-z0-9]{6,12})(?:-(\d{1,5}))?\]/i;
@@ -430,8 +430,8 @@ export function reportCopyToDirectors(ref, n, p, r, vendor) {
       `Owner: ${r.phone || 'not given'}`,
       '',
       vendor
-        ? `Sent to ${vendor.name}. For your records, nothing to do.`
-        : 'Sent to the repair companies on your list. For your records, nothing to do.',
+        ? `Sent to ${vendor.name}.`
+        : 'Sent to your repair companies.',
       '',
       'FretGone',
     ].join('\n'),
@@ -439,27 +439,22 @@ export function reportCopyToDirectors(ref, n, p, r, vendor) {
 }
 
 export function reportAckToOwner(ref, n, p, vendor, status = false) {
-  const { calling = false, smsOk = null, emailOk = null } = typeof status === 'boolean' ? { calling: status } : status;
+  const { calling = false, smsOk = null, emailOk = null, danger = false } = typeof status === 'boolean' ? { calling: status } : status;
   // 2026-12-11：每一句都按实际发生的写。发送失败就直说；「交给运营商 / 邮件服务」不等于修理公司已经看到。
   const lines = [];
   if (vendor) {
-    if (calling) lines.push(smsOk === false ? `Our text to ${vendor.name} could not be sent. Our AI will call them in 2 minutes.` : `We texted ${vendor.name}. Our AI calls them if they don't reply in 2 minutes.`);
-    if (emailOk === true) lines.push(`We sent ${vendor.name} your report.`);
-    if (emailOk === false) lines.push(`Our email to ${vendor.name} could not be sent.`);
-    if (!calling && emailOk !== true) lines.push('We are asking your other repair companies.');
-    lines.push(`${vendor.name} has not confirmed yet. We'll tell you when they do.`);
+    if (calling && smsOk === false) lines.push(`Text to ${vendor.name} failed. Calling in 2 minutes.`);
+    if (emailOk === false) lines.push(`Email to ${vendor.name} failed.`);
+    if ((calling && smsOk !== false) || emailOk === true) lines.push(`Sent to ${vendor.name}.`);
+    else if (!calling) lines.push('Asking your other repair companies.');
+    lines.push('Not confirmed yet.');
   }
   return {
     subject: reportSubject(ref, n, `Emergency #${n} received`),
     body: [
-      'Fire, gas, or someone hurt: call 911 first.',
-      '',
-      ...(vendor
-        ? lines
-        : ['We are asking all your repair companies. We will tell you who takes it.']),
-      ...(TRADES[0].test(`${vendor?.trade || ''}`) ? ['', 'Water leaking? Turn off the shutoff valve if you can reach it.'] : []),
-      '',
-      'Reply here to add details.',
+      ...(danger ? ['Fire, gas, injury: 911.', ''] : []),
+      ...(vendor ? lines : ['Sent to all your repair companies.']),
+      ...(TRADES[0].test(`${vendor?.trade || ''}`) ? ['', 'Water: shut the valve, if you can reach it.'] : []),
       '',
       'FretGone',
     ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n'),
@@ -481,9 +476,7 @@ export function vendorDispatch(ref, n, p, r, vendor) {
       'What the owner wrote:',
       `${r.what || 'not given'}`,
       '',
-      'Reply YES to take it, or NO.',
-      '',
-      'When it is fixed, reply DONE.',
+      'YES or NO. DONE when fixed.',
       '',
       `${p.community || 'HOA'} board`,
     ].join('\n'),
@@ -505,8 +498,8 @@ export function noteAfterFirstLine(text) {
 export function confirmedToOwner(ref, n, vendor, note = '', original = '') {
   // 有原信就附原信（原始证据），没有（电话、短信里接的单）就照旧。
   const body = original
-    ? `${vendor.name} confirmed and is on it.\n\nTheir reply, as we received it (${evidenceTime()}):\n---\nFrom: ${vendor.email || vendor.name}\n\n${quoted(original)}\n---\n\n${vendor.phone ? `Phone: ${vendor.phone}. ` : ''}Reply here to reach them.\n\nFretGone`
-    : `${vendor.name} confirmed and is on it.${note ? `\n\nThey wrote: "${note}"` : ''}${vendor.phone ? `\n\nPhone: ${vendor.phone}.` : ''} Reply here to reach them.\n\nFretGone`;
+    ? `${vendor.name} confirmed.${vendor.phone ? `\n${vendor.phone}` : ''}\n\nTheir reply (${evidenceTime()}):\n---\nFrom: ${vendor.email || vendor.name}\n\n${quoted(original)}\n---\n\nFretGone`
+    : `${vendor.name} confirmed.${note ? `\n"${note}"` : ''}${vendor.phone ? `\n${vendor.phone}` : ''}\n\nFretGone`;
   return { subject: reportSubject(ref, n, `${vendor.name} confirmed emergency #${n}`), body };
 }
 
@@ -526,7 +519,7 @@ export function alreadyTaken(ref, n, d) {
 }
 
 export function relayEmail(ref, n, fromLabel, text) {
-  return { subject: reportSubject(ref, n, `Emergency #${n}: message from ${fromLabel}`), body: `${fromLabel} wrote:\n\n${text.slice(0, 2000)}\n\nReply here to answer.\n\nFretGone` };
+  return { subject: reportSubject(ref, n, `Emergency #${n}: message from ${fromLabel}`), body: `From ${fromLabel}:\n\n${text.slice(0, 2000)}\n\nFretGone` };
 }
 
 /** 董事 / 供应商回信的第一行：TAKE、CONFIRMED、DONE 金额。 */
@@ -546,7 +539,7 @@ export function closedLog(ref, n, p, who, cost, note = '') {
     body: [
       `Emergency #${n} at ${p.community || 'the association'} was closed by ${who.name}.${cost == null ? '' : ` Cost: ${money(cost)}.`}`,
       ...(note ? ['', `Work done: ${note}`] : []),
-      ...(over ? ['', `That is above the ${money(p.cap)} the board authorized for emergencies. Put it on the next board meeting agenda for approval.`] : []),
+      ...(over ? ['', `Above the board's ${money(p.cap)} limit.`] : []),
       '',
       'FretGone',
     ].join('\n'),
@@ -554,13 +547,13 @@ export function closedLog(ref, n, p, who, cost, note = '') {
 }
 
 export function closedToOwner(ref, n, who) {
-  return { subject: reportSubject(ref, n, `Closed: emergency #${n}`), body: `${who.name} says it's fixed. If not, reply here and the directors will see it.\n\nFretGone` };
+  return { subject: reportSubject(ref, n, `Closed: emergency #${n}`), body: `${who.name}: fixed. Not fixed? Reply.\n\nFretGone` };
 }
 
 export function escalateToDirectors(ref, n, vendor) {
   return {
     subject: reportSubject(ref, n, `Still open: emergency #${n}`),
-    body: `${vendor ? `${vendor.name} has not confirmed in 30 minutes.` : 'No repair company has confirmed in 30 minutes.'} We are still contacting your repair companies. For your records.\n\nFretGone`,
+    body: `${vendor ? vendor.name : 'No company'}: no confirmation after 30 minutes.\n\nFretGone`,
   };
 }
 
@@ -569,10 +562,10 @@ export function escalateToOwner(ref, n, p, vendor) {
   return {
     subject: reportSubject(ref, n, `Emergency #${n}: no confirmation yet`),
     body: [
-      `${vendor ? `${vendor.name} has not confirmed yet.` : 'No one has taken your report yet.'} We are still contacting your repair companies.`,
-      ...(others.length ? ['', 'You may also call another vendor the board approved:', ...others.map(v => `- ${vendorLine(v)}`)] : []),
+      'Not confirmed yet.',
+      ...(others.length ? ['', 'Other approved companies:', ...others.map(v => `- ${vendorLine(v)}`)] : []),
       '',
-      p.cap != null ? `The board authorized emergency work up to ${money(p.cap)}. Keep the invoice and photos.` : 'Keep the invoice and photos.',
+      p.cap != null ? `Approved up to ${money(p.cap)}. Keep the invoice and photos.` : 'Keep the invoice and photos.',
       '',
       'FretGone',
     ].join('\n'),
@@ -826,7 +819,7 @@ export function withPhotos(mail, photos) {
 }
 
 /** 开关打开时告诉业主可以补发照片。 */
-export const withPhotoTip = (mail) => ({ ...mail, body: mail.body.replace('Reply here to add details.', 'Reply here to add details. You can attach photos.') });
+export const withPhotoTip = (mail) => ({ ...mail, body: mail.body.replace(/\n\nFretGone$/, '\n\nPhotos welcome.\n\nFretGone') });
 
 /** 请该单元名单上的人确认一张不认识的人的报修。 */
 export async function sendVerify(id, { db, sendPlain }) {
@@ -835,7 +828,7 @@ export async function sendVerify(id, { db, sendPlain }) {
   const plan = await loadPlan(db, v.reference);
   const mail = {
     subject: `${plan?.community || 'Your association'}: is this repair real? [FG-VR-${id}]`,
-    body: `Someone reports an emergency at ${v.unit}:\n"${String(v.text).slice(0, 200)}"\n\nReply YES if it is real and we send the repair company. If not, ignore this.\n\nFretGone`,
+    body: `Emergency reported at ${v.unit}:\n"${String(v.text).slice(0, 200)}"\n\nReal? Reply YES.\n\nFretGone`,
   };
   for (const to of v.contacts) await sendPlain(to, mail).catch(e => console.error('Verify message failed:', v.reference, e.message));
 }
@@ -853,7 +846,7 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
   if (!trusted && !(await knownPlans(db, reporter)).includes(ref)) {
     const id = await startVerify(db, { reference: ref, unit: unitIn(`${r.where} ${r.what}`), reporter, text: r.what || 'an emergency' });
     if (id) await sendVerify(id, { db, sendPlain });
-    await send(reporter, { subject: reportSubject(ref, 0, 'Not sent yet'), body: `Fire, gas, or someone hurt: call 911 first.\n\n${id ? ASKED_UNIT_CONTACT : NOT_LISTED}\n\nFretGone` });
+    await send(reporter, { subject: reportSubject(ref, 0, 'Not sent yet'), body: `${isDanger(r.what) ? 'Fire, gas, injury: 911.\n\n' : ''}${id ? ASKED_UNIT_CONTACT : NOT_LISTED}\n\nFretGone` });
     await event(id ? 'verify_asked' : 'not_listed');
     return;
   }
@@ -879,7 +872,7 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
   if (chosen && !sent.some(x => x.reached)) await askOthers(ref, n, { db, sendPlain });
   const one = chosen ? sent[0] : null;
   // 用邮件报修的业主只收一封：回执后面直接附我们发给修理公司的原文。
-  let ack = reportAckToOwner(ref, n, plan, chosen, { calling: Boolean(one?.call), smsOk: one?.smsOk ?? null, emailOk: one?.emailOk ?? null });
+  let ack = reportAckToOwner(ref, n, plan, chosen, { calling: Boolean(one?.call), smsOk: one?.smsOk ?? null, emailOk: one?.emailOk ?? null, danger: isDanger(r.what) });
   if (one && (one.dispatch || one.call) && reporter.includes('@')) ack = withEvidence(ack, dispatchCopyToOwner(ref, n, chosen, one.dispatch, one.call ? one.smsText : '', new Date(), { smsOk: one.smsOk, emailOk: one.emailOk }));
   if (photoOn && reporter.includes('@')) ack = withPhotoTip(ack);
   await send(reporter, ack);
@@ -1000,7 +993,7 @@ export async function consentReminderClock({ sql, sendPlain }) {
   for (const c of rows) {
     await sendPlain(c.email, consentRequestEmail({ community: c.community }, { role: 'vendor', name: c.name, consentText: c.consent_text }, c.token)).catch(e => console.error('Consent reminder failed:', c.plan_ref, e.message));
     for (const d of await loadDirectors(sql, c.plan_ref)) {
-      await sendPlain(d.email, { subject: planSubject(c.plan_ref, `${c.name || 'Your repair company'} has not said yes to calls`), body: `${c.name || 'Your repair company'} still only gets email from us, which may sit unread at night. Please ask them to reply YES to our message. We just sent it again.\n\nFretGone` }).catch(e => console.error('Consent notice failed:', c.plan_ref, e.message));
+      await sendPlain(d.email, { subject: planSubject(c.plan_ref, `${c.name || 'Your repair company'} has not said yes to calls`), body: `${c.name || 'Your repair company'}: email only until they reply YES. Sent again.\n\nFretGone` }).catch(e => console.error('Consent notice failed:', c.plan_ref, e.message));
     }
   }
 }
@@ -1030,7 +1023,7 @@ export async function forwardToOwner(ref, text, { db, sendPlain }) {
 
 /** 回执 + 原件合成一封。 */
 export function withEvidence(ack, copy) {
-  const evidence = copy.body.replace(/\n\n[^\n]* has not confirmed yet\. We'll tell you when they do\.\n\nFretGone$/, '');
+  const evidence = copy.body.replace(/\n\nNot confirmed yet\.\n\nFretGone$/, '');
   return { ...ack, body: ack.body.replace(/\n\nFretGone$/, () => `\n\n${evidence}\n\nFretGone`) };
 }
 
@@ -1040,7 +1033,7 @@ export function dispatchCopyToOwner(ref, n, vendor, mail, smsText = '', at = new
   return {
     subject: reportSubject(ref, n, `Copy: what we sent ${vendor.name}`),
     body: [
-      `What we sent ${vendor.name} at ${evidenceTime(at)}, and what happened to it.`,
+      `Sent to ${vendor.name}, ${evidenceTime(at)}:`,
       ...(smsText ? ['', `Text to ${vendor.phone}: ${state(smsOk, 'sent')}.`, '---', quoted(smsText), '---'] : []),
       ...(mail ? [
         '',
@@ -1052,7 +1045,7 @@ export function dispatchCopyToOwner(ref, n, vendor, mail, smsText = '', at = new
         '---',
       ] : []),
       '',
-      `${vendor.name} has not confirmed yet. We'll tell you when they do.`,
+      'Not confirmed yet.',
       '',
       'FretGone',
     ].join('\n'),

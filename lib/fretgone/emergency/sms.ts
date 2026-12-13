@@ -37,12 +37,12 @@ export async function handleEmergencySms(from: string, body: string): Promise<st
         if (d) await sql`update fretgone.emergency_report set status='taken', taken_by=${d.email}, taken_at=now(), confirmed_via='text' where reference=${a.plan_ref} and number=${a.report_number} and status in ('open', 'dispatched') and taken_by is null`;
       }
       await sql`update fretgone.emergency_alert set result='accepted by text', called_at=coalesce(called_at, now()) where token=${a.token}`;
-      return "Thanks, it's yours. We'll let the owner know.";
+      return "It's yours.";
     }
     if (reply === "no") {
       await sql`update fretgone.emergency_alert set result='declined by text', called_at=coalesce(called_at, now()) where token=${a.token}`;
       if (a.role === "vendor") await sql`insert into fretgone.emergency_inbox (channel, sender, text, reference) values ('ask_others', ${phone}, ${String(a.report_number)}, ${a.plan_ref})`;
-      return "Thanks, we'll find someone else.";
+      return "OK.";
     }
     return null;
   } finally {
