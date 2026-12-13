@@ -10,7 +10,6 @@
 import { applySettingChange, dispatchOffEmail, featureOn, featureRequestAck, parseSettingChange, recordFeatureRequest, settingChangedEmail } from './self-serve.mjs';
 import { alertPerson, consentRequestEmail, emergencyText, isStopCalls, requestConsents, revokeByEmail, shortLabel as shortLabelOf, toE164 } from './ai-call.mjs';
 
-import { askMissing } from './brain.mjs';
 import { ASKED_UNIT_CONTACT, HOTLINE, NOT_LISTED, knownPlans, startVerify, unitIn } from './emergency-intake.mjs';
 
 const PLAN_TAG = /\[FG-EP-([a-z0-9]{6,12})\]/i;
@@ -883,9 +882,6 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
   // 用邮件报修的业主只收一封：回执后面直接附我们发给修理公司的原文。
   let ack = reportAckToOwner(ref, n, plan, chosen, { calling: Boolean(one?.call), smsOk: one?.smsOk ?? null, emailOk: one?.emailOk ?? null });
   if (one && (one.dispatch || one.call) && reporter.includes('@')) ack = withEvidence(ack, dispatchCopyToOwner(ref, n, chosen, one.dispatch, one.call ? one.smsText : '', new Date(), { smsOk: one.smsOk, emailOk: one.emailOk }));
-  // 派工已经出发；还缺什么（单元、情况、电话、怎么进门）由 AI 问业主一句，答复会转给修理公司。
-  const question = await askMissing({ sql: db, what: r.what, where: r.where, phone: r.phone }).catch(() => '');
-  if (question) ack = { ...ack, body: ack.body.replace('call 911 first.\n', () => `call 911 first.\n\n${question} Just reply.\n`) };
   if (photoOn && reporter.includes('@')) ack = withPhotoTip(ack);
   await send(reporter, ack);
   for (const d of directors) await send(d.email, withPhotos(reportCopyToDirectors(ref, n, plan, r, chosen), photos));

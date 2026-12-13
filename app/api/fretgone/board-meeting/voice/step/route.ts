@@ -1,5 +1,5 @@
 import { logIntake } from "@/lib/fretgone/intake";
-import { replyToMessage } from "@/workers/gmail/brain.mjs";
+import { converse } from "@/workers/gmail/brain.mjs";
 import { after } from "next/server";
 import type { Member } from "@/lib/fretgone/board-meeting/rules";
 import { checkStep, db, outcome, parseSpokenVote, say, spokenName, stepUrl, twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
@@ -52,11 +52,11 @@ export async function POST(request: Request) {
         await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('board_meeting', 'vote_voice', ${id}, ${v})`.catch(() => {});
         return twiml(say(`Thank you. I recorded ${v} from ${spokenName(m, i)}.`) + `<Redirect method="POST">${xu(id, "vote", i + 1)}</Redirect>`);
       }
-      // 董事问了问题：AI 答一句，再请他投票（最多两次）。
+      // 不是一句干脆的同意 / 反对：AI 来接话（对方问什么答什么），再请他投票。
       const words = params.SpeechResult || "";
-      if (m && r < 2 && /\?|\b(what|why|who|how|which|when|explain|mean)\b/i.test(words)) {
-        const answer = await replyToMessage({ sql, channel: "phone", message: words, fast: true, context: `A director asked this during a board vote by phone. The resolution: the directors who volunteered become authorized signers on the association's bank accounts. Proposed signers: ${signers || "not agreed yet"}. One or two short spoken sentences.` });
-        if (answer) return twiml(say(answer) + `<Redirect method="POST">${xu(id, "vote", i, r + 1)}</Redirect>`);
+      if (m && r < 2 && words) {
+        const { reply } = await converse({ sql, channel: "phone", message: words, fast: true, line: `${spokenName(m, i)}, is that a yes or a no?`, context: `A board vote by phone. The resolution: the directors who volunteered become authorized signers on the association's bank accounts. Proposed signers: ${signers || "not agreed yet"}.` });
+        if (reply) return twiml(say(reply) + `<Redirect method="POST">${xu(id, "vote", i, r + 1)}</Redirect>`);
       }
       if (m && r < 1) return twiml(say("Sorry, I did not catch that.") + `<Redirect method="POST">${xu(id, "vote", i, 1)}</Redirect>`);
       return twiml(say(`I will mark ${m ? spokenName(m, i) : "this director"} as not voted for now. You can still vote by replying YES or NO to the meeting email.`) +

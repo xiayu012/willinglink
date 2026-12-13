@@ -9,6 +9,7 @@ import { markCommunication, hasNewInboundSince } from "@/lib/chat/coliving/repo"
 import { runShadowTurn, shadowEnabled } from "@/lib/chat/coliving/shadow";
 import { runColivingTurn } from "@/lib/chat/coliving/turn";
 import { emptyTwiml, sendSms, verifyTwilioSignature } from "@/lib/chat/twilio";
+import { isColivingPhone, smsAi } from "@/lib/fretgone/sms-ai";
 import { handleEmergencySms } from "@/lib/fretgone/emergency/sms";
 import { logIntake } from "@/lib/fretgone/intake";
 
@@ -91,10 +92,15 @@ export async function POST(request: Request) {
 
   // FretGone 紧急维修：供应商 / 董事回我们发的派工短信（YES / NO）。只认领 24 小时内收过
   // 未结紧急维修短信的号码；其它短信照旧交给下面的合租房 / 租房大脑。
+  const coliving = await isColivingPhone(from);
   const emergencyReply = await handleEmergencySms(from, body).catch((e: Error) => {
     console.error("[twilio] emergency sms failed:", e.message);
     return null;
   });
+  // 合租房以外的号码：固定代码做它的动作，渠道上的 AI 另外看这条话和往来。
+  const fretgone = !coliving && (process.env.TWILIO_BRAIN ?? "coliving").trim() === "coliving";
+  if (fretgone) after(() => smsAi(from, body, emergencyReply));
+  if (!emergencyReply && fretgone) return emptyTwiml();
   if (!emergencyReply && emergencyOnly) {
     console.log("[twilio] 验签失败（按 TWILIO_WEBHOOK_URL），且不是紧急维修短信回复");
     return new Response("signature verification failed", { status: 403 });

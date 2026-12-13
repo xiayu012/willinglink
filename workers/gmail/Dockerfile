@@ -23,6 +23,7 @@ COPY account-dispute.mjs ./
 COPY emergency-repair.mjs ./
 COPY emergency-intake.mjs ./
 COPY brain.mjs ./
+COPY email-ai.mjs ./
 COPY ai-call.mjs ./
 COPY follow-up.mjs ./
 COPY ev-charger.mjs ./
@@ -31,7 +32,6 @@ COPY self-serve.mjs ./
 COPY feature-pipeline.mjs ./
 COPY dropoff.mjs ./
 COPY intake.mjs ./
-COPY owner-chat.mjs ./
 COPY financial-obligations.mjs ./
 COPY injunctive-relief.mjs ./
 COPY owner-powers.mjs ./
