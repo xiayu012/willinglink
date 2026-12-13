@@ -18,7 +18,7 @@ import { followUpCallResultClock, followUpClock, followUpReference, handleFollow
 import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
-import { replyToMessage } from './brain.mjs';
+import { emailAiClock } from './email-ai.mjs';
 import { communityFor } from './intake.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
@@ -261,13 +261,7 @@ async function confirmPendingMeetings() {
 
 // ---- 全程邮件引导的董事会会议（jimmy 2026-12-09）：意愿、投票、秘书确认都靠回信，最后邮件附 PDF ----
 const meetingBase = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
-// 记下刚发给谁什么：AI 回话前看一眼，固定流程已经答过的就不重复。
-const lastSent = new Map();
-const sendPlain = async (recipient, mail, attachments) => {
-  const out = await sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mail.subject, body: mail.body, senderName: mail.senderName, html: mail.html, attachments }, { accessToken, request: fetch });
-  lastSent.set(String(recipient).toLowerCase(), { at: Date.now(), subject: mail.subject, body: String(mail.body).slice(0, 700) });
-  return out;
-};
+const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mail.subject, body: mail.body, senderName: mail.senderName, html: mail.html, attachments }, { accessToken, request: fetch });
 // 紧急维修：打电话 / 发短信来的业主没有邮箱，同样的通知改成短信（标题 + 正文前几行）。
 const sendAny = (to, mail) => String(to).startsWith('+')
   ? sendOwnerText(to, [mail.subject.replace(/\s*\[FG-[^\]]+\]/g, ''), ...mail.body.split('\n').filter(l => l.trim() && !/^(FretGone|Reply here)/.test(l))].join('\n').slice(0, 320))
@@ -402,35 +396,6 @@ async function fineDisputeClock() {
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
 // 不让主循环等它（模型可能要一分钟，紧急报修不能排在后面）。
-// 邮件里问的问题：认得出的用户，AI 查过代码再回。同一个人一天最多 3 封。
-async function emailAnswer(m, items = []) {
-  if (m.channel !== 'email' || !m.source_ref) return;
-  const email = (String(m.sender || '').match(/[^\s<>]+@[^\s<>]+/) || [''])[0].toLowerCase();
-  if (!email || email === mailbox || /no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?@|@fretgone\.com$/.test(email)) return;
-  // 固定流程刚答过、话里又没有别的要回的，就不重复。
-  const sent = lastSent.get(email);
-  const answered = sent && sent.at >= new Date(m.created_at).getTime() - 60_000;
-  if (answered && !items.some(i => ['question', 'feature_feedback', 'bug', 'new_request'].includes(i.kind))) return;
-  const meta = await api(`/messages/${encodeURIComponent(m.source_ref)}?format=metadata`).catch(() => null);
-  if (!meta) return console.log('email reply skipped: message not readable');
-  const h = new Map((meta.payload?.headers || []).map(x => [x.name.toLowerCase(), x.value]));
-  // 带退订链接的可能是群发，也可能是某些邮件服务给每封信都加的：有问题或意见才回。
-  // 自动回复、群发、只是抄送给我们的信：不插话（也防两个机器人对聊）。
-  const bulk = ['auto-submitted', 'list-unsubscribe', 'list-id', 'precedence'].filter(k => h.has(k)).map(k => `${k}=${String(h.get(k)).slice(0, 30)}`);
-  if ((h.get('auto-submitted') || 'no') !== 'no' || (h.has('list-unsubscribe') && !items.some(i => ['question', 'feature_feedback', 'bug', 'new_request'].includes(i.kind))) || h.has('list-id') || /bulk|list|junk/i.test(h.get('precedence') || '')) return console.log('email reply skipped: automated', bulk.join(' '));
-  if (!String(h.get('to') || '').toLowerCase().includes(mailbox.toLowerCase())) return console.log('email reply skipped: not addressed to us');
-  const [{ n }] = await sql`select count(*)::int as n from fretgone.funnel_event where flow = 'ai_email' and ref = ${email} and created_at > now() - interval '1 day'`;
-  if (n >= 6) return;
-  // 修理公司是小区以外的人（jimmy：对外不报 FretGone 名字），哪怕它回过我们的信。
-  const [vendor] = await sql`select 1 from fretgone.emergency_plan where lower(array_to_string(vendors, ' ')) like ${'%' + email + '%'} limit 1`;
-  const known = !vendor && await communityFor(sql, email);
-  const context = [vendor ? 'They are a repair company an HOA board uses, outside the association.' : known ? 'They are a user of ours (owner or director).' : 'We do not know who they are.', answered ? `We already sent them automatically: "${sent.subject}"\n${sent.body}` : ''].filter(Boolean).join('\n');
-  const reply = await replyToMessage({ sql, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), channel: 'email', message: m.body, context });
-  console.log('email reply', reply ? 'sent' : 'not needed or unavailable');
-  if (!reply) return;
-  await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${email})`;
-  await sendPlain(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, body: `${reply}\n\n${known ? 'FretGone AI assistant' : 'Automated assistant'}` });
-}
 let lastCaseClock = 0, lastEmergencyClock = 0;
 async function redditFeatureClocks() {
   if (Date.now() - lastEmergencyClock >= 60_000) {
@@ -457,7 +422,7 @@ async function redditFeatureClocks() {
   // 总收件口：邮件抄进来 → 拆成几件事 → 每天大模型通读一遍。
   const intakeKey = process.env.AI_GATEWAY_API_KEY?.trim();
   await collectEmail(sql)
-    .then(() => sortIntake(sql, { apiKey: intakeKey, onMessage: async (m, items) => { void emailAnswer(m, items).catch(e => console.error('Email answer failed:', e.message)); }, onEmergency: (m, item) => sendPlain(mailbox, { subject: `Urgent message from ${m.channel}`, body: `${item.summary}\n\n${m.body}` }) }))
+    .then(() => sortIntake(sql, { apiKey: intakeKey, onEmergency: (m, item) => sendPlain(mailbox, { subject: `Urgent message from ${m.channel}`, body: `${item.summary}\n\n${m.body}` }) }))
     .then(() => dailyReview(sql, { apiKey: intakeKey }))
     .catch(e => console.error('Intake failed:', e.message));
   if (Date.now() - lastCaseClock < 600_000) return;
@@ -1138,6 +1103,7 @@ async function watchdog() {
   if (failures >= 3) await alert('poll_failing', [{ ref: new Date().toISOString().slice(0, 13), detail: `failures=${failures}` }]);
 }
 
+let emailAiBusy = false;
 while (!stopping) {
   // 董事在网页上交的表单，和收信一样每轮看一次。
   await processBoardForms({ db: sql, sendPlain }).catch(e => console.error('Board form failed:', e.message));
@@ -1146,6 +1112,12 @@ while (!stopping) {
   await meetingClock().catch(e => console.error('Meeting clock failed:', e.message));
   await courtRecordsClock().catch(e => console.error('Court records clock failed:', e.message));
   await fineDisputeClock().catch(e => console.error('Fine dispute clock failed:', e.message));
+  // 邮件渠道上的 AI：和固定流程分开跑，不挡收信。
+  if (!emailAiBusy) {
+    emailAiBusy = true;
+    void emailAiClock({ sql, api, bodyOf, send: sendPlain, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), mailbox })
+      .catch(e => console.error('Email AI failed:', e.message)).finally(() => { emailAiBusy = false; });
+  }
   await redditFeatureClocks().catch(e => console.error('Case clocks failed:', e.message));
   if (!stopping) await new Promise(resolve => setTimeout(resolve, failures ? Math.min(300000, 15000 * 2 ** Math.min(failures - 1, 5)) : 15000));
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { askMissing, searchCode, think } from './brain.mjs';
+import { converse, searchCode, think } from './brain.mjs';
 
 const rows = [];
 let spent = 0;
@@ -35,7 +35,7 @@ const reply = (tool_calls) => ({ ok: true, json: async () => ({ choices: [{ mess
 // 到了每天上限：不调模型
 spent = 5;
 assert.equal(await think({ sql, apiKey: 'k', system: 's', user: 'u', answer: {}, purpose: 'test', request: async () => { throw new Error('should not be called'); } }), null);
-assert.equal(await askMissing({ sql, apiKey: 'k', what: 'leak', where: '', phone: '' }), '');
+assert.deepEqual(await converse({ sql, apiKey: 'k', channel: 'email', message: 'hi' }), { reply: '', pass_on: '' });
 spent = 0;
 // 模型出错：返回 null，调用方照原来的做法
 assert.equal(await think({ sql, apiKey: 'k', system: 's', user: 'u', answer: {}, purpose: 'test', request: async () => ({ ok: false, status: 500 }) }), null);
@@ -58,12 +58,11 @@ console.log('brain tests passed');
   console.log('brain final step tests passed');
 }
 
-// 任何人的话都回；不需要回时返回空串
+// 渠道入口：返回要补的话和要带给另一方的话
 {
-  const { replyToMessage } = await import('./brain.mjs');
-  const ask = (content) => replyToMessage({ sql, apiKey: 'k', channel: 'email', message: 'hi', fast: true, request: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content } }], usage: {} }) }) });
+  const ask = (content) => converse({ sql, apiKey: 'k', channel: 'email', message: 'hi', fast: true, request: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content } }], usage: {} }) }) });
   spent = 0;
-  assert.equal(await ask('{"reply":"Hello there."}'), 'Hello there.');
-  assert.equal(await ask('{"reply":""}'), '');
-  console.log('reply to anyone tests passed');
+  assert.deepEqual(await ask('{"reply":"Hello there.","pass_on":"gate code 12"}'), { reply: 'Hello there.', pass_on: 'gate code 12' });
+  assert.deepEqual(await ask('{"reply":""}'), { reply: '', pass_on: '' });
+  console.log('converse tests passed');
 }

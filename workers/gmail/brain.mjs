@@ -191,35 +191,26 @@ export async function reportToTeam(sql, { kind, title, detail }, from) {
 // ---------------- 紧急报修缺什么就问什么 ----------------
 
 /** 派工已经出发之后：修理公司上门还缺什么就问业主一句；不缺返回空串。 */
-/** @param {{ sql: any, apiKey?: string, what?: string, where?: string, phone?: string, request?: typeof fetch }} args */
-export async function askMissing({ sql, apiKey, what, where, phone, request }) {
+/**
+ * 所有渠道共用的对话入口（jimmy 2026-12-13："在对话的渠道上安装上 AI 就好了"）。不认功能，只看往来。
+ * line 是固定代码这次要说的话（电话里用）；reply 为空表示不用再补；pass_on 是要带给另一方的原话。
+ * @param {{ sql: any, apiKey?: string, channel: string, message: string, history?: string, context?: string, line?: string, request?: typeof fetch, fast?: boolean }} args
+ */
+export async function converse({ sql, apiKey, channel, message, history = '', context = '', line = '', request, fast = false }) {
   const out = await think({
-    sql, apiKey, request, purpose: 'emergency_followup', tools: [], timeout: 12_000,
-    system: 'A homeowner reported an emergency and the repair company is already being contacted. If something a technician needs to get there and fix it is missing or unclear (which unit or area, what exactly is happening, a phone number to reach them, how to get in), ask ONE short question for the most important missing things. If nothing important is missing, answer with an empty string. Plain words, same language as the homeowner.',
-    user: `What they wrote: ${what || '(nothing)'}\nAddress and unit we have: ${where || '(none)'}\nPhone we have: ${phone || '(none)'}`,
-    answer: { question: { type: 'string' } }, required: ['question'],
-  });
-  return String(out?.question || '').trim().slice(0, 160);
-}
-
-// ---------------- 邮件里问的问题 ----------------
-
-/** 任何人写来 / 说来的话都由 AI 回（jimmy 2026-12-13："只要是对话，都得要是 AI"）。不需要回返回空串。
- * @param {{ sql: any, apiKey?: string, channel: string, message: string, context?: string, request?: typeof fetch, fast?: boolean }} args */
-export async function replyToMessage({ sql, apiKey, channel, message, context = '', request, fast = false }) {
-  const out = await think({
-    sql, apiKey, request, purpose: `${channel}_reply`,
+    sql, apiKey, request, purpose: `${channel.split(' ')[0]}_ai`,
     tools: fast ? [] : ['search_code', 'read_file', 'web_search', 'report_to_team'],
-    budgetMs: fast ? 10_000 : 90_000, timeout: fast ? 9_000 : 40_000, maxSteps: fast ? 2 : 5,
+    budgetMs: fast ? 9_000 : 90_000, timeout: fast ? 8_000 : 40_000, maxSteps: fast ? 2 : 4,
     system: [
-      `Someone wrote to us by ${channel}. Write what we say back: short, plain, no subject and no signature.`,
-      'Answer questions. If they give feedback, a complaint or a new idea, say you have noted it and will pass it on. If something is missing that we need, ask for it.',
-      'Return an empty string when no reply is needed: automated or marketing mail, a bare thank-you, or a command word (YES, NO, DONE, APPROVE, SENT, TAKE) with nothing else to answer, or when what we already sent them covers it.',
-      'If they are a company outside the association (a repair company or a manager), speak as the board\'s automated assistant and do not use the name FretGone.',
-      'Use only the facts given and what the code shows. Never promise a person will act, never invent times or prices.',
-    ].join('\n'),
-    user: `${context ? `What we know:\n${context}\n\n` : ''}Their message:\n${String(message).slice(0, 4000)}`,
-    answer: { reply: { type: 'string' } }, required: ['reply'],
+      `You are talking with someone by ${channel}. Our system also sends fixed messages by itself; they are in the history. You are the person who adds what the fixed messages do not: answer their question, take their feedback or complaint and say you will pass it on, ask for something we still need (for a repair: which unit, what is happening, how to get in). Short and plain, no subject and no signature.`,
+      'Return an empty reply when there is nothing to add: the fixed message already covers it, a bare thank-you, a command word (YES, NO, DONE, APPROVE, SENT, TAKE), automated or marketing mail.',
+      'If a repair company or an owner says something the other side needs (arrival time, how to get in, the unit, a price, a question for them), copy it into pass_on in their words; otherwise leave pass_on empty.',
+      line ? `Our system is about to say this on the call: "${line}". Put into reply what to say now: keep that meaning and every fact and question in it, and add a short answer first only if they asked something.` : '',
+      'To a company outside the association (a repair company or a manager), speak as the board\'s automated assistant and do not use the name FretGone.',
+      'Use only the facts in the history and what the code shows. Never promise a person will act, never invent times or prices.',
+    ].filter(Boolean).join('\n'),
+    user: `${context ? `What we know:\n${context}\n\n` : ''}${history ? `History, oldest first:\n${history}\n\n` : ''}What they just said:\n${String(message).slice(0, 4000)}`,
+    answer: { reply: { type: 'string' }, pass_on: { type: 'string' } }, required: ['reply'],
   });
-  return String(out?.reply || '').trim().slice(0, fast ? 480 : 2000);
+  return { reply: String(out?.reply || '').trim().slice(0, fast ? 480 : 2000), pass_on: String(out?.pass_on || '').trim().slice(0, 600) };
 }

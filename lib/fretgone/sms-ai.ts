@@ -1,0 +1,62 @@
+import "server-only";
+
+import { sendSms } from "@/lib/chat/twilio";
+import { sqlClient } from "@/lib/fretgone/emergency/store";
+import { toE164 } from "@/workers/gmail/ai-call.mjs";
+import { converse } from "@/workers/gmail/brain.mjs";
+
+// 短信渠道上的 AI（2026-12-13 jimmy："在对话的渠道上安装上 AI"）。固定代码照常回它的话；
+// 这里独立看每一条来信和双方往来（Twilio 本身就是记录），决定要不要再补一句、要不要把话带给另一方。
+
+/** 合租房住户的号码还归合租房的聊天程序。 */
+export async function isColivingPhone(phone: string): Promise<boolean> {
+  if (!process.env.POSTGRES_URL) return false;
+  const sql = sqlClient();
+  try {
+    return (await sql`select 1 from coliving.person_contact where kind='sms' and value=${toE164(phone) || phone} limit 1`.catch(() => [])).length > 0;
+  } finally {
+    await sql.end();
+  }
+}
+
+async function historyWith(phone: string): Promise<string> {
+  const sid = process.env.TWILIO_ACCOUNT_SID?.trim(), token = process.env.TWILIO_AUTH_TOKEN?.trim();
+  if (!sid || !token) return "";
+  const get = async (field: "From" | "To") => {
+    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json?${field}=${encodeURIComponent(phone)}&PageSize=8`, {
+      headers: { authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}` },
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+    return res?.ok ? (((await res.json()) as { messages?: { body: string; date_sent: string; date_created: string }[] }).messages ?? []).map((m) => ({ at: Date.parse(m.date_sent || m.date_created), line: `${field === "From" ? "They texted" : "We texted"}: ${m.body.slice(0, 320)}` })) : [];
+  };
+  return [...(await get("From")), ...(await get("To"))].sort((a, b) => a.at - b.at).slice(-10).map((x) => x.line).join("\n");
+}
+
+/** 话要带给另一方时：业主的话给修理公司，修理公司的话给业主。由固定代码发出。 */
+async function passOn(sql: ReturnType<typeof sqlClient>, phone: string, words: string) {
+  const [alert] = await sql`select plan_ref, report_number from fretgone.emergency_alert where phone=${phone} and role='vendor' and texted_at > now() - interval '24 hours' order by texted_at desc limit 1`;
+  if (alert) await sql`insert into fretgone.emergency_inbox (channel, sender, text, reference) values ('to_owner', ${phone}, ${`${alert.report_number}\n${words}`}, ${alert.plan_ref})`;
+  else await sql`insert into fretgone.emergency_inbox (channel, sender, text) values ('to_vendor', ${phone}, ${words})`;
+}
+
+export async function smsAi(from: string, body: string, codeReply: string | null): Promise<void> {
+  const phone = toE164(from);
+  if (!phone || !process.env.POSTGRES_URL || /^\s*(stop|stopall|unsubscribe|cancel|end|quit)\s*$/i.test(body)) return;
+  const sql = sqlClient();
+  try {
+    const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from fretgone.funnel_event where flow='ai_sms' and ref=${phone} and created_at > now() - interval '1 day'`;
+    if (n >= 20) return;
+    const { reply, pass_on } = await converse({
+      sql, channel: "text message", message: body, fast: true,
+      history: `${await historyWith(phone)}${codeReply ? `\nWe texted (just now): ${codeReply}` : ""}`,
+    });
+    if (pass_on) await passOn(sql, phone, pass_on);
+    if (!reply) return;
+    await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_sms', 'replied', ${phone})`;
+    await sendSms(phone, reply);
+  } catch (e) {
+    console.error("sms ai failed:", (e as Error).message);
+  } finally {
+    await sql.end();
+  }
+}
