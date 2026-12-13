@@ -104,7 +104,6 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
   return (
     <div className={styles.idrFields}>
       <h2>{power.title}</h2>
-      <p className={styles.recordsNote}>{power.blurb}</p>
       <div className={styles.recordsNote}>
         <label>
           <span className="sr-only">Select your property state</span>
