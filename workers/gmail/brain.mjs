@@ -113,6 +113,10 @@ export const BRAIN_RULES = [
 const PERSONAL = /[^\s<>,;"'()]+@[^\s<>,;"'()]+\.[a-z]{2,}|\+?1?[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}|\b(unit|apt\.?|apartment|suite)\s*#?\s*\d+[a-z]?\b/gi;
 /** 搜索词和网址里不带邮箱、电话、门牌号。 */
 export const scrub = (text) => String(text || '').replace(PERSONAL, ' ').replace(/\s+/g, ' ').trim();
+// 没有任何一家确认过，就不许说"在路上了"（实跑时说过）。
+const ON_THE_WAY = /\b(on (the|their|its|his|her) way|is coming|are coming|en route)\b|在路上|马上就到/i;
+const CONFIRMED = /confirmed and is on it|it's yours|I'll be there|已确认|已接单/i;
+export const noFalseEta = (reply, history) => (CONFIRMED.test(history) ? reply : reply.split(/(?<=[.!?。！？])\s*/).filter((s) => !ON_THE_WAY.test(s)).join(' ').trim());
 const COMMAND_ONLY = /^\s*(yes|no|y|n|done|approve[d]?|sent|take|hearing|confirm(ed)?|ok(ay)?|thanks?( you)?)\b[\s.!]*$/i;
 
 async function chatOnce(body, { apiKey, request, timeout }) {
@@ -285,5 +289,6 @@ export async function converse({ sql, apiKey, channel, message, history = '', co
   // 外面的公司不报品牌名；危险的话一定带 911。
   if (outsider) reply = reply.replace(/FretGone('s)?/g, (m, s) => (s ? "the board's" : 'the board'));
   if (reply && isDanger(said) && !/911/.test(reply)) reply = `Call 911 first if anyone is in danger. ${reply}`;
+  reply = noFalseEta(reply, `${history}\n${line}`);
   return { reply: reply.slice(0, fast ? 480 : 2000), pass_on: String(out?.pass_on || '').trim().slice(0, 600) };
 }

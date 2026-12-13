@@ -49,12 +49,21 @@ export async function smsAi(from: string, body: string, codeReply: string | null
     const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from fretgone.funnel_event where flow='ai_sms' and ref=${phone} and created_at > now() - interval '1 day'`;
     if (n >= 20) return;
     const vendor = await sql`select 1 from fretgone.emergency_alert where phone=${phone} and role='vendor' limit 1`;
-    const { reply, pass_on } = await converse({
+    // 修理公司只看这张单开始以后的往来：别的单的单元号和电话不掺进来（实跑时掺过）。
+    let history = await historyWith(phone);
+    if (vendor.length) {
+      const lines = history.split("\n"), at = lines.map((l) => /emergency job\./i.test(l)).lastIndexOf(true);
+      if (at >= 0) history = lines.slice(at).join("\n");
+    }
+    const answer = await converse({
       sql, channel: "text message", message: body, outsider: vendor.length > 0,
       context: await factsFor(sql, phone),
-      history: `${await historyWith(phone)}${codeReply ? `\nWe texted (just now): ${codeReply}` : ""}`,
+      history: `${history}${codeReply ? `\nWe texted (just now): ${codeReply}` : ""}`,
     });
     // 这条刚开了单：内容已经在派工单里，不再当"带话"发第二遍。
+    // 修理公司问的话一定带给业主，不靠模型记得填。
+    const { reply } = answer;
+    const pass_on = answer.pass_on || (vendor.length && /[?？]/.test(body) ? body : "");
     if (pass_on && !codeReply?.includes(GOT_IT)) await passOn(sql, phone, pass_on);
     if (!reply) return;
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_sms', 'replied', ${phone})`;
