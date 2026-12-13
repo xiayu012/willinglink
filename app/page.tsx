@@ -34,7 +34,7 @@ function PowerEntries({ ids }: { ids: PowerId[] }) {
             <p>{POWERS[id].blurb}</p>
           </div>
           <a className={`${styles.serviceButton} ${styles.recordsStart}`} href={`#${id}-preview`}>
-            Choose your state <ArrowRight size={17} aria-hidden="true" />
+            {POWERS[id].title} <ArrowRight size={17} aria-hidden="true" />
           </a>
         </div>
       ))}
@@ -160,7 +160,7 @@ export default function Home() {
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
                   href="#fine-dispute-preview"
                 >
-                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                  Dispute an HOA fine <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -172,7 +172,7 @@ export default function Home() {
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
                   href="#account-dispute-preview"
                 >
-                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                  Dispute an HOA bill <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               {/* 2026-12-12 jimmy：名字直接说要干成的事；小字说大意，不念某州条文，各州的事在浮层里处理。 */}
@@ -185,7 +185,7 @@ export default function Home() {
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
                   href="#financial-obligations-preview"
                 >
-                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                  Make your HOA fulfill its financial obligations <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
                 <div className={styles.recordsEntry}>
@@ -197,7 +197,7 @@ export default function Home() {
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="#records-preview"
                   >
-                    Request records <ArrowRight size={17} aria-hidden="true" />
+                    HOA financial records <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
                 <div className={styles.recordsEntry}>
@@ -209,7 +209,7 @@ export default function Home() {
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="#financial-discussion-preview"
                   >
-                    Start a discussion <ArrowRight size={17} aria-hidden="true" />
+                    Discuss an HOA expense <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
               <PowerEntries ids={["reject-budget", "hoa-audit"]} />
@@ -225,7 +225,7 @@ export default function Home() {
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
                   href="#repair-preview"
                 >
-                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                  Get a repair done <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -237,7 +237,7 @@ export default function Home() {
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
                   href="#emergency-plan-preview"
                 >
-                  Propose a plan <ArrowRight size={17} aria-hidden="true" />
+                  Emergency repairs without a manager <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
                 <div className={styles.recordsEntry}>
@@ -249,7 +249,7 @@ export default function Home() {
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="/settlement"
                   >
-                    Start a claim <ArrowRight size={17} aria-hidden="true" />
+                    HOA property damage <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
                 <div className={styles.recordsEntry}>
@@ -261,7 +261,7 @@ export default function Home() {
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="/inspection"
                   >
-                    Start inspection <ArrowRight size={17} aria-hidden="true" />
+                    Visual inspection <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
                 <div className={styles.recordsEntry}>
@@ -273,7 +273,7 @@ export default function Home() {
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="#contractor-notice-preview"
                   >
-                    Write to the crew <ArrowRight size={17} aria-hidden="true" />
+                    Tell the contractor directly <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
             </div>
@@ -288,7 +288,7 @@ export default function Home() {
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
                   href="#follow-up-preview"
                 >
-                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                  Get your manager to answer <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -300,7 +300,7 @@ export default function Home() {
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
                   href="#special-meeting-preview"
                 >
-                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                  Remove directors or call a vote <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
                 <div className={styles.recordsEntry}>
@@ -312,7 +312,7 @@ export default function Home() {
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="#court-records-preview"
                   >
-                    Choose your state <ArrowRight size={17} aria-hidden="true" />
+                    Make your HOA hand over records <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
                 <div className={styles.recordsEntry}>
@@ -324,7 +324,7 @@ export default function Home() {
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="/amendment"
                   >
-                    Start an amendment <ArrowRight size={17} aria-hidden="true" />
+                    Amend the rules <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
               <PowerEntries ids={["hold-meeting", "hold-election", "reverse-rule", "binding-order"]} />
@@ -340,7 +340,7 @@ export default function Home() {
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
                   href="#ev-charger-preview"
                 >
-                  Choose your state <ArrowRight size={17} aria-hidden="true" />
+                  Get an EV charger approved <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -352,7 +352,7 @@ export default function Home() {
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
                   href="#bank-access-preview"
                 >
-                  Set up the meeting <ArrowRight size={17} aria-hidden="true" />
+                  Get bank access back <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
             </div>

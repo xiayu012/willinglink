@@ -866,13 +866,12 @@
   margin: 0;
   padding: 13px 17px;
   gap: 15px;
-  white-space: nowrap;
 }
 .recordsEntry {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
   max-width: 570px;
   margin-top: 26px;
   padding-top: 19px;
@@ -896,7 +895,7 @@
   justify-content: center;
   gap: 15px;
   padding: 11px 17px;
-  white-space: nowrap;
+  text-align: left;
 }
 .stepsTrigger {
   align-self: flex-start;
