@@ -24,6 +24,7 @@ COPY emergency-repair.mjs ./
 COPY emergency-intake.mjs ./
 COPY brain.mjs ./
 COPY email-ai.mjs ./
+COPY memory.mjs ./
 COPY ai-call.mjs ./
 COPY follow-up.mjs ./
 COPY ev-charger.mjs ./

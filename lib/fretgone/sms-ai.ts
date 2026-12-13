@@ -4,6 +4,7 @@ import { sendSms } from "@/lib/chat/twilio";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { toE164 } from "@/workers/gmail/ai-call.mjs";
 import { converse } from "@/workers/gmail/brain.mjs";
+import { factsFor } from "@/workers/gmail/memory.mjs";
 
 // 短信渠道上的 AI（2026-12-13 jimmy："在对话的渠道上安装上 AI"）。固定代码照常回它的话；
 // 这里独立看每一条来信和双方往来（Twilio 本身就是记录），决定要不要再补一句、要不要把话带给另一方。
@@ -48,6 +49,7 @@ export async function smsAi(from: string, body: string, codeReply: string | null
     if (n >= 20) return;
     const { reply, pass_on } = await converse({
       sql, channel: "text message", message: body, fast: true,
+      context: await factsFor(sql, phone),
       history: `${await historyWith(phone)}${codeReply ? `\nWe texted (just now): ${codeReply}` : ""}`,
     });
     if (pass_on) await passOn(sql, phone, pass_on);

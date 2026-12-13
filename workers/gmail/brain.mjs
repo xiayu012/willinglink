@@ -6,7 +6,7 @@
 const GATEWAY = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 export const BRAIN_MODEL = 'anthropic/claude-sonnet-5.5';
 const SEARCH_MODEL = 'perplexity/sonar';
-export const DAILY_CAP_USD = 5; // jimmy 2026-12-13 同意：每天 5 美元
+export const DAILY_CAP_USD = 20; // jimmy 2026-12-13："运营成本我愿意承担"（做小区档案时从 5 提到 20）
 const PRICE = { in: 2 / 1e6, out: 10 / 1e6 };
 const SEARCH_USD = 0.01;
 const REPO = 'xiayu012/willinglink';
