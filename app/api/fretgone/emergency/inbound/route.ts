@@ -36,8 +36,8 @@ export async function POST(request: Request) {
   after(() => logIntake({ channel: "voice", sender: from, text: heard }));
   const sql = sqlClient();
   try {
-    // 打这条线的人就是来报修的：不管他用什么词，都当报修（"emergency" 让判断通过）。
-    const took = await takeEmergency(sql, { channel: "voice", sender: from, text: `${heard} (emergency call)` });
+    // 打这条线的人就是来报修的：不管他用什么词，都当报修。
+    const took = await takeEmergency(sql, { channel: "voice", sender: from, text: heard, always: true });
     if (took?.reference) return twiml(say(`${isDanger(heard) ? CALL_911 : ""}Got it. We're contacting your repair company now. We'll text you when they confirm. Goodbye.`) + "<Hangup/>");
     if (round === 1) return twiml(listen(`${isDanger(heard) ? CALL_911 : ""}What's your community name or street address?`, 2));
     return twiml(say("I couldn't find your community. I've told our team. If it's dangerous, call 911. Goodbye.") + "<Hangup/>");

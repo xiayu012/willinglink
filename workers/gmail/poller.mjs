@@ -621,7 +621,8 @@ async function saveMessage(db, id, enableReply = false) {
       const took = await takeEmergency(sql, { channel: 'email', sender, text: `${subject}. ${replyText(body) || ''}`.slice(0, 800), onlyIfKnown: !/\bemergency\b/i.test(subject) })
         .catch(e => { console.error('Emergency email intake failed:', e.message); return null; });
       if (took) {
-        await sendPlain(sender, { subject: `Re: ${subject}`, body: `${took.reply}\n\nFretGone` }).catch(e => console.error('Emergency email reply failed:', e.message));
+        // 认出小区的不回这封：15 秒内就有带派工结果的回执。
+        if (!took.reference) await sendPlain(sender, { subject: `Re: ${subject}`, body: `${took.reply}\n\nFretGone` }).catch(e => console.error('Emergency email reply failed:', e.message));
         return null;
       }
     }

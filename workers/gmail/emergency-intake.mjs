@@ -56,10 +56,10 @@ export const CALL_911 = 'If there is fire, gas, or someone hurt, call 911 first.
  * 一条进来的求助。不是紧急的返回 null（交给别的程序）。
  * isOtherCustomer：这个号码是我们别的业务的用户（合租房），认不出小区时不抢。
  */
-export async function takeEmergency(sql, { channel, sender, text, isOtherCustomer = async () => false, onlyIfKnown = false }) {
+export async function takeEmergency(sql, { channel, sender, text, isOtherCustomer = async () => false, onlyIfKnown = false, always = false }) {
   const pending = await sql`select id, text from fretgone.emergency_inbox
     where sender=${sender} and reference is null and channel=${channel} and created_at > now() - interval '30 minutes' order by id`;
-  if (!isEmergency(text) && !pending.length) return null;
+  if (!always && !isEmergency(text) && !pending.length) return null;
   const all = [...pending.map((r) => r.text), text].join(' ').slice(0, 800);
   const reference = await findPlan(sql, { sender, text: all });
   if (!reference && !pending.length && (onlyIfKnown || (await isOtherCustomer()))) return null;
@@ -77,7 +77,7 @@ export async function processEmergencyInbox({ sql, open, askOthers, tellTeam }) 
     returning id, channel, sender, text, reference`;
   for (const r of rows) {
     if (r.channel === 'ask_others') await askOthers(r.reference, Number(r.text));
-    else if (r.reference) await open(r.reference, { what: r.text, where: '', phone: r.sender.includes('@') ? '' : r.sender }, r.sender);
+    else if (r.reference) await open(r.reference, { what: r.text, where: '', phone: r.sender.startsWith('+') ? r.sender : r.text.match(/\+?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/)?.[0] || '' }, r.sender);
     else await tellTeam(r);
   }
 }
