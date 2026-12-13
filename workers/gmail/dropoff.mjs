@@ -16,11 +16,13 @@ export async function dropoffClock({ sql }) {
   };
   await alert('opened_not_drafted', await sql`select e.ref, e.flow as detail from fretgone.funnel_event e
     where e.step in ('state_chosen', 'situation_chosen', 'draft_open') and e.created_at < now() - interval '1 day' and e.created_at > now() - interval '14 days'
-      and not exists (select 1 from fretgone.funnel_event x where x.ref = e.ref and x.step = 'draft_click')`);
+      and not exists (select 1 from fretgone.funnel_event x where x.ref = e.ref and x.step = 'draft_click')
+      and not exists (select 1 from fretgone.visit v join fretgone.team_key t on (t.kind = 'ip' and v.ip = t.value) or (t.kind = 'vid' and v.vid = t.value) where v.vid = e.vid)`);
   await alert('drafted_not_sent', await sql`select e.ref, e.flow as detail from fretgone.funnel_event e
     where e.step = 'draft_click' and e.created_at < now() - interval '1 day' and e.created_at > now() - interval '14 days'
       and length(e.ref) between 6 and 40
-      and not exists (select 1 from fretgone.gmail_inbound_email g where g.subject ilike '%' || e.ref || '%' and g.received_at > e.created_at - interval '1 hour')`);
+      and not exists (select 1 from fretgone.gmail_inbound_email g where g.subject ilike '%' || e.ref || '%' and g.received_at > e.created_at - interval '1 hour')
+      and not exists (select 1 from fretgone.visit v join fretgone.team_key t on (t.kind = 'ip' and v.ip = t.value) or (t.kind = 'vid' and v.vid = t.value) where v.vid = e.vid)`);
   await alert('plan_stalled', await sql`select reference as ref, null as detail from fretgone.emergency_plan
     where status = 'proposed' and created_at < now() - interval '14 days' and created_at > now() - interval '60 days'`);
   await alert('corrected_twice', await sql`select ref, null as detail from fretgone.funnel_event
