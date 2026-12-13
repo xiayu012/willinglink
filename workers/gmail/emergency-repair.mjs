@@ -671,7 +671,7 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
 }
 
 /** [FG-EM-…]：新报修、供应商 CONFIRMED / DONE、董事 TAKE / DONE、互相转话。 */
-export async function handleEmergencyReportMail({ ref, number, body, sender }, { db, sendPlain, replyText, mailbox }) {
+export async function handleEmergencyReportMail({ ref, number, body, sender, photos = [] }, { db, sendPlain, replyText, mailbox }) {
   if (!sender || sender === mailbox) return;
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_report', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   // 返回 true = 邮件服务接收了；false = 发送失败（2026-12-11：回执不能在发送失败时还说「已发」）。
@@ -687,7 +687,7 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
   }
 
   if (number == null) {
-    await openReport(ref, parseReport(text), sender, { db, sendPlain, plan, directors });
+    await openReport(ref, parseReport(text), sender, { db, sendPlain, plan, directors, photos });
     return;
   }
 
@@ -753,14 +753,17 @@ export async function handleEmergencyReportMail({ ref, number, body, sender }, {
     return;
   }
   // 报修的业主补充：转给接手的董事和派过工的供应商；都没有就给全体董事。
-  if (sender === report.reporter_email && text) {
+  // 开关打开时，业主补发的照片一起转（只有照片没有字也转）。
+  const extra = photos.length && sender === report.reporter_email && (await photosOn(db, ref)) ? photos : [];
+  if (sender === report.reporter_email && (text || extra.length)) {
     const targets = [report.taken_by, report.vendor_email].filter(Boolean);
-    for (const t of targets.length ? targets : directors.map(d => d.email)) await send(t, relayEmail(ref, number, 'the owner who reported it', text));
+    const relay = withPhotos(relayEmail(ref, number, 'the owner who reported it', text || 'Photos of the problem.'), extra);
+    for (const t of targets.length ? targets : directors.map(d => d.email)) await send(t, relay);
   }
 }
 
 /** 给这些修理公司派这一单：同意过的先发短信（2 分钟没回打电话），都发邮件。返回每家的实际结果。 */
-async function askVendors(ref, n, plan, r, vendors, { db, send }) {
+async function askVendors(ref, n, plan, r, vendors, { db, send, photos = [] }) {
   const results = [];
   for (const vendor of vendors) {
     const smsText = emergencyText({ role: 'vendor', community: plan.community, what: r.what, where: r.where, ownerPhone: r.phone, cap: plan.cap });
@@ -768,7 +771,7 @@ async function askVendors(ref, n, plan, r, vendors, { db, send }) {
     const call = await alertPerson(db, { planRef: ref, number: n, role: 'vendor', person: vendor, text: smsText, onText: (ok) => { smsOk = ok; } }).catch(e => { console.error('Emergency alert failed:', ref, e.message); return null; });
     let emailOk = null, dispatch = null;
     if (vendor.email) {
-      dispatch = vendorDispatch(ref, n, plan, r, vendor);
+      dispatch = withPhotos(vendorDispatch(ref, n, plan, r, vendor), photos);
       emailOk = await send(vendor.email, dispatch);
     }
     results.push({ vendor, call, smsText, smsOk, emailOk, dispatch, reached: Boolean(call) || emailOk === true });
@@ -777,6 +780,55 @@ async function askVendors(ref, n, plan, r, vendors, { db, send }) {
 }
 
 export { unitIn };
+
+// ---------------- 报修照片（需求 #6，开关 fr_6_attach_photo_report，默认关） ----------------
+// 业主报漏水时拍的照片：修理公司到场前就能看清情况，董事会留档。只认邮件里的图片附件，
+// 随派工信发给修理公司、随抄送发给董事；业主在报修单里补发的照片转给接手的人。开关关着时一切照旧。
+
+export const PHOTO_FEATURE = 'fr_6_attach_photo_report';
+export const MAX_PHOTOS = 5;
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_PHOTOS_TOTAL = 15 * 1024 * 1024; // base64 后约 20MB，留在 Gmail 25MB 之内
+const PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif' };
+
+/** 这个小区开了报修照片吗。查不到就当没开（保持原样）。 */
+export const photosOn = (db, ref) => featureOn(db, ref, PHOTO_FEATURE).catch(() => false);
+
+/** 邮件附件里挑出照片：只要图片、单张不超过 5MB、最多 5 张。 */
+export function pickPhotoParts(parts) {
+  return (parts || []).filter(p => PHOTO_TYPES[p.mimeType] && Number(p.declaredSize || 0) <= MAX_PHOTO_BYTES).slice(0, MAX_PHOTOS);
+}
+
+/** 发信程序只收安全的文件名：去掉其它字符，不行就叫 photo-1.jpg。 */
+export function photoFileName(name, i, mimeType) {
+  const ext = PHOTO_TYPES[mimeType] || 'jpg';
+  const clean = String(name || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 100);
+  return /\.[A-Za-z0-9]{2,5}$/.test(clean) ? clean : `photo-${i + 1}.${ext}`;
+}
+
+/** 下载照片。download(attachmentId) 返回 base64url 数据。超大、空的跳过。 */
+export async function loadPhotos(parts, download) {
+  const out = [];
+  let total = 0;
+  for (const [i, p] of pickPhotoParts(parts).entries()) {
+    const data = p.inlineData || await download(p.attachmentId);
+    const bytes = Buffer.from(String(data || ''), 'base64url');
+    if (!bytes.length || bytes.length > MAX_PHOTO_BYTES || total + bytes.length > MAX_PHOTOS_TOTAL) continue;
+    total += bytes.length;
+    out.push({ filename: photoFileName(p.filename, i, p.mimeType), contentType: p.mimeType === 'image/jpg' ? 'image/jpeg' : p.mimeType, bytes });
+  }
+  return out;
+}
+
+/** 给一封信附上照片，并在落款前写一句。没有照片原样返回。 */
+export function withPhotos(mail, photos) {
+  if (!photos?.length) return mail;
+  const line = photos.length === 1 ? 'The owner sent a photo. It is attached.' : `The owner sent ${photos.length} photos. They are attached.`;
+  return { ...mail, body: mail.body.replace(/\n\n([^\n]*)$/, (_, end) => `\n\n${line}\n\n${end}`), attachments: photos };
+}
+
+/** 开关打开时告诉业主可以补发照片。 */
+export const withPhotoTip = (mail) => ({ ...mail, body: mail.body.replace('Reply here to add details.', 'Reply here to add details. You can attach photos.') });
 
 /** 请该单元名单上的人确认一张不认识的人的报修。 */
 export async function sendVerify(id, { db, sendPlain }) {
@@ -791,7 +843,7 @@ export async function sendVerify(id, { db, sendPlain }) {
 }
 
 /** 新报修（邮件、电话、短信都走这里）。reporter 是邮箱或手机号。 */
-export async function openReport(ref, r, reporter, { db, sendPlain, plan = null, directors = null, trusted = false }) {
+export async function openReport(ref, r, reporter, { db, sendPlain, plan = null, directors = null, trusted = false, photos = [] }) {
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_report', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   const send = (to, mail) => sendPlain(to, mail).then(() => true, e => { console.error('Emergency report message failed:', ref, e.message); return false; });
   plan ||= await loadPlan(db, ref);
@@ -814,6 +866,9 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
     await event('reported_while_off');
     return;
   }
+  // 报修照片（需求 #6）：开关关着时一张都不带，回执也不提。
+  const photoOn = await photosOn(db, ref);
+  if (!photoOn) photos = [];
   // 工种对得上就找那一家；对不上就把名单上的全问一遍，谁先接算谁的。
   const chosen = vendorFor(plan.vendors, `${r.what} ${r.where}`);
   const list = chosen ? [chosen] : vendorList(plan.vendors);
@@ -821,7 +876,7 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
   const status = list.some(v => v.email) ? 'dispatched' : 'open';
   await db`insert into fretgone.emergency_report (reference, number, reporter_email, what, location, phone, status, vendor_name, vendor_email)
     values (${ref}, ${n}, ${reporter}, ${r.what || null}, ${r.where || null}, ${r.phone || null}, ${status}, ${chosen?.name || null}, ${chosen?.email || null})`;
-  const sent = await askVendors(ref, n, plan, r, list, { db, send });
+  const sent = await askVendors(ref, n, plan, r, list, { db, send, photos });
   // 指定的那家一条路都没走通：马上问其它家，不干等 30 分钟。
   if (chosen && !sent.some(x => x.reached)) await askOthers(ref, n, { db, sendPlain });
   const one = chosen ? sent[0] : null;
@@ -831,8 +886,9 @@ export async function openReport(ref, r, reporter, { db, sendPlain, plan = null,
   // 派工已经出发；还缺什么（单元、情况、电话、怎么进门）由 AI 问业主一句，答复会转给修理公司。
   const question = await askMissing({ sql: db, what: r.what, where: r.where, phone: r.phone }).catch(() => '');
   if (question) ack = { ...ack, body: ack.body.replace('call 911 first.\n', () => `call 911 first.\n\n${question} Just reply.\n`) };
+  if (photoOn && reporter.includes('@')) ack = withPhotoTip(ack);
   await send(reporter, ack);
-  for (const d of directors) await send(d.email, reportCopyToDirectors(ref, n, plan, r, chosen));
+  for (const d of directors) await send(d.email, withPhotos(reportCopyToDirectors(ref, n, plan, r, chosen), photos));
   await event(chosen ? 'dispatched' : 'asked_all', String(n));
   if (sent.some(x => x.call)) await event('ai_call', 'vendor');
 }

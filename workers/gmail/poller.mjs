@@ -15,7 +15,7 @@ import { dropoffClock } from './dropoff.mjs';
 import { collectEmail, dailyReview, sortIntake } from './intake.mjs';
 import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify } from './emergency-repair.mjs';
+import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
 import { replyToMessage } from './brain.mjs';
@@ -271,7 +271,7 @@ const sendPlain = async (recipient, mail, attachments) => {
 // 紧急维修：打电话 / 发短信来的业主没有邮箱，同样的通知改成短信（标题 + 正文前几行）。
 const sendAny = (to, mail) => String(to).startsWith('+')
   ? sendOwnerText(to, [mail.subject.replace(/\s*\[FG-[^\]]+\]/g, ''), ...mail.body.split('\n').filter(l => l.trim() && !/^(FretGone|Reply here)/.test(l))].join('\n').slice(0, 320))
-  : sendPlain(to, mail);
+  : sendPlain(to, mail, mail.attachments);
 const pendingCertify = [];
 
 async function meetingMembers(db, id) {
@@ -650,7 +650,14 @@ async function saveMessage(db, id, enableReply = false) {
     if (smRef) await handleSpecialMeetingMail({ ...mail, ref: smRef }, deps);
     else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, deps);
     else if (epRef) await handleEmergencyPlanMail({ ...mail, ref: epRef }, deps);
-    else await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number }, { ...deps, sendPlain: sendAny });
+    else {
+      // 报修照片（需求 #6）：只有开了开关的小区才下载、转发邮件里的图片附件。
+      const photos = (await photosOn(db, emRef.ref))
+        ? await loadPhotos(collectAttachmentParts(m.payload), async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data)
+          .catch(e => { console.error('Emergency photos failed:', emRef.ref, e.message); return []; })
+        : [];
+      await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number, photos }, { ...deps, sendPlain: sendAny });
+    }
     return null;
   }
   // 该单元的人回信确认一张报修（[FG-VR-…]）。在事务里，只能用 db。

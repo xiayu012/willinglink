@@ -13,6 +13,7 @@
 /** 功能的默认值。新功能（第 3 类）默认关，只对提要求的小区打开。 */
 export const FEATURE_DEFAULTS = {
   emergency_dispatch: true, // 紧急维修整条链路（报修 → 派工 → 短信电话）
+  fr_6_attach_photo_report: false, // 需求 #6：业主报修邮件里的照片随派工信转给修理公司、随抄送给董事
 };
 
 /** 读一个小区的开关；没设过就用默认值。community = 方案编号（以后有小区表再换）。 */
