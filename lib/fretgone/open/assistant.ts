@@ -19,6 +19,7 @@ export const FEATURES = [
   { id: "inspection", title: "Visual inspection", href: "/inspection", what: "Photograph anything in question, add the HOA rule, and see what the evidence supports." },
   { id: "damage", title: "Settle a damage claim", href: "/settlement", what: "Work toward an agreement on damage and repair costs." },
   { id: "petition", title: "Remove directors or call a vote", href: "/#special-meeting-preview", what: "Remove board members, make the board call an owners' meeting, or send a letter many owners sign." },
+  { id: "board-seats", title: "Fill empty board seats", href: "/#board-seats-preview", what: "Too few directors or a deadlocked board: invite neighbors and ask the board to appoint them." },
   { id: "amendment", title: "Change your HOA’s rules", href: "/amendment", what: "Invite your neighbors to change your governing documents together." },
   { id: "owner-request", title: "Get your manager to answer", href: "/#follow-up-preview", what: "Calls and emails ignored? Email them with us copied; no answer in 2 business days and your AI assistant calls their office." },
   { id: "contractor", title: "Stop a contractor bothering you", href: "/#contractor-notice-preview", what: "Crew starting at 6 a.m., working on your lot, or blocking your driveway? Email them and copy the association." },

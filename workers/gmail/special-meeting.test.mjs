@@ -309,3 +309,10 @@ console.log('special-meeting tests passed');
   for (const s of ['Arizona', 'California', 'Florida', 'Nevada']) for (const k of ['trigger', 'action', 'deadline', 'enforcement', 'consequence']) assert.ok(st.REMOVAL_FACTS[s].mechanism[k].length > 10, `${s} ${k}`);
   console.log('removal tests passed');
 }
+
+// 2026-12-13 PA：业主过半可否决预算；转售费上限
+{
+  const { budgetTool } = await import('./special-meeting-states.mjs');
+  assert.match(budgetTool('Pennsylvania', 'condo'), /within 30 days[\s\S]*capital improvement fee[\s\S]*§3303[\s\S]*§5303/);
+  console.log('pennsylvania budget tests passed');
+}
