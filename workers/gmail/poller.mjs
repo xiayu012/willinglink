@@ -12,7 +12,6 @@ import { alertClock, consentReference, handleConsentReply  } from './ai-call.mjs
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
 import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
 import { dropoffClock } from './dropoff.mjs';
-import { peopleClock } from './people.mjs';
 import { collectEmail, dailyReview, sortIntake } from './intake.mjs';
 import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
@@ -399,7 +398,7 @@ async function fineDisputeClock() {
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
 // 不让主循环等它（模型可能要一分钟，紧急报修不能排在后面）。
-let lastCaseClock = 0, lastEmergencyClock = 0, lastPeopleClock = 0;
+let lastCaseClock = 0, lastEmergencyClock = 0;
 async function redditFeatureClocks() {
   if (Date.now() - lastEmergencyClock >= 60_000) {
     lastEmergencyClock = Date.now();
@@ -428,11 +427,6 @@ async function redditFeatureClocks() {
     .then(() => sortIntake(sql, { apiKey: intakeKey, onEmergency: (m, item) => sendPlain(mailbox, { subject: `Urgent message from ${m.channel}`, body: `${item.summary}\n\n${m.body}` }) }))
     .then(() => dailyReview(sql, { apiKey: intakeKey }))
     .catch(e => console.error('Intake failed:', e.message));
-  // 真人动手了就告诉我们（每人每天一封），两分钟看一次。
-  if (Date.now() - lastPeopleClock >= 120_000) {
-    lastPeopleClock = Date.now();
-    await peopleClock({ sql, sendPlain, mailbox }).catch(e => console.error('People clock failed:', e.message));
-  }
   if (Date.now() - lastCaseClock < 600_000) return;
   lastCaseClock = Date.now();
   await specialMeetingClock({ sql, sendPlain }).catch(e => console.error('Special meeting clock failed:', e.message));

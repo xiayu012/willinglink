@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { peopleClock, resolvePeople } from './people.mjs';
+import { resolvePeople } from './people.mjs';
 
 const now = new Date();
 const chrome = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) Safari';
@@ -39,19 +39,6 @@ assert.equal(people.filter((p) => p.label === 'bot').length, 2);
 assert.equal(people.find((p) => p.emails.includes('boss@own.co')).label, 'team');
 assert.equal(people.find((p) => p.phones.includes('+15005550006')).label, 'test');
 
-// 通知：同一个真人一天只发一封
-const told = new Set();
-const sql = (strings, ...values) => {
-  const q = strings.join('?');
-  if (q.includes('from fretgone.visit')) return Promise.resolve([v({ vid: 'real', client: { kind: 'act' } })]);
-  if (q.includes('insert into fretgone.person_told')) { const k = values.join('|'); if (told.has(k)) return Promise.resolve([]); told.add(k); return Promise.resolve([{ person: values[0] }]); }
-  return Promise.resolve([]);
-};
-const sent = [];
-const deps = { sql, mailbox: 'contact@fretgone.com', sendPlain: async (to, m) => sent.push({ to, ...m }) };
-assert.equal(await peopleClock(deps), 1);
-assert.equal(await peopleClock(deps), 0);
-assert.match(sent[0].subject, /Real visitor: Newark, NJ, US/);
 // 早先没带编号的点击：靠同一时刻的上报请求认人；访问记录出现之前的只能算认不出
 const t = (s) => new Date(Date.UTC(2026, 11, 13, 10, 0, s));
 const old = resolvePeople({
