@@ -40,7 +40,7 @@ async function answerOne(row, deps) {
   // 修理公司是小区以外的人：对外不报 FretGone 名字。
   const [vendor] = await sql`select 1 from fretgone.emergency_plan where lower(array_to_string(vendors, ' ')) like ${'%' + email + '%'} limit 1`;
   const { reply } = await converse({
-    sql, apiKey, request, channel: 'email',
+    sql, apiKey, request, channel: 'email', outsider: !!vendor,
     message: `${h.get('subject') || ''}\n\n${await bodyOf(msg.payload, row.source_ref)}`,
     history: await historyWith(email, row.source_ref, deps),
     context: vendor ? 'They are a repair company an HOA board uses, outside the association.'

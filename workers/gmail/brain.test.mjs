@@ -97,3 +97,18 @@ console.log('brain tests passed');
   assert.equal(await productNotes(db), notes.trim());
   console.log('product notes tests passed');
 }
+
+// 规矩由代码保证：指令词不叫模型，搜索去个人信息，危险补 911，外面的公司看不到品牌名
+{
+  const { scrub } = await import('./brain.mjs');
+  assert.equal(scrub('leak at unit 3B, call 415-555-0101 or ana@x.com'), 'leak at , call or');
+  assert.equal(scrub('Colorado HOA receiver statute 38-33.3'), 'Colorado HOA receiver statute 38-33.3');
+  spent = 0;
+  let calls = 0;
+  const ask = (message, extra = {}) => converse({ sql, apiKey: 'k', channel: 'email', message, fast: true, request: async () => { calls++; return { ok: true, json: async () => ({ choices: [{ message: { content: '{"reply":"FretGone noted it."}' } }], usage: {} }) }; }, ...extra });
+  assert.deepEqual(await ask('YES'), { reply: '', pass_on: '' });
+  assert.equal(calls, 0);
+  assert.equal((await ask('I smell gas in the hall')).reply, 'Call 911 first if anyone is in danger. FretGone noted it.');
+  assert.equal((await ask('who is this?', { outsider: true })).reply, 'the board noted it.');
+  console.log('code guard tests passed');
+}

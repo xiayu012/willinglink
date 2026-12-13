@@ -43,10 +43,7 @@ async function extract(row, community, { sql, apiKey, request }) {
   const out = await think({
     sql, apiKey, request, purpose: 'memory_facts', tools: [], maxSteps: 2, timeout: 30_000,
     system: [
-      'Note down what this message tells us about this person\'s homeowner community, the way a sharp assistant would remember it.',
-      'Include anything useful later: state, city, address, property type, whether it is a nonprofit, number of homes, board size, last election, who holds which role, problems, deadlines. Signatures, addresses and area codes count.',
-      'certainty: "said" when they state it, "guess" when you infer it (for example a state from an area code). private: true for anything about a particular person.',
-      'Facts only, no advice. Empty list if there is nothing. Keys are short English names; use exactly "state" (full US state name) and "property_type" ("hoa" or "condo") when you have those.',
+      'Note down what this message tells us about their homeowner community that could matter later (state, address, type, board, elections, problems, deadlines; signatures and area codes count). Mark what they said apart from what you infer, and what is about a particular person. Use the keys "state" (full name) and "property_type" ("hoa" or "condo") for those two.',
     ].join('\n'),
     user: `Channel: ${row.channel}\nFrom: ${row.sender}\n\n${String(row.body).slice(0, 4000)}`,
     answer: { facts: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, value: { type: 'string' }, quote: { type: 'string' }, certainty: { type: 'string', enum: ['said', 'guess'] }, private: { type: 'boolean' } }, required: ['key', 'value'] } } }, required: ['facts'],
@@ -76,8 +73,10 @@ export function settle(facts) {
 }
 
 async function react(community, row, fresh, { sql, apiKey, send, request }) {
+  const me = addressOf(row.sender) || row.sender;
   const facts = await readFacts(sql, community);
   const profile = settle(facts);
+  const visible = facts.filter((f) => !f.private || f.source === me);
   const [p] = await sql`insert into fretgone.community_profile (community, token, profile) values (${community}, ${randomBytes(9).toString('base64url')}, ${JSON.stringify(profile)}::text::jsonb)
     on conflict (community) do update set profile = excluded.profile, updated_at = now() returning token`;
   const out = await think({
@@ -97,11 +96,9 @@ async function react(community, row, fresh, { sql, apiKey, send, request }) {
       },
     },
     system: [
-      'New facts about a community just arrived. Read the whole file and ask: what now applies or no longer applies to them, what contradicts itself, what must we not ignore now that we know it?',
-      'Return only concrete actions. message: something this sender needs to hear now because of the new facts (a contradiction to settle, a right or deadline that now applies, a danger); short, plain, no signature; empty if there is nothing they must hear. team: something our company should know or fix; empty if none.',
-      'Never reveal what another person said or who said it. Do not repeat what they just told us.',
+      'New facts about a community just arrived. Read the file: what now applies or stops applying, what contradicts itself, what can we not ignore? message: only what this person must hear because of it, else empty. team: only what our company should know or fix, else empty.',
     ].join('\n'),
-    user: `Just learned:\n${fresh.map(f => `${f.key}: ${f.value} (${f.certainty})`).join('\n')}\n\nWhole file, newest first:\n${facts.map(f => `${f.key}: ${f.value} (${f.certainty}${f.private && f.source !== (addressOf(row.sender) || row.sender) ? ', private to someone else' : ''})`).join('\n').slice(0, 6000)}\n\nTheir message:\n${String(row.body).slice(0, 2000)}`,
+    user: `Just learned:\n${fresh.map(f => `${f.key}: ${f.value} (${f.certainty})`).join('\n')}\n\nWhole file, newest first:\n${visible.map(f => `${f.key}: ${f.value} (${f.certainty})`).join('\n').slice(0, 6000)}\n\nTheir message:\n${String(row.body).slice(0, 2000)}`,
     answer: { message: { type: 'string' }, team: { type: 'string' } }, required: ['message'],
   });
   // 查资料时可能记了新东西：档案按最新的再算一次。
