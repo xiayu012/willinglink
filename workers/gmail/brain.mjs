@@ -122,6 +122,8 @@ export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim
       await record(sql, purpose, (u.prompt_tokens || 0) * PRICE.in + (u.completion_tokens || 0) * PRICE.out);
       const msg = data.choices?.[0]?.message;
       const calls = msg?.tool_calls || [];
+      // 排查用（只记工具名和结束原因，不记内容）。
+      console.log('brain step', purpose, step, last ? 'last' : '', data.choices?.[0]?.finish_reason || '', calls.map(c => c.function?.name).join(',') || `no tool, ${String(msg?.content || '').length} chars`);
       if (!calls.length) return msg?.content && 'reply' in answer ? { reply: msg.content } : null;
       messages.push({ role: 'assistant', content: msg.content || '', tool_calls: calls });
       for (const c of calls) {
