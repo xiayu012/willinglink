@@ -138,27 +138,3 @@ export async function loadPeople(sql, { days = 30 } = {}) {
   ]);
   return resolvePeople({ visits: [...visits].reverse(), events: [...events].reverse(), messages: [...messages].reverse(), team });
 }
-
-const when = (t) => new Date(t).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-
-export function personNote(p) {
-  return [
-    [p.where, p.device, p.from && `来自 ${p.from}`].filter(Boolean).join(' · '),
-    ...[...p.emails, ...p.phones],
-    ...p.did.slice(-8).map((d) => `${when(d.at)}  ${d.what}`),
-  ].join('\n');
-}
-
-/** 一个真人动手了：当天第一次就发给公司邮箱。 */
-export async function peopleClock({ sql, sendPlain, mailbox, days = 2 }) {
-  const fresh = (await loadPeople(sql, { days })).filter((p) => p.label === 'human' && Date.now() - p.last < 3600_000);
-  let sent = 0;
-  for (const p of fresh) {
-    const day = new Date(p.last).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-    const first = await sql`insert into fretgone.person_told (person, day) values (${p.id}, ${day}) on conflict do nothing returning person`;
-    if (!first.length) continue;
-    await sendPlain(mailbox, { subject: `Real visitor: ${p.where || p.emails[0] || p.phones[0] || 'unknown place'}`, body: personNote(p) });
-    sent++;
-  }
-  return sent;
-}
