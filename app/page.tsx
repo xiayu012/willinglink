@@ -266,14 +266,14 @@ export default function Home() {
                 </div>
                 <div className={styles.recordsEntry}>
                   <div>
-                    <h2>Stop contractor disruptions</h2>
+                    <h2>Stop a contractor bothering you</h2>
                     <p>Crew starting at 6 a.m., working on your lot, or blocking your driveway? The contractor can fix it fastest. Email them yourself and copy your board for the record.</p>
                   </div>
                   <a
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="#contractor-notice-preview"
                   >
-                    Stop contractor disruptions <ArrowRight size={17} aria-hidden="true" />
+                    Stop a contractor bothering you <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
             </div>
@@ -540,9 +540,9 @@ export default function Home() {
       <section
         id="contractor-notice-preview"
         className={styles.idrPreview}
-        aria-label="Stop contractor disruptions"
+        aria-label="Stop a contractor bothering you"
       >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Stop contractor disruptions">
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Stop a contractor bothering you">
           <X size={36} aria-hidden="true" />
         </a>
         <div className={styles.idrPanel}>
