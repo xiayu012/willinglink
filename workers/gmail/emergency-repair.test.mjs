@@ -57,7 +57,7 @@ assert.doesNotMatch(notice, /mailto:/);
 assert.doesNotMatch(notice, /pat@example\.com|dispatch@harbor/);
 
 const ack = reportAckToOwner('ab12cd34', 1, { ...p, ownerMayCall: true }, vendorFor(p.vendors, 'leak'));
-assert.match(ack.subject, /call Harbor Plumbing at 410-555-0199/);
+assert.match(ack.subject, /Emergency #1 received/);
 // 2026-12-11：业主不能自己叫人（董事会没允许时）；每句按实际发生的写
 {
   const v = vendorFor(p.vendors, 'leak');
@@ -73,7 +73,6 @@ assert.match(ack.subject, /call Harbor Plumbing at 410-555-0199/);
   assert.match(smsFail.body, /Our text to Harbor Plumbing could not be sent\. Our AI will call them in 2 minutes\./);
 }
 assert.match(ack.body, /shutoff valve/);
-assert.match(ack.body, /KeyFast, 410-555-0188/);
 
 assert.equal(parseVote('APPROVE'), 'approve');
 assert.equal(parseVote('No'), 'no');
@@ -93,6 +92,11 @@ function fakeDb() {
   const db = (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ').trim();
     if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
+    if (q.startsWith('select reference from fretgone.emergency_owner where contact')) return Promise.resolve(/^owner\d*@example\.com$/.test(v[0]) || directors.some(d => d.email === v[0]) ? [...plans.keys()].map(reference => ({ reference })) : []);
+    if (q.startsWith('select count(*)::int as n from fretgone.emergency_owner')) return Promise.resolve([{ n: 3 }]);
+    if (q.startsWith('select contact from fretgone.emergency_owner')) return Promise.resolve([{ contact: 'owner@example.com' }]);
+    if (q.startsWith('insert into fretgone.emergency_verify')) return Promise.resolve([{ id: 7 }]);
+    if (q.startsWith('select reference, unit, text, contacts from fretgone.emergency_verify')) return Promise.resolve([{ reference: 'ab12cd34', unit: 'unit 3B', text: 'water', contacts: ['owner@example.com'] }]);
     if (q.startsWith('insert into fretgone.call_consent')) { consents.push({ token: v[0], role: v[2], email: v[4], phone: v[5] }); return Promise.resolve([{ token: v[0] }]); }
     if (q.startsWith('update fretgone.call_consent set revoked_at')) { const hit = consents.filter(c => c.email === v[1] && !c.revoked); for (const c of hit) c.revoked = v[0]; return Promise.resolve(hit); }
     if (q.startsWith('insert into fretgone.emergency_plan ')) {
@@ -217,7 +221,7 @@ f.reports[2].created_at -= 31 * 60_000;
 sent.length = 0;
 await emergencyClock({ sql: f.db, sendPlain: deps.sendPlain });
 assert.equal(sent.filter(m => /Still open: emergency #3/.test(m.subject) && /Harbor Plumbing has not confirmed/.test(m.body)).length, 3);
-assert.doesNotMatch(sent.find(m => m.to === 'owner3@example.com').body, /KeyFast/); // 没允许业主自己叫人：提醒里也不给名单
+assert.match(sent.find(m => m.to === 'owner3@example.com').body, /KeyFast, 410-555-0188/);
 sent.length = 0;
 await emergencyClock({ sql: f.db, sendPlain: deps.sendPlain });
 assert.equal(sent.length, 0); // 只提醒一次
@@ -312,23 +316,15 @@ console.log('emergency-repair tests passed');
   assert.match(df.body, /Text to \+1: could not be sent\./);
   assert.match(df.body, /Email to joe@x.com: could not be sent\./);
   const conf = m.confirmedToOwner('ab12cd34', 3, { name: "Joe's Plumbing", email: 'joe@x.com', phone: '' }, 'on my way', 'YES on my way, 20 min');
-  assert.match(conf.body, /Their reply, as we received it \(.+ UTC\):\n---\nFrom: Joe's Plumbing\n\nYES on my way, 20 min\n---\n\nReply here to reach them\./);
+  assert.match(conf.body, /Their reply, as we received it \(.+ UTC\):\n---\nFrom: joe@x.com\n\nYES on my way, 20 min\n---\n\nReply here to reach them\./);
   console.log('owner copy tests passed');
 }
 
-// 2026-12-12：业主不能自己叫修理公司：没允许就不给号码
+// 2026-12-13 jimmy：修理公司电话不专门遮
 {
   const m = await import('./emergency-repair.mjs');
   const v = { name: "Joe's Plumbing", email: 'joe@x.com', phone: '415-555-0142' };
-  assert.doesNotMatch(m.confirmedToOwner('ab12cd34', 1, v, 'on my way', 'YES on my way').body, /415-555-0142/);
-  assert.doesNotMatch(m.confirmedToOwner('ab12cd34', 1, v, 'on my way').body, /415-555-0142/);
-  assert.match(m.confirmedToOwner('ab12cd34', 1, v, 'on my way', 'YES on my way', true).body, /Phone: 415-555-0142\./);
-  // 默认（董事会没允许）：抄送、同意回执、提醒里都不带修理公司的电话和邮箱
-  const copy = m.dispatchCopyToOwner('ab12cd34', 1, v, { subject: 's', body: 'b' }, 'sms');
-  const agreed = m.consentToOwner({ plan_ref: 'p', role: 'vendor', name: v.name, email: v.email, phone: '+14155550142', consent_text: 'may call and text +14155550142', granted_at: new Date(), method: 'email reply', evidence_from: v.email, evidence_text: 'YES\nJoe 415-555-0142 joe@x.com' });
-  const late = m.escalateToOwner('ab12cd34', 1, { vendors: ['Plumbing: Joe\'s Plumbing, 415-555-0142, joe@x.com', 'Electrical: Ann Electric, 415-555-0199, ann@x.com'], cap: 1000 }, v);
-  const signed = m.confirmedToOwner('ab12cd34', 1, v, '', 'YES\nJoe 415-555-0142');
-  for (const mail of [copy, agreed, late, signed]) assert.doesNotMatch(mail.body, /555-0142|5550142|555-0199|joe@x\.com/);
+  assert.match(m.confirmedToOwner('ab12cd34', 1, v, 'on my way').body, /415-555-0142/);
   console.log('owner phone tests passed');
 }
 
@@ -376,34 +372,82 @@ console.log('emergency-repair tests passed');
   console.log('no cap wording tests passed');
 }
 
-// 2026-12-13 业主直接打电话 / 发短信：认得出小区才派
+// 2026-12-13 jimmy：只认熟面孔。小区名、地址谁都说得出，不能凭它派人
 {
   const m = await import('./emergency-intake.mjs');
   const plans = [{ reference: 'aa', community: 'Maple Court HOA', address: '120 Oak Street' }, { reference: 'bb', community: 'Bay Vista', address: null }];
   assert.equal(m.matchPlace(plans, 'leak at maple court unit 3'), 'aa');
-  assert.equal(m.matchPlace(plans, 'water everywhere at 120 oak'), 'aa');
-  assert.equal(m.matchPlace(plans, 'water everywhere'), null);
   assert.equal(m.isHappening('how does emergency repair work?'), false);
   assert.equal(m.isHappening('the pipe burst in the garage'), true);
-  const inbox = [];
+  assert.deepEqual(m.parseOwnerLines('unit,name,phone,email\n3B, Ana Diaz, (415) 555-0101, Ana@X.com\n'), [
+    { contact: 'ana@x.com', unit: '3b', name: 'Ana Diaz' }, { contact: '+14155550101', unit: '3b', name: 'Ana Diaz' }]);
+  const inbox = [], verifies = [];
+  const owners = [{ reference: 'aa', contact: '+14105550111', unit: '3b' }];
   const sql = (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ').trim();
+    if (q.startsWith('update fretgone.emergency_verify set confirmed_by')) {
+      const hit = verifies.find(x => x.contacts.includes(v[1]) && !x.done);
+      if (!hit) return Promise.resolve([]);
+      hit.done = true;
+      return Promise.resolve([hit]);
+    }
     if (q.startsWith('select id, text from fretgone.emergency_inbox')) return Promise.resolve(inbox.filter(r => r.sender === v[0] && !r.reference));
     if (q.startsWith('select reference, community, address')) return Promise.resolve(plans);
-    if (q.startsWith('select reference from fretgone.emergency_report')) return Promise.resolve([]);
-    if (q.startsWith('insert into fretgone.emergency_inbox')) { inbox.push({ channel: v[0], sender: v[1], text: v[2], reference: v[3] }); return Promise.resolve([]); }
-    if (q.startsWith('update fretgone.emergency_inbox set reference')) { for (const r of inbox) if (r.sender === v[1] && !r.reference) r.processed_at = 1; return Promise.resolve([]); }
+    if (q.startsWith('select reference from fretgone.emergency_owner')) return Promise.resolve(owners.filter(o => o.contact === v[0]));
+    if (q.startsWith('select contact from fretgone.emergency_owner')) return Promise.resolve(owners.filter(o => o.reference === v[0] && o.unit === v[1]));
+    if (q.startsWith('insert into fretgone.emergency_verify')) { verifies.push({ reference: v[0], unit: v[1], reporter: v[2], text: v[3], contacts: v[4] }); return Promise.resolve([{ id: verifies.length }]); }
+    if (q.startsWith('insert into fretgone.emergency_inbox')) {
+      const channel = q.includes("'verify_ok'") ? 'verify_ok' : q.includes("'verify'") ? 'verify' : v[0];
+      inbox.push(channel === 'verify_ok' ? { channel, sender: v[0], text: v[1], reference: v[2] } : channel === 'verify' ? { channel, sender: v[0], text: v[1], reference: v[2] } : { channel, sender: v[1], text: v[2], reference: v[3] });
+      return Promise.resolve([]);
+    }
+    if (q.startsWith('update fretgone.emergency_inbox set reference')) { for (const r of inbox) if (r.sender === v[1] && !r.reference) r.reference = v[0]; return Promise.resolve([]); }
     throw new Error('unexpected query: ' + q);
   };
-  const say = (text, extra = {}) => m.takeEmergency(sql, { channel: 'sms', sender: '+14105550100', text, ...extra });
-  assert.equal(await say('what is your price?'), null);
-  assert.equal(await say('my sink is leaking', { isOtherCustomer: async () => true }), null); // 合租房住户不抢
-  assert.equal((await say('pipe burst!')).reply, m.ASK_PLACE);
-  const done = await say('Maple Court, unit 3');
-  assert.equal(done.reference, 'aa');
-  assert.equal(done.reply, m.GOT_IT);
-  assert.match(inbox.at(-1).text, /pipe burst! Maple Court, unit 3/);
+  sql.array = (a) => a;
+  const say = (sender, text, extra = {}) => m.takeEmergency(sql, { channel: 'sms', sender, text, ...extra });
+  assert.equal(await say('+14105550100', 'what is your price?'), null);
+  assert.equal(await say('+14105550100', 'my sink is leaking', { isOtherCustomer: async () => true }), null); // 合租房住户不抢
+  // 名单上的号码：直接派
+  const listed = await say('+14105550111', 'pipe burst!');
+  assert.equal(listed.reference, 'aa');
+  assert.equal(listed.reply, m.GOT_IT);
+  // 陌生号码说得出小区名和单元：不派，去问名单上那个单元
+  inbox.length = 0;
+  const stranger = await say('+14105550999', 'pipe burst at Maple Court unit 3B');
+  assert.equal(stranger.reference, null);
+  assert.equal(stranger.reply, m.ASKED_UNIT_CONTACT);
+  assert.deepEqual(verifies[0].contacts, ['+14105550111']);
+  assert.ok(!inbox.some(r => r.channel === 'sms' && r.reference)); // 没有直接派工的记录
+  assert.ok(inbox.some(r => r.channel === 'verify'));
+  // 陌生人自己回 YES 没用；名单上那个号码回 YES 才放行
+  assert.equal(await say('+14105550999', 'YES'), null);
+  const ok = await say('+14105550111', 'YES');
+  assert.equal(ok.reference, 'aa');
+  assert.ok(inbox.some(r => r.channel === 'verify_ok' && r.sender === '+14105550999'));
+  // 名单上没有这个单元
+  inbox.length = 0;
+  assert.equal((await say('+14105550998', 'flood at Maple Court unit 9')).reply, m.NOT_LISTED);
+  // 没说单元：先问单元
+  inbox.length = 0;
+  assert.equal((await say('+14105550997', 'flood at Maple Court')).reply, m.ASK_UNIT);
   console.log('emergency intake tests passed');
+}
+
+// 不认识的邮箱走网页或带编号的信：总闸同样拦下
+{
+  const g = fakeDb();
+  const out = [];
+  const d = { ...deps, db: g.db, sendPlain: async (to, mm) => { out.push({ to, ...mm }); } };
+  await handleEmergencyPlanMail({ ref: 'gg12cd34', subject: 'Emergency repair plan — Maple Court [FG-EP-gg12cd34]', body, sender: 'pat@example.com' }, d);
+  await handleEmergencyPlanMail({ ref: 'gg12cd34', subject: 'Re: Approve [FG-EP-gg12cd34]', body: 'APPROVE', sender: 'pat@example.com' }, d);
+  out.length = 0;
+  await handleEmergencyReportMail({ ref: 'gg12cd34', number: null, body: 'What is happening: pipe burst\nWhere (unit or area): unit 3B', sender: 'stranger@evil.test' }, d);
+  assert.equal(g.reports.length, 0);
+  assert.ok(!out.some(x => x.to === 'dispatch@harbor.test'));
+  assert.match(out.find(x => x.to === 'owner@example.com').subject, /is this repair real\? \[FG-VR-7\]/);
+  assert.match(out.find(x => x.to === 'stranger@evil.test').body, /isn't on the community's list/);
+  console.log('stranger gate tests passed');
 }
 
 // 邮件签名不带进派工单

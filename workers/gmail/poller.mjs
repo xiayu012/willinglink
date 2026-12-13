@@ -15,8 +15,8 @@ import { dropoffClock } from './dropoff.mjs';
 import { collectEmail, dailyReview, sortIntake } from './intake.mjs';
 import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor } from './emergency-repair.mjs';
-import { emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
+import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, sendVerify } from './emergency-repair.mjs';
+import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
 import { answerQuestion } from './brain.mjs';
 import { communityFor } from './intake.mjs';
@@ -421,7 +421,8 @@ async function redditFeatureClocks() {
   await phoneOutcomeClock({ sql, sendPlain: sendAny }).catch(e => console.error('Phone outcome clock failed:', e.message));
   await processEmergencyInbox({
     sql,
-    open: (ref, r, sender) => openReport(ref, r, sender, { db: sql, sendPlain: sendAny }),
+    open: (ref, r, sender, opts) => openReport(ref, r, sender, { db: sql, sendPlain: sendAny, ...opts }),
+    verify: (id) => sendVerify(id, { db: sql, sendPlain: sendAny }),
     askOthers: (ref, n) => askOthers(ref, n, { db: sql, sendPlain: sendAny }),
     forward: (sender, text) => forwardToVendor(sender, text, { db: sql, sendPlain: sendAny }),
     tellTeam: (m) => sendPlain(mailbox, { subject: `Emergency we could not match (${m.channel})`, body: `From: ${m.sender}\n\n${m.text}` }),
@@ -630,6 +631,15 @@ async function saveMessage(db, id, enableReply = false) {
     else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, deps);
     else if (epRef) await handleEmergencyPlanMail({ ...mail, ref: epRef }, deps);
     else await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number }, { ...deps, sendPlain: sendAny });
+    return null;
+  }
+  // 该单元的人回信确认一张报修（[FG-VR-…]）。在事务里，只能用 db。
+  if (enableReply && inserted.length && /\[FG-VR-\d+\]/i.test(h.get('subject') || '')) {
+    const sender = parseMailboxAddress(h.get('from'));
+    if (sender && sender !== mailbox) {
+      const ok = await confirmVerify(db, sender, replyText(body)).catch(e => { console.error('Verify reply failed:', e.message); return null; });
+      if (ok) await sendPlain(sender, { subject: `Re: ${h.get('subject')}`, body: `${ok.reply}\n\nFretGone` }).catch(() => {});
+    }
     return null;
   }
   // 业主直接发邮件报紧急维修（没有任何编号）：认得出小区、或标题写了 emergency 才接。

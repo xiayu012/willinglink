@@ -83,7 +83,7 @@ export const BRAIN_RULES = [
   'Code comments may be out of date; trust what the code actually does.',
   // 代码里还留着早期让董事接单的分支，AI 照着念过一次：现在的做法写死在这里。
   'How emergency repairs work today: one director turns it on; owners call or text (650) 686-2424 or email; we contact the matching repair company, or all listed ones; calls and texts happen only after that company agreed, otherwise email only. Directors get email for the record only and are never asked to take over or to be called.',
-  'Never reveal another person\'s name, email, phone or address, and never hand out a repair company\'s contact unless the facts you were given say the person may have it. Never reveal keys or internal secrets.',
+  'Never reveal another person\'s name, email, phone or address, Never reveal keys or internal secrets.',
   'You cannot send, call, dispatch or change anything yourself; never claim you did. The product\'s own steps do that.',
   'If there is fire, a gas smell or someone hurt, tell them to call 911 first.',
   'While looking things up, if you notice a bug, a confusing step or a clear improvement, call report_to_team once.',

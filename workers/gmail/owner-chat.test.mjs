@@ -14,8 +14,7 @@ const base = { what: 'water leaking under the sink', location: 'Unit 3B', create
   assert.match(f, /texted Joe's Plumbing 5 minutes ago/);
   assert.match(f, /called Joe's Plumbing 3 minutes ago/);
   assert.match(f, /Nobody has confirmed yet\. We keep trying\./);
-  assert.match(f, /may NOT call the repair company; never give out/);
-  assert.doesNotMatch(f, /415-555-0142/); // 业主不能自己叫人：号码不进给模型的事实
+  assert.match(f, /415-555-0142/); // 2026-12-13 jimmy：号码大家都知道，不遮
 }
 // 修理公司确认了
 assert.match(ownerChatFacts({ report: { ...base, status: 'confirmed', confirmed_at: t(1) }, plan, now }), /CONFIRMED the job 1 minute ago/);
@@ -23,8 +22,6 @@ assert.match(ownerChatFacts({ report: { ...base, status: 'confirmed', confirmed_
 assert.match(ownerChatFacts({ report: { ...base, status: 'taken', taken_at: t(2) }, plan, takenBy: 'Dana Lee', now }), /A director \(Dana Lee\) took over this report 2 minutes ago/);
 // 结案
 assert.match(ownerChatFacts({ report: { ...base, status: 'closed', closed_at: t(10) }, plan, now }), /The job is CLOSED \(marked fixed 10 minutes ago\)/);
-// 董事会允许业主打电话才给号码
-assert.match(ownerChatFacts({ report: base, plan: { ...plan, owner_may_call: true }, now }), /allows the owner to call Joe's Plumbing directly: 415-555-0142/);
 
 assert.match(ownerChatSystem(), /Use ONLY the facts given/);
 assert.match(ownerChatSystem(), /call 911/);

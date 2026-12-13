@@ -13,6 +13,8 @@ export function BoardForm({ token = "", planRef = "", form }: { token?: string; 
   const [open, setOpen] = useState(true);
   const [rows, setRows] = useState<Company[]>(() => (form?.companies.length ? form.companies : [blank()]));
   const [community, setCommunity] = useState(form?.community ?? "");
+  const [owners, setOwners] = useState("");
+  const [ownerNote, setOwnerNote] = useState("");
   const [address, setAddress] = useState(form?.address ?? "");
   const [pasted, setPasted] = useState("");
   const [reading, setReading] = useState(false);
@@ -53,14 +55,33 @@ export function BoardForm({ token = "", planRef = "", form }: { token?: string; 
     setNote(`We found ${found.length}. Please check them below and fix anything that's wrong.`);
   };
 
+  const readOwners = async (input: { text?: string; file?: File }) => {
+    if (!input.text?.trim() && !input.file) return;
+    if (input.file && input.file.size > 4_000_000) return setOwnerNote("That file is over 4 MB. Please paste the list instead.");
+    setOwnerNote("Reading your list…");
+    const body = new FormData();
+    body.set("kind", "owners");
+    if (planRef) body.set("ref", planRef);
+    else body.set("token", token);
+    if (input.text) body.set("text", input.text);
+    if (input.file) body.set("file", input.file);
+    const res = await fetch("/api/fretgone/emergency/board/read", { method: "POST", body }).catch(() => null);
+    const data = res?.ok ? await res.json().catch(() => null) : null;
+    if (!data) return setOwnerNote("We couldn't read that. Please paste the list instead.");
+    if (!data.count) return setOwnerNote("We didn't find a phone number or email in it. Please paste the list.");
+    setOwners(data.text);
+    setOwnerNote(`We found ${data.count} homes. Please check the list.`);
+  };
+
   const submit = async (vote: "approve" | "no") => {
     setError("");
     const companies = rows.filter(filled);
     if (vote === "approve" && companies.some((c) => digits(c.phone).length < 7)) return setError("Please add a phone number for each company you list, or remove it.");
     if (vote === "approve" && !community.trim() && !address.trim()) return setError("Please add your community name or street address, so we know which building a caller means.");
+    if (vote === "approve" && !owners.trim() && !form?.owners) return setError("Please add your homeowner list, so only your owners can call a repair.");
     if (planRef && !email.includes("@")) return setError("Please enter the email address this letter was sent to.");
     setBusy(true);
-    const res = await fetch("/api/fretgone/emergency/board", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(planRef ? { ref: planRef, email, vote, community, address, companies } : { token, vote, community, address, companies }) }).catch(() => null);
+    const res = await fetch("/api/fretgone/emergency/board", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(planRef ? { ref: planRef, email, vote, community, address, companies, owners } : { token, vote, community, address, companies, owners }) }).catch(() => null);
     const failed = res && !res.ok ? await res.json().catch(() => null) : null;
     setBusy(false);
     if (failed?.error === "unknown_email") return setError("We don't have that address on this letter. Please use the one it was sent to.");
@@ -125,6 +146,23 @@ export function BoardForm({ token = "", planRef = "", form }: { token?: string; 
                 <input aria-label="Your email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
               </fieldset>
             )}
+            <div
+              className={styles.drop}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); const file = e.dataTransfer.files[0]; readOwners(file ? { file } : { text: e.dataTransfer.getData("text") }); }}
+            >
+              <strong>Homeowner list</strong>
+              <p>Only numbers and emails on this list can send your repair company. Drop the file or paste it: unit, name, phone, email.</p>
+              <textarea aria-label="Homeowner list" rows={5} placeholder={"3B, Ana Diaz, 415-555-0101, ana@example.com"} value={owners} onChange={(e) => setOwners(e.target.value)} />
+              <div className={styles.dropActions}>
+                <label className={styles.file}>
+                  Choose a file
+                  <input type="file" accept=".pdf,.xlsx,.xls,.csv,.docx,.txt,.png,.jpg,.jpeg" onChange={(e) => { const file = e.target.files?.[0]; if (file) readOwners({ file }); e.target.value = ""; }} />
+                </label>
+              </div>
+              {ownerNote && <p role="status">{ownerNote}</p>}
+              {!owners && form.owners > 0 && <p>{form.owners} contacts on file. Adding a new list replaces them.</p>}
+            </div>
             {error && <p className={styles.error} role="alert">{error}</p>}
             <button type="button" className={styles.primary} disabled={busy || reading} onClick={() => submit("approve")}>Approve</button>
             <button type="button" className={styles.secondary} disabled={busy} onClick={() => submit("no")}>Not for us</button>

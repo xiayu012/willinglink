@@ -13,7 +13,7 @@ export default async function SharedBoardPage({ params }: { params: Promise<{ re
   return (
     <>
       <Home />
-      <BoardForm planRef={ref} form={plan ? { community: plan.community, address: "", companies: [] } : null} />
+      <BoardForm planRef={ref} form={plan ? { community: plan.community, address: "", companies: [], owners: 0 } : null} />
     </>
   );
 }
