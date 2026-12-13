@@ -327,7 +327,8 @@ export async function processBoardForms({ db, sendPlain }) {
     if (f.phone) await db`update fretgone.emergency_plan_director set phone = ${f.phone} where reference = ${ref} and email = ${me.email}`;
     if (f.vote) await db`update fretgone.emergency_plan_director set vote = ${f.vote}, voted_at = now() where reference = ${ref} and email = ${me.email}`;
     await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_plan', 'board_form', ${ref}, ${f.vote || 'vendors'})`.catch(() => {});
-    if (f.vote && plan.organizer_email !== me.email && plan.status === 'proposed') {
+    // 一位同意就开通（业主马上收到"开通了"）：只有不同意、或还缺修理公司时才另发一封投票抄送。
+    if (f.vote && (f.vote !== 'approve' || !vendors.length) && plan.organizer_email !== me.email && plan.status === 'proposed') {
       const directors = await loadDirectors(db, ref);
       const approvals = directors.filter(d => d.vote === 'approve').length;
       await sendPlain(plan.organizer_email, voteToOwner(ref, me, f.vote, approvals, needed(directors.length))).catch(e => console.error('Vote copy failed:', ref, e.message));
