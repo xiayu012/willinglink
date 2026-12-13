@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { loadActivePlan } from "@/lib/fretgone/emergency/store";
+import { loadActivePlan, loadPhotoPrompt } from "@/lib/fretgone/emergency/store";
 import { reportBodyTemplate, reportSubjectLine, vendorList } from "@/workers/gmail/emergency-repair.mjs";
 import { DraftLinks } from "../../webmail-links";
 import styles from "../../settlement/settlement.module.css";
@@ -15,6 +15,8 @@ export default async function EmergencyReportPage({ params }: { params: Promise<
   const plan = /^[a-z0-9]{6,12}$/.test(ref) ? await loadActivePlan(ref).catch(() => null) : null;
   if (!plan) notFound();
   const vendors = vendorList(plan.vendors);
+  // 需求 #9：开关打开的小区提醒业主附照片；关着时页面和以前一样。
+  const photos = await loadPhotoPrompt(plan.reference).catch(() => false);
   return (
     <main className={styles.page}>
       <h1>Report an emergency repair{plan.community ? ` at ${plan.community}` : ""}</h1>
@@ -34,8 +36,8 @@ export default async function EmergencyReportPage({ params }: { params: Promise<
         </>
       )}
       <p className={styles.lead}>Send the report below. Our AI contacts the right repair company right away.</p>
-      <DraftLinks className={styles.primary} to="contact@fretgone.com" subject={reportSubjectLine(plan.reference)} body={reportBodyTemplate()} />
-      <p className={styles.muted}>What, where, and your phone.</p>
+      <DraftLinks className={styles.primary} to="contact@fretgone.com" subject={reportSubjectLine(plan.reference)} body={reportBodyTemplate({ photos })} />
+      <p className={styles.muted}>{photos ? "What, where, and your phone. Attach photos if you can. They go to the repair company." : "What, where, and your phone."}</p>
     </main>
   );
 }
