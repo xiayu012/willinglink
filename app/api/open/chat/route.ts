@@ -71,8 +71,9 @@ export async function POST(request: Request) {
   });
   // 半成品（2026-12-13 jimmy）：聊天框里说正在出事，现在还不能从这里派工，只告诉他打哪里，并记下来。
   // TODO(emergency-from-chat): 认出小区后走 takeEmergency(channel: "web_chat")，需要先确认他是这个小区的人。
-  if (isHappening(text)) {
-    after(() => noteNotTriggered(text));
+  // 正在出事：聊天里还派不了工，记一条。AI 答得上时由它说；它用不了时给固定的那句。
+  if (isHappening(text)) after(() => noteNotTriggered(text));
+  if (isHappening(text) && !smart?.answered()) {
     const line = `${isDanger(text) ? CALL_911 : ""}To get a repair sent now, call or text ${HOTLINE}. This chat can't start it yet.`;
     reply.text = line;
     reply.spoken = line;
