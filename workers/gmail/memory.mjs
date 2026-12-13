@@ -81,7 +81,21 @@ async function react(community, row, fresh, { sql, apiKey, send, request }) {
   const [p] = await sql`insert into fretgone.community_profile (community, token, profile) values (${community}, ${randomBytes(9).toString('base64url')}, ${JSON.stringify(profile)}::text::jsonb)
     on conflict (community) do update set profile = excluded.profile, updated_at = now() returning token`;
   const out = await think({
-    sql, apiKey, request, purpose: 'memory_react', tools: ['search_code', 'read_file', 'web_search', 'report_to_team'], maxSteps: 5, budgetMs: 90_000, timeout: 40_000,
+    sql, apiKey, request, purpose: 'memory_react', tools: ['search_code', 'read_file', 'web_search', 'open_page', 'report_to_team'], maxSteps: 10, budgetMs: 150_000, timeout: 40_000,
+    extra: {
+      remember: {
+        description: 'Write something you found about this community into its file, with the page you got it from.',
+        properties: { key: { type: 'string' }, value: { type: 'string' }, source_url: { type: 'string' } }, required: ['key', 'value', 'source_url'],
+        run: async (a) => {
+          const key = String(a.key || '').toLowerCase().slice(0, 60), value = String(a.value || '').slice(0, 300), url = String(a.source_url || '').slice(0, 300);
+          if (!key || !value || !/^https:/.test(url)) return 'Needs a key, a value and the https page it came from.';
+          // 网上查到的只算猜测：本人说过的话压过它。
+          await sql`insert into fretgone.community_fact (community, key, value, quote, source, certainty, private, message_id)
+            values (${community}, ${key}, ${value}, ${url}, 'web', 'guess', false, ${row.id})`;
+          return 'Written down.';
+        },
+      },
+    },
     system: [
       'New facts about a community just arrived. Read the whole file and ask: what now applies or no longer applies to them, what contradicts itself, what must we not ignore now that we know it?',
       'Return only concrete actions. message: something this sender needs to hear now because of the new facts (a contradiction to settle, a right or deadline that now applies, a danger); short, plain, no signature; empty if there is nothing they must hear. team: something our company should know or fix; empty if none.',
@@ -90,8 +104,11 @@ async function react(community, row, fresh, { sql, apiKey, send, request }) {
     user: `Just learned:\n${fresh.map(f => `${f.key}: ${f.value} (${f.certainty})`).join('\n')}\n\nWhole file, newest first:\n${facts.map(f => `${f.key}: ${f.value} (${f.certainty}${f.private && f.source !== (addressOf(row.sender) || row.sender) ? ', private to someone else' : ''})`).join('\n').slice(0, 6000)}\n\nTheir message:\n${String(row.body).slice(0, 2000)}`,
     answer: { message: { type: 'string' }, team: { type: 'string' } }, required: ['message'],
   });
+  // 查资料时可能记了新东西：档案按最新的再算一次。
+  const after = JSON.stringify(settle(await readFacts(sql, community)));
+  await sql`update fretgone.community_profile set profile = ${after}::text::jsonb, updated_at = now() where community = ${community}`;
   const note = (kind, detail) => sql`insert into fretgone.community_action (community, kind, detail, message_id) values (${community}, ${kind}, ${detail.slice(0, 2000)}, ${row.id})`;
-  await note('profile', JSON.stringify(profile));
+  await note('profile', after);
   const team = String(out?.team || '').trim();
   if (team) {
     await note('team', team);
