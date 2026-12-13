@@ -114,14 +114,15 @@ export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim
     for (let step = 0; step < maxSteps; step++) {
       const last = step === maxSteps - 1 || Date.now() - started > budgetMs * 0.6;
       const data = await chatOnce({
-        model: BRAIN_MODEL, messages, tools: offered, max_tokens: 1500,
+        // 最后一步只给交卷这一个工具：实测只靠 tool_choice 有时还在查，白花钱还没有回答。
+        model: BRAIN_MODEL, messages, tools: last ? offered.slice(-1) : offered, max_tokens: 1500,
         tool_choice: last || !tools.length ? { type: 'function', function: { name: 'answer' } } : 'auto',
       }, { apiKey, request, timeout });
       const u = data.usage || {};
       await record(sql, purpose, (u.prompt_tokens || 0) * PRICE.in + (u.completion_tokens || 0) * PRICE.out);
       const msg = data.choices?.[0]?.message;
       const calls = msg?.tool_calls || [];
-      if (!calls.length) return null;
+      if (!calls.length) return msg?.content && 'reply' in answer ? { reply: msg.content } : null;
       messages.push({ role: 'assistant', content: msg.content || '', tool_calls: calls });
       for (const c of calls) {
         let args = {};
@@ -151,6 +152,7 @@ export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim
         messages.push({ role: 'tool', tool_call_id: c.id, content: out });
       }
     }
+    console.error('brain gave no answer:', purpose);
     return null;
   } catch (e) {
     console.error('brain failed:', purpose, e.message);
@@ -184,9 +186,11 @@ export async function askMissing({ sql, apiKey, what, where, phone, request }) {
 export async function answerQuestion({ sql, apiKey, message, request }) {
   const out = await think({
     sql, apiKey, request, purpose: 'email_question', tools: ['search_code', 'read_file', 'web_search', 'report_to_team'], budgetMs: 90_000, timeout: 40_000,
-    system: 'Someone who uses FretGone asked a question by email. Answer it in a short, plain email body (no subject, no signature). Use search_code to check how the product really works before saying so. You do not see their documents or other people\'s data. If you cannot answer safely, or it is not really a question for us, answer with an empty string.',
+    system: 'Someone who uses FretGone asked a question by email. Answer it in a short, plain email body (no subject, no signature). Use search_code to check how the product really works before saying so. You do not see their documents or other people\'s data. A question about how a feature behaves (what happens if something goes wrong) is for us: answer it from the code. Answer with an empty string only for spam or something that has nothing to do with us.',
     user: String(message).slice(0, 4000),
     answer: { reply: { type: 'string' } }, required: ['reply'],
   });
-  return String(out?.reply || '').trim().slice(0, 2000);
+  const reply = String(out?.reply || '').trim().slice(0, 2000);
+  console.log('email question', reply ? 'answered' : out ? 'left unanswered by the model' : 'not answered');
+  return reply;
 }
