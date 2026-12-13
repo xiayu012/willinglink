@@ -307,7 +307,7 @@ export default function Home() {
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Fill empty board seats</h2>
-                  <p>Too few directors and nothing gets decided? Invite neighbors and have them appointed.</p>
+                  <p>Too few directors and nothing gets decided? Show every owner what it costs them, and get more to serve.</p>
                 </div>
                 <a
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
