@@ -255,7 +255,7 @@ export default function Home() {
                 <div className={styles.recordsEntry}>
                   <div>
                     <h2>Visual inspection</h2>
-                    <p>Photograph a painted surface for a standards-based visual check.</p>
+                    <p>Photograph anything in question, add the HOA rule, and see what the evidence supports.</p>
                   </div>
                   <a
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
