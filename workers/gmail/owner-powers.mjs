@@ -9,7 +9,11 @@
 //   hold-election  得州 Property Code §209.014；加州 Civil Code §5145
 //   reject-budget  华盛顿 RCW 64.90.525；科罗拉多 C.R.S. §38-33.3-303(4)；犹他 Code §57-8a-215
 //   hoa-audit      康涅狄格 Public Act 26-31 §1（2026-10-01 生效；20% 票数、CPA 欺诈意见、高等法院、申请人付费）
-//   binding-order  亚利桑那 A.R.S. §32-2199.01 / .02（ADRE 页面：每项 $500，最多 4 项）；内华达 NRS 116.760 / 116.785
+//   binding-order  亚利桑那 A.R.S. §32-2199.01 / .02；内华达 NRS 116.760 / 116.785
+//                  亚利桑那申诉费（2026-12-13 核对）：州房地产局现行申请表 Rev. 08/2026 第 2 页写 1–4 项
+//                  $800 / $1,600 / $2,400 / $3,000，同局 HOA 页面仍写每项 $500。两处不一致，所以不报单一数字、
+//                  不用单价乘项数：照抄表上的金额，说明页面不同，请业主付款前向州里确认。见 ARIZONA_PETITION。
+//                  内华达期限：NRS 116.760(1) 和 Form 530（Rev. 4/25/2025）都写「发现或理应发现违规后 1 年内」。
 // ChatGPT 说内华达罚款最高 $5,000，条文写的是每项不超过 $1,000——所以浮层不写金额，只说「可以罚款」。
 // 其它州不编条文号：general 说大意，并说清要核对章程和州法。
 //
@@ -31,6 +35,28 @@ export const FIELD_LABELS = {
 };
 
 const courtLine = 'You can ask a court to order it. See Injunctive relief.';
+
+/**
+ * 亚利桑那 HOA 申诉：现行表格和费用。浮层（owner-powers）和材料包邮件（binding-order）都从这里取，改一处两处同步。
+ * fees 照抄表格上的金额（第 n 项 = n 个事项的总价），不要改成单价乘项数——四项是 $3,000，不是 $3,200。
+ * 州里改表时：换 formUrl / formRev / fees，再核对 HOA 页面的写法（pageFee）。
+ */
+export const ARIZONA_PETITION = {
+  formUrl: 'https://azre.gov/sites/default/files/2026-08/HOA%20Petition%20Request%20Form.pdf',
+  formRev: '08/2026',
+  pageUrl: 'https://azre.gov/hoa',
+  fees: ['$800', '$1,600', '$2,400', '$3,000'],
+  pageFee: '$500 per issue',
+  maxIssues: 4,
+};
+
+/** 「1 issue $800, 2 issues $1,600, …」——表上写的总价。 */
+export const arizonaFeeList = () =>
+  ARIZONA_PETITION.fees.map((fee, i) => `${i + 1} issue${i ? 's' : ''} ${fee}`).join(', ');
+
+/** 表格和页面金额不一致时给业主的一句话（浮层和邮件共用）。 */
+export const arizonaFeeNote = () =>
+  `The Department's current petition form (Rev. ${ARIZONA_PETITION.formRev}) lists the total filing fee as ${arizonaFeeList()}. Its HOA page still says ${ARIZONA_PETITION.pageFee}. Confirm the fee with the Department before you pay.`;
 
 /**
  * @typedef {{ trigger: string, action: string, deadline: string, enforcement: string, consequence: string }} Mechanism
@@ -291,15 +317,16 @@ export const POWERS = {
           action: 'File a petition with the Arizona Department of Real Estate, listing each issue.',
           deadline: 'The HOA has 20 days to respond. A justified petition goes to an administrative law judge.',
           enforcement: 'The judge can order the HOA to comply and impose a civil penalty for each violation. The order is binding and can be enforced through contempt of court.',
-          consequence: 'If you win, the HOA repays your filing fee. The Department lists the fee as $500 per issue, up to four issues.',
+          consequence: 'If you win, the HOA repays your filing fee.',
         },
+        tip: arizonaFeeNote(),
       },
       Nevada: {
         cite: 'NRS 116.760, NRS 116.785',
         mechanism: {
           trigger: 'Send the HOA a certified letter, return receipt requested, describing the violation and the fix you propose, and give it a reasonable chance to correct it.',
           action: "File an intervention affidavit (Form 530) with the Nevada Real Estate Division's Ombudsman.",
-          deadline: 'Within one year after you discovered the violation.',
+          deadline: 'Within one year after you discovered the violation, or should reasonably have discovered it.',
           enforcement: 'After notice and a hearing, the Commission for Common-Interest Communities can order the HOA to stop and to correct the violation, and can fine it.',
           consequence: 'A board member who knowingly and willfully broke the law can be removed from office.',
         },

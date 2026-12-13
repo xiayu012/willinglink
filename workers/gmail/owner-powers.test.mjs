@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { FIELD_LABELS, POWERS, POWER_IDS, POWER_STATES, askLine, bindingDraft, bindingSubject, citedStates, powerFor, powerLetterDraft, powerLetterSubject } from './owner-powers.mjs';
+import { ARIZONA_PETITION, FIELD_LABELS, POWERS, POWER_IDS, POWER_STATES, askLine, bindingDraft, bindingSubject, citedStates, powerFor, powerLetterDraft, powerLetterSubject } from './owner-powers.mjs';
 import { parseSpecialMeetingBody, parseSpecialMeetingSubject } from './special-meeting.mjs';
 import { bindingReference, buildBindingPacket, handleBindingMail, parseBindingBody, parseBindingSubject } from './binding-order.mjs';
 
@@ -36,7 +36,16 @@ assert.match(powerFor('hold-election', 'California').mechanism.consequence, /\$5
 assert.match(powerFor('reject-budget', 'Washington').mechanism.deadline, /14 to 50 days/);
 assert.match(powerFor('reject-budget', 'Utah').mechanism.enforcement, /51%/);
 assert.match(powerFor('hoa-audit', 'Connecticut').mechanism.trigger, /20%/);
-assert.match(powerFor('binding-order', 'Arizona').mechanism.consequence, /\$500 per issue/);
+// 亚利桑那申诉费：照抄现行表（Rev. 08/2026）的总价，说明页面写法不同、付款前确认；不用单价乘项数。
+const azPlan = powerFor('binding-order', 'Arizona');
+assert.match(azPlan.tip, /\$800.*\$1,600.*\$2,400.*\$3,000/);
+assert.match(azPlan.tip, /Rev\. 08\/2026/);
+assert.match(azPlan.tip, /Confirm the fee with the Department before you pay/);
+assert.doesNotMatch(azPlan.mechanism.consequence, /\$/);
+assert.deepEqual(ARIZONA_PETITION.fees, ['$800', '$1,600', '$2,400', '$3,000']);
+assert.doesNotMatch(JSON.stringify(azPlan), /\$3,200/);
+// 内华达：发现或理应发现后一年（NRS 116.760(1)、Form 530）。
+assert.match(powerFor('binding-order', 'Nevada').mechanism.deadline, /should reasonably have discovered/);
 // 内华达条文写的是每项不超过 $1,000（ChatGPT 说 $5,000），浮层不写金额。
 assert.doesNotMatch(JSON.stringify(POWERS['binding-order'].states.Nevada), /\$/);
 
@@ -81,6 +90,18 @@ assert.equal(parsed.tried, 'Two emails');
 assert.equal(parsed.name, 'Lee Park');
 assert.equal(parsed.home, '12 Palm Way');
 assert.equal(parseBindingBody(bindingDraft()).hoaName, '');
+// 长事项不再被静默丢掉：超过 400 字符的原文照留，第 11 项以后也留着。
+const longIssue = `Fined me without a hearing ${'and kept adding late fees '.repeat(20)}`.trim();
+assert.ok(longIssue.length > 400);
+const many = Array.from({ length: 12 }, (_, i) => `Issue ${i + 1}`);
+const longParsed = parseBindingBody(bindingDraft({ hoa: 'Desert Palms HOA', issues: [longIssue, ...many].join('\n') }));
+assert.equal(longParsed.issues[0], longIssue);
+assert.equal(longParsed.issues.length, 13);
+// 邮件客户端把长行折成几行时，续行接回同一项。
+assert.deepEqual(parseBindingBody(`What the HOA did wrong (one issue per line):\n- ${longIssue.slice(0, 200)}\n${longIssue.slice(200)}\n\nHOA name: X`).issues, [`${longIssue.slice(0, 200)} ${longIssue.slice(200)}`]);
+const nvLong = buildBindingPacket('zz9yy8xx', { state: 'Nevada', ...longParsed });
+assert.ok(nvLong.body.includes(`1. ${longIssue}`));
+assert.match(nvLong.body, /13\. Issue 12/);
 
 // 材料包：亚利桑那最多四项；内华达先寄挂号信；其它州指向 Injunctive relief。
 const az = buildBindingPacket('zz9yy8xx', { state: 'Arizona', ...parsed, issues: ['a', 'b', 'c', 'd', 'e'] });
@@ -88,13 +109,16 @@ assert.match(az.subject, /^Your binding order packet: Desert Palms HOA \[FG-BO-z
 assert.match(az.body, /4\. d/);
 assert.doesNotMatch(az.body, /5\. e/);
 assert.match(az.body, /You listed 5 issues/);
-assert.match(az.body, /\$500 per issue/);
+assert.match(az.body, /1 issue \$800, 2 issues \$1,600, 3 issues \$2,400, 4 issues \$3,000/);
+assert.match(az.body, /still says \$500 per issue\. Confirm the fee with the Department before you pay/);
+assert.ok(az.body.includes(ARIZONA_PETITION.formUrl));
 assert.match(az.body, /20 days/);
 assert.doesNotMatch(az.body, /\n\n\n/);
 const nv = buildBindingPacket('zz9yy8xx', { state: 'Nevada', ...parsed });
 assert.match(nv.body, /certified mail, return receipt requested/);
 assert.match(nv.body, /Form 530/);
 assert.match(nv.body, /you wrote: March 2026/);
+assert.match(nv.body, /or should reasonably have found out/);
 assert.match(nv.body, /1\. Fined me without a hearing/);
 assert.doesNotMatch(nv.body, /\$/);
 const oh = buildBindingPacket('zz9yy8xx', { state: 'Ohio', ...parseBindingBody('') });

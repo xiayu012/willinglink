@@ -1,10 +1,10 @@
 // Get a binding order against your HOA（xia 2026-12-12，和 ChatGPT 讨论定的「有执行权的州机构」）。
 // 业主从浮层发来带 [FG-BO-xxxx] 的邮件 → 我们回一份申请材料包：
 //   亚利桑那：向 Arizona Department of Real Estate 递交 HOA petition，行政法官可以下有约束力的命令（A.R.S. §32-2199.01 / .02）。
-//   内华达：先寄挂号信给 HOA，给合理机会改正，一年内向 Real Estate Division 交 Form 530（NRS 116.760），委员会可下令（NRS 116.785）。
+//   内华达：先寄挂号信给 HOA，给合理机会改正，发现（或理应发现）违规后一年内向 Real Estate Division 交 Form 530（NRS 116.760），委员会可下令（NRS 116.785）。
 //   其它州：没有我们核对过的州机构，指向 Injunctive relief。
 // 全部确定性模板，不调模型、不替业主给 HOA 或州政府发任何东西。FretGone 不能下命令，只帮业主去申请。
-import { BINDING_TAG, POWER_STATES } from './owner-powers.mjs';
+import { ARIZONA_PETITION, BINDING_TAG, POWER_STATES, arizonaFeeNote } from './owner-powers.mjs';
 
 export function bindingReference(subject) {
   return String(subject || '').match(BINDING_TAG)?.[1]?.toLowerCase() || null;
@@ -43,7 +43,9 @@ function listAfter(lines, label) {
     if (/^\s*[-*•]|^\s*\d+[.)]\s/.test(raw) || !out.length) out.push(raw.replace(/^\s*[-*•\d.)]+\s*/, '').trim());
     else out[out.length - 1] = `${out[out.length - 1]} ${raw.trim()}`.trim();
   }
-  return out.filter(x => x && x.length <= 400).slice(0, 10);
+  // 原来这里丢掉超过 400 字符的事项、只留前 10 项，业主不知道少了什么。现在原文全留：
+  // 亚利桑那超过 4 项时材料包会明说只放了前四项，内华达的挂号信列出全部。
+  return out.filter(Boolean);
 }
 
 export function parseBindingBody(body) {
@@ -61,26 +63,28 @@ export function parseBindingBody(body) {
 
 const numbered = (xs, blank) => (xs.length ? xs.map((x, i) => `${i + 1}. ${x}`).join('\n') : `1. ${blank}`);
 
-/** 亚利桑那：最多四项（Department 页面写的），超出的请业主自己挑。 */
+/** 亚利桑那：最多四项（申请表写的），超出的请业主自己挑。 */
 function arizonaSteps(p, hoa) {
   const issues = p.issues;
-  const over = issues.length > 4;
+  const max = ARIZONA_PETITION.maxIssues;
+  const over = issues.length > max;
   return [
     "Arizona lets you ask the Department of Real Estate for a hearing before an administrative law judge. The judge's order is binding (A.R.S. §32-2199.01, §32-2199.02).",
     '',
-    "STEP 1. Fill in the Department's HOA petition form (on its HOA page, azre.gov/hoa) and send it with your evidence through the Department's Message Center. List each issue separately. You can copy this:",
+    `STEP 1. Fill in the Department's current HOA petition form (Rev. ${ARIZONA_PETITION.formRev}): ${ARIZONA_PETITION.formUrl}`,
+    "Send it with your evidence through the Department's Message Center. List each issue separately. You can copy this:",
     '',
     '---',
     `Respondent: ${hoa}`,
     '',
     'Issues:',
-    numbered(over ? issues.slice(0, 4) : issues, '[the community document section or statute the HOA broke, and what it did]'),
+    numbered(over ? issues.slice(0, max) : issues, '[the community document section or statute the HOA broke, and what it did]'),
     '',
     `Relief requested: ${p.fix || 'An order that the association comply with the provisions above.'}`,
     '---',
     '',
     ...(over ? [`You listed ${issues.length} issues. A petition takes up to four, so we kept the first four. Put the ones that matter most first.`, ''] : []),
-    'STEP 2. Pay the filing fee when the Department sends you the payment link. Its page lists $500 per issue. If you win, the HOA must pay you back.',
+    `STEP 2. Pay the filing fee when the Department sends you the payment link. ${arizonaFeeNote()} If you win, the HOA must pay you back.`,
     '',
     'STEP 3. The Department mails your petition to the HOA, which has 20 days to answer. If the HOA does not answer, the Department can decide for you by default.',
     '',
@@ -111,7 +115,7 @@ function nevadaSteps(p, hoa, name) {
     '',
     'STEP 2. Give the HOA a reasonable chance to fix it. The law sets no exact number of days.',
     '',
-    `STEP 3. If it is not fixed, file Form 530 with the Real Estate Division's Ombudsman. Attach this letter and the certified mail receipt, and list the same violations. File within one year after you found out${p.discovered ? ` (you wrote: ${p.discovered})` : ''}.`,
+    `STEP 3. If it is not fixed, file Form 530 with the Real Estate Division's Ombudsman. Attach this letter and the certified mail receipt, and list the same violations. File within one year after you found out, or should reasonably have found out${p.discovered ? ` (you wrote: ${p.discovered})` : ''}. If the problem was clear earlier than the day you noticed it, the year may already be running from then.`,
     '',
     'STEP 4. The Ombudsman may hold an informal conference, refer the case to mediation, or send it to investigation. If the Commission finds a violation after a hearing, it can order the HOA to stop and correct it, and fine it.',
   ];

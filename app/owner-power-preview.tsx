@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
 import { FillIn, type Field } from "./fill-in";
 import {
+  ARIZONA_PETITION,
   FIELD_LABELS,
   POWERS,
   POWER_STATES,
@@ -135,6 +136,13 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
                 ))}
               </dl>
               {plan.tip && <p className={styles.recordsNote}>{plan.tip}</p>}
+              {id === "binding-order" && plan.state === "Arizona" && (
+                <p className={styles.recordsNote}>
+                  <a href={ARIZONA_PETITION.formUrl} target="_blank" rel="noopener noreferrer">
+                    Open the current petition form (Rev. {ARIZONA_PETITION.formRev})
+                  </a>
+                </p>
+              )}
             </>
           ) : (
             <p className={styles.recordsNote}>
