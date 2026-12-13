@@ -943,7 +943,10 @@ export async function emergencyClock({ sql, sendPlain }) {
     const vendor = r.vendor_name ? { name: r.vendor_name, email: r.vendor_email } : null;
     await askOthers(r.reference, r.number, { db: sql, sendPlain }).catch(e => console.error('Ask others failed:', r.reference, e.message));
     for (const d of directors) await sendPlain(d.email, escalateToDirectors(r.reference, r.number, vendor)).catch(() => {});
-    await sendPlain(r.reporter_email, escalateToOwner(r.reference, r.number, plan, vendor)).catch(() => {});
+    // 已经回了 NO 的那家不再推荐给业主。
+    const said = await sql`select name from fretgone.emergency_alert where plan_ref=${r.reference} and report_number=${r.number} and result like 'declined%'`.catch(() => []);
+    const left = { ...plan, vendors: vendorList(plan.vendors).filter(v => !(said || []).some(x => x.name === v.name)) };
+    await sendPlain(r.reporter_email, escalateToOwner(r.reference, r.number, left, vendor)).catch(() => {});
     await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_report', 'escalated', ${r.reference}, ${String(r.number)})`.catch(() => {});
   }
 }

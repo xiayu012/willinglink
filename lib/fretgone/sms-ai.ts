@@ -5,6 +5,7 @@ import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { toE164 } from "@/workers/gmail/ai-call.mjs";
 import { converse } from "@/workers/gmail/brain.mjs";
 import { factsFor } from "@/workers/gmail/memory.mjs";
+import { GOT_IT } from "@/workers/gmail/emergency-intake.mjs";
 
 // 短信渠道上的 AI（2026-12-13 jimmy："在对话的渠道上安装上 AI"）。固定代码照常回它的话；
 // 这里独立看每一条来信和双方往来（Twilio 本身就是记录），决定要不要再补一句、要不要把话带给另一方。
@@ -53,7 +54,8 @@ export async function smsAi(from: string, body: string, codeReply: string | null
       context: await factsFor(sql, phone),
       history: `${await historyWith(phone)}${codeReply ? `\nWe texted (just now): ${codeReply}` : ""}`,
     });
-    if (pass_on) await passOn(sql, phone, pass_on);
+    // 这条刚开了单：内容已经在派工单里，不再当"带话"发第二遍。
+    if (pass_on && !codeReply?.includes(GOT_IT)) await passOn(sql, phone, pass_on);
     if (!reply) return;
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_sms', 'replied', ${phone})`;
     await sendSms(phone, reply.slice(0, 640));

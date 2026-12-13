@@ -136,6 +136,7 @@ function fakeDb() {
       return Promise.resolve([{ number: r.number }]);
     }
     if (q.startsWith("update fretgone.emergency_report set status='closed'")) { Object.assign(reports.find(x => x.reference === v[1] && x.number === v[2]), { status: 'closed', cost: v[0] }); return Promise.resolve([]); }
+    if (q.startsWith('select name from fretgone.emergency_alert')) return Promise.resolve([]);
     if (q.startsWith('update fretgone.emergency_report r set escalated_at')) {
       const hit = reports.filter(r => ['open', 'dispatched'].includes(r.status) && !r.escalated_at && r.created_at < Date.now() - 30 * 60_000);
       for (const r of hit) r.escalated_at = Date.now();
