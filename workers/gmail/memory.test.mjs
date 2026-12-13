@@ -32,4 +32,8 @@ assert.match(sent[0].body, /\?c=tok/);
 assert.equal(await factsFor(sql, 'ana@x.com'), 'last_election: two years ago (said)\nstate: Texas (said)');
 facts[1].source = 'someone@else.com';
 assert.equal(await factsFor(sql, 'ana@x.com'), 'state: Texas (said)');
+const { uncited, whole } = await import('./memory.mjs');
+assert.deepEqual(uncited('See Property Code §209.014.', ['Sec. 209.014. MANDATORY ELECTION']), []);
+assert.deepEqual(uncited('See §209.00593.', ['Sec. 209.014']), ['209.00593']);
+assert.equal(whole('One. Two is long', 8), 'One.');
 console.log('memory tests passed');

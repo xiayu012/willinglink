@@ -21,6 +21,10 @@ export async function profileKey(sql, sender) {
   return (await knownPlans(sql, phone))[0] || `p_${hash(phone)}`;
 }
 
+// 主动发出去的话由代码把两关（不靠叮嘱模型）：引的法条号必须在这次打开过的页面里出现过；超长在句末截断。
+export const uncited = (text, seen) => (String(text).match(/§+\s*\d[\w.:-]*\w/g) || []).map((c) => c.replace(/^§+\s*/, '')).filter((n) => !seen.join('\n').includes(n));
+export const whole = (text, max = 900) => (text.length <= max ? text : text.slice(0, max).replace(/[^.!?。！？\n]*$/, '').trim());
+
 const readFacts = (sql, community) => sql`select id, key, value, quote, source, certainty, private, created_at from fretgone.community_fact where community=${community} order by id desc limit 120`;
 
 /** 给某个发信人看得到的档案：公开的事实，加他自己说过的。不带是谁说的。 */
@@ -84,8 +88,9 @@ async function react(community, row, fresh, { sql, apiKey, send, request }) {
   const visible = facts.filter((f) => !f.private || f.source === me);
   const [p] = await sql`insert into fretgone.community_profile (community, token, profile) values (${community}, ${randomBytes(9).toString('base64url')}, ${JSON.stringify(profile)}::text::jsonb)
     on conflict (community) do update set profile = excluded.profile, updated_at = now() returning token`;
+  const seen = [];
   const out = await think({
-    sql, apiKey, request, purpose: 'memory_react', tools: ['search_code', 'read_file', 'web_search', 'open_page', 'report_to_team'], maxSteps: 10, budgetMs: 150_000, timeout: 40_000,
+    seen, sql, apiKey, request, purpose: 'memory_react', tools: ['search_code', 'read_file', 'web_search', 'open_page', 'report_to_team'], maxSteps: 10, budgetMs: 150_000, timeout: 40_000,
     extra: {
       remember: {
         description: 'Write something you found about this community into its file, with the page you got it from.',
@@ -102,7 +107,7 @@ async function react(community, row, fresh, { sql, apiKey, send, request }) {
     },
     system: 'New facts arrived. Say in a few sentences what this person must hear because of them, and what our company must know; leave either empty if nothing.',
     user: `Just learned:\n${fresh.map(f => `${f.key}: ${f.value} (${f.certainty})`).join('\n')}\n\nWhole file, newest first:\n${visible.map(f => `${f.key}: ${f.value} (${f.certainty})`).join('\n').slice(0, 6000)}\n\nTheir message:\n${String(row.body).slice(0, 2000)}`,
-    answer: { message: { type: 'string' }, team: { type: 'string' } }, required: ['message'],
+    answer: { message: { type: 'string', description: 'under 80 words' }, team: { type: 'string' } }, required: ['message'],
   });
   // 查资料时可能记了新东西：档案按最新的再算一次。
   const after = JSON.stringify(settle(await readFacts(sql, community)));
@@ -114,12 +119,12 @@ async function react(community, row, fresh, { sql, apiKey, send, request }) {
     await note('team', team);
     await sql`insert into fretgone.intake_message (channel, sender, body, status, facts_at) values ('ai_finding', 'memory', ${team.slice(0, 2000)}, 'new', now())`;
   }
-  const message = String(out?.message || '').trim().slice(0, 900);
+  const message = whole(String(out?.message || '').trim());
   if (!message) return;
   // 主动开口一天最多一次。
   const [{ n }] = await sql`select count(*)::int as n from fretgone.community_action where community=${community} and kind='message' and created_at > now() - interval '1 day'`;
   const to = addressOf(row.sender) || String(row.sender);
-  if (n >= 1 || !['email', 'sms'].includes(row.channel)) return void (await note('held', message));
+  if (n >= 1 || !['email', 'sms'].includes(row.channel) || uncited(message, seen).length) return void (await note('held', message));
   await note('message', message);
   await send(to, { subject: 'Something you should know about your community', body: `${message}\n\nYour page: https://fretgone.com/?c=${p.token}\n\nFretGone AI assistant` });
 }
