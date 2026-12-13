@@ -114,7 +114,7 @@ export function SpecialMeetingPreview() {
           )}
           {floridaRecall && (
             <p className={styles.recordsNote}>
-              Florida uses its own recall form: <a href={RECALL_GUIDE_FL} target="_blank" rel="noreferrer">state recall guide and forms</a>. Send neighbors the note below from your own email.
+              <span>Florida uses its own recall form: <a href={RECALL_GUIDE_FL} target="_blank" rel="noreferrer">state recall guide and forms</a>. Send neighbors the note below from your own email.</span>
             </p>
           )}
           {!floridaRecall && (
