@@ -22,7 +22,8 @@ for (const id of POWER_IDS) {
   assert.doesNotMatch(JSON.stringify(other), /§|RCW|NRS|A\.R\.S|Public Act/);
   assert.ok(other.intro.length > 20);
 }
-assert.deepEqual(citedStates('reject-budget'), ['Washington', 'Colorado', 'Utah']);
+assert.deepEqual(citedStates('reject-budget'), ['Washington', 'Colorado', 'Rhode Island', 'Utah']);
+assert.match(powerFor('reject-budget', 'Rhode Island').mechanism.deadline, /14 to 30 days/);
 assert.deepEqual(citedStates('binding-order'), ['Arizona', 'Nevada']);
 assert.equal(powerFor('nope', 'Ohio'), null);
 assert.equal(powerFor('hold-meeting', ''), null);

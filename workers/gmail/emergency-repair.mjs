@@ -351,8 +351,6 @@ export function boardHasItAck(ref, p, directors) {
 export function organizerAck(ref, p, directors) {
   const missing = [];
   if (directors.length < 2) missing.push('two directors with email addresses');
-  if (p.cap == null) missing.push('a spending limit');
-  if (!p.vendors?.length) missing.push('a vendor with a phone number');
   return {
     subject: planSubject(ref, missing.length ? 'Something is missing' : 'Sent to your directors'),
     body: [
