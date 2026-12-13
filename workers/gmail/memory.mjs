@@ -42,20 +42,25 @@ export async function profileLink(sql, sender) {
 async function extract(row, community, { sql, apiKey, request }) {
   const out = await think({
     sql, apiKey, request, purpose: 'memory_facts', tools: [], maxSteps: 2, timeout: 30_000,
-    system: [
-      'Note down what this message tells us about their homeowner community that could matter later (state, address, type, board, elections, problems, deadlines; signatures and area codes count). Mark what they said apart from what you infer, and what is about a particular person. Use the keys "state" (full name) and "property_type" ("hoa" or "condo") for those two.',
-    ].join('\n'),
+    system: 'Note what this message tells us about their homeowner community.',
     user: `Channel: ${row.channel}\nFrom: ${row.sender}\n\n${String(row.body).slice(0, 4000)}`,
-    answer: { facts: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, value: { type: 'string' }, quote: { type: 'string' }, certainty: { type: 'string', enum: ['said', 'guess'] }, private: { type: 'boolean' } }, required: ['key', 'value'] } } }, required: ['facts'],
+    answer: {
+      state: { type: 'string', description: 'US state' }, property_type: { type: 'string', enum: ['hoa', 'condo'] },
+      facts: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, value: { type: 'string' }, quote: { type: 'string', description: 'their exact words, if any' } }, required: ['key', 'value'] } },
+    }, required: ['facts'],
   });
   const known = await readFacts(sql, community);
   const fresh = [];
-  for (const f of (out?.facts || []).slice(0, 20)) {
+  // 归类和分辨由代码做：原话里找得到引文才算他说的，否则算猜的；除州和类型外都只给本人看。
+  const said = String(row.body).toLowerCase();
+  const told = [...(out?.state ? [{ key: 'state', value: out.state }] : []), ...(out?.property_type ? [{ key: 'property_type', value: out.property_type }] : []), ...(out?.facts || []).filter(f => !['state', 'property_type'].includes(String(f.key).toLowerCase()))];
+  for (const f of told.slice(0, 20)) {
     const key = String(f.key || '').toLowerCase().slice(0, 60), value = String(f.value || '').slice(0, 300);
     if (!key || !value || known.some(k => k.key === key && k.value.toLowerCase() === value.toLowerCase())) continue;
-    const certainty = f.certainty === 'said' ? 'said' : 'guess';
+    const proof = String(f.quote || (key === 'state' || key === 'property_type' ? value : '')).trim().toLowerCase();
+    const certainty = proof && said.includes(proof) ? 'said' : 'guess';
     await sql`insert into fretgone.community_fact (community, key, value, quote, source, certainty, private, message_id)
-      values (${community}, ${key}, ${value}, ${String(f.quote || '').slice(0, 300)}, ${addressOf(row.sender) || row.sender}, ${certainty}, ${f.private !== false}, ${row.id})`;
+      values (${community}, ${key}, ${value}, ${String(f.quote || '').slice(0, 300)}, ${addressOf(row.sender) || row.sender}, ${certainty}, ${key !== 'state' && key !== 'property_type'}, ${row.id})`;
     fresh.push({ key, value, certainty });
   }
   return fresh;
@@ -95,9 +100,7 @@ async function react(community, row, fresh, { sql, apiKey, send, request }) {
         },
       },
     },
-    system: [
-      'New facts about a community just arrived. Read the file: what now applies or stops applying, what contradicts itself, what can we not ignore? message: only what this person must hear because of it, else empty. team: only what our company should know or fix, else empty.',
-    ].join('\n'),
+    system: 'New facts arrived. Say in a few sentences what this person must hear because of them, and what our company must know; leave either empty if nothing.',
     user: `Just learned:\n${fresh.map(f => `${f.key}: ${f.value} (${f.certainty})`).join('\n')}\n\nWhole file, newest first:\n${visible.map(f => `${f.key}: ${f.value} (${f.certainty})`).join('\n').slice(0, 6000)}\n\nTheir message:\n${String(row.body).slice(0, 2000)}`,
     answer: { message: { type: 'string' }, team: { type: 'string' } }, required: ['message'],
   });
