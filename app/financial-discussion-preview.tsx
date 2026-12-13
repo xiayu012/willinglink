@@ -30,9 +30,6 @@ export function FinancialDiscussionPreview() {
 
   return (
     <div className={styles.idrFields}>
-      <p className={styles.recordsNote}>
-        Ask your board to circulate a neutral discussion prompt to homeowners.
-      </p>
       <FillIn fields={[{ key: "expense", label: "The expense (line item, amount)", multiline: true }, { key: "name", label: "Your name" }]} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
       <div className={styles.idrDraftWrap}>
         <textarea

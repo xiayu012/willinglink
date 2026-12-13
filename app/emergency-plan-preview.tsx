@@ -43,7 +43,6 @@ export function EmergencyPlanPreview() {
   const subject = `Emergency repair plan — our association [FG-EP-${reference}]`;
   return (
     <div className={styles.idrFields}>
-      <p className={styles.freeUseNote}>Send it to your directors. When an owner reports an emergency, our AI texts and calls your repair company right away.</p>
       <div className={styles.idrDraftWrap}>
         <textarea
           className={styles.idrDraft}
