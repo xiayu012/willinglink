@@ -5,7 +5,7 @@ import { ClaimIntake } from "./claim-intake";
 import styles from "./settlement.module.css";
 
 export const metadata: Metadata = {
-  title: "HOA property damage | FretGone",
+  title: "Settle a damage claim | FretGone",
   description:
     "Get help reaching an agreement with your HOA on property damage and repair costs.",
 };
@@ -20,7 +20,7 @@ export default function SettlementPage() {
         </Link>
         <Link href="/">Back to services</Link>
       </header>
-      <h1>HOA property damage</h1>
+      <h1>Settle a damage claim</h1>
       <p className={styles.lead}>
         Tell us what happened. We’ll use what you share to help you and your HOA
         work out repair costs by email.
