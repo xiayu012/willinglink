@@ -3,6 +3,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import { Toaster } from "sonner";
 import { PwaRegister } from "@/components/pwa-register";
+import { VisitBeacon } from "./visit-beacon";
 import { ThemeProvider } from "@/components/theme-provider";
 
 import "./globals.css";
@@ -72,6 +73,7 @@ export default function RootLayout({
         >
           <Toaster position="top-center" />
           <PwaRegister />
+        <VisitBeacon />
           <SessionProvider>{children}</SessionProvider>
         </ThemeProvider>
       </body>

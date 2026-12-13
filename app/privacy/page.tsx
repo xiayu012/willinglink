@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         information when you use the WillingLink website and related services.
       </p>
 
-      <p className="text-muted-foreground">Updated December 5, 2026</p>
+      <p className="text-muted-foreground">Updated December 13, 2026</p>
 
       <h2 className="mt-4 font-semibold text-lg">1. Information We Collect</h2>
       <p>
@@ -35,8 +35,10 @@ export default function PrivacyPage() {
           dispute, and information or documents you choose to share
         </li>
         <li>
-          Technical information such as IP address, browser type, and device
-          information
+          Technical information recorded on each visit: IP address and the
+          approximate location it points to, browser, operating system and
+          device details, screen size, language, time zone, the page you came
+          from, and the pages and features you use
         </li>
         <li>
           Photos you choose to take for visual inspection (processed as
@@ -64,6 +66,7 @@ export default function PrivacyPage() {
           for inspection
         </li>
         <li>Maintain service records and operate and secure our website</li>
+        <li>Understand who visits and how the website is used</li>
       </ul>
       <p>
         We do not use your information for unrelated promotional campaigns. Our

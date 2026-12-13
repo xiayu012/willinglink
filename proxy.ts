@@ -1,16 +1,22 @@
-import { type NextRequest, NextResponse } from "next/server";
+import { type NextFetchEvent, type NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { guestRegex, isDevelopmentEnvironment } from "./lib/constants";
+import { saveVisit, shouldLogVisit } from "./lib/fretgone/visit";
 
 const STREAM_HOSTS = new Set(["willinglink.com", "www.willinglink.com"]);
 const FRETGONE_HOSTS = new Set(["fretgone.com", "www.fretgone.com"]);
 
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const { pathname } = request.nextUrl;
 
   // willinglink.com 首页是竖屏 AI 图片信息流（app/stream）；fretgone.com 首页仍是 HOA 服务。
   // 两个域名指向同一个 Vercel 项目，只改写首页，其它路径（接口、短信回调等）照旧。
   const host = (request.headers.get("host") ?? "").toLowerCase().split(":")[0];
+  // fretgone.com 的每次访问记一行（lib/fretgone/visit.ts），不挡响应。
+  if (FRETGONE_HOSTS.has(host) && shouldLogVisit(pathname, request.headers)) {
+    event?.waitUntil(saveVisit(request.headers, request.url, request.method));
+  }
+
   if (STREAM_HOSTS.has(host) && pathname === "/") {
     return NextResponse.rewrite(new URL("/stream", request.url));
   }
@@ -108,6 +114,7 @@ export async function proxy(request: NextRequest) {
     pathname === "/api/fretgone/call-consent" ||
     pathname === "/api/fretgone/unsubscribe" ||
     pathname === "/api/fretgone/event" ||
+    pathname === "/api/fretgone/visit" ||
     // 自动开发流水线的回调：靠 x-pipeline-secret 认人，没有会话 cookie（2026-12-12 首次真跑：被重定向到访客登录）。
     pathname === "/api/fretgone/feature-request"
   ) {
