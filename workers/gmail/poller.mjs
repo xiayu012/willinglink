@@ -403,7 +403,7 @@ async function emailAnswer(m) {
   if (!email || email === mailbox || /no-?reply|mailer-daemon|@fretgone\.com$/.test(email) || !(await communityFor(sql, email))) return;
   const [{ n }] = await sql`select count(*)::int as n from fretgone.funnel_event where flow = 'ai_email' and ref = ${email} and created_at > now() - interval '1 day'`;
   if (n >= 3) return;
-  const reply = await answerQuestion({ sql, apiKey: intakeKey, message: m.body });
+  const reply = await answerQuestion({ sql, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), message: m.body });
   if (!reply) return;
   const [mail] = await sql`select subject from fretgone.gmail_inbound_email where gmail_message_id = ${m.source_ref}`;
   await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${email})`;
