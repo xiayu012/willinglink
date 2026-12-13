@@ -41,3 +41,19 @@ spent = 0;
 assert.equal(await think({ sql, apiKey: 'k', system: 's', user: 'u', answer: {}, purpose: 'test', request: async () => ({ ok: false, status: 500 }) }), null);
 assert.equal(typeof searchCode, 'function');
 console.log('brain tests passed');
+
+// 一直查不交卷：最后一步不给工具，用查到的材料要答案
+{
+  const bodies = [];
+  const request = async (url, init) => {
+    if (String(url).includes('api.github.com')) return { ok: true, json: async () => ({ tree: [] }) };
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    if (!body.tools) return { ok: true, json: async () => ({ choices: [{ message: { content: '{"reply":"final"}' } }], usage: {} }) };
+    return reply([call('search_code', { query: 'emergency' })]);
+  };
+  assert.deepEqual(await think({ sql, apiKey: 'k', system: 's', user: 'u', answer: { reply: { type: 'string' } }, tools: ['search_code'], purpose: 'test', maxSteps: 3, request }), { reply: 'final' });
+  assert.equal(bodies.length, 3);
+  assert.match(bodies[2].messages.at(-1).content, /Nothing found/);
+  console.log('brain final step tests passed');
+}
