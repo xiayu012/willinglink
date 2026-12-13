@@ -47,8 +47,9 @@ export async function smsAi(from: string, body: string, codeReply: string | null
   try {
     const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from fretgone.funnel_event where flow='ai_sms' and ref=${phone} and created_at > now() - interval '1 day'`;
     if (n >= 20) return;
+    const vendor = await sql`select 1 from fretgone.emergency_alert where phone=${phone} and role='vendor' limit 1`;
     const { reply, pass_on } = await converse({
-      sql, channel: "text message", message: body,
+      sql, channel: "text message", message: body, outsider: vendor.length > 0,
       context: await factsFor(sql, phone),
       history: `${await historyWith(phone)}${codeReply ? `\nWe texted (just now): ${codeReply}` : ""}`,
     });
