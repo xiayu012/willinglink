@@ -222,12 +222,15 @@ sent.length = 0;
 await emergencyClock({ sql: f.db, sendPlain: deps.sendPlain });
 assert.equal(sent.length, 0); // 只提醒一次
 
-// 只有一位董事：只回发起人
+// 一个董事邮箱就放行（很多董事会只有一个公共邮箱）；一个都没有才让业主补
 const g = fakeDb();
 const sent2 = [];
-await handleEmergencyPlanMail({ ref: 'zz12cd34', subject: 'Emergency repair plan — X [FG-EP-zz12cd34]', body: 'Hi', sender: 'pat@example.com', recipients: ['lee@example.com'] }, { ...deps, db: g.db, sendPlain: async (to, m) => { sent2.push({ to, ...m }); } });
+await handleEmergencyPlanMail({ ref: 'zz12cd34', subject: 'Emergency repair plan — X [FG-EP-zz12cd34]', body: 'Hi', sender: 'pat@example.com', recipients: ['board@example.com'] }, { ...deps, db: g.db, sendPlain: async (to, m) => { sent2.push({ to, ...m }); } });
+assert.equal(sent2.length, 0);
+assert.equal(g.plans.get('zz12cd34').status, 'proposed');
+await handleEmergencyPlanMail({ ref: 'zy12cd34', subject: 'Emergency repair plan — X [FG-EP-zy12cd34]', body: 'Hi', sender: 'pat@example.com', recipients: [] }, { ...deps, db: g.db, sendPlain: async (to, m) => { sent2.push({ to, ...m }); } });
 assert.equal(sent2.length, 1);
-assert.match(sent2[0].body, /two directors/);
+assert.match(sent2[0].body, /your board's email address/);
 
 // Gmail 约 76 字折行（2026-12-10 生产实测过）
 const wrapped = 'Hello FretGone,\r\n\r\nCommunity name: FretGone Test Condo\r\nApproved vendors (trade: name, 24-hour phone,\r\nemail):\r\n- Plumbing / water leak: Test Plumbing, 410-555-0199,\r\nfg-owner1@agentmail.to\r\nSpending limit per emergency ($): 1000\r\nDirectors in call order (name, email, phone), one per line:\r\n- Test Director A, a@example.test, 410-555-0100\r\n- Test Director B, b@example.test\r\n';

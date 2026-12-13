@@ -152,7 +152,8 @@ export async function readPlanLetter(p, { body, sender, recipients = [], mailbox
     const to = [...new Set((recipients || []).map(x => String(x).toLowerCase().match(EMAIL)?.[0]).filter(Boolean))]
       .filter(e => e !== String(mailbox || '').toLowerCase() && !/@fretgone\.com$/.test(e));
     const known = new Map(out.directors.map(d => [d.email, d]));
-    out.directors = to.filter(e => e !== sender || to.length < 3).map(e => known.get(e) || { email: e, name: e.split('@')[0], phone: '' }).slice(0, 15);
+    // 很多董事会只有一个公共邮箱（2026-12-13 jimmy 同意一个就放行）；收件人里没人时保留信里写的。
+    if (to.length) out.directors = to.filter(e => e !== sender || to.length < 3).map(e => known.get(e) || { email: e, name: e.split('@')[0], phone: '' }).slice(0, 15);
   }
   if ((out.vendors.length && out.cap != null) || !apiKey) return out;
   let found;
@@ -336,7 +337,7 @@ export async function processBoardForms({ db, sendPlain }) {
 
 export function organizerAck(ref, p, directors) {
   const missing = [];
-  if (directors.length < 2) missing.push('two directors with email addresses');
+  if (directors.length < 1) missing.push('your board\'s email address');
   return {
     subject: planSubject(ref, missing.length ? 'Something is missing' : 'Sent to your directors'),
     body: [
@@ -596,11 +597,11 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
     const p = await readPlanLetter(parsePlanBody(body), { body: replyText(body) || body, sender, recipients, mailbox, ...letterDeps });
     const created = await db`insert into fretgone.emergency_plan (reference, organizer_email, community, cap, owner_may_call, vendors, definition, status)
       values (${ref}, ${sender}, ${p.community || null}, ${p.cap}, ${p.ownerMayCall}, ${db.array(p.vendors)}::text[], ${p.definition},
-      ${p.directors.length >= 2 ? 'proposed' : 'incomplete'}) on conflict do nothing returning reference`;
+      ${p.directors.length >= 1 ? 'proposed' : 'incomplete'}) on conflict do nothing returning reference`;
     if (!created.length) return;
     // 2026-12-12 jimmy：业主发推荐信给董事会（抄送我们），我们给每位董事发一个带按钮的短链接，
     // 董事在网页表单里同意并填修理公司。缺公司 / 金额不再挡住开头。
-    if (p.directors.length < 2) { await send(sender, organizerAck(ref, p, p.directors)); return; }
+    if (!p.directors.length) { await send(sender, organizerAck(ref, p, p.directors)); return; }
     for (const [i, d] of p.directors.entries()) {
       const token = newFormToken();
       await db`insert into fretgone.emergency_plan_director (reference, email, name, phone, position, form_token) values (${ref}, ${d.email}, ${d.name}, ${d.phone || null}, ${i + 1}, ${token}) on conflict do nothing`;
