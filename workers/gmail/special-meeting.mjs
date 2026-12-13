@@ -7,7 +7,7 @@
 // 期限盯着，董事会不理就发下一步；MEETING 日期 → 前一天发清单 → DONE 结案。
 // 邻居的邮箱只留在我们这里，发起人只拿到姓名和房号。全部确定性模板，不调模型、不替任何人给 HOA 发信。
 import { addDays, fineToday, parseDate } from './fine-dispute.mjs';
-import { aboutBudget, budgetTool, developerTool, meetingRule, petitionNeedLine, signaturesNeeded } from './special-meeting-states.mjs';
+import { aboutBudget, budgetTool, developerTool, meetingRule, petitionNeedLine, removalNeeded, ruleFor, signaturesNeeded } from './special-meeting-states.mjs';
 
 const TAG = /\[FG-SM-([a-z0-9]{6,12})\]/i;
 export const CONTACT = 'contact@fretgone.com';
@@ -118,7 +118,7 @@ const numberedItems = (items) => (items.length ? items.map((x, i) => `${i + 1}. 
 
 /** 这个请愿实际用的比例：州法有数字用州法；没有就用发起人从章程里抄的。 */
 export function effectivePct(p) {
-  const rule = meetingRule(p.state, p.kind);
+  const rule = ruleFor(p.state, p.kind, p.items);
   if (rule?.pct) return rule.pct;
   const own = p.bylaws_pct ?? p.bylawsPct;
   return own == null ? null : Number(own);
@@ -126,15 +126,16 @@ export function effectivePct(p) {
 
 export function neededFor(p) {
   if (isLetter(p)) return null;
+  if (ruleFor(p.state, p.kind, p.items)?.removal && p.state === 'Arizona') return removalNeeded(p.state, p.homes);
   return signaturesNeeded(p.homes, effectivePct(p));
 }
 
 function needSentence(p) {
   if (isLetter(p)) return 'A joint letter has no legal minimum. The more homes sign, the harder it is to ignore.';
-  const rule = meetingRule(p.state, p.kind);
+  const rule = ruleFor(p.state, p.kind, p.items);
   const need = neededFor(p);
   const pct = effectivePct(p);
-  const base = rule.pct ? petitionNeedLine(rule) : pct ? `Your bylaws require owners holding ${pct}% of the votes to sign.` : petitionNeedLine(rule);
+  const base = rule.needLine ? rule.needLine : rule.pct ? petitionNeedLine(rule) : pct ? `Your bylaws require owners holding ${pct}% of the votes to sign.` : petitionNeedLine(rule);
   return need ? `${base} With ${p.homes} homes, that is ${need} homes.` : base;
 }
 
@@ -163,7 +164,7 @@ export const signPage = (ref) => `${(process.env.AMENDMENT_BASE_URL || 'https://
 
 /** 给邻居看的邀请（发起人自己转发）：不带任何人的邮箱。 */
 export function invitationText(ref, p) {
-  const rule = meetingRule(p.state, p.kind);
+  const rule = ruleFor(p.state, p.kind, p.items);
   const who = `${p.name || 'An owner'}${p.home ? ` (${p.home})` : ''}`;
   if (isLetter(p)) {
     return [
@@ -185,7 +186,7 @@ export function invitationText(ref, p) {
     `${who} is asking the board to call an owners' meeting about:`,
     bullets(p.items),
     '',
-    rule.pct ? `Under ${rule.cite}, owners with ${rule.pct}% of the votes can require it.` : 'Under our bylaws, enough owners can require it.',
+    rule.needLine ? rule.needLine : rule.pct ? `Under ${rule.cite}, owners with ${rule.pct}% of the votes can require it.` : 'Under our bylaws, enough owners can require it.',
     "Signing asks for a meeting. It's not a vote.",
     '',
     'Sign here (one minute):',
@@ -197,7 +198,7 @@ export function invitationText(ref, p) {
 
 /** 第一封回信：规则、要多少户、转给邻居的那一段。 */
 export function buildOpeningEmail(ref, p) {
-  const rule = meetingRule(p.state, p.kind);
+  const rule = ruleFor(p.state, p.kind, p.items);
   const missing = [];
   if (!p.community) missing.push('the community name');
   if (!p.homes && !isLetter(p)) missing.push('the number of homes');
@@ -309,7 +310,7 @@ export function statusEmail(ref, p, count) {
 
 /** 整理好的请愿书：只有姓名、房屋、签名日期。 */
 export function petitionText(p, signers) {
-  const rule = meetingRule(p.state, p.kind);
+  const rule = ruleFor(p.state, p.kind, p.items);
   const basis = rule?.pct ? `under ${rule.cite} and the association's bylaws` : "under the association's bylaws";
   const list = signers.length
     ? signers.map((s, i) => `${i + 1}. ${s.name} (${s.home}), signed by email on ${s.signed_on}`).join('\n')
@@ -339,7 +340,7 @@ export function petitionText(p, signers) {
     '',
     numberedItems(p.items),
     '',
-    `Please send every owner written notice of the meeting with its date, time, place and these items, as the bylaws and the law require.${rule.boardDays ? ` The law requires the board to give that notice within ${rule.boardDays} days of receiving this request.` : ''}`,
+    `Please send every owner written notice of the meeting with its date, time, place and these items, as the bylaws and the law require.${rule.removal ? ` ${rule.ask}` : rule.boardDays ? ` The law requires the board to give that notice within ${rule.boardDays} days of receiving this request.` : ''}`,
     '',
     `Signed (${signers.length} ${signers.length === 1 ? 'owner' : 'owners'}):`,
     list,
@@ -367,6 +368,7 @@ export function petitionReadyEmail(ref, p, signers, homesCount) {
       petitionText(p, signers),
       '---',
       '',
+      ...(!isLetter(p) && ruleFor(p.state, p.kind, p.items)?.paper ? ['Important: Nevada requires this petition to be mailed return receipt requested, or served on the board or community manager. Print it, have each owner sign next to their name, and mail it. Do not rely on email.', ''] : []),
       'If the board insists on ink signatures, print this list and have each owner sign next to their name.',
       '',
       'FretGone',
@@ -451,7 +453,7 @@ export function badDateReply(ref, what) {
 
 /** 董事会到期没开会：下一步 + 跟进信。 */
 export function boardSilentEmail(ref, p, homesCount) {
-  const rule = meetingRule(p.state, p.kind);
+  const rule = ruleFor(p.state, p.kind, p.items);
   if (isLetter(p)) {
     return {
       subject: subjectFor(ref, 'No answer yet: send this follow-up'),
@@ -575,7 +577,7 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
     }
     const r = parseOrganizerReply(text, today);
     if (!r) return;
-    const rule = meetingRule(p.state, p.kind);
+    const rule = ruleFor(p.state, p.kind, p.items);
     let mail;
     if (r.kind === 'done') {
       await db`update fretgone.special_meeting_petition set stage='closed', updated_at=now() where reference=${ref}`;
@@ -593,11 +595,11 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
       const delivery = boardDelivery(ref, p, signers);
       for (const to of r.emails) await send(to, delivery);
       await send(sender, { subject: `Copy: ${delivery.subject}`, body: delivery.body });
-      const due = addDays(today, isLetter(p) ? LETTER_ANSWER_DAYS + 1 : (rule.boardDays || 30) + 1);
+      const due = addDays(today, isLetter(p) ? LETTER_ANSWER_DAYS + 1 : (rule.waitDays || rule.boardDays || 30) + 1);
       await db`update fretgone.special_meeting_petition set stage='waiting', board_sent_on=${today}, board_due=${due}, updated_at=now() where reference=${ref}`;
       mail = deliveredAck(ref, r.emails, today, due, rule, p.mode);
     } else if (r.kind === 'sent' && ['collecting', 'waiting'].includes(p.stage)) {
-      const due = addDays(r.date, isLetter(p) ? LETTER_ANSWER_DAYS + 1 : (rule.boardDays || 30) + 1);
+      const due = addDays(r.date, isLetter(p) ? LETTER_ANSWER_DAYS + 1 : (rule.waitDays || rule.boardDays || 30) + 1);
       await db`update fretgone.special_meeting_petition set stage='waiting', board_sent_on=${r.date}, board_due=${due}, updated_at=now() where reference=${ref}`;
       mail = sentAck(ref, r.date, due, rule, p.mode);
     }

@@ -3,8 +3,8 @@ import { FIELD_LABELS, POWERS, POWER_IDS, POWER_STATES, askLine, bindingDraft, b
 import { parseSpecialMeetingBody, parseSpecialMeetingSubject } from './special-meeting.mjs';
 import { bindingReference, buildBindingPacket, handleBindingMail, parseBindingBody, parseBindingSubject } from './binding-order.mjs';
 
-// 七个功能，名字直接说要干成的事（不叫 petition）。
-assert.deepEqual(POWER_IDS, ['reverse-rule', 'hold-meeting', 'hold-election', 'reject-budget', 'hoa-audit', 'remove-board', 'binding-order']);
+// 六个功能，名字直接说要干成的事（不叫 petition）。
+assert.deepEqual(POWER_IDS, ['reverse-rule', 'hold-meeting', 'hold-election', 'reject-budget', 'hoa-audit', 'binding-order']);
 for (const id of POWER_IDS) {
   const p = POWERS[id];
   assert.doesNotMatch(p.title, /petition/i, id);
@@ -114,20 +114,3 @@ assert.equal(sent[0].to, 'lee@example.com');
 assert.match(sent[0].body, /Desert Palms HOA \(Arizona\)/);
 
 console.log('owner-powers tests passed');
-
-// 罢免董事（2026-12-12 佛州 1yhxt4w）
-{
-  const m = await import('./owner-powers.mjs');
-  assert.match(m.powerFor('remove-board', 'Arizona').mechanism.enforcement, /deemed removed/);
-  assert.match(m.powerFor('remove-board', 'Nevada').mechanism.consequence, /35%/);
-  assert.match(m.powerFor('remove-board', 'California').mechanism.deadline, /35 to 150 days/);
-  assert.match(m.powerFor('remove-board', 'Florida').mechanism.trigger, /majority of all voting interests/);
-  assert.equal(m.removalPetition({ state: 'Florida' }), '');
-  assert.match(m.removalInvite({ state: 'Florida' }), /state's form: https:/);
-  const sheet = m.removalPetition({ state: 'Arizona', community: 'Maple Court', directors: 'Pat Doe' });
-  assert.match(sheet, /§33-1813/);
-  assert.match(sheet, /Pat Doe/);
-  assert.equal(sheet.split('\n').filter(x => /^\s?\d+\s{4}_/.test(x)).length, 25);
-  assert.doesNotMatch(m.removalPetition({ state: 'Ohio' }), /§/);
-  console.log('remove-board tests passed');
-}

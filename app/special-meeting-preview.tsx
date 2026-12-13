@@ -2,13 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DraftLinks } from "./webmail-links";
-import { MEETING_STATES, budgetTool, developerTool, hasSeparateCondoMeetingRule, meetingRule, petitionNeedLine } from "@/workers/gmail/special-meeting-states.mjs";
+import { MEETING_STATES, RECALL_GUIDE_FL, REMOVAL_FACTS, budgetTool, developerTool, floridaRecallInvite, hasSeparateCondoMeetingRule, meetingRule, petitionNeedLine, ruleFor } from "@/workers/gmail/special-meeting-states.mjs";
+import { FIELD_LABELS } from "@/workers/gmail/owner-powers.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：业主联名请愿召开特别会议（2026-12-10，从 Reddit 案例提炼）。
 // 选州 → 显示要多少业主联名 → 给 FretGone 的草稿（[FG-SM-…]），收信程序回一段可以转给邻居的签名邀请。
 type Kind = "hoa" | "condo";
-type Mode = "meeting" | "letter";
+type Mode = "meeting" | "letter" | "remove";
+const REMOVE_ITEM = "- Remove director(s): ";
+type Facts = { cite: string; scope?: string; tip?: string; mechanism: Record<keyof typeof FIELD_LABELS, string> };
 // 2026-12-10 重读案例后加"联名信"：投票前要求暂缓、公开合同、反对预算，不一定要开会。
 
 const send = (step: string, ref: string, detail?: string) => {
@@ -27,7 +30,7 @@ const template = (bylaws: boolean, mode: Mode) =>
         "Community name: ",
         "Number of homes (units or lots): ",
         "What the meeting should decide (one per line):",
-        "- ",
+        mode === "remove" ? REMOVE_ITEM : "- ",
         "",
         "Your name: ",
         "Your home (address or unit): ",
@@ -40,10 +43,14 @@ export function SpecialMeetingPreview() {
   const [mode, setMode] = useState<Mode>("meeting");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const split = state ? hasSeparateCondoMeetingRule(state) : false;
-  const rule = state ? meetingRule(state, split ? kind : "hoa") : null;
+  const removing = mode === "remove";
+  const rule = state ? (removing ? ruleFor(state, split ? kind : "hoa", [`${REMOVE_ITEM}x`]) : meetingRule(state, split ? kind : "hoa")) : null;
+  const facts: Facts | null = removing && !(split && kind === "condo") ? ((REMOVAL_FACTS as unknown as Record<string, Facts>)[state] ?? null) : null;
+  // 佛州的书面罢免要用州里的表：不走邮件联名，只给邻居邀请。
+  const floridaRecall = removing && state === "Florida" && Boolean(facts);
   const [draft, setDraft] = useState(template(true, "meeting"));
   const needsBylaws = !rule?.pct;
-  useEffect(() => setDraft(template(needsBylaws, mode)), [needsBylaws, mode]);
+  useEffect(() => setDraft(floridaRecall ? floridaRecallInvite() : template(needsBylaws, mode)), [needsBylaws, mode, floridaRecall]);
   const subject = useMemo(
     () => (state ? `${mode === "letter" ? "Joint letter to the board" : "Special meeting petition"} — ${state} ${split && kind === "condo" ? "condo" : "HOA"} [FG-SM-${reference}]` : ""),
     [state, split, kind, reference, mode],
@@ -72,6 +79,7 @@ export function SpecialMeetingPreview() {
         <label>
           <span className="sr-only">What do you need</span>
           <select value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
+            <option value="remove">Remove directors</option>
             <option value="meeting">Make the board call a meeting</option>
             <option value="letter">Send the board a letter many owners sign</option>
           </select>
@@ -88,10 +96,32 @@ export function SpecialMeetingPreview() {
       </div>
       {rule && (
         <>
+          {facts && (
+            <>
+              <p className={styles.recordsNote}>
+                {state} law ({facts.cite}){facts.scope ? `. ${facts.scope}` : "."}
+              </p>
+              <dl style={{ display: "grid", gap: 8, margin: 0, textAlign: "left", width: "100%" }}>
+                {(Object.keys(FIELD_LABELS) as (keyof typeof FIELD_LABELS)[]).map((k) => (
+                  <div key={k}>
+                    <dt style={{ fontWeight: 600 }}>{FIELD_LABELS[k]}</dt>
+                    <dd style={{ margin: 0 }}>{facts.mechanism[k]}</dd>
+                  </div>
+                ))}
+              </dl>
+              {facts.tip && <p className={styles.recordsNote}>{facts.tip}</p>}
+            </>
+          )}
+          {floridaRecall && (
+            <p className={styles.recordsNote}>
+              Florida uses its own recall form: <a href={RECALL_GUIDE_FL} target="_blank" rel="noreferrer">state recall guide and forms</a>. Send neighbors the note below from your own email.
+            </p>
+          )}
+          {!floridaRecall && (
           <ol className={styles.processList}>
             <li>
               <h3>Who must sign</h3>
-              <p>{mode === "letter" ? "No minimum. The more homes sign, the harder it is to ignore." : petitionNeedLine(rule)}</p>
+              <p>{mode === "letter" ? "No minimum. The more homes sign, the harder it is to ignore." : "needLine" in rule && rule.needLine ? String(rule.needLine) : petitionNeedLine(rule)}</p>
             </li>
             {budgetTool(state, split ? kind : "hoa") && (
               <li>
@@ -112,24 +142,25 @@ export function SpecialMeetingPreview() {
             <li>
               <h3>{mode === "letter" ? "We deliver the letter" : "You send the petition"}</h3>
               <p>
-                {mode === "letter" ? "No written answer in 14 days? We send you a follow-up." : rule.boardDays
+                {mode === "letter" ? "No written answer in 14 days? We send you a follow-up." : removing ? "We watch the deadline and send you the next step." : rule.boardDays
                   ? `It then has ${rule.boardDays} days to call the meeting.`
                   : "If no meeting is set, we send you the next step."}
               </p>
             </li>
           </ol>
+          )}
           <div className={styles.idrDraftWrap}>
             <textarea
               className={styles.idrDraft}
-              aria-label="Editable email to FretGone"
+              aria-label={floridaRecall ? "Editable note to your neighbors" : "Editable email to FretGone"}
               rows={10}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
             />
             <DraftLinks
               className={styles.idrOpenMail}
-              to="contact@fretgone.com"
-              subject={subject}
+              to={floridaRecall ? "" : "contact@fretgone.com"}
+              subject={floridaRecall ? "Can you sign the recall?" : subject}
               body={draft}
               onOpen={() => send("draft_click", reference, `${state} ${split ? kind : "hoa"}`)}
             />
