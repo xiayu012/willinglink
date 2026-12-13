@@ -4,6 +4,7 @@ import { logOpen } from "@/app/open/log";
 import { type ChatTurn, chat } from "@/lib/fretgone/open/assistant";
 import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { logIntake } from "@/lib/fretgone/intake";
+import { CALL_911, HOTLINE, isDanger, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 
 // 网页聊天助手的接口（首页和 /open 右下角的聊天框）。公开、无登录；不存对话，只存用户主动给的反馈。
 export const dynamic = "force-dynamic";
@@ -31,6 +32,19 @@ async function saveFeedback(f: { message: string; contact?: string; page?: strin
   );
 }
 
+async function noteNotTriggered(text: string) {
+  const url = process.env.POSTGRES_URL?.trim();
+  if (!url) return;
+  const sql = postgres(url, { max: 1, idle_timeout: 5 });
+  try {
+    await sql`insert into fretgone.funnel_event (flow, step, detail) values ('emergency_intake', 'ask_not_triggered', ${text.slice(0, 300)})`;
+  } catch (e) {
+    console.warn("chat emergency note failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
+  } finally {
+    await sql.end().catch(() => {});
+  }
+}
+
 export async function POST(request: Request) {
   let body: { text?: unknown; history?: unknown; contextId?: unknown; page?: unknown };
   try {
@@ -45,6 +59,16 @@ export async function POST(request: Request) {
     .map((t) => ({ role: t.role, text: t.text.slice(0, 1500) }));
   const page = typeof body.page === "string" ? body.page.slice(0, 200) : undefined;
   const reply = await chat({ text, history, contextId: body.contextId, page }, { saveFeedback });
+  // 半成品（2026-12-13 jimmy）：聊天框里说正在出事，现在还不能从这里派工，只告诉他打哪里，并记下来。
+  // TODO(emergency-from-chat): 认出小区后走 takeEmergency(channel: "web_chat")，需要先确认他是这个小区的人。
+  if (isHappening(text)) {
+    after(() => noteNotTriggered(text));
+    const line = `${isDanger(text) ? CALL_911 : ""}To get a repair sent now, call or text ${HOTLINE}. This chat can't start it yet.`;
+    reply.text = line;
+    reply.spoken = line;
+    reply.actions = [];
+    reply.go = undefined;
+  }
   after(() => logIntake({ channel: "web_chat", text }));
   logOpen("chat", request.headers.get("user-agent"), null, `${reply.intent}`);
   return Response.json(reply, { headers: { "cache-control": "no-store" } });

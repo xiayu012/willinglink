@@ -15,7 +15,9 @@ import { dropoffClock } from './dropoff.mjs';
 import { collectEmail, dailyReview, sortIntake } from './intake.mjs';
 import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference } from './emergency-repair.mjs';
+import { consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers } from './emergency-repair.mjs';
+import { processEmergencyInbox, takeEmergency } from './emergency-intake.mjs';
+import { sendOwnerText } from './ai-call.mjs';
 import { badDateEmail, buildCaliforniaPacket, caseDeadlines, californiaToday, courtRecordsReference, filingEmail, finalNoticeEmail, gotThemEmail, isCaliforniaCourtRecords, parseCaseReply, parseCourtRecordsBody, sentAckEmail } from './court-records.mjs';
 import { sendFinancialReportViaGmailApi, sendIdrReplyViaGmailApi } from './gmail-send.mjs';
 import { filingAttachments } from './court-forms.mjs';
@@ -258,6 +260,10 @@ async function confirmPendingMeetings() {
 // ---- 全程邮件引导的董事会会议（jimmy 2026-12-09）：意愿、投票、秘书确认都靠回信，最后邮件附 PDF ----
 const meetingBase = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
 const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mail.subject, body: mail.body, senderName: mail.senderName, html: mail.html, attachments }, { accessToken, request: fetch });
+// 紧急维修：打电话 / 发短信来的业主没有邮箱，同样的通知改成短信（标题 + 正文前几行）。
+const sendAny = (to, mail) => String(to).startsWith('+')
+  ? sendOwnerText(to, [mail.subject.replace(/\s*\[FG-[^\]]+\]/g, ''), ...mail.body.split('\n').filter(l => l.trim() && !/^(FretGone|Reply here)/.test(l))].join('\n').slice(0, 320))
+  : sendPlain(to, mail);
 const pendingCertify = [];
 
 async function meetingMembers(db, id) {
@@ -391,11 +397,17 @@ let lastCaseClock = 0, lastEmergencyClock = 0;
 async function redditFeatureClocks() {
   if (Date.now() - lastEmergencyClock >= 60_000) {
     lastEmergencyClock = Date.now();
-    await emergencyClock({ sql, sendPlain }).catch(e => console.error('Emergency clock failed:', e.message));
+    await emergencyClock({ sql, sendPlain: sendAny }).catch(e => console.error('Emergency clock failed:', e.message));
     await consentToOwnerClock({ sql, sendPlain }).catch(e => console.error('Consent copy clock failed:', e.message));
   }
   // 电话里接下的单：每轮都查（15 秒一轮），业主越早知道越好。
-  await phoneOutcomeClock({ sql, sendPlain }).catch(e => console.error('Phone outcome clock failed:', e.message));
+  await phoneOutcomeClock({ sql, sendPlain: sendAny }).catch(e => console.error('Phone outcome clock failed:', e.message));
+  await processEmergencyInbox({
+    sql,
+    open: (ref, r, sender) => openReport(ref, r, sender, { db: sql, sendPlain: sendAny }),
+    askOthers: (ref, n) => askOthers(ref, n, { db: sql, sendPlain: sendAny }),
+    tellTeam: (m) => sendPlain(mailbox, { subject: `Emergency we could not match (${m.channel})`, body: `From: ${m.sender}\n\n${m.text}` }),
+  }).catch(e => console.error('Emergency inbox failed:', e.message));
   // 短信发出两分钟没回：打电话。
   await alertClock({ sql }).catch(e => console.error('Alert clock failed:', e.message));
   await followUpCallResultClock({ sql, sendPlain, today: fineToday() }).catch(e => console.error('Follow-up result clock failed:', e.message));
@@ -598,8 +610,21 @@ async function saveMessage(db, id, enableReply = false) {
     if (smRef) await handleSpecialMeetingMail({ ...mail, ref: smRef }, deps);
     else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, deps);
     else if (epRef) await handleEmergencyPlanMail({ ...mail, ref: epRef }, deps);
-    else await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number }, deps);
+    else await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number }, { ...deps, sendPlain: sendAny });
     return null;
+  }
+  // 业主直接发邮件报紧急维修（没有任何编号）：认得出小区、或标题写了 emergency 才接。
+  if (enableReply && inserted.length && !/\[FG-/i.test(h.get('subject') || '')) {
+    const sender = parseMailboxAddress(h.get('from'));
+    const subject = h.get('subject') || '';
+    if (sender && sender !== mailbox && !/^\s*(re|fwd?):/i.test(subject)) {
+      const took = await takeEmergency(sql, { channel: 'email', sender, text: `${subject}. ${replyText(body) || ''}`.slice(0, 800), onlyIfKnown: !/\bemergency\b/i.test(subject) })
+        .catch(e => { console.error('Emergency email intake failed:', e.message); return null; });
+      if (took) {
+        await sendPlain(sender, { subject: `Re: ${subject}`, body: `${took.reply}\n\nFretGone` }).catch(e => console.error('Emergency email reply failed:', e.message));
+        return null;
+      }
+    }
   }
   let meetingRef = meetingReference(h.get('subject'));
   const shortRef = meetingRef && meetingRef.length === 8;

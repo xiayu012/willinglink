@@ -5,7 +5,7 @@ import { generateText } from "ai";
 import { twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { base, callVoice, nextTurn, openingLine } from "@/workers/gmail/ai-call.mjs";
-import { callNextDirector } from "@/workers/gmail/emergency-repair.mjs";
+import { vendorList } from "@/workers/gmail/emergency-repair.mjs";
 
 // AI 紧急电话（2026-12-10 改成对话）：Twilio 回来要开场（s=answer）、交每一轮对方说的话（s=turn）、报通话结束（s=status）。
 // 开场一句话 + 一个问题（不调模型，越快越好）；之后每一轮由模型按 ai-call.mjs 给的事实和目标回答，直到接 / 不接 / 不要再打。
@@ -52,8 +52,8 @@ export async function POST(request: Request) {
       if (!won.length || !escalate) return;
       const [now] = await sql`select status from fretgone.emergency_report where reference=${call.plan_ref} and number=${call.report_number}`;
       if (!now || ["confirmed", "taken", "closed"].includes(now.status)) return;
-      const directors = await sql`select email, name, phone, position from fretgone.emergency_plan_director where reference=${call.plan_ref} order by position`;
-      await callNextDirector(sql, call.plan_ref, call.report_number, directors, call.role === "vendor" ? -1 : call.position).catch((e: Error) => console.error("next director call failed:", e.message));
+      // 修理公司没接：改问名单上其它家（收信程序发）。董事不打电话（2026-12-13 jimmy）。
+      if (call.role === "vendor") await sql`insert into fretgone.emergency_inbox (channel, sender, text, reference) values ('ask_others', ${params.To || "call"}, ${String(call.report_number)}, ${call.plan_ref})`;
     };
 
     if (step === "answer") {
@@ -98,7 +98,9 @@ export async function POST(request: Request) {
 
       if (reply.outcome === "accept") {
         if (call.role === "vendor") {
-          await sql`update fretgone.emergency_report set status='confirmed', confirmed_at=now(), confirmed_via='phone' where reference=${call.plan_ref} and number=${call.report_number} and status in ('open', 'dispatched')`;
+          const [full] = await sql`select vendors from fretgone.emergency_plan where reference=${call.plan_ref}`;
+          const vendor = vendorList(full?.vendors).find((v: { name: string }) => v.name === call.name) as { email?: string } | undefined;
+          await sql`update fretgone.emergency_report set status='confirmed', confirmed_at=now(), confirmed_via='phone', vendor_name=coalesce(vendor_name, ${call.name}), vendor_email=coalesce(vendor_email, ${vendor?.email || null}) where reference=${call.plan_ref} and number=${call.report_number} and status in ('open', 'dispatched')`;
         } else {
           const [d] = await sql`select email from fretgone.emergency_plan_director where reference=${call.plan_ref} order by position offset ${call.position} limit 1`;
           if (d) await sql`update fretgone.emergency_report set status='taken', taken_by=${d.email}, taken_at=now(), confirmed_via='phone' where reference=${call.plan_ref} and number=${call.report_number} and status in ('open', 'dispatched', 'confirmed') and taken_by is null`;

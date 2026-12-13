@@ -12,7 +12,8 @@ export function BoardForm({ token = "", planRef = "", form }: { token?: string; 
   const [email, setEmail] = useState("");
   const [open, setOpen] = useState(true);
   const [rows, setRows] = useState<Company[]>(() => (form?.companies.length ? form.companies : [blank()]));
-  const [phone, setPhone] = useState(form?.phone ?? "");
+  const [community, setCommunity] = useState(form?.community ?? "");
+  const [address, setAddress] = useState(form?.address ?? "");
   const [pasted, setPasted] = useState("");
   const [reading, setReading] = useState(false);
   const [note, setNote] = useState("");
@@ -56,9 +57,10 @@ export function BoardForm({ token = "", planRef = "", form }: { token?: string; 
     setError("");
     const companies = rows.filter(filled);
     if (vote === "approve" && companies.some((c) => digits(c.phone).length < 7)) return setError("Please add a phone number for each company you list, or remove it.");
+    if (vote === "approve" && !community.trim() && !address.trim()) return setError("Please add your community name or street address, so we know which building a caller means.");
     if (planRef && !email.includes("@")) return setError("Please enter the email address this letter was sent to.");
     setBusy(true);
-    const res = await fetch("/api/fretgone/emergency/board", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(planRef ? { ref: planRef, email, vote, phone, companies } : { token, vote, phone, companies }) }).catch(() => null);
+    const res = await fetch("/api/fretgone/emergency/board", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(planRef ? { ref: planRef, email, vote, community, address, companies } : { token, vote, community, address, companies }) }).catch(() => null);
     const failed = res && !res.ok ? await res.json().catch(() => null) : null;
     setBusy(false);
     if (failed?.error === "unknown_email") return setError("We don't have that address on this letter. Please use the one it was sent to.");
@@ -82,6 +84,11 @@ export function BoardForm({ token = "", planRef = "", form }: { token?: string; 
           <>
             <h2>Emergency repairs{form.community ? ` at ${form.community}` : ""}</h2>
             <p>When something breaks, a homeowner reports it and the tool dispatches your repair company right away.</p>
+            <fieldset className={styles.group}>
+              <legend>Where is it?</legend>
+              <input aria-label="Community name" placeholder="Community name" value={community} onChange={(e) => setCommunity(e.target.value)} />
+              <input aria-label="Street address" placeholder="Street address" value={address} onChange={(e) => setAddress(e.target.value)} />
+            </fieldset>
             {/* 拖文件或粘贴名单，AI 读出来填进下面的格子 */}
             <div
               className={`${styles.drop} ${over ? styles.dropOver : ""}`}
@@ -118,10 +125,6 @@ export function BoardForm({ token = "", planRef = "", form }: { token?: string; 
                 <input aria-label="Your email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
               </fieldset>
             )}
-            <fieldset className={styles.group}>
-              <legend>Your phone (optional)</legend>
-              <input aria-label="Your phone" type="tel" placeholder="In case the company can't come" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            </fieldset>
             {error && <p className={styles.error} role="alert">{error}</p>}
             <button type="button" className={styles.primary} disabled={busy || reading} onClick={() => submit("approve")}>Approve</button>
             <button type="button" className={styles.secondary} disabled={busy} onClick={() => submit("no")}>Not for us</button>

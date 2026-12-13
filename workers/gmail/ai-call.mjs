@@ -203,6 +203,15 @@ export function emergencyText({ role, community, what, where, ownerPhone, cap })
   return [facts.join('\n'), action.join('\n')].join('\n\n');
 }
 
+/** 发给打电话 / 发短信来报修的业主（是他先联系我们的）。 */
+export async function sendOwnerText(to, text) {
+  const sid = process.env.TWILIO_ACCOUNT_SID?.trim();
+  const user = process.env.TWILIO_API_KEY_SID?.trim() || sid;
+  const pass = process.env.TWILIO_API_KEY_SECRET?.trim() || process.env.TWILIO_AUTH_TOKEN?.trim();
+  if (!sid || !user || !pass) throw new Error('texting is not set up');
+  if (!(await sendText(to, text, sid, `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`))) throw new Error('text not sent');
+}
+
 /** 按空行拆成几条短信，依次发出（一条发完再发下一条，保证顺序）。 */
 async function sendTexts(to, text, sid, auth) {
   let ok = true;

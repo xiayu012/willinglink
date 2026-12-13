@@ -2,7 +2,8 @@ import "server-only";
 
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { parseTextReply, toE164 } from "@/workers/gmail/ai-call.mjs";
-import { callNextDirector, vendorList } from "@/workers/gmail/emergency-repair.mjs";
+import { vendorList } from "@/workers/gmail/emergency-repair.mjs";
+import { takeEmergency } from "@/workers/gmail/emergency-intake.mjs";
 import { createGateway } from "@ai-sdk/gateway";
 import { generateText } from "ai";
 import { last10, ownerChatClean, ownerChatFacts, ownerChatFallback, ownerChatSystem } from "@/workers/gmail/owner-chat.mjs";
@@ -24,11 +25,12 @@ export async function handleEmergencySms(from: string, body: string): Promise<st
       where a.phone=${phone} and a.texted_at > now() - interval '24 hours' and a.result is null and r.status in ('open', 'dispatched')
       order by a.texted_at desc limit 1`;
     // 不是修理公司或董事：也许是报修的业主在问进度（owner-chat.mjs）。
-    if (!a) return await answerOwner(sql, from, body);
+    if (!a) return (await answerOwner(sql, from, body)) ?? (await newReport(sql, phone, body));
     const reply = parseTextReply(body);
     if (reply === "yes") {
       if (a.role === "vendor") {
-        await sql`update fretgone.emergency_report set status='confirmed', confirmed_at=now(), confirmed_via='text' where reference=${a.plan_ref} and number=${a.report_number} and status in ('open', 'dispatched')`;
+        const vendor = await alertVendor(sql, a.plan_ref, a.token);
+        await sql`update fretgone.emergency_report set status='confirmed', confirmed_at=now(), confirmed_via='text', vendor_name=coalesce(vendor_name, ${vendor?.name ?? null}), vendor_email=coalesce(vendor_email, ${vendor?.email || null}) where reference=${a.plan_ref} and number=${a.report_number} and status in ('open', 'dispatched')`;
       } else {
         const [d] = await sql`select email from fretgone.emergency_plan_director where reference=${a.plan_ref} order by position offset ${a.position} limit 1`;
         if (d) await sql`update fretgone.emergency_report set status='taken', taken_by=${d.email}, taken_at=now(), confirmed_via='text' where reference=${a.plan_ref} and number=${a.report_number} and status in ('open', 'dispatched') and taken_by is null`;
@@ -38,14 +40,31 @@ export async function handleEmergencySms(from: string, body: string): Promise<st
     }
     if (reply === "no") {
       await sql`update fretgone.emergency_alert set result='declined by text', called_at=coalesce(called_at, now()) where token=${a.token}`;
-      const directors = await sql`select email, name, phone, position from fretgone.emergency_plan_director where reference=${a.plan_ref} order by position`;
-      await callNextDirector(sql, a.plan_ref, a.report_number, directors, a.role === "vendor" ? -1 : a.position).catch((e: Error) => console.error("next director alert failed:", e.message));
+      if (a.role === "vendor") await sql`insert into fretgone.emergency_inbox (channel, sender, text, reference) values ('ask_others', ${phone}, ${String(a.report_number)}, ${a.plan_ref})`;
       return "Thanks, we'll find someone else.";
     }
     return "Reply YES to take it, or NO.";
   } finally {
     await sql.end();
   }
+}
+
+/** 这条提醒发给了名单上的哪一家（全问一遍时，谁回 YES 就记谁）。 */
+async function alertVendor(sql: ReturnType<typeof sqlClient>, ref: string, token: string) {
+  const [x] = await sql<{ name: string | null; phone: string }[]>`select name, phone from fretgone.emergency_alert where token=${token}`;
+  const [plan] = await sql`select vendors from fretgone.emergency_plan where reference=${ref}`;
+  return vendorList(plan?.vendors).find((v: { name: string; phone: string }) => v.name === x?.name || toE164(v.phone) === x?.phone) as { name: string; email: string } | undefined;
+}
+
+/** 业主直接发短信报修。认不出小区就问一句；合租房的住户认不出小区时不抢。 */
+async function newReport(sql: ReturnType<typeof sqlClient>, phone: string, body: string): Promise<string | null> {
+  const took = await takeEmergency(sql, {
+    channel: "sms",
+    sender: phone,
+    text: body,
+    isOtherCustomer: async () => (await sql`select 1 from coliving.person_contact where kind='sms' and value=${phone} limit 1`.catch(() => [])).length > 0,
+  });
+  return took?.reply ?? null;
 }
 
 type OwnerRow = { reference: string; number: number; what: string | null; location: string | null; phone: string | null; status: string; vendor_name: string | null; vendor_email: string | null; confirmed_at: string | null; taken_by: string | null; taken_at: string | null; closed_at: string | null; escalated_at: string | null; created_at: string };
