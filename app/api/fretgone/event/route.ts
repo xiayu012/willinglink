@@ -1,4 +1,5 @@
 import { recordStep } from "@/lib/fretgone/funnel";
+import { readVid } from "@/lib/fretgone/visit";
 
 export const runtime = "nodejs";
 // 浏览器端检查点，只收白名单流程和步骤。
@@ -34,6 +35,6 @@ export async function POST(request: Request) {
   const rule = FLOWS[flow];
   if (!rule || !rule.steps.has(step) || !rule.ref.test(ref)) return new Response(null, { status: 400 });
   const detail = ["fine_dispute", "board_seats", "special_meeting", "account_dispute", "financial_obligations", "injunctive_relief", "reverse_rule", "hold_meeting", "hold_election", "reject_budget", "hoa_audit", "binding_order"].includes(flow) ? String(body?.detail || "").replace(/[^A-Za-z .,]/g, "").slice(0, 60) || null : null;
-  await recordStep(flow, step, ref, detail);
+  await recordStep(flow, step, ref, detail, readVid(request.headers));
   return new Response(null, { status: 204 });
 }

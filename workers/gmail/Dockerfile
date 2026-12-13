@@ -32,6 +32,7 @@ COPY repair.mjs ./
 COPY self-serve.mjs ./
 COPY feature-pipeline.mjs ./
 COPY dropoff.mjs ./
+COPY people.mjs ./
 COPY intake.mjs ./
 COPY financial-obligations.mjs ./
 COPY injunctive-relief.mjs ./

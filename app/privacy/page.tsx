@@ -38,7 +38,8 @@ export default function PrivacyPage() {
           Technical information recorded on each visit: IP address and the
           approximate location it points to, browser, operating system and
           device details, screen size, language, time zone, the page you came
-          from, and the pages and features you use
+          from, and the pages and features you use. A cookie keeps a random
+          identifier in your browser so we can tell returning visitors apart
         </li>
         <li>
           Photos you choose to take for visual inspection (processed as

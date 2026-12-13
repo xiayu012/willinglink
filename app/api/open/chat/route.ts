@@ -5,6 +5,7 @@ import { type ChatTurn, chat } from "@/lib/fretgone/open/assistant";
 import { reviewConversation, smartThink } from "@/lib/fretgone/open/smart";
 import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { logIntake } from "@/lib/fretgone/intake";
+import { readVid } from "@/lib/fretgone/visit";
 import { CALL_911, HOTLINE, isDanger, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 
 // 网页聊天助手的接口（首页和 /open 右下角的聊天框）。公开、无登录；不存对话，只存用户主动给的反馈。
@@ -80,7 +81,8 @@ export async function POST(request: Request) {
     reply.actions = [];
     reply.go = undefined;
   }
-  after(() => logIntake({ channel: "web_chat", text }));
+  const vid = readVid(request.headers);
+  after(() => logIntake({ channel: "web_chat", text, sender: vid ? `vid:${vid}` : null }));
   logOpen("chat", request.headers.get("user-agent"), null, `${reply.intent}`);
   return Response.json(reply, { headers: { "cache-control": "no-store" } });
 }

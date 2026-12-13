@@ -5,6 +5,7 @@
 // 这里不自动写代码：写代码的分级门槛还在和 jimmy 讨论。
 
 import { createHash } from 'node:crypto';
+import { isOurs } from './people.mjs';
 
 export const KINDS = ['use_feature', 'feature_feedback', 'new_request', 'question', 'emergency', 'other'];
 const GATEWAY = 'https://ai-gateway.vercel.sh/v1/chat/completions';
@@ -138,7 +139,9 @@ export async function dailyReview(sql, { apiKey, request, now = new Date() } = {
   const claimed = await sql`insert into fretgone.intake_review (day) values (${day}) on conflict (day) do nothing returning day`;
   if (!claimed.length) return null;
   try {
-    const rows = await sql`select id, channel, sender, left(body, 1500) as body from fretgone.intake_message where created_at > now() - interval '24 hours' order by id desc limit 200`;
+    const team = await sql`select kind, value from fretgone.team_key`.catch(() => []);
+    const rows = (await sql`select id, channel, sender, left(body, 1500) as body from fretgone.intake_message where created_at > now() - interval '24 hours' order by id desc limit 200`)
+      .filter(r => !isOurs(r.sender, team));
     const findings = rows.length
       ? (await ask({ apiKey, model: REVIEW_MODEL, system: reviewSystem, user: JSON.stringify(rows.reverse()), request, timeout: 240_000 })).findings || []
       : [];

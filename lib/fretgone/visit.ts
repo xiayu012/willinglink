@@ -34,6 +34,10 @@ const decode = (s: string | null) => {
   }
 };
 
+/** 浏览器固定编号的 cookie（认出"同一个人"，lib 见 workers/gmail/people.mjs）。 */
+export const VID_COOKIE = "fg_vid";
+export const readVid = (headers: Headers) => (headers.get("cookie") ?? "").match(/(?:^|;\s*)fg_vid=([a-z0-9-]{8,40})/)?.[1] ?? null;
+
 export function visitRow(headers: Headers, url: string, method: string) {
   const h = (name: string) => headers.get(name)?.slice(0, 500) ?? null;
   const rest: Record<string, string> = {};
@@ -42,6 +46,7 @@ export function visitRow(headers: Headers, url: string, method: string) {
     rest[name] = (name === "referer" || name === "x-url" || name.endsWith("-url") ? cleanUrl(value) : value).slice(0, 300);
   });
   return {
+    vid: readVid(headers),
     ip: h("x-real-ip") ?? h("x-forwarded-for")?.split(",")[0].trim() ?? null,
     country: h("x-vercel-ip-country"),
     region: h("x-vercel-ip-country-region"),
@@ -59,15 +64,15 @@ export function visitRow(headers: Headers, url: string, method: string) {
   };
 }
 
-export async function saveVisit(headers: Headers, url: string, method: string, client: Record<string, unknown> | null = null) {
+export async function saveVisit(headers: Headers, url: string, method: string, client: Record<string, unknown> | null = null, vid: string | null = null) {
   const db = process.env.POSTGRES_URL?.trim();
   if (!db) return;
   const v = visitRow(headers, url, method);
   const sql = postgres(db, { max: 1, idle_timeout: 5 });
   try {
-    await sql`insert into fretgone.visit (ip, country, region, city, latitude, longitude, timezone, postal, ua, referer, language, method, path, headers, client)
+    await sql`insert into fretgone.visit (ip, country, region, city, latitude, longitude, timezone, postal, ua, referer, language, method, path, headers, client, vid)
       values (${v.ip}, ${v.country}, ${v.region}, ${v.city}, ${v.latitude}, ${v.longitude}, ${v.timezone}, ${v.postal}, ${v.ua}, ${v.referer}, ${v.language}, ${v.method}, ${v.path},
-        ${JSON.stringify(v.headers)}::text::jsonb, ${client ? JSON.stringify(client) : null}::text::jsonb)`;
+        ${JSON.stringify(v.headers)}::text::jsonb, ${client ? JSON.stringify(client) : null}::text::jsonb, ${vid ?? v.vid})`;
   } catch (e) {
     console.warn("visit not saved", e instanceof Error ? e.message.slice(0, 120) : "unknown");
   } finally {
