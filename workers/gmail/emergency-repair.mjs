@@ -192,7 +192,8 @@ export async function readPlanLetter(p, { body, sender, recipients = [], mailbox
 // 2026-12-12 jimmy：我们只是董事会手里的闹钟，不创造任何新权力，也不替董事会判断「算不算有效决定」
 // （董事会和修理公司本来就一直在联系，花钱的权力本来就在董事会）。所以生效回到「过半数董事 APPROVE」，
 // 任何一位董事随时回 OFF 就能关掉。曾经改成全体同意是我把它当成「从零造正式决定」查偏了。
-export const needed = (n) => majority(n);
+// 一位董事同意就开通（2026-12-13 jimmy：本来就是一个人接电话叫人修，我们是那一个人手里的工具；其他董事通知到、可回 OFF）。
+export const needed = () => 1;
 const money = (n) => (n == null ? 'no limit set' : `$${Number(n).toLocaleString('en-US')}`);
 
 export function planSummary(p, directors) {
@@ -343,7 +344,7 @@ export function organizerAck(ref, p, directors) {
     body: [
       missing.length
         ? `Not sent yet. Missing: ${missing.join(' and ')}. Send it again from the homepage.`
-        : `Sent to ${directors.length} directors. It takes effect when ${majority(directors.length)} approve. We'll email you then.`,
+        : `Sent to ${directors.length} directors. It turns on when one approves. We'll email you then.`,
       '',
       'FretGone',
     ].join('\n'),
@@ -384,7 +385,8 @@ export function adoptedEmail(ref, p, directors, approvals) {
   return {
     subject: planSubject(ref, `Adopted: emergency repair plan for ${p.community || 'your association'}`),
     body: [
-      `Adopted. ${approvals} of ${directors.length} directors approved.`,
+      `${directors.filter(d => d.vote === 'approve').map(d => d.name).join(', ') || 'A director'} turned on emergency repairs. Nothing you need to do. Reply OFF to stop it.`,
+      'If your rules need a board vote, record it at your next meeting.',
       '',
       'Send this to all owners:',
       '',
@@ -625,6 +627,8 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
     const text = replyText(body);
     if (!text) return;
     const change = parseSettingChange(text);
+    // 已经开通后又有董事回 APPROVE / NO：不用处理，也别当成改功能的意见。
+    if (!change && me && parseVote(text) && text.trim().split(/\s+/).length <= 3) return;
     if (change && me) {
       await applySettingChange(db, ref, change, sender);
       const mail = settingChangedEmail(ref, change, me.name, plan);
