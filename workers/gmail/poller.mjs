@@ -414,9 +414,10 @@ async function emailAnswer(m, items = []) {
   const meta = await api(`/messages/${encodeURIComponent(m.source_ref)}?format=metadata`).catch(() => null);
   if (!meta) return console.log('email reply skipped: message not readable');
   const h = new Map((meta.payload?.headers || []).map(x => [x.name.toLowerCase(), x.value]));
+  // 带退订链接的可能是群发，也可能是某些邮件服务给每封信都加的：有问题或意见才回。
   // 自动回复、群发、只是抄送给我们的信：不插话（也防两个机器人对聊）。
   const bulk = ['auto-submitted', 'list-unsubscribe', 'list-id', 'precedence'].filter(k => h.has(k)).map(k => `${k}=${String(h.get(k)).slice(0, 30)}`);
-  if ((h.get('auto-submitted') || 'no') !== 'no' || h.has('list-unsubscribe') || h.has('list-id') || /bulk|list|junk/i.test(h.get('precedence') || '')) return console.log('email reply skipped: automated', bulk.join(' '));
+  if ((h.get('auto-submitted') || 'no') !== 'no' || (h.has('list-unsubscribe') && !items.some(i => ['question', 'feature_feedback', 'bug', 'new_request'].includes(i.kind))) || h.has('list-id') || /bulk|list|junk/i.test(h.get('precedence') || '')) return console.log('email reply skipped: automated', bulk.join(' '));
   if (!String(h.get('to') || '').toLowerCase().includes(mailbox.toLowerCase())) return console.log('email reply skipped: not addressed to us');
   const [{ n }] = await sql`select count(*)::int as n from fretgone.funnel_event where flow = 'ai_email' and ref = ${email} and created_at > now() - interval '1 day'`;
   if (n >= 6) return;
