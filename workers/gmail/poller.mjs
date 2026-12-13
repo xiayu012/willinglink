@@ -395,6 +395,7 @@ async function fineDisputeClock() {
 }
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
+// 不让主循环等它（模型可能要一分钟，紧急报修不能排在后面）。
 // 邮件里问的问题：认得出的用户，AI 查过代码再回。同一个人一天最多 3 封。
 async function emailAnswer(m) {
   if (m.channel !== 'email' || !m.source_ref) return;
@@ -439,7 +440,7 @@ async function redditFeatureClocks() {
   // 总收件口：邮件抄进来 → 拆成几件事 → 每天大模型通读一遍。
   const intakeKey = process.env.AI_GATEWAY_API_KEY?.trim();
   await collectEmail(sql)
-    .then(() => sortIntake(sql, { apiKey: intakeKey, onQuestion: emailAnswer, onEmergency: (m, item) => sendPlain(mailbox, { subject: `Urgent message from ${m.channel}`, body: `${item.summary}\n\n${m.body}` }) }))
+    .then(() => sortIntake(sql, { apiKey: intakeKey, onQuestion: async (m) => { void emailAnswer(m).catch(e => console.error('Email answer failed:', e.message)); }, onEmergency: (m, item) => sendPlain(mailbox, { subject: `Urgent message from ${m.channel}`, body: `${item.summary}\n\n${m.body}` }) }))
     .then(() => dailyReview(sql, { apiKey: intakeKey }))
     .catch(e => console.error('Intake failed:', e.message));
   await followUpClock({ sql, sendPlain, today: fineToday(), call: (c) => placeFollowUpCall(sql, c) }).catch(e => console.error('Follow-up clock failed:', e.message));
