@@ -806,6 +806,7 @@ export default function Home() {
         <nav aria-label="Footer navigation">
           <a href="/careers">Careers</a>
           <a href="mailto:contact@fretgone.com">Contact</a>
+          <a href="tel:+16506862424">Emergency repairs: (650) 686-2424</a>
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>
         </nav>
