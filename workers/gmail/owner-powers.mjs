@@ -245,6 +245,23 @@ export const POWERS = {
           { id: 'explain', label: 'Explain the increases', text: "Explain in writing each change from last year's budget" },
         ],
       },
+      // 2026-12-13 罗德岛 1yejsic：预算要了几个月看不到。条文当天从州议会网站读过（§34-36.1-3.03(c)，§1.02 适用范围）。
+      'Rhode Island': {
+        cite: 'R.I. Gen. Laws §34-36.1-3.03(c)',
+        scope: 'For condos created after July 1, 1982, or that opted into the Rhode Island Condominium Act.',
+        mechanism: {
+          trigger: 'The board adopts a proposed budget. Within 30 days it must send every owner a summary and set a ratification meeting.',
+          action: 'Hold the ratification meeting.',
+          deadline: '14 to 30 days after the summary is mailed.',
+          enforcement: 'A majority of all unit owners reject it at that meeting (or more, if the declaration says so), quorum or not.',
+          consequence: 'The last ratified budget continues until owners ratify a new one.',
+        },
+        tip: 'A majority of all owners means owners who stay home count as not rejecting. Line up signatures before the meeting.',
+        asks: [
+          { id: 'send', label: 'Send the budget', text: 'Send every owner the budget summary and the date of the ratification meeting', cite: 'R.I. Gen. Laws §34-36.1-3.03(c)' },
+          { id: 'explain', label: 'Explain the increases', text: "Explain in writing each change from last year's budget" },
+        ],
+      },
       Utah: {
         cite: 'Utah Code §57-8a-215',
         scope: "For HOAs under Utah's Community Association Act.",

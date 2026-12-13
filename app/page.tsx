@@ -231,7 +231,7 @@ export default function Home() {
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Emergency repairs without a manager</h2>
-                  <p>No manager means an emergency waits until a volunteer answers the phone. Ask your board to approve repair companies and a spending limit ahead of time, so a leak at 2 a.m. goes straight to a plumber and our AI calls them in minutes.</p>
+                  <p>No manager means an emergency waits until a volunteer answers the phone. Ask your board to approve repair companies ahead of time, so a leak at 2 a.m. goes straight to the repair company and our AI calls them in minutes.</p>
                 </div>
                 <a
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
