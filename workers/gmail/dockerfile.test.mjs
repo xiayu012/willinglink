@@ -15,4 +15,11 @@ const walk = (file) => {
   }
 };
 walk('poller.mjs');
+// 收信事务里不许用连接池 sql（max: 1，会死锁）。
+{
+  const src = readFileSync(new URL('./poller.mjs', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('async function saveMessage('), src.indexOf('\n}', src.indexOf('async function saveMessage(')));
+  assert.ok(body.length > 1000);
+  assert.doesNotMatch(body, /\bsql\s*[`(.]|\(sql\b|[{,]\s*sql\s*[,}]|\bdb:\s*sql\b/);
+}
 console.log('dockerfile tests passed', seen.size);

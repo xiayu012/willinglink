@@ -618,7 +618,8 @@ async function saveMessage(db, id, enableReply = false) {
     const sender = parseMailboxAddress(h.get('from'));
     const subject = h.get('subject') || '';
     if (sender && sender !== mailbox && !/^\s*(re|fwd?):/i.test(subject)) {
-      const took = await takeEmergency(sql, { channel: 'email', sender, text: `${subject}. ${replyText(body) || ''}`.slice(0, 800), onlyIfKnown: !/\bemergency\b/i.test(subject) })
+      // 这里在事务里（连接池只有 1 条）：只能用 db。用 sql 会互相等，整个收信程序卡到数据库超时（2026-12-13 实测 5 分钟）。
+      const took = await takeEmergency(db, { channel: 'email', sender, text: `${subject}. ${replyText(body) || ''}`.slice(0, 800), onlyIfKnown: !/\bemergency\b/i.test(subject) })
         .catch(e => { console.error('Emergency email intake failed:', e.message); return null; });
       if (took) {
         // 认出小区的不回这封：15 秒内就有带派工结果的回执。
