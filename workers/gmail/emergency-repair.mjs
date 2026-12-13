@@ -364,7 +364,8 @@ export function parseVote(text) {
 /** 给全体业主的通知：董事会转发。报修链接打开一封写好主题的邮件。 */
 export const reportPage = (ref) => `${(process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '')}/emergency/${ref}`;
 export const reportSubjectLine = (ref) => `Emergency [FG-EM-${ref}]`;
-export const reportBodyTemplate = () => ['What is happening: ', 'Where (unit or area): ', 'Your phone: '].join('\n');
+/** photos = 这个小区开了需求 #9：写好的报修信多一行，提醒业主附照片。 */
+export const reportBodyTemplate = ({ photos = false } = {}) => ['What is happening: ', 'Where (unit or area): ', 'Your phone: ', ...(photos ? ['Photos: attach them to this email.'] : [])].join('\n');
 
 export function ownerNotice(ref, p, directors) {
   const vendors = vendorList(p.vendors);
@@ -785,13 +786,19 @@ export { unitIn };
 // 随派工信发给修理公司、随抄送发给董事；业主在报修单里补发的照片转给接手的人。开关关着时一切照旧。
 
 export const PHOTO_FEATURE = 'fr_6_attach_photo_report';
+// 需求 #9 是另一个小区（demo1213）提的同一件事：它的开关也打开上面整套照片流程，
+// 另外让报修页和写好的报修信提醒业主附照片（见 reportBodyTemplate）。两个开关都关时一切照旧。
+export const PHOTO_FEATURE_9 = 'fr_9_attach_photo_report';
 export const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const MAX_PHOTOS_TOTAL = 15 * 1024 * 1024; // base64 后约 20MB，留在 Gmail 25MB 之内
 const PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif' };
 
 /** 这个小区开了报修照片吗。查不到就当没开（保持原样）。 */
-export const photosOn = (db, ref) => featureOn(db, ref, PHOTO_FEATURE).catch(() => false);
+export const photosOn = async (db, ref) => (await featureOn(db, ref, PHOTO_FEATURE).catch(() => false)) || photoPromptOn(db, ref);
+
+/** 需求 #9：这个小区要不要在报修页 / 报修信里提醒业主附照片。查不到就当没开。 */
+export const photoPromptOn = (db, ref) => featureOn(db, ref, PHOTO_FEATURE_9).catch(() => false);
 
 /** 邮件附件里挑出照片：只要图片、单张不超过 5MB、最多 5 张。 */
 export function pickPhotoParts(parts) {

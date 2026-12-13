@@ -1,6 +1,7 @@
 import "server-only";
 
 import postgres from "postgres";
+import { photoPromptOn } from "@/workers/gmail/emergency-repair.mjs";
 
 // 紧急维修的公开页面和 AI 来电回调用的数据库读写。页面上不出现任何人的邮箱。
 export function sqlClient() {
@@ -17,6 +18,16 @@ export async function loadActivePlan(reference: string): Promise<PublicPlan | nu
   try {
     const [row] = await sql<PublicPlan[]>`select reference, community, definition, vendors, cap from fretgone.emergency_plan where reference=${reference} and status='active'`;
     return row ?? null;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 需求 #9：报修页要不要提醒业主附照片（开关 fr_9_attach_photo_report）。查不到就当没开。 */
+export async function loadPhotoPrompt(reference: string): Promise<boolean> {
+  const sql = sqlClient();
+  try {
+    return Boolean(await photoPromptOn(sql, reference));
   } finally {
     await sql.end();
   }
