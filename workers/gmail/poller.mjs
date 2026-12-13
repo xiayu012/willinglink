@@ -421,8 +421,10 @@ async function emailAnswer(m, items = []) {
   if (!String(h.get('to') || '').toLowerCase().includes(mailbox.toLowerCase())) return console.log('email reply skipped: not addressed to us');
   const [{ n }] = await sql`select count(*)::int as n from fretgone.funnel_event where flow = 'ai_email' and ref = ${email} and created_at > now() - interval '1 day'`;
   if (n >= 6) return;
-  const known = await communityFor(sql, email);
-  const context = [known ? 'They are a user of ours (owner or director).' : 'We do not know who they are.', answered ? `We already sent them automatically: "${sent.subject}"\n${sent.body}` : ''].filter(Boolean).join('\n');
+  // 修理公司是小区以外的人（jimmy：对外不报 FretGone 名字），哪怕它回过我们的信。
+  const [vendor] = await sql`select 1 from fretgone.emergency_plan where lower(array_to_string(vendors, ' ')) like ${'%' + email + '%'} limit 1`;
+  const known = !vendor && await communityFor(sql, email);
+  const context = [vendor ? 'They are a repair company an HOA board uses, outside the association.' : known ? 'They are a user of ours (owner or director).' : 'We do not know who they are.', answered ? `We already sent them automatically: "${sent.subject}"\n${sent.body}` : ''].filter(Boolean).join('\n');
   const reply = await replyToMessage({ sql, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), channel: 'email', message: m.body, context });
   console.log('email reply', reply ? 'sent' : 'not needed or unavailable');
   if (!reply) return;
