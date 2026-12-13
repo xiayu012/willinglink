@@ -190,26 +190,26 @@ export default function Home() {
               </div>
                 <div className={styles.recordsEntry}>
                   <div>
-                    <h2>HOA financial records</h2>
+                    <h2>Get HOA financial records</h2>
                     <p>Ask your HOA for its financial records.</p>
                   </div>
                   <a
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="#records-preview"
                   >
-                    HOA financial records <ArrowRight size={17} aria-hidden="true" />
+                    Get HOA financial records <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
                 <div className={styles.recordsEntry}>
                   <div>
-                    <h2>Discuss an HOA expense</h2>
+                    <h2>Get a say in HOA spending</h2>
                     <p>Ask the board to invite homeowners into the conversation.</p>
                   </div>
                   <a
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="#financial-discussion-preview"
                   >
-                    Discuss an HOA expense <ArrowRight size={17} aria-hidden="true" />
+                    Get a say in HOA spending <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
               <PowerEntries ids={["reject-budget", "hoa-audit"]} />
@@ -242,38 +242,38 @@ export default function Home() {
               </div>
                 <div className={styles.recordsEntry}>
                   <div>
-                    <h2>HOA property damage</h2>
+                    <h2>Settle a damage claim</h2>
                     <p>Work toward an agreement on damage and repair costs.</p>
                   </div>
                   <a
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="/settlement"
                   >
-                    HOA property damage <ArrowRight size={17} aria-hidden="true" />
+                    Settle a damage claim <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
                 <div className={styles.recordsEntry}>
                   <div>
-                    <h2>Visual inspection</h2>
+                    <h2>Check a paint job</h2>
                     <p>Photograph a painted surface for a standards-based visual check.</p>
                   </div>
                   <a
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="/inspection"
                   >
-                    Visual inspection <ArrowRight size={17} aria-hidden="true" />
+                    Check a paint job <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
                 <div className={styles.recordsEntry}>
                   <div>
-                    <h2>Tell the contractor directly</h2>
+                    <h2>Stop contractor disruptions</h2>
                     <p>Crew starting at 6 a.m., working on your lot, or blocking your driveway? The contractor can fix it fastest. Email them yourself and copy your board for the record.</p>
                   </div>
                   <a
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="#contractor-notice-preview"
                   >
-                    Tell the contractor directly <ArrowRight size={17} aria-hidden="true" />
+                    Stop contractor disruptions <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
             </div>
@@ -317,14 +317,14 @@ export default function Home() {
                 </div>
                 <div className={styles.recordsEntry}>
                   <div>
-                    <h2>Amend the rules</h2>
+                    <h2>Change your HOA’s rules</h2>
                     <p>Invite your neighbors to change your governing documents together.</p>
                   </div>
                   <a
                     className={`${styles.serviceButton} ${styles.recordsStart}`}
                     href="/amendment"
                   >
-                    Amend the rules <ArrowRight size={17} aria-hidden="true" />
+                    Change your HOA’s rules <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
               <PowerEntries ids={["hold-meeting", "hold-election", "reverse-rule", "binding-order"]} />
@@ -540,9 +540,9 @@ export default function Home() {
       <section
         id="contractor-notice-preview"
         className={styles.idrPreview}
-        aria-label="Tell the contractor directly"
+        aria-label="Stop contractor disruptions"
       >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Tell the contractor directly">
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Stop contractor disruptions">
           <X size={36} aria-hidden="true" />
         </a>
         <div className={styles.idrPanel}>

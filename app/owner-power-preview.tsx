@@ -27,7 +27,7 @@ export type PowerId = "reverse-rule" | "hold-meeting" | "hold-election" | "rejec
 
 const RELATED: Record<PowerId, { label: string; href: string }[]> = {
   "reverse-rule": [
-    { label: "Amend the rules", href: "/amendment" },
+    { label: "Change your HOA’s rules", href: "/amendment" },
     { label: "Injunctive relief", href: "#injunctive-relief-preview" },
   ],
   "hold-meeting": [
@@ -38,10 +38,10 @@ const RELATED: Record<PowerId, { label: string; href: string }[]> = {
   "hold-election": [{ label: "Injunctive relief", href: "#injunctive-relief-preview" }],
   "reject-budget": [
     { label: "Remove directors or call a vote", href: "#special-meeting-preview" },
-    { label: "Discuss an HOA expense", href: "#financial-discussion-preview" },
+    { label: "Get a say in HOA spending", href: "#financial-discussion-preview" },
   ],
   "hoa-audit": [
-    { label: "HOA financial records", href: "#records-preview" },
+    { label: "Get HOA financial records", href: "#records-preview" },
     { label: "Injunctive relief", href: "#injunctive-relief-preview" },
   ],
   "binding-order": [{ label: "Injunctive relief", href: "#injunctive-relief-preview" }],
