@@ -24,24 +24,38 @@ const FIELDS: Field[] = [
   { key: "reserves", label: "Reserves funded (for example 30%)" },
 ];
 
-const SUBJECT = "Our board is stuck. This affects your home.";
+const SUBJECT = "Our board is running out of people. Every owner can end up paying.";
 
+// 模板，不针对某一个帖子：美国社区董事缺人时常见的后果，按钱、房价、安全、话语权摆出来，一律写"可能"。
 function neighborsLetter(v: Record<string, string>) {
   const clean = (x?: string) => (x || "").replace(/\s+/g, " ").trim().replace(/[.]+$/, "");
   const directors = clean(v.directors), waiting = clean(v.waiting), reserves = clean(v.reserves);
   return [
     "Neighbors,",
     "",
-    directors ? `Our board is down to ${directors} directors. When they disagree, nothing passes.` : "Our board is short of directors. When the few left disagree, nothing passes.",
+    directors ? `Our board is down to ${directors} directors.` : "Our board is short of directors.",
+    "A few tired people are deciding everything, and some things are not getting decided at all.",
     ...(waiting ? [`Stuck right now: ${waiting}.`] : []),
     ...(reserves ? [`Money set aside for repairs: about ${reserves} of what is needed.`] : []),
     "",
-    "What this can cost every one of us:",
-    "- Repairs that wait get more expensive. We all pay, often as a sudden special assessment.",
-    "- Homes get harder to sell or refinance. Lenders can turn buyers down when serious repairs are put off.",
-    "- If the board stops working, a court can put a receiver in charge, and owners pay the bill.",
+    "What this can cost you:",
     "",
-    "This changes only if more of us serve. Reply YES to take a seat.",
+    "Your money",
+    "- Small repairs turn into big ones, then into special assessments and higher dues.",
+    "- If insurance lapses or jumps, one fire or injury can land on all of us.",
+    "- With too few people watching the accounts, mistakes and theft go unnoticed.",
+    "",
+    "Your home's value",
+    "- Buyers' lenders can turn down a community with delayed repairs, low reserves or gaps in insurance.",
+    "- A run-down community sells for less.",
+    "",
+    "Your safety",
+    "- Broken stairs, roofs, lights and drains hurt people. The association can be sued or fined.",
+    "",
+    "Your say",
+    "- If no working board is left, a court can put a paid receiver in charge. We pay, and neighbors no longer decide.",
+    "",
+    "A few more people can stop this. Reply YES to take a seat.",
     "If nobody does, that is where we are heading.",
     "",
     "Thank you,",
@@ -97,7 +111,7 @@ export function BoardSeatsPreview() {
           <div className={styles.idrDraftWrap}>
             <h3>1. Tell every owner what is at stake</h3>
             <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
-            <textarea className={styles.idrDraft} aria-label="Editable note to your neighbors" rows={16} value={neighbors} onChange={(event) => setNeighbors(event.target.value)} />
+            <textarea className={styles.idrDraft} aria-label="Editable note to your neighbors" rows={22} value={neighbors} onChange={(event) => setNeighbors(event.target.value)} />
             <DraftLinks className={styles.idrOpenMail} subject={SUBJECT} body={neighbors} onOpen={() => send("draft_click", reference, state)} />
           </div>
           <div className={styles.idrDraftWrap}>
