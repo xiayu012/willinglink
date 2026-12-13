@@ -18,9 +18,9 @@ const sql = (strings, ...v) => {
 };
 const request = async (url, init) => {
   const body = JSON.parse(init.body);
-  const react = body.messages[0].content.includes('New facts about a community');
+  const react = body.messages[0].content.includes('New facts arrived');
   const content = react ? '{"message":"Texas owners can ask for an election.","team":""}'
-    : '{"facts":[{"key":"state","value":"Texas","certainty":"said","private":false},{"key":"last_election","value":"two years ago","certainty":"said","private":true}]}';
+    : '{"state":"Texas","facts":[{"key":"last_election","value":"two years ago","quote":"No election for two years"}]}';
   return { ok: true, json: async () => ({ choices: [{ message: { content } }], usage: {} }) };
 };
 await memoryClock({ sql, apiKey: 'k', send: async (to, m) => sent.push({ to, ...m }), request });

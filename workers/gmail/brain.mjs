@@ -237,12 +237,15 @@ export async function refreshProductNotes({ sql, apiKey, request = fetch }) {
   if (last?.sha === sha) return false;
   const out = await think({
     sql, apiKey, request, purpose: 'product_notes', tools: ['search_code', 'read_file'], maxSteps: 14, budgetMs: 240_000, timeout: 60_000,
-    system: 'Where comments, old wording and behaviour disagree, follow what the code does today. The price policy is the Pricing paragraph in lib/fretgone/open/assistant.ts and it overrides wording anywhere else. Write notes for yourself on how the product works today, to answer customers from: what it costs and who pays, how an emergency repair is reported and who gets contacted how, what needs someone\'s consent, what a director has to set up, and how to reach us. Find each in the code; leave out anything you did not find. Plain English, under 350 words, facts only, no names or emails of people.',
+    system: 'Read the code and write short notes on how the product works today, for answering customers. Trust what the code does over comments and old wording.',
     user: 'Read the code and write the notes.',
     answer: { notes: { type: 'string' } }, required: ['notes'],
   });
-  const notes = String(out?.notes || '').trim().slice(0, 3000);
-  if (notes.length < 100) return false;
+  // 价格只有一个出处，由代码原样带上，不靠模型去找。
+  const price = (await readFile('lib/fretgone/open/assistant.ts', request).catch(() => null))?.match(/^Pricing:.*$/m)?.[0] || '';
+  const written = String(out?.notes || '').trim();
+  if (written.length < 100) return false;
+  const notes = `${price}\n\n${written}`.trim().slice(0, 3000);
   await sql`insert into fretgone.ai_product_notes (sha, notes) values (${sha}, ${notes})`;
   return true;
 }
