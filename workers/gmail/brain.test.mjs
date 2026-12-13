@@ -78,3 +78,22 @@ console.log('brain tests passed');
   assert.equal(await openPage('https://example.com/law', 0, page), 'Section 1.\nOwners may petition.');
   console.log('open page tests passed');
 }
+
+// 产品笔记：代码变了才重写，写好后每次对话带上
+{
+  const { refreshProductNotes, productNotes } = await import('./brain.mjs');
+  const rows = [];
+  const db = (strings, ...v) => {
+    const q = strings.join('?');
+    if (q.includes('insert into fretgone.ai_product_notes')) { rows.push({ sha: v[0], notes: v[1], old: false }); return Promise.resolve([]); }
+    if (q.includes('from fretgone.ai_product_notes')) return Promise.resolve(rows.slice(-1));
+    if (q.includes('from fretgone.ai_spend')) return Promise.resolve([{ usd: 0 }]);
+    return Promise.resolve([]);
+  };
+  const notes = 'Owners pay nothing for first use. '.repeat(5);
+  const request = async (url) => (String(url).includes('/commits/main') ? { ok: true, text: async () => 'abc123' } : { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ notes }) } }], usage: {} }) });
+  assert.equal(await refreshProductNotes({ sql: db, apiKey: 'k', request }), true);
+  assert.equal(await refreshProductNotes({ sql: db, apiKey: 'k', request }), false);
+  assert.equal(await productNotes(db), notes.trim());
+  console.log('product notes tests passed');
+}
