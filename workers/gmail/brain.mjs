@@ -243,7 +243,7 @@ export async function refreshProductNotes({ sql, apiKey, request = fetch }) {
     answer: { notes: { type: 'string' } }, required: ['notes'],
   });
   // 价格只有一个出处，由代码原样带上，不靠模型去找。
-  const price = (await readFile('lib/fretgone/open/assistant.ts', request).catch(() => null))?.match(/^Pricing:.*$/m)?.[0] || '';
+  const price = (await readFile('lib/fretgone/open/assistant.ts', request).catch(() => null))?.match(/^export const PRICE = "(.*)";/m)?.[1] || '';
   const written = String(out?.notes || '').trim();
   if (written.length < 100) return false;
   const notes = `${price}\n\n${written}`.trim().slice(0, 3000);

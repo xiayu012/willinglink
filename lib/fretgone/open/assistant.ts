@@ -4,6 +4,7 @@
 // 其它功能就回一个"打开"按钮，由前端把首页对应的浮层打开——这就是"说话操作网页"。
 // 反馈存库并抄一份到 contact@ 邮箱。模型不可用时退回关键词识别，照样能出信、能收反馈。
 import { GoogleGenAI } from "@google/genai";
+import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 import { converse, decodeContext, encodeContext, guess, type Known, merge, sanitize } from "./agent";
 import { buildDraft, FLOW_IDS, FLOWS, newReference, PROBLEM_IDS, SITE } from "./guides";
 
@@ -46,7 +47,7 @@ export type ChatReply = {
   feedback?: string;
 };
 
-type Intent = "letter" | "open_feature" | "feedback" | "question" | "smalltalk" | "other";
+type Intent = "letter" | "open_feature" | "feedback" | "question" | "price" | "smalltalk" | "other";
 
 export type Brain = {
   intent: Intent;
@@ -64,20 +65,16 @@ export const SCHEMA = {
   properties: {
     intent: {
       type: "string",
-      enum: ["letter", "open_feature", "feedback", "question", "smalltalk", "other"],
+      enum: ["letter", "open_feature", "feedback", "question", "price", "smalltalk", "other"],
       description:
-        "letter: they want help writing to their HOA/board/manager about a fine, account charges, or an unresponsive manager. open_feature: they want to use or see another feature on the site, or to go somewhere on it. feedback: suggestions, complaints, bug reports or praise about FretGone itself. question: a question about FretGone or about HOA matters. smalltalk: greetings, thanks. other: anything else.",
+        "letter: they want help writing to their HOA/board/manager about a fine, account charges, or an unresponsive manager. open_feature: they want to use or see another feature on the site, or to go somewhere on it. feedback: suggestions, complaints, bug reports or praise about FretGone itself. price: what it costs or who pays. question: any other question about FretGone or HOA matters. smalltalk: greetings, thanks. other: anything else.",
     },
     feature: { type: "string", enum: ["", ...FEATURE_IDS], description: "The site feature that best fits, if any." },
-    reply: {
-      type: "string",
-      description:
-        "Your next chat message: like a person texting back, usually one sentence, at most two. Answer only what they asked, in the language they wrote in; ask at most one question; never list policies or features. Only facts from the site description. No legal conclusions about their case. Never say you sent, filed or emailed anything.",
-    },
+    reply: { type: "string", description: "Your next chat message: one or two sentences." },
     feedback: { type: "string", description: "intent=feedback: their feedback, faithfully, in their words." },
     contact: { type: "string", description: "An email address they gave so we can reply, if any." },
     flow: { type: "string", enum: ["", ...FLOW_IDS], description: "Only for intent=letter." },
-    state: { type: "string", description: "US state or DC where the home is, full name, only if stated." },
+    state: { type: "string", description: "Full US state name, if they said where the home is." },
     kind: { type: "string", enum: ["", "hoa", "condo"] },
     to: { type: "string", description: "Board or manager email if given." },
     hoaName: { type: "string" },
@@ -92,31 +89,52 @@ export const SCHEMA = {
   required: ["intent", "reply"],
 };
 
-export const SYSTEM = `You are the assistant on fretgone.com. FretGone helps US homeowners and boards deal with HOA and condo association matters: it writes state-law letters people send from their own email, and our AI assistant follows up on deadlines, calls unresponsive management offices, and runs short board meetings. Free letters for all 50 states and DC.
+// 能用代码保证的不写进提示词（2026-12-13 jimmy："让代码承担"）：价格、紧急号码、道谢、事实核对、不许声称已发送都在下面。
+export const SYSTEM = `You are the assistant on fretgone.com. Chat briefly, like a person, in the language they use. Give general information only; do not judge who is right.
 
-Pricing: for a homeowner, the first use of each feature is free, and they can use every feature once for free. From the second use of the same feature, it stays free for them only while their HOA is on the paid plan: $1 per unit per month, paid by the HOA based on its total unit count, which gives every homeowner there unlimited use. A homeowner cannot pay for themselves: we do not accept individual payment, only the HOA's plan. On the home page, "Recommend to my HOA" drafts an email suggesting the plan to their board.
-
-Site features (id: title: what it does):
-${FEATURES.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}
-
-Rules:
-- Extract only facts the person states. Never guess a state, name or amount.
-- Talk like a normal chat, one turn at a time: a short, warm, plain reply in the person's language, usually one sentence. Say only what this message needs; details come later if they ask. When a feature fits, the page opens it for them, so just say so briefly.
-- You give general information, not legal advice. Do not judge who is right in their case.
-- You cannot see their documents, send emails, or contact anyone yourself. The site gives them a ready email to send.
-- For feedback, thank them and say the team reads every message.
-- Facts already known from earlier in the conversation are given; extract only what this message adds or changes.`;
+Features:
+${FEATURES.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}`;
 
 // 出信过程中说"发/寄/打开邮箱"：直接打开邮箱应用
 const SEND = /^\s*(ok(ay)?[,!. ]*)?(send( it)?|email it|open (it )?in (my )?email( app)?|go ahead( and send)?|i'?m ready|yes,? send)\b|^\s*(发送?|发吧|寄出?|打开邮箱|可以发了)/i;
 
-const PRICE =
-  "Your first use of each feature is free. After that it stays free while your HOA is on our plan, $1 per unit a month; we don't take individual payments, it has to be your HOA.";
+// 定价的唯一出处：问价钱时由代码原样回它；收信程序写产品笔记时也从这一行读。
+export const PRICE = "Your first use of each feature is free. After that it stays free while your HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We don't take individual payments, it has to be your HOA; “Recommend to my HOA” on the home page drafts that email to your board.";
+const PRICE_ZH = "每个功能第一次免费。之后只要您的 HOA 在我们的方案上就继续免费：每户每月 1 美元，由 HOA 按总户数支付，小区里每位业主无限使用。个人不能单独付费；首页的“Recommend to my HOA”会替您起草给董事会的邮件。";
+const URGENT = `If this is happening now, call or text ${HOTLINE} to get a repair sent; this chat can't dispatch.`;
+const URGENT_ZH = `如果现在正在发生，请打电话或发短信到 ${HOTLINE} 派维修；这个聊天框派不了工。`;
+const THANKS = "Thank you. The team reads every message.";
+const THANKS_ZH = "谢谢，团队每一条都会看。";
+const chinese = (s: string) => /[\u4e00-\u9fff]/.test(s);
+// 聊天框发不了任何东西：回复里声称发了、联系了的句子整句拿掉。
+const CLAIMS = /\b(i|we)('ve| have)? (just |already )?(sent|filed|emailed|submitted|called|texted|contacted|notified|dispatched)\b|(我|我们)(已经|已)?(帮您|帮你|替您|替你)?(发送|发出|寄出|提交|联系了|通知了|派了)/i;
+// 再收拾成聊天的样子：去掉排版符号，超长在句末截断。
+export function tidy(reply: string, max = 360): string {
+  const plain = reply.replace(/\*\*|^#+\s*|^\s*[-•]\s+/gm, "").replace(/\s+/g, " ").trim();
+  const all = plain.split(/(?<=[.!?])\s+(?=[A-Z"“])|(?<=[。！？])/).filter((s) => !CLAIMS.test(s));
+  let out = "";
+  for (const s of all) {
+    const next = out ? `${out}${/[。！？]$/.test(out) ? "" : " "}${s}` : s;
+    if (out && next.length > max) break;
+    out = next;
+  }
+  return out;
+}
+
+/** 名字、房号、邮箱这些要原样出现在他说过的话里才算数（不许模型猜）。 */
+export function stated(facts: Known, said: string): Known {
+  const hay = said.toLowerCase();
+  const kept: Known = { ...facts };
+  for (const k of ["name", "hoaName", "home", "phone", "to"] as const) {
+    if (kept[k] && !hay.includes(String(kept[k]).toLowerCase())) delete kept[k];
+  }
+  return kept;
+}
 
 /** 模型交上来的东西收拾成统一的样子。 */
 export function toBrain(raw: Record<string, unknown> | null): Brain | null {
   if (!raw || typeof raw !== "object") return null;
-  const intents: Intent[] = ["letter", "open_feature", "feedback", "question", "smalltalk", "other"];
+  const intents: Intent[] = ["letter", "open_feature", "feedback", "question", "price", "smalltalk", "other"];
   return {
     intent: intents.includes(raw.intent as Intent) ? (raw.intent as Intent) : "other",
     feature: FEATURE_IDS.includes(raw.feature as string) ? (raw.feature as FeatureId) : undefined,
@@ -159,7 +177,7 @@ export function fallbackThink(text: string): Brain {
   if (/\b(mediation|adr)\b/.test(t)) return { intent: "open_feature", feature: "adr", facts: {} };
   if (/\b(idr)\b/.test(t)) return { intent: "open_feature", feature: "idr", facts: {} };
   if (/\b(cost|costs|price|pricing|how much|fee|fees|free|plan|pay|payment|subscribe)\b|多少钱|收费|价格|免费|付费|付钱/.test(t)) {
-    return { intent: "question", reply: PRICE, facts: {} };
+    return { intent: "price", facts: {} };
   }
   if (/^\s*(hi|hello|hey|thanks|thank you)\b/.test(t)) return { intent: "smalltalk", facts: {} };
   return { intent: "other", facts };
@@ -244,7 +262,7 @@ export async function chat(
   const intent: Intent = continuing || wantsSend ? "letter" : brain.intent;
 
   if (intent === "letter" || (intent === "open_feature" && (FLOW_IDS as string[]).includes(brain.feature ?? ""))) {
-    const facts: Known = { ...words, ...brain.facts };
+    const facts: Known = { ...words, ...stated(brain.facts, [...history.filter((h) => h.role === "user").map((h) => h.text), msg].join("\n")) };
     if (!facts.flow && (FLOW_IDS as string[]).includes(brain.feature ?? "")) facts.flow = brain.feature as Known["flow"];
     known = merge(known, facts);
     const shown = history.some((h) => h.role === "assistant" && h.text.includes("letter is open on the page"));
@@ -263,7 +281,7 @@ export async function chat(
   if (intent === "feedback") {
     const message = brain.feedback || msg;
     await deps.saveFeedback?.({ message, contact: brain.contact, page }).catch(() => {});
-    const t = brain.reply || "Thank you. The team reads every message.";
+    const t = chinese(msg) ? THANKS_ZH : THANKS;
     return {
       text: brain.contact ? t : `${t} If you'd like a reply, add your email address.`,
       spoken: t,
@@ -274,7 +292,13 @@ export async function chat(
     };
   }
 
-  const t = brain.reply || (intent === "open_feature" ? `Opening ${feature(brain.feature)?.title ?? "it"} for you.` : HELLO);
+  if (intent === "price") {
+    const t = chinese(msg) ? PRICE_ZH : PRICE;
+    return { text: t, spoken: t, actions: [], contextId: encodeContext(known), intent };
+  }
+  const said = tidy(brain.reply ?? "") || (intent === "open_feature" ? `Opening ${feature(brain.feature)?.title ?? "it"} for you.` : HELLO);
+  const urgent = isHappening(msg) && !said.includes(HOTLINE) ? (chinese(msg) ? URGENT_ZH : URGENT) : "";
+  const t = urgent ? `${urgent} ${said}` : said;
   const acts = openAction(brain.feature);
   return { text: t, spoken: t, actions: acts, go: intent === "open_feature" ? acts[0] : undefined, contextId: encodeContext(known), intent };
 }

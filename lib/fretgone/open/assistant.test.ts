@@ -1,6 +1,6 @@
 // 运行：pnpm exec tsx lib/fretgone/open/assistant.test.ts
 import assert from "node:assert/strict";
-import { chat, fallbackThink, FEATURES, type Think } from "./assistant";
+import { chat, fallbackThink, FEATURES, stated, tidy, type Think } from "./assistant";
 
 const saved: { message: string; contact?: string; page?: string }[] = [];
 const saveFeedback = async (f: { message: string; contact?: string; page?: string }) => {
@@ -19,8 +19,15 @@ async function main() {
   assert.equal(fallbackThink("my fence is broken").intent === "feedback", false);
   assert.equal(fallbackThink("I need the HOA financial records").feature, "records");
   assert.equal(fallbackThink("hello").intent, "smalltalk");
-  assert.match(fallbackThink("can I just pay myself?").reply ?? "", /don't take individual payments/);
-  assert.match(fallbackThink("how much does it cost?").reply ?? "", /first use.*free[\s\S]*\$1 per unit/);
+  assert.match((await chat({ text: "can I just pay myself?" }, { think: noModel })).text, /don't take individual payments/);
+  assert.match((await chat({ text: "how much does it cost?" }, { think: async () => ({ intent: "price", reply: "$99!", facts: {} }) })).text, /first use.*free[\s\S]*\$1 per unit/);
+  assert.match((await chat({ text: "多少钱" }, { think: noModel })).text, /每户每月 1 美元/);
+  // 代码把关：正在漏水给号码；不许声称发过信；没说过的名字不算
+  const urgent = await chat({ text: "water is leaking from my ceiling" }, { think: async () => ({ intent: "question", reply: "I've sent a plumber. Stay safe.", facts: {} }) });
+  assert.match(urgent.text, /686-2424[\s\S]*Stay safe\./);
+  assert.doesNotMatch(urgent.text, /sent a plumber/);
+  assert.equal(tidy("Sorry, 6 a.m. drilling is **rough**. " + "Long sentence here. ".repeat(40), 80), "Sorry, 6 a.m. drilling is rough. Long sentence here. Long sentence here.");
+  assert.deepEqual(stated({ name: "Bob", home: "3B" }, "I live in 3B"), { home: "3B" });
 
   // 出信：没有模型也能多轮拼齐
   let r = await chat({ text: "I got fined by my HOA and want to dispute it" }, { think: noModel });
