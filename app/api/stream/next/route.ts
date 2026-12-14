@@ -48,7 +48,8 @@ export const maxDuration = 60;
 const VISITOR = /^[a-z0-9-]{8,40}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** 一个浏览器一天最多生产这么多张（刷得再快也够用，防止被脚本刷爆）。 */
-const DAILY_CAP = 3000;
+// 一个人一天最多发多少张（防刷）。老板一天能刷几千张，3000 太紧，额度满了浏览器就只能显示程序画的图形。
+const DAILY_CAP = 20000;
 /** 他自己的管线（排着的 + 出好没刷的）不到这个数就再排一批新单。 */
 const PIPELINE_TARGET = 14;
 /** 一次排多少张新单。 */
@@ -100,6 +101,7 @@ export async function POST(request: Request) {
     .filter((j): j is Judgment => j !== null);
   const want = Math.max(0, Math.min(20, Number(body.want ?? 10) || 0));
 
+  const startedAt = Date.now();
   try {
     await recordJudgments(visitor, judgments);
     if (want === 0) {
@@ -121,7 +123,9 @@ export async function POST(request: Request) {
         new Set(judgments.map((j) => j.artifactId))
       );
       // 响应发出去之后接着把队列往前推（不让刷的人等）。
-      after(() => pump());
+      // 一张图最多画约 43 秒；只在函数剩余时间够画完一张时才领新单，免得整个请求超过 60 秒被掐掉。
+      const elapsed = Date.now() - startedAt;
+      after(() => pump(Math.max(0, 55_000 - 45_000 - elapsed)));
       return NextResponse.json(result);
     }
     const useImages =

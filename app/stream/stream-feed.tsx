@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { type FeedItem, localBatch, toFeedItem } from "@/lib/stream/feed-item";
+import { type FeedItem, toFeedItem } from "@/lib/stream/feed-item";
 import styles from "./stream.module.css";
 
 // 竖屏图片信息流：手机上整屏一张、上下滑切换；电脑上中间一列，按钮在右侧。
@@ -372,9 +372,14 @@ export function StreamFeed() {
         }
       }
     } catch {
-      // 服务器暂时不可用：判断放回去下次再交，先本地画几张保证能刷。
+      // 服务器暂时不可用：判断放回去下次再交，过两秒再要（不再塞本地画的图形）。
       pendingRef.current = [...judgments, ...pendingRef.current];
-      itemsRef.current = [...itemsRef.current, ...localBatch(BATCH)];
+      if (pollRef.current === 0) {
+        pollRef.current = window.setTimeout(() => {
+          pollRef.current = 0;
+          fetchMore();
+        }, 2000);
+      }
     } finally {
       fetchingRef.current = false;
       setItems(itemsRef.current);
