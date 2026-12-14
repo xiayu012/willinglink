@@ -318,7 +318,9 @@ export async function imagesToday(factory: string): Promise<{
 export async function shelfFor<G>(
   visitor: string,
   factory: string,
-  limit: number
+  limit: number,
+  /** 宽松：库存吃紧时（刚进来没图可放），旧图和刚发过的也行，只要他没判断过 */
+  relaxed = false
 ): Promise<
   { artifactId: string; genome: G; arm: Arm; maker: string | null; own: boolean }[]
 > {
@@ -334,15 +336,15 @@ export async function shelfFor<G>(
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
         -- 真实提示词库上线（2026-12-14 11:15 UTC）之前的旧词表老图不再发
-        and (${factory} <> 'latent-v1' or a.created_at > '2026-12-14T11:15:00Z')
+        and (${relaxed} or ${factory} <> 'latent-v1' or a.created_at > '2026-12-14T11:15:00Z')
         -- 新鲜：没人留下过的库存只拿最近 3 天的；被人留下过（有 maker）的老字号一直可用。
-        and (a.owner = ${visitor} or a.maker is not null or i.created_at > now() - interval '3 days')
+        and (${relaxed} or a.owner = ${visitor} or a.maker is not null or i.created_at > now() - interval '3 days')
         and not exists (
           select 1 from stream.judgment j where j.visitor = ${visitor} and j.artifact_id = a.id)
         and not exists (
           select 1 from stream.served s
           where s.visitor = ${visitor} and s.artifact_id = a.id
-            and s.created_at > now() - interval '20 minutes')
+            and s.created_at > now() - interval '20 minutes' and not ${relaxed})
       order by random()
       limit ${limit}`;
     return rows.map((r) => ({
