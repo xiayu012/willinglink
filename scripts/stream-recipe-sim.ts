@@ -3,7 +3,7 @@
 // 1. 提取：用他自己的料账组合出来的作品（mine），比随机对照更受他喜欢——胜率必须明显高于 0.5。
 // 2. 匹配：别人的判断造出来、摆在池子里被他刷到的作品（pool），对口味相近的人也要胜过对照。
 // 3. 不自欺：没有口味的机器人，两项胜率都必须停在 0.5 附近。
-// 另外盯着：会腻的机器人（照老板 12-14 实测做的）点赞率不能塌；口味相反的两个不许被平均掉。
+// 另外盯着：口味相反的两个不许被平均掉。（老板 12-14：我们没有「腻」这个概念，机器人也不模拟腻。）
 //
 // 用法：pnpm exec tsx scripts/stream-recipe-sim.ts [每个机器人刷几张，默认 600] [种子，默认 1]
 // 纯本地计算，不连数据库、不花钱。每次改生产或记账的代码都跑一遍。
@@ -15,7 +15,6 @@ import {
 } from "../lib/stream/recipe/factory";
 import {
   type ProceduralGenome,
-  proceduralDistance,
   proceduralFactory,
 } from "../lib/stream/recipe/procedural";
 import {
@@ -41,14 +40,11 @@ type Robot = {
   name: string;
   /** 这张图对它有多大吸引力 0..1（秘密，系统看不到） */
   appeal: (g: ProceduralGenome, rng: Rng) => number;
-  /** 像真人一样会腻：最近看过很像的，吸引力打折 */
-  bores?: boolean;
 };
 
 const ROBOTS: Robot[] = [
   {
-    name: "暗色少量圆（会腻）",
-    bores: true,
+    name: "暗色少量圆",
     appeal: (g) =>
       0.4 * (1 - g.bgLight) +
       0.35 * (g.shape === "circle" ? 1 : 0) +
@@ -56,7 +52,6 @@ const ROBOTS: Robot[] = [
   },
   {
     name: "暗色少量（相近）",
-    bores: true,
     appeal: (g) => 0.55 * (1 - g.bgLight) + 0.45 * (g.count <= 8 ? 1 : 0),
   },
   {
@@ -141,16 +136,7 @@ while (ROBOTS.some((r) => (histories.get(r.name) ?? []).length < swipes)) {
           made.set(id, { genome: item.genome, maker: robot.name });
         }
       }
-      let appeal = robot.appeal(item.genome, rng);
-      if (robot.bores) {
-        // 最近 30 张里每有一张几乎一样的（距离 < 0.05），吸引力少两成。
-        const similar = history
-          .slice(-30)
-          .filter(
-            (h) => proceduralDistance(h.genome, item.genome) < 0.05
-          ).length;
-        appeal *= Math.max(0.15, 1 - 0.2 * similar);
-      }
+      const appeal = robot.appeal(item.genome, rng);
       history.push({
         artifactId: id,
         genome: item.genome,

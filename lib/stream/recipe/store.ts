@@ -31,6 +31,7 @@ export async function recordJudgments(visitor: string, judgments: Judgment[]) {
       saved: Boolean(j.saved),
       shared: Boolean(j.shared),
       revisited: Boolean(j.revisited),
+      captured: Boolean(j.captured),
     }));
     // 只接受确实给这个人看过的作品，别人伪造不了别人的判断。
     const ids = [...new Set(rows.map((r) => r.artifact_id))];
@@ -41,7 +42,7 @@ export async function recordJudgments(visitor: string, judgments: Judgment[]) {
     const valid = rows.filter((r) => ok.has(r.artifact_id));
     if (valid.length > 0) {
       await sql`
-        insert into stream.judgment ${sql(valid, "visitor", "artifact_id", "dwell_ms", "velocity", "liked", "saved", "shared", "revisited")}`;
+        insert into stream.judgment ${sql(valid, "visitor", "artifact_id", "dwell_ms", "velocity", "liked", "saved", "shared", "revisited", "captured")}`;
     }
   } finally {
     await sql.end();
@@ -51,7 +52,7 @@ export async function recordJudgments(visitor: string, judgments: Judgment[]) {
 /** 这个人最近的判断，连同作品配方和给他看时的身份（记料账用）。按时间从旧到新。 */
 export async function recentJudged<G>(
   visitor: string,
-  limit = 200
+  limit = 2000
 ): Promise<Judged<G>[]> {
   const sql = db();
   try {
@@ -64,12 +65,13 @@ export async function recentJudged<G>(
         saved: boolean;
         shared: boolean;
         revisited: boolean;
+        captured: boolean;
         genome: G;
         arm: Arm;
       }[]
     >`
       select j.artifact_id, j.dwell_ms, j.velocity, j.liked, j.saved, j.shared, j.revisited,
-             a.genome, s.arm
+             j.captured, a.genome, s.arm
       from stream.judgment j
       join stream.served s on s.visitor = j.visitor and s.artifact_id = j.artifact_id
       join stream.artifact a on a.id = j.artifact_id
@@ -83,6 +85,7 @@ export async function recentJudged<G>(
       saved: r.saved,
       shared: r.shared,
       revisited: r.revisited,
+      captured: r.captured,
       genome: r.genome,
       arm: r.arm,
     }));
@@ -181,6 +184,7 @@ export type LabRow = {
   saved: boolean;
   shared: boolean;
   revisited: boolean;
+  captured: boolean;
   artifact_id: string;
   created_at: Date;
 };
@@ -190,7 +194,7 @@ export async function labRows(): Promise<LabRow[]> {
   const sql = db();
   try {
     return await sql<LabRow[]>`
-      select j.visitor, s.arm, a.maker, j.dwell_ms, j.liked, j.saved, j.shared, j.revisited,
+      select j.visitor, s.arm, a.maker, j.dwell_ms, j.liked, j.saved, j.shared, j.revisited, j.captured,
              j.artifact_id, j.created_at
       from stream.judgment j
       join stream.served s on s.visitor = j.visitor and s.artifact_id = j.artifact_id

@@ -53,6 +53,7 @@ export default async function LabPage() {
           saved: r.saved,
           shared: r.shared,
           revisited: r.revisited,
+          captured: r.captured,
         }))
       );
       const scored = list.map((r) => ({

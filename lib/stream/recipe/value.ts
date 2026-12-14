@@ -2,8 +2,9 @@
 //
 // 只有两件事：
 // 1. 一次判断值多少：只和这个人自己比（停留按他自己的中位数换算），没有全站标准。
-// 2. 一样料对这个人值多少：他看过的、含这样料的作品，判断的加权平均（越近的判断越重，
-//    所以他看腻了、开始划走，这样料的价值就自然掉下去）。
+// 2. 一样料对这个人值多少：他看过的、含这样料的作品，判断的平均。
+//    判断是积累下来的资产，不按时间打折（2026-12-14 老板：我们不是抖音，没有「腻」这个概念，
+//    用户像在玩我的世界的创造模式）。
 // 系统不给谁的判断加权，不比较人和人；这本账只是把他自己的判断摆在那里。
 
 import {
@@ -24,6 +25,8 @@ export type Judgment = {
   shared?: boolean;
   /** 划走后又翻回来看 */
   revisited?: boolean;
+  /** 截图或想存图（桌面截图快捷键、长按 / 右键图片） */
+  captured?: boolean;
 };
 
 /** mine = 用他自己的判断价值生产的；pool = 用别人的判断价值生产、摆在池子里被他刷到的；control = 随机 */
@@ -44,7 +47,7 @@ function median(values: number[]): number {
 
 /**
  * 把一个人的判断换算成分数（只在他自己的判断之间可比）。
- * 停留：相对他自己中位数的对数，截在 [-1, 1.5]；秒划 -1；点赞 +2，收藏 +3，分享 +2，回看 +1。
+ * 停留：相对他自己中位数的对数，截在 [-1, 1.5]；秒划 -1；点赞 +2，收藏 +3，截图 +3，分享 +2，回看 +1。
  */
 export function scoreJudgments(judgments: Judgment[]): Map<string, number> {
   const typical = median(judgments.map((j) => j.dwellMs));
@@ -69,6 +72,9 @@ export function scoreJudgments(judgments: Judgment[]): Map<string, number> {
     if (j.revisited) {
       s += 1;
     }
+    if (j.captured) {
+      s += 3;
+    }
     // 同一张看了多次，取最好的一次。
     scores.set(j.artifactId, Math.max(scores.get(j.artifactId) ?? -99, s));
   }
@@ -86,8 +92,6 @@ export type IngredientValue = {
   seen: number;
 };
 
-/** 每过一张，旧判断的分量乘这个数（约 45 张减半）。 */
-const RECENCY = 0.985;
 /** 只看过一两次的料，价值往 0 收一收，免得一次手滑就定终身。 */
 const PRIOR = 1;
 
@@ -108,7 +112,7 @@ export function ledger<G>(
       continue;
     }
     done.add(j.artifactId);
-    const weight = RECENCY ** (judged.length - 1 - i);
+    const weight = 1;
     const score = scores.get(j.artifactId) ?? 0;
     const recipe: Recipe = factory.split(j.genome);
     const ids = ingredientsOf(factory, j.genome);
