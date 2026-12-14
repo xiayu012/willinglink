@@ -207,7 +207,11 @@ async function produceLatent(visitor: string, fill: number) {
   }[] = [];
   const taken = new Set<string>();
   // 架子是随机一把候选，不是先进先出的队：按「和他留下的作品多像」排序，像的先发。
-  const shelfRaw = await shelfFor<LatentGenome>(visitor, LATENT_FACTORY, 120);
+  let shelfRaw = await shelfFor<LatentGenome>(visitor, LATENT_FACTORY, 120);
+  // 刚进来、架子是空的（该看的都看过或刚发过）：宁可放他没判断过的旧图，也不让屏幕黑着等 GPU。
+  if (shelfRaw.length < 6 && fill >= 10) {
+    shelfRaw = await shelfFor<LatentGenome>(visitor, LATENT_FACTORY, 120, true);
+  }
   // 他留下的每一张图本身当种子，候选离他留下的哪一张最近就排前面（近邻召回，不打分）。
   const likedScores = scoreJudgments(judged.filter((j) => isLatentGenome(j.genome)));
   const likedTraces = judged
