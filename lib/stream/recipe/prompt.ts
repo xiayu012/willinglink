@@ -1,0 +1,173 @@
+// 提示词配方工厂：一份配方 = 人物、衣服、场景、画风、光线、镜头各一个词组，拼成一句提示词交给出图模型。
+//
+// 每个词组就是一样「料」。同一个词组会在很多张图里反复出现（比如「黄色雨衣」），
+// 所以一个人的判断能很快在料上积累出价值；组合时就能把他留下的「人物」和他留下的「衣服」放到一起，
+// 哪怕这两样从没同框过。种子只管细节，不算料，每张都重新随机，保证不会出两张一样的图。
+//
+// 词表追的是现在网上正流行的画面（胶片感、闪光灯直拍、二次元主视觉、黏土定格、等距微缩……），
+// 不追求精美。不出现真实人物、品牌和具体作品名；人物都是成年人。
+
+import type { Factory, Rng } from "./factory";
+
+const VOCAB = {
+  subject: [
+    "a young woman with a silver bob haircut",
+    "a tall man with a shaved head and freckles",
+    "an elderly grandmother with laugh lines",
+    "a fluffy orange cat",
+    "a corgi with a big grin",
+    "a small friendly robot",
+    "a skateboarder with messy curly hair",
+    "a ballet dancer mid-spin",
+    "an astronaut with a scratched visor",
+    "a street food vendor",
+    "a fox spirit with nine tails",
+    "a knight in battered armor",
+    "a chef tasting from a wooden spoon",
+    "identical twin sisters",
+    "a DJ wearing headphones",
+    "a fisherman with a weathered face",
+    "a girl with pink braids and glasses",
+    "a man with a long black ponytail",
+    "a black cat with yellow eyes",
+    "a tiny dragon",
+  ],
+  outfit: [
+    "wearing an oversized vintage denim jacket",
+    "wearing a red silk qipao",
+    "wearing a chunky cream knit sweater",
+    "wearing black techwear with straps and buckles",
+    "wearing a flowing white linen dress",
+    "wearing a worn leather biker jacket",
+    "wearing a yellow raincoat",
+    "wearing a 90s tracksuit",
+    "wearing a tailored grey suit",
+    "wearing a sequin evening gown",
+    "wearing hanfu with embroidered sleeves",
+    "wearing a hoodie and cargo pants",
+    "wearing a puffer jacket in neon green",
+    "wearing a cowboy hat and fringe vest",
+    "wearing pajamas with a cartoon print",
+    "wearing a kimono-inspired robe",
+  ],
+  scene: [
+    "in a rainy neon alley at night",
+    "in a sunflower field",
+    "among sunken underwater ruins",
+    "inside a convenience store at 3am",
+    "on an empty desert highway",
+    "in a snowy mountain cabin",
+    "in a retro arcade",
+    "in a library with towering shelves",
+    "on a rooftop over the city",
+    "inside a late-night subway car",
+    "on a floating island in the sky",
+    "in a laundromat",
+    "in a bamboo forest",
+    "on an old street with hanging lanterns",
+    "on a beach with gentle waves",
+    "by a space station window overlooking Earth",
+    "in a cozy cluttered bedroom",
+    "at a night market",
+  ],
+  style: [
+    "35mm film photo with grain",
+    "Y2K digital camera snapshot with direct flash",
+    "anime key visual",
+    "claymation stop-motion still",
+    "isometric miniature diorama",
+    "vaporwave aesthetic",
+    "cozy lo-fi illustration",
+    "stylized 3D animated film render",
+    "watercolor storybook illustration",
+    "cyberpunk concept art",
+    "dreamy cinematic still",
+    "pixel art",
+    "ukiyo-e woodblock print",
+    "editorial fashion photography",
+    "children's crayon drawing",
+    "oil painting with thick brushstrokes",
+  ],
+  light: [
+    "golden hour light",
+    "pink and blue neon glow",
+    "soft overcast light",
+    "harsh on-camera flash",
+    "warm candlelight",
+    "cold moonlight",
+    "god rays through haze",
+    "backlit silhouette",
+    "soft studio light",
+    "flickering fluorescent light",
+  ],
+  camera: [
+    "close-up portrait",
+    "wide shot",
+    "low angle",
+    "top-down view",
+    "over-the-shoulder shot",
+    "fisheye lens",
+    "medium shot",
+    "tilted dutch angle",
+    "full-body shot",
+    "extreme close-up on the eyes",
+  ],
+} as const;
+
+type VocabKind = keyof typeof VOCAB;
+const KINDS = [...(Object.keys(VOCAB) as VocabKind[]), "seed"] as const;
+
+export type PromptGenome = Record<VocabKind, string> & { seed: number };
+
+export function isPromptGenome(value: unknown): value is PromptGenome {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const g = value as Record<string, unknown>;
+  return (
+    (Object.keys(VOCAB) as VocabKind[]).every((k) =>
+      (VOCAB[k] as readonly string[]).includes(g[k] as string)
+    ) &&
+    typeof g.seed === "number" &&
+    Number.isInteger(g.seed)
+  );
+}
+
+/** 拼成交给出图模型的提示词。 */
+export function promptText(g: PromptGenome): string {
+  return `${g.style}. ${g.subject} ${g.outfit}, ${g.scene}. ${g.camera}, ${g.light}. Vertical 9:16 composition.`;
+}
+
+export const promptFactory: Factory<PromptGenome> = {
+  id: "prompt-v1",
+  kinds: KINDS,
+  detailKinds: ["seed"],
+
+  split(genome) {
+    const recipe: Record<string, unknown> = {};
+    for (const kind of KINDS) {
+      recipe[kind] = genome[kind];
+    }
+    return recipe;
+  },
+
+  join(recipe) {
+    const genome: Record<string, unknown> = {};
+    for (const kind of KINDS) {
+      genome[kind] = recipe[kind];
+    }
+    return genome as PromptGenome;
+  },
+
+  freshPart(kind, rng: Rng) {
+    if (kind === "seed") {
+      return Math.floor(rng() * 2 ** 31);
+    }
+    const list = VOCAB[kind as VocabKind];
+    return list[Math.floor(rng() * list.length)];
+  },
+
+  isGenome(value): value is PromptGenome {
+    return isPromptGenome(value);
+  },
+};

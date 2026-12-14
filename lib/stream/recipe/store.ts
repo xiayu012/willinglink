@@ -201,3 +201,65 @@ export async function labRows(): Promise<LabRow[]> {
     await sql.end();
   }
 }
+
+// ---------- 真图（提示词工厂出的图，存库，按作品编号取） ----------
+
+export async function loadImage(
+  artifactId: string
+): Promise<{ bytes: Uint8Array; mime: string } | null> {
+  const sql = db();
+  try {
+    const [row] = await sql<{ bytes: Uint8Array; mime: string }[]>`
+      select bytes, mime from stream.image where artifact_id = ${artifactId}`;
+    return row ?? null;
+  } finally {
+    await sql.end();
+  }
+}
+
+export async function loadArtifact(
+  artifactId: string
+): Promise<{ factory: string; genome: unknown } | null> {
+  const sql = db();
+  try {
+    const [row] = await sql<{ factory: string; genome: unknown }[]>`
+      select factory, genome from stream.artifact where id = ${artifactId}`;
+    return row ?? null;
+  } finally {
+    await sql.end();
+  }
+}
+
+export async function saveImage(
+  artifactId: string,
+  bytes: Uint8Array,
+  mime: string
+) {
+  const sql = db();
+  try {
+    await sql`
+      insert into stream.image (artifact_id, bytes, mime)
+      values (${artifactId}, ${bytes}, ${mime})
+      on conflict (artifact_id) do nothing`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 今天已经出了几张真图 / 已经安排了几张（提示词工厂的新作品）。 */
+export async function imagesToday(factory: string): Promise<{
+  rendered: number;
+  planned: number;
+}> {
+  const sql = db();
+  try {
+    const [row] = await sql<{ rendered: number; planned: number }[]>`
+      select
+        (select count(*)::int from stream.image where created_at > now() - interval '1 day') as rendered,
+        (select count(*)::int from stream.artifact
+           where factory = ${factory} and created_at > now() - interval '1 day') as planned`;
+    return row ?? { rendered: 0, planned: 0 };
+  } finally {
+    await sql.end();
+  }
+}

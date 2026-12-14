@@ -4,9 +4,13 @@
 // want = 0 时只存判断不生产（页面关闭时用 sendBeacon 发的最后一批）。
 
 import { NextResponse } from "next/server";
+import type { Factory } from "@/lib/stream/recipe/factory";
 import { proceduralFactory } from "@/lib/stream/recipe/procedural";
 import { DEFAULT_PRODUCE, produceBatch } from "@/lib/stream/recipe/produce";
+import { promptFactory } from "@/lib/stream/recipe/prompt";
+import { dailyImageCap } from "@/lib/stream/recipe/render-image";
 import {
+  imagesToday,
   poolFor,
   producedToday,
   recentJudged,
@@ -75,29 +79,44 @@ export async function POST(request: Request) {
     if ((await producedToday(visitor)) > DAILY_CAP) {
       return NextResponse.json({ items: [] }, { status: 429 });
     }
-    const factory = proceduralFactory;
-    const [judged, pool] = await Promise.all([
-      recentJudged(visitor, 200),
-      poolFor(visitor, factory.id, 500),
-    ]);
-    const planned = produceBatch(
-      factory,
-      judged.filter((j) => factory.isGenome(j.genome)) as never,
-      pool.filter((p) => factory.isGenome(p.genome)) as never,
-      Math.random,
-      { ...DEFAULT_PRODUCE, batch: want }
-    );
-    const items = await saveBatch(visitor, factory.id, planned);
-    // 不把来源（mine / pool / control）发给浏览器：对用户必须分不出来。
-    return NextResponse.json({
-      items: items.map((i) => ({
-        id: i.id,
-        factory: factory.id,
-        genome: i.genome,
-      })),
-    });
+    // 今天出图额度还没用完就出真图；用完了退回程序画图，保证能刷。
+    const useImages =
+      dailyImageCap() > 0 &&
+      (await imagesToday(promptFactory.id)).planned < dailyImageCap();
+    const items = useImages
+      ? await produceFor(promptFactory, visitor, want)
+      : await produceFor(proceduralFactory, visitor, want);
+    return NextResponse.json({ items });
   } catch (error) {
     console.error("[stream/next]", error);
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
+}
+
+/** 用这个工厂给他生产一批：读他的判断和公共池，组合、存下。不把来源（mine / pool / control）发给浏览器。 */
+async function produceFor<G>(
+  factory: Factory<G>,
+  visitor: string,
+  want: number
+) {
+  const [judged, pool] = await Promise.all([
+    recentJudged<G>(visitor, 200),
+    poolFor<G>(visitor, factory.id, 500),
+  ]);
+  const planned = produceBatch(
+    factory,
+    judged.filter((j) => factory.isGenome(j.genome)),
+    pool.filter((p) => factory.isGenome(p.genome)),
+    Math.random,
+    { ...DEFAULT_PRODUCE, batch: want }
+  );
+  const saved = await saveBatch(visitor, factory.id, planned);
+  return saved.map((i) => ({
+    id: i.id,
+    factory: factory.id,
+    genome: i.genome,
+    // 程序画图在浏览器里照配方画；真图从图片地址取。
+    src:
+      factory.id === promptFactory.id ? `/api/stream/img/${i.id}` : undefined,
+  }));
 }

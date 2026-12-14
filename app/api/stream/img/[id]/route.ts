@@ -1,0 +1,67 @@
+// 一张作品的真图。第一次被请求时照配方出图并存下，之后直接从库里取，CDN 长缓存。
+// 浏览器拿到一批作品后会立刻预加载这些地址，所以出图和用户刷前面几张是同时进行的。
+
+import { promptFactory } from "@/lib/stream/recipe/prompt";
+import { dailyImageCap, renderPrompt } from "@/lib/stream/recipe/render-image";
+import {
+  imagesToday,
+  loadArtifact,
+  loadImage,
+  saveImage,
+} from "@/lib/stream/recipe/store";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function image(bytes: Uint8Array, mime: string) {
+  return new Response(Buffer.from(bytes), {
+    headers: {
+      "content-type": mime,
+      "cache-control": "public, max-age=31536000, immutable",
+    },
+  });
+}
+
+function unavailable(status: number) {
+  return new Response(null, {
+    status,
+    headers: { "cache-control": "no-store" },
+  });
+}
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  if (!UUID.test(id)) {
+    return unavailable(404);
+  }
+  try {
+    const stored = await loadImage(id);
+    if (stored) {
+      return image(stored.bytes, stored.mime);
+    }
+    const artifact = await loadArtifact(id);
+    if (
+      !artifact ||
+      artifact.factory !== promptFactory.id ||
+      !promptFactory.isGenome(artifact.genome)
+    ) {
+      return unavailable(404);
+    }
+    // 硬上限：超过当天额度（再留 20 张余量）就不再出图，免得超出免费档。
+    const { rendered } = await imagesToday(promptFactory.id);
+    if (rendered >= dailyImageCap() + 20) {
+      return unavailable(503);
+    }
+    const out = await renderPrompt(artifact.genome);
+    await saveImage(id, out.bytes, out.mime);
+    return image(out.bytes, out.mime);
+  } catch (error) {
+    console.error("[stream/img]", error);
+    return unavailable(503);
+  }
+}

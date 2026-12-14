@@ -116,7 +116,7 @@ const Slide = memo(function Slide({
     >
       <div className={styles.stage}>
         <div className={styles.media}>
-          {/* biome-ignore lint/performance/noImgElement: 浏览器里照基因画的 SVG，不走 next/image。 */}
+          {/* biome-ignore lint/performance/noImgElement: 程序画的 SVG 和按需出的真图，都不走 next/image。 */}
           <img
             alt=""
             className={styles.image}
@@ -287,6 +287,14 @@ export function StreamFeed() {
         .filter((i): i is FeedItem => i !== null);
       if (fresh.length === 0) {
         throw new Error("empty");
+      }
+      // 真图立刻预加载：服务器第一次被请求时才出图，提前请求，刷到时图已经好了。
+      for (const item of fresh) {
+        if (!item.src.startsWith("data:")) {
+          const preload = new Image();
+          preload.decoding = "async";
+          preload.src = item.src;
+        }
       }
       itemsRef.current = [...itemsRef.current, ...fresh];
     } catch {

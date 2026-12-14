@@ -71,6 +71,7 @@ export function produceBatch<G>(
     );
   }
   const hasValue = [...valued.values()].some((list) => list.length > 0);
+  const detail = new Set(factory.detailKinds ?? []);
   const seen = new Set(judged.map((j) => recipeKey(factory, j.genome)));
 
   const out: Planned<G>[] = [];
@@ -112,6 +113,10 @@ export function produceBatch<G>(
       const explore = Math.min(0.9, options.explore * (1 + attempt * 0.5));
       for (const kind of factory.kinds) {
         const list = valued.get(kind) ?? [];
+        if (detail.has(kind)) {
+          recipe[kind] = factory.freshPart(kind, rng);
+          continue;
+        }
         const pick = () => list[Math.floor(rng() ** 1.5 * list.length)].part;
         if (list.length > 0 && rng() >= explore) {
           recipe[kind] = pick();
