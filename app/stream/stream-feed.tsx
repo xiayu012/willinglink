@@ -573,7 +573,9 @@ export function StreamFeed() {
       return;
     }
     const measure = () => {
-      heightRef.current = viewport.clientHeight;
+      // 用带小数的真实高度：每张卡片按 100% 排，clientHeight 会四舍五入成整数，
+      // 每翻一页差零点几像素，刷两百多张后画面会整整偏出去近百像素（2026-12-14 实测）。
+      heightRef.current = viewport.getBoundingClientRect().height;
       setOffset(-indexRef.current * heightRef.current, false);
     };
     measure();
