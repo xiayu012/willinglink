@@ -16,7 +16,7 @@ import { scoreJudgments } from "@/lib/stream/recipe/value";
 import { ownShare } from "@/lib/stream/slots/compose";
 import { produceLatentBatch } from "@/lib/stream/latent/produce";
 import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
-import { backlogOf, dropQueued, enqueueBatch, pump, readyOwn } from "@/lib/stream/queue";
+import { backlogOf, childrenQueued, dropQueued, enqueueBatch, pump, readyOwn } from "@/lib/stream/queue";
 import { lineOf } from "@/lib/stream/latent/line";
 import type { Factory } from "@/lib/stream/recipe/factory";
 import { proceduralFactory } from "@/lib/stream/recipe/procedural";
@@ -188,9 +188,13 @@ async function produceLatent(
   let backlog = backlogNow;
   // 他这一下刚留下了一张（成了新线头）：旧方向的排队单作废，马上从这张往下造，插到最前面。
   const line = lineOf(judged.filter((j) => isLatentGenome(j.genome)));
-  const freshHead = line !== null && justJudged.has(line.headId);
-  if (canProduce && freshHead) {
-    backlog -= await dropQueued(visitor);
+  let freshHead = line !== null && justJudged.has(line.headId);
+  if (canProduce && line && freshHead) {
+    backlog -= await dropQueued(visitor, line.headId);
+    // 这张的下一代已经排上了（同一个赞又带过来一次），不再重复排。
+    if (await childrenQueued(visitor, line.headId)) {
+      freshHead = false;
+    }
   }
   // 他自己的管线（排着的 + 已出好没刷的）不到水位才排新单，别人轮询时不重复排。
   let planned: Planned<LatentGenome>[] = [];

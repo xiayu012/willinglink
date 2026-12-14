@@ -272,14 +272,31 @@ export async function backfillEmbeddings(limit = 6) {
 }
 
 /** 他刚留下了一张：他还没开始做的旧单子作废（那是之前的方向），让新线头的下一代先做。 */
-export async function dropQueued(visitor: string): Promise<number> {
+export async function dropQueued(visitor: string, head: string): Promise<number> {
   const sql = db();
   try {
+    // 已经是这张的下一代的单子留着（同一个赞可能随下一次请求又带过来一次）。
     const rows = await sql`
-      update stream.job set status = 'dropped', finished_at = now()
-      where visitor = ${visitor} and status = 'queued'
-      returning id`;
+      update stream.job j set status = 'dropped', finished_at = now()
+      from stream.artifact a
+      where a.id = j.artifact_id and j.visitor = ${visitor} and j.status = 'queued'
+        and not (${head}::uuid = any(a.parents))
+      returning j.id`;
     return rows.length;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 这张的下一代已经在排队或在做了吗。 */
+export async function childrenQueued(visitor: string, head: string): Promise<boolean> {
+  const sql = db();
+  try {
+    const [row] = await sql<{ n: number }[]>`
+      select count(*)::int n from stream.job j join stream.artifact a on a.id = j.artifact_id
+      where j.visitor = ${visitor} and j.status in ('queued', 'running', 'done')
+        and ${head}::uuid = any(a.parents)`;
+    return (row?.n ?? 0) > 0;
   } finally {
     await sql.end();
   }
