@@ -34,7 +34,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** 一个浏览器一天最多生产这么多张（刷得再快也够用，防止被脚本刷爆）。 */
 const DAILY_CAP = 3000;
 /** 刚进网站时先放一批现成的图（GPU 冷启动约 40 秒，8 张不够刷——老板 12-14 实测第 9 张就黑了）。 */
-const READY_ON_OPEN = 24;
+const READY_ON_OPEN = 40;
 
 function cleanJudgment(raw: unknown): Judgment | null {
   if (!raw || typeof raw !== "object") {

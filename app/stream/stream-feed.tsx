@@ -251,6 +251,8 @@ export function StreamFeed() {
   const [burstId, setBurstId] = useState<string | null>(null);
 
   const [items, setItems] = useState<FeedItem[]>([]);
+  /** 手指想往下翻但后面还没有出好的图 */
+  const [waiting, setWaiting] = useState(false);
   const itemsRef = useRef<FeedItem[]>([]);
   const visitorRef = useRef("");
   const pendingRef = useRef<PendingJudgment[]>([]);
@@ -296,6 +298,7 @@ export function StreamFeed() {
           enteredAtRef.current = performance.now();
         }
         setItems(itemsRef.current);
+        setWaiting(false);
       };
       image.onerror = () => {
         if (attempt >= 6) {
@@ -513,6 +516,9 @@ export function StreamFeed() {
     (target: number) => {
       const last = Math.max(0, itemsRef.current.length - 1);
       const next = Math.max(0, Math.min(last, target));
+      if (target > last) {
+        setWaiting(true);
+      }
       const previous = indexRef.current;
       if (next !== previous) {
         finalizeJudgment(previous);
@@ -1016,6 +1022,11 @@ export function StreamFeed() {
         onWheel={onWheel}
         ref={viewportRef}
       >
+        {waiting && items.length > 0 ? (
+          <p className={styles.waiting} role="status">
+            Painting the next one…
+          </p>
+        ) : null}
         {items.length === 0 ? (
           // 第一张还在出：别留一块纯黑，让人知道在画。
           <p className={styles.painting} role="status">
