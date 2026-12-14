@@ -11,11 +11,25 @@ import { type PromptGenome, promptText } from "./prompt";
 const MODEL = "bfl/flux-3-image-klein";
 const SIZE = "720x1280" as const;
 
-const gateway = createGateway(
-  process.env.AI_GATEWAY_API_KEY?.trim()
+// 项目装的网关客户端还是旧版协议（/v1/ai、图片规格 2），新模型要求 /v4/ai、规格 4，
+// 否则报 "requires AI SDK 6 or later"。请求体和回包（base64 字符串数组）两版一样，
+// 所以只在发出去前改地址和那一个头；鉴权（API key / Vercel OIDC）仍由客户端自己处理。
+const v4Fetch: typeof fetch = (input, init) => {
+  const url = String(input instanceof Request ? input.url : input).replace(
+    "/v1/ai/image-model",
+    "/v4/ai/image-model"
+  );
+  const headers = new Headers(init?.headers);
+  headers.set("ai-image-model-specification-version", "4");
+  return fetch(url, { ...init, headers });
+};
+
+const gateway = createGateway({
+  ...(process.env.AI_GATEWAY_API_KEY?.trim()
     ? { apiKey: process.env.AI_GATEWAY_API_KEY.trim() }
-    : {}
-);
+    : {}),
+  fetch: v4Fetch,
+});
 
 /** 一天最多出多少张（默认 300 张，约 $2.7/天）。STREAM_DAILY_IMAGES 可改，0 = 关掉出图。 */
 export function dailyImageCap(): number {
