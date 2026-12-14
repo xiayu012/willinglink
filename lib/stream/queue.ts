@@ -35,7 +35,7 @@ type Kind = {
 
 export const KINDS: Record<string, Kind> = {
   image: {
-    concurrency: 6,
+    concurrency: 10,
     staleSeconds: 120,
     render: async (genome) => {
       if (!isLatentGenome(genome)) {
