@@ -414,25 +414,6 @@ export async function saveEmbedding(artifactId: string, vec: number[]) {
   }
 }
 
-/** 一批作品的图像特征（没有特征的不在结果里）。 */
-export async function embeddingsOf(ids: string[]): Promise<Map<string, number[]>> {
-  const out = new Map<string, number[]>();
-  if (ids.length === 0) {
-    return out;
-  }
-  const sql = db();
-  try {
-    const rows = await sql<{ artifact_id: string; vec: number[] }[]>`
-      select artifact_id, vec from stream.embedding where artifact_id = any(${ids}::uuid[])`;
-    for (const r of rows) {
-      out.set(r.artifact_id, r.vec);
-    }
-    return out;
-  } finally {
-    await sql.end();
-  }
-}
-
 /** 已出好图但还没有特征的作品（旧图补算用，最近的在前）。 */
 export async function unembedded(limit: number): Promise<string[]> {
   const sql = db();

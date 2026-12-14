@@ -13,7 +13,6 @@ import {
 import { closeness, makeIdf, nearestLiked, type Trace, traceOf } from "@/lib/stream/latent/similar";
 import { scoreJudgments } from "@/lib/stream/recipe/value";
 import { produceLatentBatch } from "@/lib/stream/latent/produce";
-import { fitTaste } from "@/lib/stream/taste/model";
 import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
 import { backlogOf, enqueueBatch, pump, readyOwn } from "@/lib/stream/queue";
 import type { Factory } from "@/lib/stream/recipe/factory";
@@ -26,7 +25,6 @@ import {
 import { promptFactory } from "@/lib/stream/recipe/prompt";
 import { dailyImageCap } from "@/lib/stream/recipe/render-image";
 import {
-  embeddingsOf,
   imagesToday,
   markServed,
   poolFor,
@@ -35,7 +33,6 @@ import {
   recordJudgments,
   saveBatch,
   shelfFor,
-  tasteRows,
 } from "@/lib/stream/recipe/store";
 import type { Judgment } from "@/lib/stream/recipe/value";
 
@@ -245,56 +242,6 @@ async function produceLatent(visitor: string, fill: number) {
   };
   for (const s of shelfRaw) addCand(s.artifactId, s.genome, s.arm as "mine" | "pool" | "control");
   for (const p of poolPicks) if (p.source === "pool") addCand(p.artifactId, p.genome, "pool");
-  // 排序换成「预测他会不会留下」：从他自己每张的停留、点赞、截图里学（口味模型，
-  // 用图像特征，不是谁定的好看标准）。老板 2026-12-14 点头的做法，像抖音的精排。
-  // 还没算出图像特征的作品，用上面的近邻分顶上，略往后让。
-  const [candVecs, tasteData] = await Promise.all([
-    embeddingsOf(cands.map((c) => c.id)),
-    tasteRows(visitor),
-  ]);
-  const vecOf = new Map(cands.map((c) => [c.id, candVecs.get(c.id) ?? null]));
-  if (tasteData.length >= 20) {
-    const tScores = scoreJudgments(tasteData.map((r) => r.judgment));
-    const taste = fitTaste(
-      tasteData.slice(-400).map((r) => ({
-        vec: r.vec,
-        score: tScores.get(r.judgment.artifactId) ?? 0,
-      }))
-    );
-    // 两种分各自换成名次（0..1），放在同一把尺子上。
-    const rankOf = (xs: { c: (typeof cands)[number]; v: number }[]) => {
-      const sorted = [...xs].sort((a, b) => a.v - b.v);
-      const n = Math.max(1, sorted.length - 1);
-      return new Map(sorted.map((x, i) => [x.c.id, i / n]));
-    };
-    const known = cands
-      .filter((c) => vecOf.get(c.id))
-      .map((c) => ({ c, v: taste.predict(vecOf.get(c.id) as number[]) }));
-    const unknown = cands.filter((c) => !vecOf.get(c.id)).map((c) => ({ c, v: c.f }));
-    const kr = rankOf(known);
-    const ur = rankOf(unknown);
-    for (const c of cands) {
-      c.f = kr.has(c.id) ? (kr.get(c.id) as number) : (ur.get(c.id) ?? 0) * 0.6;
-    }
-  }
-  // 扎堆用图像特征判断（两张都有特征时），没有就用出图过程的重合。
-  const alike = (a: (typeof cands)[number], b: (typeof cands)[number]) => {
-    const va = vecOf.get(a.id);
-    const vb = vecOf.get(b.id);
-    if (va && vb) {
-      let d = 0;
-      let x = 0;
-      let y = 0;
-      for (let i = 0; i < va.length; i++) {
-        d += va[i] * vb[i];
-        x += va[i] * va[i];
-        y += vb[i] * vb[i];
-      }
-      const cos = x > 0 && y > 0 ? d / Math.sqrt(x * y) : 0;
-      return Math.max(0, Math.min(1, (cos - 0.6) / 0.35));
-    }
-    return closeness(a.t, b.t, idf);
-  };
   const ownReady = shelfRaw.filter((s) => s.own && s.arm === "mine").length;
   const total = fill + Math.min(10, ownReady);
   const exploreN = Math.round(total * 0.15);
@@ -305,7 +252,7 @@ async function produceLatent(visitor: string, fill: number) {
     let bv = -Infinity;
     for (let i = 0; i < left.length; i++) {
       const c = left[i];
-      const crowd = chosen.reduce((m, x) => Math.max(m, alike(c, x)), 0);
+      const crowd = chosen.reduce((m, x) => Math.max(m, closeness(c.t, x.t, idf)), 0);
       const v = c.f * (1 - 0.6 * crowd) + Math.random() * 1e-3;
       if (v > bv) {
         bv = v;
