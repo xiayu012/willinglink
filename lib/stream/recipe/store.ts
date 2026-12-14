@@ -120,8 +120,8 @@ export async function poolFor<G>(
 }
 
 /**
- * 已经出好图、还没给这个人看过的作品（刚进网站时先放这些，不用等 GPU 冷启动）。
- * 他自己造的不算；最近出的在前。
+ * 已经出好图、这个人还没真看过的作品（刚进网站时先放这些，不用等 GPU 冷启动）。
+ * 包括上次发给他但图出好时他已经离开的；最近出的在前。
  */
 export async function readyFor<G>(
   visitor: string,
@@ -134,10 +134,15 @@ export async function readyFor<G>(
       select a.id, a.genome, a.maker
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
-        and (a.maker is null or a.maker <> ${visitor})
-        and a.owner <> ${visitor}
+        -- 他真看过（留下过判断）的不再放。
         and not exists (
-          select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id)
+          select 1 from stream.judgment j where j.visitor = ${visitor} and j.artifact_id = a.id)
+        and (
+          -- 上次发给他、出好图时他已经走了、其实没看到的（多半是照他口味造的，最该先放）；
+          exists (select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id)
+          -- 或者别人那里出好、从没给过他的。
+          or ((a.maker is null or a.maker <> ${visitor}) and a.owner <> ${visitor})
+        )
       order by i.created_at desc limit ${limit}`;
     return rows.map((r) => ({ artifactId: r.id, genome: r.genome, maker: r.maker }));
   } finally {
