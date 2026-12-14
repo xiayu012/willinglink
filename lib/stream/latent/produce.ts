@@ -36,17 +36,17 @@ export function produceLatentBatch(
     .filter(([, s]) => s > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, TOP)
-    .map(([id, s]) => ({ genome: (byId.get(id) as Judged<LatentGenome>).genome, s }));
+    .map(([id, s]) => ({ id, genome: (byId.get(id) as Judged<LatentGenome>).genome, s }));
   const totalScore = parents.reduce((sum, p) => sum + p.s, 0);
   const pick = () => {
     let r = rng() * totalScore;
     for (const p of parents) {
       r -= p.s;
       if (r <= 0) {
-        return p.genome;
+        return p;
       }
     }
-    return parents[parents.length - 1].genome;
+    return parents[parents.length - 1];
   };
 
   const out: Planned<LatentGenome>[] = [];
@@ -86,17 +86,23 @@ export function produceLatentBatch(
   for (let i = 0; i < mineWant; i++) {
     const a = pick();
     let genome: LatentGenome;
+    let lineage = [a.id];
     if (parents.length > 1 && rng() < 0.5) {
       let b = pick();
       for (let t = 0; t < 4 && b === a; t++) {
         b = pick();
       }
-      genome = b === a ? nudge(a, rng, 0.25) : blend(a, b, 0.3 + rng() * 0.4);
+      if (b === a) {
+        genome = nudge(a.genome, rng, 0.25);
+      } else {
+        genome = blend(a.genome, b.genome, 0.3 + rng() * 0.4);
+        lineage = [a.id, b.id];
+      }
     } else {
       // 步子有大有小：小步留住原图的感觉，大步才有新东西进来。
-      genome = nudge(a, rng, 0.1 + rng() * options.explore * 3);
+      genome = nudge(a.genome, rng, 0.1 + rng() * options.explore * 3);
     }
-    out.push({ source: "new", genome, arm: "mine" });
+    out.push({ source: "new", genome, arm: "mine", parents: lineage });
   }
 
   while (out.length < options.batch) {
