@@ -1,0 +1,36 @@
+// RunPod 画好一张（或失败）时回调这里：存图、结单，再把队列里下一批投出去。
+// 口令是单号和出图服务密钥算出来的（lib/stream/queue.ts jobToken），对不上就不理。
+import { timingSafeEqual } from "node:crypto";
+import { after, NextResponse } from "next/server";
+import { completeJob, dispatch, jobToken } from "@/lib/stream/queue";
+
+export const maxDuration = 30;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function sameToken(a: string, b: string) {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+export async function POST(request: Request) {
+  const url = new URL(request.url);
+  const job = url.searchParams.get("job") ?? "";
+  const token = url.searchParams.get("t") ?? "";
+  if (!UUID.test(job) || !sameToken(token, jobToken(job))) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    status?: string;
+    output?: unknown;
+    error?: unknown;
+  } | null;
+  const ok = body?.status === "COMPLETED";
+  if (!ok) {
+    console.error("[stream/done]", job, body?.status, body?.error);
+  }
+  await completeJob(job, ok, body?.output);
+  after(() => dispatch().catch((error) => console.error("[stream/dispatch]", error)));
+  return NextResponse.json({ ok: true });
+}

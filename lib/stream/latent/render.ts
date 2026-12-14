@@ -103,3 +103,49 @@ export async function embedImage(
   );
   return out.embedding ?? null;
 }
+
+/** 一张图交给出图服务的输入。 */
+export function latentInput(genome: LatentGenome) {
+  return {
+    noise: genome.noise,
+    text: genome.text,
+    width: 720,
+    height: 1280,
+    steps: 4,
+  };
+}
+
+/**
+ * 异步投递：交给 RunPod 自己的队列就走，不等它画。画好了 RunPod 回调 webhook。
+ * RunPod 按自己队列的长短开机、加机器、关机。返回它那边的任务号。
+ */
+export async function submitLatent(
+  genome: LatentGenome,
+  webhook: string
+): Promise<string> {
+  const endpoint = process.env.RUNPOD_ENDPOINT_ID?.trim();
+  const key = process.env.RUNPOD_API_KEY?.trim();
+  if (!endpoint || !key) {
+    throw new Error("runpod not configured");
+  }
+  const response = await fetch(`https://api.runpod.ai/v2/${endpoint}/run`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ input: latentInput(genome), webhook }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const data = (await response.json().catch(() => null)) as { id?: string } | null;
+  if (!response.ok || !data?.id) {
+    throw new Error(`runpod submit ${response.status}`);
+  }
+  return data.id;
+}
+
+/** 画好的结果（webhook 收到的 output）拆成图。 */
+export function imageFromOutput(output: unknown): { bytes: Uint8Array; mime: string } | null {
+  const image = (output as Output | null)?.image;
+  if (typeof image !== "string" || image.length === 0) {
+    return null;
+  }
+  return { bytes: new Uint8Array(Buffer.from(image, "base64")), mime: "image/webp" };
+}
