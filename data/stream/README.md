@@ -1,2 +1,2 @@
-prompts.txt.gz: 60,000 English prompts, one per line, sampled from DiffusionDB 2M metadata (https://huggingface.co/datasets/poloclub/diffusiondb, CC0).
-Filter: prompt_nsfw < 0.15, image_nsfw < 0.15, 40-300 characters, deduplicated, then ordered by content hash.
+prompts.txt.gz: 33,254 English prompts, one per line, sampled from DiffusionDB 2M metadata (https://huggingface.co/datasets/poloclub/diffusiondb, CC0), ordered by content hash.
+Filter: prompt_nsfw < 0.15, image_nsfw < 0.15, 40-300 characters, deduplicated; then an LLM pass (two passes on phrases, one on prompts) removed real people, artist names and "by / in the style of" tags, brands, product models, films/games/anime/fictional characters, sexual content, gore and hate; artist and style-site tags were stripped from prompts whose subject was clean, and prompts naming a real person or franchise were dropped.
