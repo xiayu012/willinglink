@@ -540,3 +540,17 @@ export async function readyChildrenOf<G>(
     await sql.end();
   }
 }
+
+/** 最近发给他的作品的过程（新的在前）。 */
+export async function recentServedGenomes<G>(visitor: string, limit = 30): Promise<G[]> {
+  const sql = db();
+  try {
+    const rows = await sql<{ genome: G }[]>`
+      select a.genome from stream.served s join stream.artifact a on a.id = s.artifact_id
+      where s.visitor = ${visitor}
+      order by s.created_at desc limit ${limit}`;
+    return rows.map((r) => r.genome);
+  } finally {
+    await sql.end();
+  }
+}
