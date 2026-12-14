@@ -61,6 +61,25 @@ export function produceLatentBatch(
     ? (r: Rng) => composePrompt(corpus, book, r, options.explore * 3)
     : undefined;
 
+  // 老词表（手写小词表，句尾带 "Vertical 9:16 composition."）的描述不再往下传：
+  // 父本里的老描述换成新料拼的描述，种子照旧（构图、光影的底子留着）。
+  // 老板 2026-12-14：“我刷了将近五十张图片了……我根本没有体会到呀”。
+  const OLD_VOCAB = /Vertical 9:16 composition/;
+  if (textSource) {
+    for (const p of parents) {
+      if (p.genome.text.some((t) => OLD_VOCAB.test(t.prompt))) {
+        const kept = p.genome.text.filter((t) => !OLD_VOCAB.test(t.prompt));
+        const oldW = p.genome.text
+          .filter((t) => OLD_VOCAB.test(t.prompt))
+          .reduce((sum, t) => sum + t.w, 0);
+        p.genome = {
+          ...p.genome,
+          text: [...kept, { prompt: textSource(rng).slice(0, 400), w: oldW }],
+        };
+      }
+    }
+  }
+
   const out: Planned<LatentGenome>[] = [];
   const seen = new Set(judged.map((j) => j.artifactId));
 

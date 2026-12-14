@@ -108,6 +108,8 @@ export async function poolFor<G>(
       select a.id, a.genome, a.maker
       from stream.artifact a
       where a.maker is not null and a.maker <> ${visitor} and a.factory = ${factory}
+        and a.maker not like 'robot%'
+        and (${factory} <> 'latent-v1' or a.genome::text not like '%Vertical 9:16 composition%')
         and (not ${renderedOnly} or exists (select 1 from stream.image i where i.artifact_id = a.id))
         and not exists (
           select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id)
@@ -337,6 +339,10 @@ export async function shelfFor<G>(
       where a.factory = ${factory}
         -- 真实提示词库上线（2026-12-14 11:15 UTC）之前的旧词表老图不再发
         and (${relaxed} or ${factory} <> 'latent-v1' or a.created_at > '2026-12-14T11:15:00Z')
+        -- 老词表的作品（含它的后代）不再发（只有实在没图可发、退而求其次时才放行）；
+        -- 测试机器人（robot-）留下的作品不当池子
+        and (${relaxed} or ${factory} <> 'latent-v1' or a.genome::text not like '%Vertical 9:16 composition%')
+        and (a.maker is null or a.maker not like 'robot%' or a.owner = ${visitor})
         -- 新鲜：没人留下过的库存只拿最近 3 天的；被人留下过（有 maker）的老字号一直可用。
         and (${relaxed} or a.owner = ${visitor} or a.maker is not null or i.created_at > now() - interval '3 days')
         and not exists (
