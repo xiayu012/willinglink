@@ -153,7 +153,10 @@ export function nudge(
       ? textEdit
         ? [{ prompt: textEdit(main, rng).slice(0, 400), w: 1 }]
         : [...scale(g.text, 1 - step), { prompt: textSource(rng).slice(0, 400), w: Math.max(step, 0.4) }]
-      : g.text;
+      : textEdit
+        ? // 父本以前搅过好几句的，只留分量最大的那句，不再往下传糊的
+          [{ prompt: main, w: 1 }]
+        : g.text;
   return normalize({ noise, text });
 }
 
