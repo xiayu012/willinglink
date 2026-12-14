@@ -235,9 +235,13 @@ async function produceLatent(visitor: string, fill: number) {
     }))
     .sort((a, b) => b.f - a.f)
     .map((x) => x.s);
+  // 自己的孩子不能占满一批：他点过赞的图衍生出的孩子会一直排在前面，
+  // 新料画的新作品就永远轮不到他（2026-12-14 老板：“刷到的还是跟之前一样”）。
+  // 孩子最多占一半，另一半留给库存里最新的作品。
+  const ownCap = Math.min(10, Math.max(2, fill));
   let own = 0;
   for (const s of shelf) {
-    if (own >= 10) break;
+    if (own >= ownCap) break;
     if (s.own && isLatentGenome(s.genome)) {
       items.push({
         artifactId: s.artifactId,
@@ -248,23 +252,35 @@ async function produceLatent(visitor: string, fill: number) {
       own++;
     }
   }
+  // 库存一半给池子（和他留下的作品最像的），一半给架子上最新出好的作品：
+  // 池子按“像不像他以前留下的”排，只走池子的话新料画的作品永远排不上来。
   let stock = 0;
-  for (const p of poolPicks) {
-    if (stock >= fill) break;
-    if (p.source === "pool" && !taken.has(p.artifactId)) {
-      items.push({ artifactId: p.artifactId, genome: p.genome, arm: "pool" });
-      taken.add(p.artifactId);
-      stock++;
+  const addPool = (limit: number) => {
+    for (const p of poolPicks) {
+      if (stock >= limit) break;
+      if (p.source === "pool" && !taken.has(p.artifactId)) {
+        items.push({ artifactId: p.artifactId, genome: p.genome, arm: "pool" });
+        taken.add(p.artifactId);
+        stock++;
+      }
     }
-  }
-  for (const s of shelf) {
-    if (stock >= fill) break;
-    if (!taken.has(s.artifactId) && isLatentGenome(s.genome)) {
-      items.push({ artifactId: s.artifactId, genome: s.genome, arm: s.arm });
-      taken.add(s.artifactId);
-      stock++;
+  };
+  addPool(Math.ceil(fill / 2));
+  // 架子上先拿不是他孩子的（新料画的对照作品、别人的），孩子已经在上面按上限发过了。
+  const addShelf = (skipMine: boolean) => {
+    for (const s of shelf) {
+      if (stock >= fill) break;
+      if (skipMine && s.own && s.arm === "mine") continue;
+      if (!taken.has(s.artifactId) && isLatentGenome(s.genome)) {
+        items.push({ artifactId: s.artifactId, genome: s.genome, arm: s.arm });
+        taken.add(s.artifactId);
+        stock++;
+      }
     }
-  }
+  };
+  addShelf(true);
+  addPool(fill);
+  addShelf(false);
   await markServed(visitor, items);
   return {
     items: items.map((i) => ({
