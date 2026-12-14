@@ -11,11 +11,16 @@ import {
   LATENT_FACTORY,
   type LatentGenome,
 } from "@/lib/stream/latent/genome";
-import { closeness, makeIdf, nearestLiked, type Trace, traceOf } from "@/lib/stream/latent/similar";
-import { scoreJudgments } from "@/lib/stream/recipe/value";
-import { ownShare } from "@/lib/stream/slots/compose";
+import { lineOf } from "@/lib/stream/latent/line";
 import { produceLatentBatch } from "@/lib/stream/latent/produce";
 import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
+import {
+  closeness,
+  makeIdf,
+  nearestLiked,
+  type Trace,
+  traceOf,
+} from "@/lib/stream/latent/similar";
 import {
   asyncRender,
   backlogOf,
@@ -26,30 +31,22 @@ import {
   pump,
   readyOwn,
 } from "@/lib/stream/queue";
-import { lineOf } from "@/lib/stream/latent/line";
-import type { Factory } from "@/lib/stream/recipe/factory";
-import { proceduralFactory } from "@/lib/stream/recipe/procedural";
-import {
-  DEFAULT_PRODUCE,
-  type Planned,
-  produceBatch,
-} from "@/lib/stream/recipe/produce";
-import { promptFactory } from "@/lib/stream/recipe/prompt";
-import { dailyImageCap } from "@/lib/stream/recipe/render-image";
+import { DEFAULT_PRODUCE, type Planned } from "@/lib/stream/recipe/produce";
 import {
   imagesToday,
   keptByOthers,
-  readyChildrenOf,
-  recentServedGenomes,
   markServed,
   poolFor,
   producedToday,
+  readyChildrenOf,
   recentJudged,
+  recentServedGenomes,
   recordJudgments,
-  saveBatch,
   shelfFor,
 } from "@/lib/stream/recipe/store";
 import type { Judgment } from "@/lib/stream/recipe/value";
+import { scoreJudgments } from "@/lib/stream/recipe/value";
+import { ownShare } from "@/lib/stream/slots/compose";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -58,7 +55,7 @@ const VISITOR = /^[a-z0-9-]{8,40}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** 一个浏览器一天最多生产这么多张（刷得再快也够用，防止被脚本刷爆）。 */
 // 一个人一天最多发多少张（防刷）。老板一天能刷几千张，3000 太紧，额度满了浏览器就只能显示程序画的图形。
-const DAILY_CAP = 20000;
+const DAILY_CAP = 20_000;
 /** 他自己的管线（排着的 + 出好没刷的）不到这个数就再排一批新单。 */
 // 他自己的缓冲：排着的 + 画好没刷的，到这么多就不再排。
 // 按一般人刷一张 2~3 秒、一张从投递到画好 15~30 秒算，30 张够刷一分多钟，赞了新的一张也能马上续上。
@@ -139,55 +136,20 @@ export async function POST(request: Request) {
       // 异步：只把最该画的单子投给 RunPod（一秒内），画好由 /api/stream/done 回调；不在这里守着等。
       after(() =>
         asyncRender()
-          ? dispatch().then(() => undefined)
+          ? dispatch().then(() => {})
           : pump(Math.max(0, 55_000 - 45_000 - elapsed))
       );
       return NextResponse.json(result);
     }
-    const useImages =
-      dailyImageCap() > 0 &&
-      (await imagesToday(promptFactory.id)).planned < dailyImageCap();
-    const items = useImages
-      ? await produceFor(promptFactory, visitor, want)
-      : await produceFor(proceduralFactory, visitor, want);
-    return NextResponse.json({ items });
+    // 出图服务没配好就什么都不发（不再退回程序画的图形）。
+    return NextResponse.json(
+      { items: [], error: "renderer not configured" },
+      { status: 503 }
+    );
   } catch (error) {
     console.error("[stream/next]", error);
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
-}
-
-/** 用这个工厂给他生产一批：读他的判断和公共池，组合、存下。不把来源（mine / pool / control）发给浏览器。 */
-async function produceFor<G>(
-  factory: Factory<G>,
-  visitor: string,
-  want: number
-) {
-  const [judged, pool] = await Promise.all([
-    recentJudged<G>(visitor, 2000),
-    poolFor<G>(visitor, factory.id, 500),
-  ]);
-  const planned = produceBatch(
-    factory,
-    judged.filter((j) => factory.isGenome(j.genome)),
-    pool.filter((p) => factory.isGenome(p.genome)),
-    Math.random,
-    { ...DEFAULT_PRODUCE, batch: want }
-  );
-  const saved = await saveBatch(
-    visitor,
-    factory.id,
-    planned,
-    factory.claim?.bind(factory)
-  );
-  return saved.map((i) => ({
-    id: i.id,
-    factory: factory.id,
-    genome: i.genome,
-    // 程序画图在浏览器里照配方画；真图从图片地址取。
-    src:
-      factory.id === promptFactory.id ? `/api/stream/img/${i.id}` : undefined,
-  }));
 }
 
 /**
@@ -210,7 +172,7 @@ async function produceLatent(
   let backlog = backlogNow;
   // 他这一下刚留下了一张（成了新线头）：旧方向的排队单作废，马上从这张往下造，插到最前面。
   const line = lineOf(judged.filter((j) => isLatentGenome(j.genome)));
-  let freshHead = line !== null && line.explicit && justJudged.has(line.headId);
+  let freshHead = line?.explicit && justJudged.has(line.headId);
   if (canProduce && line && freshHead) {
     backlog -= await dropQueued(visitor, line.headId);
     // 这张的下一代已经排上了（同一个赞又带过来一次），不再重复排。
@@ -255,28 +217,35 @@ async function produceLatent(
   }[] = [];
   const taken = new Set<string>();
   // 架子是随机一把候选，不是先进先出的队：按「和他留下的作品多像」排序，像的先发。
-  let shelfRaw = await shelfFor<LatentGenome>(visitor, LATENT_FACTORY, 120);
-  // 刚进来、架子是空的（该看的都看过或刚发过）：宁可放他没判断过的旧图，也不让屏幕黑着等 GPU。
-  if (shelfRaw.length < 6 && fill >= 10) {
-    shelfRaw = await shelfFor<LatentGenome>(visitor, LATENT_FACTORY, 120, true);
-  }
+  // 不兜底（老板 2026-12-14：“那个兜底不要……就刷不动就可以了，这样才能够暴露真正的问题”）：
+  // 没有合格的新图就少发、不发，不拿旧图、重复的凑数。
+  const shelfRaw = await shelfFor<LatentGenome>(visitor, LATENT_FACTORY, 120);
   // 他留下的每一张图本身当种子，候选离他留下的哪一张最近就排前面（近邻召回，不打分）。
-  const likedScores = scoreJudgments(judged.filter((j) => isLatentGenome(j.genome)));
+  const likedScores = scoreJudgments(
+    judged.filter((j) => isLatentGenome(j.genome))
+  );
   const likedTraces = judged
-    .filter((j) => (likedScores.get(j.artifactId) ?? 0) > 0 && isLatentGenome(j.genome))
+    .filter(
+      (j) =>
+        (likedScores.get(j.artifactId) ?? 0) > 0 && isLatentGenome(j.genome)
+    )
     .slice(0, 300)
     .map((j) => traceOf(j.genome as LatentGenome));
   const candTraces = shelfRaw.map((s) =>
     isLatentGenome(s.genome) ? traceOf(s.genome) : null
   );
-  const idf = makeIdf([...likedTraces, ...(candTraces.filter(Boolean) as Trace[])]);
-  const shelf = shelfRaw
+  const idf = makeIdf([
+    ...likedTraces,
+    ...(candTraces.filter(Boolean) as Trace[]),
+  ]);
+  const _shelf = shelfRaw
     .map((s, i) => ({
       s,
       f:
         (candTraces[i] && likedTraces.length > 0
           ? nearestLiked(candTraces[i] as Trace, likedTraces, idf)
-          : 0) + Math.random() * 1e-3,
+          : 0) +
+        Math.random() * 1e-3,
     }))
     .sort((a, b) => b.f - a.f)
     .map((x) => x.s);
@@ -284,20 +253,34 @@ async function produceLatent(
   // 每张只看「离他留下的哪张最近」；孩子不是单独一条队。
   // 取的时候：一批里别放一堆差不多的（和已选的太近就压后），再留一小部分随机探索。
   const seenIds = new Set<string>();
-  const cands: { id: string; genome: LatentGenome; arm: "mine" | "pool" | "control"; f: number; t: Trace }[] = [];
+  const cands: {
+    id: string;
+    genome: LatentGenome;
+    arm: "mine" | "pool" | "control";
+    f: number;
+    t: Trace;
+  }[] = [];
   // 同一句描述画出来的图大同小异：他看过的描述不再发，一批里同一句描述也只发一张。
   const mainPrompt = (g: LatentGenome) =>
-    ([...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "").trim().toLowerCase();
+    ([...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "")
+      .trim()
+      .toLowerCase();
   const seenPrompts = new Set(
-    judged.filter((j) => isLatentGenome(j.genome)).map((j) => mainPrompt(j.genome as LatentGenome))
+    judged
+      .filter((j) => isLatentGenome(j.genome))
+      .map((j) => mainPrompt(j.genome as LatentGenome))
   );
   const candPrompts = new Set<string>();
-  const skipped: { id: string; genome: LatentGenome; arm: "mine" | "pool" | "control" }[] = [];
-  const addCand = (id: string, genome: unknown, arm: "mine" | "pool" | "control") => {
-    if (seenIds.has(id) || !isLatentGenome(genome)) return;
+  const addCand = (
+    id: string,
+    genome: unknown,
+    arm: "mine" | "pool" | "control"
+  ) => {
+    if (seenIds.has(id) || !isLatentGenome(genome)) {
+      return;
+    }
     const key = mainPrompt(genome);
     if (seenPrompts.has(key) || candPrompts.has(key)) {
-      skipped.push({ id, genome, arm });
       return;
     }
     candPrompts.add(key);
@@ -306,22 +289,24 @@ async function produceLatent(
     const f = likedTraces.length > 0 ? nearestLiked(t, likedTraces, idf) : 0;
     cands.push({ id, genome, arm, f, t });
   };
-  for (const s of shelfRaw) addCand(s.artifactId, s.genome, s.arm as "mine" | "pool" | "control");
-  for (const p of poolPicks) if (p.source === "pool") addCand(p.artifactId, p.genome, "pool");
-  // 库存实在不够时，宁可放重复描述的，也不让屏幕黑着。
-  if (cands.length < Math.min(6, fill)) {
-    for (const k of skipped) {
-      if (seenIds.has(k.id)) continue;
-      seenIds.add(k.id);
-      const t = traceOf(k.genome);
-      cands.push({ ...k, f: likedTraces.length > 0 ? nearestLiked(t, likedTraces, idf) : 0, t });
+  for (const s of shelfRaw) {
+    addCand(s.artifactId, s.genome, s.arm as "mine" | "pool" | "control");
+  }
+  for (const p of poolPicks) {
+    if (p.source === "pool") {
+      addCand(p.artifactId, p.genome, "pool");
     }
   }
   // 两本账：他判断得少时，多按全站真人留下得多的排（像新用户先看热门）；他判断得越多，越按离他留下的哪张最近排。
   const own = ownShare(
-    judged.filter((j) => isLatentGenome(j.genome) && !isOldVocab(j.genome as LatentGenome)).length
+    judged.filter(
+      (j) => isLatentGenome(j.genome) && !isOldVocab(j.genome as LatentGenome)
+    ).length
   );
-  const kept = await keptByOthers(visitor, cands.map((c) => c.id));
+  const kept = await keptByOthers(
+    visitor,
+    cands.map((c) => c.id)
+  );
   for (const c of cands) {
     const k = kept.get(c.id);
     // 看的人少时别急着下结论：先验当作 4 个人看过、1 个人留下。
@@ -335,10 +320,25 @@ async function produceLatent(
   const chosen: typeof cands = [];
   // 他那条线的线头刚画好的下一代先发：赞了一张，紧接着就刷到从它往下造的。
   if (line) {
-    const kids = await readyChildrenOf<LatentGenome>(visitor, line.headId, Math.max(3, Math.ceil(total / 2)));
+    const kids = await readyChildrenOf<LatentGenome>(
+      visitor,
+      line.headId,
+      Math.max(3, Math.ceil(total / 2))
+    );
     for (const k of kids) {
-      if (chosen.some((x) => x.id === k.artifactId) || !isLatentGenome(k.genome)) continue;
-      chosen.push({ id: k.artifactId, genome: k.genome, arm: "mine", f: 1, t: traceOf(k.genome) });
+      if (
+        chosen.some((x) => x.id === k.artifactId) ||
+        !isLatentGenome(k.genome)
+      ) {
+        continue;
+      }
+      chosen.push({
+        id: k.artifactId,
+        genome: k.genome,
+        arm: "mine",
+        f: 1,
+        t: traceOf(k.genome),
+      });
     }
     // 同一批里不要全是线头的孩子挤在一起：最多一半。
     chosen.splice(Math.ceil(total / 2));
@@ -346,7 +346,11 @@ async function produceLatent(
   const left = cands.filter((c) => !chosen.some((x) => x.id === c.id));
   // 最近刚发过的也算进去：一条线的兄弟别跨批一批两张地连着刷屏（他自己线头的孩子不受限，上面已排好）。
   const subjectOf = (g: LatentGenome) =>
-    (([...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "").split(/[,;\n]/)[0] ?? "")
+    (
+      ([...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "").split(
+        /[,;\n]/
+      )[0] ?? ""
+    )
       .trim()
       .toLowerCase();
   const recent = (await recentServedGenomes<LatentGenome>(visitor, 30))
@@ -354,7 +358,7 @@ async function produceLatent(
     .map((g) => ({ t: traceOf(g), head: subjectOf(g) }));
   while (chosen.length < total - exploreN && left.length > 0) {
     let bi = 0;
-    let bv = -Infinity;
+    let bv = Number.NEGATIVE_INFINITY;
     for (let i = 0; i < left.length; i++) {
       const c = left[i];
       const near = chosen.map((x) => closeness(c.t, x.t, idf));
@@ -363,13 +367,21 @@ async function produceLatent(
       // 兄弟：过程很像，或者描述的第一段（主体）一模一样（同一条线上只换了后面的料）。
       const head = subjectOf(c.genome);
       const twins =
-        chosen.filter((x, k) => near[k] > 0.5 || subjectOf(x.genome) === head).length +
-        recent.filter((r) => closeness(c.t, r.t, idf) > 0.5 || r.head === head).length;
-      const v = (twins >= 2 ? -1 : c.f * (1 - 0.6 * crowd)) + Math.random() * 1e-3;
+        chosen.filter((x, k) => near[k] > 0.5 || subjectOf(x.genome) === head)
+          .length +
+        recent.filter((r) => closeness(c.t, r.t, idf) > 0.5 || r.head === head)
+          .length;
+      if (twins >= 2) {
+        continue;
+      }
+      const v = c.f * (1 - 0.6 * crowd) + Math.random() * 1e-3;
       if (v > bv) {
         bv = v;
         bi = i;
       }
+    }
+    if (bv === Number.NEGATIVE_INFINITY) {
+      break;
     }
     chosen.push(left.splice(bi, 1)[0]);
   }
@@ -384,8 +396,10 @@ async function produceLatent(
   };
   while (chosen.length < total && left.length > 0) {
     const fresh = left.filter((c) => !isTwin(c));
-    const from = fresh.length > 0 ? fresh : left;
-    const c = from[Math.floor(Math.random() * from.length)];
+    if (fresh.length === 0) {
+      break;
+    }
+    const c = fresh[Math.floor(Math.random() * fresh.length)];
     left.splice(left.indexOf(c), 1);
     chosen.push(c);
   }
