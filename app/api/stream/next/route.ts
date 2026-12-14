@@ -10,7 +10,7 @@ import {
   LATENT_FACTORY,
   type LatentGenome,
 } from "@/lib/stream/latent/genome";
-import { makeIdf, nearestLiked, type Trace, traceOf } from "@/lib/stream/latent/similar";
+import { closeness, makeIdf, nearestLiked, type Trace, traceOf } from "@/lib/stream/latent/similar";
 import { scoreJudgments } from "@/lib/stream/recipe/value";
 import { produceLatentBatch } from "@/lib/stream/latent/produce";
 import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
@@ -228,52 +228,46 @@ async function produceLatent(visitor: string, fill: number) {
     }))
     .sort((a, b) => b.f - a.f)
     .map((x) => x.s);
-  // 自己的孩子不能占满一批：他点过赞的图衍生出的孩子会一直排在前面，
-  // 新料画的新作品就永远轮不到他（2026-12-14 老板：“刷到的还是跟之前一样”）。
-  // 孩子最多占一半，另一半留给库存里最新的作品。
-  const ownCap = Math.min(10, Math.max(2, fill));
-  let own = 0;
-  for (const s of shelf) {
-    if (own >= ownCap) break;
-    if (s.own && isLatentGenome(s.genome)) {
-      items.push({
-        artifactId: s.artifactId,
-        genome: s.genome,
-        arm: s.arm as "mine" | "control",
-      });
-      taken.add(s.artifactId);
-      own++;
+  // 一个池子，不排队：他自己的孩子、池子里别人留下的、架子上的现成作品放在一起，
+  // 每张只看「离他留下的哪张最近」；孩子不是单独一条队。
+  // 取的时候：一批里别放一堆差不多的（和已选的太近就压后），再留一小部分随机探索。
+  const seenIds = new Set<string>();
+  const cands: { id: string; genome: LatentGenome; arm: "mine" | "pool" | "control"; f: number; t: Trace }[] = [];
+  const addCand = (id: string, genome: unknown, arm: "mine" | "pool" | "control") => {
+    if (seenIds.has(id) || !isLatentGenome(genome)) return;
+    seenIds.add(id);
+    const t = traceOf(genome);
+    const f = likedTraces.length > 0 ? nearestLiked(t, likedTraces, idf) : 0;
+    cands.push({ id, genome, arm, f, t });
+  };
+  for (const s of shelfRaw) addCand(s.artifactId, s.genome, s.arm as "mine" | "pool" | "control");
+  for (const p of poolPicks) if (p.source === "pool") addCand(p.artifactId, p.genome, "pool");
+  const ownReady = shelfRaw.filter((s) => s.own && s.arm === "mine").length;
+  const total = fill + Math.min(10, ownReady);
+  const exploreN = Math.round(total * 0.15);
+  const chosen: typeof cands = [];
+  const left = cands.slice();
+  while (chosen.length < total - exploreN && left.length > 0) {
+    let bi = 0;
+    let bv = -Infinity;
+    for (let i = 0; i < left.length; i++) {
+      const c = left[i];
+      const crowd = chosen.reduce((m, x) => Math.max(m, closeness(c.t, x.t, idf)), 0);
+      const v = c.f * (1 - 0.6 * crowd) + Math.random() * 1e-3;
+      if (v > bv) {
+        bv = v;
+        bi = i;
+      }
     }
+    chosen.push(left.splice(bi, 1)[0]);
   }
-  // 库存一半给池子（和他留下的作品最像的），一半给架子上最新出好的作品：
-  // 池子按“像不像他以前留下的”排，只走池子的话新料画的作品永远排不上来。
-  let stock = 0;
-  const addPool = (limit: number) => {
-    for (const p of poolPicks) {
-      if (stock >= limit) break;
-      if (p.source === "pool" && !taken.has(p.artifactId)) {
-        items.push({ artifactId: p.artifactId, genome: p.genome, arm: "pool" });
-        taken.add(p.artifactId);
-        stock++;
-      }
-    }
-  };
-  addPool(Math.ceil(fill / 2));
-  // 架子上先拿不是他孩子的（新料画的对照作品、别人的），孩子已经在上面按上限发过了。
-  const addShelf = (skipMine: boolean) => {
-    for (const s of shelf) {
-      if (stock >= fill) break;
-      if (skipMine && s.own && s.arm === "mine") continue;
-      if (!taken.has(s.artifactId) && isLatentGenome(s.genome)) {
-        items.push({ artifactId: s.artifactId, genome: s.genome, arm: s.arm });
-        taken.add(s.artifactId);
-        stock++;
-      }
-    }
-  };
-  addShelf(true);
-  addPool(fill);
-  addShelf(false);
+  while (chosen.length < total && left.length > 0) {
+    chosen.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]);
+  }
+  for (const c of chosen) {
+    items.push({ artifactId: c.id, genome: c.genome, arm: c.arm });
+    taken.add(c.id);
+  }
   await markServed(visitor, items);
   return {
     items: items.map((i) => ({
