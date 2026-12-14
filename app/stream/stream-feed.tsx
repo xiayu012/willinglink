@@ -200,7 +200,8 @@ const Slide = memo(function Slide({
 
 const VISITOR_KEY = "wl-stream-visitor";
 /** 离末尾还剩这么多张时就去领下一批，刷得再快也不断粮。 */
-const PREFETCH_AHEAD = 8;
+// 真图第一次出要 5–6 秒，提前多要一批，手再快也刷不到还没出好的图。
+const PREFETCH_AHEAD = 14;
 const BATCH = 10;
 
 function visitorId(): string {
