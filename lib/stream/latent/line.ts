@@ -32,6 +32,8 @@ export type Line = {
   rejected: Set<string>;
   /** 他最近留下了几张 */
   keptCount: number;
+  /** 线头是他明确表态的（赞、收藏、截图、分享） */
+  explicit: boolean;
 };
 
 const mainPrompt = (g: LatentGenome) =>
@@ -45,7 +47,10 @@ export function lineOf(judged: Judged<LatentGenome>[]): Line | null {
   }
   const scores = scoreJudgments(usable);
   const kept = usable.filter((j) => (scores.get(j.artifactId) ?? 0) >= KEEP);
-  const head = kept.at(-1);
+  // 线头只认他明确表态的（赞、收藏、截图、分享）；停留久一点不换线头，免得多看两秒就把方向带走。
+  // 他还没明确表态过，才退而用停留久的那张。
+  const explicit = kept.filter((j) => j.liked || j.saved || j.captured || j.shared);
+  const head = explicit.at(-1) ?? kept.at(-1);
   if (!head) {
     return null;
   }
@@ -80,6 +85,7 @@ export function lineOf(judged: Judged<LatentGenome>[]): Line | null {
     locked,
     rejected,
     keptCount: kept.length,
+    explicit: explicit.length > 0,
   };
 }
 
