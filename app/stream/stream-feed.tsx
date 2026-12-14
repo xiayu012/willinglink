@@ -226,6 +226,7 @@ type PendingJudgment = {
   saved: boolean;
   shared: boolean;
   revisited: boolean;
+  captured: boolean;
 };
 
 export function StreamFeed() {
@@ -258,6 +259,7 @@ export function StreamFeed() {
   const sharedRef = useRef<Set<string>>(new Set());
   const likesRef = useRef<Set<string>>(new Set());
   const savesRef = useRef<Set<string>>(new Set());
+  const capturedRef = useRef<Set<string>>(new Set());
 
   const itemAt = useCallback((i: number) => items[i], [items]);
 
@@ -322,6 +324,7 @@ export function StreamFeed() {
       saved: savesRef.current.has(item.id),
       shared: sharedRef.current.has(item.id),
       revisited: position < maxSeenRef.current,
+      captured: capturedRef.current.has(item.id),
     });
     lastVelocityRef.current = 0;
   }, []);
@@ -418,6 +421,40 @@ export function StreamFeed() {
     },
     [setOffset, finalizeJudgment, fetchMore]
   );
+
+  // 截图 / 想存图也是判断：桌面截图快捷键，或在图上长按 / 右键（弹出存图菜单）。
+  // 手机系统截图网页看不到，这里只记得到的。不拦截任何默认行为。
+  useEffect(() => {
+    const mark = () => {
+      const item = itemsRef.current[indexRef.current];
+      if (item && !item.local) {
+        capturedRef.current.add(item.id);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      const macShot =
+        event.metaKey && event.shiftKey && ["3", "4", "5"].includes(event.key);
+      const winShot =
+        event.metaKey && event.shiftKey && event.key.toLowerCase() === "s";
+      if (event.key === "PrintScreen" || macShot || winShot) {
+        mark();
+      }
+    };
+    const onMenu = (event: MouseEvent) => {
+      if (event.target instanceof HTMLImageElement) {
+        mark();
+      }
+    };
+    // PrintScreen 在 Windows 上常常只有 keyup。
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    window.addEventListener("contextmenu", onMenu);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("contextmenu", onMenu);
+    };
+  }, []);
 
   // 记录视口高度；转屏、改窗口大小时立即对齐到当前页。
   useEffect(() => {

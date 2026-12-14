@@ -47,6 +47,7 @@ function cleanJudgment(raw: unknown): Judgment | null {
     saved: j.saved === true,
     shared: j.shared === true,
     revisited: j.revisited === true,
+    captured: j.captured === true,
   };
 }
 
@@ -100,7 +101,7 @@ async function produceFor<G>(
   want: number
 ) {
   const [judged, pool] = await Promise.all([
-    recentJudged<G>(visitor, 200),
+    recentJudged<G>(visitor, 2000),
     poolFor<G>(visitor, factory.id, 500),
   ]);
   const planned = produceBatch(

@@ -163,35 +163,6 @@ export const proceduralFactory: Factory<ProceduralGenome> = {
   },
 };
 
-/**
- * 两张图看起来差多远（0 = 一样，1 = 完全不同）。生产不用它；
- * 机器人测试员用它模拟「人看到太像的会腻」。
- */
-export function proceduralDistance(a: ProceduralGenome, b: ProceduralGenome) {
-  const hueDiff = (x: number, y: number) => {
-    const d = Math.abs(x - y) % 360;
-    return Math.min(d, 360 - d) / 180;
-  };
-  const diffs: number[] = [
-    a.shape === b.shape ? 0 : 1,
-    hueDiff(a.bgHue[0], b.bgHue[0]),
-    hueDiff(a.bgHue[1], b.bgHue[1]),
-    Math.abs(Math.log2(a.count) - Math.log2(b.count)) / Math.log2(60),
-  ];
-  for (const key of Object.keys(RANGES) as NumKey[]) {
-    if (key === "count") {
-      continue;
-    }
-    const [lo, hi] = RANGES[key];
-    diffs.push(
-      HUE_KEYS.has(key)
-        ? hueDiff(a[key], b[key])
-        : Math.abs(a[key] - b[key]) / (hi - lo)
-    );
-  }
-  return diffs.reduce((x, y) => x + y, 0) / diffs.length;
-}
-
 export function isProceduralGenome(value: unknown): value is ProceduralGenome {
   if (!value || typeof value !== "object") {
     return false;
