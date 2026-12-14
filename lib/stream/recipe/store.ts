@@ -162,11 +162,11 @@ export async function saveBatch<G>(
   try {
     const items = planned.map((p) => {
       if (p.source === "pool") {
-        return { id: p.artifactId, genome: p.genome, arm: p.arm, fresh: false };
+        return { id: p.artifactId, genome: p.genome, arm: p.arm, fresh: false, parents: [] as string[] };
       }
       const id = randomUUID();
       const genome = claim ? claim(p.genome, id) : p.genome;
-      return { id, genome, arm: p.arm, fresh: true };
+      return { id, genome, arm: p.arm, fresh: true, parents: p.parents ?? [] };
     });
     const fresh = items
       .filter((i) => i.fresh)
@@ -175,15 +175,18 @@ export async function saveBatch<G>(
         genome: i.genome,
         arm: i.arm,
         maker: i.arm === "mine" ? visitor : null,
+        parents: i.parents,
       }));
     const served = items.map((i) => ({ artifact_id: i.id, arm: i.arm }));
     await sql.begin(async (tx) => {
       if (fresh.length > 0) {
         await tx`
           insert into stream.artifact (id, factory, genome, parents, owner, arm, maker)
-          select x.id, ${factory}, x.genome, '{}', ${visitor}, x.arm, x.maker
+          select x.id, ${factory}, x.genome,
+            coalesce((select array_agg(v::uuid) from jsonb_array_elements_text(x.parents) v), '{}'),
+            ${visitor}, x.arm, x.maker
           from jsonb_to_recordset(${tx.json(fresh as unknown as postgres.JSONValue)})
-            as x(id uuid, genome jsonb, arm text, maker text)`;
+            as x(id uuid, genome jsonb, arm text, maker text, parents jsonb)`;
       }
       await tx`
         insert into stream.served (visitor, artifact_id, arm)

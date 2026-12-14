@@ -19,7 +19,13 @@ import { type IngredientValue, type Judged, ledger } from "./value";
 export type PoolItem<G> = { artifactId: string; genome: G; maker: string };
 
 export type Planned<G> =
-  | { source: "new"; genome: G; arm: "mine" | "control" }
+  | {
+      source: "new";
+      genome: G;
+      arm: "mine" | "control";
+      /** 从哪几张作品繁出来的（家谱） */
+      parents?: string[];
+    }
   | {
       source: "pool";
       artifactId: string;
