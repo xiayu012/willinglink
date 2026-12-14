@@ -4,7 +4,6 @@
 import { randomGenome, seededRng } from "./recipe/factory";
 import {
   isProceduralGenome,
-  type ProceduralGenome,
   proceduralDataUrl,
   proceduralFactory,
 } from "./recipe/procedural";
@@ -12,7 +11,7 @@ import {
 export type FeedItem = {
   id: string;
   factory: string;
-  genome: ProceduralGenome;
+  genome: unknown;
   /** 画好的图（data URL） */
   src: string;
   /** 本地兜底生成、服务器不知道的作品：判断不上报 */
@@ -24,7 +23,19 @@ export function toFeedItem(raw: unknown): FeedItem | null {
     return null;
   }
   const r = raw as Record<string, unknown>;
-  if (typeof r.id !== "string" || !isProceduralGenome(r.genome)) {
+  if (typeof r.id !== "string") {
+    return null;
+  }
+  // 服务器给了图片地址（真图）就直接用。
+  if (typeof r.src === "string" && r.src.startsWith("/api/stream/img/")) {
+    return {
+      id: r.id,
+      factory: String(r.factory ?? ""),
+      genome: r.genome,
+      src: r.src,
+    };
+  }
+  if (!isProceduralGenome(r.genome)) {
     return null;
   }
   return {

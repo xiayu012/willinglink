@@ -6,7 +6,12 @@
 //    所以他看腻了、开始划走，这样料的价值就自然掉下去）。
 // 系统不给谁的判断加权，不比较人和人；这本账只是把他自己的判断摆在那里。
 
-import { type Factory, ingredientsOf, type Recipe } from "./factory";
+import {
+  type Factory,
+  ingredientsOf,
+  type Recipe,
+  valuedKinds,
+} from "./factory";
 
 /** 一次「看过」：离开这张时记下的全部判断。 */
 export type Judgment = {
@@ -107,7 +112,7 @@ export function ledger<G>(
     const score = scores.get(j.artifactId) ?? 0;
     const recipe: Recipe = factory.split(j.genome);
     const ids = ingredientsOf(factory, j.genome);
-    factory.kinds.forEach((kind, k) => {
+    valuedKinds(factory).forEach((kind, k) => {
       const entry = sums.get(ids[k]) ?? {
         kind,
         part: recipe[kind],

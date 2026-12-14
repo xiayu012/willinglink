@@ -22,6 +22,11 @@ export interface Factory<G = unknown> {
   id: string;
   /** 料的类别，比如 ["background", "motif", "color", "texture"] */
   kinds: readonly string[];
+  /**
+   * 可选：只管细节、不算料的类（比如随机种子）。每张都重新随机，不记账，
+   * 也不算进「配方身份」——同一组料换个种子，对人来说还是同一个配方。
+   */
+  detailKinds?: readonly string[];
   /** 把一份工厂输入（作品的原始配方，原样存库）拆成各类料。必须无损：join(split(g)) 等于 g。 */
   split(genome: G): Recipe;
   /** 把各类料拼成工厂能直接生产的输入。 */
@@ -74,10 +79,18 @@ export function ingredientId(factory: string, kind: string, part: unknown) {
   return `${kind}:${h1.toString(36)}${h2.toString(36)}`;
 }
 
-/** 一张作品用到的全部料的身份（按 kinds 的顺序）。 */
+/** 真正算料的类（去掉只管细节的类）。 */
+export function valuedKinds<G>(factory: Factory<G>): string[] {
+  const detail = new Set(factory.detailKinds ?? []);
+  return factory.kinds.filter((k) => !detail.has(k));
+}
+
+/** 一张作品用到的全部料的身份（按 valuedKinds 的顺序）。 */
 export function ingredientsOf<G>(factory: Factory<G>, genome: G): string[] {
   const recipe = factory.split(genome);
-  return factory.kinds.map((k) => ingredientId(factory.id, k, recipe[k]));
+  return valuedKinds(factory).map((k) =>
+    ingredientId(factory.id, k, recipe[k])
+  );
 }
 
 /** 可复现的随机数（mulberry32），测试和机器人用固定种子。 */
