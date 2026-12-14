@@ -98,7 +98,9 @@ export async function recentJudged<G>(
 export async function poolFor<G>(
   visitor: string,
   factory: string,
-  limit = 500
+  limit = 500,
+  /** 只要已经出好图的（生产队列里还没做的不算） */
+  renderedOnly = false
 ): Promise<PoolItem<G>[]> {
   const sql = db();
   try {
@@ -106,6 +108,7 @@ export async function poolFor<G>(
       select a.id, a.genome, a.maker
       from stream.artifact a
       where a.maker is not null and a.maker <> ${visitor} and a.factory = ${factory}
+        and (not ${renderedOnly} or exists (select 1 from stream.image i where i.artifact_id = a.id))
         and not exists (
           select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id)
       order by a.created_at desc limit ${limit}`;
@@ -303,6 +306,74 @@ export async function imagesToday(factory: string): Promise<{
         (select count(*)::int from stream.artifact
            where factory = ${factory} and created_at > now() - interval '1 day') as planned`;
     return row ?? { rendered: 0, planned: 0 };
+  } finally {
+    await sql.end();
+  }
+}
+
+/**
+ * 可刷的架子：已经出好图、他还没真看过也最近没发给他的作品。
+ * 自己的（照他的判断造出来的孩子）排最前，别人的随机排在后面。
+ */
+export async function shelfFor<G>(
+  visitor: string,
+  factory: string,
+  limit: number
+): Promise<
+  { artifactId: string; genome: G; arm: Arm; maker: string | null; own: boolean }[]
+> {
+  if (limit <= 0) {
+    return [];
+  }
+  const sql = db();
+  try {
+    const rows = await sql<
+      { id: string; genome: G; arm: string; maker: string | null; own: boolean }[]
+    >`
+      select a.id, a.genome, a.arm, a.maker, (a.owner = ${visitor}) as own
+      from stream.artifact a join stream.image i on i.artifact_id = a.id
+      where a.factory = ${factory}
+        and not exists (
+          select 1 from stream.judgment j where j.visitor = ${visitor} and j.artifact_id = a.id)
+        and not exists (
+          select 1 from stream.served s
+          where s.visitor = ${visitor} and s.artifact_id = a.id
+            and s.created_at > now() - interval '20 minutes')
+      order by (a.owner = ${visitor}) desc,
+               case when a.owner = ${visitor} then (a.arm = 'mine') end desc nulls last,
+               case when a.owner = ${visitor} then i.created_at end asc nulls last,
+               random()
+      limit ${limit}`;
+    return rows.map((r) => ({
+      artifactId: r.id,
+      genome: r.genome,
+      // 自己的沿用造它时的身份；别人的：有人留下过的算池子，没有的只是现成的随机图。
+      arm: (r.own ? r.arm : r.maker && r.maker !== visitor ? "pool" : "control") as Arm,
+      maker: r.maker,
+      own: r.own,
+    }));
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 记下这些作品已经发给他了。 */
+export async function markServed(
+  visitor: string,
+  rows: { artifactId: string; arm: Arm }[]
+) {
+  if (rows.length === 0) {
+    return;
+  }
+  const sql = db();
+  try {
+    const served = rows.map((r) => ({ artifact_id: r.artifactId, arm: r.arm }));
+    await sql`
+      insert into stream.served (visitor, artifact_id, arm)
+      select ${visitor}, x.artifact_id, x.arm
+      from jsonb_to_recordset(${sql.json(served as unknown as postgres.JSONValue)})
+        as x(artifact_id uuid, arm text)
+      on conflict (visitor, artifact_id) do update set created_at = now(), arm = excluded.arm`;
   } finally {
     await sql.end();
   }
