@@ -1,0 +1,7 @@
+runpod>=1.7
+diffusers>=0.43.0
+transformers>=4.51
+accelerate
+safetensors
+sentencepiece
+pillow

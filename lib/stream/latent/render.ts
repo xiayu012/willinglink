@@ -1,0 +1,81 @@
+import "server-only";
+
+// 调自己的出图服务（RunPod Serverless，workers/stream-gpu）。按秒计费，没请求时不收钱。
+// 需要两个环境变量：RUNPOD_ENDPOINT_ID、RUNPOD_API_KEY。缺一个就当没开，信息流继续用网关出图。
+
+import type { LatentGenome } from "./genome";
+
+export function latentConfigured(): boolean {
+  return Boolean(
+    process.env.RUNPOD_ENDPOINT_ID?.trim() && process.env.RUNPOD_API_KEY?.trim()
+  );
+}
+
+/** 自己的服务一天最多出多少张（一张不到 0.1 美分）。STREAM_DAILY_GPU_IMAGES 可改，0 = 关掉。 */
+export function latentDailyCap(): number {
+  const raw = process.env.STREAM_DAILY_GPU_IMAGES;
+  const n = raw === undefined || raw === "" ? 2000 : Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : 2000;
+}
+
+export async function renderLatent(
+  genome: LatentGenome,
+  timeoutMs = 50_000
+): Promise<{ bytes: Uint8Array; mime: string }> {
+  const endpoint = process.env.RUNPOD_ENDPOINT_ID?.trim();
+  const key = process.env.RUNPOD_API_KEY?.trim();
+  if (!endpoint || !key) {
+    throw new Error("runpod not configured");
+  }
+  const response = await fetch(
+    `https://api.runpod.ai/v2/${endpoint}/runsync?wait=${timeoutMs}`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${key}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        input: {
+          noise: genome.noise,
+          text: genome.text,
+          width: 720,
+          height: 1280,
+          steps: 4,
+        },
+      }),
+      signal: AbortSignal.timeout(timeoutMs + 3_000),
+    }
+  );
+  type Job = {
+    id?: string;
+    status?: string;
+    output?: { image?: string };
+    error?: string;
+  } | null;
+  let data = (await response.json().catch(() => null)) as Job;
+  // 冷启动时 runsync 先回「还在排队 / 在跑」，在剩下的时间里接着问。
+  const deadline = Date.now() + timeoutMs;
+  while (
+    response.ok &&
+    data?.id &&
+    (data.status === "IN_QUEUE" || data.status === "IN_PROGRESS") &&
+    Date.now() < deadline
+  ) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const poll = await fetch(
+      `https://api.runpod.ai/v2/${endpoint}/status/${data.id}`,
+      { headers: { authorization: `Bearer ${key}` } }
+    );
+    data = (await poll.json().catch(() => null)) as Job;
+  }
+  if (!response.ok || data?.status !== "COMPLETED" || !data.output?.image) {
+    throw new Error(
+      `runpod ${response.status} ${data?.status ?? ""} ${data?.error ?? ""}`.trim()
+    );
+  }
+  return {
+    bytes: new Uint8Array(Buffer.from(data.output.image, "base64")),
+    mime: "image/webp",
+  };
+}
