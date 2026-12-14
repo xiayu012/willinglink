@@ -72,6 +72,20 @@ const TAP_SLOP = 6;
 const WINDOW_BEHIND = 2;
 const WINDOW_AHEAD = 3;
 
+/** 双指放大的上限。 */
+const PINCH_MAX_SCALE = 4;
+/** 松开手指后图片弹回原样的时长。 */
+const PINCH_RELEASE_MS = 200;
+
+// 双指放大（老板 2026-12-14）：像 Instagram 一样，两根手指按住就放大、跟着手指挪，
+// 松开就弹回。放大期间不翻页；直接改当前这张图的 transform，不经过 React 渲染。
+type Pinch = {
+  image: HTMLElement;
+  startDistance: number;
+  startMidX: number;
+  startMidY: number;
+};
+
 type Drag = {
   pointerId: number;
   startY: number;
@@ -237,6 +251,8 @@ export function StreamFeed() {
   const indexRef = useRef(0);
   const heightRef = useRef(0);
   const dragRef = useRef<Drag | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<Pinch | null>(null);
   const lastTapRef = useRef(0);
   const wheelRef = useRef({
     acc: 0,
@@ -520,9 +536,88 @@ export function StreamFeed() {
     }
   }, [index, itemAt]);
 
+  /** 两根手指的距离和中点。 */
+  const twoFingers = () => {
+    const [a, b] = [...pointersRef.current.values()];
+    return {
+      distance: Math.hypot(b.x - a.x, b.y - a.y),
+      midX: (a.x + b.x) / 2,
+      midY: (a.y + b.y) / 2,
+    };
+  };
+
+  const startPinch = () => {
+    // 第二根手指落下：放弃这次翻页拖动，画面回到当前这张。
+    dragRef.current = null;
+    lastTapRef.current = 0;
+    setOffset(-indexRef.current * heightRef.current, true);
+    const image = viewportRef.current?.querySelector<HTMLElement>(
+      'section[aria-hidden="false"] img'
+    );
+    if (!image) {
+      return;
+    }
+    const { distance, midX, midY } = twoFingers();
+    const rect = image.getBoundingClientRect();
+    image.style.transition = "none";
+    image.style.transformOrigin = `${midX - rect.left}px ${midY - rect.top}px`;
+    image.style.willChange = "transform";
+    image.style.zIndex = "2";
+    pinchRef.current = {
+      image,
+      startDistance: Math.max(distance, 1),
+      startMidX: midX,
+      startMidY: midY,
+    };
+  };
+
+  const movePinch = () => {
+    const pinch = pinchRef.current;
+    if (!pinch) {
+      return;
+    }
+    const { distance, midX, midY } = twoFingers();
+    const scale = Math.min(
+      PINCH_MAX_SCALE,
+      Math.max(1, distance / pinch.startDistance)
+    );
+    const dx = midX - pinch.startMidX;
+    const dy = midY - pinch.startMidY;
+    pinch.image.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`;
+  };
+
+  const endPinch = () => {
+    const pinch = pinchRef.current;
+    pinchRef.current = null;
+    if (!pinch) {
+      return;
+    }
+    const { image } = pinch;
+    image.style.transition = `transform ${PINCH_RELEASE_MS}ms cubic-bezier(0.22, 0.9, 0.3, 1)`;
+    image.style.transform = "";
+    window.setTimeout(() => {
+      image.style.transition = "";
+      image.style.willChange = "";
+      image.style.zIndex = "";
+    }, PINCH_RELEASE_MS);
+  };
+
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) {
       return;
+    }
+    if (event.pointerType === "touch") {
+      pointersRef.current.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+      if (pointersRef.current.size === 2) {
+        startPinch();
+        return;
+      }
+      if (pinchRef.current || pointersRef.current.size > 2) {
+        return;
+      }
     }
     // 动画中途按下：冻结在当前画面位置，从这里接着拖。
     const base = visualOffset();
@@ -539,6 +634,15 @@ export function StreamFeed() {
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const finger = pointersRef.current.get(event.pointerId);
+    if (finger) {
+      finger.x = event.clientX;
+      finger.y = event.clientY;
+      if (pinchRef.current) {
+        movePinch();
+        return;
+      }
+    }
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
@@ -566,6 +670,14 @@ export function StreamFeed() {
   };
 
   const onPointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    pointersRef.current.delete(event.pointerId);
+    if (pinchRef.current) {
+      // 少于两根手指就弹回；剩下那根手指这次不再翻页。
+      if (pointersRef.current.size < 2) {
+        endPinch();
+      }
+      return;
+    }
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
