@@ -88,6 +88,8 @@ export async function enqueueBatch(
     arm: "mine" | "control";
     maker: string | null;
     parents: string[];
+    /** 刚留下的那张的下一代：插到最前面 */
+    urgent?: boolean;
   }[],
   kind = "image"
 ) {
@@ -106,9 +108,10 @@ export async function enqueueBatch(
           as x(id uuid, genome jsonb, arm text, maker text, parents jsonb)`;
       await tx`
         insert into stream.job (artifact_id, visitor, kind, priority)
-        select x.id, ${visitor}, ${kind}, case when x.arm = 'mine' then 2 else 0 end
+        select x.id, ${visitor}, ${kind},
+          case when coalesce(x.urgent, false) then 3 when x.arm = 'mine' then 2 else 0 end
         from jsonb_to_recordset(${tx.json(items as unknown as postgres.JSONValue)})
-          as x(id uuid, arm text)`;
+          as x(id uuid, arm text, urgent boolean)`;
       // 超出上限：他自己最旧、还没开始的单子让位。
       await tx`
         update stream.job set status = 'dropped', finished_at = now()
@@ -266,4 +269,18 @@ export async function backfillEmbeddings(limit = 6) {
       }
     })
   );
+}
+
+/** 他刚留下了一张：他还没开始做的旧单子作废（那是之前的方向），让新线头的下一代先做。 */
+export async function dropQueued(visitor: string): Promise<number> {
+  const sql = db();
+  try {
+    const rows = await sql`
+      update stream.job set status = 'dropped', finished_at = now()
+      where visitor = ${visitor} and status = 'queued'
+      returning id`;
+    return rows.length;
+  } finally {
+    await sql.end();
+  }
 }

@@ -16,7 +16,8 @@ import { scoreJudgments } from "@/lib/stream/recipe/value";
 import { ownShare } from "@/lib/stream/slots/compose";
 import { produceLatentBatch } from "@/lib/stream/latent/produce";
 import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
-import { backlogOf, enqueueBatch, pump, readyOwn } from "@/lib/stream/queue";
+import { backlogOf, dropQueued, enqueueBatch, pump, readyOwn } from "@/lib/stream/queue";
+import { lineOf } from "@/lib/stream/latent/line";
 import type { Factory } from "@/lib/stream/recipe/factory";
 import { proceduralFactory } from "@/lib/stream/recipe/procedural";
 import {
@@ -111,7 +112,12 @@ export async function POST(request: Request) {
       const canProduce =
         (await imagesToday(LATENT_FACTORY)).planned < latentDailyCap();
       const fill = Math.max(0, Math.min(20, Number(body.fill ?? want) || 0));
-      const result = await produceLatent(visitor, fill, canProduce);
+      const result = await produceLatent(
+        visitor,
+        fill,
+        canProduce,
+        new Set(judgments.map((j) => j.artifactId))
+      );
       // 响应发出去之后接着把队列往前推（不让刷的人等）。
       after(() => pump());
       return NextResponse.json(result);
@@ -167,16 +173,28 @@ async function produceFor<G>(
  * - 发给他的永远是「已经出好图」的作品（自己的孩子优先，其次别人留下的、现成的）；
  * - 他的判断只负责往生产队列里排新单（lib/stream/queue.ts），出好了下次就在他的架子上。
  */
-async function produceLatent(visitor: string, fill: number, canProduce = true) {
-  const [judged, pool, backlog, readyOwnCount] = await Promise.all([
+async function produceLatent(
+  visitor: string,
+  fill: number,
+  canProduce = true,
+  justJudged: Set<string> = new Set()
+) {
+  const [judged, pool, backlogNow, readyOwnCount] = await Promise.all([
     recentJudged<LatentGenome>(visitor, 2000),
     poolFor<LatentGenome>(visitor, LATENT_FACTORY, 500, true),
     backlogOf(visitor),
     readyOwn(visitor, LATENT_FACTORY),
   ]);
+  let backlog = backlogNow;
+  // 他这一下刚留下了一张（成了新线头）：旧方向的排队单作废，马上从这张往下造，插到最前面。
+  const line = lineOf(judged.filter((j) => isLatentGenome(j.genome)));
+  const freshHead = line !== null && justJudged.has(line.headId);
+  if (canProduce && freshHead) {
+    backlog -= await dropQueued(visitor);
+  }
   // 他自己的管线（排着的 + 已出好没刷的）不到水位才排新单，别人轮询时不重复排。
   let planned: Planned<LatentGenome>[] = [];
-  if (canProduce && backlog + readyOwnCount < PIPELINE_TARGET) {
+  if (canProduce && (freshHead || backlog + readyOwnCount < PIPELINE_TARGET)) {
     planned = produceLatentBatch(
       judged.filter((j) => isLatentGenome(j.genome)),
       pool.filter((p) => isLatentGenome(p.genome)),
@@ -198,6 +216,7 @@ async function produceLatent(visitor: string, fill: number, canProduce = true) {
       arm: f.arm,
       maker: f.arm === "mine" ? visitor : null,
       parents: f.parents ?? [],
+      urgent: freshHead && f.parents?.[0] === line?.headId,
     }))
   );
 

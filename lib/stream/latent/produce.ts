@@ -14,6 +14,7 @@ import {
 } from "../recipe/produce";
 import { type Judged, scoreJudgments } from "../recipe/value";
 import { composePrompt, crossPrompts } from "../slots/compose";
+import { lineOf, nextOnLine } from "./line";
 import { loadCorpus } from "../slots/corpus";
 import { bookOf } from "../slots/ledger";
 import {
@@ -103,8 +104,27 @@ export function produceLatentBatch(
   const out: Planned<LatentGenome>[] = [];
   const seen = new Set(judged.map((j) => j.artifactId));
 
+  // 他刷出来的那条线：大头都从线头往下造（锁住他一再留下的料，只换其余的），
+  // 越刷越收敛。别人的、随机的只做调味。
+  const line = corpus ? lineOf(judged) : null;
+  if (line && corpus) {
+    const lineWant = Math.round(options.batch * 0.7);
+    for (let i = 0; i < lineWant; i++) {
+      out.push({
+        source: "new",
+        genome: nextOnLine(line, corpus, book, rng),
+        arm: "mine",
+        parents: [line.headId],
+      });
+    }
+  }
+  const lineCount = out.length;
+  const shares = line
+    ? { pool: 0.1, mine: 0.1 }
+    : { pool: options.poolShare, mine: options.mineShare };
+
   // 池子：别人造的，和他留下的作品过程重合最多的。
-  const poolWant = Math.round(options.batch * options.poolShare);
+  const poolWant = Math.round(options.batch * shares.pool);
   // 和他留下的作品过程有重合的排前面；没有重合的（大多数）随机摆几张进来，
   // 他留下了，那张就成了他的父本，之后两边的过程自然会重合起来。
   {
@@ -134,8 +154,8 @@ export function produceLatentBatch(
   // 他自己的。
   const mineWant =
     parents.length > 0
-      ? Math.round(options.batch * (options.mineShare + options.poolShare)) -
-        out.length
+      ? Math.round(options.batch * (shares.mine + shares.pool)) -
+        (out.length - lineCount)
       : 0;
   for (let i = 0; i < mineWant; i++) {
     const a = pick();
