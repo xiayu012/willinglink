@@ -139,15 +139,20 @@ export function nudge(
   rng: Rng,
   step: number,
   textChance = 0.3,
-  textSource: (rng: Rng) => string = freshPrompt
+  textSource: (rng: Rng) => string = freshPrompt,
+  /** 给了就在原描述上换料（一句话），不再把另一整句按比例搅进来（搅出来的画面是糊的） */
+  textEdit?: (prompt: string, rng: Rng) => string
 ): LatentGenome {
   const noise = [
     ...scale(g.noise, 1 - step),
     { seed: freshSeed(rng), w: step },
   ];
+  const main = [...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "";
   const text =
     rng() < textChance
-      ? [...scale(g.text, 1 - step), { prompt: textSource(rng).slice(0, 400), w: Math.max(step, 0.4) }]
+      ? textEdit
+        ? [{ prompt: textEdit(main, rng).slice(0, 400), w: 1 }]
+        : [...scale(g.text, 1 - step), { prompt: textSource(rng).slice(0, 400), w: Math.max(step, 0.4) }]
       : g.text;
   return normalize({ noise, text });
 }

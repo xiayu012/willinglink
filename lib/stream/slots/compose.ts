@@ -100,3 +100,31 @@ export function composePrompt(
   }
   return out.join(", ");
 }
+
+/**
+ * 两张作品的料组合成一句（不是把两句话的意思搅在一起）：以 a 这句为底，
+ * 从 b 那句里挑最多三样能认出槽位的料，换掉 a 里同槽位的那段（没有就加在后面）。
+ * 例：a 的人物 + b 的衣服 / 光线 / 画风，拼成一张以前没同框过的。
+ */
+export function crossPrompts(c: Corpus, a: string, b: string, rng: Rng): string {
+  const slotOf = (p: string) => c.slots.slotOf.get(p) ?? -1;
+  const raw = a.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+  const keys = raw.map((x) => splitPhrases(x)[0] ?? "");
+  const donors = splitPhrases(b).filter((p) => slotOf(p) >= 0 && !keys.includes(p));
+  for (let i = donors.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [donors[i], donors[j]] = [donors[j], donors[i]];
+  }
+  const out = raw.slice();
+  const used = new Set<number>();
+  for (const d of donors.slice(0, 1 + Math.floor(rng() * 3))) {
+    const at = keys.findIndex((k, i) => i > 0 && !used.has(i) && k && slotOf(k) === slotOf(d));
+    if (at >= 0) {
+      out[at] = d;
+      used.add(at);
+    } else {
+      out.push(d);
+    }
+  }
+  return out.join(", ");
+}

@@ -240,8 +240,22 @@ async function produceLatent(visitor: string, fill: number, canProduce = true) {
   // 取的时候：一批里别放一堆差不多的（和已选的太近就压后），再留一小部分随机探索。
   const seenIds = new Set<string>();
   const cands: { id: string; genome: LatentGenome; arm: "mine" | "pool" | "control"; f: number; t: Trace }[] = [];
+  // 同一句描述画出来的图大同小异：他看过的描述不再发，一批里同一句描述也只发一张。
+  const mainPrompt = (g: LatentGenome) =>
+    ([...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "").trim().toLowerCase();
+  const seenPrompts = new Set(
+    judged.filter((j) => isLatentGenome(j.genome)).map((j) => mainPrompt(j.genome as LatentGenome))
+  );
+  const candPrompts = new Set<string>();
+  const skipped: { id: string; genome: LatentGenome; arm: "mine" | "pool" | "control" }[] = [];
   const addCand = (id: string, genome: unknown, arm: "mine" | "pool" | "control") => {
     if (seenIds.has(id) || !isLatentGenome(genome)) return;
+    const key = mainPrompt(genome);
+    if (seenPrompts.has(key) || candPrompts.has(key)) {
+      skipped.push({ id, genome, arm });
+      return;
+    }
+    candPrompts.add(key);
     seenIds.add(id);
     const t = traceOf(genome);
     const f = likedTraces.length > 0 ? nearestLiked(t, likedTraces, idf) : 0;
@@ -249,6 +263,15 @@ async function produceLatent(visitor: string, fill: number, canProduce = true) {
   };
   for (const s of shelfRaw) addCand(s.artifactId, s.genome, s.arm as "mine" | "pool" | "control");
   for (const p of poolPicks) if (p.source === "pool") addCand(p.artifactId, p.genome, "pool");
+  // 库存实在不够时，宁可放重复描述的，也不让屏幕黑着。
+  if (cands.length < Math.min(6, fill)) {
+    for (const k of skipped) {
+      if (seenIds.has(k.id)) continue;
+      seenIds.add(k.id);
+      const t = traceOf(k.genome);
+      cands.push({ ...k, f: likedTraces.length > 0 ? nearestLiked(t, likedTraces, idf) : 0, t });
+    }
+  }
   // 两本账：他判断得少时，多按全站真人留下得多的排（像新用户先看热门）；他判断得越多，越按离他留下的哪张最近排。
   const own = ownShare(
     judged.filter((j) => isLatentGenome(j.genome) && !isOldVocab(j.genome as LatentGenome)).length
