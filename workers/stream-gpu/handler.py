@@ -28,6 +28,38 @@ MODEL = os.environ.get("STREAM_MODEL", "black-forest-labs/FLUX.2-klein-4B")
 DEVICE = "cuda"
 DTYPE = torch.bfloat16
 
+# 图像特征模型：每张画好的图变成一串数字（脸、光线、构图、氛围都在里面，不用起名字）。
+# 用来学「他喜欢的方向」。加载失败就不开这个功能，出图照常。
+CLIP_MODEL = os.environ.get("STREAM_CLIP", "openai/clip-vit-base-patch16")
+try:
+    from transformers import CLIPModel, CLIPProcessor
+
+    clip = CLIPModel.from_pretrained(CLIP_MODEL, torch_dtype=torch.float16).to(DEVICE).eval()
+    clip_proc = CLIPProcessor.from_pretrained(CLIP_MODEL)
+except Exception as error:  # noqa: BLE001
+    print("clip unavailable:", error)
+    clip = None
+    clip_proc = None
+
+
+def image_embedding(image):
+    if clip is None:
+        return None
+    # 特征只是附带的：算不出来也照样交图，不能让整张图失败（2026-12-14 出过事）。
+    try:
+        with torch.no_grad():
+            inputs = clip_proc(images=image, return_tensors="pt").to(DEVICE)
+            # 新版 transformers 的 get_image_features 返回的是对象不是张量，
+            # 直接走视觉塔 + 投影层，各版本都一样。
+            vision = clip.vision_model(pixel_values=inputs["pixel_values"].half())
+            feats = clip.visual_projection(vision.pooler_output)
+            feats = torch.nn.functional.normalize(feats.float(), dim=-1)[0]
+        return [round(float(x), 4) for x in feats.cpu().tolist()]
+    except Exception as error:  # noqa: BLE001
+        print("embedding failed:", error)
+        return None
+
+
 pipe = Flux2KleinPipeline.from_pretrained(MODEL, torch_dtype=DTYPE).to(DEVICE)
 pipe.set_progress_bar_config(disable=True)
 LATENT_CHANNELS = pipe.transformer.config.in_channels
@@ -82,6 +114,12 @@ def mixed_noise(parts, width: int, height: int):
 
 def handler(job):
     inp = job["input"]
+    # 只算特征：给一张已经画好的图（base64 webp），回它的特征向量。
+    if inp.get("embed_image"):
+        from PIL import Image
+
+        image = Image.open(io.BytesIO(base64.b64decode(inp["embed_image"]))).convert("RGB")
+        return {"embedding": image_embedding(image)}
     width = int(inp.get("width", 720))
     height = int(inp.get("height", 1280))
     steps = int(inp.get("steps", 4))
@@ -100,6 +138,7 @@ def handler(job):
     image.save(buf, format="WEBP", quality=78)
     return {
         "image": base64.b64encode(buf.getvalue()).decode(),
+        "embedding": image_embedding(image),
         "ms": int((time.time() - started) * 1000),
     }
 
