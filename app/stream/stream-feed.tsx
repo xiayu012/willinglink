@@ -133,7 +133,7 @@ const Slide = memo(function Slide({
         </div>
 
         <div className={styles.actions}>
-          <div className={styles.avatar} aria-hidden>
+          <div aria-hidden className={styles.avatar}>
             W
           </div>
           <button
@@ -646,7 +646,7 @@ export function StreamFeed() {
 
   return (
     <div className={styles.shell}>
-      <aside className={styles.sidebar} aria-label="Main navigation">
+      <aside aria-label="Main navigation" className={styles.sidebar}>
         <a className={styles.brand} href="/">
           WillingLink
         </a>

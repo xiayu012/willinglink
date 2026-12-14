@@ -1,8 +1,8 @@
 // 程序画图工厂：免费、即时，用来先把「刷就是生产」整条闭环跑通。
-// 基因是一组画法参数；同一份基因在浏览器和服务器里画出的图完全一样（纯函数 + 固定种子）。
+// 配方是一组画法参数，分成四类料；同一份配方在浏览器和服务器里画出的图完全一样（纯函数 + 固定种子）。
 // 以后接 ComfyUI / 出图接口时另写一个工厂，这个文件不用改。
 
-import { type Factory, gaussian, type Rng, seededRng } from "./factory";
+import { type Factory, type Rng, seededRng } from "./factory";
 
 export const SHAPES = [
   "circle",
@@ -44,8 +44,6 @@ export type ProceduralGenome = {
   seed: number;
 };
 
-const clamp = (v: number, lo: number, hi: number) =>
-  Math.min(hi, Math.max(lo, v));
 const wrapHue = (h: number) => ((h % 360) + 360) % 360;
 
 type NumKey = Exclude<keyof ProceduralGenome, "bgHue" | "shape" | "seed">;
@@ -63,96 +61,136 @@ const RANGES: Record<NumKey, [number, number]> = {
   opacity: [0.2, 1],
 };
 const HUE_KEYS = new Set<NumKey>(["hue", "bgAngle"]);
-const GENES = [...Object.keys(RANGES), "bgHue", "shape", "seed"] as const;
 
-function between(rng: Rng, [lo, hi]: [number, number]) {
-  return lo + rng() * (hi - lo);
+/**
+ * 四类料，每类管哪几个画法参数。四类拼起来正好是完整的一份基因（无损）。
+ * - background 背景：两端色相、亮度、渐变方向
+ * - motif 图形：什么形状、几个、多大
+ * - color 颜色：主色相、色相差、饱和度、透明度
+ * - texture 质感：散乱程度、描边、旋转、细节位置
+ */
+const KIND_KEYS = {
+  background: ["bgHue", "bgLight", "bgAngle"],
+  motif: ["shape", "count", "size"],
+  color: ["hue", "hueSpread", "saturation", "opacity"],
+  texture: ["scatter", "outline", "rotation", "seed"],
+} as const satisfies Record<string, readonly (keyof ProceduralGenome)[]>;
+type Kind = keyof typeof KIND_KEYS;
+const KINDS = Object.keys(KIND_KEYS) as Kind[];
+
+const round = (v: number, digits = 3) => Number(v.toFixed(digits));
+
+function freshValue(key: keyof ProceduralGenome, rng: Rng): unknown {
+  if (key === "bgHue") {
+    return [round(rng() * 360, 1), round(rng() * 360, 1)];
+  }
+  if (key === "shape") {
+    return SHAPES[Math.floor(rng() * SHAPES.length)];
+  }
+  if (key === "seed") {
+    return Math.floor(rng() * 2 ** 31);
+  }
+  const [lo, hi] = RANGES[key];
+  if (key === "count") {
+    // 数量按对数均匀：1 个和 3 个的差别，远大于 40 和 42。
+    return Math.round(
+      Math.exp(Math.log(lo) + rng() * (Math.log(hi) - Math.log(lo)))
+    );
+  }
+  return round(lo + rng() * (hi - lo));
 }
 
 export const proceduralFactory: Factory<ProceduralGenome> = {
   id: "procedural-v1",
+  kinds: KINDS,
 
-  random(rng) {
-    const g = {
-      bgHue: [rng() * 360, rng() * 360],
-      shape: SHAPES[Math.floor(rng() * SHAPES.length)],
-      seed: Math.floor(rng() * 2 ** 31),
-    } as Partial<ProceduralGenome>;
-    for (const key of Object.keys(RANGES) as NumKey[]) {
-      (g as Record<string, unknown>)[key] = between(rng, RANGES[key]);
+  split(genome) {
+    const recipe: Record<string, Record<string, unknown>> = {};
+    for (const kind of KINDS) {
+      const part: Record<string, unknown> = {};
+      for (const key of KIND_KEYS[kind]) {
+        part[key] = genome[key];
+      }
+      recipe[kind] = part;
     }
-    g.count = Math.round(g.count as number);
-    return g as ProceduralGenome;
+    return recipe;
   },
 
-  mutate(genome, rng, strength) {
-    const next: ProceduralGenome = {
-      ...genome,
-      bgHue: [...genome.bgHue] as [number, number],
-    };
-    // 每次只动少数几个基因：强度越大动得越多、幅度越大。
-    const touches = 1 + Math.floor(rng() * (1 + strength * 3));
-    for (let i = 0; i < touches; i++) {
-      const gene = GENES[Math.floor(rng() * GENES.length)];
-      if (gene === "shape") {
-        next.shape = SHAPES[Math.floor(rng() * SHAPES.length)];
-      } else if (gene === "seed") {
-        next.seed = Math.floor(rng() * 2 ** 31);
-      } else if (gene === "bgHue") {
-        const k = rng() < 0.5 ? 0 : 1;
-        next.bgHue[k] = wrapHue(next.bgHue[k] + gaussian(rng) * 90 * strength);
-      } else {
-        const key = gene as NumKey;
-        const [lo, hi] = RANGES[key];
-        const step = gaussian(rng) * (hi - lo) * 0.25 * strength;
-        const value = next[key] + step;
-        next[key] =
-          key === "hue" || HUE_KEYS.has(key)
-            ? wrapHue(value)
-            : clamp(value, lo, hi);
-      }
+  join(recipe) {
+    const genome: Record<string, unknown> = {};
+    for (const kind of KINDS) {
+      Object.assign(genome, recipe[kind] as Record<string, unknown>);
     }
-    next.count = Math.round(next.count);
+    return genome as ProceduralGenome;
+  },
+
+  freshPart(kind, rng) {
+    const part: Record<string, unknown> = {};
+    for (const key of KIND_KEYS[kind as Kind]) {
+      part[key] = freshValue(key, rng);
+    }
+    return part;
+  },
+
+  varyPart(kind, part, rng) {
+    const next: Record<string, unknown> = {
+      ...(part as Record<string, unknown>),
+    };
+    // 动其中一个参数，幅度约为它取值范围的一成。
+    const keys = KIND_KEYS[kind as Kind].filter((k) => k !== "seed");
+    const key = keys[Math.floor(rng() * keys.length)];
+    if (key === "shape") {
+      next.shape = SHAPES[Math.floor(rng() * SHAPES.length)];
+    } else if (key === "bgHue") {
+      const hues = [...(next.bgHue as number[])];
+      const k = rng() < 0.5 ? 0 : 1;
+      hues[k] = round(wrapHue(hues[k] + (rng() - 0.5) * 72), 1);
+      next.bgHue = hues;
+    } else {
+      const [lo, hi] = RANGES[key as NumKey];
+      const value = (next[key] as number) + (rng() - 0.5) * 0.2 * (hi - lo);
+      next[key] = HUE_KEYS.has(key as NumKey)
+        ? round(wrapHue(value))
+        : key === "count"
+          ? Math.round(Math.min(hi, Math.max(lo, value)))
+          : round(Math.min(hi, Math.max(lo, value)));
+    }
     return next;
   },
 
-  distance(a, b) {
-    // 每个看得见的基因各算 0..1 的差，再平均；seed 只管细节位置，不算。
-    const hueDiff = (x: number, y: number) => {
-      const d = Math.abs(x - y) % 360;
-      return Math.min(d, 360 - d) / 180;
-    };
-    const diffs: number[] = [
-      a.shape === b.shape ? 0 : 1,
-      Math.min(hueDiff(a.bgHue[0], b.bgHue[0]), 1),
-      Math.min(hueDiff(a.bgHue[1], b.bgHue[1]), 1),
-      // 数量按对数比：1 和 3 的差别远大于 40 和 42。
-      Math.abs(Math.log2(a.count) - Math.log2(b.count)) / Math.log2(60),
-    ];
-    for (const key of Object.keys(RANGES) as NumKey[]) {
-      if (key === "count") {
-        continue;
-      }
-      const [lo, hi] = RANGES[key];
-      diffs.push(
-        HUE_KEYS.has(key)
-          ? hueDiff(a[key], b[key])
-          : Math.abs(a[key] - b[key]) / (hi - lo)
-      );
-    }
-    return diffs.reduce((x, y) => x + y, 0) / diffs.length;
-  },
-
-  cross(a, b, rng) {
-    const child = {} as Record<string, unknown>;
-    for (const gene of GENES) {
-      const from = rng() < 0.5 ? a : b;
-      const value = from[gene as keyof ProceduralGenome];
-      child[gene] = Array.isArray(value) ? [...value] : value;
-    }
-    return child as ProceduralGenome;
+  isGenome(value): value is ProceduralGenome {
+    return isProceduralGenome(value);
   },
 };
+
+/**
+ * 两张图看起来差多远（0 = 一样，1 = 完全不同）。生产不用它；
+ * 机器人测试员用它模拟「人看到太像的会腻」。
+ */
+export function proceduralDistance(a: ProceduralGenome, b: ProceduralGenome) {
+  const hueDiff = (x: number, y: number) => {
+    const d = Math.abs(x - y) % 360;
+    return Math.min(d, 360 - d) / 180;
+  };
+  const diffs: number[] = [
+    a.shape === b.shape ? 0 : 1,
+    hueDiff(a.bgHue[0], b.bgHue[0]),
+    hueDiff(a.bgHue[1], b.bgHue[1]),
+    Math.abs(Math.log2(a.count) - Math.log2(b.count)) / Math.log2(60),
+  ];
+  for (const key of Object.keys(RANGES) as NumKey[]) {
+    if (key === "count") {
+      continue;
+    }
+    const [lo, hi] = RANGES[key];
+    diffs.push(
+      HUE_KEYS.has(key)
+        ? hueDiff(a[key], b[key])
+        : Math.abs(a[key] - b[key]) / (hi - lo)
+    );
+  }
+  return diffs.reduce((x, y) => x + y, 0) / diffs.length;
+}
 
 export function isProceduralGenome(value: unknown): value is ProceduralGenome {
   if (!value || typeof value !== "object") {
