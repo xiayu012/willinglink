@@ -173,7 +173,7 @@ export function promptText(g: PromptGenome, withReference = false): string {
   if (withReference) {
     // 编辑类模型拿到参考图默认只做小改动（实测 12-14：只换了衣服颜色，场景画风全没变）。
     // 所以明说：参考图只用来认人，其余整张重画。
-    return `Use the reference image only for who the character is (${g.subject}: same face, same hair, same identity). Draw a completely new picture, not an edit: ${g.style}. The character is ${g.outfit}, ${g.scene}. New pose, new background, new composition, nothing else kept from the reference. ${g.camera}, ${g.light}. Vertical 9:16 composition.`;
+    return `The reference image is a close-up crop of a character (${g.subject}). Keep only who they are: same face, same hair, same identity. Draw a completely new full picture, not an edit: ${g.style}. The character is ${g.outfit}, ${g.scene}. New pose, new background, new composition, nothing else kept from the reference. ${g.camera}, ${g.light}. Vertical 9:16 composition.`;
   }
   return `${g.style}. ${g.subject} ${g.outfit}, ${g.scene}. ${g.camera}, ${g.light}. Vertical 9:16 composition.`;
 }
