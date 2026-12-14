@@ -10,9 +10,7 @@ import {
   LATENT_FACTORY,
   type LatentGenome,
 } from "@/lib/stream/latent/genome";
-import { splitPhrases } from "@/lib/stream/slots/phrases";
-import { bookOf, valueOf } from "@/lib/stream/slots/ledger";
-import { overlap } from "@/lib/stream/latent/genome";
+import { makeIdf, nearestLiked, type Trace, traceOf } from "@/lib/stream/latent/similar";
 import { scoreJudgments } from "@/lib/stream/recipe/value";
 import { produceLatentBatch } from "@/lib/stream/latent/produce";
 import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
@@ -210,28 +208,23 @@ async function produceLatent(visitor: string, fill: number) {
   const taken = new Set<string>();
   // 架子是随机一把候选，不是先进先出的队：按「和他留下的作品多像」排序，像的先发。
   const shelfRaw = await shelfFor<LatentGenome>(visitor, LATENT_FACTORY, 120);
+  // 他留下的每一张图本身当种子，候选离他留下的哪一张最近就排前面（近邻召回，不打分）。
   const likedScores = scoreJudgments(judged.filter((j) => isLatentGenome(j.genome)));
-  const liked = judged
+  const likedTraces = judged
     .filter((j) => (likedScores.get(j.artifactId) ?? 0) > 0 && isLatentGenome(j.genome))
-    .sort((a, b) => (likedScores.get(b.artifactId) ?? 0) - (likedScores.get(a.artifactId) ?? 0))
-    .slice(0, 40)
-    .map((j) => ({ g: j.genome as LatentGenome, s: likedScores.get(j.artifactId) ?? 0 }));
-  const book = bookOf(
-    judged
-      .filter((j) => isLatentGenome(j.genome))
-      .map((j) => ({ genome: j.genome as LatentGenome, score: likedScores.get(j.artifactId) ?? 0 }))
+    .slice(0, 300)
+    .map((j) => traceOf(j.genome as LatentGenome));
+  const candTraces = shelfRaw.map((s) =>
+    isLatentGenome(s.genome) ? traceOf(s.genome) : null
   );
-  // 他留下的料出现在这张图描述里的越多越像（料账），再加上过程直接重合。
-  const fit = (g: LatentGenome) =>
-    liked.reduce((sum, l) => sum + l.s * overlap(l.g, g), 0) +
-    g.text.reduce(
-      (sum, t) => sum + t.w * splitPhrases(t.prompt).reduce((x, p) => x + Math.max(0, valueOf(book, p)), 0),
-      0
-    );
+  const idf = makeIdf([...likedTraces, ...(candTraces.filter(Boolean) as Trace[])]);
   const shelf = shelfRaw
-    .map((s) => ({
+    .map((s, i) => ({
       s,
-      f: (isLatentGenome(s.genome) ? fit(s.genome) : 0) + (s.own && s.arm === "mine" ? 0.05 : 0) + Math.random() * 1e-3,
+      f:
+        (candTraces[i] && likedTraces.length > 0
+          ? nearestLiked(candTraces[i] as Trace, likedTraces, idf)
+          : 0) + Math.random() * 1e-3,
     }))
     .sort((a, b) => b.f - a.f)
     .map((x) => x.s);
