@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   // 否则 Vercel 上会因为文件缺失而报「读不到 doctrine 文件」。
   // doctrine 下有子目录（always/ domain/ 等），用 **/*.md 覆盖嵌套文件。
   outputFileTracingIncludes: {
-    "/**": ["./lib/ai/brains/**/doctrine/**/*.md", "./data/stream/prompts.txt.gz"],
+    "/**": ["./lib/ai/brains/**/doctrine/**/*.md", "./data/stream/*.gz"],
   },
   async headers() {
     return [
