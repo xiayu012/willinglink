@@ -7,11 +7,13 @@ import { randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import {
   isLatentGenome,
+  isOldVocab,
   LATENT_FACTORY,
   type LatentGenome,
 } from "@/lib/stream/latent/genome";
 import { closeness, makeIdf, nearestLiked, type Trace, traceOf } from "@/lib/stream/latent/similar";
 import { scoreJudgments } from "@/lib/stream/recipe/value";
+import { ownShare } from "@/lib/stream/slots/compose";
 import { produceLatentBatch } from "@/lib/stream/latent/produce";
 import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
 import { backlogOf, enqueueBatch, pump, readyOwn } from "@/lib/stream/queue";
@@ -26,6 +28,7 @@ import { promptFactory } from "@/lib/stream/recipe/prompt";
 import { dailyImageCap } from "@/lib/stream/recipe/render-image";
 import {
   imagesToday,
+  keptByOthers,
   markServed,
   poolFor,
   producedToday,
@@ -246,9 +249,21 @@ async function produceLatent(visitor: string, fill: number) {
   };
   for (const s of shelfRaw) addCand(s.artifactId, s.genome, s.arm as "mine" | "pool" | "control");
   for (const p of poolPicks) if (p.source === "pool") addCand(p.artifactId, p.genome, "pool");
+  // 两本账：他判断得少时，多按全站真人留下得多的排（像新用户先看热门）；他判断得越多，越按离他留下的哪张最近排。
+  const own = ownShare(
+    judged.filter((j) => isLatentGenome(j.genome) && !isOldVocab(j.genome as LatentGenome)).length
+  );
+  const kept = await keptByOthers(visitor, cands.map((c) => c.id));
+  for (const c of cands) {
+    const k = kept.get(c.id);
+    // 看的人少时别急着下结论：先验当作 4 个人看过、1 个人留下。
+    const world = ((k?.kept ?? 0) + 1) / ((k?.seen ?? 0) + 4);
+    c.f = own * c.f + (1 - own) * world;
+  }
   const ownReady = shelfRaw.filter((s) => s.own && s.arm === "mine").length;
   const total = fill + Math.min(10, ownReady);
-  const exploreN = Math.round(total * 0.15);
+  // 一成随机：给没人看过的作品一个被看见的机会。
+  const exploreN = Math.round(total * 0.1);
   const chosen: typeof cands = [];
   const left = cands.slice();
   while (chosen.length < total - exploreN && left.length > 0) {

@@ -12,15 +12,17 @@ import {
   type PoolItem,
   type ProduceOptions,
 } from "../recipe/produce";
-import { loadCorpus } from "../slots/corpus";
-import { composePrompt } from "../slots/compose";
-import { bookOf } from "../slots/ledger";
 import { type Judged, scoreJudgments } from "../recipe/value";
+import { composePrompt } from "../slots/compose";
+import { loadCorpus } from "../slots/corpus";
+import { bookOf } from "../slots/ledger";
 import {
   blend,
   freshLatent,
+  isOldVocab,
   type LatentGenome,
   nudge,
+  OLD_VOCAB,
   overlap,
 } from "./genome";
 
@@ -39,7 +41,11 @@ export function produceLatentBatch(
     .filter(([, s]) => s > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, TOP)
-    .map(([id, s]) => ({ id, genome: (byId.get(id) as Judged<LatentGenome>).genome, s }));
+    .map(([id, s]) => ({
+      id,
+      genome: (byId.get(id) as Judged<LatentGenome>).genome,
+      s,
+    }));
   const totalScore = parents.reduce((sum, p) => sum + p.s, 0);
   const pick = () => {
     let r = rng() * totalScore;
@@ -55,16 +61,24 @@ export function produceLatentBatch(
   // 料账：他每次判断的分记到每个短语名下；新的描述从他留下价值的料里拼。
   const corpus = loadCorpus();
   const book = bookOf(
-    judged.map((j) => ({ genome: j.genome, score: scores.get(j.artifactId) ?? 0 }))
+    judged.map((j) => ({
+      genome: j.genome,
+      score: scores.get(j.artifactId) ?? 0,
+    }))
   );
+  // 他在新料上判断过几张：老词表的判断记不到新料的账上，不算。
+  const onNewMaterials = judged.filter((j) => !isOldVocab(j.genome)).length;
   const textSource = corpus
-    ? (r: Rng) => composePrompt(corpus, book, r, options.explore * 3)
+    ? (r: Rng) =>
+        composePrompt(corpus, book, r, {
+          explore: options.explore * 3,
+          judgedCount: onNewMaterials,
+        })
     : undefined;
 
   // 老词表（手写小词表，句尾带 "Vertical 9:16 composition."）的描述不再往下传：
   // 父本里的老描述换成新料拼的描述，种子照旧（构图、光影的底子留着）。
   // 老板 2026-12-14：“我刷了将近五十张图片了……我根本没有体会到呀”。
-  const OLD_VOCAB = /Vertical 9:16 composition/;
   if (textSource) {
     for (const p of parents) {
       if (p.genome.text.some((t) => OLD_VOCAB.test(t.prompt))) {
@@ -93,7 +107,10 @@ export function produceLatentBatch(
       .map((p) => ({
         p,
         fit:
-          parents.reduce((sum, par) => sum + par.s * overlap(par.genome, p.genome), 0) +
+          parents.reduce(
+            (sum, par) => sum + par.s * overlap(par.genome, p.genome),
+            0
+          ) +
           rng() * 1e-3,
       }))
       .sort((a, b) => b.fit - a.fit);
@@ -131,7 +148,13 @@ export function produceLatentBatch(
       }
     } else {
       // 步子有大有小：小步留住原图的感觉，大步才有新东西进来。
-      genome = nudge(a.genome, rng, 0.1 + rng() * options.explore * 3, 0.6, textSource);
+      genome = nudge(
+        a.genome,
+        rng,
+        0.1 + rng() * options.explore * 3,
+        0.6,
+        textSource
+      );
     }
     out.push({ source: "new", genome, arm: "mine", parents: lineage });
   }
