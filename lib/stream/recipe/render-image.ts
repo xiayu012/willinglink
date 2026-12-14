@@ -15,6 +15,8 @@ const SIZE = "720x1280" as const;
 // 项目装的网关客户端还是旧版协议（/v1/ai、图片规格 2），新模型要求 /v4/ai、规格 4，
 // 否则报 "requires AI SDK 6 or later"。请求体和回包（base64 字符串数组）两版一样，
 // 所以只在发出去前改地址和那一个头；鉴权（API key / Vercel OIDC）仍由客户端自己处理。
+// 旧客户端也不会发参考图：参考图先放在 providerOptions.willinglink.files 里带过来，
+// 这里挪到新协议的 files 字段（[{ type: "file", mediaType, data: base64 }]）。
 const v4Fetch: typeof fetch = (input, init) => {
   const url = String(input instanceof Request ? input.url : input).replace(
     "/v1/ai/image-model",
@@ -22,7 +24,23 @@ const v4Fetch: typeof fetch = (input, init) => {
   );
   const headers = new Headers(init?.headers);
   headers.set("ai-image-model-specification-version", "4");
-  return fetch(url, { ...init, headers });
+  let body = init?.body;
+  if (typeof body === "string") {
+    const json = JSON.parse(body) as {
+      providerOptions?: Record<string, { files?: unknown } | undefined>;
+      files?: unknown;
+    };
+    const files = json.providerOptions?.willinglink?.files;
+    if (files) {
+      json.files = files;
+      delete json.providerOptions?.willinglink;
+      if (json.providerOptions && Object.keys(json.providerOptions).length === 0) {
+        delete json.providerOptions;
+      }
+      body = JSON.stringify(json);
+    }
+  }
+  return fetch(url, { ...init, headers, body });
 };
 
 const gateway = createGateway({
@@ -39,14 +57,33 @@ export function dailyImageCap(): number {
   return Number.isFinite(n) && n >= 0 ? n : 300;
 }
 
+/**
+ * 出一张图。reference = 角色第一次出现的那张图：附上它，模型画的就是同一个人物。
+ */
 export async function renderPrompt(
-  genome: PromptGenome
+  genome: PromptGenome,
+  reference?: { bytes: Uint8Array; mime: string } | null
 ): Promise<{ bytes: Uint8Array; mime: string }> {
   const { image } = await generateImage({
     model: gateway.imageModel(MODEL),
-    prompt: promptText(genome),
+    prompt: promptText(genome, Boolean(reference)),
     size: SIZE,
     seed: genome.seed,
+    ...(reference
+      ? {
+          providerOptions: {
+            willinglink: {
+              files: [
+                {
+                  type: "file",
+                  mediaType: reference.mime,
+                  data: Buffer.from(reference.bytes).toString("base64"),
+                },
+              ],
+            },
+          },
+        }
+      : {}),
     maxRetries: 1,
     abortSignal: AbortSignal.timeout(25_000),
   });
