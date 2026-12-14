@@ -98,7 +98,7 @@ function describe(p, ours) {
     : vids.some((v) => ours.has(`vid:${v.toLowerCase()}`)) ? '标记过的自己设备' : '';
   if (teamHit) [label, reason] = ['team', teamHit];
   else if (emails.some((e) => TEST_EMAIL.test(e)) || phones.some((n) => TEST_PHONE.test(n)) || uas.some((u) => TEST_UA.test(u)) || clients.some((c) => String(c.webdriver) === 'true')) [label, reason] = ['test', '测试邮箱、测试号码或自动化浏览器'];
-  else if (!p.visits.length && emails.length && emails.every((e) => AUTO_EMAIL.test(e))) [label, reason] = ['bot', '系统或群发邮件'];
+  else if (!p.visits.length && emails.length && (emails.every((e) => AUTO_EMAIL.test(e)) || p.messages.every((m) => m.spam))) [label, reason] = ['bot', '系统、群发或推销邮件'];
   else if (!p.messages.length && (uas.some((u) => BOT_UA.test(u)) || uas.some((u) => FAKE_UA.test(u)))) [label, reason] = ['bot', '爬虫的浏览器标识'];
   else if (!p.messages.length && !p.visits.length) [label, reason] = ['unknown', '那时还没记下是谁在点'];
   else if (!p.messages.length && !ranPage) [label, reason] = ['bot', '只抓了网页，从没真正运行页面'];
@@ -133,7 +133,9 @@ export async function loadPeople(sql, { days = 30 } = {}) {
   const [visits, events, messages, team] = await Promise.all([
     sql`select created_at, ip, ua, vid, city, region, country, method, path, referer, client from fretgone.visit where created_at > now() - ${days} * interval '1 day' order by id desc limit 20000`,
     sql`select created_at, flow, step, ref, detail, vid from fretgone.funnel_event where created_at > now() - ${days} * interval '1 day' order by id desc limit 10000`,
-    sql`select created_at, channel, sender, left(body, 600) as body from fretgone.intake_message where channel <> 'ai_finding' and created_at > now() - ${days} * interval '1 day' order by id desc limit 3000`,
+    sql`select m.created_at, m.channel, m.sender, left(m.body, 600) as body,
+      coalesce((select bool_and(i.kind = 'spam') from fretgone.intake_item i where i.message_id = m.id), false) as spam
+      from fretgone.intake_message m where m.channel <> 'ai_finding' and m.created_at > now() - ${days} * interval '1 day' order by m.id desc limit 3000`,
     sql`select kind, value, note from fretgone.team_key`,
   ]);
   return resolvePeople({ visits: [...visits].reverse(), events: [...events].reverse(), messages: [...messages].reverse(), team });

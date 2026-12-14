@@ -46,4 +46,8 @@ const old = resolvePeople({
   events: [{ created_at: t(2), flow: 'repair', step: 'state_chosen', ref: 'zzz12345' }, { created_at: t(50), flow: 'repair', step: 'state_chosen', ref: 'yyy12345' }, { created_at: t(3), flow: 'emergency_report', step: 'dispatched', ref: 'srv12345' }],
 });
 assert.deepEqual(old.map((p) => p.label).sort(), ['human', 'unknown']);
+// 推销信不算真实用户；分类还没跑出来时仍按来信算。
+const mail = (spam) => resolvePeople({ messages: [{ created_at: t(1), channel: 'email', sender: 'Sales <sales@vendor.io>', body: 'book a demo', spam }] })[0].label;
+assert.equal(mail(true), 'bot');
+assert.equal(mail(false), 'human');
 console.log('people tests passed');
