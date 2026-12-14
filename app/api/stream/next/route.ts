@@ -31,6 +31,7 @@ import {
   imagesToday,
   keptByOthers,
   readyChildrenOf,
+  recentServedGenomes,
   markServed,
   poolFor,
   producedToday,
@@ -323,6 +324,10 @@ async function produceLatent(
     chosen.splice(Math.ceil(total / 2));
   }
   const left = cands.filter((c) => !chosen.some((x) => x.id === c.id));
+  // 最近刚发过的也算进去：一条线的兄弟别跨批一批两张地连着刷屏（他自己线头的孩子不受限，上面已排好）。
+  const recentTraces = (await recentServedGenomes<LatentGenome>(visitor, 30))
+    .filter((g) => isLatentGenome(g))
+    .map((g) => traceOf(g));
   while (chosen.length < total - exploreN && left.length > 0) {
     let bi = 0;
     let bv = -Infinity;
@@ -331,7 +336,9 @@ async function produceLatent(
       const near = chosen.map((x) => closeness(c.t, x.t, idf));
       const crowd = near.reduce((m, x) => Math.max(m, x), 0);
       // 几乎一样的（同一条线上的兄弟）一批里最多两张，别让一条线刷屏（他自己线头的孩子另算，在前面已经排好）。
-      const twins = near.filter((x) => x > 0.5).length;
+      const twins =
+        near.filter((x) => x > 0.5).length +
+        recentTraces.filter((r) => closeness(c.t, r, idf) > 0.5).length;
       const v = (twins >= 2 ? -1 : c.f * (1 - 0.6 * crowd)) + Math.random() * 1e-3;
       if (v > bv) {
         bv = v;
