@@ -400,3 +400,73 @@ export async function expireStale(): Promise<number> {
     await sql.end();
   }
 }
+
+// ---------- 图像特征（每张画好的图一串数字，学口味用；表见 lib/db/migrations/manual/stream-embedding.sql） ----------
+
+export async function saveEmbedding(artifactId: string, vec: number[]) {
+  const sql = db();
+  try {
+    await sql`
+      insert into stream.embedding (artifact_id, vec)
+      values (${artifactId}, ${vec})
+      on conflict (artifact_id) do nothing`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 已出好图但还没有特征的作品（旧图补算用，最近的在前）。 */
+export async function unembedded(limit: number): Promise<string[]> {
+  const sql = db();
+  try {
+    const rows = await sql<{ artifact_id: string }[]>`
+      select i.artifact_id from stream.image i
+      where not exists (select 1 from stream.embedding e where e.artifact_id = i.artifact_id)
+      order by i.created_at desc limit ${limit}`;
+    return rows.map((r) => r.artifact_id);
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 口味模型用：他按时间顺序的判断，连同每张图的特征向量（还没有特征的图不在里面）。 */
+export async function tasteRows(
+  visitor: string
+): Promise<{ judgment: Judgment; vec: number[] }[]> {
+  const sql = db();
+  try {
+    const rows = await sql<
+      {
+        artifact_id: string;
+        dwell_ms: number;
+        velocity: number;
+        liked: boolean;
+        saved: boolean;
+        shared: boolean;
+        revisited: boolean;
+        captured: boolean;
+        vec: number[];
+      }[]
+    >`
+      select j.artifact_id, j.dwell_ms, j.velocity, j.liked, j.saved, j.shared, j.revisited,
+             j.captured, e.vec
+      from stream.judgment j join stream.embedding e on e.artifact_id = j.artifact_id
+      where j.visitor = ${visitor}
+      order by j.created_at`;
+    return rows.map((r) => ({
+      judgment: {
+        artifactId: r.artifact_id,
+        dwellMs: r.dwell_ms,
+        velocity: r.velocity,
+        liked: r.liked,
+        saved: r.saved,
+        shared: r.shared,
+        revisited: r.revisited,
+        captured: r.captured,
+      },
+      vec: r.vec,
+    }));
+  } finally {
+    await sql.end();
+  }
+}
