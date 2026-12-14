@@ -1,7 +1,7 @@
 // 一张作品的真图。第一次被请求时照配方出图并存下，之后直接从库里取，CDN 长缓存。
 // 浏览器拿到一批作品后会立刻预加载这些地址，所以出图和用户刷前面几张是同时进行的。
 
-import { promptFactory } from "@/lib/stream/recipe/prompt";
+import { promptFactory, referenceOf } from "@/lib/stream/recipe/prompt";
 import { dailyImageCap, renderPrompt } from "@/lib/stream/recipe/render-image";
 import {
   imagesToday,
@@ -57,7 +57,19 @@ export async function GET(
     if (rendered >= dailyImageCap() + 20) {
       return unavailable(503);
     }
-    const out = await renderPrompt(artifact.genome);
+    // 借用角色：拿角色第一次出现的那张图当参考。那张还没出过图就照文字画（人物词组相同）。
+    const from = referenceOf(artifact.genome, id);
+    const reference = from ? await loadImage(from) : null;
+    let out: { bytes: Uint8Array; mime: string };
+    try {
+      out = await renderPrompt(artifact.genome, reference);
+    } catch (error) {
+      if (!reference) {
+        throw error;
+      }
+      console.error("[stream/img] reference render failed", error);
+      out = await renderPrompt(artifact.genome);
+    }
     await saveImage(id, out.bytes, out.mime);
     return image(out.bytes, out.mime);
   } catch (error) {

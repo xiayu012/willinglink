@@ -4,6 +4,11 @@
 // 所以一个人的判断能很快在料上积累出价值；组合时就能把他留下的「人物」和他留下的「衣服」放到一起，
 // 哪怕这两样从没同框过。种子只管细节，不算料，每张都重新随机，保证不会出两张一样的图。
 //
+// 「角色」是一样有身份的料：每张图落地时把自己画出来的那个人物登记成一个角色（claim）。
+// 之后组合时可以把这个角色（同一张脸、同一个人）配上别的衣服、别的场景——
+// 出图时把角色第一次出现的那张图当参考图交给模型，保持是同一个人。
+// 角色为空（null）表示「这张画一个新人物」。
+//
 // 词表追的是现在网上正流行的画面（胶片感、闪光灯直拍、二次元主视觉、黏土定格、等距微缩……），
 // 不追求精美。不出现真实人物、品牌和具体作品名；人物都是成年人。
 
@@ -115,9 +120,34 @@ const VOCAB = {
 } as const;
 
 type VocabKind = keyof typeof VOCAB;
-const KINDS = [...(Object.keys(VOCAB) as VocabKind[]), "seed"] as const;
+const KINDS = [
+  ...(Object.keys(VOCAB) as VocabKind[]),
+  "character",
+  "seed",
+] as const;
 
-export type PromptGenome = Record<VocabKind, string> & { seed: number };
+/** 一个角色：第一次画出他的那张作品，和那张的人物词组（复用时人物词组跟着角色走）。 */
+export type Character = { from: string; subject: string };
+
+export type PromptGenome = Record<VocabKind, string> & {
+  /** 没有 = 旧作品（角色功能之前出的图）；null = 画一个新人物，落地时登记成自己的角色 */
+  character?: Character | null;
+  seed: number;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function isCharacter(value: unknown): value is Character {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const c = value as Record<string, unknown>;
+  return (
+    typeof c.from === "string" &&
+    UUID.test(c.from) &&
+    (VOCAB.subject as readonly string[]).includes(c.subject as string)
+  );
+}
 
 export function isPromptGenome(value: unknown): value is PromptGenome {
   if (!value || typeof value !== "object") {
@@ -129,13 +159,27 @@ export function isPromptGenome(value: unknown): value is PromptGenome {
       (VOCAB[k] as readonly string[]).includes(g[k] as string)
     ) &&
     typeof g.seed === "number" &&
-    Number.isInteger(g.seed)
+    Number.isInteger(g.seed) &&
+    (g.character === undefined ||
+      g.character === null ||
+      isCharacter(g.character))
   );
 }
 
-/** 拼成交给出图模型的提示词。 */
-export function promptText(g: PromptGenome): string {
+/**
+ * 拼成交给出图模型的提示词。withReference = 这次附了角色的参考图（同一个人物换衣服换场景）。
+ */
+export function promptText(g: PromptGenome, withReference = false): string {
+  if (withReference) {
+    return `${g.style}. The same character as in the reference image (${g.subject}), keeping their face, hair and identity, now ${g.outfit}, ${g.scene}. ${g.camera}, ${g.light}. Vertical 9:16 composition.`;
+  }
   return `${g.style}. ${g.subject} ${g.outfit}, ${g.scene}. ${g.camera}, ${g.light}. Vertical 9:16 composition.`;
+}
+
+/** 这张要不要借用一个已有角色的长相：借的就是角色第一次出现的那张图。 */
+export function referenceOf(g: PromptGenome, selfId: string): string | null {
+  const from = g.character?.from;
+  return from && from !== selfId ? from : null;
 }
 
 export const promptFactory: Factory<PromptGenome> = {
@@ -146,7 +190,7 @@ export const promptFactory: Factory<PromptGenome> = {
   split(genome) {
     const recipe: Record<string, unknown> = {};
     for (const kind of KINDS) {
-      recipe[kind] = genome[kind];
+      recipe[kind] = genome[kind] ?? null;
     }
     return recipe;
   },
@@ -156,12 +200,32 @@ export const promptFactory: Factory<PromptGenome> = {
     for (const kind of KINDS) {
       genome[kind] = recipe[kind];
     }
+    // 借用一个角色，人物词组就跟着角色走（同一个人不会一会儿是龙一会儿是渔夫）。
+    const character = recipe.character;
+    if (isCharacter(character)) {
+      genome.subject = character.subject;
+    } else {
+      genome.character = null;
+    }
     return genome as PromptGenome;
+  },
+
+  claim(genome, artifactId) {
+    if (genome.character) {
+      return genome;
+    }
+    return {
+      ...genome,
+      character: { from: artifactId, subject: genome.subject },
+    };
   },
 
   freshPart(kind, rng: Rng) {
     if (kind === "seed") {
       return Math.floor(rng() * 2 ** 31);
+    }
+    if (kind === "character") {
+      return null;
     }
     const list = VOCAB[kind as VocabKind];
     return list[Math.floor(rng() * list.length)];

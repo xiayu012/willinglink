@@ -38,6 +38,11 @@ export interface Factory<G = unknown> {
    * 只当配角，给组合加一点细调；没有也能运转。
    */
   varyPart?(kind: string, part: unknown, rng: Rng): unknown;
+  /**
+   * 可选：作品落地（有了自己的 id）时，把它身上新出现的、有身份的料登记下来。
+   * 比如提示词工厂把这张新画出来的人物登记成一个「角色」，之后别的作品能复用同一个人。
+   */
+  claim?(genome: G, artifactId: string): G;
   /** 校验从库里或网络上来的输入。 */
   isGenome(value: unknown): value is G;
 }

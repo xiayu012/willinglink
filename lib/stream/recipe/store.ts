@@ -123,15 +123,20 @@ export async function poolFor<G>(
 export async function saveBatch<G>(
   visitor: string,
   factory: string,
-  planned: Planned<G>[]
+  planned: Planned<G>[],
+  /** 工厂的 claim：新作品有了 id 后登记它身上有身份的料（比如角色） */
+  claim?: (genome: G, artifactId: string) => G
 ): Promise<{ id: string; genome: G }[]> {
   const sql = db();
   try {
-    const items = planned.map((p) =>
-      p.source === "pool"
-        ? { id: p.artifactId, genome: p.genome, arm: p.arm, fresh: false }
-        : { id: randomUUID(), genome: p.genome, arm: p.arm, fresh: true }
-    );
+    const items = planned.map((p) => {
+      if (p.source === "pool") {
+        return { id: p.artifactId, genome: p.genome, arm: p.arm, fresh: false };
+      }
+      const id = randomUUID();
+      const genome = claim ? claim(p.genome, id) : p.genome;
+      return { id, genome, arm: p.arm, fresh: true };
+    });
     const fresh = items
       .filter((i) => i.fresh)
       .map((i) => ({

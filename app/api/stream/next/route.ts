@@ -111,7 +111,12 @@ async function produceFor<G>(
     Math.random,
     { ...DEFAULT_PRODUCE, batch: want }
   );
-  const saved = await saveBatch(visitor, factory.id, planned);
+  const saved = await saveBatch(
+    visitor,
+    factory.id,
+    planned,
+    factory.claim?.bind(factory)
+  );
   return saved.map((i) => ({
     id: i.id,
     factory: factory.id,

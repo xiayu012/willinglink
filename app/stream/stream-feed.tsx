@@ -5,9 +5,9 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
+  Download,
   Heart,
   House,
-  MessageCircle,
   MessageSquare,
   Plus,
   Radio,
@@ -92,6 +92,7 @@ type SlideProps = {
   onLike: (id: string) => void;
   onSave: (id: string) => void;
   onShare: (item: FeedItem) => void;
+  onDownload: (item: FeedItem) => void;
 };
 
 // 单张卡片。用 memo 包起来：翻页时只有新进入窗口的那张会渲染，其余几张不动，
@@ -106,6 +107,7 @@ const Slide = memo(function Slide({
   onLike,
   onSave,
   onShare,
+  onDownload,
 }: SlideProps) {
   return (
     <section
@@ -154,15 +156,15 @@ const Slide = memo(function Slide({
             <span className={styles.count}>{liked ? 1 : 0}</span>
           </button>
           <button
-            aria-label="Comments"
+            aria-label="Download"
             className={styles.action}
-            onClick={() => comingSoon("Comments")}
+            onClick={() => onDownload(item)}
             type="button"
           >
             <span className={styles.actionIcon}>
-              <MessageCircle aria-hidden fill="currentColor" size={30} />
+              <Download aria-hidden size={28} />
             </span>
-            <span className={styles.count}>0</span>
+            <span className={styles.count}>Save</span>
           </button>
           <button
             aria-label={saved ? "Remove from saved" : "Save"}
@@ -673,6 +675,52 @@ export function StreamFeed() {
     window.setTimeout(() => setBurstId(null), 700);
   }
 
+  // 下载图片：和截图一样算「想留下这张」的强信号。
+  // 手机上优先弹系统分享面板（有「存储图像」，直接进相册）；电脑上直接下载文件。
+  const download = useCallback(async (item: FeedItem) => {
+    if (!item.local) {
+      capturedRef.current.add(item.id);
+    }
+    try {
+      const blob = await fetch(item.src).then((r) => {
+        if (!r.ok) {
+          throw new Error(String(r.status));
+        }
+        return r.blob();
+      });
+      const ext = blob.type.includes("svg")
+        ? "svg"
+        : blob.type.includes("png")
+          ? "png"
+          : blob.type.includes("jpeg")
+            ? "jpg"
+            : "webp";
+      const name = `willinglink-${item.id.slice(0, 8)}.${ext}`;
+      const file = new File([blob], name, { type: blob.type });
+      const touch = window.matchMedia("(pointer: coarse)").matches;
+      if (touch && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return;
+        } catch (error) {
+          if ((error as Error).name === "AbortError") {
+            return;
+          }
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      toast("Couldn't download this one. Try again.");
+    }
+  }, []);
+
   const share = useCallback(async (item: FeedItem) => {
     // 单张图的永久链接等内容入库后再做，现在先分享首页。
     const url = `${window.location.origin}/`;
@@ -773,6 +821,7 @@ export function StreamFeed() {
                 liked={likes.has(item.id)}
                 onLike={like}
                 onSave={save}
+                onDownload={download}
                 onShare={share}
                 position={position}
                 saved={saves.has(item.id)}
