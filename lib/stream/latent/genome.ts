@@ -140,7 +140,7 @@ export function nudge(
   ];
   const text =
     rng() < textChance
-      ? [...scale(g.text, 1 - step), { prompt: textSource(rng).slice(0, 400), w: step }]
+      ? [...scale(g.text, 1 - step), { prompt: textSource(rng).slice(0, 400), w: Math.max(step, 0.4) }]
       : g.text;
   return normalize({ noise, text });
 }
