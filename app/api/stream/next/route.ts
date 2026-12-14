@@ -189,7 +189,7 @@ async function produceLatent(
   let backlog = backlogNow;
   // 他这一下刚留下了一张（成了新线头）：旧方向的排队单作废，马上从这张往下造，插到最前面。
   const line = lineOf(judged.filter((j) => isLatentGenome(j.genome)));
-  let freshHead = line !== null && justJudged.has(line.headId);
+  let freshHead = line !== null && line.explicit && justJudged.has(line.headId);
   if (canProduce && line && freshHead) {
     backlog -= await dropQueued(visitor, line.headId);
     // 这张的下一代已经排上了（同一个赞又带过来一次），不再重复排。
