@@ -519,3 +519,24 @@ export async function keptByOthers(
   }
   return out;
 }
+
+/** 他那条线的线头已经画好、还没发给他的下一代（最新的在前）。 */
+export async function readyChildrenOf<G>(
+  visitor: string,
+  head: string,
+  limit = 10
+): Promise<{ artifactId: string; genome: G }[]> {
+  const sql = db();
+  try {
+    const rows = await sql<{ id: string; genome: G }[]>`
+      select a.id, a.genome from stream.artifact a
+      where a.owner = ${visitor} and ${head}::uuid = any(a.parents)
+        and exists (select 1 from stream.image i where i.artifact_id = a.id)
+        and not exists (
+          select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id)
+      order by a.created_at desc limit ${limit}`;
+    return rows.map((r) => ({ artifactId: r.id, genome: r.genome }));
+  } finally {
+    await sql.end();
+  }
+}
