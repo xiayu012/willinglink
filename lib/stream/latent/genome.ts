@@ -11,6 +11,7 @@
 //   nudge：在一张作品的过程上掺一点新噪声 / 新描述（往旁边挪一小步）
 
 import type { Rng } from "../recipe/factory";
+import { loadCorpus, randomPrompt } from "../slots/corpus";
 import { type PromptGenome, promptFactory, promptText } from "../recipe/prompt";
 
 export const LATENT_FACTORY = "latent-v1";
@@ -63,6 +64,10 @@ function freshSeed(rng: Rng) {
 
 /** 一句新描述：从词表随便拼一句（只当原材料供应，不代表谁的口味）。 */
 function freshPrompt(rng: Rng) {
+  const corpus = loadCorpus();
+  if (corpus) {
+    return randomPrompt(corpus, rng).slice(0, 400);
+  }
   const recipe: Record<string, unknown> = {};
   for (const kind of promptFactory.kinds) {
     recipe[kind] = promptFactory.freshPart(kind, rng);
@@ -126,7 +131,8 @@ export function nudge(
   g: LatentGenome,
   rng: Rng,
   step: number,
-  textChance = 0.3
+  textChance = 0.3,
+  textSource: (rng: Rng) => string = freshPrompt
 ): LatentGenome {
   const noise = [
     ...scale(g.noise, 1 - step),
@@ -134,7 +140,7 @@ export function nudge(
   ];
   const text =
     rng() < textChance
-      ? [...scale(g.text, 1 - step), { prompt: freshPrompt(rng), w: step }]
+      ? [...scale(g.text, 1 - step), { prompt: textSource(rng).slice(0, 400), w: step }]
       : g.text;
   return normalize({ noise, text });
 }
