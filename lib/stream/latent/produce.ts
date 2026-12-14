@@ -1,0 +1,110 @@
+// 用「出图过程」生产一批（latent-v1）：和配方工厂同样分三份、盲测，但生产动作只有算法。
+//
+// - mine：从他留下的作品里按分数挑（分数越高越常被挑），要么两张混合，要么一张往旁边挪一小步。
+//   没有分类、没有起名字，留下的是哪张，过程就往哪张那边走。
+// - pool：别人的判断造出来的作品，挑和他留下的作品过程重合最多的。
+// - control：全新随机，盲测对照。
+
+import type { Rng } from "../recipe/factory";
+import {
+  DEFAULT_PRODUCE,
+  type Planned,
+  type PoolItem,
+  type ProduceOptions,
+} from "../recipe/produce";
+import { type Judged, scoreJudgments } from "../recipe/value";
+import {
+  blend,
+  freshLatent,
+  type LatentGenome,
+  nudge,
+  overlap,
+} from "./genome";
+
+/** 只从最好的这么多张里挑父本。 */
+const TOP = 40;
+
+export function produceLatentBatch(
+  judged: Judged<LatentGenome>[],
+  pool: PoolItem<LatentGenome>[],
+  rng: Rng,
+  options: ProduceOptions = DEFAULT_PRODUCE
+): Planned<LatentGenome>[] {
+  const scores = scoreJudgments(judged);
+  const byId = new Map(judged.map((j) => [j.artifactId, j]));
+  const parents = [...scores.entries()]
+    .filter(([, s]) => s > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, TOP)
+    .map(([id, s]) => ({ genome: (byId.get(id) as Judged<LatentGenome>).genome, s }));
+  const totalScore = parents.reduce((sum, p) => sum + p.s, 0);
+  const pick = () => {
+    let r = rng() * totalScore;
+    for (const p of parents) {
+      r -= p.s;
+      if (r <= 0) {
+        return p.genome;
+      }
+    }
+    return parents[parents.length - 1].genome;
+  };
+
+  const out: Planned<LatentGenome>[] = [];
+  const seen = new Set(judged.map((j) => j.artifactId));
+
+  // 池子：别人造的，和他留下的作品过程重合最多的。
+  const poolWant = Math.round(options.batch * options.poolShare);
+  // 和他留下的作品过程有重合的排前面；没有重合的（大多数）随机摆几张进来，
+  // 他留下了，那张就成了他的父本，之后两边的过程自然会重合起来。
+  {
+    const ranked = pool
+      .filter((p) => !seen.has(p.artifactId))
+      .map((p) => ({
+        p,
+        fit:
+          parents.reduce((sum, par) => sum + par.s * overlap(par.genome, p.genome), 0) +
+          rng() * 1e-3,
+      }))
+      .sort((a, b) => b.fit - a.fit);
+    for (const { p } of ranked.slice(0, poolWant)) {
+      out.push({
+        source: "pool",
+        artifactId: p.artifactId,
+        genome: p.genome,
+        arm: "pool",
+        maker: p.maker,
+      });
+    }
+  }
+
+  // 他自己的。
+  const mineWant =
+    parents.length > 0
+      ? Math.round(options.batch * (options.mineShare + options.poolShare)) -
+        out.length
+      : 0;
+  for (let i = 0; i < mineWant; i++) {
+    const a = pick();
+    let genome: LatentGenome;
+    if (parents.length > 1 && rng() < 0.5) {
+      let b = pick();
+      for (let t = 0; t < 4 && b === a; t++) {
+        b = pick();
+      }
+      genome = b === a ? nudge(a, rng, 0.25) : blend(a, b, 0.3 + rng() * 0.4);
+    } else {
+      // 步子有大有小：小步留住原图的感觉，大步才有新东西进来。
+      genome = nudge(a, rng, 0.1 + rng() * options.explore * 3);
+    }
+    out.push({ source: "new", genome, arm: "mine" });
+  }
+
+  while (out.length < options.batch) {
+    out.push({ source: "new", genome: freshLatent(rng), arm: "control" });
+  }
+  for (let i = out.length - 1; i > 0; i--) {
+    const k = Math.floor(rng() * (i + 1));
+    [out[i], out[k]] = [out[k], out[i]];
+  }
+  return out;
+}

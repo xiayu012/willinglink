@@ -264,7 +264,8 @@ export async function imagesToday(factory: string): Promise<{
   try {
     const [row] = await sql<{ rendered: number; planned: number }[]>`
       select
-        (select count(*)::int from stream.image where created_at > now() - interval '1 day') as rendered,
+        (select count(*)::int from stream.image i join stream.artifact a on a.id = i.artifact_id
+           where a.factory = ${factory} and i.created_at > now() - interval '1 day') as rendered,
         (select count(*)::int from stream.artifact
            where factory = ${factory} and created_at > now() - interval '1 day') as planned`;
     return row ?? { rendered: 0, planned: 0 };

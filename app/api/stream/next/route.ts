@@ -4,6 +4,9 @@
 // want = 0 时只存判断不生产（页面关闭时用 sendBeacon 发的最后一批）。
 
 import { NextResponse } from "next/server";
+import { isLatentGenome, LATENT_FACTORY, type LatentGenome } from "@/lib/stream/latent/genome";
+import { produceLatentBatch } from "@/lib/stream/latent/produce";
+import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
 import type { Factory } from "@/lib/stream/recipe/factory";
 import { proceduralFactory } from "@/lib/stream/recipe/procedural";
 import { DEFAULT_PRODUCE, produceBatch } from "@/lib/stream/recipe/produce";
@@ -80,7 +83,13 @@ export async function POST(request: Request) {
     if ((await producedToday(visitor)) > DAILY_CAP) {
       return NextResponse.json({ items: [] }, { status: 429 });
     }
-    // 今天出图额度还没用完就出真图；用完了退回程序画图，保证能刷。
+    // 自己的出图服务开着就用它（直接改出图过程）；否则网关出图；额度都用完了退回程序画图。
+    if (
+      latentConfigured() &&
+      (await imagesToday(LATENT_FACTORY)).planned < latentDailyCap()
+    ) {
+      return NextResponse.json({ items: await produceLatent(visitor, want) });
+    }
     const useImages =
       dailyImageCap() > 0 &&
       (await imagesToday(promptFactory.id)).planned < dailyImageCap();
@@ -124,5 +133,26 @@ async function produceFor<G>(
     // 程序画图在浏览器里照配方画；真图从图片地址取。
     src:
       factory.id === promptFactory.id ? `/api/stream/img/${i.id}` : undefined,
+  }));
+}
+
+/** 出图过程工厂：只用算法在他留下的作品之间混合、挪步。 */
+async function produceLatent(visitor: string, want: number) {
+  const [judged, pool] = await Promise.all([
+    recentJudged<LatentGenome>(visitor, 2000),
+    poolFor<LatentGenome>(visitor, LATENT_FACTORY, 500),
+  ]);
+  const planned = produceLatentBatch(
+    judged.filter((j) => isLatentGenome(j.genome)),
+    pool.filter((p) => isLatentGenome(p.genome)),
+    Math.random,
+    { ...DEFAULT_PRODUCE, batch: want }
+  );
+  const saved = await saveBatch(visitor, LATENT_FACTORY, planned);
+  return saved.map((i) => ({
+    id: i.id,
+    factory: LATENT_FACTORY,
+    genome: i.genome,
+    src: `/api/stream/img/${i.id}`,
   }));
 }

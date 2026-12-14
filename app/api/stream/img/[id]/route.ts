@@ -1,6 +1,8 @@
 // 一张作品的真图。第一次被请求时照配方出图并存下，之后直接从库里取，CDN 长缓存。
 // 浏览器拿到一批作品后会立刻预加载这些地址，所以出图和用户刷前面几张是同时进行的。
 
+import { isLatentGenome, LATENT_FACTORY } from "@/lib/stream/latent/genome";
+import { latentDailyCap, renderLatent } from "@/lib/stream/latent/render";
 import { promptFactory, referenceOf } from "@/lib/stream/recipe/prompt";
 import { dailyImageCap, renderPrompt } from "@/lib/stream/recipe/render-image";
 import {
@@ -11,7 +13,7 @@ import {
 } from "@/lib/stream/recipe/store";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -45,6 +47,16 @@ export async function GET(
       return image(stored.bytes, stored.mime);
     }
     const artifact = await loadArtifact(id);
+    // 自己的出图服务：照记录下来的出图过程（噪声混合 + 描述混合）出图。
+    if (artifact?.factory === LATENT_FACTORY && isLatentGenome(artifact.genome)) {
+      const { rendered } = await imagesToday(LATENT_FACTORY);
+      if (rendered >= latentDailyCap() + 50) {
+        return unavailable(503);
+      }
+      const out = await renderLatent(artifact.genome);
+      await saveImage(id, out.bytes, out.mime);
+      return image(out.bytes, out.mime);
+    }
     if (
       !artifact ||
       artifact.factory !== promptFactory.id ||
