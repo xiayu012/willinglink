@@ -119,6 +119,32 @@ export async function poolFor<G>(
   }
 }
 
+/**
+ * 已经出好图、还没给这个人看过的作品（刚进网站时先放这些，不用等 GPU 冷启动）。
+ * 他自己造的不算；最近出的在前。
+ */
+export async function readyFor<G>(
+  visitor: string,
+  factory: string,
+  limit: number
+): Promise<{ artifactId: string; genome: G; maker: string | null }[]> {
+  const sql = db();
+  try {
+    const rows = await sql<{ id: string; genome: G; maker: string | null }[]>`
+      select a.id, a.genome, a.maker
+      from stream.artifact a join stream.image i on i.artifact_id = a.id
+      where a.factory = ${factory}
+        and (a.maker is null or a.maker <> ${visitor})
+        and a.owner <> ${visitor}
+        and not exists (
+          select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id)
+      order by i.created_at desc limit ${limit}`;
+    return rows.map((r) => ({ artifactId: r.id, genome: r.genome, maker: r.maker }));
+  } finally {
+    await sql.end();
+  }
+}
+
 /** 把一批存下：新造的作品入库（mine 的摆进公共池），再记下这一批给他看过。返回顺序与 planned 一致。 */
 export async function saveBatch<G>(
   visitor: string,

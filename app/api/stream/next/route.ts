@@ -9,13 +9,18 @@ import { produceLatentBatch } from "@/lib/stream/latent/produce";
 import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
 import type { Factory } from "@/lib/stream/recipe/factory";
 import { proceduralFactory } from "@/lib/stream/recipe/procedural";
-import { DEFAULT_PRODUCE, produceBatch } from "@/lib/stream/recipe/produce";
+import {
+  DEFAULT_PRODUCE,
+  type Planned,
+  produceBatch,
+} from "@/lib/stream/recipe/produce";
 import { promptFactory } from "@/lib/stream/recipe/prompt";
 import { dailyImageCap } from "@/lib/stream/recipe/render-image";
 import {
   imagesToday,
   poolFor,
   producedToday,
+  readyFor,
   recentJudged,
   recordJudgments,
   saveBatch,
@@ -28,6 +33,8 @@ const VISITOR = /^[a-z0-9-]{8,40}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** 一个浏览器一天最多生产这么多张（刷得再快也够用，防止被脚本刷爆）。 */
 const DAILY_CAP = 3000;
+/** 刚进网站时先放几张现成的图（GPU 冷启动约 40 秒，这些够刷一阵）。 */
+const READY_ON_OPEN = 8;
 
 function cleanJudgment(raw: unknown): Judgment | null {
   if (!raw || typeof raw !== "object") {
@@ -88,7 +95,9 @@ export async function POST(request: Request) {
       latentConfigured() &&
       (await imagesToday(LATENT_FACTORY)).planned < latentDailyCap()
     ) {
-      return NextResponse.json({ items: await produceLatent(visitor, want) });
+      return NextResponse.json({
+        items: await produceLatent(visitor, want, judgments.length === 0),
+      });
     }
     const useImages =
       dailyImageCap() > 0 &&
@@ -137,17 +146,36 @@ async function produceFor<G>(
 }
 
 /** 出图过程工厂：只用算法在他留下的作品之间混合、挪步。 */
-async function produceLatent(visitor: string, want: number) {
-  const [judged, pool] = await Promise.all([
+async function produceLatent(visitor: string, want: number, opening: boolean) {
+  const [judged, pool, ready] = await Promise.all([
     recentJudged<LatentGenome>(visitor, 2000),
     poolFor<LatentGenome>(visitor, LATENT_FACTORY, 500),
+    // 刚进网站（还没交过判断）：先放几张已经出好图的，GPU 冷启动那几十秒里也有东西刷。
+    opening ? readyFor<LatentGenome>(visitor, LATENT_FACTORY, READY_ON_OPEN) : [],
   ]);
-  const planned = produceLatentBatch(
-    judged.filter((j) => isLatentGenome(j.genome)),
-    pool.filter((p) => isLatentGenome(p.genome)),
-    Math.random,
-    { ...DEFAULT_PRODUCE, batch: want }
-  );
+  const opener: Planned<LatentGenome>[] = ready
+    .filter((r) => isLatentGenome(r.genome))
+    .map(
+      (r) =>
+        ({
+          source: "pool",
+          artifactId: r.artifactId,
+          genome: r.genome,
+          // 别人留下过的算池子；没人留下的只是现成的随机图，记作对照。
+          arm: r.maker ? "pool" : "control",
+          maker: r.maker ?? "",
+        }) as Planned<LatentGenome>
+    );
+  const readyIds = new Set(opener.map((o) => (o.source === "pool" ? o.artifactId : "")));
+  const planned = [
+    ...opener,
+    ...produceLatentBatch(
+      judged.filter((j) => isLatentGenome(j.genome)),
+      pool.filter((p) => isLatentGenome(p.genome) && !readyIds.has(p.artifactId)),
+      Math.random,
+      { ...DEFAULT_PRODUCE, batch: want }
+    ),
+  ];
   const saved = await saveBatch(visitor, LATENT_FACTORY, planned);
   return saved.map((i) => ({
     id: i.id,
