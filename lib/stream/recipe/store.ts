@@ -305,8 +305,11 @@ export async function imagesToday(factory: string): Promise<{
       select
         (select count(*)::int from stream.image i join stream.artifact a on a.id = i.artifact_id
            where a.factory = ${factory} and i.created_at > now() - interval '1 day') as rendered,
-        (select count(*)::int from stream.artifact
-           where factory = ${factory} and created_at > now() - interval '1 day') as planned`;
+        -- 安排了的 = 24 小时内真画了的 + 正在排队 / 在画的（作废、失败的单子没花钱，不算）
+        ((select count(*)::int from stream.image i join stream.artifact a on a.id = i.artifact_id
+           where a.factory = ${factory} and i.created_at > now() - interval '1 day')
+         + (select count(*)::int from stream.job j join stream.artifact a on a.id = j.artifact_id
+           where a.factory = ${factory} and j.status in ('queued', 'running'))) as planned`;
     return row ?? { rendered: 0, planned: 0 };
   } finally {
     await sql.end();
