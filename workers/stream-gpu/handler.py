@@ -10,8 +10,10 @@
 #   text:  [{prompt, w}] 每句话编码成向量，按 w/Σw 加权平均。
 # 同样的输入永远得到同一张图，所以作品库里存这几行就等于无损存下了整个生产过程。
 #
-# 请求：{"input": {"noise": [...], "text": [...], "width": 720, "height": 1280, "steps": 4}}
+# 请求：{"input": {"noise": [...], "text": [...], "width": 576, "height": 1024, "steps": 4}}
 # 返回：{"image": "<webp base64>", "ms": 出图毫秒}
+# 一组：{"input": {"batch": [{"noise": [...], "text": [...]}, ...], "width": ..., ...}}
+# 返回：{"images": ["<webp base64>", ...], "ms": ...}，顺序同输入
 
 import base64
 import io
@@ -116,6 +118,49 @@ def mixed_noise(parts, width: int, height: int):
     return (acc / math.sqrt(norm)).to(DEVICE, DTYPE)
 
 
+def encode_webp(image) -> str:
+    buf = io.BytesIO()
+    image.save(buf, format="WEBP", quality=78)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def render_batch(items, width: int, height: int, steps: int):
+    """几张一起画（老板 2026-12-14 同意的省钱：摊掉每次投递和开机的固定开销）。
+    先试一次真正并排画（提示词向量和噪声在第 0 维拼起来）；形状对不上就退回一张张画。
+    每张仍然只由它自己的种子和描述决定，跟单独画出来是同一张图。"""
+    with torch.no_grad():
+        embeds = [mixed_text(it["text"]) for it in items]
+        latents = [mixed_noise(it["noise"], width, height) for it in items]
+        try:
+            if len({tuple(e.shape) for e in embeds}) != 1:
+                raise ValueError("prompt embeds differ in shape")
+            return pipe(
+                prompt=None,
+                prompt_embeds=torch.cat(embeds, dim=0),
+                latents=torch.cat(latents, dim=0),
+                width=width,
+                height=height,
+                num_inference_steps=steps,
+                guidance_scale=1.0,
+            ).images
+        except Exception as error:  # noqa: BLE001
+            print("batched call failed, one by one:", error)
+            out = []
+            for e, l in zip(embeds, latents):
+                out.append(
+                    pipe(
+                        prompt=None,
+                        prompt_embeds=e,
+                        latents=l,
+                        width=width,
+                        height=height,
+                        num_inference_steps=steps,
+                        guidance_scale=1.0,
+                    ).images[0]
+                )
+            return out
+
+
 def handler(job):
     inp = job["input"]
     # 只算特征：给一张已经画好的图（base64 webp），回它的特征向量。
@@ -128,6 +173,13 @@ def handler(job):
     height = int(inp.get("height", 1280))
     steps = int(inp.get("steps", 4))
     started = time.time()
+    # 一组：{"batch": [{noise, text}, ...]} → {"images": [...]}，顺序同输入。
+    if inp.get("batch"):
+        images = render_batch(inp["batch"][:8], width, height, steps)
+        return {
+            "images": [encode_webp(im) for im in images],
+            "ms": int((time.time() - started) * 1000),
+        }
     with torch.no_grad():
         image = pipe(
             prompt=None,
@@ -138,10 +190,8 @@ def handler(job):
             num_inference_steps=steps,
             guidance_scale=1.0,
         ).images[0]
-    buf = io.BytesIO()
-    image.save(buf, format="WEBP", quality=78)
     return {
-        "image": base64.b64encode(buf.getvalue()).decode(),
+        "image": encode_webp(image),
         "embedding": image_embedding(image),
         "ms": int((time.time() - started) * 1000),
     }
