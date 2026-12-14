@@ -7,7 +7,13 @@ import "server-only";
 import { createHash } from "node:crypto";
 import postgres from "postgres";
 import { isLatentGenome } from "./latent/genome";
-import { embedImage, imageFromOutput, renderLatent, submitLatent } from "./latent/render";
+import {
+  embedImage,
+  imageFromOutput,
+  renderLatent,
+  SubmitError,
+  submitLatent,
+} from "./latent/render";
 import {
   expireStale,
   loadImage,
@@ -371,8 +377,16 @@ export async function dispatch(): Promise<number> {
     await sql.end();
   }
   const base = publicBase();
-  const results = await Promise.allSettled(
-    jobs.map(async (job) => {
+  const putBack = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    const s3 = db();
+    try {
+      await s3`update stream.job set status = 'queued', started_at = null where id = any(${ids}::uuid[])`;
+    } finally {
+      await s3.end();
+    }
+  };
+  const submitOne = async (job: (typeof jobs)[number]) => {
       if (!isLatentGenome(job.genome)) {
         throw new Error("bad genome");
       }
@@ -384,15 +398,36 @@ export async function dispatch(): Promise<number> {
       } finally {
         await s2.end();
       }
-    })
-  );
+  };
+  // 先投一张试试：RunPod 余额不够（402）或服务暂时不通时，整批原样放回队列，不算失败，
+  // 等充值或恢复后下一次投递接着来。
+  const [first, ...rest] = jobs;
+  if (!first) {
+    return 0;
+  }
   let sent = 0;
+  try {
+    await submitOne(first);
+    sent = 1;
+  } catch (error) {
+    console.error("[stream/dispatch]", first.id, error);
+    if (error instanceof SubmitError && (error.status === 402 || error.status >= 500 || error.status === 429)) {
+      await putBack(jobs.map((j) => j.id));
+      return 0;
+    }
+    await finish(first.id, false, first.attempts);
+  }
+  const results = await Promise.allSettled(rest.map(submitOne));
   for (const [i, r] of results.entries()) {
     if (r.status === "fulfilled") {
       sent++;
     } else {
-      console.error("[stream/dispatch]", jobs[i].id, r.reason);
-      await finish(jobs[i].id, false, jobs[i].attempts);
+      console.error("[stream/dispatch]", rest[i].id, r.reason);
+      if (r.reason instanceof SubmitError && r.reason.status === 402) {
+        await putBack([rest[i].id]);
+      } else {
+        await finish(rest[i].id, false, rest[i].attempts);
+      }
     }
   }
   return sent;

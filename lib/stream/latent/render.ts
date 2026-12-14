@@ -115,6 +115,13 @@ export function latentInput(genome: LatentGenome) {
   };
 }
 
+/** 投递失败。402 = RunPod 余额不够；这时单子不算失败，放回队列等充值。 */
+export class SubmitError extends Error {
+  constructor(readonly status: number) {
+    super(`runpod submit ${status}`);
+  }
+}
+
 /**
  * 异步投递：交给 RunPod 自己的队列就走，不等它画。画好了 RunPod 回调 webhook。
  * RunPod 按自己队列的长短开机、加机器、关机。返回它那边的任务号。
@@ -136,7 +143,7 @@ export async function submitLatent(
   });
   const data = (await response.json().catch(() => null)) as { id?: string } | null;
   if (!response.ok || !data?.id) {
-    throw new Error(`runpod submit ${response.status}`);
+    throw new SubmitError(response.status);
   }
   return data.id;
 }
