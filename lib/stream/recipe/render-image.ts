@@ -64,6 +64,15 @@ export async function renderPrompt(
   genome: PromptGenome,
   reference?: { bytes: Uint8Array; mime: string } | null
 ): Promise<{ bytes: Uint8Array; mime: string }> {
+  // 整张原图当参考，模型会照着原图的构图、背景只做小改（实测 12-14 两次都是原图换个衣服颜色）。
+  // 只给它人物所在的上半截中间（脸和头发），缩小，背景和构图就没东西可抄了。
+  const face = reference
+    ? await sharp(reference.bytes)
+        .extract({ left: 108, top: 64, width: 504, height: 640 })
+        .resize({ width: 384 })
+        .webp({ quality: 85 })
+        .toBuffer()
+    : null;
   const { image } = await generateImage({
     model: gateway.imageModel(MODEL),
     prompt: promptText(genome, Boolean(reference)),
@@ -76,8 +85,8 @@ export async function renderPrompt(
               files: [
                 {
                   type: "file",
-                  mediaType: reference.mime,
-                  data: Buffer.from(reference.bytes).toString("base64"),
+                  mediaType: "image/webp",
+                  data: Buffer.from(face as Buffer).toString("base64"),
                 },
               ],
             },
