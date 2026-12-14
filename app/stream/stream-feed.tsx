@@ -264,10 +264,43 @@ export function StreamFeed() {
   const capturedRef = useRef<Set<string>>(new Set());
 
   const itemAt = useCallback((i: number) => items[i], [items]);
+  /** 还在出图 / 下载中的张数：没好的图不进队列，刷到的永远是已经能看的图。 */
+  const loadingRef = useRef(0);
+
+  /**
+   * 一张真图先在后台加载好，再排进队尾。服务器出图第一次可能超时（GPU 冷启动），
+   * 失败就隔几秒再要一次，最多 6 次；实在不行就放弃这一张，不留黑屏。
+   */
+  const admit = useCallback((item: FeedItem) => {
+    loadingRef.current += 1;
+    const tryLoad = (attempt: number) => {
+      const image = new Image();
+      image.decoding = "async";
+      image.onload = () => {
+        loadingRef.current -= 1;
+        itemsRef.current = [...itemsRef.current, item];
+        if (itemsRef.current.length === 1) {
+          // 第一张出现时才开始算停留时间。
+          enteredAtRef.current = performance.now();
+        }
+        setItems(itemsRef.current);
+      };
+      image.onerror = () => {
+        if (attempt >= 6) {
+          loadingRef.current -= 1;
+          return;
+        }
+        setTimeout(() => tryLoad(attempt + 1), 2000 * (attempt + 1));
+      };
+      image.src = attempt === 0 ? item.src : `${item.src}?retry=${attempt}`;
+    };
+    tryLoad(0);
+  }, []);
 
   /** 交出攒着的判断，领下一批。 */
   const fetchMore = useCallback(async () => {
-    if (fetchingRef.current) {
+    // 上一批还有一半没出好就先不要新的，免得 GPU 前面排一长队。
+    if (fetchingRef.current || loadingRef.current >= BATCH / 2) {
       return;
     }
     fetchingRef.current = true;
@@ -293,15 +326,14 @@ export function StreamFeed() {
       if (fresh.length === 0) {
         throw new Error("empty");
       }
-      // 真图立刻预加载：服务器第一次被请求时才出图，提前请求，刷到时图已经好了。
+      // 程序画的图马上能看，直接排队；真图加载好了才排进去（admit）。
+      const instant = fresh.filter((item) => item.src.startsWith("data:"));
+      itemsRef.current = [...itemsRef.current, ...instant];
       for (const item of fresh) {
         if (!item.src.startsWith("data:")) {
-          const preload = new Image();
-          preload.decoding = "async";
-          preload.src = item.src;
+          admit(item);
         }
       }
-      itemsRef.current = [...itemsRef.current, ...fresh];
     } catch {
       // 服务器暂时不可用：判断放回去下次再交，先本地画几张保证能刷。
       pendingRef.current = [...judgments, ...pendingRef.current];
@@ -310,7 +342,7 @@ export function StreamFeed() {
       fetchingRef.current = false;
       setItems(itemsRef.current);
     }
-  }, []);
+  }, [admit]);
 
   /** 离开一张时，记下这一张的判断。 */
   const finalizeJudgment = useCallback((position: number) => {
