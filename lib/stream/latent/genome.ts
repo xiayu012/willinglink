@@ -11,7 +11,7 @@
 //   nudge：在一张作品的过程上掺一点新噪声 / 新描述（往旁边挪一小步）
 
 import type { Rng } from "../recipe/factory";
-import { loadCorpus, randomPrompt } from "../slots/corpus";
+import { loadCorpus, worldPrompt } from "../slots/corpus";
 import { type PromptGenome, promptFactory, promptText } from "../recipe/prompt";
 
 export const LATENT_FACTORY = "latent-v1";
@@ -66,7 +66,7 @@ function freshSeed(rng: Rng) {
 function freshPrompt(rng: Rng) {
   const corpus = loadCorpus();
   if (corpus) {
-    return randomPrompt(corpus, rng).slice(0, 400);
+    return worldPrompt(corpus, rng).slice(0, 400);
   }
   const recipe: Record<string, unknown> = {};
   for (const kind of promptFactory.kinds) {
@@ -104,6 +104,13 @@ function scale<T extends { w: number }>(parts: T[], k: number): T[] {
 }
 
 /** 全新的一张：一份新噪声 + 一句新描述。 */
+/** 老词表（手写小词表）画的：句尾带这句。新料库上线后，这类作品不再发、不再往下传。 */
+export const OLD_VOCAB = /Vertical 9:16 composition/;
+
+export function isOldVocab(g: LatentGenome): boolean {
+  return g.text.some((t) => OLD_VOCAB.test(t.prompt));
+}
+
 export function freshLatent(rng: Rng): LatentGenome {
   return {
     noise: [{ seed: freshSeed(rng), w: 1 }],

@@ -6,6 +6,7 @@ import { gunzipSync } from "node:zlib";
 import type { Rng } from "../recipe/factory";
 import { buildSlots, type Slots } from "./cluster";
 import { splitPhrases } from "./phrases";
+import { drawPrompt, loadPrior } from "./prior";
 
 export type Corpus = {
   prompts: string[];
@@ -42,7 +43,10 @@ export function loadCorpus(): Corpus | null {
     const raw = gunzipSync(
       readFileSync(join(process.cwd(), "data/stream/prompts.txt.gz"))
     ).toString("utf8");
-    const prompts = raw.split("\n").map((s) => s.trim()).filter(Boolean);
+    const prompts = raw
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
     cached = prompts.length > 1000 ? buildCorpus(prompts) : null;
   } catch {
     cached = null;
@@ -50,6 +54,19 @@ export function loadCorpus(): Corpus | null {
   return cached;
 }
 
+/** 纯随机：每句一样的机会（给没人用过的料留个被看见的机会）。 */
 export function randomPrompt(c: Corpus, rng: Rng): string {
   return c.prompts[Math.floor(rng() * c.prompts.length)];
+}
+
+/**
+ * 新的一句描述：大多按全世界的判断抽（被反复画过、料被很多人用过的句子更常抽到），
+ * 四分之一纯随机。control 一般占一批的四成，所以纯随机约占一成。
+ */
+export function worldPrompt(c: Corpus, rng: Rng): string {
+  const prior = loadPrior(c.prompts.length);
+  if (!prior || rng() < 0.25) {
+    return randomPrompt(c, rng);
+  }
+  return c.prompts[drawPrompt(prior, rng)];
 }

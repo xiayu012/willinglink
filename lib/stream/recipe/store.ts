@@ -477,3 +477,45 @@ export async function tasteRows(
     await sql.end();
   }
 }
+
+/**
+ * 全站真人对这些作品的判断：多少人看过、多少人留下（点赞 / 收藏 / 截图 / 分享 / 回看，
+ * 或停留到他自己平常的两倍以上）。不算测试身份（robot-），不算他自己。
+ * 用来给刚来的人先看大家留下得多的作品，像新用户先看热门。
+ */
+export async function keptByOthers(
+  visitor: string,
+  ids: string[]
+): Promise<Map<string, { seen: number; kept: number }>> {
+  const out = new Map<string, { seen: number; kept: number }>();
+  if (ids.length === 0) {
+    return out;
+  }
+  const sql = db();
+  try {
+    const rows = await sql<{ id: string; seen: number; kept: number }[]>`
+      with others as (
+        select j.* from stream.judgment j
+        where j.artifact_id = any(${ids}::uuid[])
+          and j.visitor <> ${visitor} and j.visitor not like 'robot%'),
+      typical as (
+        select visitor, percentile_cont(0.5) within group (order by dwell_ms) med
+        from stream.judgment
+        where visitor in (select distinct visitor from others)
+        group by visitor),
+      per as (
+        select o.artifact_id, o.visitor,
+          bool_or(o.liked or o.saved or o.captured or o.shared or o.revisited
+            or o.dwell_ms >= 2 * greatest(t.med, 300)) kept
+        from others o join typical t using (visitor)
+        group by 1, 2)
+      select artifact_id::text id, count(*)::int seen, count(*) filter (where kept)::int kept
+      from per group by 1`;
+    for (const r of rows) {
+      out.set(r.id, { seen: r.seen, kept: r.kept });
+    }
+  } finally {
+    await sql.end();
+  }
+  return out;
+}
