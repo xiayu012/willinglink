@@ -18,7 +18,17 @@ export function latentDailyCap(): number {
   return Number.isFinite(n) && n >= 0 ? n : 2000;
 }
 
-type Output = { image?: string; embedding?: number[] | null };
+type Output = {
+  image?: string;
+  images?: string[];
+  embedding?: number[] | null;
+};
+
+// 出图尺寸。2026-12-14 老板同意省钱：720×1280 → 576×1024，手机上几乎看不出差别，
+// 像素少 36%，GPU 时间跟着少。噪声的形状随尺寸变，所以全站统一一个尺寸，
+// 一条线上的上一代和下一代才是同一片噪声长出来的。
+export const IMAGE_WIDTH = 576;
+export const IMAGE_HEIGHT = 1024;
 
 async function runpod(input: unknown, timeoutMs: number): Promise<Output> {
   const endpoint = process.env.RUNPOD_ENDPOINT_ID?.trim();
@@ -35,7 +45,7 @@ async function runpod(input: unknown, timeoutMs: number): Promise<Output> {
         "content-type": "application/json",
       },
       body: JSON.stringify({ input }),
-      signal: AbortSignal.timeout(timeoutMs + 3_000),
+      signal: AbortSignal.timeout(timeoutMs + 3000),
     }
   );
   type Job = {
@@ -76,8 +86,8 @@ export async function renderLatent(
     {
       noise: genome.noise,
       text: genome.text,
-      width: 720,
-      height: 1280,
+      width: IMAGE_WIDTH,
+      height: IMAGE_HEIGHT,
       steps: 4,
     },
     timeoutMs
@@ -109,8 +119,21 @@ export function latentInput(genome: LatentGenome) {
   return {
     noise: genome.noise,
     text: genome.text,
-    width: 720,
-    height: 1280,
+    width: IMAGE_WIDTH,
+    height: IMAGE_HEIGHT,
+    steps: 4,
+  };
+}
+
+/**
+ * 几张一起交：同一台机器一次连着画，摊掉每次投递、排队、开机的固定开销
+ * （老板 2026-12-14 同意的省钱第 2 条）。出图服务回 {images: [...]}，顺序同输入。
+ */
+export function batchInput(genomes: LatentGenome[]) {
+  return {
+    batch: genomes.map((g) => ({ noise: g.noise, text: g.text })),
+    width: IMAGE_WIDTH,
+    height: IMAGE_HEIGHT,
     steps: 4,
   };
 }
@@ -127,7 +150,7 @@ export class SubmitError extends Error {
  * RunPod 按自己队列的长短开机、加机器、关机。返回它那边的任务号。
  */
 export async function submitLatent(
-  genome: LatentGenome,
+  genomes: LatentGenome[],
   webhook: string
 ): Promise<string> {
   const endpoint = process.env.RUNPOD_ENDPOINT_ID?.trim();
@@ -135,24 +158,44 @@ export async function submitLatent(
   if (!endpoint || !key) {
     throw new Error("runpod not configured");
   }
+  const input =
+    genomes.length === 1 ? latentInput(genomes[0]) : batchInput(genomes);
   const response = await fetch(`https://api.runpod.ai/v2/${endpoint}/run`, {
     method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ input: latentInput(genome), webhook }),
+    headers: {
+      authorization: `Bearer ${key}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ input, webhook }),
     signal: AbortSignal.timeout(10_000),
   });
-  const data = (await response.json().catch(() => null)) as { id?: string } | null;
+  const data = (await response.json().catch(() => null)) as {
+    id?: string;
+  } | null;
   if (!response.ok || !data?.id) {
     throw new SubmitError(response.status);
   }
   return data.id;
 }
 
-/** 画好的结果（webhook 收到的 output）拆成图。 */
-export function imageFromOutput(output: unknown): { bytes: Uint8Array; mime: string } | null {
-  const image = (output as Output | null)?.image;
-  if (typeof image !== "string" || image.length === 0) {
-    return null;
-  }
-  return { bytes: new Uint8Array(Buffer.from(image, "base64")), mime: "image/webp" };
+/** 画好的结果（webhook 收到的 output）拆成图；几张一起画的按顺序拆，第 i 张给第 i 单。 */
+export function imagesFromOutput(
+  output: unknown,
+  count: number
+): ({ bytes: Uint8Array; mime: string } | null)[] {
+  const o = output as Output | null;
+  const list = Array.isArray(o?.images)
+    ? o.images
+    : typeof o?.image === "string"
+      ? [o.image]
+      : [];
+  return Array.from({ length: count }, (_, i) => {
+    const image = list[i];
+    return typeof image === "string" && image.length > 0
+      ? {
+          bytes: new Uint8Array(Buffer.from(image, "base64")),
+          mime: "image/webp",
+        }
+      : null;
+  });
 }

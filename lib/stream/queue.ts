@@ -9,7 +9,7 @@ import postgres from "postgres";
 import { freshLatent, isLatentGenome, LATENT_FACTORY } from "./latent/genome";
 import {
   embedImage,
-  imageFromOutput,
+  imagesFromOutput,
   renderLatent,
   SubmitError,
   submitLatent,
@@ -35,9 +35,11 @@ type Kind = {
   concurrency: number;
   /** 一单最多做多久，超过当作掉线，放回队列 */
   staleSeconds: number;
-  render: (
-    genome: unknown
-  ) => Promise<{ bytes: Uint8Array; mime: string; embedding?: number[] | null }>;
+  render: (genome: unknown) => Promise<{
+    bytes: Uint8Array;
+    mime: string;
+    embedding?: number[] | null;
+  }>;
 };
 
 export const KINDS: Record<string, Kind> = {
@@ -101,6 +103,11 @@ export async function enqueueBatch(
   kind = "image"
 ) {
   if (items.length === 0) {
+    return;
+  }
+  // 测试身份（robot-）不排新单，只刷现成的图（老板 2026-12-14 同意的省钱第 1 条：
+  // 那天约 37% 的图是测试身份画的）。真要测出图本身，临时设 STREAM_ROBOT_RENDER=1。
+  if (visitor.startsWith("robot") && process.env.STREAM_ROBOT_RENDER !== "1") {
     return;
   }
   const sql = db();
@@ -241,7 +248,7 @@ export async function pump(budgetMs = 15_000) {
     }
     if (claimed === 0 && inFlight.size === 0) {
       // 没有新单时顺手补算旧图的特征（worker 还没升级时这里会安静地失败）。
-      await backfillEmbeddings().catch(() => undefined);
+      await backfillEmbeddings().catch(() => {});
       return;
     }
     // 有单在做时等其中一张做完再看有没有新单；一张都没领到就小睡一下。
@@ -279,7 +286,10 @@ export async function backfillEmbeddings(limit = 6) {
 }
 
 /** 他刚留下了一张：他还没开始做的旧单子作废（那是之前的方向），让新线头的下一代先做。 */
-export async function dropQueued(visitor: string, head: string): Promise<number> {
+export async function dropQueued(
+  visitor: string,
+  head: string
+): Promise<number> {
   const sql = db();
   try {
     // 已经是这张的下一代的单子留着（同一个赞可能随下一次请求又带过来一次）。
@@ -296,7 +306,10 @@ export async function dropQueued(visitor: string, head: string): Promise<number>
 }
 
 /** 这张的下一代已经在排队或在做了吗。 */
-export async function childrenQueued(visitor: string, head: string): Promise<boolean> {
+export async function childrenQueued(
+  visitor: string,
+  head: string
+): Promise<boolean> {
   const sql = db();
   try {
     const [row] = await sql<{ n: number }[]>`
@@ -328,10 +341,19 @@ export function asyncRender(): boolean {
   return process.env.STREAM_SYNC_RENDER !== "1";
 }
 
-/** webhook 的口令：拿出图服务的密钥和单号算出来，不另存一个密钥。 */
-export function jobToken(jobId: string): string {
+/** webhook 的口令：拿出图服务的密钥和单号算出来，不另存一个密钥。几单一起投时用逗号连起来的单号。 */
+export function jobToken(jobIds: string): string {
   const key = process.env.RUNPOD_API_KEY?.trim() ?? "";
-  return createHash("sha256").update(`${key}:${jobId}`).digest("hex").slice(0, 32);
+  return createHash("sha256")
+    .update(`${key}:${jobIds}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+/** 一次投递里放几张（出图服务一次连着画）。出图服务支持之前设 1。 */
+function batchSize(): number {
+  const n = Number(process.env.STREAM_BATCH ?? 1);
+  return Number.isInteger(n) && n >= 1 && n <= 8 ? n : 1;
 }
 
 function publicBase(): string {
@@ -346,7 +368,12 @@ function publicBase(): string {
 export async function dispatch(): Promise<number> {
   await topUpStock().catch((error) => console.error("[stream/stock]", error));
   const sql = db();
-  let jobs: { id: string; artifact_id: string; attempts: number; genome: unknown }[] = [];
+  let jobs: {
+    id: string;
+    artifact_id: string;
+    attempts: number;
+    genome: unknown;
+  }[] = [];
   try {
     // 投出去太久没回音的：放回队列重投，试过三次还不行就放弃。
     await sql`
@@ -362,7 +389,9 @@ export async function dispatch(): Promise<number> {
       return 0;
     }
     // 高优先在前；同一优先级里每个人轮流一张，狂刷的人占不满。
-    jobs = await sql<{ id: string; artifact_id: string; attempts: number; genome: unknown }[]>`
+    jobs = await sql<
+      { id: string; artifact_id: string; attempts: number; genome: unknown }[]
+    >`
       with pick as (
         select id from (
           select id, priority, created_at,
@@ -379,7 +408,9 @@ export async function dispatch(): Promise<number> {
   }
   const base = publicBase();
   const putBack = async (ids: string[]) => {
-    if (ids.length === 0) return;
+    if (ids.length === 0) {
+      return;
+    }
     const s3 = db();
     try {
       await s3`update stream.job set status = 'queued', started_at = null where id = any(${ids}::uuid[])`;
@@ -387,76 +418,110 @@ export async function dispatch(): Promise<number> {
       await s3.end();
     }
   };
-  const submitOne = async (job: (typeof jobs)[number]) => {
-      if (!isLatentGenome(job.genome)) {
-        throw new Error("bad genome");
-      }
-      const webhook = `${base}/api/stream/done?job=${job.id}&t=${jobToken(job.id)}`;
-      const remote = await submitLatent(job.genome, webhook);
-      const s2 = db();
-      try {
-        await s2`update stream.job set remote_id = ${remote} where id = ${job.id}`;
-      } finally {
-        await s2.end();
-      }
+  type J = (typeof jobs)[number];
+  // 几单一组一起投，按投递顺序切（高优先的在前面几组，最先投出去）。
+  const size = batchSize();
+  const groups: J[][] = [];
+  for (const job of jobs) {
+    if (!isLatentGenome(job.genome)) {
+      await finish(job.id, false, job.attempts);
+      continue;
+    }
+    const last = groups.at(-1);
+    if (last && last.length < size) {
+      last.push(job);
+    } else {
+      groups.push([job]);
+    }
+  }
+  const submitGroup = async (group: J[]) => {
+    const ids = group.map((j) => j.id).join(",");
+    const webhook = `${base}/api/stream/done?job=${ids}&t=${jobToken(ids)}`;
+    const remote = await submitLatent(
+      group.map((j) => j.genome as Parameters<typeof submitLatent>[0][number]),
+      webhook
+    );
+    const s2 = db();
+    try {
+      await s2`update stream.job set remote_id = ${remote} where id = any(${group.map((j) => j.id)}::uuid[])`;
+    } finally {
+      await s2.end();
+    }
   };
-  // 先投一张试试：RunPod 余额不够（402）或服务暂时不通时，整批原样放回队列，不算失败，
+  const failGroup = async (group: J[]) => {
+    for (const j of group) {
+      await finish(j.id, false, j.attempts);
+    }
+  };
+  // 先投一组试试：RunPod 余额不够（402）或服务暂时不通时，整批原样放回队列，不算失败，
   // 等充值或恢复后下一次投递接着来。
-  const [first, ...rest] = jobs;
+  const [first, ...rest] = groups;
   if (!first) {
     return 0;
   }
   let sent = 0;
   try {
-    await submitOne(first);
-    sent = 1;
+    await submitGroup(first);
+    sent = first.length;
   } catch (error) {
-    console.error("[stream/dispatch]", first.id, error);
-    if (error instanceof SubmitError && (error.status === 402 || error.status >= 500 || error.status === 429)) {
-      await putBack(jobs.map((j) => j.id));
+    console.error("[stream/dispatch]", first[0].id, error);
+    if (
+      error instanceof SubmitError &&
+      (error.status === 402 || error.status >= 500 || error.status === 429)
+    ) {
+      await putBack(groups.flat().map((j) => j.id));
       return 0;
     }
-    await finish(first.id, false, first.attempts);
+    await failGroup(first);
   }
-  const results = await Promise.allSettled(rest.map(submitOne));
+  const results = await Promise.allSettled(rest.map(submitGroup));
   for (const [i, r] of results.entries()) {
     if (r.status === "fulfilled") {
-      sent++;
+      sent += rest[i].length;
     } else {
-      console.error("[stream/dispatch]", rest[i].id, r.reason);
+      console.error("[stream/dispatch]", rest[i][0].id, r.reason);
       if (r.reason instanceof SubmitError && r.reason.status === 402) {
-        await putBack([rest[i].id]);
+        await putBack(rest[i].map((j) => j.id));
       } else {
-        await finish(rest[i].id, false, rest[i].attempts);
+        await failGroup(rest[i]);
       }
     }
   }
   return sent;
 }
 
-/** RunPod 画好（或失败）回调：存图、结单。重复回调无害。 */
-export async function completeJob(
-  jobId: string,
+/** RunPod 画好（或失败）回调：存图、结单。几单一起画的按顺序拆。重复回调无害。 */
+export async function completeJobs(
+  jobIds: string[],
   ok: boolean,
   output: unknown
 ): Promise<void> {
-  const sql = db();
-  let job: { artifact_id: string; attempts: number; status: string } | undefined;
-  try {
-    [job] = await sql<{ artifact_id: string; attempts: number; status: string }[]>`
-      select artifact_id, attempts, status from stream.job where id = ${jobId}`;
-  } finally {
-    await sql.end();
-  }
-  if (!job || job.status === "done") {
-    return;
-  }
-  const image = ok ? imageFromOutput(output) : null;
-  if (image) {
-    await saveImage(job.artifact_id, image.bytes, image.mime);
-    await finish(jobId, true, job.attempts);
-  } else {
-    await finish(jobId, false, job.attempts);
+  const images = ok
+    ? imagesFromOutput(output, jobIds.length)
+    : jobIds.map(() => null);
+  for (const [i, jobId] of jobIds.entries()) {
+    const sql = db();
+    let job:
+      | { artifact_id: string; attempts: number; status: string }
+      | undefined;
+    try {
+      [job] = await sql<
+        { artifact_id: string; attempts: number; status: string }[]
+      >`
+        select artifact_id, attempts, status from stream.job where id = ${jobId}`;
+    } finally {
+      await sql.end();
+    }
+    if (!job || job.status === "done") {
+      continue;
+    }
+    const image = images[i];
+    if (image) {
+      await saveImage(job.artifact_id, image.bytes, image.mime);
+      await finish(jobId, true, job.attempts);
+    } else {
+      await finish(jobId, false, job.attempts);
+    }
   }
 }
 
@@ -467,8 +532,9 @@ export async function completeJob(
 export const STOCK_OWNER = "__stock";
 
 function stockTarget(): number {
-  const n = Number(process.env.STREAM_STOCK_TARGET ?? 150);
-  return Number.isFinite(n) && n >= 0 ? n : 150;
+  // 150 → 60（老板 2026-12-14 同意的省钱第 1 条：少画没人看的图）
+  const n = Number(process.env.STREAM_STOCK_TARGET ?? 60);
+  return Number.isFinite(n) && n >= 0 ? n : 60;
 }
 
 /** 公共库存不够就补一批（排进队列，优先级 0）。 */
@@ -480,6 +546,14 @@ export async function topUpStock(): Promise<number> {
   const sql = db();
   let have = 0;
   try {
+    // 最近 15 分钟没有真人在刷，就不补：没人看的图不画。
+    const [active] = await sql<{ n: number }[]>`
+      select count(*)::int n from stream.served
+      where created_at > now() - interval '15 minutes'
+        and visitor not like 'robot%' and visitor <> ${STOCK_OWNER}`;
+    if ((active?.n ?? 0) === 0) {
+      return 0;
+    }
     // 库存 = 还在排队/在画的，加上画好了、24 小时内、被刷到不到 3 次的。
     const [row] = await sql<{ n: number }[]>`
       select (
