@@ -333,6 +333,8 @@ export async function shelfFor<G>(
       select a.id, a.genome, a.arm, a.maker, (a.owner = ${visitor}) as own
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
+        -- 新鲜：没人留下过的库存只拿最近 3 天的；被人留下过（有 maker）的老字号一直可用。
+        and (a.owner = ${visitor} or a.maker is not null or i.created_at > now() - interval '3 days')
         and not exists (
           select 1 from stream.judgment j where j.visitor = ${visitor} and j.artifact_id = a.id)
         and not exists (
@@ -374,6 +376,26 @@ export async function markServed(
       from jsonb_to_recordset(${sql.json(served as unknown as postgres.JSONValue)})
         as x(artifact_id uuid, arm text)
       on conflict (visitor, artifact_id) do update set created_at = now(), arm = excluded.arm`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 过期：超过 3 天、没人留下过（没赞没收藏没存没分享）、也不在公共池里的图，删掉图片本体省空间。作品记录和判断都保留。 */
+export async function expireStale(): Promise<number> {
+  const sql = db();
+  try {
+    const rows = await sql`
+      delete from stream.image i
+      using stream.artifact a
+      where a.id = i.artifact_id
+        and i.created_at < now() - interval '3 days'
+        and a.maker is null
+        and not exists (
+          select 1 from stream.judgment j
+          where j.artifact_id = a.id and (j.liked or j.saved or j.shared or j.captured))
+      returning 1`;
+    return rows.length;
   } finally {
     await sql.end();
   }

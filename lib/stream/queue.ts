@@ -7,7 +7,7 @@ import "server-only";
 import postgres from "postgres";
 import { isLatentGenome } from "./latent/genome";
 import { renderLatent } from "./latent/render";
-import { saveImage } from "./recipe/store";
+import { expireStale, saveImage } from "./recipe/store";
 
 function db() {
   const url = process.env.POSTGRES_URL?.trim();
@@ -189,6 +189,10 @@ async function genomeOf(artifactId: string): Promise<unknown> {
  * 任何一次 /next 请求都会在响应之后调它；多个同时跑也安全（领单是原子的，总并发有上限）。
  */
 export async function pump(budgetMs = 15_000) {
+  // 顺手清一下过期的库存图（偶尔一次，大多数时候什么也没有）。
+  if (Math.random() < 0.05) {
+    await expireStale().catch(() => 0);
+  }
   const until = Date.now() + budgetMs;
   const inFlight = new Set<Promise<void>>();
   const startOne = (job: Claimed) => {
