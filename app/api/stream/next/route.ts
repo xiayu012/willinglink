@@ -16,7 +16,16 @@ import { scoreJudgments } from "@/lib/stream/recipe/value";
 import { ownShare } from "@/lib/stream/slots/compose";
 import { produceLatentBatch } from "@/lib/stream/latent/produce";
 import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
-import { backlogOf, childrenQueued, dropQueued, enqueueBatch, pump, readyOwn } from "@/lib/stream/queue";
+import {
+  asyncRender,
+  backlogOf,
+  childrenQueued,
+  dispatch,
+  dropQueued,
+  enqueueBatch,
+  pump,
+  readyOwn,
+} from "@/lib/stream/queue";
 import { lineOf } from "@/lib/stream/latent/line";
 import type { Factory } from "@/lib/stream/recipe/factory";
 import { proceduralFactory } from "@/lib/stream/recipe/procedural";
@@ -125,7 +134,12 @@ export async function POST(request: Request) {
       // 响应发出去之后接着把队列往前推（不让刷的人等）。
       // 一张图最多画约 43 秒；只在函数剩余时间够画完一张时才领新单，免得整个请求超过 60 秒被掐掉。
       const elapsed = Date.now() - startedAt;
-      after(() => pump(Math.max(0, 55_000 - 45_000 - elapsed)));
+      // 异步：只把最该画的单子投给 RunPod（一秒内），画好由 /api/stream/done 回调；不在这里守着等。
+      after(() =>
+        asyncRender()
+          ? dispatch().then(() => undefined)
+          : pump(Math.max(0, 55_000 - 45_000 - elapsed))
+      );
       return NextResponse.json(result);
     }
     const useImages =

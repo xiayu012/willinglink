@@ -4,9 +4,10 @@ import "server-only";
 // 判断只负责往队列里排单（enqueueBatch），这里按类型、公平地把单子做掉。
 // 以后加更重的东西（精美图、视频）= 在 KINDS 里加一种，前台一行不用改。
 
+import { createHash } from "node:crypto";
 import postgres from "postgres";
 import { isLatentGenome } from "./latent/genome";
-import { embedImage, renderLatent } from "./latent/render";
+import { embedImage, imageFromOutput, renderLatent, submitLatent } from "./latent/render";
 import {
   expireStale,
   loadImage,
@@ -299,5 +300,126 @@ export async function childrenQueued(visitor: string, head: string): Promise<boo
     return (row?.n ?? 0) > 0;
   } finally {
     await sql.end();
+  }
+}
+
+// ── 异步出图 ────────────────────────────────────────────────
+// 我们的队列只管“先画什么”（优先级、每人轮流）；画交给 RunPod 自己的队列，投递就走，
+// 不在请求里守着等。画好了 RunPod 回调 /api/stream/done，存图后再投下一批。
+// 手里同时投出去的只压这么多：够 RunPod 把机器开满，又不至于把旧方向的单子堆在它那边，
+// 他一赞，新方向的单子在我们这边就排到最前面，下一次投递就投出去。
+
+/** 同时投出去（在 RunPod 那边排队或在画）的单子上限。 */
+function inflightLimit(): number {
+  const n = Number(process.env.STREAM_INFLIGHT ?? 20);
+  return Number.isFinite(n) && n > 0 ? n : 20;
+}
+
+/** 投出去这么久没回音，当作丢了，重投。 */
+const LOST_SECONDS = 360;
+
+export function asyncRender(): boolean {
+  return process.env.STREAM_SYNC_RENDER !== "1";
+}
+
+/** webhook 的口令：拿出图服务的密钥和单号算出来，不另存一个密钥。 */
+export function jobToken(jobId: string): string {
+  const key = process.env.RUNPOD_API_KEY?.trim() ?? "";
+  return createHash("sha256").update(`${key}:${jobId}`).digest("hex").slice(0, 32);
+}
+
+function publicBase(): string {
+  const host =
+    process.env.STREAM_PUBLIC_HOST?.trim() ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
+    "willinglink.com";
+  return `https://${host}`;
+}
+
+/** 把队列里最该画的单子投给 RunPod，直到手里投出去的到上限。不等画完，一般一秒内返回。 */
+export async function dispatch(): Promise<number> {
+  const sql = db();
+  let jobs: { id: string; artifact_id: string; attempts: number; genome: unknown }[] = [];
+  try {
+    // 投出去太久没回音的：放回队列重投，试过三次还不行就放弃。
+    await sql`
+      update stream.job
+      set status = case when attempts >= 2 then 'failed' else 'queued' end,
+          attempts = attempts + 1, started_at = null, remote_id = null
+      where kind = 'image' and status = 'running'
+        and started_at < now() - make_interval(secs => ${LOST_SECONDS})`;
+    const [running] = await sql<{ n: number }[]>`
+      select count(*)::int n from stream.job where kind = 'image' and status = 'running'`;
+    const room = inflightLimit() - (running?.n ?? 0);
+    if (room <= 0) {
+      return 0;
+    }
+    // 高优先在前；同一优先级里每个人轮流一张，狂刷的人占不满。
+    jobs = await sql<{ id: string; artifact_id: string; attempts: number; genome: unknown }[]>`
+      with pick as (
+        select id from (
+          select id, priority, created_at,
+                 row_number() over (partition by visitor, priority order by created_at) as rn
+          from stream.job where kind = 'image' and status = 'queued'
+        ) q order by priority desc, rn, created_at limit ${room}
+      )
+      update stream.job j set status = 'running', started_at = now()
+      from pick where j.id = pick.id and j.status = 'queued'
+      returning j.id, j.artifact_id, j.attempts,
+        (select genome from stream.artifact a where a.id = j.artifact_id) as genome`;
+  } finally {
+    await sql.end();
+  }
+  const base = publicBase();
+  const results = await Promise.allSettled(
+    jobs.map(async (job) => {
+      if (!isLatentGenome(job.genome)) {
+        throw new Error("bad genome");
+      }
+      const webhook = `${base}/api/stream/done?job=${job.id}&t=${jobToken(job.id)}`;
+      const remote = await submitLatent(job.genome, webhook);
+      const s2 = db();
+      try {
+        await s2`update stream.job set remote_id = ${remote} where id = ${job.id}`;
+      } finally {
+        await s2.end();
+      }
+    })
+  );
+  let sent = 0;
+  for (const [i, r] of results.entries()) {
+    if (r.status === "fulfilled") {
+      sent++;
+    } else {
+      console.error("[stream/dispatch]", jobs[i].id, r.reason);
+      await finish(jobs[i].id, false, jobs[i].attempts);
+    }
+  }
+  return sent;
+}
+
+/** RunPod 画好（或失败）回调：存图、结单。重复回调无害。 */
+export async function completeJob(
+  jobId: string,
+  ok: boolean,
+  output: unknown
+): Promise<void> {
+  const sql = db();
+  let job: { artifact_id: string; attempts: number; status: string } | undefined;
+  try {
+    [job] = await sql<{ artifact_id: string; attempts: number; status: string }[]>`
+      select artifact_id, attempts, status from stream.job where id = ${jobId}`;
+  } finally {
+    await sql.end();
+  }
+  if (!job || job.status === "done") {
+    return;
+  }
+  const image = ok ? imageFromOutput(output) : null;
+  if (image) {
+    await saveImage(job.artifact_id, image.bytes, image.mime);
+    await finish(jobId, true, job.attempts);
+  } else {
+    await finish(jobId, false, job.attempts);
   }
 }
