@@ -325,9 +325,13 @@ async function produceLatent(
   }
   const left = cands.filter((c) => !chosen.some((x) => x.id === c.id));
   // 最近刚发过的也算进去：一条线的兄弟别跨批一批两张地连着刷屏（他自己线头的孩子不受限，上面已排好）。
-  const recentTraces = (await recentServedGenomes<LatentGenome>(visitor, 30))
+  const subjectOf = (g: LatentGenome) =>
+    (([...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "").split(/[,;\n]/)[0] ?? "")
+      .trim()
+      .toLowerCase();
+  const recent = (await recentServedGenomes<LatentGenome>(visitor, 30))
     .filter((g) => isLatentGenome(g))
-    .map((g) => traceOf(g));
+    .map((g) => ({ t: traceOf(g), head: subjectOf(g) }));
   while (chosen.length < total - exploreN && left.length > 0) {
     let bi = 0;
     let bv = -Infinity;
@@ -336,9 +340,11 @@ async function produceLatent(
       const near = chosen.map((x) => closeness(c.t, x.t, idf));
       const crowd = near.reduce((m, x) => Math.max(m, x), 0);
       // 几乎一样的（同一条线上的兄弟）一批里最多两张，别让一条线刷屏（他自己线头的孩子另算，在前面已经排好）。
+      // 兄弟：过程很像，或者描述的第一段（主体）一模一样（同一条线上只换了后面的料）。
+      const head = subjectOf(c.genome);
       const twins =
-        near.filter((x) => x > 0.5).length +
-        recentTraces.filter((r) => closeness(c.t, r, idf) > 0.5).length;
+        chosen.filter((x, k) => near[k] > 0.5 || subjectOf(x.genome) === head).length +
+        recent.filter((r) => closeness(c.t, r.t, idf) > 0.5 || r.head === head).length;
       const v = (twins >= 2 ? -1 : c.f * (1 - 0.6 * crowd)) + Math.random() * 1e-3;
       if (v > bv) {
         bv = v;
@@ -347,8 +353,21 @@ async function produceLatent(
     }
     chosen.push(left.splice(bi, 1)[0]);
   }
+  // 一成随机探索也别挑到已经刷屏的那条线上。
+  const isTwin = (c: (typeof cands)[number]) => {
+    const head = subjectOf(c.genome);
+    return (
+      chosen.filter((x) => subjectOf(x.genome) === head).length +
+        recent.filter((r) => r.head === head).length >=
+      2
+    );
+  };
   while (chosen.length < total && left.length > 0) {
-    chosen.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]);
+    const fresh = left.filter((c) => !isTwin(c));
+    const from = fresh.length > 0 ? fresh : left;
+    const c = from[Math.floor(Math.random() * from.length)];
+    left.splice(left.indexOf(c), 1);
+    chosen.push(c);
   }
   for (const c of chosen) {
     items.push({ artifactId: c.id, genome: c.genome, arm: c.arm });
