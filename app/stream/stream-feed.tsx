@@ -18,11 +18,14 @@ import {
 } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { StreamItem } from "@/lib/stream/items";
+import { type FeedItem, localBatch, toFeedItem } from "@/lib/stream/feed-item";
 import styles from "./stream.module.css";
 
 // 竖屏图片信息流：手机上整屏一张、上下滑切换；电脑上中间一列，按钮在右侧。
-// 点赞 / 收藏暂存在浏览器本地（localStorage），以后接用户行为记录时再入库。
+// 点赞 / 收藏在浏览器本地记着（显示用），同时作为判断交给服务器。
+//
+// 刷就是生产（2026-12-14）：每离开一张，就把这一张的判断（停留毫秒、划速、点赞、收藏、
+// 分享、是否翻回来看）交给 /api/stream/next，服务器从你自己留下的作品里繁殖下一批。
 //
 // 翻页必须跟得上手（老板 2026-12-09 长期原则：手指再快也要即时响应）。所以不用浏览器的
 // scroll-snap（它每次都要等吸附动画走完才认下一次滑动），而是自己处理手势：
@@ -80,7 +83,7 @@ type Drag = {
 };
 
 type SlideProps = {
-  item: StreamItem;
+  item: FeedItem;
   position: number;
   active: boolean;
   liked: boolean;
@@ -88,7 +91,7 @@ type SlideProps = {
   burst: boolean;
   onLike: (id: string) => void;
   onSave: (id: string) => void;
-  onShare: (item: StreamItem) => void;
+  onShare: (item: FeedItem) => void;
 };
 
 // 单张卡片。用 memo 包起来：翻页时只有新进入窗口的那张会渲染，其余几张不动，
@@ -107,49 +110,25 @@ const Slide = memo(function Slide({
   return (
     <section
       aria-hidden={!active}
-      aria-label={item.caption}
+      aria-label="AI-generated image"
       className={styles.slide}
       style={{ transform: `translate3d(0, ${position * 100}%, 0)` }}
     >
       <div className={styles.stage}>
-        <div
-          className={styles.media}
-          style={
-            item.imageUrl
-              ? undefined
-              : {
-                  background: `linear-gradient(160deg, ${item.placeholder[0]}, ${item.placeholder[1]})`,
-                }
-          }
-        >
-          {item.imageUrl ? (
-            // biome-ignore lint/performance/noImgElement: 生成图来自外部存储，尺寸固定 9:16，不走 next/image 优化。
-            <img
-              alt={item.alt}
-              className={styles.image}
-              decoding="async"
-              draggable={false}
-              loading="eager"
-              src={item.imageUrl}
-            />
-          ) : (
-            <span className={styles.placeholderLabel}>
-              AI image placeholder
-            </span>
-          )}
+        <div className={styles.media}>
+          {/* biome-ignore lint/performance/noImgElement: 浏览器里照基因画的 SVG，不走 next/image。 */}
+          <img
+            alt=""
+            className={styles.image}
+            decoding="async"
+            draggable={false}
+            src={item.src}
+          />
           {burst && (
             <Heart aria-hidden className={styles.burst} fill="currentColor" />
           )}
           <div className={styles.info}>
-            <p className={styles.author}>WillingLink AI</p>
-            <p className={styles.caption}>
-              {item.caption}{" "}
-              {item.tags.map((tag) => (
-                <span className={styles.tag} key={tag}>
-                  #{tag}{" "}
-                </span>
-              ))}
-            </p>
+            <p className={styles.author}>WillingLink</p>
           </div>
         </div>
 
@@ -219,7 +198,36 @@ const Slide = memo(function Slide({
   );
 });
 
-export function StreamFeed({ items }: { items: StreamItem[] }) {
+const VISITOR_KEY = "wl-stream-visitor";
+/** 离末尾还剩这么多张时就去领下一批，刷得再快也不断粮。 */
+const PREFETCH_AHEAD = 8;
+const BATCH = 10;
+
+function visitorId(): string {
+  try {
+    const saved = window.localStorage.getItem(VISITOR_KEY);
+    if (saved && /^[a-z0-9-]{8,40}$/.test(saved)) {
+      return saved;
+    }
+    const fresh = crypto.randomUUID();
+    window.localStorage.setItem(VISITOR_KEY, fresh);
+    return fresh;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+type PendingJudgment = {
+  artifactId: string;
+  dwellMs: number;
+  velocity: number;
+  liked: boolean;
+  saved: boolean;
+  shared: boolean;
+  revisited: boolean;
+};
+
+export function StreamFeed() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const indexRef = useRef(0);
@@ -238,16 +246,128 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
   const [saves, setSaves] = useState<Set<string>>(new Set());
   const [burstId, setBurstId] = useState<string | null>(null);
 
-  // 占位阶段内容有限，循环播放，刷不到底。
-  const itemAt = useCallback(
-    (i: number) => items[((i % items.length) + items.length) % items.length],
-    [items]
-  );
+  const [items, setItems] = useState<FeedItem[]>([]);
+  const itemsRef = useRef<FeedItem[]>([]);
+  const visitorRef = useRef("");
+  const pendingRef = useRef<PendingJudgment[]>([]);
+  const fetchingRef = useRef(false);
+  const enteredAtRef = useRef(0);
+  const maxSeenRef = useRef(0);
+  const lastVelocityRef = useRef(0);
+  const sharedRef = useRef<Set<string>>(new Set());
+  const likesRef = useRef<Set<string>>(new Set());
+  const savesRef = useRef<Set<string>>(new Set());
+
+  const itemAt = useCallback((i: number) => items[i], [items]);
+
+  /** 交出攒着的判断，领下一批。 */
+  const fetchMore = useCallback(async () => {
+    if (fetchingRef.current) {
+      return;
+    }
+    fetchingRef.current = true;
+    const judgments = pendingRef.current;
+    pendingRef.current = [];
+    try {
+      const response = await fetch("/api/stream/next", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          visitor: visitorRef.current,
+          judgments,
+          want: BATCH,
+        }),
+      });
+      if (!response.ok) {
+        throw new Error(String(response.status));
+      }
+      const data = (await response.json()) as { items?: unknown[] };
+      const fresh = (data.items ?? [])
+        .map(toFeedItem)
+        .filter((i): i is FeedItem => i !== null);
+      if (fresh.length === 0) {
+        throw new Error("empty");
+      }
+      itemsRef.current = [...itemsRef.current, ...fresh];
+    } catch {
+      // 服务器暂时不可用：判断放回去下次再交，先本地画几张保证能刷。
+      pendingRef.current = [...judgments, ...pendingRef.current];
+      itemsRef.current = [...itemsRef.current, ...localBatch(BATCH)];
+    } finally {
+      fetchingRef.current = false;
+      setItems(itemsRef.current);
+    }
+  }, []);
+
+  /** 离开一张时，记下这一张的判断。 */
+  const finalizeJudgment = useCallback((position: number) => {
+    const item = itemsRef.current[position];
+    if (!item || item.local || enteredAtRef.current === 0) {
+      return;
+    }
+    pendingRef.current.push({
+      artifactId: item.id,
+      dwellMs: Math.round(performance.now() - enteredAtRef.current),
+      velocity: Math.round(lastVelocityRef.current * 1000) / 1000,
+      liked: likesRef.current.has(item.id),
+      saved: savesRef.current.has(item.id),
+      shared: sharedRef.current.has(item.id),
+      revisited: position < maxSeenRef.current,
+    });
+    lastVelocityRef.current = 0;
+  }, []);
+
+  useEffect(() => {
+    visitorRef.current = visitorId();
+    enteredAtRef.current = performance.now();
+    fetchMore().then(() => {
+      enteredAtRef.current = performance.now();
+    });
+    // 关页面 / 切走时，用 sendBeacon 把最后攒的判断交掉（不生产）。
+    const flush = () => {
+      if (document.visibilityState !== "hidden") {
+        return;
+      }
+      finalizeJudgment(indexRef.current);
+      enteredAtRef.current = 0;
+      const judgments = pendingRef.current;
+      if (judgments.length === 0) {
+        return;
+      }
+      pendingRef.current = [];
+      navigator.sendBeacon(
+        "/api/stream/next",
+        new Blob(
+          [JSON.stringify({ visitor: visitorRef.current, judgments, want: 0 })],
+          { type: "application/json" }
+        )
+      );
+    };
+    const resume = () => {
+      if (document.visibilityState === "visible") {
+        enteredAtRef.current = performance.now();
+      }
+    };
+    document.addEventListener("visibilitychange", flush);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      document.removeEventListener("visibilitychange", flush);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [fetchMore, finalizeJudgment]);
 
   useEffect(() => {
     setLikes(readSet(LIKES_KEY));
     setSaves(readSet(SAVES_KEY));
   }, []);
+
+  // 判断在离开时读取，用 ref 同步最新的点赞 / 收藏状态。
+  useEffect(() => {
+    likesRef.current = likes;
+  }, [likes]);
+  useEffect(() => {
+    savesRef.current = saves;
+  }, [saves]);
 
   const setOffset = useCallback((px: number, animate: boolean) => {
     const track = trackRef.current;
@@ -272,12 +392,22 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
 
   const goTo = useCallback(
     (target: number) => {
-      const next = Math.max(0, target);
+      const last = Math.max(0, itemsRef.current.length - 1);
+      const next = Math.max(0, Math.min(last, target));
+      const previous = indexRef.current;
+      if (next !== previous) {
+        finalizeJudgment(previous);
+        maxSeenRef.current = Math.max(maxSeenRef.current, previous, next);
+        enteredAtRef.current = performance.now();
+      }
       indexRef.current = next;
       setIndex(next);
       setOffset(-next * heightRef.current, true);
+      if (itemsRef.current.length - next <= PREFETCH_AHEAD) {
+        fetchMore();
+      }
     },
-    [setOffset]
+    [setOffset, finalizeJudgment, fetchMore]
   );
 
   // 记录视口高度；转屏、改窗口大小时立即对齐到当前页。
@@ -299,7 +429,7 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
   // 预加载后面几张真实图片，翻过去时已经在缓存里。
   useEffect(() => {
     for (let i = index + 1; i <= index + WINDOW_AHEAD; i++) {
-      const url = itemAt(i).imageUrl;
+      const url = itemAt(i)?.src;
       if (url) {
         const image = new Image();
         image.decoding = "async";
@@ -370,7 +500,10 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
       const now = event.timeStamp;
       if (!onButton && now - lastTapRef.current < 300) {
         lastTapRef.current = 0;
-        onDoubleTap(itemAt(indexRef.current).id);
+        const current = itemAt(indexRef.current);
+        if (current) {
+          onDoubleTap(current.id);
+        }
       } else {
         lastTapRef.current = onButton ? 0 : now;
       }
@@ -395,6 +528,7 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
         target = current;
       }
     }
+    lastVelocityRef.current = Math.abs(velocity);
     goTo(target);
   };
 
@@ -450,8 +584,9 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
   }, [goTo]);
 
   const windowStart = Math.max(0, index - WINDOW_BEHIND);
+  const windowEnd = Math.min(index + WINDOW_AHEAD, items.length - 1);
   const windowIndices = Array.from(
-    { length: index + WINDOW_AHEAD - windowStart + 1 },
+    { length: Math.max(0, windowEnd - windowStart + 1) },
     (_, k) => windowStart + k
   );
 
@@ -492,19 +627,17 @@ export function StreamFeed({ items }: { items: StreamItem[] }) {
     window.setTimeout(() => setBurstId(null), 700);
   }
 
-  const share = useCallback(async (item: StreamItem) => {
+  const share = useCallback(async (item: FeedItem) => {
     // 单张图的永久链接等内容入库后再做，现在先分享首页。
     const url = `${window.location.origin}/`;
     try {
       if (navigator.share) {
-        await navigator.share({
-          title: "WillingLink",
-          text: item.caption,
-          url,
-        });
+        await navigator.share({ title: "WillingLink", url });
+        sharedRef.current.add(item.id);
         return;
       }
       await navigator.clipboard.writeText(url);
+      sharedRef.current.add(item.id);
       toast("Link copied");
     } catch {
       // 用户取消分享时不提示。

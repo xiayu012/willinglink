@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { getStreamItems } from "@/lib/stream/items";
 import { StreamFeed } from "./stream-feed";
 
 // willinglink.com 首页：竖屏 AI 图片信息流。
@@ -8,13 +7,11 @@ import { StreamFeed } from "./stream-feed";
 export const metadata: Metadata = {
   metadataBase: new URL("https://willinglink.com"),
   title: "WillingLink",
-  description:
-    "An endless stream of AI-generated images that learns what you like.",
+  description: "An endless stream of images that grows from what you keep.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "WillingLink",
-    description:
-      "An endless stream of AI-generated images that learns what you like.",
+    description: "An endless stream of images that grows from what you keep.",
     url: "https://willinglink.com/",
     siteName: "WillingLink",
   },
@@ -27,5 +24,5 @@ export const viewport: Viewport = {
 };
 
 export default function StreamPage() {
-  return <StreamFeed items={getStreamItems()} />;
+  return <StreamFeed />;
 }

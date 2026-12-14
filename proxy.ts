@@ -1,4 +1,8 @@
-import { type NextFetchEvent, type NextRequest, NextResponse } from "next/server";
+import {
+  type NextFetchEvent,
+  type NextRequest,
+  NextResponse,
+} from "next/server";
 import { getToken } from "next-auth/jwt";
 import { guestRegex, isDevelopmentEnvironment } from "./lib/constants";
 import { saveVisit, shouldLogVisit } from "./lib/fretgone/visit";
@@ -147,6 +151,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     // 漏了这条的表现是 307 跳到 /api/auth/guest 再 405，路由压根没跑到。
     pathname.startsWith("/api/coliving/")
   ) {
+    return NextResponse.next();
+  }
+
+  // willinglink.com 信息流：浏览器自带随机编号交判断、领下一批，不用账号；实验面板公开只读。
+  if (pathname.startsWith("/api/stream/") || pathname === "/stream/lab") {
     return NextResponse.next();
   }
 
