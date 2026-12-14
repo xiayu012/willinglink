@@ -4,9 +4,9 @@ import "server-only";
 // 判断只负责往队列里排单（enqueueBatch），这里按类型、公平地把单子做掉。
 // 以后加更重的东西（精美图、视频）= 在 KINDS 里加一种，前台一行不用改。
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import postgres from "postgres";
-import { isLatentGenome } from "./latent/genome";
+import { freshLatent, isLatentGenome, LATENT_FACTORY } from "./latent/genome";
 import {
   embedImage,
   imageFromOutput,
@@ -344,6 +344,7 @@ function publicBase(): string {
 
 /** 把队列里最该画的单子投给 RunPod，直到手里投出去的到上限。不等画完，一般一秒内返回。 */
 export async function dispatch(): Promise<number> {
+  await topUpStock().catch((error) => console.error("[stream/stock]", error));
   const sql = db();
   let jobs: { id: string; artifact_id: string; attempts: number; genome: unknown }[] = [];
   try {
@@ -457,4 +458,52 @@ export async function completeJob(
   } else {
     await finish(jobId, false, job.attempts);
   }
+}
+
+// ── 公共库存 ────────────────────────────────────────────────
+// 新来的人、刷得快的人，不能一下刷到旧图：平时就按全世界的底分预先画好一批新图摆着。
+// 库存的单子优先级最低，只用别人用剩的 GPU；画多少有上限，不浪费；三天没人刷的会过期。
+
+export const STOCK_OWNER = "__stock";
+
+function stockTarget(): number {
+  const n = Number(process.env.STREAM_STOCK_TARGET ?? 150);
+  return Number.isFinite(n) && n >= 0 ? n : 150;
+}
+
+/** 公共库存不够就补一批（排进队列，优先级 0）。 */
+export async function topUpStock(): Promise<number> {
+  const target = stockTarget();
+  if (target === 0) {
+    return 0;
+  }
+  const sql = db();
+  let have = 0;
+  try {
+    // 库存 = 还在排队/在画的，加上画好了、24 小时内、被刷到不到 3 次的。
+    const [row] = await sql<{ n: number }[]>`
+      select (
+        (select count(*) from stream.job where visitor = ${STOCK_OWNER} and status in ('queued', 'running'))
+        + (select count(*) from stream.artifact a
+           where a.owner = ${STOCK_OWNER} and a.created_at > now() - interval '1 day'
+             and exists (select 1 from stream.image i where i.artifact_id = a.id)
+             and (select count(*) from stream.served s where s.artifact_id = a.id) < 3)
+      )::int as n`;
+    have = row?.n ?? 0;
+  } finally {
+    await sql.end();
+  }
+  const need = Math.min(20, target - have);
+  if (need <= 0) {
+    return 0;
+  }
+  const items = Array.from({ length: need }, () => ({
+    id: randomUUID(),
+    genome: freshLatent(Math.random) as unknown,
+    arm: "control" as const,
+    maker: null,
+    parents: [] as string[],
+  }));
+  await enqueueBatch(STOCK_OWNER, LATENT_FACTORY, items);
+  return need;
 }

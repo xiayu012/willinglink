@@ -351,7 +351,8 @@ export async function shelfFor<G>(
           select 1 from stream.served s
           where s.visitor = ${visitor} and s.artifact_id = a.id
             and s.created_at > now() - interval '20 minutes' and not ${relaxed})
-      order by random()
+      -- 新画的优先进候选（几小时内的），再随机；旧图只在新的不够时补位。
+      order by (a.created_at > now() - interval '6 hours') desc, random()
       limit ${limit}`;
     return rows.map((r) => ({
       artifactId: r.id,
