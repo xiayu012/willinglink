@@ -83,6 +83,13 @@ export type BreedOptions = {
   strength: number;
   /** 杂交概率 */
   crossRate: number;
+  /**
+   * 新鲜度：进化出的作品和他最近看过的每一张（以及同批其它作品）至少差这么远（factory.distance）。
+   * 不够远就加大变异重来。这是「人会腻」这条事实，不是系统的口味判断。
+   */
+  novelty: number;
+  /** 和最近多少张比新鲜度 */
+  noveltyWindow: number;
 };
 
 export const DEFAULT_BREED: BreedOptions = {
@@ -92,7 +99,12 @@ export const DEFAULT_BREED: BreedOptions = {
   eliteSize: 6,
   strength: 0.35,
   crossRate: 0.3,
+  novelty: 0.06,
+  noveltyWindow: 60,
 };
+
+/** 不够新鲜时最多重来几次；每次变异强度乘 1.5。 */
+const NOVELTY_TRIES = 8;
 
 /** 给这个人生下一批。进化组和对照组随机交错，用户分不出来。 */
 export function breedBatch<G>(
@@ -120,30 +132,47 @@ export function breedBatch<G>(
     : 0;
 
   const children: Child<G>[] = [];
+  const seen = judged.slice(-options.noveltyWindow).map((j) => j.genome);
+  const isFresh = (g: G) =>
+    [...seen, ...children.map((c) => c.genome)].every(
+      (other) => factory.distance(g, other) >= options.novelty
+    );
   for (let i = 0; i < evolvedCount; i++) {
     // 排名越靠前越容易被选为父母。
     const pick = () => elite[Math.floor(rng() ** 1.7 * elite.length)];
-    const a = pick();
-    if (elite.length > 1 && rng() < options.crossRate) {
-      let b = pick();
-      if (b.artifactId === a.artifactId) {
-        b = elite[(elite.indexOf(a) + 1) % elite.length];
+    let child: Child<G> | null = null;
+    let strength = options.strength;
+    for (let attempt = 0; attempt < NOVELTY_TRIES; attempt++) {
+      const a = pick();
+      if (elite.length > 1 && rng() < options.crossRate) {
+        let b = pick();
+        if (b.artifactId === a.artifactId) {
+          b = elite[(elite.indexOf(a) + 1) % elite.length];
+        }
+        child = {
+          genome: factory.mutate(
+            factory.cross(a.genome, b.genome, rng),
+            rng,
+            strength * 0.5
+          ),
+          arm: "evolved",
+          parents: [a.artifactId, b.artifactId],
+        };
+      } else {
+        child = {
+          genome: factory.mutate(a.genome, rng, strength),
+          arm: "evolved",
+          parents: [a.artifactId],
+        };
       }
-      children.push({
-        genome: factory.mutate(
-          factory.cross(a.genome, b.genome, rng),
-          rng,
-          options.strength * 0.5
-        ),
-        arm: "evolved",
-        parents: [a.artifactId, b.artifactId],
-      });
-    } else {
-      children.push({
-        genome: factory.mutate(a.genome, rng, options.strength),
-        arm: "evolved",
-        parents: [a.artifactId],
-      });
+      if (isFresh(child.genome)) {
+        break;
+      }
+      // 太像看过的：变得更大胆一点再试。
+      strength = Math.min(1, strength * 1.5);
+    }
+    if (child) {
+      children.push(child);
     }
   }
   while (children.length < options.batch) {

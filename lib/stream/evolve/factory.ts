@@ -17,6 +17,11 @@ export interface Factory<G = unknown> {
   /** strength 0..1：越大改动越多。 */
   mutate(genome: G, rng: Rng, strength: number): G;
   cross(a: G, b: G, rng: Rng): G;
+  /**
+   * 两份基因看起来差多远，0 = 一模一样，1 = 完全不同。
+   * 用来保证不给同一个人反复看几乎一样的东西（人会腻，2026-12-14 老板实测第 30 张左右就腻了）。
+   */
+  distance(a: G, b: G): number;
 }
 
 /** 可复现的随机数（mulberry32），测试和机器人用固定种子。 */

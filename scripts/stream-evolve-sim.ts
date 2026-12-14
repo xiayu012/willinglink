@@ -5,7 +5,7 @@
 // - 没有口味的机器人（纯随机）：胜率必须停在 0.5 附近，证明我们没有自欺。
 // - 口味相反的两个机器人：必须各自长出完全不同的东西，不许被平均掉。
 //
-// 用法：pnpm exec tsx scripts/stream-evolve-sim.ts [每个机器人刷几张，默认 600] [种子，默认 1]
+// 用法：pnpm exec tsx scripts/stream-evolve-sim.ts [每个机器人刷几张，默认 600] [种子，默认 1] [新鲜度门槛，默认见 DEFAULT_BREED]
 // 纯本地计算，不连数据库、不花钱。每次改进化代码都跑一遍。
 
 import {
@@ -31,9 +31,20 @@ type Robot = {
   name: string;
   /** 这张图对它有多大吸引力 0..1（秘密，系统看不到） */
   appeal: (g: ProceduralGenome, rng: Rng) => number;
+  /** 像真人一样会腻：最近看过很像的，吸引力打折 */
+  bores?: boolean;
 };
 
 const ROBOTS: Robot[] = [
+  {
+    // 照老板 2026-12-14 实测时的口味做的：暗色 + 少量圆，而且第 30 张左右就腻了。
+    name: "暗色少量圆（会腻）",
+    bores: true,
+    appeal: (g) =>
+      0.4 * (1 - g.bgLight) +
+      0.35 * (g.shape === "circle" ? 1 : 0) +
+      0.25 * (g.count <= 8 ? 1 : 0),
+  },
   {
     name: "爱蓝色圆形",
     appeal: (g) =>
@@ -88,7 +99,16 @@ function run(robot: Robot, swipes: number, seed: number, opts: BreedOptions) {
     // 和线上一样：只拿最近 200 条判断去繁殖。
     const batch = breedBatch(proceduralFactory, judged.slice(-200), rng, opts);
     for (const child of batch) {
-      const appeal = robot.appeal(child.genome, rng);
+      let appeal = robot.appeal(child.genome, rng);
+      if (robot.bores) {
+        // 最近 30 张里每有一张几乎一样的（距离 < 0.05），吸引力少两成。
+        const similar = judged
+          .slice(-30)
+          .filter(
+            (j) => proceduralFactory.distance(j.genome, child.genome) < 0.05
+          ).length;
+        appeal *= Math.max(0.15, 1 - 0.2 * similar);
+      }
       judged.push({
         artifactId: `a${next++}`,
         genome: child.genome,
@@ -138,7 +158,11 @@ function run(robot: Robot, swipes: number, seed: number, opts: BreedOptions) {
 
 const swipes = Number(process.argv[2] ?? 600);
 const seed = Number(process.argv[3] ?? 1);
-const opts = DEFAULT_BREED;
+const opts = {
+  ...DEFAULT_BREED,
+  // 第三个参数可以改新鲜度门槛，填 0 = 关掉，用来对比。
+  novelty: Number(process.argv[4] ?? DEFAULT_BREED.novelty),
+};
 console.log(
   `每个机器人刷 ${swipes} 张；参数 ${JSON.stringify(opts)}\n胜率按时间分段（0.50 = 没用）：`
 );

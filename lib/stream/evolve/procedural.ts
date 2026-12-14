@@ -116,6 +116,33 @@ export const proceduralFactory: Factory<ProceduralGenome> = {
     return next;
   },
 
+  distance(a, b) {
+    // 每个看得见的基因各算 0..1 的差，再平均；seed 只管细节位置，不算。
+    const hueDiff = (x: number, y: number) => {
+      const d = Math.abs(x - y) % 360;
+      return Math.min(d, 360 - d) / 180;
+    };
+    const diffs: number[] = [
+      a.shape === b.shape ? 0 : 1,
+      Math.min(hueDiff(a.bgHue[0], b.bgHue[0]), 1),
+      Math.min(hueDiff(a.bgHue[1], b.bgHue[1]), 1),
+      // 数量按对数比：1 和 3 的差别远大于 40 和 42。
+      Math.abs(Math.log2(a.count) - Math.log2(b.count)) / Math.log2(60),
+    ];
+    for (const key of Object.keys(RANGES) as NumKey[]) {
+      if (key === "count") {
+        continue;
+      }
+      const [lo, hi] = RANGES[key];
+      diffs.push(
+        HUE_KEYS.has(key)
+          ? hueDiff(a[key], b[key])
+          : Math.abs(a[key] - b[key]) / (hi - lo)
+      );
+    }
+    return diffs.reduce((x, y) => x + y, 0) / diffs.length;
+  },
+
   cross(a, b, rng) {
     const child = {} as Record<string, unknown>;
     for (const gene of GENES) {
