@@ -841,6 +841,12 @@ export function StreamFeed() {
         onWheel={onWheel}
         ref={viewportRef}
       >
+        {items.length === 0 ? (
+          // 第一张还在出：别留一块纯黑，让人知道在画。
+          <p className={styles.painting} role="status">
+            Painting your first images…
+          </p>
+        ) : null}
         <div className={styles.track} ref={trackRef}>
           {windowIndices.map((position) => {
             const item = itemAt(position);

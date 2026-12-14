@@ -96,6 +96,27 @@
   user-select: none;
 }
 
+.painting {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 15px;
+  animation: painting 1.6s ease-in-out infinite;
+}
+
+@keyframes painting {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .track {
   position: absolute;
   inset: 0;
