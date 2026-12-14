@@ -30,6 +30,7 @@ import { dailyImageCap } from "@/lib/stream/recipe/render-image";
 import {
   imagesToday,
   keptByOthers,
+  readyChildrenOf,
   markServed,
   poolFor,
   producedToday,
@@ -311,7 +312,17 @@ async function produceLatent(
   // 一成随机：给没人看过的作品一个被看见的机会。
   const exploreN = Math.round(total * 0.1);
   const chosen: typeof cands = [];
-  const left = cands.slice();
+  // 他那条线的线头刚画好的下一代先发：赞了一张，紧接着就刷到从它往下造的。
+  if (line) {
+    const kids = await readyChildrenOf<LatentGenome>(visitor, line.headId, Math.max(3, Math.ceil(total / 2)));
+    for (const k of kids) {
+      if (chosen.some((x) => x.id === k.artifactId) || !isLatentGenome(k.genome)) continue;
+      chosen.push({ id: k.artifactId, genome: k.genome, arm: "mine", f: 1, t: traceOf(k.genome) });
+    }
+    // 同一批里不要全是线头的孩子挤在一起：最多一半。
+    chosen.splice(Math.ceil(total / 2));
+  }
+  const left = cands.filter((c) => !chosen.some((x) => x.id === c.id));
   while (chosen.length < total - exploreN && left.length > 0) {
     let bi = 0;
     let bv = -Infinity;
