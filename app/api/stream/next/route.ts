@@ -10,6 +10,10 @@ import {
   LATENT_FACTORY,
   type LatentGenome,
 } from "@/lib/stream/latent/genome";
+import { splitPhrases } from "@/lib/stream/slots/phrases";
+import { bookOf, valueOf } from "@/lib/stream/slots/ledger";
+import { overlap } from "@/lib/stream/latent/genome";
+import { scoreJudgments } from "@/lib/stream/recipe/value";
 import { produceLatentBatch } from "@/lib/stream/latent/produce";
 import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
 import { backlogOf, enqueueBatch, pump, readyOwn } from "@/lib/stream/queue";
@@ -204,11 +208,33 @@ async function produceLatent(visitor: string, fill: number) {
     arm: "mine" | "pool" | "control";
   }[] = [];
   const taken = new Set<string>();
-  const shelf = await shelfFor<LatentGenome>(
-    visitor,
-    LATENT_FACTORY,
-    10 + fill * 2
+  // 架子是随机一把候选，不是先进先出的队：按「和他留下的作品多像」排序，像的先发。
+  const shelfRaw = await shelfFor<LatentGenome>(visitor, LATENT_FACTORY, 120);
+  const likedScores = scoreJudgments(judged.filter((j) => isLatentGenome(j.genome)));
+  const liked = judged
+    .filter((j) => (likedScores.get(j.artifactId) ?? 0) > 0 && isLatentGenome(j.genome))
+    .sort((a, b) => (likedScores.get(b.artifactId) ?? 0) - (likedScores.get(a.artifactId) ?? 0))
+    .slice(0, 40)
+    .map((j) => ({ g: j.genome as LatentGenome, s: likedScores.get(j.artifactId) ?? 0 }));
+  const book = bookOf(
+    judged
+      .filter((j) => isLatentGenome(j.genome))
+      .map((j) => ({ genome: j.genome as LatentGenome, score: likedScores.get(j.artifactId) ?? 0 }))
   );
+  // 他留下的料出现在这张图描述里的越多越像（料账），再加上过程直接重合。
+  const fit = (g: LatentGenome) =>
+    liked.reduce((sum, l) => sum + l.s * overlap(l.g, g), 0) +
+    g.text.reduce(
+      (sum, t) => sum + t.w * splitPhrases(t.prompt).reduce((x, p) => x + Math.max(0, valueOf(book, p)), 0),
+      0
+    );
+  const shelf = shelfRaw
+    .map((s) => ({
+      s,
+      f: (isLatentGenome(s.genome) ? fit(s.genome) : 0) + (s.own && s.arm === "mine" ? 0.05 : 0) + Math.random() * 1e-3,
+    }))
+    .sort((a, b) => b.f - a.f)
+    .map((x) => x.s);
   let own = 0;
   for (const s of shelf) {
     if (own >= 10) break;

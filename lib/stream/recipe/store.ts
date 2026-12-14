@@ -343,10 +343,7 @@ export async function shelfFor<G>(
           select 1 from stream.served s
           where s.visitor = ${visitor} and s.artifact_id = a.id
             and s.created_at > now() - interval '20 minutes')
-      order by (a.owner = ${visitor}) desc,
-               case when a.owner = ${visitor} then (a.arm = 'mine') end desc nulls last,
-               case when a.owner = ${visitor} then i.created_at end asc nulls last,
-               random()
+      order by random()
       limit ${limit}`;
     return rows.map((r) => ({
       artifactId: r.id,
