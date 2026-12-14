@@ -18,10 +18,9 @@ export function latentDailyCap(): number {
   return Number.isFinite(n) && n >= 0 ? n : 2000;
 }
 
-export async function renderLatent(
-  genome: LatentGenome,
-  timeoutMs = 50_000
-): Promise<{ bytes: Uint8Array; mime: string }> {
+type Output = { image?: string; embedding?: number[] | null };
+
+async function runpod(input: unknown, timeoutMs: number): Promise<Output> {
   const endpoint = process.env.RUNPOD_ENDPOINT_ID?.trim();
   const key = process.env.RUNPOD_API_KEY?.trim();
   if (!endpoint || !key) {
@@ -35,22 +34,14 @@ export async function renderLatent(
         authorization: `Bearer ${key}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({
-        input: {
-          noise: genome.noise,
-          text: genome.text,
-          width: 720,
-          height: 1280,
-          steps: 4,
-        },
-      }),
+      body: JSON.stringify({ input }),
       signal: AbortSignal.timeout(timeoutMs + 3_000),
     }
   );
   type Job = {
     id?: string;
     status?: string;
-    output?: { image?: string };
+    output?: Output;
     error?: string;
   } | null;
   let data = (await response.json().catch(() => null)) as Job;
@@ -69,13 +60,46 @@ export async function renderLatent(
     );
     data = (await poll.json().catch(() => null)) as Job;
   }
-  if (!response.ok || data?.status !== "COMPLETED" || !data.output?.image) {
+  if (!response.ok || data?.status !== "COMPLETED" || !data.output) {
     throw new Error(
       `runpod ${response.status} ${data?.status ?? ""} ${data?.error ?? ""}`.trim()
     );
   }
+  return data.output;
+}
+
+export async function renderLatent(
+  genome: LatentGenome,
+  timeoutMs = 50_000
+): Promise<{ bytes: Uint8Array; mime: string; embedding: number[] | null }> {
+  const out = await runpod(
+    {
+      noise: genome.noise,
+      text: genome.text,
+      width: 720,
+      height: 1280,
+      steps: 4,
+    },
+    timeoutMs
+  );
+  if (!out.image) {
+    throw new Error("runpod: no image");
+  }
   return {
-    bytes: new Uint8Array(Buffer.from(data.output.image, "base64")),
+    bytes: new Uint8Array(Buffer.from(out.image, "base64")),
     mime: "image/webp",
+    embedding: out.embedding ?? null,
   };
+}
+
+/** 给一张已经画好的图算特征向量（旧图补算用）。 */
+export async function embedImage(
+  bytes: Uint8Array,
+  timeoutMs = 40_000
+): Promise<number[] | null> {
+  const out = await runpod(
+    { embed_image: Buffer.from(bytes).toString("base64") },
+    timeoutMs
+  );
+  return out.embedding ?? null;
 }

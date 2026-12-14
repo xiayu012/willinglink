@@ -6,8 +6,14 @@ import "server-only";
 
 import postgres from "postgres";
 import { isLatentGenome } from "./latent/genome";
-import { renderLatent } from "./latent/render";
-import { expireStale, saveImage } from "./recipe/store";
+import { embedImage, renderLatent } from "./latent/render";
+import {
+  expireStale,
+  loadImage,
+  saveEmbedding,
+  saveImage,
+  unembedded,
+} from "./recipe/store";
 
 function db() {
   const url = process.env.POSTGRES_URL?.trim();
@@ -22,7 +28,9 @@ type Kind = {
   concurrency: number;
   /** 一单最多做多久，超过当作掉线，放回队列 */
   staleSeconds: number;
-  render: (genome: unknown) => Promise<{ bytes: Uint8Array; mime: string }>;
+  render: (
+    genome: unknown
+  ) => Promise<{ bytes: Uint8Array; mime: string; embedding?: number[] | null }>;
 };
 
 export const KINDS: Record<string, Kind> = {
@@ -201,6 +209,9 @@ export async function pump(budgetMs = 15_000) {
         const genome = await genomeOf(job.artifact_id);
         const out = await KINDS[job.kind].render(genome);
         await saveImage(job.artifact_id, out.bytes, out.mime);
+        if (out.embedding) {
+          await saveEmbedding(job.artifact_id, out.embedding);
+        }
         await finish(job.id, true, job.attempts);
       } catch (error) {
         console.error("[stream/queue]", job.id, error);
@@ -219,6 +230,8 @@ export async function pump(budgetMs = 15_000) {
       }
     }
     if (claimed === 0 && inFlight.size === 0) {
+      // 没有新单时顺手补算旧图的特征（worker 还没升级时这里会安静地失败）。
+      await backfillEmbeddings().catch(() => undefined);
       return;
     }
     // 有单在做时等其中一张做完再看有没有新单；一张都没领到就小睡一下。
@@ -232,4 +245,25 @@ export async function pump(budgetMs = 15_000) {
     }
   }
   await Promise.allSettled([...inFlight]);
+}
+
+/** 旧图补算特征：队列空闲时每次最多补几张，慢慢补齐。 */
+export async function backfillEmbeddings(limit = 6) {
+  // GPU 服务升级成能算特征之后，在 Vercel 环境变量里设 STREAM_EMBED=1 才开，免得旧服务白白开机报错。
+  if (process.env.STREAM_EMBED !== "1") {
+    return;
+  }
+  const ids = await unembedded(limit);
+  await Promise.allSettled(
+    ids.map(async (id) => {
+      const image = await loadImage(id);
+      if (!image) {
+        return;
+      }
+      const vec = await embedImage(image.bytes);
+      if (vec) {
+        await saveEmbedding(id, vec);
+      }
+    })
+  );
 }
