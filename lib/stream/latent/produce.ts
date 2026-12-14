@@ -13,7 +13,7 @@ import {
   type ProduceOptions,
 } from "../recipe/produce";
 import { type Judged, scoreJudgments } from "../recipe/value";
-import { composePrompt } from "../slots/compose";
+import { composePrompt, crossPrompts } from "../slots/compose";
 import { loadCorpus } from "../slots/corpus";
 import { bookOf } from "../slots/ledger";
 import {
@@ -94,6 +94,12 @@ export function produceLatentBatch(
     }
   }
 
+  // 在孩子的原描述上换料：料从他的账（和全世界的账）拼出的新句子里挑，换掉同槽位的那段。
+  const textEdit =
+    corpus && textSource
+      ? (prompt: string, r: Rng) => crossPrompts(corpus, prompt, textSource(r), r)
+      : undefined;
+
   const out: Planned<LatentGenome>[] = [];
   const seen = new Set(judged.map((j) => j.artifactId));
 
@@ -141,9 +147,19 @@ export function produceLatentBatch(
         b = pick();
       }
       if (b === a) {
-        genome = nudge(a.genome, rng, 0.25, 0.6, textSource);
+        genome = nudge(a.genome, rng, 0.25, 0.6, textSource, textEdit);
       } else {
-        genome = blend(a.genome, b.genome, 0.3 + rng() * 0.4);
+        // 两张的料组合成一句新描述（不把两句话的意思搅成一团，那样画出来是糊的）；
+        // 噪声照旧两张按比例混合。
+        const mixed = blend(a.genome, b.genome, 0.3 + rng() * 0.4);
+        const main = (g: LatentGenome) =>
+          [...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "";
+        genome = corpus
+          ? {
+              noise: mixed.noise,
+              text: [{ prompt: crossPrompts(corpus, main(a.genome), main(b.genome), rng).slice(0, 400), w: 1 }],
+            }
+          : mixed;
         lineage = [a.id, b.id];
       }
     } else {
@@ -153,7 +169,8 @@ export function produceLatentBatch(
         rng,
         0.1 + rng() * options.explore * 3,
         0.6,
-        textSource
+        textSource,
+        textEdit
       );
     }
     out.push({ source: "new", genome, arm: "mine", parents: lineage });
