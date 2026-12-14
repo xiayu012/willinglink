@@ -45,11 +45,19 @@ except Exception as error:  # noqa: BLE001
 def image_embedding(image):
     if clip is None:
         return None
-    with torch.no_grad():
-        inputs = clip_proc(images=image, return_tensors="pt").to(DEVICE)
-        feats = clip.get_image_features(pixel_values=inputs["pixel_values"].half())
-        feats = torch.nn.functional.normalize(feats.float(), dim=-1)[0]
-    return [round(float(x), 4) for x in feats.cpu().tolist()]
+    # 特征只是附带的：算不出来也照样交图，不能让整张图失败（2026-12-14 出过事）。
+    try:
+        with torch.no_grad():
+            inputs = clip_proc(images=image, return_tensors="pt").to(DEVICE)
+            # 新版 transformers 的 get_image_features 返回的是对象不是张量，
+            # 直接走视觉塔 + 投影层，各版本都一样。
+            vision = clip.vision_model(pixel_values=inputs["pixel_values"].half())
+            feats = clip.visual_projection(vision.pooler_output)
+            feats = torch.nn.functional.normalize(feats.float(), dim=-1)[0]
+        return [round(float(x), 4) for x in feats.cpu().tolist()]
+    except Exception as error:  # noqa: BLE001
+        print("embedding failed:", error)
+        return None
 
 
 pipe = Flux2KleinPipeline.from_pretrained(MODEL, torch_dtype=DTYPE).to(DEVICE)
