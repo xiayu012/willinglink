@@ -436,6 +436,67 @@ export function StreamFeed() {
     return transform && transform !== "none" ? new DOMMatrix(transform).m42 : 0;
   }, []);
 
+  // ---- 双指放大：只放大当前这张图；放大后单指拖动是平移，不翻页 ----
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const zoomRef = useRef({ scale: 1, x: 0, y: 0 });
+  const pinchRef = useRef<{
+    dist: number;
+    scale: number;
+    midX: number;
+    midY: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const panRef = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    ox: number;
+    oy: number;
+  } | null>(null);
+
+  const activeImage = useCallback(
+    () =>
+      viewportRef.current?.querySelector<HTMLElement>(
+        'section[aria-hidden="false"] img'
+      ) ?? null,
+    []
+  );
+  const applyZoom = useCallback(
+    (animate: boolean) => {
+      const image = activeImage();
+      if (!image) {
+        return;
+      }
+      const z = zoomRef.current;
+      image.style.transition = animate ? "transform 180ms ease-out" : "none";
+      image.style.transform =
+        z.scale === 1 && z.x === 0 && z.y === 0
+          ? ""
+          : `translate3d(${z.x}px, ${z.y}px, 0) scale(${z.scale})`;
+    },
+    [activeImage]
+  );
+  const clampZoom = useCallback(() => {
+    const z = zoomRef.current;
+    const w = viewportRef.current?.clientWidth ?? 0;
+    const h = heightRef.current;
+    z.scale = Math.max(1, Math.min(5, z.scale));
+    const mx = ((z.scale - 1) * w) / 2;
+    const my = ((z.scale - 1) * h) / 2;
+    z.x = Math.max(-mx, Math.min(mx, z.x));
+    z.y = Math.max(-my, Math.min(my, z.y));
+  }, []);
+  const resetZoom = useCallback(
+    (animate: boolean) => {
+      zoomRef.current = { scale: 1, x: 0, y: 0 };
+      pinchRef.current = null;
+      panRef.current = null;
+      applyZoom(animate);
+    },
+    [applyZoom]
+  );
+
   const goTo = useCallback(
     (target: number) => {
       const last = Math.max(0, itemsRef.current.length - 1);
@@ -446,6 +507,9 @@ export function StreamFeed() {
         maxSeenRef.current = Math.max(maxSeenRef.current, previous, next);
         enteredAtRef.current = performance.now();
       }
+      if (next !== previous) {
+        resetZoom(false);
+      }
       indexRef.current = next;
       setIndex(next);
       setOffset(-next * heightRef.current, true);
@@ -453,7 +517,7 @@ export function StreamFeed() {
         fetchMore();
       }
     },
-    [setOffset, finalizeJudgment, fetchMore]
+    [setOffset, finalizeJudgment, fetchMore, resetZoom]
   );
 
   // 截图 / 想存图也是判断：桌面截图快捷键，或在图上长按 / 右键（弹出存图菜单）。
@@ -524,6 +588,36 @@ export function StreamFeed() {
     if (event.pointerType === "mouse" && event.button !== 0) {
       return;
     }
+    pointersRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+    if (pointersRef.current.size >= 2) {
+      // 第二根手指落下：放弃翻页拖动，改成捏合放大。
+      dragRef.current = null;
+      setOffset(-indexRef.current * heightRef.current, true);
+      const [a, b] = [...pointersRef.current.values()];
+      pinchRef.current = {
+        dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+        scale: zoomRef.current.scale,
+        midX: (a.x + b.x) / 2,
+        midY: (a.y + b.y) / 2,
+        x: zoomRef.current.x,
+        y: zoomRef.current.y,
+      };
+      panRef.current = null;
+      return;
+    }
+    if (zoomRef.current.scale > 1) {
+      panRef.current = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        ox: zoomRef.current.x,
+        oy: zoomRef.current.y,
+      };
+      return;
+    }
     // 动画中途按下：冻结在当前画面位置，从这里接着拖。
     const base = visualOffset();
     setOffset(base, false);
@@ -539,6 +633,32 @@ export function StreamFeed() {
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (pointersRef.current.has(event.pointerId)) {
+      pointersRef.current.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+    }
+    const pinch = pinchRef.current;
+    if (pinch && pointersRef.current.size >= 2) {
+      const [a, b] = [...pointersRef.current.values()];
+      const z = zoomRef.current;
+      z.scale =
+        (pinch.scale * (Math.hypot(a.x - b.x, a.y - b.y) || 1)) / pinch.dist;
+      z.x = pinch.x + (a.x + b.x) / 2 - pinch.midX;
+      z.y = pinch.y + (a.y + b.y) / 2 - pinch.midY;
+      clampZoom();
+      applyZoom(false);
+      return;
+    }
+    const pan = panRef.current;
+    if (pan && pan.id === event.pointerId) {
+      zoomRef.current.x = pan.ox + event.clientX - pan.x;
+      zoomRef.current.y = pan.oy + event.clientY - pan.y;
+      clampZoom();
+      applyZoom(false);
+      return;
+    }
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
@@ -566,6 +686,47 @@ export function StreamFeed() {
   };
 
   const onPointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    pointersRef.current.delete(event.pointerId);
+    if (pinchRef.current) {
+      if (pointersRef.current.size < 2) {
+        pinchRef.current = null;
+        if (zoomRef.current.scale < 1.05) {
+          resetZoom(true);
+        } else {
+          // 剩下的那根手指接着平移。
+          const [id, pt] = [...pointersRef.current.entries()][0] ?? [];
+          panRef.current =
+            id === undefined || !pt
+              ? null
+              : {
+                  id,
+                  x: pt.x,
+                  y: pt.y,
+                  ox: zoomRef.current.x,
+                  oy: zoomRef.current.y,
+                };
+        }
+      }
+      return;
+    }
+    if (panRef.current) {
+      if (panRef.current.id === event.pointerId) {
+        const moved =
+          Math.abs(event.clientX - panRef.current.x) > TAP_SLOP ||
+          Math.abs(event.clientY - panRef.current.y) > TAP_SLOP;
+        panRef.current = null;
+        // 放大状态下双击：还原。
+        if (!moved) {
+          if (event.timeStamp - lastTapRef.current < 300) {
+            lastTapRef.current = 0;
+            resetZoom(true);
+          } else {
+            lastTapRef.current = event.timeStamp;
+          }
+        }
+      }
+      return;
+    }
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
@@ -857,9 +1018,9 @@ export function StreamFeed() {
                 item={item}
                 key={position}
                 liked={likes.has(item.id)}
+                onDownload={download}
                 onLike={like}
                 onSave={save}
-                onDownload={download}
                 onShare={share}
                 position={position}
                 saved={saves.has(item.id)}
