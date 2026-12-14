@@ -6,6 +6,7 @@ import "server-only";
 
 import { createGateway } from "@ai-sdk/gateway";
 import { experimental_generateImage as generateImage } from "ai";
+import sharp from "sharp";
 import { type PromptGenome, promptText } from "./prompt";
 
 const MODEL = "bfl/flux-3-image-klein";
@@ -49,5 +50,11 @@ export async function renderPrompt(
     maxRetries: 1,
     abortSignal: AbortSignal.timeout(25_000),
   });
-  return { bytes: image.uint8Array, mime: image.mediaType || "image/jpeg" };
+  // 模型回的 JPEG 一张 500–700KB，手机刷着太重、存库也太占地方。
+  // 转成 WebP（质量 72）一般 60–120KB，画质肉眼看不出差别。
+  const webp = await sharp(image.uint8Array)
+    .resize({ width: 720, height: 1280, fit: "cover" })
+    .webp({ quality: 72 })
+    .toBuffer();
+  return { bytes: new Uint8Array(webp), mime: "image/webp" };
 }
