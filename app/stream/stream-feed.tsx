@@ -203,7 +203,7 @@ const Slide = memo(function Slide({
 const VISITOR_KEY = "wl-stream-visitor";
 /** 离末尾还剩这么多张时就去领下一批，刷得再快也不断粮。 */
 // 真图第一次出要 5–6 秒，提前多要一批，手再快也刷不到还没出好的图。
-const PREFETCH_AHEAD = 14;
+const PREFETCH_AHEAD = 28;
 const BATCH = 10;
 
 function visitorId(): string {
@@ -278,7 +278,19 @@ export function StreamFeed() {
       image.decoding = "async";
       image.onload = () => {
         loadingRef.current -= 1;
-        itemsRef.current = [...itemsRef.current, item];
+        // 新出的插在已预载的那几张后面、老的储备前面：点赞带来的新图几张就刷到，
+        // 后面的储备照样留着，保证手再快也不断档。
+        const at = Math.min(
+          itemsRef.current.length,
+          itemsRef.current.length === 0
+            ? 0
+            : indexRef.current + WINDOW_AHEAD + 1
+        );
+        itemsRef.current = [
+          ...itemsRef.current.slice(0, at),
+          item,
+          ...itemsRef.current.slice(at),
+        ];
         if (itemsRef.current.length === 1) {
           // 第一张出现时才开始算停留时间。
           enteredAtRef.current = performance.now();
@@ -299,8 +311,8 @@ export function StreamFeed() {
 
   /** 交出攒着的判断，领下一批。 */
   const fetchMore = useCallback(async () => {
-    // 上一批还有一半没出好就先不要新的，免得 GPU 前面排一长队。
-    if (fetchingRef.current || loadingRef.current >= BATCH / 2) {
+    // 最多同时有一批半在出图：够连着供上，又不会把 GPU 前面排成长队。
+    if (fetchingRef.current || loadingRef.current >= BATCH) {
       return;
     }
     fetchingRef.current = true;
