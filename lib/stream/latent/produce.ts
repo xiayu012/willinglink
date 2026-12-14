@@ -12,6 +12,9 @@ import {
   type PoolItem,
   type ProduceOptions,
 } from "../recipe/produce";
+import { loadCorpus } from "../slots/corpus";
+import { composePrompt } from "../slots/compose";
+import { bookOf } from "../slots/ledger";
 import { type Judged, scoreJudgments } from "../recipe/value";
 import {
   blend,
@@ -48,6 +51,15 @@ export function produceLatentBatch(
     }
     return parents[parents.length - 1];
   };
+
+  // 料账：他每次判断的分记到每个短语名下；新的描述从他留下价值的料里拼。
+  const corpus = loadCorpus();
+  const book = bookOf(
+    judged.map((j) => ({ genome: j.genome, score: scores.get(j.artifactId) ?? 0 }))
+  );
+  const textSource = corpus
+    ? (r: Rng) => composePrompt(corpus, book, r, options.explore * 3)
+    : undefined;
 
   const out: Planned<LatentGenome>[] = [];
   const seen = new Set(judged.map((j) => j.artifactId));
@@ -93,14 +105,14 @@ export function produceLatentBatch(
         b = pick();
       }
       if (b === a) {
-        genome = nudge(a.genome, rng, 0.25);
+        genome = nudge(a.genome, rng, 0.25, 0.6, textSource);
       } else {
         genome = blend(a.genome, b.genome, 0.3 + rng() * 0.4);
         lineage = [a.id, b.id];
       }
     } else {
       // 步子有大有小：小步留住原图的感觉，大步才有新东西进来。
-      genome = nudge(a.genome, rng, 0.1 + rng() * options.explore * 3);
+      genome = nudge(a.genome, rng, 0.1 + rng() * options.explore * 3, 0.6, textSource);
     }
     out.push({ source: "new", genome, arm: "mine", parents: lineage });
   }
