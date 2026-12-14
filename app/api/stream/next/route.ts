@@ -3,10 +3,16 @@
 // 加上公共池里别人的判断造出的作品、加上随机对照，混成下一批还给他。
 // want = 0 时只存判断不生产（页面关闭时用 sendBeacon 发的最后一批）。
 
-import { NextResponse } from "next/server";
-import { isLatentGenome, LATENT_FACTORY, type LatentGenome } from "@/lib/stream/latent/genome";
+import { randomUUID } from "node:crypto";
+import { after, NextResponse } from "next/server";
+import {
+  isLatentGenome,
+  LATENT_FACTORY,
+  type LatentGenome,
+} from "@/lib/stream/latent/genome";
 import { produceLatentBatch } from "@/lib/stream/latent/produce";
 import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
+import { backlogOf, enqueueBatch, pump, readyOwn } from "@/lib/stream/queue";
 import type { Factory } from "@/lib/stream/recipe/factory";
 import { proceduralFactory } from "@/lib/stream/recipe/procedural";
 import {
@@ -18,23 +24,27 @@ import { promptFactory } from "@/lib/stream/recipe/prompt";
 import { dailyImageCap } from "@/lib/stream/recipe/render-image";
 import {
   imagesToday,
+  markServed,
   poolFor,
   producedToday,
-  readyFor,
   recentJudged,
   recordJudgments,
   saveBatch,
+  shelfFor,
 } from "@/lib/stream/recipe/store";
 import type { Judgment } from "@/lib/stream/recipe/value";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const VISITOR = /^[a-z0-9-]{8,40}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** 一个浏览器一天最多生产这么多张（刷得再快也够用，防止被脚本刷爆）。 */
 const DAILY_CAP = 3000;
-/** 刚进网站时先放一批现成的图（GPU 冷启动约 40 秒，8 张不够刷——老板 12-14 实测第 9 张就黑了）。 */
-const READY_ON_OPEN = 40;
+/** 他自己的管线（排着的 + 出好没刷的）不到这个数就再排一批新单。 */
+const PIPELINE_TARGET = 14;
+/** 一次排多少张新单。 */
+const BATCH_PLAN = 10;
 
 function cleanJudgment(raw: unknown): Judgment | null {
   if (!raw || typeof raw !== "object") {
@@ -95,9 +105,11 @@ export async function POST(request: Request) {
       latentConfigured() &&
       (await imagesToday(LATENT_FACTORY)).planned < latentDailyCap()
     ) {
-      return NextResponse.json({
-        items: await produceLatent(visitor, want, judgments.length === 0),
-      });
+      const fill = Math.max(0, Math.min(20, Number(body.fill ?? want) || 0));
+      const result = await produceLatent(visitor, fill);
+      // 响应发出去之后接着把队列往前推（不让刷的人等）。
+      after(() => pump());
+      return NextResponse.json(result);
     }
     const useImages =
       dailyImageCap() > 0 &&
@@ -145,42 +157,96 @@ async function produceFor<G>(
   }));
 }
 
-/** 出图过程工厂：只用算法在他留下的作品之间混合、挪步。 */
-async function produceLatent(visitor: string, want: number, opening: boolean) {
-  const [judged, pool, ready] = await Promise.all([
+/**
+ * 出图过程工厂。刷和生成分开：
+ * - 发给他的永远是「已经出好图」的作品（自己的孩子优先，其次别人留下的、现成的）；
+ * - 他的判断只负责往生产队列里排新单（lib/stream/queue.ts），出好了下次就在他的架子上。
+ */
+async function produceLatent(visitor: string, fill: number) {
+  const [judged, pool, backlog, readyOwnCount] = await Promise.all([
     recentJudged<LatentGenome>(visitor, 2000),
-    poolFor<LatentGenome>(visitor, LATENT_FACTORY, 500),
-    // 刚进网站（还没交过判断）：先放几张已经出好图的，GPU 冷启动那几十秒里也有东西刷。
-    opening ? readyFor<LatentGenome>(visitor, LATENT_FACTORY, READY_ON_OPEN) : [],
+    poolFor<LatentGenome>(visitor, LATENT_FACTORY, 500, true),
+    backlogOf(visitor),
+    readyOwn(visitor, LATENT_FACTORY),
   ]);
-  const opener: Planned<LatentGenome>[] = ready
-    .filter((r) => isLatentGenome(r.genome))
-    .map(
-      (r) =>
-        ({
-          source: "pool",
-          artifactId: r.artifactId,
-          genome: r.genome,
-          // 别人留下过的算池子；没人留下的只是现成的随机图，记作对照。
-          arm: r.maker ? "pool" : "control",
-          maker: r.maker ?? "",
-        }) as Planned<LatentGenome>
-    );
-  const readyIds = new Set(opener.map((o) => (o.source === "pool" ? o.artifactId : "")));
-  const planned = [
-    ...opener,
-    ...produceLatentBatch(
+  // 他自己的管线（排着的 + 已出好没刷的）不到水位才排新单，别人轮询时不重复排。
+  let planned: Planned<LatentGenome>[] = [];
+  if (backlog + readyOwnCount < PIPELINE_TARGET) {
+    planned = produceLatentBatch(
       judged.filter((j) => isLatentGenome(j.genome)),
-      pool.filter((p) => isLatentGenome(p.genome) && !readyIds.has(p.artifactId)),
+      pool.filter((p) => isLatentGenome(p.genome)),
       Math.random,
-      { ...DEFAULT_PRODUCE, batch: want }
-    ),
-  ];
-  const saved = await saveBatch(visitor, LATENT_FACTORY, planned);
-  return saved.map((i) => ({
-    id: i.id,
-    factory: LATENT_FACTORY,
-    genome: i.genome,
-    src: `/api/stream/img/${i.id}`,
-  }));
+      { ...DEFAULT_PRODUCE, batch: BATCH_PLAN }
+    );
+  }
+  const poolPicks = planned.filter((p) => p.source === "pool");
+  const fresh = planned.filter(
+    (p): p is Extract<Planned<LatentGenome>, { source: "new" }> =>
+      p.source === "new"
+  );
+  await enqueueBatch(
+    visitor,
+    LATENT_FACTORY,
+    fresh.map((f) => ({
+      id: randomUUID(),
+      genome: f.genome,
+      arm: f.arm,
+      maker: f.arm === "mine" ? visitor : null,
+      parents: f.parents ?? [],
+    }))
+  );
+
+  // 发货：他自己的孩子出好了就全发（最多 10 张，不占库存额度）；
+  // 库存（fit 排过的池子作品，再是架子上别人的）只补到浏览器说的 fill 张。
+  const items: {
+    artifactId: string;
+    genome: LatentGenome;
+    arm: "mine" | "pool" | "control";
+  }[] = [];
+  const taken = new Set<string>();
+  const shelf = await shelfFor<LatentGenome>(
+    visitor,
+    LATENT_FACTORY,
+    10 + fill * 2
+  );
+  let own = 0;
+  for (const s of shelf) {
+    if (own >= 10) break;
+    if (s.own && isLatentGenome(s.genome)) {
+      items.push({
+        artifactId: s.artifactId,
+        genome: s.genome,
+        arm: s.arm as "mine" | "control",
+      });
+      taken.add(s.artifactId);
+      own++;
+    }
+  }
+  let stock = 0;
+  for (const p of poolPicks) {
+    if (stock >= fill) break;
+    if (p.source === "pool" && !taken.has(p.artifactId)) {
+      items.push({ artifactId: p.artifactId, genome: p.genome, arm: "pool" });
+      taken.add(p.artifactId);
+      stock++;
+    }
+  }
+  for (const s of shelf) {
+    if (stock >= fill) break;
+    if (!taken.has(s.artifactId) && isLatentGenome(s.genome)) {
+      items.push({ artifactId: s.artifactId, genome: s.genome, arm: s.arm });
+      taken.add(s.artifactId);
+      stock++;
+    }
+  }
+  await markServed(visitor, items);
+  return {
+    items: items.map((i) => ({
+      id: i.artifactId,
+      factory: LATENT_FACTORY,
+      genome: i.genome,
+      src: `/api/stream/img/${i.artifactId}`,
+    })),
+    pending: backlog + fresh.length,
+  };
 }

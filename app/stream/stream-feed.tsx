@@ -268,6 +268,7 @@ export function StreamFeed() {
   const itemAt = useCallback((i: number) => items[i], [items]);
   /** 还在出图 / 下载中的张数：没好的图不进队列，刷到的永远是已经能看的图。 */
   const loadingRef = useRef(0);
+  const pollRef = useRef(0);
 
   /**
    * 一张真图先在后台加载好，再排进队尾。服务器出图第一次可能超时（GPU 冷启动），
@@ -329,16 +330,37 @@ export function StreamFeed() {
           visitor: visitorRef.current,
           judgments,
           want: BATCH,
+          // 储备不到 PREFETCH_AHEAD 张就补到这么多；他自己的新作品不占这个额度，出好就发。
+          fill: Math.max(
+            0,
+            Math.min(
+              20,
+              PREFETCH_AHEAD - (itemsRef.current.length - indexRef.current - 1)
+            )
+          ),
         }),
       });
       if (!response.ok) {
         throw new Error(String(response.status));
       }
-      const data = (await response.json()) as { items?: unknown[] };
+      const data = (await response.json()) as {
+        items?: unknown[];
+        pending?: number;
+      };
+      // 后台还有他的作品在画：隔几秒再来取，出好的会排到前面。
+      if ((data.pending ?? 0) > 0 && pollRef.current === 0) {
+        pollRef.current = window.setTimeout(() => {
+          pollRef.current = 0;
+          fetchMore();
+        }, 4000);
+      }
       const fresh = (data.items ?? [])
         .map(toFeedItem)
         .filter((i): i is FeedItem => i !== null);
       if (fresh.length === 0) {
+        if ((data.pending ?? 0) > 0 || itemsRef.current.length > 0) {
+          return;
+        }
         throw new Error("empty");
       }
       // 程序画的图马上能看，直接排队；真图加载好了才排进去（admit）。
