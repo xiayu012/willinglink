@@ -1,8 +1,8 @@
-// RunPod 画好一张（或失败）时回调这里：存图、结单，再把队列里下一批投出去。
+// RunPod 画好一张或一组（或失败）时回调这里：存图、结单，再把队列里下一批投出去。
 // 口令是单号和出图服务密钥算出来的（lib/stream/queue.ts jobToken），对不上就不理。
 import { timingSafeEqual } from "node:crypto";
 import { after, NextResponse } from "next/server";
-import { completeJob, dispatch, jobToken } from "@/lib/stream/queue";
+import { completeJobs, dispatch, jobToken } from "@/lib/stream/queue";
 
 export const maxDuration = 30;
 
@@ -16,9 +16,15 @@ function sameToken(a: string, b: string) {
 
 export async function POST(request: Request) {
   const url = new URL(request.url);
+  // 一单，或几单一起画时用逗号连起来的单号（顺序 = 出图服务回的图的顺序）。
   const job = url.searchParams.get("job") ?? "";
+  const ids = job.split(",");
   const token = url.searchParams.get("t") ?? "";
-  if (!UUID.test(job) || !sameToken(token, jobToken(job))) {
+  if (
+    ids.length > 8 ||
+    !ids.every((id) => UUID.test(id)) ||
+    !sameToken(token, jobToken(job))
+  ) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
   const body = (await request.json().catch(() => null)) as {
@@ -30,7 +36,9 @@ export async function POST(request: Request) {
   if (!ok) {
     console.error("[stream/done]", job, body?.status, body?.error);
   }
-  await completeJob(job, ok, body?.output);
-  after(() => dispatch().catch((error) => console.error("[stream/dispatch]", error)));
+  await completeJobs(ids, ok, body?.output);
+  after(() =>
+    dispatch().catch((error) => console.error("[stream/dispatch]", error))
+  );
   return NextResponse.json({ ok: true });
 }
