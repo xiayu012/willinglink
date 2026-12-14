@@ -1,0 +1,203 @@
+import "server-only";
+
+// 存储：作品（配方原样存）、给谁看过（served）、判断。表见
+// lib/db/migrations/manual/stream-evolve.sql 和 stream-recipe.sql。
+
+import { randomUUID } from "node:crypto";
+import postgres from "postgres";
+import type { Planned, PoolItem } from "./produce";
+import type { Arm, Judged, Judgment } from "./value";
+
+function db() {
+  const url = process.env.POSTGRES_URL?.trim();
+  if (!url) {
+    throw new Error("Stream storage is unavailable");
+  }
+  return postgres(url, { max: 1, idle_timeout: 5 });
+}
+
+export async function recordJudgments(visitor: string, judgments: Judgment[]) {
+  if (judgments.length === 0) {
+    return;
+  }
+  const sql = db();
+  try {
+    const rows = judgments.map((j) => ({
+      visitor,
+      artifact_id: j.artifactId,
+      dwell_ms: Math.round(j.dwellMs),
+      velocity: j.velocity ?? 0,
+      liked: Boolean(j.liked),
+      saved: Boolean(j.saved),
+      shared: Boolean(j.shared),
+      revisited: Boolean(j.revisited),
+    }));
+    // 只接受确实给这个人看过的作品，别人伪造不了别人的判断。
+    const ids = [...new Set(rows.map((r) => r.artifact_id))];
+    const served = await sql<{ artifact_id: string }[]>`
+      select artifact_id from stream.served
+      where visitor = ${visitor} and artifact_id = any(${ids}::uuid[])`;
+    const ok = new Set(served.map((r) => r.artifact_id));
+    const valid = rows.filter((r) => ok.has(r.artifact_id));
+    if (valid.length > 0) {
+      await sql`
+        insert into stream.judgment ${sql(valid, "visitor", "artifact_id", "dwell_ms", "velocity", "liked", "saved", "shared", "revisited")}`;
+    }
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 这个人最近的判断，连同作品配方和给他看时的身份（记料账用）。按时间从旧到新。 */
+export async function recentJudged<G>(
+  visitor: string,
+  limit = 200
+): Promise<Judged<G>[]> {
+  const sql = db();
+  try {
+    const rows = await sql<
+      {
+        artifact_id: string;
+        dwell_ms: number;
+        velocity: number;
+        liked: boolean;
+        saved: boolean;
+        shared: boolean;
+        revisited: boolean;
+        genome: G;
+        arm: Arm;
+      }[]
+    >`
+      select j.artifact_id, j.dwell_ms, j.velocity, j.liked, j.saved, j.shared, j.revisited,
+             a.genome, s.arm
+      from stream.judgment j
+      join stream.served s on s.visitor = j.visitor and s.artifact_id = j.artifact_id
+      join stream.artifact a on a.id = j.artifact_id
+      where j.visitor = ${visitor}
+      order by j.created_at desc limit ${limit}`;
+    return rows.reverse().map((r) => ({
+      artifactId: r.artifact_id,
+      dwellMs: r.dwell_ms,
+      velocity: r.velocity,
+      liked: r.liked,
+      saved: r.saved,
+      shared: r.shared,
+      revisited: r.revisited,
+      genome: r.genome,
+      arm: r.arm,
+    }));
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 公共池里别人造的、还没给这个人看过的作品（最近 limit 件）。 */
+export async function poolFor<G>(
+  visitor: string,
+  factory: string,
+  limit = 500
+): Promise<PoolItem<G>[]> {
+  const sql = db();
+  try {
+    const rows = await sql<{ id: string; genome: G; maker: string }[]>`
+      select a.id, a.genome, a.maker
+      from stream.artifact a
+      where a.maker is not null and a.maker <> ${visitor} and a.factory = ${factory}
+        and not exists (
+          select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id)
+      order by a.created_at desc limit ${limit}`;
+    return rows.map((r) => ({
+      artifactId: r.id,
+      genome: r.genome,
+      maker: r.maker,
+    }));
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 把一批存下：新造的作品入库（mine 的摆进公共池），再记下这一批给他看过。返回顺序与 planned 一致。 */
+export async function saveBatch<G>(
+  visitor: string,
+  factory: string,
+  planned: Planned<G>[]
+): Promise<{ id: string; genome: G }[]> {
+  const sql = db();
+  try {
+    const items = planned.map((p) =>
+      p.source === "pool"
+        ? { id: p.artifactId, genome: p.genome, arm: p.arm, fresh: false }
+        : { id: randomUUID(), genome: p.genome, arm: p.arm, fresh: true }
+    );
+    const fresh = items
+      .filter((i) => i.fresh)
+      .map((i) => ({
+        id: i.id,
+        genome: i.genome,
+        arm: i.arm,
+        maker: i.arm === "mine" ? visitor : null,
+      }));
+    const served = items.map((i) => ({ artifact_id: i.id, arm: i.arm }));
+    await sql.begin(async (tx) => {
+      if (fresh.length > 0) {
+        await tx`
+          insert into stream.artifact (id, factory, genome, parents, owner, arm, maker)
+          select x.id, ${factory}, x.genome, '{}', ${visitor}, x.arm, x.maker
+          from jsonb_to_recordset(${tx.json(fresh as unknown as postgres.JSONValue)})
+            as x(id uuid, genome jsonb, arm text, maker text)`;
+      }
+      await tx`
+        insert into stream.served (visitor, artifact_id, arm)
+        select ${visitor}, x.artifact_id, x.arm
+        from jsonb_to_recordset(${tx.json(served as unknown as postgres.JSONValue)})
+          as x(artifact_id uuid, arm text)
+        on conflict do nothing`;
+    });
+    return items.map((i) => ({ id: i.id, genome: i.genome }));
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 今天给这个人生产了几张，防止被刷爆。 */
+export async function producedToday(visitor: string): Promise<number> {
+  const sql = db();
+  try {
+    const [row] = await sql<{ n: number }[]>`
+      select count(*)::int as n from stream.served
+      where visitor = ${visitor} and created_at > now() - interval '1 day'`;
+    return row?.n ?? 0;
+  } finally {
+    await sql.end();
+  }
+}
+
+export type LabRow = {
+  visitor: string;
+  arm: Arm;
+  maker: string | null;
+  dwell_ms: number;
+  liked: boolean;
+  saved: boolean;
+  shared: boolean;
+  revisited: boolean;
+  artifact_id: string;
+  created_at: Date;
+};
+
+/** 面板用：每个人按时间排好的全部判断，连同给他看时的身份和作品是谁的判断造的。 */
+export async function labRows(): Promise<LabRow[]> {
+  const sql = db();
+  try {
+    return await sql<LabRow[]>`
+      select j.visitor, s.arm, a.maker, j.dwell_ms, j.liked, j.saved, j.shared, j.revisited,
+             j.artifact_id, j.created_at
+      from stream.judgment j
+      join stream.served s on s.visitor = j.visitor and s.artifact_id = j.artifact_id
+      join stream.artifact a on a.id = j.artifact_id
+      where j.created_at > now() - interval '60 days'
+      order by j.visitor, j.created_at`;
+  } finally {
+    await sql.end();
+  }
+}

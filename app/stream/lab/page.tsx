@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { evolvedWinRate, scoreJudgments } from "@/lib/stream/evolve/breed";
-import { labRows } from "@/lib/stream/evolve/store";
+import { labRows } from "@/lib/stream/recipe/store";
+import { scoreJudgments, winRate } from "@/lib/stream/recipe/value";
 
-// 实验面板：「刷就是生产」成不成立，只看一个数——进化组胜率。
-// 每个人只和自己比：他刷到的作品里，从他自己留下的基因繁殖出来的（进化组），
-// 比随机对照组更受他喜欢的概率。0.50 = 没用；越刷越高 = 他的刷真的在生产。
+// 面板：刷的判断价值有没有被提取出来、有没有被别人用上。
+// 每个人只和自己比。给他看的图三种混在一起、外观一样：
+// - 自己的：用他自己的料账组合出来的；- 池子：别人的判断造出来的；- 对照：随机。
+// 胜率 = 抽一张「自己的」（或「池子」）和一张对照，前者更受他喜欢的概率。0.50 = 没用。
+// 「被别人留下」= 用他的判断造出来的作品，被别人刷到并留下的次数（价值记在他名下）。
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -18,8 +20,11 @@ type VisitorStats = {
   visitor: string;
   swipes: number;
   likes: number;
-  overall: number | null;
+  mine: number | null;
+  pool: number | null;
+  poolSeen: number;
   windows: (number | null)[];
+  credit: number;
   last: Date;
 };
 
@@ -38,33 +43,50 @@ export default async function LabPage() {
       list.push(row);
       byVisitor.set(row.visitor, list);
     }
+    const credit = new Map<string, number>();
     stats = [...byVisitor.entries()].map(([visitor, list]) => {
-      const judgments = list.map((r) => ({
-        artifactId: `${r.artifact_id}`,
-        dwellMs: r.dwell_ms,
-        liked: r.liked,
-        saved: r.saved,
-        shared: r.shared,
-        revisited: r.revisited,
-      }));
-      const scores = scoreJudgments(judgments);
+      const scores = scoreJudgments(
+        list.map((r) => ({
+          artifactId: `${r.artifact_id}`,
+          dwellMs: r.dwell_ms,
+          liked: r.liked,
+          saved: r.saved,
+          shared: r.shared,
+          revisited: r.revisited,
+        }))
+      );
       const scored = list.map((r) => ({
         arm: r.arm,
         score: scores.get(`${r.artifact_id}`) ?? 0,
       }));
+      for (const r of list) {
+        if (
+          r.arm === "pool" &&
+          r.maker &&
+          (scores.get(`${r.artifact_id}`) ?? 0) > 0
+        ) {
+          credit.set(r.maker, (credit.get(r.maker) ?? 0) + 1);
+        }
+      }
       const windows: (number | null)[] = [];
       for (let i = 0; i < scored.length; i += WINDOW) {
-        windows.push(evolvedWinRate(scored.slice(i, i + WINDOW)));
+        windows.push(winRate(scored.slice(i, i + WINDOW), "mine"));
       }
       return {
         visitor,
         swipes: list.length,
-        likes: list.filter((r) => r.liked).length,
-        overall: evolvedWinRate(scored),
+        likes: list.filter((r) => r.liked || r.saved).length,
+        mine: winRate(scored, "mine"),
+        pool: winRate(scored, "pool"),
+        poolSeen: list.filter((r) => r.arm === "pool").length,
         windows,
+        credit: 0,
         last: list[list.length - 1].created_at,
       };
     });
+    for (const s of stats) {
+      s.credit = credit.get(s.visitor) ?? 0;
+    }
     stats.sort((a, b) => b.last.getTime() - a.last.getTime());
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
@@ -82,11 +104,12 @@ export default async function LabPage() {
         minHeight: "100vh",
       }}
     >
-      <h1 style={{ fontSize: 22 }}>进化组胜率</h1>
+      <h1 style={{ fontSize: 22 }}>刷的价值</h1>
       <p style={{ color: "#555", lineHeight: 1.5 }}>
-        每行是一个浏览器。你刷到的图一半是从你自己留下的图繁殖出来的，一半是随机对照，外观一样。胜率
-        = 随手抽一张进化图和一张对照图，进化图更受你喜欢的概率。0.50
-        表示没用；每 {WINDOW} 张一段，越往后越高，就说明你的刷真的在生产。
+        每行是一个浏览器。你刷到的图混着三种，外观一样：用你自己的判断组合出来的（自己的）、别人的判断造出来摆在池子里的（池子）、随机的（对照）。
+        胜率 = 抽一张「自己的」或「池子」和一张对照，前者更受你喜欢的概率，0.50
+        表示没用。 「被别人留下」=
+        用你的判断造出来的图，被别人刷到并留下的次数。
       </p>
       {error ? <p style={{ color: "#b00" }}>读取失败：{error}</p> : null}
       {stats.length === 0 && !error ? <p>还没有人刷过。</p> : null}
@@ -98,9 +121,11 @@ export default async function LabPage() {
             <tr style={{ textAlign: "left", borderBottom: "1px solid #ddd" }}>
               <th style={{ padding: 6 }}>浏览器</th>
               <th style={{ padding: 6 }}>刷了</th>
-              <th style={{ padding: 6 }}>点赞</th>
-              <th style={{ padding: 6 }}>总胜率</th>
+              <th style={{ padding: 6 }}>留下</th>
+              <th style={{ padding: 6 }}>自己的胜率</th>
               <th style={{ padding: 6 }}>每 {WINDOW} 张一段</th>
+              <th style={{ padding: 6 }}>池子胜率</th>
+              <th style={{ padding: 6 }}>被别人留下</th>
               <th style={{ padding: 6 }}>最后一次</th>
             </tr>
           </thead>
@@ -112,10 +137,13 @@ export default async function LabPage() {
                 </td>
                 <td style={{ padding: 6 }}>{s.swipes}</td>
                 <td style={{ padding: 6 }}>{s.likes}</td>
-                <td style={{ padding: 6, fontWeight: 700 }}>
-                  {pct(s.overall)}
-                </td>
+                <td style={{ padding: 6, fontWeight: 700 }}>{pct(s.mine)}</td>
                 <td style={{ padding: 6 }}>{s.windows.map(pct).join(" → ")}</td>
+                <td style={{ padding: 6 }}>
+                  {pct(s.pool)}
+                  <span style={{ color: "#888" }}> ({s.poolSeen} 张)</span>
+                </td>
+                <td style={{ padding: 6 }}>{s.credit}</td>
                 <td style={{ padding: 6, whiteSpace: "nowrap" }}>
                   {s.last.toLocaleString("zh-CN", {
                     timeZone: "America/Los_Angeles",

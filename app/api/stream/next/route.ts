@@ -1,20 +1,19 @@
 // 「交出判断，领下一批」：信息流唯一的接口。
-// 浏览器把刚刷过的判断交上来，服务器先存下，再从这个人自己留下的基因繁殖下一批还给他。
+// 浏览器把刚刷过的判断交上来，服务器先存下（记进料账），再用他的料账组合生产、
+// 加上公共池里别人的判断造出的作品、加上随机对照，混成下一批还给他。
 // want = 0 时只存判断不生产（页面关闭时用 sendBeacon 发的最后一批）。
 
 import { NextResponse } from "next/server";
+import { proceduralFactory } from "@/lib/stream/recipe/procedural";
+import { DEFAULT_PRODUCE, produceBatch } from "@/lib/stream/recipe/produce";
 import {
-  breedBatch,
-  DEFAULT_BREED,
-  type Judgment,
-} from "@/lib/stream/evolve/breed";
-import { proceduralFactory } from "@/lib/stream/evolve/procedural";
-import {
-  insertArtifacts,
+  poolFor,
   producedToday,
   recentJudged,
   recordJudgments,
-} from "@/lib/stream/evolve/store";
+  saveBatch,
+} from "@/lib/stream/recipe/store";
+import type { Judgment } from "@/lib/stream/recipe/value";
 
 export const dynamic = "force-dynamic";
 
@@ -76,26 +75,24 @@ export async function POST(request: Request) {
     if ((await producedToday(visitor)) > DAILY_CAP) {
       return NextResponse.json({ items: [] }, { status: 429 });
     }
-    const judged = await recentJudged(visitor, 200);
-    const children = breedBatch(
-      proceduralFactory,
-      judged as never,
+    const factory = proceduralFactory;
+    const [judged, pool] = await Promise.all([
+      recentJudged(visitor, 200),
+      poolFor(visitor, factory.id, 500),
+    ]);
+    const planned = produceBatch(
+      factory,
+      judged.filter((j) => factory.isGenome(j.genome)) as never,
+      pool.filter((p) => factory.isGenome(p.genome)) as never,
       Math.random,
-      {
-        ...DEFAULT_BREED,
-        batch: want,
-      }
+      { ...DEFAULT_PRODUCE, batch: want }
     );
-    const items = await insertArtifacts(
-      visitor,
-      proceduralFactory.id,
-      children
-    );
-    // 不把 arm 发给浏览器：进化组和对照组对用户必须分不出来。
+    const items = await saveBatch(visitor, factory.id, planned);
+    // 不把来源（mine / pool / control）发给浏览器：对用户必须分不出来。
     return NextResponse.json({
       items: items.map((i) => ({
         id: i.id,
-        factory: proceduralFactory.id,
+        factory: factory.id,
         genome: i.genome,
       })),
     });
