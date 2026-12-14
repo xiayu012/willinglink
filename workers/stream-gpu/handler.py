@@ -28,18 +28,22 @@ MODEL = os.environ.get("STREAM_MODEL", "black-forest-labs/FLUX.2-klein-4B")
 DEVICE = "cuda"
 DTYPE = torch.bfloat16
 
-# 图像特征模型：每张画好的图变成一串数字（脸、光线、构图、氛围都在里面，不用起名字）。
-# 用来学「他喜欢的方向」。加载失败就不开这个功能，出图照常。
+# 不看画出来的图（老板 2026-12-14：“彻底不对生成出来的结果做第二步解析”）。
+# 推荐只比出图过程本身（原料记录），所以默认不加载图像特征模型；
+# 只有显式设了 STREAM_CLIP_ON=1 才开（留着做对照实验用）。
 CLIP_MODEL = os.environ.get("STREAM_CLIP", "openai/clip-vit-base-patch16")
-try:
-    from transformers import CLIPModel, CLIPProcessor
+clip = None
+clip_proc = None
+if os.environ.get("STREAM_CLIP_ON") == "1":
+    try:
+        from transformers import CLIPModel, CLIPProcessor
 
-    clip = CLIPModel.from_pretrained(CLIP_MODEL, torch_dtype=torch.float16).to(DEVICE).eval()
-    clip_proc = CLIPProcessor.from_pretrained(CLIP_MODEL)
-except Exception as error:  # noqa: BLE001
-    print("clip unavailable:", error)
-    clip = None
-    clip_proc = None
+        clip = CLIPModel.from_pretrained(CLIP_MODEL, torch_dtype=torch.float16).to(DEVICE).eval()
+        clip_proc = CLIPProcessor.from_pretrained(CLIP_MODEL)
+    except Exception as error:  # noqa: BLE001
+        print("clip unavailable:", error)
+        clip = None
+        clip_proc = None
 
 
 def image_embedding(image):
