@@ -281,6 +281,47 @@
   color: #ffc53d;
 }
 
+/* 场记板：小板绕左下角转，合上时砸下去再弹一下 */
+.clapper {
+  overflow: visible;
+}
+
+.stick,
+.stickShut {
+  transform-box: view-box;
+  transform-origin: 3.5px 10.2px;
+}
+
+.stick {
+  transform: rotate(-18deg);
+  transition: transform 0.2s ease-out;
+}
+
+.stickShut {
+  animation: clap 0.32s cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+
+@keyframes clap {
+  0% {
+    transform: rotate(-32deg);
+  }
+  55% {
+    transform: rotate(0deg);
+  }
+  75% {
+    transform: rotate(-6deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stickShut {
+    animation: none;
+  }
+}
+
 /* ---------- 底部导航（手机） ---------- */
 
 .bottomNav {

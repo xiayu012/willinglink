@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Bookmark,
   ChevronDown,
   ChevronUp,
   Compass,
@@ -36,6 +35,27 @@ import styles from "./stream.module.css";
 
 const LIKES_KEY = "wl-stream-likes";
 const SAVES_KEY = "wl-stream-saves";
+
+/** 场记板：没收藏时上面的小板翘着，收藏的一下转下来砸在大板上。 */
+function Clapper({ shut }: { shut: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={`${styles.clapper} ${shut ? styles.saved : ""}`}
+      fill="currentColor"
+      height={30}
+      viewBox="0 0 24 24"
+      width={30}
+    >
+      <path d="M3 11h18v8.2a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 19.2Z" />
+      <path
+        className={shut ? styles.stickShut : styles.stick}
+        d="M3.8 6h16.4a.8.8 0 0 1 .8.8v2.6a.8.8 0 0 1-.8.8H3.8a.8.8 0 0 1-.8-.8V6.8a.8.8 0 0 1 .8-.8ZM7.2 6 5 10.2h2.4L9.6 6ZM12.1 6l-2.2 4.2h2.4L14.5 6ZM17 6l-2.2 4.2h2.4L19.4 6Z"
+        fillRule="evenodd"
+      />
+    </svg>
+  );
+}
 
 function readSet(key: string): Set<string> {
   try {
@@ -174,12 +194,7 @@ const Slide = memo(function Slide({
             type="button"
           >
             <span className={styles.actionIcon}>
-              <Bookmark
-                aria-hidden
-                className={saved ? styles.saved : undefined}
-                fill="currentColor"
-                size={28}
-              />
+              <Clapper shut={saved} />
             </span>
             <span className={styles.count}>{saved ? 1 : 0}</span>
           </button>
