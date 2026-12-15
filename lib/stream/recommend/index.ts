@@ -180,9 +180,18 @@ export async function recommend(
     all.splice(all.indexOf(c), 1);
   }
   const scores = scoreJudgments(judged);
-  const likedTraces = judged
-    .filter((j) => (scores.get(j.artifactId) ?? 0) > 0)
-    .slice(0, 300)
+  // judged 从旧到新，所以取末尾的 300 张才是最近的。以前写成 slice(0, 300)，拿的是最早的 300 张：
+  // 刷得越多越不知道他现在喜欢什么（2026-12-15 用他的记录考过：猜他会赞哪张 AUC 0.46，等于瞎猜）。
+  // 只认他明确留下的（赞、收藏、截图、分享），考出来比连停留久的也算（0.70）更准（0.75）；一张都没有才退而用停留久的。
+  const explicit = judged.filter(
+    (j) => j.liked || j.saved || j.captured || j.shared
+  );
+  const likedTraces = (
+    explicit.length > 0
+      ? explicit
+      : judged.filter((j) => (scores.get(j.artifactId) ?? 0) > 0)
+  )
+    .slice(-300)
     .map((j) => traceOf(j.genome));
   const idf = makeIdf([...likedTraces, ...all.map((c) => c.t)]);
   if (likedTraces.length > 0) {
