@@ -20,10 +20,15 @@
 .dots {
   display: flex;
   gap: 8px;
+  max-width: min(100%, 256px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
 }
 
 .dot {
   position: relative;
+  flex: none;
   display: grid;
   place-items: center;
   width: 40px;

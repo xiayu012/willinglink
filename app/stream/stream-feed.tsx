@@ -959,22 +959,21 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
     },
     [removeScene]
   );
-  /** 点开画好的：排到下一张，直接翻过去，之后就是普通的一张。 */
+  /** 点开自己做的：排到下一张，直接翻过去。圆圈留着，随时能再看。 */
   const openScene = useCallback(
     async (scene: Scene) => {
+      if (itemsRef.current[indexRef.current]?.id === scene.id) {
+        return;
+      }
       await fetch("/api/stream/scene", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ visitor: visitorRef.current, open: scene.id }),
       }).catch(() => null);
-      removeScene(scene.id);
-      const seen = itemsRef.current.findIndex((i) => i.id === scene.id);
-      if (seen >= 0 && seen <= indexRef.current) {
-        goTo(seen);
-        return;
-      }
       const at = Math.min(itemsRef.current.length, indexRef.current + 1);
-      const others = itemsRef.current.filter((i) => i.id !== scene.id);
+      const others = itemsRef.current.filter(
+        (i, k) => k < at || i.id !== scene.id
+      );
       itemsRef.current = [
         ...others.slice(0, at),
         {
@@ -988,16 +987,15 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
       setItems(itemsRef.current);
       goTo(at);
     },
-    [goTo, removeScene]
+    [goTo]
   );
-  // 翻页就收起小框；刷到的正好是他要的那张，圆圈就消失。
+  // 翻页就收起小框。
   const currentId = items[index]?.id;
   useEffect(() => {
     if (currentId) {
-      removeScene(currentId);
       setSheet(null);
     }
-  }, [currentId, removeScene]);
+  }, [currentId]);
 
   function onDoubleTap(id: string) {
     like(id, true);
