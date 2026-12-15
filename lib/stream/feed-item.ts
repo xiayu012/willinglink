@@ -27,7 +27,10 @@ export function toFeedItem(raw: unknown): FeedItem | null {
     return null;
   }
   // 服务器给了图片地址（真图）就直接用。
-  if (typeof r.src === "string" && r.src.startsWith("/api/stream/img/")) {
+  if (
+    typeof r.src === "string" &&
+    (r.src.startsWith("https://") || r.src.startsWith("/api/stream/img/"))
+  ) {
     return {
       id: r.id,
       factory: String(r.factory ?? ""),

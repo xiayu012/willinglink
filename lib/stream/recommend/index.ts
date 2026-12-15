@@ -16,6 +16,7 @@ import {
   mainPrompt,
 } from "../latent/genome";
 import { closeness, makeIdf, type Trace, traceOf } from "../latent/similar";
+import { hostedUrl } from "../recipe/image-host";
 import {
   type ArtifactStats,
   artifactStats,
@@ -229,6 +230,6 @@ export async function recommend(
     id: c.id,
     factory: LATENT_FACTORY,
     genome: c.genome,
-    src: `/api/stream/img/${c.id}`,
+    src: hostedUrl(c.id) ?? `/api/stream/img/${c.id}`,
   }));
 }

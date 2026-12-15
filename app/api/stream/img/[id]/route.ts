@@ -2,6 +2,7 @@
 // 浏览器拿到一批作品后会立刻预加载这些地址，所以出图和用户刷前面几张是同时进行的。
 
 import { LATENT_FACTORY } from "@/lib/stream/latent/genome";
+import { hostedSize, hostedUrl } from "@/lib/stream/recipe/image-host";
 import { promptFactory, referenceOf } from "@/lib/stream/recipe/prompt";
 import { dailyImageCap, renderPrompt } from "@/lib/stream/recipe/render-image";
 import {
@@ -41,6 +42,16 @@ export async function GET(
     return unavailable(404);
   }
   try {
+    // 在文件托管的直接指过去，不查数据库。
+    if ((await hostedSize(id).catch(() => null)) !== null) {
+      return new Response(null, {
+        status: 308,
+        headers: {
+          location: hostedUrl(id) ?? "",
+          "cache-control": "public, max-age=31536000, immutable",
+        },
+      });
+    }
     const stored = await loadImage(id);
     if (stored) {
       return image(stored.bytes, stored.mime);
