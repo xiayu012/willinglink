@@ -5,6 +5,7 @@
 import { after, NextResponse } from "next/server";
 import { makeScene, sceneStates } from "@/lib/stream/produce/scene";
 import { dispatch } from "@/lib/stream/queue";
+import { hostedUrl } from "@/lib/stream/recipe/image-host";
 import { markServed } from "@/lib/stream/recipe/store";
 
 export const dynamic = "force-dynamic";
@@ -73,7 +74,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "bad input" }, { status: 400 });
   }
   try {
-    return NextResponse.json({ scenes: await sceneStates(visitor, ids) });
+    const scenes = await sceneStates(visitor, ids);
+    // 画好的直接给文件托管的地址，打开时不用再绕我们的服务器。
+    return NextResponse.json({
+      scenes: scenes.map((s) =>
+        s.state === "ready" ? { ...s, src: hostedUrl(s.id) } : s
+      ),
+    });
   } catch {
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }

@@ -24,6 +24,8 @@ export type Scene = {
   at: number;
   state: "drawing" | "ready" | "declined";
   say?: string;
+  /** 画好后的图片地址 */
+  src?: string;
 };
 
 const FAILED = "That one didn't come out. Tap to try again.";
@@ -119,18 +121,18 @@ export function useScenes(visitor: () => string) {
         return;
       }
       const { scenes: found } = (await res.json()) as {
-        scenes: { id: string; state: string }[];
+        scenes: { id: string; state: string; src?: string }[];
       };
-      const states = new Map(found.map((s) => [s.id, s.state]));
+      const states = new Map(found.map((s) => [s.id, s]));
       setScenes((all) =>
         all.map((s) => {
           if (s.state !== "drawing" || !ids.includes(s.id)) {
             return s;
           }
-          const state = states.get(s.id);
+          const { state, src } = states.get(s.id) ?? {};
           const age = Date.now() - s.at;
           if (state === "ready") {
-            return { ...s, state: "ready" as const };
+            return { ...s, state: "ready" as const, src };
           }
           return state === "failed" ||
             age > GIVE_UP_MS ||
@@ -147,9 +149,15 @@ export function useScenes(visitor: () => string) {
 }
 
 /** 把自己做的那张图真的下载好，返回能用的地址。刚画好时偶尔第一下拿不到，隔一会儿再拿。 */
-export async function loadPicture(id: string): Promise<string | null> {
+export async function loadPicture({
+  id,
+  src: hosted,
+}: Scene): Promise<string | null> {
   for (let i = 0; i < 8; i++) {
-    const src = `/api/stream/img/${id}${i > 0 ? `?retry=${i}` : ""}`;
+    const src =
+      i === 0 && hosted
+        ? hosted
+        : `/api/stream/img/${id}${i > 0 ? `?retry=${i}` : ""}`;
     const ok = await new Promise<boolean>((resolve) => {
       const image = new Image();
       image.onload = () => resolve(true);
@@ -196,11 +204,13 @@ export function SceneDots({
   onGone,
 }: {
   scenes: Scene[];
-  onOpen: (scene: Scene) => void;
+  onOpen: (scene: Scene) => Promise<void>;
   onRetry: (scene: Scene) => void;
   onGone: (id: string) => void;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
+  /** 点了、图还在路上的那个：马上转起来，让他知道点到了 */
+  const [opening, setOpening] = useState<string | null>(null);
   // 多了就横着划；新来的在最右边，总能看见。
   useEffect(() => {
     if (scenes.length > 0) {
@@ -219,12 +229,17 @@ export function SceneDots({
                   ? `Drawing: ${scene.words}`
                   : "Say it another way"
             }
-            className={`${styles.dot} ${styles[scene.state]}`}
+            className={`${styles.dot} ${styles[opening === scene.id ? "drawing" : scene.state]}`}
             disabled={scene.state === "drawing"}
             key={scene.id}
-            onClick={() =>
-              scene.state === "ready" ? onOpen(scene) : onRetry(scene)
-            }
+            onClick={() => {
+              if (scene.state !== "ready") {
+                onRetry(scene);
+                return;
+              }
+              setOpening(scene.id);
+              onOpen(scene).finally(() => setOpening(null));
+            }}
             type="button"
           />
         ))}
@@ -292,6 +307,9 @@ function recognizer(): (new () => Recognition) | undefined {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
+/** 整个页面只建一个识别器，反复用：每次新建，手机浏览器就可能再问一次要不要开麦克风。 */
+let ears: Recognition | null = null;
+
 export function SceneSheet({
   initialWords,
   onSay,
@@ -344,7 +362,8 @@ export function SceneSheet({
     if (!Recognizer) {
       return;
     }
-    const r = new Recognizer();
+    ears ??= new Recognizer();
+    const r = ears;
     const before = words.trim() ? `${words.trim()} ` : "";
     r.lang = navigator.language || "en-US";
     r.continuous = true;
