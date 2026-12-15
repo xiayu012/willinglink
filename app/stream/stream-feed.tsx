@@ -974,7 +974,7 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
       }
       // 图真的到了再翻过去，不让他看到上一张的残影。
       const [src] = await Promise.all([
-        loadPicture(scene.id),
+        loadPicture(scene),
         fetch("/api/stream/scene", {
           method: "POST",
           headers: { "content-type": "application/json" },
