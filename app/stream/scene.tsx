@@ -43,10 +43,55 @@ function load(): Scene[] {
   }
 }
 
+/** 一次请求最多干等这么久，没动静就再发一个，谁先到用谁 */
+const STALL_MS = 2500;
+const TRIES = 6;
+
+/**
+ * 把自己做的那张图真的下载到手机里，返回能用的地址。
+ * 刚画好的图，文件托管第一次给它时偶尔会卡上十来秒（2026-12-15 实测），所以不死等一个请求。
+ */
+export function loadPicture({
+  id,
+  src,
+}: Pick<Scene, "id" | "src">): Promise<string | null> {
+  return new Promise((resolve) => {
+    let sent = 0;
+    let failed = 0;
+    let timer = 0;
+    const next = () => {
+      window.clearTimeout(timer);
+      if (sent >= TRIES) {
+        return;
+      }
+      const url =
+        sent === 0 && src ? src : `/api/stream/img/${id}?retry=${sent}`;
+      sent += 1;
+      const image = new Image();
+      image.onload = () => {
+        window.clearTimeout(timer);
+        sent = TRIES;
+        resolve(url);
+      };
+      image.onerror = () => {
+        failed += 1;
+        if (failed >= TRIES) {
+          resolve(null);
+        }
+      };
+      image.src = url;
+      timer = window.setTimeout(next, STALL_MS);
+    };
+    next();
+  });
+}
+
 /** 正在画和画好的那些：记在浏览器里，刷新页面还在。 */
 export function useScenes(visitor: () => string) {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const loadedRef = useRef(false);
+  /** 图正在下载的那些 */
+  const arrivingRef = useRef(new Set<string>());
 
   useEffect(() => {
     setScenes(load());
@@ -132,7 +177,14 @@ export function useScenes(visitor: () => string) {
           const { state, src } = states.get(s.id) ?? {};
           const age = Date.now() - s.at;
           if (state === "ready") {
-            return { ...s, state: "ready" as const, src };
+            // 先把图下载到手机里，圆圈才算画好：点下去马上能看。
+            if (!arrivingRef.current.has(s.id)) {
+              arrivingRef.current.add(s.id);
+              loadPicture({ id: s.id, src }).then((url) =>
+                update(s.id, { state: "ready", src: url ?? src })
+              );
+            }
+            return s;
           }
           return state === "failed" ||
             age > GIVE_UP_MS ||
@@ -143,33 +195,9 @@ export function useScenes(visitor: () => string) {
       );
     }, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [drawing, visitor]);
+  }, [drawing, visitor, update]);
 
   return { scenes, say, remove };
-}
-
-/** 把自己做的那张图真的下载好，返回能用的地址。刚画好时偶尔第一下拿不到，隔一会儿再拿。 */
-export async function loadPicture({
-  id,
-  src: hosted,
-}: Scene): Promise<string | null> {
-  for (let i = 0; i < 8; i++) {
-    const src =
-      i === 0 && hosted
-        ? hosted
-        : `/api/stream/img/${id}${i > 0 ? `?retry=${i}` : ""}`;
-    const ok = await new Promise<boolean>((resolve) => {
-      const image = new Image();
-      image.onload = () => resolve(true);
-      image.onerror = () => resolve(false);
-      image.src = src;
-    });
-    if (ok) {
-      return src;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000 * (i + 1)));
-  }
-  return null;
 }
 
 /** 画不了的：圆圈旁边轻轻冒一句，过一会儿自己散掉；点它就带着原话回到小框。 */
