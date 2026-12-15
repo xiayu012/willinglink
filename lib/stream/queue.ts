@@ -17,6 +17,7 @@ import {
 import {
   expireStale,
   loadImage,
+  SOURCE_SINCE,
   saveEmbedding,
   saveImage,
   unembedded,
@@ -569,6 +570,7 @@ export async function topUpStock(): Promise<number> {
         (select count(*) from stream.job where visitor = ${STOCK_OWNER} and status in ('queued', 'running'))
         + (select count(*) from stream.artifact a
            where a.owner = ${STOCK_OWNER} and a.created_at > now() - interval '1 day'
+             and a.created_at > ${SOURCE_SINCE}::timestamptz
              and exists (select 1 from stream.image i where i.artifact_id = a.id)
              and (select count(*) from stream.served s where s.artifact_id = a.id) < 3)
       )::int as n`;

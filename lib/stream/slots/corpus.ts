@@ -1,4 +1,4 @@
-// 真实提示词库（DiffusionDB 筛过的 6 万条）：料从这里来，不是人手写的词表。
+// 真实提示词库（Midjourney 里作者自己放大过的 2.6 万句，来历见 data/stream/README.md）：料从这里来，不是人手写的词表。
 // 槽位也是从这堆真实提示词里自己聚出来的（cluster.ts）。读不到库时回退到旧词表。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
