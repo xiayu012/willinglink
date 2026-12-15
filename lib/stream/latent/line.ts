@@ -49,7 +49,9 @@ export function lineOf(judged: Judged<LatentGenome>[]): Line | null {
   const kept = usable.filter((j) => (scores.get(j.artifactId) ?? 0) >= KEEP);
   // 线头只认他明确表态的（赞、收藏、截图、分享）；停留久一点不换线头，免得多看两秒就把方向带走。
   // 他还没明确表态过，才退而用停留久的那张。
-  const explicit = kept.filter((j) => j.liked || j.saved || j.captured || j.shared);
+  const explicit = kept.filter(
+    (j) => j.liked || j.saved || j.captured || j.shared
+  );
   const head = explicit.at(-1) ?? kept.at(-1);
   if (!head) {
     return null;
@@ -67,7 +69,9 @@ export function lineOf(judged: Judged<LatentGenome>[]): Line | null {
     }
   }
   const locked = new Set(
-    splitPhrases(mainPrompt(head.genome)).filter((p) => (keptPhrases.get(p) ?? 0) >= 2)
+    splitPhrases(mainPrompt(head.genome)).filter(
+      (p) => (keptPhrases.get(p) ?? 0) >= 2
+    )
   );
   const rejected = new Set<string>();
   for (const j of usable.slice(-60)) {
@@ -109,33 +113,50 @@ export function nextOnLine(
   const out = raw.slice();
   const value = (p: string) =>
     Math.max(0, valueOf(book, p)) * 3 + (prior ? worldValue(prior, p) : 0.1);
-  const usableMember = (p: string) => !line.rejected.has(p) && !keys.includes(p);
+  const usableMember = (p: string) =>
+    !line.rejected.has(p) && !keys.includes(p);
   // 锁住的越多，变的越少：刚开始一次换三段、构图也挪得多，锁住越多换得越少、挪得越小。
   const settle = Math.min(1, line.locked.size / 6);
   const want = Math.max(1, Math.round(3 - 2 * settle + (rng() < 0.3 ? 1 : 0)));
   const changes = Math.min(open.length, want);
+  let changed = false;
   for (let n = 0; n < changes; n++) {
     const pick = open.splice(Math.floor(rng() * open.length), 1)[0];
     if (!pick) {
       break;
     }
-    const members = (c.slots.members[slotOf(pick.k)] ?? []).filter(usableMember);
+    const members = (c.slots.members[slotOf(pick.k)] ?? []).filter(
+      usableMember
+    );
     const swap = pickWeighted(members.slice(0, 400), value, rng);
     if (swap) {
       out[pick.i] = swap;
+      changed = true;
     }
   }
   // 没什么可换的（全锁住了，或描述里认不出槽位）：从他留下价值的料里加一样新的进来。
-  if (changes === 0 || rng() < 0.5 - 0.3 * settle) {
+  // 一样都没换成，也一定加一样：每一代至少有一处描述跟上一代不同（老板 12-14：兄弟图几乎一样）。
+  if (!changed || rng() < 0.5 - 0.3 * settle) {
     const valued = [...book.keys()].filter(
       (p) => slotOf(p) >= 0 && valueOf(book, p) > 0 && usableMember(p)
     );
     const add = pickWeighted(valued, (p) => valueOf(book, p), rng);
-    if (add) {
-      out.push(add);
+    const fallback =
+      add ??
+      pickWeighted(
+        (c.slots.members[Math.floor(rng() * c.slots.members.length)] ?? [])
+          .filter(usableMember)
+          .slice(0, 400),
+        value,
+        rng
+      );
+    if (fallback) {
+      out.push(fallback);
     }
   }
-  const moved = nudge(line.head, rng, 0.05 + rng() * (0.45 - 0.3 * settle), 0);
+  // 噪声每一代至少挪 15%：挪得太少（以前最小 5%）两张图几乎一模一样，等于白画一张。
+  // 锁住的越多，上限越小（越收越近），但下限不变。
+  const moved = nudge(line.head, rng, 0.15 + rng() * (0.35 - 0.2 * settle), 0);
   return {
     noise: moved.noise,
     text: [{ prompt: out.join(", ").slice(0, 400), w: 1 }],
