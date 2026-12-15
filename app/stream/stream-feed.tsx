@@ -17,7 +17,13 @@ import {
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type FeedItem, toFeedItem } from "@/lib/stream/feed-item";
-import { type Scene, SceneDots, SceneSheet, useScenes } from "./scene";
+import {
+  loadPicture,
+  type Scene,
+  SceneDots,
+  SceneSheet,
+  useScenes,
+} from "./scene";
 import styles from "./stream.module.css";
 
 // 竖屏图片信息流：手机上整屏一张、上下滑切换；电脑上中间一列，按钮在右侧。
@@ -142,10 +148,11 @@ const Slide = memo(function Slide({
             className={styles.image}
             decoding="async"
             draggable={false}
+            key={item.id}
             onError={(event) => {
               // 还没搬到文件托管的旧图：改从我们自己的地址拿。
               const own = `/api/stream/img/${item.id}`;
-              if (!event.currentTarget.src.endsWith(own)) {
+              if (!event.currentTarget.src.includes(own)) {
                 event.currentTarget.src = own;
               }
             }}
@@ -965,11 +972,19 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
       if (itemsRef.current[indexRef.current]?.id === scene.id) {
         return;
       }
-      await fetch("/api/stream/scene", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ visitor: visitorRef.current, open: scene.id }),
-      }).catch(() => null);
+      // 图真的到了再翻过去，不让他看到上一张的残影。
+      const [src] = await Promise.all([
+        loadPicture(scene.id),
+        fetch("/api/stream/scene", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ visitor: visitorRef.current, open: scene.id }),
+        }).catch(() => null),
+      ]);
+      if (!src) {
+        toast("Couldn't open this one. Try again.");
+        return;
+      }
       const at = Math.min(itemsRef.current.length, indexRef.current + 1);
       const others = itemsRef.current.filter(
         (i, k) => k < at || i.id !== scene.id
@@ -980,7 +995,7 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
           id: scene.id,
           factory: "latent-v1",
           genome: null,
-          src: `/api/stream/img/${scene.id}`,
+          src,
         },
         ...others.slice(at),
       ];
