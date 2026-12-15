@@ -1,6 +1,9 @@
 // 槽位自己长出来：看哪些料总是一起出现在真实提示词里，聚成堆，一堆就是一个槽位。
 // 没有名字，没有人写。方法：共现网络 + 标签传播（每个料先自成一堆，反复"跟着最紧密的邻居走"，直到稳定）。
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { splitPhrases } from "./phrases";
 
 export type Slots = {
@@ -126,4 +129,33 @@ export function buildSlots(prompts: string[], options: Options = {}): Slots {
     }
   }
   return { slotOf, members, freq };
+}
+
+/**
+ * 预先算好的槽位（scripts/stream-slots.ts：同一位置可互相替换 + 文本编码器里推动的方向）。
+ * 没有这个文件就返回 null，调用方退回上面的共现聚堆。
+ */
+export function loadSlotsFile(prompts: string[]): Slots | null {
+  try {
+    const raw = JSON.parse(
+      gunzipSync(readFileSync(join(process.cwd(), "data/stream/slots.json.gz"))).toString("utf8")
+    ) as { members: string[][] };
+    const slotOf = new Map<string, number>();
+    raw.members.forEach((g, n) => {
+      for (const p of g) {
+        slotOf.set(p, n);
+      }
+    });
+    const freq = new Map<string, number>();
+    for (const pr of prompts) {
+      for (const p of splitPhrases(pr)) {
+        if (slotOf.has(p)) {
+          freq.set(p, (freq.get(p) ?? 0) + 1);
+        }
+      }
+    }
+    return { slotOf, members: raw.members, freq };
+  } catch {
+    return null;
+  }
 }
