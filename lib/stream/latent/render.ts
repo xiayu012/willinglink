@@ -23,6 +23,8 @@ type Output = {
   images?: string[];
   embedding?: number[] | null;
   vectors?: number[][];
+  /** 显卡上花的毫秒 */
+  ms?: number;
 };
 
 // 出图尺寸。2026-12-14 老板同意省钱：720×1280 → 576×1024，手机上几乎看不出差别，
