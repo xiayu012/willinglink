@@ -1,6 +1,6 @@
-// 拿赞过的图本身当来料（老板 2026-12-15 同意的第二阶段；小样里他选了“参考一张”和“参考两张”）。
+// 拿被留下的那张图本身当来料，换个地方重画（老板 2026-12-15 同意的第二阶段）。
 //
-// 一句话说不全他喜欢的是什么（脸、光线、配色、整体味道），所以把图原样交给出图机器重新画：
+// 一句话说不全一张图好在哪（脸、光线、配色、整体味道），所以把图原样交给出图机器重新画：
 // 留住主体和味道，换一个地方、换姿势和角度。
 //
 // 每张新作品只能有一个来源，绝不把两张图合在一起（老板 2026-12-15：“你不要跨图片去结合……
@@ -14,7 +14,6 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import type { Rng } from "../recipe/factory";
 import { freshSeed, type LatentGenome } from "./genome";
-import type { Line } from "./line";
 
 // 描述里提到未成年人（或看不出是不是成年）的图，一律不拿来当来料，只走换词。宁可多挡。
 // “young”只有明说是成年人的（young woman / man / adult…）才放行：“a young chef”画出来可能就是个孩子。
@@ -42,15 +41,19 @@ function randomPlace(rng: Rng): string | null {
 }
 
 /** 同一个主体和味道，换个地方重画。 */
-export function oneRef(line: Line, rng: Rng): LatentGenome | null {
-  const place = usableAsRef(line.head) ? randomPlace(rng) : null;
+export function newPlace(
+  id: string,
+  source: LatentGenome,
+  rng: Rng
+): LatentGenome | null {
+  const place = usableAsRef(source) ? randomPlace(rng) : null;
   if (!place) {
     return null;
   }
   return {
     noise: [{ seed: freshSeed(rng), w: 1 }],
     text: [{ prompt: place, w: 1 }],
-    refs: [line.headId],
+    refs: [id],
     ask: `Keep the main subject of the reference image recognizable, and keep its art style, colors and light. Make a completely new picture with a new pose, a new camera angle and a new place. Do not add any person who is not in the reference image. The new place: ${place}.`,
   };
 }

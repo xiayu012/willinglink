@@ -3,10 +3,8 @@ import "server-only";
 // 存储：作品（配方原样存）、给谁看过（served）、判断。表见
 // lib/db/migrations/manual/stream-evolve.sql 和 stream-recipe.sql。
 
-import { randomUUID } from "node:crypto";
 import postgres from "postgres";
-import type { Planned, PoolItem } from "./produce";
-import type { Arm, Judged, Judgment } from "./value";
+import type { Arm, Judgment } from "./value";
 
 function db() {
   const url = process.env.POSTGRES_URL?.trim();
@@ -55,178 +53,6 @@ export async function recordJudgments(visitor: string, judgments: Judgment[]) {
  */
 export const SOURCE_SINCE = "2026-12-15T05:27:00Z";
 
-/** 这个人最近的判断，连同作品配方和给他看时的身份（记料账用）。按时间从旧到新。 */
-export async function recentJudged<G>(
-  visitor: string,
-  limit = 2000,
-  /** 只要新来源的作品（生产用：旧来源的图不再往下造） */
-  newSourceOnly = false
-): Promise<Judged<G>[]> {
-  const sql = db();
-  try {
-    const rows = await sql<
-      {
-        artifact_id: string;
-        dwell_ms: number;
-        velocity: number;
-        liked: boolean;
-        saved: boolean;
-        shared: boolean;
-        revisited: boolean;
-        captured: boolean;
-        genome: G;
-        arm: Arm;
-        own: boolean;
-      }[]
-    >`
-      select j.artifact_id, j.dwell_ms, j.velocity, j.liked, j.saved, j.shared, j.revisited,
-             j.captured, a.genome, s.arm, (a.owner = j.visitor) as own
-      from stream.judgment j
-      join stream.served s on s.visitor = j.visitor and s.artifact_id = j.artifact_id
-      join stream.artifact a on a.id = j.artifact_id
-      where j.visitor = ${visitor}
-        and (not ${newSourceOnly} or a.created_at > ${SOURCE_SINCE}::timestamptz)
-      order by j.created_at desc limit ${limit}`;
-    return rows.reverse().map((r) => ({
-      artifactId: r.artifact_id,
-      dwellMs: r.dwell_ms,
-      velocity: r.velocity,
-      liked: r.liked,
-      saved: r.saved,
-      shared: r.shared,
-      revisited: r.revisited,
-      captured: r.captured,
-      genome: r.genome,
-      arm: r.arm,
-      own: r.own,
-    }));
-  } finally {
-    await sql.end();
-  }
-}
-
-/** 公共池里别人造的、还没给这个人看过的作品（最近 limit 件）。 */
-export async function poolFor<G>(
-  visitor: string,
-  factory: string,
-  limit = 500,
-  /** 只要已经出好图的（生产队列里还没做的不算） */
-  renderedOnly = false
-): Promise<PoolItem<G>[]> {
-  const sql = db();
-  try {
-    const rows = await sql<{ id: string; genome: G; maker: string }[]>`
-      select a.id, a.genome, a.maker
-      from stream.artifact a
-      where a.created_at > ${SOURCE_SINCE}::timestamptz and a.maker is not null and a.maker <> ${visitor} and a.factory = ${factory}
-        and a.maker not like 'robot%' and a.maker not like 'claude-%'
-        and (${factory} <> 'latent-v1' or a.genome::text not like '%Vertical 9:16 composition%')
-        and (not ${renderedOnly} or exists (select 1 from stream.image i where i.artifact_id = a.id))
-        and not exists (
-          select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id)
-      order by a.created_at desc limit ${limit}`;
-    return rows.map((r) => ({
-      artifactId: r.id,
-      genome: r.genome,
-      maker: r.maker,
-    }));
-  } finally {
-    await sql.end();
-  }
-}
-
-/**
- * 已经出好图、这个人还没真看过的作品（刚进网站时先放这些，不用等 GPU 冷启动）。
- * 包括上次发给他但图出好时他已经离开的；最近出的在前。
- */
-export async function readyFor<G>(
-  visitor: string,
-  factory: string,
-  limit: number
-): Promise<{ artifactId: string; genome: G; maker: string | null }[]> {
-  const sql = db();
-  try {
-    const rows = await sql<{ id: string; genome: G; maker: string | null }[]>`
-      select a.id, a.genome, a.maker
-      from stream.artifact a join stream.image i on i.artifact_id = a.id
-      where a.factory = ${factory}
-        -- 他真看过（留下过判断）的不再放。
-        and not exists (
-          select 1 from stream.judgment j where j.visitor = ${visitor} and j.artifact_id = a.id)
-        and (
-          -- 上次发给他、出好图时他已经走了、其实没看到的（多半是照他口味造的，最该先放）；
-          exists (select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id)
-          -- 或者别人那里出好、从没给过他的。
-          or ((a.maker is null or a.maker <> ${visitor}) and a.owner <> ${visitor})
-        )
-      order by i.created_at desc limit ${limit}`;
-    return rows.map((r) => ({
-      artifactId: r.id,
-      genome: r.genome,
-      maker: r.maker,
-    }));
-  } finally {
-    await sql.end();
-  }
-}
-
-/** 把一批存下：新造的作品入库（mine 的摆进公共池），再记下这一批给他看过。返回顺序与 planned 一致。 */
-export async function saveBatch<G>(
-  visitor: string,
-  factory: string,
-  planned: Planned<G>[],
-  /** 工厂的 claim：新作品有了 id 后登记它身上有身份的料（比如角色） */
-  claim?: (genome: G, artifactId: string) => G
-): Promise<{ id: string; genome: G }[]> {
-  const sql = db();
-  try {
-    const items = planned.map((p) => {
-      if (p.source === "pool") {
-        return {
-          id: p.artifactId,
-          genome: p.genome,
-          arm: p.arm,
-          fresh: false,
-          parents: [] as string[],
-        };
-      }
-      const id = randomUUID();
-      const genome = claim ? claim(p.genome, id) : p.genome;
-      return { id, genome, arm: p.arm, fresh: true, parents: p.parents ?? [] };
-    });
-    const fresh = items
-      .filter((i) => i.fresh)
-      .map((i) => ({
-        id: i.id,
-        genome: i.genome,
-        arm: i.arm,
-        maker: i.arm === "mine" ? visitor : null,
-        parents: i.parents,
-      }));
-    const served = items.map((i) => ({ artifact_id: i.id, arm: i.arm }));
-    await sql.begin(async (tx) => {
-      if (fresh.length > 0) {
-        await tx`
-          insert into stream.artifact (id, factory, genome, parents, owner, arm, maker)
-          select x.id, ${factory}, x.genome,
-            coalesce((select array_agg(v::uuid) from jsonb_array_elements_text(x.parents) v), '{}'),
-            ${visitor}, x.arm, x.maker
-          from jsonb_to_recordset(${tx.json(fresh as unknown as postgres.JSONValue)})
-            as x(id uuid, genome jsonb, arm text, maker text, parents jsonb)`;
-      }
-      await tx`
-        insert into stream.served (visitor, artifact_id, arm)
-        select ${visitor}, x.artifact_id, x.arm
-        from jsonb_to_recordset(${tx.json(served as unknown as postgres.JSONValue)})
-          as x(artifact_id uuid, arm text)
-        on conflict do nothing`;
-    });
-    return items.map((i) => ({ id: i.id, genome: i.genome }));
-  } finally {
-    await sql.end();
-  }
-}
-
 /** 今天给这个人生产了几张，防止被刷爆。 */
 export async function producedToday(visitor: string): Promise<number> {
   const sql = db();
@@ -235,37 +61,6 @@ export async function producedToday(visitor: string): Promise<number> {
       select count(*)::int as n from stream.served
       where visitor = ${visitor} and created_at > now() - interval '1 day'`;
     return row?.n ?? 0;
-  } finally {
-    await sql.end();
-  }
-}
-
-export type LabRow = {
-  visitor: string;
-  arm: Arm;
-  maker: string | null;
-  dwell_ms: number;
-  liked: boolean;
-  saved: boolean;
-  shared: boolean;
-  revisited: boolean;
-  captured: boolean;
-  artifact_id: string;
-  created_at: Date;
-};
-
-/** 面板用：每个人按时间排好的全部判断，连同给他看时的身份和作品是谁的判断造的。 */
-export async function labRows(): Promise<LabRow[]> {
-  const sql = db();
-  try {
-    return await sql<LabRow[]>`
-      select j.visitor, s.arm, a.maker, j.dwell_ms, j.liked, j.saved, j.shared, j.revisited, j.captured,
-             j.artifact_id, j.created_at
-      from stream.judgment j
-      join stream.served s on s.visitor = j.visitor and s.artifact_id = j.artifact_id
-      join stream.artifact a on a.id = j.artifact_id
-      where j.created_at > now() - interval '60 days'
-      order by j.visitor, j.created_at`;
   } finally {
     await sql.end();
   }
@@ -281,6 +76,20 @@ export async function loadImage(
     const [row] = await sql<{ bytes: Uint8Array; mime: string }[]>`
       select bytes, mime from stream.image where artifact_id = ${artifactId}`;
     return row ?? null;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 这几张里，用现在这批提示词画的（旧来源的图不再往下造）。 */
+export async function newSourceArtifacts(
+  ids: string[]
+): Promise<{ id: string; genome: unknown }[]> {
+  const sql = db();
+  try {
+    return await sql<{ id: string; genome: unknown }[]>`
+      select id::text, genome from stream.artifact
+      where id = any(${ids}::uuid[]) and created_at > ${SOURCE_SINCE}::timestamptz`;
   } finally {
     await sql.end();
   }
@@ -392,8 +201,8 @@ export async function shelfFor<G>(
           select 1 from stream.served s
           where s.visitor = ${visitor} and s.artifact_id = a.id
             and s.created_at > now() - interval '20 minutes' and not ${relaxed})
-      -- 新画的优先进候选（几小时内的），再随机；旧图只在新的不够时补位。
-      order by (a.created_at > ${SOURCE_SINCE}::timestamptz) desc, (a.created_at > now() - interval '6 hours') desc, random()
+      -- 新画的优先进候选（刚从被留下的那张造出来的、刚补的库存都在里面），旧图只在新的不够时补位。
+      order by a.created_at desc
       limit ${limit}`;
     return rows.map((r) => ({
       artifactId: r.id,
@@ -526,76 +335,6 @@ export async function expireStale(): Promise<number> {
   }
 }
 
-// ---------- 图像特征（每张画好的图一串数字，学口味用；表见 lib/db/migrations/manual/stream-embedding.sql） ----------
-
-export async function saveEmbedding(artifactId: string, vec: number[]) {
-  const sql = db();
-  try {
-    await sql`
-      insert into stream.embedding (artifact_id, vec)
-      values (${artifactId}, ${vec})
-      on conflict (artifact_id) do nothing`;
-  } finally {
-    await sql.end();
-  }
-}
-
-/** 已出好图但还没有特征的作品（旧图补算用，最近的在前）。 */
-export async function unembedded(limit: number): Promise<string[]> {
-  const sql = db();
-  try {
-    const rows = await sql<{ artifact_id: string }[]>`
-      select i.artifact_id from stream.image i
-      where not exists (select 1 from stream.embedding e where e.artifact_id = i.artifact_id)
-      order by i.created_at desc limit ${limit}`;
-    return rows.map((r) => r.artifact_id);
-  } finally {
-    await sql.end();
-  }
-}
-
-/** 口味模型用：他按时间顺序的判断，连同每张图的特征向量（还没有特征的图不在里面）。 */
-export async function tasteRows(
-  visitor: string
-): Promise<{ judgment: Judgment; vec: number[] }[]> {
-  const sql = db();
-  try {
-    const rows = await sql<
-      {
-        artifact_id: string;
-        dwell_ms: number;
-        velocity: number;
-        liked: boolean;
-        saved: boolean;
-        shared: boolean;
-        revisited: boolean;
-        captured: boolean;
-        vec: number[];
-      }[]
-    >`
-      select j.artifact_id, j.dwell_ms, j.velocity, j.liked, j.saved, j.shared, j.revisited,
-             j.captured, e.vec
-      from stream.judgment j join stream.embedding e on e.artifact_id = j.artifact_id
-      where j.visitor = ${visitor}
-      order by j.created_at`;
-    return rows.map((r) => ({
-      judgment: {
-        artifactId: r.artifact_id,
-        dwellMs: r.dwell_ms,
-        velocity: r.velocity,
-        liked: r.liked,
-        saved: r.saved,
-        shared: r.shared,
-        revisited: r.revisited,
-        captured: r.captured,
-      },
-      vec: r.vec,
-    }));
-  } finally {
-    await sql.end();
-  }
-}
-
 /**
  * 全站真人对这些作品的判断：多少人看过、多少人留下（点赞 / 收藏 / 截图 / 分享 / 回看，
  * 或停留到他自己平常的两倍以上）。不算测试身份（robot-），不算他自己。
@@ -611,7 +350,6 @@ export type ArtifactStats = {
 };
 
 export async function artifactStats(
-  visitor: string,
   ids: string[]
 ): Promise<Map<string, ArtifactStats>> {
   const out = new Map<string, ArtifactStats>();
@@ -633,7 +371,7 @@ export async function artifactStats(
       with others as (
         select j.* from stream.judgment j
         where j.artifact_id = any(${ids}::uuid[])
-          and j.visitor <> ${visitor} and j.visitor not like 'robot%' and j.visitor not like 'claude-%'),
+          and j.visitor not like 'robot%' and j.visitor not like 'claude-%'),
       typical as (
         select visitor, percentile_cont(0.5) within group (order by dwell_ms) med
         from stream.judgment where visitor in (select distinct visitor from others) group by visitor),
@@ -662,64 +400,6 @@ export async function artifactStats(
       });
     }
     return out;
-  } finally {
-    await sql.end();
-  }
-}
-
-export async function keptByOthers(
-  visitor: string,
-  ids: string[]
-): Promise<Map<string, { seen: number; kept: number }>> {
-  const out = new Map<string, { seen: number; kept: number }>();
-  if (ids.length === 0) {
-    return out;
-  }
-  const sql = db();
-  try {
-    const rows = await sql<{ id: string; seen: number; kept: number }[]>`
-      with others as (
-        select j.* from stream.judgment j
-        where j.artifact_id = any(${ids}::uuid[])
-          and j.visitor <> ${visitor} and j.visitor not like 'robot%'),
-      typical as (
-        select visitor, percentile_cont(0.5) within group (order by dwell_ms) med
-        from stream.judgment
-        where visitor in (select distinct visitor from others)
-        group by visitor),
-      per as (
-        select o.artifact_id, o.visitor,
-          bool_or(o.liked or o.saved or o.captured or o.shared or o.revisited
-            or o.dwell_ms >= 2 * greatest(t.med, 300)) kept
-        from others o join typical t using (visitor)
-        group by 1, 2)
-      select artifact_id::text id, count(*)::int seen, count(*) filter (where kept)::int kept
-      from per group by 1`;
-    for (const r of rows) {
-      out.set(r.id, { seen: r.seen, kept: r.kept });
-    }
-  } finally {
-    await sql.end();
-  }
-  return out;
-}
-
-/** 他那条线的线头已经画好、还没发给他的下一代（最新的在前）。 */
-export async function readyChildrenOf<G>(
-  visitor: string,
-  head: string,
-  limit = 10
-): Promise<{ artifactId: string; genome: G }[]> {
-  const sql = db();
-  try {
-    const rows = await sql<{ id: string; genome: G }[]>`
-      select a.id, a.genome from stream.artifact a
-      where a.owner = ${visitor} and ${head}::uuid = any(a.parents)
-        and exists (select 1 from stream.image i where i.artifact_id = a.id)
-        and not exists (
-          select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id)
-      order by a.created_at desc limit ${limit}`;
-    return rows.map((r) => ({ artifactId: r.id, genome: r.genome }));
   } finally {
     await sql.end();
   }

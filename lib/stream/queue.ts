@@ -8,7 +8,6 @@ import { createHash, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { freshLatent, isLatentGenome, LATENT_FACTORY } from "./latent/genome";
 import {
-  embedImage,
   imagesFromOutput,
   renderLatent,
   SubmitError,
@@ -16,11 +15,8 @@ import {
 } from "./latent/render";
 import {
   expireStale,
-  loadImage,
   SOURCE_SINCE,
-  saveEmbedding,
   saveImage,
-  unembedded,
 } from "./recipe/store";
 
 function db() {
@@ -39,7 +35,6 @@ type Kind = {
   render: (genome: unknown) => Promise<{
     bytes: Uint8Array;
     mime: string;
-    embedding?: number[] | null;
   }>;
 };
 
@@ -65,23 +60,6 @@ export async function backlogOf(visitor: string): Promise<number> {
     const [row] = await sql<{ n: number }[]>`
       select count(*)::int n from stream.job
       where visitor = ${visitor} and status in ('queued', 'running')`;
-    return row?.n ?? 0;
-  } finally {
-    await sql.end();
-  }
-}
-
-/** 该人名下已出好、还没刷到的自己的作品张数。 */
-export async function readyOwn(
-  visitor: string,
-  factory: string
-): Promise<number> {
-  const sql = db();
-  try {
-    const [row] = await sql<{ n: number }[]>`
-      select count(*)::int n from stream.artifact a join stream.image i on i.artifact_id = a.id
-      where a.factory = ${factory} and a.owner = ${visitor}
-        and not exists (select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id)`;
     return row?.n ?? 0;
   } finally {
     await sql.end();
@@ -227,9 +205,6 @@ export async function pump(budgetMs = 15_000) {
         const genome = await genomeOf(job.artifact_id);
         const out = await KINDS[job.kind].render(genome);
         await saveImage(job.artifact_id, out.bytes, out.mime);
-        if (out.embedding) {
-          await saveEmbedding(job.artifact_id, out.embedding);
-        }
         await finish(job.id, true, job.attempts);
       } catch (error) {
         console.error("[stream/queue]", job.id, error);
@@ -248,8 +223,6 @@ export async function pump(budgetMs = 15_000) {
       }
     }
     if (claimed === 0 && inFlight.size === 0) {
-      // 没有新单时顺手补算旧图的特征（worker 还没升级时这里会安静地失败）。
-      await backfillEmbeddings().catch(() => {});
       return;
     }
     // 有单在做时等其中一张做完再看有没有新单；一张都没领到就小睡一下。
@@ -263,47 +236,6 @@ export async function pump(budgetMs = 15_000) {
     }
   }
   await Promise.allSettled([...inFlight]);
-}
-
-/** 旧图补算特征：队列空闲时每次最多补几张，慢慢补齐。 */
-export async function backfillEmbeddings(limit = 6) {
-  // GPU 服务升级成能算特征之后，在 Vercel 环境变量里设 STREAM_EMBED=1 才开，免得旧服务白白开机报错。
-  if (process.env.STREAM_EMBED !== "1") {
-    return;
-  }
-  const ids = await unembedded(limit);
-  await Promise.allSettled(
-    ids.map(async (id) => {
-      const image = await loadImage(id);
-      if (!image) {
-        return;
-      }
-      const vec = await embedImage(image.bytes);
-      if (vec) {
-        await saveEmbedding(id, vec);
-      }
-    })
-  );
-}
-
-/** 他刚留下了一张：他还没开始做的旧单子作废（那是之前的方向），让新线头的下一代先做。 */
-export async function dropQueued(
-  visitor: string,
-  head: string
-): Promise<number> {
-  const sql = db();
-  try {
-    // 已经是这张的下一代的单子留着（同一个赞可能随下一次请求又带过来一次）。
-    const rows = await sql`
-      update stream.job j set status = 'dropped', finished_at = now()
-      from stream.artifact a
-      where a.id = j.artifact_id and j.visitor = ${visitor} and j.status = 'queued'
-        and not (${head}::uuid = any(a.parents))
-      returning j.id`;
-    return rows.length;
-  } finally {
-    await sql.end();
-  }
 }
 
 /** 这张的下一代已经在排队或在做了吗。 */

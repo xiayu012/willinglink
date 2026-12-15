@@ -1,6 +1,4 @@
-// 近邻召回：他留下的每一张图本身就是种子，不压成分、不起名字。
-// 一张作品 = 它的出图过程（描述的词 + 种子噪声）；两张有多近 = 过程里共有的东西占多少。
-// 候选的"像不像他"= 离他留下的哪一张最近（取最近的一张，不是把分数加起来）。
+// 两张作品的出图过程有多像：描述里的整句料和种子噪声，共有的占多少。只用来打散，不看图。
 import type { LatentGenome } from "./genome";
 
 export type Trace = { words: Map<string, number>; seeds: Map<number, number> };
@@ -63,18 +61,4 @@ export function makeIdf(traces: Trace[]): (w: string) => number {
   }
   const n = Math.max(1, traces.length);
   return (w) => Math.log(1 + n / (1 + (df.get(w) ?? 0)));
-}
-
-/** 候选离他留下的哪张最近 */
-export function nearestLiked(
-  candidate: Trace,
-  liked: Trace[],
-  idf: (w: string) => number
-): number {
-  let best = 0;
-  for (const l of liked) {
-    const c = closeness(candidate, l, idf);
-    if (c > best) best = c;
-  }
-  return best;
 }

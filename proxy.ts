@@ -155,7 +155,7 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   }
 
   // willinglink.com 信息流：浏览器自带随机编号交判断、领下一批，不用账号；实验面板公开只读。
-  if (pathname.startsWith("/api/stream/") || pathname === "/stream/lab") {
+  if (pathname.startsWith("/api/stream/")) {
     return NextResponse.next();
   }
 

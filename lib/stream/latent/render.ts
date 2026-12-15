@@ -39,7 +39,6 @@ export function latentDailyCap(): number {
 type Output = {
   image?: string;
   images?: string[];
-  embedding?: number[] | null;
   vectors?: number[][];
   /** 每张真正用上了几张来料图 */
   refs?: number[];
@@ -107,7 +106,7 @@ export async function runpod(
 export async function renderLatent(
   genome: LatentGenome,
   timeoutMs = 50_000
-): Promise<{ bytes: Uint8Array; mime: string; embedding: number[] | null }> {
+): Promise<{ bytes: Uint8Array; mime: string }> {
   const out = await runpod(await latentInput(genome), timeoutMs);
   if (!out.image) {
     throw new Error("runpod: no image");
@@ -115,20 +114,7 @@ export async function renderLatent(
   return {
     bytes: new Uint8Array(Buffer.from(out.image, "base64")),
     mime: "image/webp",
-    embedding: out.embedding ?? null,
   };
-}
-
-/** 给一张已经画好的图算特征向量（旧图补算用）。 */
-export async function embedImage(
-  bytes: Uint8Array,
-  timeoutMs = 40_000
-): Promise<number[] | null> {
-  const out = await runpod(
-    { embed_image: Buffer.from(bytes).toString("base64") },
-    timeoutMs
-  );
-  return out.embedding ?? null;
 }
 
 /** 一张图交给出图服务的输入。 */
