@@ -14,9 +14,9 @@ import {
 } from "../recipe/produce";
 import { type Judged, scoreJudgments } from "../recipe/value";
 import { composePrompt, crossPrompts } from "../slots/compose";
-import { lineOf, nextOnLine } from "./line";
 import { loadCorpus } from "../slots/corpus";
 import { bookOf } from "../slots/ledger";
+import { esChild } from "./es";
 import {
   blend,
   freshLatent,
@@ -26,6 +26,7 @@ import {
   OLD_VOCAB,
   overlap,
 } from "./genome";
+import { lineOf, nextOnLine } from "./line";
 
 /** 只从最好的这么多张里挑父本。 */
 const TOP = 40;
@@ -98,7 +99,8 @@ export function produceLatentBatch(
   // 在孩子的原描述上换料：料从他的账（和全世界的账）拼出的新句子里挑，换掉同槽位的那段。
   const textEdit =
     corpus && textSource
-      ? (prompt: string, r: Rng) => crossPrompts(corpus, prompt, textSource(r), r)
+      ? (prompt: string, r: Rng) =>
+          crossPrompts(corpus, prompt, textSource(r), r)
       : undefined;
 
   const out: Planned<LatentGenome>[] = [];
@@ -110,12 +112,23 @@ export function produceLatentBatch(
   if (line && corpus) {
     const lineWant = Math.round(options.batch * 0.7);
     for (let i = 0; i < lineWant; i++) {
-      out.push({
-        source: "new",
-        genome: nextOnLine(line, corpus, book, rng),
-        arm: "mine",
-        parents: [line.headId],
-      });
+      // 一半在词上换料（槽位），一半直接在两串来料数字上走（进化策略）。
+      const es = i % 2 === 1 ? esChild(judged, rng) : null;
+      out.push(
+        es
+          ? {
+              source: "new",
+              genome: es.genome,
+              arm: "mine",
+              parents: es.parents,
+            }
+          : {
+              source: "new",
+              genome: nextOnLine(line, corpus, book, rng),
+              arm: "mine",
+              parents: [line.headId],
+            }
+      );
     }
   }
   const lineCount = out.length;
@@ -177,7 +190,17 @@ export function produceLatentBatch(
         genome = corpus
           ? {
               noise: mixed.noise,
-              text: [{ prompt: crossPrompts(corpus, main(a.genome), main(b.genome), rng).slice(0, 400), w: 1 }],
+              text: [
+                {
+                  prompt: crossPrompts(
+                    corpus,
+                    main(a.genome),
+                    main(b.genome),
+                    rng
+                  ).slice(0, 400),
+                  w: 1,
+                },
+              ],
             }
           : mixed;
         lineage = [a.id, b.id];

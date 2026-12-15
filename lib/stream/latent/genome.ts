@@ -11,8 +11,8 @@
 //   nudge：在一张作品的过程上掺一点新噪声 / 新描述（往旁边挪一小步）
 
 import type { Rng } from "../recipe/factory";
-import { loadCorpus, worldPrompt } from "../slots/corpus";
 import { type PromptGenome, promptFactory, promptText } from "../recipe/prompt";
+import { loadCorpus, worldPrompt } from "../slots/corpus";
 
 export const LATENT_FACTORY = "latent-v1";
 
@@ -40,7 +40,8 @@ export function isLatentGenome(value: unknown): value is LatentGenome {
         (p as NoisePart).seed >= 0 &&
         (p as NoisePart).seed < MAX_SEED &&
         Number.isFinite((p as NoisePart).w) &&
-        (p as NoisePart).w > 0
+        // 噪声的权重可以是负的（进化策略往背离划走的那张走）；提示词的权重仍须为正。
+        (p as NoisePart).w !== 0
     );
   const okText =
     Array.isArray(g.text) &&
@@ -152,7 +153,10 @@ export function nudge(
     rng() < textChance
       ? textEdit
         ? [{ prompt: textEdit(main, rng).slice(0, 400), w: 1 }]
-        : [...scale(g.text, 1 - step), { prompt: textSource(rng).slice(0, 400), w: Math.max(step, 0.4) }]
+        : [
+            ...scale(g.text, 1 - step),
+            { prompt: textSource(rng).slice(0, 400), w: Math.max(step, 0.4) },
+          ]
       : textEdit
         ? // 父本以前搅过好几句的，只留分量最大的那句，不再往下传糊的
           [{ prompt: main, w: 1 }]
