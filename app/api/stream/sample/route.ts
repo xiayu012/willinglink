@@ -2,8 +2,10 @@
 // 只有带对了 STREAM_ADMIN_TOKEN 才理。
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { isLatentGenome, mainPrompt } from "@/lib/stream/latent/genome";
 import { IMAGE_HEIGHT, IMAGE_WIDTH, runpod } from "@/lib/stream/latent/render";
-import { loadImage } from "@/lib/stream/recipe/store";
+import { direct } from "@/lib/stream/produce/direct";
+import { loadArtifact, loadImage } from "@/lib/stream/recipe/store";
 
 export const maxDuration = 120;
 
@@ -24,11 +26,34 @@ export async function POST(request: Request) {
     refs?: unknown;
     prompt?: unknown;
     seed?: unknown;
+    /** 试场记板：给一句随口说的话，由模型变成出图的话 */
+    words?: unknown;
   } | null;
   const ids = (Array.isArray(body?.refs) ? body.refs : [])
     .filter((r): r is string => typeof r === "string" && UUID.test(r))
     .slice(0, 2);
-  const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
+  let prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
+  const words = typeof body?.words === "string" ? body.words.trim() : "";
+  let about: string | undefined;
+  if (words && ids[0]) {
+    try {
+      const source = await loadArtifact(ids[0]);
+      const d = await direct(
+        words,
+        source && isLatentGenome(source.genome) ? mainPrompt(source.genome) : ""
+      );
+      if (d.kind === "declined") {
+        return NextResponse.json({ about: d.kind, say: d.say });
+      }
+      about = d.kind;
+      prompt = d.prompt;
+      if (d.kind === "new") {
+        ids.length = 0;
+      }
+    } catch (error) {
+      return NextResponse.json({ error: String(error) }, { status: 502 });
+    }
+  }
   const seed = Number(body?.seed);
   if (!prompt || !Number.isSafeInteger(seed) || seed < 0) {
     return NextResponse.json({ error: "bad input" }, { status: 400 });
@@ -53,7 +78,12 @@ export async function POST(request: Request) {
       },
       100_000
     );
-    return NextResponse.json({ image: out.image ?? null, ms: out.ms ?? null });
+    return NextResponse.json({
+      image: out.image ?? null,
+      ms: out.ms ?? null,
+      about,
+      prompt,
+    });
   } catch (error) {
     return NextResponse.json({ error: String(error) }, { status: 502 });
   }
