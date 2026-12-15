@@ -5,8 +5,10 @@
 //   2. 粗排：便宜的分数先砍到几十张。
 //   3. 精排：多目标打分：赞、留下（停留明显长、收藏、截图、分享、回看）、秒划，
 //      全站行为按贝叶斯平滑（看的人少时不急着下结论），加上他的口味近邻、新鲜度、同族太多就降权。
-//   4. 重排：一批里留一部分给冷启动的新作品（他刚赞出来的变体保底露出），一成随机探索，
-//      其余按主体打散（同一主体一批一张、最近发过的主体让位）。不够就放宽，再不够从他看过没秒划掉的图里补。
+//   4. 重排：一成随机探索，其余按主体打散（同一主体一批一张、最近发过的主体让位、同一人线上的最多三成）。
+//      不够就放宽，再不够从他看过没秒划掉的图里补。
+// 生产出来的图（他赞出来的变体、库存）没有任何保底位置、没有配额（老板 2026-12-15：“自然而然的刷到生产的东西”），
+// 和池子里别的图一样，只靠召回和排序被挑中；新图只在精排里有一点新鲜度加分（抖音的冷启动小流量）。
 // 只用行为信号和生产记录，不看图、不打标签。
 import {
   isLatentGenome,
@@ -56,9 +58,6 @@ const RECALL_PER_CHANNEL = 80;
 const COARSE_KEEP = 120;
 /** 冷启动：被真人看过不到这么多次的作品算新作品。 */
 const COLD_IMP = 3;
-/** 一批里留给冷启动新作品的比例；他自己刚赞出来的变体最多保底这么多张。 */
-const COLD_SHARE = 0.2;
-const OWN_FRESH_MAX = 2;
 const EXPLORE = 0.1;
 const NEAR_DUP = 0.6;
 const SCATTER_RECENT = 30;
@@ -220,25 +219,9 @@ export async function recommend(
     m ? chosen.filter((x) => x.maker === m).length : 0;
   const scattered = (c: Cand) =>
     !used.has(c.subject) &&
-    (c.own || byMaker(c.maker) < makerMax) &&
+    byMaker(c.maker) < makerMax &&
     !recentSubjects.has(c.subject) &&
     !chosen.some((x) => closeness(c.t, x.t, idf) > NEAR_DUP);
-  // 冷启动：他自己刚赞出来、还没人看过的变体保底露出（不受打散限制），再给别的新作品一小批。
-  const ownFresh = coarse.filter(
-    (c) => c.own && c.arm === "mine" && (c.stats?.imp ?? 0) === 0
-  );
-  for (const c of ownFresh.slice(0, OWN_FRESH_MAX)) {
-    take(c);
-  }
-  const coldN = Math.round(want * COLD_SHARE);
-  for (const c of coarse.filter((c) => (c.stats?.imp ?? 0) < COLD_IMP)) {
-    if (chosen.length >= coldN) {
-      break;
-    }
-    if (scattered(c)) {
-      take(c);
-    }
-  }
   const exploreN = Math.round(want * EXPLORE);
   for (const c of [...coarse]) {
     if (chosen.length >= want - exploreN) {
@@ -298,14 +281,8 @@ export async function recommend(
       }
     }
   }
-  // 冷启动的不全挤在最前面：整批按分数轻轻打乱顺序，他刚赞出来的变体放在第 2、4 张。
-  const ordered = chosen
-    .filter((c) => !ownFresh.includes(c))
-    .sort(() => Math.random() - 0.5);
-  const ownShown = ownFresh.filter((c) => chosen.includes(c));
-  for (const [i, c] of ownShown.entries()) {
-    ordered.splice(Math.min(ordered.length, 1 + 2 * i), 0, c);
-  }
+  // 顺序整批打乱：生产出来的图和别的图一样混在里面，不固定位置。
+  const ordered = chosen.sort(() => Math.random() - 0.5);
   await markServed(
     visitor,
     ordered.map((c) => ({ artifactId: c.id, arm: c.arm }))
