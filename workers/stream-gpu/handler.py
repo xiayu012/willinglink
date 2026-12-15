@@ -161,8 +161,37 @@ def render_batch(items, width: int, height: int, steps: int):
             return out
 
 
+_proj = {}
+
+
+def project(vec: torch.Tensor, k: int = 256) -> list:
+    """把一个提示词向量（对序列取平均后）用固定的随机投影压到 k 维，只用来比方向、比远近。"""
+    d = vec.shape[-1]
+    m = _proj.get(d)
+    if m is None:
+        g = torch.Generator("cpu").manual_seed(7)
+        m = (torch.randn(d, k, generator=g) / math.sqrt(k)).to(DEVICE)
+        _proj[d] = m
+    return [round(float(x), 5) for x in (vec.float() @ m).cpu().tolist()]
+
+
+def embed_texts(texts):
+    """给找槽位用：每句话进同一个文本编码器（工厂画图时用的那个），对序列取平均，再投影。
+    不画图、不看图，只看文字在模型里变成的那串数字。"""
+    out = []
+    with torch.no_grad():
+        for t in texts:
+            v = embed(str(t))
+            out.append(project(v.reshape(-1, v.shape[-1]).float().mean(dim=0)))
+    return out
+
+
 def handler(job):
     inp = job["input"]
+    # 找槽位用：几句文字 → 它们在文本编码器里的向量（投影到 256 维）。
+    if inp.get("embed_texts"):
+        texts = inp["embed_texts"][:512]
+        return {"vectors": embed_texts(texts)}
     # 只算特征：给一张已经画好的图（base64 webp），回它的特征向量。
     if inp.get("embed_image"):
         from PIL import Image
