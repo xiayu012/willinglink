@@ -2,7 +2,7 @@
 
 // 场记板：点一下，底下滑出一个小框，打字或说话都行；说完收成右上角一个小圆圈，转着等图画好。
 // 画好的就一直摆在那里，只有他自己看得到，想看随时点开（老板 2026-12-15：“这个东西就是用户自己的东西了”）。
-import { Clapperboard, Mic, Send, Square } from "lucide-react";
+import { Mic, Send, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./scene.module.css";
 
@@ -164,27 +164,6 @@ export async function loadPicture(id: string): Promise<string | null> {
   return null;
 }
 
-function Thumb({ id }: { id: string }) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    loadPicture(id).then((url) => {
-      if (live) {
-        setSrc(url);
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [id]);
-  return src ? (
-    // biome-ignore lint/performance/noImgElement: 小圆圈里的缩略图，不走 next/image。
-    <img alt="" src={src} />
-  ) : (
-    <Clapperboard aria-hidden size={16} />
-  );
-}
-
 /** 画不了的：圆圈旁边轻轻冒一句，过一会儿自己散掉；点它就带着原话回到小框。 */
 function Note({
   scene,
@@ -247,13 +226,7 @@ export function SceneDots({
               scene.state === "ready" ? onOpen(scene) : onRetry(scene)
             }
             type="button"
-          >
-            {scene.state === "ready" ? (
-              <Thumb id={scene.id} />
-            ) : (
-              <Clapperboard aria-hidden size={16} />
-            )}
-          </button>
+          />
         ))}
       </div>
       {scenes

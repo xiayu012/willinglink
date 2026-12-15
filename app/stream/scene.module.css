@@ -19,47 +19,40 @@
 
 .dots {
   display: flex;
-  gap: 8px;
+  gap: 0;
   max-width: min(100%, 256px);
   overflow-x: auto;
   scrollbar-width: none;
   pointer-events: auto;
 }
 
+/* 圆圈是透明的，只有一道细边，不挡图（老板 2026-12-15）。细边带一点影子，浅色图上也看得见。 */
 .dot {
   position: relative;
   flex: none;
-  display: grid;
-  place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 50% !important;
-  background: rgba(0, 0, 0, 0.45) !important;
   animation: arrive 0.3s 0.3s ease-out backwards;
 }
 
-.dot img {
-  position: absolute;
-  inset: 0;
-  width: 40px;
-  height: 40px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-/* 在画：外面一圈转着 */
-.drawing::after {
+.dot::after {
   content: "";
   position: absolute;
-  inset: 0;
-  border: 2.5px solid rgba(255, 255, 255, 0.25);
-  border-top-color: #ffc53d;
+  inset: 6px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 50%;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.7));
+}
+
+/* 在画：只有一段弧在转；画好了就是完整的一圈 */
+.drawing::after {
+  border-color: rgba(255, 255, 255, 0.3);
+  border-top-color: #ffc53d;
   animation: spin 1s linear infinite;
 }
 
-.declined {
+.declined::after {
+  border-style: dashed;
   opacity: 0.7;
 }
 
@@ -101,7 +94,6 @@
   height: 44px;
   border: 3px solid #ffc53d;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
 
