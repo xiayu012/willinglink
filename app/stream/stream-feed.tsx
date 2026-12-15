@@ -1167,6 +1167,7 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
             toggle(SAVES_KEY, sheet.source, setSaves, false);
             setSheet(null);
           }}
+          visitor={visitorRef.current}
         />
       ) : null}
 

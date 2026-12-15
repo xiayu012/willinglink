@@ -11,7 +11,7 @@ const KEY = "wl-stream-scenes";
 const KEPT = 200;
 const POLL_MS = 3000;
 /** 一张图最多等这么久，还没消息就当没画成 */
-const GIVE_UP_MS = 12 * 60_000;
+const GIVE_UP_MS = 3 * 60_000;
 /** 服务器还不认得它：多半是话还没听完，等这么久再放弃 */
 const UNKNOWN_MS = 90_000;
 /** 画不了的那句话摆多久 */
@@ -27,6 +27,9 @@ export type Scene = {
   /** 画好后的图片地址 */
   src?: string;
 };
+
+/** 图画好了，往手机里下载最多等这么久；再久也算画好，点开时接着下 */
+const ARRIVE_MS = 15_000;
 
 const FAILED = "That one didn't come out. Tap to try again.";
 const DECLINED = "That one couldn't be drawn. Tap to say it another way.";
@@ -154,7 +157,7 @@ export function useScenes(visitor: () => string) {
     if (!drawing) {
       return;
     }
-    const timer = window.setInterval(async () => {
+    const check = async () => {
       if (document.visibilityState !== "visible") {
         return;
       }
@@ -180,7 +183,13 @@ export function useScenes(visitor: () => string) {
             // 先把图下载到手机里，圆圈才算画好：点下去马上能看。
             if (!arrivingRef.current.has(s.id)) {
               arrivingRef.current.add(s.id);
-              loadPicture({ id: s.id, src }).then((url) =>
+              // 切到别的 App 时手机会掐掉下载，而且不报错，所以不能只等它（2026-12-15 老板碰到一直转圈）。
+              Promise.race([
+                loadPicture({ id: s.id, src }),
+                new Promise<null>((resolve) =>
+                  window.setTimeout(() => resolve(null), ARRIVE_MS)
+                ),
+              ]).then((url) =>
                 update(s.id, { state: "ready", src: url ?? src })
               );
             }
@@ -193,8 +202,19 @@ export function useScenes(visitor: () => string) {
             : s;
         })
       );
-    }, POLL_MS);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(check, POLL_MS);
+    const back = () => {
+      if (document.visibilityState === "visible") {
+        arrivingRef.current.clear();
+        check();
+      }
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, [drawing, visitor, update]);
 
   return { scenes, say, remove };
@@ -339,11 +359,13 @@ function recognizer(): (new () => Recognition) | undefined {
 let ears: Recognition | null = null;
 
 export function SceneSheet({
+  visitor,
   initialWords,
   onSay,
   onClose,
   onUnsave,
 }: {
+  visitor: string;
   initialWords: string;
   onSay: (words: string) => void;
   onClose: () => void;
@@ -357,6 +379,15 @@ export function SceneSheet({
   const sheetRef = useRef<HTMLElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
   const heardRef = useRef<Recognition | null>(null);
+
+  useEffect(() => {
+    // 他打字说话的这几秒，先把睡着的显卡叫醒，说完就能画。
+    fetch("/api/stream/scene", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ visitor, wake: true }),
+    }).catch(() => null);
+  }, [visitor]);
 
   useEffect(() => {
     setCanListen(Boolean(recognizer()));

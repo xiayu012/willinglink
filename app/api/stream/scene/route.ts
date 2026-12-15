@@ -1,10 +1,11 @@
 // 场记板的接口：
 //   POST { visitor, id, source, words }  说一句话，排一张图（id 由浏览器起，刷新页面也认得回来）
+//   POST { visitor, wake: true }         小框刚打开，先把显卡叫醒
 //   POST { visitor, open: id }           点开右上角画好的那张，从此算给他看过
 //   GET  ?visitor=&ids=a,b               那几张画到哪了
 import { after, NextResponse } from "next/server";
 import { makeScene, sceneStates } from "@/lib/stream/produce/scene";
-import { dispatch } from "@/lib/stream/queue";
+import { dispatch, wakeFactory } from "@/lib/stream/queue";
 import { hostedUrl } from "@/lib/stream/recipe/image-host";
 import { markServed } from "@/lib/stream/recipe/store";
 
@@ -28,6 +29,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "bad input" }, { status: 400 });
   }
   try {
+    if (body?.wake === true) {
+      after(() =>
+        wakeFactory().catch((error) => console.error("[stream/wake]", error))
+      );
+      return NextResponse.json({ ok: true });
+    }
     const open = uuid(body?.open);
     if (open) {
       const [mine] = await sceneStates(visitor, [open]);

@@ -9,11 +9,17 @@ import postgres from "postgres";
 import { freshLatent, isLatentGenome, LATENT_FACTORY } from "./latent/genome";
 import {
   imagesFromOutput,
+  latentDailyCap,
   renderLatent,
   SubmitError,
   submitLatent,
 } from "./latent/render";
-import { expireStale, SOURCE_SINCE, saveImage } from "./recipe/store";
+import {
+  expireStale,
+  imagesToday,
+  SOURCE_SINCE,
+  saveImage,
+} from "./recipe/store";
 
 function db() {
   const url = process.env.POSTGRES_URL?.trim();
@@ -557,4 +563,31 @@ export async function topUpStock(): Promise<number> {
   }));
   await enqueueBatch(STOCK_OWNER, LATENT_FACTORY, items);
   return need;
+}
+
+/** 显卡没活时会关机，开机要四十秒左右。有人打开场记板，就先画一张库存把它叫醒（图照样进公共池，不浪费）。 */
+export async function wakeFactory(): Promise<void> {
+  const sql = db();
+  try {
+    const [recent] = await sql<{ n: number }[]>`
+      select count(*)::int n from stream.job where created_at > now() - interval '30 seconds'`;
+    if ((recent?.n ?? 0) > 0) {
+      return;
+    }
+  } finally {
+    await sql.end();
+  }
+  if ((await imagesToday(LATENT_FACTORY)).planned >= latentDailyCap()) {
+    return;
+  }
+  await enqueueBatch(STOCK_OWNER, LATENT_FACTORY, [
+    {
+      id: randomUUID(),
+      genome: freshLatent(Math.random) as unknown,
+      arm: "control",
+      maker: null,
+      parents: [],
+    },
+  ]);
+  await dispatch();
 }
