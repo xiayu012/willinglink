@@ -1,6 +1,5 @@
 // 后台生产：他明确留下一张时，从它往下造少量变体进公共池。不管给谁看（见 README.md）。
 import { randomUUID } from "node:crypto";
-import { esChild } from "../latent/es";
 import {
   isLatentGenome,
   LATENT_FACTORY,
@@ -51,15 +50,12 @@ export async function produceFromJudgments(
     );
     const items: Parameters<typeof enqueueBatch>[2] = [];
     for (let i = 0; i < VARIANTS_PER_KEEP; i++) {
-      const es = i % 2 === 1 ? esChild(judged, Math.random) : null;
       items.push({
         id: randomUUID(),
-        genome: (es
-          ? es.genome
-          : nextOnLine(line, corpus, book, Math.random)) as unknown,
+        genome: nextOnLine(line, corpus, book, Math.random) as unknown,
         arm: "mine" as const,
         maker: visitor,
-        parents: es ? es.parents : [line.headId],
+        parents: [line.headId],
         urgent: true,
       });
     }

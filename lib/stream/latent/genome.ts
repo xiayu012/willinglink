@@ -59,7 +59,7 @@ export function isLatentGenome(value: unknown): value is LatentGenome {
   return okNoise && okText;
 }
 
-function freshSeed(rng: Rng) {
+export function freshSeed(rng: Rng) {
   return Math.floor(rng() * MAX_SEED);
 }
 

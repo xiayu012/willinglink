@@ -6,16 +6,17 @@
 // 只读生产记录（描述里的一段段料、种子），不看图：
 // - 线头：他最近一张明确留下的作品（赞、收藏、截图、分享；没有就用停留明显长的）。
 // - 换掉：他秒划掉的作品里出现、却从没在他留下的作品里出现过的料，下一代不再用。
-// - 下一代：线头的描述为底，换一到三段同槽位的别的料，种子挪一步。
+// - 下一代：线头那句话为底，换一两样同槽位的别的料，用一份全新的噪声重画。
+//   一张图只用一句完整的话、一份噪声：不混几句话的向量，也不混噪声（老板 2026-12-15 同意去掉进化策略：“弄巧成拙”）。
 
 import type { Rng } from "../recipe/factory";
 import { type Judged, scoreJudgments } from "../recipe/value";
 import type { Corpus } from "../slots/corpus";
 import { type PhraseBook, pickWeighted, valueOf } from "../slots/ledger";
 import { splitPhrases } from "../slots/phrases";
-import { replaceUnit } from "../slots/units";
 import { loadPrior, worldValue } from "../slots/prior";
-import { isOldVocab, type LatentGenome, nudge } from "./genome";
+import { replaceUnit } from "../slots/units";
+import { freshSeed, isOldVocab, type LatentGenome } from "./genome";
 
 /** 分数到这个算「留下」。 */
 const KEEP = 1;
@@ -78,7 +79,7 @@ export function lineOf(judged: Judged<LatentGenome>[]): Line | null {
   };
 }
 
-/** 线头的下一代：换一到三段料，种子挪一步。 */
+/** 线头的下一代：同一句话换一两样料，全新的噪声。 */
 export function nextOnLine(
   line: Line,
   c: Corpus,
@@ -94,21 +95,19 @@ export function nextOnLine(
     Math.max(0, valueOf(book, p)) * 3 + (prior ? worldValue(prior, p) : 0.1);
   const usableMember = (p: string) =>
     !line.rejected.has(p) && !units.includes(p);
-  const want = 1 + Math.floor(rng() * 3);
-  const changes = Math.min(open.length, want);
-  for (let n = 0; n < changes; n++) {
+  const want = 1 + Math.floor(rng() * 2);
+  let changed = 0;
+  while (changed < want && open.length > 0) {
     const pick = open.splice(Math.floor(rng() * open.length), 1)[0];
-    if (!pick) {
-      break;
-    }
     const members = (c.slots.members[slotOf(pick)] ?? []).filter(usableMember);
     const swap = pickWeighted(members.slice(0, 400), value, rng);
     if (swap) {
       out = replaceUnit(out, pick, swap);
+      changed++;
     }
   }
-  // 一半的时候从他留下价值的料里加一样新的进来；描述里认不出槽位时也加。
-  if (changes === 0 || rng() < 0.5) {
+  // 一样都换不了（描述里认不出槽位）时，才从他留下价值的料里加一样。
+  if (changed === 0) {
     const valued = [...book.keys()].filter(
       (p) => slotOf(p) >= 0 && valueOf(book, p) > 0 && usableMember(p)
     );
@@ -117,9 +116,8 @@ export function nextOnLine(
       out = `${out}, ${add}`;
     }
   }
-  const moved = nudge(line.head, rng, 0.05 + rng() * 0.45, 0);
   return {
-    noise: moved.noise,
+    noise: [{ seed: freshSeed(rng), w: 1 }],
     text: [{ prompt: out.slice(0, 400), w: 1 }],
   };
 }
