@@ -104,8 +104,8 @@ export function produceLatentBatch(
   const out: Planned<LatentGenome>[] = [];
   const seen = new Set(judged.map((j) => j.artifactId));
 
-  // 他刷出来的那条线：大头都从线头往下造（锁住他一再留下的料，只换其余的），
-  // 越刷越收敛。别人的、随机的只做调味。
+  // 他刷出来的那条线：大头从他最近留下的那张往下造，刷的动作直接驱动生产。
+  // 别人的、随机的只做调味。
   const line = corpus ? lineOf(judged) : null;
   if (line && corpus) {
     const lineWant = Math.round(options.batch * 0.7);
