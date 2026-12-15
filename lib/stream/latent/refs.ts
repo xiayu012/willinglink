@@ -15,8 +15,9 @@ import { freshSeed, type LatentGenome } from "./genome";
 import type { Line } from "./line";
 
 // 描述里提到未成年人（或看不出是不是成年）的图，一律不拿来当来料，只走换词。宁可多挡。
+// “young”只有明说是成年人的（young woman / man / adult…）才放行：“a young chef”画出来可能就是个孩子。
 const MINOR =
-  /\b(girls?|boys?|child(ren)?|childlike|kids?|teen\w*|bab(y|ies)|toddlers?|infants?|daughters?|sons?|school\w*|students?|pupils?|loli\w*|chibi|petite|youth\w*|little (one|sister|brother|princess|prince)|minors?|adolescen\w*|(\d|1[0-7]) ?-?(year|yr|yo)\w*)\b/i;
+  /\b(\w*girl\w*|\w*boys?|boyish|child\w*|kid(s|do|die|dies|core)?|teen\w*|bab(y|ies)|toddlers?|infants?|newborns?|daughters?|sons?|grandsons?|granddaughters?|famil(y|ies)|sisters?|brothers?|siblings?|school\w*|students?|pupils?|loli\w*|chibi|petite|youth\w*|younger|youngster\w*|young(?! (wom[ae]n|m[ae]n|adults?|lad(y|ies)|couples?)\b)|princess(es)?|princes?|juniors?|minors?|adolescen\w*|(\d|1[0-7]) ?-?(year|yr|yo)\w*)\b/i;
 const LIVING =
   /\b((wo)?m[ae]n|persons?|people|humans?|lad(y|ies)|guys?|couples?|twins?|famil(y|ies)|portraits?|faces?|hair|wearing|dressed|he|she|his|hers?|him|they|warriors?|kings?|queens?|princ\w*|knights?|soldiers?|characters?|models?|doctors?|wizards?|witch(es)?|god(s|dess\w*)?|angels?|robots?|creatures?|monsters?|cats?|dogs?|birds?|dragons?|horses?|animals?|fair(y|ies)|aliens?|astronauts?|vendors?|cars?|trucks?|motorcycles?|bikes?)\b/i;
 const PLACE =
