@@ -14,6 +14,8 @@
 # 返回：{"image": "<webp base64>", "ms": 出图毫秒}
 # 一组：{"input": {"batch": [{"noise": [...], "text": [...]}, ...], "width": ..., ...}}
 # 返回：{"images": ["<webp base64>", ...], "ms": ...}，顺序同输入
+# 带来料图：{"input": {"refs": ["<base64>", 最多 2 张], "noise": [...], "text": [...], ...}}
+#   把赞过的图原样当来料喂给模型（老板 2026-12-15 同意的第二阶段），不分析、不打标签。返回同单张。
 
 import base64
 import io
@@ -209,8 +211,17 @@ def handler(job):
             "images": [encode_webp(im) for im in images],
             "ms": int((time.time() - started) * 1000),
         }
+    extra = {}
+    if inp.get("refs"):
+        from PIL import Image
+
+        extra["image"] = [
+            Image.open(io.BytesIO(base64.b64decode(r))).convert("RGB")
+            for r in inp["refs"][:2]
+        ]
     with torch.no_grad():
         image = pipe(
+            **extra,
             prompt=None,
             prompt_embeds=mixed_text(inp["text"]),
             latents=mixed_noise(inp["noise"], width, height),
