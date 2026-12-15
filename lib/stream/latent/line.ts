@@ -12,7 +12,7 @@
 import type { Rng } from "../recipe/factory";
 import { type Judged, scoreJudgments } from "../recipe/value";
 import type { Corpus } from "../slots/corpus";
-import { type PhraseBook, pickWeighted, valueOf } from "../slots/ledger";
+import { pickWeighted } from "../slots/ledger";
 import { splitPhrases } from "../slots/phrases";
 import { loadPrior, worldValue } from "../slots/prior";
 import { replaceUnit } from "../slots/units";
@@ -80,19 +80,14 @@ export function lineOf(judged: Judged<LatentGenome>[]): Line | null {
 }
 
 /** 线头的下一代：同一句话换一两样料，全新的噪声。 */
-export function nextOnLine(
-  line: Line,
-  c: Corpus,
-  book: PhraseBook,
-  rng: Rng
-): LatentGenome {
+export function nextOnLine(line: Line, c: Corpus, rng: Rng): LatentGenome {
   const prior = loadPrior(c.prompts.length);
   const slotOf = (p: string) => c.slots.slotOf.get(p) ?? -1;
   let out = mainPrompt(line.head);
   const units = splitPhrases(out);
   const open = units.filter((u) => slotOf(u) >= 0);
-  const value = (p: string) =>
-    Math.max(0, valueOf(book, p)) * 3 + (prior ? worldValue(prior, p) : 0.1);
+  // 换上的料只从全站的词库里按用的人多少挑，不从他赞过的别的图里拿：每张作品只有一个来源。
+  const value = (p: string) => (prior ? worldValue(prior, p) : 0.1);
   const usableMember = (p: string) =>
     !line.rejected.has(p) && !units.includes(p);
   const want = 1 + Math.floor(rng() * 2);
@@ -104,16 +99,6 @@ export function nextOnLine(
     if (swap) {
       out = replaceUnit(out, pick, swap);
       changed++;
-    }
-  }
-  // 一样都换不了（描述里认不出槽位）时，才从他留下价值的料里加一样。
-  if (changed === 0) {
-    const valued = [...book.keys()].filter(
-      (p) => slotOf(p) >= 0 && valueOf(book, p) > 0 && usableMember(p)
-    );
-    const add = pickWeighted(valued, (p) => valueOf(book, p), rng);
-    if (add) {
-      out = `${out}, ${add}`;
     }
   }
   return {

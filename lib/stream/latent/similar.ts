@@ -28,7 +28,11 @@ export function traceOf(g: LatentGenome): Trace {
 }
 
 /** 0..1：词的加权重合（越少见的词越能说明像，由调用方给 idf）+ 共享种子 */
-export function closeness(a: Trace, b: Trace, idf: (w: string) => number): number {
+export function closeness(
+  a: Trace,
+  b: Trace,
+  idf: (w: string) => number
+): number {
   let inter = 0;
   let uni = 0;
   for (const [w, x] of a.words) {

@@ -12,6 +12,7 @@
 // 只用行为信号和生产记录，不看图、不打标签。
 import {
   isLatentGenome,
+  isMixed,
   isOldVocab,
   LATENT_FACTORY,
   type LatentGenome,
@@ -149,7 +150,12 @@ export async function recommend(
     maker: string | null,
     oldSource = false
   ) => {
-    if (ids.has(id) || seen.has(id) || !isLatentGenome(genome)) {
+    if (
+      ids.has(id) ||
+      seen.has(id) ||
+      !isLatentGenome(genome) ||
+      isMixed(genome)
+    ) {
       return;
     }
     ids.add(id);
@@ -329,6 +335,7 @@ export async function recommend(
     )) {
       if (
         isLatentGenome(r.genome) &&
+        !isMixed(r.genome) &&
         !chosen.some((x) => x.id === r.artifactId)
       ) {
         chosen.push({
