@@ -13,6 +13,7 @@ import { type Judged, scoreJudgments } from "../recipe/value";
 import type { Corpus } from "../slots/corpus";
 import { type PhraseBook, pickWeighted, valueOf } from "../slots/ledger";
 import { splitPhrases } from "../slots/phrases";
+import { replaceUnit } from "../slots/units";
 import { loadPrior, worldValue } from "../slots/prior";
 import { isOldVocab, type LatentGenome, nudge } from "./genome";
 
@@ -86,19 +87,13 @@ export function nextOnLine(
 ): LatentGenome {
   const prior = loadPrior(c.prompts.length);
   const slotOf = (p: string) => c.slots.slotOf.get(p) ?? -1;
-  const raw = mainPrompt(line.head)
-    .split(/[,;\n]+/)
-    .map((x) => x.trim())
-    .filter(Boolean);
-  const keys = raw.map((x) => splitPhrases(x)[0] ?? "");
-  const open = keys
-    .map((k, i) => ({ k, i }))
-    .filter(({ k }) => k && slotOf(k) >= 0);
-  const out = raw.slice();
+  let out = mainPrompt(line.head);
+  const units = splitPhrases(out);
+  const open = units.filter((u) => slotOf(u) >= 0);
   const value = (p: string) =>
     Math.max(0, valueOf(book, p)) * 3 + (prior ? worldValue(prior, p) : 0.1);
   const usableMember = (p: string) =>
-    !line.rejected.has(p) && !keys.includes(p);
+    !line.rejected.has(p) && !units.includes(p);
   const want = 1 + Math.floor(rng() * 3);
   const changes = Math.min(open.length, want);
   for (let n = 0; n < changes; n++) {
@@ -106,12 +101,10 @@ export function nextOnLine(
     if (!pick) {
       break;
     }
-    const members = (c.slots.members[slotOf(pick.k)] ?? []).filter(
-      usableMember
-    );
+    const members = (c.slots.members[slotOf(pick)] ?? []).filter(usableMember);
     const swap = pickWeighted(members.slice(0, 400), value, rng);
     if (swap) {
-      out[pick.i] = swap;
+      out = replaceUnit(out, pick, swap);
     }
   }
   // 一半的时候从他留下价值的料里加一样新的进来；描述里认不出槽位时也加。
@@ -121,12 +114,12 @@ export function nextOnLine(
     );
     const add = pickWeighted(valued, (p) => valueOf(book, p), rng);
     if (add) {
-      out.push(add);
+      out = `${out}, ${add}`;
     }
   }
   const moved = nudge(line.head, rng, 0.05 + rng() * 0.45, 0);
   return {
     noise: moved.noise,
-    text: [{ prompt: out.join(", ").slice(0, 400), w: 1 }],
+    text: [{ prompt: out.slice(0, 400), w: 1 }],
   };
 }

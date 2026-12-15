@@ -6,6 +6,7 @@ import type { Rng } from "../recipe/factory";
 import type { Corpus } from "./corpus";
 import { type PhraseBook, pickWeighted, valueOf } from "./ledger";
 import { splitPhrases } from "./phrases";
+import { replaceUnit } from "./units";
 import { drawPrompt, loadPrior, type WorldPrior, worldValue } from "./prior";
 
 /** 他判断过多少张时，两本账各占一半。 */
@@ -56,10 +57,8 @@ export function composePrompt(
     anchor ? (c.index.get(anchor.p) ?? []) : [],
     rng
   );
-  // 底子按逗号原样切开（不丢长的主体描述），每段另算一个料名用来认槽位。
-  const raw = base.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
-  const keys = raw.map((x) => splitPhrases(x)[0] ?? "");
-  const parts = keys.filter(Boolean);
+  // 底子原样保留，只在里面按槽位换料（料是逗号段里再按连接词切出来的一个个事物）。
+  const parts = splitPhrases(base);
   const slotOf = (p: string) => c.slots.slotOf.get(p) ?? -1;
   const anchorSlot = anchor ? slotOf(anchor.p) : -2;
   // 其它他留下价值的料各取一个，按槽位换掉底子里同槽位的料（没有就追加）。
@@ -85,20 +84,20 @@ export function composePrompt(
       }
     }
   }
-  const out = raw.slice();
-  const taken = new Set<number>();
+  let out = base;
+  const taken = new Set<string>();
   for (const [slot, ph] of wanted) {
-    const at = keys.findIndex(
-      (k, i) => !taken.has(i) && k && slotOf(k) === slot && k !== anchor?.p
+    const at = parts.find(
+      (k) => !taken.has(k) && slotOf(k) === slot && k !== anchor?.p
     );
-    if (at >= 0) {
-      out[at] = ph;
+    if (at) {
+      out = replaceUnit(out, at, ph);
       taken.add(at);
-    } else if (!keys.includes(ph)) {
-      out.push(ph);
+    } else if (!parts.includes(ph)) {
+      out = `${out}, ${ph}`;
     }
   }
-  return out.join(", ");
+  return out;
 }
 
 /**
@@ -108,23 +107,22 @@ export function composePrompt(
  */
 export function crossPrompts(c: Corpus, a: string, b: string, rng: Rng): string {
   const slotOf = (p: string) => c.slots.slotOf.get(p) ?? -1;
-  const raw = a.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
-  const keys = raw.map((x) => splitPhrases(x)[0] ?? "");
+  const keys = splitPhrases(a);
   const donors = splitPhrases(b).filter((p) => slotOf(p) >= 0 && !keys.includes(p));
   for (let i = donors.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [donors[i], donors[j]] = [donors[j], donors[i]];
   }
-  const out = raw.slice();
-  const used = new Set<number>();
+  let out = a;
+  const used = new Set<string>();
   for (const d of donors.slice(0, 1 + Math.floor(rng() * 3))) {
-    const at = keys.findIndex((k, i) => i > 0 && !used.has(i) && k && slotOf(k) === slotOf(d));
-    if (at >= 0) {
-      out[at] = d;
+    const at = keys.find((k) => !used.has(k) && slotOf(k) === slotOf(d));
+    if (at) {
+      out = replaceUnit(out, at, d);
       used.add(at);
     } else {
-      out.push(d);
+      out = `${out}, ${d}`;
     }
   }
-  return out.join(", ");
+  return out;
 }

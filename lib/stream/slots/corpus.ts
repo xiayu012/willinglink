@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import type { Rng } from "../recipe/factory";
-import { buildSlots, type Slots } from "./cluster";
+import { buildSlots, loadSlotsFile, type Slots } from "./cluster";
 import { splitPhrases } from "./phrases";
 import { drawPrompt, loadPrior } from "./prior";
 
@@ -18,7 +18,7 @@ export type Corpus = {
 let cached: Corpus | null | undefined;
 
 export function buildCorpus(prompts: string[]): Corpus {
-  const slots = buildSlots(prompts);
+  const slots = loadSlotsFile(prompts) ?? buildSlots(prompts);
   const index = new Map<string, number[]>();
   prompts.forEach((p, i) => {
     for (const ph of splitPhrases(p)) {
