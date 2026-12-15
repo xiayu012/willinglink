@@ -40,7 +40,6 @@ import {
   producedToday,
   readyChildrenOf,
   recentJudged,
-  recentServedGenomes,
   recordJudgments,
   replayFor,
   shelfFor,
@@ -261,33 +260,13 @@ async function produceLatent(
     f: number;
     t: Trace;
   }[] = [];
-  // 同一句描述画出来的图大同小异：他看过的描述不再发，一批里同一句描述也只发一张。
-  const mainPrompt = (g: LatentGenome) =>
-    ([...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "")
-      .trim()
-      .toLowerCase();
-  const seenPrompts = new Set(
-    judged
-      .filter((j) => isLatentGenome(j.genome))
-      .map((j) => mainPrompt(j.genome as LatentGenome))
-  );
-  const candPrompts = new Set<string>();
   const addCand = (
     id: string,
     genome: unknown,
-    arm: "mine" | "pool" | "control",
-    own = false
+    arm: "mine" | "pool" | "control"
   ) => {
     if (seenIds.has(id) || !isLatentGenome(genome)) {
       return;
-    }
-    // 他自己线上造的（同一句描述、噪声挪过、或数字层面重新组合过）是新作品，不按“看过的描述”挡掉。
-    if (!own) {
-      const key = mainPrompt(genome);
-      if (seenPrompts.has(key) || candPrompts.has(key)) {
-        return;
-      }
-      candPrompts.add(key);
     }
     seenIds.add(id);
     const t = traceOf(genome);
@@ -295,12 +274,7 @@ async function produceLatent(
     cands.push({ id, genome, arm, f, t });
   };
   for (const s of shelfRaw) {
-    addCand(
-      s.artifactId,
-      s.genome,
-      s.arm as "mine" | "pool" | "control",
-      s.own
-    );
+    addCand(s.artifactId, s.genome, s.arm as "mine" | "pool" | "control");
   }
   for (const p of poolPicks) {
     if (p.source === "pool") {
@@ -354,18 +328,6 @@ async function produceLatent(
     chosen.splice(Math.ceil(total / 2));
   }
   const left = cands.filter((c) => !chosen.some((x) => x.id === c.id));
-  // 最近刚发过的也算进去：一条线的兄弟别跨批一批两张地连着刷屏（他自己线头的孩子不受限，上面已排好）。
-  const subjectOf = (g: LatentGenome) =>
-    (
-      ([...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "").split(
-        /[,;\n]/
-      )[0] ?? ""
-    )
-      .trim()
-      .toLowerCase();
-  const recent = (await recentServedGenomes<LatentGenome>(visitor, 30))
-    .filter((g) => isLatentGenome(g))
-    .map((g) => ({ t: traceOf(g), head: subjectOf(g) }));
   while (chosen.length < total - exploreN && left.length > 0) {
     let bi = 0;
     let bv = Number.NEGATIVE_INFINITY;
@@ -373,17 +335,6 @@ async function produceLatent(
       const c = left[i];
       const near = chosen.map((x) => closeness(c.t, x.t, idf));
       const crowd = near.reduce((m, x) => Math.max(m, x), 0);
-      // 几乎一样的（同一条线上的兄弟）一批里最多两张，别让一条线刷屏（他自己线头的孩子另算，在前面已经排好）。
-      // 兄弟：过程很像，或者描述的第一段（主体）一模一样（同一条线上只换了后面的料）。
-      const head = subjectOf(c.genome);
-      const twins =
-        chosen.filter((x, k) => near[k] > 0.5 || subjectOf(x.genome) === head)
-          .length +
-        recent.filter((r) => closeness(c.t, r.t, idf) > 0.5 || r.head === head)
-          .length;
-      if (twins >= 2) {
-        continue;
-      }
       const v = c.f * (1 - 0.6 * crowd) + Math.random() * 1e-3;
       if (v > bv) {
         bv = v;
@@ -395,27 +346,12 @@ async function produceLatent(
     }
     chosen.push(left.splice(bi, 1)[0]);
   }
-  // 一成随机探索也别挑到已经刷屏的那条线上。
-  const isTwin = (c: (typeof cands)[number]) => {
-    const head = subjectOf(c.genome);
-    return (
-      chosen.filter((x) => subjectOf(x.genome) === head).length +
-        recent.filter((r) => r.head === head).length >=
-      2
-    );
-  };
+  // 一成随机探索。
   while (chosen.length < total && left.length > 0) {
-    const fresh = left.filter((c) => !isTwin(c));
-    if (fresh.length === 0) {
-      break;
-    }
-    const c = fresh[Math.floor(Math.random() * fresh.length)];
-    left.splice(left.indexOf(c), 1);
-    chosen.push(c);
+    chosen.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]);
   }
   // 刷不完（老板 2026-12-15：“抖音就是一个公共池，有种刷不完的感觉”）：
-  // 新的、不重样的不够时，先放宽“同一条线别刷屏”的限制，用手里现成的新图补；
-  // 还不够，再从他以前看过、没秒划掉、两小时内没再见过的图里补。实时生成只是在池子上加料，不是唯一来源。
+  // 新图不够时，从他以前看过、没秒划掉、两小时内没再见过的图里补。实时生成只是在池子上加料，不是唯一来源。
   if (chosen.length < total && left.length > 0) {
     left.sort((a, b) => b.f - a.f);
     while (chosen.length < total && left.length > 0) {
