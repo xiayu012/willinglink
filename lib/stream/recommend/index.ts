@@ -134,6 +134,12 @@ export async function recommend(
   for (const p of pool) {
     add(p.artifactId, p.genome, "pool", false, p.maker ?? null);
   }
+  // 存档身份（old…）名下的作品：清空记忆时转过去的一个人几千张旧线变体。
+  // 不参与召回排序，只在新的实在不够、放宽的时候才拿来补。
+  const archived = all.filter((c) => c.maker?.startsWith("old"));
+  for (const c of archived) {
+    all.splice(all.indexOf(c), 1);
+  }
   const scores = scoreJudgments(judged);
   const likedTraces = judged
     .filter((j) => (scores.get(j.artifactId) ?? 0) > 0)
@@ -255,7 +261,11 @@ export async function recommend(
     }
   }
   // 放宽打散，用剩下的补。
-  for (const c of [...coarse, ...rest]) {
+  for (const c of [
+    ...coarse,
+    ...rest,
+    ...archived.sort(() => Math.random() - 0.5),
+  ]) {
     if (chosen.length >= want) {
       break;
     }
