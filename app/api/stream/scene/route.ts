@@ -56,7 +56,11 @@ export async function POST(request: Request) {
     return NextResponse.json(reply);
   } catch (error) {
     // 不把他的原话写进日志。
-    console.error("[stream/scene]", error instanceof Error ? error.name : "");
+    console.error(
+      "[stream/scene]",
+      error instanceof Error ? error.name : "",
+      (error as { status?: number })?.status ?? ""
+    );
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
 }
