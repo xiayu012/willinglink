@@ -22,6 +22,7 @@ type Output = {
   image?: string;
   images?: string[];
   embedding?: number[] | null;
+  vectors?: number[][];
 };
 
 // 出图尺寸。2026-12-14 老板同意省钱：720×1280 → 576×1024，手机上几乎看不出差别，
@@ -30,7 +31,10 @@ type Output = {
 export const IMAGE_WIDTH = 576;
 export const IMAGE_HEIGHT = 1024;
 
-async function runpod(input: unknown, timeoutMs: number): Promise<Output> {
+export async function runpod(
+  input: unknown,
+  timeoutMs: number
+): Promise<Output> {
   const endpoint = process.env.RUNPOD_ENDPOINT_ID?.trim();
   const key = process.env.RUNPOD_API_KEY?.trim();
   if (!endpoint || !key) {
