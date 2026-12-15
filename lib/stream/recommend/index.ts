@@ -41,6 +41,8 @@ type Cand = {
   genome: LatentGenome;
   arm: Arm;
   own: boolean;
+  /** 造它的人（谁的线上长出来的）；库存没有 */
+  maker: string | null;
   t: Trace;
   subject: string;
   taste: number;
@@ -60,6 +62,8 @@ const OWN_FRESH_MAX = 2;
 const EXPLORE = 0.1;
 const NEAR_DUP = 0.6;
 const SCATTER_RECENT = 30;
+/** 按作者打散：一批里同一个人线上造出来的作品最多占这么多（抖音的“同作者打散”）。 */
+const MAKER_SHARE = 0.3;
 
 export type Card = {
   id: string;
@@ -101,7 +105,13 @@ export async function recommend(
   // ── 1. 召回 ──
   const all: Cand[] = [];
   const ids = new Set<string>();
-  const add = (id: string, genome: unknown, arm: Arm, own: boolean) => {
+  const add = (
+    id: string,
+    genome: unknown,
+    arm: Arm,
+    own: boolean,
+    maker: string | null
+  ) => {
     if (ids.has(id) || seen.has(id) || !isLatentGenome(genome)) {
       return;
     }
@@ -111,6 +121,7 @@ export async function recommend(
       genome,
       arm,
       own,
+      maker,
       t: traceOf(genome),
       subject: subjectOf(genome),
       taste: 0,
@@ -118,10 +129,10 @@ export async function recommend(
     });
   };
   for (const s of shelf) {
-    add(s.artifactId, s.genome, s.arm as Arm, s.own);
+    add(s.artifactId, s.genome, s.arm as Arm, s.own, s.maker);
   }
   for (const p of pool) {
-    add(p.artifactId, p.genome, "pool", false);
+    add(p.artifactId, p.genome, "pool", false, p.maker ?? null);
   }
   const scores = scoreJudgments(judged);
   const likedTraces = judged
@@ -198,8 +209,12 @@ export async function recommend(
       coarse.splice(i, 1);
     }
   };
+  const makerMax = Math.max(1, Math.ceil(want * MAKER_SHARE));
+  const byMaker = (m: string | null) =>
+    m ? chosen.filter((x) => x.maker === m).length : 0;
   const scattered = (c: Cand) =>
     !used.has(c.subject) &&
+    (c.own || byMaker(c.maker) < makerMax) &&
     !recentSubjects.has(c.subject) &&
     !chosen.some((x) => closeness(c.t, x.t, idf) > NEAR_DUP);
   // 冷启动：他自己刚赞出来、还没人看过的变体保底露出（不受打散限制），再给别的新作品一小批。
@@ -264,6 +279,7 @@ export async function recommend(
           genome: r.genome,
           arm: "control",
           own: false,
+          maker: null,
           t: traceOf(r.genome),
           subject: subjectOf(r.genome),
           taste: 0,
