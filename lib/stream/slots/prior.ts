@@ -85,3 +85,23 @@ export function worldValue(prior: WorldPrior, phrase: string): number {
   const u = prior.phraseUsers.get(phrase) ?? 1;
   return Math.log1p(u) / prior.maxLogUsers;
 }
+
+/** 按分量随机挑一个，分量越大越常被挑中。 */
+export function pickWeighted<T>(
+  items: T[],
+  weight: (t: T) => number,
+  rng: Rng
+): T | null {
+  const total = items.reduce((s, t) => s + Math.max(0, weight(t)), 0);
+  if (total <= 0) {
+    return items.length > 0 ? items[Math.floor(rng() * items.length)] : null;
+  }
+  let r = rng() * total;
+  for (const t of items) {
+    r -= Math.max(0, weight(t));
+    if (r <= 0) {
+      return t;
+    }
+  }
+  return items[items.length - 1];
+}

@@ -76,6 +76,10 @@ export function isLatentGenome(value: unknown): value is LatentGenome {
   return okNoise && okText && okRefs;
 }
 
+/** 分量最大的那句描述。 */
+export const mainPrompt = (g: LatentGenome) =>
+  [...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "";
+
 export function freshSeed(rng: Rng) {
   return Math.floor(rng() * MAX_SEED);
 }

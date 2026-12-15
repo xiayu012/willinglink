@@ -7,7 +7,7 @@
 
 import { after, NextResponse } from "next/server";
 import { latentConfigured } from "@/lib/stream/latent/render";
-import { produceFromJudgments } from "@/lib/stream/produce";
+import { produceFrom } from "@/lib/stream/produce";
 import { backlogOf } from "@/lib/stream/queue";
 import { producedToday, recordJudgments } from "@/lib/stream/recipe/store";
 import type { Judgment } from "@/lib/stream/recipe/value";
@@ -69,9 +69,11 @@ export async function POST(request: Request) {
   try {
     await recordJudgments(visitor, judgments);
     if (latentConfigured() && judgments.length > 0) {
-      const just = new Set(judgments.map((j) => j.artifactId));
+      const kept = judgments
+        .filter((j) => j.liked || j.saved || j.captured || j.shared)
+        .map((j) => j.artifactId);
       after(() =>
-        produceFromJudgments(visitor, just).catch((e) =>
+        produceFrom(visitor, [...new Set(kept)]).catch((e) =>
           console.error("[stream/produce]", e)
         )
       );
