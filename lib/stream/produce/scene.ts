@@ -2,7 +2,7 @@ import "server-only";
 
 // 场记板：他对着眼前这张说一句话，就照这句话画一张（老板 2026-12-15）。
 // 说的是眼前这张，就拿这一张当来料改；说的是脑子里另一张，就从零画。哪一种由模型判断（direct.ts）。
-// 画好就是公共池里普通的一张，没有特殊待遇；右上角的小圆圈只是提醒，点不点随他。
+// 画好的是他自己的东西：一直摆在他右上角，只有他看得到，不进公共池、不进信息流，也不拿来繁殖（老板 2026-12-15）。
 // 他的原话只记在 stream.scene，不放进作品描述：描述会跟着图发给所有人的浏览器。
 import {
   freshSeed,
@@ -61,6 +61,14 @@ export async function makeScene(ask: {
     return { state: "declined", say: told.say };
   }
   const from = told.kind === "this" && front ? ask.source : null;
+  // 先记成他自己的，再去画：中间出错也不会漏进信息流。
+  await recordScene({
+    id,
+    visitor,
+    source: ask.source,
+    words,
+    about: from ? "this" : "new",
+  });
   await enqueueBatch(visitor, LATENT_FACTORY, [
     {
       id,
@@ -77,13 +85,6 @@ export async function makeScene(ask: {
       asked: true,
     },
   ]);
-  await recordScene({
-    id,
-    visitor,
-    source: ask.source,
-    words,
-    about: from ? "this" : "new",
-  });
   return { state: "drawing" };
 }
 

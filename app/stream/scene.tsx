@@ -1,14 +1,14 @@
 "use client";
 
 // 场记板：点一下，底下滑出一个小框，打字或说话都行；说完收成右上角一个小圆圈，转着等图画好。
-// 圆圈像手机通知：想点就点开看，不点就摆着；那张图照样进公共池，刷到了圆圈就自己消失（老板 2026-12-15）。
+// 画好的就一直摆在那里，只有他自己看得到，想看随时点开（老板 2026-12-15：“这个东西就是用户自己的东西了”）。
 import { Clapperboard, Mic, Send, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./scene.module.css";
 
 const KEY = "wl-stream-scenes";
-/** 右上角最多摆几个，再多就只摆最新的 */
-const SHOWN = 6;
+/** 最多记住这么多张 */
+const KEPT = 200;
 const POLL_MS = 3000;
 /** 一张图最多等这么久，还没消息就当没画成 */
 const GIVE_UP_MS = 12 * 60_000;
@@ -55,7 +55,7 @@ export function useScenes(visitor: () => string) {
       return;
     }
     try {
-      window.localStorage.setItem(KEY, JSON.stringify(scenes.slice(-20)));
+      window.localStorage.setItem(KEY, JSON.stringify(scenes.slice(-KEPT)));
     } catch {
       // 隐私模式写不进去：这次打开期间照样有效。
     }
@@ -182,14 +182,21 @@ export function SceneDots({
   onRetry: (scene: Scene) => void;
   onGone: (id: string) => void;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  // 多了就横着划；新来的在最右边，总能看见。
+  useEffect(() => {
+    if (scenes.length > 0) {
+      rowRef.current?.scrollTo({ left: rowRef.current.scrollWidth });
+    }
+  }, [scenes.length]);
   return (
     <div aria-live="polite" className={styles.corner}>
-      <div className={styles.dots}>
-        {scenes.slice(-SHOWN).map((scene) => (
+      <div className={styles.dots} ref={rowRef}>
+        {scenes.map((scene) => (
           <button
             aria-label={
               scene.state === "ready"
-                ? `Your picture is ready: ${scene.words}`
+                ? `Open your picture: ${scene.words}`
                 : scene.state === "drawing"
                   ? `Drawing: ${scene.words}`
                   : "Say it another way"

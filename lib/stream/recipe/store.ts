@@ -95,8 +95,10 @@ export async function newSourceArtifacts(
   const sql = db();
   try {
     return await sql<{ id: string; genome: unknown }[]>`
-      select id::text, genome from stream.artifact
-      where id = any(${ids}::uuid[]) and created_at > ${SOURCE_SINCE}::timestamptz`;
+      select a.id::text, a.genome from stream.artifact a
+      where a.id = any(${ids}::uuid[]) and a.created_at > ${SOURCE_SINCE}::timestamptz
+        -- 他自己做的不往公共池里繁殖
+        and not exists (select 1 from stream.scene sc where sc.id = a.id)`;
   } finally {
     await sql.end();
   }
@@ -218,6 +220,8 @@ export async function shelfFor<G>(
         (a.created_at <= ${SOURCE_SINCE}::timestamptz) as old_source
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
+        -- 场记板做的是他自己的，不进信息流（老板 2026-12-15）
+        and not exists (select 1 from stream.scene sc where sc.id = a.id)
         -- 真实提示词库上线（2026-12-14 11:15 UTC）之前的旧词表老图不再发
         and (${relaxed} or ${factory} <> 'latent-v1' or a.created_at > '2026-12-14T11:15:00Z')
         -- 老词表的作品（含它的后代）不再发（只有实在没图可发、退而求其次时才放行）；
@@ -272,6 +276,8 @@ export async function replayFor<G>(
       select a.id, a.genome
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
+        -- 场记板做的是他自己的，不进信息流（老板 2026-12-15）
+        and not exists (select 1 from stream.scene sc where sc.id = a.id)
         and a.genome::text not like '%Vertical 9:16 composition%'
         and (a.owner = ${visitor} or ((a.maker is null or a.maker not like 'robot%') and a.owner not like 'claude-%' and coalesce(a.maker, '') not like 'claude-%'))
         and exists (
@@ -303,6 +309,8 @@ export async function openingCards<G>(
       select a.id, a.genome
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
+        -- 场记板做的是他自己的，不进信息流（老板 2026-12-15）
+        and not exists (select 1 from stream.scene sc where sc.id = a.id)
         and a.created_at > '2026-12-14T11:15:00Z'
         and a.genome::text not like '%Vertical 9:16 composition%'
         -- 早先两张图合成的、几句话混成的不再发
@@ -582,6 +590,7 @@ export async function sceneStates(visitor: string, ids: string[]) {
     return await sql<{ id: string; state: "drawing" | "ready" | "failed" }[]>`
       select s.id::text, case
         when exists (select 1 from stream.image i where i.artifact_id = s.id) then 'ready'
+        when s.about <> 'declined' and s.created_at > now() - interval '30 seconds' then 'drawing'
         when s.about = 'declined' or not exists (
           select 1 from stream.job j where j.artifact_id = s.id and j.status in ('queued', 'running')) then 'failed'
         else 'drawing' end as state
