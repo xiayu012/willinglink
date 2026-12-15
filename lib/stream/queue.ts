@@ -78,6 +78,8 @@ export async function enqueueBatch(
     parents: string[];
     /** 刚留下的那张的下一代：插到最前面 */
     urgent?: boolean;
+    /** 场记板点名要的，他在等：排在所有单子前面 */
+    asked?: boolean;
   }[],
   kind = "image"
 ) {
@@ -102,9 +104,9 @@ export async function enqueueBatch(
       await tx`
         insert into stream.job (artifact_id, visitor, kind, priority)
         select x.id, ${visitor}, ${kind},
-          case when coalesce(x.urgent, false) then 3 when x.arm = 'mine' then 2 else 0 end
+          case when coalesce(x.asked, false) then 4 when coalesce(x.urgent, false) then 3 when x.arm = 'mine' then 2 else 0 end
         from jsonb_to_recordset(${tx.json(items as unknown as postgres.JSONValue)})
-          as x(id uuid, arm text, urgent boolean)`;
+          as x(id uuid, arm text, urgent boolean, asked boolean)`;
       // 超出上限：他自己最旧、还没开始的单子让位。
       await tx`
         update stream.job set status = 'dropped', finished_at = now()

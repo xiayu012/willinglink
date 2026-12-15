@@ -17,6 +17,7 @@ import {
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type FeedItem, toFeedItem } from "@/lib/stream/feed-item";
+import { type Scene, SceneDots, SceneSheet, useScenes } from "./scene";
 import styles from "./stream.module.css";
 
 // 竖屏图片信息流：手机上整屏一张、上下滑切换；电脑上中间一列，按钮在右侧。
@@ -191,7 +192,7 @@ const Slide = memo(function Slide({
             <span className={styles.count}>Save</span>
           </button>
           <button
-            aria-label={saved ? "Remove from saved" : "Save"}
+            aria-label="Save and say what you'd like to see"
             aria-pressed={saved}
             className={styles.action}
             onClick={() => onSave(item.id)}
@@ -883,6 +884,10 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
   // 电脑端键盘上下键切换，每按一下立即翻。
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      // 正在小框里打字时，字母和方向键是打字用的。
+      if (event.target instanceof HTMLTextAreaElement) {
+        return;
+      }
       if (event.key === "ArrowDown" || event.key === "j") {
         event.preventDefault();
         goTo(indexRef.current + 1);
@@ -928,10 +933,71 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
     (id: string, force?: boolean) => toggle(LIKES_KEY, id, setLikes, force),
     [toggle]
   );
+  // ---- 场记板 ----
+  const visitor = useCallback(() => visitorRef.current, []);
+  const { scenes, say, remove: removeScene } = useScenes(visitor);
+  /** 打开着的小框：对着哪一张说、先填好的话 */
+  const [sheet, setSheet] = useState<{ source: string; words: string } | null>(
+    null
+  );
   const save = useCallback(
-    (id: string) => toggle(SAVES_KEY, id, setSaves),
+    (id: string) => {
+      toggle(SAVES_KEY, id, setSaves, true);
+      setSheet((open) =>
+        open?.source === id ? null : { source: id, words: "" }
+      );
+    },
     [toggle]
   );
+  const retryScene = useCallback(
+    (scene: Scene) => {
+      removeScene(scene.id);
+      const source = scene.source ?? itemsRef.current[indexRef.current]?.id;
+      if (source) {
+        setSheet({ source, words: scene.words });
+      }
+    },
+    [removeScene]
+  );
+  /** 点开画好的：排到下一张，直接翻过去，之后就是普通的一张。 */
+  const openScene = useCallback(
+    async (scene: Scene) => {
+      await fetch("/api/stream/scene", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ visitor: visitorRef.current, open: scene.id }),
+      }).catch(() => null);
+      removeScene(scene.id);
+      const seen = itemsRef.current.findIndex((i) => i.id === scene.id);
+      if (seen >= 0 && seen <= indexRef.current) {
+        goTo(seen);
+        return;
+      }
+      const at = Math.min(itemsRef.current.length, indexRef.current + 1);
+      const others = itemsRef.current.filter((i) => i.id !== scene.id);
+      itemsRef.current = [
+        ...others.slice(0, at),
+        {
+          id: scene.id,
+          factory: "latent-v1",
+          genome: null,
+          src: `/api/stream/img/${scene.id}`,
+        },
+        ...others.slice(at),
+      ];
+      setItems(itemsRef.current);
+      goTo(at);
+    },
+    [goTo, removeScene]
+  );
+  // 翻页就收起小框；刷到的正好是他要的那张，圆圈就消失。
+  const currentId = items[index]?.id;
+  useEffect(() => {
+    if (currentId) {
+      removeScene(currentId);
+      setSheet(null);
+    }
+  }, [currentId, removeScene]);
 
   function onDoubleTap(id: string) {
     like(id, true);
@@ -1068,6 +1134,28 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
           })}
         </div>
       </main>
+
+      <SceneDots
+        onGone={removeScene}
+        onOpen={openScene}
+        onRetry={retryScene}
+        scenes={scenes}
+      />
+      {sheet ? (
+        <SceneSheet
+          initialWords={sheet.words}
+          key={`${sheet.source}${sheet.words}`}
+          onClose={() => setSheet(null)}
+          onSay={(words) => {
+            setSheet(null);
+            say(words, sheet.source);
+          }}
+          onUnsave={() => {
+            toggle(SAVES_KEY, sheet.source, setSaves, false);
+            setSheet(null);
+          }}
+        />
+      ) : null}
 
       <div className={styles.stepper}>
         <button

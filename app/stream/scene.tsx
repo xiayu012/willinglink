@@ -1,0 +1,442 @@
+"use client";
+
+// 场记板：点一下，底下滑出一个小框，打字或说话都行；说完收成右上角一个小圆圈，转着等图画好。
+// 圆圈像手机通知：想点就点开看，不点就摆着；那张图照样进公共池，刷到了圆圈就自己消失（老板 2026-12-15）。
+import { Clapperboard, Mic, Send, Square } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import styles from "./scene.module.css";
+
+const KEY = "wl-stream-scenes";
+/** 右上角最多摆几个，再多就只摆最新的 */
+const SHOWN = 6;
+const POLL_MS = 3000;
+/** 一张图最多等这么久，还没消息就当没画成 */
+const GIVE_UP_MS = 12 * 60_000;
+/** 服务器还不认得它：多半是话还没听完，等这么久再放弃 */
+const UNKNOWN_MS = 90_000;
+/** 画不了的那句话摆多久 */
+const NOTE_MS = 9000;
+
+export type Scene = {
+  id: string;
+  source: string | null;
+  words: string;
+  at: number;
+  state: "drawing" | "ready" | "declined";
+  say?: string;
+};
+
+const FAILED = "That one didn't come out. Tap to try again.";
+const DECLINED = "That one couldn't be drawn. Tap to say it another way.";
+const FULL = "You've made a lot today. There's room for more tomorrow.";
+
+function load(): Scene[] {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(raw)
+      ? raw.filter((s) => s?.id && s.state !== "declined")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 正在画和画好的那些：记在浏览器里，刷新页面还在。 */
+export function useScenes(visitor: () => string) {
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const loadedRef = useRef(false);
+
+  useEffect(() => {
+    setScenes(load());
+    loadedRef.current = true;
+  }, []);
+  useEffect(() => {
+    if (!loadedRef.current) {
+      return;
+    }
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(scenes.slice(-20)));
+    } catch {
+      // 隐私模式写不进去：这次打开期间照样有效。
+    }
+  }, [scenes]);
+
+  const update = useCallback((id: string, change: Partial<Scene>) => {
+    setScenes((all) => all.map((s) => (s.id === id ? { ...s, ...change } : s)));
+  }, []);
+  const remove = useCallback((id: string) => {
+    setScenes((all) =>
+      all.some((s) => s.id === id) ? all.filter((s) => s.id !== id) : all
+    );
+  }, []);
+
+  const say = useCallback(
+    async (words: string, source: string | null) => {
+      const id = crypto.randomUUID();
+      setScenes((all) => [
+        ...all,
+        { id, source, words, at: Date.now(), state: "drawing" },
+      ]);
+      try {
+        const res = await fetch("/api/stream/scene", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ visitor: visitor(), id, source, words }),
+        });
+        const reply = (await res.json()) as { state?: string; say?: string };
+        if (reply.state === "declined") {
+          update(id, { state: "declined", say: reply.say || DECLINED });
+        } else if (reply.state === "full") {
+          update(id, { state: "declined", say: FULL });
+        } else if (reply.state !== "drawing") {
+          update(id, { state: "declined", say: FAILED });
+        }
+      } catch {
+        update(id, { state: "declined", say: FAILED });
+      }
+    },
+    [visitor, update]
+  );
+
+  // 有在画的才去问，画完就停。
+  const drawing = scenes
+    .filter((s) => s.state === "drawing")
+    .map((s) => s.id)
+    .join(",");
+  useEffect(() => {
+    if (!drawing) {
+      return;
+    }
+    const timer = window.setInterval(async () => {
+      if (document.visibilityState !== "visible") {
+        return;
+      }
+      const ids = drawing.split(",").slice(-20);
+      const res = await fetch(
+        `/api/stream/scene?visitor=${visitor()}&ids=${ids.join(",")}`
+      ).catch(() => null);
+      if (!res?.ok) {
+        return;
+      }
+      const { scenes: found } = (await res.json()) as {
+        scenes: { id: string; state: string }[];
+      };
+      const states = new Map(found.map((s) => [s.id, s.state]));
+      setScenes((all) =>
+        all.map((s) => {
+          if (s.state !== "drawing" || !ids.includes(s.id)) {
+            return s;
+          }
+          const state = states.get(s.id);
+          const age = Date.now() - s.at;
+          if (state === "ready") {
+            return { ...s, state: "ready" as const };
+          }
+          return state === "failed" ||
+            age > GIVE_UP_MS ||
+            (!state && age > UNKNOWN_MS)
+            ? { ...s, state: "declined" as const, say: FAILED }
+            : s;
+        })
+      );
+    }, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [drawing, visitor]);
+
+  return { scenes, say, remove };
+}
+
+/** 画不了的：圆圈旁边轻轻冒一句，过一会儿自己散掉；点它就带着原话回到小框。 */
+function Note({
+  scene,
+  onRetry,
+  onGone,
+}: {
+  scene: Scene;
+  onRetry: (scene: Scene) => void;
+  onGone: (id: string) => void;
+}) {
+  useEffect(() => {
+    const timer = window.setTimeout(() => onGone(scene.id), NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [scene.id, onGone]);
+  return (
+    <button
+      className={styles.note}
+      onClick={() => onRetry(scene)}
+      type="button"
+    >
+      {scene.say}
+    </button>
+  );
+}
+
+export function SceneDots({
+  scenes,
+  onOpen,
+  onRetry,
+  onGone,
+}: {
+  scenes: Scene[];
+  onOpen: (scene: Scene) => void;
+  onRetry: (scene: Scene) => void;
+  onGone: (id: string) => void;
+}) {
+  return (
+    <div aria-live="polite" className={styles.corner}>
+      <div className={styles.dots}>
+        {scenes.slice(-SHOWN).map((scene) => (
+          <button
+            aria-label={
+              scene.state === "ready"
+                ? `Your picture is ready: ${scene.words}`
+                : scene.state === "drawing"
+                  ? `Drawing: ${scene.words}`
+                  : "Say it another way"
+            }
+            className={`${styles.dot} ${styles[scene.state]}`}
+            disabled={scene.state === "drawing"}
+            key={scene.id}
+            onClick={() =>
+              scene.state === "ready" ? onOpen(scene) : onRetry(scene)
+            }
+            type="button"
+          >
+            {scene.state === "ready" ? (
+              // biome-ignore lint/performance/noImgElement: 小圆圈里的缩略图，不走 next/image。
+              <img alt="" src={`/api/stream/img/${scene.id}`} />
+            ) : (
+              <Clapperboard aria-hidden size={16} />
+            )}
+          </button>
+        ))}
+      </div>
+      {scenes
+        .filter((s) => s.state === "declined")
+        .slice(-1)
+        .map((scene) => (
+          <Note
+            key={scene.id}
+            onGone={onGone}
+            onRetry={onRetry}
+            scene={scene}
+          />
+        ))}
+    </div>
+  );
+}
+
+/** 小场记板从按钮的位置缩着飞进右上角。 */
+function fly(from: DOMRect) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+  const el = document.createElement("div");
+  el.className = styles.flying;
+  el.style.left = `${from.left + from.width / 2 - 22}px`;
+  el.style.top = `${from.top + from.height / 2 - 22}px`;
+  document.body.append(el);
+  const dx = window.innerWidth - 32 - (from.left + from.width / 2);
+  const dy = 32 - (from.top + from.height / 2);
+  el.animate(
+    [
+      { transform: "translate(0, 0) scale(1.5)", opacity: 1 },
+      {
+        transform: `translate(${dx * 0.35}px, ${dy * 0.7}px) scale(1.1)`,
+        opacity: 1,
+        offset: 0.55,
+      },
+      { transform: `translate(${dx}px, ${dy}px) scale(0.8)`, opacity: 0.5 },
+    ],
+    { duration: 520, easing: "cubic-bezier(0.5, 0, 0.2, 1)" }
+  ).onfinish = () => el.remove();
+}
+
+type Recognition = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult:
+    | ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void)
+    | null;
+  onend: (() => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+
+function recognizer(): (new () => Recognition) | undefined {
+  const w = window as unknown as Record<
+    string,
+    (new () => Recognition) | undefined
+  >;
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
+}
+
+export function SceneSheet({
+  initialWords,
+  onSay,
+  onClose,
+  onUnsave,
+}: {
+  initialWords: string;
+  onSay: (words: string) => void;
+  onClose: () => void;
+  onUnsave: () => void;
+}) {
+  const [words, setWords] = useState(initialWords);
+  const [listening, setListening] = useState(false);
+  const [canListen, setCanListen] = useState(false);
+  const [problem, setProblem] = useState("");
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  const sendRef = useRef<HTMLButtonElement>(null);
+  const heardRef = useRef<Recognition | null>(null);
+
+  useEffect(() => {
+    setCanListen(Boolean(recognizer()));
+    // 电脑上直接就能打字；手机上不自动弹键盘，免得挡住图。
+    if (window.matchMedia("(pointer: fine)").matches) {
+      boxRef.current?.focus();
+    }
+    // 手机键盘弹出来时，把小框顶到键盘上面。
+    const view = window.visualViewport;
+    const lift = () => {
+      const covered = view
+        ? Math.max(0, window.innerHeight - view.height - view.offsetTop)
+        : 0;
+      sheetRef.current?.style.setProperty("--keyboard", `${covered}px`);
+    };
+    view?.addEventListener("resize", lift);
+    view?.addEventListener("scroll", lift);
+    return () => {
+      view?.removeEventListener("resize", lift);
+      view?.removeEventListener("scroll", lift);
+      heardRef.current?.abort();
+    };
+  }, []);
+
+  const listen = () => {
+    if (listening) {
+      heardRef.current?.stop();
+      return;
+    }
+    const Recognizer = recognizer();
+    if (!Recognizer) {
+      return;
+    }
+    const r = new Recognizer();
+    const before = words.trim() ? `${words.trim()} ` : "";
+    r.lang = navigator.language || "en-US";
+    r.continuous = true;
+    r.interimResults = true;
+    r.onresult = (event) => {
+      setWords(
+        before +
+          Array.from(event.results)
+            .map((result) => result[0].transcript)
+            .join("")
+      );
+    };
+    r.onerror = (event) => {
+      if (event.error === "not-allowed") {
+        setProblem(
+          "The microphone is off for this site. You can type instead."
+        );
+      } else if (event.error !== "aborted" && event.error !== "no-speech") {
+        setProblem("Couldn't hear that. You can type instead.");
+      }
+    };
+    r.onend = () => setListening(false);
+    heardRef.current = r;
+    setProblem("");
+    try {
+      r.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+    }
+  };
+
+  const send = () => {
+    const said = words.trim();
+    if (!said) {
+      return;
+    }
+    heardRef.current?.abort();
+    if (sendRef.current) {
+      fly(sendRef.current.getBoundingClientRect());
+    }
+    onSay(said);
+  };
+
+  return (
+    <section
+      aria-label="Say what you'd like to see"
+      className={styles.sheet}
+      ref={sheetRef}
+    >
+      <div className={styles.row}>
+        <textarea
+          aria-label="What you'd like to see"
+          className={styles.box}
+          enterKeyHint="send"
+          maxLength={600}
+          onChange={(event) => setWords(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              send();
+            } else if (event.key === "Escape") {
+              onClose();
+            }
+          }}
+          placeholder={
+            listening
+              ? "Listening…"
+              : "Change this picture, or describe a new one"
+          }
+          ref={boxRef}
+          rows={2}
+          value={words}
+        />
+        {canListen ? (
+          <button
+            aria-label={listening ? "Stop listening" : "Speak"}
+            aria-pressed={listening}
+            className={`${styles.round} ${listening ? styles.listening : ""}`}
+            onClick={listen}
+            type="button"
+          >
+            {listening ? (
+              <Square aria-hidden fill="currentColor" size={16} />
+            ) : (
+              <Mic aria-hidden size={20} />
+            )}
+          </button>
+        ) : null}
+        <button
+          aria-label="Make it"
+          className={`${styles.round} ${styles.send}`}
+          disabled={!words.trim()}
+          onClick={send}
+          ref={sendRef}
+          type="button"
+        >
+          <Send aria-hidden size={18} />
+        </button>
+      </div>
+      <div className={styles.foot}>
+        <span>{problem || "Saved. Keep scrolling to skip this."}</span>
+        <button onClick={onUnsave} type="button">
+          Remove from saved
+        </button>
+      </div>
+    </section>
+  );
+}

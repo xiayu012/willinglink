@@ -1,0 +1,76 @@
+// 场记板的接口：
+//   POST { visitor, id, source, words }  说一句话，排一张图（id 由浏览器起，刷新页面也认得回来）
+//   POST { visitor, open: id }           点开右上角画好的那张，从此算给他看过
+//   GET  ?visitor=&ids=a,b               那几张画到哪了
+import { after, NextResponse } from "next/server";
+import { makeScene, sceneStates } from "@/lib/stream/produce/scene";
+import { dispatch } from "@/lib/stream/queue";
+import { markServed } from "@/lib/stream/recipe/store";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const VISITOR = /^[a-z0-9-]{8,40}$/;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const uuid = (v: unknown) => (typeof v === "string" && UUID.test(v) ? v : null);
+
+export async function POST(request: Request) {
+  const text = await request.text();
+  let body: Record<string, unknown> | null = null;
+  try {
+    body = text.length > 8000 ? null : JSON.parse(text);
+  } catch {
+    // 下面一起按格式不对处理
+  }
+  const visitor = typeof body?.visitor === "string" ? body.visitor : "";
+  if (!VISITOR.test(visitor)) {
+    return NextResponse.json({ error: "bad input" }, { status: 400 });
+  }
+  try {
+    const open = uuid(body?.open);
+    if (open) {
+      const [mine] = await sceneStates(visitor, [open]);
+      if (mine?.state !== "ready") {
+        return NextResponse.json({ error: "not ready" }, { status: 404 });
+      }
+      await markServed(visitor, [{ artifactId: open, arm: "mine" }]);
+      return NextResponse.json({ ok: true });
+    }
+    const id = uuid(body?.id);
+    const words =
+      typeof body?.words === "string" ? body.words.trim().slice(0, 600) : "";
+    if (!id || !words) {
+      return NextResponse.json({ error: "bad input" }, { status: 400 });
+    }
+    const reply = await makeScene({
+      id,
+      visitor,
+      source: uuid(body?.source),
+      words,
+    });
+    if (reply.state === "drawing") {
+      after(() =>
+        dispatch().catch((error) => console.error("[stream/dispatch]", error))
+      );
+    }
+    return NextResponse.json(reply);
+  } catch (error) {
+    // 不把他的原话写进日志。
+    console.error("[stream/scene]", error instanceof Error ? error.name : "");
+    return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  }
+}
+
+export async function GET(request: Request) {
+  const q = new URL(request.url).searchParams;
+  const visitor = q.get("visitor") ?? "";
+  const ids = (q.get("ids") ?? "").split(",").filter((i) => UUID.test(i));
+  if (!VISITOR.test(visitor) || ids.length === 0 || ids.length > 20) {
+    return NextResponse.json({ error: "bad input" }, { status: 400 });
+  }
+  try {
+    return NextResponse.json({ scenes: await sceneStates(visitor, ids) });
+  } catch {
+    return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  }
+}
