@@ -31,8 +31,8 @@ export async function produceFromJudgments(
   if ((await imagesToday(LATENT_FACTORY)).planned >= latentDailyCap()) {
     return;
   }
-  const judged = (await recentJudged<LatentGenome>(visitor, 2000)).filter((j) =>
-    isLatentGenome(j.genome)
+  const judged = (await recentJudged<LatentGenome>(visitor, 2000, true)).filter(
+    (j) => isLatentGenome(j.genome)
   );
   const line = lineOf(judged);
   const corpus = loadCorpus();

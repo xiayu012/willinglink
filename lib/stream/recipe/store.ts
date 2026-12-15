@@ -49,10 +49,18 @@ export async function recordJudgments(visitor: string, judgments: Judgment[]) {
   }
 }
 
+/**
+ * 提示词来源换成 Midjourney「作者放大过的」那批（老板 2026-12-15：“走b。不走a”）的时间。
+ * 在这之前画的图出自旧来源：不再拿来往下造，推荐里只在新图不够时才拿来垫底，不让信息流断。
+ */
+export const SOURCE_SINCE = "2026-12-15T05:27:00Z";
+
 /** 这个人最近的判断，连同作品配方和给他看时的身份（记料账用）。按时间从旧到新。 */
 export async function recentJudged<G>(
   visitor: string,
-  limit = 2000
+  limit = 2000,
+  /** 只要新来源的作品（生产用：旧来源的图不再往下造） */
+  newSourceOnly = false
 ): Promise<Judged<G>[]> {
   const sql = db();
   try {
@@ -76,6 +84,7 @@ export async function recentJudged<G>(
       join stream.served s on s.visitor = j.visitor and s.artifact_id = j.artifact_id
       join stream.artifact a on a.id = j.artifact_id
       where j.visitor = ${visitor}
+        and (not ${newSourceOnly} or a.created_at > ${SOURCE_SINCE}::timestamptz)
       order by j.created_at desc limit ${limit}`;
     return rows.reverse().map((r) => ({
       artifactId: r.artifact_id,
@@ -107,7 +116,7 @@ export async function poolFor<G>(
     const rows = await sql<{ id: string; genome: G; maker: string }[]>`
       select a.id, a.genome, a.maker
       from stream.artifact a
-      where a.maker is not null and a.maker <> ${visitor} and a.factory = ${factory}
+      where a.created_at > ${SOURCE_SINCE}::timestamptz and a.maker is not null and a.maker <> ${visitor} and a.factory = ${factory}
         and a.maker not like 'robot%' and a.maker not like 'claude-%'
         and (${factory} <> 'latent-v1' or a.genome::text not like '%Vertical 9:16 composition%')
         and (not ${renderedOnly} or exists (select 1 from stream.image i where i.artifact_id = a.id))
@@ -343,6 +352,8 @@ export async function shelfFor<G>(
     arm: Arm;
     maker: string | null;
     own: boolean;
+    /** 旧来源画的，只拿来垫底 */
+    oldSource: boolean;
   }[]
 > {
   if (limit <= 0) {
@@ -357,9 +368,11 @@ export async function shelfFor<G>(
         arm: string;
         maker: string | null;
         own: boolean;
+        old_source: boolean;
       }[]
     >`
-      select a.id, a.genome, a.arm, a.maker, (a.owner = ${visitor}) as own
+      select a.id, a.genome, a.arm, a.maker, (a.owner = ${visitor}) as own,
+        (a.created_at <= ${SOURCE_SINCE}::timestamptz) as old_source
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
         -- 真实提示词库上线（2026-12-14 11:15 UTC）之前的旧词表老图不再发
@@ -378,7 +391,7 @@ export async function shelfFor<G>(
           where s.visitor = ${visitor} and s.artifact_id = a.id
             and s.created_at > now() - interval '20 minutes' and not ${relaxed})
       -- 新画的优先进候选（几小时内的），再随机；旧图只在新的不够时补位。
-      order by (a.created_at > now() - interval '6 hours') desc, random()
+      order by (a.created_at > ${SOURCE_SINCE}::timestamptz) desc, (a.created_at > now() - interval '6 hours') desc, random()
       limit ${limit}`;
     return rows.map((r) => ({
       artifactId: r.id,
@@ -391,6 +404,7 @@ export async function shelfFor<G>(
           : "control") as Arm,
       maker: r.maker,
       own: r.own,
+      oldSource: r.old_source,
     }));
   } finally {
     await sql.end();
@@ -450,7 +464,7 @@ export async function openingCards<G>(
         and a.genome::text not like '%Vertical 9:16 composition%'
         and a.owner not like 'robot%' and a.owner not like 'claude-%'
         and coalesce(a.maker, '') not like 'robot%' and coalesce(a.maker, '') not like 'claude-%'
-      order by (a.maker is not null) desc, i.created_at desc
+      order by (a.created_at > ${SOURCE_SINCE}::timestamptz) desc, (a.maker is not null) desc, i.created_at desc
       limit 200`;
     // 头部的 200 张里随机挑，每次打开不一样。
     for (let k = rows.length - 1; k > 0; k--) {

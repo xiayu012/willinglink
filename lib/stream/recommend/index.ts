@@ -45,6 +45,8 @@ type Cand = {
   own: boolean;
   /** 造它的人（谁的线上长出来的）；库存没有 */
   maker: string | null;
+  /** 旧提示词来源画的（2026-12-15 换来源之前），只拿来垫底 */
+  oldSource?: boolean;
   t: Trace;
   subject: string;
   taste: number;
@@ -109,7 +111,8 @@ export async function recommend(
     genome: unknown,
     arm: Arm,
     own: boolean,
-    maker: string | null
+    maker: string | null,
+    oldSource = false
   ) => {
     if (ids.has(id) || seen.has(id) || !isLatentGenome(genome)) {
       return;
@@ -121,6 +124,7 @@ export async function recommend(
       arm,
       own,
       maker,
+      oldSource,
       t: traceOf(genome),
       subject: subjectOf(genome),
       taste: 0,
@@ -128,14 +132,15 @@ export async function recommend(
     });
   };
   for (const s of shelf) {
-    add(s.artifactId, s.genome, s.arm as Arm, s.own, s.maker);
+    add(s.artifactId, s.genome, s.arm as Arm, s.own, s.maker, s.oldSource);
   }
   for (const p of pool) {
     add(p.artifactId, p.genome, "pool", false, p.maker ?? null);
   }
   // 存档身份（old…）名下的作品：清空记忆时转过去的一个人几千张旧线变体。
   // 不参与召回排序，只在新的实在不够、放宽的时候才拿来补。
-  const archived = all.filter((c) => c.maker?.startsWith("old"));
+  // 旧提示词来源画的图也一样（老板 2026-12-15：“走b。不走a”）。
+  const archived = all.filter((c) => c.oldSource || c.maker?.startsWith("old"));
   for (const c of archived) {
     all.splice(all.indexOf(c), 1);
   }

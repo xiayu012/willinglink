@@ -1,8 +1,11 @@
-prompts.txt.gz: 46,296 English prompts, one per line, sampled from DiffusionDB 2M metadata (https://huggingface.co/datasets/poloclub/diffusiondb, CC0), ordered by content hash.
-Filter: prompt_nsfw < 0.15, image_nsfw < 0.15, 40-300 characters, deduplicated; then three LLM passes dropped only prompts that name or depict a real, identifiable person, are sexual or nude, sexualise or endanger minors, or are graphic gore. Artist-style references, brands, products and fictional characters are kept on purpose (owner 2026-12-14: the feed is meant to be open, like Twitter).
+prompts.txt.gz: 26,656 English prompts, one per line, ordered by content hash. Source: Midjourney prompts from April 2023 whose author looked at the four-image grid and chose to upscale one (https://huggingface.co/datasets/wanng/midjourney-v5-202304-clean, upscaled_prompts_df.parquet, 445,608 rows, Apache-2.0). Owner 2026-12-15: this replaces the DiffusionDB sample ("go with B, not A").
 
-prompt-prior.txt.gz: one weight per line, aligned with prompts.txt.gz. From all 2M DiffusionDB rows: how many separate times (minutes) the exact prompt was drawn (author kept re-running it) and by how many distinct users (others copied it), times how widely its phrases are used. weight = (1 + 3·ln(sessions) + 5·ln(users)) · (0.3 + mean phrase popularity)². About 39% of draws land on prompts that were re-run or copied.
+Filter (scripts/stream-mj-corpus.py): 40-300 characters, English, deduplicated; word lists drop design work (logos, text, posters, product shots, interiors), sexual and gore terms; at most 3 prompts per author; then one LLM pass over 30,000 dropped prompts that name or depict a real, identifiable person, are sexual, put a minor in a sexual or endangered situation, are graphic gore, are design work, or are unintelligible. Artist-style references, brands and fictional characters are kept on purpose (owner 2026-12-14).
 
-phrase-users.json.gz: phrase → number of distinct DiffusionDB users who wrote it (phrases used by 2+ users only). Phrases are split the same way as lib/stream/slots/phrases.ts.
+prompt-prior.txt.gz: one weight per line, aligned with prompts.txt.gz: 1 = upscaled by its author, 5 = also got emoji reactions from other people (1,720 prompts).
 
-Both come from scripts/stream-prior.py (counts) plus the weighting above; they read only the production record (text, user, time), never images.
+phrase-users.json.gz: phrase -> number of distinct users who wrote it in the 445,608 upscaled prompts (2+ users only).
+
+slots.json.gz: built from prompts.txt.gz by scripts/stream-slots.ts (65 slots, 3,252 phrases).
+
+Only the production record (text, user, upscale, reactions) is read, never images.

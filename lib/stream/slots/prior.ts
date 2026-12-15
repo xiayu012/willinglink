@@ -1,8 +1,7 @@
-// 全世界的判断：DiffusionDB 200 万次真人出图记录里留下的“这句料值得”的痕迹，当料的底分。
-// 只读生产记录，不看图、不起名字、不是谁定的好看标准：
-// - 一句提示词被作者在不同时间反复画（sessions）、被别人原样拿去画（users），说明画出来的东西被留下了；
+// 全世界的判断，当提示词和料的底分。只读生产记录，不看图、不起名字、不是谁定的好看标准：
+// - 一句提示词画出来的图被作者自己放大过（库里每句都是），又被别人点过表情的，底分更高；
 // - 一样料被多少个不同的人写进自己的提示词（phrase users），说明它是大家公认好用的料。
-// 数据由 data/stream/README.md 里的脚本从原始记录算出，和 prompts.txt.gz 一行对一行。
+// 数据由 scripts/stream-mj-corpus.py 从 Midjourney 公开记录算出，和 prompts.txt.gz 一行对一行。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
