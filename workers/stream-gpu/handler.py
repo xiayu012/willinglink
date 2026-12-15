@@ -126,10 +126,39 @@ def encode_webp(image) -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
+def render_refs(item, width: int, height: int, steps: int):
+    """拿最多两张已经画好的图当来料画一张新的（老板 2026-12-15 同意的第二阶段）。"""
+    from PIL import Image
+
+    refs = [
+        Image.open(io.BytesIO(base64.b64decode(r))).convert("RGB")
+        for r in item["refs"][:2]
+    ]
+    with torch.no_grad():
+        return pipe(
+            image=refs,
+            prompt=None,
+            prompt_embeds=mixed_text(item["text"]),
+            latents=mixed_noise(item["noise"], width, height),
+            width=width,
+            height=height,
+            num_inference_steps=steps,
+            guidance_scale=1.0,
+        ).images[0]
+
+
 def render_batch(items, width: int, height: int, steps: int):
     """几张一起画（老板 2026-12-14 同意的省钱：摊掉每次投递和开机的固定开销）。
     先试一次真正并排画（提示词向量和噪声在第 0 维拼起来）；形状对不上就退回一张张画。
     每张仍然只由它自己的种子和描述决定，跟单独画出来是同一张图。"""
+    # 带来料图的不能和别的并排画（每张的来料不一样），单独画，顺序照旧。
+    if any(it.get("refs") for it in items):
+        return [
+            render_refs(it, width, height, steps)
+            if it.get("refs")
+            else render_batch([it], width, height, steps)[0]
+            for it in items
+        ]
     with torch.no_grad():
         embeds = [mixed_text(it["text"]) for it in items]
         latents = [mixed_noise(it["noise"], width, height) for it in items]
@@ -211,25 +240,11 @@ def handler(job):
             "images": [encode_webp(im) for im in images],
             "ms": int((time.time() - started) * 1000),
         }
-    extra = {}
-    if inp.get("refs"):
-        from PIL import Image
-
-        extra["image"] = [
-            Image.open(io.BytesIO(base64.b64decode(r))).convert("RGB")
-            for r in inp["refs"][:2]
-        ]
-    with torch.no_grad():
-        image = pipe(
-            **extra,
-            prompt=None,
-            prompt_embeds=mixed_text(inp["text"]),
-            latents=mixed_noise(inp["noise"], width, height),
-            width=width,
-            height=height,
-            num_inference_steps=steps,
-            guidance_scale=1.0,
-        ).images[0]
+    image = (
+        render_refs(inp, width, height, steps)
+        if inp.get("refs")
+        else render_batch([inp], width, height, steps)[0]
+    )
     return {
         "image": encode_webp(image),
         "embedding": image_embedding(image),
