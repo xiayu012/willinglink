@@ -6,10 +6,10 @@
 import { isDanger } from './emergency-intake.mjs';
 
 const GATEWAY = 'https://ai-gateway.vercel.sh/v1/chat/completions';
-export const BRAIN_MODEL = 'anthropic/claude-sonnet-5.5';
+export const BRAIN_MODEL = 'openai/gpt-4.1-mini';
 const SEARCH_MODEL = 'perplexity/sonar';
-export const DAILY_CAP_USD = 20; // jimmy 2026-12-13："运营成本我愿意承担"（做小区档案时从 5 提到 20）
-const PRICE = { in: 2 / 1e6, out: 10 / 1e6 };
+export const DAILY_CAP_USD = 5; // jimmy 2026-12-15 嫌贵，换便宜模型，上限放回 5
+const PRICE = { in: 0.4 / 1e6, out: 1.6 / 1e6 };
 const SEARCH_USD = 0.01;
 const REPO = 'xiayu012/willinglink';
 const CODE_DIRS = /^(workers\/gmail\/|lib\/fretgone\/|app\/(api\/(fretgone|open)\/|[a-z-]+-preview\.tsx|page\.tsx|board\/|emergency\/|open\/))/;
