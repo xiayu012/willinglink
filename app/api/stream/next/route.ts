@@ -1,67 +1,25 @@
 // 「交出判断，领下一批」：信息流唯一的接口。
-// 浏览器把刚刷过的判断交上来，服务器先存下（记进料账），再用他的料账组合生产、
-// 加上公共池里别人的判断造出的作品、加上随机对照，混成下一批还给他。
-// want = 0 时只存判断不生产（页面关闭时用 sendBeacon 发的最后一批）。
+// 推荐和生产分成两个模块，只通过公共池和判断记录相连（各自的 README.md）：
+// - 先存判断；
+// - 推荐（lib/stream/recommend）从公共池里挑下一批还给他；
+// - 生产（lib/stream/produce）在响应发出去之后，按他刚留下的图往池子里加少量变体。
+// want = 0 时只存判断（页面关闭时用 sendBeacon 发的最后一批）。
 
-import { randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
-import {
-  isLatentGenome,
-  isOldVocab,
-  LATENT_FACTORY,
-  type LatentGenome,
-} from "@/lib/stream/latent/genome";
-import { lineOf } from "@/lib/stream/latent/line";
-import { produceLatentBatch } from "@/lib/stream/latent/produce";
-import { latentConfigured, latentDailyCap } from "@/lib/stream/latent/render";
-import {
-  closeness,
-  makeIdf,
-  nearestLiked,
-  type Trace,
-  traceOf,
-} from "@/lib/stream/latent/similar";
-import {
-  asyncRender,
-  backlogOf,
-  childrenQueued,
-  dispatch,
-  dropQueued,
-  enqueueBatch,
-  pump,
-  readyOwn,
-} from "@/lib/stream/queue";
-import { DEFAULT_PRODUCE, type Planned } from "@/lib/stream/recipe/produce";
-import {
-  imagesToday,
-  keptByOthers,
-  markServed,
-  poolFor,
-  producedToday,
-  readyChildrenOf,
-  recentJudged,
-  recordJudgments,
-  replayFor,
-  shelfFor,
-} from "@/lib/stream/recipe/store";
+import { latentConfigured } from "@/lib/stream/latent/render";
+import { produceFromJudgments } from "@/lib/stream/produce";
+import { backlogOf } from "@/lib/stream/queue";
+import { producedToday, recordJudgments } from "@/lib/stream/recipe/store";
 import type { Judgment } from "@/lib/stream/recipe/value";
-import { scoreJudgments } from "@/lib/stream/recipe/value";
-import { ownShare } from "@/lib/stream/slots/compose";
+import { recommend } from "@/lib/stream/recommend";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const VISITOR = /^[a-z0-9-]{8,40}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** 一个浏览器一天最多生产这么多张（刷得再快也够用，防止被脚本刷爆）。 */
-// 一个人一天最多发多少张（防刷）。老板一天能刷几千张，3000 太紧，额度满了浏览器就只能显示程序画的图形。
+/** 一个人一天最多发多少张（防刷）。 */
 const DAILY_CAP = 20_000;
-/** 他自己的管线（排着的 + 出好没刷的）不到这个数就再排一批新单。 */
-// 他自己的缓冲：排着的 + 画好没刷的，到这么多就不再排。
-// 按一般人刷一张 2~3 秒、一张从投递到画好 15~30 秒算，30 张够刷一分多钟，赞了新的一张也能马上续上。
-const PIPELINE_TARGET = 30;
-/** 一次排多少张新单。 */
-const BATCH_PLAN = 10;
 
 function cleanJudgment(raw: unknown): Judgment | null {
   if (!raw || typeof raw !== "object") {
@@ -108,289 +66,31 @@ export async function POST(request: Request) {
     .map(cleanJudgment)
     .filter((j): j is Judgment => j !== null);
   const want = Math.max(0, Math.min(20, Number(body.want ?? 10) || 0));
-
-  const startedAt = Date.now();
   try {
     await recordJudgments(visitor, judgments);
+    if (latentConfigured() && judgments.length > 0) {
+      const just = new Set(judgments.map((j) => j.artifactId));
+      after(() =>
+        produceFromJudgments(visitor, just).catch((e) =>
+          console.error("[stream/produce]", e)
+        )
+      );
+    }
     if (want === 0) {
       return NextResponse.json({ items: [] });
     }
     if ((await producedToday(visitor)) > DAILY_CAP) {
       return NextResponse.json({ items: [] }, { status: 429 });
     }
-    // 自己的出图服务开着就用它（直接改出图过程）；否则网关出图；额度都用完了退回程序画图。
-    // 出图额度用完了也照样发现成的图（不退回程序画的圆圈），只是不再排新单。
-    if (latentConfigured()) {
-      const canProduce =
-        (await imagesToday(LATENT_FACTORY)).planned < latentDailyCap();
-      const fill = Math.max(0, Math.min(20, Number(body.fill ?? want) || 0));
-      const result = await produceLatent(
-        visitor,
-        fill,
-        canProduce,
-        new Set(judgments.map((j) => j.artifactId))
-      );
-      // 响应发出去之后接着把队列往前推（不让刷的人等）。
-      // 一张图最多画约 43 秒；只在函数剩余时间够画完一张时才领新单，免得整个请求超过 60 秒被掐掉。
-      const elapsed = Date.now() - startedAt;
-      // 异步：只把最该画的单子投给 RunPod（一秒内），画好由 /api/stream/done 回调；不在这里守着等。
-      after(() =>
-        asyncRender()
-          ? dispatch().then(() => {})
-          : pump(Math.max(0, 55_000 - 45_000 - elapsed))
-      );
-      return NextResponse.json(result);
-    }
-    // 出图服务没配好就什么都不发（不再退回程序画的图形）。
-    return NextResponse.json(
-      { items: [], error: "renderer not configured" },
-      { status: 503 }
-    );
+    const fill = Math.max(0, Math.min(20, Number(body.fill ?? want)));
+    const n = Number.isFinite(fill) ? fill : want;
+    const [items, pending] = await Promise.all([
+      recommend(visitor, n),
+      backlogOf(visitor),
+    ]);
+    return NextResponse.json({ items, pending });
   } catch (error) {
     console.error("[stream/next]", error);
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
-}
-
-/**
- * 出图过程工厂。刷和生成分开：
- * - 发给他的永远是「已经出好图」的作品（自己的孩子优先，其次别人留下的、现成的）；
- * - 他的判断只负责往生产队列里排新单（lib/stream/queue.ts），出好了下次就在他的架子上。
- */
-async function produceLatent(
-  visitor: string,
-  fill: number,
-  canProduce = true,
-  justJudged: Set<string> = new Set()
-) {
-  const [judged, pool, backlogNow, readyOwnCount] = await Promise.all([
-    recentJudged<LatentGenome>(visitor, 2000),
-    poolFor<LatentGenome>(visitor, LATENT_FACTORY, 500, true),
-    backlogOf(visitor),
-    readyOwn(visitor, LATENT_FACTORY),
-  ]);
-  let backlog = backlogNow;
-  // 他这一下刚留下了一张（成了新线头）：旧方向的排队单作废，马上从这张往下造，插到最前面。
-  const line = lineOf(judged.filter((j) => isLatentGenome(j.genome)));
-  let freshHead = line?.explicit && justJudged.has(line.headId);
-  if (canProduce && line && freshHead) {
-    backlog -= await dropQueued(visitor, line.headId);
-    // 这张的下一代已经排上了（同一个赞又带过来一次），不再重复排。
-    if (await childrenQueued(visitor, line.headId)) {
-      freshHead = false;
-    }
-  }
-  // 他自己的管线（排着的 + 已出好没刷的）不到水位才排新单，别人轮询时不重复排。
-  let planned: Planned<LatentGenome>[] = [];
-  if (canProduce && (freshHead || backlog + readyOwnCount < PIPELINE_TARGET)) {
-    planned = produceLatentBatch(
-      judged.filter((j) => isLatentGenome(j.genome)),
-      pool.filter((p) => isLatentGenome(p.genome)),
-      Math.random,
-      { ...DEFAULT_PRODUCE, batch: BATCH_PLAN }
-    );
-  }
-  const poolPicks = planned.filter((p) => p.source === "pool");
-  const fresh = planned.filter(
-    (p): p is Extract<Planned<LatentGenome>, { source: "new" }> =>
-      p.source === "new"
-  );
-  await enqueueBatch(
-    visitor,
-    LATENT_FACTORY,
-    fresh.map((f) => ({
-      id: randomUUID(),
-      genome: f.genome,
-      arm: f.arm,
-      maker: f.arm === "mine" ? visitor : null,
-      parents: f.parents ?? [],
-      urgent: freshHead && f.parents?.[0] === line?.headId,
-    }))
-  );
-
-  // 发货：他自己的孩子出好了就全发（最多 10 张，不占库存额度）；
-  // 库存（fit 排过的池子作品，再是架子上别人的）只补到浏览器说的 fill 张。
-  const items: {
-    artifactId: string;
-    genome: LatentGenome;
-    arm: "mine" | "pool" | "control";
-  }[] = [];
-  const taken = new Set<string>();
-  // 架子是随机一把候选，不是先进先出的队：按「和他留下的作品多像」排序，像的先发。
-  // 不兜底（老板 2026-12-14：“那个兜底不要……就刷不动就可以了，这样才能够暴露真正的问题”）：
-  // 没有合格的新图就少发、不发，不拿旧图、重复的凑数。
-  const shelfRaw = await shelfFor<LatentGenome>(visitor, LATENT_FACTORY, 120);
-  // 他留下的每一张图本身当种子，候选离他留下的哪一张最近就排前面（近邻召回，不打分）。
-  const likedScores = scoreJudgments(
-    judged.filter((j) => isLatentGenome(j.genome))
-  );
-  const likedTraces = judged
-    .filter(
-      (j) =>
-        (likedScores.get(j.artifactId) ?? 0) > 0 && isLatentGenome(j.genome)
-    )
-    .slice(0, 300)
-    .map((j) => traceOf(j.genome as LatentGenome));
-  const candTraces = shelfRaw.map((s) =>
-    isLatentGenome(s.genome) ? traceOf(s.genome) : null
-  );
-  const idf = makeIdf([
-    ...likedTraces,
-    ...(candTraces.filter(Boolean) as Trace[]),
-  ]);
-  const _shelf = shelfRaw
-    .map((s, i) => ({
-      s,
-      f:
-        (candTraces[i] && likedTraces.length > 0
-          ? nearestLiked(candTraces[i] as Trace, likedTraces, idf)
-          : 0) +
-        Math.random() * 1e-3,
-    }))
-    .sort((a, b) => b.f - a.f)
-    .map((x) => x.s);
-  // 一个池子，不排队：他自己的孩子、池子里别人留下的、架子上的现成作品放在一起，
-  // 每张只看「离他留下的哪张最近」；孩子不是单独一条队。
-  // 取的时候：一批里别放一堆差不多的（和已选的太近就压后），再留一小部分随机探索。
-  const seenIds = new Set<string>();
-  const cands: {
-    id: string;
-    genome: LatentGenome;
-    arm: "mine" | "pool" | "control";
-    f: number;
-    t: Trace;
-  }[] = [];
-  const addCand = (
-    id: string,
-    genome: unknown,
-    arm: "mine" | "pool" | "control"
-  ) => {
-    if (seenIds.has(id) || !isLatentGenome(genome)) {
-      return;
-    }
-    seenIds.add(id);
-    const t = traceOf(genome);
-    const f = likedTraces.length > 0 ? nearestLiked(t, likedTraces, idf) : 0;
-    cands.push({ id, genome, arm, f, t });
-  };
-  for (const s of shelfRaw) {
-    addCand(s.artifactId, s.genome, s.arm as "mine" | "pool" | "control");
-  }
-  for (const p of poolPicks) {
-    if (p.source === "pool") {
-      addCand(p.artifactId, p.genome, "pool");
-    }
-  }
-  // 两本账：他判断得少时，多按全站真人留下得多的排（像新用户先看热门）；他判断得越多，越按离他留下的哪张最近排。
-  const own = ownShare(
-    judged.filter(
-      (j) => isLatentGenome(j.genome) && !isOldVocab(j.genome as LatentGenome)
-    ).length
-  );
-  const kept = await keptByOthers(
-    visitor,
-    cands.map((c) => c.id)
-  );
-  for (const c of cands) {
-    const k = kept.get(c.id);
-    // 看的人少时别急着下结论：先验当作 4 个人看过、1 个人留下。
-    const world = ((k?.kept ?? 0) + 1) / ((k?.seen ?? 0) + 4);
-    c.f = own * c.f + (1 - own) * world;
-  }
-  const ownReady = shelfRaw.filter((s) => s.own && s.arm === "mine").length;
-  const total = fill + Math.min(10, ownReady);
-  // 一成随机：给没人看过的作品一个被看见的机会。
-  const exploreN = Math.round(total * 0.1);
-  const chosen: typeof cands = [];
-  // 他那条线的线头刚画好的下一代先发：赞了一张，紧接着就刷到从它往下造的。
-  if (line) {
-    const kids = await readyChildrenOf<LatentGenome>(
-      visitor,
-      line.headId,
-      Math.max(3, Math.ceil(total / 2))
-    );
-    for (const k of kids) {
-      if (
-        chosen.some((x) => x.id === k.artifactId) ||
-        !isLatentGenome(k.genome)
-      ) {
-        continue;
-      }
-      chosen.push({
-        id: k.artifactId,
-        genome: k.genome,
-        arm: "mine",
-        f: 1,
-        t: traceOf(k.genome),
-      });
-    }
-    // 同一批里不要全是线头的孩子挤在一起：最多一半。
-    chosen.splice(Math.ceil(total / 2));
-  }
-  const left = cands.filter((c) => !chosen.some((x) => x.id === c.id));
-  while (chosen.length < total - exploreN && left.length > 0) {
-    let bi = 0;
-    let bv = Number.NEGATIVE_INFINITY;
-    for (let i = 0; i < left.length; i++) {
-      const c = left[i];
-      const near = chosen.map((x) => closeness(c.t, x.t, idf));
-      const crowd = near.reduce((m, x) => Math.max(m, x), 0);
-      const v = c.f * (1 - 0.6 * crowd) + Math.random() * 1e-3;
-      if (v > bv) {
-        bv = v;
-        bi = i;
-      }
-    }
-    if (bv === Number.NEGATIVE_INFINITY) {
-      break;
-    }
-    chosen.push(left.splice(bi, 1)[0]);
-  }
-  // 一成随机探索。
-  while (chosen.length < total && left.length > 0) {
-    chosen.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]);
-  }
-  // 刷不完（老板 2026-12-15：“抖音就是一个公共池，有种刷不完的感觉”）：
-  // 新图不够时，从他以前看过、没秒划掉、两小时内没再见过的图里补。实时生成只是在池子上加料，不是唯一来源。
-  if (chosen.length < total && left.length > 0) {
-    left.sort((a, b) => b.f - a.f);
-    while (chosen.length < total && left.length > 0) {
-      chosen.push(left.shift() as (typeof cands)[number]);
-    }
-  }
-  if (chosen.length < total) {
-    const again = await replayFor<LatentGenome>(
-      visitor,
-      LATENT_FACTORY,
-      total - chosen.length
-    );
-    for (const r of again) {
-      if (
-        isLatentGenome(r.genome) &&
-        !chosen.some((x) => x.id === r.artifactId)
-      ) {
-        chosen.push({
-          id: r.artifactId,
-          genome: r.genome,
-          arm: "control",
-          f: 0,
-          t: traceOf(r.genome),
-        });
-      }
-    }
-  }
-  for (const c of chosen) {
-    items.push({ artifactId: c.id, genome: c.genome, arm: c.arm });
-    taken.add(c.id);
-  }
-  await markServed(visitor, items);
-  return {
-    items: items.map((i) => ({
-      id: i.artifactId,
-      factory: LATENT_FACTORY,
-      genome: i.genome,
-      src: `/api/stream/img/${i.artifactId}`,
-    })),
-    pending: backlog + fresh.length,
-  };
 }
