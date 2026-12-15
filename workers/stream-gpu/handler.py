@@ -217,8 +217,36 @@ def embed_texts(texts):
     return out
 
 
+def listen(messages, limit: int) -> str:
+    """场记板用：画图模型自带的文字模型（Qwen3-4B，平时只拿它读提示词）听懂人说的一句话，回一段文字。
+    和画图用的是同一份权重，不多占显存；每次都取最可能的字，同样的话永远得到同样的答案。"""
+    text = pipe.tokenizer.apply_chat_template(
+        [{"role": str(m["role"]), "content": str(m["content"])} for m in messages],
+        tokenize=False,
+        add_generation_prompt=True,
+        enable_thinking=False,
+    )
+    inputs = pipe.tokenizer(text, return_tensors="pt").to(DEVICE)
+    with torch.no_grad():
+        out = pipe.text_encoder.generate(
+            **inputs,
+            max_new_tokens=limit,
+            do_sample=False,
+            temperature=None,
+            top_p=None,
+            top_k=None,
+        )
+    return pipe.tokenizer.decode(
+        out[0][inputs["input_ids"].shape[1] :], skip_special_tokens=True
+    ).strip()
+
+
 def handler(job):
     inp = job["input"]
+    if inp.get("listen"):
+        begun = time.time()
+        said = listen(inp["listen"][:40], min(600, int(inp.get("limit", 400))))
+        return {"text": said, "ms": int((time.time() - begun) * 1000)}
     # 找槽位用：几句文字 → 它们在文本编码器里的向量（投影到 256 维）。
     if inp.get("embed_texts"):
         texts = inp["embed_texts"][:512]
