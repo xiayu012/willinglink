@@ -340,6 +340,54 @@ export async function expireStale(): Promise<number> {
  * 或停留到他自己平常的两倍以上）。不算测试身份（robot-），不算他自己。
  * 用来给刚来的人先看大家留下得多的作品，像新用户先看热门。
  */
+/** 他最近刷过的每一张，从新到旧：看了多久、有没有留下。推荐实时反馈用，现取现算，不存成档案。 */
+export async function recentReactions<G>(
+  visitor: string,
+  limit = 400
+): Promise<
+  { id: string; genome: G; dwellMs: number; liked: boolean; kept: boolean }[]
+> {
+  const sql = db();
+  try {
+    return await sql<
+      {
+        id: string;
+        genome: G;
+        dwellMs: number;
+        liked: boolean;
+        kept: boolean;
+      }[]
+    >`
+      select j.artifact_id::text as id, a.genome, j.dwell_ms as "dwellMs", j.liked,
+        (j.liked or j.saved or j.captured or j.shared) as kept
+      from stream.judgment j join stream.artifact a on a.id = j.artifact_id
+      where j.visitor = ${visitor}
+      order by j.created_at desc limit ${limit}`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 每张作品最早是从哪一张往下造出来的（顺着来源一路往上找）。同一个源头的就是同一类。 */
+export async function rootsOf(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const sql = db();
+  try {
+    const rows = await sql<{ id: string; root: string }[]>`
+      with recursive up as (
+        select id, id as root, parents, 0 as d from stream.artifact where id = any(${ids}::uuid[])
+        union all
+        select up.id, p.id, p.parents, up.d + 1
+        from up join stream.artifact p on p.id = up.parents[1] where up.d < 40)
+      select distinct on (id) id::text, root::text from up order by id, d desc`;
+    return new Map(rows.map((r) => [r.id, r.root]));
+  } finally {
+    await sql.end();
+  }
+}
+
 /** 一张作品被真人刷过时的行为统计（不算他自己、测试身份）。重推荐的多目标信号。 */
 export type ArtifactStats = {
   imp: number;
@@ -406,17 +454,16 @@ export async function artifactStats(
 }
 
 /** 最近发给他的作品的过程（新的在前）。 */
-export async function recentServedGenomes<G>(
+export async function recentServed<G>(
   visitor: string,
   limit = 30
-): Promise<G[]> {
+): Promise<{ id: string; genome: G }[]> {
   const sql = db();
   try {
-    const rows = await sql<{ genome: G }[]>`
-      select a.genome from stream.served s join stream.artifact a on a.id = s.artifact_id
+    return await sql<{ id: string; genome: G }[]>`
+      select a.id::text, a.genome from stream.served s join stream.artifact a on a.id = s.artifact_id
       where s.visitor = ${visitor}
       order by s.created_at desc limit ${limit}`;
-    return rows.map((r) => r.genome);
   } finally {
     await sql.end();
   }

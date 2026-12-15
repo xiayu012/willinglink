@@ -13,11 +13,7 @@ import {
   SubmitError,
   submitLatent,
 } from "./latent/render";
-import {
-  expireStale,
-  SOURCE_SINCE,
-  saveImage,
-} from "./recipe/store";
+import { expireStale, SOURCE_SINCE, saveImage } from "./recipe/store";
 
 function db() {
   const url = process.env.POSTGRES_URL?.trim();
@@ -53,6 +49,10 @@ export const KINDS: Record<string, Kind> = {
 
 /** 每个人同时排着的单子上限；超出的最旧单子让位给新的（新判断更代表他现在）。 */
 export const PER_VISITOR_QUEUE = 16;
+/** 库存一次能排多少：他快的时候一分钟刷四十张，20 秒补一次，得跟得上。 */
+const STOCK_QUEUE = 40;
+const queueLimit = (visitor: string) =>
+  visitor === STOCK_OWNER ? STOCK_QUEUE : PER_VISITOR_QUEUE;
 
 export async function backlogOf(visitor: string): Promise<number> {
   const sql = db();
@@ -112,7 +112,7 @@ export async function enqueueBatch(
           select id from stream.job
           where visitor = ${visitor} and status = 'queued'
           order by priority desc, created_at desc
-          offset ${PER_VISITOR_QUEUE})`;
+          offset ${queueLimit(visitor)})`;
     });
   } finally {
     await sql.end();
@@ -505,16 +505,25 @@ export async function topUpStock(): Promise<number> {
     if ((recent?.n ?? 0) > 0) {
       return 0;
     }
-    // 库存 = 还在排队/在画的，加上画好了、24 小时内、被刷到不到 3 次的。
+    // 库存够不够，要看正在刷的人还有多少张没见过，不是池子里一共有多少张：
+    // 以前按总数算，他刷过的也算库存，于是“库存是满的”、一张不补，他那边却早就刷完了（2026-12-15）。
+    // 几个人同时在刷，按最缺的那个人算。再加上排队和在画的。
     const [row] = await sql<{ n: number }[]>`
+      with viewer as (
+        select visitor from stream.served
+        where created_at > now() - interval '15 minutes'
+          and visitor not like 'robot%' and visitor <> ${STOCK_OWNER}
+        group by visitor order by max(created_at) desc limit 10),
+      stock as (
+        select a.id from stream.artifact a join stream.image i on i.artifact_id = a.id
+        where a.owner = ${STOCK_OWNER} and a.created_at > ${SOURCE_SINCE}::timestamptz
+          and a.created_at > now() - interval '3 days')
       select (
         (select count(*) from stream.job where visitor = ${STOCK_OWNER} and status in ('queued', 'running'))
-        + (select count(*) from stream.artifact a
-           where a.owner = ${STOCK_OWNER} and a.created_at > now() - interval '1 day'
-             and a.created_at > ${SOURCE_SINCE}::timestamptz
-             and exists (select 1 from stream.image i where i.artifact_id = a.id)
-             and (select count(*) from stream.served s where s.artifact_id = a.id) < 3)
-      )::int as n`;
+        + coalesce((select min(n) from (
+            select (select count(*) from stock where not exists (
+              select 1 from stream.served s where s.visitor = v.visitor and s.artifact_id = stock.id)) as n
+            from viewer v) unseen), 0))::int as n`;
     have = row?.n ?? 0;
     const [q] = await sql<{ n: number }[]>`
       select count(*)::int n from stream.job where visitor = ${STOCK_OWNER} and status = 'queued'`;
@@ -523,7 +532,7 @@ export async function topUpStock(): Promise<number> {
     await sql.end();
   }
   // 一次最多补到排队上限，超出的会被挤掉。
-  const need = Math.min(PER_VISITOR_QUEUE - queued, target - have);
+  const need = Math.min(queueLimit(STOCK_OWNER) - queued, target - have);
   if (need <= 0) {
     return 0;
   }

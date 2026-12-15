@@ -1,11 +1,13 @@
 // 推荐：从公共池（已经画好的作品）里挑下一批。不排出图单、不调 GPU（见 README.md）。
 //
-// 没有“个人口味”这回事（老板 2026-12-15：“不要再搞这个个人口味这个事情了……保持原生的这种干净的代码”）：
-// 不给人建档案、不算谁喜欢什么。只看每一张作品自己被真人刷过之后的表现，所有人面对的是同一个池子。
-//   1. 候选：池子里他没看过的。
-//   2. 排序：这张作品的表现（赞、留下、秒划，看的人少时不急着下结论）+ 新鲜 − 同主体太多。
-//   3. 打散：同主体、同作者、过程几乎一样的不挤在一批里；留一成随机。
-//   4. 不够就放宽；再不够，从他看过、没秒划掉的图里补，不断档。
+// 照抖音公开的“价值模型”（2026-12-15 老板：“彻底的去模仿抖音，不是额外加一些治标的代码”）：
+//   一张作品的分 = Σ 预估他会做某个动作的概率 × 这个动作的价值（赞、留下为正，划走为负）。
+//   概率怎么估：先当它是一张普通的图，再看真人对这一张的反应，再看他刚才对同一类图的反应。
+//   他一直划走的那一类，划走的概率立刻变高，分就掉下去；留下了，分就上来。越近的反应越算数，久了会淡。
+// “同一类”只看生产记录：同一个源头往下造的，或者描述里的料大半相同。不看图、不打标签。
+// 这些都是现取现算，不给人存档案：没有“个人口味”这个东西，只有“刚才刷的动作”。
+//
+// 顺序：候选 → 打分 → 打散（同一类隔开）→ 一成探索没刷到过的类 → 不够时换着类补，不拿同一类灌。
 import {
   isLatentGenome,
   isMixed,
@@ -18,29 +20,38 @@ import {
   type ArtifactStats,
   artifactStats,
   markServed,
-  recentServedGenomes,
+  recentReactions,
+  recentServed,
   replayFor,
+  rootsOf,
   shelfFor,
 } from "../recipe/store";
 import type { Arm } from "../recipe/value";
 import { splitPhrases } from "../slots/phrases";
 
-type Cand = {
+/** 认得出是哪一类的东西。 */
+type Kin = { root: string; subject: string; t: Trace };
+type Cand = Kin & {
   id: string;
   genome: LatentGenome;
   arm: Arm;
-  /** 谁留下的那一张往下造出来的；库存没有 */
-  maker: string | null;
-  t: Trace;
-  subject: string;
   score: number;
+  /** 他刚才对同一类有过多少反应（越近越多算） */
+  felt: number;
 };
 
+/** 每个动作值多少。 */
+const VALUE = { like: 4, keep: 2, skip: -1.5 };
+/** 没人看过的图，先当它是这样的。PRIOR_N：要多少次真实反应才压得过这个假设。 */
+const PRIOR = { like: 0.05, keep: 0.2, skip: 0.25 };
+const PRIOR_N = 3;
+/** 他的反应每隔这么多张，分量减半。 */
+const HALF_LIFE = 80;
+/** 描述里的料重合到这个程度，才算同一类。 */
+const SAME_KIND = 0.4;
+/** 同一类至少隔这么多张才再出现一次。 */
+const KIND_GAP = 10;
 const EXPLORE = 0.1;
-const NEAR_DUP = 0.6;
-const SCATTER_RECENT = 30;
-/** 一批里同一个作者的作品最多占这么多（抖音的“同作者打散”）。 */
-const MAKER_SHARE = 0.3;
 
 export type Card = {
   id: string;
@@ -49,16 +60,19 @@ export type Card = {
   src: string;
 };
 
-const subjectOf = (g: LatentGenome) =>
-  (splitPhrases(mainPrompt(g))[0] ?? "").toLowerCase();
+const kin = (id: string, g: LatentGenome, roots: Map<string, string>): Kin => ({
+  root: roots.get(id) ?? id,
+  subject: (splitPhrases(mainPrompt(g))[0] ?? "").toLowerCase(),
+  t: traceOf(g),
+});
 
-/** 一张作品被真人刷过之后的表现，贝叶斯平滑。 */
-function engagement(s: ArtifactStats | undefined): number {
-  const imp = s?.imp ?? 0;
-  const pLike = ((s?.likes ?? 0) + 0.3) / (imp + 6);
-  const pKeep = ((s?.keeps ?? 0) + 1) / (imp + 5);
-  const pSkip = ((s?.skips ?? 0) + 1) / (imp + 4);
-  return 4 * pLike + 2 * pKeep - 1.5 * pSkip;
+function shuffled<T>(list: T[]): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 export async function recommend(
@@ -68,105 +82,146 @@ export async function recommend(
   if (want <= 0) {
     return [];
   }
-  const [shelf, recentGenomes] = await Promise.all([
+  const usable = (g: unknown): g is LatentGenome =>
+    isLatentGenome(g) && !isMixed(g);
+
+  // ── 候选 ── 池子里他没看过的。旧提示词来源画的、存档里的旧图排在新图后面。
+  const [shelfAll, reactionsAll, servedAll] = await Promise.all([
     shelfFor<LatentGenome>(visitor, LATENT_FACTORY, 400),
-    recentServedGenomes<LatentGenome>(visitor, SCATTER_RECENT),
+    recentReactions<LatentGenome>(visitor),
+    recentServed<LatentGenome>(visitor, KIND_GAP),
   ]);
+  const shelf = shelfAll.filter((s) => usable(s.genome));
+  const reactions = reactionsAll.filter((r) => isLatentGenome(r.genome));
+  const served = servedAll.filter((r) => isLatentGenome(r.genome));
+  const [roots, stats] = await Promise.all([
+    rootsOf([
+      ...new Set([
+        ...shelf.map((s) => s.artifactId),
+        ...reactions.map((r) => r.id),
+        ...served.map((r) => r.id),
+      ]),
+    ]),
+    artifactStats(shelf.map((s) => s.artifactId)),
+  ]);
+  const felt = reactions.map((r) => kin(r.id, r.genome, roots));
+  const cands = shelf.map((s) => ({
+    ...kin(s.artifactId, s.genome, roots),
+    id: s.artifactId,
+    genome: s.genome,
+    arm: s.arm,
+    old: s.oldSource || Boolean(s.maker?.startsWith("old")),
+    score: 0,
+    felt: 0,
+  }));
+  const idf = makeIdf([...cands, ...felt].map((c) => c.t));
+  const likeness = (a: Kin, b: Kin) =>
+    a.root === b.root ? 1 : closeness(a.t, b.t, idf);
 
-  // ── 1. 候选 ── 旧提示词来源画的、存档里的旧图只拿来垫底。
-  const pool: Cand[] = [];
-  const backstop: Cand[] = [];
-  for (const s of shelf) {
-    if (!isLatentGenome(s.genome) || isMixed(s.genome)) {
-      continue;
+  // ── 打分 ──
+  // 他平常一张看多久（中位数）：比这短就是划走，短一半以上就是完全不想看；长一倍以上算留下。
+  const dwell = reactions.map((r) => r.dwellMs).sort((a, b) => a - b);
+  const usual = Math.max(300, dwell[dwell.length >> 1] ?? 1000);
+  const said = reactions.map((r, i) => {
+    const keep = r.kept || r.dwellMs >= 2 * usual;
+    return {
+      w: 0.5 ** (i / HALF_LIFE),
+      like: r.liked ? 1 : 0,
+      keep: keep ? 1 : 0,
+      skip: keep
+        ? 0
+        : Math.max(0, Math.min(1, (usual - r.dwellMs) / (0.5 * usual))),
+    };
+  });
+  const score = (c: (typeof cands)[number], s: ArtifactStats | undefined) => {
+    let n = s?.imp ?? 0;
+    let like = s?.likes ?? 0;
+    let keep = s?.keeps ?? 0;
+    let skip = s?.skips ?? 0;
+    for (const [i, k] of felt.entries()) {
+      const near = likeness(c, k);
+      if (near < SAME_KIND) {
+        continue;
+      }
+      const w = near * said[i].w;
+      c.felt += w;
+      n += w;
+      like += w * said[i].like;
+      keep += w * said[i].keep;
+      skip += w * said[i].skip;
     }
-    (s.oldSource || s.maker?.startsWith("old") ? backstop : pool).push({
-      id: s.artifactId,
-      genome: s.genome,
-      arm: s.arm,
-      maker: s.maker,
-      t: traceOf(s.genome),
-      subject: subjectOf(s.genome),
-      score: 0,
-    });
-  }
-
-  // ── 2. 排序 ──
-  const stats = await artifactStats(pool.map((c) => c.id));
-  const family = new Map<string, number>();
-  for (const c of pool) {
-    family.set(c.subject, (family.get(c.subject) ?? 0) + 1);
-  }
-  for (const c of pool) {
-    const s = stats.get(c.id);
-    c.score =
-      engagement(s) +
-      0.3 * Math.exp(-(s?.ageHours ?? 48) / 24) -
-      0.25 * Math.log(family.get(c.subject) ?? 1) +
-      // 没人看过的新图分数都一样，加一点随机，免得总是最新的几张排在最前。
-      Math.random() * 0.1;
-  }
-  pool.sort((a, b) => b.score - a.score);
-
-  // ── 3. 打散 ──
-  const idf = makeIdf(pool.map((c) => c.t));
-  const recentSubjects = new Set(
-    recentGenomes.filter((g) => isLatentGenome(g)).map(subjectOf)
-  );
-  const makerMax = Math.max(1, Math.ceil(want * MAKER_SHARE));
-  const chosen: Cand[] = [];
-  const scattered = (c: Cand) =>
-    !chosen.includes(c) &&
-    !recentSubjects.has(c.subject) &&
-    (!c.maker || chosen.filter((x) => x.maker === c.maker).length < makerMax) &&
-    !chosen.some(
-      (x) => x.subject === c.subject || closeness(c.t, x.t, idf) > NEAR_DUP
+    const p = (seen: number, prior: number) =>
+      (seen + PRIOR_N * prior) / (n + PRIOR_N);
+    return (
+      VALUE.like * p(like, PRIOR.like) +
+      VALUE.keep * p(keep, PRIOR.keep) +
+      VALUE.skip * p(skip, PRIOR.skip) +
+      // 新画的先给一点机会（冷启动），一天内淡掉。
+      0.3 * Math.exp(-(s?.ageHours ?? 48) / 24) +
+      // 没人看过、他也没反应过的图分数都一样，加一点随机。
+      Math.random() * 0.1
     );
-  const fill = (from: Cand[], upTo: number, ok: (c: Cand) => boolean) => {
-    for (const c of from) {
-      if (chosen.length >= upTo) {
-        return;
-      }
-      if (ok(c)) {
-        chosen.push(c);
-      }
-    }
   };
-  const shuffled = <T>(list: T[]) => {
-    const out = [...list];
-    for (let i = out.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [out[i], out[j]] = [out[j], out[i]];
-    }
-    return out;
-  };
-  fill(pool, want - Math.round(want * EXPLORE), scattered);
-  fill(shuffled(pool), want, scattered);
+  for (const c of cands) {
+    c.score = score(c, stats.get(c.id));
+  }
+  cands.sort((a, b) => b.score - a.score);
 
-  // ── 4. 不断档 ──
-  fill([...pool, ...shuffled(backstop)], want, (c) => !chosen.includes(c));
-  const cards: { id: string; genome: LatentGenome; arm: Arm }[] = [...chosen];
-  if (cards.length < want) {
-    for (const r of await replayFor<LatentGenome>(
-      visitor,
-      LATENT_FACTORY,
-      want - cards.length
-    )) {
-      if (
-        isLatentGenome(r.genome) &&
-        !isMixed(r.genome) &&
-        !cards.some((x) => x.id === r.artifactId)
-      ) {
-        cards.push({ id: r.artifactId, genome: r.genome, arm: "control" });
+  // ── 打散 ── 同一类的隔开，按最近发过的 KIND_GAP 张算，不只看这一批。
+  const line: Kin[] = served.map((r) => kin(r.id, r.genome, roots)).reverse();
+  const chosen: { id: string; genome: LatentGenome; arm: Arm }[] = [];
+  const apart = (c: Kin) =>
+    !line
+      .slice(-KIND_GAP)
+      .some((x) => x.subject === c.subject || likeness(x, c) >= SAME_KIND);
+  const has = (id: string) => chosen.some((x) => x.id === id);
+  const take = (c: Cand) => {
+    chosen.push({ id: c.id, genome: c.genome, arm: c.arm });
+    line.push(c);
+  };
+  const fresh = cands.filter((c) => !c.old);
+  const old = cands.filter((c) => c.old);
+  // 探索：从他最近没反应过的类里随机来一张，一直划走的类不会从这里钻回来。
+  const unknown = shuffled(fresh.filter((c) => c.felt < 0.5));
+  const next = (list: Cand[], ok: (c: Cand) => boolean) =>
+    list.find((c) => !has(c.id) && ok(c));
+  while (chosen.length < want) {
+    const c =
+      (Math.random() < EXPLORE ? next(unknown, apart) : undefined) ??
+      next(fresh, apart) ??
+      next(old, apart);
+    if (!c) {
+      break;
+    }
+    take(c);
+  }
+
+  // ── 不断档 ── 隔得开的都发完了：先重放他以前没划走的，还不够才按分数放宽。
+  if (chosen.length < want) {
+    const again = await replayFor<LatentGenome>(visitor, LATENT_FACTORY, 60);
+    const more = again.filter((r) => usable(r.genome));
+    const theirs = await rootsOf(more.map((r) => r.artifactId));
+    for (const r of more) {
+      const k = kin(r.artifactId, r.genome, theirs);
+      if (chosen.length < want && !has(r.artifactId) && apart(k)) {
+        chosen.push({ id: r.artifactId, genome: r.genome, arm: "control" });
+        line.push(k);
       }
     }
   }
-  const ordered = shuffled(cards);
+  for (const c of cands) {
+    if (chosen.length >= want) {
+      break;
+    }
+    if (!has(c.id)) {
+      take(c);
+    }
+  }
   await markServed(
     visitor,
-    ordered.map((c) => ({ artifactId: c.id, arm: c.arm }))
+    chosen.map((c) => ({ artifactId: c.id, arm: c.arm }))
   );
-  return ordered.map((c) => ({
+  return chosen.map((c) => ({
     id: c.id,
     factory: LATENT_FACTORY,
     genome: c.genome,
