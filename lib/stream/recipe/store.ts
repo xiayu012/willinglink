@@ -545,3 +545,48 @@ export async function recentServed<G>(
     await sql.end();
   }
 }
+
+/** 场记板：他的原话和它说的是哪张图。被婉拒的只记次数，不留原话。 */
+export async function recordScene(scene: {
+  id: string;
+  visitor: string;
+  source: string | null;
+  words: string | null;
+  about: "this" | "new" | "declined";
+}) {
+  const sql = db();
+  try {
+    await sql`insert into stream.scene ${sql(scene, "id", "visitor", "source", "words", "about")}
+      on conflict (id) do nothing`;
+  } finally {
+    await sql.end();
+  }
+}
+
+export async function scenesToday(visitor: string): Promise<number> {
+  const sql = db();
+  try {
+    const [row] = await sql<{ n: number }[]>`
+      select count(*)::int n from stream.scene
+      where visitor = ${visitor} and created_at > now() - interval '1 day'`;
+    return row?.n ?? 0;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 右上角那几个小圆圈各画到哪了。只答本人说的。 */
+export async function sceneStates(visitor: string, ids: string[]) {
+  const sql = db();
+  try {
+    return await sql<{ id: string; state: "drawing" | "ready" | "failed" }[]>`
+      select s.id::text, case
+        when exists (select 1 from stream.image i where i.artifact_id = s.id) then 'ready'
+        when s.about = 'declined' or not exists (
+          select 1 from stream.job j where j.artifact_id = s.id and j.status in ('queued', 'running')) then 'failed'
+        else 'drawing' end as state
+      from stream.scene s where s.visitor = ${visitor} and s.id = any(${ids}::uuid[])`;
+  } finally {
+    await sql.end();
+  }
+}
