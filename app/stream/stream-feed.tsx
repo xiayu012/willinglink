@@ -231,7 +231,7 @@ type PendingJudgment = {
   captured: boolean;
 };
 
-export function StreamFeed() {
+export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const indexRef = useRef(0);
@@ -250,10 +250,11 @@ export function StreamFeed() {
   const [saves, setSaves] = useState<Set<string>>(new Set());
   const [burstId, setBurstId] = useState<string | null>(null);
 
-  const [items, setItems] = useState<FeedItem[]>([]);
+  // 服务器渲染时就带来的头几张（已经画好的图），打开就能看，不等接口。
+  const [items, setItems] = useState<FeedItem[]>(initial);
   /** 手指想往下翻但后面还没有出好的图 */
   const [waiting, setWaiting] = useState(false);
-  const itemsRef = useRef<FeedItem[]>([]);
+  const itemsRef = useRef<FeedItem[]>(initial);
   const visitorRef = useRef("");
   const pendingRef = useRef<PendingJudgment[]>([]);
   const fetchingRef = useRef(false);

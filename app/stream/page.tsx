@@ -1,4 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { preload } from "react-dom";
+import { LATENT_FACTORY } from "@/lib/stream/latent/genome";
+import { openingCards } from "@/lib/stream/recipe/store";
 import { StreamFeed } from "./stream-feed";
 
 // willinglink.com 首页：竖屏 AI 图片信息流。
@@ -23,6 +26,19 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function StreamPage() {
-  return <StreamFeed />;
+// 每次打开都现拿头几张（不缓存），图跟着 HTML 一起开始下载。
+export const dynamic = "force-dynamic";
+
+export default async function StreamPage() {
+  const cards = await openingCards(LATENT_FACTORY, 4).catch(() => []);
+  const initial = cards.map((c) => ({
+    id: c.artifactId,
+    factory: LATENT_FACTORY,
+    genome: c.genome,
+    src: `/api/stream/img/${c.artifactId}`,
+  }));
+  if (initial[0]) {
+    preload(initial[0].src, { as: "image", fetchPriority: "high" });
+  }
+  return <StreamFeed initial={initial} />;
 }

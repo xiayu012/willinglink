@@ -431,6 +431,40 @@ export async function replayFor<G>(
   }
 }
 
+/**
+ * 打开页面的头几张：服务器渲染页面时就从公共池里拿已经画好的图，跟着 HTML 一起发，
+ * 浏览器不用等任何接口就能看到第一张（不再有“正在画”的黑屏）。不知道是谁（访客编号在浏览器里），
+ * 所以拿的是全站的：有人留下过的优先，再是最近画的。测试身份造的、老词表的不拿。
+ */
+export async function openingCards<G>(
+  factory: string,
+  limit: number
+): Promise<{ artifactId: string; genome: G }[]> {
+  const sql = db();
+  try {
+    const rows = await sql<{ id: string; genome: G }[]>`
+      select a.id, a.genome
+      from stream.artifact a join stream.image i on i.artifact_id = a.id
+      where a.factory = ${factory}
+        and a.created_at > '2026-12-14T11:15:00Z'
+        and a.genome::text not like '%Vertical 9:16 composition%'
+        and a.owner not like 'robot%' and a.owner not like 'claude-%'
+        and coalesce(a.maker, '') not like 'robot%' and coalesce(a.maker, '') not like 'claude-%'
+      order by (a.maker is not null) desc, i.created_at desc
+      limit 200`;
+    // 头部的 200 张里随机挑，每次打开不一样。
+    for (let k = rows.length - 1; k > 0; k--) {
+      const j = Math.floor(Math.random() * (k + 1));
+      [rows[k], rows[j]] = [rows[j], rows[k]];
+    }
+    return rows
+      .slice(0, limit)
+      .map((r) => ({ artifactId: r.id, genome: r.genome }));
+  } finally {
+    await sql.end();
+  }
+}
+
 /** 记下这些作品已经发给他了。 */
 export async function markServed(
   visitor: string,
