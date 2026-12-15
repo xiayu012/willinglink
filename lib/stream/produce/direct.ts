@@ -7,7 +7,7 @@ import "server-only";
 // 话直接交给模型，模型自己不肯，就把它的意思婉转地告诉他。出图的 FLUX 自己不会拒绝，所以会说不的是这一步。
 // 写死在这里的只有三样：色情内容（这里没有年龄验证，谁都能刷到），涉及未成年人的一律不行；
 // 把真实人物画成他没做过的事、像真照片一样；还有真实血腥。其余都放行。
-import { GoogleGenAI } from "@google/genai";
+import { type GenerateContentResponse, GoogleGenAI } from "@google/genai";
 
 export type Direction =
   | { kind: "this" | "new"; prompt: string; picture: string }
@@ -63,22 +63,25 @@ export async function direct(
         systemInstruction: SYSTEM,
         responseMimeType: "application/json",
         responseJsonSchema: SCHEMA,
-        maxOutputTokens: 700,
+        maxOutputTokens: 1000,
         abortSignal: AbortSignal.timeout(12_000),
       },
     });
-  // 免费档忙的时候常回 503，隔一会儿再问，最多三次。
-  let res: Awaited<ReturnType<typeof ask>> | undefined;
-  for (let i = 0; !res; i++) {
+  // 免费档忙的时候常回 503，有时话没写完就断了。他那边圆圈反正转着，隔一会儿再问，四十秒内问到为止。
+  const until = Date.now() + 40_000;
+  for (let wait = 1000; ; wait *= 2) {
     try {
-      res = await ask();
+      return understood(await ask());
     } catch (error) {
-      if (i >= 2) {
+      if (Date.now() + wait > until) {
         throw error;
       }
-      await new Promise((resolve) => setTimeout(resolve, 1500 * (i + 1)));
+      await new Promise((resolve) => setTimeout(resolve, wait));
     }
   }
+}
+
+function understood(res: GenerateContentResponse): Direction {
   // 模型自己的安全机制直接拦下时，没有正文可读。
   if (!res.text && (res.promptFeedback?.blockReason || res.candidates?.[0])) {
     return { kind: "declined", say: "" };
