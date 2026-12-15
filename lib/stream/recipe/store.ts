@@ -582,6 +582,72 @@ export async function tasteRows(
  * 或停留到他自己平常的两倍以上）。不算测试身份（robot-），不算他自己。
  * 用来给刚来的人先看大家留下得多的作品，像新用户先看热门。
  */
+/** 一张作品被真人刷过时的行为统计（不算他自己、测试身份）。重推荐的多目标信号。 */
+export type ArtifactStats = {
+  imp: number;
+  likes: number;
+  keeps: number;
+  skips: number;
+  ageHours: number;
+};
+
+export async function artifactStats(
+  visitor: string,
+  ids: string[]
+): Promise<Map<string, ArtifactStats>> {
+  const out = new Map<string, ArtifactStats>();
+  if (ids.length === 0) {
+    return out;
+  }
+  const sql = db();
+  try {
+    const rows = await sql<
+      {
+        id: string;
+        imp: number;
+        likes: number;
+        keeps: number;
+        skips: number;
+        age: number;
+      }[]
+    >`
+      with others as (
+        select j.* from stream.judgment j
+        where j.artifact_id = any(${ids}::uuid[])
+          and j.visitor <> ${visitor} and j.visitor not like 'robot%' and j.visitor not like 'claude-%'),
+      typical as (
+        select visitor, percentile_cont(0.5) within group (order by dwell_ms) med
+        from stream.judgment where visitor in (select distinct visitor from others) group by visitor),
+      per as (
+        select o.artifact_id, o.visitor,
+          bool_or(o.liked) liked,
+          bool_or(o.saved or o.captured or o.shared or o.revisited or o.dwell_ms >= 2 * greatest(t.med, 300)) kept,
+          bool_and(o.dwell_ms < 450) skipped
+        from others o join typical t using (visitor) group by 1, 2)
+      select a.id::text id,
+        count(p.visitor)::int imp,
+        count(*) filter (where p.liked)::int likes,
+        count(*) filter (where p.kept)::int keeps,
+        count(*) filter (where p.skipped)::int skips,
+        extract(epoch from now() - a.created_at)::float / 3600 age
+      from stream.artifact a left join per p on p.artifact_id = a.id
+      where a.id = any(${ids}::uuid[])
+      group by a.id, a.created_at`;
+    for (const r of rows) {
+      out.set(r.id, {
+        imp: r.imp,
+        likes: r.likes,
+        keeps: r.keeps,
+        skips: r.skips,
+        ageHours: r.age,
+      });
+    }
+    return out;
+  } finally {
+    await sql.end();
+  }
+}
+
 export async function keptByOthers(
   visitor: string,
   ids: string[]
