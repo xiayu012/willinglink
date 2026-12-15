@@ -503,13 +503,21 @@ export async function completeJobs(
   for (const [i, jobId] of jobIds.entries()) {
     const sql = db();
     let job:
-      | { artifact_id: string; attempts: number; status: string }
+      | { artifact_id: string; attempts: number; status: string; refs: number }
       | undefined;
     try {
       [job] = await sql<
-        { artifact_id: string; attempts: number; status: string }[]
+        {
+          artifact_id: string;
+          attempts: number;
+          status: string;
+          refs: number;
+        }[]
       >`
-        select artifact_id, attempts, status from stream.job where id = ${jobId}`;
+        select j.artifact_id, j.attempts, j.status,
+          coalesce(jsonb_array_length(a.genome->'refs'), 0)::int as refs
+        from stream.job j join stream.artifact a on a.id = j.artifact_id
+        where j.id = ${jobId}`;
     } finally {
       await sql.end();
     }
@@ -517,7 +525,8 @@ export async function completeJobs(
       continue;
     }
     const image = images[i];
-    if (image) {
+    // 该用来料图却没用上的（显卡上还是旧版程序）不收，退回去重画。
+    if (image && image.refs === job.refs) {
       await saveImage(job.artifact_id, image.bytes, image.mime);
       await finish(jobId, true, job.attempts);
     } else {

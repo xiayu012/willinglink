@@ -41,6 +41,8 @@ type Output = {
   images?: string[];
   embedding?: number[] | null;
   vectors?: number[][];
+  /** 每张真正用上了几张来料图 */
+  refs?: number[];
   /** 显卡上花的毫秒 */
   ms?: number;
 };
@@ -197,7 +199,7 @@ export async function submitLatent(
 export function imagesFromOutput(
   output: unknown,
   count: number
-): ({ bytes: Uint8Array; mime: string } | null)[] {
+): ({ bytes: Uint8Array; mime: string; refs: number } | null)[] {
   const o = output as Output | null;
   const list = Array.isArray(o?.images)
     ? o.images
@@ -210,6 +212,7 @@ export function imagesFromOutput(
       ? {
           bytes: new Uint8Array(Buffer.from(image, "base64")),
           mime: "image/webp",
+          refs: o?.refs?.[i] ?? 0,
         }
       : null;
   });
