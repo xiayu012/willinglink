@@ -76,10 +76,11 @@ export async function recentJudged<G>(
         captured: boolean;
         genome: G;
         arm: Arm;
+        own: boolean;
       }[]
     >`
       select j.artifact_id, j.dwell_ms, j.velocity, j.liked, j.saved, j.shared, j.revisited,
-             j.captured, a.genome, s.arm
+             j.captured, a.genome, s.arm, (a.owner = j.visitor) as own
       from stream.judgment j
       join stream.served s on s.visitor = j.visitor and s.artifact_id = j.artifact_id
       join stream.artifact a on a.id = j.artifact_id
@@ -97,6 +98,7 @@ export async function recentJudged<G>(
       captured: r.captured,
       genome: r.genome,
       arm: r.arm,
+      own: r.own,
     }));
   } finally {
     await sql.end();
