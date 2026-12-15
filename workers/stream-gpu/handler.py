@@ -238,6 +238,8 @@ def handler(job):
         images = render_batch(inp["batch"][:8], width, height, steps)
         return {
             "images": [encode_webp(im) for im in images],
+            # 每张真正用上了几张来料图；网站拿它核对，没用上的不收（旧版程序会悄悄忽略来料图）。
+            "refs": [len((it.get("refs") or [])[:2]) for it in inp["batch"][:8]],
             "ms": int((time.time() - started) * 1000),
         }
     image = (
@@ -247,6 +249,7 @@ def handler(job):
     )
     return {
         "image": encode_webp(image),
+        "refs": [len((inp.get("refs") or [])[:2])],
         "embedding": image_embedding(image),
         "ms": int((time.time() - started) * 1000),
     }
