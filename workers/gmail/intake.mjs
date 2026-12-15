@@ -10,7 +10,7 @@ import { isOurs } from './people.mjs';
 export const KINDS = ['use_feature', 'feature_feedback', 'new_request', 'question', 'emergency', 'spam', 'other'];
 const GATEWAY = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 export const SORT_MODEL = 'openai/gpt-4.1-mini';
-export const REVIEW_MODEL = 'anthropic/claude-opus-5.5';
+export const REVIEW_MODEL = 'openai/gpt-4.1-mini';
 
 /**
  * 记一条。永远不让调用方出错（收件口坏了不能影响用户）。
