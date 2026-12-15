@@ -10,7 +10,6 @@ import {
   MessageSquare,
   Plus,
   Radio,
-  Search,
   Share2,
   User,
   Users,
@@ -77,8 +76,6 @@ function writeSet(key: string, value: Set<string>) {
 function comingSoon(label: string) {
   toast(`${label} is coming soon`);
 }
-
-const TOP_TABS = ["Explore", "Following", "For You"] as const;
 
 /** 松手后归位动画时长。短，而且可被打断。 */
 const SETTLE_MS = 160;
@@ -1018,43 +1015,6 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
           </button>
         </nav>
       </aside>
-
-      <header className={styles.topBar}>
-        <button
-          aria-label="Live"
-          className={styles.topIcon}
-          onClick={() => comingSoon("Live")}
-          type="button"
-        >
-          <Radio aria-hidden size={24} />
-        </button>
-        <nav aria-label="Feeds" className={styles.tabs}>
-          {TOP_TABS.map((tab) =>
-            tab === "For You" ? (
-              <span aria-current="page" className={styles.tabActive} key={tab}>
-                {tab}
-              </span>
-            ) : (
-              <button
-                className={styles.tab}
-                key={tab}
-                onClick={() => comingSoon(tab)}
-                type="button"
-              >
-                {tab}
-              </button>
-            )
-          )}
-        </nav>
-        <button
-          aria-label="Search"
-          className={styles.topIcon}
-          onClick={() => comingSoon("Search")}
-          type="button"
-        >
-          <Search aria-hidden size={24} />
-        </button>
-      </header>
 
       <main
         className={styles.feed}
