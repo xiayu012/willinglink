@@ -47,6 +47,8 @@ const PRIOR = { like: 0.05, keep: 0.2, skip: 0.25 };
 const PRIOR_N = 3;
 /** 他的反应每隔这么多张，分量减半。 */
 const HALF_LIFE = 80;
+/** 他对同一类又有了这么多次新反应，旧的那次分量就减半：先赞过、后来连着划走，听后来的。 */
+const KIND_HALF_LIFE = 2;
 /** 描述里的料重合到这个程度，才算同一类。 */
 const SAME_KIND = 0.4;
 /** 同一类至少隔这么多张才再出现一次。 */
@@ -138,12 +140,14 @@ export async function recommend(
     let like = s?.likes ?? 0;
     let keep = s?.keeps ?? 0;
     let skip = s?.skips ?? 0;
+    let newer = 0;
     for (const [i, k] of felt.entries()) {
       const near = likeness(c, k);
       if (near < SAME_KIND) {
         continue;
       }
-      const w = near * said[i].w;
+      const w = near * said[i].w * 0.5 ** (newer / KIND_HALF_LIFE);
+      newer += near;
       c.felt += w;
       n += w;
       like += w * said[i].like;
