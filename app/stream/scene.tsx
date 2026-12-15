@@ -146,6 +146,45 @@ export function useScenes(visitor: () => string) {
   return { scenes, say, remove };
 }
 
+/** 把自己做的那张图真的下载好，返回能用的地址。刚画好时偶尔第一下拿不到，隔一会儿再拿。 */
+export async function loadPicture(id: string): Promise<string | null> {
+  for (let i = 0; i < 8; i++) {
+    const src = `/api/stream/img/${id}${i > 0 ? `?retry=${i}` : ""}`;
+    const ok = await new Promise<boolean>((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(true);
+      image.onerror = () => resolve(false);
+      image.src = src;
+    });
+    if (ok) {
+      return src;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000 * (i + 1)));
+  }
+  return null;
+}
+
+function Thumb({ id }: { id: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadPicture(id).then((url) => {
+      if (live) {
+        setSrc(url);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  return src ? (
+    // biome-ignore lint/performance/noImgElement: 小圆圈里的缩略图，不走 next/image。
+    <img alt="" src={src} />
+  ) : (
+    <Clapperboard aria-hidden size={16} />
+  );
+}
+
 /** 画不了的：圆圈旁边轻轻冒一句，过一会儿自己散掉；点它就带着原话回到小框。 */
 function Note({
   scene,
@@ -210,8 +249,7 @@ export function SceneDots({
             type="button"
           >
             {scene.state === "ready" ? (
-              // biome-ignore lint/performance/noImgElement: 小圆圈里的缩略图，不走 next/image。
-              <img alt="" src={`/api/stream/img/${scene.id}`} />
+              <Thumb id={scene.id} />
             ) : (
               <Clapperboard aria-hidden size={16} />
             )}
