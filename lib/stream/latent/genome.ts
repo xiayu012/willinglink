@@ -6,9 +6,8 @@
 //   text ：几句描述的提示词向量按权重混合（模型读到的意思）
 // 同样的输入永远出同一张图，所以这两行就是无损的生产记录。
 //
-// 算法只做两种动作，不看图、不理解内容：
-//   blend：两张作品的过程按比例混合（出它们「之间」的那张）
-//   nudge：在一张作品的过程上掺一点新噪声 / 新描述（往旁边挪一小步）
+// 每张新作品只有一个来源（老板 2026-12-15：不要跨图片结合，以后还要做版权）：
+// 把两张作品按比例混合的做法全部拿掉了，不要加回来。早先混出来的旧作品还能读，但不再发。
 
 import type { Rng } from "../recipe/factory";
 import { type PromptGenome, promptFactory, promptText } from "../recipe/prompt";
@@ -21,7 +20,7 @@ export type TextPart = { prompt: string; w: number };
 export type LatentGenome = {
   noise: NoisePart[];
   text: TextPart[];
-  /** 拿来当来料的图（作品编号，最多两张），见 refs.ts */
+  /** 拿来当来料的图（作品编号，只能一张），见 refs.ts */
   refs?: string[];
   /** 有来料图时，真正交给机器的那句话（text 只给推荐比远近用） */
   ask?: string;
@@ -68,8 +67,8 @@ export function isLatentGenome(value: unknown): value is LatentGenome {
   const okRefs =
     g.refs === undefined ||
     (Array.isArray(g.refs) &&
-      g.refs.length > 0 &&
-      g.refs.length <= 2 &&
+      // 只能有一个来源；早先两张合成的作品从此不再算数，不发也不往下造。
+      g.refs.length === 1 &&
       g.refs.every((r) => typeof r === "string" && UUID.test(r)) &&
       typeof g.ask === "string" &&
       g.ask.length > 0 &&
@@ -94,34 +93,6 @@ function freshPrompt(rng: Rng) {
   return promptText(promptFactory.join(recipe) as PromptGenome);
 }
 
-/** 合并同一份种子 / 同一句话，去掉太小的，权重归一到和为 1。 */
-function tidy<T extends { w: number }>(parts: T[], key: (p: T) => string): T[] {
-  const merged = new Map<string, T>();
-  for (const p of parts) {
-    const k = key(p);
-    const prev = merged.get(k);
-    merged.set(k, prev ? { ...prev, w: prev.w + p.w } : { ...p });
-  }
-  const kept = [...merged.values()]
-    .filter((p) => p.w > 0)
-    .sort((a, b) => b.w - a.w)
-    .slice(0, MAX_PARTS);
-  const total = kept.reduce((s, p) => s + p.w, 0);
-  return kept.map((p) => ({ ...p, w: Math.round((p.w / total) * 1e4) / 1e4 }));
-}
-
-function normalize(g: LatentGenome): LatentGenome {
-  return {
-    noise: tidy(g.noise, (p) => String(p.seed)),
-    text: tidy(g.text, (p) => p.prompt),
-  };
-}
-
-function scale<T extends { w: number }>(parts: T[], k: number): T[] {
-  const total = parts.reduce((s, p) => s + p.w, 0) || 1;
-  return parts.map((p) => ({ ...p, w: (p.w / total) * k }));
-}
-
 /** 全新的一张：一份新噪声 + 一句新描述。 */
 /** 老词表（手写小词表）画的：句尾带这句。新料库上线后，这类作品不再发、不再往下传。 */
 export const OLD_VOCAB = /Vertical 9:16 composition/;
@@ -137,63 +108,5 @@ export function freshLatent(rng: Rng): LatentGenome {
   };
 }
 
-/** 两张作品的过程按比例混合：a 占 alpha。 */
-export function blend(
-  a: LatentGenome,
-  b: LatentGenome,
-  alpha: number
-): LatentGenome {
-  return normalize({
-    noise: [...scale(a.noise, alpha), ...scale(b.noise, 1 - alpha)],
-    text: [...scale(a.text, alpha), ...scale(b.text, 1 - alpha)],
-  });
-}
-
-/**
- * 在一张作品的过程上挪一小步：掺进 step 比例的新噪声；偶尔也掺一点新描述。
- * step 越小越像原图。
- */
-export function nudge(
-  g: LatentGenome,
-  rng: Rng,
-  step: number,
-  textChance = 0.3,
-  textSource: (rng: Rng) => string = freshPrompt,
-  /** 给了就在原描述上换料（一句话），不再把另一整句按比例搅进来（搅出来的画面是糊的） */
-  textEdit?: (prompt: string, rng: Rng) => string
-): LatentGenome {
-  const noise = [
-    ...scale(g.noise, 1 - step),
-    { seed: freshSeed(rng), w: step },
-  ];
-  const main = [...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "";
-  const text =
-    rng() < textChance
-      ? textEdit
-        ? [{ prompt: textEdit(main, rng).slice(0, 400), w: 1 }]
-        : [
-            ...scale(g.text, 1 - step),
-            { prompt: textSource(rng).slice(0, 400), w: Math.max(step, 0.4) },
-          ]
-      : textEdit
-        ? // 父本以前搅过好几句的，只留分量最大的那句，不再往下传糊的
-          [{ prompt: main, w: 1 }]
-        : g.text;
-  return normalize({ noise, text });
-}
-
-/** 两份过程有多像（0..1）：共享的种子和描述按权重重合多少。只用来挑池子里的作品。 */
-export function overlap(a: LatentGenome, b: LatentGenome): number {
-  const share = <T extends { w: number }>(
-    x: T[],
-    y: T[],
-    key: (p: T) => string
-  ) => {
-    const ym = new Map(y.map((p) => [key(p), p.w]));
-    return x.reduce((s, p) => s + Math.min(p.w, ym.get(key(p)) ?? 0), 0);
-  };
-  return (
-    0.6 * share(a.noise, b.noise, (p) => String(p.seed)) +
-    0.4 * share(a.text, b.text, (p) => p.prompt)
-  );
-}
+/** 早先用好几句描述混出来的旧作品：来源不止一个，不再发。 */
+export const isMixed = (g: LatentGenome) => g.text.length > 1;
