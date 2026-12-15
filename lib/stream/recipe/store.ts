@@ -149,7 +149,11 @@ export async function readyFor<G>(
           or ((a.maker is null or a.maker <> ${visitor}) and a.owner <> ${visitor})
         )
       order by i.created_at desc limit ${limit}`;
-    return rows.map((r) => ({ artifactId: r.id, genome: r.genome, maker: r.maker }));
+    return rows.map((r) => ({
+      artifactId: r.id,
+      genome: r.genome,
+      maker: r.maker,
+    }));
   } finally {
     await sql.end();
   }
@@ -167,7 +171,13 @@ export async function saveBatch<G>(
   try {
     const items = planned.map((p) => {
       if (p.source === "pool") {
-        return { id: p.artifactId, genome: p.genome, arm: p.arm, fresh: false, parents: [] as string[] };
+        return {
+          id: p.artifactId,
+          genome: p.genome,
+          arm: p.arm,
+          fresh: false,
+          parents: [] as string[],
+        };
       }
       const id = randomUUID();
       const genome = claim ? claim(p.genome, id) : p.genome;
@@ -327,7 +337,13 @@ export async function shelfFor<G>(
   /** 宽松：库存吃紧时（刚进来没图可放），旧图和刚发过的也行，只要他没判断过 */
   relaxed = false
 ): Promise<
-  { artifactId: string; genome: G; arm: Arm; maker: string | null; own: boolean }[]
+  {
+    artifactId: string;
+    genome: G;
+    arm: Arm;
+    maker: string | null;
+    own: boolean;
+  }[]
 > {
   if (limit <= 0) {
     return [];
@@ -335,7 +351,13 @@ export async function shelfFor<G>(
   const sql = db();
   try {
     const rows = await sql<
-      { id: string; genome: G; arm: string; maker: string | null; own: boolean }[]
+      {
+        id: string;
+        genome: G;
+        arm: string;
+        maker: string | null;
+        own: boolean;
+      }[]
     >`
       select a.id, a.genome, a.arm, a.maker, (a.owner = ${visitor}) as own
       from stream.artifact a join stream.image i on i.artifact_id = a.id
@@ -362,10 +384,48 @@ export async function shelfFor<G>(
       artifactId: r.id,
       genome: r.genome,
       // 自己的沿用造它时的身份；别人的：有人留下过的算池子，没有的只是现成的随机图。
-      arm: (r.own ? r.arm : r.maker && r.maker !== visitor ? "pool" : "control") as Arm,
+      arm: (r.own
+        ? r.arm
+        : r.maker && r.maker !== visitor
+          ? "pool"
+          : "control") as Arm,
       maker: r.maker,
       own: r.own,
     }));
+  } finally {
+    await sql.end();
+  }
+}
+
+/**
+ * 重看：他以前看过、没有秒划掉（停留 1.2 秒以上，或赞过、收藏、截图）、两小时内没再发给他的图。
+ * 新图不够时用来补，不让信息流断。测试身份造的、老词表的不算。
+ */
+export async function replayFor<G>(
+  visitor: string,
+  factory: string,
+  limit: number
+): Promise<{ artifactId: string; genome: G }[]> {
+  if (limit <= 0) {
+    return [];
+  }
+  const sql = db();
+  try {
+    const rows = await sql<{ id: string; genome: G }[]>`
+      select a.id, a.genome
+      from stream.artifact a join stream.image i on i.artifact_id = a.id
+      where a.factory = ${factory}
+        and a.genome::text not like '%Vertical 9:16 composition%'
+        and (a.owner = ${visitor} or ((a.maker is null or a.maker not like 'robot%') and a.owner not like 'claude-%' and coalesce(a.maker, '') not like 'claude-%'))
+        and exists (
+          select 1 from stream.judgment j where j.visitor = ${visitor} and j.artifact_id = a.id
+            and (j.dwell_ms >= 1200 or j.liked or j.saved or j.captured))
+        and not exists (
+          select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id
+            and s.created_at > now() - interval '2 hours')
+      order by random()
+      limit ${limit}`;
+    return rows.map((r) => ({ artifactId: r.id, genome: r.genome }));
   } finally {
     await sql.end();
   }
@@ -547,7 +607,10 @@ export async function readyChildrenOf<G>(
 }
 
 /** 最近发给他的作品的过程（新的在前）。 */
-export async function recentServedGenomes<G>(visitor: string, limit = 30): Promise<G[]> {
+export async function recentServedGenomes<G>(
+  visitor: string,
+  limit = 30
+): Promise<G[]> {
   const sql = db();
   try {
     const rows = await sql<{ genome: G }[]>`

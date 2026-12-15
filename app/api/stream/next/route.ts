@@ -42,6 +42,7 @@ import {
   recentJudged,
   recentServedGenomes,
   recordJudgments,
+  replayFor,
   shelfFor,
 } from "@/lib/stream/recipe/store";
 import type { Judgment } from "@/lib/stream/recipe/value";
@@ -274,23 +275,32 @@ async function produceLatent(
   const addCand = (
     id: string,
     genome: unknown,
-    arm: "mine" | "pool" | "control"
+    arm: "mine" | "pool" | "control",
+    own = false
   ) => {
     if (seenIds.has(id) || !isLatentGenome(genome)) {
       return;
     }
-    const key = mainPrompt(genome);
-    if (seenPrompts.has(key) || candPrompts.has(key)) {
-      return;
+    // 他自己线上造的（同一句描述、噪声挪过、或数字层面重新组合过）是新作品，不按“看过的描述”挡掉。
+    if (!own) {
+      const key = mainPrompt(genome);
+      if (seenPrompts.has(key) || candPrompts.has(key)) {
+        return;
+      }
+      candPrompts.add(key);
     }
-    candPrompts.add(key);
     seenIds.add(id);
     const t = traceOf(genome);
     const f = likedTraces.length > 0 ? nearestLiked(t, likedTraces, idf) : 0;
     cands.push({ id, genome, arm, f, t });
   };
   for (const s of shelfRaw) {
-    addCand(s.artifactId, s.genome, s.arm as "mine" | "pool" | "control");
+    addCand(
+      s.artifactId,
+      s.genome,
+      s.arm as "mine" | "pool" | "control",
+      s.own
+    );
   }
   for (const p of poolPicks) {
     if (p.source === "pool") {
@@ -402,6 +412,36 @@ async function produceLatent(
     const c = fresh[Math.floor(Math.random() * fresh.length)];
     left.splice(left.indexOf(c), 1);
     chosen.push(c);
+  }
+  // 刷不完（老板 2026-12-15：“抖音就是一个公共池，有种刷不完的感觉”）：
+  // 新的、不重样的不够时，先放宽“同一条线别刷屏”的限制，用手里现成的新图补；
+  // 还不够，再从他以前看过、没秒划掉、两小时内没再见过的图里补。实时生成只是在池子上加料，不是唯一来源。
+  if (chosen.length < total && left.length > 0) {
+    left.sort((a, b) => b.f - a.f);
+    while (chosen.length < total && left.length > 0) {
+      chosen.push(left.shift() as (typeof cands)[number]);
+    }
+  }
+  if (chosen.length < total) {
+    const again = await replayFor<LatentGenome>(
+      visitor,
+      LATENT_FACTORY,
+      total - chosen.length
+    );
+    for (const r of again) {
+      if (
+        isLatentGenome(r.genome) &&
+        !chosen.some((x) => x.id === r.artifactId)
+      ) {
+        chosen.push({
+          id: r.artifactId,
+          genome: r.genome,
+          arm: "control",
+          f: 0,
+          t: traceOf(r.genome),
+        });
+      }
+    }
   }
   for (const c of chosen) {
     items.push({ artifactId: c.id, genome: c.genome, arm: c.arm });
