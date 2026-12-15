@@ -17,11 +17,13 @@ import {
   markServed,
   poolFor,
   recentJudged,
+  recentServedGenomes,
   replayFor,
   shelfFor,
 } from "../recipe/store";
 import { scoreJudgments } from "../recipe/value";
 import { ownShare } from "../slots/compose";
+import { splitPhrases } from "../slots/phrases";
 
 type Arm = "mine" | "pool" | "control";
 type Cand = { id: string; genome: LatentGenome; arm: Arm; f: number; t: Trace };
@@ -30,6 +32,14 @@ type Cand = { id: string; genome: LatentGenome; arm: Arm; f: number; t: Trace };
 const EXPLORE = 0.1;
 /** 两张的生产过程像到这个程度，算“几乎一样”，一批里只留一张（打散）。 */
 const NEAR_DUP = 0.6;
+/** 打散看最近发过的这么多张：同一个主体（描述的第一样料）最近出现过就先让位。 */
+const SCATTER_RECENT = 30;
+
+/** 描述里的第一样料（主体），打散用：同一条线、同一个人的变体主体都一样。 */
+function subjectOf(g: LatentGenome): string {
+  const main = [...g.text].sort((x, y) => y.w - x.w)[0]?.prompt ?? "";
+  return (splitPhrases(main)[0] ?? "").toLowerCase();
+}
 
 export type Card = {
   id: string;
@@ -91,21 +101,49 @@ export async function recommend(
   }
   cands.sort((a, b) => b.f - a.f);
 
-  // 重排：一批里几乎一样的只留一张（打散，让位给别的风格）；留一成随机探索。
+  // 重排（打散）：同一个主体一批里只放一张、最近发过的主体先让位，过程几乎一样的也只留一张；
+  // 留一成随机探索（也打散）。打散后还不够，再放宽打散用剩下的补（不断档优先）。
+  const recentSubjects = new Set(
+    (await recentServedGenomes<LatentGenome>(visitor, SCATTER_RECENT))
+      .filter((g) => isLatentGenome(g))
+      .map(subjectOf)
+  );
   const chosen: Cand[] = [];
+  const usedSubjects = new Set<string>();
   const exploreN = Math.round(want * EXPLORE);
   const left = cands.slice();
-  for (let i = 0; i < left.length && chosen.length < want - exploreN; ) {
-    const c = left[i];
-    if (chosen.some((x) => closeness(c.t, x.t, idf) > NEAR_DUP)) {
-      i++;
-      continue;
-    }
+  const scattered = (c: Cand) => {
+    const sub = subjectOf(c.genome);
+    return (
+      !usedSubjects.has(sub) &&
+      !recentSubjects.has(sub) &&
+      !chosen.some((x) => closeness(c.t, x.t, idf) > NEAR_DUP)
+    );
+  };
+  const take = (i: number) => {
+    const [c] = left.splice(i, 1);
+    usedSubjects.add(subjectOf(c.genome));
     chosen.push(c);
-    left.splice(i, 1);
+  };
+  for (let i = 0; i < left.length && chosen.length < want - exploreN; ) {
+    if (scattered(left[i])) {
+      take(i);
+    } else {
+      i++;
+    }
+  }
+  for (
+    let tries = 0;
+    chosen.length < want && left.length > 0 && tries < 200;
+    tries++
+  ) {
+    const i = Math.floor(Math.random() * left.length);
+    if (scattered(left[i])) {
+      take(i);
+    }
   }
   while (chosen.length < want && left.length > 0) {
-    chosen.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]);
+    take(0);
   }
   // 不断档：池子里新的不够，从他以前看过、没秒划掉、两小时内没见过的图里补。
   if (chosen.length < want) {
