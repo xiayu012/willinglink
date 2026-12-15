@@ -32,7 +32,12 @@ export type Judgment = {
 /** mine = 用他自己的判断价值生产的；pool = 用别人的判断价值生产、摆在池子里被他刷到的；control = 随机 */
 export type Arm = "mine" | "pool" | "control";
 
-export type Judged<G> = Judgment & { genome: G; arm: Arm };
+export type Judged<G> = Judgment & {
+  genome: G;
+  arm: Arm;
+  /** 是从他自己赞过的图往下造的 */
+  own?: boolean;
+};
 
 /** 划走快于这个算「秒划」。 */
 const FAST_SKIP_MS = 450;

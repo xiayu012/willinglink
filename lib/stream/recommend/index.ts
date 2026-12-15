@@ -78,6 +78,41 @@ function subjectOf(g: LatentGenome): string {
   return (splitPhrases(main)[0] ?? "").toLowerCase();
 }
 
+/** 一类图要看过大约这么多张，他自己的留下率才说了算；看得少时往他的平均水平收。 */
+const KIND_PRIOR = 20;
+
+const kindOf = (c: { own?: boolean; arm: string }) => (c.own ? "own" : c.arm);
+
+/**
+ * 学他自己的记录（老板 2026-12-15：“要让这个生产出来的东西经过一下推荐算法的竞争”）：
+ * 每一类图（从他赞过的图造出来的、别人留下的、库存）他留下的比例比他的平均高多少，高的加分、低的减分。
+ * 没有保底位置、没有固定占比：他开始划走哪一类，那一类自己就少下去。
+ */
+function kindLift(
+  judged: { artifactId: string; own?: boolean; arm: string }[],
+  scores: Map<string, number>
+): (c: { own?: boolean; arm: string }) => number {
+  const by = new Map<string, { n: number; kept: number }>();
+  let n = 0;
+  let kept = 0;
+  for (const j of judged) {
+    const k = kindOf(j);
+    const e = by.get(k) ?? { n: 0, kept: 0 };
+    const keep = (scores.get(j.artifactId) ?? 0) >= 1 ? 1 : 0;
+    e.n += 1;
+    e.kept += keep;
+    n += 1;
+    kept += keep;
+    by.set(k, e);
+  }
+  const mean = (kept + 1) / (n + 10);
+  return (c) => {
+    const e = by.get(kindOf(c)) ?? { n: 0, kept: 0 };
+    const rate = (e.kept + KIND_PRIOR * mean) / (e.n + KIND_PRIOR);
+    return Math.max(-0.5, Math.min(0.5, 0.5 * Math.log2(rate / mean)));
+  };
+}
+
 /** 多目标：全站真人的行为，贝叶斯平滑。返回大约 -1..3 的值。 */
 function engagement(s: ArtifactStats | undefined): number {
   const imp = s?.imp ?? 0;
@@ -181,10 +216,15 @@ export async function recommend(
 
   // ── 2. 粗排 ──
   const own = ownShare(judged.filter((j) => !isOldVocab(j.genome)).length);
+  const lift = kindLift(judged, scores);
   const coarse = [...recalled.values()]
     .map((c) => ({
       c,
-      s: own * c.taste + (1 - own) * engagement(c.stats) + Math.random() * 1e-3,
+      s:
+        own * c.taste +
+        (1 - own) * engagement(c.stats) +
+        lift(c) +
+        Math.random() * 1e-3,
     }))
     .sort((a, b) => b.s - a.s)
     .slice(0, COARSE_KEEP)
@@ -193,15 +233,21 @@ export async function recommend(
   // ── 3. 精排 ──
   // 同族：池子里同一个主体的作品有多少张（一条线造出的几百张变体），越多越降权，给别的风格让地方。
   const family = new Map<string, number>();
-  for (const c of all) {
+  // 他自己的变体天生同主体，不因此扣分，只靠他留不留来决定多少。
+  for (const c of all.filter((x) => !x.own)) {
     family.set(c.subject, (family.get(c.subject) ?? 0) + 1);
   }
   for (const c of coarse) {
     const eng = engagement(c.stats);
     const fresh = 0.3 * Math.exp(-(c.stats?.ageHours ?? 48) / 24);
-    const crowd = 0.25 * Math.log(family.get(c.subject) ?? 1);
+    const crowd = c.own ? 0 : 0.25 * Math.log(family.get(c.subject) ?? 1);
     c.score =
-      own * c.taste + (1 - own) * eng + fresh - crowd + Math.random() * 1e-3;
+      own * c.taste +
+      (1 - own) * eng +
+      lift(c) +
+      fresh -
+      crowd +
+      Math.random() * 1e-3;
   }
   coarse.sort((a, b) => b.score - a.score);
 
