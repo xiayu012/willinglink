@@ -18,7 +18,16 @@ export const LATENT_FACTORY = "latent-v1";
 
 export type NoisePart = { seed: number; w: number };
 export type TextPart = { prompt: string; w: number };
-export type LatentGenome = { noise: NoisePart[]; text: TextPart[] };
+export type LatentGenome = {
+  noise: NoisePart[];
+  text: TextPart[];
+  /** 拿来当来料的图（作品编号，最多两张），见 refs.ts */
+  refs?: string[];
+  /** 有来料图时，真正交给机器的那句话（text 只给推荐比远近用） */
+  ask?: string;
+};
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** 一份混合最多保留几样（太多的话最小的那些几乎不起作用，丢掉）。 */
 const MAX_PARTS = 8;
@@ -56,7 +65,16 @@ export function isLatentGenome(value: unknown): value is LatentGenome {
         Number.isFinite((p as TextPart).w) &&
         (p as TextPart).w > 0
     );
-  return okNoise && okText;
+  const okRefs =
+    g.refs === undefined ||
+    (Array.isArray(g.refs) &&
+      g.refs.length > 0 &&
+      g.refs.length <= 2 &&
+      g.refs.every((r) => typeof r === "string" && UUID.test(r)) &&
+      typeof g.ask === "string" &&
+      g.ask.length > 0 &&
+      g.ask.length <= 1200);
+  return okNoise && okText && okRefs;
 }
 
 export function freshSeed(rng: Rng) {

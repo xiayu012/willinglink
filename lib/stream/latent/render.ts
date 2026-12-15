@@ -3,7 +3,25 @@ import "server-only";
 // 调自己的出图服务（RunPod Serverless，workers/stream-gpu）。按秒计费，没请求时不收钱。
 // 需要两个环境变量：RUNPOD_ENDPOINT_ID、RUNPOD_API_KEY。缺一个就当没开，信息流继续用网关出图。
 
+import { loadImage } from "../recipe/store";
 import type { LatentGenome } from "./genome";
+
+/** 一张作品交给机器的来料。用了来料图的，把图取出来一起交；图不在了就报错，不能悄悄画成别的。 */
+async function material(genome: LatentGenome) {
+  if (!genome.refs) {
+    return { noise: genome.noise, text: genome.text };
+  }
+  const refs = await Promise.all(
+    genome.refs.map(async (id) => {
+      const image = await loadImage(id);
+      if (!image) {
+        throw new Error(`reference image missing: ${id}`);
+      }
+      return Buffer.from(image.bytes).toString("base64");
+    })
+  );
+  return { refs, noise: genome.noise, text: [{ prompt: genome.ask, w: 1 }] };
+}
 
 export function latentConfigured(): boolean {
   return Boolean(
@@ -88,16 +106,7 @@ export async function renderLatent(
   genome: LatentGenome,
   timeoutMs = 50_000
 ): Promise<{ bytes: Uint8Array; mime: string; embedding: number[] | null }> {
-  const out = await runpod(
-    {
-      noise: genome.noise,
-      text: genome.text,
-      width: IMAGE_WIDTH,
-      height: IMAGE_HEIGHT,
-      steps: 4,
-    },
-    timeoutMs
-  );
+  const out = await runpod(await latentInput(genome), timeoutMs);
   if (!out.image) {
     throw new Error("runpod: no image");
   }
@@ -121,10 +130,9 @@ export async function embedImage(
 }
 
 /** 一张图交给出图服务的输入。 */
-export function latentInput(genome: LatentGenome) {
+export async function latentInput(genome: LatentGenome) {
   return {
-    noise: genome.noise,
-    text: genome.text,
+    ...(await material(genome)),
     width: IMAGE_WIDTH,
     height: IMAGE_HEIGHT,
     steps: 4,
@@ -135,9 +143,9 @@ export function latentInput(genome: LatentGenome) {
  * 几张一起交：同一台机器一次连着画，摊掉每次投递、排队、开机的固定开销
  * （老板 2026-12-14 同意的省钱第 2 条）。出图服务回 {images: [...]}，顺序同输入。
  */
-export function batchInput(genomes: LatentGenome[]) {
+export async function batchInput(genomes: LatentGenome[]) {
   return {
-    batch: genomes.map((g) => ({ noise: g.noise, text: g.text })),
+    batch: await Promise.all(genomes.map(material)),
     width: IMAGE_WIDTH,
     height: IMAGE_HEIGHT,
     steps: 4,
@@ -164,8 +172,9 @@ export async function submitLatent(
   if (!endpoint || !key) {
     throw new Error("runpod not configured");
   }
-  const input =
-    genomes.length === 1 ? latentInput(genomes[0]) : batchInput(genomes);
+  const input = await (genomes.length === 1
+    ? latentInput(genomes[0])
+    : batchInput(genomes));
   const response = await fetch(`https://api.runpod.ai/v2/${endpoint}/run`, {
     method: "POST",
     headers: {

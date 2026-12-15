@@ -9,3 +9,5 @@ phrase-users.json.gz: phrase -> number of distinct users who wrote it in the 445
 slots.json.gz: built from prompts.txt.gz by scripts/stream-slots.ts (65 slots, 3,252 phrases).
 
 Only the production record (text, user, upscale, reactions) is read, never images.
+
+places.txt.gz: 1,951 lines from prompts.txt.gz that describe only a place, with no people or animals, picked by scripts/stream-places.py. Used as the new setting when a liked image is redrawn (lib/stream/latent/refs.ts).

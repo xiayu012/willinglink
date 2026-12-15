@@ -188,6 +188,10 @@ export async function recommend(
   if (likedTraces.length > 0) {
     for (const c of all) {
       c.taste = nearestLiked(c.t, likedTraces, idf);
+      // 直接拿他留下的图当来料画的，过程上天然就近（只看生产记录，不看图）。
+      if (c.genome.refs?.some((r) => (scores.get(r) ?? 0) > 0)) {
+        c.taste = Math.max(c.taste, 0.5);
+      }
     }
   }
   const stats = await artifactStats(

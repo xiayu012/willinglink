@@ -6,6 +6,7 @@ import {
   type LatentGenome,
 } from "../latent/genome";
 import { lineOf, nextOnLine } from "../latent/line";
+import { oneRef, twoRefs } from "../latent/refs";
 import { latentConfigured, latentDailyCap } from "../latent/render";
 import { childrenQueued, dispatch, enqueueBatch } from "../queue";
 import { imagesToday, recentJudged } from "../recipe/store";
@@ -48,11 +49,21 @@ export async function produceFromJudgments(
         score: scores.get(j.artifactId) ?? 0,
       }))
     );
+    // 4 张里：两张参考这一张换个地方，一张和他赞过的另一张合起来，一张换词重画。
+    // 这张不适合当来料时（见 refs.ts）全部换词；已经是拿图造出来的，没有完整的句子可换，就再换个地方。
+    const swap = () => nextOnLine(line, corpus, book, Math.random);
+    const child = (i: number) => {
+      const one = () => oneRef(line, Math.random);
+      if (i === 2) {
+        return twoRefs(line, judged, Math.random) ?? one() ?? swap();
+      }
+      return (i < 2 || line.head.refs ? one() : null) ?? swap();
+    };
     const items: Parameters<typeof enqueueBatch>[2] = [];
     for (let i = 0; i < VARIANTS_PER_KEEP; i++) {
       items.push({
         id: randomUUID(),
-        genome: nextOnLine(line, corpus, book, Math.random) as unknown,
+        genome: child(i) as unknown,
         arm: "mine" as const,
         maker: visitor,
         parents: [line.headId],
