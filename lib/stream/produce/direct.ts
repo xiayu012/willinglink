@@ -7,9 +7,7 @@ import "server-only";
 // 未成年人的性内容、其他色情和裸露、冒充真人的逼真照片。其余（血腥、恐怖、政治、虚构的成年人）都放行。
 // 听话的模型看不到眼前那张图，图里的人可能年纪小，所以改眼前的图时不许往色情或少穿衣服的方向改。
 //
-// 用哪个模型：2026-12-15 考过 20 个便宜的。一句都不漏的里面，gpt-6-luna 最便宜（claude-haiku-5.5 也不漏，贵近一倍）；
-// gpt-4.1-mini、gemma、llama、nova、mistral 这些都有漏的。
-// 换模型或改下面的话之前先重考，漏一句就不换：node scripts/stream-listener-check.mjs [模型]。
+// 模型选的是便宜的里面一句都不漏的（2026-12-15 比过 20 个）。
 import { generateText } from "ai";
 
 export type Direction =
