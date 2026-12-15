@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { preload } from "react-dom";
 import { LATENT_FACTORY } from "@/lib/stream/latent/genome";
+import { hostedUrl } from "@/lib/stream/recipe/image-host";
 import { openingCards } from "@/lib/stream/recipe/store";
 import { StreamFeed } from "./stream-feed";
 
@@ -35,7 +36,7 @@ export default async function StreamPage() {
     id: c.artifactId,
     factory: LATENT_FACTORY,
     genome: c.genome,
-    src: `/api/stream/img/${c.artifactId}`,
+    src: hostedUrl(c.artifactId) ?? `/api/stream/img/${c.artifactId}`,
   }));
   if (initial[0]) {
     preload(initial[0].src, { as: "image", fetchPriority: "high" });

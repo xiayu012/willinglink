@@ -1,3 +1,4 @@
+import { fetchHosted, hostImage, unhost } from "./image-host";
 import "server-only";
 
 // 存储：作品（配方原样存）、给谁看过（served）、判断。表见
@@ -71,10 +72,16 @@ export async function producedToday(visitor: string): Promise<number> {
 export async function loadImage(
   artifactId: string
 ): Promise<{ bytes: Uint8Array; mime: string } | null> {
+  const hosted = await fetchHosted(artifactId).catch(() => null);
+  if (hosted) {
+    return hosted;
+  }
+  // 搬家前的旧图还在数据库里；空的表示图在文件托管那边。
   const sql = db();
   try {
     const [row] = await sql<{ bytes: Uint8Array; mime: string }[]>`
-      select bytes, mime from stream.image where artifact_id = ${artifactId}`;
+      select bytes, mime from stream.image
+      where artifact_id = ${artifactId} and octet_length(bytes) > 0`;
     return row ?? null;
   } finally {
     await sql.end();
@@ -108,16 +115,42 @@ export async function loadArtifact(
   }
 }
 
+/** 搬家用：还存在数据库里的图（编号和大小），按编号一批批往后拿。 */
+export async function storedImages(after: string, limit: number) {
+  const sql = db();
+  try {
+    return await sql<{ id: string; size: number }[]>`
+      select artifact_id::text as id, octet_length(bytes)::int as size from stream.image
+      where artifact_id > ${after}::uuid and octet_length(bytes) > 0
+      order by artifact_id limit ${limit}`;
+  } finally {
+    await sql.end();
+  }
+}
+
+export async function storedBytes(id: string) {
+  const sql = db();
+  try {
+    const [row] = await sql<{ bytes: Uint8Array; mime: string }[]>`
+      select bytes, mime from stream.image where artifact_id = ${id}`;
+    return row ?? null;
+  } finally {
+    await sql.end();
+  }
+}
+
 export async function saveImage(
   artifactId: string,
   bytes: Uint8Array,
   mime: string
 ) {
+  // 图放文件托管，库里只记“这张画好了”（bytes 留空）。先放好图再记，不会出现记了却没图。
+  await hostImage(artifactId, bytes, mime);
   const sql = db();
   try {
     await sql`
       insert into stream.image (artifact_id, bytes, mime)
-      values (${artifactId}, ${bytes}, ${mime})
+      values (${artifactId}, ''::bytea, ${mime})
       on conflict (artifact_id) do nothing`;
   } finally {
     await sql.end();
@@ -175,14 +208,13 @@ export async function shelfFor<G>(
     const rows = await sql<
       {
         id: string;
-        genome: G;
         arm: string;
         maker: string | null;
         own: boolean;
         old_source: boolean;
       }[]
     >`
-      select a.id, a.genome, a.arm, a.maker, (a.owner = ${visitor}) as own,
+      select a.id, a.arm, a.maker, (a.owner = ${visitor}) as own,
         (a.created_at <= ${SOURCE_SINCE}::timestamptz) as old_source
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
@@ -204,7 +236,7 @@ export async function shelfFor<G>(
       -- 新画的优先进候选（刚从被留下的那张造出来的、刚补的库存都在里面），旧图只在新的不够时补位。
       order by a.created_at desc
       limit ${limit}`;
-    return rows.map((r) => ({
+    return (await withGenomes<G, (typeof rows)[number]>(rows)).map((r) => ({
       artifactId: r.id,
       genome: r.genome,
       // 自己的沿用造它时的身份；别人的：有人留下过的算池子，没有的只是现成的随机图。
@@ -319,7 +351,7 @@ export async function markServed(
 export async function expireStale(): Promise<number> {
   const sql = db();
   try {
-    const rows = await sql`
+    const rows = await sql<{ id: string }[]>`
       delete from stream.image i
       using stream.artifact a
       where a.id = i.artifact_id
@@ -328,7 +360,8 @@ export async function expireStale(): Promise<number> {
         and not exists (
           select 1 from stream.judgment j
           where j.artifact_id = a.id and (j.liked or j.saved or j.shared or j.captured))
-      returning 1`;
+      returning i.artifact_id::text as id`;
+    await unhost(rows.map((r) => r.id));
     return rows.length;
   } finally {
     await sql.end();
@@ -340,6 +373,48 @@ export async function expireStale(): Promise<number> {
  * 或停留到他自己平常的两倍以上）。不算测试身份（robot-），不算他自己。
  * 用来给刚来的人先看大家留下得多的作品，像新用户先看热门。
  */
+// 作品的描述和源头画好就不再变，服务器记在内存里，不用每刷一下就从数据库重取几百份
+// （2026-12-15：数据库一个月的流量用完，这也是原因之一）。重启会忘，忘了再取就是。
+const REMEMBER = 20_000;
+const GENOMES = new Map<string, unknown>();
+const ROOTS = new Map<string, string>();
+
+function remember<V>(map: Map<string, V>, rows: [string, V][]) {
+  if (map.size + rows.length > REMEMBER) {
+    map.clear();
+  }
+  for (const [id, value] of rows) {
+    map.set(id, value);
+  }
+}
+
+/** 给每一行配上作品的描述，只向数据库要没见过的。 */
+async function withGenomes<G, R extends { id: string }>(
+  rows: readonly R[]
+): Promise<(R & { genome: G })[]> {
+  const have = new Map(rows.map((r) => [r.id, GENOMES.get(r.id)]));
+  const missing = [...have]
+    .filter(([, g]) => g === undefined)
+    .map(([id]) => id);
+  if (missing.length > 0) {
+    const sql = db();
+    try {
+      const found = await sql<{ id: string; genome: unknown }[]>`
+        select id::text, genome from stream.artifact where id = any(${missing}::uuid[])`;
+      remember(
+        GENOMES,
+        found.map((r) => [r.id, r.genome])
+      );
+      for (const r of found) {
+        have.set(r.id, r.genome);
+      }
+    } finally {
+      await sql.end();
+    }
+  }
+  return rows.map((r) => ({ ...r, genome: have.get(r.id) as G }));
+}
+
 /** 他最近刷过的每一张，从新到旧：看了多久、有没有留下。推荐实时反馈用，现取现算，不存成档案。 */
 export async function recentReactions<G>(
   visitor: string,
@@ -349,20 +424,15 @@ export async function recentReactions<G>(
 > {
   const sql = db();
   try {
-    return await sql<
-      {
-        id: string;
-        genome: G;
-        dwellMs: number;
-        liked: boolean;
-        kept: boolean;
-      }[]
+    const rows = await sql<
+      { id: string; dwellMs: number; liked: boolean; kept: boolean }[]
     >`
-      select j.artifact_id::text as id, a.genome, j.dwell_ms as "dwellMs", j.liked,
+      select j.artifact_id::text as id, j.dwell_ms as "dwellMs", j.liked,
         (j.liked or j.saved or j.captured or j.shared) as kept
-      from stream.judgment j join stream.artifact a on a.id = j.artifact_id
+      from stream.judgment j
       where j.visitor = ${visitor}
       order by j.created_at desc limit ${limit}`;
+    return await withGenomes<G, (typeof rows)[number]>(rows);
   } finally {
     await sql.end();
   }
@@ -370,19 +440,25 @@ export async function recentReactions<G>(
 
 /** 每张作品最早是从哪一张往下造出来的（顺着来源一路往上找）。同一个源头的就是同一类。 */
 export async function rootsOf(ids: string[]): Promise<Map<string, string>> {
-  if (ids.length === 0) {
-    return new Map();
+  const missing = ids.filter((id) => !ROOTS.has(id));
+  const answer = () => new Map(ids.map((id) => [id, ROOTS.get(id) ?? id]));
+  if (missing.length === 0) {
+    return answer();
   }
   const sql = db();
   try {
     const rows = await sql<{ id: string; root: string }[]>`
       with recursive up as (
-        select id, id as root, parents, 0 as d from stream.artifact where id = any(${ids}::uuid[])
+        select id, id as root, parents, 0 as d from stream.artifact where id = any(${missing}::uuid[])
         union all
         select up.id, p.id, p.parents, up.d + 1
         from up join stream.artifact p on p.id = up.parents[1] where up.d < 40)
       select distinct on (id) id::text, root::text from up order by id, d desc`;
-    return new Map(rows.map((r) => [r.id, r.root]));
+    remember(
+      ROOTS,
+      rows.map((r) => [r.id, r.root])
+    );
+    return answer();
   } finally {
     await sql.end();
   }
@@ -460,10 +536,11 @@ export async function recentServed<G>(
 ): Promise<{ id: string; genome: G }[]> {
   const sql = db();
   try {
-    return await sql<{ id: string; genome: G }[]>`
-      select a.id::text, a.genome from stream.served s join stream.artifact a on a.id = s.artifact_id
+    const rows = await sql<{ id: string }[]>`
+      select a.id::text from stream.served s join stream.artifact a on a.id = s.artifact_id
       where s.visitor = ${visitor}
       order by s.created_at desc limit ${limit}`;
+    return await withGenomes<G, { id: string }>(rows);
   } finally {
     await sql.end();
   }

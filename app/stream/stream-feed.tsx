@@ -141,6 +141,13 @@ const Slide = memo(function Slide({
             className={styles.image}
             decoding="async"
             draggable={false}
+            onError={(event) => {
+              // 还没搬到文件托管的旧图：改从我们自己的地址拿。
+              const own = `/api/stream/img/${item.id}`;
+              if (!event.currentTarget.src.endsWith(own)) {
+                event.currentTarget.src = own;
+              }
+            }}
             src={item.src}
           />
           {burst && (
@@ -319,9 +326,13 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
           loadingRef.current -= 1;
           return;
         }
-        setTimeout(() => tryLoad(attempt + 1), 2000 * (attempt + 1));
+        setTimeout(() => tryLoad(attempt + 1), 2000 * attempt);
       };
-      image.src = attempt === 0 ? item.src : `${item.src}?retry=${attempt}`;
+      // 第一次直接找文件托管；拿不到（还没搬的旧图）再走我们自己的地址。
+      image.src =
+        attempt === 0
+          ? item.src
+          : `/api/stream/img/${item.id}${attempt > 1 ? `?retry=${attempt}` : ""}`;
     };
     tryLoad(0);
   }, []);

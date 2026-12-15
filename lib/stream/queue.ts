@@ -459,8 +459,18 @@ export async function completeJobs(
     const image = images[i];
     // 该用来料图却没用上的（显卡上还是旧版程序）不收，退回去重画。
     if (image && image.refs === job.refs) {
-      await saveImage(job.artifact_id, image.bytes, image.mime);
-      await finish(jobId, true, job.attempts);
+      const saved = await saveImage(
+        job.artifact_id,
+        image.bytes,
+        image.mime
+      ).then(
+        () => true,
+        (error) => {
+          console.error("[stream/save]", jobId, error);
+          return false;
+        }
+      );
+      await finish(jobId, saved, job.attempts);
     } else {
       await finish(jobId, false, job.attempts);
     }
