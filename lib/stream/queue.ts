@@ -545,6 +545,7 @@ export async function topUpStock(): Promise<number> {
   }
   const sql = db();
   let have = 0;
+  let queued = 0;
   try {
     // 最近 15 分钟没有真人在刷，就不补：没人看的图不画。
     const [active] = await sql<{ n: number }[]>`
@@ -552,6 +553,14 @@ export async function topUpStock(): Promise<number> {
       where created_at > now() - interval '15 minutes'
         and visitor not like 'robot%' and visitor <> ${STOCK_OWNER}`;
     if ((active?.n ?? 0) === 0) {
+      return 0;
+    }
+    // 好几张图同时画完时，回调会同时来补库存，各补一批就超过排队上限、互相挤掉（白建单）。
+    // 20 秒内补过就不再补。
+    const [recent] = await sql<{ n: number }[]>`
+      select count(*)::int n from stream.job
+      where visitor = ${STOCK_OWNER} and created_at > now() - interval '20 seconds'`;
+    if ((recent?.n ?? 0) > 0) {
       return 0;
     }
     // 库存 = 还在排队/在画的，加上画好了、24 小时内、被刷到不到 3 次的。
@@ -564,10 +573,14 @@ export async function topUpStock(): Promise<number> {
              and (select count(*) from stream.served s where s.artifact_id = a.id) < 3)
       )::int as n`;
     have = row?.n ?? 0;
+    const [q] = await sql<{ n: number }[]>`
+      select count(*)::int n from stream.job where visitor = ${STOCK_OWNER} and status = 'queued'`;
+    queued = q?.n ?? 0;
   } finally {
     await sql.end();
   }
-  const need = Math.min(20, target - have);
+  // 一次最多补到排队上限，超出的会被挤掉。
+  const need = Math.min(PER_VISITOR_QUEUE - queued, target - have);
   if (need <= 0) {
     return 0;
   }
