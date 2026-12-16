@@ -25,6 +25,8 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   neighbor_rules: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：卖房要 HOA 文件（没有后台流程，detail 只记州）。
   resale_docs: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
+  // 2026-12-16：申请批准修改自己的单元（没有后台流程，detail 只记州）。
+  change_request: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   neighbor_leak: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-12：要求 HOA 履行财务义务（走联名信）、Injunctive relief（请法院命令 HOA）。detail 只记州。
   financial_obligations: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },

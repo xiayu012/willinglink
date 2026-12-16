@@ -1,0 +1,45 @@
+// 申请批准修改自己的单元（2026-12-16，覆盖地图缺口四：空调、太阳能、烘干机排气、网线、安全纱窗……约 227 个帖子）。
+// 业主写给董事会和物业，要书面决定、理由和复议程序；有残疾相关的需要时，另写明这也是合理便利/合理改建的请求。
+// 只写 2026-12-16 读过原文的条文：
+//   加州 Civil Code §4765（leginfo.legislature.ca.gov）：章程要求协会批准时，决定须出于善意、不得不合理/武断/反复无常，必须书面；
+//   不批准要写明理由和董事会复议程序；申请人有权在董事会公开会议上要求复议。§4760(a)(2)：为残疾人改造单元，协会不得无正当理由拒绝。
+//   联邦 Fair Housing Act 42 U.S.C. §3604(f)(3)(A)(B)（law.cornell.edu）：拒绝合理改建、拒绝在规则上做合理便利都构成歧视。
+// 太阳能权利（CA §714、各州太阳能法）没读过原文，不写。别的州不写州法条文。信不留 [方括号]，没填的整句省掉。
+import { addDays, fineToday } from './fine-dispute.mjs';
+
+export const CHANGE_DAYS = 14;
+export const CHANGES = {
+  ac: 'an air conditioner',
+  solar: 'solar panels',
+  dryer: 'a dryer vent',
+  internet: 'an internet or cable line',
+  screens: 'security screens or doors',
+  other: 'a change to my home',
+};
+const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+
+export function changeRequestLetter({ change = 'other', details = '', disability = false, interim = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, CHANGE_DAYS);
+  const ca = state === 'California';
+  return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `I am asking the board to approve ${CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
+    ...(details ? [`What I plan to do: ${t(details)}.`] : []),
+    ...(disability ? ['', 'I need this because of a disability. I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). I can give you a letter from my health care provider that confirms the need.'] : []),
+    '',
+    'Please:',
+    `1. Tell me in writing, by ${due}, whether the board approves.`,
+    '2. Send me the procedure and the time limit for deciding requests like this under the governing documents.',
+    '3. If you disapprove, give me the reasons in writing and tell me how to ask the board to reconsider.',
+    ...(interim ? [`4. Until you decide, tell me whether I may ${t(interim)}.`] : []),
+    ...(ca ? [
+      '',
+      'Under California Civil Code §4765, the board must decide in good faith and not unreasonably, arbitrarily or capriciously, must decide in writing, and if it disapproves must explain why and describe the reconsideration procedure. If I am turned down, I ask for reconsideration at an open board meeting.',
+      ...(disability ? ['Under §4760(a)(2), the association may not deny approval of a modification for a person with a disability without good cause.'] : []),
+    ] : []),
+    '',
+    'Please reply to this email.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+}
