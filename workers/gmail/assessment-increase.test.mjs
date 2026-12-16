@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { assessmentIncreaseLetter, increasePercent } from './assessment-increase.mjs';
+
+assert.equal(increasePercent('$300', '$390'), 30);
+assert.equal(increasePercent('300', '315'), 5);
+assert.equal(increasePercent('', '315'), null);
+assert.equal(increasePercent('0', '315'), null);
+assert.equal(increasePercent('1,000', '1,250.5'), 25.1);
+
+const blank = assessmentIncreaseLetter({ today: '2026-12-16' });
+assert.doesNotMatch(blank, /\[/);
+assert.doesNotMatch(blank, /\.\./);
+assert.match(blank, /^To the Board of Directors and the manager\n\nI am writing about the increase in the regular assessment\./);
+assert.match(blank, /Please send me, by 2026-12-30:/);
+assert.doesNotMatch(blank, /§|4\. Whether/);
+
+const reg = assessmentIncreaseLetter({ oldAmount: '300', newAmount: '390', period: 'month', state: 'California', hoaName: 'Oak HOA', name: 'Ana', home: 'Unit 3', today: '2026-12-16' });
+assert.match(reg, /from \$300 to \$390 per month, which is 30%\./);
+assert.match(reg, /§5605\(b\)/);
+assert.match(reg, /20 percent/);
+assert.match(reg, /4\. Whether the members approved it\./);
+assert.match(reg, /§5610/);
+assert.match(reg, /\n\nAna\nUnit 3$/);
+
+const sp = assessmentIncreaseLetter({ kind: 'special', special: '6000', state: 'Texas', today: '2026-12-16' });
+assert.match(sp, /the special assessment of \$6,000\./);
+assert.doesNotMatch(sp, /§/);
+assert.doesNotMatch(assessmentIncreaseLetter({ kind: 'special', special: 'about 6k', today: '2026-12-16' }), /of \$/);
+console.log('assessment-increase tests passed');
