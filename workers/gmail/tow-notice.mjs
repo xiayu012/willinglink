@@ -5,6 +5,8 @@
 //   (e)(1) 没有遵守 (a)(1)(2)(3)、或被要求而不说明拖车理由的，协会要赔双倍的拖车和保管费；
 //   (f) 授权拖车后一小时内要通知当地交通执法机关；车主要求时要说明拖车理由；
 //   (b) 拖车司机要立即书面通知车主拖走的事实、理由和存放地点。
+//   佛州 Fla. Stat. §715.07(2)(a)（leg.state.fl.us）：拖车须“实质遵守”——拖走前要在每个车道入口按规定贴告示（本人已被当面告知的除外）；
+//   拖车方须在拖走后 30 分钟内报告当地警方；车主在拖走过程中出现时必须停下，收不超过公告价一半的费用就放车；存放点须在 10 或 15 英里内并且营业；必须给详细签字收据。
 // 别的州一律不写条文号（没读过）：信只要求写明理由、依据的标牌和通知、拖车公司和授权、费用，并保留证据。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
 
@@ -24,12 +26,17 @@ export function towNoticeLetter({ state = '', when = '', where = '', company = '
       '',
       'Under California Vehicle Code §22658(a), an association may have a vehicle towed only if there is a sign of the required size at every entrance that prohibits public parking and names the towing company, or a notice of parking violation was issued and 96 hours passed, or an inoperable vehicle was reported to the police and 24 hours passed. Under §22658(f), the association must notify the local traffic law enforcement agency within one hour after authorizing a tow and must state the grounds for the removal if the owner asks. Under §22658(e)(1), an association that did not comply is liable for double the towing and storage charges.',
     ] : []),
+    ...(state === 'Florida' ? [
+      '',
+      'Under Fla. Stat. §715.07(2)(a), a vehicle may be towed from private property only in substantial compliance with these conditions: a notice posted at each driveway entrance unless the owner was told in person; a report by the towing company to the local police within 30 minutes; the vehicle returned for no more than one-half of the posted towing charge if the owner arrives while it is being towed; storage within the required distance and open for redemption; and a detailed signed receipt.',
+    ] : []),
     '',
     `Please send me, by ${due}:`,
     '1. The reason for the tow, in writing.',
     '2. The sign or notice the association relied on, with the date it was posted or issued.',
     '3. The name of the towing company and the authorization the association gave it.',
     ...(ca ? ['4. When the association notified the local traffic law enforcement agency.'] : []),
+    ...(state === 'Florida' ? ['4. Where the vehicle was stored, and when the towing company reported the tow to the police.'] : []),
     '',
     'Please keep all records of this tow, including photos of the signs and the notice, and any messages with the towing company.',
     ...(ca && amount ? [`If the association did not follow §22658(a), I ask it to refund ${t(amount)} and to pay the additional amount the law requires.`] : []),

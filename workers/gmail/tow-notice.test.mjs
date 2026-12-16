@@ -19,5 +19,10 @@ assert.match(ca, /4\. When the association notified the local traffic law enforc
 assert.match(ca, /I ask it to refund \$480/);
 assert.match(ca, /\n\nAna\nUnit 3$/);
 assert.doesNotMatch(ca, /\.\./);
-for (const s of ['Texas', 'Florida', '']) assert.doesNotMatch(towNoticeLetter({ state: s, amount: '$480', today: '2026-12-16' }), /§|refund/);
+const fl = towNoticeLetter({ state: 'Florida', amount: '$300', today: '2026-12-16' });
+assert.match(fl, /§715\.07\(2\)\(a\)/);
+assert.match(fl, /within 30 minutes/);
+assert.match(fl, /4\. Where the vehicle was stored/);
+assert.doesNotMatch(fl, /22658|refund/);
+for (const s of ['Texas', '']) assert.doesNotMatch(towNoticeLetter({ state: s, amount: '$480', today: '2026-12-16' }), /§|refund/);
 console.log('tow-notice tests passed');
