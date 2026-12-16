@@ -13,8 +13,8 @@ import {
   SubmitError,
   submitLatent,
 } from "./latent/render";
-import { describeWork } from "./record";
 import { expireStale, SOURCE_SINCE, saveImage } from "./recipe/store";
+import { describeWork } from "./record";
 
 function db() {
   const url = process.env.POSTGRES_URL?.trim();
