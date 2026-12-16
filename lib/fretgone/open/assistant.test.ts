@@ -100,6 +100,8 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["the HOA denied my fence", "change-request"],
+    ["my neighbor keeps parking in my spot", "neighbor-rules"],
     ["our dues were raised by 40 percent this year", "assessment-increase"],
     ["the HOA has a rental cap and I want to rent my condo", "rental-request"],
     ["the president's brother got the roof job and I think it is a kickback", "conflict-notice"],

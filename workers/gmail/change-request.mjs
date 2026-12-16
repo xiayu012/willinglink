@@ -14,13 +14,18 @@ export const CHANGES = {
   dryer: 'a dryer vent',
   internet: 'an internet or cable line',
   screens: 'security screens or doors',
+  fence: 'a fence',
+  exterior: 'an exterior change (paint, windows, doors or landscaping)',
+  animal: 'an exception to the pet rules for an assistance animal',
   other: 'a change to my home',
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function changeRequestLetter({ change = 'other', details = '', disability = false, interim = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, interim = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, CHANGE_DAYS);
   const ca = state === 'California';
+  // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
+  const disability = disabilityIn || change === 'animal';
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',

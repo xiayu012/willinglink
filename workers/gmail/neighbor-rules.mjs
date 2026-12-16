@@ -14,6 +14,8 @@ export const PROBLEMS = {
   construction: { label: 'Construction hours', phrase: 'construction work at hours the community rules do not allow' },
   tenants: { label: 'The people renting a unit', phrase: 'the conduct of the people living in your unit' },
   trash: { label: 'Trash or items in shared areas', phrase: 'trash or belongings left in a shared area' },
+  parking: { label: 'Parking', phrase: 'a vehicle parked where the community rules do not allow' },
+  pets: { label: 'Pets', phrase: 'a pet that does not follow the community rules' },
   other: { label: 'Something else', phrase: 'a problem with the community rules' },
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
