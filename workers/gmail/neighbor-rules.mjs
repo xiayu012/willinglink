@@ -1,0 +1,69 @@
+// 邻居不守规矩（2026-12-16，从覆盖地图第一大缺口来：噪音、烟味、施工时间、租客、垃圾——312 个帖子）。
+// 业主对业主，再请董事会执行；没有后台流程，业主从自己的邮箱发。信是第一人称、中性、不指责，不留 [方括号]，没填的整句省掉。
+// 只写 2026-12-16 读过原文的两条：
+//   加州 Civil Code §5975(a)（leginfo.legislature.ca.gov）：除非章程另有规定，章程里的约束可以由任何业主或协会执行；(c) 胜诉方得律师费；
+//   起诉前必须先尝试 ADR：§5930（leginfo.legislature.ca.gov）。
+//   佛州 Fla. Stat. §718.303(1)（flsenate.gov 2025 版，仅公寓）：协会或业主可以对违规的业主、租客和访客提起诉讼，胜诉方得律师费。
+// 别的州一律不写条文号（没读过）。
+import { addDays, fineToday } from './fine-dispute.mjs';
+
+export const NEIGHBOR_RULES_DAYS = 7;
+export const PROBLEMS = {
+  noise: { label: 'Noise', phrase: 'noise from your unit' },
+  smoke: { label: 'Smoke or odor', phrase: 'smoke or odor coming into my home from your unit' },
+  construction: { label: 'Construction hours', phrase: 'construction work at hours the community rules do not allow' },
+  tenants: { label: 'The people renting a unit', phrase: 'the conduct of the people living in your unit' },
+  trash: { label: 'Trash or items in shared areas', phrase: 'trash or belongings left in a shared area' },
+  other: { label: 'Something else', phrase: 'a problem with the community rules' },
+};
+const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+
+export function neighborRulesLetter({ problem = 'noise', neighbor = '', unit = '', what = '', when = '', rule = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, NEIGHBOR_RULES_DAYS);
+  const to = neighbor ? `Dear ${t(neighbor)},` : unit ? `To the owner of ${t(unit)},` : 'To my neighbor,';
+  return [
+    to,
+    '',
+    `I am writing about ${PROBLEMS[problem]?.phrase || PROBLEMS.other.phrase}. I would rather settle this between us.`,
+    ...(what ? [`What I notice: ${t(what)}.`] : []),
+    ...(when ? [`When it happens: ${t(when)}.`] : []),
+    ...(rule ? [`The community rule I understand applies: ${t(rule)}.`] : []),
+    '',
+    'Could you please:',
+    `1. Change this by ${due}.`,
+    '2. Tell me a good time to talk, or what would work for you.',
+    '',
+    `I am keeping a copy of this note${hoaName ? ` and, if it continues, I will ask the board of ${t(hoaName)} to step in` : '. If it continues, I will ask the board to step in'}.`,
+    'Thank you.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+}
+
+export function neighborRulesBoardLetter({ problem = 'noise', state = '', condo = false, unit = '', what = '', when = '', rule = '', firstWritten = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, NEIGHBOR_RULES_DAYS);
+  const law = state === 'California'
+    ? 'Under California Civil Code §5975(a), unless the declaration says otherwise, the covenants and restrictions may be enforced by any owner or by the association. I would rather the association act.'
+    : state === 'Florida' && condo
+      ? 'Under Fla. Stat. §718.303(1), the association or a unit owner may bring an action against a unit owner, tenant or other invitee who does not comply with the declaration and the association documents.'
+      : '';
+  return [
+    hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
+    '',
+    `I am writing about ${PROBLEMS[problem]?.phrase?.replace(/ from your unit| your unit/g, (m) => (m.includes('from') ? ' from a neighboring unit' : ' a neighboring unit')) || 'a problem with the community rules'}${unit ? ` (${t(unit)})` : ''}.`,
+    ...(what ? [`What happens: ${t(what)}.`] : []),
+    ...(when ? [`When: ${t(when)}.`] : []),
+    ...(rule ? [`The rule I understand applies: ${t(rule)}.`] : []),
+    ...(firstWritten ? [`I wrote to the owner on ${t(firstWritten)}. It has continued.`] : []),
+    ...(law ? ['', law] : []),
+    '',
+    'Please:',
+    '1. Send the owner a written notice that the rule applies.',
+    `2. Tell me in writing, by ${due}, what the association will do.`,
+    '3. Tell me who handles complaints like this, so I can report each new incident to the right person.',
+    '4. Keep this letter in the association\'s records.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+}
+
+/** 加州：起诉前必须先尝试 ADR（Civil Code §5930，只适用于纯声明、禁令、令状救济或限额内的赔偿）。 */
+export const californiaAdrNote = 'California requires trying mediation or similar dispute resolution before filing a lawsuit to enforce the rules (Civil Code §5930). Do this with a lawyer if the problem continues.';
