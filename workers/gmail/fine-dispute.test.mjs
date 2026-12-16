@@ -133,6 +133,13 @@ console.log('fine-dispute tests passed');
   assert.match(sel, /\n6\. List them as disputed/);
   assert.doesNotMatch(sel, /\.\./);
   assert.deepEqual(m.parseDirectFineLetter(sel), { hoaName: '', fines: ['$100, 2026-11-02, fence'] });
+  // 只收到违规通知、还没被罚
+  const nt = m.letterText({ state: 'Illinois', kind: 'condo', fines: ['2026-11-02, fence color'], noticeOnly: true });
+  assert.match(nt, /I dispute these violation notices:/);
+  assert.match(nt, /\n4\. Do not impose a fine, late fee or collection while this is open\./);
+  assert.doesNotMatch(nt, /payoff statement|I dispute these fines/);
+  assert.match(m.letterText({ state: 'Illinois', kind: 'condo', noticeOnly: true }), /I dispute the violation notice I received\./);
+  assert.doesNotMatch(nt, /\[|\.\./);
   console.log('fine-dispute direct tests passed');
 }
 

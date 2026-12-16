@@ -12,7 +12,7 @@ import styles from "./home.module.css";
 // 法律上没有这回事的州：只显示几行说明，不给草稿（jimmy 2026-12-09）。
 type Kind = "hoa" | "condo";
 const FINE_FIELDS: Field[] = [
-  { key: "fines", label: "Each fine: amount, date, reason (one per line)", multiline: true },
+  { key: "fines", label: "Each fine or notice: amount (if any), date, reason (one per line)", multiline: true },
   { key: "others", label: "Other homes with the same issue that were not cited (optional, e.g. five other houses on Oak Street have the same fence)" },
   { key: "hoa", label: "HOA name" },
   { key: "name", label: "Your name" },
@@ -31,6 +31,7 @@ const send = (step: string, ref: string, detail?: string) => {
 export function FineDisputePreview() {
   const [state, setState] = useState("");
   const [kind, setKind] = useState<Kind>("hoa");
+  const [noticeOnly, setNoticeOnly] = useState(false);
   const [draft, setDraft] = useState("");
   const [board, setBoard] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -51,8 +52,8 @@ export function FineDisputePreview() {
   useEffect(() => {
     const r = state ? fineRule(state, split ? kind : "hoa") : null;
     const fines = (values.fines || "").split("\n").map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean);
-    if (r && !r.none) setDraft(letterText({ state, kind: split ? kind : "hoa", fines, hoaName: values.hoa || "", name: values.name || "", home: values.home || "", signingAs: "owner", others: values.others || "" }));
-  }, [state, kind, split, values]);
+    if (r && !r.none) setDraft(letterText({ state, kind: split ? kind : "hoa", fines, hoaName: values.hoa || "", name: values.name || "", home: values.home || "", signingAs: "owner", others: values.others || "", noticeOnly }));
+  }, [state, kind, split, values, noticeOnly]);
 
   return (
     <div className={styles.idrFields}>
@@ -108,6 +109,10 @@ export function FineDisputePreview() {
           <p className={styles.recordsNote}>
             Your letter, citing {rule.law}. Board silent? We send you a follow-up.
           </p>
+          <label className={styles.recordsNote} style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+            <input type="checkbox" checked={noticeOnly} onChange={(event) => setNoticeOnly(event.target.checked)} style={{ width: 20, height: 20 }} />
+            <span>I only got a violation notice so far. No fine yet.</span>
+          </label>
           <div className={styles.recordsNote}>
             <label>
               <span className="sr-only">Board or manager email</span>
