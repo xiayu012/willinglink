@@ -259,8 +259,8 @@ function fineDraft(i: DraftInput, kind: Kind) {
     hoaName: i.hoaName ?? "",
     name: i.name ?? "",
     signingAs: "owner",
+    home: i.home ?? "",
   });
-  if (i.home) body = body.replace("[Your address and unit]", i.home);
   const kindWord = hasSeparateCondoRule(i.state)
     ? kind === "condo"
       ? "condo"

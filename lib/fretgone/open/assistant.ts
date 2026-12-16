@@ -27,6 +27,14 @@ export const FEATURES = [
   { id: "emergency", title: "Emergency repairs without a manager", href: "/#emergency-plan-preview", what: "Propose a plan to your board; once directors approve, our AI calls the approved vendor when an owner reports." },
   { id: "ev-charger", title: "Get an EV charger approved", href: "/#ev-charger-preview", what: "Ask your board to approve an EV charger with a letter that accepts every condition your state lets the HOA set." },
   { id: "bank-access", title: "Get bank access back", href: "/#bank-access-preview", what: "Our AI secretary runs a short online board meeting and prepares the bank papers." },
+  // 2026-12-16：首页搜索框就是这个聊天助手；漏水堆读完后新增的功能也要让它认得，能直接带人过去。
+  { id: "water-start", title: "Water coming in? Start here", href: "/#water-start-preview", what: "Not sure whose problem water coming in is? Say where it comes from, and we point you to the right letter." },
+  { id: "repair", title: "Get a repair done", href: "/#repair-preview", what: "Asked for months and still waiting? Send the board a written repair request with every date and a date to answer by." },
+  { id: "neighbor-leak", title: "Water from your neighbor's unit", href: "/#neighbor-leak-preview", what: "Water coming from the unit above or next door: a calm letter to the neighbor asking for their insurer and claim number, then a letter to the board." },
+  { id: "neighbor-rules", title: "A neighbor is breaking the rules", href: "/#neighbor-rules-preview", what: "Noise, smoke, work at the wrong hours, renters, trash: a calm note to the neighbor, then a letter asking the board to enforce the rule." },
+  { id: "resale-docs", title: "Selling? Get the HOA documents", href: "/#resale-docs-preview", what: "Selling and the HOA will not send the documents or the statement of what you owe: a written request that names your closing date and cites the state deadline where we have read it." },
+  { id: "change-request", title: "Get a change to your home approved", href: "/#change-request-preview", what: "Ask the board to approve an air conditioner, solar panels, a dryer vent, an internet line or security screens, with a disability accommodation option." },
+  { id: "conflict-notice", title: "A director or manager may profit from a contract", href: "/#conflict-notice-preview", what: "A director's company, a relative or the manager's sister company doing the work: ask the board to disclose any interest and send the contract and every bid." },
   { id: "letters", title: "Free letters for every state", href: "/open", what: "All state-law letters in one place." },
 ] as const;
 
@@ -173,6 +181,11 @@ export function fallbackThink(text: string): Brain {
   const byWord = FEATURES.find((f) => f.id !== "letters" && t.includes(f.title.toLowerCase().split(" (")[0].replace(/^(get|make|start) /, "")));
   if (byWord) return { intent: "open_feature", feature: byWord.id, facts: {} };
   if (/\b(records?|financials?|budget|bank statement)\b/.test(t)) return { intent: "open_feature", feature: "records", facts: {} };
+  if (/\b(ceiling|leak(ing|s)?|water (is )?(coming|damage)|flood(ed|ing)?)\b/.test(t)) return { intent: "open_feature", feature: "water-start", facts: {} };
+  if (/\b(noisy|too loud|noise|smoke|smoking|odor)\b/.test(t) && /\b(neighbor|neighbour|upstairs|tenant|renter)s?\b/.test(t)) return { intent: "open_feature", feature: "neighbor-rules", facts: {} };
+  if (/\b(selling|sell my|closing|estoppel|resale|payoff statement)\b/.test(t)) return { intent: "open_feature", feature: "resale-docs", facts: {} };
+  if (/\b(air conditioner|air conditioning|solar|dryer vent|window unit|security screen)\b/.test(t)) return { intent: "open_feature", feature: "change-request", facts: {} };
+  if (/\b(conflict of interest|kickback|sister company|brother|related to the (president|director|manager))\b/.test(t)) return { intent: "open_feature", feature: "conflict-notice", facts: {} };
   if (/\b(contractor|crew|construction)\b/.test(t)) return { intent: "open_feature", feature: "contractor", facts: {} };
   if (/\b(mediation|adr)\b/.test(t)) return { intent: "open_feature", feature: "adr", facts: {} };
   if (/\b(idr)\b/.test(t)) return { intent: "open_feature", feature: "idr", facts: {} };

@@ -32,7 +32,7 @@ const hideForHumans = (t: string) =>
     .filter((l) => !/^(Send it in one tap|Or open it on the web): /.test(l))
     .join("\n");
 
-export function ChatWidget() {
+export function ChatWidget({ hideLauncher = false }: { hideLauncher?: boolean }) {
   // closed：只有 Ask 按钮；mini：右下角一条（最新一句 + 麦克风）；open：完整聊天框
   const [view, setView] = useState<"closed" | "mini" | "open">("closed");
   const open = view === "open";
@@ -152,6 +152,19 @@ export function ChatWidget() {
     [busy, msgs, contextId],
   );
 
+  // 首页搜索框（ask-search.tsx）发来的问题：展开聊天框并直接回答。
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    const onAsk = (e: Event) => {
+      const q = (e as CustomEvent<{ text?: string }>).detail?.text;
+      setView("open");
+      if (q) setTimeout(() => sendRef.current(q), 0);
+    };
+    window.addEventListener("fg-ask", onAsk);
+    return () => window.removeEventListener("fg-ask", onAsk);
+  }, []);
+
   const talk = () => {
     if (listening) {
       rec.current?.stop();
@@ -202,7 +215,7 @@ export function ChatWidget() {
           </button>
         </div>
       )}
-      {view === "closed" && (
+      {view === "closed" && !hideLauncher && (
         <button
           type="button"
           aria-label="Chat with FretGone"
