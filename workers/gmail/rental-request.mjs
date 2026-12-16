@@ -1,0 +1,33 @@
+// 想把房子租出去，HOA 有租赁上限或不让租（2026-12-16，覆盖地图缺口五：约 136 个帖子——租不了、候补名单、规则执行）。
+// 业主写给董事会和物业。只写 2026-12-16 读过原文的加州（leginfo.legislature.ca.gov）：
+//   Civil Code §4740(a)：规则在业主取得产权之后才生效的，不能用来禁止该业主出租；(c) 出租前业主要向协会提供取得产权的日期和租客的姓名和联系方式。
+//   §4741(a)(b)(c)：不得禁止或不合理限制出租；租赁上限不得低于 25%；可以禁止 30 天以内的短租。
+// 别的州一律不写条文号（没读过）：信只要书面的租赁规则、目前租赁数和上限、候补名单和程序、困难例外。信不留 [方括号]，没填的整句省掉。
+import { addDays, fineToday } from './fine-dispute.mjs';
+
+export const RENTAL_DAYS = 14;
+const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+
+export function rentalRequestLetter({ state = '', acquired = '', tenantName = '', tenantContact = '', reason = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, RENTAL_DAYS);
+  const ca = state === 'California';
+  return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `I want to rent out my home${home ? ` at ${t(home)}` : ''}.${reason ? ` ${t(reason)}.` : ''}`,
+    ...(ca ? [
+      '',
+      `Under California Civil Code §4740(a), an owner is not subject to a rule that prohibits renting unless the rule was effective before the owner acquired title.${acquired ? ` I acquired title on ${t(acquired)}.` : ''} As §4740(c) asks, ${acquired ? 'I am giving you that date' : 'I will send you the date I acquired title'}${tenantName ? ` and the tenant's name and contact information: ${t(tenantName)}${tenantContact ? `, ${t(tenantContact)}` : ''}` : ''}.`,
+      'Under §4741, a community may not prohibit or unreasonably restrict rentals, may not limit them to less than 25 percent of the homes, and may prohibit only short-term rentals of 30 days or less.',
+    ] : []),
+    '',
+    'Please:',
+    `1. Send me, by ${due}, the written rule on renting, with the date it took effect.`,
+    '2. Tell me how many homes are rented now and what the limit is.',
+    '3. If there is a waiting list or an exception for hardship, tell me my place on it and how to apply.',
+    ...(ca ? ['4. Confirm in writing that I may rent my home.'] : []),
+    '',
+    'Please reply to this email.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+}

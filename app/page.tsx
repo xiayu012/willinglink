@@ -25,6 +25,7 @@ import { ResaleDocsPreview } from "./resale-docs-preview";
 import { ChangeRequestPreview } from "./change-request-preview";
 import { ConflictNoticePreview } from "./conflict-notice-preview";
 import { AskSearch } from "./ask-search";
+import { RentalRequestPreview } from "./rental-request-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -403,6 +404,18 @@ export default function Home() {
               <h3 className={styles.cardGroupTitle}>Approvals and board tasks</h3>
               <div className={styles.recordsEntry}>
                 <div>
+                  <h2>Rent out your home despite a limit</h2>
+                  <p>The HOA caps rentals or says no? Ask for the rule, the count and your place on the list, in writing. In California, a rule that came after you bought cannot stop you, and we cite it.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#rental-request-preview"
+                >
+                  Rent out your home <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              <div className={styles.recordsEntry}>
+                <div>
                   <h2>Get a change to your home approved</h2>
                   <p>An air conditioner, solar panels, a dryer vent, an internet line? Ask the board in writing, and ask for a decision with reasons by a date. If you need it because of a disability, we add the accommodation request the Fair Housing Act covers.</p>
                 </div>
@@ -704,6 +717,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <ConflictNoticePreview />
+        </div>
+      </section>
+      <section
+        id="rental-request-preview"
+        className={styles.idrPreview}
+        aria-label="Rent out your home despite a limit"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Rent out your home despite a limit">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <RentalRequestPreview />
         </div>
       </section>
       <section
