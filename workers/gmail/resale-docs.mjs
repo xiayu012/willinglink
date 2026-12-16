@@ -1,0 +1,60 @@
+// 卖房、贷款要 HOA 的文件和欠费结算单，对方拖着不给（2026-12-16，覆盖地图缺口二，约 113 个帖子直接是这件事：
+// “HOA 不回贷款方”“买家联系不上 HOA 拿不到费用信息”“成交前要不要先留置”）。
+// 只写 2026-12-16 读过原文的两个州：
+//   加州 Civil Code §4525(a)（要给买家的文件清单）、§4530(a)(1)（书面要求后 10 天内提供，(a)(3) 不得以任何理由或条件扣住、只能收费）、
+//   §4530(b)(2)（先给一份费用估价，用 §4528 的表）——leginfo.legislature.ca.gov。
+//   佛州公寓 Fla. Stat. §718.116(8)（flsenate.gov 2025 版）：业主或其代理、贷款方书面要求后 10 个工作日内出具 estoppel certificate，
+//   逾期不得收费 (d)，善意依赖证书的人不必付证书以外的欠款 (c)，可以走简易程序强制并得律师费 (e)。
+// 别的州一律不写条文号（没读过），信照样能用：写清成交日期，请对方在成交前给文件。信不留 [方括号]，没填的整句省掉。
+import { addDays, fineToday } from './fine-dispute.mjs';
+
+export const DOCS = {
+  governing: 'the governing documents (declaration or CC&Rs, bylaws and rules)',
+  assessments: 'a written statement of the regular and special assessments, any unpaid assessments, fines, late charges, interest and collection costs on my account',
+  budget: 'the current budget, the reserve study and the latest financial statements',
+  violations: 'any notices of violation sent to me that are still unresolved',
+  insurance: 'a summary of the association\'s insurance',
+  minutes: 'the minutes of the regular board meetings for the past 12 months',
+  lender: 'the completed lender or condo questionnaire attached to this email',
+};
+
+/** 工作日加法（周六周日不算；不考虑节假日）。 */
+export function addBusinessDays(ymd, n) {
+  let d = new Date(`${ymd}T12:00:00Z`);
+  let left = n;
+  while (left > 0) {
+    d = new Date(d.getTime() + 86400000);
+    const w = d.getUTCDay();
+    if (w !== 0 && w !== 6) left--;
+  }
+  return d.toISOString().slice(0, 10);
+}
+
+const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+
+export function resaleDocsLetter({ state = '', condo = false, docs = ['governing', 'assessments'], property = '', closingDate = '', buyerName = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const ca = state === 'California';
+  const flCondo = state === 'Florida' && condo;
+  const due = ca ? addDays(today, 10) : flCondo ? addBusinessDays(today, 10) : addDays(today, 10);
+  const list = docs.filter((k) => DOCS[k]);
+  const lines = flCondo ? ['an estoppel certificate for my unit', ...list.filter((k) => k !== 'assessments').map((k) => DOCS[k])] : list.map((k) => DOCS[k]);
+  return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `I am selling my home${property ? ` at ${t(property)}` : ''}${buyerName ? ` to ${t(buyerName)}` : ''}.${closingDate ? ` Closing is scheduled for ${t(closingDate)}, so I need these before then.` : ''}`,
+    '',
+    'Please send me:',
+    ...lines.map((l, i) => `${i + 1}. ${l}`),
+    '',
+    `Please send them by ${due}.`,
+    ...(ca ? [
+      'Under California Civil Code §4530(a), the association must provide the requested documents within 10 days of delivery of a written request, and under §4530(a)(3) delivery may not be withheld for any reason or conditioned on anything except payment of the authorized fee. Please also send the written estimate of fees required by §4530(b)(2).',
+    ] : []),
+    ...(flCondo ? [
+      'Under Fla. Stat. §718.116(8), the association must issue the estoppel certificate within 10 business days after a written request from the unit owner or the owner\'s designee, and if it does not, no fee may be charged for it.',
+    ] : []),
+    '',
+    'If any fee applies, please tell me the amount in writing first. Please reply to this email.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+}
