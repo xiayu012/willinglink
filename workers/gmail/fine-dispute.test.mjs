@@ -122,6 +122,17 @@ console.log('fine-dispute tests passed');
   assert.deepEqual(m.parseDirectFineLetter(t), { hoaName: '', fines: [] }); // 占位不算
   assert.deepEqual(m.parseDirectFineLetter(m.letterText({ state: 'Illinois', kind: 'condo', fines: ['$100, 2026-11-02, trash cans', '$50, 2026-11-09, parking'], hoaName: 'Lakeview' })), { hoaName: 'Lakeview', fines: ['$100, 2026-11-02, trash cans', '$50, 2026-11-09, parking'] });
   assert.match(m.directSentAck('ab12cd34', '2026-12-10', '2027-01-09').body, /No hearing offered by 2027-01-09/);
+  // 选择性执法：别的住户同样情况没被罚时，信里多一句话和一条要求，编号顺延；没填则和以前一字不差
+  const plain = m.letterText({ state: 'Illinois', kind: 'condo', fines: ['$100, 2026-11-02, fence'] });
+  assert.doesNotMatch(plain, /have not been cited/);
+  assert.match(plain, /\n3\. Give me written notice of a hearing/);
+  const sel = m.letterText({ state: 'Illinois', kind: 'condo', fines: ['$100, 2026-11-02, fence'], others: 'five other houses on Oak Street have the same fence.' });
+  assert.match(sel, /have not been cited: five other houses on Oak Street have the same fence\./);
+  assert.match(sel, /\n3\. Tell me in writing whether this rule has been enforced against other owners in the past two years/);
+  assert.match(sel, /\n4\. Give me written notice of a hearing/);
+  assert.match(sel, /\n6\. List them as disputed/);
+  assert.doesNotMatch(sel, /\.\./);
+  assert.deepEqual(m.parseDirectFineLetter(sel), { hoaName: '', fines: ['$100, 2026-11-02, fence'] });
   console.log('fine-dispute direct tests passed');
 }
 
