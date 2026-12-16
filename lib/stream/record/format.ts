@@ -1,0 +1,94 @@
+// 通用生产记录：一件作品是怎么做出来的，写成一份能自我说明的配料单（老板 2026-12-16 同意的方案）。
+// 图片、视频、将来的电影都用这一种格式；新工厂只登记自己的工作流（workflows.ts），不改这里。
+// 只如实标注，不评判：里面没有分数、没有好坏。
+
+export const RECORD_VERSION = 1;
+
+export type Ingredient = {
+  /** 种类：prompt、seed、slot、source-image……将来的 skeleton、depth-video 也只是一个新名字 */
+  kind: string;
+  /** 身份：同样的东西永远是同一个编号 */
+  id: string;
+  /** 它占多少分量，没写就是 1 */
+  weight?: number;
+  /** 小东西直接写在这里 */
+  value?: unknown;
+  /** 大东西（图、动作文件、视频）只写在哪里，比如 work:<作品编号> */
+  ref?: string;
+  /** 大东西的内容指纹。work: 开头的不用写：作品画好就不再变，编号就认得准 */
+  hash?: string;
+};
+
+/** 一个阶段和它的配料。哪些料在一起、在哪个阶段，顺序都原样留着。 */
+export type Stage = { name: string; ingredients: Ingredient[] };
+
+/** 怎么来的：凭空新画、留下一张后的变体、照一句话改的、照一句话新画的 */
+export const ORIGINS = [
+  "fresh",
+  "keep-variant",
+  "language-edit",
+  "language-new",
+] as const;
+export type Origin = (typeof ORIGINS)[number];
+
+export type ProductionRecord = {
+  v: typeof RECORD_VERSION;
+  /** 哪种工厂：image、video、film…… */
+  factory: string;
+  /** 哪条工作流 */
+  workflow: string;
+  stages: Stage[];
+  origin: Origin;
+  /** 父作品，work:<作品编号>；只能有一个 */
+  parent: string | null;
+  /** 被什么动作引出来的。用户的原话不写在这里，只写去哪里找 */
+  cause?: { type: string; ref?: string };
+  /** 只有早期的旧作品有：当时还混进来的另外几张 */
+  alsoFrom?: string[];
+};
+
+export const workRef = (id: string) => `work:${id}`;
+
+const filled = (v: unknown): v is string =>
+  typeof v === "string" && v.length > 0;
+
+function isIngredient(value: unknown): value is Ingredient {
+  const i = value as Ingredient | null;
+  return (
+    typeof i === "object" &&
+    i !== null &&
+    filled(i.kind) &&
+    filled(i.id) &&
+    (i.weight === undefined || Number.isFinite(i.weight)) &&
+    (i.value !== undefined || filled(i.ref))
+  );
+}
+
+function isV1(r: ProductionRecord): boolean {
+  return (
+    filled(r.factory) &&
+    filled(r.workflow) &&
+    ORIGINS.includes(r.origin) &&
+    (r.parent === null || filled(r.parent)) &&
+    Array.isArray(r.stages) &&
+    r.stages.length > 0 &&
+    r.stages.every(
+      (s) =>
+        filled(s?.name) &&
+        Array.isArray(s.ingredients) &&
+        s.ingredients.every(isIngredient)
+    )
+  );
+}
+
+/**
+ * 从库里读一份记录。以后改了格式，就在这里把旧版本换算成新版本，存着的旧记录不用动。
+ * 不认识的版本或坏掉的返回 null。
+ */
+export function readRecord(value: unknown): ProductionRecord | null {
+  const r = value as ProductionRecord | null;
+  if (typeof r !== "object" || r === null) {
+    return null;
+  }
+  return r.v === 1 && isV1(r) ? r : null;
+}

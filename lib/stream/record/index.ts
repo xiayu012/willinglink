@@ -1,0 +1,71 @@
+// 通用生产记录的入口：新作品写一份，旧作品照原来的字段读成同一种样子。见 README.md。
+import {
+  type Origin,
+  type ProductionRecord,
+  RECORD_VERSION,
+  readRecord,
+  workRef,
+} from "./format";
+import { WORKFLOWS } from "./workflows";
+
+export type { Ingredient, ProductionRecord } from "./format";
+
+/** 作品表里的一行（和它在场记板记录里说的是哪一种，没有就是 null）。 */
+export type WorkRow = {
+  id: string;
+  factory: string;
+  genome: unknown;
+  parents: string[];
+  about?: string | null;
+  record?: unknown;
+};
+
+const CAUSE: Record<Origin, string> = {
+  fresh: "stock",
+  "keep-variant": "keep",
+  "language-edit": "language",
+  "language-new": "language",
+};
+
+function originOf(row: WorkRow): Origin {
+  if (row.about) {
+    return row.about === "this" ? "language-edit" : "language-new";
+  }
+  return row.parents.length > 0 ? "keep-variant" : "fresh";
+}
+
+/** 照作品本身的字段写出记录。认不出的工厂或坏掉的配方返回 null。 */
+export function describeWork(row: WorkRow): ProductionRecord | null {
+  const flow = WORKFLOWS[row.factory];
+  const stages = flow?.describe(row.genome);
+  if (!stages) {
+    return null;
+  }
+  const origin = originOf(row);
+  const [parent, ...others] = row.parents;
+  return {
+    v: RECORD_VERSION,
+    factory: flow.factory,
+    workflow: flow.workflow,
+    stages,
+    origin,
+    parent: parent ? workRef(parent) : null,
+    cause: {
+      type: CAUSE[origin],
+      // 用户的原话留在场记板自己的记录里，这里只写去哪里找。
+      ...(row.about ? { ref: `scene:${row.id}` } : {}),
+    },
+    ...(others.length > 0 ? { alsoFrom: others.map(workRef) } : {}),
+  };
+}
+
+/** 一件作品的记录：存了就用存的，没存的（旧作品）照原来的字段读出来。 */
+export const recordOf = (row: WorkRow): ProductionRecord | null =>
+  readRecord(row.record) ?? describeWork(row);
+
+/** 从记录还原成能直接生产的配方。 */
+export function genomeFrom(record: ProductionRecord): unknown {
+  return Object.values(WORKFLOWS)
+    .find((w) => w.workflow === record.workflow)
+    ?.restore(record.stages);
+}
