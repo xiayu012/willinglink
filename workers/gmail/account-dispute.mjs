@@ -17,7 +17,7 @@ const LAW = {
     order: 'Under Civil Code §5655(a), a payment must be applied to assessments owed first, and only then to collection costs, attorney fees, late charges or interest.',
     plan: 'Under Civil Code §5665, I may ask to meet with the board to discuss a payment plan, and I ask for that meeting.',
     dispute: 'Under Civil Code §5658, I may dispute this debt in writing, and I ask the board to respond in writing.',
-    chargeback: 'Under Civil Code §5855, before the board imposes a charge to reimburse the association for repairing damage, I must get written notice at least 10 days before the meeting and a chance to be heard.',
+    chargeback: 'Under Civil Code §5855, before the board imposes a charge to reimburse the association for repairing damage to the common area, I must get written notice at least 10 days before the meeting and a chance to be heard, and the board must tell me its decision in writing within 14 days. Under §5855(g), the charge is not effective against me unless the board has done all of this. If we still disagree after the meeting, I may request internal dispute resolution under §5910. Under §5725(a), a charge like this can become a lien only if the governing documents authorize it.',
   },
   Texas: {
     order: 'Under Texas Property Code §209.0063, a payment must be applied first to delinquent assessments, then current assessments, and only later to attorney fees, fines and other amounts. A fine may not be given priority over any other amount owed.',
@@ -156,6 +156,7 @@ export function letterText(p) {
   if (problems.includes('chargeback')) {
     asks.push(`Before any damage charge is made or voted on, send me the invoice, the evidence that my household caused it, and the rule that allows it. Then give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
     // 2026-12-10 重读 IL 车碰门禁案：证据会消失（监控通常几周就被覆盖），先要求保全，比事后要发票更要紧。
+    asks.push('Tell me in writing whether the damaged item is common area or part of my separate unit, and give me the page of the governing documents that says so. If the association\'s own plumber or contractor found the cause, send me that written report.');
     asks.push('Keep all evidence: camera recordings, gate or access logs, and the repair company\'s notes and photos. Cameras often record over footage within weeks.');
   }
   if (problems.includes('plan')) asks.push(law.plan || 'Offer me a written payment plan, with the monthly amount and the number of months.');
