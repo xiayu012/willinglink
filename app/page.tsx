@@ -27,6 +27,7 @@ import { ConflictNoticePreview } from "./conflict-notice-preview";
 import { AskSearch } from "./ask-search";
 import { RentalRequestPreview } from "./rental-request-preview";
 import { AssessmentIncreasePreview } from "./assessment-increase-preview";
+import { TowNoticePreview } from "./tow-notice-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -163,6 +164,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>The HOA towed your car</h2>
+                  <p>Towed from the lot or threatened with it? Ask in writing for the reason, the sign or notice relied on, the towing company and the authorization. In California the law sets strict conditions and double charges when they were not met, and we cite it.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#tow-notice-preview"
+                >
+                  The HOA towed my car <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Dues jumped or a special assessment landed</h2>
@@ -754,6 +767,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <AssessmentIncreasePreview />
+        </div>
+      </section>
+      <section
+        id="tow-notice-preview"
+        className={styles.idrPreview}
+        aria-label="The HOA towed your car"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close The HOA towed your car">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <TowNoticePreview />
         </div>
       </section>
       <section

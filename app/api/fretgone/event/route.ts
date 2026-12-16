@@ -35,6 +35,8 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   rental_request: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：会费涨幅/特别摊派（没有后台流程，detail 只记州）。
   assessment_increase: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
+  // 2026-12-16：HOA 拖了我的车（没有后台流程，detail 只记州）。
+  tow_notice: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   neighbor_leak: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-12：要求 HOA 履行财务义务（走联名信）、Injunctive relief（请法院命令 HOA）。detail 只记州。
   financial_obligations: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
