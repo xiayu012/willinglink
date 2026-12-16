@@ -1462,3 +1462,73 @@
 .paidTop {
   margin-bottom: 20px;
 }
+
+/* 首页搜索框（2026-12-16）：右下角的 Ask 搬到这里，做成让人想点的样子。 */
+.askSearch {
+  margin: 28px 0 8px;
+  max-width: 760px;
+}
+.askSearchBox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 18px;
+  border: 2px solid var(--teal);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--teal);
+  box-shadow: 0 6px 22px rgb(0 0 0 / 10%);
+}
+.askSearchBox:focus-within {
+  box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+}
+.askSearchBox input {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 17px;
+}
+.askSearchBox button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--cream);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.askSearchBox button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.askSearchHint {
+  margin: 12px 4px 8px;
+  color: #4f6053;
+  font-size: 14px;
+}
+.askChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.askChips button {
+  padding: 8px 14px;
+  border: 1px solid #b6c5b7;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.askChips button:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}

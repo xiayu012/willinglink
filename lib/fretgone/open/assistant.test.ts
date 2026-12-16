@@ -94,7 +94,22 @@ async function main() {
   assert.equal(q.text, "We help homeowners with HOA matters.");
   assert.deepEqual(q.actions, []);
 
-  console.log("assistant ok: hello, fallback, letter, open, feedback, contact follow-up");
+  // 没有模型时，常见的话也能带到新功能（首页搜索框就是这个助手）
+  const routes: [string, string][] = [
+    ["water is coming through my ceiling", "water-start"],
+    ["my upstairs neighbor is too loud every night", "neighbor-rules"],
+    ["I am selling and need the estoppel from my HOA", "resale-docs"],
+    ["can I put in an air conditioner", "change-request"],
+    ["the president's brother got the roof job and I think it is a kickback", "conflict-notice"],
+  ];
+  for (const [text, id] of routes) {
+    const r = await chat({ text }, { think: noModel });
+    const f = FEATURES.find((x) => x.id === id);
+    assert.equal(r.intent, "open_feature", text);
+    assert.equal(r.go?.href ?? r.actions[0]?.href, f?.href, text);
+  }
+
+  console.log("assistant ok: hello, fallback, letter, open, feedback, contact follow-up, new features");
 }
 
 main().catch((e) => {
