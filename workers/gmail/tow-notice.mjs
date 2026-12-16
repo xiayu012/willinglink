@@ -7,6 +7,8 @@
 //   (b) 拖车司机要立即书面通知车主拖走的事实、理由和存放地点。
 //   佛州 Fla. Stat. §715.07(2)(a)（leg.state.fl.us）：拖车须“实质遵守”——拖走前要在每个车道入口按规定贴告示（本人已被当面告知的除外）；
 //   拖车方须在拖走后 30 分钟内报告当地警方；车主在拖走过程中出现时必须停下，收不超过公告价一半的费用就放车；存放点须在 10 或 15 英里内并且营业；必须给详细签字收据。
+//   德州 Occupations Code §2308.252(a)（statutes.capitol.texas.gov；停车设施所有人拖车的条件）：拖走时及之前 24 小时内按 Subchapter G 立着合规告示，或车主已收到实际通知，或已按 (b) 给了通知，或应要求提供了拖车公司和存放点名称且车辆堵了车道/违规；
+//   §2308.255(a)：拖车公司须先拿到停车设施所有人的书面核实。是否适用于具体协会停车区由业主自己判断，信里只说“如果适用”。
 // 别的州一律不写条文号（没读过）：信只要求写明理由、依据的标牌和通知、拖车公司和授权、费用，并保留证据。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
 
@@ -30,12 +32,16 @@ export function towNoticeLetter({ state = '', when = '', where = '', company = '
       '',
       'Under Fla. Stat. §715.07(2)(a), a vehicle may be towed from private property only in substantial compliance with these conditions: a notice posted at each driveway entrance unless the owner was told in person; a report by the towing company to the local police within 30 minutes; the vehicle returned for no more than one-half of the posted towing charge if the owner arrives while it is being towed; storage within the required distance and open for redemption; and a detailed signed receipt.',
     ] : []),
-    '',
+    ...(state === 'Texas' ? [
+      '',
+      'If Texas Occupations Code chapter 2308 applies to this parking area, §2308.252(a) allows a tow only if compliant signs were up at the time and for the preceding 24 hours, or the owner of the vehicle had actual notice, or the required notice was placed on the vehicle, or on request the owner of the parking area gave the names of the towing company and storage facility and the vehicle was in a prohibited spot or blocking a driveway. Under §2308.255(a), the towing company must first have written verification from the parking area owner.',
+    ] : []),    '',
     `Please send me, by ${due}:`,
     '1. The reason for the tow, in writing.',
     '2. The sign or notice the association relied on, with the date it was posted or issued.',
     '3. The name of the towing company and the authorization the association gave it.',
     ...(ca ? ['4. When the association notified the local traffic law enforcement agency.'] : []),
+    ...(state === 'Texas' ? ['4. The written verification the association gave the towing company, and the signs or notice it relied on.'] : []),
     ...(state === 'Florida' ? ['4. Where the vehicle was stored, and when the towing company reported the tow to the police.'] : []),
     '',
     'Please keep all records of this tow, including photos of the signs and the notice, and any messages with the towing company.',
