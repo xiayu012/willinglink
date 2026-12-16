@@ -63,8 +63,8 @@ export function TowNoticePreview() {
               <p>The reason for the tow, the sign or notice the association relied on, the towing company and the authorization.</p>
             </li>
             <li>
-              <h3>{ca ? "California sets strict conditions" : "Keep your evidence"}</h3>
-              <p>{ca ? "An association may tow only with a sign of the required size at every entrance, or after a 96-hour violation notice, or for an inoperable vehicle after 24 hours. If it did not comply, it owes double the towing and storage charges. We cite it." : "Photograph the signs and the spot today, and keep your receipts."}</p>
+              <h3>{ca ? "California sets strict conditions" : state === "Florida" ? "Florida sets strict conditions" : "Keep your evidence"}</h3>
+              <p>{ca ? "An association may tow only with a sign of the required size at every entrance, or after a 96-hour violation notice, or for an inoperable vehicle after 24 hours. If it did not comply, it owes double the towing and storage charges. We cite it." : state === "Florida" ? "A tow must follow Florida's notice, police report, fee and receipt rules. We cite them." : "Photograph the signs and the spot today, and keep your receipts."}</p>
             </li>
           </ol>
           <div className={styles.recordsNote}>
