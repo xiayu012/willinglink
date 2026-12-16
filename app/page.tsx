@@ -20,6 +20,7 @@ import { EvChargerPreview } from "./ev-charger-preview";
 import { RepairPreview } from "./repair-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
+import { NeighborRulesPreview } from "./neighbor-rules-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -307,6 +308,18 @@ export default function Home() {
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>The board or manager won’t act</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>A neighbor is breaking the rules</h2>
+                  <p>Noise, smoke, work at the wrong hours, renters, trash? Send your neighbor a calm written note first. If it continues, we give you the letter that asks your board to enforce the rule and to answer in writing.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#neighbor-rules-preview"
+                >
+                  A neighbor is breaking the rules <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Get your manager to answer</h2>
@@ -602,6 +615,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <NeighborLeakPreview />
+        </div>
+      </section>
+      <section
+        id="neighbor-rules-preview"
+        className={styles.idrPreview}
+        aria-label="A neighbor is breaking the rules"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close A neighbor is breaking the rules">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <NeighborRulesPreview />
         </div>
       </section>
       <section

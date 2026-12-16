@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { californiaAdrNote, neighborRulesBoardLetter, neighborRulesLetter, PROBLEMS } from './neighbor-rules.mjs';
+
+const blank = neighborRulesLetter({ today: '2026-12-16' });
+assert.doesNotMatch(blank, /\[/);
+assert.doesNotMatch(blank, /\.\./);
+assert.match(blank, /^To my neighbor,\n\nI am writing about noise from your unit\./);
+assert.match(blank, /1\. Change this by 2026-12-23\./);
+assert.match(blank, /If it continues, I will ask the board to step in\./);
+
+const full = neighborRulesLetter({ problem: 'smoke', neighbor: 'Mr. Park', unit: 'Unit 4B', what: 'cigarette smoke in my bathroom', when: 'most evenings', rule: 'no smoking inside units (rules, section 5)', hoaName: 'Bay Vista HOA', name: 'Ana', home: 'Unit 3B', today: '2026-12-16' });
+assert.match(full, /^Dear Mr\. Park,/);
+assert.match(full, /smoke or odor coming into my home/);
+assert.match(full, /What I notice: cigarette smoke in my bathroom\./);
+assert.match(full, /ask the board of Bay Vista HOA to step in/);
+assert.doesNotMatch(full, /\.\./);
+
+const ca = neighborRulesBoardLetter({ state: 'California', today: '2026-12-16' });
+assert.match(ca, /§5975\(a\)/);
+assert.match(ca, /by 2026-12-23/);
+assert.doesNotMatch(ca, /\[/);
+assert.match(neighborRulesBoardLetter({ state: 'Florida', condo: true, today: '2026-12-16' }), /§718\.303\(1\)/);
+assert.doesNotMatch(neighborRulesBoardLetter({ state: 'Florida', condo: false, today: '2026-12-16' }), /718\.303/);
+for (const s of ['Texas', 'Illinois', '']) assert.doesNotMatch(neighborRulesBoardLetter({ state: s, condo: true, today: '2026-12-16' }), /§/);
+for (const k of Object.keys(PROBLEMS)) assert.doesNotMatch(neighborRulesBoardLetter({ problem: k, today: '2026-12-16' }), /your unit|\.\./);
+const f = neighborRulesBoardLetter({ problem: 'noise', unit: 'Unit 4B', firstWritten: 'December 10', today: '2026-12-16' });
+assert.match(f, /noise from a neighboring unit \(Unit 4B\)\./);
+assert.match(f, /I wrote to the owner on December 10\. It has continued\./);
+assert.match(californiaAdrNote, /§5930/);
+console.log('neighbor-rules tests passed');

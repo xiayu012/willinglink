@@ -1,0 +1,120 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { DraftLinks } from "./webmail-links";
+import { FillIn, type Field } from "./fill-in";
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { PROBLEMS, californiaAdrNote, neighborRulesBoardLetter, neighborRulesLetter } from "@/workers/gmail/neighbor-rules.mjs";
+import styles from "./home.module.css";
+
+// 首页浮层：邻居不守规矩（2026-12-16，覆盖地图第一大缺口：噪音、烟味、施工时间、租客、垃圾）。
+// 没有后台流程：先写一封平和的信给邻居，不改再写给董事会，请它执行规则；加州和佛州公寓多一句读过原文的条文。
+const send = (step: string, ref: string, detail?: string) => {
+  const data = JSON.stringify({ flow: "neighbor_rules", step, ref, detail });
+  if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
+    fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
+  }
+};
+
+const FIELDS: Field[] = [
+  { key: "neighbor", label: "Your neighbor's name, if you know it" },
+  { key: "unit", label: "Their unit (e.g. Unit 4B)" },
+  { key: "what", label: "What you notice (e.g. stomping and loud music)" },
+  { key: "when", label: "When it happens (e.g. most nights after 10 p.m.)" },
+  { key: "rule", label: "The rule that applies, if you know it (e.g. quiet hours are 10 p.m. to 8 a.m., rules section 4)" },
+  { key: "hoaName", label: "HOA name" },
+  { key: "name", label: "Your name" },
+  { key: "home", label: "Your address or unit" },
+];
+
+export function NeighborRulesPreview() {
+  const [state, setState] = useState("");
+  const [problem, setProblem] = useState("noise");
+  const [condo, setCondo] = useState(false);
+  const [neighborEmail, setNeighborEmail] = useState("");
+  const [boardEmail, setBoardEmail] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState("");
+  const [boardDraft, setBoardDraft] = useState("");
+  const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
+  useEffect(() => {
+    if (!state) return;
+    setDraft(neighborRulesLetter({ ...values, problem }));
+    setBoardDraft(neighborRulesBoardLetter({ ...values, problem, state, condo }));
+  }, [state, values, problem, condo]);
+  return (
+    <div className={styles.idrFields}>
+      <div className={styles.recordsNote}>
+        <label>
+          <span className="sr-only">Select your property state</span>
+          <select value={state} onChange={(event) => { setState(event.target.value); send("state_chosen", reference, event.target.value); }}>
+            <option value="" disabled>
+              Select your state
+            </option>
+            {MEETING_STATES.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {state && (
+        <>
+          <ol className={styles.processList}>
+            <li>
+              <h3>Write to your neighbor</h3>
+              <p>A calm note that says what you notice, when, and asks for a change by a date.</p>
+            </li>
+            <li>
+              <h3>It continues? Write to the board</h3>
+              <p>Ask the board to send the owner a written notice and to tell you in writing what it will do.</p>
+            </li>
+          </ol>
+          <div className={styles.recordsNote}>
+            <label>
+              <span>What is the problem?</span>
+              <select value={problem} onChange={(event) => setProblem(event.target.value)}>
+                {Object.entries(PROBLEMS).map(([key, p]) => (
+                  <option key={key} value={key}>
+                    {(p as { label: string }).label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {state === "Florida" && (
+              <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+                <input type="checkbox" checked={condo} onChange={(event) => setCondo(event.target.checked)} style={{ width: 20, height: 20 }} />
+                <span>My building is a condominium (not a townhome HOA).</span>
+              </label>
+            )}
+            <input type="email" placeholder="Your neighbor's email, if you have it" value={neighborEmail} onChange={(event) => setNeighborEmail(event.target.value)} />
+            <input type="email" multiple placeholder="Board and manager emails" value={boardEmail} onChange={(event) => setBoardEmail(event.target.value)} />
+            <p>No email for your neighbor? Print the letter and leave it at their door, or ask the manager to pass it on.</p>
+          </div>
+          <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
+          <div className={styles.idrDraftWrap}>
+            <textarea className={styles.idrDraft} aria-label="Editable letter to your neighbor" rows={13} value={draft} onChange={(event) => setDraft(event.target.value)} />
+            <DraftLinks className={styles.idrOpenMail} to={neighborEmail} subject="A note about the community rules" body={draft} onOpen={() => send("draft_click", reference, state)} />
+          </div>
+          <div className={styles.recordsNote}>
+            <h3>It continues after 7 days?</h3>
+            <label>
+              <span>When you first wrote to your neighbor (e.g. December 16)</span>
+              <input type="text" value={values.firstWritten ?? ""} onChange={(event) => setValues((x) => ({ ...x, firstWritten: event.target.value }))} />
+            </label>
+          </div>
+          <div className={styles.idrDraftWrap}>
+            <textarea className={styles.idrDraft} aria-label="Editable letter to your board" rows={14} value={boardDraft} onChange={(event) => setBoardDraft(event.target.value)} />
+            <DraftLinks className={styles.idrOpenMail} to={boardEmail} subject="Please enforce the community rules" body={boardDraft} onOpen={() => send("draft_click", reference, `${state} board`)} />
+          </div>
+          {state === "California" && (
+            <div className={styles.recordsNote}>
+              <p>{californiaAdrNote}</p>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
