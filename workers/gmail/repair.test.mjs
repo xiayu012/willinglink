@@ -10,6 +10,8 @@ assert.match(blank, /1\. Tell me in writing, by 2026-12-25, when the repair will
 // 填了：时间线、损失、上门时间都写进去
 const full = repairLetter({ problem: 'rain comes in at the balcony door', where: 'Unit 3B', firstReported: 'March 2023', history: '- May 2023, text to the president\nJune 2026, board meeting', damage: 'warped flooring', access: 'weekdays after 5 p.m.', hoaName: 'Bay Vista HOA', name: 'Ana Ruiz', home: 'Unit 3B', today: '2026-12-11' });
 assert.match(full, /^To the Board of Directors, Bay Vista HOA\n\nI am asking in writing for a repair: rain comes in at the balcony door, at Unit 3B\.\nFirst reported: March 2023\.\n\nSince then:\n- May 2023, text to the president\n- June 2026, board meeting\n\nIt is already causing damage: warped flooring\./);
+assert.match(full, /4\. Tell me whether the association has reported this loss to its insurance company\./);
+assert.doesNotMatch(blank, /insurance company/);
 assert.match(full, /You can reach the area weekdays after 5 p\.m\.\n/);
 assert.doesNotMatch(full, /\.\./); // 不出现双句号
 assert.match(full, /\n\nAna Ruiz\nUnit 3B$/);
@@ -22,6 +24,7 @@ assert.equal(repairState(`Re: ${subject}`), null);
 // 到期：加州给 meet-and-confer，其它州给跟进信
 assert.match(repairDueEmail('x', { state: 'California', sent_on: '2026-12-11' }).body, /Civil Code §5915, I request to meet and confer/);
 assert.match(repairDueEmail('x', { state: 'Connecticut', sent_on: '2026-12-11' }).body, /within 7 days when it will be done/);
+assert.match(repairDueEmail('x', { state: 'Connecticut', sent_on: '2026-12-11' }).body, /agenda of the next board meeting/);
 
 // 流程
 const rows = new Map(), out = [];

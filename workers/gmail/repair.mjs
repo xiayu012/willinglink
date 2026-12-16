@@ -13,6 +13,9 @@ export const REPAIR_DAYS = 14;
 // 2026-12-11 晚 加州 1yhtbre：下水道倒灌、家里不能用水，问"临时找自己的水管工、费用算协会的行不行"没人回。
 // 急事不等 14 天：两天内要日期和人，并请协会对「我先找人临时处理、费用由协会出」给一个明确的行或不行。
 export const URGENT_DAYS = 2;
+// 2026-12-16 读“HOA 不修公共部分”类（已通知超过 3 个月的帖子）：评论里被反复提到的第一杠杆是保险——先让协会向它的保险公司报案，业主自己也报。
+// 华盛顿州保险专员的页面也这么建议（先通知协会，由协会决定是否开总保单的理赔）。已经造成损失时才加这一句。
+const INSURER_ASK = (n) => `${n}. Tell me whether the association has reported this loss to its insurance company. If it has, send me the claim number. If it has not, I ask that it do so now.`;
 
 export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
@@ -34,11 +37,13 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
           `1. Tell me by ${due} the date work will start and who will do it.`,
           `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
           '3. Keep this request in the association\'s records.',
+          ...(damage ? [INSURER_ASK(4)] : []),
         ]
       : [
           `1. Tell me in writing, by ${due}, when the repair will be done.`,
           '2. Tell me who will do it.',
           '3. Keep this request in the association\'s records.',
+          ...(damage ? [INSURER_ASK(4)] : []),
         ]),
     ...(access ? ['', `You can reach the area ${t(access)}.`] : []),
     '',
@@ -81,7 +86,7 @@ export function repairDueEmail(ref, c) {
       '---',
       ca
         ? `On ${sentOn} I asked in writing for a repair and have had no answer. Under Civil Code §5915, I request to meet and confer about it. Please name the director who will meet with me and propose a time within 10 days.`
-        : `On ${sentOn} I asked in writing for a repair and have had no answer. Please tell me within 7 days when it will be done and who will do it.`,
+        : `On ${sentOn} I asked in writing for a repair and have had no answer. Please tell me within 7 days when it will be done and who will do it. Please also put it on the agenda of the next board meeting and tell me the date of that meeting.`,
       '---',
       '',
       'If that goes nowhere, our free IDR service can take it from there: https://fretgone.com/#idr-preview',
