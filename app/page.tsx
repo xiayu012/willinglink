@@ -18,6 +18,7 @@ import { FollowUpPreview } from "./follow-up-preview";
 import { ChatWidget } from "./open/chat-widget";
 import { EvChargerPreview } from "./ev-charger-preview";
 import { RepairPreview } from "./repair-preview";
+import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -228,6 +229,18 @@ export default function Home() {
                   href="#repair-preview"
                 >
                   Get a repair done <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Water from your neighbor's unit</h2>
+                  <p>Water coming through your ceiling or wall from the unit above? Send your neighbor a calm written note that asks for their insurer and a claim number, and keep a record. If they stay silent, we give you the next letter, to the board.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#neighbor-leak-preview"
+                >
+                  Water from your neighbor&apos;s unit <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -552,6 +565,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <RepairPreview />
+        </div>
+      </section>
+      <section
+        id="neighbor-leak-preview"
+        className={styles.idrPreview}
+        aria-label="Water from your neighbor's unit"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Water from your neighbor's unit">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <NeighborLeakPreview />
         </div>
       </section>
       <section
