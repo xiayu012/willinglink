@@ -28,6 +28,7 @@ import { AskSearch } from "./ask-search";
 import { RentalRequestPreview } from "./rental-request-preview";
 import { AssessmentIncreasePreview } from "./assessment-increase-preview";
 import { TowNoticePreview } from "./tow-notice-preview";
+import { ManagementCompanyPreview } from "./management-company-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -164,6 +165,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Your management company is not doing its job</h2>
+                  <p>Owners cannot fire a manager, but the board can. Ask the board in writing for the contract, the fees and bank statements, and put the manager's performance on the agenda. California owners get the statutes that give them that right.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#management-company-preview"
+                >
+                  Hold the manager accountable <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>The HOA towed your car</h2>
@@ -779,6 +792,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <TowNoticePreview />
+        </div>
+      </section>
+      <section
+        id="management-company-preview"
+        className={styles.idrPreview}
+        aria-label="Your management company is not doing its job"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Your management company is not doing its job">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <ManagementCompanyPreview />
         </div>
       </section>
       <section

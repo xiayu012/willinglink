@@ -38,6 +38,7 @@ export const FEATURES = [
   { id: "rental-request", title: "Rent out your home despite a limit", href: "/#rental-request-preview", what: "The HOA caps rentals or will not let you rent: ask for the rule, the count and your place on the list in writing; California owners get the statute that protects them." },
   { id: "assessment-increase", title: "Dues jumped or a special assessment landed", href: "/#assessment-increase-preview", what: "Ask the board in writing for the budget, the notice, the meeting minutes and the rule behind a big dues increase or a special assessment; California owners get the statute that limits big jumps." },
   { id: "tow-notice", title: "The HOA towed your car", href: "/#tow-notice-preview", what: "Towed from the lot or threatened with it: ask in writing for the reason, the sign or notice relied on, the towing company and the authorization; California owners get the statute that sets the conditions." },
+  { id: "management-company", title: "Your management company is not doing its job", href: "/#management-company-preview", what: "Owners cannot fire a manager but the board can: ask the board in writing for the management contract, the fees and bank statements, and put the manager on the agenda; California owners get the statutes behind that right." },
   { id: "letters", title: "Free letters for every state", href: "/open", what: "All state-law letters in one place." },
 ] as const;
 
@@ -180,6 +181,7 @@ export function fallbackThink(text: string): Brain {
   if (/\b(feedback|suggestions?|feature request|bug|your (site|website|app)|this (site|website|app))\b|建议|反馈|意见/.test(t)) {
     return { intent: "feedback", feedback: text.slice(0, 4000), facts: {} };
   }
+  if (/\b(management (company|firm)|property manager|managing agent|hoa manager|manager)\b/.test(t) && /\b(fire|replace|unresponsive|ignor|not (doing|responding|answering)|incompeten|overcharg|useless|bad)/.test(t)) return { intent: "open_feature", feature: "management-company", facts: {} };
   if (facts.flow) return { intent: "letter", facts };
   const byWord = FEATURES.find((f) => f.id !== "letters" && t.includes(f.title.toLowerCase().split(" (")[0].replace(/^(get|make|start) /, "")));
   if (byWord) return { intent: "open_feature", feature: byWord.id, facts: {} };

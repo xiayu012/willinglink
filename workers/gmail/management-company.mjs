@@ -1,0 +1,55 @@
+// 管理公司不作为、乱收费、想换掉（2026-12-16，jimmy 纠正：业主能逼董事会，董事会就能管管理公司，杠杆不弱）。
+// 业主不能直接炒管理公司（那是董事会的权力），业主的杠杆在：看合同、看钱、看披露、把续约/更换排上董事会议程；再往上是已有的“召开特别会议/罢免董事”。
+// 只写 2026-12-16 读过原文的加州 Civil Code：
+//   §5200(a)(4) 已签署的合同、(a)(10) 支票登记簿、(b) 增强记录（发票、收据、已兑现支票、存款或支出摊派款的银行账户对账单、协会信用卡对账单）
+//   均属业主可查阅的协会记录（SB 410，2026-01-01 起）；
+//   §5375 管理公司在签约前至少要向董事会提交书面披露：所有人、执照、证书、持有利益的关联企业、以及是否从提供转让文件的第三方收推荐费。
+// 别的州一律不写条文号（没读过）：信只要求合同、费用明细、银行对账单、续约日期并排议程。信不留 [方括号]，没填的整句省掉。
+import { addDays, fineToday } from './fine-dispute.mjs';
+
+export const MGMT_DAYS = 14;
+export const MGMT_PROBLEMS = {
+  silent: 'The manager does not answer owners',
+  maintenance: 'Maintenance and repairs are not getting done',
+  fees: 'The manager charges extra fees I do not understand',
+  money: 'I worry about how the manager handles the money',
+  replace: 'I want the board to consider replacing the manager',
+};
+const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+
+export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]), company = '', renewal = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, MGMT_DAYS);
+  const ca = state === 'California';
+  const has = (k) => problems.includes(k);
+  const co = company ? t(company) : 'the management company';
+  const raised = [
+    has('silent') && 'owners do not get answers',
+    has('maintenance') && 'maintenance and repairs are not being done',
+    has('fees') && 'extra fees are being charged',
+    has('money') && 'I do not know how the money is handled',
+  ].filter(Boolean);
+  const asks = [
+    `A copy of the management agreement with ${co}, including its duties, fees, term and how it can be ended.`,
+    'A list of every fee the association paid the manager in the last 12 months, including extra charges, and what each was for.',
+    ...(has('money') || ca ? ['The association\'s bank account statements, check register and credit card statements for the last 12 months.'] : []),
+    ...(has('maintenance') ? ['The list of open maintenance and repair requests, with who is responsible for each and the date it is expected to be done.'] : []),
+    ...(ca ? [`The written disclosure that ${co} gave the board before signing, covering its owners, licenses, related businesses and any referral fee it receives.`] : []),
+    `The date the agreement ends or renews${renewal ? `. I understand that is ${t(renewal)}` : ''}, and who on the board supervises the manager.`,
+    has('replace') ? 'To put the performance of the manager and whether to renew or replace it on the agenda of the next board meeting, and tell me the date.' : 'To put the performance of the manager on the agenda of the next board meeting, and tell me the date.',
+  ];
+  return [
+    hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
+    '',
+    raised.length ? `I am writing about ${co}. ${raised[0][0].toUpperCase() + raised[0].slice(1)}${raised.length > 1 ? `, and ${raised.slice(1).join(', and ')}` : ''}.` : `I am writing about ${co}.`,
+    ...(ca ? [
+      '',
+      'Under California Civil Code §5200(a)(4), (a)(10) and (b), executed contracts, the check register, invoices, receipts, canceled checks, bank account statements and credit card statements are association records that a member may inspect and copy. Under §5375, a managing agent must give the board a written disclosure before the agreement is signed.',
+    ] : []),
+    '',
+    `Please send me, by ${due}:`,
+    ...asks.map((a, i) => `${i + 1}. ${a}`),
+    '',
+    'The board directs the manager, so I am asking the board to answer. Please reply to this email.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+}
