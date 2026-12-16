@@ -13,6 +13,7 @@ import {
   SubmitError,
   submitLatent,
 } from "./latent/render";
+import { describeWork } from "./record";
 import { expireStale, SOURCE_SINCE, saveImage } from "./recipe/store";
 
 function db() {
@@ -66,6 +67,29 @@ export async function backlogOf(visitor: string): Promise<number> {
   }
 }
 
+/** 新作品的通用生产记录（record/README.md）。写不出来也不耽误出图；STREAM_RECORD=0 就不写。 */
+function recordFor(
+  factory: string,
+  item: { id: string; genome: unknown; parents: string[]; asked?: boolean }
+) {
+  if (process.env.STREAM_RECORD === "0") {
+    return null;
+  }
+  const about = item.parents.length > 0 ? "this" : "new";
+  try {
+    return describeWork({
+      id: item.id,
+      factory,
+      genome: item.genome,
+      parents: item.parents,
+      about: item.asked ? about : null,
+    });
+  } catch (error) {
+    console.error("[stream/record]", item.id, error);
+    return null;
+  }
+}
+
 /** 新作品入库并排单（还没出图，也还不给任何人刷）。mine 优先于对照。 */
 export async function enqueueBatch(
   visitor: string,
@@ -91,16 +115,20 @@ export async function enqueueBatch(
   if (visitor.startsWith("robot") && process.env.STREAM_ROBOT_RENDER !== "1") {
     return;
   }
+  const rows = items.map((item) => ({
+    ...item,
+    record: recordFor(factory, item),
+  }));
   const sql = db();
   try {
     await sql.begin(async (tx) => {
       await tx`
-        insert into stream.artifact (id, factory, genome, parents, owner, arm, maker)
+        insert into stream.artifact (id, factory, genome, parents, owner, arm, maker, record)
         select x.id, ${factory}, x.genome,
           coalesce((select array_agg(v::uuid) from jsonb_array_elements_text(x.parents) v), '{}'),
-          ${visitor}, x.arm, x.maker
-        from jsonb_to_recordset(${tx.json(items as unknown as postgres.JSONValue)})
-          as x(id uuid, genome jsonb, arm text, maker text, parents jsonb)`;
+          ${visitor}, x.arm, x.maker, nullif(x.record, 'null'::jsonb)
+        from jsonb_to_recordset(${tx.json(rows as unknown as postgres.JSONValue)})
+          as x(id uuid, genome jsonb, arm text, maker text, parents jsonb, record jsonb)`;
       await tx`
         insert into stream.job (artifact_id, visitor, kind, priority)
         select x.id, ${visitor}, ${kind},
