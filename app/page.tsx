@@ -22,6 +22,7 @@ import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
 import { ResaleDocsPreview } from "./resale-docs-preview";
+import { ChangeRequestPreview } from "./change-request-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -387,6 +388,18 @@ export default function Home() {
               <h3 className={styles.cardGroupTitle}>Approvals and board tasks</h3>
               <div className={styles.recordsEntry}>
                 <div>
+                  <h2>Get a change to your home approved</h2>
+                  <p>An air conditioner, solar panels, a dryer vent, an internet line? Ask the board in writing, and ask for a decision with reasons by a date. If you need it because of a disability, we add the accommodation request the Fair Housing Act covers.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#change-request-preview"
+                >
+                  Get a change approved <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              <div className={styles.recordsEntry}>
+                <div>
                   <h2>Selling? Get the HOA documents</h2>
                   <p>Closing soon and the HOA will not send the documents or the statement of what you owe? Send a written request that names your closing date. In California and Florida condominiums, the law gives the HOA a deadline, and we cite it.</p>
                 </div>
@@ -652,6 +665,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <ResaleDocsPreview />
+        </div>
+      </section>
+      <section
+        id="change-request-preview"
+        className={styles.idrPreview}
+        aria-label="Get a change to your home approved"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Get a change to your home approved">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <ChangeRequestPreview />
         </div>
       </section>
       <section
