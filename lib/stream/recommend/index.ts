@@ -28,10 +28,12 @@ import {
   shelfFor,
 } from "../recipe/store";
 import type { Arm } from "../recipe/value";
+import { makeLikeness } from "../record/traits";
 import { splitPhrases } from "../slots/phrases";
+import { loadTraits, recordShare } from "./traits";
 
 /** 认得出是哪一类的东西。 */
-type Kin = { root: string; subject: string; t: Trace };
+type Kin = { id: string; root: string; subject: string; t: Trace };
 type Cand = Kin & {
   id: string;
   genome: LatentGenome;
@@ -64,6 +66,7 @@ export type Card = {
 };
 
 const kin = (id: string, g: LatentGenome, roots: Map<string, string>): Kin => ({
+  id,
   root: roots.get(id) ?? id,
   subject: (splitPhrases(mainPrompt(g))[0] ?? "").toLowerCase(),
   t: traceOf(g),
@@ -97,7 +100,10 @@ export async function recommend(
   const shelf = shelfAll.filter((s) => usable(s.genome));
   const reactions = reactionsAll.filter((r) => isLatentGenome(r.genome));
   const served = servedAll.filter((r) => isLatentGenome(r.genome));
-  const [roots, stats] = await Promise.all([
+  // 一小部分批次多看一样东西：两份生产记录有多像（traits.ts）。其它步骤一模一样。
+  const share = recordShare();
+  const trial = Math.random() < share;
+  const [roots, stats, traits] = await Promise.all([
     rootsOf([
       ...new Set([
         ...shelf.map((s) => s.artifactId),
@@ -106,11 +112,17 @@ export async function recommend(
       ]),
     ]),
     artifactStats(shelf.map((s) => s.artifactId)),
+    trial
+      ? loadTraits([
+          ...shelf.map((s) => ({ id: s.artifactId, genome: s.genome })),
+          ...reactions,
+          ...served,
+        ])
+      : null,
   ]);
   const felt = reactions.map((r) => kin(r.id, r.genome, roots));
   const cands = shelf.map((s) => ({
     ...kin(s.artifactId, s.genome, roots),
-    id: s.artifactId,
     genome: s.genome,
     arm: s.arm,
     old: s.oldSource || Boolean(s.maker?.startsWith("old")),
@@ -118,8 +130,16 @@ export async function recommend(
     felt: 0,
   }));
   const idf = makeIdf([...cands, ...felt].map((c) => c.t));
-  const likeness = (a: Kin, b: Kin) =>
-    a.root === b.root ? 1 : closeness(a.t, b.t, idf);
+  const recordLikeness = traits && makeLikeness([...traits.values()]);
+  const likeness = (a: Kin, b: Kin) => {
+    if (a.root === b.root) {
+      return 1;
+    }
+    const near = closeness(a.t, b.t, idf);
+    return recordLikeness
+      ? Math.max(near, recordLikeness(traits.get(a.id), traits.get(b.id)))
+      : near;
+  };
 
   // ── 打分 ──
   // 他平常一张看多久（中位数）：比这短就是划走，短一半以上就是完全不想看；长一倍以上算留下。
@@ -224,7 +244,8 @@ export async function recommend(
   }
   await markServed(
     visitor,
-    chosen.map((c) => ({ artifactId: c.id, arm: c.arm }))
+    chosen.map((c) => ({ artifactId: c.id, arm: c.arm })),
+    share > 0 ? (traits ? "record" : "base") : null
   );
   return chosen.map((c) => ({
     id: c.id,

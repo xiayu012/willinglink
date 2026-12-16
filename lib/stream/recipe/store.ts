@@ -333,10 +333,29 @@ export async function openingCards<G>(
   }
 }
 
-/** 记下这些作品已经发给他了。 */
+/** 这些作品存着的通用生产记录（../record），没存的不在结果里。 */
+export async function storedRecords(
+  ids: string[]
+): Promise<Map<string, unknown>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const sql = db();
+  try {
+    const rows = await sql<{ id: string; record: unknown }[]>`
+      select id::text, record from stream.artifact
+      where id = any(${ids}::uuid[]) and record is not null`;
+    return new Map(rows.map((r) => [r.id, r.record]));
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 记下这些作品已经发给他了。ranker：并排试的时候，这一批是哪种挑法挑的。 */
 export async function markServed(
   visitor: string,
-  rows: { artifactId: string; arm: Arm }[]
+  rows: { artifactId: string; arm: Arm }[],
+  ranker: string | null = null
 ) {
   if (rows.length === 0) {
     return;
@@ -345,11 +364,11 @@ export async function markServed(
   try {
     const served = rows.map((r) => ({ artifact_id: r.artifactId, arm: r.arm }));
     await sql`
-      insert into stream.served (visitor, artifact_id, arm)
-      select ${visitor}, x.artifact_id, x.arm
+      insert into stream.served (visitor, artifact_id, arm, ranker)
+      select ${visitor}, x.artifact_id, x.arm, ${ranker}
       from jsonb_to_recordset(${sql.json(served as unknown as postgres.JSONValue)})
         as x(artifact_id uuid, arm text)
-      on conflict (visitor, artifact_id) do update set created_at = now(), arm = excluded.arm`;
+      on conflict (visitor, artifact_id) do update set created_at = now(), arm = excluded.arm, ranker = excluded.ranker`;
   } finally {
     await sql.end();
   }
