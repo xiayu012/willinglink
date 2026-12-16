@@ -19,6 +19,7 @@ import { ChatWidget } from "./open/chat-widget";
 import { EvChargerPreview } from "./ev-charger-preview";
 import { RepairPreview } from "./repair-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
+import { WaterStartPreview } from "./water-start-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -219,6 +220,18 @@ export default function Home() {
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Repairs and damage</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Water coming in? Start here</h2>
+                  <p>Not sure whose problem it is? Tell us where the water seems to come from, and we point you to the right letter. If it is your own pipe or appliance, we tell you plainly to call your insurer first.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#water-start-preview"
+                >
+                  Water coming in? Start here <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Get a repair done</h2>
@@ -553,6 +566,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <FollowUpPreview />
+        </div>
+      </section>
+      <section
+        id="water-start-preview"
+        className={styles.idrPreview}
+        aria-label="Water coming in? Start here"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Water coming in? Start here">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <WaterStartPreview />
         </div>
       </section>
       <section
