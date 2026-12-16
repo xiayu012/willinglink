@@ -36,6 +36,7 @@ export const FEATURES = [
   { id: "change-request", title: "Get a change to your home approved", href: "/#change-request-preview", what: "Ask the board to approve an air conditioner, solar panels, a dryer vent, an internet line or security screens, with a disability accommodation option." },
   { id: "conflict-notice", title: "A director or manager may profit from a contract", href: "/#conflict-notice-preview", what: "A director's company, a relative or the manager's sister company doing the work: ask the board to disclose any interest and send the contract and every bid." },
   { id: "rental-request", title: "Rent out your home despite a limit", href: "/#rental-request-preview", what: "The HOA caps rentals or will not let you rent: ask for the rule, the count and your place on the list in writing; California owners get the statute that protects them." },
+  { id: "assessment-increase", title: "Dues jumped or a special assessment landed", href: "/#assessment-increase-preview", what: "Ask the board in writing for the budget, the notice, the meeting minutes and the rule behind a big dues increase or a special assessment; California owners get the statute that limits big jumps." },
   { id: "letters", title: "Free letters for every state", href: "/open", what: "All state-law letters in one place." },
 ] as const;
 
@@ -188,6 +189,7 @@ export function fallbackThink(text: string): Brain {
   if (/\b(air conditioner|air conditioning|solar|dryer vent|window unit|security screen)\b/.test(t)) return { intent: "open_feature", feature: "change-request", facts: {} };
   if (/\b(conflict of interest|kickback|sister company|brother|related to the (president|director|manager))\b/.test(t)) return { intent: "open_feature", feature: "conflict-notice", facts: {} };
   if (/\b(rent(ing)? (out )?(my|the)|rental (cap|limit|restriction)|waiting list.*rent|lease out)\b/.test(t)) return { intent: "open_feature", feature: "rental-request", facts: {} };
+  if (/\b(dues|hoa fees?|assessment)s?\b/.test(t) && /\b(increase[ds]?|jump(ed)?|raised|hike|doubled|special assessment)\b/.test(t)) return { intent: "open_feature", feature: "assessment-increase", facts: {} };
   if (/\b(contractor|crew|construction)\b/.test(t)) return { intent: "open_feature", feature: "contractor", facts: {} };
   if (/\b(mediation|adr)\b/.test(t)) return { intent: "open_feature", feature: "adr", facts: {} };
   if (/\b(idr)\b/.test(t)) return { intent: "open_feature", feature: "idr", facts: {} };

@@ -26,6 +26,7 @@ import { ChangeRequestPreview } from "./change-request-preview";
 import { ConflictNoticePreview } from "./conflict-notice-preview";
 import { AskSearch } from "./ask-search";
 import { RentalRequestPreview } from "./rental-request-preview";
+import { AssessmentIncreasePreview } from "./assessment-increase-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -162,6 +163,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Dues jumped or a special assessment landed</h2>
+                  <p>Ask the board in writing for the budget, the notice, the meeting minutes and the rule that allows it. In California, a big jump needs a member vote, and we cite it.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#assessment-increase-preview"
+                >
+                  Question a dues increase <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Dispute an HOA fine</h2>
@@ -729,6 +742,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <RentalRequestPreview />
+        </div>
+      </section>
+      <section
+        id="assessment-increase-preview"
+        className={styles.idrPreview}
+        aria-label="Dues jumped or a special assessment landed"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Dues jumped or a special assessment landed">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <AssessmentIncreasePreview />
         </div>
       </section>
       <section
