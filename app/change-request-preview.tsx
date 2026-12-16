@@ -29,6 +29,9 @@ const LABELS: Record<string, string> = {
   dryer: "Dryer vent",
   internet: "Internet or cable line",
   screens: "Security screens or doors",
+  fence: "Fence",
+  exterior: "Exterior change (paint, windows, doors, landscaping)",
+  animal: "Assistance animal (exception to the pet rules)",
   other: "Something else",
 };
 

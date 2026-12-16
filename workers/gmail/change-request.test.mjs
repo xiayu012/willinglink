@@ -23,4 +23,11 @@ assert.match(noCaDisability, /§4765/);
 assert.doesNotMatch(noCaDisability, /§4760|Fair Housing/);
 assert.doesNotMatch(changeRequestLetter({ change: 'solar', disability: true, state: 'Texas', today: '2026-12-16' }), /Civil Code/);
 for (const k of Object.keys(CHANGES)) assert.doesNotMatch(changeRequestLetter({ change: k, today: '2026-12-16' }), /\.\./);
+// 围栏、外观、助理动物
+assert.match(changeRequestLetter({ change: 'fence', today: '2026-12-16' }), /approve a fence\./);
+assert.match(changeRequestLetter({ change: 'exterior', today: '2026-12-16' }), /approve an exterior change \(paint, windows, doors or landscaping\)\./);
+const an = changeRequestLetter({ change: 'animal', state: 'California', today: '2026-12-16' });
+assert.match(an, /approve an exception to the pet rules for an assistance animal\./);
+assert.match(an, /3604\(f\)\(3\)/); // 助理动物自动带上合理便利
+assert.match(an, /§4760\(a\)\(2\)/);
 console.log('change-request tests passed');

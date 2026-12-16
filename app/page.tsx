@@ -430,7 +430,7 @@ export default function Home() {
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Get a change to your home approved</h2>
-                  <p>An air conditioner, solar panels, a dryer vent, an internet line? Ask the board in writing, and ask for a decision with reasons by a date. If you need it because of a disability, we add the accommodation request the Fair Housing Act covers.</p>
+                  <p>A fence, an air conditioner, solar panels, a dryer vent, an assistance animal? Ask the board in writing, and ask for a decision with reasons by a date. If you need it because of a disability, we add the accommodation request the Fair Housing Act covers.</p>
                 </div>
                 <a
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
