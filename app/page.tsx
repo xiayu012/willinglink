@@ -23,6 +23,7 @@ import { WaterStartPreview } from "./water-start-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
 import { ResaleDocsPreview } from "./resale-docs-preview";
 import { ChangeRequestPreview } from "./change-request-preview";
+import { ConflictNoticePreview } from "./conflict-notice-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -310,6 +311,18 @@ export default function Home() {
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>The board or manager won’t act</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>A director or manager may profit from a contract</h2>
+                  <p>A director&apos;s company, a relative, or the manager&apos;s sister company doing the work? Ask the board in writing to disclose any interest and to send the contract and every bid. In a Florida condominium, the law also sets a vote and lets owners cancel the contract.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#conflict-notice-preview"
+                >
+                  Ask about a conflict of interest <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>A neighbor is breaking the rules</h2>
@@ -677,6 +690,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <ChangeRequestPreview />
+        </div>
+      </section>
+      <section
+        id="conflict-notice-preview"
+        className={styles.idrPreview}
+        aria-label="A director or manager may profit from a contract"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close A director or manager may profit from a contract">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <ConflictNoticePreview />
         </div>
       </section>
       <section
