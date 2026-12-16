@@ -13,6 +13,7 @@ import styles from "./home.module.css";
 type Kind = "hoa" | "condo";
 const FINE_FIELDS: Field[] = [
   { key: "fines", label: "Each fine: amount, date, reason (one per line)", multiline: true },
+  { key: "others", label: "Other homes with the same issue that were not cited (optional, e.g. five other houses on Oak Street have the same fence)" },
   { key: "hoa", label: "HOA name" },
   { key: "name", label: "Your name" },
   { key: "home", label: "Your address or unit" },
@@ -50,7 +51,7 @@ export function FineDisputePreview() {
   useEffect(() => {
     const r = state ? fineRule(state, split ? kind : "hoa") : null;
     const fines = (values.fines || "").split("\n").map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean);
-    if (r && !r.none) setDraft(letterText({ state, kind: split ? kind : "hoa", fines, hoaName: values.hoa || "", name: values.name || "", home: values.home || "", signingAs: "owner" }));
+    if (r && !r.none) setDraft(letterText({ state, kind: split ? kind : "hoa", fines, hoaName: values.hoa || "", name: values.name || "", home: values.home || "", signingAs: "owner", others: values.others || "" }));
   }, [state, kind, split, values]);
 
   return (
