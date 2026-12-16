@@ -21,6 +21,7 @@ import { RepairPreview } from "./repair-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
+import { ResaleDocsPreview } from "./resale-docs-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -386,6 +387,18 @@ export default function Home() {
               <h3 className={styles.cardGroupTitle}>Approvals and board tasks</h3>
               <div className={styles.recordsEntry}>
                 <div>
+                  <h2>Selling? Get the HOA documents</h2>
+                  <p>Closing soon and the HOA will not send the documents or the statement of what you owe? Send a written request that names your closing date. In California and Florida condominiums, the law gives the HOA a deadline, and we cite it.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#resale-docs-preview"
+                >
+                  Selling? Get the HOA documents <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              <div className={styles.recordsEntry}>
+                <div>
                   <h2>Get an EV charger approved</h2>
                   <p>Want to charge at home? Send your board a request that agrees to every condition the law lets them set, so they have little reason to say no.</p>
                 </div>
@@ -627,6 +640,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <NeighborRulesPreview />
+        </div>
+      </section>
+      <section
+        id="resale-docs-preview"
+        className={styles.idrPreview}
+        aria-label="Selling? Get the HOA documents"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Selling? Get the HOA documents">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <ResaleDocsPreview />
         </div>
       </section>
       <section
