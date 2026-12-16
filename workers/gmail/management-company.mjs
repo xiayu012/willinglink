@@ -3,9 +3,11 @@
 // 只写 2026-12-16 读过原文的加州 Civil Code：
 //   §5200(a)(4) 已签署的合同、(a)(10) 支票登记簿、(b) 增强记录（发票、收据、已兑现支票、存款或支出摊派款的银行账户对账单、协会信用卡对账单）
 //   均属业主可查阅的协会记录（SB 410，2026-01-01 起）；
+//   佛州公寓 Fla. Stat. §718.111(12)(a)9（管理合同）、(a)11（含银行对账单的会计记录）、(12)(c)（leg.state.fl.us，业主书面请求后 10 个工作日内提供；逾期推定协会故意违规）；
 //   §5375 管理公司在签约前至少要向董事会提交书面披露：所有人、执照、证书、持有利益的关联企业、以及是否从提供转让文件的第三方收推荐费。
 // 别的州一律不写条文号（没读过）：信只要求合同、费用明细、银行对账单、续约日期并排议程。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { addBusinessDays } from './resale-docs.mjs';
 
 export const MGMT_DAYS = 14;
 export const MGMT_PROBLEMS = {
@@ -17,9 +19,10 @@ export const MGMT_PROBLEMS = {
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]), company = '', renewal = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]), company = '', renewal = '', state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, MGMT_DAYS);
   const ca = state === 'California';
+  const flCondo = state === 'Florida' && condo;
   const has = (k) => problems.includes(k);
   const co = company ? t(company) : 'the management company';
   const raised = [
@@ -31,7 +34,7 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
   const asks = [
     `A copy of the management agreement with ${co}, including its duties, fees, term and how it can be ended.`,
     'A list of every fee the association paid the manager in the last 12 months, including extra charges, and what each was for.',
-    ...(has('money') || ca ? ['The association\'s bank account statements, check register and credit card statements for the last 12 months.'] : []),
+    ...(has('money') || ca || flCondo ? ['The association\'s bank account statements, check register and credit card statements for the last 12 months.'] : []),
     ...(has('maintenance') ? ['The list of open maintenance and repair requests, with who is responsible for each and the date it is expected to be done.'] : []),
     ...(ca ? [`The written disclosure that ${co} gave the board before signing, covering its owners, licenses, related businesses and any referral fee it receives.`] : []),
     `The date the agreement ends or renews${renewal ? `. I understand that is ${t(renewal)}` : ''}, and who on the board supervises the manager.`,
@@ -45,8 +48,12 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
       '',
       'Under California Civil Code §5200(a)(4), (a)(10) and (b), executed contracts, the check register, invoices, receipts, canceled checks, bank account statements and credit card statements are association records that a member may inspect and copy. Under §5375, a managing agent must give the board a written disclosure before the agreement is signed.',
     ] : []),
+    ...(flCondo ? [
+      '',
+      'Under Fla. Stat. §718.111(12)(a)9 and 11, the management agreement and the accounting records, including bank statements, are official records of the association, and under §718.111(12)(c) they must be made available within 10 working days after a written request; if they are not, the law presumes the failure is willful.',
+    ] : []),
     '',
-    `Please send me, by ${due}:`,
+    `Please send me, by ${flCondo ? addBusinessDays(today, 10) : due}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     '',
     'The board directs the manager, so I am asking the board to answer. Please reply to this email.',

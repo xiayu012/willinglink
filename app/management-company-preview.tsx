@@ -27,13 +27,14 @@ const FIELDS: Field[] = [
 export function ManagementCompanyPreview() {
   const [state, setState] = useState("");
   const [problems, setProblems] = useState<string[]>([]);
+  const [condo, setCondo] = useState(false);
   const [to, setTo] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   useEffect(() => {
-    if (state) setDraft(managementCompanyLetter({ ...values, problems, state }));
-  }, [state, problems, values]);
+    if (state) setDraft(managementCompanyLetter({ ...values, problems, state, condo }));
+  }, [state, problems, values, condo]);
   const toggle = (key: string) => setProblems((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
   return (
     <div className={styles.idrFields}>
@@ -52,6 +53,12 @@ export function ManagementCompanyPreview() {
           </select>
         </label>
       </div>
+      {state === "Florida" && (
+        <label className={styles.recordsNote} style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+          <input type="checkbox" checked={condo} onChange={(event) => setCondo(event.target.checked)} style={{ width: 20, height: 20 }} />
+          <span>My home is in a condominium (not a townhome HOA).</span>
+        </label>
+      )}
       {state && (
         <>
           <ol className={styles.processList}>

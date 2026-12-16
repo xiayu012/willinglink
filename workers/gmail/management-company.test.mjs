@@ -24,4 +24,10 @@ const tx = managementCompanyLetter({ state: 'Texas', problems: ['maintenance', '
 assert.doesNotMatch(tx, /§/);
 assert.match(tx, /bank account statements/); // 担心钱时三州都要，但不引条文
 assert.match(tx, /list of open maintenance and repair requests/);
+const fl = managementCompanyLetter({ state: 'Florida', condo: true, today: '2026-12-16' });
+assert.match(fl, /§718\.111\(12\)\(a\)9 and 11/);
+assert.match(fl, /within 10 working days/);
+assert.match(fl, /Please send me, by 2026-12-30:/);
+assert.match(fl, /bank account statements/);
+assert.doesNotMatch(managementCompanyLetter({ state: 'Florida', condo: false, today: '2026-12-16' }), /§/);
 console.log('management-company tests passed');
