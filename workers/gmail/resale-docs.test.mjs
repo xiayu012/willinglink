@@ -26,5 +26,18 @@ assert.match(fl, /Please send them by 2026-12-30\./);
 assert.match(fl, /§718\.116\(8\)/);
 assert.doesNotMatch(fl, /statement of the regular and special assessments/); // 估价证明已含欠费
 assert.doesNotMatch(resaleDocsLetter({ state: 'Florida', condo: false, today: '2026-12-16' }), /718\.116/);
-for (const s of ['Texas', 'Illinois']) assert.doesNotMatch(resaleDocsLetter({ state: s, condo: true, today: '2026-12-16' }), /§/);
+// 德州（非公寓）：10 个工作日、resale certificate；德州公寓不引
+const tx = resaleDocsLetter({ state: 'Texas', condo: false, docs: ['governing', 'assessments', 'budget'], today: '2026-12-16' });
+assert.match(tx, /1\. a resale certificate prepared within the last 60 days/);
+assert.match(tx, /Please send them by 2026-12-30\./);
+assert.match(tx, /§207\.003\(a\)/);
+assert.match(tx, /the current budget, the reserve study/);
+assert.doesNotMatch(resaleDocsLetter({ state: 'Texas', condo: true, today: '2026-12-16' }), /207\.003/);
+// 伊利诺伊公寓：10 个工作日；伊利诺伊非公寓不引
+const il = resaleDocsLetter({ state: 'Illinois', condo: true, today: '2026-12-16' });
+assert.match(il, /765 ILCS 605\/22\.1\(b\)/);
+assert.match(il, /Please send them by 2026-12-30\./);
+assert.doesNotMatch(resaleDocsLetter({ state: 'Illinois', condo: false, today: '2026-12-16' }), /ILCS/);
+assert.doesNotMatch(resaleDocsLetter({ state: 'Ohio', condo: true, today: '2026-12-16' }), /§|ILCS/);
+assert.doesNotMatch(tx + il, /\[|\.\./);
 console.log('resale-docs tests passed');

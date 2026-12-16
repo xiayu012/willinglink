@@ -71,15 +71,15 @@ export function ResaleDocsPreview() {
               <p>Your buyer, lender and title company need the HOA&apos;s documents and a statement of what you owe.</p>
             </li>
             <li>
-              <h3>{state === "California" ? "10 days" : state === "Florida" ? "10 business days (condominium)" : "A date before closing"}</h3>
-              <p>{state === "California" ? "California requires the association to deliver them within 10 days of a written request." : state === "Florida" ? "A Florida condominium must issue the estoppel certificate within 10 business days of a written request." : "We put your closing date in the letter and ask for the documents by a date before it."}</p>
+              <h3>{state === "California" ? "10 days" : state === "Florida" ? "10 business days (condominium)" : state === "Illinois" ? "10 business days (condominium)" : state === "Texas" ? "10 business days (owners' association)" : "A date before closing"}</h3>
+              <p>{state === "California" ? "California requires the association to deliver them within 10 days of a written request." : state === "Florida" ? "A Florida condominium must issue the estoppel certificate within 10 business days of a written request." : state === "Illinois" ? "An Illinois condominium must furnish the resale information within 10 business days of a written request." : state === "Texas" ? "A Texas property owners' association must deliver the resale certificate and documents by the 10th business day after a written request. Condominiums have their own rule, which we have not read." : "We put your closing date in the letter and ask for the documents by a date before it."}</p>
             </li>
           </ol>
           <div className={styles.recordsNote}>
-            {state === "Florida" && (
+            {(state === "Florida" || state === "Illinois" || state === "Texas") && (
               <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
                 <input type="checkbox" checked={condo} onChange={(event) => setCondo(event.target.checked)} style={{ width: 20, height: 20 }} />
-                <span>My home is in a condominium (not a townhome HOA).</span>
+                <span>{state === "Texas" ? "My home is in a condominium (not a property owners' association)." : "My home is in a condominium (not a townhome HOA)."}</span>
               </label>
             )}
             <p>What do you need?</p>

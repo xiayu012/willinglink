@@ -3,6 +3,9 @@
 // 只写 2026-12-16 读过原文的两个州：
 //   加州 Civil Code §4525(a)（要给买家的文件清单）、§4530(a)(1)（书面要求后 10 天内提供，(a)(3) 不得以任何理由或条件扣住、只能收费）、
 //   §4530(b)(2)（先给一份费用估价，用 §4528 的表）——leginfo.legislature.ca.gov。
+//   德州 Property Code §207.003(a)（statutes.capitol.texas.gov，仅 property owners' association，不含公寓）：业主或其代理书面请求后第 10 个工作日前，
+//   协会交出限制条款、章程和规则、以及 60 天内出具的 resale certificate；
+//   伊利诺伊公寓 765 ILCS 605/22.1(b)（ilga.gov，修订前后两版都写）：主要负责人在书面请求后 10 个工作日内提供转售资料。
 //   佛州公寓 Fla. Stat. §718.116(8)（flsenate.gov 2025 版）：业主或其代理、贷款方书面要求后 10 个工作日内出具 estoppel certificate，
 //   逾期不得收费 (d)，善意依赖证书的人不必付证书以外的欠款 (c)，可以走简易程序强制并得律师费 (e)。
 // 别的州一律不写条文号（没读过），信照样能用：写清成交日期，请对方在成交前给文件。信不留 [方括号]，没填的整句省掉。
@@ -35,9 +38,15 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 export function resaleDocsLetter({ state = '', condo = false, docs = ['governing', 'assessments'], property = '', closingDate = '', buyerName = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const ca = state === 'California';
   const flCondo = state === 'Florida' && condo;
-  const due = ca ? addDays(today, 10) : flCondo ? addBusinessDays(today, 10) : addDays(today, 10);
+  const txPoa = state === 'Texas' && !condo;
+  const ilCondo = state === 'Illinois' && condo;
+  const due = ca ? addDays(today, 10) : flCondo || txPoa || ilCondo ? addBusinessDays(today, 10) : addDays(today, 10);
   const list = docs.filter((k) => DOCS[k]);
-  const lines = flCondo ? ['an estoppel certificate for my unit', ...list.filter((k) => k !== 'assessments').map((k) => DOCS[k])] : list.map((k) => DOCS[k]);
+  const lines = flCondo
+    ? ['an estoppel certificate for my unit', ...list.filter((k) => k !== 'assessments').map((k) => DOCS[k])]
+    : txPoa
+      ? ['a resale certificate prepared within the last 60 days', ...list.filter((k) => k !== 'governing' && k !== 'assessments').map((k) => DOCS[k]), 'the restrictions, the bylaws and the rules of the association']
+      : list.map((k) => DOCS[k]);
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
@@ -52,6 +61,12 @@ export function resaleDocsLetter({ state = '', condo = false, docs = ['governing
     ] : []),
     ...(flCondo ? [
       'Under Fla. Stat. §718.116(8), the association must issue the estoppel certificate within 10 business days after a written request from the unit owner or the owner\'s designee, and if it does not, no fee may be charged for it.',
+    ] : []),
+    ...(txPoa ? [
+      'Under Texas Property Code §207.003(a), the property owners\' association must deliver the restrictions, the bylaws and rules, and a resale certificate not later than the 10th business day after a written request from an owner or the owner\'s agent.',
+    ] : []),
+    ...(ilCondo ? [
+      'Under 765 ILCS 605/22.1(b), the principal officer of the association must furnish this resale information within 10 business days of a written request.',
     ] : []),
     '',
     'If any fee applies, please tell me the amount in writing first. Please reply to this email.',
