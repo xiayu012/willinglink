@@ -18,6 +18,8 @@ const send = (step: string, ref: string, detail?: string) => {
 
 const FIELDS: Field[] = [
   { key: "details", label: "What you plan to do (e.g. a ductless mini-split on the back wall)" },
+  { key: "applied", label: "Optional: when you applied (e.g. October 2)" },
+  { key: "approval", label: "Optional: when they approved it in writing, if they did (e.g. October 20)" },
   { key: "interim", label: "Optional: what you want to do until they decide (e.g. keep my window unit in my bedroom)" },
   { key: "hoaName", label: "HOA name" },
   { key: "name", label: "Your name" },

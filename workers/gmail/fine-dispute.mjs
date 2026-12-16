@@ -130,15 +130,18 @@ export function parseDate(raw, today) {
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 
-/** @param {{ state: string, kind: string, fines?: string[], hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string }} p */
+/** @param {{ state: string, kind: string, fines?: string[], hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean }} p */
 // others：别的住户也有同样的情况却没被罚（2026-12-16，jimmy 提出的“选择性执法”）。不引任何判例，只要求协会书面说明这条规则的执法记录。
-export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '' }) {
+// noticeOnly：只收到违规通知、还没被罚（覆盖地图第二张：违规通知约 600 帖）。信里换成“我对通知有异议”，只要依据、证据、听证，并要求在这之前不罚、不收滞纳金。
+export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false }) {
   const rule = fineRule(state, kind);
   const role = signingAs && !/^owner$/i.test(signingAs) ? signingAs : '';
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    ...(fines.length ? ['I dispute these fines on my account:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the fines on my account.']),
+    ...(noticeOnly
+      ? (fines.length ? ['I dispute these violation notices:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the violation notice I received.'])
+      : fines.length ? ['I dispute these fines on my account:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the fines on my account.']),
     '',
     rule.basis,
     ...(others ? ['', `Other homes in the community have the same issue and have not been cited: ${String(others).trim().replace(/[.\s]+$/, '')}.`] : []),
@@ -149,8 +152,12 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
       'Send me the date of each violation and the evidence, including who reported it.',
       ...(others ? ['Tell me in writing whether this rule has been enforced against other owners in the past two years, and how many notices were sent and when. Names can be left out.'] : []),
       'Give me written notice of a hearing where I can respond.',
-      'Treat these amounts as disputed. No late fees, interest or collection while this is open.',
-      'List them as disputed on any resale or payoff statement.',
+      ...(noticeOnly
+        ? ['Do not impose a fine, late fee or collection while this is open.']
+        : [
+            'Treat these amounts as disputed. No late fees, interest or collection while this is open.',
+            'List them as disputed on any resale or payoff statement.',
+          ]),
     ].map((a, i) => `${i + 1}. ${a}`),
     '',
     'Please reply in writing to this email.',

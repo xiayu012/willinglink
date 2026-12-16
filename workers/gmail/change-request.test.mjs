@@ -30,4 +30,13 @@ const an = changeRequestLetter({ change: 'animal', state: 'California', today: '
 assert.match(an, /approve an exception to the pet rules for an assistance animal\./);
 assert.match(an, /3604\(f\)\(3\)/); // 助理动物自动带上合理便利
 assert.match(an, /§4760\(a\)\(2\)/);
+// 已经提交过/已经书面批准过
+const ap = changeRequestLetter({ change: 'exterior', details: 'paint the door green', applied: 'October 2', approval: 'October 20', interim: 'leave the paint as it is', today: '2026-12-16' });
+assert.match(ap, /I applied on October 2\./);
+assert.match(ap, /The association approved this in writing on October 20\./);
+assert.match(ap, /1\. Tell me in writing, by 2026-12-30, whether the board confirms its approval\./);
+assert.match(ap, /4\. Until you decide, tell me whether I may leave the paint as it is\./);
+assert.match(ap, /5\. If the board believes it can withdraw its written approval/);
+assert.match(ap, /6\. Tell me how many days the governing documents give the board to decide/);
+assert.doesNotMatch(ap, /\.\./);
 console.log('change-request tests passed');
