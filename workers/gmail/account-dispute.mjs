@@ -71,6 +71,7 @@ export const PROBLEMS = {
   misapplied: 'A payment was applied to the wrong charge',
   fees: 'Late fees or interest I should not owe',
   chargeback: 'A charge for damage or repairs I dispute',
+  newfee: 'A new fee or charge I was never told about',
   plan: 'I want a payment plan',
   collection: 'My account was sent to a collection agency or lawyer',
   lawsuit: 'I got court papers (a lawsuit or foreclosure)',
@@ -159,6 +160,8 @@ export function letterText(p) {
     asks.push('Tell me in writing whether the damaged item is common area or part of my separate unit, and give me the page of the governing documents that says so. If the association\'s own plumber or contractor found the cause, send me that written report.');
     asks.push('Keep all evidence: camera recordings, gate or access logs, and the repair company\'s notes and photos. Cameras often record over footage within weeks.');
   }
+  // 2026-12-16 覆盖地图缺口七（约 73 个帖子：搬出费、租赁管理费、租赁申请费这类新收的钱）。不引任何法条，只要授权依据、通过日期、算法和通知。
+  if (problems.includes('newfee')) asks.push('Show me the provision of the governing documents that authorizes this fee, the date the board adopted it, how the amount was calculated, and how owners were told before it took effect. Please do not collect it until then.');
   if (problems.includes('plan')) asks.push(law.plan || 'Offer me a written payment plan, with the monthly amount and the number of months.');
   // 2026-12-11 晚 佐治亚 1yhduq8：年费 $350 晚交，交给律师后付了 $1,025、又付 $4,500，还在追加 $2,500，业主问"什么时候是个头"。
   // 要一张写明「付清这个数就结案」的书面结清单，每一笔律师费和成本都列出来。

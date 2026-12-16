@@ -44,6 +44,14 @@ assert.match(tn, /3\. Reverse the late fees/);
 assert.doesNotMatch(tn, /Civil Code|Property Code/);
 assert.doesNotMatch(tn, /damage/);
 
+// 新收的费用：要授权依据、通过日期、算法和通知；不引法条
+{
+  const nf = letterText({ state: 'Washington', kind: 'hoa', problems: ['newfee'], hoaName: '', name: '', home: '', details: '' });
+  assert.match(nf, /authorizes this fee, the date the board adopted it, how the amount was calculated/);
+  assert.match(nf, /Please do not collect it until then\./);
+  assert.doesNotMatch(nf, /Property Code|Civil Code|\[|\.\./);
+}
+
 const ca = letterText({ state: 'California', kind: 'hoa', ...p, problems: ['misapplied', 'chargeback', 'plan'] });
 assert.match(ca, /§5655\(a\)/);
 assert.match(ca, /§5855/);
