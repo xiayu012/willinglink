@@ -286,9 +286,9 @@ export const FORMS: Form[] = [
     id: "group-action",
     title: "Do it together with your neighbors",
     fields: [
-      { key: "goal", about: "what the owners want to do: dissolve the association, change the governing documents, something else about them, or ask the board for something together (request)", kind: "enum", options: Object.keys(GROUP_GOALS), required: true, ask: "Do you want to dissolve the association, change its governing documents, or ask the board for something together?" },
+      { key: "goal", about: "what the owners want to do: dissolve the association, change the governing documents, something else about them, ask the board for something together (request), or ask all owners one question and count the answers (poll)", kind: "enum", options: Object.keys(GROUP_GOALS), required: true, ask: "Do you want to dissolve the association, change its governing documents, ask the board for something together, or ask all owners one question?" },
       { key: "audience", about: "who the letter goes to: the other owners, a lawyer, the lender, or the board as a joint letter (owners if not said)", kind: "enum", options: Object.keys(GROUP_TO) },
-      { key: "ask", free: true, about: "what the owners ask the board to do, as a short verb phrase, if said", kind: "string" },
+      { key: "ask", free: true, about: "what the owners ask the board to do, as a short verb phrase, or for a poll the question to ask all owners, if said", kind: "string" },
       { key: "signers", free: true, about: "owners signing a joint letter, as name and unit separated by semicolons, if said", kind: "string" },
       { key: "why", free: true, about: "why, in one short line", kind: "string" },
       ...PEOPLE,
@@ -297,7 +297,7 @@ export const FORMS: Form[] = [
       const to = str(v, "audience") || "owners";
       // 默认关：要等 group_case/group_reply 两张表建好、poller 部署了，再设 FRETGONE_GROUP_TALLY=1，否则会对用户许下“替你数回复”做不到的事。
       const counted = to === "owners" && process.env.FRETGONE_ESCALATION === "1" && process.env.FRETGONE_GROUP_TALLY === "1";
-      return { subject: str(v, "goal") === "request" && to === "owners" ? "Neighbors: please co-sign a request to the board" : "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to, ask: str(v, "ask"), signers: str(v, "signers"), why: str(v, "why"), counted, ...sign(v) }), tag: counted ? "group" : to === "board" ? undefined : "none" };
+      return { subject: str(v, "goal") === "request" && to === "owners" ? "Neighbors: please co-sign a request to the board" : str(v, "goal") === "poll" ? "A question for all owners" : "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to, ask: str(v, "ask"), signers: str(v, "signers"), why: str(v, "why"), counted, ...sign(v) }), tag: counted ? "group" : to === "board" ? undefined : "none" };
     },
   },
   {

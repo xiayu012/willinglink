@@ -35,4 +35,11 @@ const counted = groupActionLetter({ to: 'owners', counted: true, today: '2026-12
 assert.match(counted, /copying FretGone, a service that keeps the count of replies for me, so please use Reply all\./);
 assert.doesNotMatch(groupActionLetter({ to: 'owners', today: '2026-12-17' }), /FretGone/);
 assert.match(groupActionLetter({ to: 'owners', goal: 'request', ask: 'fix the gate', counted: true, today: '2026-12-17' }), /Reply all/);
+const poll = groupActionLetter({ to: 'owners', goal: 'poll', ask: 'Should we repaint the clubhouse beige', why: 'The board needs a direction', counted: true, name: 'Ana', home: 'Unit 3', today: '2026-12-17' });
+assert.match(poll, /^Dear neighbors,\n\nI would like to ask all owners one question: Should we repaint the clubhouse beige\?/);
+assert.match(poll, /The board needs a direction\./);
+assert.match(poll, /by 2026-12-31 with Yes, No, or I need more information/);
+assert.match(poll, /Reply all/);
+assert.match(poll, /not a vote under our governing documents/);
+assert.doesNotMatch(poll, /\[|\.\./);
 console.log('group-action tests passed');
