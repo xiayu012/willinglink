@@ -81,7 +81,7 @@ export function TowNoticePreview() {
           <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
           <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable letter about a tow" rows={15} value={draft} onChange={(event) => setDraft(event.target.value)} />
-            <DraftLinks className={styles.idrOpenMail} to={to} subject="Request: the basis for towing my vehicle" body={draft} onOpen={() => send("draft_click", reference, state)} />
+            <DraftLinks watch className={styles.idrOpenMail} to={to} subject="Request: the basis for towing my vehicle" body={draft} onOpen={() => send("draft_click", reference, state)} />
           </div>
         </>
       )}
