@@ -154,10 +154,10 @@ export const FORMS: Form[] = [
     id: "neighbor-letter",
     title: "A friendly note to your neighbor",
     fields: [
-      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is going on: noise, smoke or odor, construction hours, trash in shared areas, parking, pets, an overgrown or run-down yard, a hazard, or something else?" },
+      { key: "problem", about: "what the neighbor is doing; choose yard only for the upkeep of the neighbor's yard or the outside of their home, unsafe only for a physical hazard at their home, and other for anything else such as a camera, bikes, a fallen tree, a view or things on the person's own property", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is going on: noise, smoke or odor, construction hours, trash in shared areas, parking, pets, an overgrown or run-down yard, a hazard, or something else?" },
       { key: "neighbor", about: "the neighbor's name, if said", kind: "string" },
       { key: "unit", about: "the neighbor's unit or address, if said", kind: "string" },
-      { key: "what", free: true, about: "what happens, short", kind: "string" },
+      { key: "what", free: true, about: "what happens, short and plain, from the speaker's point of view (for example a tree fell on my fence)", kind: "string" },
       { key: "when", free: true, about: "when or how often", kind: "string" },
       { key: "rule", free: true, about: "the rule being broken, if the person names it", kind: "string" },
       ...PEOPLE.filter((f) => f.key !== "to"),

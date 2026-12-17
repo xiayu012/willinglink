@@ -32,4 +32,5 @@ const yard = neighborRulesLetter({ problem: 'yard', today: '2026-12-17' });
 assert.match(yard, /the upkeep of the yard or the outside of the home/);
 assert.match(neighborRulesLetter({ problem: 'unsafe', today: '2026-12-17' }), /looks unsafe, such as a damaged fence/);
 assert.doesNotMatch(yard, /\.\./);
+assert.match(neighborRulesLetter({ problem: 'other', today: '2026-12-17' }), /about something at or near our homes that I would like to sort out with you\./);
 console.log('neighbor-rules tests passed');
