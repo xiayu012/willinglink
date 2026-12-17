@@ -34,6 +34,7 @@ import { FreeLetterPreview } from "./free-letter-preview";
 import { OpenMeetingsPreview } from "./open-meetings-preview";
 import { ReserveStudyPreview } from "./reserve-study-preview";
 import { BoardElectionPreview } from "./board-election-preview";
+import { GroupActionPreview } from "./group-action-preview";
 import { UnauthorizedWorkPreview } from "./unauthorized-work-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
@@ -171,6 +172,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Dissolve or change the HOA together with your neighbors</h2>
+                  <p>Dissolving an HOA or rewriting its documents takes the owners together, usually a lawyer, and sometimes the lender. Invite your neighbors, ask a lawyer to advise the group, and tell the lender early, each from your own email. We give no legal advice.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#group-action-preview"
+                >
+                  Start together <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>The board election was not run fairly</h2>
@@ -954,6 +967,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <BoardElectionPreview />
+        </div>
+      </section>
+      <section
+        id="group-action-preview"
+        className={styles.idrPreview}
+        aria-label="Dissolve or change the HOA together with your neighbors"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Dissolve or change the HOA together with your neighbors">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <GroupActionPreview />
         </div>
       </section>
       <section

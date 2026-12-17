@@ -145,6 +145,9 @@ async function main() {
   const be = formById("board-election")!;
   const beT = await formTurn(be, "California", {}, async () => ({ state: "California", problems: ["notice"] }));
   assert.match(beT.text, /§5115/);
+  const ga = formById("group-action")!;
+  const gaT = await formTurn(ga, "write to a lawyer, we want to dissolve it", {}, async () => ({ goal: "dissolve", to: "lawyer" }));
+  assert.match(gaT.text, /on behalf of a group of owners/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

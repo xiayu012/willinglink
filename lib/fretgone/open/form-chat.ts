@@ -16,6 +16,7 @@ import { openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meeti
 import { unauthorizedWorkLetter } from "@/workers/gmail/unauthorized-work.mjs";
 import { reserveStudyLetter, RESERVE_ASKS } from "@/workers/gmail/reserve-study.mjs";
 import { boardElectionLetter, ELECTION_PROBLEMS } from "@/workers/gmail/board-election.mjs";
+import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -272,6 +273,17 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request: the board election rules, notice and records", body: boardElectionLetter({ state: str(v, "state"), problems: list(v, "problems"), item: str(v, "item"), ...sign(v) }) }),
+  },
+  {
+    id: "group-action",
+    title: "Dissolve or change the HOA together with your neighbors",
+    fields: [
+      { key: "goal", about: "what the owners want to do: dissolve the association, change the governing documents, or something else about them", kind: "enum", options: Object.keys(GROUP_GOALS), required: true, ask: "Do you want to dissolve the association, change its governing documents, or something else?" },
+      { key: "to", about: "who the letter goes to: the other owners, a lawyer, or the lender (owners if not said)", kind: "enum", options: Object.keys(GROUP_TO) },
+      { key: "why", free: true, about: "why, in one short line", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to: str(v, "to") || "owners", why: str(v, "why"), ...sign(v) }) }),
   },
   {
     id: "free-letter",

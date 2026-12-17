@@ -51,6 +51,8 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   reserve_study: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：董事会选举（没有后台流程，detail 只记州）。
   board_election: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
+  // 2026-12-17：业主一起解散或修改章程（没有后台流程，detail 只记目标或收件人类别）。
+  group_action: { steps: new Set(["goal_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   neighbor_leak: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-12：要求 HOA 履行财务义务（走联名信）、Injunctive relief（请法院命令 HOA）。detail 只记州。
   financial_obligations: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
