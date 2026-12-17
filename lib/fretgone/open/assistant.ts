@@ -40,6 +40,7 @@ export const FEATURES = [
   { id: "tow-notice", title: "The HOA towed your car", href: "/#tow-notice-preview", what: "Towed from the lot or threatened with it: ask in writing for the reason, the sign or notice relied on, the towing company and the authorization; California owners get the statute that sets the conditions." },
   { id: "management-company", title: "Your management company is not doing its job", href: "/#management-company-preview", what: "Owners cannot fire a manager but the board can: ask the board in writing for the management contract, the fees and bank statements, and put the manager on the agenda; California owners get the statutes behind that right." },
   { id: "authority-request", title: "Is this HOA even valid? Do you have to pay?", href: "/#authority-request-preview", what: "Never agreed to an HOA, or it started after you bought: ask in writing for the recorded document that gives it power over your home and the provision for your assessment, and for it to hold off on liens and collections until it answers." },
+  { id: "free-letter", title: "Write your own letter", href: "/#free-letter-preview", what: "When no form fits: describe what happened and what you want in a few sentences and our AI assistant drafts a polite letter with specific requests and a written reply date, for you to edit and send." },
   { id: "letters", title: "Free letters for every state", href: "/open", what: "All state-law letters in one place." },
 ] as const;
 
