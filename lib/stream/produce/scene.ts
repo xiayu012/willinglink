@@ -11,6 +11,7 @@ import {
   LATENT_FACTORY,
   mainPrompt,
 } from "../latent/genome";
+import { isHidden, mayPublish } from "../moderate";
 import { enqueueBatch, roomFor } from "../queue";
 import {
   loadArtifact,
@@ -45,7 +46,11 @@ export async function makeScene(ask: {
   if (mine >= PER_VISITOR || room <= 0) {
     return { state: "full" };
   }
-  const found = ask.source ? await loadArtifact(ask.source) : null;
+  // 被举报撤下来的，不能拿来接着改。
+  const found =
+    ask.source && !(await isHidden(ask.source))
+      ? await loadArtifact(ask.source)
+      : null;
   const front = found && ask.source ? { id: ask.source, ...found } : null;
   const told = await direct(words, front ? wordsOfWork(front) : "");
   if (told.kind === "declined") {
@@ -119,6 +124,10 @@ export async function publishScene(
   const story = await sceneStory(visitor, id);
   if (!story) {
     return null;
+  }
+  // 被撤下来的，或屡次违规的人，不能发布。
+  if ((await isHidden(id)) || !(await mayPublish(visitor))) {
+    return { state: "declined", say: "" };
   }
   for (const genome of story) {
     // 有一张看不懂或没通过，就不发布。

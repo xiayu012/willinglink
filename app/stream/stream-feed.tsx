@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Compass,
   Download,
+  Flag,
   Heart,
   House,
   MessageSquare,
@@ -17,6 +18,8 @@ import {
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type FeedItem, toFeedItem } from "@/lib/stream/feed-item";
+import type { Reason } from "@/lib/stream/moderate/reasons";
+import { ReportSheet } from "./report";
 import {
   loadPicture,
   type Scene,
@@ -118,6 +121,8 @@ type SlideProps = {
   onSave: (id: string) => void;
   onShare: (item: FeedItem) => void;
   onDownload: (item: FeedItem) => void;
+  /** 自己做的那张没有 */
+  onReport?: () => void;
 };
 
 // 单张卡片。用 memo 包起来：翻页时只有新进入窗口的那张会渲染，其余几张不动，
@@ -133,6 +138,7 @@ const Slide = memo(function Slide({
   onSave,
   onShare,
   onDownload,
+  onReport,
 }: SlideProps) {
   return (
     <section
@@ -222,6 +228,19 @@ const Slide = memo(function Slide({
             </span>
             <span className={styles.count}>Share</span>
           </button>
+          {onReport ? (
+            <button
+              aria-label="Report this picture"
+              className={styles.action}
+              onClick={onReport}
+              type="button"
+            >
+              <span className={styles.actionIcon}>
+                <Flag aria-hidden size={24} />
+              </span>
+              <span className={styles.count}>Report</span>
+            </button>
+          ) : null}
         </div>
       </div>
     </section>
@@ -259,7 +278,14 @@ type PendingJudgment = {
   captured: boolean;
 };
 
-export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
+export function StreamFeed({
+  initial = [],
+  dmcaEmail = null,
+}: {
+  initial?: FeedItem[];
+  /** 侵权的联系邮箱，没定就不显示 */
+  dmcaEmail?: string | null;
+}) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const indexRef = useRef(0);
@@ -1019,11 +1045,59 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
     setIndex(back);
     setOffset(-back * heightRef.current, false);
   }, [finalizeJudgment, resetZoom, setOffset]);
+  // ---- 举报 ----
+  const [reporting, setReporting] = useState<string | null>(null);
+  const openReport = useCallback(() => {
+    setSheet(null);
+    setReporting(itemsRef.current[indexRef.current]?.id ?? null);
+  }, []);
+  /** 举报完就把这张从他眼前拿掉，接着看下一张。不记停留时间：那不是喜欢。 */
+  const report = useCallback(
+    async (id: string, reason: Reason) => {
+      const res = await fetch("/api/stream/report", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ visitor: visitorRef.current, id, reason }),
+      }).catch(() => null);
+      const { state } = (await res?.json().catch(() => null)) ?? {};
+      if (!state) {
+        toast("That didn't go through. Please try again.");
+        return;
+      }
+      toast(
+        state === "noted"
+          ? "Thanks. We'll review this picture."
+          : "Thanks. This picture is down while we review it."
+      );
+      setReporting(null);
+      const at = itemsRef.current.findIndex((i) => i.id === id);
+      if (at < 0) {
+        return;
+      }
+      itemsRef.current = itemsRef.current.filter((i) => i.id !== id);
+      const here = Math.max(
+        0,
+        Math.min(
+          itemsRef.current.length - 1,
+          at < indexRef.current ? indexRef.current - 1 : indexRef.current
+        )
+      );
+      indexRef.current = here;
+      enteredAtRef.current = performance.now();
+      resetZoom(false);
+      setItems(itemsRef.current);
+      setIndex(here);
+      setOffset(-here * heightRef.current, false);
+      fetchMore();
+    },
+    [fetchMore, resetZoom, setOffset]
+  );
   // 翻页就收起小框。
   const currentId = items[index]?.id;
   const mine = scenes.find((s) => s.id === currentId && s.state === "ready");
   useEffect(() => {
     if (currentId) {
+      setReporting(null);
       setSheet(null);
     }
   }, [currentId]);
@@ -1154,6 +1228,11 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
                 liked={likes.has(item.id)}
                 onDownload={download}
                 onLike={like}
+                onReport={
+                  item.local || scenes.some((s) => s.id === item.id)
+                    ? undefined
+                    : openReport
+                }
                 onSave={save}
                 onShare={share}
                 position={position}
@@ -1181,7 +1260,14 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
           scene={mine}
         />
       ) : null}
-      {sheet ? (
+      {reporting ? (
+        <ReportSheet
+          dmcaEmail={dmcaEmail}
+          onClose={() => setReporting(null)}
+          onReport={(reason) => report(reporting, reason)}
+        />
+      ) : null}
+      {sheet && !reporting ? (
         <SceneSheet
           initialWords={sheet.words}
           key={`${sheet.source}${sheet.words}`}

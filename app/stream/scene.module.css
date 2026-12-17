@@ -232,6 +232,29 @@
   text-decoration: underline;
 }
 
+/* 举报框：一行一个原因 */
+.ask {
+  margin: 0 4px 10px;
+  font-weight: 600;
+}
+
+.reasons {
+  display: grid;
+  gap: 6px;
+}
+
+.reasons button {
+  min-height: 44px;
+  padding: 0 14px !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  text-align: left;
+}
+
+.reasons button:disabled {
+  opacity: 0.5;
+}
+
 @media (min-width: 768px) {
   .corner {
     position: fixed;
