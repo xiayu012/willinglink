@@ -13,6 +13,7 @@ import { conflictNoticeLetter } from "@/workers/gmail/conflict-notice.mjs";
 import { neighborLeakLetter } from "@/workers/gmail/neighbor-leak.mjs";
 import { repairLetter } from "@/workers/gmail/repair.mjs";
 import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/escalation.mjs";
+import { groupTag, newGroupRef } from "@/workers/gmail/group-tally.mjs";
 import { openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meetings.mjs";
 import { unauthorizedWorkLetter } from "@/workers/gmail/unauthorized-work.mjs";
 import { reserveStudyLetter, RESERVE_ASKS } from "@/workers/gmail/reserve-study.mjs";
@@ -45,7 +46,7 @@ type Field = {
 };
 
 export type Values = Record<string, string | boolean | string[]>;
-export type Built = { subject: string; body: string; cited?: string[] };
+export type Built = { subject: string; body: string; cited?: string[]; tag?: "group" | "none" };
 export type Form = {
   id: string;
   title: string;
@@ -292,7 +293,12 @@ export const FORMS: Form[] = [
       { key: "why", free: true, about: "why, in one short line", kind: "string" },
       ...PEOPLE,
     ],
-    build: (v) => ({ subject: "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to: str(v, "audience") || "owners", ask: str(v, "ask"), signers: str(v, "signers"), why: str(v, "why"), ...sign(v) }) }),
+    build: (v) => {
+      const to = str(v, "audience") || "owners";
+      // 默认关：要等 group_case/group_reply 两张表建好、poller 部署了，再设 FRETGONE_GROUP_TALLY=1，否则会对用户许下“替你数回复”做不到的事。
+      const counted = to === "owners" && process.env.FRETGONE_ESCALATION === "1" && process.env.FRETGONE_GROUP_TALLY === "1";
+      return { subject: "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to, ask: str(v, "ask"), signers: str(v, "signers"), why: str(v, "why"), counted, ...sign(v) }), tag: counted ? "group" : to === "board" ? undefined : "none" };
+    },
   },
   {
     id: "developer-turnover",
@@ -491,13 +497,14 @@ export async function formTurn(form: Form, message: string, known: Values, extra
     const to = typeof values.to === "string" && /^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(values.to) ? values.to : "";
     // 升级接力（workers/gmail/escalation.mjs）：信抄送我们、主题带标签；对方 14 天没回，我们给他一封写好的第二封。发信的永远是业主自己。
     // 默认关：要等个案表建好、poller 部署了再设 FRETGONE_ESCALATION=1，否则会对用户许下做不到的跟进。
-    const watching = process.env.FRETGONE_ESCALATION === "1";
+    const watching = process.env.FRETGONE_ESCALATION === "1" && built.tag !== "none";
     const mailto = watching
-      ? mailtoHref({ to: to ? [to] : [], subject: `${built.subject} ${escalationTag(newEscalationRef())}`, body: built.body })
+      ? mailtoHref({ to: to ? [to] : [], subject: `${built.subject} ${built.tag === "group" ? groupTag(newGroupRef()) : escalationTag(newEscalationRef())}`, body: built.body })
       : `mailto:${to}?subject=${encodeURIComponent(built.subject)}&body=${encodeURIComponent(built.body)}`;
     const tail = values.name ? "Tell me anything to add or change, or open it in your email app." : "Tell me your name and anything to add or change, or open it in your email app.";
     const watch = " Your email app will copy contact@fretgone.com. If they have not answered in 14 days, we email you a second letter to send yourself. Take the copy off if you do not want that.";
-    const text = `Here is your letter. Check every fact before you send it.\n\n${built.body}\n\n${tail}${watching ? watch : ""}`;
+    const groupNote = " Your email app will copy contact@fretgone.com. Ask your neighbors to use Reply all: we count their answers and email you the totals in 7 days. We never write to them for you.";
+    const text = `Here is your letter. Check every fact before you send it.\n\n${built.body}\n\n${tail}${watching ? (built.tag === "group" ? groupNote : watch) : ""}`;
     return { text, spoken: `Your letter is ready. ${tail}`, mailto: mailto.length < 6000 ? mailto : undefined, contextId: ctx, done: true };
   } catch (error) {
     const t = error instanceof Error && error.message ? error.message : "I could not write that right now. Try again in a minute.";

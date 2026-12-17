@@ -16,6 +16,9 @@ const send = (step: string, ref: string, detail?: string) => {
   }
 };
 
+// 默认关：group_case/group_reply 两张表建好、poller 部署后，设 NEXT_PUBLIC_FRETGONE_GROUP_TALLY=1 重新部署页面，才抄送我们并数邻居的回复。
+const TALLY = process.env.NEXT_PUBLIC_FRETGONE_GROUP_TALLY === "1";
+
 const FIELDS: Field[] = [
   { key: "ask", label: "What you ask the board to do, if you chose to ask the board together (e.g. repair the front gate)" },
   { key: "signers", label: "Owners signing the joint letter, separated by semicolons (e.g. Ana Ruiz, Unit 3; Ben Lee, Unit 5)" },
@@ -33,7 +36,7 @@ export function GroupActionPreview() {
   const [draft, setDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   useEffect(() => {
-    setDraft(groupActionLetter({ ...values, goal, to: who }));
+    setDraft(groupActionLetter({ ...values, goal, to: who, counted: TALLY && who === "owners" }));
   }, [values, goal, who]);
   return (
     <div className={styles.idrFields}>
@@ -81,7 +84,7 @@ export function GroupActionPreview() {
       <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
       <div className={styles.idrDraftWrap}>
         <textarea className={styles.idrDraft} aria-label="Editable group letter" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} />
-        <DraftLinks watch={who === "board"} className={styles.idrOpenMail} to={to} subject={who === "lawyer" ? "Request: a group of owners seeks your advice" : who === "lender" ? "Notice: owners are considering a change to the community documents" : who === "board" ? "Request from a group of owners" : "Neighbors: let us look into this together"} body={draft} onOpen={() => send("draft_click", reference, who)} />
+        <DraftLinks watch={who === "board" ? true : TALLY && who === "owners" ? "group" : false} className={styles.idrOpenMail} to={to} subject={who === "lawyer" ? "Request: a group of owners seeks your advice" : who === "lender" ? "Notice: owners are considering a change to the community documents" : who === "board" ? "Request from a group of owners" : "Neighbors: let us look into this together"} body={draft} onOpen={() => send("draft_click", reference, who)} />
       </div>
     </div>
   );

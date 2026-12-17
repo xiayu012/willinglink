@@ -13,9 +13,10 @@ export const GROUP_GOALS = {
 };
 export const GROUP_TO = { owners: 'The other owners', lawyer: 'A lawyer', lender: 'The lender', board: 'The board (a joint letter)' };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+const COUNTED = 'I am copying FretGone, a service that keeps the count of replies for me, so please use Reply all. It only counts your answer and shares it with me.';
 const cap = (x) => { const v = t(x); return v ? v.charAt(0).toUpperCase() + v.slice(1) : ''; };
 
-export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', ask = '', signers = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', ask = '', signers = '', counted = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, GROUP_DAYS);
   const what = GROUP_GOALS[goal] || GROUP_GOALS.dissolve;
   const community = hoaName ? t(hoaName) : 'our community';
@@ -42,6 +43,7 @@ export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', 
       '',
       `If you agree, please reply to this email by ${due} with your name and your address or unit. I will add you to a joint letter to the board and send you the final text before it goes out.`,
       '',
+      ...(counted ? [COUNTED, ''] : []),
       'This is only a request to the board. I am not a lawyer and this is not legal advice.',
       ...sign,
     ].join('\n');
@@ -88,6 +90,7 @@ export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', 
     '2. Whether you would share the cost of a lawyer to look at our documents.',
     '3. Any questions you want answered first.',
     '',
+    ...(counted ? [COUNTED, ''] : []),
     'I will keep a list of the replies and share the count with everyone. I am not a lawyer and this is not legal advice. Nothing will be decided without a proper vote.',
     ...sign,
   ].join('\n');

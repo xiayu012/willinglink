@@ -168,6 +168,17 @@ async function main() {
   const rv = formById("rules-vote")!;
   const rvT = await formTurn(rv, "the new pet limit, no vote", {}, async () => ({ rule: "the new pet limit", problems: ["novote"] }));
   assert.match(rvT.text, /how the new pet limit was adopted/);
+  const prevEs = process.env.FRETGONE_ESCALATION;
+  process.env.FRETGONE_ESCALATION = "1";
+  const inv = await formTurn(ga, "invite my neighbors to look into dissolving the hoa", {}, async () => ({ goal: "dissolve", audience: "owners" }));
+  assert.ok(inv.mailto && !/FG-ES|FG-GA/.test(decodeURIComponent(inv.mailto)), "invitation to neighbors has no board-escalation tag while the tally is off");
+  const jb = await formTurn(ga, "joint letter to the board", {}, async () => ({ goal: "request", audience: "board", ask: "fix the gate" }));
+  assert.ok(jb.mailto && /FG-ES/.test(decodeURIComponent(jb.mailto)), "joint letter to the board is watched");
+  process.env.FRETGONE_ESCALATION = "1"; process.env.FRETGONE_GROUP_TALLY = "1";
+  const inv2 = await formTurn(ga, "invite my neighbors to look into dissolving the hoa", {}, async () => ({ goal: "dissolve", audience: "owners" }));
+  assert.ok(inv2.mailto && /FG-GA-/.test(decodeURIComponent(inv2.mailto)) && /Reply all/.test(inv2.text), "neighbors invitation is counted when the tally is on");
+  delete process.env.FRETGONE_GROUP_TALLY;
+  if (prevEs === undefined) delete process.env.FRETGONE_ESCALATION; else process.env.FRETGONE_ESCALATION = prevEs;
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });
