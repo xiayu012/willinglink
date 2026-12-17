@@ -22,6 +22,7 @@ import { developerTurnoverLetter, TURNOVER_PROBLEMS } from "@/workers/gmail/deve
 import { equalEnforcementLetter } from "@/workers/gmail/equal-enforcement.mjs";
 import { streetParkingLetter } from "@/workers/gmail/street-parking.mjs";
 import { accessCutoffLetter, ACCESS_WHAT } from "@/workers/gmail/access-cutoff.mjs";
+import { projectOversightLetter, PROJECT_ASKS } from "@/workers/gmail/project-oversight.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -334,6 +335,17 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request: restore access and show the basis for turning it off", body: accessCutoffLetter({ what: list(v, "what"), cutOn: str(v, "cutOn"), reason: str(v, "reason"), ...sign(v) }) }),
+  },
+  {
+    id: "project-oversight",
+    title: "The HOA is starting a big project and owners will pay",
+    fields: [
+      { key: "project", free: true, about: "what the project is, short, in the person's words", kind: "string", required: true, ask: "What is the project (for example a roof replacement)?" },
+      { key: "cost", free: true, about: "the cost the person was told, if said", kind: "string" },
+      { key: "asks", about: "which documents the person wants; leave out for all", kind: "list", options: Object.keys(PROJECT_ASKS) },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: the project documents and a meeting before work starts", body: projectOversightLetter({ project: str(v, "project"), cost: str(v, "cost"), asks: list(v, "asks"), ...sign(v) }) }),
   },
   {
     id: "free-letter",

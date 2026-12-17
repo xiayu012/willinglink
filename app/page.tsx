@@ -40,6 +40,7 @@ import { UnauthorizedWorkPreview } from "./unauthorized-work-preview";
 import { EqualEnforcementPreview } from "./equal-enforcement-preview";
 import { StreetParkingPreview } from "./street-parking-preview";
 import { AccessCutoffPreview } from "./access-cutoff-preview";
+import { ProjectOversightPreview } from "./project-oversight-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -176,6 +177,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>The HOA is starting a big project and owners will pay</h2>
+                  <p>A roof, a facade, a pipe replacement and a big bill coming? Ask the board in writing for the contract and scope, the bids, the contractor's license and insurance, the engineer's report and the payment schedule, and for a meeting before the work starts. It cites no law.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#project-oversight-preview"
+                >
+                  Ask to see the project <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>The HOA shut off your gate fob, garage or mailbox</h2>
@@ -1079,6 +1092,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <AccessCutoffPreview />
+        </div>
+      </section>
+      <section
+        id="project-oversight-preview"
+        className={styles.idrPreview}
+        aria-label="The HOA is starting a big project and owners will pay"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close The HOA is starting a big project and owners will pay">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <ProjectOversightPreview />
         </div>
       </section>
       <section
