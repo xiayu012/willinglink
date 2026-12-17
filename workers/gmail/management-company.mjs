@@ -8,6 +8,7 @@
 //   华盛顿 RCW 64.90.495(1)(a)(i)、(2)（app.leg.wa.gov；仅适用于受 64.90 章管辖的社区）：预算、详细收支记录、近 7 年的合同，业主 10 天通知后可查，最晚 21 天（除非法院许可更久）；
 //   马萨诸塞公寓 M.G.L. c.183A §10(c)（malegislature.gov）：收支、发票、银行对账单、准备金账户记录由管理人保管，业主可在营业时间合理查阅并复印；管理合同终止时管理人要把全部账簿、记录、资金和账户交给业主组织，记录保留至少 7 年；
 //   德州 Property Code §209.005(c)(e)(f)（statutes.capitol.texas.gov，适用于 property owners' association，不含公寓）：账簿和财务记录业主可查可复印；请求须“用挂号信寄到管理证书（management certificate）上的地址”、写明具体记录并选择先查看还是直接寄副本；协会须在收到后第 10 个工作日内寄出或通知查看日期，办不到要书面说明并给出日期；
+//   佛州非公寓 HOA Fla. Stat. §720.303(5)（leg.state.fl.us）：官方记录含全部合同（含管理合同）、保险单、含逐项收支的财务和会计记录；业主书面请求后 10 个工作日内提供查阅或复印；
 //   §5375 管理公司在签约前至少要向董事会提交书面披露：所有人、执照、证书、持有利益的关联企业、以及是否从提供转让文件的第三方收推荐费。
 // 别的州一律不写条文号（没读过）：信只要求合同、费用明细、银行对账单、续约日期并排议程。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
@@ -29,6 +30,7 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
   const flCondo = state === 'Florida' && condo;
   const ilCondo = state === 'Illinois' && condo;
   const wa = state === 'Washington';
+  const flHoa = state === 'Florida' && !condo;
   const txPoa = state === 'Texas' && !condo;
   const maCondo = state === 'Massachusetts' && condo;
   const has = (k) => problems.includes(k);
@@ -42,7 +44,7 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
   const asks = [
     `A copy of the management agreement with ${co}, including its duties, fees, term and how it can be ended.`,
     'A list of every fee the association paid the manager in the last 12 months, including extra charges, and what each was for.',
-    ...(has('money') || ca || flCondo || ilCondo || wa || maCondo || txPoa ? ['The association\'s bank account statements, check register and credit card statements for the last 12 months.'] : []),
+    ...(has('money') || ca || flCondo || ilCondo || wa || maCondo || txPoa || flHoa ? ['The association\'s bank account statements, check register and credit card statements for the last 12 months.'] : []),
     ...(has('maintenance') ? ['The list of open maintenance and repair requests, with who is responsible for each and the date it is expected to be done.'] : []),
     ...(ca ? [`The written disclosure that ${co} gave the board before signing, covering its owners, licenses, related businesses and any referral fee it receives.`] : []),
     `The date the agreement ends or renews${renewal ? `. I understand that is ${t(renewal)}` : ''}, and who on the board supervises the manager.`,
@@ -68,6 +70,10 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
       '',
       'Under Texas Property Code §209.005(c), (e) and (f), a property owners\' association must make its books and records, including financial records, available to an owner, and must send copies or notice of inspection dates on or before the 10th business day after it receives a written request; if it cannot, it must tell me in writing the date by which it will. Please send me copies of the records listed below.',
     ] : []),
+    ...(flHoa ? [
+      '',
+      'Under Fla. Stat. §720.303(5), the official records of the association, including every contract such as the management agreement and the financial and accounting records with itemized receipts and expenditures, must be made available to a parcel owner for inspection or copying within 10 business days after a written request.',
+    ] : []),
     ...(wa ? [
       '',
       'If this community is governed by the Washington Uniform Common Interest Ownership Act, RCW 64.90.495(1)(a) and (i) require the association to keep its budget, detailed records of receipts and expenditures, and its contracts from the last seven years, and RCW 64.90.495(2) requires it to make them available to owners on 10 days\' notice, and no later than 21 days without a court order.',
@@ -77,7 +83,7 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
       'Under Fla. Stat. §718.111(12)(a)9 and 11, the management agreement and the accounting records, including bank statements, are official records of the association, and under §718.111(12)(c) they must be made available within 10 working days after a written request; if they are not, the law presumes the failure is willful.',
     ] : []),
     '',
-    `Please send me, by ${flCondo || ilCondo || txPoa ? addBusinessDays(today, 10) : wa ? addDays(today, 10) : due}:`,
+    `Please send me, by ${flCondo || ilCondo || txPoa || flHoa ? addBusinessDays(today, 10) : wa ? addDays(today, 10) : due}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     '',
     'The board directs the manager, so I am asking the board to answer. Please reply to this email.',
