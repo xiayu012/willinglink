@@ -96,11 +96,11 @@ export function reminderEmail(ref, c) {
 export const doneAck = (ref) => ({ subject: `Closed ${escalationTag(ref)}`, body: 'Closed. We will not send anything else about this letter.' });
 
 export const answeredNote = (ref, from, today) => ({
-  subject: `Someone answered your letter ${escalationTag(ref)}`,
+  subject: `${String(from).slice(0, 80)} replied to your letter ${escalationTag(ref)}`,
   body: [
-    `${String(from).slice(0, 120)} replied to your letter on ${longDate(today)} (we were copied). We have stopped the reminder, so we will not send a second letter.`,
+    `${String(from).slice(0, 120)} replied on the thread on ${longDate(today)} (we were copied).`,
     '',
-    'If that reply did not solve it, reply to this email with the single word REOPEN and we will check again in 14 days.',
+    'We cannot tell whether this settles it, so we have not stopped the reminder. If it does, reply to this email with the single word DONE and we will stop. If not, we will keep waiting and send your second letter on the date we told you.',
     ...(matterLine(ref) ? ['', matterLine(ref)] : []),
   ].join('\n'),
 });
@@ -114,12 +114,15 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
   if (!ref || !sender || sender === mailbox) return false;
   const [existing] = await db`select reference, owner_email, stage from fretgone.escalation_case where reference=${ref}`;
   if (existing) {
-    // 对方（董事会、物业……）回复全部时，信里带着我们的地址和标签：记为“有人回了”，停掉提醒，告诉业主；业主不满意回 REOPEN 再等 14 天。
+    // 线上有人回复全部（带着我们的地址和标签）：每个人第一次回复时告诉业主一声。
+    // 不自动停提醒：邻居、律师也在线上，我们分不出“这是不是董事会的答复”，由业主回 DONE 来停。
     if (sender !== existing.owner_email) {
-      if (existing.stage === 'waiting') {
-        await db`update fretgone.escalation_case set stage='closed', updated_at=now() where reference=${ref}`;
-        await db`insert into fretgone.funnel_event (flow, step, ref) values ('escalation', 'answered', ${ref})`.catch(() => {});
-        await send(existing.owner_email, answeredNote(ref, sender, today)).catch((e) => console.error('Escalation answered note failed:', e.message));
+      if (existing.stage === 'waiting' || existing.stage === 'reminded') {
+        const [seen] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${ref} and detail=${sender}`;
+        if (!seen) {
+          await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'reply', ${ref}, ${sender})`.catch(() => {});
+          await send(existing.owner_email, answeredNote(ref, sender, today)).catch((e) => console.error('Escalation answered note failed:', e.message));
+        }
       }
       return true;
     }
