@@ -36,6 +36,7 @@ assert.equal(checkInput(input), null);
 
 // 硬检查
 assert.deepEqual(checkLetter(good, input, replyBy), []);
+assert.deepEqual(checkLetter({ ...good, body: good.body.replace(replyBy, "soon") }, { ...input, to: "owners" }, replyBy), []); // 给全体业主的通告不强求回复期限
 assert.ok(checkLetter({ ...good, body: good.body.replace(replyBy, "soon") }, input, replyBy).some((p) => /written reply by/.test(p)));
 assert.ok(checkLetter({ ...good, body: good.body + " See Civil Code §4765." }, input, replyBy).some((p) => /legal/.test(p)));
 assert.ok(checkLetter({ ...good, body: good.body + " We may sue." }, input, replyBy).some((p) => /legal/.test(p)));
