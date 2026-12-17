@@ -11,6 +11,7 @@ const good = {
 // 一整段的信拆成行
 const flat = "I am writing as the owner of 12 Elm St regarding my fence request. 1. Provide the specific reason for the denial in writing. 2. Schedule a review of my fence request by the board at its next meeting. Please provide a written reply by December 31, 2026. Thank you for your time. Sincerely, Test Owner";
 assert.equal(shapeBody(flat), "I am writing as the owner of 12 Elm St regarding my fence request.\n\n1. Provide the specific reason for the denial in writing.\n2. Schedule a review of my fence request by the board at its next meeting.\n\nPlease provide a written reply by December 31, 2026. Thank you for your time.\n\nSincerely,\nTest Owner");
+assert.equal(shapeBody("Dear Board, I am writing about the fee.\n\n1. Explain it.\n2. Remove it.\n\nPlease reply.\n\nSincerely,\nAna"), "Dear Board,\n\nI am writing about the fee.\n\n1. Explain it.\n2. Remove it.\n\nPlease reply.\n\nSincerely,\nAna");
 assert.equal(shapeBody(good.body), good.body); // 已有换行的不动
 assert.equal(shapeBody("No list here at all, just a sentence."), "No list here at all, just a sentence.");
 
