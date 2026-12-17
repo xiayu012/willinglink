@@ -13,6 +13,8 @@ async function main() {
   // 空消息：自我介绍
   const chatOnly = await chat({ text: "The HOA wants to fine me for my trash cans but I did not get a warning" }, { think: async () => ({ intent: "other", reply: "Usually a warning is needed.", facts: {} }) });
   assert.equal(chatOnly.intent, "letter");
+  const foreclose = await chat({ text: "The HOA lawyer says they will foreclose if I do not pay in 30 days" }, { think: async () => ({ intent: "other", reply: "That sounds serious.", facts: {} }) });
+  assert.equal(foreclose.intent, "letter");
   const hello = await chat({ text: "" }, { think: noModel });
   assert.match(hello.text, /letter/);
 

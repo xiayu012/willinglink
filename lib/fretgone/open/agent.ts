@@ -154,7 +154,7 @@ export function guess(text: string): Known {
   if (/\b(fine|fined|fines|violation notice|penalt)/i.test(t))
     k.flow = "fine-dispute";
   else if (
-    /\b(late fee|interest|ledger|statement|misapplied|applied my payment|collection|collections|lien|chargeback|charged me for|payment plan)/i.test(
+    /\b(late fee|interest|ledger|statement|misapplied|applied my payment|collection|collections|lien|foreclos|attorney|law firm|legal fees|demand letter|chargeback|charged me for|payment plan)/i.test(
       t
     )
   )
