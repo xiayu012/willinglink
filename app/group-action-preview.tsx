@@ -1,0 +1,82 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { DraftLinks } from "./webmail-links";
+import { FillIn, type Field } from "./fill-in";
+import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
+import styles from "./home.module.css";
+
+// 首页浮层：业主一起办一件事（2026-12-17 jimmy：Zoom 是大家一起开会，我们是大家一起做具体的事）。先做「一起解散或修改章程」：
+// 解散要全体业主投票、要律师、要贷款方，一个人做不了。三封草稿：给其他业主的邀请、给律师的合聘询价、给贷款方的通知和询问。
+// 没有后台流程、不引法条、不给法律意见：业主从自己的邮箱发。
+const send = (step: string, ref: string, detail?: string) => {
+  const data = JSON.stringify({ flow: "group_action", step, ref, detail });
+  if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
+    fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
+  }
+};
+
+const FIELDS: Field[] = [
+  { key: "why", label: "Why (one short line, e.g. The declaration is out of date)" },
+  { key: "hoaName", label: "HOA name" },
+  { key: "name", label: "Your name" },
+  { key: "home", label: "Your address or unit" },
+];
+
+export function GroupActionPreview() {
+  const [goal, setGoal] = useState("dissolve");
+  const [who, setWho] = useState("owners");
+  const [to, setTo] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState("");
+  const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
+  useEffect(() => {
+    setDraft(groupActionLetter({ ...values, goal, to: who }));
+  }, [values, goal, who]);
+  return (
+    <div className={styles.idrFields}>
+      <ol className={styles.processList}>
+        <li>
+          <h3>Invite the other owners</h3>
+          <p>Dissolving an association or changing its documents usually takes a vote of the owners. The first letter asks your neighbors whether they want to look into it and whether they would share the cost of a lawyer.</p>
+        </li>
+        <li>
+          <h3>Invite a lawyer, together</h3>
+          <p>The second letter asks a lawyer for a group engagement: experience, fee for an initial review, how the fee is shared, the documents needed.</p>
+        </li>
+        <li>
+          <h3>Tell the lender early</h3>
+          <p>The third letter tells lenders the owners are considering it and asks whether they need notice or approval. We give no legal advice and cite no law.</p>
+        </li>
+      </ol>
+      <div className={styles.recordsNote}>
+        <label>
+          <span className="sr-only">What the owners want to do</span>
+          <select value={goal} onChange={(event) => { setGoal(event.target.value); send("goal_chosen", reference, event.target.value); }}>
+            {Object.entries(GROUP_GOALS as Record<string, string>).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label.charAt(0).toUpperCase() + label.slice(1)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">Who you are writing to</span>
+          <select value={who} onChange={(event) => setWho(event.target.value)}>
+            {Object.entries(GROUP_TO as Record<string, string>).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <input type="email" multiple placeholder="Their emails" value={to} onChange={(event) => setTo(event.target.value)} />
+      </div>
+      <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
+      <div className={styles.idrDraftWrap}>
+        <textarea className={styles.idrDraft} aria-label="Editable group letter" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} />
+        <DraftLinks className={styles.idrOpenMail} to={to} subject={who === "lawyer" ? "Request: a group of owners seeks your advice" : who === "lender" ? "Notice: owners are considering a change to the community documents" : "Neighbors: let us look into this together"} body={draft} onOpen={() => send("draft_click", reference, who)} />
+      </div>
+    </div>
+  );
+}

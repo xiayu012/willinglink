@@ -47,6 +47,7 @@ export const FEATURES = [
   { id: "unauthorized-work", title: "Someone worked on your property without asking", href: "/#unauthorized-work-preview", what: "A director or the board had a contractor work on your property or changed your home or yard without permission: ask in writing to stop, to see the written authority, who did it and who pays for the damage." },
   { id: "reserve-study", title: "The board will not plan for big repairs", href: "/#reserve-study-preview", what: "No reserve study, no funding plan, a budget nobody sees, repairs put off: ask the board in writing for the latest reserve study, the funding plan and balance, and the budget; California owners get the reserve and budget report law." },
   { id: "board-election", title: "The board election was not run fairly", href: "/#board-election-preview", what: "Little notice, no way to run or nominate, doubts about ballots or proxies, or no election records: ask in writing for the election rules and inspector, nomination deadline and candidates, when and where ballots are counted, and to inspect ballots; California owners get the election rules." },
+  { id: "group-action", title: "Dissolve or change the HOA together with your neighbors", href: "/#group-action-preview", what: "Dissolving an HOA or rewriting its documents takes owners together, usually a lawyer and sometimes the lender: invite your neighbors, ask a lawyer to advise the group, and tell the lender early, each from your own email." },
   { id: "letters", title: "Free letters for every state", href: "/open", what: "All state-law letters in one place." },
 ] as const;
 
@@ -196,6 +197,7 @@ export function fallbackThink(text: string): Brain {
   if (/\b(without (my )?(permission|asking|consent|approval)|unauthori[sz]ed|didn.?t ask|did not ask|never asked)\b/.test(t) && /\b(contractor|workers?|crew|handyman|landscaper|tree|fence|paint|work(ed)?|cut|remov\w+|chang\w+)\b/.test(t) && /\b(board|president|director|hoa|association|manager)\b/.test(t)) return { intent: "open_feature", feature: "unauthorized-work", facts: {} };
   if (/\b(reserve study|reserve fund|reserves?|funding plan|reserve account)\b/.test(t) && /\b(board|hoa|association)\b/.test(t) && !/\b(special assessment|dues increase|assessment increase)\b/.test(t)) return { intent: "open_feature", feature: "reserve-study", facts: {} };
   if (/\b(election|elections|ballots?|proxy|proxies|nominat\w+|candidates?|vote count)\b/.test(t) && /\b(board|hoa|association|director)s?\b/.test(t) && !/\b(recall|remove (the )?(director|president))\b/.test(t)) return { intent: "open_feature", feature: "board-election", facts: {} };
+  if (/\b(dissolv\w+|terminat\w+ the (hoa|association)|get rid of the (hoa|association)|opt out of the (hoa|association)|amend (the )?(declaration|ccrs?|cc&rs|bylaws))\b/.test(t)) return { intent: "open_feature", feature: "group-action", facts: {} };
   if (facts.flow) return { intent: "letter", facts };
   const byWord = FEATURES.find((f) => f.id !== "letters" && t.includes(f.title.toLowerCase().split(" (")[0].replace(/^(get|make|start) /, "")));
   if (byWord) return { intent: "open_feature", feature: byWord.id, facts: {} };
