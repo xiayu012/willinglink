@@ -39,6 +39,7 @@ import { DeveloperTurnoverPreview } from "./developer-turnover-preview";
 import { UnauthorizedWorkPreview } from "./unauthorized-work-preview";
 import { EqualEnforcementPreview } from "./equal-enforcement-preview";
 import { StreetParkingPreview } from "./street-parking-preview";
+import { AccessCutoffPreview } from "./access-cutoff-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -175,6 +176,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>The HOA shut off your gate fob, garage or mailbox</h2>
+                  <p>Locked out over your account or a dispute? Ask in writing to restore the access you need to get into your home, and to see the rule, the notice and hearing, and an itemized balance with any disputed amount shown separately. It cites no law.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#access-cutoff-preview"
+                >
+                  Ask to restore access <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>The HOA bans parking on the street outside your home</h2>
@@ -1054,6 +1067,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <StreetParkingPreview />
+        </div>
+      </section>
+      <section
+        id="access-cutoff-preview"
+        className={styles.idrPreview}
+        aria-label="The HOA shut off your gate fob, garage or mailbox"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close The HOA shut off your gate fob, garage or mailbox">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <AccessCutoffPreview />
         </div>
       </section>
       <section
