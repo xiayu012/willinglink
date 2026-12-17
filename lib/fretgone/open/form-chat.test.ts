@@ -162,6 +162,9 @@ async function main() {
   const ac = formById("access-cutoff")!;
   const acT = await formTurn(ac, "my gate fob was disabled", {}, async () => ({ what: ["door"], reason: "my account is behind" }));
   assert.match(acT.text, /restore the access I need/);
+  const po = formById("project-oversight")!;
+  const poT = await formTurn(po, "a roof replacement costing $900,000", {}, async () => ({ project: "roof replacement", cost: "$900,000" }));
+  assert.match(poT.text, /the roof replacement the association is planning/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });
