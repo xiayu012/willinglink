@@ -3,20 +3,23 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { escalationTag, newEscalationRef } from "@/workers/gmail/escalation.mjs";
+import { groupTag, newGroupRef } from "@/workers/gmail/group-tally.mjs";
 
 // 电脑上很多人没有默认邮件程序，mailto 会弹出"你要如何打开"。所以同时给 Gmail / Outlook 网页版写信入口。
 // watch：升级接力（workers/gmail/escalation.mjs）。信抄送 contact@、主题带标签，对方 14 天没回我们给业主发一封写好的第二封。
 // 只给“业主写给对方、对方该回话”的信打开；罚款、账单有自己的跟进，不开。发信的永远是业主自己。
 export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled, watch = false }: {
-  to?: string; cc?: string; subject: string; body: string; className: string; onOpen?: () => void; disabled?: boolean; watch?: boolean;
+  to?: string; cc?: string; subject: string; body: string; className: string; onOpen?: () => void; disabled?: boolean; watch?: boolean | "group";
 }) {
   const e = encodeURIComponent;
-  const [ref] = useState(() => newEscalationRef());
+  const [ref] = useState(() => (watch === "group" ? newGroupRef() : newEscalationRef()));
   const cc = watch ? [ccIn, "contact@fretgone.com"].filter(Boolean).join(",") : ccIn;
-  const subject = watch ? `${subjectIn} ${escalationTag(ref)}` : subjectIn;
+  const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
   const note = watch ? (
     <p style={{ margin: "6px 0 0", fontSize: 13, textAlign: "right" }}>
-      Your email will copy contact@fretgone.com. If they have not answered in 14 days, we email you a second letter to send yourself. Take the copy off if you do not want that.
+      {watch === "group"
+        ? "Your email will copy contact@fretgone.com. Ask your neighbors to use Reply all: we count their answers and email you the totals in 7 days. We never write to them for you. Take the copy off if you do not want that."
+        : "Your email will copy contact@fretgone.com. If they have not answered in 14 days, we email you a second letter to send yourself. Take the copy off if you do not want that."}
     </p>
   ) : null;
   // 手机上 mailto 会打开自带邮件 App，最顺手，放第一个；电脑上先给网页版。

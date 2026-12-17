@@ -15,6 +15,7 @@ import { dropoffClock } from './dropoff.mjs';
 import { collectEmail, dailyReview, sortIntake } from './intake.mjs';
 import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
 import { escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
+import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
@@ -403,6 +404,7 @@ async function escalationClockTick() {
   if (Date.now() - lastEscalationClock < 600_000) return;
   lastEscalationClock = Date.now();
   await escalationClock({ db: sql, send: sendPlain, today: fineToday() });
+  await groupClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Group clock failed:', e.message));
 }
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
@@ -594,6 +596,14 @@ async function saveMessage(db, id, enableReply = false) {
   if (evRef) {
     if (!enableReply || !inserted.length) return null;
     await handleEvMail({ ref: evRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')) }, { db, sendPlain, replyText, mailbox }).catch(e => console.error('EV charger mail failed:', e.message));
+    return null;
+  }
+  // 大家一起 [FG-GA]：业主给邻居的邀请抄送我们 → 记个案；邻居回复全部 → 记答案；7 天后把统计发给发起人。
+  const gaRef = groupReference(h.get('subject'));
+  if (gaRef) {
+    if (!enableReply || !inserted.length) return null;
+    const recips = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
+    await handleGroupMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday() }).catch(e => console.error('Group mail failed:', e.message));
     return null;
   }
   // 升级接力 [FG-ES]：业主发出的信抄送我们 → 记个案，14 天后给他一封写好的第二封；业主回 DONE 就停。
