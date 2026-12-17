@@ -31,6 +31,7 @@ import { TowNoticePreview } from "./tow-notice-preview";
 import { ManagementCompanyPreview } from "./management-company-preview";
 import { AuthorityRequestPreview } from "./authority-request-preview";
 import { FreeLetterPreview } from "./free-letter-preview";
+import { OpenMeetingsPreview } from "./open-meetings-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -167,6 +168,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>The board does not hold or announce meetings</h2>
+                  <p>No meetings, no notice, owners shut out, no minutes? Ask the board in writing for the next meeting and its agenda, to confirm owners may attend and speak, and for the last 12 months of minutes. In California we cite the open meeting law.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#open-meetings-preview"
+                >
+                  Ask for open meetings <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Your situation does not fit any form?</h2>
@@ -854,6 +867,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <FreeLetterPreview />
+        </div>
+      </section>
+      <section
+        id="open-meetings-preview"
+        className={styles.idrPreview}
+        aria-label="The board does not hold or announce meetings"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close The board does not hold or announce meetings">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <OpenMeetingsPreview />
         </div>
       </section>
       <section

@@ -43,6 +43,8 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   authority_request: { steps: new Set(["typed_email", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：自由写信（不记写的内容，detail 只记收信人类型）。
   free_letter: { steps: new Set(["write_click", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
+  // 2026-12-17：董事会不开会不通知（没有后台流程，detail 只记州）。
+  open_meetings: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   neighbor_leak: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-12：要求 HOA 履行财务义务（走联名信）、Injunctive relief（请法院命令 HOA）。detail 只记州。
   financial_obligations: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },

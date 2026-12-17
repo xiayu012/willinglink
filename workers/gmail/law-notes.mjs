@@ -35,6 +35,9 @@ export const MODIFICATION_CA =
 export const RENTAL_CA =
   'Under California Civil Code §4740(a), an owner is not subject to a rule that prohibits renting unless the rule was effective before the owner acquired title. Under §4741, a community may not prohibit or unreasonably restrict rentals, may not limit them to less than 25 percent of the homes, and may prohibit only short-term rentals of 30 days or less.';
 
+export const MEETINGS_CA =
+  'Under California Civil Code §4920(a) and (d), the association must give notice of the time and place of a board meeting, with the agenda, at least four days before the meeting (two days if it is held solely in executive session). Under §4925, any member may attend board meetings except in executive session and must be allowed to speak, and under §4910(a) the board may not take action on any item of business outside a board meeting. Under §4950(a), the minutes, draft minutes or a summary of the minutes of any board meeting other than an executive session must be available to members within 30 days of the meeting.';
+
 /** 话题 → 州 → 段落。自由写信用；没有的州就不放法条。 */
 export const LAW_NOTES = {
   tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
@@ -43,6 +46,7 @@ export const LAW_NOTES = {
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA },
   rental: { California: RENTAL_CA },
+  open_meetings: { California: MEETINGS_CA },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对），在 free-letter.ts 里按州查。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];

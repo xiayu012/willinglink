@@ -12,6 +12,7 @@ import { conflictNoticeLetter } from "@/workers/gmail/conflict-notice.mjs";
 import { neighborLeakLetter } from "@/workers/gmail/neighbor-leak.mjs";
 import { repairLetter } from "@/workers/gmail/repair.mjs";
 import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/escalation.mjs";
+import { openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meetings.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -221,6 +222,17 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Repair request", body: repairLetter({ problem: str(v, "problem"), where: str(v, "where"), firstReported: str(v, "firstReported"), history: str(v, "history"), damage: str(v, "damage"), urgent: bool(v, "urgent"), ...sign(v) }) }),
+  },
+  {
+    id: "open-meetings",
+    title: "The board does not hold or announce meetings",
+    fields: [
+      STATE,
+      { key: "problems", about: "what is wrong with the board meetings", kind: "list", options: Object.keys(MEETING_PROBLEMS) },
+      { key: "since", free: true, about: "since when this has been going on", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: board meeting notice, attendance and minutes", body: openMeetingsLetter({ state: str(v, "state"), problems: list(v, "problems"), since: str(v, "since"), ...sign(v) }) }),
   },
   {
     id: "free-letter",
