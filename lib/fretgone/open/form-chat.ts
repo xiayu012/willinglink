@@ -21,6 +21,7 @@ import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-
 import { developerTurnoverLetter, TURNOVER_PROBLEMS } from "@/workers/gmail/developer-turnover.mjs";
 import { equalEnforcementLetter } from "@/workers/gmail/equal-enforcement.mjs";
 import { streetParkingLetter } from "@/workers/gmail/street-parking.mjs";
+import { accessCutoffLetter, ACCESS_WHAT } from "@/workers/gmail/access-cutoff.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -322,6 +323,17 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request: the authority for this parking rule, and a hold on this notice", body: streetParkingLetter({ street: str(v, "street"), noticeOn: str(v, "noticeOn"), townSays: str(v, "townSays"), ...sign(v) }) }),
+  },
+  {
+    id: "access-cutoff",
+    title: "The HOA shut off your gate fob, garage or mailbox",
+    fields: [
+      { key: "what", about: "what was shut off", kind: "list", options: Object.keys(ACCESS_WHAT), required: true, ask: "What was shut off: the building or gate entry, the garage or parking space, the mailbox or package room, or the pool, gym or other shared facilities?" },
+      { key: "cutOn", free: true, about: "date it was shut off, if said", kind: "string" },
+      { key: "reason", free: true, about: "why the person thinks it was shut off, if said", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: restore access and show the basis for turning it off", body: accessCutoffLetter({ what: list(v, "what"), cutOn: str(v, "cutOn"), reason: str(v, "reason"), ...sign(v) }) }),
   },
   {
     id: "free-letter",

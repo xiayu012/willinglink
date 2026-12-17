@@ -159,6 +159,9 @@ async function main() {
   const sp = formById("street-parking")!;
   const spT = await formTurn(sp, "fined for parking on Maple Lane", {}, async () => ({ street: "Maple Lane" }));
   assert.match(spT.text, /parking on Maple Lane/);
+  const ac = formById("access-cutoff")!;
+  const acT = await formTurn(ac, "my gate fob was disabled", {}, async () => ({ what: ["door"], reason: "my account is behind" }));
+  assert.match(acT.text, /restore the access I need/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });
