@@ -22,6 +22,12 @@ async function main() {
   assert.notEqual(dmg.intent, "open_feature");
   const charged = await chat({ text: "My HOA charges me for a landscaper I never asked for" }, { think: async () => ({ intent: "letter", facts: {} }) });
   assert.notEqual(charged.contextId && decodeForm(charged.contextId)?.id, "unauthorized-work");
+  const boardSide = await chat({ text: "The board needs to tell an owner their fence request was denied" }, { think: async () => ({ intent: "open_feature", feature: "change-request", facts: {} }) });
+  assert.equal(decodeForm(boardSide.contextId)?.id, "free-letter");
+  const boardTreasurer = await chat({ text: "I am the HOA treasurer and I need a letter asking the management company for the bank statements" }, { think: async () => ({ intent: "letter", facts: {} }) });
+  assert.equal(decodeForm(boardTreasurer.contextId)?.id, "free-letter");
+  const ownerSide = await chat({ text: "The board denied my fence request" }, { think: async () => ({ intent: "open_feature", feature: "change-request", facts: {} }) });
+  assert.equal(decodeForm(ownerSide.contextId)?.id, "change-request");
   const hello = await chat({ text: "" }, { think: noModel });
   assert.match(hello.text, /letter/);
 
