@@ -520,7 +520,7 @@ export async function formTurn(form: Form, message: string, known: Values, extra
       ? mailtoHref({ to: to ? [to] : [], subject: `${built.subject} ${built.tag === "group" ? groupTag(newGroupRef()) : escalationTag(newEscalationRef())}`, body: built.body })
       : `mailto:${to}?subject=${encodeURIComponent(built.subject)}&body=${encodeURIComponent(built.body)}`;
     const tail = values.name ? "Tell me anything to add or change, or open it in your email app." : "Tell me your name and anything to add or change, or open it in your email app.";
-    const watch = " Your email app will copy contact@fretgone.com. If they have not answered in 14 days, we email you a second letter to send yourself. Take the copy off if you do not want that.";
+    const watch = " Your email app will copy contact@fretgone.com. Add neighbors, other directors or a lawyer to bring them into the same thread. If anyone answers with Reply all we stop the reminder, and if no one answers in 14 days we email you a second letter to send yourself. Take the copy off if you do not want that.";
     const groupNote = " Your email app will copy contact@fretgone.com. Ask your neighbors to use Reply all: we count their answers and email you the totals in 7 days. We never write to them for you.";
     const text = `Here is your letter. Check every fact before you send it.\n\n${built.body}\n\n${tail}${watching ? (built.tag === "group" ? groupNote : watch) : ""}`;
     return { text, spoken: `Your letter is ready. ${tail}`, mailto: mailto.length < 6000 ? mailto : undefined, contextId: ctx, done: true };

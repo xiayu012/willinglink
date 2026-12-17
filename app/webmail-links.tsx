@@ -19,7 +19,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     <p style={{ margin: "6px 0 0", fontSize: 13, textAlign: "right" }}>
       {watch === "group"
         ? "Your email will copy contact@fretgone.com. Ask your neighbors to use Reply all: we count their answers and email you the totals in 7 days. We never write to them for you. Take the copy off if you do not want that."
-        : "Your email will copy contact@fretgone.com. If they have not answered in 14 days, we email you a second letter to send yourself. Take the copy off if you do not want that."}
+        : "Your email will copy contact@fretgone.com. Add neighbors, other directors or a lawyer to the To or cc to bring them into the same thread. If anyone answers with Reply all we stop the reminder, and if no one answers in 14 days we email you a second letter to send yourself. Take the copy off if you do not want that."}
     </p>
   ) : null;
   // 手机上 mailto 会打开自带邮件 App，最顺手，放第一个；电脑上先给网页版。
