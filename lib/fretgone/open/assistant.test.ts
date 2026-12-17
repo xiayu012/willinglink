@@ -119,6 +119,8 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["does your community allow hardie plank as a replacement for cedar siding", "change-request"],
+    ["the hoa is responsible for my front lawn and they let it die", "repair"],
     ["several of my neighbors have the same problem with the broken gate, how can we do this together", "group-action"],
     ["can we hire one lawyer together and split the cost", "group-action"],
     ["how do I get other owners to join me in complaining to the board", "group-action"],
