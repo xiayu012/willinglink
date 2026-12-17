@@ -33,6 +33,7 @@ import { AuthorityRequestPreview } from "./authority-request-preview";
 import { FreeLetterPreview } from "./free-letter-preview";
 import { OpenMeetingsPreview } from "./open-meetings-preview";
 import { ReserveStudyPreview } from "./reserve-study-preview";
+import { BoardElectionPreview } from "./board-election-preview";
 import { UnauthorizedWorkPreview } from "./unauthorized-work-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
@@ -170,6 +171,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>The board election was not run fairly</h2>
+                  <p>Almost no notice, no way to run, ballots or proxies you doubt, or no election records? Ask in writing for the election rules and inspector, the nomination deadline and candidate list, when and where ballots are counted, and to inspect the ballots. In California we cite the election rules.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#board-election-preview"
+                >
+                  Ask about the election <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>The board will not plan for big repairs</h2>
@@ -929,6 +942,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <ReserveStudyPreview />
+        </div>
+      </section>
+      <section
+        id="board-election-preview"
+        className={styles.idrPreview}
+        aria-label="The board election was not run fairly"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close The board election was not run fairly">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <BoardElectionPreview />
         </div>
       </section>
       <section

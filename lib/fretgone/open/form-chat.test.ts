@@ -142,6 +142,9 @@ async function main() {
   const rs = formById("reserve-study")!;
   const rsT = await formTurn(rs, "California", {}, async () => ({ state: "California", problems: ["study"] }));
   assert.match(rsT.text, /§5550\(a\)/);
+  const be = formById("board-election")!;
+  const beT = await formTurn(be, "California", {}, async () => ({ state: "California", problems: ["notice"] }));
+  assert.match(beT.text, /§5115/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });
