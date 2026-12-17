@@ -104,6 +104,7 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["the hoa is selectively enforcing the trash can rule and only me gets fined", "equal-enforcement"],
     ["my hoa says I need approval to paint my front door", "change-request"],
     ["the hoa is charging me a $500 transfer fee when I sell", "resale-docs"],
     ["cars park on the street all day and block my driveway", "neighbor-rules"],
