@@ -1,20 +1,16 @@
-// 换词重画：留着这张图自己的那句话，换掉里面一两样东西（同一个槽位里的别的料），用全新的噪声重画。
+// 换词：留着这张图自己的那句话，换掉里面一两样东西（同一个槽位里的别的料）。
 // 换上的料只从全站公用的词库里挑，用的人越多越常被挑中；不从别的作品里拿，每张新作品只有一个来源。
 import type { Rng } from "../recipe/factory";
 import type { Corpus } from "../slots/corpus";
 import { splitPhrases } from "../slots/phrases";
 import { loadPrior, pickWeighted, worldValue } from "../slots/prior";
 import { replaceUnit } from "../slots/units";
-import { freshSeed, type LatentGenome, mainPrompt } from "./genome";
 
-export function swapWords(
-  source: LatentGenome,
-  c: Corpus,
-  rng: Rng
-): LatentGenome {
+/** 没有能换的就原样返回。 */
+export function swapWords(prompt: string, c: Corpus, rng: Rng): string {
   const prior = loadPrior(c.prompts.length);
   const slotOf = (p: string) => c.slots.slotOf.get(p) ?? -1;
-  let out = mainPrompt(source);
+  let out = prompt;
   const units = splitPhrases(out);
   const open = units.filter((u) => slotOf(u) >= 0);
   const want = 1 + Math.floor(rng() * 2);
@@ -32,8 +28,5 @@ export function swapWords(
       changed++;
     }
   }
-  return {
-    noise: [{ seed: freshSeed(rng), w: 1 }],
-    text: [{ prompt: out.slice(0, 400), w: 1 }],
-  };
+  return out.slice(0, 590);
 }

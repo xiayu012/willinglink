@@ -91,11 +91,11 @@ export async function loadImage(
 /** 这几张里，用现在这批提示词画的（旧来源的图不再往下造）。 */
 export async function newSourceArtifacts(
   ids: string[]
-): Promise<{ id: string; genome: unknown }[]> {
+): Promise<{ id: string; factory: string; genome: unknown }[]> {
   const sql = db();
   try {
-    return await sql<{ id: string; genome: unknown }[]>`
-      select a.id::text, a.genome from stream.artifact a
+    return await sql<{ id: string; factory: string; genome: unknown }[]>`
+      select a.id::text, a.factory, a.genome from stream.artifact a
       where a.id = any(${ids}::uuid[]) and a.created_at > ${SOURCE_SINCE}::timestamptz
         -- 场记板做的，没发布就不往公共池里繁殖
         and not exists (select 1 from stream.scene sc where sc.id = a.id and sc.published_at is null)`;
