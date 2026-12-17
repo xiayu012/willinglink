@@ -7,6 +7,7 @@
 // 华盛顿、科罗拉多、罗得岛、犹他的业主可以直接否决预算：见首页“Reject your HOA's budget”，不在这里重复。
 // 别的州一律不写条文号（没读过）。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { ASSESSMENT_CA } from './law-notes.mjs';
 
 export const INCREASE_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -40,7 +41,7 @@ export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', new
     `I am writing about ${what}.`,
     ...(ca ? [
       '',
-      'Under California Civil Code §5605(b), the board may not impose a regular assessment that is more than 20 percent greater than the preceding fiscal year, or special assessments that in the aggregate exceed 5 percent of the budgeted gross expenses for the fiscal year, without the approval of a majority of a quorum of members. Under §5605(a), annual increases also require that the budget report under §5300 was distributed.',
+      ASSESSMENT_CA,
     ] : []),
     '',
     'Please send me, by ' + due + ':',

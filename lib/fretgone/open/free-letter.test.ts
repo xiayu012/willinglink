@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { checkInput, checkLetter, shapeBody, strayContacts, writeLetter, type LetterInput } from "./free-letter";
+import { addLawNotes, checkInput, checkLetter, shapeBody, strayContacts, writeLetter, type LetterInput } from "./free-letter";
 
 const input: LetterInput = { situation: "The board denied my fence request in October without a reason and says I cannot appeal. I want the reason in writing and a review.", to: "board", name: "Ana", home: "12 Elm St", today: "2026-12-17" };
 const replyBy = "December 31, 2026";
@@ -14,6 +14,16 @@ assert.equal(shapeBody(flat), "I am writing as the owner of 12 Elm St regarding 
 assert.equal(shapeBody("Dear Board, I am writing about the fee.\n\n1. Explain it.\n2. Remove it.\n\nPlease reply.\n\nSincerely,\nAna"), "Dear Board,\n\nI am writing about the fee.\n\n1. Explain it.\n2. Remove it.\n\nPlease reply.\n\nSincerely,\nAna");
 assert.equal(shapeBody(good.body), good.body); // 已有换行的不动
 assert.equal(shapeBody("No list here at all, just a sentence."), "No list here at all, just a sentence.");
+
+// 法条段落：由代码按话题和州放进去，放在编号请求之前
+const lawed = addLawNotes(good.body, ["tow", "solar", "bogus", "tow"], "Florida");
+assert.deepEqual(lawed.cited, ["tow", "solar"]);
+assert.ok(lawed.body.indexOf("§715.07(2)(a)") > lawed.body.indexOf("Dear Board") && lawed.body.indexOf("§715.07(2)(a)") < lawed.body.indexOf("1. The reason"));
+assert.ok(lawed.body.includes("§163.04(2)"));
+assert.deepEqual(addLawNotes(good.body, ["tow"], "Ohio"), { body: good.body, cited: [] });
+assert.deepEqual(addLawNotes(good.body, ["tow"]), { body: good.body, cited: [] });
+assert.deepEqual(addLawNotes(good.body, "tow", "Florida"), { body: good.body, cited: [] });
+assert.equal(addLawNotes("one paragraph only", ["records"], "California").body.startsWith("one paragraph only\n\nUnder California Civil Code §5200"), true);
 
 // 输入检查
 assert.match(checkInput({ ...input, situation: "short" }) || "", /a bit more/);
@@ -37,9 +47,11 @@ async function main() {
   const retry = await writeLetter(input, async (_i, _r, fix) => {
     calls++;
     seen.push(fix);
-    return calls === 1 ? { refuse: false, reason: "", subject: good.subject, body: good.body + " Civil Code §4765." } : { refuse: false, reason: "", ...good };
+    return calls === 1 ? { refuse: false, reason: "", subject: good.subject, body: good.body + " Civil Code §4765." } : { refuse: false, reason: "", ...good, topics: [] };
   });
   assert.equal(retry.ok, true);
+  const withLaw = await writeLetter({ ...input, state: "California" }, async () => ({ refuse: false, reason: "", ...good, topics: ["records"] }));
+  assert.ok(withLaw.ok && withLaw.letter.cited?.[0] === "records" && withLaw.letter.body.includes("§5200(a)(4)"));
   assert.equal(calls, 2);
   assert.equal(seen[0], undefined);
   assert.ok((seen[1] || []).some((p) => /legal/.test(p)));

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DraftLinks } from "./webmail-links";
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：写你自己的信（2026-12-17）。固定表单不合你的情况时，用几句话说，AI 起草，你看过改过再从自己的邮箱发。
@@ -24,6 +25,8 @@ const TO_LABELS: Record<string, string> = {
 
 export function FreeLetterPreview() {
   const [to, setTo] = useState("board");
+  const [state, setState] = useState("");
+  const [cited, setCited] = useState<string[]>([]);
   const [situation, setSituation] = useState("");
   const [name, setName] = useState("");
   const [home, setHome] = useState("");
@@ -39,12 +42,13 @@ export function FreeLetterPreview() {
     setError("");
     send("write_click", reference, to);
     try {
-      const res = await fetch("/api/open/letter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ situation, to, name, home, hoaName }) });
+      const res = await fetch("/api/open/letter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ situation, to, state, name, home, hoaName }) });
       const data = await res.json();
       if (!res.ok) setError(data.error || "We could not write that right now.");
       else {
         setSubject(data.subject);
         setDraft(data.body);
+        setCited(Array.isArray(data.cited) ? data.cited : []);
       }
     } catch {
       setError("We could not write that right now. Try again in a few minutes.");
@@ -56,7 +60,7 @@ export function FreeLetterPreview() {
       <ol className={styles.processList}>
         <li>
           <h3>Tell us what happened and what you want</h3>
-          <p>A few sentences: who did what, when, and what you want them to do. Our AI assistant drafts the letter from only what you write. It does not add facts, and it cites no law.</p>
+          <p>A few sentences: who did what, when, and what you want them to do. Our AI assistant drafts the letter from only what you write and never adds facts. For towing, solar panels, dues increases and records requests, we add the law text we checked for your state.</p>
         </li>
         <li>
           <h3>Read it, change it, send it yourself</h3>
@@ -70,6 +74,17 @@ export function FreeLetterPreview() {
             {Object.entries(TO_LABELS).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">Your state</span>
+          <select value={state} onChange={(event) => setState(event.target.value)}>
+            <option value="">Your state (so we can add the law we have checked)</option>
+            {MEETING_STATES.map((name) => (
+              <option key={name} value={name}>
+                {name}
               </option>
             ))}
           </select>
@@ -88,6 +103,7 @@ export function FreeLetterPreview() {
           <input type="email" multiple placeholder="Recipient email" value={email} onChange={(event) => setEmail(event.target.value)} />
           <textarea className={styles.idrDraft} aria-label="Editable letter" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} />
           <DraftLinks className={styles.idrOpenMail} to={email} subject={subject} body={draft} onOpen={() => send("draft_click", reference, to)} />
+          {cited.length > 0 && <p className={styles.freeUseNote}>We added the law we checked for your state: {cited.map((c) => c.replace("_", " ")).join(", ")}.</p>}
           <p className={styles.freeUseNote}>A first draft written by AI from what you told us. Check every fact before you send it. General information, not legal advice.</p>
         </div>
       )}

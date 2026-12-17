@@ -1,0 +1,39 @@
+// 我们读过法条原文的段落（每段的出处和读取日期在使用它的信的文件头注释里）。
+// 固定表单的信和“自由写信”共用这里的字，改一处两边都变；模型从不自己写法条，只选话题，由代码按州放进这里的原文。
+// 只收单段、不依赖其他选项（公寓或非公寓）的条文。
+
+export const TOW_CA =
+  'Under California Vehicle Code §22658(a), an association may have a vehicle towed only if there is a sign of the required size at every entrance that prohibits public parking and names the towing company, or a notice of parking violation was issued and 96 hours passed, or an inoperable vehicle was reported to the police and 24 hours passed. Under §22658(f), the association must notify the local traffic law enforcement agency within one hour after authorizing a tow and must state the grounds for the removal if the owner asks. Under §22658(e)(1), an association that did not comply is liable for double the towing and storage charges.';
+
+export const TOW_FL =
+  'Under Fla. Stat. §715.07(2)(a), a vehicle may be towed from private property only in substantial compliance with these conditions: a notice posted at each driveway entrance unless the owner was told in person; a report by the towing company to the local police within 30 minutes; the vehicle returned for no more than one-half of the posted towing charge if the owner arrives while it is being towed; storage within the required distance and open for redemption; and a detailed signed receipt.';
+
+export const TOW_TX =
+  'If Texas Occupations Code chapter 2308 applies to this parking area, §2308.252(a) allows a tow only if compliant signs were up at the time and for the preceding 24 hours, or the owner of the vehicle had actual notice, or the required notice was placed on the vehicle, or on request the owner of the parking area gave the names of the towing company and storage facility and the vehicle was in a prohibited spot or blocking a driveway. Under §2308.255(a), the towing company must first have written verification from the parking area owner.';
+
+export const SOLAR_TX =
+  'Under Texas Property Code §202.010(b), a property owners\' association may not include or enforce a provision that prohibits or restricts a property owner from installing a solar energy device, except in the cases listed in §202.010(d). Under §202.010(e), it may not withhold approval if the provisions it is allowed to enforce are met, unless it determines in writing that the placement substantially interferes with the use and enjoyment of land by causing unreasonable discomfort or annoyance to persons of ordinary sensibilities.';
+
+export const SOLAR_FL =
+  'Under Fla. Stat. §163.04(2), a deed restriction, covenant or declaration may not prohibit or have the effect of prohibiting solar collectors or other renewable energy devices on buildings, and a property owner may not be denied permission to install them by an entity with the power to approve alterations; that entity may only decide the roof location within an orientation to the south or within 45 degrees east or west of due south if that does not impair the effective operation of the collectors. Under §163.04(3), the prevailing party in litigation under this section is entitled to costs and reasonable attorney\'s fees.';
+
+export const SOLAR_CA =
+  'Under California Civil Code §714(a) and (b), a provision of a governing document that effectively prohibits or restricts the installation or use of a solar energy system is void and unenforceable, except for reasonable restrictions, meaning restrictions that do not significantly increase the cost of the system or significantly decrease its efficiency, or that allow an alternative system of comparable cost and benefits. For a photovoltaic system, significantly means more than $1,000 over the system cost as originally specified, or a decrease in efficiency of more than 10 percent.';
+
+export const ASSESSMENT_CA =
+  'Under California Civil Code §5605(b), the board may not impose a regular assessment that is more than 20 percent greater than the preceding fiscal year, or special assessments that in the aggregate exceed 5 percent of the budgeted gross expenses for the fiscal year, without the approval of a majority of a quorum of members. Under §5605(a), annual increases also require that the budget report under §5300 was distributed.';
+
+export const RECORDS_WA =
+  'If this community is governed by the Washington Uniform Common Interest Ownership Act, RCW 64.90.495(1)(a) and (i) require the association to keep its budget, detailed records of receipts and expenditures, and its contracts from the last seven years, and RCW 64.90.495(2) requires it to make them available to owners on 10 days\' notice, and no later than 21 days without a court order.';
+
+export const RECORDS_CA =
+  'Under California Civil Code §5200(a)(4), (a)(10) and (b), executed contracts, the check register, invoices, receipts, canceled checks, bank account statements and credit card statements are association records that a member may inspect and copy. Under §5375, a managing agent must give the board a written disclosure before the agreement is signed.';
+
+/** 话题 → 州 → 段落。自由写信用；没有的州就不放法条。 */
+export const LAW_NOTES = {
+  tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
+  solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
+  assessment_increase: { California: ASSESSMENT_CA },
+  records: { California: RECORDS_CA, Washington: RECORDS_WA },
+};
+export const LAW_TOPICS = Object.keys(LAW_NOTES);
