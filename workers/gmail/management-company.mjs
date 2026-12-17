@@ -12,6 +12,7 @@
 //   §5375 管理公司在签约前至少要向董事会提交书面披露：所有人、执照、证书、持有利益的关联企业、以及是否从提供转让文件的第三方收推荐费。
 // 别的州一律不写条文号（没读过）：信只要求合同、费用明细、银行对账单、续约日期并排议程。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { RECORDS_WA, RECORDS_CA } from './law-notes.mjs';
 import { addBusinessDays } from './resale-docs.mjs';
 
 export const MGMT_DAYS = 14;
@@ -56,7 +57,7 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
     raised.length ? `I am writing about ${co}. ${raised[0][0].toUpperCase() + raised[0].slice(1)}${raised.length > 1 ? `, and ${raised.slice(1).join(', and ')}` : ''}.` : `I am writing about ${co}.`,
     ...(ca ? [
       '',
-      'Under California Civil Code §5200(a)(4), (a)(10) and (b), executed contracts, the check register, invoices, receipts, canceled checks, bank account statements and credit card statements are association records that a member may inspect and copy. Under §5375, a managing agent must give the board a written disclosure before the agreement is signed.',
+      RECORDS_CA,
     ] : []),
     ...(ilCondo ? [
       '',
@@ -76,7 +77,7 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
     ] : []),
     ...(wa ? [
       '',
-      'If this community is governed by the Washington Uniform Common Interest Ownership Act, RCW 64.90.495(1)(a) and (i) require the association to keep its budget, detailed records of receipts and expenditures, and its contracts from the last seven years, and RCW 64.90.495(2) requires it to make them available to owners on 10 days\' notice, and no later than 21 days without a court order.',
+      RECORDS_WA,
     ] : []),
     ...(flCondo ? [
       '',

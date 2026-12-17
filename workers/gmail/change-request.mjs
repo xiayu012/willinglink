@@ -9,6 +9,7 @@
 //   联邦 Fair Housing Act 42 U.S.C. §3604(f)(3)(A)(B)（law.cornell.edu）：拒绝合理改建、拒绝在规则上做合理便利都构成歧视。
 // 太阳能权利（CA §714、各州太阳能法）没读过原文，不写。别的州不写州法条文。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
 
 export const CHANGE_DAYS = 14;
 export const CHANGES = {
@@ -49,16 +50,16 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ].map((a, i) => `${i + 1}. ${a}`),
     ...(change === 'solar' && state === 'Texas' ? [
       '',
-      'Under Texas Property Code §202.010(b), a property owners\' association may not include or enforce a provision that prohibits or restricts a property owner from installing a solar energy device, except in the cases listed in §202.010(d). Under §202.010(e), it may not withhold approval if the provisions it is allowed to enforce are met, unless it determines in writing that the placement substantially interferes with the use and enjoyment of land by causing unreasonable discomfort or annoyance to persons of ordinary sensibilities.',
+      SOLAR_TX,
     ] : []),
     ...(change === 'solar' && state === 'Florida' ? [
       '',
-      'Under Fla. Stat. §163.04(2), a deed restriction, covenant or declaration may not prohibit or have the effect of prohibiting solar collectors or other renewable energy devices on buildings, and a property owner may not be denied permission to install them by an entity with the power to approve alterations; that entity may only decide the roof location within an orientation to the south or within 45 degrees east or west of due south if that does not impair the effective operation of the collectors. Under §163.04(3), the prevailing party in litigation under this section is entitled to costs and reasonable attorney\'s fees.',
+      SOLAR_FL,
     ] : []),
     ...(ca ? [
       '',
       'Under California Civil Code §4765, the board must decide in good faith and not unreasonably, arbitrarily or capriciously, must decide in writing, and if it disapproves must explain why and describe the reconsideration procedure. If I am turned down, I ask for reconsideration at an open board meeting.',
-      ...(change === 'solar' ? ['Under California Civil Code §714(a) and (b), a provision of a governing document that effectively prohibits or restricts the installation or use of a solar energy system is void and unenforceable, except for reasonable restrictions, meaning restrictions that do not significantly increase the cost of the system or significantly decrease its efficiency, or that allow an alternative system of comparable cost and benefits. For a photovoltaic system, significantly means more than $1,000 over the system cost as originally specified, or a decrease in efficiency of more than 10 percent.'] : []),
+      ...(change === 'solar' ? [SOLAR_CA] : []),
       ...(disability ? ['Under §4760(a)(2), the association may not deny approval of a modification for a person with a disability without good cause.'] : []),
     ] : []),
     '',

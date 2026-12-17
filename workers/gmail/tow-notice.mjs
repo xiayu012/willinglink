@@ -11,6 +11,7 @@
 //   §2308.255(a)：拖车公司须先拿到停车设施所有人的书面核实。是否适用于具体协会停车区由业主自己判断，信里只说“如果适用”。
 // 别的州一律不写条文号（没读过）：信只要求写明理由、依据的标牌和通知、拖车公司和授权、费用，并保留证据。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { TOW_CA, TOW_FL, TOW_TX } from './law-notes.mjs';
 
 export const TOW_DAYS = 7;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -26,15 +27,15 @@ export function towNoticeLetter({ state = '', when = '', where = '', company = '
     ...(noNotice ? ['I did not receive a notice of a parking violation before the tow.'] : []),
     ...(ca ? [
       '',
-      'Under California Vehicle Code §22658(a), an association may have a vehicle towed only if there is a sign of the required size at every entrance that prohibits public parking and names the towing company, or a notice of parking violation was issued and 96 hours passed, or an inoperable vehicle was reported to the police and 24 hours passed. Under §22658(f), the association must notify the local traffic law enforcement agency within one hour after authorizing a tow and must state the grounds for the removal if the owner asks. Under §22658(e)(1), an association that did not comply is liable for double the towing and storage charges.',
+      TOW_CA,
     ] : []),
     ...(state === 'Florida' ? [
       '',
-      'Under Fla. Stat. §715.07(2)(a), a vehicle may be towed from private property only in substantial compliance with these conditions: a notice posted at each driveway entrance unless the owner was told in person; a report by the towing company to the local police within 30 minutes; the vehicle returned for no more than one-half of the posted towing charge if the owner arrives while it is being towed; storage within the required distance and open for redemption; and a detailed signed receipt.',
+      TOW_FL,
     ] : []),
     ...(state === 'Texas' ? [
       '',
-      'If Texas Occupations Code chapter 2308 applies to this parking area, §2308.252(a) allows a tow only if compliant signs were up at the time and for the preceding 24 hours, or the owner of the vehicle had actual notice, or the required notice was placed on the vehicle, or on request the owner of the parking area gave the names of the towing company and storage facility and the vehicle was in a prohibited spot or blocking a driveway. Under §2308.255(a), the towing company must first have written verification from the parking area owner.',
+      TOW_TX,
     ] : []),    '',
     `Please send me, by ${due}:`,
     '1. The reason for the tow, in writing.',
