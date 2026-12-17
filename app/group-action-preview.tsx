@@ -20,7 +20,7 @@ const send = (step: string, ref: string, detail?: string) => {
 const TALLY = process.env.NEXT_PUBLIC_FRETGONE_GROUP_TALLY === "1";
 
 const FIELDS: Field[] = [
-  { key: "ask", label: "What you ask the board to do, if you chose to ask the board together (e.g. repair the front gate)" },
+  { key: "ask", label: "What you ask the board to do (e.g. repair the front gate), or the question for all owners (e.g. Should we repaint the clubhouse beige)" },
   { key: "signers", label: "Owners signing the joint letter, separated by semicolons (e.g. Ana Ruiz, Unit 3; Ben Lee, Unit 5)" },
   { key: "why", label: "Why (one short line, e.g. The declaration is out of date)" },
   { key: "hoaName", label: "HOA name" },
@@ -54,6 +54,10 @@ export function GroupActionPreview() {
           <p>Choose "Ask the board for something together" to write a joint letter that several owners sign, and an invitation asking neighbors to co-sign. A request signed by several owners is harder to ignore.</p>
         </li>
         <li>
+          <h3>Or ask all owners one question</h3>
+          <p>Choose "Ask the owners one question and count the answers" for a short poll, from an owner or a board member. Neighbors answer Yes, No or "more information" with Reply all, and we email you the totals in 7 days. It is a poll, not a vote under your documents.</p>
+        </li>
+        <li>
           <h3>Tell the lender early</h3>
           <p>The third letter tells lenders the owners are considering it and asks whether they need notice or approval. We give no legal advice and cite no law.</p>
         </li>
@@ -84,7 +88,7 @@ export function GroupActionPreview() {
       <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
       <div className={styles.idrDraftWrap}>
         <textarea className={styles.idrDraft} aria-label="Editable group letter" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} />
-        <DraftLinks watch={who === "board" ? true : TALLY && who === "owners" ? "group" : false} className={styles.idrOpenMail} to={to} subject={who === "lawyer" ? "Request: a group of owners seeks your advice" : who === "lender" ? "Notice: owners are considering a change to the community documents" : who === "board" ? "Request from a group of owners" : goal === "request" ? "Neighbors: please co-sign a request to the board" : "Neighbors: let us look into this together"} body={draft} onOpen={() => send("draft_click", reference, who)} />
+        <DraftLinks watch={who === "board" ? true : TALLY && who === "owners" ? "group" : false} className={styles.idrOpenMail} to={to} subject={who === "lawyer" ? "Request: a group of owners seeks your advice" : who === "lender" ? "Notice: owners are considering a change to the community documents" : who === "board" ? "Request from a group of owners" : goal === "request" ? "Neighbors: please co-sign a request to the board" : goal === "poll" ? "A question for all owners" : "Neighbors: let us look into this together"} body={draft} onOpen={() => send("draft_click", reference, who)} />
       </div>
     </div>
   );

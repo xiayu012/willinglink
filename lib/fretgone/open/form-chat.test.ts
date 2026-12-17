@@ -168,6 +168,8 @@ async function main() {
   const rv = formById("rules-vote")!;
   const rvT = await formTurn(rv, "the new pet limit, no vote", {}, async () => ({ rule: "the new pet limit", problems: ["novote"] }));
   assert.match(rvT.text, /how the new pet limit was adopted/);
+  const pl = await formTurn(ga, "poll the owners", {}, async () => ({ goal: "poll", audience: "owners", ask: "Should we repaint the clubhouse" }));
+  assert.match(pl.text, /ask all owners one question: Should we repaint the clubhouse\?/);
   const prevEs = process.env.FRETGONE_ESCALATION;
   process.env.FRETGONE_ESCALATION = "1";
   const inv = await formTurn(ga, "invite my neighbors to look into dissolving the hoa", {}, async () => ({ goal: "dissolve", audience: "owners" }));

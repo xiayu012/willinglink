@@ -10,6 +10,7 @@ export const GROUP_GOALS = {
   amend: 'change the governing documents',
   other: 'decide something together about the governing documents',
   request: 'ask the board for something together',
+  poll: 'ask the owners one question and count the answers',
 };
 export const GROUP_TO = { owners: 'The other owners', lawyer: 'A lawyer', lender: 'The lender', board: 'The board (a joint letter)' };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -23,6 +24,20 @@ export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', 
   const sign = [name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [];
   // 联名请求：goal 是 request 时，给董事会的是一封联名信，给邻居的是请他们签名。
   const signerLines = String(signers || '').split(/[;\n]+/).map((x) => x.trim()).filter(Boolean).slice(0, 12);
+  // 问全体业主一个问题并计数（董事会或业主都能发）：只是民调，不是章程里的正式投票。
+  if (goal === 'poll' && to === 'owners') {
+    return [
+      'Dear neighbors,',
+      '',
+      `I would like to ask all owners one question${ask ? `: ${t(ask)}?` : '.'}${why ? ` ${cap(why)}.` : ''}`,
+      '',
+      `Please reply to this email by ${due} with Yes, No, or I need more information, and add any comment after it.`,
+      '',
+      ...(counted ? [COUNTED, ''] : []),
+      'This is only a poll to hear from owners. It is not a vote under our governing documents, and nothing will be decided by it alone.',
+      ...sign,
+    ].join('\n');
+  }
   if (goal === 'request' && to === 'board') {
     return [
       hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
