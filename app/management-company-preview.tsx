@@ -53,10 +53,10 @@ export function ManagementCompanyPreview() {
           </select>
         </label>
       </div>
-      {(state === "Florida" || state === "Illinois" || state === "Massachusetts") && (
+      {(state === "Florida" || state === "Illinois" || state === "Massachusetts" || state === "Texas") && (
         <label className={styles.recordsNote} style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
           <input type="checkbox" checked={condo} onChange={(event) => setCondo(event.target.checked)} style={{ width: 20, height: 20 }} />
-          <span>My home is in a condominium (not a townhome HOA).</span>
+          <span>{state === "Texas" ? "My home is in a condominium (not a property owners' association)." : "My home is in a condominium (not a townhome HOA)."}</span>
         </label>
       )}
       {state && (
@@ -68,7 +68,7 @@ export function ManagementCompanyPreview() {
             </li>
             <li>
               <h3>See the contract and the money</h3>
-              <p>{state === "California" ? "California owners can inspect executed contracts, bank statements, the check register and credit card statements, and the manager must have disclosed its owners and related businesses to the board. We cite it." : "We ask for the contract, the fees paid and the date it renews, and for the manager's performance to go on the next board agenda."}</p>
+              <p>{state === "Texas" && !condo ? "Texas requires this request to go by certified mail to the address on the association's management certificate. Print the letter and send it that way. We cite the statute." : state === "California" ? "California owners can inspect executed contracts, bank statements, the check register and credit card statements, and the manager must have disclosed its owners and related businesses to the board. We cite it." : "We ask for the contract, the fees paid and the date it renews, and for the manager's performance to go on the next board agenda."}</p>
             </li>
             <li>
               <h3>Still nothing?</h3>
