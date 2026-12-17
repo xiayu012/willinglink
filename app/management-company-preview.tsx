@@ -53,7 +53,7 @@ export function ManagementCompanyPreview() {
           </select>
         </label>
       </div>
-      {state === "Florida" && (
+      {(state === "Florida" || state === "Illinois") && (
         <label className={styles.recordsNote} style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
           <input type="checkbox" checked={condo} onChange={(event) => setCondo(event.target.checked)} style={{ width: 20, height: 20 }} />
           <span>My home is in a condominium (not a townhome HOA).</span>
