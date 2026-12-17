@@ -2,10 +2,8 @@
 // 没有“个人口味”这回事（老板 2026-12-15：“刷的动作就在驱动生产，围绕这个就足够了”）：
 // 不记他喜欢什么，不给人建档案，只认“这一张被留下了”。
 import { randomUUID } from "node:crypto";
-import { LATENT_FACTORY } from "../latent/genome";
-import { latentConfigured, latentDailyCap } from "../latent/render";
-import { childrenQueued, dispatch, enqueueBatch } from "../queue";
-import { imagesToday, newSourceArtifacts } from "../recipe/store";
+import { childrenQueued, dispatch, enqueueBatch, roomFor } from "../queue";
+import { newSourceArtifacts } from "../recipe/store";
 import { tweakWork } from "../record";
 
 /** 留下一张，从它往下造几张。 */
@@ -16,13 +14,12 @@ export async function produceFrom(
   visitor: string,
   kept: string[]
 ): Promise<void> {
-  if (!latentConfigured()) {
-    return;
-  }
-  const room = latentDailyCap() - (await imagesToday(LATENT_FACTORY)).planned;
-  if (kept.length > 0 && room > 0) {
+  if (kept.length > 0) {
     for (const source of await newSourceArtifacts(kept)) {
-      if (await childrenQueued(visitor, source.id)) {
+      if (
+        (await roomFor(source.factory)) <= 0 ||
+        (await childrenQueued(visitor, source.id))
+      ) {
         continue;
       }
       // 怎么改由这件作品自己的工厂决定（record/workflows.ts），这里不管是图还是别的。

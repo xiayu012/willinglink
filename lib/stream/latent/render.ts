@@ -4,7 +4,8 @@ import "server-only";
 // 需要两个环境变量：RUNPOD_ENDPOINT_ID、RUNPOD_API_KEY。缺一个就当没开，信息流继续用网关出图。
 
 import { loadImage } from "../recipe/store";
-import type { LatentGenome } from "./genome";
+import { type Maker, SubmitError } from "../record/format";
+import { isLatentGenome, type LatentGenome } from "./genome";
 
 /** 一张作品交给机器的来料。用了来料图的，把图取出来一起交；图不在了就报错，不能悄悄画成别的。 */
 async function material(genome: LatentGenome) {
@@ -103,20 +104,6 @@ export async function runpod(
   return data.output;
 }
 
-export async function renderLatent(
-  genome: LatentGenome,
-  timeoutMs = 50_000
-): Promise<{ bytes: Uint8Array; mime: string }> {
-  const out = await runpod(await latentInput(genome), timeoutMs);
-  if (!out.image) {
-    throw new Error("runpod: no image");
-  }
-  return {
-    bytes: new Uint8Array(Buffer.from(out.image, "base64")),
-    mime: "image/webp",
-  };
-}
-
 /** 一张图交给出图服务的输入。 */
 export async function latentInput(genome: LatentGenome) {
   return {
@@ -138,13 +125,6 @@ export async function batchInput(genomes: LatentGenome[]) {
     height: IMAGE_HEIGHT,
     steps: 4,
   };
-}
-
-/** 投递失败。402 = RunPod 余额不够；这时单子不算失败，放回队列等充值。 */
-export class SubmitError extends Error {
-  constructor(readonly status: number) {
-    super(`runpod submit ${status}`);
-  }
 }
 
 /**
@@ -203,3 +183,33 @@ export function imagesFromOutput(
       : null;
   });
 }
+
+/** 同时投出去（在 RunPod 那边排队或在画）的单子上限：够它把机器开满，又不至于把旧方向的单子堆在它那边。 */
+function inflightLimit(): number {
+  const n = Number(process.env.STREAM_INFLIGHT ?? 20);
+  return Number.isFinite(n) && n > 0 ? n : 20;
+}
+
+/** 一次投递里放几张（出图服务一次连着画）。 */
+function batchSize(): number {
+  const n = Number(process.env.STREAM_BATCH ?? 1);
+  return Number.isInteger(n) && n >= 1 && n <= 8 ? n : 1;
+}
+
+/** 图片工厂的生产入口，登记在 ../record/workflows.ts。 */
+export const latentMaker: Maker = {
+  ready: latentConfigured,
+  dailyCap: latentDailyCap,
+  inflight: inflightLimit,
+  batch: batchSize,
+  accepts: isLatentGenome,
+  submit: (genomes, webhook) =>
+    submitLatent(genomes as LatentGenome[], webhook),
+  // 该用来料图却没用上的（显卡上还是旧版程序）不收，退回去重画。
+  collect: (output, genomes) =>
+    imagesFromOutput(output, genomes.length).map((image, i) =>
+      image && image.refs === ((genomes[i] as LatentGenome).refs?.length ?? 0)
+        ? image
+        : null
+    ),
+};

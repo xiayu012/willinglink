@@ -58,6 +58,37 @@ export type Intent =
       picture: string;
     };
 
+export type Made = { bytes: Uint8Array; mime: string };
+
+/** 生产入口：一份配方交给谁做、怎么拿回来。submit 和 make 二选一。 */
+export type Maker = {
+  /** 密钥这些配好了没有；没配好就一件也不排 */
+  ready: () => boolean;
+  /** 一天最多做多少件 */
+  dailyCap: () => number;
+  /** 同时在做的上限 */
+  inflight: () => number;
+  /** 这份配方它做不做得了 */
+  accepts: (genome: unknown) => boolean;
+  /** 交出去就走，做好了对方回调 webhook。返回对方的任务号 */
+  submit?: (genomes: unknown[], webhook: string) => Promise<string>;
+  /** 一次交几件 */
+  batch?: () => number;
+  /** 回调带来的结果，按交出去的顺序拆成一件一件；做坏了的是 null */
+  collect?: (output: unknown, genomes: unknown[]) => (Made | null)[];
+  /** 不用等的：当场做好 */
+  make?: (genome: unknown) => Promise<Made>;
+};
+
+/** 交不出去。402 = 余额不够；这时单子不算失败，放回队列等恢复。 */
+export class SubmitError extends Error {
+  status: number;
+  constructor(status: number) {
+    super(`submit ${status}`);
+    this.status = status;
+  }
+}
+
 export const workRef = (id: string) => `work:${id}`;
 
 const filled = (v: unknown): v is string =>

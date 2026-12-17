@@ -1,5 +1,5 @@
 // 每条工作流登记：配方怎么写成阶段和配料、怎么原样还原成配方（不丢东西）、怎么“略微改”。
-// 加新工厂 = 在 WORKFLOWS 里加一条。别处都不用改。
+// 还有交给谁做。加新工厂 = 在 WORKFLOWS 里加一条，生产这一边别处都不用改（README.md 写了怎么登记）。
 import {
   isLatentGenome,
   LATENT_FACTORY,
@@ -11,9 +11,15 @@ import { proceduralFactory } from "../recipe/procedural";
 import { promptFactory } from "../recipe/prompt";
 import { loadCorpus } from "../slots/corpus";
 import { splitPhrases } from "../slots/phrases";
-import { type Ingredient, type Intent, type Stage, workRef } from "./format";
+import {
+  type Ingredient,
+  type Intent,
+  type Maker,
+  type Stage,
+  workRef,
+} from "./format";
 
-type Workflow = {
+export type Workflow = {
   factory: string;
   workflow: string;
   describe: (genome: unknown) => Stage[] | null;
@@ -25,6 +31,11 @@ type Workflow = {
   tweak?: (stages: Stage[], intent: Intent, rng: Rng) => Stage[][];
   /** 有人对着它说话时，拿给语言模型改的那句话 */
   words?: (stages: Stage[]) => string;
+  /**
+   * 交给谁做。lane 是队列里它自己的一条道，各道互不占位。用到时才加载。
+   * 不写 = 不再生产，只读得出旧作品。
+   */
+  make?: { lane: string; maker: () => Promise<Maker> };
 };
 
 /** 身份只看种类和内容，不看是哪个工厂用的：同一句话用在图片和视频里，是同一样料。 */
@@ -109,6 +120,10 @@ const klein: Workflow = {
       }
     ),
   words: (stages) => wordsOf(klein.restore(stages) as LatentGenome),
+  make: {
+    lane: "image",
+    maker: async () => (await import("../latent/render")).latentMaker,
+  },
 };
 
 /** 早先那两种工厂本来就会把配方拆成一类一类的料，直接用它们自己的拆法。 */
