@@ -191,7 +191,7 @@ export function fallbackThink(text: string): Brain {
   if (byWord) return { intent: "open_feature", feature: byWord.id, facts: {} };
   if (/\b(records?|financials?|budget|bank statement)\b/.test(t)) return { intent: "open_feature", feature: "records", facts: {} };
   if (/\b(ceiling|leak(ing|s)?|water (is )?(coming|damage)|flood(ed|ing)?)\b/.test(t)) return { intent: "open_feature", feature: "water-start", facts: {} };
-  if (/\b(noisy|too loud|noise|smoke|smoking|odor|parking|parks|barking|dog|dogs)\b/.test(t) && /\b(neighbor|neighbour|upstairs|tenant|renter)s?\b/.test(t)) return { intent: "open_feature", feature: "neighbor-rules", facts: {} };
+  if (/\b(noisy|too loud|loud|noise|stomp(s|ing)?|smoke|smoking|odor|parking|parks|barking|dog|dogs)\b/.test(t) && /\b(neighbor|neighbour|upstairs|downstairs|tenant|renter)s?\b/.test(t)) return { intent: "open_feature", feature: "neighbor-rules", facts: {} };
   if (/\b(selling|sell my|closing|estoppel|resale|payoff statement)\b/.test(t)) return { intent: "open_feature", feature: "resale-docs", facts: {} };
   if (/\b(air conditioner|air conditioning|solar|dryer vent|window unit|security screen|fence|emotional support|service animal|assistance animal)\b/.test(t)) return { intent: "open_feature", feature: "change-request", facts: {} };
   if (/\b(conflict of interest|kickback|sister company|brother|related to the (president|director|manager))\b/.test(t)) return { intent: "open_feature", feature: "conflict-notice", facts: {} };
@@ -288,10 +288,16 @@ export async function chat(
   // 聊天里问答出信：AI 只抽字段，缺什么由代码问，齐了走功能原来的写信函数（见 form-chat.ts）。
   // 正在填的那份从 contextId 里恢复；用户转去别的事（反馈、价格、别的功能、老的出信线）就放下。
   const active = decodeForm(contextId);
-  const leaving = brain.intent === "feedback" || brain.intent === "price" || (brain.intent === "open_feature" && !!brain.feature && brain.feature !== active?.id);
-  // 模型有时只是聊几句（intent other），或把拖车这类说成泛泛的出信（letter）而没有选功能；关键词那条路能认出的问答功能，仍然进入问答。已经在老的出信线里（known.flow）就不抢。
-  const keyword = !active && !known.flow && (brain.intent === "other" || brain.intent === "question" || brain.intent === "letter") ? fallbackThink(msg) : null;
-  const picked = brain.intent === "open_feature" && brain.feature ? brain.feature : keyword?.intent === "open_feature" ? keyword.feature : undefined;
+  // 关键词那条路（不调模型）：模型有时只聊几句（other）、把拖车这类说成泛泛出信（letter）、或把什么都往“自由写信”送；
+  // 关键词认得出的具体问答功能优先。已经在老的出信线里（known.flow）就不抢。
+  const kw = !known.flow ? fallbackThink(msg) : null;
+  const kwForm = kw?.intent === "open_feature" && kw.feature && kw.feature !== "free-letter" && formById(kw.feature) ? kw.feature : undefined;
+  const chatty = brain.intent === "other" || brain.intent === "question" || brain.intent === "letter";
+  let picked: string | undefined = brain.intent === "open_feature" && brain.feature ? brain.feature : chatty && kw?.intent === "open_feature" ? kw.feature : undefined;
+  if ((!picked || picked === "free-letter") && kwForm) picked = kwForm;
+  // 正在填的那份：用户转去反馈、价格、别的功能就放下；模型只是又选了“自由写信”不算转走
+  const elsewhere = picked && picked !== active?.id && picked !== "free-letter" ? picked : undefined;
+  const leaving = brain.intent === "feedback" || brain.intent === "price" || (!!active && !!elsewhere) || (active?.id === "free-letter" && !!kwForm);
   const formId = active && !leaving ? active.id : picked && formById(picked) ? picked : undefined;
   const form = formId ? formById(formId) : undefined;
   if (form) {
