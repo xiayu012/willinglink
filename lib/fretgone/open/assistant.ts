@@ -204,6 +204,10 @@ export function fallbackThink(text: string): Brain {
     return { intent: "price", facts: {} };
   }
   if (/^\s*(hi|hello|hey|thanks|thank you)\b/.test(t)) return { intent: "smalltalk", facts: {} };
+  // 没有哪张固定表单合适，但明显是在讲自己的 HOA 情况：带去“自由写信”，用几句话说，AI 起草。
+  if (t.trim().split(/\s+/).length >= 8 && /\b(hoa|board|association|manager|management|neighbou?r|condo|townhome|unit|owners?|violation|denied|refus(ed|es|ing)|complain(ed|t|ts)?)\b/.test(t)) {
+    return { intent: "open_feature", feature: "free-letter", facts: {} };
+  }
   return { intent: "other", facts };
 }
 
