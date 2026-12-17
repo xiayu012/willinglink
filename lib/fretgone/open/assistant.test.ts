@@ -28,6 +28,10 @@ async function main() {
   assert.equal(decodeForm(boardTreasurer.contextId)?.id, "free-letter");
   const ownerSide = await chat({ text: "The board denied my fence request" }, { think: async () => ({ intent: "open_feature", feature: "change-request", facts: {} }) });
   assert.equal(decodeForm(ownerSide.contextId)?.id, "change-request");
+  const fees = await chat({ text: "My hoa is adding fees for anything without responding to my appeals" }, { think: async () => ({ intent: "question", reply: "You can dispute.", facts: {} }) });
+  assert.equal(fees.intent, "letter");
+  const collector = await chat({ text: "My HOA sent my bill to a debt collector but I never received notice" }, { think: async () => ({ intent: "other", reply: "That sounds like a dispute.", facts: {} }) });
+  assert.equal(collector.intent, "letter");
   const hello = await chat({ text: "" }, { think: noModel });
   assert.match(hello.text, /letter/);
 
@@ -119,6 +123,7 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["when your hoa has increased too much what do you do", "assessment-increase"],
     ["does your community allow hardie plank as a replacement for cedar siding", "change-request"],
     ["the hoa is responsible for my front lawn and they let it die", "repair"],
     ["several of my neighbors have the same problem with the broken gate, how can we do this together", "group-action"],

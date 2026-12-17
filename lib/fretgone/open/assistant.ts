@@ -231,7 +231,7 @@ export function fallbackThink(text: string): Brain {
   if (/\b(neighbou?rs?|next door|upstairs|downstairs)\b/.test(t) && /\b(trees?|branch(es)?|fence|camera|bikes?|bicycles?|lawn|yard|trash|dumpster|view|addition|footsteps|balcony|plants?|hedge|kids|children|sprinklers?|grill)\b/.test(t)) return { intent: "open_feature", feature: "neighbor-letter", facts: {} };
   if (/\b(air conditioner|air conditioning|solar|dryer vent|window unit|security screen|fence|emotional support|service animal|assistance animal|satellite dish|antenna|siding|hardie|shingles?|gutters?|storm door|window replacement|replace (my |the )?windows?|doorbell|ring camera|security camera|cameras?|flag ?pole|flags?|garage door|front door|shutters?|paint(ing)?|deck|patio|shed|pergola|awning)\b/.test(t)) return { intent: "open_feature", feature: "change-request", facts: {} };
   if (/\b(rent(ing)? (out )?(my|the)|rental (cap|limit|restriction)|waiting list.*rent|lease out)\b/.test(t)) return { intent: "open_feature", feature: "rental-request", facts: {} };
-  if (/\b(dues|hoa fees?|assessment)s?\b/.test(t) && /\b(increase[ds]?|jump(ed)?|raised|hike|doubled|special assessment)\b/.test(t)) return { intent: "open_feature", feature: "assessment-increase", facts: {} };
+  if ((/\b(dues|hoa fees?|assessment)s?\b/.test(t) && /\b(increase[ds]?|jump(ed)?|raised|hike|doubled|special assessment|going up|went up|gone up)\b/.test(t)) || /\b(hoa|board)\b.{0,30}\b(has |have )?increased (too much|again|a lot|the dues)\b/.test(t)) return { intent: "open_feature", feature: "assessment-increase", facts: {} };
   if (/\b(tow(ed|ing)?|booted|impound(ed)?)\b/.test(t)) return { intent: "open_feature", feature: "tow-notice", facts: {} };
   if (/\b(contractor|crew|construction)\b/.test(t)) return { intent: "open_feature", feature: "contractor", facts: {} };
   if (/\b(mediation|adr)\b/.test(t)) return { intent: "open_feature", feature: "adr", facts: {} };
@@ -327,7 +327,7 @@ export async function chat(
   // 关键词认得出的具体问答功能优先。已经在老的出信线里（known.flow）就不抢。
   const kw = !known.flow ? fallbackThink(msg) : null;
   // 模型只聊几句（other），而关键词认出是老的出信线（罚款、账单、查记录……）：走那条线，别只聊天不给信。
-  if (brain.intent === "other" && kw?.intent === "letter" && kw.facts.flow) brain = kw;
+  if ((brain.intent === "other" || (brain.intent === "question" && /\b(my|our|i|we)\b/i.test(msg))) && kw?.intent === "letter" && kw.facts.flow) brain = kw;
   // 同理：关键词认出的是首页上的页面流程（查阅记录、特别会议……），而模型只聊几句，就把那张功能卡片给出去。
   if ((brain.intent === "other" || (brain.intent === "letter" && !brain.facts.flow)) && kw?.intent === "open_feature" && kw.feature && !formById(kw.feature)) brain = kw;
   // 模型把“承包商弄坏了我的东西”也送去“别让承包商打扰你”：那张卡不处理赔偿，改写信。
