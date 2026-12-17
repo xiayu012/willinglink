@@ -156,6 +156,9 @@ async function main() {
   const ee = formById("equal-enforcement")!;
   const eeT = await formTurn(ee, "they fined me for trash cans but others do it too", {}, async () => ({ cited: "my trash cans", others: "other homes on my street" }));
   assert.match(eeT.text, /how this rule is being enforced/);
+  const sp = formById("street-parking")!;
+  const spT = await formTurn(sp, "fined for parking on Maple Lane", {}, async () => ({ street: "Maple Lane" }));
+  assert.match(spT.text, /parking on Maple Lane/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

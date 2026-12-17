@@ -20,6 +20,7 @@ import { boardElectionLetter, ELECTION_PROBLEMS } from "@/workers/gmail/board-el
 import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
 import { developerTurnoverLetter, TURNOVER_PROBLEMS } from "@/workers/gmail/developer-turnover.mjs";
 import { equalEnforcementLetter } from "@/workers/gmail/equal-enforcement.mjs";
+import { streetParkingLetter } from "@/workers/gmail/street-parking.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -310,6 +311,17 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request: how this rule is enforced, and a hold on this notice", body: equalEnforcementLetter({ cited: str(v, "cited"), citedOn: str(v, "citedOn"), others: str(v, "others"), ...sign(v) }) }),
+  },
+  {
+    id: "street-parking",
+    title: "The HOA bans parking on the street outside your home",
+    fields: [
+      { key: "street", free: true, about: "the street name, if said", kind: "string" },
+      { key: "noticeOn", free: true, about: "date of the notice, if said", kind: "string" },
+      { key: "townSays", free: true, about: "what the town or county told the person about the street, if said", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: the authority for this parking rule, and a hold on this notice", body: streetParkingLetter({ street: str(v, "street"), noticeOn: str(v, "noticeOn"), townSays: str(v, "townSays"), ...sign(v) }) }),
   },
   {
     id: "free-letter",
