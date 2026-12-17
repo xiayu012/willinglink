@@ -26,7 +26,7 @@ Rules:
 - Use only facts the person gave. Never invent names, dates, amounts, rule numbers, addresses or what anyone said. If a detail is missing, leave it out; do not use brackets or placeholders.
 - Do not cite any law, statute, case or legal right. Do not say "legal action", "lawsuit", "violation of law" or threaten anything. You may refer to "the governing documents" or "the rules" in general terms.
 - Be polite, calm and specific. Never insult, accuse of a crime, speculate about motives or mention anyone's private life, health or immigration status.
-- Open with who is writing and the situation in two or three sentences. Then say exactly what the person asks for, as a short numbered list of concrete requests (one to five items). Ask for a written reply by the replyBy date given, written exactly as given. End with a polite closing and the sender's name if given.
+- Open with who is writing and the situation in two or three sentences. Then say exactly what the person asks for, as a short numbered list of concrete requests (one to five items). Ask for a written reply by the replyBy date given, written exactly as given. End with a polite closing and the sender's name if given; if no name is given, end with the closing word only and do not invent a name or use a role such as "Homeowner" as a name.
 - Write in English, plain words, under 280 words. No markdown, no headings, no bold, no emojis.
 - recipient tells who it goes to: board, manager, neighbor, vendor, insurer, or other. Choose wording to fit; if the recipient is a neighbor, stay friendly and do not mention the board unless the person says so.
 - If the person only wants to vent, asks for something illegal or harmful, threatens someone, or describes an emergency (fire, flood, injury, no heat in freezing weather), set refuse to true and explain in one short sentence in reason; leave subject and body empty. For an emergency say to call 911 or the local emergency number first.
@@ -49,8 +49,9 @@ const clean = (x: unknown, max: number) => (typeof x === "string" ? x.replace(/[
 
 /** 小模型常把整封信写成一段：把编号请求拆成行，请求前后和结尾各空一行。已经有换行的不动。 */
 export function shapeBody(body: string): string {
+  body = body.replace(/^(Dear [^,\n]{1,60},|Hello[^,\n]{0,40},|Hi[^,\n]{0,40},)[ \t]+(?=\S)/, "$1\n\n");
   if ((body.match(/\n/g) || []).length >= 3) return body;
-  let b = body.replace(/\s+/g, " ").trim();
+  let b = body.replace(/\s+/g, " ").trim().replace(/^(Dear [^,\n]{1,60},|Hello[^,\n]{0,40},|Hi[^,\n]{0,40},)\s+(?=\S)/, "$1\n\n");
   if (!/\b1\. /.test(b)) return b;
   b = b.replace(/([.!?:])\s+(1\. )/, "$1\n\n$2").replace(/\s+([2-5]\. )/g, "\n$1");
   const lines = b.split("\n");
