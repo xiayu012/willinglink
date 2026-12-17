@@ -20,4 +20,7 @@ assert.match(ca, /6\. The name and contact of the insurance agent/);
 assert.match(ca, /\n\nAna\nUnit 3$/);
 assert.doesNotMatch(ca, /\.\./);
 assert.doesNotMatch(insuranceRequestLetter({ state: 'Texas', needs: ['claim'], today: '2026-12-17' }), /§/);
+// AI 读完保单后列出的缺口问题接进信里，排在经纪人那条前面
+const ex = insuranceRequestLetter({ extraAsks: ['Does the master policy cover earthquake?', '  ', 'Is the deductible\nper building?'], today: '2026-12-17' });
+assert.match(ex, /2\. Does the master policy cover earthquake\?\n3\. Is the deductible per building\?\n4\. The name and contact of the insurance agent/);
 console.log('insurance-request tests passed');

@@ -170,13 +170,13 @@ export default function Home() {
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>What does the HOA insurance cover?</h2>
-                  <p>Water damage, a deductible bill, a jump in fees, or a lender asking for proof? Ask in writing for the master policy, what it covers inside your unit, and a certificate. California owners get the statute behind that right.</p>
+                  <p>Not sure what the master policy covers, who pays the deductible, or what you need to insure yourself? Add the policy or the yearly insurance summary and our AI assistant explains it in plain English. Then write the board about any gap.</p>
                 </div>
                 <a
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
                   href="#insurance-request-preview"
                 >
-                  See the HOA insurance <ArrowRight size={17} aria-hidden="true" />
+                  Explain my HOA insurance <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>

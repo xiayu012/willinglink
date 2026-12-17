@@ -14,7 +14,7 @@ export const INSURANCE_NEEDS = {
   own: 'I need to know what insurance I should buy for my own unit',
 };
 
-export function insuranceRequestLetter({ needs = /** @type {string[]} */ ([]), claimNote = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function insuranceRequestLetter({ needs = /** @type {string[]} */ ([]), extraAsks = /** @type {string[]} */ ([]), claimNote = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, INSURANCE_DAYS);
   const ca = state === 'California';
   const has = (k) => needs.includes(k);
@@ -25,6 +25,7 @@ export function insuranceRequestLetter({ needs = /** @type {string[]} */ ([]), c
     ...(has('claim') ? ['The claim number, the amount of the deductible and who is responsible for paying it under the governing documents' + (note ? `, for ${note}` : '') + '.'] : []),
     ...(has('lender') ? ['A certificate of insurance for the association that I can give my lender or buyer, with the name and loss payee they require.'] : []),
     ...(has('premium') ? ['The renewal quote or invoice for the current and the previous year, and an explanation of what changed in the coverage, the deductible and the price.'] : []),
+    ...extraAsks.map((q) => String(q).trim().replace(/[\r\n]+/g, ' ')).filter(Boolean).slice(0, 8),
     'The name and contact of the insurance agent, so I can ask what my own policy should cover.',
   ];
   return [
