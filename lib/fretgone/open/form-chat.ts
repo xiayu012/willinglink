@@ -297,7 +297,7 @@ export const FORMS: Form[] = [
       const to = str(v, "audience") || "owners";
       // 默认关：要等 group_case/group_reply 两张表建好、poller 部署了，再设 FRETGONE_GROUP_TALLY=1，否则会对用户许下“替你数回复”做不到的事。
       const counted = to === "owners" && process.env.FRETGONE_ESCALATION === "1" && process.env.FRETGONE_GROUP_TALLY === "1";
-      return { subject: "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to, ask: str(v, "ask"), signers: str(v, "signers"), why: str(v, "why"), counted, ...sign(v) }), tag: counted ? "group" : to === "board" ? undefined : "none" };
+      return { subject: str(v, "goal") === "request" && to === "owners" ? "Neighbors: please co-sign a request to the board" : "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to, ask: str(v, "ask"), signers: str(v, "signers"), why: str(v, "why"), counted, ...sign(v) }), tag: counted ? "group" : to === "board" ? undefined : "none" };
     },
   },
   {

@@ -45,6 +45,10 @@ export function startedAck(ref, { due, invited }) {
 
 export const doneAck = (ref) => ({ subject: `Closed ${groupTag(ref)}`, body: 'Closed. We will not count more replies for this invitation.' });
 
+/** 联名邀请（主题带 co-sign）：回“yes”的人，把回复里除了 yes 之外的内容当作姓名和房号，列成可贴进联名信的签名栏。 */
+export const signerOf = (r) => String(r.note || '').replace(/^(yes|yeah|yep|yup|sure|okay|ok|count me in|i'?m in|i am in|i agree|agree)[\s,.:;!-]*/i, '').replace(/[.\s]+$/, '').trim() || r.from_email;
+const isCosign = (subject) => /co-?sign/i.test(String(subject || ''));
+
 const LABEL = { yes: 'Yes', no: 'No', info: 'Wants more information', other: 'Replied' };
 
 /** 统计邮件：数字 + 每个人的回答 + 下一步。 */
@@ -63,6 +67,9 @@ export function summaryEmail(ref, { subject = '', replies = /** @type {{ from_em
       '',
       ...(lines.length ? lines : ['No one has replied with a copy to us yet. If neighbors replied only to you, you may have their answers in your own inbox.']),
       '',
+      ...(isCosign(subject) && count('yes') > 0
+        ? ['For your joint letter, here are the owners who said yes. Check each name and unit, then paste them into the "Owners signing the joint letter" box of "Do it together with your neighbors" on fretgone.com, separated by semicolons:', replies.filter((r) => r.answer === 'yes').map(signerOf).join('; '), '']
+        : []),
       count('yes') >= 2
         ? 'With several yes answers you can take the next step together: write to a lawyer as a group or send one joint letter to the board. Both drafts are in "Do it together with your neighbors" on fretgone.com.'
         : 'If you want more people on board, you can send the invitation again or talk to neighbors in person.',

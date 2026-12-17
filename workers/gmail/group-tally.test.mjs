@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { classifyReply, groupClock, groupReference, groupTag, handleGroupMail, summaryEmail } from './group-tally.mjs';
+import { classifyReply, groupClock, groupReference, groupTag, handleGroupMail, signerOf, summaryEmail } from './group-tally.mjs';
 
 assert.equal(groupReference('Neighbors: let us look into this [FG-GA-abc12345]'), 'abc12345');
 assert.equal(groupReference('Re: Fwd: x [fg-ga-ABC12345]'), 'abc12345');
@@ -110,6 +110,13 @@ async function main() {
 
   // 没人答复的统计也能发
   assert.match(summaryEmail('abc', { subject: 'x', replies: [] }).body, /No one has replied/);
+  // 联名邀请：统计里带可贴进联名信的签名栏
+  assert.equal(signerOf({ note: 'Yes, Ana Ruiz, Unit 3', from_email: 'a@x.com' }), 'Ana Ruiz, Unit 3');
+  assert.equal(signerOf({ note: 'Yes', from_email: 'a@x.com' }), 'a@x.com');
+  const co = summaryEmail('abc', { subject: 'Neighbors: please co-sign a request to the board', replies: [{ from_email: 'a@x.com', answer: 'yes', note: 'Yes, Ana Ruiz, Unit 3' }, { from_email: 'b@x.com', answer: 'no', note: 'No' }, { from_email: 'c@x.com', answer: 'yes', note: "I'm in. Ben Lee, Unit 5" }] });
+  assert.match(co.body, /Owners signing the joint letter/);
+  assert.match(co.body, /Ana Ruiz, Unit 3; Ben Lee, Unit 5/);
+  assert.doesNotMatch(summaryEmail('abc', { subject: 'Neighbors: let us look into this', replies: [{ from_email: 'a@x.com', answer: 'yes', note: 'Yes' }] }).body, /joint letter, here are/);
   console.log('group-tally tests passed');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

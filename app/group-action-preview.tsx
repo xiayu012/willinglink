@@ -84,7 +84,7 @@ export function GroupActionPreview() {
       <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
       <div className={styles.idrDraftWrap}>
         <textarea className={styles.idrDraft} aria-label="Editable group letter" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} />
-        <DraftLinks watch={who === "board" ? true : TALLY && who === "owners" ? "group" : false} className={styles.idrOpenMail} to={to} subject={who === "lawyer" ? "Request: a group of owners seeks your advice" : who === "lender" ? "Notice: owners are considering a change to the community documents" : who === "board" ? "Request from a group of owners" : "Neighbors: let us look into this together"} body={draft} onOpen={() => send("draft_click", reference, who)} />
+        <DraftLinks watch={who === "board" ? true : TALLY && who === "owners" ? "group" : false} className={styles.idrOpenMail} to={to} subject={who === "lawyer" ? "Request: a group of owners seeks your advice" : who === "lender" ? "Notice: owners are considering a change to the community documents" : who === "board" ? "Request from a group of owners" : goal === "request" ? "Neighbors: please co-sign a request to the board" : "Neighbors: let us look into this together"} body={draft} onOpen={() => send("draft_click", reference, who)} />
       </div>
     </div>
   );
