@@ -26,6 +26,12 @@ assert.match(fl, /Please send them by 2026-12-30\./);
 assert.match(fl, /§718\.116\(8\)/);
 assert.doesNotMatch(fl, /statement of the regular and special assessments/); // 估价证明已含欠费
 assert.doesNotMatch(resaleDocsLetter({ state: 'Florida', condo: false, today: '2026-12-16' }), /718\.116/);
+// 佛州非公寓 HOA：10 个工作日 estoppel
+const flh = resaleDocsLetter({ state: 'Florida', condo: false, today: '2026-12-16' });
+assert.match(flh, /1\. an estoppel certificate for my parcel/);
+assert.match(flh, /§720\.30851/);
+assert.match(flh, /Please send them by 2026-12-30\./);
+assert.doesNotMatch(flh, /718\.116/);
 // 德州（非公寓）：10 个工作日、resale certificate；德州公寓不引
 const tx = resaleDocsLetter({ state: 'Texas', condo: false, docs: ['governing', 'assessments', 'budget'], today: '2026-12-16' });
 assert.match(tx, /1\. a resale certificate prepared within the last 60 days/);
