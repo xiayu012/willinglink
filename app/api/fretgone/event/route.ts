@@ -65,6 +65,8 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   project_oversight: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：没投票就改规则（没有后台流程，不记内容）。
   rules_vote: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
+  // 2026-12-17：董事给逾期业主的提醒（没有后台流程，不记内容）。
+  board_dues_notice: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   neighbor_leak: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-12：要求 HOA 履行财务义务（走联名信）、Injunctive relief（请法院命令 HOA）。detail 只记州。
   financial_obligations: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },

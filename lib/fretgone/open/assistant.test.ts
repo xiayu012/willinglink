@@ -113,6 +113,7 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["I am a board member and an owner has not paid dues for a year, what letter do I send", "board-dues-notice"],
     ["as board president I want to run a poll of the owners about the fence rule", "group-action"],
     ["the board member's spouse is the hoa treasurer", "conflict-notice"],
     ["a director is using hoa money for his own contractor", "conflict-notice"],
