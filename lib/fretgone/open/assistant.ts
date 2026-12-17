@@ -323,6 +323,8 @@ export async function chat(
   if (brain.intent === "other" && kw?.intent === "letter" && kw.facts.flow) brain = kw;
   // 同理：关键词认出的是首页上的页面流程（查阅记录、特别会议……），而模型只聊几句，就把那张功能卡片给出去。
   if (brain.intent === "other" && kw?.intent === "open_feature" && kw.feature && !formById(kw.feature)) brain = kw;
+  // 模型把“承包商弄坏了我的东西”也送去“别让承包商打扰你”：那张卡不处理赔偿，改写信。
+  if (brain.intent === "open_feature" && brain.feature === "contractor" && /\b(damag\w+|dent(ed)?|scratch\w*|broke|broken|destroy\w*|crash\w*|hit my)\b/i.test(msg)) brain = { ...brain, feature: "free-letter" };
   const kwForm = kw?.intent === "open_feature" && kw.feature && kw.feature !== "free-letter" && formById(kw.feature) ? kw.feature : undefined;
   const chatty = brain.intent === "other" || brain.intent === "question" || brain.intent === "letter";
   let picked: string | undefined = brain.intent === "open_feature" && brain.feature ? brain.feature : chatty && kw?.intent === "open_feature" ? kw.feature : undefined;
