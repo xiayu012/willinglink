@@ -10,9 +10,10 @@ import type { LatentGenome } from "./genome";
 // Deliberately no unfiltered, video, or chat model IDs.
 const TEXT_MODEL = "google/nano-banana-2-lite/text-to-image";
 const EDIT_MODEL = "google/nano-banana-2-lite/edit";
+const API_KEY_ENV = "SP_API_KEY";
 
 export function spicyConfigured(): boolean {
-  return Boolean(process.env.SPICY_API_KEY?.trim());
+  return Boolean(process.env[API_KEY_ENV]?.trim());
 }
 
 export function canUseSpicy(genome: LatentGenome): boolean {
@@ -33,7 +34,7 @@ export async function submitSpicy(
   webhook: string,
   context?: { jobIds: string[]; attempt: number }
 ): Promise<string> {
-  const key = process.env.SPICY_API_KEY?.trim();
+  const key = process.env[API_KEY_ENV]?.trim();
   if (!key || !canUseSpicy(genome)) throw new SubmitError(503);
 
   const prompt = promptOf(genome);
