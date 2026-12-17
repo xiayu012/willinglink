@@ -28,7 +28,14 @@ async function main() {
   assert.equal(t2.done, true);
   assert.match(t2.text, /Vehicle Code §22658\(a\)/);
   assert.match(t2.text, /I paid \$480 to get it back/);
-  assert.ok(t2.mailto?.startsWith("mailto:?subject="));
+  assert.ok(t2.mailto?.startsWith("mailto:?subject="), "默认不抄送、不带标签");
+  assert.ok(!/contact@fretgone/.test(t2.text));
+  process.env.FRETGONE_ESCALATION = "1";
+  const watched = await formTurn(tow, "California, they charged me $480 on December 10", {}, ex);
+  assert.ok(watched.mailto?.startsWith("mailto:?cc=contact%40fretgone.com&subject="));
+  assert.match(decodeURIComponent(watched.mailto || ""), /\[FG-ES-[a-z0-9]{8}\]/);
+  assert.match(watched.text, /copy contact@fretgone\.com/);
+  delete process.env.FRETGONE_ESCALATION;
   // 再补名字：信更新
   const ex2: Extract = async () => ({ name: "Ana" });
   const v = decodeForm(t2.contextId)!.values;

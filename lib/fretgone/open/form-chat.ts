@@ -11,6 +11,7 @@ import { authorityRequestLetter } from "@/workers/gmail/authority-request.mjs";
 import { conflictNoticeLetter } from "@/workers/gmail/conflict-notice.mjs";
 import { neighborLeakLetter } from "@/workers/gmail/neighbor-leak.mjs";
 import { repairLetter } from "@/workers/gmail/repair.mjs";
+import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/escalation.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -338,9 +339,15 @@ export async function formTurn(form: Form, message: string, known: Values, extra
   try {
     const built = await form.build(values);
     const to = typeof values.to === "string" && /^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(values.to) ? values.to : "";
-    const mailto = `mailto:${to}?subject=${encodeURIComponent(built.subject)}&body=${encodeURIComponent(built.body)}`;
+    // 升级接力（workers/gmail/escalation.mjs）：信抄送我们、主题带标签；对方 14 天没回，我们给他一封写好的第二封。发信的永远是业主自己。
+    // 默认关：要等个案表建好、poller 部署了再设 FRETGONE_ESCALATION=1，否则会对用户许下做不到的跟进。
+    const watching = process.env.FRETGONE_ESCALATION === "1";
+    const mailto = watching
+      ? mailtoHref({ to: to ? [to] : [], subject: `${built.subject} ${escalationTag(newEscalationRef())}`, body: built.body })
+      : `mailto:${to}?subject=${encodeURIComponent(built.subject)}&body=${encodeURIComponent(built.body)}`;
     const tail = values.name ? "Tell me anything to add or change, or open it in your email app." : "Tell me your name and anything to add or change, or open it in your email app.";
-    const text = `Here is your letter. Check every fact before you send it.\n\n${built.body}\n\n${tail}`;
+    const watch = " Your email app will copy contact@fretgone.com. If they have not answered in 14 days, we email you a second letter to send yourself. Take the copy off if you do not want that.";
+    const text = `Here is your letter. Check every fact before you send it.\n\n${built.body}\n\n${tail}${watching ? watch : ""}`;
     return { text, spoken: `Your letter is ready. ${tail}`, mailto: mailto.length < 6000 ? mailto : undefined, contextId: ctx, done: true };
   } catch (error) {
     const t = error instanceof Error && error.message ? error.message : "I could not write that right now. Try again in a minute.";
