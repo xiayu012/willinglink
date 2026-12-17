@@ -32,6 +32,9 @@ async function main() {
   assert.equal(fees.intent, "letter");
   const collector = await chat({ text: "My HOA sent my bill to a debt collector but I never received notice" }, { think: async () => ({ intent: "other", reply: "That sounds like a dispute.", facts: {} }) });
   assert.equal(collector.intent, "letter");
+  const removal = await chat({ text: "How to remove board members if state law says it must be on the agenda" }, { think: async () => ({ intent: "open_feature", feature: "free-letter", facts: {} }) });
+  assert.equal(removal.intent, "open_feature");
+  assert.equal(removal.actions[0]?.href, "/#special-meeting-preview");
   const hello = await chat({ text: "" }, { think: noModel });
   assert.match(hello.text, /letter/);
 

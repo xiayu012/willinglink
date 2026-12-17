@@ -219,6 +219,7 @@ export function fallbackThink(text: string): Brain {
   if (/\b(conflict of interest|kickback|sister company|related to the (president|director|manager)|(spouse|wife|husband|brother|sister|son|daughter|cousin|relative|family member|friend)\b.{0,40}\b(treasurer|director|board member|president|manager|contractor|vendor)|(director|board member|president|treasurer|manager)\b.{0,60}\b(own (company|contractor|business)|his (company|contractor|business)|her (company|contractor|business)|his own|her own))\b/.test(t)) return { intent: "open_feature", feature: "conflict-notice", facts: {} };
   if (/\b(poll|survey|straw poll)\b/.test(t) || (/\b(board|president|director|treasurer|secretary|committee)\b/.test(t) && /\b(collect|gather|ask|get) (the )?(owners?|residents?)('?s?)? (votes?|opinions?|input|feedback|preferences?)\b|\bwhich\b.{0,40}\b(owners?|residents?)\b.{0,30}\bprefer\b|\bprefer\b.{0,30}\b(owners?|residents?)\b/.test(t))) return { intent: "open_feature", feature: "group-action", facts: {} };
   if (/\b(i am|i'?m|as|we are|we'?re) (a |an |the |our )?(on the )?(board|board (member|president|treasurer|secretary)|director|treasurer|hoa president|property manager)\b|\bour board\b|\bwe are the board\b/.test(t) && /\b(owner|resident|homeowner|member)\b.{0,60}\b(will not pay|won.?t pay|not paying|behind|delinquent|unpaid|owes?|has not paid|hasn.?t paid)\b|\b(delinquent|unpaid|overdue)\b.{0,40}\b(dues|assessments?|owners?)\b/.test(t)) return { intent: "open_feature", feature: "board-dues-notice", facts: {} };
+  if (/\b(recall|remove|removing|oust|get rid of|vote out|replace)\b.{0,30}\b(the )?(board( members?)?|directors?|president|treasurer|officers?)\b|\b(special meeting|petition)\b.{0,30}\b(remove|recall|owners)\b/.test(t)) return { intent: "open_feature", feature: "petition", facts: {} };
   if (facts.flow) return { intent: "letter", facts };
   const byWord = FEATURES.find((f) => f.id !== "letters" && t.includes(f.title.toLowerCase().split(" (")[0].replace(/^(get|make|start) /, "")));
   if (byWord) return { intent: "open_feature", feature: byWord.id, facts: {} };
@@ -330,6 +331,8 @@ export async function chat(
   if ((brain.intent === "other" || (brain.intent === "question" && /\b(my|our|i|we)\b/i.test(msg))) && kw?.intent === "letter" && kw.facts.flow) brain = kw;
   // 同理：关键词认出的是首页上的页面流程（查阅记录、特别会议……），而模型只聊几句，就把那张功能卡片给出去。
   if ((brain.intent === "other" || (brain.intent === "letter" && !brain.facts.flow)) && kw?.intent === "open_feature" && kw.feature && !formById(kw.feature)) brain = kw;
+  // 模型挑了“自由写信”，而关键词认出的是首页上的页面流程（罚款、请愿、查记录……）：给那张卡片，比泛泛写信更对路。
+  if (brain.intent === "open_feature" && brain.feature === "free-letter" && kw?.intent === "open_feature" && kw.feature && kw.feature !== "free-letter" && !formById(kw.feature)) brain = kw;
   // 模型把“承包商弄坏了我的东西”也送去“别让承包商打扰你”：那张卡不处理赔偿，改写信。
   if (brain.intent === "open_feature" && brain.feature === "contractor" && /\b(damag\w+|dent(ed)?|scratch\w*|broke|broken|destroy\w*|crash\w*|hit my)\b/i.test(msg)) brain = { ...brain, feature: "free-letter" };
   // 董事、司库、经理自己说话（“我是董事会主席……”“我们是董事会……”）：业主那几张表单不对路，改走自由写信（写信人立场由提示词管）；董事专用的几张照旧。
