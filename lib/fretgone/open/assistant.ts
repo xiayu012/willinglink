@@ -330,10 +330,14 @@ export async function chat(
   if ((brain.intent === "other" || (brain.intent === "letter" && !brain.facts.flow)) && kw?.intent === "open_feature" && kw.feature && !formById(kw.feature)) brain = kw;
   // 模型把“承包商弄坏了我的东西”也送去“别让承包商打扰你”：那张卡不处理赔偿，改写信。
   if (brain.intent === "open_feature" && brain.feature === "contractor" && /\b(damag\w+|dent(ed)?|scratch\w*|broke|broken|destroy\w*|crash\w*|hit my)\b/i.test(msg)) brain = { ...brain, feature: "free-letter" };
+  // 董事、司库、经理自己说话（“我是董事会主席……”“我们是董事会……”）：业主那几张表单不对路，改走自由写信（写信人立场由提示词管）；董事专用的几张照旧。
+  const BOARD_FORMS = new Set(["board-dues-notice", "group-action", "free-letter", "developer-turnover"]);
+  const boardVoice = /\b(i am|i\'?m|as|we are|we\'?re) (a |an |the |our |on the )?(hoa |board |association )?(board|board member|board president|president|director|treasurer|secretary|property manager|manager|vice president)\b|\bour board\b|\bwe are the board\b|\bthe board (needs|wants|has|have) to (tell|notify|inform|send|remind|write|respond|reply)\b|\bwe (need|want|have) to (tell|notify|inform|remind|write to|respond to) (an |the |our |all )?owners?\b/i.test(msg) && !/\b(my|the) (hoa |board |association )?(president|board|manager|treasurer|directors?)\b.{0,20}\b(is|are|refuses?|will not|won.?t|denied)\b/i.test(msg);
   const kwForm = kw?.intent === "open_feature" && kw.feature && kw.feature !== "free-letter" && formById(kw.feature) ? kw.feature : undefined;
   const chatty = brain.intent === "other" || brain.intent === "question" || brain.intent === "letter";
   let picked: string | undefined = brain.intent === "open_feature" && brain.feature ? brain.feature : chatty && kw?.intent === "open_feature" ? kw.feature : undefined;
   if ((!picked || picked === "free-letter") && kwForm) picked = kwForm;
+  if (boardVoice && (!picked || !BOARD_FORMS.has(picked)) && !active) picked = "free-letter";
   // 正在填的那份：用户转去反馈、价格、别的功能就放下；模型只是又选了“自由写信”不算转走
   const elsewhere = picked && picked !== active?.id && picked !== "free-letter" ? picked : undefined;
   const leaving = brain.intent === "feedback" || brain.intent === "price" || (!!active && !!elsewhere) || (active?.id === "free-letter" && !!kwForm);
