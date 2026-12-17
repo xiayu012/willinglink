@@ -30,7 +30,6 @@ import { AssessmentIncreasePreview } from "./assessment-increase-preview";
 import { TowNoticePreview } from "./tow-notice-preview";
 import { ManagementCompanyPreview } from "./management-company-preview";
 import { AuthorityRequestPreview } from "./authority-request-preview";
-import { InsuranceRequestPreview } from "./insurance-request-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -167,18 +166,6 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>What does the HOA insurance cover?</h2>
-                  <p>Water damage, a deductible bill, a jump in fees, or a lender asking for proof? Ask in writing for the master policy, what it covers inside your unit, and a certificate. California owners get the statute behind that right.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#insurance-request-preview"
-                >
-                  See the HOA insurance <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Is this HOA even valid? Do you have to pay?</h2>
@@ -842,18 +829,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <AuthorityRequestPreview />
-        </div>
-      </section>
-      <section
-        id="insurance-request-preview"
-        className={styles.idrPreview}
-        aria-label="What does the HOA insurance cover?"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close What does the HOA insurance cover?">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <InsuranceRequestPreview />
         </div>
       </section>
       <section
