@@ -18,6 +18,8 @@ async function main() {
   const budget = await chat({ text: "I asked for the budget three times and nobody replied" }, { think: async () => ({ intent: "other", reply: "You can send a request.", facts: {} }) });
   assert.equal(budget.intent, "open_feature");
   assert.equal(budget.actions[0]?.type, "open");
+  const dmg = await chat({ text: "A contractor hired by the HOA damaged my car" }, { think: async () => ({ intent: "open_feature", feature: "contractor", facts: {} }) });
+  assert.notEqual(dmg.intent, "open_feature");
   const hello = await chat({ text: "" }, { think: noModel });
   assert.match(hello.text, /letter/);
 
