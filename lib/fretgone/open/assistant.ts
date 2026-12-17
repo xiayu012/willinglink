@@ -320,6 +320,8 @@ export async function chat(
   const kw = !known.flow ? fallbackThink(msg) : null;
   // 模型只聊几句（other），而关键词认出是老的出信线（罚款、账单、查记录……）：走那条线，别只聊天不给信。
   if (brain.intent === "other" && kw?.intent === "letter" && kw.facts.flow) brain = kw;
+  // 同理：关键词认出的是首页上的页面流程（查阅记录、特别会议……），而模型只聊几句，就把那张功能卡片给出去。
+  if (brain.intent === "other" && kw?.intent === "open_feature" && kw.feature && !formById(kw.feature)) brain = kw;
   const kwForm = kw?.intent === "open_feature" && kw.feature && kw.feature !== "free-letter" && formById(kw.feature) ? kw.feature : undefined;
   const chatty = brain.intent === "other" || brain.intent === "question" || brain.intent === "letter";
   let picked: string | undefined = brain.intent === "open_feature" && brain.feature ? brain.feature : chatty && kw?.intent === "open_feature" ? kw.feature : undefined;
