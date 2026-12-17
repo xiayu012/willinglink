@@ -65,6 +65,9 @@ async function main() {
   // 模型只是聊天、没选功能时，关键词能认出的问答功能照样进入问答
   const chatty = await chat({ text: "The HOA towed my car from the visitor lot last week" }, { think: async () => ({ intent: "other" as const, facts: {}, reply: "I can help with that." }), extract: none });
   assert.equal(chatty.text, "Which state is the home in?");
+  const generic = await chat({ text: "The HOA towed my car from the visitor lot last week" }, { think: async () => ({ intent: "letter" as const, facts: {} }), extract: none });
+  assert.equal(generic.text, "Which state is the home in?");
+  assert.equal(decodeForm(generic.contextId)?.id, "tow-notice");
   // 转去别的事（价格）就放下这份
   const thinkPrice = async () => ({ intent: "price" as const, facts: {} });
   const c4 = await chat({ text: "how much does this cost", contextId: c2.contextId }, { think: thinkPrice, extract: none });
