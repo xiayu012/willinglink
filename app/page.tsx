@@ -41,6 +41,7 @@ import { EqualEnforcementPreview } from "./equal-enforcement-preview";
 import { StreetParkingPreview } from "./street-parking-preview";
 import { AccessCutoffPreview } from "./access-cutoff-preview";
 import { ProjectOversightPreview } from "./project-oversight-preview";
+import { RulesVotePreview } from "./rules-vote-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -177,6 +178,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>The board changed a rule without asking owners</h2>
+                  <p>A new rule or an amendment you never voted on? Ask the board in writing for its full text, the date and the meeting or ballot, the notice owners were sent, the vote result and the number needed, and the recorded copy, and not to enforce it until then. It cites no law.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#rules-vote-preview"
+                >
+                  Ask how it was adopted <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>The HOA is starting a big project and owners will pay</h2>
@@ -1104,6 +1117,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <ProjectOversightPreview />
+        </div>
+      </section>
+      <section
+        id="rules-vote-preview"
+        className={styles.idrPreview}
+        aria-label="The board changed a rule without asking owners"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close The board changed a rule without asking owners">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <RulesVotePreview />
         </div>
       </section>
       <section

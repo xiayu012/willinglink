@@ -1,0 +1,41 @@
+// 董事会没经业主投票就改规则、改章程，或规则怎么通过的说不清（2026-12-17，语义聚类“章程修订”“没有投票的新规则”约 400 个帖子）。
+// 不引法条（各州规定哪些规则要业主投票、通知和法定人数不同，没读过）：信只要求董事会书面提供这条规则或修订的完整文本、
+// 通过的会议或选票的日期、会议通知、投票结果和法定人数、已登记的副本，并在出示前暂缓按它处罚。信不指控，不留 [方括号]，没填的整句省掉。
+import { addDays, fineToday } from './fine-dispute.mjs';
+
+export const RULES_DAYS = 14;
+export const RULES_PROBLEMS = {
+  novote: 'No owner vote was held',
+  nonotice: 'Owners were not told in advance',
+  unclear: 'I do not know how it was adopted',
+  unrecorded: 'I cannot find a recorded copy',
+};
+const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+
+export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @type {string[]} */ ([]), hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, RULES_DAYS);
+  const has = (k) => problems.includes(k);
+  const raised = [
+    has('novote') && 'I do not know of any owner vote on it',
+    has('nonotice') && 'owners were not told about it beforehand',
+    has('unclear') && 'I do not know how it was adopted',
+    has('unrecorded') && 'I cannot find a recorded copy',
+  ].filter(Boolean);
+  return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `I am asking how ${rule ? t(rule) : 'the new rule'} was adopted${adoptedOn ? `, which I understand was around ${t(adoptedOn)}` : ''}${raised.length ? `: ${raised.join('; ')}` : ''}.`,
+    '',
+    `Please send me, by ${due}:`,
+    '1. The full text of the rule or amendment as adopted.',
+    '2. The date and the meeting or ballot at which it was adopted, and the notice that was sent to owners before it.',
+    '3. The result of the vote: how many votes were needed, how many were cast, and how they were counted.',
+    '4. The provision of the governing documents that allows it to be adopted this way.',
+    '5. The recorded copy, if it has been recorded, with the recording number and date.',
+    '',
+    'Until I have these, I ask the association not to enforce it against me. I would also like this letter placed in the records of the next board meeting.',
+    '',
+    'Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}

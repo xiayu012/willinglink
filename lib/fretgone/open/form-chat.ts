@@ -23,6 +23,7 @@ import { equalEnforcementLetter } from "@/workers/gmail/equal-enforcement.mjs";
 import { streetParkingLetter } from "@/workers/gmail/street-parking.mjs";
 import { accessCutoffLetter, ACCESS_WHAT } from "@/workers/gmail/access-cutoff.mjs";
 import { projectOversightLetter, PROJECT_ASKS } from "@/workers/gmail/project-oversight.mjs";
+import { rulesVoteLetter, RULES_PROBLEMS } from "@/workers/gmail/rules-vote.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -346,6 +347,17 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request: the project documents and a meeting before work starts", body: projectOversightLetter({ project: str(v, "project"), cost: str(v, "cost"), asks: list(v, "asks"), ...sign(v) }) }),
+  },
+  {
+    id: "rules-vote",
+    title: "The board changed a rule without asking owners",
+    fields: [
+      { key: "rule", free: true, about: "what the rule or amendment is, short, in the person's words", kind: "string", required: true, ask: "Which rule or amendment is it?" },
+      { key: "adoptedOn", free: true, about: "when it was adopted, if said", kind: "string" },
+      { key: "problems", about: "what is wrong with how it was adopted", kind: "list", options: Object.keys(RULES_PROBLEMS) },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: how this rule was adopted, and a hold on enforcing it", body: rulesVoteLetter({ rule: str(v, "rule"), adoptedOn: str(v, "adoptedOn"), problems: list(v, "problems"), ...sign(v) }) }),
   },
   {
     id: "free-letter",

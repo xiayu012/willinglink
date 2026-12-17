@@ -165,6 +165,9 @@ async function main() {
   const po = formById("project-oversight")!;
   const poT = await formTurn(po, "a roof replacement costing $900,000", {}, async () => ({ project: "roof replacement", cost: "$900,000" }));
   assert.match(poT.text, /the roof replacement the association is planning/);
+  const rv = formById("rules-vote")!;
+  const rvT = await formTurn(rv, "the new pet limit, no vote", {}, async () => ({ rule: "the new pet limit", problems: ["novote"] }));
+  assert.match(rvT.text, /how the new pet limit was adopted/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

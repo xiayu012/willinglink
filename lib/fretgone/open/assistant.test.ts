@@ -104,6 +104,7 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["the board changed the pet rule without a vote of the owners", "rules-vote"],
     ["the board hired a roofing contractor and wants a special assessment but will not show us the bids", "project-oversight"],
     ["the hoa disabled my gate fob because my account is behind", "access-cutoff"],
     ["the hoa fined me for parking on the public street outside my house", "street-parking"],
