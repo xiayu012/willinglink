@@ -3,7 +3,7 @@ import type { GoogleGenAI } from "@google/genai";
 // 2026-12-17 线上日志：聊天里偶发“写不出来”，原因是 Gemini 返回 503（高需求）和一次 429（额度），不是我们的检查太严。
 // 这里统一：同一个便宜档模型重试一次（只对 503/500），再换同样便宜档的备用模型；每次都用新的超时信号，总时间封顶，免得拖过函数时限。
 // 备用模型也必须是便宜档（FRETGONE_AGENT_FALLBACK_MODEL 可改）。
-const RETRYABLE = /\b(429|500|502|503|504)\b|high demand|unavailable|quota|overloaded/i;
+const RETRYABLE = /\b(404|429|500|502|503|504)\b|high demand|unavailable|quota|overloaded|aborted|timed? ?out|no longer available/i;
 type Params = Parameters<GoogleGenAI["models"]["generateContent"]>[0];
 type Result = Awaited<ReturnType<GoogleGenAI["models"]["generateContent"]>>;
 type Client = { models: { generateContent: (p: Params) => Promise<Result> } };
@@ -12,7 +12,8 @@ export const isRetryable = (error: unknown) => RETRYABLE.test(error instanceof E
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function generateWithRetry(client: Client, params: Params, timeoutMs: number, budgetMs = 26_000): Promise<Result> {
-  const fallback = process.env.FRETGONE_AGENT_FALLBACK_MODEL?.trim() || "gemini-2.5-flash-lite";
+  const fallback = process.env.FRETGONE_AGENT_FALLBACK_MODEL?.trim() || "gemini-flash-latest";
+  // 第一次最多等 14 秒：卡住的请求不能把总预算吃光，后面还要留给重试和备用模型。
   const plan: { model: string; wait: number }[] = [{ model: String(params.model), wait: 0 }, { model: String(params.model), wait: 700 }];
   if (fallback && fallback !== params.model) plan.push({ model: fallback, wait: 0 });
   const started = Date.now();
@@ -22,7 +23,7 @@ export async function generateWithRetry(client: Client, params: Params, timeoutM
     const left = budgetMs - (Date.now() - started);
     if (left < 1500) break;
     try {
-      return await client.models.generateContent({ ...params, model: step.model, config: { ...params.config, abortSignal: AbortSignal.timeout(Math.min(timeoutMs, left)) } });
+      return await client.models.generateContent({ ...params, model: step.model, config: { ...params.config, abortSignal: AbortSignal.timeout(Math.min(timeoutMs, left, step === plan[0] ? 14_000 : left)) } });
     } catch (error) {
       last = error;
       if (!isRetryable(error)) throw error;
