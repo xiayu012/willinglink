@@ -47,9 +47,8 @@ export async function POST(request: Request) {
       }
       about = d.kind;
       prompt = d.prompt;
-      if (d.kind === "new") {
-        ids.length = 0;
-      }
+      // 场记板改图是改那张图自己的描述重新画，不拿成品图当来料。
+      ids.length = 0;
     } catch (error) {
       return NextResponse.json({ error: String(error) }, { status: 502 });
     }
