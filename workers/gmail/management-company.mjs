@@ -6,6 +6,7 @@
 //   佛州公寓 Fla. Stat. §718.111(12)(a)9（管理合同）、(a)11（含银行对账单的会计记录）、(12)(c)（leg.state.fl.us，业主书面请求后 10 个工作日内提供；逾期推定协会故意违规）；
 //   伊利诺伊公寓 765 ILCS 605/19(a)(6)(9)、(b)（ilga.gov）：现行合同和近 11 个财年含逐项收支的账簿记录，业主书面具体请求后 10 个工作日内不提供即视为拒绝，胜诉业主可向协会追偿律师费；
 //   华盛顿 RCW 64.90.495(1)(a)(i)、(2)（app.leg.wa.gov；仅适用于受 64.90 章管辖的社区）：预算、详细收支记录、近 7 年的合同，业主 10 天通知后可查，最晚 21 天（除非法院许可更久）；
+//   马萨诸塞公寓 M.G.L. c.183A §10(c)（malegislature.gov）：收支、发票、银行对账单、准备金账户记录由管理人保管，业主可在营业时间合理查阅并复印；管理合同终止时管理人要把全部账簿、记录、资金和账户交给业主组织，记录保留至少 7 年；
 //   §5375 管理公司在签约前至少要向董事会提交书面披露：所有人、执照、证书、持有利益的关联企业、以及是否从提供转让文件的第三方收推荐费。
 // 别的州一律不写条文号（没读过）：信只要求合同、费用明细、银行对账单、续约日期并排议程。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
@@ -27,6 +28,7 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
   const flCondo = state === 'Florida' && condo;
   const ilCondo = state === 'Illinois' && condo;
   const wa = state === 'Washington';
+  const maCondo = state === 'Massachusetts' && condo;
   const has = (k) => problems.includes(k);
   const co = company ? t(company) : 'the management company';
   const raised = [
@@ -38,7 +40,7 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
   const asks = [
     `A copy of the management agreement with ${co}, including its duties, fees, term and how it can be ended.`,
     'A list of every fee the association paid the manager in the last 12 months, including extra charges, and what each was for.',
-    ...(has('money') || ca || flCondo || ilCondo || wa ? ['The association\'s bank account statements, check register and credit card statements for the last 12 months.'] : []),
+    ...(has('money') || ca || flCondo || ilCondo || wa || maCondo ? ['The association\'s bank account statements, check register and credit card statements for the last 12 months.'] : []),
     ...(has('maintenance') ? ['The list of open maintenance and repair requests, with who is responsible for each and the date it is expected to be done.'] : []),
     ...(ca ? [`The written disclosure that ${co} gave the board before signing, covering its owners, licenses, related businesses and any referral fee it receives.`] : []),
     `The date the agreement ends or renews${renewal ? `. I understand that is ${t(renewal)}` : ''}, and who on the board supervises the manager.`,
@@ -55,6 +57,10 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
     ...(ilCondo ? [
       '',
       'Under 765 ILCS 605/19(a)(6) and (9) and (b), the contracts in effect and the books and records, including itemized records of all receipts, expenditures and accounts, are records a member may inspect and copy on written request, and the law treats a failure to make them available within 10 business days as a denial. A member who prevails in an enforcement action recovers reasonable attorney\'s fees and costs from the association.',
+    ] : []),
+    ...(maCondo ? [
+      '',
+      'Under M.G.L. c. 183A, §10(c), the financial records of a condominium, including records of all receipts and expenditures, invoices and vouchers, receivables, reserve fund records and the related bank statements, must be kept up to date in Massachusetts and be available for reasonable inspection and photocopying by any unit owner during regular business hours.',
     ] : []),
     ...(wa ? [
       '',
