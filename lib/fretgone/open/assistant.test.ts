@@ -15,6 +15,9 @@ async function main() {
   assert.equal(chatOnly.intent, "letter");
   const foreclose = await chat({ text: "The HOA lawyer says they will foreclose if I do not pay in 30 days" }, { think: async () => ({ intent: "other", reply: "That sounds serious.", facts: {} }) });
   assert.equal(foreclose.intent, "letter");
+  const budget = await chat({ text: "I asked for the budget three times and nobody replied" }, { think: async () => ({ intent: "other", reply: "You can send a request.", facts: {} }) });
+  assert.equal(budget.intent, "open_feature");
+  assert.equal(budget.actions[0]?.type, "open");
   const hello = await chat({ text: "" }, { think: noModel });
   assert.match(hello.text, /letter/);
 
