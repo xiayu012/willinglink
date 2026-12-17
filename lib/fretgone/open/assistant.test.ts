@@ -102,6 +102,7 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["the board refuses to do a reserve study", "reserve-study"],
     ["the board president had a contractor cut down my fence without my permission", "unauthorized-work"],
     ["my next door neighbor lets the yard get overgrown and the HOA ignores it", "neighbor-rules"],
     ["the board never gives notice of its meetings and does not share minutes", "open-meetings"],

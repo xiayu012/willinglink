@@ -38,6 +38,9 @@ export const RENTAL_CA =
 export const MEETINGS_CA =
   'Under California Civil Code §4920(a) and (d), the association must give notice of the time and place of a board meeting, with the agenda, at least four days before the meeting (two days if it is held solely in executive session). Under §4925, any member may attend board meetings except in executive session and must be allowed to speak, and under §4910(a) the board may not take action on any item of business outside a board meeting. Under §4950(a), the minutes, draft minutes or a summary of the minutes of any board meeting other than an executive session must be available to members within 30 days of the meeting.';
 
+export const RESERVES_CA =
+  'Under California Civil Code §5550(a), the board must have a reserve study done at least once every three years, with a visual inspection of the major components the association must maintain, and must review it every year; under §5550(b) the study includes the components, their remaining useful life, the cost of replacing them and a reserve funding plan. Under §5300(a) and (b), the association must distribute an annual budget report 30 to 90 days before the end of its fiscal year, including a pro forma operating budget, a summary of the reserves and of the reserve funding plan, and the full reserve plan must be given to any member who asks.';
+
 /** 话题 → 州 → 段落。自由写信用；没有的州就不放法条。 */
 export const LAW_NOTES = {
   tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
@@ -46,6 +49,7 @@ export const LAW_NOTES = {
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA },
   rental: { California: RENTAL_CA },
+  reserves: { California: RESERVES_CA },
   open_meetings: { California: MEETINGS_CA },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对），在 free-letter.ts 里按州查。 */

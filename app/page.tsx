@@ -32,6 +32,7 @@ import { ManagementCompanyPreview } from "./management-company-preview";
 import { AuthorityRequestPreview } from "./authority-request-preview";
 import { FreeLetterPreview } from "./free-letter-preview";
 import { OpenMeetingsPreview } from "./open-meetings-preview";
+import { ReserveStudyPreview } from "./reserve-study-preview";
 import { UnauthorizedWorkPreview } from "./unauthorized-work-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
@@ -169,6 +170,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>The board will not plan for big repairs</h2>
+                  <p>No reserve study, no funding plan, a budget nobody sees, and repairs put off? Ask the board in writing for its latest reserve study, the reserve funding plan and balance, and the current budget. In California we cite the reserve study and budget report law.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#reserve-study-preview"
+                >
+                  Ask for the reserve study <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Someone worked on your property without asking</h2>
@@ -904,6 +917,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <UnauthorizedWorkPreview />
+        </div>
+      </section>
+      <section
+        id="reserve-study-preview"
+        className={styles.idrPreview}
+        aria-label="The board will not plan for big repairs"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close The board will not plan for big repairs">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <ReserveStudyPreview />
         </div>
       </section>
       <section
