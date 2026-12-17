@@ -30,6 +30,7 @@ import { AssessmentIncreasePreview } from "./assessment-increase-preview";
 import { TowNoticePreview } from "./tow-notice-preview";
 import { ManagementCompanyPreview } from "./management-company-preview";
 import { AuthorityRequestPreview } from "./authority-request-preview";
+import { FreeLetterPreview } from "./free-letter-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -166,6 +167,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Your situation does not fit any form?</h2>
+                  <p>Tell our AI assistant what happened and what you want in a few sentences. It drafts a polite letter to the board, manager, a neighbor or a vendor, with specific requests and a written reply by a date. You read it, change it and send it yourself.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#free-letter-preview"
+                >
+                  Write my own letter <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Is this HOA even valid? Do you have to pay?</h2>
@@ -829,6 +842,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <AuthorityRequestPreview />
+        </div>
+      </section>
+      <section
+        id="free-letter-preview"
+        className={styles.idrPreview}
+        aria-label="Write your own letter"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Write your own letter">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <FreeLetterPreview />
         </div>
       </section>
       <section

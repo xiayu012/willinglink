@@ -1,0 +1,96 @@
+"use client";
+
+import { useState } from "react";
+import { DraftLinks } from "./webmail-links";
+import styles from "./home.module.css";
+
+// 首页浮层：写你自己的信（2026-12-17）。固定表单不合你的情况时，用几句话说，AI 起草，你看过改过再从自己的邮箱发。
+// 埋点只记点了“写”和“打开邮箱”，不记你写的内容。
+const send = (step: string, ref: string, detail?: string) => {
+  const data = JSON.stringify({ flow: "free_letter", step, ref, detail });
+  if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
+    fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
+  }
+};
+
+const TO_LABELS: Record<string, string> = {
+  board: "The board",
+  manager: "The management company",
+  neighbor: "A neighbor",
+  vendor: "A contractor or vendor",
+  insurer: "An insurance company",
+  other: "Someone else",
+};
+
+export function FreeLetterPreview() {
+  const [to, setTo] = useState("board");
+  const [situation, setSituation] = useState("");
+  const [name, setName] = useState("");
+  const [home, setHome] = useState("");
+  const [hoaName, setHoaName] = useState("");
+  const [email, setEmail] = useState("");
+  const [subject, setSubject] = useState("");
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
+  const write = async () => {
+    setBusy(true);
+    setError("");
+    send("write_click", reference, to);
+    try {
+      const res = await fetch("/api/open/letter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ situation, to, name, home, hoaName }) });
+      const data = await res.json();
+      if (!res.ok) setError(data.error || "We could not write that right now.");
+      else {
+        setSubject(data.subject);
+        setDraft(data.body);
+      }
+    } catch {
+      setError("We could not write that right now. Try again in a few minutes.");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className={styles.idrFields}>
+      <ol className={styles.processList}>
+        <li>
+          <h3>Tell us what happened and what you want</h3>
+          <p>A few sentences: who did what, when, and what you want them to do. Our AI assistant drafts the letter from only what you write. It does not add facts, and it cites no law.</p>
+        </li>
+        <li>
+          <h3>Read it, change it, send it yourself</h3>
+          <p>The letter asks for specific things and a written reply in 14 days. You send it from your own email. We do not keep what you write.</p>
+        </li>
+      </ol>
+      <div className={styles.recordsNote}>
+        <label>
+          <span>Who is the letter to?</span>
+          <select value={to} onChange={(event) => setTo(event.target.value)}>
+            {Object.entries(TO_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <textarea className={styles.idrDraft} aria-label="Describe your situation" rows={7} maxLength={3000} placeholder="What happened, since when, what you already tried, and what you want them to do." value={situation} onChange={(event) => setSituation(event.target.value)} />
+        <input type="text" placeholder="Your name (optional)" value={name} onChange={(event) => setName(event.target.value)} />
+        <input type="text" placeholder="Your address or unit (optional)" value={home} onChange={(event) => setHome(event.target.value)} />
+        <input type="text" placeholder="HOA name (optional)" value={hoaName} onChange={(event) => setHoaName(event.target.value)} />
+        <button type="button" className={`${styles.serviceButton} ${styles.recordsStart}`} disabled={busy || situation.trim().length < 30} onClick={write}>
+          {busy ? "Writing…" : "Write my letter"}
+        </button>
+        {error && <p role="alert">{error}</p>}
+      </div>
+      {draft && (
+        <div className={styles.idrDraftWrap}>
+          <input type="email" multiple placeholder="Recipient email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          <textarea className={styles.idrDraft} aria-label="Editable letter" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} />
+          <DraftLinks className={styles.idrOpenMail} to={email} subject={subject} body={draft} onOpen={() => send("draft_click", reference, to)} />
+          <p className={styles.freeUseNote}>A first draft written by AI from what you told us. Check every fact before you send it. General information, not legal advice.</p>
+        </div>
+      )}
+    </div>
+  );
+}
