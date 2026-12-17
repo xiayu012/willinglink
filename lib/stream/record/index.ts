@@ -1,5 +1,7 @@
 // 通用生产记录的入口：新作品写一份，旧作品照原来的字段读成同一种样子。见 README.md。
+import type { Rng } from "../recipe/factory";
 import {
+  type Intent,
   type Origin,
   type ProductionRecord,
   RECORD_VERSION,
@@ -62,6 +64,32 @@ export function describeWork(row: WorkRow): ProductionRecord | null {
 /** 一件作品的记录：存了就用存的，没存的（旧作品）照原来的字段读出来。 */
 export const recordOf = (row: WorkRow): ProductionRecord | null =>
   readRecord(row.record) ?? describeWork(row);
+
+/**
+ * 略微改一件作品，得到几份新配方。所有“从这一张往下造”都走这里：留下后的变体、对着它说话改。
+ * 只有一个父作品，就是它自己。认不出的、或这条工作流没登记怎么改的，返回空。
+ */
+export function tweakWork(
+  source: Pick<WorkRow, "id" | "factory" | "genome">,
+  intent: Intent,
+  rng: Rng = Math.random
+): { genome: unknown; parents: [string] }[] {
+  const flow = WORKFLOWS[source.factory];
+  const stages = flow?.describe(source.genome);
+  return (
+    (stages && flow.tweak?.(stages, intent, rng))?.map((next) => ({
+      genome: flow.restore(next),
+      parents: [source.id],
+    })) ?? []
+  );
+}
+
+/** 对着这件作品说话时，拿给语言模型改的那句话。认不出就是空的。 */
+export function wordsOfWork(source: Pick<WorkRow, "factory" | "genome">) {
+  const flow = WORKFLOWS[source.factory];
+  const stages = flow?.describe(source.genome);
+  return (stages && flow.words?.(stages)) ?? "";
+}
 
 /** 从记录还原成能直接生产的配方。 */
 export function genomeFrom(record: ProductionRecord): unknown {

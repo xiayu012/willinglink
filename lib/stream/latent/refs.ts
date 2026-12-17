@@ -1,19 +1,16 @@
-// 拿被留下的那张图本身当来料，换个地方重画（老板 2026-12-15 同意的第二阶段）。
-//
-// 一句话说不全一张图好在哪（脸、光线、配色、整体味道），所以把图原样交给出图机器重新画：
-// 留住主体和味道，换一个地方、换姿势和角度。
+// 2026-12-15 到 17 日之间的作品，有一部分是拿一张图当来料、换个地方画出来的，来料图写在它自己的配方里。
+// 现在新作品不再拿成品图当来料（老板 2026-12-16 定的生产记录方案），这里只管怎么略微改那些旧作品：
+// 来料还是它配方里原来那一张，只把“地方”那句换掉。
 //
 // 每张新作品只能有一个来源，绝不把两张图合在一起（老板 2026-12-15：“你不要跨图片去结合……
-// 我很久以后还要搞版权的事情，你跨了图片，那就混乱的不得了了”）。来源记在 refs 和 parents 里，一条线往上查得清。
-//
-// 图只当来料喂进去，不分析、不打标签；用了哪一张、说了什么话都记在作品里，随时能一模一样地重画。
-// 换的只有地方（data/stream/places.txt.gz，都是没有人的句子），不往里加人。
+// 我很久以后还要搞版权的事情，你跨了图片，那就混乱的不得了了”）。
+// 换的地方来自 data/stream/places.txt.gz，都是没有人的句子，不往里加人。
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import type { Rng } from "../recipe/factory";
-import { freshSeed, type LatentGenome } from "./genome";
+import type { LatentGenome } from "./genome";
 
 // 描述里提到未成年人（或看不出是不是成年）的图，一律不拿来当来料，只走换词。宁可多挡。
 // “young”只有明说是成年人的（young woman / man / adult…）才放行：“a young chef”画出来可能就是个孩子。
@@ -40,20 +37,21 @@ function randomPlace(rng: Rng): string | null {
   return places[Math.floor(rng() * places.length)] ?? null;
 }
 
-/** 同一个主体和味道，换个地方重画。 */
-export function newPlace(
-  id: string,
+/** 把它配方里“地方”那句换成另一个地方，别的原样不动。配方里没有地方可换就返回 null。 */
+export function otherPlace(
   source: LatentGenome,
   rng: Rng
 ): LatentGenome | null {
-  const place = usableAsRef(source) ? randomPlace(rng) : null;
-  if (!place) {
-    return null;
-  }
-  return {
-    noise: [{ seed: freshSeed(rng), w: 1 }],
-    text: [{ prompt: place, w: 1 }],
-    refs: [id],
-    ask: `Keep the main subject of the reference image recognizable, and keep its art style, colors and light. Make a completely new picture with a new pose, a new camera angle and a new place. Do not add any person who is not in the reference image. The new place: ${place}.`,
-  };
+  const before = source.text[0]?.prompt;
+  const place =
+    before && source.ask?.includes(before) && usableAsRef(source)
+      ? randomPlace(rng)
+      : null;
+  return place && source.ask
+    ? {
+        ...source,
+        text: [{ prompt: place, w: 1 }],
+        ask: source.ask.replace(before, () => place),
+      }
+    : null;
 }

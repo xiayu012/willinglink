@@ -1,18 +1,30 @@
-// 每条工作流登记两件事：它的配方怎么写成阶段和配料，以及怎么从配料原样还原成配方（不丢东西）。
+// 每条工作流登记：配方怎么写成阶段和配料、怎么原样还原成配方（不丢东西）、怎么“略微改”。
 // 加新工厂 = 在 WORKFLOWS 里加一条。别处都不用改。
-import { isLatentGenome, LATENT_FACTORY } from "../latent/genome";
-import { type Factory, ingredientId } from "../recipe/factory";
+import {
+  isLatentGenome,
+  LATENT_FACTORY,
+  type LatentGenome,
+} from "../latent/genome";
+import { tweakLatent, wordsOf } from "../latent/tweak";
+import { type Factory, ingredientId, type Rng } from "../recipe/factory";
 import { proceduralFactory } from "../recipe/procedural";
 import { promptFactory } from "../recipe/prompt";
 import { loadCorpus } from "../slots/corpus";
 import { splitPhrases } from "../slots/phrases";
-import { type Ingredient, type Stage, workRef } from "./format";
+import { type Ingredient, type Intent, type Stage, workRef } from "./format";
 
 type Workflow = {
   factory: string;
   workflow: string;
   describe: (genome: unknown) => Stage[] | null;
   restore: (stages: Stage[]) => unknown;
+  /**
+   * 略微改：拿这一件作品自己的阶段和配料，照意图改出几份新的。只给它这一件，所以混不进别的作品。
+   * 不写 = 这条工作流的作品不再往下造。
+   */
+  tweak?: (stages: Stage[], intent: Intent, rng: Rng) => Stage[][];
+  /** 有人对着它说话时，拿给语言模型改的那句话 */
+  words?: (stages: Stage[]) => string;
 };
 
 /** 身份只看种类和内容，不看是哪个工厂用的：同一句话用在图片和视频里，是同一样料。 */
@@ -89,6 +101,14 @@ const klein: Workflow = {
       ...(ask ? { ask: ask.value } : {}),
     };
   },
+  tweak: (stages, intent, rng) =>
+    tweakLatent(klein.restore(stages) as LatentGenome, intent, rng).flatMap(
+      (genome) => {
+        const next = klein.describe(genome);
+        return next ? [next] : [];
+      }
+    ),
+  words: (stages) => wordsOf(klein.restore(stages) as LatentGenome),
 };
 
 /** 早先那两种工厂本来就会把配方拆成一类一类的料，直接用它们自己的拆法。 */

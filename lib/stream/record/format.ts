@@ -47,6 +47,17 @@ export type ProductionRecord = {
   alsoFrom?: string[];
 };
 
+/** 为什么要改一张作品：有人留下了它（要几张变体），或者有人对着它说了一句话。 */
+export type Intent =
+  | { type: "keep"; count: number }
+  | {
+      type: "language";
+      /** 改好的、交给机器的那句话 */
+      words: string;
+      /** 改完以后的画面是什么样 */
+      picture: string;
+    };
+
 export const workRef = (id: string) => `work:${id}`;
 
 const filled = (v: unknown): v is string =>
