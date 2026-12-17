@@ -14,8 +14,8 @@ const TAG = /\[FG-ES-([a-z0-9]{6,12})\]/i;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 export const escalationReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
-export const newEscalationRef = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
-export const escalationTag = (ref) => `[FG-ES-${ref}]`;
+export { escalationTag, newEscalationRef } from './thread-tags.mjs';
+import { escalationTag } from './thread-tags.mjs';
 /** 主题里去掉前缀（Fwd/Re）和标签，剩下的是业主写的主题。 */
 export const cleanSubject = (subject) => stripForward(String(subject || '')).replace(TAG, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 

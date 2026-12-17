@@ -10,8 +10,8 @@ const TAG = /\[FG-GA-([a-z0-9]{6,12})\]/i;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 export const groupReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
-export const newGroupRef = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
-export const groupTag = (ref) => `[FG-GA-${ref}]`;
+export { groupTag, newGroupRef } from './thread-tags.mjs';
+import { groupTag } from './thread-tags.mjs';
 const cleanSubject = (subject) => stripForward(String(subject || '')).replace(TAG, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
 const stripQuoted = (body) => {
