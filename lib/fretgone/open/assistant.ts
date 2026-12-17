@@ -289,7 +289,10 @@ export async function chat(
   // 正在填的那份从 contextId 里恢复；用户转去别的事（反馈、价格、别的功能、老的出信线）就放下。
   const active = decodeForm(contextId);
   const leaving = brain.intent === "feedback" || brain.intent === "price" || (brain.intent === "open_feature" && !!brain.feature && brain.feature !== active?.id);
-  const formId = active && !leaving ? active.id : brain.intent === "open_feature" && brain.feature && formById(brain.feature) ? brain.feature : undefined;
+  // 模型有时只是聊几句（intent other）而没有选功能；关键词那条路能认出的问答功能，仍然进入问答。
+  const keyword = !active && (brain.intent === "other" || brain.intent === "question") ? fallbackThink(msg) : null;
+  const picked = brain.intent === "open_feature" && brain.feature ? brain.feature : keyword?.intent === "open_feature" ? keyword.feature : undefined;
+  const formId = active && !leaving ? active.id : picked && formById(picked) ? picked : undefined;
   const form = formId ? formById(formId) : undefined;
   if (form) {
     const had: Values = active && active.id === form.id ? active.values : {};
