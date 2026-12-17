@@ -15,6 +15,7 @@ import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/esc
 import { openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meetings.mjs";
 import { unauthorizedWorkLetter } from "@/workers/gmail/unauthorized-work.mjs";
 import { reserveStudyLetter, RESERVE_ASKS } from "@/workers/gmail/reserve-study.mjs";
+import { boardElectionLetter, ELECTION_PROBLEMS } from "@/workers/gmail/board-election.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -260,6 +261,17 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request: the reserve study, funding plan and budget", body: reserveStudyLetter({ state: str(v, "state"), problems: list(v, "problems"), item: str(v, "item"), ...sign(v) }) }),
+  },
+  {
+    id: "board-election",
+    title: "The board election was not run fairly",
+    fields: [
+      STATE,
+      { key: "problems", about: "what was wrong with the election", kind: "list", options: Object.keys(ELECTION_PROBLEMS) },
+      { key: "item", free: true, about: "a question to answer in writing, if said", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: the board election rules, notice and records", body: boardElectionLetter({ state: str(v, "state"), problems: list(v, "problems"), item: str(v, "item"), ...sign(v) }) }),
   },
   {
     id: "free-letter",
