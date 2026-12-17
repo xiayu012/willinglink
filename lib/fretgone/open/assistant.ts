@@ -190,6 +190,7 @@ export function fallbackThink(text: string): Brain {
   const byWord = FEATURES.find((f) => f.id !== "letters" && t.includes(f.title.toLowerCase().split(" (")[0].replace(/^(get|make|start) /, "")));
   if (byWord) return { intent: "open_feature", feature: byWord.id, facts: {} };
   if (/\b(records?|financials?|budget|bank statement)\b/.test(t)) return { intent: "open_feature", feature: "records", facts: {} };
+  if (/\b(ceiling|leak(ing|s)?|water (is )?(coming|damage)|flood(ed|ing)?|stains?)\b/.test(t) && /\b(neighbou?r|upstairs|above|next door|unit above)\b/.test(t)) return { intent: "open_feature", feature: "neighbor-leak", facts: {} };
   if (/\b(ceiling|leak(ing|s)?|water (is )?(coming|damage)|flood(ed|ing)?)\b/.test(t)) return { intent: "open_feature", feature: "water-start", facts: {} };
   if (/\b(noisy|too loud|loud|noise|stomp(s|ing)?|smoke|smoking|odor|parking|parks|barking|dog|dogs)\b/.test(t) && /\b(neighbor|neighbour|upstairs|downstairs|tenant|renter)s?\b/.test(t)) return { intent: "open_feature", feature: "neighbor-rules", facts: {} };
   if (/\b(selling|sell my|closing|estoppel|resale|payoff statement)\b/.test(t)) return { intent: "open_feature", feature: "resale-docs", facts: {} };

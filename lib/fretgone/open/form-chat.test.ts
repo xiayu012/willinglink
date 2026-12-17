@@ -106,6 +106,15 @@ async function main() {
   assert.equal(conf.text, "Who is connected to the contractor or vendor, and how?");
   const conf2 = await formTurn(formById("conflict-notice")!, "the president's brother owns it", {}, async () => ({ connection: "the president's brother owns the roofing company", vendor: "Acme Roofing" }));
   assert.equal(conf2.done, true); // vendor 没在用户原话里，丢掉，不影响出信
+  const leak = formById("neighbor-leak")!;
+  const l1 = await formTurn(leak, "water is coming from the unit above", {}, none);
+  assert.match(l1.text, /What are you seeing/);
+  const l2 = await formTurn(leak, "brown stains on the bathroom ceiling since Monday, unit 4B", {}, async () => ({ symptoms: "brown stains on the bathroom ceiling", unit: "4B", firstNoticed: "Monday" }));
+  assert.equal(l2.done, true);
+  assert.match(l2.text, /4B/);
+  const rep = formById("repair")!;
+  const p1 = await formTurn(rep, "the HOA has to fix the roof", {}, none);
+  assert.equal(p1.text, "What needs to be repaired, and where?");
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });
