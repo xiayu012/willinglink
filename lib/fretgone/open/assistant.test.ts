@@ -20,6 +20,8 @@ async function main() {
   assert.equal(budget.actions[0]?.type, "open");
   const dmg = await chat({ text: "A contractor hired by the HOA damaged my car" }, { think: async () => ({ intent: "open_feature", feature: "contractor", facts: {} }) });
   assert.notEqual(dmg.intent, "open_feature");
+  const charged = await chat({ text: "My HOA charges me for a landscaper I never asked for" }, { think: async () => ({ intent: "letter", facts: {} }) });
+  assert.notEqual(charged.contextId && decodeForm(charged.contextId)?.id, "unauthorized-work");
   const hello = await chat({ text: "" }, { think: noModel });
   assert.match(hello.text, /letter/);
 
@@ -111,6 +113,8 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["the board member's spouse is the hoa treasurer", "conflict-notice"],
+    ["a director is using hoa money for his own contractor", "conflict-notice"],
     ["my neighbor's security camera points at my window", "neighbor-letter"],
     ["my neighbor's tree fell on my fence", "neighbor-letter"],
     ["my hoa will not let me install a ring doorbell camera", "change-request"],
