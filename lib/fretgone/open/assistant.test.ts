@@ -11,6 +11,8 @@ const noModel: Think = async () => null;
 
 async function main() {
   // 空消息：自我介绍
+  const chatOnly = await chat({ text: "The HOA wants to fine me for my trash cans but I did not get a warning" }, { think: async () => ({ intent: "other", reply: "Usually a warning is needed.", facts: {} }) });
+  assert.equal(chatOnly.intent, "letter");
   const hello = await chat({ text: "" }, { think: noModel });
   assert.match(hello.text, /letter/);
 
