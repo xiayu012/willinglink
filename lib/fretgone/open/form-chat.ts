@@ -9,6 +9,8 @@ import { neighborRulesBoardLetter, PROBLEMS as NEIGHBOR_PROBLEMS } from "@/worke
 import { resaleDocsLetter, DOCS as RESALE_DOCS } from "@/workers/gmail/resale-docs.mjs";
 import { authorityRequestLetter } from "@/workers/gmail/authority-request.mjs";
 import { conflictNoticeLetter } from "@/workers/gmail/conflict-notice.mjs";
+import { neighborLeakLetter } from "@/workers/gmail/neighbor-leak.mjs";
+import { repairLetter } from "@/workers/gmail/repair.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -173,6 +175,37 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Notice: a possible conflict of interest in a contract", body: conflictNoticeLetter({ work: str(v, "work"), vendor: str(v, "vendor"), connection: str(v, "connection"), amount: str(v, "amount"), state: str(v, "state"), condo: bool(v, "condo"), ...sign(v) }) }),
+  },
+  {
+    id: "neighbor-leak",
+    title: "Water from your neighbor's unit",
+    fields: [
+      { key: "symptoms", free: true, about: "what the person sees: stains, dripping, mold, wet floor, and where", kind: "string", required: true, ask: "What are you seeing, and where: stains, dripping, a wet floor, mold?" },
+      { key: "neighbor", about: "the neighbor's name, if said", kind: "string" },
+      { key: "unit", about: "the neighbor's unit number or address, if said", kind: "string" },
+      { key: "firstNoticed", free: true, about: "when the person first noticed it", kind: "string" },
+      { key: "damage", free: true, about: "the damage to the person's home", kind: "string" },
+      { key: "access", free: true, about: "when the person can let someone in to look", kind: "string" },
+      { key: "ownInsurer", about: "true if the person says they already told their own insurance", kind: "boolean" },
+      { key: "urgent", about: "true if water is actively coming in now", kind: "boolean" },
+      ...PEOPLE.filter((f) => f.key !== "to"),
+      { key: "to", about: "email address of the recipient, only if the person typed one", kind: "string" },
+    ],
+    build: (v) => ({ subject: "Water coming from your unit", body: neighborLeakLetter({ neighbor: str(v, "neighbor"), unit: str(v, "unit"), firstNoticed: str(v, "firstNoticed"), symptoms: str(v, "symptoms"), damage: str(v, "damage"), access: str(v, "access"), ownInsurer: bool(v, "ownInsurer"), urgent: bool(v, "urgent"), ...sign(v) }) }),
+  },
+  {
+    id: "repair",
+    title: "Get a repair done",
+    fields: [
+      { key: "problem", free: true, about: "what needs repairing", kind: "string", required: true, ask: "What needs to be repaired, and where?" },
+      { key: "where", free: true, about: "where it is", kind: "string" },
+      { key: "firstReported", free: true, about: "when the person first reported it to the HOA", kind: "string" },
+      { key: "history", free: true, about: "what the HOA said or did so far", kind: "string" },
+      { key: "damage", free: true, about: "damage caused so far", kind: "string" },
+      { key: "urgent", about: "true if it is getting worse quickly or is unsafe", kind: "boolean" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Repair request", body: repairLetter({ problem: str(v, "problem"), where: str(v, "where"), firstReported: str(v, "firstReported"), history: str(v, "history"), damage: str(v, "damage"), urgent: bool(v, "urgent"), ...sign(v) }) }),
   },
   {
     id: "free-letter",

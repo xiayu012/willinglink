@@ -98,6 +98,7 @@ async function main() {
   // 没有模型时，常见的话也能带到新功能（首页搜索框就是这个助手）
   const routes: [string, string][] = [
     ["water is coming through my ceiling", "water-start"],
+    ["there is a leak in my ceiling from the unit above", "neighbor-leak"],
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
