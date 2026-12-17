@@ -19,6 +19,7 @@ COPY fine-dispute-states.mjs ./
 COPY fine-dispute.mjs ./
 COPY escalation.mjs ./
 COPY group-tally.mjs ./
+COPY matter-link.mjs ./
 COPY special-meeting-states.mjs ./
 COPY special-meeting.mjs ./
 COPY account-dispute.mjs ./
