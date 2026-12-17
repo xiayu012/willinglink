@@ -17,6 +17,7 @@ import { unauthorizedWorkLetter } from "@/workers/gmail/unauthorized-work.mjs";
 import { reserveStudyLetter, RESERVE_ASKS } from "@/workers/gmail/reserve-study.mjs";
 import { boardElectionLetter, ELECTION_PROBLEMS } from "@/workers/gmail/board-election.mjs";
 import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
+import { developerTurnoverLetter, TURNOVER_PROBLEMS } from "@/workers/gmail/developer-turnover.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -286,6 +287,16 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to: str(v, "audience") || "owners", ask: str(v, "ask"), signers: str(v, "signers"), why: str(v, "why"), ...sign(v) }) }),
+  },
+  {
+    id: "developer-turnover",
+    title: "The developer still controls the HOA",
+    fields: [
+      { key: "problems", about: "what is wrong", kind: "list", options: Object.keys(TURNOVER_PROBLEMS), required: true, ask: "What is wrong: the developer still controls the board, there is no board or owners meeting yet, promised amenities are not finished, or owners are not shown the budget or records?" },
+      { key: "since", free: true, about: "since when the person has owned, if said", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: a plan to hand the association over to the owners", body: developerTurnoverLetter({ problems: list(v, "problems"), since: str(v, "since"), ...sign(v) }) }),
   },
   {
     id: "free-letter",

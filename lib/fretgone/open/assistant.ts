@@ -48,6 +48,7 @@ export const FEATURES = [
   { id: "reserve-study", title: "The board will not plan for big repairs", href: "/#reserve-study-preview", what: "No reserve study, no funding plan, a budget nobody sees, repairs put off: ask the board in writing for the latest reserve study, the funding plan and balance, and the budget; California owners get the reserve and budget report law." },
   { id: "board-election", title: "The board election was not run fairly", href: "/#board-election-preview", what: "Little notice, no way to run or nominate, doubts about ballots or proxies, or no election records: ask in writing for the election rules and inspector, nomination deadline and candidates, when and where ballots are counted, and to inspect ballots; California owners get the election rules." },
   { id: "group-action", title: "Do it together with your neighbors", href: "/#group-action-preview", what: "Owners acting together: invite neighbors, ask a lawyer to advise the group and tell the lender early (dissolving or changing the HOA), or sign one joint letter to the board; each from your own email." },
+  { id: "developer-turnover", title: "The developer still controls the HOA", href: "/#developer-turnover-preview", what: "No elected board, no owners meeting, promised amenities not finished: ask the developer in writing for the handover date or conditions, the first owners meeting, the directors, the budget and the recorded documents." },
   { id: "letters", title: "Free letters for every state", href: "/open", what: "All state-law letters in one place." },
 ] as const;
 
@@ -198,6 +199,7 @@ export function fallbackThink(text: string): Brain {
   if (/\b(reserve study|reserve fund|reserves?|funding plan|reserve account)\b/.test(t) && /\b(board|hoa|association)\b/.test(t) && !/\b(special assessment|dues increase|assessment increase)\b/.test(t)) return { intent: "open_feature", feature: "reserve-study", facts: {} };
   if (/\b(election|elections|ballots?|proxy|proxies|nominat\w+|candidates?|vote count)\b/.test(t) && /\b(board|hoa|association|director)s?\b/.test(t) && !/\b(recall|remove (the )?(director|president))\b/.test(t)) return { intent: "open_feature", feature: "board-election", facts: {} };
   if (/\b(dissolv\w+|terminat\w+ the (hoa|association)|get rid of the (hoa|association)|opt out of the (hoa|association)|amend (the )?(declaration|ccrs?|cc&rs|bylaws)|petition|co-?sign|joint letter|sign(ed)? by (several|other) owners)\b/.test(t) && !/\b(recall|remove (the )?(director|president|board)|special meeting)\b/.test(t)) return { intent: "open_feature", feature: "group-action", facts: {} };
+  if (/\b(developer|builder|declarant)\b/.test(t) && /\b(control|controls|controlled|turnover|hand ?over|transfer|take ?over|still)\b/.test(t) && /\b(hoa|association|board)\b/.test(t)) return { intent: "open_feature", feature: "developer-turnover", facts: {} };
   if (facts.flow) return { intent: "letter", facts };
   const byWord = FEATURES.find((f) => f.id !== "letters" && t.includes(f.title.toLowerCase().split(" (")[0].replace(/^(get|make|start) /, "")));
   if (byWord) return { intent: "open_feature", feature: byWord.id, facts: {} };
