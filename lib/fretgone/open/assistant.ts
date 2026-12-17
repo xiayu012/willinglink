@@ -40,6 +40,7 @@ export const FEATURES = [
   { id: "tow-notice", title: "The HOA towed your car", href: "/#tow-notice-preview", what: "Towed from the lot or threatened with it: ask in writing for the reason, the sign or notice relied on, the towing company and the authorization; California owners get the statute that sets the conditions." },
   { id: "management-company", title: "Your management company is not doing its job", href: "/#management-company-preview", what: "Owners cannot fire a manager but the board can: ask the board in writing for the management contract, the fees and bank statements, and put the manager on the agenda; California owners get the statutes behind that right." },
   { id: "authority-request", title: "Is this HOA even valid? Do you have to pay?", href: "/#authority-request-preview", what: "Never agreed to an HOA, or it started after you bought: ask in writing for the recorded document that gives it power over your home and the provision for your assessment, and for it to hold off on liens and collections until it answers." },
+  { id: "insurance-request", title: "What does the HOA insurance cover?", href: "/#insurance-request-preview", what: "Ask the board in writing for the master insurance policy, what it covers inside your unit, the deductible, and a certificate for a lender or buyer; California owners get the statute behind that right." },
   { id: "letters", title: "Free letters for every state", href: "/open", what: "All state-law letters in one place." },
 ] as const;
 
@@ -184,6 +185,7 @@ export function fallbackThink(text: string): Brain {
   }
   if (/\b(management (company|firm)|property manager|managing agent|hoa manager|manager)\b/.test(t) && /\b(fire|replace|unresponsive|ignor|not (doing|responding|answering)|incompeten|overcharg|useless|bad)/.test(t)) return { intent: "open_feature", feature: "management-company", facts: {} };
   if (/\b(do i (have|need) to (pay|join)|have to join|forced to join|is (the|this|my) hoa (even )?(valid|legal|real)|hoa (is|isn.?t) (valid|legal|enforceable)|never (signed|agreed)|new hoa|started after (i|we) bought)\b/.test(t)) return { intent: "open_feature", feature: "authority-request", facts: {} };
+  if (/\b(master (insurance )?policy|hoa insurance|association insurance|ho-?6|deductible|walls.?in|studs.?out|certificate of insurance|insurance (premium|cost|renewal))\b/.test(t)) return { intent: "open_feature", feature: "insurance-request", facts: {} };
   if (facts.flow) return { intent: "letter", facts };
   const byWord = FEATURES.find((f) => f.id !== "letters" && t.includes(f.title.toLowerCase().split(" (")[0].replace(/^(get|make|start) /, "")));
   if (byWord) return { intent: "open_feature", feature: byWord.id, facts: {} };
