@@ -298,7 +298,7 @@ export async function chat(
   let known = decodeContext(contextId);
   if (!msg) return { text: HELLO, spoken: HELLO, actions: [], contextId: encodeContext(known), intent: "smalltalk" };
 
-  const brain = (await (deps.think ?? geminiThink)(msg, history, known)) ?? fallbackThink(msg);
+  let brain = (await (deps.think ?? geminiThink)(msg, history, known)) ?? fallbackThink(msg);
 
   // 聊天里问答出信：AI 只抽字段，缺什么由代码问，齐了走功能原来的写信函数（见 form-chat.ts）。
   // 正在填的那份从 contextId 里恢复；用户转去别的事（反馈、价格、别的功能、老的出信线）就放下。
@@ -306,6 +306,8 @@ export async function chat(
   // 关键词那条路（不调模型）：模型有时只聊几句（other）、把拖车这类说成泛泛出信（letter）、或把什么都往“自由写信”送；
   // 关键词认得出的具体问答功能优先。已经在老的出信线里（known.flow）就不抢。
   const kw = !known.flow ? fallbackThink(msg) : null;
+  // 模型只聊几句（other），而关键词认出是老的出信线（罚款、账单、查记录……）：走那条线，别只聊天不给信。
+  if (brain.intent === "other" && kw?.intent === "letter" && kw.facts.flow) brain = kw;
   const kwForm = kw?.intent === "open_feature" && kw.feature && kw.feature !== "free-letter" && formById(kw.feature) ? kw.feature : undefined;
   const chatty = brain.intent === "other" || brain.intent === "question" || brain.intent === "letter";
   let picked: string | undefined = brain.intent === "open_feature" && brain.feature ? brain.feature : chatty && kw?.intent === "open_feature" ? kw.feature : undefined;
