@@ -29,6 +29,7 @@ import { RentalRequestPreview } from "./rental-request-preview";
 import { AssessmentIncreasePreview } from "./assessment-increase-preview";
 import { TowNoticePreview } from "./tow-notice-preview";
 import { ManagementCompanyPreview } from "./management-company-preview";
+import { AuthorityRequestPreview } from "./authority-request-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -165,6 +166,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Is this HOA even valid? Do you have to pay?</h2>
+                  <p>Never agreed to an HOA, or the association started after you bought? Ask in writing for the recorded document that gives it power over your home, and for them to hold off on liens and collections until they show it.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#authority-request-preview"
+                >
+                  Ask them to prove it <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Your management company is not doing its job</h2>
@@ -804,6 +817,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <ManagementCompanyPreview />
+        </div>
+      </section>
+      <section
+        id="authority-request-preview"
+        className={styles.idrPreview}
+        aria-label="Is this HOA even valid? Do you have to pay?"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Is this HOA even valid? Do you have to pay?">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <AuthorityRequestPreview />
         </div>
       </section>
       <section
