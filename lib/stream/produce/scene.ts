@@ -1,7 +1,8 @@
 import "server-only";
 
 // 场记板：他对着眼前这张说一句话，就照这句话画一张（老板 2026-12-15）。
-// 说的是眼前这张，就拿这一张当来料改；说的是脑子里另一张，就从零画。哪一种由模型判断（direct.ts）。
+// 说的是眼前这张，就改这一张自己的生产记录、重新画，不拿成品图当来料（老板 2026-12-16）；
+// 说的是脑子里另一张，就从零画。哪一种由模型判断（direct.ts）。
 // 画好的先是他自己的：一直摆在他右上角，只有他看得到。他点了“发布”，才进公共池给别人刷、拿去繁殖（老板 2026-12-17）。
 // 他的原话只记在 stream.scene，不放进作品描述：描述会跟着图发给所有人的浏览器。
 import {
@@ -21,6 +22,7 @@ import {
   scenesToday,
   setPublished,
 } from "../recipe/store";
+import { tweakWork, wordsOfWork } from "../record";
 import { direct } from "./direct";
 
 /** 一个人一天最多说多少次（算在每天总张数里面）。 */
@@ -50,8 +52,8 @@ export async function makeScene(ask: {
     return { state: "full" };
   }
   const found = ask.source ? await loadArtifact(ask.source) : null;
-  const front = found && isLatentGenome(found.genome) ? found.genome : null;
-  const told = await direct(words, front ? mainPrompt(front) : "");
+  const front = found && ask.source ? { id: ask.source, ...found } : null;
+  const told = await direct(words, front ? wordsOfWork(front) : "");
   if (told.kind === "declined") {
     await recordScene({
       id,
@@ -62,28 +64,35 @@ export async function makeScene(ask: {
     });
     return { state: "declined", say: told.say };
   }
-  const from = told.kind === "this" && front ? ask.source : null;
+  // 怎么改由那件作品自己的工厂决定（record/workflows.ts）。改不了的（很早的旧作品）就照写好的话从零画。
+  const [edited] =
+    front && told.kind === "this"
+      ? tweakWork(front, {
+          type: "language",
+          words: told.prompt,
+          picture: told.picture,
+        })
+      : [];
   // 先记成他自己的，再去画：中间出错也不会漏进信息流。
   await recordScene({
     id,
     visitor,
     source: ask.source,
     words,
-    about: from ? "this" : "new",
+    about: edited ? "this" : "new",
   });
-  await enqueueBatch(visitor, LATENT_FACTORY, [
+  await enqueueBatch(visitor, (edited && front?.factory) || LATENT_FACTORY, [
     {
       id,
-      genome: {
-        noise: [{ seed: freshSeed(Math.random), w: 1 }],
-        text: [
-          { prompt: from ? told.picture : told.prompt.slice(0, 590), w: 1 },
-        ],
-        ...(from ? { refs: [from], ask: told.prompt } : {}),
-      },
+      ...(edited ?? {
+        genome: {
+          noise: [{ seed: freshSeed(Math.random), w: 1 }],
+          text: [{ prompt: told.prompt.slice(0, 590), w: 1 }],
+        },
+        parents: [],
+      }),
       arm: "mine",
       maker: visitor,
-      parents: from ? [from] : [],
       asked: true,
     },
   ]);
