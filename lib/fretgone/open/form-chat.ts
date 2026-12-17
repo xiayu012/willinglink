@@ -26,7 +26,7 @@ import { accessCutoffLetter, ACCESS_WHAT } from "@/workers/gmail/access-cutoff.m
 import { projectOversightLetter, PROJECT_ASKS } from "@/workers/gmail/project-oversight.mjs";
 import { rulesVoteLetter, RULES_PROBLEMS } from "@/workers/gmail/rules-vote.mjs";
 import { boardDuesNoticeLetter } from "@/workers/gmail/board-dues-notice.mjs";
-import { writeLetter } from "./free-letter";
+import { looksLikeBoardNotice, writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
 // 分工：模型只做一件事——从用户这一句话里抽出这个功能声明过的字段（只要他明说的，不猜）；
@@ -394,7 +394,9 @@ export const FORMS: Form[] = [
     build: async (v) => {
       const out = await writeLetter({ situation: str(v, "situation"), to: (str(v, "recipient") || "board") as never, state: str(v, "state"), ...sign(v), today: new Date().toISOString().slice(0, 10) });
       if (!out.ok) throw new Error(out.error);
-      return { subject: out.letter.subject, body: out.letter.body, cited: out.letter.cited };
+      // 给全体业主的通知不是“等对方回复”的信：不带升级接力。
+      const toOwners = str(v, "recipient") === "owners" || looksLikeBoardNotice(str(v, "situation"));
+      return { subject: out.letter.subject, body: out.letter.body, cited: out.letter.cited, tag: toOwners ? "none" : undefined };
     },
   },
 ];
