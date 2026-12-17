@@ -128,6 +128,11 @@ async function main() {
   const n2 = await formTurn(nl, "the music after 11pm", {}, async () => ({ problem: "noise", when: "after 11pm" }));
   assert.equal(n2.done, true);
   assert.match(n2.text, /Tell me a good time to talk/);
+  const om = formById("open-meetings")!;
+  const o1 = await formTurn(om, "the board never holds meetings", {}, none);
+  assert.equal(o1.text, "Which state is the home in?");
+  const o2 = await formTurn(om, "California", {}, async () => ({ state: "California", problems: ["none", "minutes"] }));
+  assert.match(o2.text, /§4920\(a\) and \(d\)/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

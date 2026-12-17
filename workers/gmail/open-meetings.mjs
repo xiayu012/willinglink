@@ -1,0 +1,48 @@
+// 董事会不开会、不通知、不让业主旁听、不给会议记录（2026-12-17，覆盖地图：语义近邻里这类帖子很多，
+// 现有“召开特别会议”解决不了“董事会该公开开会却不开”）。业主写给董事会和物业：请按规则开会、通知、公开、给记录。
+// 只写 2026-12-17 读过原文的加州 Civil Code §§4910(a)、4920(a)(d)、4925、4950(a)（law-notes.mjs 的 MEETINGS_CA）。
+// 别的州一律不引条文（没读过）：信只要求书面说明会议安排、通知方式、业主能否旁听发言、最近 12 个月的会议记录。信不留 [方括号]，没填的整句省掉。
+import { addDays, fineToday } from './fine-dispute.mjs';
+import { MEETINGS_CA } from './law-notes.mjs';
+
+export const MEETING_DAYS = 14;
+export const MEETING_PROBLEMS = {
+  none: 'The board is not holding meetings',
+  notice: 'The board does not give notice of its meetings',
+  closed: 'Owners are not allowed to attend or speak',
+  minutes: 'The board does not share minutes',
+  outside: 'The board decides things without a meeting',
+};
+const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+
+export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), since = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, MEETING_DAYS);
+  const ca = state === 'California';
+  const has = (k) => problems.includes(k);
+  const raised = [
+    has('none') && 'I do not know of any board meeting held recently',
+    has('notice') && 'owners are not given notice of board meetings',
+    has('closed') && 'owners are not allowed to attend or speak',
+    has('minutes') && 'minutes are not shared',
+    has('outside') && 'decisions seem to be made without a meeting',
+  ].filter(Boolean);
+  const asks = [
+    'The date, time and place of the next board meeting, with its agenda, and how owners will be notified of it.',
+    'Confirmation, in writing, that owners may attend the open part of board meetings and speak at them.',
+    `The minutes of the board meetings held in the last 12 months${since ? ` (I understand this has been going on since ${t(since)})` : ''}, or a statement that no meetings were held.`,
+    'The schedule of regular board meetings for the coming year.',
+    ...(has('outside') ? ['A list of the decisions the board made since then, and the date of the meeting at which each was made.'] : []),
+  ];
+  return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `I am asking the board to hold, notice and open its meetings as the rules require${raised.length ? `: ${raised.join('; ')}` : ''}.`,
+    ...(ca ? ['', MEETINGS_CA] : []),
+    '',
+    `Please send me, by ${due}:`,
+    ...asks.map((a, i) => `${i + 1}. ${a}`),
+    '',
+    'Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}
