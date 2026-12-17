@@ -42,6 +42,7 @@ import { StreetParkingPreview } from "./street-parking-preview";
 import { AccessCutoffPreview } from "./access-cutoff-preview";
 import { ProjectOversightPreview } from "./project-oversight-preview";
 import { RulesVotePreview } from "./rules-vote-preview";
+import { BoardDuesNoticePreview } from "./board-dues-notice-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -178,6 +179,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>You are on the board: remind an owner about unpaid dues</h2>
+                  <p>Write a courteous first notice with the amount and period, how to pay, an offer of a payment plan and a request for proof of payment if the owner thinks the records are wrong. It threatens nothing and cites no law.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#board-dues-notice-preview"
+                >
+                  Write the reminder <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>The board changed a rule without asking owners</h2>
@@ -1129,6 +1142,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <RulesVotePreview />
+        </div>
+      </section>
+      <section
+        id="board-dues-notice-preview"
+        className={styles.idrPreview}
+        aria-label="You are on the board: remind an owner about unpaid dues"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close You are on the board: remind an owner about unpaid dues">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <BoardDuesNoticePreview />
         </div>
       </section>
       <section

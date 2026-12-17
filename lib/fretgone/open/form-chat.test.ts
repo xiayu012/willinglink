@@ -170,6 +170,9 @@ async function main() {
   assert.match(rvT.text, /how the new pet limit was adopted/);
   const pl = await formTurn(ga, "poll the owners", {}, async () => ({ goal: "poll", audience: "owners", ask: "Should we repaint the clubhouse" }));
   assert.match(pl.text, /ask all owners one question: Should we repaint the clubhouse\?/);
+  const bd = formById("board-dues-notice")!;
+  const bdT = await formTurn(bd, "an owner in unit 5 owes $1800 for the last year", {}, async () => ({ unit: "unit 5", amount: "1800", period: "the last year" }));
+  assert.match(bdT.text, /\$1,800 in unpaid assessments for the last year/);
   const prevEs = process.env.FRETGONE_ESCALATION;
   process.env.FRETGONE_ESCALATION = "1";
   const inv = await formTurn(ga, "invite my neighbors to look into dissolving the hoa", {}, async () => ({ goal: "dissolve", audience: "owners" }));
