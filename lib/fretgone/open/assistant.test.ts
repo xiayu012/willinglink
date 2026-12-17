@@ -1,4 +1,5 @@
 // 运行：pnpm exec tsx lib/fretgone/open/assistant.test.ts
+import { decodeForm, formById } from "./form-chat";
 import assert from "node:assert/strict";
 import { chat, fallbackThink, FEATURES, stated, tidy, type Think } from "./assistant";
 
@@ -111,8 +112,14 @@ async function main() {
     ["the president's brother got the roof job and I think it is a kickback", "conflict-notice"],
   ];
   for (const [text, id] of routes) {
-    const r = await chat({ text }, { think: noModel });
+    const r = await chat({ text }, { think: noModel, extract: async () => ({}) });
     const f = FEATURES.find((x) => x.id === id);
+    if (formById(id)) {
+      // 聊天里问答出信的功能：进入问答，状态在 contextId 里
+      assert.equal(r.intent, "letter", text);
+      assert.equal(decodeForm(r.contextId)?.id, id, text);
+      continue;
+    }
     assert.equal(r.intent, "open_feature", text);
     assert.equal(r.go?.href ?? r.actions[0]?.href, f?.href, text);
   }

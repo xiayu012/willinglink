@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { chat } from "./assistant";
+import { clean, decodeForm, encodeForm, formById, formTurn, stating, type Extract } from "./form-chat";
+
+const tow = formById("tow-notice")!;
+
+// 字段收拾：类型、枚举、长度
+assert.deepEqual(clean(tow, { state: "Florida", noSign: true, noNotice: false, when: " Dec 10 ", bogus: "x", amount: "" }), { state: "Florida", noSign: true, when: "Dec 10" });
+assert.deepEqual(clean(tow, { state: "Atlantis" }), {});
+// 名字、金额等字符串必须出现在用户说过的话里
+assert.deepEqual(stating(tow, { amount: "$480", when: "tomorrow", company: "Fast Tow" }, "They charged me $480 and Fast Tow took it"), { amount: "$480", company: "Fast Tow" });
+// 状态往返、坏输入
+assert.deepEqual(decodeForm(encodeForm("tow-notice", { state: "Texas" })), { id: "tow-notice", values: { state: "Texas" } });
+assert.equal(decodeForm("fgf1.not-base64-json"), null);
+assert.equal(decodeForm(encodeForm("nope" as never, {})), null);
+assert.equal(decodeForm(undefined), null);
+
+async function main() {
+  // 缺必填就问一句，不出信
+  const none: Extract = async () => ({});
+  const t1 = await formTurn(tow, "my car was towed", {}, none);
+  assert.equal(t1.done, false);
+  assert.equal(t1.text, "Which state is the home in?");
+
+  // 补上州，出信，信来自功能原来的写信函数；金额在话里出现过才保留
+  const ex: Extract = async (_f, m): Promise<Record<string, string>> => (/California/.test(m) ? { state: "California", amount: "$480", when: "December 10" } : {});
+  const t2 = await formTurn(tow, "California, they charged me $480 on December 10", { }, ex);
+  assert.equal(t2.done, true);
+  assert.match(t2.text, /Vehicle Code §22658\(a\)/);
+  assert.match(t2.text, /I paid \$480 to get it back/);
+  assert.ok(t2.mailto?.startsWith("mailto:?subject="));
+  // 再补名字：信更新
+  const ex2: Extract = async () => ({ name: "Ana" });
+  const v = decodeForm(t2.contextId)!.values;
+  const t3 = await formTurn(tow, "My name is Ana", v, ex2);
+  assert.match(t3.text, /\n\nAna\n?/);
+  assert.match(t3.text, /Tell me anything to add or change/);
+
+  // 会费：缺 kind 要问
+  const assess = formById("assessment-increase")!;
+  const a1 = await formTurn(assess, "dues went up", { state: "California" }, none);
+  assert.equal(a1.text, "Did your regular dues go up, or is it a special assessment?");
+  const a2 = await formTurn(assess, "regular, 300 to 390 a month", { state: "California", kind: "regular" }, async () => ({ oldAmount: "300", newAmount: "390", period: "month" }));
+  assert.match(a2.text, /from \$300 to \$390 per month, which is 30%/);
+
+  // 自由写信：第一句话就是情况；模型写信失败时给出错误句子、不崩
+  const free = formById("free-letter")!;
+  const f1 = await formTurn(free, "The board denied my request for a hearing last week and nobody told me why. I want a reason.", {}, none);
+  assert.equal(f1.done, false); // 写信要调模型，测试里没有 key，失败要被接住
+  assert.ok(f1.text.length > 5);
+
+  // 通过 chat 走完整一轮：没有 key 的环境里，模型路由退回关键词，聊天进入拖车问答
+  const think = async () => ({ intent: "open_feature" as const, feature: "tow-notice" as const, facts: {} });
+  const c1 = await chat({ text: "the HOA towed my car" }, { think, extract: none });
+  assert.equal(c1.text, "Which state is the home in?");
+  assert.ok(decodeForm(c1.contextId));
+  const think2 = async () => ({ intent: "other" as const, facts: {} });
+  const c2 = await chat({ text: "Texas", contextId: c1.contextId }, { think: think2, extract: async () => ({ state: "Texas" }) });
+  assert.match(c2.text, /Here is your letter/);
+  assert.match(c2.text, /Occupations Code chapter 2308/);
+  assert.equal(c2.actions[0].type, "mailto");
+  // 说 send：直接打开邮箱
+  const c3 = await chat({ text: "send it", contextId: c2.contextId }, { think: think2, extract: none });
+  assert.equal(c3.go?.type, "mailto");
+  // 转去别的事（价格）就放下这份
+  const thinkPrice = async () => ({ intent: "price" as const, facts: {} });
+  const c4 = await chat({ text: "how much does this cost", contextId: c2.contextId }, { think: thinkPrice, extract: none });
+  assert.equal(c4.intent, "price");
+  assert.equal(decodeForm(c4.contextId), null);
+  console.log("form chat ok");
+}
+main().catch((e) => { console.error(e); process.exit(1); });
