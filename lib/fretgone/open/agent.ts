@@ -5,6 +5,7 @@
 // 分工（"提示词管判断，代码管格式"）：模型只做一件事——从对方的话里抽出事实（哪条线、哪个州、HOA 名……），
 // 不写回信、不编内容；回信是确定性模板。模型用 Gemini 免费档（项目规定），没 key 或出错就退回关键词识别。
 // 多轮对话不入库：已知事实编码进 contextId（对方下一轮原样带回来），我们不存任何人的信息。
+import { generateWithRetry } from "./gemini-call";
 import { GoogleGenAI } from "@google/genai";
 import {
   buildDraft,
@@ -234,7 +235,7 @@ export const geminiUnderstand: Understand = async (text, known) => {
   if (!apiKey) return null;
   try {
     const client = new GoogleGenAI({ apiKey });
-    const res = await client.models.generateContent({
+    const res = await generateWithRetry(client, {
       model:
         process.env.FRETGONE_AGENT_MODEL?.trim() || "gemini-3.5-flash-lite",
       contents: JSON.stringify({ known, message: text.slice(0, 6000) }),
@@ -243,9 +244,8 @@ export const geminiUnderstand: Understand = async (text, known) => {
         responseMimeType: "application/json",
         responseJsonSchema: SCHEMA,
         maxOutputTokens: 1024,
-        abortSignal: AbortSignal.timeout(12_000),
       },
-    });
+    }, 12_000);
     const raw = JSON.parse(res.text ?? "null");
     if (raw?.flow === "none") delete raw.flow;
     return sanitize(raw);

@@ -4,6 +4,7 @@
 // 其它功能就回一个"打开"按钮，由前端把首页对应的浮层打开——这就是"说话操作网页"。
 // 反馈存库并抄一份到 contact@ 邮箱。模型不可用时退回关键词识别，照样能出信、能收反馈。
 import { decodeForm, formById, formTurn, missing, type Extract, type Values } from "./form-chat";
+import { generateWithRetry } from "./gemini-call";
 import { GoogleGenAI } from "@google/genai";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 import { converse, decodeContext, encodeContext, guess, type Known, merge, sanitize } from "./agent";
@@ -172,11 +173,11 @@ export const geminiThink: Think = async (text, history, known) => {
   if (!apiKey) return null;
   try {
     const client = new GoogleGenAI({ apiKey });
-    const res = await client.models.generateContent({
+    const res = await generateWithRetry(client, {
       model: process.env.FRETGONE_AGENT_MODEL?.trim() || "gemini-3.5-flash-lite",
       contents: JSON.stringify({ known, earlier: history.slice(-8), message: text.slice(0, 2000) }),
-      config: { systemInstruction: SYSTEM, responseMimeType: "application/json", responseJsonSchema: SCHEMA, maxOutputTokens: 1024, abortSignal: AbortSignal.timeout(12_000) },
-    });
+      config: { systemInstruction: SYSTEM, responseMimeType: "application/json", responseJsonSchema: SCHEMA, maxOutputTokens: 1024 },
+    }, 12_000);
     return toBrain(JSON.parse(res.text ?? "null"));
   } catch (error) {
     console.warn("Assistant model failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");

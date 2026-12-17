@@ -1,3 +1,4 @@
+import { generateWithRetry } from "./gemini-call";
 import { GoogleGenAI } from "@google/genai";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { towNoticeLetter } from "@/workers/gmail/tow-notice.mjs";
@@ -385,7 +386,7 @@ export const geminiExtract: Extract = async (form, message, known) => {
         : { type: "string", description: f.about };
     }
     const client = new GoogleGenAI({ apiKey });
-    const res = await client.models.generateContent({
+    const res = await generateWithRetry(client, {
       model: process.env.FRETGONE_AGENT_MODEL?.trim() || "gemini-3.5-flash-lite",
       contents: JSON.stringify({ alreadyKnown: known, message: message.slice(0, 3000) }),
       config: {
@@ -393,9 +394,8 @@ export const geminiExtract: Extract = async (form, message, known) => {
         responseMimeType: "application/json",
         responseJsonSchema: { type: "object", properties: props },
         maxOutputTokens: 800,
-        abortSignal: AbortSignal.timeout(12_000),
       },
-    });
+    }, 12_000);
     return JSON.parse(res.text ?? "null");
   } catch (error) {
     console.warn("Form extract failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
