@@ -386,7 +386,7 @@ export const FORMS: Form[] = [
     title: "Write your own letter",
     fields: [
       { key: "situation", about: "what happened and what the person wants, in the person's own words, gathered from everything they said", kind: "string", required: true, ask: "Tell me what happened and what you want them to do, in a few sentences." },
-      { key: "recipient", about: "who the letter goes to", kind: "enum", options: ["board", "manager", "neighbor", "owners", "vendor", "insurer", "other"] },
+      { key: "recipient", about: "who the letter goes to; owners when it goes to all owners or residents, for example a board member announcing or asking something of the whole community", kind: "enum", options: ["board", "manager", "neighbor", "owners", "vendor", "insurer", "other"] },
       { key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES },
       ...PEOPLE.filter((f) => f.key !== "to"),
       { key: "to", about: "email address of the recipient, only if the person typed one", kind: "string" },

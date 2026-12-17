@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { addLawNotes, checkInput, checkLetter, shapeBody, strayContacts, writeLetter, type LetterInput } from "./free-letter";
+import { addLawNotes, checkInput, checkLetter, looksLikeBoardNotice, shapeBody, strayContacts, writeLetter, type LetterInput } from "./free-letter";
 
 const input: LetterInput = { situation: "The board denied my fence request in October without a reason and says I cannot appeal. I want the reason in writing and a review.", to: "board", name: "Ana", home: "12 Elm St", today: "2026-12-17" };
 const replyBy = "December 31, 2026";
@@ -75,6 +75,10 @@ async function main() {
   assert.equal(called, false);
   const ownersOut = await writeLetter({ ...input, to: "owners" }, async (i) => { assert.equal(i.to, "owners"); return { refuse: false, reason: "", ...good, topics: [] }; });
   assert.equal(ownersOut.ok, true);
-  console.log("free letter ok");
+  assert.equal(looksLikeBoardNotice("We are the board and need to notify all owners of the annual meeting on January 20"), true);
+assert.equal(looksLikeBoardNotice("I am on the board and need to tell all owners the water will be shut off Tuesday"), true);
+assert.equal(looksLikeBoardNotice("The board denied my fence request in October"), false);
+assert.equal(looksLikeBoardNotice("I want to tell the board about the owners parking problem"), false);
+console.log("free letter ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });
