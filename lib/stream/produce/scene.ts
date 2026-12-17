@@ -11,10 +11,8 @@ import {
   LATENT_FACTORY,
   mainPrompt,
 } from "../latent/genome";
-import { latentConfigured, latentDailyCap } from "../latent/render";
-import { enqueueBatch } from "../queue";
+import { enqueueBatch, roomFor } from "../queue";
 import {
-  imagesToday,
   loadArtifact,
   recordScene,
   sceneStates,
@@ -40,15 +38,11 @@ export async function makeScene(ask: {
   words: string;
 }): Promise<SceneReply> {
   const { id, visitor, words } = ask;
-  const [mine, today] = await Promise.all([
+  const [mine, room] = await Promise.all([
     scenesToday(visitor),
-    imagesToday(LATENT_FACTORY),
+    roomFor(LATENT_FACTORY),
   ]);
-  if (
-    !latentConfigured() ||
-    mine >= PER_VISITOR ||
-    today.planned >= latentDailyCap()
-  ) {
+  if (mine >= PER_VISITOR || room <= 0) {
     return { state: "full" };
   }
   const found = ask.source ? await loadArtifact(ask.source) : null;
@@ -73,6 +67,10 @@ export async function makeScene(ask: {
           picture: told.picture,
         })
       : [];
+  const factory = (edited && front?.factory) || LATENT_FACTORY;
+  if (factory !== LATENT_FACTORY && (await roomFor(factory)) <= 0) {
+    return { state: "full" };
+  }
   // 先记成他自己的，再去画：中间出错也不会漏进信息流。
   await recordScene({
     id,
@@ -81,7 +79,7 @@ export async function makeScene(ask: {
     words,
     about: edited ? "this" : "new",
   });
-  await enqueueBatch(visitor, (edited && front?.factory) || LATENT_FACTORY, [
+  await enqueueBatch(visitor, factory, [
     {
       id,
       ...(edited ?? {

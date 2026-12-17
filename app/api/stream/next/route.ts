@@ -6,7 +6,6 @@
 // want = 0 时只存判断（页面关闭时用 sendBeacon 发的最后一批）。
 
 import { after, NextResponse } from "next/server";
-import { latentConfigured } from "@/lib/stream/latent/render";
 import { produceFrom } from "@/lib/stream/produce";
 import { backlogOf } from "@/lib/stream/queue";
 import { producedToday, recordJudgments } from "@/lib/stream/recipe/store";
@@ -68,7 +67,7 @@ export async function POST(request: Request) {
   const want = Math.max(0, Math.min(20, Number(body.want ?? 10) || 0));
   try {
     await recordJudgments(visitor, judgments);
-    if (latentConfigured() && judgments.length > 0) {
+    if (judgments.length > 0) {
       const kept = judgments
         .filter((j) => j.liked || j.saved || j.captured || j.shared)
         .map((j) => j.artifactId);

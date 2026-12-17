@@ -2,19 +2,15 @@ import "server-only";
 
 // 生产队列：刷和生成分开。浏览器只从「已经出好的作品」里取（shelfFor），
 // 判断只负责往队列里排单（enqueueBatch），这里按类型、公平地把单子做掉。
-// 以后加更重的东西（精美图、视频）= 在 KINDS 里加一种，前台一行不用改。
+// 每个工厂有自己的一条道，交给谁做写在它自己的登记里（record/workflows.ts），这里不认识任何具体工厂。
 
 import { createHash, randomUUID } from "node:crypto";
 import postgres from "postgres";
-import { freshLatent, isLatentGenome, LATENT_FACTORY } from "./latent/genome";
-import {
-  imagesFromOutput,
-  renderLatent,
-  SubmitError,
-  submitLatent,
-} from "./latent/render";
-import { expireStale, SOURCE_SINCE, saveImage } from "./recipe/store";
+import { freshLatent, LATENT_FACTORY } from "./latent/genome";
+import { imagesToday, SOURCE_SINCE, saveImage } from "./recipe/store";
 import { describeWork } from "./record";
+import { type Maker, SubmitError } from "./record/format";
+import { WORKFLOWS } from "./record/workflows";
 
 function db() {
   const url = process.env.POSTGRES_URL?.trim();
@@ -24,29 +20,21 @@ function db() {
   return postgres(url, { max: 1, idle_timeout: 5 });
 }
 
-type Kind = {
-  /** 同时在做的单子上限（全站） */
-  concurrency: number;
-  /** 一单最多做多久，超过当作掉线，放回队列 */
-  staleSeconds: number;
-  render: (genome: unknown) => Promise<{
-    bytes: Uint8Array;
-    mime: string;
-  }>;
-};
+/** 每条道和它的生产入口，照登记的顺序。 */
+async function lanes(): Promise<{ lane: string; maker: Maker }[]> {
+  const all = Object.values(WORKFLOWS).flatMap((w) => (w.make ? [w.make] : []));
+  return await Promise.all(
+    all.map(async ({ lane, maker }) => ({ lane, maker: await maker() }))
+  );
+}
 
-export const KINDS: Record<string, Kind> = {
-  image: {
-    concurrency: 10,
-    staleSeconds: 120,
-    render: async (genome) => {
-      if (!isLatentGenome(genome)) {
-        throw new Error("bad genome");
-      }
-      return renderLatent(genome, 40_000);
-    },
-  },
-};
+/** 这个工厂今天还能做几件。没登记、没配好的是 0。 */
+export async function roomFor(factory: string): Promise<number> {
+  const maker = await WORKFLOWS[factory]?.make?.maker();
+  return maker?.ready()
+    ? Math.max(0, maker.dailyCap() - (await imagesToday(factory)).planned)
+    : 0;
+}
 
 /** 每个人同时排着的单子上限；超出的最旧单子让位给新的（新判断更代表他现在）。 */
 export const PER_VISITOR_QUEUE = 16;
@@ -104,11 +92,14 @@ export async function enqueueBatch(
     urgent?: boolean;
     /** 场记板点名要的，他在等：排在所有单子前面 */
     asked?: boolean;
-  }[],
-  kind = "image"
+  }[]
 ) {
   if (items.length === 0) {
     return;
+  }
+  const lane = WORKFLOWS[factory]?.make?.lane;
+  if (!lane) {
+    throw new Error(`nothing makes ${factory}`);
   }
   // 测试身份（robot-）不排新单，只刷现成的图（老板 2026-12-14 同意的省钱第 1 条：
   // 那天约 37% 的图是测试身份画的）。真要测出图本身，临时设 STREAM_ROBOT_RENDER=1。
@@ -131,7 +122,7 @@ export async function enqueueBatch(
           as x(id uuid, genome jsonb, arm text, maker text, parents jsonb, record jsonb)`;
       await tx`
         insert into stream.job (artifact_id, visitor, kind, priority)
-        select x.id, ${visitor}, ${kind},
+        select x.id, ${visitor}, ${lane},
           case when coalesce(x.asked, false) then 4 when coalesce(x.urgent, false) then 3 when x.arm = 'mine' then 2 else 0 end
         from jsonb_to_recordset(${tx.json(items as unknown as postgres.JSONValue)})
           as x(id uuid, arm text, urgent boolean, asked boolean)`;
@@ -144,47 +135,6 @@ export async function enqueueBatch(
           order by priority desc, created_at desc
           offset ${queueLimit(visitor)})`;
     });
-  } finally {
-    await sql.end();
-  }
-}
-
-type Claimed = {
-  id: string;
-  artifact_id: string;
-  kind: string;
-  attempts: number;
-};
-
-async function claim(kind: string, limit: number): Promise<Claimed[]> {
-  const spec = KINDS[kind];
-  const sql = db();
-  try {
-    // 掉线的单子放回去，试过三次还不行就放弃。
-    await sql`
-      update stream.job
-      set status = case when attempts >= 2 then 'failed' else 'queued' end,
-          attempts = attempts + 1, started_at = null
-      where kind = ${kind} and status = 'running'
-        and started_at < now() - make_interval(secs => ${spec.staleSeconds})`;
-    const [running] = await sql<{ n: number }[]>`
-      select count(*)::int n from stream.job where kind = ${kind} and status = 'running'`;
-    const room = Math.min(limit, spec.concurrency - (running?.n ?? 0));
-    if (room <= 0) {
-      return [];
-    }
-    // 高优先在前；同一优先级里每个人轮流一张，狂刷的人占不满。
-    return await sql<Claimed[]>`
-      update stream.job j set status = 'running', started_at = now()
-      from (
-        select id from (
-          select id, priority, created_at,
-                 row_number() over (partition by visitor, priority order by created_at) as rn
-          from stream.job where kind = ${kind} and status = 'queued'
-        ) q order by priority desc, rn, created_at limit ${room}
-      ) pick
-      where j.id = pick.id and j.status = 'queued'
-      returning j.id, j.artifact_id, j.kind, j.attempts`;
   } finally {
     await sql.end();
   }
@@ -207,67 +157,6 @@ async function finish(id: string, ok: boolean, attempts: number) {
   }
 }
 
-async function genomeOf(artifactId: string): Promise<unknown> {
-  const sql = db();
-  try {
-    const [row] = await sql<{ genome: unknown }[]>`
-      select genome from stream.artifact where id = ${artifactId}`;
-    return row?.genome;
-  } finally {
-    await sql.end();
-  }
-}
-
-/**
- * 把队列往前推：能领多少领多少，并行做，做完再领，直到没单子或时间到。
- * 任何一次 /next 请求都会在响应之后调它；多个同时跑也安全（领单是原子的，总并发有上限）。
- */
-export async function pump(budgetMs = 15_000) {
-  // 顺手清一下过期的库存图（偶尔一次，大多数时候什么也没有）。
-  if (Math.random() < 0.05) {
-    await expireStale().catch(() => 0);
-  }
-  const until = Date.now() + budgetMs;
-  const inFlight = new Set<Promise<void>>();
-  const startOne = (job: Claimed) => {
-    const run = (async () => {
-      try {
-        const genome = await genomeOf(job.artifact_id);
-        const out = await KINDS[job.kind].render(genome);
-        await saveImage(job.artifact_id, out.bytes, out.mime);
-        await finish(job.id, true, job.attempts);
-      } catch (error) {
-        console.error("[stream/queue]", job.id, error);
-        await finish(job.id, false, job.attempts);
-      }
-    })().finally(() => inFlight.delete(run));
-    inFlight.add(run);
-  };
-  while (Date.now() < until) {
-    let claimed = 0;
-    for (const kind of Object.keys(KINDS)) {
-      const jobs = await claim(kind, KINDS[kind].concurrency);
-      claimed += jobs.length;
-      for (const job of jobs) {
-        startOne(job);
-      }
-    }
-    if (claimed === 0 && inFlight.size === 0) {
-      return;
-    }
-    // 有单在做时等其中一张做完再看有没有新单；一张都没领到就小睡一下。
-    if (inFlight.size > 0) {
-      await Promise.race([
-        ...inFlight,
-        new Promise((r) => setTimeout(r, 1500)),
-      ]);
-    } else {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  await Promise.allSettled([...inFlight]);
-}
-
 /** 这张的下一代已经在排队或在做了吗。 */
 export async function childrenQueued(
   visitor: string,
@@ -285,24 +174,13 @@ export async function childrenQueued(
   }
 }
 
-// ── 异步出图 ────────────────────────────────────────────────
-// 我们的队列只管“先画什么”（优先级、每人轮流）；画交给 RunPod 自己的队列，投递就走，
-// 不在请求里守着等。画好了 RunPod 回调 /api/stream/done，存图后再投下一批。
-// 手里同时投出去的只压这么多：够 RunPod 把机器开满，又不至于把旧方向的单子堆在它那边，
-// 他一赞，新方向的单子在我们这边就排到最前面，下一次投递就投出去。
-
-/** 同时投出去（在 RunPod 那边排队或在画）的单子上限。 */
-function inflightLimit(): number {
-  const n = Number(process.env.STREAM_INFLIGHT ?? 20);
-  return Number.isFinite(n) && n > 0 ? n : 20;
-}
+// ── 投递 ────────────────────────────────────────────────
+// 我们的队列只管“先做什么”（优先级、每人轮流）；做交给各工厂自己的服务，投递就走，
+// 不在请求里守着等。做好了对方回调 /api/stream/done，存好后再投下一批。
+// 手里同时投出去的有上限：他一赞，新方向的单子在我们这边就排到最前面，下一次投递就投出去。
 
 /** 投出去这么久没回音，当作丢了，重投。 */
 const LOST_SECONDS = 360;
-
-export function asyncRender(): boolean {
-  return process.env.STREAM_SYNC_RENDER !== "1";
-}
 
 /** webhook 的口令：拿出图服务的密钥和单号算出来，不另存一个密钥。几单一起投时用逗号连起来的单号。 */
 export function jobToken(jobIds: string): string {
@@ -313,12 +191,6 @@ export function jobToken(jobIds: string): string {
     .slice(0, 32);
 }
 
-/** 一次投递里放几张（出图服务一次连着画）。出图服务支持之前设 1。 */
-function batchSize(): number {
-  const n = Number(process.env.STREAM_BATCH ?? 1);
-  return Number.isInteger(n) && n >= 1 && n <= 8 ? n : 1;
-}
-
 function publicBase(): string {
   const host =
     process.env.STREAM_PUBLIC_HOST?.trim() ||
@@ -327,9 +199,24 @@ function publicBase(): string {
   return `https://${host}`;
 }
 
-/** 把队列里最该画的单子投给 RunPod，直到手里投出去的到上限。不等画完，一般一秒内返回。 */
+/** 每条道各投各的：一条道出问题，不耽误别的道。 */
 export async function dispatch(): Promise<number> {
   await topUpStock().catch((error) => console.error("[stream/stock]", error));
+  const sent = await Promise.all(
+    (await lanes())
+      .filter(({ maker }) => maker.ready())
+      .map(({ lane, maker }) =>
+        dispatchLane(lane, maker).catch((error) => {
+          console.error("[stream/dispatch]", lane, error);
+          return 0;
+        })
+      )
+  );
+  return sent.reduce((a, b) => a + b, 0);
+}
+
+/** 把这条道里最该做的单子投出去，直到手里投出去的到上限。不等做完，一般一秒内返回。 */
+async function dispatchLane(lane: string, maker: Maker): Promise<number> {
   const sql = db();
   let jobs: {
     id: string;
@@ -343,11 +230,11 @@ export async function dispatch(): Promise<number> {
       update stream.job
       set status = case when attempts >= 2 then 'failed' else 'queued' end,
           attempts = attempts + 1, started_at = null, remote_id = null
-      where kind = 'image' and status = 'running'
+      where kind = ${lane} and status = 'running'
         and started_at < now() - make_interval(secs => ${LOST_SECONDS})`;
     const [running] = await sql<{ n: number }[]>`
-      select count(*)::int n from stream.job where kind = 'image' and status = 'running'`;
-    const room = inflightLimit() - (running?.n ?? 0);
+      select count(*)::int n from stream.job where kind = ${lane} and status = 'running'`;
+    const room = maker.inflight() - (running?.n ?? 0);
     if (room <= 0) {
       return 0;
     }
@@ -359,7 +246,7 @@ export async function dispatch(): Promise<number> {
         select id from (
           select id, priority, created_at,
                  row_number() over (partition by visitor, priority order by created_at) as rn
-          from stream.job where kind = 'image' and status = 'queued'
+          from stream.job where kind = ${lane} and status = 'queued'
         ) q order by priority desc, rn, created_at limit ${room}
       )
       update stream.job j set status = 'running', started_at = now()
@@ -383,10 +270,10 @@ export async function dispatch(): Promise<number> {
   };
   type J = (typeof jobs)[number];
   // 几单一组一起投，按投递顺序切（高优先的在前面几组，最先投出去）。
-  const size = batchSize();
+  const size = maker.batch?.() ?? 1;
   const groups: J[][] = [];
   for (const job of jobs) {
-    if (!isLatentGenome(job.genome)) {
+    if (!maker.accepts(job.genome)) {
       await finish(job.id, false, job.attempts);
       continue;
     }
@@ -398,10 +285,18 @@ export async function dispatch(): Promise<number> {
     }
   }
   const submitGroup = async (group: J[]) => {
+    if (!maker.submit) {
+      // 当场就能做好的，不用等回调。
+      for (const job of group) {
+        const made = await maker.make?.(job.genome);
+        await keep(job, made ?? null);
+      }
+      return;
+    }
     const ids = group.map((j) => j.id).join(",");
     const webhook = `${base}/api/stream/done?job=${ids}&t=${jobToken(ids)}`;
-    const remote = await submitLatent(
-      group.map((j) => j.genome as Parameters<typeof submitLatent>[0][number]),
+    const remote = await maker.submit(
+      group.map((j) => j.genome),
       webhook
     );
     const s2 = db();
@@ -453,56 +348,62 @@ export async function dispatch(): Promise<number> {
   return sent;
 }
 
-/** RunPod 画好（或失败）回调：存图、结单。几单一起画的按顺序拆。重复回调无害。 */
+/** 做好的存起来、结单；没做好的退回去重做。 */
+async function keep(
+  job: { id: string; artifact_id: string; attempts: number },
+  made: { bytes: Uint8Array; mime: string } | null
+) {
+  const saved =
+    made !== null &&
+    (await saveImage(job.artifact_id, made.bytes, made.mime).then(
+      () => true,
+      (error) => {
+        console.error("[stream/save]", job.id, error);
+        return false;
+      }
+    ));
+  await finish(job.id, saved, job.attempts);
+}
+
+/** 做好（或失败）的回调：存好、结单。几单一起做的按顺序拆。重复回调无害。 */
 export async function completeJobs(
   jobIds: string[],
   ok: boolean,
   output: unknown
 ): Promise<void> {
-  const images = ok
-    ? imagesFromOutput(output, jobIds.length)
-    : jobIds.map(() => null);
-  for (const [i, jobId] of jobIds.entries()) {
-    const sql = db();
-    let job:
-      | { artifact_id: string; attempts: number; status: string; refs: number }
-      | undefined;
-    try {
-      [job] = await sql<
-        {
-          artifact_id: string;
-          attempts: number;
-          status: string;
-          refs: number;
-        }[]
-      >`
-        select j.artifact_id, j.attempts, j.status,
-          coalesce(jsonb_array_length(a.genome->'refs'), 0)::int as refs
-        from stream.job j join stream.artifact a on a.id = j.artifact_id
-        where j.id = ${jobId}`;
-    } finally {
-      await sql.end();
-    }
-    if (!job || job.status === "done") {
-      continue;
-    }
-    const image = images[i];
-    // 该用来料图却没用上的（显卡上还是旧版程序）不收，退回去重画。
-    if (image && image.refs === job.refs) {
-      const saved = await saveImage(
-        job.artifact_id,
-        image.bytes,
-        image.mime
-      ).then(
-        () => true,
-        (error) => {
-          console.error("[stream/save]", jobId, error);
-          return false;
-        }
-      );
-      await finish(jobId, saved, job.attempts);
-    } else {
-      await finish(jobId, false, job.attempts);
+  type Row = {
+    id: string;
+    artifact_id: string;
+    attempts: number;
+    status: string;
+    kind: string;
+    genome: unknown;
+  };
+  const sql = db();
+  let rows: Row[];
+  try {
+    rows = await sql<Row[]>`
+      select j.id::text, j.artifact_id, j.attempts, j.status, j.kind, a.genome
+      from stream.job j join stream.artifact a on a.id = j.artifact_id
+      where j.id = any(${jobIds}::uuid[])`;
+  } finally {
+    await sql.end();
+  }
+  // 一次投递里的单子都来自同一条道；结果的顺序就是单号的顺序，少一单就对不上，宁可重做。
+  const jobs = jobIds.map((id) => rows.find((r) => r.id === id));
+  const whole = jobs.every((j) => j !== undefined);
+  const maker = (await lanes()).find((l) => l.lane === jobs[0]?.kind)?.maker;
+  const made =
+    (ok &&
+      whole &&
+      maker?.collect?.(
+        output,
+        jobs.map((j) => j?.genome)
+      )) ||
+    [];
+  for (const [i, job] of jobs.entries()) {
+    if (job && job.status !== "done") {
+      await keep(job, made[i] ?? null);
     }
   }
 }
@@ -522,7 +423,8 @@ function stockTarget(): number {
 /** 公共库存不够就补一批（排进队列，优先级 0）。 */
 export async function topUpStock(): Promise<number> {
   const target = stockTarget();
-  if (target === 0) {
+  const maker = await WORKFLOWS[LATENT_FACTORY].make?.maker();
+  if (target === 0 || !maker?.ready()) {
     return 0;
   }
   const sql = db();
