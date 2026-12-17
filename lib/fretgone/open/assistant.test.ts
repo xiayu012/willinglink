@@ -102,6 +102,8 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["the management company never answers and will not give me records", "management-company"],
+    ["our reserve study is five years old and dues keep going up", "reserve-study"],
     ["the developer still controls the hoa and there is no board", "developer-turnover"],
     ["we want to dissolve the hoa, how do we start", "group-action"],
     ["I want my neighbors to co-sign a letter to the board", "group-action"],
