@@ -133,6 +133,12 @@ async function main() {
   assert.equal(o1.text, "Which state is the home in?");
   const o2 = await formTurn(om, "California", {}, async () => ({ state: "California", problems: ["none", "minutes"] }));
   assert.match(o2.text, /§4920\(a\) and \(d\)/);
+  const uw = formById("unauthorized-work")!;
+  const w1 = await formTurn(uw, "someone did something to my yard", {}, none);
+  assert.equal(w1.text, "What was done to your property, and where?");
+  const w2 = await formTurn(uw, "they cut down my fence", {}, async () => ({ what: "they cut down my fence", who: "the board president" }));
+  assert.equal(w2.done, true);
+  assert.match(w2.text, /I did not give permission/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -13,6 +13,7 @@ import { neighborLeakLetter } from "@/workers/gmail/neighbor-leak.mjs";
 import { repairLetter } from "@/workers/gmail/repair.mjs";
 import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/escalation.mjs";
 import { openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meetings.mjs";
+import { unauthorizedWorkLetter } from "@/workers/gmail/unauthorized-work.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -129,7 +130,7 @@ export const FORMS: Form[] = [
     title: "A neighbor is breaking the rules",
     fields: [
       STATE,
-      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is the neighbor doing: noise, smoke or odor, construction hours, the people renting the unit, trash in shared areas, parking, pets, or something else?" },
+      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is the neighbor doing: noise, smoke or odor, construction hours, the people renting the unit, trash in shared areas, parking, pets, an overgrown or run-down yard or exterior, a hazard, or something else?" },
       { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
       { key: "unit", about: "the neighbor's unit or address, if said", kind: "string" },
       { key: "what", free: true, about: "what happens, short", kind: "string" },
@@ -143,7 +144,7 @@ export const FORMS: Form[] = [
     id: "neighbor-letter",
     title: "A friendly note to your neighbor",
     fields: [
-      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is going on: noise, smoke or odor, construction hours, trash in shared areas, parking, pets, or something else?" },
+      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is going on: noise, smoke or odor, construction hours, trash in shared areas, parking, pets, an overgrown or run-down yard, a hazard, or something else?" },
       { key: "neighbor", about: "the neighbor's name, if said", kind: "string" },
       { key: "unit", about: "the neighbor's unit or address, if said", kind: "string" },
       { key: "what", free: true, about: "what happens, short", kind: "string" },
@@ -233,6 +234,20 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request: board meeting notice, attendance and minutes", body: openMeetingsLetter({ state: str(v, "state"), problems: list(v, "problems"), since: str(v, "since"), ...sign(v) }) }),
+  },
+  {
+    id: "unauthorized-work",
+    title: "Someone worked on your property without asking",
+    fields: [
+      { key: "what", free: true, about: "what was done, one short line", kind: "string", required: true, ask: "What was done to your property, and where?" },
+      { key: "where", free: true, about: "where it was done", kind: "string" },
+      { key: "when", free: true, about: "when it was done", kind: "string" },
+      { key: "who", free: true, about: "who arranged it, if said", kind: "string" },
+      { key: "contractor", about: "the contractor's name, if said", kind: "string" },
+      { key: "damage", free: true, about: "the damage or result, one short line", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: stop work and show the authority for it", body: unauthorizedWorkLetter({ what: str(v, "what"), where: str(v, "where"), when: str(v, "when"), who: str(v, "who"), contractor: str(v, "contractor"), damage: str(v, "damage"), ...sign(v) }) }),
   },
   {
     id: "free-letter",
