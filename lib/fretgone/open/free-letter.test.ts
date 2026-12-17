@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { checkInput, checkLetter, strayContacts, writeLetter, type LetterInput } from "./free-letter";
+import { checkInput, checkLetter, shapeBody, strayContacts, writeLetter, type LetterInput } from "./free-letter";
 
 const input: LetterInput = { situation: "The board denied my fence request in October without a reason and says I cannot appeal. I want the reason in writing and a review.", to: "board", name: "Ana", home: "12 Elm St", today: "2026-12-17" };
 const replyBy = "December 31, 2026";
@@ -7,6 +7,12 @@ const good = {
   subject: "Request for the reason and a review of the fence denial",
   body: `Dear Board,\n\nI am Ana at 12 Elm St. In October the board denied my fence request without giving a reason, and I was told I cannot appeal.\n\nI ask for the following:\n1. The reason for the denial, in writing.\n2. The procedure to ask the board to review the decision.\n3. A date when the board will review it.\n\nPlease reply in writing by ${replyBy}.\n\nThank you,\nAna`,
 };
+
+// 一整段的信拆成行
+const flat = "I am writing as the owner of 12 Elm St regarding my fence request. 1. Provide the specific reason for the denial in writing. 2. Schedule a review of my fence request by the board at its next meeting. Please provide a written reply by December 31, 2026. Thank you for your time. Sincerely, Test Owner";
+assert.equal(shapeBody(flat), "I am writing as the owner of 12 Elm St regarding my fence request.\n\n1. Provide the specific reason for the denial in writing.\n2. Schedule a review of my fence request by the board at its next meeting.\n\nPlease provide a written reply by December 31, 2026. Thank you for your time.\n\nSincerely,\nTest Owner");
+assert.equal(shapeBody(good.body), good.body); // 已有换行的不动
+assert.equal(shapeBody("No list here at all, just a sentence."), "No list here at all, just a sentence.");
 
 // 输入检查
 assert.match(checkInput({ ...input, situation: "short" }) || "", /a bit more/);

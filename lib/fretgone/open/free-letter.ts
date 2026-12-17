@@ -47,6 +47,21 @@ const addDays = (ymd: string, n: number) => {
 };
 const clean = (x: unknown, max: number) => (typeof x === "string" ? x.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, max) : "");
 
+/** 小模型常把整封信写成一段：把编号请求拆成行，请求前后和结尾各空一行。已经有换行的不动。 */
+export function shapeBody(body: string): string {
+  if ((body.match(/\n/g) || []).length >= 3) return body;
+  let b = body.replace(/\s+/g, " ").trim();
+  if (!/\b1\. /.test(b)) return b;
+  b = b.replace(/([.!?:])\s+(1\. )/, "$1\n\n$2").replace(/\s+([2-5]\. )/g, "\n$1");
+  const lines = b.split("\n");
+  const last = lines.length - 1;
+  const m = lines[last].match(/^(\d\. .*?[.!?])\s+([A-Z].*)$/);
+  if (m) lines.splice(last, 1, m[1], "", m[2]);
+  b = lines.join("\n");
+  b = b.replace(/\s+((?:Sincerely|Best regards|Regards|Best|Respectfully|Yours truly|Thank you|Thanks),\s+[A-Z][\w .'-]{0,60})$/, "\n\n$1");
+  return b.replace(/\n\n((?:Sincerely|Best regards|Regards|Best|Respectfully|Yours truly|Thank you|Thanks)),\s+(?=[A-Z][^\n]*$)/, "\n\n$1,\n");
+}
+
 export type LetterModel = (input: LetterInput, replyBy: string, fix?: string[]) => Promise<unknown>;
 
 /** 用户给的东西里没出现过的邮箱、网址、电话，不许在信里冒出来。 */
@@ -104,7 +119,7 @@ export async function writeLetter(input: LetterInput, model: LetterModel = gemin
       if (raw.refuse === true) {
         return { ok: false, error: clean(raw.reason, 300) || "We cannot write that one. Please tell us what you want from the other side." };
       }
-      const letter: Letter = { subject: clean(raw.subject, 200), body: clean(raw.body, 3000) };
+      const letter: Letter = { subject: clean(raw.subject, 200), body: shapeBody(clean(raw.body, 3000)) };
       const problems = checkLetter(letter, input, replyBy);
       if (!problems.length) return { ok: true, letter };
       fix = problems;
