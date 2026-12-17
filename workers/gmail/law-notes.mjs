@@ -29,11 +29,20 @@ export const RECORDS_WA =
 export const RECORDS_CA =
   'Under California Civil Code §5200(a)(4), (a)(10) and (b), executed contracts, the check register, invoices, receipts, canceled checks, bank account statements and credit card statements are association records that a member may inspect and copy. Under §5375, a managing agent must give the board a written disclosure before the agreement is signed.';
 
+export const MODIFICATION_CA =
+  'Under California Civil Code §4765, the board must decide in good faith and not unreasonably, arbitrarily or capriciously, must decide in writing, and if it disapproves must explain why and describe the reconsideration procedure. If I am turned down, I ask for reconsideration at an open board meeting.';
+
+export const RENTAL_CA =
+  'Under California Civil Code §4740(a), an owner is not subject to a rule that prohibits renting unless the rule was effective before the owner acquired title. Under §4741, a community may not prohibit or unreasonably restrict rentals, may not limit them to less than 25 percent of the homes, and may prohibit only short-term rentals of 30 days or less.';
+
 /** 话题 → 州 → 段落。自由写信用；没有的州就不放法条。 */
 export const LAW_NOTES = {
   tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
   solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
   assessment_increase: { California: ASSESSMENT_CA },
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
+  modification_review: { California: MODIFICATION_CA },
+  rental: { California: RENTAL_CA },
 };
-export const LAW_TOPICS = Object.keys(LAW_NOTES);
+/** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对），在 free-letter.ts 里按州查。 */
+export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];

@@ -9,7 +9,7 @@
 //   联邦 Fair Housing Act 42 U.S.C. §3604(f)(3)(A)(B)（law.cornell.edu）：拒绝合理改建、拒绝在规则上做合理便利都构成歧视。
 // 太阳能权利（CA §714、各州太阳能法）没读过原文，不写。别的州不写州法条文。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
-import { SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
+import { MODIFICATION_CA, SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
 
 export const CHANGE_DAYS = 14;
 export const CHANGES = {
@@ -58,7 +58,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ] : []),
     ...(ca ? [
       '',
-      'Under California Civil Code §4765, the board must decide in good faith and not unreasonably, arbitrarily or capriciously, must decide in writing, and if it disapproves must explain why and describe the reconsideration procedure. If I am turned down, I ask for reconsideration at an open board meeting.',
+      MODIFICATION_CA,
       ...(change === 'solar' ? [SOLAR_CA] : []),
       ...(disability ? ['Under §4760(a)(2), the association may not deny approval of a modification for a person with a disability without good cause.'] : []),
     ] : []),
