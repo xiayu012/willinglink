@@ -65,6 +65,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     return NextResponse.next();
   }
 
+  // 被举报的图的审核页（app/stream-review/[token]），凭链接里的口令。
+  if (pathname.startsWith("/stream-review/")) {
+    return NextResponse.next();
+  }
+
   // 董事点邮件里的链接填表（app/board/[token]），凭 token 认人，不建访客账号。
   if (pathname.startsWith("/board/")) {
     return NextResponse.next();

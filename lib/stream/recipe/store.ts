@@ -97,6 +97,8 @@ export async function newSourceArtifacts(
     return await sql<{ id: string; factory: string; genome: unknown }[]>`
       select a.id::text, a.factory, a.genome from stream.artifact a
       where a.id = any(${ids}::uuid[]) and a.created_at > ${SOURCE_SINCE}::timestamptz
+        -- 被举报撤下来的（../moderate）
+        and not exists (select 1 from stream.moderation m where m.artifact_id = a.id and m.hidden_at is not null)
         -- 场记板做的，没发布就不往公共池里繁殖
         and not exists (select 1 from stream.scene sc where sc.id = a.id and sc.published_at is null)`;
   } finally {
@@ -220,6 +222,9 @@ export async function shelfFor<G>(
         (a.created_at <= ${SOURCE_SINCE}::timestamptz) as old_source
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
+        -- 被举报撤下来的，和他自己举报过的（../moderate）
+        and not exists (select 1 from stream.moderation m where m.artifact_id = a.id and m.hidden_at is not null)
+        and not exists (select 1 from stream.report r where r.artifact_id = a.id and r.visitor = ${visitor})
         -- 场记板做的，本人点了发布才给别人刷；本人在右上角看，不再发给他（老板 2026-12-17）
         and not exists (select 1 from stream.scene sc where sc.id = a.id
           and (sc.published_at is null or sc.visitor = ${visitor}))
@@ -277,6 +282,9 @@ export async function replayFor<G>(
       select a.id, a.genome
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
+        -- 被举报撤下来的，和他自己举报过的（../moderate）
+        and not exists (select 1 from stream.moderation m where m.artifact_id = a.id and m.hidden_at is not null)
+        and not exists (select 1 from stream.report r where r.artifact_id = a.id and r.visitor = ${visitor})
         -- 场记板做的，本人点了发布才给别人刷；本人在右上角看，不再发给他（老板 2026-12-17）
         and not exists (select 1 from stream.scene sc where sc.id = a.id
           and (sc.published_at is null or sc.visitor = ${visitor}))
@@ -311,6 +319,8 @@ export async function openingCards<G>(
       select a.id, a.genome
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
+        -- 被举报撤下来的（../moderate）
+        and not exists (select 1 from stream.moderation m where m.artifact_id = a.id and m.hidden_at is not null)
         -- 场记板做的，本人点了发布才进信息流（老板 2026-12-17）
         and not exists (select 1 from stream.scene sc where sc.id = a.id and sc.published_at is null)
         and a.created_at > '2026-12-14T11:15:00Z'

@@ -41,5 +41,10 @@ export default async function StreamPage() {
   if (initial[0]) {
     preload(initial[0].src, { as: "image", fetchPriority: "high" });
   }
-  return <StreamFeed initial={initial} />;
+  return (
+    <StreamFeed
+      dmcaEmail={process.env.STREAM_DMCA_EMAIL?.trim() || null}
+      initial={initial}
+    />
+  );
 }
