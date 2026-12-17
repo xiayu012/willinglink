@@ -97,8 +97,8 @@ export async function newSourceArtifacts(
     return await sql<{ id: string; genome: unknown }[]>`
       select a.id::text, a.genome from stream.artifact a
       where a.id = any(${ids}::uuid[]) and a.created_at > ${SOURCE_SINCE}::timestamptz
-        -- 他自己做的不往公共池里繁殖
-        and not exists (select 1 from stream.scene sc where sc.id = a.id)`;
+        -- 场记板做的，没发布就不往公共池里繁殖
+        and not exists (select 1 from stream.scene sc where sc.id = a.id and sc.published_at is null)`;
   } finally {
     await sql.end();
   }
@@ -220,8 +220,9 @@ export async function shelfFor<G>(
         (a.created_at <= ${SOURCE_SINCE}::timestamptz) as old_source
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
-        -- 场记板做的是他自己的，不进信息流（老板 2026-12-15）
-        and not exists (select 1 from stream.scene sc where sc.id = a.id)
+        -- 场记板做的，本人点了发布才给别人刷；本人在右上角看，不再发给他（老板 2026-12-17）
+        and not exists (select 1 from stream.scene sc where sc.id = a.id
+          and (sc.published_at is null or sc.visitor = ${visitor}))
         -- 真实提示词库上线（2026-12-14 11:15 UTC）之前的旧词表老图不再发
         and (${relaxed} or ${factory} <> 'latent-v1' or a.created_at > '2026-12-14T11:15:00Z')
         -- 老词表的作品（含它的后代）不再发（只有实在没图可发、退而求其次时才放行）；
@@ -276,8 +277,9 @@ export async function replayFor<G>(
       select a.id, a.genome
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
-        -- 场记板做的是他自己的，不进信息流（老板 2026-12-15）
-        and not exists (select 1 from stream.scene sc where sc.id = a.id)
+        -- 场记板做的，本人点了发布才给别人刷；本人在右上角看，不再发给他（老板 2026-12-17）
+        and not exists (select 1 from stream.scene sc where sc.id = a.id
+          and (sc.published_at is null or sc.visitor = ${visitor}))
         and a.genome::text not like '%Vertical 9:16 composition%'
         and (a.owner = ${visitor} or ((a.maker is null or a.maker not like 'robot%') and a.owner not like 'claude-%' and coalesce(a.maker, '') not like 'claude-%'))
         and exists (
@@ -309,8 +311,8 @@ export async function openingCards<G>(
       select a.id, a.genome
       from stream.artifact a join stream.image i on i.artifact_id = a.id
       where a.factory = ${factory}
-        -- 场记板做的是他自己的，不进信息流（老板 2026-12-15）
-        and not exists (select 1 from stream.scene sc where sc.id = a.id)
+        -- 场记板做的，本人点了发布才进信息流（老板 2026-12-17）
+        and not exists (select 1 from stream.scene sc where sc.id = a.id and sc.published_at is null)
         and a.created_at > '2026-12-14T11:15:00Z'
         and a.genome::text not like '%Vertical 9:16 composition%'
         -- 早先两张图合成的、几句话混成的不再发
@@ -614,6 +616,50 @@ export async function sceneStates(visitor: string, ids: string[]) {
           select 1 from stream.job j where j.artifact_id = s.id and j.status in ('queued', 'running')) then 'failed'
         else 'drawing' end as state
       from stream.scene s where s.visitor = ${visitor} and s.id = any(${ids}::uuid[])`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/**
+ * 发布前要再听一遍的话：这张的描述和改法，连同它是照着哪几张自己做的改出来的。
+ * 不是他的、或还没画好，就返回 null。
+ */
+export async function sceneStory(
+  visitor: string,
+  id: string
+): Promise<unknown[] | null> {
+  const sql = db();
+  try {
+    const rows = await sql<{ genome: unknown }[]>`
+      with recursive line as (
+        select a.id, a.genome, a.parents, 0 as depth
+        from stream.artifact a
+        join stream.scene s on s.id = a.id and s.visitor = ${visitor}
+        join stream.image i on i.artifact_id = a.id
+        where a.id = ${id}
+        union all
+        select a.id, a.genome, a.parents, line.depth + 1
+        from line
+        join stream.artifact a on a.id = any(line.parents)
+        join stream.scene s on s.id = a.id
+        where line.depth < 8
+      )
+      select genome from line order by depth`;
+    return rows.length > 0 ? rows.map((r) => r.genome) : null;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 发布 / 收回。只认本人。 */
+export async function setPublished(visitor: string, id: string, on: boolean) {
+  const sql = db();
+  try {
+    const rows = await sql`
+      update stream.scene set published_at = ${on ? sql`now()` : null}
+      where id = ${id} and visitor = ${visitor} returning id`;
+    return rows.length > 0;
   } finally {
     await sql.end();
   }

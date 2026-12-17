@@ -97,6 +97,52 @@
   pointer-events: none;
 }
 
+/* 看自己做的那张时的三个按钮：在图的下边，让开右边那一列 */
+.bar {
+  position: absolute;
+  left: 10px;
+  right: 68px;
+  bottom: calc(var(--nav-h) + 52px);
+  z-index: 4;
+  display: flex;
+  gap: 6px;
+}
+
+.bar button {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 8px !important;
+  border-radius: 22px !important;
+  background: rgba(0, 0, 0, 0.6) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+}
+
+.bar button:disabled {
+  opacity: 0.6;
+}
+
+.bar .publish {
+  background: #ffc53d !important;
+  color: #111 !important;
+}
+
+.bar .publish[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.9) !important;
+}
+
+/* 很窄的手机只留字，免得压到右边那一列 */
+@media (max-width: 359px) {
+  .bar svg {
+    display: none;
+  }
+}
+
 .sheet {
   --keyboard: 0px;
   position: absolute;
@@ -191,6 +237,15 @@
     position: fixed;
     top: 20px;
     right: 24px;
+  }
+
+  .bar {
+    position: fixed;
+    left: 50%;
+    right: auto;
+    bottom: 76px;
+    width: 340px;
+    margin-left: -82px;
   }
 
   .sheet {
