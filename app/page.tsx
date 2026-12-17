@@ -32,6 +32,7 @@ import { ManagementCompanyPreview } from "./management-company-preview";
 import { AuthorityRequestPreview } from "./authority-request-preview";
 import { FreeLetterPreview } from "./free-letter-preview";
 import { OpenMeetingsPreview } from "./open-meetings-preview";
+import { UnauthorizedWorkPreview } from "./unauthorized-work-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -168,6 +169,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>Someone worked on your property without asking</h2>
+                  <p>A director or the board sent a contractor onto your property, or changed your home or yard, without your permission? Ask in writing to stop, to see the written authority, and who pays for the damage. It cites no law and accuses no one.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#unauthorized-work-preview"
+                >
+                  Ask them to stop and show authority <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>The board does not hold or announce meetings</h2>
@@ -879,6 +892,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <OpenMeetingsPreview />
+        </div>
+      </section>
+      <section
+        id="unauthorized-work-preview"
+        className={styles.idrPreview}
+        aria-label="Someone worked on your property without asking"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Someone worked on your property without asking">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <UnauthorizedWorkPreview />
         </div>
       </section>
       <section

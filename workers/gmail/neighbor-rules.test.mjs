@@ -27,4 +27,9 @@ const f = neighborRulesBoardLetter({ problem: 'noise', unit: 'Unit 4B', firstWri
 assert.match(f, /noise from a neighboring unit \(Unit 4B\)\./);
 assert.match(f, /I wrote to the owner on December 10\. It has continued\./);
 assert.match(californiaAdrNote, /§5930/);
+// 杂草/失修/危险
+const yard = neighborRulesLetter({ problem: 'yard', today: '2026-12-17' });
+assert.match(yard, /the upkeep of the yard or the outside of the home/);
+assert.match(neighborRulesLetter({ problem: 'unsafe', today: '2026-12-17' }), /looks unsafe, such as a damaged fence/);
+assert.doesNotMatch(yard, /\.\./);
 console.log('neighbor-rules tests passed');

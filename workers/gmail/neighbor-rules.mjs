@@ -16,6 +16,8 @@ export const PROBLEMS = {
   trash: { label: 'Trash or items in shared areas', phrase: 'trash or belongings left in a shared area' },
   parking: { label: 'Parking', phrase: 'a vehicle parked where the community rules do not allow' },
   pets: { label: 'Pets', phrase: 'a pet that does not follow the community rules' },
+  yard: { label: 'Overgrown yard or run-down exterior', phrase: 'the upkeep of the yard or the outside of the home, which the community rules ask owners to maintain' },
+  unsafe: { label: 'A hazard next door', phrase: 'a condition at your home that looks unsafe, such as a damaged fence, a dangerous tree or accumulated junk' },
   other: { label: 'Something else', phrase: 'a problem with the community rules' },
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
