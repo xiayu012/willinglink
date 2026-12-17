@@ -28,7 +28,7 @@ export function neighborRulesLetter({ problem = 'noise', neighbor = '', unit = '
   return [
     to,
     '',
-    `I am writing about ${PROBLEMS[problem]?.phrase || PROBLEMS.other.phrase}. I would rather settle this between us.`,
+    `I am writing about ${problem === 'other' ? 'something at or near our homes that I would like to sort out with you' : PROBLEMS[problem]?.phrase || PROBLEMS.other.phrase}. I would rather settle this between us.`,
     ...(what ? [`What I notice: ${t(what)}.`] : []),
     ...(when ? [`When it happens: ${t(when)}.`] : []),
     ...(rule ? [`The community rule I understand applies: ${t(rule)}.`] : []),
