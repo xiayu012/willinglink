@@ -38,6 +38,7 @@ import { GroupActionPreview } from "./group-action-preview";
 import { DeveloperTurnoverPreview } from "./developer-turnover-preview";
 import { UnauthorizedWorkPreview } from "./unauthorized-work-preview";
 import { EqualEnforcementPreview } from "./equal-enforcement-preview";
+import { StreetParkingPreview } from "./street-parking-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -174,6 +175,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>The HOA bans parking on the street outside your home</h2>
+                  <p>Fined or threatened with a tow for parking on a street that may be public? Ask the association in writing where its authority over this street comes from, whether it owns the street, how owners were told, and to hold the fine and the tow. It cites no law.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#street-parking-preview"
+                >
+                  Ask for the authority <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>The HOA fines you for what others do too</h2>
@@ -1029,6 +1042,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <EqualEnforcementPreview />
+        </div>
+      </section>
+      <section
+        id="street-parking-preview"
+        className={styles.idrPreview}
+        aria-label="The HOA bans parking on the street outside your home"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close The HOA bans parking on the street outside your home">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <StreetParkingPreview />
         </div>
       </section>
       <section
