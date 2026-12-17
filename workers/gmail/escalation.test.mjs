@@ -33,9 +33,10 @@ assert.ok(href.startsWith('mailto:board@oak.org?cc=contact%40fretgone.com&subjec
 
 // 假数据库：按语句里的关键字走
 function fakeDb() {
-  const cases = []; const events = [];
+  const cases = []; const events = []; const replies = [];
   const db = async (strings, ...values) => {
     const q = strings.join('?').replace(/\s+/g, ' ');
+    if (/^select 1 as seen/.test(q)) return replies.some((r) => r.ref === values[0] && r.detail === values[1]) ? [{ seen: 1 }] : [];
     if (/^select reference, owner_email, stage/.test(q)) return cases.filter((c) => c.reference === values[0]).map((c) => ({ reference: c.reference, owner_email: c.owner_email, stage: c.stage }));
     if (/^insert into fretgone.escalation_case/.test(q)) {
       const [reference, owner_email, recipients, subject, letter, sent_on, follow_due] = values;
@@ -51,7 +52,7 @@ function fakeDb() {
       due.forEach((c) => { c.stage = 'reminded'; });
       return due.map((c) => ({ ...c }));
     }
-    if (/^insert into fretgone.funnel_event/.test(q)) { events.push(values); return []; }
+    if (/^insert into fretgone.funnel_event/.test(q)) { if (/'reply'/.test(q)) replies.push({ ref: values[0], detail: values[1] }); else events.push(values); return []; }
     throw new Error('unexpected query: ' + q);
   };
   db.array = (x) => x;
@@ -108,27 +109,33 @@ async function main() {
   assert.equal(tm.at(-1).subject.startsWith('Closed'), true);
   assert.equal(await escalationClock({ db: t.db, send: tsend, today: '2027-01-30' }), 0);
 
-  // 对方回复全部（带着我们的标签）：停掉提醒、告诉业主；业主回 REOPEN 再等 14 天
+  // 线上有人回复全部：每个人第一次回复告诉业主一声；不自动停提醒，业主回 DONE 才停
   const a = fakeDb();
   const am = [];
   const asend = async (to, m) => { am.push({ to, ...m }); };
   await handleEscalationMail({ ...mail, db: a.db, send: asend });
   assert.equal(await handleEscalationMail({ ...mail, db: a.db, send: asend, subject: 'Re: Fence request [FG-ES-abc12345]', body: 'We have reviewed it and the denial stands.', sender: 'board@oak.org' }), true);
-  assert.equal(a.cases[0].stage, 'closed');
-  assert.match(am.at(-1).subject, /^Someone answered your letter/);
+  assert.equal(a.cases[0].stage, 'waiting', 'a reply does not stop the reminder by itself');
+  assert.match(am.at(-1).subject, /^board@oak\.org replied to your letter/);
   assert.equal(am.at(-1).to, 'ana@example.com');
-  assert.match(am.at(-1).body, /board@oak\.org replied to your letter on December 1, 2026/);
-  assert.equal(await escalationClock({ db: a.db, send: asend, today: '2027-01-30' }), 0);
-  const before = am.length;
-  await handleEscalationMail({ ...mail, db: a.db, send: asend, subject: 'Re: Someone answered your letter [FG-ES-abc12345]', body: 'REOPEN\n\n> text', today: '2026-12-05' });
-  assert.equal(a.cases[0].stage, 'waiting');
-  assert.equal(a.cases[0].follow_due, '2026-12-19');
-  assert.equal(am.length, before + 1);
-  // 同一个人的再次回复不会重复通知
+  assert.match(am.at(-1).body, /We cannot tell whether this settles it/);
+  const afterFirst = am.length;
   await handleEscalationMail({ ...mail, db: a.db, send: asend, subject: 'Re: x [FG-ES-abc12345]', body: 'More words from the board', sender: 'board@oak.org' });
-  const afterSecond = am.length;
-  await handleEscalationMail({ ...mail, db: a.db, send: asend, subject: 'Re: x [FG-ES-abc12345]', body: 'Even more', sender: 'board@oak.org' });
-  assert.equal(am.length, afterSecond);
+  assert.equal(am.length, afterFirst, 'the same person does not notify twice');
+  await handleEscalationMail({ ...mail, db: a.db, send: asend, subject: 'Re: x [FG-ES-abc12345]', body: 'I agree with Ana', sender: 'ben@example.com' });
+  assert.equal(am.length, afterFirst + 1, 'a second person does');
+  // 业主回 DONE 才停
+  await handleEscalationMail({ ...mail, db: a.db, send: asend, subject: 'Re: x [FG-ES-abc12345]', body: 'DONE' });
+  assert.equal(a.cases[0].stage, 'closed');
+  // 提醒期之后回复也会通知（已提醒的个案）
+  const rm = fakeDb();
+  const rmails = [];
+  const rsend = async (to, m) => { rmails.push({ to, ...m }); };
+  await handleEscalationMail({ ...mail, db: rm.db, send: rsend });
+  await escalationClock({ db: rm.db, send: rsend, today: '2026-12-15' });
+  const n0 = rmails.length;
+  await handleEscalationMail({ ...mail, db: rm.db, send: rsend, subject: 'Re: x [FG-ES-abc12345]', body: 'Sorry for the delay, we will fix it.', sender: 'board@oak.org' });
+  assert.equal(rmails.length, n0 + 1);
 
   // 提醒信里没有收件人时，主题和正文仍然完整
   const r = reminderEmail('abc12345', { subject: '', letter: 'x'.repeat(50), sent_on: '2026-12-01', to: [], today: '2026-12-15' });
