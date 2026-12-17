@@ -8,7 +8,7 @@ const tow = formById("tow-notice")!;
 assert.deepEqual(clean(tow, { state: "Florida", noSign: true, noNotice: false, when: " Dec 10 ", bogus: "x", amount: "" }), { state: "Florida", noSign: true, when: "Dec 10" });
 assert.deepEqual(clean(tow, { state: "Atlantis" }), {});
 // 名字、金额等字符串必须出现在用户说过的话里
-assert.deepEqual(stating(tow, { amount: "$480", when: "tomorrow", company: "Fast Tow" }, "They charged me $480 and Fast Tow took it"), { amount: "$480", company: "Fast Tow" });
+assert.deepEqual(stating(tow, { amount: "$480", name: "Zed", company: "Fast Tow", when: "last week" }, "They charged me $480 and Fast Tow took it"), { amount: "$480", company: "Fast Tow", when: "last week" });
 // 状态往返、坏输入
 assert.deepEqual(decodeForm(encodeForm("tow-notice", { state: "Texas" })), { id: "tow-notice", values: { state: "Texas" } });
 assert.equal(decodeForm("fgf1.not-base64-json"), null);
@@ -73,6 +73,24 @@ async function main() {
   const c4 = await chat({ text: "how much does this cost", contextId: c2.contextId }, { think: thinkPrice, extract: none });
   assert.equal(c4.intent, "price");
   assert.equal(decodeForm(c4.contextId), null);
+  // 其余五个功能：问到该问的，出信走原来的函数
+  const rent = formById("rental-request")!;
+  const r1 = await formTurn(rent, "I want to rent my condo", {}, none);
+  assert.equal(r1.text, "Which state is the home in?");
+  const r2 = await formTurn(rent, "California", {}, async () => ({ state: "California", acquired: "March 2021" }));
+  assert.match(r2.text, /§4740\(a\)/);
+  const nb = await formTurn(formById("neighbor-rules")!, "The neighbor above is loud at night", { state: "Florida" }, none);
+  assert.match(nb.text, /What is the neighbor doing/);
+  const nb2 = await formTurn(formById("neighbor-rules")!, "noise", { state: "Florida" }, async () => ({ problem: "noise", when: "after 11pm" }));
+  assert.match(nb2.text, /Here is your letter/);
+  const sale = await formTurn(formById("resale-docs")!, "Illinois condo", {}, async () => ({ state: "Illinois", condo: true }));
+  assert.match(sale.text, /765 ILCS 605\/22\.1\(b\)/);
+  const auth = await formTurn(formById("authority-request")!, "do I have to pay this HOA", {}, none); // 没有必填字段：直接出信
+  assert.equal(auth.done, true);
+  const conf = await formTurn(formById("conflict-notice")!, "the roof contract", {}, none);
+  assert.equal(conf.text, "Who is connected to the contractor or vendor, and how?");
+  const conf2 = await formTurn(formById("conflict-notice")!, "the president's brother owns it", {}, async () => ({ connection: "the president's brother owns the roofing company", vendor: "Acme Roofing" }));
+  assert.equal(conf2.done, true); // vendor 没在用户原话里，丢掉，不影响出信
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

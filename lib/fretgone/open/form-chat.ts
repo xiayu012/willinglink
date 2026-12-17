@@ -4,6 +4,11 @@ import { towNoticeLetter } from "@/workers/gmail/tow-notice.mjs";
 import { managementCompanyLetter, MGMT_PROBLEMS } from "@/workers/gmail/management-company.mjs";
 import { assessmentIncreaseLetter } from "@/workers/gmail/assessment-increase.mjs";
 import { changeRequestLetter, CHANGES } from "@/workers/gmail/change-request.mjs";
+import { rentalRequestLetter } from "@/workers/gmail/rental-request.mjs";
+import { neighborRulesBoardLetter, PROBLEMS as NEIGHBOR_PROBLEMS } from "@/workers/gmail/neighbor-rules.mjs";
+import { resaleDocsLetter, DOCS as RESALE_DOCS } from "@/workers/gmail/resale-docs.mjs";
+import { authorityRequestLetter } from "@/workers/gmail/authority-request.mjs";
+import { conflictNoticeLetter } from "@/workers/gmail/conflict-notice.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -16,6 +21,8 @@ type Field = {
   /** 抽取时给模型看的说明 */
   about: string;
   kind: "string" | "boolean" | "enum" | "list";
+  /** 描述性文字（发生了什么、什么规则）：模型可以转述，不要求原样出现在用户的话里；名字、金额、地址、邮箱仍要求原样 */
+  free?: boolean;
   options?: readonly string[];
   required?: boolean;
   /** 必填缺失时，代码问的那一句 */
@@ -50,8 +57,8 @@ export const FORMS: Form[] = [
     title: "The HOA towed your car",
     fields: [
       STATE,
-      { key: "when", about: "when the car was towed", kind: "string" },
-      { key: "where", about: "where it was parked", kind: "string" },
+      { key: "when", free: true, about: "when the car was towed", kind: "string" },
+      { key: "where", free: true, about: "where it was parked", kind: "string" },
       { key: "company", about: "the towing company", kind: "string" },
       { key: "amount", about: "what the owner paid to get the car back, with currency sign", kind: "string" },
       { key: "noSign", about: "true only if the person says there was no sign warning of towing", kind: "boolean" },
@@ -67,7 +74,7 @@ export const FORMS: Form[] = [
       STATE,
       { key: "problems", about: "what is wrong with the management company", kind: "list", options: Object.keys(MGMT_PROBLEMS) },
       { key: "company", about: "management company name", kind: "string" },
-      { key: "renewal", about: "when its contract ends or renews", kind: "string" },
+      { key: "renewal", free: true, about: "when its contract ends or renews", kind: "string" },
       { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
       ...PEOPLE,
     ],
@@ -93,13 +100,79 @@ export const FORMS: Form[] = [
     fields: [
       STATE,
       { key: "change", about: "what the owner wants to change", kind: "enum", options: Object.keys(CHANGES), required: true, ask: "What do you want to change: a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, security screens, an assistance animal, or something else?" },
-      { key: "details", about: "what exactly the owner plans to do, short", kind: "string" },
+      { key: "details", free: true, about: "what exactly the owner plans to do, short", kind: "string" },
       { key: "disability", about: "true if the owner says it is needed because of a disability", kind: "boolean" },
-      { key: "applied", about: "when the owner applied, if said", kind: "string" },
-      { key: "approval", about: "when the association approved it in writing, if it did", kind: "string" },
+      { key: "applied", free: true, about: "when the owner applied, if said", kind: "string" },
+      { key: "approval", free: true, about: "when the association approved it in writing, if it did", kind: "string" },
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request for approval", body: changeRequestLetter({ state: str(v, "state"), change: str(v, "change") || "other", details: str(v, "details"), disability: bool(v, "disability"), applied: str(v, "applied"), approval: str(v, "approval"), ...sign(v) }) }),
+  },
+  {
+    id: "rental-request",
+    title: "Rent out your home despite a limit",
+    fields: [
+      STATE,
+      { key: "acquired", free: true, about: "when the owner acquired title", kind: "string" },
+      { key: "tenantName", about: "the tenant's name, if said", kind: "string" },
+      { key: "reason", free: true, about: "why the owner needs to rent, if said", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request to rent my home", body: rentalRequestLetter({ state: str(v, "state"), acquired: str(v, "acquired"), tenantName: str(v, "tenantName"), reason: str(v, "reason"), ...sign(v) }) }),
+  },
+  {
+    id: "neighbor-rules",
+    title: "A neighbor is breaking the rules",
+    fields: [
+      STATE,
+      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is the neighbor doing: noise, smoke or odor, construction hours, the people renting the unit, trash in shared areas, parking, pets, or something else?" },
+      { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
+      { key: "unit", about: "the neighbor's unit or address, if said", kind: "string" },
+      { key: "what", free: true, about: "what happens, short", kind: "string" },
+      { key: "when", free: true, about: "when or how often", kind: "string" },
+      { key: "rule", free: true, about: "the rule being broken, if the person names it", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: please enforce the community rules", body: neighborRulesBoardLetter({ problem: str(v, "problem") || "other", state: str(v, "state"), condo: bool(v, "condo"), unit: str(v, "unit"), what: str(v, "what"), when: str(v, "when"), rule: str(v, "rule"), ...sign(v) }) }),
+  },
+  {
+    id: "resale-docs",
+    title: "Selling? Get the HOA documents",
+    fields: [
+      STATE,
+      { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
+      { key: "docs", about: "which documents the seller wants", kind: "list", options: Object.keys(RESALE_DOCS) },
+      { key: "property", about: "the property address", kind: "string" },
+      { key: "closingDate", free: true, about: "the closing date", kind: "string" },
+      { key: "buyerName", about: "the buyer's name", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: documents for the sale of my home", body: resaleDocsLetter({ state: str(v, "state"), condo: bool(v, "condo"), docs: list(v, "docs").length ? list(v, "docs") : ["governing", "assessments"], property: str(v, "property"), closingDate: str(v, "closingDate"), buyerName: str(v, "buyerName"), ...sign(v) }) }),
+  },
+  {
+    id: "authority-request",
+    title: "Is this HOA even valid? Do you have to pay?",
+    fields: [
+      { key: "amount", about: "the amount the HOA asks for, a plain number", kind: "string" },
+      { key: "noDeed", about: "true if the person says their deed or closing papers never mentioned the association", kind: "boolean" },
+      { key: "newlyFormed", about: "true if the association started after the person bought", kind: "boolean" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: the association's authority over my home", body: authorityRequestLetter({ amount: str(v, "amount"), noDeed: bool(v, "noDeed"), newlyFormed: bool(v, "newlyFormed"), ...sign(v) }) }),
+  },
+  {
+    id: "conflict-notice",
+    title: "A director or manager may profit from a contract",
+    fields: [
+      { key: "connection", free: true, about: "how the director or manager is connected to the vendor, in the person's words", kind: "string", required: true, ask: "Who is connected to the contractor or vendor, and how?" },
+      { key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES },
+      { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
+      { key: "work", free: true, about: "the work or contract", kind: "string" },
+      { key: "vendor", about: "the vendor's name", kind: "string" },
+      { key: "amount", about: "the contract amount, a plain number", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Notice: a possible conflict of interest in a contract", body: conflictNoticeLetter({ work: str(v, "work"), vendor: str(v, "vendor"), connection: str(v, "connection"), amount: str(v, "amount"), state: str(v, "state"), condo: bool(v, "condo"), ...sign(v) }) }),
   },
   {
     id: "free-letter",
@@ -164,7 +237,7 @@ export function stating(form: Form, got: Values, said: string): Values {
   const hay = said.toLowerCase();
   const out: Values = { ...got };
   for (const f of form.fields) {
-    if (f.kind !== "string" || f.key === "situation") continue;
+    if (f.kind !== "string" || f.key === "situation" || f.free) continue;
     const x = out[f.key];
     if (typeof x !== "string") continue;
     const probe = x.toLowerCase().replace(/[$,]/g, "");
