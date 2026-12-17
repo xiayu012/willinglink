@@ -13,6 +13,7 @@ export const GROUP_GOALS = {
 };
 export const GROUP_TO = { owners: 'The other owners', lawyer: 'A lawyer', lender: 'The lender', board: 'The board (a joint letter)' };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+const cap = (x) => { const v = t(x); return v ? v.charAt(0).toUpperCase() + v.slice(1) : ''; };
 
 export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', ask = '', signers = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, GROUP_DAYS);
@@ -25,7 +26,7 @@ export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', 
     return [
       hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
       '',
-      `We are owners in ${community}. Together we ask the board${ask ? ` to ${t(ask)}` : ' to act on the request below'}${why ? `. ${t(why)}` : ''}.`,
+      `We are owners in ${community}. Together we ask the board${ask ? ` to ${t(ask)}` : ' to act on the request below'}${why ? `. ${cap(why)}` : ''}.`,
       '',
       `Please reply in writing, by ${due}, to the first person who signed below, and tell us the date of the board meeting at which this will be discussed.`,
       '',
@@ -37,7 +38,7 @@ export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', 
     return [
       'Dear neighbors,',
       '',
-      `I would like us to ask the board together${ask ? ` to ${t(ask)}` : ''}${why ? `. ${t(why)}` : ''}. A request signed by several owners is harder to ignore than one from a single owner.`,
+      `I would like us to ask the board together${ask ? ` to ${t(ask)}` : ''}${why ? `. ${cap(why)}` : ''}. A request signed by several owners is harder to ignore than one from a single owner.`,
       '',
       `If you agree, please reply to this email by ${due} with your name and your address or unit. I will add you to a joint letter to the board and send you the final text before it goes out.`,
       '',
@@ -49,7 +50,7 @@ export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', 
     return [
       'To the attorney,',
       '',
-      `I am writing on behalf of a group of owners in ${community} who are considering whether to ${what}${why ? `. ${t(why)}` : ''}. We would like to retain a lawyer together, as a group, and share the fee.`,
+      `I am writing on behalf of a group of owners in ${community} who are considering whether to ${what}${why ? `. ${cap(why)}` : ''}. We would like to retain a lawyer together, as a group, and share the fee.`,
       '',
       `Could you please tell us, by ${due}:`,
       '1. Whether you have handled this kind of matter for owners of a homeowners or condominium association, and what it usually involves.',
@@ -66,7 +67,7 @@ export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', 
     return [
       'To the mortgage lender or servicer,',
       '',
-      `I am an owner in ${community}. A group of owners is considering whether to ${what}${why ? `. ${t(why)}` : ''}. We have not decided anything yet, and we want to tell you early.`,
+      `I am an owner in ${community}. A group of owners is considering whether to ${what}${why ? `. ${cap(why)}` : ''}. We have not decided anything yet, and we want to tell you early.`,
       '',
       `Could you please tell us, by ${due}:`,
       '1. Whether your loan documents or policies require notice to you, or your approval, if the owners vote on this.',
@@ -80,7 +81,7 @@ export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', 
   return [
     'Dear neighbors,',
     '',
-    `I would like to find out whether enough of us want to ${what}${why ? `. ${t(why)}` : ''}. This usually takes a vote of owners, often a lawyer's help and sometimes the lenders' agreement, so I think we should do it together instead of one at a time.`,
+    `I would like to find out whether enough of us want to ${what}${why ? `. ${cap(why)}` : ''}. This usually takes a vote of owners, often a lawyer's help and sometimes the lenders' agreement, so I think we should do it together instead of one at a time.`,
     '',
     `Could you please reply to this email by ${due}:`,
     '1. Yes, I would like to look into this; no; or I need more information.',
