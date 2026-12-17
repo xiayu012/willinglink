@@ -68,6 +68,17 @@ async function main() {
   const generic = await chat({ text: "The HOA towed my car from the visitor lot last week" }, { think: async () => ({ intent: "letter" as const, facts: {} }), extract: none });
   assert.equal(generic.text, "Which state is the home in?");
   assert.equal(decodeForm(generic.contextId)?.id, "tow-notice");
+  // 模型什么都往自由写信送：关键词认得出具体功能就走具体功能
+  const toFree = async () => ({ intent: "open_feature" as const, feature: "free-letter" as const, facts: {} });
+  const noisy = await chat({ text: "My upstairs neighbor plays loud music and stomps after 11pm and I want the board to deal with it" }, { think: toFree, extract: none });
+  assert.equal(decodeForm(noisy.contextId)?.id, "neighbor-rules");
+  // 已经在自由写信里，说起出租：转去出租问答；在拖车里模型又选自由写信：不算转走
+  const f0 = await chat({ text: "The board denied my request for a hearing last week and nobody told me why" }, { think: toFree, extract: none });
+  assert.equal(decodeForm(f0.contextId)?.id, "free-letter");
+  const sw = await chat({ text: "I also want to rent out my condo but there is a rental cap" }, { think: toFree, extract: none, ...{} });
+  assert.equal(decodeForm(sw.contextId)?.id, "rental-request");
+  const stay = await chat({ text: "They charged me a lot", contextId: c2.contextId }, { think: toFree, extract: none });
+  assert.equal(decodeForm(stay.contextId)?.id, "tow-notice");
   // 转去别的事（价格）就放下这份
   const thinkPrice = async () => ({ intent: "price" as const, facts: {} });
   const c4 = await chat({ text: "how much does this cost", contextId: c2.contextId }, { think: thinkPrice, extract: none });
