@@ -3,6 +3,7 @@
 // 顺便抽出出信要的事实、写一句简短回答。三条能直接出信的线交给 converse()（确定性模板，跟 /open 同源）；
 // 其它功能就回一个"打开"按钮，由前端把首页对应的浮层打开——这就是"说话操作网页"。
 // 反馈存库并抄一份到 contact@ 邮箱。模型不可用时退回关键词识别，照样能出信、能收反馈。
+import { decodeForm, formById, formTurn, missing, type Extract, type Values } from "./form-chat";
 import { GoogleGenAI } from "@google/genai";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 import { converse, decodeContext, encodeContext, guess, type Known, merge, sanitize } from "./agent";
@@ -276,13 +277,31 @@ async function letterTurn(known: Known, shown: boolean, send = false): Promise<C
 
 export async function chat(
   { text, history = [], contextId, page }: { text: string; history?: ChatTurn[]; contextId?: unknown; page?: string },
-  deps: { think?: Think; saveFeedback?: SaveFeedback } = {},
+  deps: { think?: Think; saveFeedback?: SaveFeedback; extract?: Extract } = {},
 ): Promise<ChatReply> {
   const msg = text.trim().slice(0, 2000);
   let known = decodeContext(contextId);
   if (!msg) return { text: HELLO, spoken: HELLO, actions: [], contextId: encodeContext(known), intent: "smalltalk" };
 
   const brain = (await (deps.think ?? geminiThink)(msg, history, known)) ?? fallbackThink(msg);
+
+  // 聊天里问答出信：AI 只抽字段，缺什么由代码问，齐了走功能原来的写信函数（见 form-chat.ts）。
+  // 正在填的那份从 contextId 里恢复；用户转去别的事（反馈、价格、别的功能、老的出信线）就放下。
+  const active = decodeForm(contextId);
+  const leaving = brain.intent === "feedback" || brain.intent === "price" || (brain.intent === "open_feature" && !!brain.feature && brain.feature !== active?.id);
+  const formId = active && !leaving ? active.id : brain.intent === "open_feature" && brain.feature && formById(brain.feature) ? brain.feature : undefined;
+  const form = formId ? formById(formId) : undefined;
+  if (form) {
+    const had: Values = active && active.id === form.id ? active.values : {};
+    const complete = missing(form, had).length === 0 && Object.keys(had).length > 0;
+    const r = await formTurn(form, msg, had, deps.extract);
+    if (complete && SEND.test(msg) && r.mailto) {
+      const t = "Opening it in your email app now. Check it and hit send.";
+      return { text: t, spoken: t, actions: [], go: { type: "mailto", href: r.mailto, label: "Email app" }, contextId: r.contextId, intent: "letter" };
+    }
+    const actions: ChatAction[] = r.mailto ? [{ type: "mailto", href: r.mailto, label: "Open it in my email app" }] : [];
+    return { text: r.text, spoken: r.spoken, actions, contextId: r.contextId, intent: "letter" };
+  }
   const words = guess(msg);
   // 已经在出信的对话里（知道是哪条线），补一句"Florida""condo"之类也算出信
   const continuing = known.flow && (brain.intent === "other" || brain.intent === "smalltalk" || brain.intent === "question") && (Object.values(words).some(Boolean) || Object.values(brain.facts).some(Boolean) || /@/.test(msg));
