@@ -153,6 +153,9 @@ async function main() {
   const dt = formById("developer-turnover")!;
   const dtT = await formTurn(dt, "developer still controls it", {}, async () => ({ problems: ["control"] }));
   assert.match(dtT.text, /hand the association over to the owners/);
+  const ee = formById("equal-enforcement")!;
+  const eeT = await formTurn(ee, "they fined me for trash cans but others do it too", {}, async () => ({ cited: "my trash cans", others: "other homes on my street" }));
+  assert.match(eeT.text, /how this rule is being enforced/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

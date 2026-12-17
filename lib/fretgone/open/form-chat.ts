@@ -19,6 +19,7 @@ import { reserveStudyLetter, RESERVE_ASKS } from "@/workers/gmail/reserve-study.
 import { boardElectionLetter, ELECTION_PROBLEMS } from "@/workers/gmail/board-election.mjs";
 import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
 import { developerTurnoverLetter, TURNOVER_PROBLEMS } from "@/workers/gmail/developer-turnover.mjs";
+import { equalEnforcementLetter } from "@/workers/gmail/equal-enforcement.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -298,6 +299,17 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request: a plan to hand the association over to the owners", body: developerTurnoverLetter({ problems: list(v, "problems"), since: str(v, "since"), ...sign(v) }) }),
+  },
+  {
+    id: "equal-enforcement",
+    title: "The HOA fines you for what others do too",
+    fields: [
+      { key: "cited", free: true, about: "what the notice or fine is about, short", kind: "string", required: true, ask: "What does the notice say you did wrong?" },
+      { key: "citedOn", free: true, about: "date of the notice, if said", kind: "string" },
+      { key: "others", free: true, about: "where others do the same, if said", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: how this rule is enforced, and a hold on this notice", body: equalEnforcementLetter({ cited: str(v, "cited"), citedOn: str(v, "citedOn"), others: str(v, "others"), ...sign(v) }) }),
   },
   {
     id: "free-letter",

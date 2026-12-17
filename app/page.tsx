@@ -37,6 +37,7 @@ import { BoardElectionPreview } from "./board-election-preview";
 import { GroupActionPreview } from "./group-action-preview";
 import { DeveloperTurnoverPreview } from "./developer-turnover-preview";
 import { UnauthorizedWorkPreview } from "./unauthorized-work-preview";
+import { EqualEnforcementPreview } from "./equal-enforcement-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -173,6 +174,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>The HOA fines you for what others do too</h2>
+                  <p>Cited for something your neighbors do and nothing happens to them? Ask the board in writing for the rule and when it was first enforced, the similar complaints in the last 12 months and what was done, and to hold the fine until it replies. It cites no law and accuses no one.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#equal-enforcement-preview"
+                >
+                  Ask for equal enforcement <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>The developer still controls the HOA</h2>
@@ -1004,6 +1017,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <DeveloperTurnoverPreview />
+        </div>
+      </section>
+      <section
+        id="equal-enforcement-preview"
+        className={styles.idrPreview}
+        aria-label="The HOA fines you for what others do too"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close The HOA fines you for what others do too">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <EqualEnforcementPreview />
         </div>
       </section>
       <section
