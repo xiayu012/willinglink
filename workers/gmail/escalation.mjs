@@ -1,0 +1,131 @@
+// 升级接力（2026-12-17，jimmy 同意）：业主发出第一封信后，对方 14 天没回，我们提醒业主，并替他起草好第二封。
+// 来历：重判 5,696 个“要问法律”的帖子，722 个的卡点是“前面的请求被无视或拒绝，不知道下一步”，只有罚款和账单有自动跟进。
+// 做法照罚款直发那条（fine-dispute 的 direct）：业主的信抄送 contact@，主题带 [FG-ES-xxxxxx]；
+// 我们记下“谁、发给谁、信的原文、14 天后”，到期给业主发一封提醒，里面是写好的第二封（引用第一封原文、期限缩到 7 天、
+// 写明不回就请求排进下次公开董事会议议程并抄送每位董事），带“用邮箱发出”的链接。
+// 业主回一个 DONE 就停。每个个案最多提醒一次，不自动对董事会发任何东西（发信的永远是业主自己）。
+// 不引法条，不威胁：第二封只说“请求排议程”“抄送每位董事”，都是业主本来就能做的事。
+import { addDays, fineToday, stripForward } from './fine-dispute.mjs';
+
+export const ESCALATION_DAYS = 14;
+export const SECOND_DEADLINE_DAYS = 7;
+const TAG = /\[FG-ES-([a-z0-9]{6,12})\]/i;
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+
+export const escalationReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
+export const newEscalationRef = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+export const escalationTag = (ref) => `[FG-ES-${ref}]`;
+/** 主题里去掉前缀（Fwd/Re）和标签，剩下的是业主写的主题。 */
+export const cleanSubject = (subject) => stripForward(String(subject || '')).replace(TAG, '').replace(/\s+/g, ' ').trim().slice(0, 140);
+
+const stripQuoted = (body) => {
+  const lines = String(body || '').replace(/\r\n?/g, '\n').split('\n');
+  const cut = lines.findIndex((l) => /^\s*>|^On .+ wrote:\s*$|^-{2,}\s*Forwarded message|^From:\s.+@/i.test(l) && lines.indexOf(l) > 3);
+  return (cut > 0 ? lines.slice(0, cut) : lines).join('\n').trim();
+};
+
+/** 业主发出的第一封信：收信人（去掉发件人和我们）、主题、正文。 */
+export function parseSentLetter({ subject, body, sender, recipients = /** @type {string[]} */ ([]), mailbox = 'contact@fretgone.com' }) {
+  const own = new Set([String(sender || '').toLowerCase(), String(mailbox).toLowerCase()]);
+  const fromHeaders = recipients.flatMap((r) => String(r).match(EMAIL) || []).map((x) => x.toLowerCase());
+  const fromForward = (String(body || '').match(/^\s*To:\s*(.+)$/im)?.[1]?.match(EMAIL) || []).map((x) => x.toLowerCase());
+  const to = [...new Set([...fromHeaders, ...fromForward].filter((x) => !own.has(x)))].slice(0, 6);
+  return { to, subject: cleanSubject(subject), letter: stripQuoted(body).slice(0, 6000) };
+}
+
+const longDate = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+/** 第二封：引用第一封原文，期限 7 天，不回就请求排议程并抄送每位董事。 */
+export function secondLetter({ letter, sentOn, subject = '', today = fineToday() }) {
+  const due = longDate(addDays(today, SECOND_DEADLINE_DAYS));
+  return [
+    `On ${longDate(sentOn)} I wrote to you about the matter below${subject ? ` (${subject})` : ''}. I have not received a written reply.`,
+    '',
+    `Please reply in writing by ${due}.`,
+    '',
+    `If I do not hear from you by then, I will ask for this matter to be placed on the agenda of the next open board meeting, and I will send this correspondence to each director.`,
+    '',
+    'My earlier letter follows.',
+    '',
+    String(letter || '').split('\n').map((l) => `> ${l}`).join('\n'),
+  ].join('\n');
+}
+
+export function mailtoHref({ to = /** @type {string[]} */ ([]), cc = 'contact@fretgone.com', subject, body }) {
+  return `mailto:${to.join(',')}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** 业主发出信之后，我们回他的一句话。 */
+export function sentAck(ref, { sentOn, due, hasRecipients }) {
+  return {
+    subject: `We will check on your letter in ${ESCALATION_DAYS} days ${escalationTag(ref)}`,
+    body: [
+      `We saw your letter, sent on ${longDate(sentOn)}.`,
+      '',
+      `If the board has not answered by ${longDate(due)}, we will email you a second letter that is already written, for you to send yourself. We never send anything to the board for you.`,
+      hasRecipients ? '' : 'We could not see who you sent it to. When the reminder comes, add the board\'s email address to the To line.',
+      '',
+      'If they answer first, reply to this email with the single word DONE and we will stop.',
+    ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n'),
+  };
+}
+
+export function reminderEmail(ref, c) {
+  const subject = `Second request — ${c.subject || 'my earlier letter'} ${escalationTag(ref)}`;
+  const body = secondLetter({ letter: c.letter, sentOn: c.sent_on, subject: c.subject, today: c.today });
+  const href = mailtoHref({ to: c.to || [], subject, body });
+  return {
+    subject: `${ESCALATION_DAYS} days have passed. Here is your second letter ${escalationTag(ref)}`,
+    body: [
+      `It has been ${ESCALATION_DAYS} days since your letter of ${longDate(c.sent_on)}. If they have not answered, here is a second letter for you to send. It quotes your first letter, gives them 7 more days, and says you will ask for the matter to go on the agenda of the next open board meeting and send it to each director.`,
+      '',
+      `Send it in one tap: ${href}`,
+      '',
+      '----- the second letter -----',
+      body,
+      '----- end -----',
+      '',
+      'If they have answered, reply with the single word DONE and we will close this.',
+    ].join('\n'),
+  };
+}
+
+export const doneAck = (ref) => ({ subject: `Closed ${escalationTag(ref)}`, body: 'Closed. We will not send anything else about this letter.' });
+
+const isDone = (body) => /^\s*done\b/i.test(stripQuoted(body).split('\n').find((l) => l.trim()) || '');
+
+/** 收到带标签的邮件：业主发出的信 → 记个案；业主回 DONE → 关。返回 true 表示这封邮件归我们处理。 */
+export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday() }) {
+  const ref = escalationReference(subject);
+  if (!ref || !sender || sender === mailbox) return false;
+  const [existing] = await db`select reference, stage from fretgone.escalation_case where reference=${ref} and owner_email=${sender}`;
+  if (existing) {
+    if (existing.stage !== 'closed' && isDone(body)) {
+      await db`update fretgone.escalation_case set stage='closed', updated_at=now() where reference=${ref}`;
+      await send(sender, doneAck(ref)).catch((e) => console.error('Escalation close ack failed:', e.message));
+    }
+    return true;
+  }
+  const sent = parseSentLetter({ subject, body, sender, recipients, mailbox });
+  if (sent.letter.length < 40) return true; // 不是一封信（空的、只有一句），不记
+  const due = addDays(today, ESCALATION_DAYS);
+  const created = await db`insert into fretgone.escalation_case (reference, owner_email, recipients, subject, letter, stage, sent_on, follow_due)
+    values (${ref}, ${sender}, ${db.array(sent.to)}::text[], ${sent.subject}, ${sent.letter}, 'waiting', ${today}, ${due}) on conflict do nothing returning reference`;
+  if (created.length) {
+    await send(sender, sentAck(ref, { sentOn: today, due, hasRecipients: sent.to.length > 0 })).catch((e) => console.error('Escalation ack failed:', e.message));
+    await db`insert into fretgone.funnel_event (flow, step, ref) values ('escalation', 'letter_seen', ${ref})`.catch(() => {});
+  }
+  return true;
+}
+
+/** 到期的个案：先改状态再发，绝不重复发。 */
+export async function escalationClock({ db, send, today = fineToday() }) {
+  const due = await db`update fretgone.escalation_case set stage='reminded', updated_at=now()
+    where stage='waiting' and follow_due <= ${today}
+    returning reference, owner_email, recipients, subject, letter, to_char(sent_on,'YYYY-MM-DD') as sent_on`;
+  for (const c of due) {
+    await send(c.owner_email, reminderEmail(c.reference, { ...c, to: c.recipients || [], today })).catch((e) => console.error('Escalation reminder failed:', c.reference, e.message));
+    await db`insert into fretgone.funnel_event (flow, step, ref) values ('escalation', 'reminded', ${c.reference})`.catch(() => {});
+  }
+  return due.length;
+}
