@@ -134,7 +134,11 @@ export function checkInput(input: LetterInput): string | null {
   return null;
 }
 
+/** 董事会对全体业主讲话（通知、年会、停水……）：收信人是全体业主，不是董事会，也不要求回复期限。 */
+export const looksLikeBoardNotice = (situation: string) => /\b(we are the board|as (the )?board|i am (on|a member of) the board|i'?m (on|a member of) the board|board president|board member)\b/i.test(situation) && /\b(notify|tell|inform|announce|let|remind|send (a )?notice)\b.{0,30}\b(all )?(owners?|residents?|members?|everyone|the community)\b/i.test(situation);
+
 export async function writeLetter(input: LetterInput, model: LetterModel = geminiLetter): Promise<LetterOut> {
+  if (looksLikeBoardNotice(input.situation)) input = { ...input, to: "owners" };
   const bad = checkInput(input);
   if (bad) return { ok: false, error: bad };
   const replyBy = addDays(input.today, REPLY_DAYS);
