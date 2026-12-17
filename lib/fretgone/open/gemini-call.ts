@@ -12,7 +12,7 @@ export const isRetryable = (error: unknown) => RETRYABLE.test(error instanceof E
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function generateWithRetry(client: Client, params: Params, timeoutMs: number, budgetMs = 26_000): Promise<Result> {
-  const fallback = process.env.FRETGONE_AGENT_FALLBACK_MODEL?.trim() || "gemini-flash-latest";
+  const fallback = process.env.FRETGONE_AGENT_FALLBACK_MODEL?.trim() || "gemini-3.1-flash-lite";
   // 第一次最多等 14 秒：卡住的请求不能把总预算吃光，后面还要留给重试和备用模型。
   const plan: { model: string; wait: number }[] = [{ model: String(params.model), wait: 0 }, { model: String(params.model), wait: 700 }];
   if (fallback && fallback !== params.model) plan.push({ model: fallback, wait: 0 });

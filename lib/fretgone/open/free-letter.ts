@@ -136,7 +136,7 @@ export function checkInput(input: LetterInput): string | null {
 }
 
 /** 董事会对全体业主讲话（通知、年会、停水……）：收信人是全体业主，不是董事会，也不要求回复期限。 */
-export const looksLikeBoardNotice = (situation: string) => /\b(we are the board|as (the )?board|i am (on|a member of) the board|i'?m (on|a member of) the board|board president|board member)\b/i.test(situation) && /\b(notify|tell|inform|announce|let|remind|send (a )?notice)\b.{0,30}\b(all )?(owners?|residents?|members?|everyone|the community)\b/i.test(situation);
+export const looksLikeBoardNotice = (situation: string) => /\b(we are the board|as (the )?board|i am (on|a member of) the board|i'?m (on|a member of) the board|board (president|member|secretary|treasurer)|(i am|i'?m|as) (the )?(hoa |board )?(president|secretary|treasurer|director|property manager|manager)|the board (needs|wants|has|have) to)\b/i.test(situation) && /\b(notify|tell|inform|announce|let|remind|invite|ask|send( out)?( a)?( notice| the minutes| minutes)?( to)?)\b.{0,40}\b(all )?(the )?(owners?|residents?|members?|everyone|the community)\b/i.test(situation) && !/\b(an|one|that|this|the) owner\b.{0,30}\b(to remove|to stop|to fix|to pay|violat)/i.test(situation);
 
 export async function writeLetter(input: LetterInput, model: LetterModel = geminiLetter): Promise<LetterOut> {
   if (looksLikeBoardNotice(input.situation)) input = { ...input, to: "owners" };
