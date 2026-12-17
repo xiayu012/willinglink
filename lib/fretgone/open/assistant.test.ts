@@ -100,6 +100,7 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["what does the master policy cover and who pays the deductible", "insurance-request"],
     ["do I have to join the hoa that started after I bought", "authority-request"],
     ["our management company ignores owners, can we replace it", "management-company"],
     ["the HOA towed my car from the visitor lot", "tow-notice"],
