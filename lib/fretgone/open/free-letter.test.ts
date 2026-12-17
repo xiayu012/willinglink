@@ -20,6 +20,10 @@ const lawed = addLawNotes(good.body, ["tow", "solar", "bogus", "tow"], "Florida"
 assert.deepEqual(lawed.cited, ["tow", "solar"]);
 assert.ok(lawed.body.indexOf("§715.07(2)(a)") > lawed.body.indexOf("Dear Board") && lawed.body.indexOf("§715.07(2)(a)") < lawed.body.indexOf("1. The reason"));
 assert.ok(lawed.body.includes("§163.04(2)"));
+const fh = addLawNotes(good.body, ["fine_hearing", "rental", "modification_review"], "California");
+assert.deepEqual(fh.cited, ["fine_hearing", "rental", "modification_review"]);
+assert.ok(fh.body.includes("§5855") && fh.body.includes("§4741") && fh.body.includes("§4765"));
+assert.deepEqual(addLawNotes(good.body, ["fine_hearing"], "Florida"), { body: good.body, cited: [] }); // 佛州公寓和 HOA 规则不同，不放
 assert.deepEqual(addLawNotes(good.body, ["tow"], "Ohio"), { body: good.body, cited: [] });
 assert.deepEqual(addLawNotes(good.body, ["tow"]), { body: good.body, cited: [] });
 assert.deepEqual(addLawNotes(good.body, "tow", "Florida"), { body: good.body, cited: [] });
