@@ -146,7 +146,7 @@ async function main() {
   const beT = await formTurn(be, "California", {}, async () => ({ state: "California", problems: ["notice"] }));
   assert.match(beT.text, /§5115/);
   const ga = formById("group-action")!;
-  const gaT = await formTurn(ga, "write to a lawyer, we want to dissolve it", {}, async () => ({ goal: "dissolve", to: "lawyer" }));
+  const gaT = await formTurn(ga, "write to a lawyer, we want to dissolve it", {}, async () => ({ goal: "dissolve", audience: "lawyer" }));
   assert.match(gaT.text, /on behalf of a group of owners/);
   console.log("form chat ok");
 }

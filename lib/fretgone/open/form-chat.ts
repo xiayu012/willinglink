@@ -279,11 +279,11 @@ export const FORMS: Form[] = [
     title: "Dissolve or change the HOA together with your neighbors",
     fields: [
       { key: "goal", about: "what the owners want to do: dissolve the association, change the governing documents, or something else about them", kind: "enum", options: Object.keys(GROUP_GOALS), required: true, ask: "Do you want to dissolve the association, change its governing documents, or something else?" },
-      { key: "to", about: "who the letter goes to: the other owners, a lawyer, or the lender (owners if not said)", kind: "enum", options: Object.keys(GROUP_TO) },
+      { key: "audience", about: "who the letter goes to: the other owners, a lawyer, or the lender (owners if not said)", kind: "enum", options: Object.keys(GROUP_TO) },
       { key: "why", free: true, about: "why, in one short line", kind: "string" },
       ...PEOPLE,
     ],
-    build: (v) => ({ subject: "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to: str(v, "to") || "owners", why: str(v, "why"), ...sign(v) }) }),
+    build: (v) => ({ subject: "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to: str(v, "audience") || "owners", why: str(v, "why"), ...sign(v) }) }),
   },
   {
     id: "free-letter",
