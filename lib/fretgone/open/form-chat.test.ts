@@ -122,6 +122,12 @@ async function main() {
   const rep = formById("repair")!;
   const p1 = await formTurn(rep, "the HOA has to fix the roof", {}, none);
   assert.equal(p1.text, "What needs to be repaired, and where?");
+  const nl = formById("neighbor-letter")!;
+  const n1 = await formTurn(nl, "I want to talk to my neighbor", {}, none);
+  assert.match(n1.text, /What is going on/);
+  const n2 = await formTurn(nl, "the music after 11pm", {}, async () => ({ problem: "noise", when: "after 11pm" }));
+  assert.equal(n2.done, true);
+  assert.match(n2.text, /Tell me a good time to talk/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

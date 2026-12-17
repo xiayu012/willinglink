@@ -72,6 +72,8 @@ async function main() {
   let called = false;
   await writeLetter({ ...input, situation: "hi" }, async () => { called = true; return null; });
   assert.equal(called, false);
+  const ownersOut = await writeLetter({ ...input, to: "owners" }, async (i) => { assert.equal(i.to, "owners"); return { refuse: false, reason: "", ...good, topics: [] }; });
+  assert.equal(ownersOut.ok, true);
   console.log("free letter ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

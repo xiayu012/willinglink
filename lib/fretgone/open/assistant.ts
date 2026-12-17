@@ -41,7 +41,8 @@ export const FEATURES = [
   { id: "tow-notice", title: "The HOA towed your car", href: "/#tow-notice-preview", what: "Towed from the lot or threatened with it: ask in writing for the reason, the sign or notice relied on, the towing company and the authorization; California owners get the statute that sets the conditions." },
   { id: "management-company", title: "Your management company is not doing its job", href: "/#management-company-preview", what: "Owners cannot fire a manager but the board can: ask the board in writing for the management contract, the fees and bank statements, and put the manager on the agenda; California owners get the statutes behind that right." },
   { id: "authority-request", title: "Is this HOA even valid? Do you have to pay?", href: "/#authority-request-preview", what: "Never agreed to an HOA, or it started after you bought: ask in writing for the recorded document that gives it power over your home and the provision for your assessment, and for it to hold off on liens and collections until it answers." },
-  { id: "free-letter", title: "Write your own letter", href: "/#free-letter-preview", what: "When no form fits: describe what happened and what you want in a few sentences and our AI assistant drafts a polite letter with specific requests and a written reply date, for you to edit and send." },
+  { id: "free-letter", title: "Write your own letter", href: "/#free-letter-preview", what: "When no form fits: describe what happened and what you want in a few sentences and our AI assistant drafts a polite letter with specific requests and a written reply date, for you to edit and send; it can also write a notice to all owners." },
+  { id: "neighbor-letter", title: "A friendly note to your neighbor", href: "/#neighbor-rules-preview", what: "Before involving the board: a calm, specific note to a neighbor about noise, smoke, trash, parking or pets, that keeps the peace and leaves a record." },
   { id: "letters", title: "Free letters for every state", href: "/open", what: "All state-law letters in one place." },
 ] as const;
 
@@ -186,6 +187,7 @@ export function fallbackThink(text: string): Brain {
   }
   if (/\b(management (company|firm)|property manager|managing agent|hoa manager|manager)\b/.test(t) && /\b(fire|replace|unresponsive|ignor|not (doing|responding|answering)|incompeten|overcharg|useless|bad)/.test(t)) return { intent: "open_feature", feature: "management-company", facts: {} };
   if (/\b(do i (have|need) to (pay|join)|have to join|forced to join|is (the|this|my) hoa (even )?(valid|legal|real)|hoa (is|isn.?t) (valid|legal|enforceable)|never (signed|agreed)|new hoa|started after (i|we) bought)\b/.test(t)) return { intent: "open_feature", feature: "authority-request", facts: {} };
+  if (/\b(talk to|speak to|write to|message|text|note to|letter to|tell|ask) (my |the )?(neighbou?r|upstairs neighbou?r|downstairs neighbou?r)\b|\b(before (i )?(involv|go|going|tak)\w* (to )?(the )?(board|hoa)|keep the peace|stay on good terms|without (starting )?a fight)\b/.test(t)) return { intent: "open_feature", feature: "neighbor-letter", facts: {} };
   if (facts.flow) return { intent: "letter", facts };
   const byWord = FEATURES.find((f) => f.id !== "letters" && t.includes(f.title.toLowerCase().split(" (")[0].replace(/^(get|make|start) /, "")));
   if (byWord) return { intent: "open_feature", feature: byWord.id, facts: {} };

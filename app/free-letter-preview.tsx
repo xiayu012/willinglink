@@ -18,6 +18,7 @@ const TO_LABELS: Record<string, string> = {
   board: "The board",
   manager: "The management company",
   neighbor: "A neighbor",
+  owners: "All owners (a community notice)",
   vendor: "A contractor or vendor",
   insurer: "An insurance company",
   other: "Someone else",

@@ -5,7 +5,7 @@ import { managementCompanyLetter, MGMT_PROBLEMS } from "@/workers/gmail/manageme
 import { assessmentIncreaseLetter } from "@/workers/gmail/assessment-increase.mjs";
 import { changeRequestLetter, CHANGES } from "@/workers/gmail/change-request.mjs";
 import { rentalRequestLetter } from "@/workers/gmail/rental-request.mjs";
-import { neighborRulesBoardLetter, PROBLEMS as NEIGHBOR_PROBLEMS } from "@/workers/gmail/neighbor-rules.mjs";
+import { neighborRulesBoardLetter, neighborRulesLetter, PROBLEMS as NEIGHBOR_PROBLEMS } from "@/workers/gmail/neighbor-rules.mjs";
 import { resaleDocsLetter, DOCS as RESALE_DOCS } from "@/workers/gmail/resale-docs.mjs";
 import { authorityRequestLetter } from "@/workers/gmail/authority-request.mjs";
 import { conflictNoticeLetter } from "@/workers/gmail/conflict-notice.mjs";
@@ -139,6 +139,20 @@ export const FORMS: Form[] = [
     build: (v) => ({ subject: "Request: please enforce the community rules", body: neighborRulesBoardLetter({ problem: str(v, "problem") || "other", state: str(v, "state"), condo: bool(v, "condo"), unit: str(v, "unit"), what: str(v, "what"), when: str(v, "when"), rule: str(v, "rule"), ...sign(v) }) }),
   },
   {
+    id: "neighbor-letter",
+    title: "A friendly note to your neighbor",
+    fields: [
+      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is going on: noise, smoke or odor, construction hours, trash in shared areas, parking, pets, or something else?" },
+      { key: "neighbor", about: "the neighbor's name, if said", kind: "string" },
+      { key: "unit", about: "the neighbor's unit or address, if said", kind: "string" },
+      { key: "what", free: true, about: "what happens, short", kind: "string" },
+      { key: "when", free: true, about: "when or how often", kind: "string" },
+      { key: "rule", free: true, about: "the rule being broken, if the person names it", kind: "string" },
+      ...PEOPLE.filter((f) => f.key !== "to"),
+    ],
+    build: (v) => ({ subject: "A note about a shared concern", body: neighborRulesLetter({ problem: str(v, "problem") || "other", neighbor: str(v, "neighbor"), unit: str(v, "unit"), what: str(v, "what"), when: str(v, "when"), rule: str(v, "rule"), ...sign(v) }) }),
+  },
+  {
     id: "resale-docs",
     title: "Selling? Get the HOA documents",
     fields: [
@@ -213,7 +227,7 @@ export const FORMS: Form[] = [
     title: "Write your own letter",
     fields: [
       { key: "situation", about: "what happened and what the person wants, in the person's own words, gathered from everything they said", kind: "string", required: true, ask: "Tell me what happened and what you want them to do, in a few sentences." },
-      { key: "recipient", about: "who the letter goes to", kind: "enum", options: ["board", "manager", "neighbor", "vendor", "insurer", "other"] },
+      { key: "recipient", about: "who the letter goes to", kind: "enum", options: ["board", "manager", "neighbor", "owners", "vendor", "insurer", "other"] },
       { key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES },
       ...PEOPLE.filter((f) => f.key !== "to"),
       { key: "to", about: "email address of the recipient, only if the person typed one", kind: "string" },

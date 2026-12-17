@@ -8,7 +8,7 @@ export const maxDuration = 60;
 const hits = new Map<string, number[]>();
 const LIMIT = 10;
 const HOUR = 3_600_000;
-const TO = ["board", "manager", "neighbor", "vendor", "insurer", "other"] as const;
+const TO = ["board", "manager", "neighbor", "owners", "vendor", "insurer", "other"] as const;
 
 function allowed(ip: string): boolean {
   const now = Date.now();
