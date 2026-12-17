@@ -183,12 +183,19 @@ export async function childrenQueued(
 const LOST_SECONDS = 360;
 
 /** webhook 的口令：拿出图服务的密钥和单号算出来，不另存一个密钥。几单一起投时用逗号连起来的单号。 */
+function tokenFor(key: string, jobIds: string): string {
+  return createHash("sha256").update(`${key}:${jobIds}`).digest("hex").slice(0, 32);
+}
+
+/** Accept callbacks already in flight from RunPod and new SpicyAPI callbacks. */
+export function jobTokens(jobIds: string): string[] {
+  return [...new Set([process.env.RUNPOD_API_KEY?.trim(), process.env.SPICY_API_KEY?.trim()]
+    .filter((key): key is string => Boolean(key)).map((key) => tokenFor(key, jobIds)))];
+}
+
 export function jobToken(jobIds: string): string {
-  const key = process.env.RUNPOD_API_KEY?.trim() ?? "";
-  return createHash("sha256")
-    .update(`${key}:${jobIds}`)
-    .digest("hex")
-    .slice(0, 32);
+  const key = process.env.RUNPOD_API_KEY?.trim() || process.env.SPICY_API_KEY?.trim() || "";
+  return tokenFor(key, jobIds);
 }
 
 function publicBase(): string {
@@ -297,7 +304,8 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
     const webhook = `${base}/api/stream/done?job=${ids}&t=${jobToken(ids)}`;
     const remote = await maker.submit(
       group.map((j) => j.genome),
-      webhook
+      webhook,
+      { jobIds: group.map((j) => j.id), attempt: Math.max(...group.map((j) => j.attempts)) }
     );
     const s2 = db();
     try {
@@ -306,9 +314,9 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
       await s2.end();
     }
   };
-  const failGroup = async (group: J[]) => {
+  const failGroup = async (group: J[], terminal = false) => {
     for (const j of group) {
-      await finish(j.id, false, j.attempts);
+      await finish(j.id, false, terminal ? 2 : j.attempts);
     }
   };
   // 先投一组试试：RunPod 余额不够（402）或服务暂时不通时，整批原样放回队列，不算失败，
@@ -330,7 +338,7 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
       await putBack(groups.flat().map((j) => j.id));
       return 0;
     }
-    await failGroup(first);
+    await failGroup(first, error instanceof SubmitError && error.status === 422);
   }
   const results = await Promise.allSettled(rest.map(submitGroup));
   for (const [i, r] of results.entries()) {
@@ -341,7 +349,10 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
       if (r.reason instanceof SubmitError && r.reason.status === 402) {
         await putBack(rest[i].map((j) => j.id));
       } else {
-        await failGroup(rest[i]);
+        await failGroup(
+          rest[i],
+          r.reason instanceof SubmitError && r.reason.status === 422
+        );
       }
     }
   }

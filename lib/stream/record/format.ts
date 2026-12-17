@@ -71,7 +71,11 @@ export type Maker = {
   /** 这份配方它做不做得了 */
   accepts: (genome: unknown) => boolean;
   /** 交出去就走，做好了对方回调 webhook。返回对方的任务号 */
-  submit?: (genomes: unknown[], webhook: string) => Promise<string>;
+  submit?: (
+    genomes: unknown[],
+    webhook: string,
+    context?: { jobIds: string[]; attempt: number }
+  ) => Promise<string>;
   /** 一次交几件 */
   batch?: () => number;
   /** 回调带来的结果，按交出去的顺序拆成一件一件；做坏了的是 null */

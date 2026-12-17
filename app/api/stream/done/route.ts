@@ -2,7 +2,7 @@
 // 口令是单号和出图服务密钥算出来的（lib/stream/queue.ts jobToken），对不上就不理。
 import { timingSafeEqual } from "node:crypto";
 import { after, NextResponse } from "next/server";
-import { completeJobs, dispatch, jobToken } from "@/lib/stream/queue";
+import { completeJobs, dispatch, jobTokens } from "@/lib/stream/queue";
 
 export const maxDuration = 30;
 
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   if (
     ids.length > 8 ||
     !ids.every((id) => UUID.test(id)) ||
-    !sameToken(token, jobToken(job))
+    !jobTokens(job).some((candidate) => sameToken(token, candidate))
   ) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
@@ -31,12 +31,48 @@ export async function POST(request: Request) {
     status?: string;
     output?: unknown;
     error?: unknown;
+    data?: {
+      state?: string;
+      output?: { assets?: { url?: string; mime?: string }[] };
+      errorCode?: string;
+      errorMessage?: string;
+    };
   } | null;
-  const ok = body?.status === "COMPLETED";
-  if (!ok) {
+
+  let ok = body?.status === "COMPLETED";
+  let output = body?.output;
+  if (url.searchParams.get("provider") === "spicy") {
+    const asset = body?.data?.output?.assets?.[0];
+    ok = body?.data?.state === "succeeded" && Boolean(asset?.url);
+    if (ok && asset?.url) {
+      try {
+        const mediaUrl = new URL(asset.url);
+        if (
+          mediaUrl.protocol !== "https:" ||
+          !(mediaUrl.hostname === "spicyapi.ai" || mediaUrl.hostname.endsWith(".spicyapi.ai"))
+        ) throw new Error("untrusted media host");
+        const response = await fetch(mediaUrl, { signal: AbortSignal.timeout(15_000) });
+        const declaredSize = Number(response.headers.get("content-length") ?? 0);
+        if (declaredSize > 10 * 1024 * 1024) throw new Error("image size out of range");
+        const mime = (response.headers.get("content-type") ?? asset.mime ?? "").split(";")[0].toLowerCase();
+        if (!response.ok || !["image/png", "image/jpeg", "image/webp"].includes(mime)) {
+          throw new Error("invalid image response");
+        }
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (bytes.length === 0 || bytes.length > 10 * 1024 * 1024) {
+          throw new Error("image size out of range");
+        }
+        output = { provider: "spicy", image: Buffer.from(bytes).toString("base64"), mime };
+      } catch (error) {
+        ok = false;
+        console.error("[stream/done] spicy asset", job, error);
+      }
+    }
+    if (!ok) console.error("[stream/done] spicy", job, body?.data?.state, body?.data?.errorCode);
+  } else if (!ok) {
     console.error("[stream/done]", job, body?.status, body?.error);
   }
-  await completeJobs(ids, ok, body?.output);
+  await completeJobs(ids, ok, output);
   after(() =>
     dispatch().catch((error) => console.error("[stream/dispatch]", error))
   );
