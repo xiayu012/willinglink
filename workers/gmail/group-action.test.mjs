@@ -30,4 +30,5 @@ const jo = groupActionLetter({ to: 'owners', goal: 'request', ask: 'repair the f
 assert.match(jo, /ask the board together to repair the front gate\./);
 assert.match(jo, /with your name and your address or unit/);
 assert.match(groupActionLetter({ to: 'board', goal: 'request', name: 'Ana', home: 'Unit 3', today: '2026-12-17' }), /1\. Ana, Unit 3/);
+assert.match(groupActionLetter({ to: 'board', goal: 'request', ask: 'fix the gate', why: 'the gate is broken', today: '2026-12-17' }), /fix the gate\. The gate is broken\./);
 console.log('group-action tests passed');
