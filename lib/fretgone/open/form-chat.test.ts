@@ -139,6 +139,9 @@ async function main() {
   const w2 = await formTurn(uw, "they cut down my fence", {}, async () => ({ what: "they cut down my fence", who: "the board president" }));
   assert.equal(w2.done, true);
   assert.match(w2.text, /I did not give permission/);
+  const rs = formById("reserve-study")!;
+  const rsT = await formTurn(rs, "California", {}, async () => ({ state: "California", problems: ["study"] }));
+  assert.match(rsT.text, /§5550\(a\)/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

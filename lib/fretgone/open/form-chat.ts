@@ -14,6 +14,7 @@ import { repairLetter } from "@/workers/gmail/repair.mjs";
 import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/escalation.mjs";
 import { openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meetings.mjs";
 import { unauthorizedWorkLetter } from "@/workers/gmail/unauthorized-work.mjs";
+import { reserveStudyLetter, RESERVE_ASKS } from "@/workers/gmail/reserve-study.mjs";
 import { writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -248,6 +249,17 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request: stop work and show the authority for it", body: unauthorizedWorkLetter({ what: str(v, "what"), where: str(v, "where"), when: str(v, "when"), who: str(v, "who"), contractor: str(v, "contractor"), damage: str(v, "damage"), ...sign(v) }) }),
+  },
+  {
+    id: "reserve-study",
+    title: "The board will not plan for big repairs",
+    fields: [
+      STATE,
+      { key: "problems", about: "what is wrong with the reserves and budget", kind: "list", options: Object.keys(RESERVE_ASKS) },
+      { key: "item", free: true, about: "a repair the person wants planned, if said", kind: "string" },
+      ...PEOPLE,
+    ],
+    build: (v) => ({ subject: "Request: the reserve study, funding plan and budget", body: reserveStudyLetter({ state: str(v, "state"), problems: list(v, "problems"), item: str(v, "item"), ...sign(v) }) }),
   },
   {
     id: "free-letter",
