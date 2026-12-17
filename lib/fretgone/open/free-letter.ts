@@ -1,3 +1,4 @@
+import { generateWithRetry } from "./gemini-call";
 import { GoogleGenAI } from "@google/genai";
 import { LAW_NOTES, LAW_TOPICS } from "@/workers/gmail/law-notes.mjs";
 import { fineRule, hasSeparateCondoRule } from "@/workers/gmail/fine-dispute-states.mjs";
@@ -118,11 +119,11 @@ export const geminiLetter: LetterModel = async (input, replyBy, fix) => {
   if (!apiKey) return null;
   const client = new GoogleGenAI({ apiKey });
   const payload = JSON.stringify({ situation: input.situation, recipient: input.to || "board", state: input.state || undefined, senderName: input.name || undefined, senderHome: input.home || undefined, community: input.hoaName || undefined, replyBy, fix });
-  const res = await client.models.generateContent({
+  const res = await generateWithRetry(client, {
     model: process.env.FRETGONE_AGENT_MODEL?.trim() || "gemini-3.5-flash-lite",
     contents: payload,
-    config: { systemInstruction: SYSTEM, responseMimeType: "application/json", responseJsonSchema: SCHEMA, maxOutputTokens: 1200, abortSignal: AbortSignal.timeout(30_000) },
-  });
+    config: { systemInstruction: SYSTEM, responseMimeType: "application/json", responseJsonSchema: SCHEMA, maxOutputTokens: 1200 },
+  }, 30_000);
   return JSON.parse(res.text ?? "null");
 };
 
