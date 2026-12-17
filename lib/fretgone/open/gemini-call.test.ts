@@ -5,6 +5,8 @@ const ok = { text: "{}" } as never;
 async function main() {
   assert.equal(isRetryable(new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand"}}')), true);
   assert.equal(isRetryable(new Error("You exceeded your current quota")), true);
+  assert.equal(isRetryable(new Error("This operation was aborted")), true);
+  assert.equal(isRetryable(new Error("models/x is no longer available to new users")), true);
   assert.equal(isRetryable(new Error("Invalid JSON")), false);
 
   // 第一次 503，第二次成功：同一个模型重试
@@ -18,7 +20,7 @@ async function main() {
   const seen2: string[] = [];
   const down = { models: { generateContent: async (p: { model?: string }) => { seen2.push(String(p.model)); if (p.model === "primary") throw new Error("503 high demand"); return ok; } } };
   assert.equal(await generateWithRetry(down as never, { model: "primary", contents: "x" }, 5000), ok);
-  assert.deepEqual(seen2, ["primary", "primary", "gemini-2.5-flash-lite"]);
+  assert.deepEqual(seen2, ["primary", "primary", "gemini-flash-latest"]);
 
   // 不可重试的错误直接抛
   const bad = { models: { generateContent: async () => { throw new Error("Invalid argument"); } } };
