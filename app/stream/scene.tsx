@@ -1,8 +1,9 @@
 "use client";
 
 // 场记板：点一下，底下滑出一个小框，打字或说话都行；说完收成右上角一个小圆圈，转着等图画好。
-// 画好的就一直摆在那里，只有他自己看得到，想看随时点开（老板 2026-12-15：“这个东西就是用户自己的东西了”）。
-import { Mic, Send, Square } from "lucide-react";
+// 画好的就一直摆在那里，只有他自己看得到，想看随时点开。
+// 点开以后，一边看一边有三个按钮：下载、发布到公共池、关掉回到刚才那张（老板 2026-12-17）。
+import { Check, Download, Globe, Mic, Send, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./scene.module.css";
 
@@ -26,6 +27,8 @@ export type Scene = {
   say?: string;
   /** 画好后的图片地址 */
   src?: string;
+  /** 已经发布到公共池 */
+  published?: boolean;
 };
 
 const FAILED = "That one didn't come out. Tap to try again.";
@@ -197,7 +200,34 @@ export function useScenes(visitor: () => string) {
     return () => window.clearInterval(timer);
   }, [drawing, visitor, update]);
 
-  return { scenes, say, remove };
+  /** 发布 / 收回。返回要告诉他的那句话。 */
+  const publish = useCallback(
+    async (id: string, on: boolean): Promise<string> => {
+      try {
+        const res = await fetch("/api/stream/scene", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ visitor: visitor(), publish: id, on }),
+        });
+        const reply = (await res.json()) as { state?: string; say?: string };
+        if (reply.state === "published" || reply.state === "private") {
+          update(id, { published: reply.state === "published" });
+          return reply.state === "published"
+            ? "Published. Other people can now see this picture."
+            : "Taken back. Only you can see this picture.";
+        }
+        if (reply.state === "declined") {
+          return "This picture can't be published. You can still keep and download it.";
+        }
+      } catch {
+        // 下面一起说没成
+      }
+      return "That didn't go through. Please try again.";
+    },
+    [visitor, update]
+  );
+
+  return { scenes, say, remove, publish };
 }
 
 /** 画不了的：圆圈旁边轻轻冒一句，过一会儿自己散掉；点它就带着原话回到小框。 */
@@ -283,6 +313,59 @@ export function SceneDots({
             scene={scene}
           />
         ))}
+    </div>
+  );
+}
+
+/** 看自己做的那张时，图下面的三个按钮：下载、发布、关掉。 */
+export function SceneBar({
+  scene,
+  onDownload,
+  onPublish,
+  onClose,
+}: {
+  scene: Scene;
+  onDownload: () => Promise<void>;
+  onPublish: (on: boolean) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState<"download" | "publish" | null>(null);
+  const run = (what: "download" | "publish", job: () => Promise<void>) => {
+    setBusy(what);
+    job().finally(() => setBusy(null));
+  };
+  const publishLabel = scene.published ? "Published" : "Publish";
+  return (
+    <div aria-label="Your picture" className={styles.bar} role="toolbar">
+      <button
+        disabled={busy === "download"}
+        onClick={() => run("download", onDownload)}
+        type="button"
+      >
+        <Download aria-hidden size={18} /> Download
+      </button>
+      <button
+        aria-pressed={Boolean(scene.published)}
+        className={styles.publish}
+        disabled={busy === "publish"}
+        onClick={() => run("publish", () => onPublish(!scene.published))}
+        title={
+          scene.published
+            ? "Other people can see this. Tap to take it back."
+            : "Let other people see this picture"
+        }
+        type="button"
+      >
+        {scene.published ? (
+          <Check aria-hidden size={18} />
+        ) : (
+          <Globe aria-hidden size={18} />
+        )}{" "}
+        {busy === "publish" ? "One moment…" : publishLabel}
+      </button>
+      <button onClick={onClose} type="button">
+        <X aria-hidden size={18} /> Close
+      </button>
     </div>
   );
 }

@@ -20,6 +20,7 @@ import { type FeedItem, toFeedItem } from "@/lib/stream/feed-item";
 import {
   loadPicture,
   type Scene,
+  SceneBar,
   SceneDots,
   SceneSheet,
   useScenes,
@@ -942,7 +943,7 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
   );
   // ---- 场记板 ----
   const visitor = useCallback(() => visitorRef.current, []);
-  const { scenes, say, remove: removeScene } = useScenes(visitor);
+  const { scenes, say, remove: removeScene, publish } = useScenes(visitor);
   /** 打开着的小框：对着哪一张说、先填好的话 */
   const [sheet, setSheet] = useState<{ source: string; words: string } | null>(
     null
@@ -1004,8 +1005,23 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
     },
     [goTo]
   );
+  /** 看完自己那张：拿掉它，回到点开之前那张。圆圈还在，随时能再开。 */
+  const closeScene = useCallback(() => {
+    const at = indexRef.current;
+    finalizeJudgment(at);
+    itemsRef.current = itemsRef.current.filter((_, k) => k !== at);
+    const back = Math.max(0, at - 1);
+    indexRef.current = back;
+    maxSeenRef.current = Math.max(back, maxSeenRef.current - 1);
+    enteredAtRef.current = performance.now();
+    resetZoom(false);
+    setItems(itemsRef.current);
+    setIndex(back);
+    setOffset(-back * heightRef.current, false);
+  }, [finalizeJudgment, resetZoom, setOffset]);
   // 翻页就收起小框。
   const currentId = items[index]?.id;
+  const mine = scenes.find((s) => s.id === currentId && s.state === "ready");
   useEffect(() => {
     if (currentId) {
       setSheet(null);
@@ -1154,6 +1170,17 @@ export function StreamFeed({ initial = [] }: { initial?: FeedItem[] }) {
         onRetry={retryScene}
         scenes={scenes}
       />
+      {mine && !sheet ? (
+        <SceneBar
+          key={mine.id}
+          onClose={closeScene}
+          onDownload={() => download(items[index])}
+          onPublish={async (on) => {
+            toast(await publish(mine.id, on));
+          }}
+          scene={mine}
+        />
+      ) : null}
       {sheet ? (
         <SceneSheet
           initialWords={sheet.words}

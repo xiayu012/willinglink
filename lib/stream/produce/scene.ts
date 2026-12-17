@@ -2,7 +2,7 @@ import "server-only";
 
 // 场记板：他对着眼前这张说一句话，就照这句话画一张（老板 2026-12-15）。
 // 说的是眼前这张，就拿这一张当来料改；说的是脑子里另一张，就从零画。哪一种由模型判断（direct.ts）。
-// 画好的是他自己的东西：一直摆在他右上角，只有他看得到，不进公共池、不进信息流，也不拿来繁殖（老板 2026-12-15）。
+// 画好的先是他自己的：一直摆在他右上角，只有他看得到。他点了“发布”，才进公共池给别人刷、拿去繁殖（老板 2026-12-17）。
 // 他的原话只记在 stream.scene，不放进作品描述：描述会跟着图发给所有人的浏览器。
 import {
   freshSeed,
@@ -17,7 +17,9 @@ import {
   loadArtifact,
   recordScene,
   sceneStates,
+  sceneStory,
   scenesToday,
+  setPublished,
 } from "../recipe/store";
 import { direct } from "./direct";
 
@@ -86,6 +88,46 @@ export async function makeScene(ask: {
     },
   ]);
   return { state: "drawing" };
+}
+
+export type PublishReply =
+  | { state: "published" | "private" }
+  | { state: "declined"; say: string };
+
+/**
+ * 发布到公共池，或收回来。发布前按现在的三条限制把这张图的描述再听一遍：
+ * 图可能是限制改回来之前画的，也可能是照着那时的图改的。听不成就抛错，绝不跳过。
+ * 不是他的、或还没画好，返回 null。
+ */
+export async function publishScene(
+  visitor: string,
+  id: string,
+  on: boolean
+): Promise<PublishReply | null> {
+  if (!on) {
+    return (await setPublished(visitor, id, false))
+      ? { state: "private" }
+      : null;
+  }
+  const story = await sceneStory(visitor, id);
+  if (!story) {
+    return null;
+  }
+  for (const genome of story) {
+    // 有一张看不懂或没通过，就不发布。
+    const told = isLatentGenome(genome)
+      ? await direct(
+          [mainPrompt(genome), genome.ask].filter(Boolean).join("\n"),
+          ""
+        )
+      : null;
+    if (!told || told.kind === "declined") {
+      return { state: "declined", say: told?.say ?? "" };
+    }
+  }
+  return (await setPublished(visitor, id, true))
+    ? { state: "published" }
+    : null;
 }
 
 export { sceneStates };

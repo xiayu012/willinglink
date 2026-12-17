@@ -1,9 +1,14 @@
 // 场记板的接口：
 //   POST { visitor, id, source, words }  说一句话，排一张图（id 由浏览器起，刷新页面也认得回来）
 //   POST { visitor, open: id }           点开右上角画好的那张，从此算给他看过
+//   POST { visitor, publish: id, on }    发布到公共池（on: false 是收回来）
 //   GET  ?visitor=&ids=a,b               那几张画到哪了
 import { after, NextResponse } from "next/server";
-import { makeScene, sceneStates } from "@/lib/stream/produce/scene";
+import {
+  makeScene,
+  publishScene,
+  sceneStates,
+} from "@/lib/stream/produce/scene";
 import { dispatch } from "@/lib/stream/queue";
 import { hostedUrl } from "@/lib/stream/recipe/image-host";
 import { markServed } from "@/lib/stream/recipe/store";
@@ -36,6 +41,13 @@ export async function POST(request: Request) {
       }
       await markServed(visitor, [{ artifactId: open, arm: "mine" }]);
       return NextResponse.json({ ok: true });
+    }
+    const publish = uuid(body?.publish);
+    if (publish) {
+      const reply = await publishScene(visitor, publish, body?.on !== false);
+      return reply
+        ? NextResponse.json(reply)
+        : NextResponse.json({ error: "not ready" }, { status: 404 });
     }
     const id = uuid(body?.id);
     const words =
