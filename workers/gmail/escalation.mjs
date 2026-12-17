@@ -6,6 +6,7 @@
 // 业主回一个 DONE 就停。每个个案最多提醒一次，不自动对董事会发任何东西（发信的永远是业主自己）。
 // 不引法条，不威胁：第二封只说“请求排议程”“抄送每位董事”，都是业主本来就能做的事。
 import { addDays, fineToday, stripForward } from './fine-dispute.mjs';
+import { matterLine } from './matter-link.mjs';
 
 export const ESCALATION_DAYS = 14;
 export const SECOND_DEADLINE_DAYS = 7;
@@ -65,6 +66,8 @@ export function sentAck(ref, { sentOn, due, hasRecipients }) {
       `If the board has not answered by ${longDate(due)}, we will email you a second letter that is already written, for you to send yourself. We never send anything to the board for you.`,
       hasRecipients ? '' : 'We could not see who you sent it to. When the reminder comes, add the board\'s email address to the To line.',
       '',
+      matterLine(ref),
+      '',
       'If they answer first, reply to this email with the single word DONE and we will stop.',
     ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n'),
   };
@@ -98,6 +101,7 @@ export const answeredNote = (ref, from, today) => ({
     `${String(from).slice(0, 120)} replied to your letter on ${longDate(today)} (we were copied). We have stopped the reminder, so we will not send a second letter.`,
     '',
     'If that reply did not solve it, reply to this email with the single word REOPEN and we will check again in 14 days.',
+    ...(matterLine(ref) ? ['', matterLine(ref)] : []),
   ].join('\n'),
 });
 export const reopenAck = (ref, due) => ({ subject: `Reopened ${escalationTag(ref)}`, body: `Reopened. If there is no answer by ${longDate(due)}, we will email you the second letter.` });

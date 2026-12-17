@@ -3,6 +3,7 @@
 // 7 天后把统计和每个人的回答发给发起人（这些回复他本来就收到了，我们不对外展示给别人）。我们不给邻居回信，不替任何人发任何东西。
 // 发起人回 DONE 随时关。每个邀请只发一次统计。
 import { addDays, fineToday, stripForward } from './fine-dispute.mjs';
+import { matterLine } from './matter-link.mjs';
 
 export const GROUP_COUNT_DAYS = 7;
 const TAG = /\[FG-GA-([a-z0-9]{6,12})\]/i;
@@ -38,6 +39,7 @@ export function startedAck(ref, { due, invited }) {
       '',
       `We will keep the count of replies until ${due} and then email you the totals and each person's answer. We only count replies that copy contact@fretgone.com (Reply all), and we share them with you alone. We never send anything to your neighbors or write to them for you.`,
       '',
+      ...(matterLine(ref) ? [matterLine(ref), ''] : []),
       'If you want to stop earlier, reply to this email with the single word DONE.',
     ].join('\n'),
   };
