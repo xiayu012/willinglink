@@ -84,6 +84,10 @@ async function main() {
   const c4 = await chat({ text: "how much does this cost", contextId: c2.contextId }, { think: thinkPrice, extract: none });
   assert.equal(c4.intent, "price");
   assert.equal(decodeForm(c4.contextId), null);
+  // 没有新信息就不重打整封信；有新信息才更新
+  const same = await formTurn(tow, "thanks", decodeForm(t2.contextId)!.values, none);
+  assert.match(same.text, /^Your letter is above/);
+  assert.ok(!same.text.includes("Vehicle Code"));
   // 其余五个功能：问到该问的，出信走原来的函数
   const rent = formById("rental-request")!;
   const r1 = await formTurn(rent, "I want to rent my condo", {}, none);
