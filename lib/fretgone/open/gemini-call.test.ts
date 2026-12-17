@@ -20,7 +20,7 @@ async function main() {
   const seen2: string[] = [];
   const down = { models: { generateContent: async (p: { model?: string }) => { seen2.push(String(p.model)); if (p.model === "primary") throw new Error("503 high demand"); return ok; } } };
   assert.equal(await generateWithRetry(down as never, { model: "primary", contents: "x" }, 5000), ok);
-  assert.deepEqual(seen2, ["primary", "primary", "gemini-flash-latest"]);
+  assert.deepEqual(seen2, ["primary", "primary", "gemini-3.1-flash-lite"]);
 
   // 不可重试的错误直接抛
   const bad = { models: { generateContent: async () => { throw new Error("Invalid argument"); } } };

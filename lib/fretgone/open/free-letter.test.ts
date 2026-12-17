@@ -78,6 +78,9 @@ async function main() {
   assert.equal(looksLikeBoardNotice("We are the board and need to notify all owners of the annual meeting on January 20"), true);
 assert.equal(looksLikeBoardNotice("I am on the board and need to tell all owners the water will be shut off Tuesday"), true);
 assert.equal(looksLikeBoardNotice("The board denied my fence request in October"), false);
+assert.equal(looksLikeBoardNotice("The board wants to tell owners the dues will go up 5 percent next year"), true);
+assert.equal(looksLikeBoardNotice("I am the board secretary and need to send the minutes to all owners"), true);
+assert.equal(looksLikeBoardNotice("We are the board and need an owner to remove their unapproved shed"), false);
 assert.equal(looksLikeBoardNotice("I want to tell the board about the owners parking problem"), false);
 console.log("free letter ok");
 }
