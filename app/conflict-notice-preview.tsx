@@ -77,7 +77,7 @@ export function ConflictNoticePreview() {
           <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
           <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable conflict of interest letter" rows={15} value={draft} onChange={(event) => setDraft(event.target.value)} />
-            <DraftLinks className={styles.idrOpenMail} to={to} subject="Request: any connection between the board or manager and this vendor" body={draft} onOpen={() => send("draft_click", reference, state)} />
+            <DraftLinks watch className={styles.idrOpenMail} to={to} subject="Request: any connection between the board or manager and this vendor" body={draft} onOpen={() => send("draft_click", reference, state)} />
           </div>
         </>
       )}

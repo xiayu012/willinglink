@@ -103,7 +103,7 @@ export function FreeLetterPreview() {
         <div className={styles.idrDraftWrap}>
           <input type="email" multiple placeholder="Recipient email" value={email} onChange={(event) => setEmail(event.target.value)} />
           <textarea className={styles.idrDraft} aria-label="Editable letter" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} />
-          <DraftLinks className={styles.idrOpenMail} to={email} subject={subject} body={draft} onOpen={() => send("draft_click", reference, to)} />
+          <DraftLinks watch className={styles.idrOpenMail} to={email} subject={subject} body={draft} onOpen={() => send("draft_click", reference, to)} />
           {cited.length > 0 && <p className={styles.freeUseNote}>We added the law we checked for your state: {cited.map((c) => c.replace("_", " ")).join(", ")}.</p>}
           <p className={styles.freeUseNote}>A first draft written by AI from what you told us. Check every fact before you send it. General information, not legal advice.</p>
         </div>
