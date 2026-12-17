@@ -303,7 +303,7 @@ export async function chat(
   if (form) {
     const had: Values = active && active.id === form.id ? active.values : {};
     const complete = missing(form, had).length === 0 && Object.keys(had).length > 0;
-    const r = await formTurn(form, msg, had, deps.extract);
+    const r = await formTurn(form, msg, had, deps.extract, complete && SEND.test(msg));
     if (complete && SEND.test(msg) && r.mailto) {
       const t = "Opening it in your email app now. Check it and hit send.";
       return { text: t, spoken: t, actions: [], go: { type: "mailto", href: r.mailto, label: "Email app" }, contextId: r.contextId, intent: "letter" };

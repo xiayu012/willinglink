@@ -284,7 +284,7 @@ export const missing = (form: Form, v: Values) => form.fields.filter((f) => f.re
 export type FormTurn = { text: string; spoken: string; mailto?: string; contextId: string; done: boolean };
 
 /** 一轮：抽字段 → 合并 → 缺必填就问一句 → 齐了出信。 */
-export async function formTurn(form: Form, message: string, known: Values, extract: Extract = geminiExtract): Promise<FormTurn> {
+export async function formTurn(form: Form, message: string, known: Values, extract: Extract = geminiExtract, force = false): Promise<FormTurn> {
   const got = (await extract(form, message, known)) ?? {};
   let values: Values = { ...known, ...stating(form, clean(form, got as Record<string, unknown>), message) };
   // 自由写信：第一句话本身就是情况描述
@@ -293,6 +293,11 @@ export async function formTurn(form: Form, message: string, known: Values, extra
   values = clean(form, values);
   const gap = missing(form, values)[0];
   const ctx = encodeForm(form.id, values);
+  // 信已经出过、这一句没带来任何新信息（谢谢、好的……）：不再把整封信重打一遍
+  if (!force && !gap && Object.keys(known).length > 0 && JSON.stringify(values) === JSON.stringify(clean(form, known as Record<string, unknown>)) && missing(form, known).length === 0) {
+    const t = "Your letter is above. Tell me anything to add or change, or say send it and I will open it in your email app.";
+    return { text: t, spoken: t, contextId: ctx, done: true };
+  }
   if (gap) {
     const t = gap.ask || "Tell me a bit more.";
     return { text: t, spoken: t, contextId: ctx, done: false };
