@@ -22,7 +22,8 @@ const LINES = {
 
 export function projectOversightLetter({ project = '', asks = /** @type {string[]} */ ([]), cost = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, PROJECT_DAYS);
-  const picked = Object.keys(LINES).filter((k) => asks.length === 0 || asks.includes(k));
+  // 合同、报价、承包商执照和保险一定要；工程师报告和付款进度在业主勾了或什么都没勾时才加。
+  const picked = Object.keys(LINES).filter((k) => ['contract', 'bids', 'license'].includes(k) || asks.length === 0 || asks.includes(k));
   const lines = [...picked.map((k) => LINES[k]), 'The warranty on the work and who is responsible if it fails.', 'The date of the board meeting at which the project, the cost and any special assessment will be explained to owners.'];
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
