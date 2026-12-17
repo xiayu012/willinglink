@@ -276,14 +276,16 @@ export const FORMS: Form[] = [
   },
   {
     id: "group-action",
-    title: "Dissolve or change the HOA together with your neighbors",
+    title: "Do it together with your neighbors",
     fields: [
-      { key: "goal", about: "what the owners want to do: dissolve the association, change the governing documents, or something else about them", kind: "enum", options: Object.keys(GROUP_GOALS), required: true, ask: "Do you want to dissolve the association, change its governing documents, or something else?" },
-      { key: "audience", about: "who the letter goes to: the other owners, a lawyer, or the lender (owners if not said)", kind: "enum", options: Object.keys(GROUP_TO) },
+      { key: "goal", about: "what the owners want to do: dissolve the association, change the governing documents, something else about them, or ask the board for something together (request)", kind: "enum", options: Object.keys(GROUP_GOALS), required: true, ask: "Do you want to dissolve the association, change its governing documents, or ask the board for something together?" },
+      { key: "audience", about: "who the letter goes to: the other owners, a lawyer, the lender, or the board as a joint letter (owners if not said)", kind: "enum", options: Object.keys(GROUP_TO) },
+      { key: "ask", free: true, about: "what the owners ask the board to do, as a short verb phrase, if said", kind: "string" },
+      { key: "signers", free: true, about: "owners signing a joint letter, as name and unit separated by semicolons, if said", kind: "string" },
       { key: "why", free: true, about: "why, in one short line", kind: "string" },
       ...PEOPLE,
     ],
-    build: (v) => ({ subject: "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to: str(v, "audience") || "owners", why: str(v, "why"), ...sign(v) }) }),
+    build: (v) => ({ subject: "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to: str(v, "audience") || "owners", ask: str(v, "ask"), signers: str(v, "signers"), why: str(v, "why"), ...sign(v) }) }),
   },
   {
     id: "free-letter",

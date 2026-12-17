@@ -9,15 +9,42 @@ export const GROUP_GOALS = {
   dissolve: 'dissolve the association',
   amend: 'change the governing documents',
   other: 'decide something together about the governing documents',
+  request: 'ask the board for something together',
 };
-export const GROUP_TO = { owners: 'The other owners', lawyer: 'A lawyer', lender: 'The lender' };
+export const GROUP_TO = { owners: 'The other owners', lawyer: 'A lawyer', lender: 'The lender', board: 'The board (a joint letter)' };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', ask = '', signers = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, GROUP_DAYS);
   const what = GROUP_GOALS[goal] || GROUP_GOALS.dissolve;
   const community = hoaName ? t(hoaName) : 'our community';
   const sign = [name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [];
+  // 联名请求：goal 是 request 时，给董事会的是一封联名信，给邻居的是请他们签名。
+  const signerLines = String(signers || '').split(/[;\n]+/).map((x) => x.trim()).filter(Boolean).slice(0, 12);
+  if (goal === 'request' && to === 'board') {
+    return [
+      hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+      '',
+      `We are owners in ${community}. Together we ask the board${ask ? ` to ${t(ask)}` : ' to act on the request below'}${why ? `. ${t(why)}` : ''}.`,
+      '',
+      `Please reply in writing, by ${due}, to the first person who signed below, and tell us the date of the board meeting at which this will be discussed.`,
+      '',
+      'Signed by owners:',
+      ...(signerLines.length ? signerLines.map((x, i) => `${i + 1}. ${x}`) : ['1. ' + ([name, home].filter(Boolean).join(', ') || 'Owner')]),
+    ].join('\n');
+  }
+  if (goal === 'request' && to === 'owners') {
+    return [
+      'Dear neighbors,',
+      '',
+      `I would like us to ask the board together${ask ? ` to ${t(ask)}` : ''}${why ? `. ${t(why)}` : ''}. A request signed by several owners is harder to ignore than one from a single owner.`,
+      '',
+      `If you agree, please reply to this email by ${due} with your name and your address or unit. I will add you to a joint letter to the board and send you the final text before it goes out.`,
+      '',
+      'This is only a request to the board. I am not a lawyer and this is not legal advice.',
+      ...sign,
+    ].join('\n');
+  }
   if (to === 'lawyer') {
     return [
       'To the attorney,',

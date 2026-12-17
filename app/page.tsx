@@ -174,8 +174,8 @@ export default function Home() {
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
               <div className={styles.recordsEntry}>
                 <div>
-                  <h2>Dissolve or change the HOA together with your neighbors</h2>
-                  <p>Dissolving an HOA or rewriting its documents takes the owners together, usually a lawyer, and sometimes the lender. Invite your neighbors, ask a lawyer to advise the group, and tell the lender early, each from your own email. We give no legal advice.</p>
+                  <h2>Do it together with your neighbors</h2>
+                  <p>Dissolving an HOA or rewriting its documents takes owners together, and a joint request is harder for the board to ignore. Invite your neighbors, ask a lawyer to advise the group, tell the lender early, or sign one letter to the board together, each from your own email. We give no legal advice.</p>
                 </div>
                 <a
                   className={`${styles.serviceButton} ${styles.recordsStart}`}
@@ -972,9 +972,9 @@ export default function Home() {
       <section
         id="group-action-preview"
         className={styles.idrPreview}
-        aria-label="Dissolve or change the HOA together with your neighbors"
+        aria-label="Do it together with your neighbors"
       >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Dissolve or change the HOA together with your neighbors">
+        <a href="#resolution" className={styles.idrClose} aria-label="Close Do it together with your neighbors">
           <X size={36} aria-hidden="true" />
         </a>
         <div className={styles.idrPanel}>

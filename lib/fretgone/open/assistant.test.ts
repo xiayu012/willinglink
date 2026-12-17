@@ -103,6 +103,7 @@ async function main() {
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
     ["we want to dissolve the hoa, how do we start", "group-action"],
+    ["I want my neighbors to co-sign a letter to the board", "group-action"],
     ["the board election gave owners one day of notice", "board-election"],
     ["the board refuses to do a reserve study", "reserve-study"],
     ["the board president had a contractor cut down my fence without my permission", "unauthorized-work"],
