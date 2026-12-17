@@ -35,6 +35,7 @@ import { OpenMeetingsPreview } from "./open-meetings-preview";
 import { ReserveStudyPreview } from "./reserve-study-preview";
 import { BoardElectionPreview } from "./board-election-preview";
 import { GroupActionPreview } from "./group-action-preview";
+import { DeveloperTurnoverPreview } from "./developer-turnover-preview";
 import { UnauthorizedWorkPreview } from "./unauthorized-work-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
@@ -172,6 +173,18 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <div className={styles.recordsEntry}>
+                <div>
+                  <h2>The developer still controls the HOA</h2>
+                  <p>No elected board, no owners meeting, promised amenities not finished? Ask the developer in writing for the handover date or conditions, the first owners meeting, the directors, the budget and the recorded documents. It cites no law and can be signed together with your neighbors.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="#developer-turnover-preview"
+                >
+                  Ask for the handover <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Do it together with your neighbors</h2>
@@ -979,6 +992,18 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <GroupActionPreview />
+        </div>
+      </section>
+      <section
+        id="developer-turnover-preview"
+        className={styles.idrPreview}
+        aria-label="The developer still controls the HOA"
+      >
+        <a href="#resolution" className={styles.idrClose} aria-label="Close The developer still controls the HOA">
+          <X size={36} aria-hidden="true" />
+        </a>
+        <div className={styles.idrPanel}>
+          <DeveloperTurnoverPreview />
         </div>
       </section>
       <section

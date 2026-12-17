@@ -150,6 +150,9 @@ async function main() {
   assert.match(gaT.text, /on behalf of a group of owners/);
   const gj = await formTurn(ga, "joint letter to the board asking them to fix the gate", {}, async () => ({ goal: "request", audience: "board", ask: "fix the gate" }));
   assert.match(gj.text, /Together we ask the board to fix the gate/);
+  const dt = formById("developer-turnover")!;
+  const dtT = await formTurn(dt, "developer still controls it", {}, async () => ({ problems: ["control"] }));
+  assert.match(dtT.text, /hand the association over to the owners/);
   console.log("form chat ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });
