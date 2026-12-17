@@ -92,17 +92,39 @@ export function reminderEmail(ref, c) {
 
 export const doneAck = (ref) => ({ subject: `Closed ${escalationTag(ref)}`, body: 'Closed. We will not send anything else about this letter.' });
 
+export const answeredNote = (ref, from, today) => ({
+  subject: `Someone answered your letter ${escalationTag(ref)}`,
+  body: [
+    `${String(from).slice(0, 120)} replied to your letter on ${longDate(today)} (we were copied). We have stopped the reminder, so we will not send a second letter.`,
+    '',
+    'If that reply did not solve it, reply to this email with the single word REOPEN and we will check again in 14 days.',
+  ].join('\n'),
+});
+export const reopenAck = (ref, due) => ({ subject: `Reopened ${escalationTag(ref)}`, body: `Reopened. If there is no answer by ${longDate(due)}, we will email you the second letter.` });
+const isReopen = (body) => /^\s*reopen\b/i.test(stripQuoted(body).split('\n').find((l) => l.trim()) || '');
 const isDone = (body) => /^\s*done\b/i.test(stripQuoted(body).split('\n').find((l) => l.trim()) || '');
 
 /** 收到带标签的邮件：业主发出的信 → 记个案；业主回 DONE → 关。返回 true 表示这封邮件归我们处理。 */
 export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday() }) {
   const ref = escalationReference(subject);
   if (!ref || !sender || sender === mailbox) return false;
-  const [existing] = await db`select reference, stage from fretgone.escalation_case where reference=${ref} and owner_email=${sender}`;
+  const [existing] = await db`select reference, owner_email, stage from fretgone.escalation_case where reference=${ref}`;
   if (existing) {
+    // 对方（董事会、物业……）回复全部时，信里带着我们的地址和标签：记为“有人回了”，停掉提醒，告诉业主；业主不满意回 REOPEN 再等 14 天。
+    if (sender !== existing.owner_email) {
+      if (existing.stage === 'waiting') {
+        await db`update fretgone.escalation_case set stage='closed', updated_at=now() where reference=${ref}`;
+        await db`insert into fretgone.funnel_event (flow, step, ref) values ('escalation', 'answered', ${ref})`.catch(() => {});
+        await send(existing.owner_email, answeredNote(ref, sender, today)).catch((e) => console.error('Escalation answered note failed:', e.message));
+      }
+      return true;
+    }
     if (existing.stage !== 'closed' && isDone(body)) {
       await db`update fretgone.escalation_case set stage='closed', updated_at=now() where reference=${ref}`;
       await send(sender, doneAck(ref)).catch((e) => console.error('Escalation close ack failed:', e.message));
+    } else if (existing.stage === 'closed' && isReopen(body)) {
+      await db`update fretgone.escalation_case set stage='waiting', follow_due=${addDays(today, ESCALATION_DAYS)}, updated_at=now() where reference=${ref}`;
+      await send(sender, reopenAck(ref, addDays(today, ESCALATION_DAYS))).catch((e) => console.error('Escalation reopen ack failed:', e.message));
     }
     return true;
   }
