@@ -193,6 +193,6 @@ main();
   assert.equal((await guideTurn({ text: "something odd is going on with my HOA and I do not know what to do" }, { ...base, pick: async () => ({ items: [] }) })).say, "I do not have a tool for this one yet.");
   assert.equal(none.ask, "We do not have a tool for this yet. What would you want to happen with the tree?");
   const plain = await guideTurn({ text: "something odd is going on with my HOA and I do not know what to do" }, { ...base, pick: async () => ({ items: [] }) });
-  assert.match(plain.ask ?? "", /What do you want to happen/);
+  assert.match(plain.ask ?? "", /tell me what happened and what you want to happen/);
   console.log("guide no-tool ok");
 })();
