@@ -16,6 +16,11 @@ async function main() {
   const vague = await suggest("something weird is going on");
   assert.deepEqual(vague.map((s) => s.id), ["free-letter"]);
 
+  // 董事自己说话：不推业主向董事会要东西的功能，只给董事这边的或“自己写信”（中英文）
+  for (const said of ["As board president I received complaints about cardboard in the trash and I want to start fining owners", "作为业主委员会主席，我收到不少投诉，我准备开始开罚单了，这样做合理吗？", "I am the treasurer and our neighbor upstairs plays loud music"]) {
+    const ids = (await suggest(said)).map((s) => s.id);
+    assert.ok(ids.length >= 1 && ids.every((id) => ["board-dues-notice", "group-action", "free-letter", "developer-turnover"].includes(id)), `${said} -> ${ids}`);
+  }
   // 不重复、不超过三个、空输入没有结果
   assert.equal(new Set(suggestFallback("the hoa towed my car").map((s) => s.id)).size, suggestFallback("the hoa towed my car").length);
   assert.deepEqual(await suggest("   "), []);

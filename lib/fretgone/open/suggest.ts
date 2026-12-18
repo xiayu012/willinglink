@@ -29,11 +29,25 @@ const toSuggestions = (ids: unknown): Suggestion[] => {
   return out;
 };
 
+// 董事、主席、经理自己在说话（“我是董事会主席……”“我们是董事会……”）：业主那几十张“向董事会要东西”的功能不对路，
+// 只留董事这边用得上的几张，其余一律给“自己写信”（写信人的立场由写信那一步管）。和聊天里的 boardVoice 同一个思路，这里不依赖聊天。
+const BOARD_ONLY = new Set(["board-dues-notice", "group-action", "free-letter", "developer-turnover"]);
+const BOARD_VOICE =
+  /\b(i am|i'?m|as|we are|we'?re) (a |an |the |our |on the )?(hoa |board |association )?(board member|board president|president|director|treasurer|secretary|property manager|manager|vice president)\b|\b(board|manager|treasurer|president|secretary|director) here\b|\bwe are the board\b|\bour (board|self.?managed)\b|(我是|我们是|作为|身为|本人是).{0,6}(业主委员会|业委会|董事会|HOA|物业)?.{0,4}(主席|董事|理事|财务|秘书|经理|会长)|(我|我们)(是|担任).{0,6}(董事|主席|经理)/i;
+export const boardVoice = (text: string) => BOARD_VOICE.test(text);
+
 /** 没有模型（或模型出错）时：用关键词那条路挑一个，挑不出就给“自己写信”。 */
 export function suggestFallback(text: string): Suggestion[] {
   const b = fallbackThink(text);
   const id = b.feature ?? (b.facts.flow as string | undefined);
-  return toSuggestions([id, "free-letter"]);
+  return forVoice(text, toSuggestions([id, "free-letter"]));
+}
+
+/** 董事口吻：只留董事这边的功能，一个都不剩就给“自己写信”。 */
+function forVoice(text: string, picks: Suggestion[]): Suggestion[] {
+  if (!boardVoice(text)) return picks;
+  const kept = picks.filter((p) => BOARD_ONLY.has(p.id));
+  return kept.length ? kept : toSuggestions(["free-letter"]);
 }
 
 export async function suggest(text: string): Promise<Suggestion[]> {
@@ -57,7 +71,7 @@ export async function suggest(text: string): Promise<Suggestion[]> {
         10_000,
       );
       const picked = toSuggestions((JSON.parse(res.text ?? "null") as { features?: unknown } | null)?.features);
-      if (picked.length) return picked;
+      if (picked.length) return forVoice(message, picked);
     } catch (error) {
       console.warn("Suggest model failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
     }
