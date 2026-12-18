@@ -95,3 +95,33 @@ export function treeHazardLetter({ where = '', what = '', damage = '', hoaName =
     ...sign(name, home),
   ].join('\n');
 }
+
+// 车辆规则（2026-12-18，车轮先碾后做，露娜碾 600 帖：办成 72 / 其中 50 个原来没人管）：工作卡车、商用车、房车、船、拖车、不能开的车停在自己家。
+// 公共街道上的停车禁令另有“街边停车”功能，被拖走另有“拖车”功能。不引法条。
+export const VEHICLE_KINDS = {
+  work: 'A work truck or commercial vehicle',
+  rv: 'An RV or camper',
+  boat: 'A boat or trailer',
+  inoperable: 'A car that does not run or is unregistered',
+  other: 'Another vehicle',
+};
+const VEH = { work: 'my work vehicle', rv: 'my RV', boat: 'my boat or trailer', inoperable: 'a vehicle of mine that the association calls inoperable', other: 'my vehicle' };
+export function vehicleRuleLetter({ kind = '', vehicle = '', where = '', why = '', offer = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, HOME_RULES_DAYS);
+  return [
+    head(hoaName), '',
+    `I am writing about the association's objection to ${VEH[/** @type {keyof typeof VEH} */ (kind)] ?? VEH.other}${t(where) ? `, parked ${/^(in|on|at|by|next|behind|beside)\b/i.test(t(where)) ? '' : 'at '}${t(where)}` : ''}.`,
+    ...(t(vehicle) ? [`The vehicle: ${t(vehicle)}.`] : []),
+    ...(sentence(why) ? [`Why I park it here: ${sentence(why)}`] : []),
+    '',
+    `Please send me, by ${due}:`,
+    '1. The exact vehicle rule the association relies on: the document, the section, its wording, and the date it was adopted.',
+    '2. How the rule defines this type of vehicle (weight, length, signage, registration or other test), and which part my vehicle is said to meet.',
+    '3. How the rule has been applied to similar vehicles at other homes in the last 12 months.',
+    '4. Whether the rule allows screening, a time limit, a permit or another way for the vehicle to stay.',
+    ...(sentence(offer) ? ['', `What I propose: ${sentence(offer)}`] : []),
+    '',
+    'Until I have this, please do not fine me or have the vehicle towed. Please reply to this email.',
+    ...sign(name, home),
+  ].join('\n');
+}
