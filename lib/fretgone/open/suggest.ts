@@ -39,39 +39,12 @@ const BOARD_VOICE_MORE =
   /\b(elected|appointed|volunteered|voted) (on ?to|onto|to) (the |my |our )?(hoa |condo )?board\b|\bi(\'?m| am| was)? (just |recently |newly )?(on|new to|joined) (the |my |our )?((hoa|condo|association)(\'s)? )?board\b|\b(me|i) as (the |our )?(hoa |board |association )?(president|treasurer|secretary|director)\b|\bwe (manage|run) (the|our) (hoa|association)\b/i;
 export const boardVoice = (text: string) => BOARD_VOICE.test(text) || BOARD_VOICE_MORE.test(text);
 
-// 模型挑完之后由代码把关（2026-12-18，人工标的 50 帖评测）：往提示词里加规则，小模型不照做、整体还变差（排第一挑对 76% → 66%）；
-// 所以明确的事交给代码：话里说得很明白的功能补上并排第一，明显是凑数的拿掉。每一条都来自那 50 帖里的真实错例。
-const MUST: [RegExp, string][] = [
-  [/\bconflicts? of interest\b/i, "conflict-notice"],
-  [/\b(can i|able to|allowed to|want to|whether i can) (rent|lease)( it| my| the| out)?\b|\brent(ing)? (it |my (property|unit|condo|home|house) )?out\b/i, "rental-request"],
-  [/\b(towed|tow(ing)? (company|truck|my|our|his|her|their))\b/i, "tow-notice"],
-];
-const FILLER: [string, (text: string, ids: string[]) => boolean][] = [
-  // “大工程监督”：只有话里真有大工程、特别摊派才留；漏水、维修的案例里常被顺手带上。
-  ["project-oversight", (t) => !/\b(special assessment|project|re-?roof|replac(e|ing|ement)|renovat|contractor|bid|engineer)/i.test(t)],
-  // “未经同意施工”：话里得有人在他家动了工。
-  ["unauthorized-work", (t) => !/\b(without (my |our )?(permission|consent|asking|notice)|on my (property|lot|yard)|cut (down|into)|removed my|trespass)/i.test(t)],
-  // “漏水入口”只是分流：已经挑了具体的漏水、维修功能就不要它；跟水无关更不要。
-  ["water-start", (t, ids) => ids.some((i) => i === "neighbor-leak" || i === "repair") || !/\b(water|leak|flood|drip|moisture|mold)/i.test(t)],
-  // “现场检查”：要拍照取证的场合才用。
-  ["inspection", (t) => !/\b(photo|picture|inspect|document the|evidence)/i.test(t)],
-];
-export function guard(text: string, picks: Suggestion[]): Suggestion[] {
-  const ids = picks.map((p) => p.id);
-  let out = picks.filter((p) => !FILLER.some(([id, drop]) => id === p.id && drop(text, ids)));
-  const must = MUST.filter(([re]) => re.test(text)).map(([, id]) => id);
-  const front = toSuggestions(must);
-  out = [...front, ...out.filter((p) => !must.includes(p.id))];
-  return (out.length ? out : picks).slice(0, MAX);
-}
-
 /** 没有模型（或模型出错）时：用关键词那条路挑一个，挑不出就给“自己写信”。 */
 export function suggestFallback(text: string): Suggestion[] {
   const b = fallbackThink(text);
   const id = b.feature ?? (b.facts.flow as string | undefined);
   // 认出了具体功能就不再带“自己写信”这个兜底。
-  // 关键词这条路同样过一遍代码把关：话里明说的功能（利益冲突、出租、拖车）在模型不可用时也不能漏。
-  return forVoice(text, guard(text, toSuggestions(id && id !== "free-letter" ? [id] : ["free-letter"])).filter((p, i, all) => p.id !== "free-letter" || all.length === 1));
+  return forVoice(text, toSuggestions(id && id !== "free-letter" ? [id] : ["free-letter"]));
 }
 
 /** 董事口吻：只留董事这边的功能，一个都不剩就给“自己写信”。 */
@@ -117,7 +90,7 @@ export async function suggest(text: string): Promise<Suggestion[]> {
         // “催物业回复”和“查物业合同”是近亲：没提合同、换物业，就只留前者。
         const wantsContract = /\b(contract|fire|replace|terminate|switch|get rid of|new (management|manager))\b/i.test(message);
         const specific = merged.filter((p) => p.id !== "free-letter" && !(p.id === "management-company" && !wantsContract && merged.some((x) => x.id === "owner-request")));
-        return forVoice(message, guard(message, specific.length ? specific : merged));
+        return forVoice(message, (specific.length ? specific : merged).slice(0, MAX));
       }
     } catch (error) {
       console.warn("Suggest model failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
