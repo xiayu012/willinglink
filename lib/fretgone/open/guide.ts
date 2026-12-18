@@ -3,7 +3,7 @@ import { FEATURES } from "./assistant";
 import { clean, formById, geminiExtract, missing, stating, type Extract, type Form, type Values } from "./form-chat";
 import { generateWithRetry } from "./gemini-call";
 import { FLOWS, PROBLEM_IDS } from "./guides";
-import { suggest as suggestTools, type Suggestion } from "./suggest";
+import { suggestSmart, type Picked, type Suggestion } from "./suggest";
 import { PROBLEMS } from "@/workers/gmail/account-dispute.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { WATER_CHOICES } from "@/workers/gmail/water-start.mjs";
@@ -25,11 +25,17 @@ export type GuideState = {
   signAsked?: boolean;
   /** 已经问过几句（不含署名）：封顶，别把导购变成问卷。 */
   asks?: number;
+  /** 因为没听明白而问过几次（最多两次）。 */
+  doubts?: number;
+  /** 这段对话的编号、轮数和累计花费（美元，按牌价）：接口每轮记一条，用来统计一段对话多少钱。 */
+  cid?: string;
+  turns?: number;
+  cost?: number;
 };
 export type GuideItem = Suggestion & { values: Values; facts: string[]; ready: boolean; off: boolean };
 /** more：购物车先给出去了，下一句问题还没想好——浏览器马上再要一次（不带话），省得第一轮让人干等。 */
 export type GuideReply = { say: string; ask?: string; items: GuideItem[]; state: GuideState; done: boolean; more?: boolean };
-export type GuideDeps = { suggest?: (text: string) => Promise<Suggestion[]>; extract?: Extract; detail?: (form: Form, gaps: Field[], said: string) => Promise<string | null>; translate?: (text: string, language: string) => Promise<string | null> };
+export type GuideDeps = { /** 聪明模型：挑功能并说出疑虑（默认用它）。测试里可以只给 suggest。 */ pick?: (text: string) => Promise<Picked>; suggest?: (text: string) => Promise<Suggestion[]>; extract?: Extract; detail?: (form: Form, gaps: Field[], said: string) => Promise<string | null>; translate?: (text: string, language: string) => Promise<string | null> };
 
 // 三个老功能（罚款异议、账户纠正、催物业回复）不在聊天的问答表里，页面在首页上：这里给它们各写一张字段表，
 // 字段名和各自页面的填写项一致（fine-dispute-preview / account-dispute-preview / follow-up-preview），导购才问得到点上、填得进去。
@@ -195,6 +201,8 @@ const MAX_TURNS = 14;
 // 除了必填，最多再问几句“补充细节”（每个功能至多一句）。
 const MAX_DETAIL_ASKS = 3;
 const MIN_STORY = 40;
+// 一段对话里最多因为“没听明白”问两次。
+const MAX_DOUBTS = 2;
 // 一个汉字顶好几个字母：中文、日文按三倍算长度。
 const weight = (t: string) => t.length + 2 * (t.match(/[\u3040-\u30ff\u4e00-\u9fff]/g)?.length ?? 0);
 const feature = (id: string) => FEATURES.find((f) => f.id === id);
@@ -218,6 +226,10 @@ export function cleanState(raw: unknown): GuideState {
     asked,
     signAsked: r.signAsked === true,
     asks: typeof r.asks === "number" && r.asks >= 0 && r.asks < 50 ? Math.floor(r.asks) : 0,
+    doubts: typeof r.doubts === "number" && r.doubts >= 0 && r.doubts < 10 ? Math.floor(r.doubts) : 0,
+    cid: typeof r.cid === "string" && /^[a-z0-9]{6,16}$/.test(r.cid) ? r.cid : undefined,
+    turns: typeof r.turns === "number" && r.turns >= 0 && r.turns < 200 ? Math.floor(r.turns) : 0,
+    cost: typeof r.cost === "number" && r.cost >= 0 && r.cost < 100 ? r.cost : 0,
   };
 }
 
@@ -356,20 +368,25 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
 
   // 1) 挑功能：第一句话，或者后来又说了一大段新情况。已经在车里的不动，用户拿掉的不再放回。
   let added: string[] = [];
-  if (text && (first || weight(text) >= 60)) {
-    const pickTools = deps.suggest ?? suggestTools;
-    let picks = await pickTools(transcript);
+  let doubt = "";
+  // 上一句是“没听明白”的那一问：这一句就是答案，带着答案重新挑一遍，购物车以新挑的为准（留下的功能已装好的内容不动）。
+  const answeringDoubt = asked?.key === "?" && !!text && !input.skip;
+  if (text && (first || answeringDoubt || weight(text) >= 60)) {
+    const pickTools = deps.pick ?? (deps.suggest ? async (t: string): Promise<Picked> => ({ items: await deps.suggest!(t) }) : suggestSmart);
+    let picked = await pickTools(transcript);
     // 只挑出“自己写信”这个兜底，多半是模型那一下没挑好（线上实测过）：再挑一次。
-    if (first && picks.every((p) => p.id === "free-letter")) {
-      const again = await pickTools(transcript).catch(() => []);
-      if (again.some((p) => p.id !== "free-letter")) picks = again;
+    if (first && picked.items.every((p) => p.id === "free-letter")) {
+      const again = await pickTools(transcript).catch(() => ({ items: [] as Suggestion[] }));
+      if (again.items.some((p) => p.id !== "free-letter")) picked = again;
     }
-    for (const p of picks) {
+    if (answeringDoubt && picked.items.length) state.items = state.items.filter((i) => i.off || picked.items.some((p) => p.id === i.id));
+    for (const p of picked.items) {
       if (state.items.length >= MAX_ITEMS) break;
       if (state.items.some((i) => i.id === p.id)) continue;
       state.items.push({ id: p.id, values: {} });
       added.push(p.id);
     }
+    if (picked.unclear && (state.doubts ?? 0) < MAX_DOUBTS) doubt = picked.unclear;
   }
 
   // 2) 从话里抽每个功能自己的字段。回答某一句问题时，把问题一并交给模型，让它知道这句话在答什么。
@@ -431,6 +448,11 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   let later = false;
   // 没说新话也没跳过（只是在购物车里加减功能）：原来那一句还问得着就接着问它。
   if (!text && !input.skip && asked && (!asked.tool || live.some((i) => i.id === asked.tool))) next = asked;
+  // 有没听明白的地方：先问清这一处，再问别的（先定是什么事，再问细节）。
+  if (!next && doubt) {
+    next = { key: "?", q: doubt };
+    state.doubts = (state.doubts ?? 0) + 1;
+  }
   if (!next) for (const item of live) {
     const form = formOf(item.id);
     // 共用字段（州、署名……）跳过一次就对所有功能都算跳过。
@@ -479,6 +501,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   const done = !next && !later;
   const say = done ? [lead, "Everything is packed. Press Start and each one opens already filled in."].filter(Boolean).join(" ") : lead;
   // state.asked 里留英文原句（下一轮交给抽取模型看）；给用户看的那一句按他的语言来。
-  const [sayOut, askOut] = await Promise.all([localize(say, language, tr), localize(next?.q, language, tr)]);
+  // “没听明白”的那一问是聪明模型直接用对方的语言写的，不用再翻。
+  const [sayOut, askOut] = await Promise.all([localize(say, language, tr), next?.key === "?" ? next.q : localize(next?.q, language, tr)]);
   return { say: sayOut ?? "", ask: askOut, items, state, done, more: later || undefined };
 }

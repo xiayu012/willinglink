@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { fallbackThink, FEATURES } from "./assistant";
 import { generateWithRetry } from "./gemini-call";
+import { smartPick } from "./pick";
 
 // 首页搜索框背后的那一个（2026-12-18 jimmy：搜索框的 AI 和右下角的聊天 AI 互相独立；搜索框直接简短吐出功能，让用户看要不要选）。
 // 它不聊天、不评判、不给建议、不回答问题：只从我们已有的功能里挑最对路的几个，原样给出功能名和那一句说明，选不选由用户。
@@ -97,4 +98,27 @@ export async function suggest(text: string): Promise<Suggestion[]> {
     }
   }
   return suggestFallback(message);
+}
+
+// 聪明模型多做一件事：有没有哪里没听明白（2026-12-18 jimmy：像人一样，听不懂、有疑虑的地方才问，抓住细节问；不要固定死板地复述）。
+// 问的只能是用户自己的情况；选哪个功能、哪条法、怎么走流程是我们的活，不许问（见 CLAUDE.md“什么算用户劳动”）。
+const SMART_SYSTEM = `${SYSTEM}
+
+Also decide whether anything is unclear. Only if you cannot tell what happened or what the person wants without one more fact, write one short question about that specific detail of their own situation, in the language they wrote in. If their story is clear enough to act on, leave it empty; most stories are. Never ask them to choose a tool, a law, a form or a process, and never ask them to repeat what they already said.
+Return JSON only: {"features": ["id", ...], "unclear": "one question or empty"}.`;
+
+export type Picked = { items: Suggestion[]; unclear?: string };
+
+/** 导购用：先让聪明模型挑并说出疑虑；它不可用（没钥匙、到了每日上限、出错）就退回原来的小模型，那时没有疑虑这一项。 */
+export async function suggestSmart(text: string): Promise<Picked> {
+  const message = text.trim().slice(0, 2000);
+  if (!message) return { items: [] };
+  const smart = await smartPick(SMART_SYSTEM, message);
+  if (smart) {
+    const picked = toSuggestions(smart.features);
+    const specific = picked.filter((p) => p.id !== "free-letter");
+    const items = forVoice(message, specific.length ? specific : picked);
+    if (items.length) return { items, unclear: smart.unclear || undefined };
+  }
+  return { items: await suggest(message) };
 }
