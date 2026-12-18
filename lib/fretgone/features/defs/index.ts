@@ -54,6 +54,7 @@ import { rulesVote } from "./rules-vote";
 import { streetParking } from "./street-parking";
 import { towNotice } from "./tow-notice";
 import { unauthorizedWork } from "./unauthorized-work";
+import { violationResponse } from "./violation-response";
 import { waterStart } from "./water-start";
 import { writtenAnswer } from "./written-answer";
 
@@ -82,6 +83,7 @@ export const MANIFEST_BY_ID = {
   "street-parking": streetParking,
   "tow-notice": towNotice,
   "unauthorized-work": unauthorizedWork,
+  "violation-response": violationResponse,
   "written-answer": writtenAnswer,
 } satisfies Record<string, FeatureManifest>;
 

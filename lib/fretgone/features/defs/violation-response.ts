@@ -1,0 +1,29 @@
+import { VIOLATION_STANCES, violationResponseLetter } from "@/workers/gmail/violation-response.mjs";
+import { choicesOf, SIGN, type FeatureManifest } from "../types";
+
+// 回应一封违规通知或警告（2026-12-18，车轮：这个功能的说明碾过帖子，最像的 900 个里完全办成 273 个，185 个没有别的功能管）。
+// 任何州都能用，不引法条；业主从自己的邮箱发出。已经开了罚款、且所在州有听证法律的，走“罚款异议”。
+export const violationResponse: FeatureManifest = {
+  id: "violation-response",
+  title: "Answer a violation notice",
+  what: "Got a violation letter, a warning or an accusation from the HOA or the manager, in any state: reply in writing, ask for the exact rule, the evidence (photo, date, who saw it), what you must fix and by when, give your side, and ask them not to fine you until they answer.",
+  example: "I got a violation letter dated December 3 from my HOA saying I have weeds in my front yard, but those are native wildflowers I planted in the flower bed. The letter has no photo and does not say which rule. I don't think I broke any rule. I'm Ana Reyes, 12 Elm Street, Oak Hollow HOA.",
+  pickNote: "Only when the person actually received a violation letter, warning, notice or accusation and wants to answer or contest it, in any state. When what they want is to keep or get approval for a change to the home (a fence, camera, blinds, paint, a structure), the approval tool comes first and alone, even if a notice was sent. If a fine has already been charged and the home is in a state the fine tool works in, use the fine tool instead. If the point is that neighbors do the same and are not cited, the uneven enforcement tool comes first.",
+  audience: "owner",
+  card: { group: "approvals", button: "Answer the notice", text: "A violation letter or a warning, maybe a vague one? Reply in writing: ask for the exact rule, the evidence, what to fix and by when, and for no fine until they answer." },
+  steps: [
+    { title: "Reply in writing, early", text: "A written reply puts your side on record before any fine. Say in one or two sentences what you think of the notice." },
+    { title: "Ask for the rule and the evidence", text: "The letter asks for the exact section, any photo, the date it was seen and who saw it, and exactly what you must do and by when." },
+    { title: "Ask them to hold", text: "It asks for no fine or further action until they answer, and what the next step in their enforcement policy is. It cites no law." },
+  ],
+  recipient: "Board and manager emails",
+  fields: [
+    { key: "about", kind: "text", label: "What the notice is about (e.g. weeds in my front yard)", about: "what the violation notice or warning is about, a short phrase", required: true, ask: "What is the notice about?" },
+    { key: "stance", kind: "choice", label: "What do you think of it?", about: "unclear if the notice is vague about what was done or what to fix; disagree if the person thinks they broke no rule; fixed if they already fixed it; time if they will fix it and need a clear deadline", options: choicesOf(VIOLATION_STANCES as Record<string, string>) },
+    { key: "noticeDate", kind: "text", label: "Date on the notice (optional)", about: "the date of the notice, if said" },
+    { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said" },
+    ...SIGN,
+  ],
+  subject: "Reply to a violation notice",
+  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "" }),
+};
