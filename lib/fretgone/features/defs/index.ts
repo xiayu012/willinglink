@@ -20,7 +20,9 @@ import { contractor } from "./contractor";
 import { courtRecords } from "./court-records";
 import { damage } from "./damage";
 import { developerTurnover } from "./developer-turnover";
+import { drainage } from "./drainage";
 import { emergency } from "./emergency";
+import { encroachment } from "./encroachment";
 import { entryNotice } from "./entry-notice";
 import { equalEnforcement } from "./equal-enforcement";
 import { evCharger } from "./ev-charger";
@@ -43,6 +45,7 @@ import { neighborLetter } from "./neighbor-letter";
 import { neighborRules } from "./neighbor-rules";
 import { openMeetings } from "./open-meetings";
 import { ownerRequest } from "./owner-request";
+import { parkingSpace } from "./parking-space";
 import { petition } from "./petition";
 import { projectOversight } from "./project-oversight";
 import { records } from "./records";
@@ -72,12 +75,15 @@ export const MANIFEST_BY_ID = {
   "change-request": changeRequest,
   "conflict-notice": conflictNotice,
   "developer-turnover": developerTurnover,
+  "drainage": drainage,
+  "encroachment": encroachment,
   "entry-notice": entryNotice,
   "equal-enforcement": equalEnforcement,
   "exception-request": exceptionRequest,
   "insurance-request": insuranceRequest,
   "management-company": managementCompany,
   "open-meetings": openMeetings,
+  "parking-space": parkingSpace,
   "project-oversight": projectOversight,
   "rental-request": rentalRequest,
   "repair": repair,
