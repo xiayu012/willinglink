@@ -12,8 +12,10 @@ export const violationResponse: FeatureManifest = {
   pickNote: "Only when the person actually received a violation letter, warning, notice or accusation and wants to answer or contest it, in any state. When what they want is to keep or get approval for a change to the home (a fence, camera, blinds, paint, a structure), the approval tool comes first and alone, even if a notice was sent. If a fine has already been charged and the home is in a state the fine tool works in, use the fine tool instead. If the point is that neighbors do the same and are not cited, the uneven enforcement tool comes first.",
   audience: "owner",
   card: { group: "approvals", button: "Answer the notice", text: "A violation letter or a warning, maybe a vague one? Reply in writing: ask for the exact rule, the evidence, what to fix and by when, and for no fine until they answer." },
-  steps: [
-    { title: "Reply in writing, early", text: "A written reply puts your side on record before any fine. Say in one or two sentences what you think of the notice." },
+  steps: (a) => [
+    a.state === "Arizona" && !a.condo
+      ? { title: "Arizona: send it by certified mail within 21 days", text: "Arizona law gives you 21 days from the date on the notice to answer by certified mail. The association then has 10 business days to tell you the rule, the date, who observed it and how to contest it and, unless the notice already told you how to contest it, may not enforce in the meantime. Email this letter too, but mail it certified to the address on the notice. We cite the law." }
+      : { title: "Reply in writing, early", text: "A written reply puts your side on record before any fine. Say in one or two sentences what you think of the notice." },
     { title: "Ask for the rule and the evidence", text: "The letter asks for the exact section, any photo, the date it was seen and who saw it, and exactly what you must do and by when." },
     { title: "Ask them to hold", text: "It asks for no fine or further action until they answer, and what the next step is. If your state has a law on notice and a hearing before a fine, the letter names it." },
   ],
