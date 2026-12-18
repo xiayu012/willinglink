@@ -88,7 +88,7 @@ export function ManifestTool({ id }: { id: string }) {
             <label key={f.key}>
               <span>{labelOf(f)}</span>
               <select value={typeof answers[f.key] === "string" ? (answers[f.key] as string) : ""} onChange={(e) => set(f.key, e.target.value)}>
-                <option value="">Choose one</option>
+                {m.defaults?.[f.key] === undefined && <option value="">Choose one</option>}
                 {f.options.map((o) => (
                   <option key={o.id} value={o.id}>{o.label}</option>
                 ))}

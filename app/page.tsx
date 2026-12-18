@@ -21,7 +21,6 @@ import { EvChargerPreview } from "./ev-charger-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
-import { ChangeRequestPreview } from "./change-request-preview";
 import { AskSearch } from "./ask-search";
 import { FreeLetterPreview } from "./free-letter-preview";
 import { GroupActionPreview } from "./group-action-preview";
@@ -407,18 +406,6 @@ export default function Home() {
               <ManifestCards group="approvals" />
               <div className={styles.recordsEntry}>
                 <div>
-                  <h2>Get a change to your home approved</h2>
-                  <p>A fence, an air conditioner, solar panels, a dryer vent, an assistance animal? Ask the board in writing, and ask for a decision with reasons by a date. If you need it because of a disability, we add the accommodation request the Fair Housing Act covers.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#change-request-preview"
-                >
-                  Get a change approved <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
                   <h2>Get an EV charger approved</h2>
                   <p>Want to charge at home? Send your board a request that agrees to every condition the law lets them set, so they have little reason to say no.</p>
                 </div>
@@ -649,18 +636,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <NeighborRulesPreview />
-        </div>
-      </section>
-      <section
-        id="change-request-preview"
-        className={styles.idrPreview}
-        aria-label="Get a change to your home approved"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Get a change to your home approved">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <ChangeRequestPreview />
         </div>
       </section>
       <section

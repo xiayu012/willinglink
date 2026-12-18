@@ -2,7 +2,6 @@ import { generateWithRetry } from "./gemini-call";
 import { manifestForms } from "@/lib/fretgone/features/registry";
 import { GoogleGenAI } from "@google/genai";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
-import { changeRequestLetter, CHANGES } from "@/workers/gmail/change-request.mjs";
 import { neighborRulesBoardLetter, neighborRulesLetter, PROBLEMS as NEIGHBOR_PROBLEMS } from "@/workers/gmail/neighbor-rules.mjs";
 import { neighborLeakLetter } from "@/workers/gmail/neighbor-leak.mjs";
 import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/escalation.mjs";
@@ -51,20 +50,6 @@ const PEOPLE: Field[] = [
 const sign = (v: Values) => ({ name: str(v, "name"), home: str(v, "home"), hoaName: str(v, "hoaName") });
 
 export const FORMS: Form[] = [
-  {
-    id: "change-request",
-    title: "Ask the board to approve a change",
-    fields: [
-      STATE,
-      { key: "change", about: "what the owner wants to change", kind: "enum", options: Object.keys(CHANGES), required: true, ask: "What do you want to change: a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, security screens, an assistance animal, or something else?" },
-      { key: "details", free: true, about: "what exactly the owner plans to do, short", kind: "string" },
-      { key: "disability", about: "true if the owner says it is needed because of a disability", kind: "boolean" },
-      { key: "applied", free: true, about: "when the owner applied, if said", kind: "string" },
-      { key: "approval", free: true, about: "when the association approved it in writing, if it did", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request for approval", body: changeRequestLetter({ state: str(v, "state"), change: str(v, "change") || "other", details: str(v, "details"), disability: bool(v, "disability"), applied: str(v, "applied"), approval: str(v, "approval"), ...sign(v) }) }),
-  },
   {
     id: "neighbor-rules",
     title: "A neighbor is breaking the rules",

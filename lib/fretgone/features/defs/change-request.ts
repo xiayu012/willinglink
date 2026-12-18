@@ -1,11 +1,47 @@
-import type { ListedFeature } from "../types";
+import { CHANGES, changeRequestLetter } from "@/workers/gmail/change-request.mjs";
+import { STATE } from "../common";
+import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
 
-// 页面是专门写的（流程特殊），这里只把它登记进功能名单：给 AI 看的目录、谁能用、什么时候挑它。
-export const changeRequest: ListedFeature = {
+// 申请批准修改自己的单元（2026-12-16，覆盖地图缺口四：空调、太阳能、烘干机排气、网线、安全纱窗）。没有后台流程：业主从自己的邮箱发给董事会和物业。残疾相关的需要多一段联邦公平住房法；加州多一段 §4765（读过原文）。
+// 页面上给人看的选项文字（信里的写法在 change-request.mjs 的 CHANGES，编号相同）。
+const LABELS: Record<string, string> = {
+  ac: "Air conditioner",
+  solar: "Solar panels",
+  dryer: "Dryer vent",
+  internet: "Internet or cable line",
+  screens: "Security screens or doors",
+  fence: "Fence",
+  exterior: "Exterior change (paint, windows, doors, landscaping)",
+  animal: "Assistance animal (exception to the pet rules)",
+  other: "Something else",
+};
+
+export const changeRequest: FeatureManifest = {
   id: "change-request",
   title: "Get a change to your home approved",
   what: "Ask the board to approve a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, security screens or an assistance animal, with a disability accommodation option.",
-  href: "/#change-request-preview",
   audience: "owner",
   order: 210,
+  card: { group: "approvals", button: "Get a change approved", text: "A fence, an air conditioner, solar panels, a dryer vent, an assistance animal? Ask the board in writing, and ask for a decision with reasons by a date. If you need it because of a disability, we add the accommodation request the Fair Housing Act covers." },
+  steps: (a) => {
+    const state = a.state;
+    return [
+      { title: "Ask in writing", text: "Describe the change, ask for a written decision by a date, and ask how the board reviews requests like this." },
+      { title: state === "California" ? "A written decision, with reasons" : "If it says no", text: state === "California" ? "California requires the board to decide in good faith, in writing, with reasons, and to reconsider at an open meeting if you ask." : "Ask for the reasons in writing and how to ask the board to reconsider." },
+    ];
+  },
+  recipient: "Board and manager emails",
+  fields: [
+    STATE,
+    { key: "change", kind: "choice", label: "What do you want to change?", about: "what the owner wants to change", options: choicesOf(Object.fromEntries(Object.keys(CHANGES as Record<string, unknown>).map((k) => [k, LABELS[k] ?? k]))), required: true, ask: "What do you want to change: a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, security screens, an assistance animal, or something else?" },
+    { key: "disability", kind: "check", label: "I need this because of a disability or medical condition. Add a reasonable accommodation request.", about: "true if the owner says it is needed because of a disability" },
+    { key: "details", kind: "text", label: "What you plan to do (e.g. a ductless mini-split on the back wall)", about: "what exactly the owner plans to do, short" },
+    { key: "applied", kind: "text", label: "Optional: when you applied (e.g. October 2)", about: "when the owner applied, if said" },
+    { key: "approval", kind: "text", label: "Optional: when they approved it in writing, if they did (e.g. October 20)", about: "when the association approved it in writing, if it did" },
+    { key: "interim", kind: "text", label: "Optional: what you want to do until they decide (e.g. keep my window unit in my bedroom)", about: "what the owner wants to do until the board decides, if said" },
+    ...SIGN,
+  ],
+  subject: "Request to approve a change to my home",
+  defaults: { change: "ac" },
+  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability") }),
 };
