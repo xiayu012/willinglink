@@ -200,6 +200,8 @@ export function fallbackThink(text: string): Brain {
   }
   // 楼上楼下的噪音（没有出现“邻居”这个词）：给邻居的友好小信。
   if (/\b(noise|noisy|loud|footsteps|stomping|thumping|music)\b.{0,40}\b(between (the )?floors|upstairs|downstairs|above (me|us)|below (me|us)|through the (wall|ceiling|floor)s?|from (the )?(unit|apartment) (above|below|next))\b/.test(t)) return { intent: "open_feature", feature: "neighbor-letter", facts: {} };
+  // 邻居在我阳台/露台上的行为（踱步、盯着看、站着）：给邻居的友好小信，不是改建申请。
+  if (/\b(pace|pacing|stare|staring|watch(es|ing)? me|stand(s|ing)?|loiter\w*|smok\w+)\b.{0,40}\b(my|our) (patio|balcony|deck|porch|window)\b/.test(t)) return { intent: "open_feature", feature: "neighbor-letter", facts: {} };
   // 中文：联合邻居、一起写信/一起投诉/联名。
   if (/(联合|联名|一起|大家一起|召集).{0,8}(邻居|业主|住户)|(邻居|业主|住户).{0,6}(一起|联名|联合)/.test(text)) return { intent: "open_feature", feature: "group-action", facts: {} };
   // 西班牙语：邻居太吵——给邻居的友好小信，不是罚款流程。
