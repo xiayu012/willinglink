@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { suggest, suggestFallback } from "./suggest";
+import { suggest, suggestFallback, fromSmart } from "./suggest";
 
 // 没有模型时（测试里没有 key）：搜索框只给功能，每条都带名字、一句说明、链接；挑不出就给“自己写信”，从不为空。
 delete process.env.GEMINI_API_KEY;
@@ -24,7 +24,16 @@ async function main() {
   // 不重复、不超过五个、空输入没有结果
   assert.equal(new Set(suggestFallback("the hoa towed my car").map((s) => s.id)).size, suggestFallback("the hoa towed my car").length);
   assert.deepEqual(await suggest("   "), []);
-  console.log("suggest ok");
+  // 说话的人由模型判断：业主（即使说了 our board）拿到对口的功能；模型说是管协会的人，只留给董事和物业用的功能，一个不剩就给“自己写信”
+{
+  const ids = (x: { id: string }[]) => x.map((i) => i.id);
+  assert.deepEqual(ids(fromSmart({ features: ["rules-vote", "free-letter"], speaker: "resident" })), ["rules-vote"]);
+  assert.deepEqual(ids(fromSmart({ features: ["rules-vote"], speaker: "unknown" })), ["rules-vote"]);
+  assert.deepEqual(ids(fromSmart({ features: ["fine-dispute", "board-dues-notice"], speaker: "board" })), ["board-dues-notice"]);
+  assert.deepEqual(ids(fromSmart({ features: ["fine-dispute"], speaker: "board" })), ["free-letter"]);
+  assert.deepEqual(ids(fromSmart({ features: ["no-such-tool"], speaker: "resident" })), []);
+}
+console.log("suggest ok");
 }
 main();
 
