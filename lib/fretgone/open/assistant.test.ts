@@ -126,6 +126,8 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["do i have any recourse against a very large special assessment less than 6 months after closing on my condo", "assessment-increase"],
+    ["my neighbor's illegal roof deck wiring is connected to the common electric", "neighbor-letter"],
     ["when your hoa has increased too much what do you do", "assessment-increase"],
     ["does your community allow hardie plank as a replacement for cedar siding", "change-request"],
     ["the hoa is responsible for my front lawn and they let it die", "repair"],
