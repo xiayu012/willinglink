@@ -32,6 +32,7 @@ export function NeighborRulesPreview() {
   const [state, setState] = useState("");
   const [problem, setProblem] = useState("noise");
   const [condo, setCondo] = useState(false);
+  const [keepPrivate, setKeepPrivate] = useState(false);
   const [neighborEmail, setNeighborEmail] = useState("");
   const [boardEmail, setBoardEmail] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -41,6 +42,7 @@ export function NeighborRulesPreview() {
     if (v.state) setState(v.state);
     if (typeof all.problem === "string" && all.problem) setProblem(all.problem as never);
     if (typeof all.condo === "boolean") setCondo(all.condo);
+    if (typeof all.keepPrivate === "boolean") setKeepPrivate(all.keepPrivate);
   });
   const [draft, setDraft] = useState("");
   const [boardDraft, setBoardDraft] = useState("");
@@ -48,8 +50,8 @@ export function NeighborRulesPreview() {
   useEffect(() => {
     if (!state) return;
     setDraft(neighborRulesLetter({ ...values, problem }));
-    setBoardDraft(neighborRulesBoardLetter({ ...values, problem, state, condo }));
-  }, [state, values, problem, condo]);
+    setBoardDraft(neighborRulesBoardLetter({ ...values, problem, state, condo, keepPrivate }));
+  }, [state, values, problem, condo, keepPrivate]);
   return (
     <div className={styles.idrFields}>
       <div className={styles.recordsNote}>
@@ -110,6 +112,14 @@ export function NeighborRulesPreview() {
             <label>
               <span>When you first wrote to your neighbor (e.g. December 16)</span>
               <input type="text" value={values.firstWritten ?? ""} onChange={(event) => setValues((x) => ({ ...x, firstWritten: event.target.value }))} />
+            </label>
+            <label>
+              <span>If you already told the board or manager, when (e.g. January 5)</span>
+              <input type="text" value={values.reported ?? ""} onChange={(event) => setValues((x) => ({ ...x, reported: event.target.value }))} />
+            </label>
+            <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              <input type="checkbox" checked={keepPrivate} onChange={(event) => setKeepPrivate(event.target.checked)} style={{ width: 20, height: 20 }} />
+              <span>Ask the board not to give my name to the neighbor.</span>
             </label>
           </div>
           <div className={styles.idrDraftWrap}>

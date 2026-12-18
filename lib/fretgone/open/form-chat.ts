@@ -60,9 +60,11 @@ export const FORMS: Form[] = [
       { key: "what", free: true, about: "what happens, short", kind: "string" },
       { key: "when", free: true, about: "when or how often", kind: "string" },
       { key: "rule", free: true, about: "the rule being broken, if the person names it", kind: "string" },
+      { key: "reported", about: "when the person already reported this to the board or manager, if they did and nothing changed", kind: "string" },
+      { key: "keepPrivate", about: "true if the person does not want the neighbor to learn who complained, or fears retaliation", kind: "boolean" },
       ...PEOPLE,
     ],
-    build: (v) => ({ subject: "Request: please enforce the community rules", body: neighborRulesBoardLetter({ problem: str(v, "problem") || "other", state: str(v, "state"), condo: bool(v, "condo"), unit: str(v, "unit"), what: str(v, "what"), when: str(v, "when"), rule: str(v, "rule"), ...sign(v) }) }),
+    build: (v) => ({ subject: "Request: please enforce the community rules", body: neighborRulesBoardLetter({ problem: str(v, "problem") || "other", state: str(v, "state"), condo: bool(v, "condo"), unit: str(v, "unit"), what: str(v, "what"), when: str(v, "when"), rule: str(v, "rule"), reported: str(v, "reported"), keepPrivate: bool(v, "keepPrivate"), ...sign(v) }) }),
   },
   {
     id: "neighbor-letter",

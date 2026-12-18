@@ -43,7 +43,7 @@ export function neighborRulesLetter({ problem = 'noise', neighbor = '', unit = '
   ].join('\n');
 }
 
-export function neighborRulesBoardLetter({ problem = 'noise', state = '', condo = false, unit = '', what = '', when = '', rule = '', firstWritten = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function neighborRulesBoardLetter({ problem = 'noise', state = '', condo = false, unit = '', what = '', when = '', rule = '', firstWritten = '', reported = '', keepPrivate = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, NEIGHBOR_RULES_DAYS);
   const law = state === 'California'
     ? 'Under California Civil Code §5975(a), unless the declaration says otherwise, the covenants and restrictions may be enforced by any owner or by the association. I would rather the association act.'
@@ -58,6 +58,8 @@ export function neighborRulesBoardLetter({ problem = 'noise', state = '', condo 
     ...(when ? [`When: ${t(when)}.`] : []),
     ...(rule ? [`The rule I understand applies: ${t(rule)}.`] : []),
     ...(firstWritten ? [`I wrote to the owner on ${t(firstWritten)}. It has continued.`] : []),
+    // 车轮 2026-12-18：办成一半的帖子里反复出现——早就跟董事会或物业说过，没人管；以及怕邻居知道是谁举报的。
+    ...(reported ? [`I reported this to the association on ${t(reported)}. Nothing has changed.`] : []),
     ...(law ? ['', law] : []),
     '',
     'Please:',
@@ -65,6 +67,8 @@ export function neighborRulesBoardLetter({ problem = 'noise', state = '', condo 
     `2. Tell me in writing, by ${due}, what the association will do.`,
     '3. Tell me who handles complaints like this, so I can report each new incident to the right person.',
     '4. Keep this letter in the association\'s records.',
+    ...(reported ? ['5. If the association has decided not to act, tell me the reason in writing and the date the board decided it, and put this complaint on the agenda of the next open board meeting.'] : []),
+    ...(keepPrivate ? ['', 'Please do not give my name to the owner. Enforcing the rule does not require it.'] : []),
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
 }
