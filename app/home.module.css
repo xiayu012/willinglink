@@ -1740,3 +1740,46 @@
     border-radius: 22px;
   }
 }
+
+/* 自由写信写好之后的“发之前 / 没人回之后”（2026-12-18）。 */
+.freeNext {
+  margin: 14px 0 6px;
+  padding: 14px 16px;
+  border: 1px solid #b6c5b7;
+  border-radius: 14px;
+  background: #f6faf6;
+}
+.freeNext h3 {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.freeNext h3:not(:first-child) {
+  margin-top: 14px;
+}
+.freeNext p,
+.freeNext li {
+  margin: 4px 0;
+  color: #34463a;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.freeNext ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+.freeNextTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.freeNextTools a {
+  padding: 8px 14px;
+  border: 2px solid var(--teal);
+  border-radius: 999px;
+  color: var(--teal);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}

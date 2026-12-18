@@ -29,6 +29,8 @@ export function FreeLetterPreview() {
   const [to, setTo] = useState("board");
   const [state, setState] = useState("");
   const [cited, setCited] = useState<string[]>([]);
+  const [attach, setAttach] = useState<string[]>([]);
+  const [others, setOthers] = useState<{ id: string; title: string; href: string }[]>([]);
   const [situation, setSituation] = useState("");
   // 搜索框里用户写的那段话，直接当作“情况”填进来。
   // 说过的收信人、州、姓名、地址、协会名和对方邮箱也一并填好，用户不用再选再打。
@@ -82,6 +84,12 @@ export function FreeLetterPreview() {
         setSubject(data.subject);
         setDraft(data.body);
         setCited(Array.isArray(data.cited) ? data.cited : []);
+        setAttach(Array.isArray(data.attach) ? data.attach : []);
+        // 信写好之后：还有哪些功能跟这件事有关（和首页搜索框同一个来源），让用户顺手接着办。
+        fetch("/api/open/suggest", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: situation }) })
+          .then((r) => r.json() as Promise<{ items?: { id: string; title: string; href: string }[] }>)
+          .then(({ items }) => setOthers((items ?? []).filter((i) => i.id !== "free-letter" && i.href.startsWith("/#")).slice(0, 3)))
+          .catch(() => {});
       }
     } catch {
       setError("We could not write that right now. Try again in a few minutes.");
@@ -148,6 +156,35 @@ export function FreeLetterPreview() {
           <textarea className={styles.idrDraft} aria-label="Editable letter" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} />
           <DraftLinks watch className={styles.idrOpenMail} to={email} subject={subject} body={draft} onOpen={() => send("draft_click", reference, to)} />
           {cited.length > 0 && <p className={styles.freeUseNote}>We added the law we checked for your state: {cited.map((c) => c.replace("_", " ")).join(", ")}.</p>}
+          <div className={styles.freeNext}>
+            <h3>Before you send</h3>
+            {attach.length > 0 && (
+              <>
+                <p>If you have them, attach:</p>
+                <ul>
+                  {attach.map((a) => (
+                    <li key={a}>{a}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <p>Send it by email so the date is on record, and keep a copy.</p>
+            <h3>If nobody answers by the date in the letter</h3>
+            <ul>
+              <li>Reply to your own email with one polite line: you are following up on the request below and would like a written answer.</li>
+              <li>Ask for it to be put on the agenda of the next board meeting, and whether you can attend.</li>
+              {others.length > 0 && <li>Or take the next step with one of these tools:</li>}
+            </ul>
+            {others.length > 0 && (
+              <div className={styles.freeNextTools}>
+                {others.map((o) => (
+                  <a key={o.id} href={o.href}>
+                    {o.title}
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
           <p className={styles.freeUseNote}>A first draft written by AI from what you told us. Check every fact before you send it. General information, not legal advice.</p>
         </div>
       )}
