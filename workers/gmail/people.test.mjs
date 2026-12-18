@@ -50,4 +50,21 @@ assert.deepEqual(old.map((p) => p.label).sort(), ['human', 'unknown']);
 const mail = (spam) => resolvePeople({ messages: [{ created_at: t(1), channel: 'email', sender: 'Sales <sales@vendor.io>', body: 'book a demo', spam }] })[0].label;
 assert.equal(mail(true), 'bot');
 assert.equal(mail(false), 'human');
+
+// 2026-12-18：同一浏览器编号既是电脑又是手机 = 开发者工具模拟，认成测试；同一出口 IP 上其它"真人"跟着认成自己人，真人在别的 IP 不受影响。
+const desk = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140';
+const pixel = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/140 Mobile';
+const emu = resolvePeople({
+  visits: [
+    v({ ip: '7.7.7.7', ua: desk, vid: 'dev', client: { kind: 'act' } }), v({ ip: '7.7.7.7', ua: pixel, vid: 'dev', client: { kind: 'act' } }),
+    v({ ip: '7.7.7.7', ua: desk, vid: 'dev2', client: { kind: 'act' } }),
+    v({ ip: '7.7.7.8', ua: desk, vid: 'stranger', client: { kind: 'act' } }),
+  ],
+  events: [{ created_at: now, flow: 'open_guide', step: 'draft_open', vid: 'dev2' }, { created_at: now, flow: 'open_guide', step: 'draft_open', vid: 'stranger' }],
+});
+const emuBy = Object.fromEntries(emu.map((p) => [p.vids[0], p.label]));
+assert.deepEqual(emuBy, { dev: 'test', dev2: 'team', stranger: 'human' });
+// 带 ?team=1 种下的标记：不管 IP、设备、语言长什么样，直接认成自己人；没带标记的别人不受影响。
+const mark = resolvePeople({ visits: [v({ ip: '20.0.0.1', vid: 'tagged', team: '1', client: { kind: 'act' } }), v({ ip: '20.0.0.2', vid: 'plain', client: { kind: 'act' } })], events: [{ created_at: now, flow: 'x', step: 'draft_open', vid: 'tagged' }, { created_at: now, flow: 'x', step: 'draft_open', vid: 'plain' }] });
+assert.deepEqual(Object.fromEntries(mark.map((p) => [p.vids[0], p.label])), { tagged: 'team', plain: 'human' });
 console.log('people tests passed');

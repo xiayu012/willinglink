@@ -38,6 +38,13 @@ const decode = (s: string | null) => {
 export const VID_COOKIE = "fg_vid";
 export const readVid = (headers: Headers) => (headers.get("cookie") ?? "").match(/(?:^|;\s*)fg_vid=([a-z0-9-]{8,40})/)?.[1] ?? null;
 
+/** "自己人 / 测试"标记（2026-12-18 jimmy：别再靠猜）。自己人或测试脚本打开任意页面时加 ?team=1，
+ *  服务器就在这个浏览器里种 fg_team=1；此后这个浏览器的每条访问记录都带 x-fg-team，people.mjs 直接认成 team。
+ *  不是密钥，只是个标签；别人手动加了也只会把自己算成"自己人"，不会伤到任何别人。 */
+export const TEAM_COOKIE = "fg_team";
+export const readTeam = (headers: Headers) => /(?:^|;\s*)fg_team=1(?:;|$)/.test(headers.get("cookie") ?? "");
+export const teamCookie = `${TEAM_COOKIE}=1; Path=/; Max-Age=63072000; SameSite=Lax; Secure`;
+
 export function visitRow(headers: Headers, url: string, method: string) {
   const h = (name: string) => headers.get(name)?.slice(0, 500) ?? null;
   const rest: Record<string, string> = {};
@@ -45,6 +52,7 @@ export function visitRow(headers: Headers, url: string, method: string) {
     if (SECRET_HEADER.test(name)) return;
     rest[name] = (name === "referer" || name === "x-url" || name.endsWith("-url") ? cleanUrl(value) : value).slice(0, 300);
   });
+  if (readTeam(headers)) rest["x-fg-team"] = "1";
   return {
     vid: readVid(headers),
     ip: h("x-real-ip") ?? h("x-forwarded-for")?.split(",")[0].trim() ?? null,
