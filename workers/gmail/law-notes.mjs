@@ -189,6 +189,18 @@ export const RESERVES_UT =
 export const ASSESSMENT_UT =
   `${UT_IF} §57-8a-215 requires the board to prepare and adopt a budget at least once annually and to present the adopted budget to association members at a meeting of the members. Under §57-8a-215(3), a budget is disapproved if, within 45 days after that meeting, at least 51% of all the allocated voting interests vote to disapprove it at a special meeting called for that purpose by lot owners, and under §57-8a-215(4) the budget the board last adopted then continues until a new one is adopted.`;
 
+// 康涅狄格 Common Interest Ownership Act，Conn. Gen. Stat. §47-250(b)、§47-261e(a)(1)（2026-12-18 读自 cga.ct.gov 的 chapter 828 现行文本）。
+// 这部法公寓和规划社区都管（common interest community）；1984 年前设立的社区只适用其中一部分条款（§47-216，没逐条核对），所以写成“如果这些条款适用于你的社区”。
+// §47-261e(a)(2) 是 2400 户以上老社区的特别规则，不写。
+const CT_IF = 'If these sections of the Connecticut Common Interest Ownership Act (Conn. Gen. Stat. chapter 828) apply to this community,';
+export const MEETINGS_CT =
+  `${CT_IF} §47-250(b)(1) provides that meetings of the executive board, and of committees authorized to act for the association, shall be open to the unit owners except during executive sessions, that an executive session may be held only for the listed purposes, such as consulting the association's attorney, litigation, personnel matters, and contracts under negotiation, and that no final vote or action may be taken during an executive session. Under §47-250(b)(2), the board may not use incidental or social gatherings or any other method to evade the open meeting requirements. Under §47-250(b)(4), the board must give unit owners a reasonable opportunity to comment at each executive board meeting. Under §47-250(b)(5), unless the meeting is on a schedule given to the unit owners or is called for an emergency, notice stating the time, date, place and agenda must be given to the unit owners at least five days before the meeting. Under §47-250(b)(6), materials distributed to the board before a meeting must at the same time be made reasonably available to unit owners, other than unapproved minutes and executive session materials.`;
+
+const CT_BUDGET =
+  `${CT_IF} §47-261e(a)(1) requires the executive board, at least annually, to adopt a proposed budget for consideration by the unit owners and, not later than thirty days after adopting it, to provide all unit owners a summary of the proposed budget, including a statement of the amount of any reserves and of the basis on which the reserves are calculated and funded. The board must at the same time set a date, not less than ten or more than sixty days after providing the summary, for a meeting of the unit owners or a vote by ballot on the proposed budget. The proposed budget is rejected if a majority of all unit owners, or any larger number the declaration specifies, votes to reject it; otherwise it is approved, and if it is rejected the budget last approved by the unit owners continues.`;
+export const RESERVES_CT = CT_BUDGET;
+export const ASSESSMENT_CT = CT_BUDGET;
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -224,13 +236,13 @@ export const ELECTION_CA =
 export const LAW_NOTES = {
   tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
   solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
-  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL, Arizona: ASSESSMENT_AZ, 'South Carolina': ASSESSMENT_SC, Ohio: ASSESSMENT_OH, Maryland: ASSESSMENT_MD, Utah: ASSESSMENT_UT },
+  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL, Arizona: ASSESSMENT_AZ, 'South Carolina': ASSESSMENT_SC, Ohio: ASSESSMENT_OH, Maryland: ASSESSMENT_MD, Utah: ASSESSMENT_UT, Connecticut: ASSESSMENT_CT },
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
   election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX, Minnesota: ELECTION_MN, Ohio: ELECTION_OH },
-  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA, Ohio: RESERVES_OH, Nevada: RESERVES_NV, Oregon: RESERVES_OR, Maryland: RESERVES_MD, Utah: RESERVES_UT },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA, Ohio: MEETINGS_OH, Nevada: MEETINGS_NV, Oregon: MEETINGS_OR, Maryland: MEETINGS_MD, Utah: MEETINGS_UT },
+  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA, Ohio: RESERVES_OH, Nevada: RESERVES_NV, Oregon: RESERVES_OR, Maryland: RESERVES_MD, Utah: RESERVES_UT, Connecticut: RESERVES_CT },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA, Ohio: MEETINGS_OH, Nevada: MEETINGS_NV, Oregon: MEETINGS_OR, Maryland: MEETINGS_MD, Utah: MEETINGS_UT, Connecticut: MEETINGS_CT },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];
