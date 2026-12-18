@@ -11,6 +11,7 @@ import { bankAccess } from "./bank-access";
 import { bindingOrder } from "./binding-order";
 import { boardDuesNotice } from "./board-dues-notice";
 import { boardElection } from "./board-election";
+import { boardProposal } from "./board-proposal";
 import { boardSeats } from "./board-seats";
 import { changeRequest } from "./change-request";
 import { conflictNotice } from "./conflict-notice";
@@ -63,6 +64,7 @@ export const MANIFEST_BY_ID = {
   "authority-request": authorityRequest,
   "board-dues-notice": boardDuesNotice,
   "board-election": boardElection,
+  "board-proposal": boardProposal,
   "change-request": changeRequest,
   "conflict-notice": conflictNotice,
   "developer-turnover": developerTurnover,
