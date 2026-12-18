@@ -117,6 +117,9 @@ async function main() {
   assert.match(co.body, /Owners signing the joint letter/);
   assert.match(co.body, /Ana Ruiz, Unit 3; Ben Lee, Unit 5/);
   assert.doesNotMatch(summaryEmail('abc', { subject: 'Neighbors: let us look into this', replies: [{ from_email: 'a@x.com', answer: 'yes', note: 'Yes' }] }).body, /joint letter, here are/);
+  process.env.FRETGONE_MATTER_SECRET = 'test-secret';
+  assert.match(summaryEmail('abc12345', { subject: 'x', replies: [] }).body, /add a comment here: https:\/\/fretgone\.com\/matter\/abc12345\./);
+  delete process.env.FRETGONE_MATTER_SECRET;
   console.log('group-tally tests passed');
 }
 main().catch((e) => { console.error(e); process.exit(1); });
