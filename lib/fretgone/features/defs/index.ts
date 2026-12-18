@@ -21,6 +21,7 @@ import { developerTurnover } from "./developer-turnover";
 import { emergency } from "./emergency";
 import { equalEnforcement } from "./equal-enforcement";
 import { evCharger } from "./ev-charger";
+import { exceptionRequest } from "./exception-request";
 import { expenseDiscussion } from "./expense-discussion";
 import { financialObligations } from "./financial-obligations";
 import { fineDispute } from "./fine-dispute";
@@ -53,6 +54,7 @@ import { streetParking } from "./street-parking";
 import { towNotice } from "./tow-notice";
 import { unauthorizedWork } from "./unauthorized-work";
 import { waterStart } from "./water-start";
+import { writtenAnswer } from "./written-answer";
 
 /** 说明书功能：页面、栏位、信都由说明书生成。按编号索引，新增文件后自动出现在这里。 */
 export const MANIFEST_BY_ID = {
@@ -65,6 +67,7 @@ export const MANIFEST_BY_ID = {
   "conflict-notice": conflictNotice,
   "developer-turnover": developerTurnover,
   "equal-enforcement": equalEnforcement,
+  "exception-request": exceptionRequest,
   "insurance-request": insuranceRequest,
   "management-company": managementCompany,
   "open-meetings": openMeetings,
@@ -77,6 +80,7 @@ export const MANIFEST_BY_ID = {
   "street-parking": streetParking,
   "tow-notice": towNotice,
   "unauthorized-work": unauthorizedWork,
+  "written-answer": writtenAnswer,
 } satisfies Record<string, FeatureManifest>;
 
 /** 专用页面的功能：只登记进名单。按编号索引。 */

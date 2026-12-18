@@ -1,0 +1,30 @@
+import { EXCEPTION_KINDS, exceptionRequestLetter } from "@/workers/gmail/exception-request.mjs";
+import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
+
+// 请董事会给一个例外（2026-12-18，车轮找到的缺口）：豁免、宽限、分期、认回以前的同意。没有后台流程，不引法条；业主从自己的邮箱发出。
+export const exceptionRequest: FeatureManifest = {
+  id: "exception-request",
+  title: "Ask the board for an exception",
+  what: "The rule is clear but your situation is different: ask the board in writing for an exception (a variance), more time to comply, a payment plan, or to confirm an approval you were given earlier, with what you offer in return, and to hold fines while it decides.",
+  example: "Our HOA bans vehicles over 20 feet overnight, but I drive a 22 foot work truck for my job and have nowhere else to park it. I'd like an exception to park it in my own driveway until June 2027, and I will keep it clean and off the street. I'm Marcus Hill, 48 Cedar Court, Cedar Ridge HOA.",
+  pickNote: "When the person accepts that the rule or the amount exists and wants the board to make an exception, give more time, allow payments over time, or honor an earlier informal approval. Not when they say the rule or charge is wrong, and not for a change to the home that needs approval (use the approval tool).",
+  audience: "owner",
+  card: { group: "approvals", button: "Ask for an exception", text: "The rule is clear, but your situation is different? Ask the board for an exception, more time, or a payment plan, in writing, and for its decision by a date." },
+  steps: [
+    { title: "Say what you ask for and why", text: "One request, the reason, and how long you need it. Boards say yes more easily to a request with an end date." },
+    { title: "Offer something in return", text: "Say what you will do so that the exception bothers nobody. The letter asks the board to decide and to answer in writing." },
+    { title: "If the board says no", text: "The letter asks for the reason and whether a different arrangement would work. It does not dispute the rule and cites no law." },
+  ],
+  recipient: "Board email",
+  fields: [
+    { key: "kind", kind: "choice", label: "What are you asking for?", about: "variance if an exception to a rule; time if more time to fix or comply; plan if paying an amount over time; earlier if the board or manager approved it before, informally or verbally", options: choicesOf(EXCEPTION_KINDS as Record<string, string>), required: true, ask: "What are you asking the board for: an exception to a rule, more time, a payment plan, or to honor an earlier approval?" },
+    { key: "what", kind: "text", long: true, label: "What exactly you ask for", about: "exactly what the person wants the board to allow, in their own words", required: true, ask: "What exactly do you want the board to allow?" },
+    { key: "why", kind: "text", long: true, label: "Why your situation is different", about: "why the person's situation is different or why they need this, if said" },
+    { key: "offer", kind: "text", label: "What you will do in return (optional)", about: "what the person offers to do in return or to reduce the impact, if said" },
+    { key: "until", kind: "text", label: "Until when (optional, e.g. June 2027)", about: "until when the person needs the exception, if said" },
+    { key: "hold", kind: "check", label: "Ask them to hold fines and late fees while the board decides.", about: "true if the person faces a fine, late fee or deadline on this matter" },
+    ...SIGN,
+  ],
+  subject: "Request to the board: an exception for my situation",
+  letter: (a) => exceptionRequestLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "hold") }),
+};
