@@ -1,8 +1,9 @@
 # stream-comfy：老板的 ComfyUI 工作流，按需出图
 
 - 镜像只有 ComfyUI 和节点包（`packs.txt`），GitHub Actions 免费构建，推到 `ghcr.io/xiayu012/stream-comfy`（`.github/workflows/stream-comfy-image.yml`）。
-- 模型在 RunPod 的网络卷里，和老板的 `comfy-library` 云盘同样的布局，开机时 `link-models.sh` 接进 ComfyUI。
+- 模型首选 RunPod 模型缓存：放在老板的 Hugging Face 私有仓库（端点设 `HF_MODEL_REPO` 和读权限的 `HF_TOKEN`，并在端点的 Model 里选这个仓库），RunPod 提前铺到显卡机器的本地盘，开机直接读。退路是网络卷（和 `comfy-library` 云盘同样布局）。开机时 `link-models.sh` 接进 ComfyUI。
+- 端点设置：FlashBoot 开；显卡 4090 优先，没有退到普通 24G 卡；常开 0 台；画完不多留。
 - 工作流不进仓库。转成 API 格式以后存在网站数据库 `stream.comfy_workflow`，每一单由网站按这张作品的制作方法（提示词、种子、尺寸）填好再交过来（`lib/stream/comfy`）。
 - RunPod 那边：Serverless 端点，0 个常开 worker，画完不多留（idle timeout 最短），网络卷挂在同一个机房。
 
-还没做的（要开机器，等老板点头）：建机房云盘、把模型复制过去、把工作流转成 API 格式、建端点、试跑。
+还没做的（要开机器，等老板点头）：把工作流开着的模型从云盘传到 Hugging Face 私有仓库、把工作流转成 API 格式、建端点、试跑。
