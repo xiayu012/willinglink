@@ -72,6 +72,14 @@ export const RESERVES_FL =
 export const RENTAL_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.306(1)(h)1 provides that a governing document or amendment enacted after July 1, 2021 that prohibits or regulates rental agreements applies only to a parcel owner who acquires title after its effective date, or who consents to it. Under §720.306(1)(h)2, an association may still prohibit or regulate rental agreements for a term of less than 6 months, and may prohibit renting a parcel more than three times in a calendar year, and those amendments apply to all parcel owners.';
 
+// 德州 Property Code §209.00593(a)(a-1)(a-3)、§209.0056(a)(a-1)（2026-12-18 读自 statutes.capitol.texas.gov）。§209.00593 不适用于开发期内的任命。
+export const ELECTION_TX =
+  'If this association is a property owners\' association governed by Texas Property Code chapter 209, §209.00593(a) provides that, notwithstanding any provision in a dedicatory instrument, any board member whose term has expired must be elected by owners who are members of the association; the board may appoint a member only to fill a vacancy, for the remainder of the unexpired term. Under §209.00593(a-1), an association of more than 100 lots must, at least 10 days before it sends out ballots for a board election, give members notice soliciting candidates, with instructions and a deadline for asking to be placed on the ballot, and under §209.00593(a-3) each eligible candidate who asked must be named on the ballot. Under §209.0056(a), written notice of an election or vote taken at a meeting of the owners must be given not later than the 10th day or earlier than the 60th day before it; under §209.0056(a-1), for a vote not taken at a meeting, notice must be given not later than the 20th day before the latest date a ballot may be submitted.';
+
+// 德州 Property Code §209.0062(a)(b)(c)（2026-12-18 读自同一页面）：分期付款。只适用于超过 14 个地块的协会。
+export const PAYMENT_PLAN_TX =
+  'If this association is a property owners\' association of more than 14 lots governed by Texas Property Code chapter 209, §209.0062(a) requires it to adopt reasonable guidelines for an alternative payment schedule by which an owner may make partial payments for delinquent regular or special assessments or any other amount owed, without accruing additional monetary penalties (reasonable costs of administering the plan and interest are not monetary penalties). Under §209.0062(b), the minimum term of a payment plan is three months. Under §209.0062(c), the association is not required to allow a plan that extends more than 18 months from the request, or to enter into a plan with an owner who failed to honor a previous plan in the preceding two years, or more than once in any 12-month period.';
+
 export const ELECTION_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.306(9)(a) requires elections of directors to be conducted in accordance with the procedures in the governing documents, makes all members eligible to serve on the board except as §720.306(9)(b) provides, and lets a member nominate himself or herself at the meeting where the election is held unless the process allows candidates to be nominated in advance; any challenge to the election process must be commenced within 60 days after the results are announced. Under §720.306(2), the election, if one is required, must be held at or in conjunction with the annual meeting or as the governing documents provide. Under §720.306(5), unless the bylaws provide otherwise, all parcel owners and members must be given actual notice of membership meetings, mailed, delivered or electronically transmitted not less than 14 days before the meeting. Under §720.306(8)(a), a proxy must be dated, state the date, time and place of the meeting it was given for, and be signed, and it is effective only for that meeting.';
 
@@ -86,7 +94,7 @@ export const LAW_NOTES = {
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
-  election: { California: ELECTION_CA, Florida: ELECTION_FL },
+  election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX },
   reserves: { California: RESERVES_CA, Florida: RESERVES_FL },
   open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX },
 };
