@@ -67,4 +67,12 @@ assert.deepEqual(emuBy, { dev: 'test', dev2: 'team', stranger: 'human' });
 // 带 ?team=1 种下的标记：不管 IP、设备、语言长什么样，直接认成自己人；没带标记的别人不受影响。
 const mark = resolvePeople({ visits: [v({ ip: '20.0.0.1', vid: 'tagged', team: '1', client: { kind: 'act' } }), v({ ip: '20.0.0.2', vid: 'plain', client: { kind: 'act' } })], events: [{ created_at: now, flow: 'x', step: 'draft_open', vid: 'tagged' }, { created_at: now, flow: 'x', step: 'draft_open', vid: 'plain' }] });
 assert.deepEqual(Object.fromEntries(mark.map((p) => [p.vids[0], p.label])), { tagged: 'team', plain: 'human' });
+// 点开我们回信里个人链接（?c=口令）的浏览器，和来信人合成一个人。
+const linked = resolvePeople({
+  profiles: [{ token: 'tok123456', emails: ['kim@mail.com'] }],
+  visits: [v({ ip: '30.0.0.1', vid: 'kimvid', path: '/?c=tok123456', client: { kind: 'act' } })],
+  messages: [{ created_at: now, channel: 'email', sender: 'Kim <kim@mail.com>', body: 'hello' }],
+});
+assert.equal(linked.length, 1);
+assert.deepEqual([linked[0].emails, linked[0].vids], [['kim@mail.com'], ['kimvid']]);
 console.log('people tests passed');
