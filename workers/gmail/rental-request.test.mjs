@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { rentalRequestLetter } from './rental-request.mjs';
 
-const tx = rentalRequestLetter({ state: 'Texas', today: '2026-12-16' });
+const tx = rentalRequestLetter({ state: 'Ohio', today: '2026-12-16' });
 assert.doesNotMatch(tx, /\[/);
 assert.doesNotMatch(tx, /\.\./);
 assert.doesNotMatch(tx, /§/);
