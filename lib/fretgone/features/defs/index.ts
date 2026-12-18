@@ -32,7 +32,6 @@ import { holdMeeting } from "./hold-meeting";
 import { idr } from "./idr";
 import { injunctiveRelief } from "./injunctive-relief";
 import { inspection } from "./inspection";
-import { insuranceRequest } from "./insurance-request";
 import { letters } from "./letters";
 import { managementCompany } from "./management-company";
 import { neighborLeak } from "./neighbor-leak";
@@ -66,7 +65,6 @@ export const MANIFEST_BY_ID = {
   "conflict-notice": conflictNotice,
   "developer-turnover": developerTurnover,
   "equal-enforcement": equalEnforcement,
-  "insurance-request": insuranceRequest,
   "management-company": managementCompany,
   "open-meetings": openMeetings,
   "project-oversight": projectOversight,
