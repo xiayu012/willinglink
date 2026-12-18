@@ -45,6 +45,8 @@ export type FeatureManifest = {
   what: string;
   /** 需要这个功能的人会对导购说的一句话。自动试穿（scripts/fit-check.mjs）拿它走一遍：导购挑不挑得到、页面开不开、聊出来的每一项填没填上。 */
   example?: string;
+  /** 这个功能只在这些州帮得上忙（页面只对这些州给信或走流程）。导购知道后，用户在别的州就改挑别的功能。不写就是各州都行。 */
+  states?: readonly string[];
   /** 只给 AI 看的一句：什么时候该挑这个功能、什么时候别挑（容易和别的功能混的才写）。不显示给用户。 */
   pickNote?: string;
   /** 在给 AI 看的目录里的先后（小的在前）。不写就排在写了的后面。 */
@@ -98,6 +100,8 @@ export type ListedFeature = {
   what: string;
   /** 需要这个功能的人会对导购说的一句话。自动试穿（scripts/fit-check.mjs）拿它走一遍：导购挑不挑得到、页面开不开、聊出来的每一项填没填上。 */
   example?: string;
+  /** 这个功能只在这些州帮得上忙（页面只对这些州给信或走流程）。导购知道后，用户在别的州就改挑别的功能。不写就是各州都行。 */
+  states?: readonly string[];
   /** 打开它的链接：首页弹层写 /#xxx-preview，独立页面写 /路径 */
   href: string;
   pickNote?: string;
