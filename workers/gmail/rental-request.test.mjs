@@ -22,4 +22,8 @@ assert.match(ca, /\n\nAna\nUnit 3$/);
 const caBlank = rentalRequestLetter({ state: 'California', today: '2026-12-16' });
 assert.match(caBlank, /I will send you the date I acquired title\./);
 assert.doesNotMatch(caBlank, /\[|\.\./);
+const flr = rentalRequestLetter({ state: 'Florida', acquired: 'March 3, 2019', today: '2026-12-18' });
+assert.match(flr, /Florida Statutes chapter 720, §720\.306\(1\)\(h\)1/);
+assert.match(flr, /less than 6 months[\s\S]*I acquired title on March 3, 2019\./);
+assert.doesNotMatch(flr, /§4740|Confirm in writing that I may rent/);
 console.log('rental-request tests passed');
