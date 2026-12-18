@@ -102,5 +102,20 @@ main();
   assert.equal(t3.items.find((i) => i.id === "tow-notice")?.values.when, "June 3");
   assert.equal(seenBy["owner-request"], "June 3");
   assert.match(seenBy["tow-notice"], /^Question: What date/);
+  // 中文说话就用中文问；state 里留的是英文原句；翻译失败退回英文；英文用户不调翻译
+  let calls = 0;
+  const zhFail = await guideTurn({ text: "物业把我的车拖走了，还收了我480美元" }, { ...pick(["tow-notice"]), translate: async () => null });
+  assert.equal(zhFail.ask, "Which state is the home in?");
+  const zh = await guideTurn({ text: "物业把我的车拖走了，还收了我480美元" }, { ...pick(["tow-notice"]), translate: async (t, lang) => { calls++; return `[${lang}] ${t}`; } });
+  assert.equal(zh.ask, "[Simplified Chinese] Which state is the home in?");
+  assert.equal(zh.state.asked?.q, "Which state is the home in?");
+  const before = calls;
+  await guideTurn({ text: "The HOA towed my car and charged me" }, { ...pick(["tow-notice"]), translate: async (t) => { calls++; return t; } });
+  assert.equal(calls, before);
+  // 第二批老功能：必填问得到
+  const ev = await guideTurn({ text: "I want to install an EV charger at my condo in Texas" }, { ...pick(["ev-charger"]), extract: async () => ({ state: "Texas" }) });
+  assert.match(ev.ask ?? "", /Where would the charger go/);
+  const ev2 = await guideTurn({ text: "my assigned parking space", state: ev.state }, pick([]));
+  assert.deepEqual([ev2.items[0].values.where, ev2.items[0].ready], ["assigned", true]);
   console.log("guide old flows ok");
 })();

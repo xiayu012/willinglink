@@ -31,9 +31,11 @@ export function EvChargerPreview() {
   const [draft, setDraft] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
   // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
-  usePrefill("ev-charger", (v) => {
+  usePrefill("ev-charger", (v, all) => {
     setValues((x) => ({ ...x, ...v }));
     if (v.state) setState(v.state);
+    if (all.kind === "hoa" || all.kind === "condo") setKind(all.kind);
+    if (all.where === "own" || all.where === "assigned" || all.where === "common") setWhere(all.where);
   });
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const rule = state ? evRule(state, kind, where) : null;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
 import { FillIn, type Field } from "./fill-in";
 import styles from "./home.module.css";
@@ -63,6 +64,12 @@ export function ContractorNoticePreview() {
   const [cc, setCc] = useState("");
   const [draft, setDraft] = useState("");
   const [values, setValues] = useState<Values>({});
+  // 搜索框导购问清的内容自动填进来（见 use-prefill.ts）。
+  usePrefill("contractor-notice", (v, all) => {
+    setValues((x) => ({ ...x, ...v }));
+    if (typeof all.situation === "string" && all.situation in SITUATIONS) setSituation(all.situation as Situation);
+    if (v.to) setTo(v.to);
+  });
   const subject = useMemo(() => (situation ? SUBJECTS[situation] : ""), [situation]);
   useEffect(() => { if (situation) setDraft(body(situation, values)); }, [situation, values]);
   const fields: Field[] = [

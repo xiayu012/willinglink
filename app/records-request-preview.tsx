@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { ArrowUpRight } from "lucide-react";
 import styles from "./home.module.css";
 
@@ -237,6 +238,11 @@ export function RecordsRequestPreview() {
   const [mobile, setMobile] = useState(false);
   const [drafts, setDrafts] = useState<Partial<Record<string, string>>>({});
   const [need, setNeed] = useState<Need>("financial");
+  // 搜索框导购问清的内容自动填进来（见 use-prefill.ts）。
+  usePrefill("records", (v, all) => {
+    if (v.state) setState(v.state);
+    if (typeof all.need === "string" && all.need in needs) setNeed(all.need as Need);
+  });
 
   useEffect(() => {
     const media = window.matchMedia("(pointer: coarse)");
