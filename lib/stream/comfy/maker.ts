@@ -94,6 +94,9 @@ export const comfyMaker: Maker = {
   // 一次只投一张：开一台机器，画完就关。
   inflight: () => 1,
   batch: () => 1,
+  // 分到一台没铺过模型的新机器，要先下几十 GB；RunPod 那边开机最多等 20 分钟、跑最多 15 分钟。
+  // 6 分钟就当丢了重投，会让同一张图在 RunPod 上排两份、花两份钱。
+  lostSeconds: () => 40 * 60,
   accepts: isComfyGenome,
   submit,
   collect,
