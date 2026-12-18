@@ -173,3 +173,14 @@ main();
   assert.equal(s.state.asks ?? 0, 0);
   console.log("guide no-detail ok");
 })();
+
+// 八个只需要州的功能：导购问州，答完就装好，州交给页面
+(async () => {
+  const t = (id: string) => ({ id, title: id, what: "x.", href: `/#${id}-preview` });
+  const deps = { pick: async () => ({ items: [t("reject-budget")] }), extract: async (_f: unknown, m: string) => (/colorado/i.test(m) ? { state: "Colorado" } : {}), detail: async () => "", translate: async (x: string) => x };
+  const a = await guideTurn({ text: "The board adopted a budget that raises dues 40 percent and we owners want to vote it down" }, deps as never);
+  assert.equal(a.ask, "Which state is the home in?");
+  const b = await guideTurn({ text: "Colorado", state: a.state }, deps as never);
+  assert.deepEqual([b.items[0].id, b.items[0].values.state, b.items[0].ready], ["reject-budget", "Colorado", true]);
+  console.log("guide state-only ok");
+})();

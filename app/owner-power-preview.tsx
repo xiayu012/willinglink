@@ -80,7 +80,8 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
-  usePrefill("owner-power", (v) => {
+  // 每个功能用自己的编号接答案（和它的链接 #<编号>-preview 对应），六个页面互不串。
+  usePrefill(id, (v) => {
     setValues((x) => ({ ...x, ...v }));
     if (v.state) setState(v.state);
   });

@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { FEATURES } from "./assistant";
 import { clean, formById, geminiExtract, missing, stating, type Extract, type Form, type Values } from "./form-chat";
 import { generateWithRetry } from "./gemini-call";
-import { shownValue } from "@/lib/fretgone/features/registry";
+import { featureById, shownValue } from "@/lib/fretgone/features/registry";
 import { GUIDE_BACKGROUND } from "./guide-voice";
 import { FLOWS, PROBLEM_IDS } from "./guides";
 import { smartJson } from "./pick";
@@ -193,6 +193,16 @@ const GUIDE_FORMS: Form[] = [
     ],
     build: pageOnly,
   },
+  // 2026-12-18：首页上的八个功能（六个“业主权力”、履行财务义务、申请禁令）进了导购的目录。它们的页面第一步都是选州，
+  // 所以导购只需要知道“要问州”，再把州和落款交给页面；其余内容页面自己按州给出。
+  ...["reverse-rule", "hold-meeting", "hold-election", "reject-budget", "hoa-audit", "binding-order", "financial-obligations", "injunctive-relief"].map(
+    (id): Form => ({
+      id,
+      title: featureById(id)?.title ?? id,
+      fields: [{ key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES, required: true, ask: "Which state is the home in?" }, ...WHO],
+      build: pageOnly,
+    }),
+  ),
 ];
 // 页面里协会名、小区名的栏位叫法不一：导购统一用 hoaName，交给页面时按页面的叫法再给一份。
 const formOf = (id: string) => formById(id) ?? GUIDE_FORMS.find((f) => f.id === id);
