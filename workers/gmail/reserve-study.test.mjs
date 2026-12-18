@@ -24,4 +24,5 @@ assert.match(fl, /majority of the total voting interests/);
 assert.doesNotMatch(fl, /§5550/);
 assert.doesNotMatch(fl, /\.\./);
 assert.match(reserveStudyLetter({ state: 'North Carolina', today: '2026-12-18' }), /§47F-3-118\(a\)[\s\S]*within 75 days/);
+assert.match(reserveStudyLetter({ state: 'Illinois', today: '2026-12-18' }), /§1-45\(a\)[\s\S]*any reserve study/);
 console.log('reserve-study tests passed');
