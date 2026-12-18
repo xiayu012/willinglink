@@ -19,7 +19,7 @@ const LABELS: Record<string, string> = {
 export const changeRequest: FeatureManifest = {
   id: "change-request",
   title: "Get a change to your home approved",
-  what: "Ask the board to approve a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, security screens or an assistance animal, with a disability accommodation option.",
+  what: "Ask the board to approve (or to reconsider a denial of, or to answer a request it has ignored for) a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, security screens or an assistance animal, with a disability accommodation option.",
   example: "I'd like approval to install a 2-ton ductless mini-split condenser on the back wall of my home at 55 Sunset Ridge in Fairhope, Alabama. I applied on March 3 and haven't received a decision yet. Until the board decides, I'd like to use a window unit in the back bedroom, which I can remove within 24 hours if needed. My name is Patrice Greene, 55 Sunset Ridge, Sunset Ridge Homeowners Association.",
   audience: "owner",
   order: 210,
@@ -39,10 +39,12 @@ export const changeRequest: FeatureManifest = {
     { key: "details", kind: "text", label: "What you plan to do (e.g. a ductless mini-split on the back wall)", about: "what exactly the owner plans to do, short" },
     { key: "applied", kind: "text", label: "Optional: when you applied (e.g. October 2)", about: "when the owner applied, if said" },
     { key: "approval", kind: "text", label: "Optional: when they approved it in writing, if they did (e.g. October 20)", about: "when the association approved it in writing, if it did" },
+    { key: "silent", kind: "check", label: "I applied and have had no decision.", about: "true if the owner applied and the board or committee has not answered" },
+    { key: "denied", kind: "text", label: "Optional: when they denied it, if they did (e.g. November 20)", about: "when the association denied the request, if it did" },
     { key: "interim", kind: "text", label: "Optional: what you want to do until they decide (e.g. keep my window unit in my bedroom)", about: "what the owner wants to do until the board decides, if said" },
     ...SIGN,
   ],
   subject: "Request to approve a change to my home",
   defaults: { change: "ac" },
-  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability") }),
+  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent") }),
 };
