@@ -38,6 +38,8 @@ export type FeatureManifest = {
   title: string;
   /** 一两句话：什么情况下用、这封信要什么。AI 靠它挑功能，首页卡片也用它。 */
   what: string;
+  /** 只给 AI 看的一句：什么时候该挑这个功能、什么时候别挑（容易和别的功能混的才写）。不显示给用户。 */
+  pickNote?: string;
   /** 给谁用 */
   audience: "owner" | "board" | "both";
   card: { group: CardGroup; button: string };

@@ -6,6 +6,7 @@ export const equalEnforcement: FeatureManifest = {
   id: "equal-enforcement",
   title: "The HOA fines you for what others do too",
   what: "Cited for something neighbors do too and nothing happens to them: ask the board in writing for the rule and when it was first enforced, the similar complaints in the last 12 months and what was done, and to hold the fine until it replies.",
+  pickNote: "A further step after fine-dispute when neighbors doing the same thing were not fined.",
   audience: "owner",
   card: { group: "money", button: "Ask for equal enforcement" },
   steps: [
