@@ -1,0 +1,63 @@
+// 一个功能一份“说明书”（2026-12-18 jimmy：以后功能越来越多，不能到处写死；加功能要能自动带上）。
+// 说明书是功能的唯一出处：功能清单、给 AI 看的目录、导购问什么、聊天助手怎么填、首页卡片、功能页上的填写表单和信，全部从它生成。
+// 加一个新功能 = 在 defs/ 里加一个文件，并在 defs/index.ts 里加一行；漏了那一行，registry.test.ts 会报错。
+// 说明书里的内容会进浏览器（功能页要用它画表单、生成信），所以只放能公开的东西，写信函数必须是不碰服务器的纯函数。
+
+export type Answers = Record<string, string | boolean | string[]>;
+export type Choice = { id: string; label: string };
+
+type Base = {
+  key: string;
+  /** 功能页上给用户看的文字 */
+  label: string;
+  /** 给 AI 看的解释：这一栏要的是什么 */
+  about: string;
+  /** 没有它信就写不成：导购会专门问 */
+  required?: boolean;
+  /** 必填缺失时问用户的那一句（问他自己的情况，不问该我们做的事） */
+  ask?: string;
+};
+export type FeatureField =
+  /** 文字。exact：名字、金额、地址这类必须是用户原话里出现过的，AI 不许转述或猜；long：多行 */
+  | (Base & { kind: "text"; exact?: boolean; long?: boolean })
+  /** 单选 */
+  | (Base & { kind: "choice"; options: Choice[] })
+  /** 多选 */
+  | (Base & { kind: "choices"; options: Choice[] })
+  /** 勾选：用户明说了才算 */
+  | (Base & { kind: "check" })
+  /** 房子所在的州 */
+  | (Base & { kind: "state"; states: readonly string[] });
+
+/** 首页上的分组（和 app/page.tsx 里的四个标题对应）。 */
+export type CardGroup = "money" | "repairs" | "board" | "approvals";
+
+export type FeatureManifest = {
+  /** 稳定编号：链接、埋点、导购都用它。小写字母和连字符。 */
+  id: string;
+  title: string;
+  /** 一两句话：什么情况下用、这封信要什么。AI 靠它挑功能，首页卡片也用它。 */
+  what: string;
+  /** 给谁用 */
+  audience: "owner" | "board" | "both";
+  card: { group: CardGroup; button: string };
+  /** 功能页顶上的两三步说明 */
+  steps: { title: string; text: string }[];
+  /** 信寄给谁：功能页上收件人邮箱那一栏的提示文字 */
+  recipient: string;
+  fields: FeatureField[];
+  subject: string | ((a: Answers) => string);
+  /** 由填好的内容生成信。没填的内容整句省掉，信里不留方括号。 */
+  letter: (a: Answers) => string;
+};
+
+const text = (a: Answers, k: string) => (typeof a[k] === "string" ? (a[k] as string) : "");
+/** 写信函数常用：取出文字答案。 */
+export const texts = (a: Answers, ...keys: string[]) => Object.fromEntries(keys.map((k) => [k, text(a, k)])) as Record<string, string>;
+
+/** 落款三项：几乎每封信都要，放在一起免得各写各的、名字还对不上。 */
+export const SIGN: FeatureField[] = [
+  { key: "hoaName", kind: "text", exact: true, label: "HOA name", about: "name of the HOA or association" },
+  { key: "name", kind: "text", exact: true, label: "Your name", about: "the sender's name" },
+  { key: "home", kind: "text", exact: true, label: "Your address or unit", about: "the sender's street address or unit" },
+];

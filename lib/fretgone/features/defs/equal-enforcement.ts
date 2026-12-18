@@ -1,0 +1,25 @@
+import { equalEnforcementLetter } from "@/workers/gmail/equal-enforcement.mjs";
+import { type FeatureManifest, SIGN, texts } from "../types";
+
+// 被罚的事邻居也在做，却没人管他们（选择性执法）。不引法条、不指控任何人，业主从自己的邮箱发。
+export const equalEnforcement: FeatureManifest = {
+  id: "equal-enforcement",
+  title: "The HOA fines you for what others do too",
+  what: "Cited for something neighbors do too and nothing happens to them: ask the board in writing for the rule and when it was first enforced, the similar complaints in the last 12 months and what was done, and to hold the fine until it replies.",
+  audience: "owner",
+  card: { group: "money", button: "Ask for equal enforcement" },
+  steps: [
+    { title: "Ask how the rule is enforced", text: "The letter asks for the rule and its source, the date it was first enforced, and the complaints and actions about the same issue in the last 12 months (home numbers can be left out)." },
+    { title: "Ask to pause the fine", text: "It asks the board to hold any fine or further action until it replies and to enforce the rule the same way for every owner. It cites no law and accuses no one." },
+    { title: "Keep your own record", text: "Take dated photos of the same issue at other homes from the street." },
+  ],
+  recipient: "Board and manager emails",
+  fields: [
+    { key: "cited", kind: "text", label: "What the notice says (e.g. my trash cans being visible)", about: "what the notice or fine is about, short", required: true, ask: "What does the notice say you did wrong?" },
+    { key: "citedOn", kind: "text", label: "Date of the notice (e.g. December 1)", about: "date of the notice, if said" },
+    { key: "others", kind: "text", label: "Where others do the same, if you know (e.g. three houses on Elm Street)", about: "where others do the same, if said" },
+    ...SIGN,
+  ],
+  subject: "Request: how this rule is enforced, and a hold on this notice",
+  letter: (a) => equalEnforcementLetter(texts(a, "cited", "citedOn", "others", "name", "home", "hoaName")),
+};

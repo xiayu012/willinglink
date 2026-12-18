@@ -1,3 +1,5 @@
+import { MANIFESTS } from "@/lib/fretgone/features/defs";
+import { flowOf } from "@/lib/fretgone/features/registry";
 import { recordStep } from "@/lib/fretgone/funnel";
 import { readVid } from "@/lib/fretgone/visit";
 
@@ -46,7 +48,6 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   // 2026-12-17：董事会不开会不通知（没有后台流程，detail 只记州）。
   open_meetings: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：没经同意动了我的房子（没有后台流程，不记内容）。
-  unauthorized_work: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：储备金研究和预算（没有后台流程，detail 只记州）。
   reserve_study: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：董事会选举（没有后台流程，detail 只记州）。
@@ -56,9 +57,7 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   // 2026-12-17：开发商控制 HOA，要求移交（没有后台流程，不记内容）。
   developer_turnover: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：选择性执法（没有后台流程，不记内容）。
-  equal_enforcement: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：街上停车的授权（没有后台流程，不记内容）。
-  street_parking: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：门禁等被停用（没有后台流程，不记内容）。
   access_cutoff: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：大工程先看合同和报价（没有后台流程，不记内容）。
@@ -74,7 +73,8 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   // 2026-12-12 xia：六个「有推动力」的功能（owner-powers.mjs）。detail 只记州（和勾了几项）。
   ...Object.fromEntries(
     ["reverse_rule", "hold_meeting", "hold_election", "reject_budget", "hoa_audit", "binding_order"].map((f) => [f, { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ }]),
-  ),
+  ),  // 说明书功能（lib/fretgone/features/defs）：每个自动有“选了州、点开了邮件”两步，加功能不用来这里登记。
+  ...Object.fromEntries(MANIFESTS.map((m) => [flowOf(m), { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ }])),
 };
 
 export async function POST(request: Request) {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ManifestCards, ManifestSections } from "./manifest-home";
 import Image from "next/image";
 import { ArrowRight, ChevronDown, X } from "lucide-react";
 import styles from "./home.module.css";
@@ -36,9 +37,6 @@ import { ReserveStudyPreview } from "./reserve-study-preview";
 import { BoardElectionPreview } from "./board-election-preview";
 import { GroupActionPreview } from "./group-action-preview";
 import { DeveloperTurnoverPreview } from "./developer-turnover-preview";
-import { UnauthorizedWorkPreview } from "./unauthorized-work-preview";
-import { EqualEnforcementPreview } from "./equal-enforcement-preview";
-import { StreetParkingPreview } from "./street-parking-preview";
 import { AccessCutoffPreview } from "./access-cutoff-preview";
 import { ProjectOversightPreview } from "./project-oversight-preview";
 import { RulesVotePreview } from "./rules-vote-preview";
@@ -179,6 +177,7 @@ export default function Home() {
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Fines, fees and money</h3>
+              <ManifestCards group="money" />
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>You are on the board: remind an owner about unpaid dues</h2>
@@ -229,30 +228,6 @@ export default function Home() {
               </div>
               <div className={styles.recordsEntry}>
                 <div>
-                  <h2>The HOA bans parking on the street outside your home</h2>
-                  <p>Fined or threatened with a tow for parking on a street that may be public? Ask the association in writing where its authority over this street comes from, whether it owns the street, how owners were told, and to hold the fine and the tow. It cites no law.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#street-parking-preview"
-                >
-                  Ask for the authority <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>The HOA fines you for what others do too</h2>
-                  <p>Cited for something your neighbors do and nothing happens to them? Ask the board in writing for the rule and when it was first enforced, the similar complaints in the last 12 months and what was done, and to hold the fine until it replies. It cites no law and accuses no one.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#equal-enforcement-preview"
-                >
-                  Ask for equal enforcement <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
                   <h2>The developer still controls the HOA</h2>
                   <p>No elected board, no owners meeting, promised amenities not finished? Ask the developer in writing for the handover date or conditions, the first owners meeting, the directors, the budget and the recorded documents. It cites no law and can be signed together with your neighbors.</p>
                 </div>
@@ -297,18 +272,6 @@ export default function Home() {
                   href="#reserve-study-preview"
                 >
                   Ask for the reserve study <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>Someone worked on your property without asking</h2>
-                  <p>A director or the board sent a contractor onto your property, or changed your home or yard, without your permission? Ask in writing to stop, to see the written authority, and who pays for the damage. It cites no law and accuses no one.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#unauthorized-work-preview"
-                >
-                  Ask them to stop and show authority <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -448,6 +411,7 @@ export default function Home() {
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Repairs and damage</h3>
+              <ManifestCards group="repairs" />
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Water coming in? Start here</h2>
@@ -535,6 +499,7 @@ export default function Home() {
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>The board or manager won’t act</h3>
+              <ManifestCards group="board" />
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>A director or manager may profit from a contract</h2>
@@ -623,6 +588,7 @@ export default function Home() {
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Approvals and board tasks</h3>
+              <ManifestCards group="approvals" />
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Rent out your home despite a limit</h2>
@@ -733,6 +699,7 @@ export default function Home() {
         </div>
       </main>
       <AutoGrowDrafts />
+      <ManifestSections />
       <section
         id="idr-preview"
         className={styles.idrPreview}
@@ -1025,18 +992,6 @@ export default function Home() {
         </div>
       </section>
       <section
-        id="unauthorized-work-preview"
-        className={styles.idrPreview}
-        aria-label="Someone worked on your property without asking"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Someone worked on your property without asking">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <UnauthorizedWorkPreview />
-        </div>
-      </section>
-      <section
         id="reserve-study-preview"
         className={styles.idrPreview}
         aria-label="The board will not plan for big repairs"
@@ -1082,30 +1037,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <DeveloperTurnoverPreview />
-        </div>
-      </section>
-      <section
-        id="equal-enforcement-preview"
-        className={styles.idrPreview}
-        aria-label="The HOA fines you for what others do too"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close The HOA fines you for what others do too">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <EqualEnforcementPreview />
-        </div>
-      </section>
-      <section
-        id="street-parking-preview"
-        className={styles.idrPreview}
-        aria-label="The HOA bans parking on the street outside your home"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close The HOA bans parking on the street outside your home">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <StreetParkingPreview />
         </div>
       </section>
       <section
