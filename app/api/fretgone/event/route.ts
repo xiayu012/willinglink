@@ -42,7 +42,6 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   // 2026-12-16：管理公司不作为（没有后台流程，detail 只记州）。
   management_company: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：要求 HOA 出示权力来源（没有后台流程）。
-  authority_request: { steps: new Set(["typed_email", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：自由写信（不记写的内容，detail 只记收信人类型）。
   free_letter: { steps: new Set(["write_click", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：董事会不开会不通知（没有后台流程，detail 只记州）。
@@ -55,17 +54,12 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   // 2026-12-17：业主一起解散或修改章程（没有后台流程，detail 只记目标或收件人类别）。
   group_action: { steps: new Set(["goal_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：开发商控制 HOA，要求移交（没有后台流程，不记内容）。
-  developer_turnover: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：选择性执法（没有后台流程，不记内容）。
   // 2026-12-17：街上停车的授权（没有后台流程，不记内容）。
   // 2026-12-17：门禁等被停用（没有后台流程，不记内容）。
-  access_cutoff: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：大工程先看合同和报价（没有后台流程，不记内容）。
-  project_oversight: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：没投票就改规则（没有后台流程，不记内容）。
-  rules_vote: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：董事给逾期业主的提醒（没有后台流程，不记内容）。
-  board_dues_notice: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   neighbor_leak: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-12：要求 HOA 履行财务义务（走联名信）、Injunctive relief（请法院命令 HOA）。detail 只记州。
   financial_obligations: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },

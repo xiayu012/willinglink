@@ -7,7 +7,7 @@ export const unauthorizedWork: FeatureManifest = {
   title: "Someone worked on your property without asking",
   what: "A director or the board had a contractor work on your property or changed your home or yard without permission: ask in writing to stop, to see the written authority, who did it and who pays for the damage.",
   audience: "owner",
-  card: { group: "money", button: "Ask them to stop and show authority" },
+  card: { group: "money", button: "Ask them to stop and show authority", text: "A director or the board sent a contractor onto your property, or changed your home or yard, without your permission? Ask in writing to stop, to see the written authority, and who pays for the damage. It cites no law and accuses no one." },
   steps: [
     { title: "Ask them to stop and show their authority", text: "The letter asks the board to confirm in writing that no more work will be done on your property without your written agreement, and to show the board decision or the rule that allowed it." },
     { title: "Ask who did it and who pays", text: "It asks who gave the instruction, who the contractor is, and who will repair the damage and by when. It asks to put this on the agenda of the next board meeting." },

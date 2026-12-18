@@ -14,7 +14,7 @@ export function ManifestCards({ group }: { group: CardGroup }) {
         <div key={m.id} className={styles.recordsEntry}>
           <div>
             <h2>{m.title}</h2>
-            <p>{m.what}</p>
+            <p>{m.card.text ?? m.what}</p>
           </div>
           <a className={`${styles.serviceButton} ${styles.recordsStart}`} href={`#${m.id}-preview`}>
             {m.card.button} <ArrowRight size={17} aria-hidden="true" />

@@ -30,17 +30,11 @@ import { RentalRequestPreview } from "./rental-request-preview";
 import { AssessmentIncreasePreview } from "./assessment-increase-preview";
 import { TowNoticePreview } from "./tow-notice-preview";
 import { ManagementCompanyPreview } from "./management-company-preview";
-import { AuthorityRequestPreview } from "./authority-request-preview";
 import { FreeLetterPreview } from "./free-letter-preview";
 import { OpenMeetingsPreview } from "./open-meetings-preview";
 import { ReserveStudyPreview } from "./reserve-study-preview";
 import { BoardElectionPreview } from "./board-election-preview";
 import { GroupActionPreview } from "./group-action-preview";
-import { DeveloperTurnoverPreview } from "./developer-turnover-preview";
-import { AccessCutoffPreview } from "./access-cutoff-preview";
-import { ProjectOversightPreview } from "./project-oversight-preview";
-import { RulesVotePreview } from "./rules-vote-preview";
-import { BoardDuesNoticePreview } from "./board-dues-notice-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -180,66 +174,6 @@ export default function Home() {
               <ManifestCards group="money" />
               <div className={styles.recordsEntry}>
                 <div>
-                  <h2>You are on the board: remind an owner about unpaid dues</h2>
-                  <p>Write a courteous first notice with the amount and period, how to pay, an offer of a payment plan and a request for proof of payment if the owner thinks the records are wrong. It threatens nothing and cites no law.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#board-dues-notice-preview"
-                >
-                  Write the reminder <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>The board changed a rule without asking owners</h2>
-                  <p>A new rule or an amendment you never voted on? Ask the board in writing for its full text, the date and the meeting or ballot, the notice owners were sent, the vote result and the number needed, and the recorded copy, and not to enforce it until then. It cites no law.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#rules-vote-preview"
-                >
-                  Ask how it was adopted <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>The HOA is starting a big project and owners will pay</h2>
-                  <p>A roof, a facade, a pipe replacement and a big bill coming? Ask the board in writing for the contract and scope, the bids, the contractor's license and insurance, the engineer's report and the payment schedule, and for a meeting before the work starts. It cites no law.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#project-oversight-preview"
-                >
-                  Ask to see the project <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>The HOA shut off your gate fob, garage or mailbox</h2>
-                  <p>Locked out over your account or a dispute? Ask in writing to restore the access you need to get into your home, and to see the rule, the notice and hearing, and an itemized balance with any disputed amount shown separately. It cites no law.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#access-cutoff-preview"
-                >
-                  Ask to restore access <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>The developer still controls the HOA</h2>
-                  <p>No elected board, no owners meeting, promised amenities not finished? Ask the developer in writing for the handover date or conditions, the first owners meeting, the directors, the budget and the recorded documents. It cites no law and can be signed together with your neighbors.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#developer-turnover-preview"
-                >
-                  Ask for the handover <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
                   <h2>Do it together with your neighbors</h2>
                   <p>Dissolving an HOA or rewriting its documents takes owners together, and a joint request is harder for the board to ignore. Invite your neighbors, ask a lawyer to advise the group, tell the lender early, or sign one letter to the board together, each from your own email. We give no legal advice.</p>
                 </div>
@@ -296,18 +230,6 @@ export default function Home() {
                   href="#free-letter-preview"
                 >
                   Write my own letter <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>Is this HOA even valid? Do you have to pay?</h2>
-                  <p>Never agreed to an HOA, or the association started after you bought? Ask in writing for the recorded document that gives it power over your home, and for them to hold off on liens and collections until they show it.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#authority-request-preview"
-                >
-                  Ask them to prove it <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -956,18 +878,6 @@ export default function Home() {
         </div>
       </section>
       <section
-        id="authority-request-preview"
-        className={styles.idrPreview}
-        aria-label="Is this HOA even valid? Do you have to pay?"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Is this HOA even valid? Do you have to pay?">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <AuthorityRequestPreview />
-        </div>
-      </section>
-      <section
         id="free-letter-preview"
         className={styles.idrPreview}
         aria-label="Write your own letter"
@@ -1025,66 +935,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <GroupActionPreview />
-        </div>
-      </section>
-      <section
-        id="developer-turnover-preview"
-        className={styles.idrPreview}
-        aria-label="The developer still controls the HOA"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close The developer still controls the HOA">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <DeveloperTurnoverPreview />
-        </div>
-      </section>
-      <section
-        id="access-cutoff-preview"
-        className={styles.idrPreview}
-        aria-label="The HOA shut off your gate fob, garage or mailbox"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close The HOA shut off your gate fob, garage or mailbox">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <AccessCutoffPreview />
-        </div>
-      </section>
-      <section
-        id="project-oversight-preview"
-        className={styles.idrPreview}
-        aria-label="The HOA is starting a big project and owners will pay"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close The HOA is starting a big project and owners will pay">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <ProjectOversightPreview />
-        </div>
-      </section>
-      <section
-        id="rules-vote-preview"
-        className={styles.idrPreview}
-        aria-label="The board changed a rule without asking owners"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close The board changed a rule without asking owners">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <RulesVotePreview />
-        </div>
-      </section>
-      <section
-        id="board-dues-notice-preview"
-        className={styles.idrPreview}
-        aria-label="You are on the board: remind an owner about unpaid dues"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close You are on the board: remind an owner about unpaid dues">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <BoardDuesNoticePreview />
         </div>
       </section>
       <section
