@@ -20,4 +20,7 @@ assert.match(full, /do not record a lien/);
 assert.match(full, /\n\nAna\n12 Elm St$/);
 assert.doesNotMatch(authorityRequestLetter({ amount: 'about 1k', today: '2026-12-17' }), /\$/);
 assert.doesNotMatch(full, /\.\./);
+assert.match(authorityRequestLetter({ leave: true, today: '2026-12-18' }), /\n5\. The provision, if any, that allows a lot to be withdrawn from the association/);
+assert.match(authorityRequestLetter({ leave: true, amount: '500', today: '2026-12-18' }), /\n6\. The provision, if any, that allows a lot to be withdrawn/);
+assert.doesNotMatch(authorityRequestLetter({ today: '2026-12-18' }), /withdrawn/);
 console.log('authority-request tests passed');

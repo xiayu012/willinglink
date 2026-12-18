@@ -11,7 +11,7 @@ const money = (x) => {
   return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? `$${Number(s).toLocaleString('en-US')}` : '';
 };
 
-export function authorityRequestLetter({ amount = '', noDeed = false, newlyFormed = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function authorityRequestLetter({ amount = '', noDeed = false, newlyFormed = false, leave = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, AUTH_DAYS);
   const amt = money(amount);
   return [
@@ -27,6 +27,8 @@ export function authorityRequestLetter({ amount = '', noDeed = false, newlyForme
     "3. The association's articles of incorporation or other formation document, and proof that it is in good standing.",
     '4. The provision that authorizes the association to charge assessments to my home, and how the current amount was set.',
     ...(amt ? [`5. An itemized statement showing how the ${amt} was calculated.`] : []),
+    // 车轮 2026-12-18：“进了 HOA 还能退出吗 / 把我的地块移出去”这类帖子导购以前答“没有功能”。只问条款和所需票数，不说能不能退。
+    ...(leave ? [`${amt ? 6 : 5}. The provision, if any, that allows a lot to be withdrawn from the association or the association to be terminated, and the vote or consent it requires.`] : []),
     '',
     'Until I have these, please do not record a lien or send my account to collection, and please treat any amount demanded as disputed.',
     '',
