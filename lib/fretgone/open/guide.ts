@@ -20,6 +20,8 @@ export type GuideState = {
   skipped: string[];
   asked?: GuideAsk;
   signAsked?: boolean;
+  /** 已经问过几句（不含署名）：封顶，别把导购变成问卷。 */
+  asks?: number;
 };
 export type GuideItem = Suggestion & { values: Values; facts: string[]; ready: boolean; off: boolean };
 export type GuideReply = { say: string; ask?: string; items: GuideItem[]; state: GuideState; done: boolean };
@@ -79,6 +81,9 @@ const formOf = (id: string) => formById(id) ?? GUIDE_FORMS.find((f) => f.id === 
 const SHARED = ["state", "name", "home", "hoaName", "to"];
 const MAX_ITEMS = 5;
 const MAX_TURNS = 14;
+// 除了必填，最多再问几句“补充细节”（每个功能至多一句）。
+const MAX_DETAIL_ASKS = 3;
+const MIN_STORY = 40;
 const feature = (id: string) => FEATURES.find((f) => f.id === id);
 
 /** 浏览器带上来的状态不可信：只留认得的功能、合规的字段值。 */
@@ -99,6 +104,7 @@ export function cleanState(raw: unknown): GuideState {
     skipped: (Array.isArray(r.skipped) ? r.skipped : []).filter((s): s is string => typeof s === "string").slice(0, 60),
     asked,
     signAsked: r.signAsked === true,
+    asks: typeof r.asks === "number" && r.asks >= 0 && r.asks < 50 ? Math.floor(r.asks) : 0,
   };
 }
 
@@ -147,6 +153,25 @@ export const geminiDetail: NonNullable<GuideDeps["detail"]> = async (form, gaps,
   }
 };
 const detailFallback = (gaps: Field[]) => `Can you tell me ${gaps.slice(0, 2).map((g) => plain(g.about)).join(", and ")}?`;
+
+/** 模型抽出来的值再过一道（2026-12-18 真实帖子实测）：地址栏里出现“Florida”“my house”、协会名是“HOA”、整段故事被塞进一个栏位，都不要。 */
+export function sane(form: Form, v: Values): Values {
+  const out: Values = { ...v };
+  for (const f of form.fields) {
+    const x = out[f.key];
+    if (typeof x !== "string") continue;
+    const t = x.trim();
+    if (f.key === "home" && (!/\d/.test(t) || t.length > 90)) delete out[f.key];
+    else if (f.key === "name" && (/\d/.test(t) || t.length > 60 || t.split(/\s+/).length > 5 || /^(i|me|my|we|the|owner|homeowner|hoa|board)\b/i.test(t))) delete out[f.key];
+    else if (f.key === "hoaName" && (t.length > 80 || /^(the |my |our )?(hoa|condo|coa|poa|association|board|community|homeowners? association|condo(minium)? association)$/i.test(t))) delete out[f.key];
+    else if (f.key !== "situation" && t.length > 240) {
+      // 太长多半是照抄故事：只留开头的一两句。
+      const cut = t.slice(0, 240).replace(/[^.!?。！？]*$/, "").trim();
+      out[f.key] = cut.length >= 40 ? cut : `${t.slice(0, 200).replace(/\s+\S*$/, "")}…`;
+    }
+  }
+  return out;
+}
 
 /** 购物车里给用户看的“已经装好的事实”：短、最多四条，不放整段情况。 */
 function factsOf(form: Form | undefined, v: Values): string[] {
@@ -207,8 +232,12 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
           if (d !== undefined) values[field.key] = d;
         }
       }
-      if (item.id === "free-letter") values.situation = transcript.slice(0, 3000);
-      item.values = clean(form, values as Record<string, unknown>);
+      // 自己写信：说过的话就是“情况”；只有一两个词时不算，先请他多说两句。
+      if (item.id === "free-letter") {
+        if (transcript.length >= MIN_STORY) values.situation = transcript.slice(0, 3000);
+        else delete values.situation;
+      }
+      item.values = sane(form, clean(form, values as Record<string, unknown>));
     }));
     // 署名那一句的直接回答：“名字, 地址”
     if (asked?.key === "sign" && !input.skip && !pool().name) {
@@ -244,7 +273,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
       break;
     }
   }
-  if (!next && state.said.length < MAX_TURNS - 1) {
+  if (!next && state.said.length < MAX_TURNS - 1 && (state.asks ?? 0) < MAX_DETAIL_ASKS) {
     for (const item of live) {
       const form = formOf(item.id);
       if (!form || item.detailAsked || item.id === "free-letter") continue;
@@ -253,6 +282,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
       if (gaps.length < 1) continue;
       const q = (await (deps.detail ?? geminiDetail)(form, gaps, transcript).catch(() => null)) ?? detailFallback(gaps);
       next = { tool: item.id, key: "*", q };
+      state.asks = (state.asks ?? 0) + 1;
       break;
     }
   }

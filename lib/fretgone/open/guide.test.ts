@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { cleanState, guideTurn, type GuideDeps } from "./guide";
+import { cleanState, guideTurn, sane, type GuideDeps } from "./guide";
+import { formById } from "./form-chat";
 import type { Suggestion } from "./suggest";
 
 // 导购的流程由代码定，这里不调模型：挑功能、抽字段、补问都用假的。
@@ -63,6 +64,17 @@ async function main() {
   const dirty = cleanState({ said: ["x"], items: [{ id: "nope", values: {} }, { id: "tow-notice", values: { state: "Narnia", amount: 5, evil: "x" } }], asked: { key: 1 } });
   assert.deepEqual(dirty.items, [{ id: "tow-notice", values: {}, off: false, detailAsked: false }]);
   assert.equal(dirty.asked, undefined);
+  // 乱填的值挡掉：地址没有门牌号、协会名只是“HOA”、名字是代词、整段故事塞进一个栏位
+  const tow = formById("tow-notice")!;
+  const long = "The car was parked in the visitor lot overnight. ".repeat(12);
+  const cleaned = sane(tow, { home: "Florida", hoaName: "HOA", name: "my neighbor", where: long, amount: "$480" });
+  assert.deepEqual([cleaned.home, cleaned.hoaName, cleaned.name, cleaned.amount], [undefined, undefined, undefined, "$480"]);
+  assert.ok(String(cleaned.where).length <= 240 && /\.$/.test(String(cleaned.where)));
+  assert.deepEqual(sane(tow, { home: "12 Oak Lane", hoaName: "Maple Court HOA", name: "Ana Lopez" }), { home: "12 Oak Lane", hoaName: "Maple Court HOA", name: "Ana Lopez" });
+  // 话太少：自己写信先不算装好，请他多说两句
+  const thin = await guideTurn({ text: "help" }, deps({ suggest: async () => [tool("free-letter", "Write your own letter")] }));
+  assert.equal(thin.items[0].ready, false);
+  assert.match(thin.ask ?? "", /what happened/i);
   console.log("guide ok");
 }
 main();
