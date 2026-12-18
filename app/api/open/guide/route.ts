@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   reply.state.cost = Math.round(((before.cost ?? 0) + usd) * 1e6) / 1e6;
   const { cid, turns, cost } = reply.state;
   after(() => recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`));
-  if (paid > 0) after(() => recordPaid("guide_pick", paid));
+  if (paid > 0) after(() => recordPaid("guide", paid));
   const vid = readVid(request.headers);
   if (text.trim()) after(() => logIntake({ channel: "web_chat", text: text.slice(0, 2000), sender: vid ? `vid:${vid}` : null }));
   logOpen("suggest", request.headers.get("user-agent"), null, reply.items.map((i) => i.id).join(","));
