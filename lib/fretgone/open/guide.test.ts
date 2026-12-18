@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { cleanState, guideTurn, type GuideDeps } from "./guide";
+import type { Suggestion } from "./suggest";
+
+// 导购的流程由代码定，这里不调模型：挑功能、抽字段、补问都用假的。
+const tool = (id: string, title: string): Suggestion => ({ id, title, what: `${title}.`, href: `/#${id}-preview` });
+const deps = (over: Partial<GuideDeps> = {}): GuideDeps => ({
+  suggest: async () => [tool("tow-notice", "The HOA towed your car"), tool("management-company", "Your management company is not doing its job")],
+  extract: async () => ({}),
+  detail: async () => null,
+  ...over,
+});
+
+async function main() {
+  // 第一句：两个功能进车；两个都要州，只问一次
+  const a = await guideTurn({ text: "The HOA towed my car from the street in front of my house" }, deps());
+  assert.deepEqual(a.items.map((i) => i.id), ["tow-notice", "management-company"]);
+  assert.match(a.say, /^I put 2 tools in your cart/);
+  assert.equal(a.ask, "Which state is the home in?");
+  assert.equal(a.items.every((i) => !i.ready), true);
+
+  // 回答“Texas”：模型没接住，代码按选项名接；一次回答填进两个功能，都装好
+  const b = await guideTurn({ text: "Texas", state: a.state }, deps());
+  assert.deepEqual(b.items.map((i) => [i.values.state, i.ready]), [["Texas", true], ["Texas", true]]);
+  assert.notEqual(b.ask, "Which state is the home in?");
+  // 之后是每个功能一次补充细节（模型不在时用字段说明拼一句），答案由抽取填进去
+  assert.match(b.ask ?? "", /\?$/);
+  const c = await guideTurn({ text: "last week, they charged me $480", state: b.state }, deps({ extract: async (form) => (form.id === "tow-notice" ? { amount: "$480", when: "last week" } : null) }));
+  assert.equal(c.items[0].values.amount, "$480");
+  assert.ok(c.items[0].facts.includes("$480"));
+
+  // 一路跳过：每个功能的补充细节只问一次，署名只问一次，然后结束
+  let s = c;
+  const seen = new Set<string>();
+  for (let i = 0; i < 6 && !s.done; i++) {
+    assert.ok(s.ask && !seen.has(s.ask), `repeated question: ${s.ask}`);
+    seen.add(s.ask);
+    s = await guideTurn({ skip: true, state: s.state }, deps());
+  }
+  assert.equal(s.done, true);
+  assert.match(s.say, /Everything is packed/);
+  assert.equal(s.ask, undefined);
+
+  // 署名：“名字, 地址”直接接住，并铺到每个功能
+  const signQ = await guideTurn({ text: "The HOA towed my car", state: undefined }, deps({ suggest: async () => [tool("tow-notice", "The HOA towed your car")] }));
+  let t = await guideTurn({ text: "Texas", state: signQ.state }, deps());
+  while (t.ask && !/signed with/.test(t.ask)) t = await guideTurn({ skip: true, state: t.state }, deps());
+  const signed = await guideTurn({ text: "Ana Lopez, 12 Oak Lane", state: t.state }, deps());
+  assert.deepEqual([signed.items[0].values.name, signed.items[0].values.home, signed.done], ["Ana Lopez", "12 Oak Lane", true]);
+
+  // 用户拿掉的功能不再被问；必填被跳过后不再追问
+  const off = cleanState({ ...a.state, items: a.state.items.map((i, n) => ({ ...i, off: n === 0 })) });
+  const d = await guideTurn({ skip: true, state: off }, deps());
+  assert.notEqual(d.ask, "Which state is the home in?");
+  assert.equal(d.items[0].off, true);
+
+  // 自己写信：整段话就是情况，立即装好
+  const free = await guideTurn({ text: "As board president I want to remind owners to flatten cardboard boxes before recycling." }, deps({ suggest: async () => [tool("free-letter", "Write your own letter")] }));
+  assert.equal(free.items[0].ready, true);
+  assert.match(String(free.items[0].values.situation), /flatten cardboard/);
+
+  // 浏览器带上来的状态不可信：不认识的功能、乱填的字段被清掉
+  const dirty = cleanState({ said: ["x"], items: [{ id: "nope", values: {} }, { id: "tow-notice", values: { state: "Narnia", amount: 5, evil: "x" } }], asked: { key: 1 } });
+  assert.deepEqual(dirty.items, [{ id: "tow-notice", values: {}, off: false, detailAsked: false }]);
+  assert.equal(dirty.asked, undefined);
+  console.log("guide ok");
+}
+main();

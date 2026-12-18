@@ -72,7 +72,13 @@ export async function suggest(text: string): Promise<Suggestion[]> {
         10_000,
       );
       const picked = toSuggestions((JSON.parse(res.text ?? "null") as { features?: unknown } | null)?.features);
-      if (picked.length) return forVoice(message, picked);
+      if (picked.length) {
+        // 关键词那条路很有把握的具体功能（拖车、罚款……）模型偶尔会漏：补在最前面。有具体功能时不再带“自己写信”这个兜底。
+        const sure = suggestFallback(message).filter((p) => p.id !== "free-letter");
+        const merged = [...sure.filter((p) => !picked.some((x) => x.id === p.id)), ...picked];
+        const specific = merged.filter((p) => p.id !== "free-letter");
+        return forVoice(message, (specific.length ? specific : merged).slice(0, MAX));
+      }
     } catch (error) {
       console.warn("Suggest model failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
     }

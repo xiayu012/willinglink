@@ -1533,37 +1533,108 @@
   color: var(--teal);
 }
 
-/* 搜索框给出的一批功能（2026-12-18）：购物车的感觉——每个能加入 / 移出，一键开始，按顺序带用户走。 */
+/* 搜索框导购（2026-12-18）：一句问、一句答，下面是购物车——每个功能装了什么、装好没有，一键开始。 */
+.askGuide {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border-radius: 18px 18px 18px 4px;
+  background: #e7f0e9;
+}
+.askGuideMark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.askGuide p {
+  margin: 0;
+  color: #4f6053;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.askGuide .askGuideAsk {
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.askGuide .askGuideAsk:only-child {
+  margin-top: 4px;
+}
+.askGuideLinks {
+  display: flex;
+  gap: 18px;
+  margin: 10px 6px 0;
+}
+.askGuideLinks button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #4f6053;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.askGuideLinks button:hover {
+  color: var(--teal);
+}
 .askCart {
-  margin: 14px 0 4px;
+  margin: 18px 0 4px;
+  padding: 16px;
+  border: 1px solid #c9d5cb;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 6px 22px rgb(0 0 0 / 7%);
 }
 .askCartHead {
-  margin: 0 4px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 2px 12px;
   color: #4f6053;
   font-size: 14px;
 }
+.askCartHead svg {
+  color: var(--teal);
+}
 .askCartHead strong {
   color: var(--ink);
+  font-size: 16px;
 }
 .askPicks {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .askPicks li {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
-  padding: 12px 14px;
-  border: 2px solid #d4ddd5;
-  border-radius: 16px;
-  background: #fff;
+  padding: 12px;
+  border: 1px solid #e1e8e2;
+  border-radius: 14px;
+  background: #fafcfa;
+  opacity: 0.6;
 }
 .askPicks li[data-in] {
-  border-color: var(--teal);
-  background: #f2f8f4;
+  border-color: #c9d5cb;
+  background: #f4f9f5;
+  opacity: 1;
 }
 .askPickNum {
   display: grid;
@@ -1584,54 +1655,81 @@
 .askPicks li div {
   display: grid;
   flex: 1;
-  gap: 3px;
+  gap: 5px;
   min-width: 0;
 }
 .askPicks strong {
   color: var(--ink);
   font-size: 16px;
+  line-height: 1.3;
 }
-.askPicks li div span {
+.askPicks li div > span {
   color: #4f6053;
   font-size: 14px;
   line-height: 1.4;
 }
-.askPicks li > button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
+.askPicks li div > .askFacts {
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  padding: 9px 16px;
-  border: 2px solid var(--teal);
+}
+.askFacts em {
+  padding: 2px 10px;
   border-radius: 999px;
-  background: #fff;
-  color: var(--teal);
-  font-size: 15px;
+  background: #dfeae2;
+  color: var(--ink);
+  font-size: 13px;
+  font-style: normal;
+}
+.askPicks li div > .askStatus {
+  color: #8a6a1a;
+  font-size: 13px;
   font-weight: 600;
+}
+.askPicks li div > .askStatus[data-ready] {
+  color: var(--teal);
+}
+.askPicks li > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #6b7d70;
   cursor: pointer;
 }
-.askPicks li[data-in] > button {
-  background: var(--teal);
-  color: var(--cream);
+.askPicks li > button:hover {
+  background: #e1e8e2;
+  color: var(--ink);
 }
 .askCartBar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 12px;
-  padding: 10px 10px 10px 18px;
+  margin-top: 14px;
+  padding: 8px 8px 8px 18px;
   border-radius: 999px;
   background: var(--teal);
   color: var(--cream);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
 }
-.askCartBar button {
+.askCartBar span {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 24px;
+  min-width: 0;
+}
+.askCartBar button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 26px;
   border: 0;
   border-radius: 999px;
   background: var(--cream);
@@ -1650,35 +1748,58 @@
   font-size: 15px;
   font-weight: 600;
 }
-/* 开始之后固定在底部：现在第几个、下一个是什么，点一下就过去。盖在功能弹层（z-index 100）之上。 */
+/* 开始之后：一条细的步骤条贴在屏幕最上面（盖在功能弹层 z-index 100 之上），弹层自己往下让出位置，互不遮挡。 */
 .askRun {
   position: fixed;
-  right: 88px;
-  bottom: 16px;
-  left: 16px;
+  top: 0;
+  right: 0;
+  left: 0;
   z-index: 110;
   display: flex;
   align-items: center;
-  gap: 12px;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 10px 12px 10px 18px;
-  border-radius: 999px;
+  gap: 14px;
+  height: 60px;
+  padding: 0 max(16px, calc((100vw - 900px) / 2));
   background: var(--teal);
   color: var(--cream);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 28%);
-  font-size: 15px;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 22%);
 }
-.askRun span {
+.askRunDots {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+}
+.askRunDots i {
+  width: 22px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 28%);
+}
+.askRunDots i[data-on] {
+  background: var(--cream);
+}
+.askRunNow {
+  display: grid;
   flex: 1;
   min-width: 0;
+  line-height: 1.2;
 }
-.askRun button {
+.askRunNow small {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.askRunNow strong {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.askRunNext {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 6px;
-  padding: 10px 16px;
+  padding: 9px 20px;
   border: 0;
   border-radius: 999px;
   background: var(--cream);
@@ -1687,57 +1808,95 @@
   font-weight: 700;
   cursor: pointer;
 }
-.askRun .askRunClose {
-  padding: 8px;
+.askRunClose {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
   background: transparent;
   color: var(--cream);
+  cursor: pointer;
 }
-
-/* 手机窄屏：输入框占满一行，按钮在下面占满一行，不把输入框挤没、也不把页面撑宽。 */
+.askRunClose:hover {
+  background: rgb(255 255 255 / 16%);
+}
+:global(body[data-cart-run]) .idrPreview:target {
+  padding-top: calc(60px + clamp(10px, 2vw, 24px));
+}
+/* 手机窄屏：输入框占满一行，按钮在下面占满一行；购物车和步骤条收紧。 */
 @media (max-width: 560px) {
+  /* 手机上外层卡片的留白很宽：导购这一块往两边各借一点，标题不至于一行两三个词。 */
   .askSearch {
-    max-width: 100%;
+    max-width: none;
+    margin-right: -26px;
+    margin-left: -26px;
+  }
+  /* 回答问题时：输入框和“Answer”并排一行，省一屏高度。 */
+  .askSearchBox[data-guide] {
+    flex-wrap: nowrap;
+    padding: 6px 6px 6px 12px;
+    border-radius: 999px;
+  }
+  .askSearchBox[data-guide] input {
+    flex: 1 1 auto;
+  }
+  .askSearchBox[data-guide] button {
+    flex: none;
+    padding: 12px 18px;
+    font-size: 16px;
   }
   .askSearchBox {
     flex-wrap: wrap;
-    padding: 12px;
-    border-radius: 28px;
+    padding: 10px;
+    border-radius: 26px;
   }
   .askSearchBox input {
-    flex: 1 1 calc(100% - 44px);
+    flex: 1 1 60%;
+    min-height: 48px;
+    padding: 0 8px;
+    font-size: 17px;
   }
   .askSearchBox button {
     flex: 1 1 100%;
     justify-content: center;
+    padding: 14px 20px;
   }
-  .askPicks li {
-    flex-wrap: wrap;
+  .askGuide .askGuideAsk {
+    font-size: 17px;
   }
-  /* 说明占满一行，按钮换到下一行，别把文字挤成一条窄柱。 */
-  .askPicks li div {
-    flex: 1 1 calc(100% - 44px);
-  }
-  .askPicks li > button {
-    flex: 1 1 100%;
-    justify-content: center;
+  .askCart {
+    padding: 12px;
+    border-radius: 18px;
   }
   .askCartBar {
-    flex-wrap: wrap;
-    justify-content: center;
-    border-radius: 24px;
+    flex-direction: column;
+    align-items: stretch;
     padding: 12px;
+    border-radius: 20px;
     text-align: center;
   }
+  .askCartBar span {
+    justify-content: center;
+  }
   .askCartBar button {
-    flex: 1 1 100%;
     justify-content: center;
   }
   .askRun {
-    right: 12px;
-    left: 12px;
-    bottom: 76px;
-    flex-wrap: wrap;
-    border-radius: 22px;
+    gap: 10px;
+    height: 56px;
+    padding: 0 10px 0 14px;
+  }
+  .askRunDots {
+    display: none;
+  }
+  .askRunNow strong {
+    font-size: 15px;
+  }
+  :global(body[data-cart-run]) .idrPreview:target {
+    padding-top: 64px;
   }
 }
 

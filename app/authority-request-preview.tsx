@@ -29,8 +29,11 @@ export function AuthorityRequestPreview() {
   const [to, setTo] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
   // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
-  usePrefill("authority-request", (v) => {
+  usePrefill("authority-request", (v, all) => {
     setValues((x) => ({ ...x, ...v }));
+    if (typeof all.noDeed === "boolean") setNoDeed(all.noDeed);
+    if (typeof all.newlyFormed === "boolean") setNewlyFormed(all.newlyFormed);
+    if (v.to) setTo(v.to);
   });
   const [draft, setDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));

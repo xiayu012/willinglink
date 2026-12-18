@@ -33,9 +33,12 @@ export function ConflictNoticePreview() {
   const [to, setTo] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
   // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
-  usePrefill("conflict-notice", (v) => {
+  usePrefill("conflict-notice", (v, all) => {
     setValues((x) => ({ ...x, ...v }));
     if (v.state) setState(v.state);
+    if (typeof all.state === "string" && all.state) setState(all.state as never);
+    if (typeof all.condo === "boolean") setCondo(all.condo);
+    if (v.to) setTo(v.to);
   });
   const [draft, setDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
