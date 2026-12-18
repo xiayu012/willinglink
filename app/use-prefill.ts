@@ -30,3 +30,19 @@ export function usePrefill(feature: string, apply: (values: Record<string, strin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feature]);
 }
+
+/** 不受 React 管的表单（input 只有 name）：按 name 把值填进去；页面上已经有字的栏位不动。 */
+export function fillForm(form: HTMLFormElement | null, values: Record<string, string | undefined>) {
+  if (!form) return;
+  for (const [name, value] of Object.entries(values)) {
+    const el = form.elements.namedItem(name);
+    if (!value || !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) || el.value) continue;
+    if (el instanceof HTMLSelectElement) {
+      // 下拉项的值可能是缩写（TX），显示的才是全名（Texas）：两样都认。
+      const hit = [...el.options].find((o) => o.value === value || o.text.trim() === value);
+      if (hit) el.value = hit.value;
+      continue;
+    }
+    el.value = value;
+  }
+}

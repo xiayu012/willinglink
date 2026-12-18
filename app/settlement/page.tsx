@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CartSteps } from "@/app/cart-steps";
 import Link from "next/link";
 import { inspectionConfig } from "@/lib/fretgone/inspection/config";
 import { ClaimIntake } from "./claim-intake";
@@ -14,6 +15,7 @@ export default function SettlementPage() {
   const { available, unavailableReason } = inspectionConfig("settlement");
   return (
     <main className={styles.page}>
+      <CartSteps />
       <header className={styles.header}>
         <Link className={styles.brand} href="/">
           FretGone.
