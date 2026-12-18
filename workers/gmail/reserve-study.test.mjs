@@ -23,4 +23,5 @@ assert.match(fl, /§720\.303\(6\)\(b\) and \(d\)/);
 assert.match(fl, /majority of the total voting interests/);
 assert.doesNotMatch(fl, /§5550/);
 assert.doesNotMatch(fl, /\.\./);
+assert.match(reserveStudyLetter({ state: 'North Carolina', today: '2026-12-18' }), /§47F-3-118\(a\)[\s\S]*within 75 days/);
 console.log('reserve-study tests passed');

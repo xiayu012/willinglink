@@ -55,6 +55,17 @@ export const MEETINGS_CA =
 export const MEETINGS_TX =
   'If this association is a property owners\' association governed by Texas Property Code chapter 209, §209.0051(c) requires regular and special board meetings to be open to owners, subject to the board\'s right to reconvene in closed executive session for the matters listed there, and requires any decision made in executive session to be summarized orally and placed in the minutes. Under §209.0051(e), members must be given notice of the date, hour, place and general subject of a board meeting, either mailed to each owner not later than the 10th day or earlier than the 60th day before the meeting, or provided at least 144 hours before a regular meeting and 72 hours before a special meeting by posting it conspicuously on common property or on the association\'s website and by e-mail to each owner who has registered an e-mail address. Under §209.0051(d), the board must keep written minutes of each meeting and make them available to a member for inspection and copying on written request. Under §209.0051(h), the board may not, outside an open meeting for which that notice was given, consider or vote on matters including fines, increases in assessments, the levying of special assessments, and the approval of an annual budget.';
 
+// 北卡 N.C. Gen. Stat. Chapter 47F（Planned Community Act），2026-12-18 读自 ncleg.gov 的逐条 HTML：§47F-3-108(a)(b)、§47F-3-118(a)、§47F-3-103(c)。
+// 只管 planned community（独栋/联排的 HOA）；公寓是 Chapter 47C，没读，所以写成“如果适用 Chapter 47F”。
+export const MEETINGS_NC =
+  'If this is a planned community governed by North Carolina General Statutes Chapter 47F, §47F-3-108(a) requires a meeting of the association at least once each year, with notice hand-delivered, mailed or sent by electronic means to each lot owner not less than 10 nor more than 60 days in advance, stating the time and place of the meeting and the items on the agenda. Under §47F-3-108(b), at regular intervals the executive board must give lot owners an opportunity to attend a portion of an executive board meeting and to speak to the board about their issues or concerns. Under §47F-3-118(a), all financial and other records, including records of meetings of the association and executive board, must be made reasonably available for examination by any lot owner.';
+
+export const RESERVES_NC =
+  'If this is a planned community governed by North Carolina General Statutes Chapter 47F, §47F-3-118(a) requires the association to keep financial records and to make all financial and other records reasonably available for examination by any lot owner, and to make an annual income and expense statement and balance sheet available to all lot owners at no charge within 75 days after the close of the fiscal year. Under §47F-3-103(c), within 30 days after adopting a proposed budget the executive board must provide all lot owners a summary of the budget and notice of a meeting to consider its ratification.';
+
+export const ASSESSMENT_NC =
+  'If this is a planned community governed by North Carolina General Statutes Chapter 47F, §47F-3-103(c) requires the executive board, within 30 days after adopting a proposed budget, to provide all lot owners a summary of the budget and a notice of the meeting to consider ratification, to be held not less than 10 nor more than 60 days after the summary and notice are mailed. The budget is ratified unless at that meeting a majority of all the lot owners in the association, or any larger vote specified in the declaration, rejects it; if it is rejected, the budget last ratified continues until the lot owners ratify a later one.';
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -90,13 +101,13 @@ export const ELECTION_CA =
 export const LAW_NOTES = {
   tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
   solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
-  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL },
+  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC },
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
   election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX },
-  reserves: { California: RESERVES_CA, Florida: RESERVES_FL },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX },
+  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];

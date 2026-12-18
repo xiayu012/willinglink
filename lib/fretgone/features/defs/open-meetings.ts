@@ -15,7 +15,7 @@ export const openMeetings: FeatureManifest = {
     return [
       { title: "Ask for the meeting, the notice and the minutes", text: "The letter asks the board for the date of its next meeting and its agenda, whether owners may attend and speak, and the minutes of the last 12 months." },
       {
-        title: state === "California" ? "California requires open, noticed meetings" : state === "Florida" ? "Florida homeowners' associations must meet in the open" : state === "Texas" ? "Texas requires open board meetings with notice" : "Put it in writing",
+        title: state === "California" ? "California requires open, noticed meetings" : state === "Florida" ? "Florida homeowners' associations must meet in the open" : state === "Texas" ? "Texas requires open board meetings with notice" : state === "North Carolina" ? "North Carolina gives owners a yearly meeting and a chance to speak" : "Put it in writing",
         text:
           state === "California"
             ? "Four days' notice with an agenda, owners may attend and speak, no decisions outside a meeting, and minutes within 30 days. We cite it."
@@ -23,7 +23,9 @@ export const openMeetings: FeatureManifest = {
               ? "For a homeowners' association (chapter 720): meetings are open to members, who may speak on agenda items; notice with the agenda is posted at least 48 hours ahead, and the minutes are open to you within 10 business days of a written request. We cite it. Condominiums fall under a different chapter that we have not cited, so the letter asks in plain words."
               : state === "Texas"
                 ? "For a property owners' association (Property Code chapter 209): board meetings are open to owners, notice goes out at least 144 hours before a regular meeting and 72 hours before a special one, minutes are yours on written request, and fines, dues increases and the budget can only be voted on in an open, noticed meeting. We cite it. Condominiums fall under a different chapter that we have not cited."
-                : "We ask the board to say in writing when it meets, how owners are told, and to share the minutes.",
+                : state === "North Carolina"
+                  ? "For a planned community (Chapter 47F): a members' meeting at least once a year with 10 to 60 days' notice and an agenda, a regular chance for owners to attend part of a board meeting and speak, and meeting records open to owners. We cite it. Condominiums fall under a different chapter that we have not cited."
+                  : "We ask the board to say in writing when it meets, how owners are told, and to share the minutes.",
       },
       { title: "Still nothing?", text: "Call a special meeting or ask directors to be removed with the tools already on this page." },
     ];
