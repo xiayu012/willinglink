@@ -59,6 +59,10 @@ export const ASSESSMENT_FL =
 export const RESERVES_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(6)(a) requires an annual budget showing the estimated revenues and expenses, and a copy of it, or written notice that a copy is available on request at no charge, must be provided to each member. Under §720.303(6)(b) and (d), reserve accounts for capital expenditures and deferred maintenance are part of the budget only once a majority of the total voting interests has approved providing for them; after that, §720.303(6)(e) requires the amount to be computed by a formula based on the estimated remaining useful life and replacement cost of each reserve item, and under §720.303(6)(f) the members may, by majority vote at a meeting at which a quorum is present, provide for no reserves or less reserves for a single budget year. Under §720.303(6)(c)1, if the budget does not provide for such reserve accounts and the association is responsible for capital improvements that may result in a special assessment, the annual financial report must carry a conspicuous statement that the budget does not provide for fully funded reserve accounts.';
 
+// 佛州 Fla. Stat. §720.306(2)、(5)、(8)(a)、(9)(a)（2026-12-18 读自 leg.state.fl.us，2026 年版）。只管 chapter 720 的 HOA；公寓的选举在 chapter 718，没读。
+export const ELECTION_FL =
+  'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.306(9)(a) requires elections of directors to be conducted in accordance with the procedures in the governing documents, makes all members eligible to serve on the board except as §720.306(9)(b) provides, and lets a member nominate himself or herself at the meeting where the election is held unless the process allows candidates to be nominated in advance; any challenge to the election process must be commenced within 60 days after the results are announced. Under §720.306(2), the election, if one is required, must be held at or in conjunction with the annual meeting or as the governing documents provide. Under §720.306(5), unless the bylaws provide otherwise, all parcel owners and members must be given actual notice of membership meetings, mailed, delivered or electronically transmitted not less than 14 days before the meeting. Under §720.306(8)(a), a proxy must be dated, state the date, time and place of the meeting it was given for, and be signed, and it is effective only for that meeting.';
+
 export const ELECTION_CA =
   'Under California Civil Code §5115, the association must give general notice of the procedure and deadline for submitting a nomination at least 30 days before the deadline, and at least 30 days before ballots are distributed must give notice of when and where ballots are to be returned, the date, time and place of the meeting at which the ballots will be counted, and the list of all candidates. Under §5105(a)(3), a nomination or election procedure is not reasonable if it disallows any member from nominating themself for the board. Under §5125, if there is a recount or other challenge to the election, the inspector of elections must, on written request, make the ballots available for inspection and review by a member, and under §5145 a member may bring a civil action for a violation of these rules within one year.';
 
@@ -70,7 +74,7 @@ export const LAW_NOTES = {
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL },
   rental: { California: RENTAL_CA },
-  election: { California: ELECTION_CA },
+  election: { California: ELECTION_CA, Florida: ELECTION_FL },
   reserves: { California: RESERVES_CA, Florida: RESERVES_FL },
   open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX },
 };
