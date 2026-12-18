@@ -1692,3 +1692,46 @@
   background: transparent;
   color: var(--cream);
 }
+
+/* 手机窄屏：输入框占满一行，按钮在下面占满一行，不把输入框挤没、也不把页面撑宽。 */
+@media (max-width: 560px) {
+  .askSearch {
+    max-width: 100%;
+  }
+  .askSearchBox {
+    flex-wrap: wrap;
+    padding: 12px;
+    border-radius: 28px;
+  }
+  .askSearchBox input {
+    flex: 1 1 calc(100% - 44px);
+  }
+  .askSearchBox button {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .askPicks li {
+    flex-wrap: wrap;
+  }
+  .askPicks li > button {
+    margin-left: 40px;
+  }
+  .askCartBar {
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 24px;
+    padding: 12px;
+    text-align: center;
+  }
+  .askCartBar button {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .askRun {
+    right: 12px;
+    left: 12px;
+    bottom: 76px;
+    flex-wrap: wrap;
+    border-radius: 22px;
+  }
+}
