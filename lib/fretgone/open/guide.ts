@@ -218,12 +218,15 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
       const form = formOf(item.id);
       if (!form) return;
       const known: Values = { ...item.values };
-      const source = added.includes(item.id) ? transcript : message;
+      // 这一句是在回答别的功能的问题：只把回答本身给它看（把问题也给它，它会把问题里的话当成用户说的），而且只补空栏、不改已经装好的。
+      const forOther = !!asked && !added.includes(item.id) && asked.tool !== undefined && asked.tool !== item.id;
+      const source = added.includes(item.id) ? transcript : forOther ? text : message;
       const once = () => extract(form, source, known).catch(() => null);
       let got = (await once()) ?? {};
       // 一大段话却什么都没抽出来，多半是模型那一下没接住：再试一次（线上约五次里有一次）。
       if (!Object.keys(got).length && source.length >= 60) got = (await once()) ?? {};
-      let values: Values = { ...known, ...stating(form, clean(form, got as Record<string, unknown>), transcript) };
+      const fresh = stating(form, clean(form, got as Record<string, unknown>), transcript);
+      let values: Values = forOther ? { ...fresh, ...known } : { ...known, ...fresh };
       // 模型没接住的直接回答
       if (asked && !input.skip && (asked.tool === item.id || SHARED.includes(asked.key))) {
         const field = form.fields.find((f) => f.key === asked.key);

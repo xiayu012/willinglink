@@ -101,6 +101,8 @@ export function AskSearch() {
     const q = value.trim();
     if (!q) return;
     beacon(guide ? "answer" : step);
+    // 新开一段对话：上一次留下的步骤条不再作数。
+    if (!guide) keepRun(null);
     turn({ text: q });
   };
   const toggle = (id: string) => {
@@ -111,6 +113,7 @@ export function AskSearch() {
   const reset = () => {
     setGuide(null);
     save(GUIDE_KEY, null);
+    keepRun(null);
     setText("");
     input.current?.focus();
   };
@@ -143,9 +146,18 @@ export function AskSearch() {
 
   return (
     <div className={styles.askSearch}>
+      {busy && !guide && (
+        <div className={styles.askGuide} aria-live="polite">
+          <span className={styles.askGuideMark} data-busy="" aria-hidden="true">AI</span>
+          <div>
+            <p className={styles.askGuideAsk}>Reading what you wrote and packing your cart…</p>
+            <p>This takes a few seconds.</p>
+          </div>
+        </div>
+      )}
       {guide && (guide.say || guide.ask) && (
         <div className={styles.askGuide} aria-live="polite">
-          <span className={styles.askGuideMark} aria-hidden="true">AI</span>
+          <span className={styles.askGuideMark} data-busy={busy ? "" : undefined} aria-hidden="true">AI</span>
           <div>
             {guide.say && <p>{guide.say}</p>}
             {guide.ask && <p className={styles.askGuideAsk}>{guide.ask}</p>}

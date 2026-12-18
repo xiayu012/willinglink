@@ -1556,6 +1556,20 @@
   font-weight: 700;
   letter-spacing: 0.04em;
 }
+.askGuideMark[data-busy] {
+  animation: askPulse 1s ease-in-out infinite;
+}
+@keyframes askPulse {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .askGuideMark[data-busy] {
+    animation: none;
+  }
+}
 .askGuide p {
   margin: 0;
   color: #4f6053;

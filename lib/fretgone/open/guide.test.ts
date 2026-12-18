@@ -91,5 +91,16 @@ main();
   assert.equal(c.items[0].values.fines, "$100 for trash cans left out, dated March 3");
   assert.equal(c.items[0].ready, true);
   assert.equal(c.ask, "Which charge is wrong, how much is it, and when did it show up?");
+  // 回答 A 功能的问题时，B 功能已经装好的栏位不被改写，模型也看不到问题原文
+  const seenBy: Record<string, string> = {};
+  const two = pick(["tow-notice", "owner-request"]);
+  const t1 = await guideTurn({ text: "The HOA towed my car and the manager ignores my emails asking for the tow record" }, { ...two, extract: async (form) => (form.id === "owner-request" ? { request: "send me the tow record" } : null) });
+  const t2 = await guideTurn({ text: "Texas", state: t1.state }, { ...two, suggest: async () => [], detail: async () => "What date was the car towed?" });
+  assert.equal(t2.ask, "What date was the car towed?");
+  const t3 = await guideTurn({ text: "June 3", state: t2.state }, { suggest: async () => [], detail: async () => null, extract: async (form, message) => { seenBy[form.id] = message; return (form.id === "owner-request" ? { request: "What date was the car towed" } : { when: "June 3" }) as Record<string, string>; } });
+  assert.equal(t3.items.find((i) => i.id === "owner-request")?.values.request, "send me the tow record");
+  assert.equal(t3.items.find((i) => i.id === "tow-notice")?.values.when, "June 3");
+  assert.equal(seenBy["owner-request"], "June 3");
+  assert.match(seenBy["tow-notice"], /^Question: What date/);
   console.log("guide old flows ok");
 })();
