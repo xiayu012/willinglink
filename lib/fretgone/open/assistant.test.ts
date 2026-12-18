@@ -139,6 +139,8 @@ async function main() {
     ["garage door code stopped working", "access-cutoff"],
     ["can someone pace back and forth on my patio", "neighbor-letter"],
     ["still suffering from noise issues between floors", "neighbor-letter"],
+    ["my neighbor keeps renting their unit on Airbnb against the rules", "neighbor-rules"],
+    ["I want to rent my condo on Airbnb but the HOA says no", "rental-request"],
     ["我们小区的物业一直不修电梯，我想联合邻居一起写信给董事会", "group-action"],
     ["mi vecino hace mucho ruido de noche", "neighbor-letter"],
     ["the hoa refuses to recognize my esas are my rights being violated", "change-request"],
