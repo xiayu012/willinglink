@@ -25,7 +25,7 @@ export const CHANGES = {
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', interim = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, CHANGE_DAYS);
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
@@ -33,17 +33,26 @@ export function changeRequestLetter({ change = 'other', details = '', disability
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
-    `I am asking the board to approve ${CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
+    // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
+    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : 'approve'} ${CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
     ...(details ? [`What I plan to do: ${t(details)}.`] : []),
     ...(applied ? [`I applied on ${t(applied)}.`] : []),
     ...(approval ? [`The association approved this in writing on ${t(approval)}.`] : []),
+    ...(denied ? [`The request was denied on ${t(denied)}.`] : []),
+    ...(silent && !denied && !approval ? ['I have not received a decision.'] : []),
     ...(disability ? ['', 'I need this because of a disability. I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). I can give you a letter from my health care provider that confirms the need.'] : []),
     '',
     'Please:',
     ...[
-      `Tell me in writing, by ${due}, whether the board ${approval ? 'confirms its approval' : 'approves'}.`,
+      ...(denied ? [
+        'Tell me the exact rule or guideline the denial relied on, and which part of my plan does not conform to it.',
+        'Tell me what change to my plan would make it approvable.',
+        'Put my request for reconsideration on the agenda of the next open board meeting, and let me speak to it.',
+      ] : []),
+      `Tell me in writing, by ${due}, whether the board ${approval ? 'confirms its approval' : denied ? 'now approves' : 'approves'}.`,
+      ...(silent && !denied && !approval ? ['If the governing documents treat a request as approved when no decision is made within the time they allow, confirm in writing that my request is approved.'] : []),
       'Send me the procedure and the time limit for deciding requests like this under the governing documents.',
-      'If you disapprove, give me the reasons in writing and tell me how to ask the board to reconsider.',
+      ...(denied ? [] : ['If you disapprove, give me the reasons in writing and tell me how to ask the board to reconsider.']),
       ...(interim ? [`Until you decide, tell me whether I may ${t(interim)}.`] : []),
       ...(approval ? ['If the board believes it can withdraw its written approval, tell me the provision it relies on and why.'] : []),
       ...(applied ? ['Tell me how many days the governing documents give the board to decide, and the date that period started.'] : []),

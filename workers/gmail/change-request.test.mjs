@@ -61,4 +61,14 @@ assert.doesNotMatch(changeRequestLetter({ change: 'animal', state: 'Florida', to
 const txc = changeRequestLetter({ change: 'fence', state: 'Texas', today: '2026-12-18' });
 assert.match(txc, /Texas Property Code chapter 209[\s\S]*§209\.00505\(d\)/);
 assert.match(txc, /not later than the 30th day after it receives the owner's request/);
+const den = changeRequestLetter({ change: 'fence', denied: 'November 20', today: '2026-12-18' });
+assert.match(den, /I am asking the board to reconsider its denial of my request for a fence\.\nThe request was denied on November 20\./);
+assert.match(den, /1\. Tell me the exact rule or guideline the denial relied on/);
+assert.match(den, /3\. Put my request for reconsideration on the agenda/);
+assert.match(den, /4\. Tell me in writing, by [^,]+, whether the board now approves\./);
+assert.doesNotMatch(den, /If you disapprove/);
+const sil = changeRequestLetter({ change: 'fence', applied: 'October 2', silent: true, today: '2026-12-18' });
+assert.match(sil, /I applied on October 2\.\nI have not received a decision\./);
+assert.match(sil, /treat a request as approved when no decision is made within the time they allow/);
+assert.doesNotMatch(changeRequestLetter({ change: 'fence', today: '2026-12-18' }), /reconsider its denial|not received a decision|treat a request as approved/);
 console.log('change-request tests passed');
