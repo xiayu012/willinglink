@@ -5,7 +5,7 @@ export const freeLetter: ListedFeature = {
   id: "free-letter",
   title: "Write your own letter",
   what: "When no form fits: describe what happened and what you want in a few sentences and our AI assistant drafts a polite letter with specific requests and a written reply date, for you to edit and send; it can also write a notice to all owners.",
-  example: "The landscaping company stopped mowing our common areas in April, and despite four phone calls and two emails since then, nobody from the management office has responded. I want the board to tell us in writing when the service will resume and who is responsible for the contract. I'd like a written reply by Friday, May 9. My name is Gordon Whitfield, 730 Lakeview Drive, Brandywine Lakes Association, in Newark, Delaware.",
+  example: "I want to write a short, warm thank-you note to our board president for organizing the holiday lights this year. My name is Rita Alvarez, 9 Pinecrest Court, Pinecrest Commons HOA, in Georgia.",
   href: "/#free-letter-preview",
   pickNote: "The fallback when no other tool clearly fits what they want to do.",
   audience: "both",
