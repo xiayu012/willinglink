@@ -26,4 +26,9 @@ const sp = assessmentIncreaseLetter({ kind: 'special', special: '6000', state: '
 assert.match(sp, /the special assessment of \$6,000\./);
 assert.doesNotMatch(sp, /§/);
 assert.doesNotMatch(assessmentIncreaseLetter({ kind: 'special', special: 'about 6k', today: '2026-12-16' }), /of \$/);
+const fl = assessmentIncreaseLetter({ kind: 'special', special: '15000', state: 'Florida', today: '2026-12-18' });
+assert.match(fl, /Florida Statutes chapter 720, §720\.303\(2\)\(c\)2/);
+assert.match(fl, /not less than 14 days before the meeting/);
+assert.doesNotMatch(fl, /§5605/);
+assert.doesNotMatch(assessmentIncreaseLetter({ state: 'Texas', today: '2026-12-18' }), /§/);
 console.log('assessment-increase tests passed');
