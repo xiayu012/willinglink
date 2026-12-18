@@ -25,6 +25,8 @@ export const phoneOf = (s) => {
 };
 export const REF_IN_SUBJECT = /\[FG-[A-Z]{2}-([a-z0-9]{6,12})/i;
 
+// 同一个人（同一浏览器编号）不可能同时是电脑和手机；同时出现就是在开发者工具里模拟手机，只有开发 / 测试的人会这样。
+const emulated = (uas) => { const d = new Set(uas.map((u) => device(u)).filter(Boolean)); return (d.has('Windows') || d.has('Mac')) && (d.has('iPhone') || d.has('iPad') || d.has('Android')); };
 const device = (ua = '') => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '');
 
 /**
@@ -76,7 +78,13 @@ export function resolvePeople({ visits = [], events = [], messages = [], team = 
   for (const m of messages) { const k = msgKey(m); if (k) of(k).messages.push(m); }
 
   const ours = new Map(team.map((t) => [`${t.kind}:${String(t.value).toLowerCase()}`, t.note || '']));
-  return [...people.values()].map((p) => describe(p, ours)).filter(Boolean).sort((a, b) => b.last - a.last);
+  const out = [...people.values()].map((p) => describe(p, ours)).filter(Boolean);
+  // 2026-12-18 jimmy：自己人的出口 IP 会变（家宽换地址），只靠登记的那一个会把自己的测试算成真人。
+  // 所以：凡是已认定是自己人 / 测试的人用过的 IP，同一 IP 上其它"真人 / 只看过"的访客，一律跟着认成自己人。
+  // 代价：和我们同一出口 IP 的真人会被误归（极少见）；好处：不会再把自己的测试算进真人访客。
+  const ourIps = new Set(out.filter((p) => p.label === 'team' || p.label === 'test').flatMap((p) => p.ips));
+  for (const p of out) if ((p.label === 'human' || p.label === 'looked') && p.ips.some((ip) => ourIps.has(ip))) [p.label, p.reason] = ['team', '和我们自己 / 测试用的是同一个网络出口'];
+  return out.sort((a, b) => b.last - a.last);
 }
 
 function describe(p, ours) {
@@ -97,6 +105,7 @@ function describe(p, ours) {
     : phones.some((e) => ours.has(`phone:${e}`)) ? '我们自己的电话'
     : vids.some((v) => ours.has(`vid:${v.toLowerCase()}`)) ? '标记过的自己设备' : '';
   if (teamHit) [label, reason] = ['team', teamHit];
+  else if (emulated(uas)) [label, reason] = ['test', '同一个浏览器编号既是电脑又是手机：开发者工具的手机模拟，是自己人在测试'];
   else if (emails.some((e) => TEST_EMAIL.test(e)) || phones.some((n) => TEST_PHONE.test(n)) || uas.some((u) => TEST_UA.test(u)) || clients.some((c) => String(c.webdriver) === 'true')) [label, reason] = ['test', '测试邮箱、测试号码或自动化浏览器'];
   else if (!p.visits.length && emails.length && (emails.every((e) => AUTO_EMAIL.test(e)) || p.messages.every((m) => m.spam))) [label, reason] = ['bot', '系统、群发或推销邮件'];
   else if (!p.messages.length && (uas.some((u) => BOT_UA.test(u)) || uas.some((u) => FAKE_UA.test(u)))) [label, reason] = ['bot', '爬虫的浏览器标识'];
@@ -110,6 +119,7 @@ function describe(p, ours) {
     label, reason,
     id: vids[0] || emails[0] || phones[0] || [...p.keys][0],
     emails, phones, vids,
+    ips: [...new Set(p.visits.map((v) => v.ip).filter(Boolean))],
     where: [place.city, place.region, place.country].filter(Boolean).join(', '),
     device: [...new Set(uas.map(device).filter(Boolean))].join(' / '),
     from: p.visits.map((v) => v.client?.referrer || v.referer || '').find((r) => r && !/fretgone\.com/.test(r)) || '',
