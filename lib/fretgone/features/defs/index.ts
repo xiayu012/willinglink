@@ -12,6 +12,7 @@ import { bindingOrder } from "./binding-order";
 import { boardConduct } from "./board-conduct";
 import { boardDuesNotice } from "./board-dues-notice";
 import { boardElection } from "./board-election";
+import { boardManager } from "./board-manager";
 import { boardProposal } from "./board-proposal";
 import { boardSeats } from "./board-seats";
 import { changeRequest } from "./change-request";
@@ -79,6 +80,7 @@ export const MANIFEST_BY_ID = {
   "board-conduct": boardConduct,
   "board-dues-notice": boardDuesNotice,
   "board-election": boardElection,
+  "board-manager": boardManager,
   "board-proposal": boardProposal,
   "change-request": changeRequest,
   "conflict-notice": conflictNotice,
