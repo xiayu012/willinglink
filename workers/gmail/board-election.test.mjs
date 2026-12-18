@@ -26,4 +26,5 @@ assert.doesNotMatch(fle, /§5115/);
 const txe = boardElectionLetter({ state: 'Texas', problems: ['notice'], today: '2026-12-18' });
 assert.match(txe, /Texas Property Code chapter 209, §209\.00593\(a\)/);
 assert.match(txe, /not later than the 10th day or earlier than the 60th day/);
+assert.match(boardElectionLetter({ state: 'Minnesota', today: '2026-12-18' }), /§515B\.3-108\(a\)[\s\S]*election of successor directors/);
 console.log('board-election tests passed');

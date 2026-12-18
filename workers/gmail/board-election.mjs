@@ -35,7 +35,7 @@ export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), i
     '',
     `I am asking the board to run the election of directors openly and fairly${raised.length ? `: ${raised.join('; ')}` : ''}.`,
     // 加州 ELECTION_CA；佛州 ELECTION_FL（§720.306，2026-12-18 读过原文，只管 HOA）。
-    ...(LAW_NOTES.election[/** @type {'California' | 'Florida' | 'Texas'} */ (state)] ? ['', LAW_NOTES.election[/** @type {'California' | 'Florida' | 'Texas'} */ (state)]] : []),
+    ...(/** @type {Record<string, string>} */ (LAW_NOTES.election)[state] ? ['', /** @type {Record<string, string>} */ (LAW_NOTES.election)[state]] : []),
     '',
     `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),

@@ -113,6 +113,15 @@ export const RULES_SC =
 export const ASSESSMENT_SC =
   'Under the South Carolina Homeowners Association Act, S.C. Code §27-30-140(1), before a homeowners association may take action to increase an annual budget in any single year, it must give homeowners notice at least forty-eight hours in advance of the meeting at which the decision to raise the annual budget is made, by posting in a common area, on its website, by electronic mail or by a method in its bylaws that ensures actual notice. Under §27-30-140(2), that section does not apply to an association incorporated under the South Carolina Nonprofit Corporation Act; please tell me whether the association is so incorporated. Under §27-30-150, homeowners of an association not subject to that Act may inspect and copy the annual budget.';
 
+// 明尼苏达 Minnesota Common Interest Ownership Act，Minn. Stat. §515B.3-103(b)(g)、§515B.3-108(a)(b)(c)（2026-12-18 读自 revisor.mn.gov，2026 Statutes）。
+// 该章的 common interest community 包括公寓、规划社区和合作公寓，所以不区分公寓；较早成立的社区只适用其中部分条款，所以写成“如果适用第 515B 章”。
+const MN_IF = 'If this is a common interest community governed by Minnesota Statutes chapter 515B,';
+export const MEETINGS_MN =
+  `${MN_IF} §515B.3-103(g) requires all meetings of the board of directors to be open to the unit owners except for the matters it lists, requires the board to give reasonable notice of the date, time and place of a board meeting and to make the agenda, and the contracts or other documents it intends to approve or disapprove, available to unit owners, and requires that before any action is taken on an agenda item a unit owner be permitted to speak on it at a time the board designates. Under §515B.3-108(a), a meeting of the association must be held at least once each year, with a report on the activities and financial condition of the association; under §515B.3-108(b) and (c), notice stating the date, time, place and purposes must be delivered or mailed to each unit not less than 21 nor more than 30 days before an annual meeting.`;
+
+export const ELECTION_MN =
+  `${MN_IF} §515B.3-108(a) requires a meeting of the association at least once each year, at which there must be, at a minimum, an election of successor directors for those directors whose terms have expired. Under §515B.3-103(b), the board may not act unilaterally to elect directors to the board or to determine the qualifications, powers and duties, or terms of office of directors, though it may fill a vacancy, other than one created by removal by the members, for the unexpired portion of a term. Under §515B.3-108(b) and (c), notice of the annual meeting, stating its date, time, place and purposes and the procedure for appointing proxies if proxies are permitted, must be delivered or mailed to each unit not less than 21 nor more than 30 days in advance.`;
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -152,9 +161,9 @@ export const LAW_NOTES = {
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
-  election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX },
+  election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX, Minnesota: ELECTION_MN },
   reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];
