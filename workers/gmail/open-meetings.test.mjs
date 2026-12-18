@@ -40,4 +40,5 @@ assert.match(openMeetingsLetter({ state: 'Pennsylvania', today: '2026-12-18' }),
 assert.match(openMeetingsLetter({ state: 'Ohio', today: '2026-12-18' }), /chapter 5312, §5312\.04\(C\)[\s\S]*I ask the board to authorize owners to attend/);
 assert.match(openMeetingsLetter({ state: 'Nevada', today: '2026-12-18' }), /chapter 116, NRS 116\.31083\(1\)[\s\S]*beginning and the end of each meeting/);
 assert.match(openMeetingsLetter({ state: 'Oregon', today: '2026-12-18' }), /ORS chapter 94\), ORS 94\.644\(1\)[\s\S]*at least three days before the meeting/);
+assert.match(openMeetingsLetter({ state: 'Maryland', today: '2026-12-18' }), /Title 11B\), §11B-111\(1\)[\s\S]*closed session only for the purposes listed/);
 console.log('open-meetings tests passed');
