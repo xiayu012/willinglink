@@ -14,4 +14,8 @@ assert.match(full, /please hold any fine, late fee or further action/);
 assert.match(full, /\n\nAna\n12 Elm St$/);
 assert.match(exceptionRequestLetter({ kind: 'earlier' }), /confirm, in writing, an approval I was given earlier/);
 assert.match(exceptionRequestLetter({ kind: 'variance' }), /\(a variance\)/);
+const txp = exceptionRequestLetter({ kind: 'plan', state: 'Texas', today: '2026-12-18' });
+assert.match(txp, /more than 14 lots governed by Texas Property Code chapter 209, §209\.0062\(a\)/);
+assert.doesNotMatch(exceptionRequestLetter({ kind: 'variance', state: 'Texas' }), /§/);
+assert.doesNotMatch(exceptionRequestLetter({ kind: 'plan', state: 'Ohio' }), /§/);
 console.log('exception-request tests passed');

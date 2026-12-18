@@ -1,7 +1,8 @@
 import { EXCEPTION_KINDS, exceptionRequestLetter } from "@/workers/gmail/exception-request.mjs";
+import { STATE } from "../common";
 import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
 
-// 请董事会给一个例外（2026-12-18，车轮找到的缺口）：豁免、宽限、分期、认回以前的同意。没有后台流程，不引法条；业主从自己的邮箱发出。
+// 请董事会给一个例外（2026-12-18，车轮找到的缺口）：豁免、宽限、分期、认回以前的同意。没有后台流程；只有德州的分期付款请求引 §209.0062；业主从自己的邮箱发出。
 export const exceptionRequest: FeatureManifest = {
   id: "exception-request",
   title: "Ask the board for an exception",
@@ -13,7 +14,7 @@ export const exceptionRequest: FeatureManifest = {
   steps: [
     { title: "Say what you ask for and why", text: "One request, the reason, and how long you need it. Boards say yes more easily to a request with an end date." },
     { title: "Offer something in return", text: "Say what you will do so that the exception bothers nobody. The letter asks the board to decide and to answer in writing." },
-    { title: "If the board says no", text: "The letter asks for the reason and whether a different arrangement would work. It does not dispute the rule and cites no law." },
+    { title: "If the board says no", text: "The letter asks for the reason and whether a different arrangement would work. It does not dispute the rule. A Texas payment plan request cites the Texas payment plan law." },
   ],
   recipient: "Board email",
   fields: [
@@ -23,6 +24,7 @@ export const exceptionRequest: FeatureManifest = {
     { key: "offer", kind: "text", label: "What you will do in return (optional)", about: "what the person offers to do in return or to reduce the impact, if said" },
     { key: "until", kind: "text", label: "Until when (optional, e.g. June 2027)", about: "until when the person needs the exception, if said" },
     { key: "hold", kind: "check", label: "Ask them to hold fines and late fees while the board decides.", about: "true if the person faces a fine, late fee or deadline on this matter" },
+    { ...STATE, required: false, ask: undefined, label: "Your state (optional; Texas owners asking for a payment plan get the Texas payment plan law)" },
     ...SIGN,
   ],
   subject: "Request to the board: an exception for my situation",
