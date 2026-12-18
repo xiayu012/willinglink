@@ -16,11 +16,12 @@ export async function POST(request: Request) {
   const text = typeof body.text === "string" ? body.text.trim().slice(0, 3000) : "";
   const id = typeof body.feature === "string" ? body.feature : "";
   if (!text || !id) return Response.json({ values: {} });
-  if (id === "free-letter") return Response.json({ values: { situation: text } });
   const form = formById(id);
   if (!form) return Response.json({ values: {} });
   const got = (await geminiExtract(form, text, {})) ?? {};
   const kept = stating(form, clean(form, got as Record<string, unknown>), text);
+  // 「自己写信」：用户原话本身就是“情况”，再加上能认出的收信人、州、姓名、地址、协会名。
+  if (id === "free-letter") kept.situation = text;
   // 页面的填写项都是字符串：布尔、列表这类结构化答案不在这里处理。
   const values = Object.fromEntries(Object.entries(kept).filter(([, v]) => typeof v === "string" && v.trim()).map(([k, v]) => [k, (v as string).slice(0, 600)]));
   return Response.json({ values }, { headers: { "cache-control": "no-store" } });

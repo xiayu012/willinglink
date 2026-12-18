@@ -31,8 +31,15 @@ export function FreeLetterPreview() {
   const [cited, setCited] = useState<string[]>([]);
   const [situation, setSituation] = useState("");
   // 搜索框里用户写的那段话，直接当作“情况”填进来。
+  // 说过的收信人、州、姓名、地址、协会名和对方邮箱也一并填好，用户不用再选再打。
   usePrefill("free-letter", (v) => {
     if (v.situation) setSituation(v.situation);
+    if (v.recipient && v.recipient in TO_LABELS) setTo(v.recipient);
+    if (v.state) setState(v.state);
+    if (v.name) setName(v.name);
+    if (v.home) setHome(v.home);
+    if (v.hoaName) setHoaName(v.hoaName);
+    if (v.to) setEmail(v.to);
   });
   const [name, setName] = useState("");
   const [home, setHome] = useState("");
