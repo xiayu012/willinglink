@@ -85,3 +85,16 @@ assert.equal(looksLikeBoardNotice("I want to tell the board about the owners par
 console.log("free letter ok");
 }
 main().catch((e) => { console.error(e); process.exit(1); });
+
+// 写信前补问（2026-12-18）：最多两句、必须是问句、不要太长太短；情况太短或模型出错就一句不问。
+import { askableQuestions, missingQuestions } from "./free-letter";
+(async () => {
+  assert.deepEqual(askableQuestions({ questions: ["What do you want the board to do about it?", "When did the leak start?", "A third question that should be dropped?"] }), ["What do you want the board to do about it?", "When did the leak start?"]);
+  assert.deepEqual(askableQuestions({ questions: ["not a question", "Too short?", 42, null] }), []);
+  assert.deepEqual(askableQuestions(null), []);
+  const story = "The board has ignored my repair request for the front gate for three months and nobody answers my emails.";
+  assert.deepEqual(await missingQuestions(story, async () => ({ questions: ["What do you want the board to do by when?"] })), ["What do you want the board to do by when?"]);
+  assert.deepEqual(await missingQuestions("short", async () => ({ questions: ["Should never be asked?"] })), []);
+  assert.deepEqual(await missingQuestions(story, async () => { throw new Error("boom"); }), []);
+  console.log("free letter ask ok");
+})();
