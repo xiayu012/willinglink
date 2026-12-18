@@ -12,10 +12,8 @@ export function usePrefill(feature: string, apply: (values: Record<string, strin
   useEffect(() => {
     const key = `fg-prefill:${feature}`;
     const take = (values: Prefill) => {
+      // 存的那一份不删：用户刷新页面、或从别的页面回来，填好的内容还在。新开一辆购物车时由搜索框统一清掉（ask-search.tsx）。
       apply(strings(values), values);
-      try {
-        sessionStorage.removeItem(key);
-      } catch {}
     };
     try {
       const saved = sessionStorage.getItem(key);

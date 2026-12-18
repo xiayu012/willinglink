@@ -35,6 +35,13 @@ const firstSentence = (s: string) => s.match(/^.*?[.!?:](?=\s|$)/)?.[0].replace(
 const slugOf = (href: string) => href.match(/^\/#(.+)-preview$/)?.[1] ?? href.match(/^\/([a-z-]+)$/)?.[1];
 
 
+// 上一辆购物车留给各功能页的答案：新开一辆、或者重新开始时清掉，免得旧答案填进新的事情里。
+const clearPrefills = () => {
+  try {
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith("fg-prefill:")) sessionStorage.removeItem(k);
+  } catch {}
+};
+
 const save = (key: string, value: unknown) => {
   try {
     if (value == null) sessionStorage.removeItem(key);
@@ -104,6 +111,7 @@ export function AskSearch() {
     setGuide(null);
     save(GUIDE_KEY, null);
     keepRun(null);
+    clearPrefills();
     setText("");
     input.current?.focus();
   };
@@ -112,6 +120,7 @@ export function AskSearch() {
   const start = () => {
     if (!packed.length) return;
     beacon("cart_start", packed.map((i) => i.id).join(","));
+    clearPrefills();
     // 每个功能问清的答案一次交给各自的功能页：现在在页面上的直接填，翻页才到的存一份。
     for (const item of packed) {
       const slug = slugOf(item.href);
