@@ -35,4 +35,5 @@ assert.match(assessmentIncreaseLetter({ state: 'North Carolina', today: '2026-12
 assert.match(assessmentIncreaseLetter({ state: 'Illinois', today: '2026-12-18' }), /§1-45\(c\)[\s\S]*exceed 115%/);
 assert.match(assessmentIncreaseLetter({ state: 'Arizona', today: '2026-12-18' }), /§33-1803\(A\)[\s\S]*twenty percent greater/);
 assert.match(assessmentIncreaseLetter({ state: 'South Carolina', today: '2026-12-18' }), /§27-30-140\(1\)[\s\S]*forty-eight hours/);
+assert.match(assessmentIncreaseLetter({ state: 'Ohio', today: '2026-12-18' }), /§5312\.10\(A\)\(3\)/);
 console.log('assessment-increase tests passed');

@@ -18,7 +18,7 @@ assert.match(ca, /inspect the ballots, proxies, voter list and tally/);
 assert.match(ca, /The board's answer on the write-in candidate, in writing\./);
 assert.match(ca, /\n\nAna\nUnit 3$/);
 assert.doesNotMatch(ca, /\.\./);
-assert.doesNotMatch(boardElectionLetter({ state: 'Ohio', today: '2026-12-17' }), /§/);
+assert.doesNotMatch(boardElectionLetter({ state: 'South Dakota', today: '2026-12-17' }), /§/);
 const fle = boardElectionLetter({ state: 'Florida', problems: ['notice'], today: '2026-12-18' });
 assert.match(fle, /Florida Statutes chapter 720, §720\.306\(9\)\(a\)/);
 assert.match(fle, /not less than 14 days before the meeting/);
@@ -27,4 +27,5 @@ const txe = boardElectionLetter({ state: 'Texas', problems: ['notice'], today: '
 assert.match(txe, /Texas Property Code chapter 209, §209\.00593\(a\)/);
 assert.match(txe, /not later than the 10th day or earlier than the 60th day/);
 assert.match(boardElectionLetter({ state: 'Minnesota', today: '2026-12-18' }), /§515B\.3-108\(a\)[\s\S]*election of successor directors/);
+assert.match(boardElectionLetter({ state: 'Ohio', today: '2026-12-18' }), /§5312\.03\(A\)\(1\)/);
 console.log('board-election tests passed');

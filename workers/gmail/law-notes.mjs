@@ -131,6 +131,21 @@ export const MEETINGS_PA =
 export const RESERVES_PA =
   `${PA_IF} §5316(a) requires all financial and other records of the association to be made reasonably available for examination by any unit owner. Under §5316(b), in a planned community of more than 12 units the association must prepare, within 180 days after the close of its fiscal year, annual financial statements consisting of at least a balance sheet and a statement of revenues and expenses, and each unit owner is entitled to receive a copy within 30 days after a written request, together with any independent accountant's report on them.`;
 
+// 俄亥俄 Ohio Planned Community Law，Ohio Rev. Code §5312.03、§5312.04、§5312.06、§5312.07、§5312.10（2026-12-18 读自 codes.ohio.gov，各条页面标明现行生效日期）。
+// 只管 planned community；公寓是 chapter 5311，没读。注意 §5312.04(F)：非董事的业主未经董事会明确允许不得出席董事会会议——俄亥俄没有“董事会会议必须公开”，信里照实写，并请董事会允许。
+const OH_IF = 'If this is a planned community governed by Ohio Revised Code chapter 5312,';
+export const MEETINGS_OH =
+  `${OH_IF} §5312.04(C) requires the board, except during declarant control, to call a meeting of the owners association at least once each year. Under §5312.06(C)(3), the association must keep minutes of the meetings of the association and of the board of directors, and under §5312.07(A) any owner may examine and copy those minutes, subject to the limits in §5312.07(B). I understand that under §5312.04(F) an owner who is not a director may attend a board meeting only if the board expressly authorizes it; I ask the board to authorize owners to attend.`;
+
+export const RESERVES_OH =
+  `${OH_IF} §5312.06(A)(1) requires the association, through its board, to adopt an estimated budget for revenues and expenditures annually, and requires any budget to include reserves in an amount adequate to repair and replace major capital items in the normal course of operations without the necessity of special assessments, unless owners exercising not less than a majority of the voting power waive the reserve requirement in writing annually. Under §5312.07(A), any owner may examine and copy the association's books, records and minutes, subject to the limits in §5312.07(B). If the reserve requirement was waived for this year, please send me the written waiver.`;
+
+export const ASSESSMENT_OH =
+  `${OH_IF} §5312.10(A)(3) requires the board to assess the common expense liability for each lot at least annually, based on a budget the board adopts at least annually, and §5312.10(A)(2) requires the liability to be allocated as the declaration provides, or equally among the lots if it provides no allocation. Under §5312.10(C), the board may not charge assessments unless the declaration provides for or contemplates them, and may not increase an assessment when the declaration limits its amount unless the owners amend the declaration to allow the increase.`;
+
+export const ELECTION_OH =
+  `${OH_IF} §5312.03(A)(1) provides that a board of directors the owners elect from among the owners and their spouses exercises the power and authority of the owners association, and §5312.03(C)(2) requires the owners to elect a board not later than the end of any period of declarant control. Under §5312.04(B), the board may appoint persons to fill vacancies in its membership for the unexpired portion of a term. Under §5312.04(C), the board must call a meeting of the owners association at least once each year.`;
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -166,13 +181,13 @@ export const ELECTION_CA =
 export const LAW_NOTES = {
   tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
   solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
-  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL, Arizona: ASSESSMENT_AZ, 'South Carolina': ASSESSMENT_SC },
+  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL, Arizona: ASSESSMENT_AZ, 'South Carolina': ASSESSMENT_SC, Ohio: ASSESSMENT_OH },
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
-  election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX, Minnesota: ELECTION_MN },
-  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA },
+  election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX, Minnesota: ELECTION_MN, Ohio: ELECTION_OH },
+  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA, Ohio: RESERVES_OH },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA, Ohio: MEETINGS_OH },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];
