@@ -35,7 +35,6 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   // 2026-12-16：管理公司不作为（没有后台流程，detail 只记州）。
   // 2026-12-17：要求 HOA 出示权力来源（没有后台流程）。
   // 2026-12-17：自由写信（不记写的内容，detail 只记收信人类型）。
-  free_letter: { steps: new Set(["write_click", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：董事会不开会不通知（没有后台流程，detail 只记州）。
   // 2026-12-17：没经同意动了我的房子（没有后台流程，不记内容）。
   // 2026-12-17：储备金研究和预算（没有后台流程，detail 只记州）。

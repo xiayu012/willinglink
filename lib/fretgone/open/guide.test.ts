@@ -55,11 +55,6 @@ async function main() {
   assert.notEqual(d.ask, "Which state is the home in?");
   assert.equal(d.items[0].off, true);
 
-  // 自己写信：整段话就是情况，立即装好
-  const free = await guideTurn({ text: "As board president I want to remind owners to flatten cardboard boxes before recycling." }, deps({ suggest: async () => [tool("free-letter", "Write your own letter")] }));
-  assert.equal(free.items[0].ready, true);
-  assert.match(String(free.items[0].values.situation), /flatten cardboard/);
-
   // 浏览器带上来的状态不可信：不认识的功能、乱填的字段被清掉
   const dirty = cleanState({ said: ["x"], items: [{ id: "nope", values: {} }, { id: "tow-notice", values: { state: "Narnia", amount: 5, evil: "x" } }], asked: { key: 1 } });
   assert.deepEqual(dirty.items, [{ id: "tow-notice", values: {}, off: false, detailAsked: false }]);
@@ -71,10 +66,6 @@ async function main() {
   assert.deepEqual([cleaned.home, cleaned.hoaName, cleaned.name, cleaned.amount], [undefined, undefined, undefined, "$480"]);
   assert.ok(String(cleaned.where).length <= 240 && /\.$/.test(String(cleaned.where)));
   assert.deepEqual(sane(tow, { home: "12 Oak Lane", hoaName: "Maple Court HOA", name: "Ana Lopez" }), { home: "12 Oak Lane", hoaName: "Maple Court HOA", name: "Ana Lopez" });
-  // 话太少：自己写信先不算装好，请他多说两句
-  const thin = await guideTurn({ text: "help" }, deps({ suggest: async () => [tool("free-letter", "Write your own letter")] }));
-  assert.equal(thin.items[0].ready, false);
-  assert.match(thin.ask ?? "", /what happened/i);
   console.log("guide ok");
 }
 main();
@@ -157,7 +148,7 @@ main();
   const clear = await guideTurn({ text: "The HOA towed my car from the visitor lot last week and charged me $480" }, { ...base, pick: async () => ({ items: [t("tow-notice")] }) });
   assert.equal(clear.ask, "Which state is the home in?");
   let asked = 0;
-  let s = await guideTurn({ text: "Something is wrong with my account and the board is ignoring the whole thing" }, { ...base, pick: async () => ({ items: [t("free-letter")], unclear: `What exactly is wrong, number ${++asked}?` }) });
+  let s = await guideTurn({ text: "Something is wrong with my account and the board is ignoring the whole thing" }, { ...base, pick: async () => ({ items: [t("records")], unclear: `What exactly is wrong, number ${++asked}?` }) });
   for (let i = 0; i < 4 && s.state.asked?.key === "?"; i++) s = await guideTurn({ text: "It is about a late fee they added last month that I do not owe", state: s.state }, { ...base, pick: async () => ({ items: [t("account-dispute")], unclear: `And what else, number ${++asked}?` }) });
   assert.equal(s.state.doubts, 2);
   console.log("guide doubt ok");

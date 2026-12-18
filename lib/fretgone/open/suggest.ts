@@ -15,7 +15,7 @@ const OFFERED = FEATURES.filter((f) => f.id !== "letters" && !f.hidden);
 const IDS = OFFERED.map((f) => f.id) as string[];
 const MAX = 5;
 
-const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick every one of these site features that would help in it, in the order they should be used, at most ${MAX}; a real situation usually needs two to four tools one after another (for example first a calm note to the neighbor, then a written request to the board), so give two or more whenever the situation has more than one step and each would genuinely help. Put first the tool for the thing they most want solved, which is usually what they mention first or what cost them money. Do not pick two tools that would write nearly the same letter to the same people (for an unanswered email or call, owner-request, not management-company). Do pick tools that are different steps for the same trouble (for a fine that neighbors doing the same thing did not get: fine-dispute, then equal-enforcement). Usually two or three tools are right; go past three only when the person describes separate problems. Do not add a tool as a general extra: records and court-records only when they want to see documents, numbers or proof; owner-request only when someone is not answering them; group-action only when they talk about acting with other owners. A towing charge is not a fine and a fee on the account is not a fine: use fine-dispute only for a fine or violation notice. Pick a feature only when it clearly fits what they want to do; if none clearly fits, pick free-letter. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
+const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick every one of these site features that would help in it, in the order they should be used, at most ${MAX}; a real situation usually needs two to four tools one after another (for example first a calm note to the neighbor, then a written request to the board), so give two or more whenever the situation has more than one step and each would genuinely help. Put first the tool for the thing they most want solved, which is usually what they mention first or what cost them money. Do not pick two tools that would write nearly the same letter to the same people (for an unanswered email or call, owner-request, not management-company). Do pick tools that are different steps for the same trouble (for a fine that neighbors doing the same thing did not get: fine-dispute, then equal-enforcement). Usually two or three tools are right; go past three only when the person describes separate problems. Do not add a tool as a general extra: records and court-records only when they want to see documents, numbers or proof; owner-request only when someone is not answering them; group-action only when they talk about acting with other owners. A towing charge is not a fine and a fee on the account is not a fine: use fine-dispute only for a fine or violation notice. Pick a feature only when it clearly fits what they want to do; if none clearly fits, return an empty list. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
 
 Features:
 ${OFFERED.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}`;
@@ -49,7 +49,7 @@ export function suggestFallback(text: string): Suggestion[] {
   const b = fallbackThink(text);
   const id = b.feature ?? (b.facts.flow as string | undefined);
   // 认出了具体功能就不再带“自己写信”这个兜底。
-  return forVoice(text, toSuggestions(id && id !== "free-letter" ? [id] : []));
+  return forVoice(text, toSuggestions(id ? [id] : []));
 }
 
 /** 董事口吻：只留董事这边的功能。 */
@@ -88,12 +88,12 @@ export async function suggest(text: string): Promise<Suggestion[]> {
       const picked = toSuggestions((JSON.parse(res.text ?? "null") as { features?: unknown } | null)?.features);
       if (picked.length) {
         // 关键词那条路很有把握的具体功能（拖车、罚款……）模型偶尔会漏：补在最前面。有具体功能时不再带“自己写信”这个兜底。
-        const sure = suggestFallback(message).filter((p) => p.id !== "free-letter");
+        const sure = suggestFallback(message);
         // 补的放在后面：先后顺序以模型排的为准（它看得出用户最想先解决什么）。
         const merged = [...picked, ...sure.filter((p) => !picked.some((x) => x.id === p.id))];
         // “催物业回复”和“查物业合同”是近亲：没提合同、换物业，就只留前者。
         const wantsContract = /\b(contract|fire|replace|terminate|switch|get rid of|new (management|manager))\b/i.test(message);
-        const specific = merged.filter((p) => p.id !== "free-letter" && !(p.id === "management-company" && !wantsContract && merged.some((x) => x.id === "owner-request")));
+        const specific = merged.filter((p) => !(p.id === "management-company" && !wantsContract && merged.some((x) => x.id === "owner-request")));
         return forVoice(message, (specific.length ? specific : merged).slice(0, MAX));
       }
     } catch (error) {

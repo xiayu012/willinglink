@@ -50,12 +50,6 @@ async function main() {
   const a2 = await formTurn(assess, "regular, 300 to 390 a month", { state: "California", kind: "regular" }, async () => ({ oldAmount: "300", newAmount: "390", period: "month" }));
   assert.match(a2.text, /from \$300 to \$390 per month, which is 30%/);
 
-  // 自由写信：第一句话就是情况；模型写信失败时给出错误句子、不崩
-  const free = formById("free-letter")!;
-  const f1 = await formTurn(free, "The board denied my request for a hearing last week and nobody told me why. I want a reason.", {}, none);
-  assert.equal(f1.done, false); // 写信要调模型，测试里没有 key，失败要被接住
-  assert.ok(f1.text.length > 5);
-
   // 通过 chat 走完整一轮：没有 key 的环境里，模型路由退回关键词，聊天进入拖车问答
   const think = async () => ({ intent: "open_feature" as const, feature: "tow-notice" as const, facts: {} });
   const c1 = await chat({ text: "the HOA towed my car" }, { think, extract: none });
@@ -89,13 +83,10 @@ async function main() {
   const generic = await chat({ text: "The HOA towed my car from the visitor lot last week" }, { think: async () => ({ intent: "letter" as const, facts: {} }), extract: none });
   assert.match(generic.text, /^(Here is what we will do: .*)?Which state is the home in\?$/);
   assert.equal(decodeForm(generic.contextId)?.id, "tow-notice");
-  // 模型什么都往自由写信送：关键词认得出具体功能就走具体功能
-  const toFree = async () => ({ intent: "open_feature" as const, feature: "free-letter" as const, facts: {} });
+  const toFree = async () => ({ intent: "other" as const, facts: {} });
+  // 模型只聊几句：关键词认得出具体功能就走具体功能
   const noisy = await chat({ text: "My upstairs neighbor plays loud music and stomps after 11pm and I want the board to deal with it" }, { think: toFree, extract: none });
   assert.equal(decodeForm(noisy.contextId)?.id, "neighbor-rules");
-  // 已经在自由写信里，说起出租：转去出租问答；在拖车里模型又选自由写信：不算转走
-  const f0 = await chat({ text: "The board denied my request for a hearing last week and nobody told me why" }, { think: toFree, extract: none });
-  assert.equal(decodeForm(f0.contextId)?.id, "free-letter");
   const sw = await chat({ text: "I also want to rent out my condo but there is a rental cap" }, { think: toFree, extract: none, ...{} });
   assert.equal(decodeForm(sw.contextId)?.id, "rental-request");
   const stay = await chat({ text: "They charged me a lot", contextId: c2.contextId }, { think: toFree, extract: none });

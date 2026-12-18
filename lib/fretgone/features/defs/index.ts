@@ -24,7 +24,6 @@ import { evCharger } from "./ev-charger";
 import { expenseDiscussion } from "./expense-discussion";
 import { financialObligations } from "./financial-obligations";
 import { fineDispute } from "./fine-dispute";
-import { freeLetter } from "./free-letter";
 import { groupAction } from "./group-action";
 import { hoaAudit } from "./hoa-audit";
 import { holdElection } from "./hold-election";
@@ -96,7 +95,6 @@ export const LISTED_BY_ID = {
   "expense-discussion": expenseDiscussion,
   "financial-obligations": financialObligations,
   "fine-dispute": fineDispute,
-  "free-letter": freeLetter,
   "group-action": groupAction,
   "hoa-audit": hoaAudit,
   "hold-election": holdElection,
