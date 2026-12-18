@@ -135,7 +135,6 @@ const GUIDE_FORMS: Form[] = [
     fields: [
       { key: "situation", about: "what the contractor is doing: noise = work starts too early or runs too late; lot = work on the person's lot without notice (trees, plants, fence); access = work is blocking their driveway, parking or mailbox", kind: "enum", options: ["noise", "lot", "access"], required: true, ask: "What is the contractor doing: working too early or late, working on your lot without notice, or blocking your driveway, parking or mailbox?" },
       { key: "when", free: true, about: "when it happens or happened (times or dates), if said", kind: "string" },
-      { key: "phone", about: "the person's own phone number, only if they typed it", kind: "string" },
       ...WHO,
     ],
     build: pageOnly,
@@ -293,7 +292,8 @@ async function localize(text: string | undefined, language: string, translate: N
   const key = `${language}|${text}`;
   const hit = translated.get(key);
   if (hit) return hit;
-  const out = await translate(text, language).catch(() => null);
+  // 第一轮同时有好几个模型调用，翻译偶尔落空：再试一次，还不行才用英文原句。
+  const out = (await translate(text, language).catch(() => null)) ?? (await translate(text, language).catch(() => null));
   if (!out) return text;
   if (translated.size > 2000) translated.clear();
   translated.set(key, out);
@@ -351,7 +351,8 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
       const once = () => extract(form, source, known).catch(() => null);
       let got = (await once()) ?? {};
       // 一大段话却什么都没抽出来，多半是模型那一下没接住：再试一次（线上约五次里有一次）。
-      if (!Object.keys(got).length && source.length >= 60) got = (await once()) ?? {};
+      // 只对排第一的功能重试：别的功能本来就常常没什么可抽，逐个重试只会让第一轮白等几秒。
+      if (!Object.keys(got).length && source.length >= 60 && item.id === state.items.find((i) => !i.off)?.id) got = (await once()) ?? {};
       const fresh = stating(form, clean(form, got as Record<string, unknown>), transcript);
       let values: Values = forOther ? { ...fresh, ...known } : { ...known, ...fresh };
       // 模型没接住的直接回答
