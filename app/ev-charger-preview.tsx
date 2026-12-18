@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
 import { FillIn, type Field } from "./fill-in";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
@@ -29,6 +30,11 @@ export function EvChargerPreview() {
   const [board, setBoard] = useState("");
   const [draft, setDraft] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
+  // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
+  usePrefill("ev-charger", (v) => {
+    setValues((x) => ({ ...x, ...v }));
+    if (v.state) setState(v.state);
+  });
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const rule = state ? evRule(state, kind, where) : null;
   useEffect(() => {

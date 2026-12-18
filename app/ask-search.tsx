@@ -31,7 +31,24 @@ const beacon = (step: string, detail?: string) => {
 // 功能说明只留第一句，别让用户读一大段。
 const firstSentence = (s: string) => s.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? s;
 
-const goTo = (item: Item) => {
+// 用户在搜索框里说的那段话：打开功能的同时交给功能页，能认出的事实自动填进去（不用他再填一遍）。
+const carryWords = (item: Item, said: string) => {
+  const slug = item.href.match(/^\/#(.+)-preview$/)?.[1];
+  if (!slug || !said.trim()) return;
+  fetch("/api/open/prefill", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ feature: item.id, text: said }) })
+    .then((r) => r.json() as Promise<{ values?: Record<string, string> }>)
+    .then(({ values }) => {
+      if (!values || !Object.keys(values).length) return;
+      try {
+        sessionStorage.setItem(`fg-prefill:${slug}`, JSON.stringify(values));
+      } catch {}
+      window.dispatchEvent(new CustomEvent("fg-prefill", { detail: { feature: slug, values } }));
+    })
+    .catch(() => {});
+};
+
+const goTo = (item: Item, said = "") => {
+  carryWords(item, said);
   // 首页上的功能：切锚点，页面自己滚过去；别的页面（/inspection 之类）直接翻过去。
   if (!item.href.startsWith("/#")) return location.assign(item.href);
   if (location.hash === item.href.slice(1)) location.hash = "";
@@ -45,7 +62,7 @@ export function AskSearch() {
   const [failed, setFailed] = useState(false);
   const [cart, setCart] = useState<string[]>([]);
   // 已经开始走：按顺序排好的功能和当前第几个（存在 sessionStorage，翻页、刷新还在）。
-  const [run, setRun] = useState<{ queue: Item[]; at: number } | null>(null);
+  const [run, setRun] = useState<{ queue: Item[]; at: number; said: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -53,7 +70,7 @@ export function AskSearch() {
       if (saved) setRun(JSON.parse(saved));
     } catch {}
   }, []);
-  const keep = (next: { queue: Item[]; at: number } | null) => {
+  const keep = (next: { queue: Item[]; at: number; said: string } | null) => {
     setRun(next);
     try {
       if (next) sessionStorage.setItem(KEY, JSON.stringify(next));
@@ -85,8 +102,8 @@ export function AskSearch() {
     const queue = (result?.items ?? []).filter((i) => cart.includes(i.id));
     if (!queue.length) return;
     beacon("cart_start", queue.map((i) => i.id).join(","));
-    keep({ queue, at: 0 });
-    goTo(queue[0]);
+    keep({ queue, at: 0, said: text });
+    goTo(queue[0], text);
   };
   const next = () => {
     if (!run) return;
@@ -94,7 +111,7 @@ export function AskSearch() {
     if (at >= run.queue.length) return keep(null);
     beacon("cart_next", run.queue[at].id);
     keep({ ...run, at });
-    goTo(run.queue[at]);
+    goTo(run.queue[at], run.said);
   };
 
   const items = result?.items ?? [];

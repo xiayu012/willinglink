@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
 import { FillIn, type Field } from "./fill-in";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
@@ -30,6 +31,11 @@ export function ManagementCompanyPreview() {
   const [condo, setCondo] = useState(false);
   const [to, setTo] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
+  // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
+  usePrefill("management-company", (v) => {
+    setValues((x) => ({ ...x, ...v }));
+    if (v.state) setState(v.state);
+  });
   const [draft, setDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   useEffect(() => {

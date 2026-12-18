@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
 import { FillIn, type Field } from "./fill-in";
 import {
@@ -78,6 +79,11 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
   const [state, setState] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
+  // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
+  usePrefill("owner-power", (v) => {
+    setValues((x) => ({ ...x, ...v }));
+    if (v.state) setState(v.state);
+  });
   const [draft, setDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const plan: Plan | null = state ? powerFor(id, state) : null;

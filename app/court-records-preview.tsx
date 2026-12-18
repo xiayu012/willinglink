@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
 import { FillIn } from "./fill-in";
 import { courtEmailBody, courtRoute, STATES } from "@/lib/fretgone/court-records/states";
@@ -11,6 +12,11 @@ import styles from "./home.module.css";
 export function CourtRecordsPreview() {
   const [state, setState] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
+  // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
+  usePrefill("court-records", (v) => {
+    setValues((x) => ({ ...x, ...v }));
+    if (v.state) setState(v.state);
+  });
   const [draft, setDraftText] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const route = state ? courtRoute(state) : null;

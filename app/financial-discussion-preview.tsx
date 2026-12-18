@@ -1,6 +1,7 @@
 "use client";
 
 import { DraftLinks } from "./webmail-links";
+import { usePrefill } from "./use-prefill";
 import { FillIn } from "./fill-in";
 import { useEffect, useState } from "react";
 import styles from "./home.module.css";
@@ -20,6 +21,10 @@ export function FinancialDiscussionPreview() {
     ...(v.name?.trim() ? [v.name.trim()] : []),
   ].join("\n");
   const [values, setValues] = useState<Record<string, string>>({});
+  // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
+  usePrefill("financial-discussion", (v) => {
+    setValues((x) => ({ ...x, ...v }));
+  });
   const [draft, setDraft] = useState(letter({}));
   useEffect(() => setDraft(letter(values)), [values]);
   const params = new URLSearchParams({
