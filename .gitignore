@@ -60,3 +60,4 @@ scripts/tmp-*
 
 # 本地采集用的剧本缓存（临时工作区，不入库）
 .claude/transcripts-cache/
+fit-check-result.json

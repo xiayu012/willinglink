@@ -12,6 +12,7 @@ export const assessmentIncrease: FeatureManifest = {
   id: "assessment-increase",
   title: "Dues jumped or a special assessment landed",
   what: "Ask the board in writing for the budget, the notice, the meeting minutes and the rule behind a big dues increase or a special assessment; California owners get the statute that limits big jumps.",
+  example: "Our regular dues went from $285 to $410 per month this year, and the board also levied a $1,200 special assessment on March 1 for parking structure repairs. I live in California and want the budget, the notice, the minutes and the rule behind both charges, including the statute that limits big jumps. I'm Lena Ortiz at 808 Redwood Terrace, Cypress Hollow HOA.",
   audience: "owner",
   card: { group: "money", button: "Question a dues increase", text: "Ask the board in writing for the budget, the notice, the meeting minutes and the rule that allows it. In California, a big jump needs a member vote, and we cite it." },
   steps: (a) => {

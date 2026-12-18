@@ -7,6 +7,7 @@ export const towNotice: FeatureManifest = {
   id: "tow-notice",
   title: "The HOA towed your car",
   what: "Towed from the lot or threatened with it: ask in writing for the reason, the sign or notice relied on, the towing company and the authorization; California owners get the statute that sets the conditions.",
+  example: "On July 12, 2025, at about 7:40 am, my silver Honda was towed from my assigned space at Spruce Hollow in Alaska, and I paid Northline Towing $285 in cash to get it back. There was no sign warning about towing in that lot, and I never got a violation notice before the tow. My name is Jenna Whitaker, 22 Spruce Hollow Loop, Spruce Hollow Homeowners Association.",
   audience: "owner",
   card: { group: "money", button: "The HOA towed my car", text: "Towed from the lot or threatened with it? Ask in writing for the reason, the sign or notice relied on, the towing company and the authorization. In California the law sets strict conditions and double charges when they were not met, and we cite it." },
   steps: (a) => {

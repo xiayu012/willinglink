@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const hits = new Map<string, number[]>();
-const LIMIT = 80;
+// 本机跑自动试穿（scripts/fit-check.ts）时用环境变量放宽；线上不设这个变量，就是 80。
+const LIMIT = Number(process.env.FRETGONE_GUIDE_HOURLY_LIMIT) || 80;
 const HOUR = 3_600_000;
 function allowed(ip: string): boolean {
   const now = Date.now();

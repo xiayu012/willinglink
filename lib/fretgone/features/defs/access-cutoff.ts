@@ -6,6 +6,7 @@ export const accessCutoff: FeatureManifest = {
   id: "access-cutoff",
   title: "The HOA shut off your gate fob, garage or mailbox",
   what: "Locked out over your account or a dispute: ask in writing to restore the access you need to get into your home, and to see the rule, the notice and hearing, and an itemized balance with any disputed amount shown separately.",
+  example: "On May 3 our HOA shut off my garage remote over a $212 balance that I say I paid on April 22. I need my garage access and gate fob restored so I can get into my home, and I want the rule and the notice behind the shutoff. I'm Marcus Hill in Florida at 45 Coral Bay Way, Palm Shores HOA.",
   audience: "owner",
   card: { group: "money", button: "Ask to restore access", text: "Locked out over your account or a dispute? Ask in writing to restore the access you need to get into your home, and to see the rule, the notice and hearing, and an itemized balance with any disputed amount shown separately. It cites no law." },
   steps: [

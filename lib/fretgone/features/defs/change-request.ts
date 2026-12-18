@@ -20,6 +20,7 @@ export const changeRequest: FeatureManifest = {
   id: "change-request",
   title: "Get a change to your home approved",
   what: "Ask the board to approve a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, security screens or an assistance animal, with a disability accommodation option.",
+  example: "I'd like approval to install a 2-ton ductless mini-split condenser on the back wall of my home at 55 Sunset Ridge in Fairhope, Alabama. I applied on March 3 and haven't received a decision yet. Until the board decides, I'd like to use a window unit in the back bedroom, which I can remove within 24 hours if needed. My name is Patrice Greene, 55 Sunset Ridge, Sunset Ridge Homeowners Association.",
   audience: "owner",
   order: 210,
   card: { group: "approvals", button: "Get a change approved", text: "A fence, an air conditioner, solar panels, a dryer vent, an assistance animal? Ask the board in writing, and ask for a decision with reasons by a date. If you need it because of a disability, we add the accommodation request the Fair Housing Act covers." },

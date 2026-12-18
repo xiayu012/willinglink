@@ -5,6 +5,7 @@ export const expenseDiscussion: ListedFeature = {
   id: "expense-discussion",
   title: "Discuss an HOA expense",
   what: "Ask the board to invite homeowners into the conversation about an expense.",
+  example: "I'm Helen Johansson at 12 Lakeview Terrace in Duluth, Minnesota, and I'm a member of Lakeview Terrace Owners Association. On April 5 the board approved a $42,000 pool resurfacing project without asking homeowners for input. I'd like the board to invite owners into the conversation about this expense before the contract is signed.",
   href: "/#financial-discussion-preview",
   audience: "owner",
   order: 70,

@@ -6,6 +6,7 @@ export const unauthorizedWork: FeatureManifest = {
   id: "unauthorized-work",
   title: "Someone worked on your property without asking",
   what: "A director or the board had a contractor work on your property or changed your home or yard without permission: ask in writing to stop, to see the written authority, who did it and who pays for the damage.",
+  example: "On Thursday, March 13, 2025, a contractor brought in by board member Ed Sorensen cut down two trees in my backyard and tore out part of my fence, saying the board had approved it. I was never asked, and the damage to the fence and trees is about $3,200 so far. I want to see the written authority for this work, know who arranged it, and have it stopped, with the cost of the damage covered. My name is Ana Bello, 77 Quail Run, Nevada, Sagebrush Meadows HOA.",
   audience: "owner",
   card: { group: "money", button: "Ask them to stop and show authority", text: "A director or the board sent a contractor onto your property, or changed your home or yard, without your permission? Ask in writing to stop, to see the written authority, and who pays for the damage. It cites no law and accuses no one." },
   steps: [

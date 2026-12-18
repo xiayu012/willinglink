@@ -18,6 +18,7 @@ export const resaleDocs: FeatureManifest = {
   id: "resale-docs",
   title: "Selling? Get the HOA documents",
   what: "Selling and the HOA will not send the documents or the statement of what you owe: a written request that names your closing date and cites the state deadline where we have read it.",
+  example: "I am selling my condo in Colorado, and closing is set for April 18, 2025 with buyer Jordan Reyes. The Summit Terrace Condominium Association has not sent the governing documents, the assessment statement or the current budget, and my title company needs them before closing. My name is Priya Naidu, 905 Aspen Ridge Road, Unit 12, Summit Terrace Condominium Association.",
   audience: "owner",
   card: { group: "approvals", button: "Selling? Get the HOA documents", text: "Closing soon and the HOA will not send the documents or the statement of what you owe? Send a written request that names your closing date. In California and Florida condominiums, the law gives the HOA a deadline, and we cite it." },
   steps: (a) => {

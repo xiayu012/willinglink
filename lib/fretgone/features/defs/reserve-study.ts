@@ -7,6 +7,7 @@ export const reserveStudy: FeatureManifest = {
   id: "reserve-study",
   title: "The board will not plan for big repairs",
   what: "No reserve study, no funding plan, a budget nobody sees, repairs put off: ask the board in writing for the latest reserve study, the funding plan and balance, and the budget; California owners get the reserve and budget report law.",
+  example: "The board of Brandywine Creek HOA in Delaware has not shown owners a reserve study in three years, and the 2025 budget sets aside only $12,000 against roughly $300,000 in needed clubhouse and pool deck repairs. I want the latest reserve study, the funding plan, the current reserve balance and the full budget. My name is Ray Castellano, 58 Willow Bend Court, Brandywine Creek HOA.",
   audience: "owner",
   card: { group: "money", button: "Ask for the reserve study", text: "No reserve study, no funding plan, a budget nobody sees, and repairs put off? Ask the board in writing for its latest reserve study, the reserve funding plan and balance, and the current budget. In California we cite the reserve study and budget report law." },
   steps: (a) => {

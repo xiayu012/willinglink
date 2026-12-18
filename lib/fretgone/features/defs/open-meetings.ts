@@ -7,6 +7,7 @@ export const openMeetings: FeatureManifest = {
   id: "open-meetings",
   title: "The board does not hold or announce meetings",
   what: "No meetings, no notice, owners shut out, no minutes: ask the board in writing for the next meeting and agenda, to confirm owners may attend and speak, and for the last 12 months of minutes; California owners get the open meeting law.",
+  example: "Since about June 2024, the board of Pinecrest Commons in Connecticut has not posted any meeting notice or agenda that I can find, and owners have been turned away when they showed up. No minutes have been shared with us in that time. My name is Marisol Vance, 67 Juniper Lane, Pinecrest Commons Homeowners Association.",
   audience: "owner",
   card: { group: "money", button: "Ask for open meetings", text: "No meetings, no notice, owners shut out, no minutes? Ask the board in writing for the next meeting and its agenda, to confirm owners may attend and speak, and for the last 12 months of minutes. In California we cite the open meeting law." },
   steps: (a) => {
