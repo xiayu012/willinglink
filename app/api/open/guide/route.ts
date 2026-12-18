@@ -1,7 +1,10 @@
 import { after } from "next/server";
 import { logOpen } from "@/app/open/log";
 import { logIntake } from "@/lib/fretgone/intake";
-import { guideTurn } from "@/lib/fretgone/open/guide";
+import { recordStep } from "@/lib/fretgone/funnel";
+import { cleanState, guideTurn } from "@/lib/fretgone/open/guide";
+import { metered } from "@/lib/fretgone/open/meter";
+import { recordPaid } from "@/lib/fretgone/open/pick";
 import { readVid } from "@/lib/fretgone/visit";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 
@@ -33,7 +36,16 @@ export async function POST(request: Request) {
     return Response.json({ error: "Bad request" }, { status: 400 });
   }
   const text = typeof body.text === "string" ? body.text : "";
-  const reply = await guideTurn({ text, state: body.state, skip: body.skip === true });
+  const before = cleanState(body.state);
+  const { value: reply, usd, paid } = await metered(() => guideTurn({ text, state: body.state, skip: body.skip === true }));
+  // 这段对话到现在一共花了多少（2026-12-18 jimmy：统计一个用户从开始到对话结束多少钱）。
+  // 每轮记一条 ask_search / cost，ref 是这段对话的编号，detail 是“累计美元|轮数”；同一个编号最后一条就是整段对话的花费。
+  reply.state.cid = before.cid ?? crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+  reply.state.turns = (before.turns ?? 0) + 1;
+  reply.state.cost = Math.round(((before.cost ?? 0) + usd) * 1e6) / 1e6;
+  const { cid, turns, cost } = reply.state;
+  after(() => recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`));
+  if (paid > 0) after(() => recordPaid("guide_pick", paid));
   const vid = readVid(request.headers);
   if (text.trim()) after(() => logIntake({ channel: "web_chat", text: text.slice(0, 2000), sender: vid ? `vid:${vid}` : null }));
   logOpen("suggest", request.headers.get("user-agent"), null, reply.items.map((i) => i.id).join(","));

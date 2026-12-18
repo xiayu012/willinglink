@@ -1,0 +1,75 @@
+import postgres from "postgres";
+import { charge } from "./meter";
+
+// “听懂并挑功能”这一步用更聪明的模型（2026-12-18 jimmy 同意）。同一段提示词、50 个人工标了答案的帖子：
+// Haiku 排第一挑对 84% / 对的功能在车里 94%，原来的小模型 70% / 80%。经 Vercel AI Gateway 调用，是付费线路：
+// 每次约 0.1 美分，记进 fretgone.ai_spend（purpose = guide_pick），和后台助手共用每天的上限；到了上限或出错就返回 null，调用方退回小模型。
+export const PICK_MODEL = process.env.FRETGONE_PICK_MODEL?.trim() || "anthropic/claude-haiku-5.5";
+const GATEWAY = "https://ai-gateway.vercel.sh/v1/chat/completions";
+const DAILY_CAP_USD = 5;
+
+let capChecked = 0;
+let capHit = false;
+/** 今天花到上限没有：五分钟查一次库，查不到就当没到。 */
+async function overCap(): Promise<boolean> {
+  if (Date.now() - capChecked < 300_000) return capHit;
+  capChecked = Date.now();
+  const url = process.env.POSTGRES_URL?.trim();
+  if (!url) return (capHit = false);
+  const sql = postgres(url, { max: 1, idle_timeout: 5 });
+  try {
+    const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+    const [row] = await sql`select coalesce(sum(usd), 0)::float8 as usd from fretgone.ai_spend where day = ${day}`;
+    capHit = Number(row?.usd || 0) >= DAILY_CAP_USD;
+  } catch {
+    capHit = false;
+  } finally {
+    await sql.end().catch(() => {});
+  }
+  return capHit;
+}
+
+/** 把付费线路花的钱记进每日花费表（接口在响应发出之后调用）。 */
+export async function recordPaid(purpose: string, usd: number) {
+  const url = process.env.POSTGRES_URL?.trim();
+  if (!url || !(usd > 0)) return;
+  const sql = postgres(url, { max: 1, idle_timeout: 5 });
+  try {
+    const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+    await sql`insert into fretgone.ai_spend (day, purpose, usd) values (${day}, ${purpose}, ${usd})`;
+  } catch (e) {
+    console.warn("guide spend not recorded", e instanceof Error ? e.message.slice(0, 120) : "unknown");
+  } finally {
+    await sql.end().catch(() => {});
+  }
+}
+
+export type SmartPick = { features: string[]; unclear: string };
+
+export async function smartPick(system: string, message: string, request: typeof fetch = fetch): Promise<SmartPick | null> {
+  const apiKey = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
+  if (!apiKey) return null;
+  try {
+    if (await overCap()) return null;
+    const res = await request(GATEWAY, {
+      method: "POST",
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      // 这是会先思考再回答的模型：回答长度要留够，400 的时候内容是空的（评测时踩过）。
+      body: JSON.stringify({ model: PICK_MODEL, messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ message }) }], response_format: { type: "json_object" }, max_tokens: 4000 }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) throw new Error(`gateway ${res.status}`);
+    const data = (await res.json()) as { choices?: { message?: { content?: string } }[]; usage?: { cost?: number; prompt_tokens?: number; completion_tokens?: number } };
+    const u = data.usage ?? {};
+    charge(typeof u.cost === "number" ? u.cost : ((u.prompt_tokens ?? 0) * 0.1 + (u.completion_tokens ?? 0) * 0.5) / 1e6, true);
+    const text = String(data.choices?.[0]?.message?.content ?? "");
+    const json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { features?: unknown; unclear?: unknown };
+    const features = (Array.isArray(json.features) ? json.features : []).filter((x): x is string => typeof x === "string");
+    if (!features.length) return null;
+    const unclear = typeof json.unclear === "string" ? json.unclear.replace(/\s+/g, " ").trim() : "";
+    return { features, unclear: unclear.length >= 8 && unclear.length <= 220 && /[?？]$/.test(unclear) ? unclear : "" };
+  } catch (error) {
+    console.warn("Smart pick failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
+    return null;
+  }
+}

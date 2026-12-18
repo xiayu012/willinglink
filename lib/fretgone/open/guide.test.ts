@@ -142,3 +142,24 @@ main();
   assert.deepEqual(d.items.map((i) => [i.values.state, i.ready]), [["Texas", true], ["Texas", true]]);
   console.log("guide third batch ok");
 })();
+
+// 有疑虑才问：聪明模型说有一处没听明白，就先问这一处；答完带着答案重挑，购物车以新挑的为准；最多问两次；没疑虑就不问
+(async () => {
+  const t = (id: string) => ({ id, title: id, what: "x.", href: `/#${id}-preview` });
+  let n = 0;
+  const pick = async () => { n++; return n === 1 ? { items: [t("repair"), t("neighbor-leak")], unclear: "Is the water coming from the unit above you, or from the roof?" } : { items: [t("neighbor-leak")] }; };
+  const base = { extract: async () => ({}), detail: async () => null, translate: async (x: string) => x };
+  const a = await guideTurn({ text: "Water keeps coming through my bedroom ceiling and nobody will fix it" }, { ...base, pick });
+  assert.equal(a.ask, "Is the water coming from the unit above you, or from the roof?");
+  assert.deepEqual([a.state.asked?.key, a.state.doubts, a.items.map((i) => i.id)], ["?", 1, ["repair", "neighbor-leak"]]);
+  const b = await guideTurn({ text: "From the unit above, their washing machine", state: a.state }, { ...base, pick });
+  assert.deepEqual(b.items.map((i) => i.id), ["neighbor-leak"]);
+  assert.notEqual(b.state.asked?.key, "?");
+  const clear = await guideTurn({ text: "The HOA towed my car from the visitor lot last week and charged me $480" }, { ...base, pick: async () => ({ items: [t("tow-notice")] }) });
+  assert.equal(clear.ask, "Which state is the home in?");
+  let asked = 0;
+  let s = await guideTurn({ text: "Something is wrong with my account and the board is ignoring the whole thing" }, { ...base, pick: async () => ({ items: [t("free-letter")], unclear: `What exactly is wrong, number ${++asked}?` }) });
+  for (let i = 0; i < 4 && s.state.asked?.key === "?"; i++) s = await guideTurn({ text: "It is about a late fee they added last month that I do not owe", state: s.state }, { ...base, pick: async () => ({ items: [t("account-dispute")], unclear: `And what else, number ${++asked}?` }) });
+  assert.equal(s.state.doubts, 2);
+  console.log("guide doubt ok");
+})();

@@ -1,4 +1,5 @@
 import type { GoogleGenAI } from "@google/genai";
+import { chargeGemini } from "./meter";
 
 // 2026-12-17 线上日志：聊天里偶发“写不出来”，原因是 Gemini 返回 503（高需求）和一次 429（额度），不是我们的检查太严。
 // 这里统一：同一个便宜档模型重试一次（只对 503/500），再换同样便宜档的备用模型；每次都用新的超时信号，总时间封顶，免得拖过函数时限。
@@ -23,7 +24,10 @@ export async function generateWithRetry(client: Client, params: Params, timeoutM
     const left = budgetMs - (Date.now() - started);
     if (left < 1500) break;
     try {
-      return await client.models.generateContent({ ...params, model: step.model, config: { ...params.config, abortSignal: AbortSignal.timeout(Math.min(timeoutMs, left, step === plan[0] ? 14_000 : left)) } });
+      const res = await client.models.generateContent({ ...params, model: step.model, config: { ...params.config, abortSignal: AbortSignal.timeout(Math.min(timeoutMs, left, step === plan[0] ? 14_000 : left)) } });
+      // 记下这次调用按牌价的花费（lib/fretgone/open/meter.ts），用来统计一段对话多少钱。
+      chargeGemini(step.model, res.usageMetadata);
+      return res;
     } catch (error) {
       last = error;
       if (!isRetryable(error)) throw error;
