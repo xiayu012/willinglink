@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { FEATURES } from "@/lib/fretgone/open/assistant";
+import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { formById } from "@/lib/fretgone/open/form-chat";
 import { execFileSync } from "node:child_process";
 import { LISTED, LISTED_BY_ID, MANIFEST_BY_ID, MANIFESTS } from "./defs";
@@ -67,6 +68,8 @@ const sections = new Set([...home.matchAll(/id="([a-z-]+-preview)"/g)].map((x) =
 for (const m of MANIFESTS) sections.add(`${m.id}-preview`);
 const linked = new Set([...home.matchAll(/href="#([a-z-]+-preview)"/g)].map((x) => x[1]));
 for (const m of MANIFESTS) linked.add(`${m.id}-preview`);
+// 六个“业主权力”功能在首页上是用循环画出来的（卡片和弹层都按 POWERS 的编号），源码里搜不到它们各自的链接，这里补上。
+for (const id of Object.keys(POWERS)) { sections.add(`${id}-preview`); linked.add(`${id}-preview`); }
 const inCatalog = new Set(FEATURES.filter((f) => f.href.startsWith("/#")).map((f) => f.href.slice(2)));
 const appSources = fs.readdirSync(app, { recursive: true }).filter((f): f is string => typeof f === "string" && /\.tsx?$/.test(f)).map((f) => fs.readFileSync(path.join(app, f), "utf8")).join("\n");
 const problems = [
