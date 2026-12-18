@@ -20,6 +20,7 @@ import { contractor } from "./contractor";
 import { courtRecords } from "./court-records";
 import { damage } from "./damage";
 import { developerTurnover } from "./developer-turnover";
+import { displayRule } from "./display-rule";
 import { drainage } from "./drainage";
 import { emergency } from "./emergency";
 import { encroachment } from "./encroachment";
@@ -46,6 +47,7 @@ import { neighborRules } from "./neighbor-rules";
 import { openMeetings } from "./open-meetings";
 import { ownerRequest } from "./owner-request";
 import { parkingSpace } from "./parking-space";
+import { petRule } from "./pet-rule";
 import { petition } from "./petition";
 import { projectOversight } from "./project-oversight";
 import { records } from "./records";
@@ -58,6 +60,7 @@ import { reverseRule } from "./reverse-rule";
 import { rulesVote } from "./rules-vote";
 import { streetParking } from "./street-parking";
 import { towNotice } from "./tow-notice";
+import { treeHazard } from "./tree-hazard";
 import { unauthorizedWork } from "./unauthorized-work";
 import { violationResponse } from "./violation-response";
 import { waterStart } from "./water-start";
@@ -75,6 +78,7 @@ export const MANIFEST_BY_ID = {
   "change-request": changeRequest,
   "conflict-notice": conflictNotice,
   "developer-turnover": developerTurnover,
+  "display-rule": displayRule,
   "drainage": drainage,
   "encroachment": encroachment,
   "entry-notice": entryNotice,
@@ -84,6 +88,7 @@ export const MANIFEST_BY_ID = {
   "management-company": managementCompany,
   "open-meetings": openMeetings,
   "parking-space": parkingSpace,
+  "pet-rule": petRule,
   "project-oversight": projectOversight,
   "rental-request": rentalRequest,
   "repair": repair,
@@ -92,6 +97,7 @@ export const MANIFEST_BY_ID = {
   "rules-vote": rulesVote,
   "street-parking": streetParking,
   "tow-notice": towNotice,
+  "tree-hazard": treeHazard,
   "unauthorized-work": unauthorizedWork,
   "violation-response": violationResponse,
   "written-answer": writtenAnswer,
