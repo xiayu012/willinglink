@@ -24,7 +24,7 @@ type Pick = Extract<FeatureField, { kind: "choice" | "choices" | "check" | "stat
 export function ManifestTool({ id }: { id: string }) {
   const m = MANIFESTS.find((x) => x.id === id);
   const [to, setTo] = useState("");
-  const [answers, setAnswers] = useState<Answers>({});
+  const [answers, setAnswers] = useState<Answers>(() => ({ ...m?.defaults }));
   const [draft, setDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const flow = id.replace(/-/g, "_");
@@ -50,7 +50,9 @@ export function ManifestTool({ id }: { id: string }) {
   const picks = shown.filter((f): f is Pick => f.kind !== "text" && f !== gate);
   if (!m) return null;
   const texts = Object.fromEntries(Object.entries(answers).filter(([, v]) => typeof v === "string")) as Record<string, string>;
-  const subject = typeof m.subject === "string" ? m.subject : m.subject(answers);
+  const subject = typeof m.subject === "string" ? m.subject : m.subject(answers, reference);
+  const note = m.note?.(answers);
+  const labelOf = (f: FeatureField) => f.labelFor?.(answers) ?? f.label;
   const steps = typeof m.steps === "function" ? m.steps(answers) : m.steps;
   const stateOf = gate && typeof answers[gate.key] === "string" ? (answers[gate.key] as string) : undefined;
 
@@ -84,7 +86,7 @@ export function ManifestTool({ id }: { id: string }) {
             stateSelect(f)
           ) : f.kind === "choice" ? (
             <label key={f.key}>
-              <span>{f.label}</span>
+              <span>{labelOf(f)}</span>
               <select value={typeof answers[f.key] === "string" ? (answers[f.key] as string) : ""} onChange={(e) => set(f.key, e.target.value)}>
                 <option value="">Choose one</option>
                 {f.options.map((o) => (
@@ -94,7 +96,7 @@ export function ManifestTool({ id }: { id: string }) {
             </label>
           ) : f.kind === "choices" ? (
             <fieldset key={f.key} style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend>{f.label}</legend>
+              <legend>{labelOf(f)}</legend>
               {f.options.map((o) => {
                 const on = Array.isArray(answers[f.key]) && (answers[f.key] as string[]).includes(o.id);
                 return (
@@ -108,16 +110,17 @@ export function ManifestTool({ id }: { id: string }) {
           ) : (
             <label key={f.key} style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
               <input type="checkbox" checked={answers[f.key] === true} onChange={(e) => set(f.key, e.target.checked)} style={{ width: 20, height: 20 }} />
-              <span>{f.label}</span>
+              <span>{labelOf(f)}</span>
             </label>
           ),
         )}
+        {note && <p>{note}</p>}
         <input type="email" multiple placeholder={m.recipient} value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
       {textFields.length > 0 && <FillIn fields={textFields.filter((t) => shown.some((f) => f.key === t.key))} values={texts} onChange={(k, v) => set(k, v)} />}
       <div className={styles.idrDraftWrap}>
         <textarea className={styles.idrDraft} aria-label={`Editable letter: ${m.title}`} rows={16} value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <DraftLinks watch className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />
+        <DraftLinks watch={m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />
       </div>
     </div>
   );

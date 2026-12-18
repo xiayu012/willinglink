@@ -19,14 +19,12 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   contractor_notice: { steps: new Set(["situation_chosen", "draft_click"]), ref: /^home$/ },
   follow_up: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   ev_charger: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
-  repair: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：邻居家漏水到我家（业主对业主，没有后台流程；detail 只记州）。
   // 2026-12-16：“水进来了，从哪开始”入口（ref 固定为 home；detail 只记选了哪一项）。
   water_start: { steps: new Set(["choice_made", "go_click"]), ref: /^home$/ },
   // 2026-12-16：邻居不守规矩（噪音、烟味、施工时间、租客、垃圾；没有后台流程，detail 只记州）。
   neighbor_rules: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：卖房要 HOA 文件（没有后台流程，detail 只记州）。
-  resale_docs: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：申请批准修改自己的单元（没有后台流程，detail 只记州）。
   change_request: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：董事或管理公司与承包商有利益关系（没有后台流程，detail 只记州）。
@@ -34,10 +32,8 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   ask_search: { steps: new Set(["submit", "chip", "answer", "skip", "cart_toggle", "cart_start", "cart_next"]), ref: /^home$/ },
   // 2026-12-16：想出租房子，HOA 有租赁上限（没有后台流程，detail 只记州）。
   // 2026-12-16：会费涨幅/特别摊派（没有后台流程，detail 只记州）。
-  assessment_increase: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：HOA 拖了我的车（没有后台流程，detail 只记州）。
   // 2026-12-16：管理公司不作为（没有后台流程，detail 只记州）。
-  management_company: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：要求 HOA 出示权力来源（没有后台流程）。
   // 2026-12-17：自由写信（不记写的内容，detail 只记收信人类型）。
   free_letter: { steps: new Set(["write_click", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },

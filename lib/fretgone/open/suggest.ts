@@ -111,7 +111,6 @@ export async function suggest(text: string): Promise<Suggestion[]> {
 const PICK_NOTES: Record<string, string> = {
   "fine-dispute": "Only for a fine or a violation notice; a towing charge or a fee on the account is not a fine.",
   "owner-request": "Only when someone is not answering the person.",
-  "management-company": "Not for an unanswered email or call; that is owner-request.",
   records: "Only when they want to see documents, numbers or proof.",
   "court-records": "Only when they want to see documents, numbers or proof.",
   "group-action": "Only when they talk about acting together with other owners.",

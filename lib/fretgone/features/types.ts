@@ -15,7 +15,9 @@ type Base = {
   /** 没有它信就写不成：导购会专门问 */
   required?: boolean;
   /** 必填缺失时问用户的那一句（问他自己的情况，不问该我们做的事） */
-  ask?: string;  /** 只在某些情况下才出现在页面上（例如只有某个州才问“是不是公寓”）。不写就一直出现。 */
+  ask?: string;  /** 页面上的文字随答案变时用它（例如不同的州说法不同）；不写就用 label。 */
+  labelFor?: (a: Answers) => string;
+  /** 只在某些情况下才出现在页面上（例如只有某个州才问“是不是公寓”）。不写就一直出现。 */
   when?: (a: Answers) => boolean;
 };
 export type FeatureField =
@@ -52,7 +54,16 @@ export type FeatureManifest = {
   /** 信寄给谁：功能页上收件人邮箱那一栏的提示文字 */
   recipient: string;
   fields: FeatureField[];
-  subject: string | ((a: Answers) => string);
+  /** 邮件标题。ref 是这次打开页面的随机编号（要在标题里带追踪编号的功能用），聊天里生成信时是空的。 */
+  subject: string | ((a: Answers, ref: string) => string);
+  /** 页面一打开就有的答案（例如默认勾上的选项）。 */
+  defaults?: Answers;
+  /** 抄送地址（要我们跟进的功能抄送给我们）。 */
+  cc?: string;
+  /** 打开邮箱的按钮下面要不要带“没回音我们来跟进”那一项，默认要。 */
+  watch?: boolean;
+  /** 收件人上面的一行提示，随答案算出来（例如“涨了 30%”）；没有就返回 null。 */
+  note?: (a: Answers) => string | null;
   /** 由填好的内容生成信。没填的内容整句省掉，信里不留方括号。 */
   letter: (a: Answers) => string;
 };

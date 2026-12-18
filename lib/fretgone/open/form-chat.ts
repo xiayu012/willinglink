@@ -2,13 +2,9 @@ import { generateWithRetry } from "./gemini-call";
 import { manifestForms } from "@/lib/fretgone/features/registry";
 import { GoogleGenAI } from "@google/genai";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
-import { managementCompanyLetter, MGMT_PROBLEMS } from "@/workers/gmail/management-company.mjs";
-import { assessmentIncreaseLetter } from "@/workers/gmail/assessment-increase.mjs";
 import { changeRequestLetter, CHANGES } from "@/workers/gmail/change-request.mjs";
 import { neighborRulesBoardLetter, neighborRulesLetter, PROBLEMS as NEIGHBOR_PROBLEMS } from "@/workers/gmail/neighbor-rules.mjs";
-import { resaleDocsLetter, DOCS as RESALE_DOCS } from "@/workers/gmail/resale-docs.mjs";
 import { neighborLeakLetter } from "@/workers/gmail/neighbor-leak.mjs";
-import { repairLetter } from "@/workers/gmail/repair.mjs";
 import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/escalation.mjs";
 import { groupTag, newGroupRef } from "@/workers/gmail/group-tally.mjs";
 import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
@@ -56,33 +52,6 @@ const sign = (v: Values) => ({ name: str(v, "name"), home: str(v, "home"), hoaNa
 
 export const FORMS: Form[] = [
   {
-    id: "management-company",
-    title: "Your management company is not doing its job",
-    fields: [
-      STATE,
-      { key: "problems", about: "what is wrong with the management company", kind: "list", options: Object.keys(MGMT_PROBLEMS) },
-      { key: "company", about: "management company name", kind: "string" },
-      { key: "renewal", free: true, about: "when its contract ends or renews", kind: "string" },
-      { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: the management agreement and fees", body: managementCompanyLetter({ state: str(v, "state"), problems: list(v, "problems"), company: str(v, "company"), renewal: str(v, "renewal"), condo: bool(v, "condo"), ...sign(v) }) }),
-  },
-  {
-    id: "assessment-increase",
-    title: "Dues jumped or a special assessment landed",
-    fields: [
-      STATE,
-      { key: "kind", about: "regular if regular dues went up, special if it is a special assessment", kind: "enum", options: ["regular", "special"], required: true, ask: "Did your regular dues go up, or is it a special assessment?" },
-      { key: "oldAmount", about: "regular dues before, a plain number", kind: "string" },
-      { key: "newAmount", about: "regular dues now, a plain number", kind: "string" },
-      { key: "period", about: "per what, for example month", kind: "string" },
-      { key: "special", about: "the special assessment amount, a plain number", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: the basis for the assessment increase", body: assessmentIncreaseLetter({ state: str(v, "state"), kind: str(v, "kind") === "special" ? "special" : "regular", oldAmount: str(v, "oldAmount"), newAmount: str(v, "newAmount"), period: str(v, "period"), special: str(v, "special"), ...sign(v) }) }),
-  },
-  {
     id: "change-request",
     title: "Ask the board to approve a change",
     fields: [
@@ -126,20 +95,6 @@ export const FORMS: Form[] = [
     build: (v) => ({ subject: "A note about a shared concern", body: neighborRulesLetter({ problem: str(v, "problem") || "other", neighbor: str(v, "neighbor"), unit: str(v, "unit"), what: str(v, "what"), when: str(v, "when"), rule: str(v, "rule"), ...sign(v) }) }),
   },
   {
-    id: "resale-docs",
-    title: "Selling? Get the HOA documents",
-    fields: [
-      STATE,
-      { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
-      { key: "docs", about: "which documents the seller wants", kind: "list", options: Object.keys(RESALE_DOCS) },
-      { key: "property", about: "the property address", kind: "string" },
-      { key: "closingDate", free: true, about: "the closing date", kind: "string" },
-      { key: "buyerName", about: "the buyer's name", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: documents for the sale of my home", body: resaleDocsLetter({ state: str(v, "state"), condo: bool(v, "condo"), docs: list(v, "docs").length ? list(v, "docs") : ["governing", "assessments"], property: str(v, "property"), closingDate: str(v, "closingDate"), buyerName: str(v, "buyerName"), ...sign(v) }) }),
-  },
-  {
     id: "neighbor-leak",
     title: "Water from your neighbor's unit",
     fields: [
@@ -155,20 +110,6 @@ export const FORMS: Form[] = [
       { key: "to", about: "email address of the recipient, only if the person typed one", kind: "string" },
     ],
     build: (v) => ({ subject: "Water coming from your unit", body: neighborLeakLetter({ neighbor: str(v, "neighbor"), unit: str(v, "unit"), firstNoticed: str(v, "firstNoticed"), symptoms: str(v, "symptoms"), damage: str(v, "damage"), access: str(v, "access"), ownInsurer: bool(v, "ownInsurer"), urgent: bool(v, "urgent"), ...sign(v) }) }),
-  },
-  {
-    id: "repair",
-    title: "Get a repair done",
-    fields: [
-      { key: "problem", free: true, about: "what needs repairing", kind: "string", required: true, ask: "What needs to be repaired, and where?" },
-      { key: "where", free: true, about: "where it is", kind: "string" },
-      { key: "firstReported", free: true, about: "when the person first reported it to the HOA", kind: "string" },
-      { key: "history", free: true, about: "what the HOA said or did so far", kind: "string" },
-      { key: "damage", free: true, about: "damage caused so far", kind: "string" },
-      { key: "urgent", about: "true if it is getting worse quickly or is unsafe", kind: "boolean" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Repair request", body: repairLetter({ problem: str(v, "problem"), where: str(v, "where"), firstReported: str(v, "firstReported"), history: str(v, "history"), damage: str(v, "damage"), urgent: bool(v, "urgent"), ...sign(v) }) }),
   },
   {
     id: "group-action",

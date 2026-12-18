@@ -18,15 +18,11 @@ import { ContractorNoticePreview } from "./contractor-notice-preview";
 import { FollowUpPreview } from "./follow-up-preview";
 import { ChatWidget } from "./open/chat-widget";
 import { EvChargerPreview } from "./ev-charger-preview";
-import { RepairPreview } from "./repair-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
-import { ResaleDocsPreview } from "./resale-docs-preview";
 import { ChangeRequestPreview } from "./change-request-preview";
 import { AskSearch } from "./ask-search";
-import { AssessmentIncreasePreview } from "./assessment-increase-preview";
-import { ManagementCompanyPreview } from "./management-company-preview";
 import { FreeLetterPreview } from "./free-letter-preview";
 import { GroupActionPreview } from "./group-action-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
@@ -192,30 +188,6 @@ export default function Home() {
               </div>
               <div className={styles.recordsEntry}>
                 <div>
-                  <h2>Your management company is not doing its job</h2>
-                  <p>Owners cannot fire a manager, but the board can. Ask the board in writing for the contract, the fees and bank statements, and put the manager's performance on the agenda. California owners get the statutes that give them that right.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#management-company-preview"
-                >
-                  Hold the manager accountable <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>Dues jumped or a special assessment landed</h2>
-                  <p>Ask the board in writing for the budget, the notice, the meeting minutes and the rule that allows it. In California, a big jump needs a member vote, and we cite it.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#assessment-increase-preview"
-                >
-                  Question a dues increase <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
                   <h2>Dispute an HOA fine</h2>
                   <p>Make the board show the rule and give you a hearing.</p>
                 </div>
@@ -290,18 +262,6 @@ export default function Home() {
                   href="#water-start-preview"
                 >
                   Water coming in? Start here <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>Get a repair done</h2>
-                  <p>Asked for months and still waiting? Send the board a written repair request with every date you already asked and a date to answer by. If it stays silent, we send you the next step.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#repair-preview"
-                >
-                  Get a repair done <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -455,18 +415,6 @@ export default function Home() {
                   href="#change-request-preview"
                 >
                   Get a change approved <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>Selling? Get the HOA documents</h2>
-                  <p>Closing soon and the HOA will not send the documents or the statement of what you owe? Send a written request that names your closing date. In California and Florida condominiums, the law gives the HOA a deadline, and we cite it.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#resale-docs-preview"
-                >
-                  Selling? Get the HOA documents <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -680,18 +628,6 @@ export default function Home() {
         </div>
       </section>
       <section
-        id="repair-preview"
-        className={styles.idrPreview}
-        aria-label="Get a repair done"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Get a repair done">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <RepairPreview />
-        </div>
-      </section>
-      <section
         id="neighbor-leak-preview"
         className={styles.idrPreview}
         aria-label="Water from your neighbor's unit"
@@ -716,18 +652,6 @@ export default function Home() {
         </div>
       </section>
       <section
-        id="resale-docs-preview"
-        className={styles.idrPreview}
-        aria-label="Selling? Get the HOA documents"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Selling? Get the HOA documents">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <ResaleDocsPreview />
-        </div>
-      </section>
-      <section
         id="change-request-preview"
         className={styles.idrPreview}
         aria-label="Get a change to your home approved"
@@ -737,30 +661,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <ChangeRequestPreview />
-        </div>
-      </section>
-      <section
-        id="assessment-increase-preview"
-        className={styles.idrPreview}
-        aria-label="Dues jumped or a special assessment landed"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Dues jumped or a special assessment landed">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <AssessmentIncreasePreview />
-        </div>
-      </section>
-      <section
-        id="management-company-preview"
-        className={styles.idrPreview}
-        aria-label="Your management company is not doing its job"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Your management company is not doing its job">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <ManagementCompanyPreview />
         </div>
       </section>
       <section
