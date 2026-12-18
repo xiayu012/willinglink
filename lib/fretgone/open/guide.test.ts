@@ -163,3 +163,13 @@ main();
   assert.equal(s.state.doubts, 2);
   console.log("guide doubt ok");
 })();
+
+// 补充细节那一句：模型判断“没有该问用户的”（回空）时，这个功能不补问，直接往下走到落款
+(async () => {
+  const t = (id: string) => ({ id, title: id, what: "x.", href: `/#${id}-preview` });
+  const r = await guideTurn({ text: "The HOA fined me for parking on Maple Lane, a public street, the notice came December 1, I live in Texas", state: undefined }, { pick: async () => ({ items: [t("street-parking")] }), extract: async () => ({ street: "Maple Lane", state: "Texas" }), detail: async () => "", translate: async (x: string) => x });
+  const s = r.more ? await guideTurn({ text: "", state: r.state }, { pick: async () => ({ items: [] }), extract: async () => ({}), detail: async () => "", translate: async (x: string) => x }) : r;
+  assert.equal(s.state.asked?.key, "sign");
+  assert.equal(s.state.asks ?? 0, 0);
+  console.log("guide no-detail ok");
+})();
