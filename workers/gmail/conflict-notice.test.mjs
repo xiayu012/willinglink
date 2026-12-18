@@ -24,4 +24,6 @@ assert.doesNotMatch(flh, /718\.3027/);
 assert.doesNotMatch(conflictNoticeLetter({ state: 'Florida', condo: true, today: '2026-12-18' }), /720\.3033/);
 assert.match(conflictNoticeLetter({ state: 'Illinois', today: '2026-12-18' }), /§1-30\(b\)[\s\S]*25% or greater interest/);
 assert.doesNotMatch(conflictNoticeLetter({ state: 'Illinois', condo: true, today: '2026-12-18' }), /§1-30/);
+assert.match(conflictNoticeLetter({ state: 'Arizona', today: '2026-12-18' }), /§33-1811[\s\S]*void and unenforceable/);
+assert.doesNotMatch(conflictNoticeLetter({ state: 'Arizona', condo: true, today: '2026-12-18' }), /33-1811/);
 console.log('conflict-notice tests passed');

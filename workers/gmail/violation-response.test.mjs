@@ -22,4 +22,8 @@ assert.match(tx, /in Texas, notice and a hearing before a fine are governed by T
 assert.match(violationResponseLetter({ state: 'Texas', condo: true }), /Tex\. Prop\. Code §82\.102\(d\)/);
 assert.doesNotMatch(violationResponseLetter({ state: 'South Carolina' }), /§|governed by/);
 assert.doesNotMatch(violationResponseLetter({ state: 'Texas', stance: 'fixed' }), /governed by/);
+const azv = violationResponseLetter({ state: 'Arizona', today: '2026-12-18' });
+assert.match(azv, /§33-1803\(C\)[\s\S]*within ten business days/);
+assert.doesNotMatch(azv, /are governed by/);
+assert.doesNotMatch(violationResponseLetter({ state: 'Arizona', condo: true, today: '2026-12-18' }), /33-1803\(C\)/);
 console.log('violation-response tests passed');

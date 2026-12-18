@@ -81,6 +81,21 @@ export const ASSESSMENT_IL =
 export const CONFLICT_IL =
   `${IL_IF} §1-30(b) provides that the association may not enter into a contract with a current board member, or with a corporation, limited liability company or partnership in which a board member or a member of his or her immediate family has a 25% or greater interest, unless notice of intent to enter into the contract is given to members within 20 days after the decision, and members are afforded the opportunity, by a petition signed by 20% of the membership and filed within 20 days after that notice, to have an election to approve or disapprove the contract, held within 30 days after the petition is filed.`;
 
+// 亚利桑那 A.R.S. Title 33 ch. 16（planned communities），2026-12-18 读自 azleg.gov 的逐条页面：§33-1803(A)(C)(D)(E)、§33-1804(A)(B)(D)、§33-1811。
+// 只管 planned community（独栋/联排的 HOA）；公寓是 Title 33 ch. 9（§33-12xx），没读，所以写成“如果适用 planned community 那一章”。
+const AZ_IF = 'If this is a planned community governed by Arizona Revised Statutes Title 33, chapter 16,';
+export const MEETINGS_AZ =
+  `${AZ_IF} §33-1804(A) provides that, notwithstanding any provision in the declaration, bylaws or other documents, all meetings of the members' association and the board of directors, and any regularly scheduled committee meetings, are open to all members, who must be allowed to attend and to speak at an appropriate time, including once after the board has discussed a specific agenda item and before it takes formal action on it; a portion of a meeting may be closed only for the matters listed there. Under §33-1804(D), after declarant control ends, notice of board meetings and their agendas must be given to members at least forty-eight hours in advance. Under §33-1804(B), a meeting of the members' association must be held at least once each year, with notice not fewer than ten or more than fifty days in advance stating the date, time and place.`;
+
+export const ASSESSMENT_AZ =
+  `${AZ_IF} §33-1803(A) provides that, unless the community documents set a lower limit, the association shall not impose a regular assessment that is more than twenty percent greater than the immediately preceding fiscal year's assessment without the approval of the majority of the members of the association. The same subsection limits charges for the late payment of assessments to the greater of fifteen dollars or ten percent of the unpaid assessment, imposed only after notice that the assessment is overdue.`;
+
+export const CONFLICT_AZ =
+  `${AZ_IF} §33-1811 provides that if any contract, decision or other action for compensation taken by or on behalf of the board would benefit a member of the board, or a parent, grandparent, spouse, child or sibling of a member of the board, or a parent or spouse of any of those persons, that board member must declare a conflict of interest for that issue in an open meeting of the board before the board discusses or takes action on it. Any contract entered into in violation of that section is void and unenforceable.`;
+
+export const VIOLATION_AZ =
+  `${AZ_IF} §33-1803(C) lets a member who receives a written notice that the condition of the member's property violates the community documents send a written response by certified mail within twenty-one calendar days after the date of the notice. Under §33-1803(D), within ten business days after receiving that response the association must give a written explanation that provides, unless the notice already did: the provision of the community documents allegedly violated, the date of the violation or the date it was observed, the first and last name of the person or persons who observed it, and the process the member must follow to contest the notice. Under §33-1803(E), unless that process was stated in the notice, the association shall not proceed with any action to enforce the community documents before or during that exchange.`;
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -116,13 +131,13 @@ export const ELECTION_CA =
 export const LAW_NOTES = {
   tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
   solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
-  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL },
+  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL, Arizona: ASSESSMENT_AZ },
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
   election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX },
   reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];

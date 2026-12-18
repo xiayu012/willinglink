@@ -33,4 +33,5 @@ assert.match(tx, /144 hours before a regular meeting and 72 hours before a speci
 assert.doesNotMatch(tx, /§4910|720\.303/);
 assert.match(openMeetingsLetter({ state: 'North Carolina', today: '2026-12-18' }), /General Statutes Chapter 47F, §47F-3-108\(a\)/);
 assert.match(openMeetingsLetter({ state: 'Illinois', today: '2026-12-18' }), /765 ILCS 160\), §1-40\(b\)\(5\)/);
+assert.match(openMeetingsLetter({ state: 'Arizona', today: '2026-12-18' }), /Title 33, chapter 16, §33-1804\(A\)/);
 console.log('open-meetings tests passed');

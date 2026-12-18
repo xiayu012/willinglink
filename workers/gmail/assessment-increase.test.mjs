@@ -33,4 +33,5 @@ assert.doesNotMatch(fl, /§5605/);
 assert.doesNotMatch(assessmentIncreaseLetter({ state: 'Texas', today: '2026-12-18' }), /§/);
 assert.match(assessmentIncreaseLetter({ state: 'North Carolina', today: '2026-12-18' }), /§47F-3-103\(c\)[\s\S]*majority of all the lot owners/);
 assert.match(assessmentIncreaseLetter({ state: 'Illinois', today: '2026-12-18' }), /§1-45\(c\)[\s\S]*exceed 115%/);
+assert.match(assessmentIncreaseLetter({ state: 'Arizona', today: '2026-12-18' }), /§33-1803\(A\)[\s\S]*twenty percent greater/);
 console.log('assessment-increase tests passed');
