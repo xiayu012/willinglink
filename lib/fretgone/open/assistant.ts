@@ -198,6 +198,8 @@ export function fallbackThink(text: string): Brain {
   if (/\b(feedback|suggestions?|feature request|bug|your (site|website|app)|this (site|website|app))\b|建议|反馈|意见/.test(t)) {
     return { intent: "feedback", feedback: text.slice(0, 4000), facts: {} };
   }
+  // 楼上楼下的噪音（没有出现“邻居”这个词）：给邻居的友好小信。
+  if (/\b(noise|noisy|loud|footsteps|stomping|thumping|music)\b.{0,40}\b(between (the )?floors|upstairs|downstairs|above (me|us)|below (me|us)|through the (wall|ceiling|floor)s?|from (the )?(unit|apartment) (above|below|next))\b/.test(t)) return { intent: "open_feature", feature: "neighbor-letter", facts: {} };
   // 中文：联合邻居、一起写信/一起投诉/联名。
   if (/(联合|联名|一起|大家一起|召集).{0,8}(邻居|业主|住户)|(邻居|业主|住户).{0,6}(一起|联名|联合)/.test(text)) return { intent: "open_feature", feature: "group-action", facts: {} };
   // 西班牙语：邻居太吵——给邻居的友好小信，不是罚款流程。
