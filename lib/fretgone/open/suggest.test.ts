@@ -19,7 +19,7 @@ async function main() {
   // 董事自己说话：不推业主向董事会要东西的功能，只给董事这边的或“自己写信”（中英文）
   for (const said of ["As board president I received complaints about cardboard in the trash and I want to start fining owners", "作为业主委员会主席，我收到不少投诉，我准备开始开罚单了，这样做合理吗？", "I am the treasurer and our neighbor upstairs plays loud music"]) {
     const ids = (await suggest(said)).map((s) => s.id);
-    assert.ok(ids.length >= 1 && ids.every((id) => ["board-dues-notice", "group-action", "free-letter", "developer-turnover"].includes(id)), `${said} -> ${ids}`);
+    assert.ok(ids.length >= 1 && ids.every((id) => ["board-dues-notice", "group-action", "free-letter", "developer-turnover", "board-seats"].includes(id)), `${said} -> ${ids}`);
   }
   // 不重复、不超过五个、空输入没有结果
   assert.equal(new Set(suggestFallback("the hoa towed my car").map((s) => s.id)).size, suggestFallback("the hoa towed my car").length);
@@ -27,3 +27,8 @@ async function main() {
   console.log("suggest ok");
 }
 main();
+
+// 2026-12-18 人工标的 50 帖里漏认的董事口吻
+import { boardVoice } from "./suggest";
+for (const s of ["Was recently volunteered /elected onto the HOA board for my neighborhood", "I am on my HOA's board and we have a disgruntled homeowner", "The email was mistakenly sent to me as HOA president", "We manage the HOA and are selling", "I'm new to the board of my HOA"]) assert.equal(boardVoice(s), true, s);
+for (const s of ["The board fined me $50 for a bird house", "My HOA board will not answer my emails", "I want to run for the board next year"]) assert.equal(boardVoice(s), false, s);
