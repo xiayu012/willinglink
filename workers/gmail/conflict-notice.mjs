@@ -3,6 +3,8 @@
 // 只写 2026-12-16 读过原文的一条：佛州公寓 Fla. Stat. §718.3027（flsenate.gov 2025 版）：董事、高管及其亲属须向董事会披露可能构成利益冲突的活动；
 //   与协会签合同或在和协会做生意的实体中有利益，在没有事先通知时推定为利益冲突；须列入会议议程、合同文件附在议程上、披露写入会议记录；
 //   批准需要其他到场董事三分之二的赞成票；之后向全体业主披露，经任何业主动议，业主可以过半数取消该合同，且协会只付已提供货物和服务的合理价值、无终止费。
+// 佛州 HOA（非公寓）Fla. Stat. §720.3033(2)（2026-12-18 读自 leg.state.fl.us，2026 年版）：协会与董事或董事有利益的实体签合同时，董事会须遵守 §617.0832、
+//   把披露写入会议记录、由到场董事三分之二赞成批准、在下一次业主会议上向业主披露；经任何业主动议可付表决，到场业主过半数可取消，协会只付已提供部分的合理价值、无终止费。
 // 别的州一律不写条文号（没读过）。
 import { addDays, fineToday } from './fine-dispute.mjs';
 
@@ -12,6 +14,7 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 export function conflictNoticeLetter({ work = '', vendor = '', connection = '', amount = '', state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, CONFLICT_DAYS);
   const fl = state === 'Florida' && condo;
+  const flHoa = state === 'Florida' && !condo;
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
@@ -27,6 +30,10 @@ export function conflictNoticeLetter({ work = '', vendor = '', connection = '', 
     ...(fl ? [
       '',
       'Under Fla. Stat. §718.3027, a director or officer, or a relative of one, who has an interest in a contract with the association or in a business that deals with it must disclose it to the board. The proposed activity must be listed on the meeting agenda with the contract documents attached, the disclosure must be entered in the minutes, and approval requires a two-thirds vote of the other directors present. The existence of the contract must then be disclosed to the members, and members may vote to cancel it.',
+    ] : []),
+    ...(flHoa ? [
+      '',
+      'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.3033(2) provides that when the association enters into a contract or other transaction with one of its directors, or with an entity in which a director is also a director or officer or is financially interested, the board must comply with §617.0832, enter the required disclosures into the written minutes of the meeting, and approve the contract by an affirmative vote of two-thirds of the directors present. At the next regular or special meeting of the members, the contract must be disclosed to the members; on the motion of any member it must be brought up for a vote and may be canceled by a majority vote of the members present, in which case the association is liable only for the reasonable value of goods and services provided up to the cancellation and not for any termination fee or penalty.',
     ] : []),
     '',
     'Please reply to this email.',
