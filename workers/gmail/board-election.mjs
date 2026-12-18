@@ -3,7 +3,7 @@
 // 信不留 [方括号]，没填的整句省掉；不替董事会算该涨多少会费。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
-import { ELECTION_CA } from './law-notes.mjs';
+import { LAW_NOTES } from './law-notes.mjs';
 
 export const ELECTION_DAYS = 14;
 export const ELECTION_PROBLEMS = {
@@ -34,7 +34,8 @@ export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), i
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     `I am asking the board to run the election of directors openly and fairly${raised.length ? `: ${raised.join('; ')}` : ''}.`,
-    ...(state === 'California' ? ['', ELECTION_CA] : []),
+    // 加州 ELECTION_CA；佛州 ELECTION_FL（§720.306，2026-12-18 读过原文，只管 HOA）。
+    ...(LAW_NOTES.election[/** @type {'California' | 'Florida'} */ (state)] ? ['', LAW_NOTES.election[/** @type {'California' | 'Florida'} */ (state)]] : []),
     '',
     `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),

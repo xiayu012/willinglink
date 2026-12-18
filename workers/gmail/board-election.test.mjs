@@ -19,4 +19,8 @@ assert.match(ca, /The board's answer on the write-in candidate, in writing\./);
 assert.match(ca, /\n\nAna\nUnit 3$/);
 assert.doesNotMatch(ca, /\.\./);
 assert.doesNotMatch(boardElectionLetter({ state: 'Texas', today: '2026-12-17' }), /§/);
+const fle = boardElectionLetter({ state: 'Florida', problems: ['notice'], today: '2026-12-18' });
+assert.match(fle, /Florida Statutes chapter 720, §720\.306\(9\)\(a\)/);
+assert.match(fle, /not less than 14 days before the meeting/);
+assert.doesNotMatch(fle, /§5115/);
 console.log('board-election tests passed');
