@@ -4,7 +4,7 @@ import path from "node:path";
 import { FEATURES } from "@/lib/fretgone/open/assistant";
 import { formById } from "@/lib/fretgone/open/form-chat";
 import { execFileSync } from "node:child_process";
-import { MANIFEST_BY_ID, MANIFESTS } from "./defs";
+import { LISTED, LISTED_BY_ID, MANIFEST_BY_ID, MANIFESTS } from "./defs";
 import { catalog, toForm } from "./registry";
 
 // 说明书的规矩由这里把关：加功能的人只要让这个测试过，导购、聊天、首页、埋点就都接上了。
@@ -13,7 +13,8 @@ const files = fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "inde
 
 // 1) 名单是程序扫文件夹生成的（scripts/gen-feature-index.mjs）：磁盘上的 index.ts 必须是最新的，名单和文件一一对应
 execFileSync(process.execPath, [path.join(__dirname, "../../../scripts/gen-feature-index.mjs"), "--check"], { stdio: "pipe" });
-assert.deepEqual(Object.keys(MANIFEST_BY_ID).sort(), files.map((f) => f.slice(0, -3)).sort());
+assert.deepEqual([...Object.keys(MANIFEST_BY_ID), ...Object.keys(LISTED_BY_ID)].sort(), files.map((f) => f.slice(0, -3)).sort());
+for (const [id, f] of Object.entries(LISTED_BY_ID)) assert.equal(f.id, id, `the list key ${id} must be the feature's own id`);
 for (const [id, m] of Object.entries(MANIFEST_BY_ID)) assert.equal(m.id, id, `the list key ${id} must be the manifest's own id`);
 
 const ids = new Set<string>();
@@ -46,9 +47,18 @@ for (const m of MANIFESTS) {
   assert.ok(form && form.fields.some((f) => f.key === "to"), `${m.id}: no form`);
   assert.deepEqual(toForm(m).fields.filter((f) => f.required).map((f) => f.key), m.fields.filter((f) => f.required).map((f) => f.key));
 }
+// 5b) 专用页面的功能：文字齐全，目录里的先后不重复，链接指向的独立页面真的存在（首页弹层在下面第 7 步查）
+for (const f of LISTED) {
+  assert.match(f.id, /^[a-z][a-z-]{2,40}$/, f.id);
+  assert.ok(f.title.length >= 3 && f.what.length >= 20 && /^\/(#[a-z-]+-preview|[a-z-]+)$/.test(f.href), `${f.id}: title, what and href`);
+  if (!f.href.startsWith("/#")) assert.ok(fs.existsSync(path.join(__dirname, "../../../app", f.href.slice(1), "page.tsx")), `${f.id}: no page at app${f.href}/page.tsx`);
+}
+assert.equal(new Set(LISTED.map((f) => f.order)).size, LISTED.length, "two listed features share the same order");
+assert.equal(FEATURES.length, LISTED.length + MANIFESTS.length);
+
 // 6) 功能清单里没有重复的编号（老清单和说明书之间也不能撞）
-assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length, "duplicate feature id between the hand list and the manifests");
-assert.equal(catalog().length, MANIFESTS.length);
+assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length, "duplicate feature id in the list");
+assert.equal(catalog().length, MANIFESTS.length + LISTED.length);
 
 // 7) 查死代码（2026-12-18 jimmy：名单是个列表，对不上的就该被发现）。老的手写功能还没迁完，这里把首页、功能清单、页面文件三样互相对一遍：
 const app = path.join(__dirname, "../../../app");
@@ -73,4 +83,4 @@ const problems = [
 const KNOWN: string[] = [];
 const fresh = problems.filter((p) => !KNOWN.includes(p));
 assert.deepEqual(fresh, [], `dead code or broken links:\n${fresh.join("\n")}`);
-console.log(`feature manifests ok: ${MANIFESTS.length}`);
+console.log(`feature list ok: ${MANIFESTS.length} manifests + ${LISTED.length} with their own page`);

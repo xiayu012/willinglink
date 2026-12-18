@@ -85,3 +85,17 @@ export const lists = (a: Answers, ...keys: string[]) => Object.fromEntries(keys.
 export const checks = (a: Answers, ...keys: string[]) => Object.fromEntries(keys.map((k) => [k, a[k] === true])) as Record<string, boolean>;
 /** 把写信模块里“编号 → 文字”的选项表变成选项列表（选项文字只写在写信模块一处）。 */
 export const choicesOf = (map: Record<string, string>): Choice[] => Object.entries(map).map(([id, label]) => ({ id, label }));
+
+/** 页面是专门写的功能（流程特殊，不是“填几项出一封信”）：只登记进名单。给 AI 的目录、谁能用、什么时候挑它都从这里来；
+ *  它的页面、首页卡片和给 AI 的栏位表还是手写的（open/form-chat.ts、open/guide.ts、app/page.tsx），以后能改成说明书的再改。 */
+export type ListedFeature = {
+  id: string;
+  title: string;
+  what: string;
+  /** 打开它的链接：首页弹层写 /#xxx-preview，独立页面写 /路径 */
+  href: string;
+  pickNote?: string;
+  audience: "owner" | "board" | "both";
+  /** 在给 AI 看的目录里的先后（小的在前；说明书功能排在它们后面）。 */
+  order: number;
+};

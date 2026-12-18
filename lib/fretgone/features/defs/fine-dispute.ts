@@ -1,0 +1,12 @@
+import type { ListedFeature } from "../types";
+
+// 页面是专门写的（流程特殊），这里只把它登记进功能名单：给 AI 看的目录、谁能用、什么时候挑它。
+export const fineDispute: ListedFeature = {
+  id: "fine-dispute",
+  title: "Dispute an HOA fine",
+  what: "Make the board show the rule and give you the hearing your state requires.",
+  href: "/#fine-dispute-preview",
+  pickNote: "Only for a fine or a violation notice; a towing charge or a fee on the account is not a fine.",
+  audience: "owner",
+  order: 50,
+};
