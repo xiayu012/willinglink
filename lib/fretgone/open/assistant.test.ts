@@ -133,6 +133,8 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["can the board meet in secret without telling owners", "open-meetings"],
+    ["i never got the meeting notice", "open-meetings"],
     ["garage door code stopped working", "access-cutoff"],
     ["can someone pace back and forth on my patio", "neighbor-letter"],
     ["still suffering from noise issues between floors", "neighbor-letter"],
