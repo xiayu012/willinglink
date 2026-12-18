@@ -26,4 +26,5 @@ assert.doesNotMatch(fl, /\.\./);
 assert.match(reserveStudyLetter({ state: 'North Carolina', today: '2026-12-18' }), /§47F-3-118\(a\)[\s\S]*within 75 days/);
 assert.match(reserveStudyLetter({ state: 'Illinois', today: '2026-12-18' }), /§1-45\(a\)[\s\S]*any reserve study/);
 assert.match(reserveStudyLetter({ state: 'Virginia', today: '2026-12-18' }), /§55\.1-1826\(B\)[\s\S]*at least once every five years/);
+assert.match(reserveStudyLetter({ state: 'Pennsylvania', today: '2026-12-18' }), /§5316\(b\)[\s\S]*within 30 days after a written request/);
 console.log('reserve-study tests passed');
