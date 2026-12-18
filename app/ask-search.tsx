@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowRight, Search } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Check, Plus, Search, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import styles from "./home.module.css";
 
-// 首页搜索框（2026-12-18 jimmy）：和右下角的聊天互相独立。它不聊天，只把最对路的几个功能简短摆出来，用户看要不要选。
-// 选了就打开那个功能（页面自己滚过去）；不选也行，自己往下看别的功能照旧。
+// 首页搜索框（2026-12-18 jimmy）：和右下角的聊天互相独立。它不聊天，只把用得上的一批功能简短摆出来，
+// 像购物车：每个功能能加入、移出，一键开始，我们按顺序一个个带用户走。不是单选。
 type Item = { id: string; title: string; what: string; href: string };
 type Result = { items: Item[]; hotline?: string };
 
@@ -17,6 +17,9 @@ const EXAMPLES = [
   "I got a fine I do not agree with",
   "I want to put in an air conditioner",
 ];
+// 默认先放进购物车的个数：前几个是最该先做的，其余用户自己看要不要。
+const PRESELECT = 3;
+const KEY = "fg-cart";
 
 const beacon = (step: string, detail?: string) => {
   const data = JSON.stringify({ flow: "ask_search", step, ref: "home", detail });
@@ -28,11 +31,35 @@ const beacon = (step: string, detail?: string) => {
 // 功能说明只留第一句，别让用户读一大段。
 const firstSentence = (s: string) => s.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? s;
 
+const goTo = (item: Item) => {
+  // 首页上的功能：切锚点，页面自己滚过去；别的页面（/inspection 之类）直接翻过去。
+  if (!item.href.startsWith("/#")) return location.assign(item.href);
+  if (location.hash === item.href.slice(1)) location.hash = "";
+  location.hash = item.href.slice(1);
+};
+
 export function AskSearch() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [failed, setFailed] = useState(false);
+  const [cart, setCart] = useState<string[]>([]);
+  // 已经开始走：按顺序排好的功能和当前第几个（存在 sessionStorage，翻页、刷新还在）。
+  const [run, setRun] = useState<{ queue: Item[]; at: number } | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(KEY);
+      if (saved) setRun(JSON.parse(saved));
+    } catch {}
+  }, []);
+  const keep = (next: { queue: Item[]; at: number } | null) => {
+    setRun(next);
+    try {
+      if (next) sessionStorage.setItem(KEY, JSON.stringify(next));
+      else sessionStorage.removeItem(KEY);
+    } catch {}
+  };
 
   const ask = async (value: string, step: "submit" | "chip") => {
     const q = value.trim();
@@ -42,8 +69,9 @@ export function AskSearch() {
     setBusy(true);
     setFailed(false);
     try {
-      const r = await fetch("/api/open/suggest", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q }) });
-      setResult((await r.json()) as Result);
+      const r = (await (await fetch("/api/open/suggest", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q }) })).json()) as Result;
+      setResult(r);
+      setCart(r.items.slice(0, PRESELECT).map((i) => i.id));
     } catch {
       setFailed(true);
       setResult(null);
@@ -52,14 +80,24 @@ export function AskSearch() {
     }
   };
 
-  const open = (item: Item) => {
-    beacon("pick", item.id);
-    // 首页上的功能：切锚点，页面自己滚过去；别的页面（/inspection 之类）直接翻过去。
-    if (!item.href.startsWith("/#")) return location.assign(item.href);
-    if (location.hash === item.href.slice(1)) location.hash = "";
-    location.hash = item.href.slice(1);
+  const toggle = (id: string) => setCart((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+  const start = () => {
+    const queue = (result?.items ?? []).filter((i) => cart.includes(i.id));
+    if (!queue.length) return;
+    beacon("cart_start", queue.map((i) => i.id).join(","));
+    keep({ queue, at: 0 });
+    goTo(queue[0]);
+  };
+  const next = () => {
+    if (!run) return;
+    const at = run.at + 1;
+    if (at >= run.queue.length) return keep(null);
+    beacon("cart_next", run.queue[at].id);
+    keep({ ...run, at });
+    goTo(run.queue[at]);
   };
 
+  const items = result?.items ?? [];
   return (
     <div className={styles.askSearch}>
       <form
@@ -76,30 +114,44 @@ export function AskSearch() {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="What is going on with your HOA? Type it here"
-          aria-label="Describe your HOA problem, and we will point you to the right tool"
+          aria-label="Describe your HOA problem, and we will point you to the right tools"
         />
         <button type="submit" disabled={!text.trim() || busy}>
-          {busy ? "Looking…" : "Find the right tool"} <ArrowRight size={20} aria-hidden="true" />
+          {busy ? "Looking…" : "Find the right tools"} <ArrowRight size={20} aria-hidden="true" />
         </button>
       </form>
-      {result?.hotline && (
-        <p className={styles.askUrgent}>If this is happening right now, call or text {result.hotline} to get a repair sent.</p>
-      )}
+      {result?.hotline && <p className={styles.askUrgent}>If this is happening right now, call or text {result.hotline} to get a repair sent.</p>}
       {failed && <p className={styles.askSearchHint}>Something went wrong on our side. Please try again.</p>}
-      {result && result.items.length > 0 ? (
-        <ul className={styles.askPicks} aria-label="Tools that fit">
-          {result.items.map((item) => (
-            <li key={item.id}>
-              <div>
-                <strong>{item.title}</strong>
-                <span>{firstSentence(item.what)}</span>
-              </div>
-              <button type="button" onClick={() => open(item)}>
-                Use this <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
+      {items.length > 0 ? (
+        <section className={styles.askCart} aria-label="Tools that fit">
+          <p className={styles.askCartHead}>
+            <strong>{items.length === 1 ? "1 tool fits" : `${items.length} tools fit`}</strong> Add the ones you want. We take you through them in this order.
+          </p>
+          <ol className={styles.askPicks}>
+            {items.map((item, i) => {
+              const inCart = cart.includes(item.id);
+              return (
+                <li key={item.id} data-in={inCart || undefined}>
+                  <span className={styles.askPickNum} aria-hidden="true">{i + 1}</span>
+                  <div>
+                    <strong>{item.title}</strong>
+                    <span>{firstSentence(item.what)}</span>
+                  </div>
+                  <button type="button" aria-pressed={inCart} onClick={() => toggle(item.id)}>
+                    {inCart ? <Check size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+                    {inCart ? "In cart" : "Add"}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className={styles.askCartBar}>
+            <span>{cart.length === 0 ? "Your cart is empty" : cart.length === 1 ? "1 tool in your cart" : `${cart.length} tools in your cart`}</span>
+            <button type="button" onClick={start} disabled={cart.length === 0}>
+              Start {cart.length > 0 ? `(${cart.length})` : ""} <ArrowRight size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </section>
       ) : (
         <>
           <p className={styles.askSearchHint}>Describe it in a sentence and we show the tools that fit. Or try one:</p>
@@ -111,6 +163,25 @@ export function AskSearch() {
             ))}
           </div>
         </>
+      )}
+      {run && (
+        <div className={styles.askRun} role="status">
+          <span>
+            Step {run.at + 1} of {run.queue.length}: <strong>{run.queue[run.at].title}</strong>
+          </span>
+          {run.at + 1 < run.queue.length ? (
+            <button type="button" onClick={next}>
+              Next: {run.queue[run.at + 1].title} <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          ) : (
+            <button type="button" onClick={() => keep(null)}>
+              All done
+            </button>
+          )}
+          <button type="button" className={styles.askRunClose} aria-label="Close the cart" onClick={() => keep(null)}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
       )}
     </div>
   );

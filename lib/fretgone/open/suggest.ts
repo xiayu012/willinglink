@@ -9,9 +9,9 @@ export type Suggestion = { id: string; title: string; what: string; href: string
 
 const OFFERED = FEATURES.filter((f) => f.id !== "letters");
 const IDS = OFFERED.map((f) => f.id) as string[];
-const MAX = 3;
+const MAX = 5;
 
-const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick which of these site features fit it best, best first, at most ${MAX}. Pick a feature only when it clearly fits what they want to do; if none clearly fits, pick free-letter. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
+const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick every one of these site features that would help in it, in the order they should be used, at most ${MAX}; a situation often needs several, one after another. Pick a feature only when it clearly fits what they want to do; if none clearly fits, pick free-letter. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
 
 Features:
 ${OFFERED.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}`;

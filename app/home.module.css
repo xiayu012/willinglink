@@ -1533,55 +1533,162 @@
   color: var(--teal);
 }
 
-/* 搜索框直接给出的功能（2026-12-18）：名字、一句话、一个按钮，不聊天。 */
+/* 搜索框给出的一批功能（2026-12-18）：购物车的感觉——每个能加入 / 移出，一键开始，按顺序带用户走。 */
+.askCart {
+  margin: 14px 0 4px;
+}
+.askCartHead {
+  margin: 0 4px 10px;
+  color: #4f6053;
+  font-size: 14px;
+}
+.askCartHead strong {
+  color: var(--ink);
+}
 .askPicks {
   display: grid;
   gap: 10px;
-  margin: 14px 0 4px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 .askPicks li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 14px 16px;
-  border: 1px solid #b6c5b7;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 2px solid #d4ddd5;
   border-radius: 16px;
   background: #fff;
 }
+.askPicks li[data-in] {
+  border-color: var(--teal);
+  background: #f2f8f4;
+}
+.askPickNum {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #d4ddd5;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.askPicks li[data-in] .askPickNum {
+  background: var(--teal);
+  color: var(--cream);
+}
 .askPicks li div {
   display: grid;
-  gap: 4px;
+  flex: 1;
+  gap: 3px;
   min-width: 0;
 }
 .askPicks strong {
   color: var(--ink);
-  font-size: 17px;
+  font-size: 16px;
 }
-.askPicks span {
+.askPicks li div span {
   color: #4f6053;
   font-size: 14px;
   line-height: 1.4;
 }
-.askPicks button {
+.askPicks li > button {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 6px;
-  padding: 10px 18px;
-  border: 0;
+  padding: 9px 16px;
+  border: 2px solid var(--teal);
   border-radius: 999px;
-  background: var(--teal);
-  color: var(--cream);
+  background: #fff;
+  color: var(--teal);
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
+}
+.askPicks li[data-in] > button {
+  background: var(--teal);
+  color: var(--cream);
+}
+.askCartBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 10px 10px 18px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--cream);
+  font-size: 16px;
+  font-weight: 600;
+}
+.askCartBar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--teal);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.askCartBar button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .askUrgent {
   margin: 12px 4px 0;
   color: #8a2d1a;
   font-size: 15px;
   font-weight: 600;
+}
+/* 开始之后固定在底部：现在第几个、下一个是什么，点一下就过去。盖在功能弹层（z-index 100）之上。 */
+.askRun {
+  position: fixed;
+  right: 88px;
+  bottom: 16px;
+  left: 16px;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 10px 12px 10px 18px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--cream);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 28%);
+  font-size: 15px;
+}
+.askRun span {
+  flex: 1;
+  min-width: 0;
+}
+.askRun button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--teal);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.askRun .askRunClose {
+  padding: 8px;
+  background: transparent;
+  color: var(--cream);
 }
