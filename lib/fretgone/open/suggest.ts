@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { fallbackThink, FEATURES } from "./assistant";
 import { generateWithRetry } from "./gemini-call";
+import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { manifestById } from "@/lib/fretgone/features/registry";
 import { GUIDE_BACKGROUND } from "./guide-voice";
 import { smartPick } from "./pick";
@@ -34,7 +35,8 @@ const toSuggestions = (ids: unknown): Suggestion[] => {
 
 // 董事、主席、经理自己在说话（“我是董事会主席……”“我们是董事会……”）：业主那几十张“向董事会要东西”的功能不对路，
 // 只留董事这边用得上的几张，其余一律给“自己写信”（写信人的立场由写信那一步管）。和聊天里的 boardVoice 同一个思路，这里不依赖聊天。
-const BOARD_ONLY = new Set(["board-dues-notice", "group-action", "free-letter", "developer-turnover", "board-seats"]);
+// 董事或物业说话时可以给的功能：还没迁成说明书的老功能记在这里，说明书功能看它自己的 audience。
+const BOARD_ONLY = new Set<string>(["group-action", "free-letter", "board-seats", ...MANIFESTS.filter((x) => x.audience !== "owner").map((x) => x.id)]);
 const BOARD_VOICE =
   /\b(i am|i'?m|as|we are|we'?re) (a |an |the |our |on the )?(hoa |board |association )?(board member|board president|president|director|treasurer|secretary|property manager|manager|vice president)\b|\b(board|manager|treasurer|president|secretary|director) here\b|\bwe are the board\b|\bour (board|self.?managed)\b|(我是|我们是|作为|身为|本人是).{0,6}(业主委员会|业委会|董事会|HOA|物业)?.{0,4}(主席|董事|理事|财务|秘书|经理|会长)|(我|我们)(是|担任).{0,6}(董事|主席|经理)/i;
 // 2026-12-18 人工标的 50 帖里漏认的说法：“被选进董事会”“我在董事会里”“发给我这个 HOA 主席”“我们在管这个 HOA”。

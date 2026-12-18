@@ -42,7 +42,8 @@ export type FeatureManifest = {
   pickNote?: string;
   /** 给谁用 */
   audience: "owner" | "board" | "both";
-  card: { group: CardGroup; button: string };
+  /** 首页卡片：放哪一组、按钮上的字；text 是卡片上给人看的那段话，不写就用 what。 */
+  card: { group: CardGroup; button: string; text?: string };
   /** 功能页顶上的两三步说明 */
   steps: { title: string; text: string }[];
   /** 信寄给谁：功能页上收件人邮箱那一栏的提示文字 */
@@ -63,3 +64,10 @@ export const SIGN: FeatureField[] = [
   { key: "name", kind: "text", exact: true, label: "Your name", about: "the sender's name" },
   { key: "home", kind: "text", exact: true, label: "Your address or unit", about: "the sender's street address or unit" },
 ];
+
+/** 写信函数常用：取出多选答案（没选就是空列表）。 */
+export const lists = (a: Answers, ...keys: string[]) => Object.fromEntries(keys.map((k) => [k, Array.isArray(a[k]) ? (a[k] as string[]) : []])) as Record<string, string[]>;
+/** 写信函数常用：取出勾选答案。 */
+export const checks = (a: Answers, ...keys: string[]) => Object.fromEntries(keys.map((k) => [k, a[k] === true])) as Record<string, boolean>;
+/** 把写信模块里“编号 → 文字”的选项表变成选项列表（选项文字只写在写信模块一处）。 */
+export const choicesOf = (map: Record<string, string>): Choice[] => Object.entries(map).map(([id, label]) => ({ id, label }));

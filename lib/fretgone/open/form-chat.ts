@@ -9,7 +9,6 @@ import { changeRequestLetter, CHANGES } from "@/workers/gmail/change-request.mjs
 import { rentalRequestLetter } from "@/workers/gmail/rental-request.mjs";
 import { neighborRulesBoardLetter, neighborRulesLetter, PROBLEMS as NEIGHBOR_PROBLEMS } from "@/workers/gmail/neighbor-rules.mjs";
 import { resaleDocsLetter, DOCS as RESALE_DOCS } from "@/workers/gmail/resale-docs.mjs";
-import { authorityRequestLetter } from "@/workers/gmail/authority-request.mjs";
 import { conflictNoticeLetter } from "@/workers/gmail/conflict-notice.mjs";
 import { neighborLeakLetter } from "@/workers/gmail/neighbor-leak.mjs";
 import { repairLetter } from "@/workers/gmail/repair.mjs";
@@ -19,11 +18,6 @@ import { openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meeti
 import { reserveStudyLetter, RESERVE_ASKS } from "@/workers/gmail/reserve-study.mjs";
 import { boardElectionLetter, ELECTION_PROBLEMS } from "@/workers/gmail/board-election.mjs";
 import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
-import { developerTurnoverLetter, TURNOVER_PROBLEMS } from "@/workers/gmail/developer-turnover.mjs";
-import { accessCutoffLetter, ACCESS_WHAT } from "@/workers/gmail/access-cutoff.mjs";
-import { projectOversightLetter, PROJECT_ASKS } from "@/workers/gmail/project-oversight.mjs";
-import { rulesVoteLetter, RULES_PROBLEMS } from "@/workers/gmail/rules-vote.mjs";
-import { boardDuesNoticeLetter } from "@/workers/gmail/board-dues-notice.mjs";
 import { looksLikeBoardNotice, writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
@@ -179,17 +173,6 @@ export const FORMS: Form[] = [
     build: (v) => ({ subject: "Request: documents for the sale of my home", body: resaleDocsLetter({ state: str(v, "state"), condo: bool(v, "condo"), docs: list(v, "docs").length ? list(v, "docs") : ["governing", "assessments"], property: str(v, "property"), closingDate: str(v, "closingDate"), buyerName: str(v, "buyerName"), ...sign(v) }) }),
   },
   {
-    id: "authority-request",
-    title: "Is this HOA even valid? Do you have to pay?",
-    fields: [
-      { key: "amount", about: "the amount the HOA asks for, a plain number", kind: "string" },
-      { key: "noDeed", about: "true if the person says their deed or closing papers never mentioned the association", kind: "boolean" },
-      { key: "newlyFormed", about: "true if the association started after the person bought", kind: "boolean" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: the association's authority over my home", body: authorityRequestLetter({ amount: str(v, "amount"), noDeed: bool(v, "noDeed"), newlyFormed: bool(v, "newlyFormed"), ...sign(v) }) }),
-  },
-  {
     id: "conflict-notice",
     title: "A director or manager may profit from a contract",
     fields: [
@@ -284,64 +267,6 @@ export const FORMS: Form[] = [
       const counted = to === "owners" && process.env.FRETGONE_ESCALATION === "1" && process.env.FRETGONE_GROUP_TALLY === "1";
       return { subject: str(v, "goal") === "request" && to === "owners" ? "Neighbors: please co-sign a request to the board" : str(v, "goal") === "poll" ? "A question for all owners" : "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to, ask: str(v, "ask"), signers: str(v, "signers"), why: str(v, "why"), counted, ...sign(v) }), tag: counted ? "group" : to === "board" ? undefined : "none" };
     },
-  },
-  {
-    id: "developer-turnover",
-    title: "The developer still controls the HOA",
-    fields: [
-      { key: "problems", about: "what is wrong", kind: "list", options: Object.keys(TURNOVER_PROBLEMS), required: true, ask: "What is wrong: the developer still controls the board, there is no board or owners meeting yet, promised amenities are not finished, or owners are not shown the budget or records?" },
-      { key: "since", free: true, about: "since when the person has owned, if said", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: a plan to hand the association over to the owners", body: developerTurnoverLetter({ problems: list(v, "problems"), since: str(v, "since"), ...sign(v) }) }),
-  },
-  {
-    id: "access-cutoff",
-    title: "The HOA shut off your gate fob, garage or mailbox",
-    fields: [
-      { key: "what", about: "what was shut off", kind: "list", options: Object.keys(ACCESS_WHAT), required: true, ask: "What was shut off: the building or gate entry, the garage or parking space, the mailbox or package room, or the pool, gym or other shared facilities?" },
-      { key: "cutOn", free: true, about: "date it was shut off, if said", kind: "string" },
-      { key: "reason", free: true, about: "why the person thinks it was shut off, if said", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: restore access and show the basis for turning it off", body: accessCutoffLetter({ what: list(v, "what"), cutOn: str(v, "cutOn"), reason: str(v, "reason"), ...sign(v) }) }),
-  },
-  {
-    id: "project-oversight",
-    title: "The HOA is starting a big project and owners will pay",
-    fields: [
-      { key: "project", free: true, about: "what the project is, short, in the person's words", kind: "string", required: true, ask: "What is the project (for example a roof replacement)?" },
-      { key: "cost", free: true, about: "the cost the person was told, if said", kind: "string" },
-      { key: "asks", about: "which documents the person wants; leave out for all", kind: "list", options: Object.keys(PROJECT_ASKS) },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: the project documents and a meeting before work starts", body: projectOversightLetter({ project: str(v, "project"), cost: str(v, "cost"), asks: list(v, "asks"), ...sign(v) }) }),
-  },
-  {
-    id: "rules-vote",
-    title: "The board changed a rule without asking owners",
-    fields: [
-      { key: "rule", free: true, about: "what the rule or amendment is, short, in the person's words", kind: "string", required: true, ask: "Which rule or amendment is it?" },
-      { key: "adoptedOn", free: true, about: "when it was adopted, if said", kind: "string" },
-      { key: "problems", about: "what is wrong with how it was adopted", kind: "list", options: Object.keys(RULES_PROBLEMS) },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: how this rule was adopted, and a hold on enforcing it", body: rulesVoteLetter({ rule: str(v, "rule"), adoptedOn: str(v, "adoptedOn"), problems: list(v, "problems"), ...sign(v) }) }),
-  },
-  {
-    id: "board-dues-notice",
-    title: "You are on the board: remind an owner about unpaid dues",
-    fields: [
-      { key: "owner", about: "the owner's name, if said", kind: "string" },
-      { key: "unit", about: "the owner's unit or address, if said", kind: "string" },
-      { key: "amount", about: "the amount unpaid, a plain number, if said", kind: "string" },
-      { key: "period", free: true, about: "for what period, if said", kind: "string" },
-      { key: "howToPay", free: true, about: "how the owner can pay, if said", kind: "string" },
-      { key: "contact", about: "how the owner can reach the board, if said", kind: "string" },
-      { key: "role", free: true, about: "the sender's role such as Treasurer, if said", kind: "string" },
-      ...PEOPLE.filter((f) => f.key !== "to"),
-    ],
-    build: (v) => ({ subject: "Reminder: unpaid assessments", body: boardDuesNoticeLetter({ owner: str(v, "owner"), unit: str(v, "unit"), amount: str(v, "amount"), period: str(v, "period"), howToPay: str(v, "howToPay"), contact: str(v, "contact"), role: str(v, "role"), ...sign(v) }) }),
   },
   {
     id: "free-letter",

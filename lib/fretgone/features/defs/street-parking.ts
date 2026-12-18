@@ -7,7 +7,7 @@ export const streetParking: FeatureManifest = {
   title: "The HOA bans parking on the street outside your home",
   what: "Fined or threatened with a tow for parking on a street that may be public: ask the association in writing where its authority over this street comes from, whether it owns the street, how owners were told, and to hold the fine and the tow.",
   audience: "owner",
-  card: { group: "money", button: "Ask for the authority" },
+  card: { group: "money", button: "Ask for the authority", text: "Fined or threatened with a tow for parking on a street that may be public? Ask the association in writing where its authority over this street comes from, whether it owns the street, how owners were told, and to hold the fine and the tow. It cites no law." },
   steps: [
     { title: "Ask where the authority comes from", text: "The letter asks the association for the recorded provision that lets it control parking on this street, whether it owns the street or holds an easement, and how owners were told." },
     { title: "Ask to pause the fine and the tow", text: "It asks the association not to fine you or tow your vehicle until it answers, and for the hearing procedure. It cites no law." },
