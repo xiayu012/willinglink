@@ -87,7 +87,7 @@ console.log("free letter ok");
 main().catch((e) => { console.error(e); process.exit(1); });
 
 // 写信前补问（2026-12-18）：最多两句、必须是问句、不要太长太短；情况太短或模型出错就一句不问。
-import { askableQuestions, missingQuestions } from "./free-letter";
+import { askableQuestions, attachList, missingQuestions } from "./free-letter";
 (async () => {
   assert.deepEqual(askableQuestions({ questions: ["What do you want the board to do about it?", "When did the leak start?", "A third question that should be dropped?"] }), ["What do you want the board to do about it?", "When did the leak start?"]);
   assert.deepEqual(askableQuestions({ questions: ["not a question", "Too short?", 42, null] }), []);
@@ -96,5 +96,7 @@ import { askableQuestions, missingQuestions } from "./free-letter";
   assert.deepEqual(await missingQuestions(story, async () => ({ questions: ["What do you want the board to do by when?"] })), ["What do you want the board to do by when?"]);
   assert.deepEqual(await missingQuestions("short", async () => ({ questions: ["Should never be asked?"] })), []);
   assert.deepEqual(await missingQuestions(story, async () => { throw new Error("boom"); }), []);
+  assert.deepEqual(attachList(["Photos of the damage", "The notice you received", "Call 555-123-4567 now", "x", "ab", "A very long sentence that goes on and on and on past the limit of nine words", "Your earlier emails", "The rule you are asking about", "One more thing here"]), ["Photos of the damage", "The notice you received", "Your earlier emails", "The rule you are asking about"]);
+  assert.deepEqual(attachList("nope"), []);
   console.log("free letter ask ok");
 })();
