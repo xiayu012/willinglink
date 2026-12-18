@@ -2,7 +2,9 @@ import { GoogleGenAI } from "@google/genai";
 import { FEATURES } from "./assistant";
 import { clean, formById, geminiExtract, missing, stating, type Extract, type Form, type Values } from "./form-chat";
 import { generateWithRetry } from "./gemini-call";
+import { FLOWS, PROBLEM_IDS } from "./guides";
 import { suggest as suggestTools, type Suggestion } from "./suggest";
+import { PROBLEMS } from "@/workers/gmail/account-dispute.mjs";
 
 // 首页搜索框的“导购”（2026-12-18 jimmy：像店里的导购，聊着聊着就把功能装进购物车、整装待发；“开始”是最后一步）。
 // 它替用户做烧脑的那部分：听他说 → 挑出用得上的几个功能 → 按每个功能自己的字段（form-chat.ts 里的表）看还缺什么 →
@@ -23,6 +25,56 @@ export type GuideItem = Suggestion & { values: Values; facts: string[]; ready: b
 export type GuideReply = { say: string; ask?: string; items: GuideItem[]; state: GuideState; done: boolean };
 export type GuideDeps = { suggest?: (text: string) => Promise<Suggestion[]>; extract?: Extract; detail?: (form: Form, gaps: Field[], said: string) => Promise<string | null> };
 
+// 三个老功能（罚款异议、账户纠正、催物业回复）不在聊天的问答表里，页面在首页上：这里给它们各写一张字段表，
+// 字段名和各自页面的填写项一致（fine-dispute-preview / account-dispute-preview / follow-up-preview），导购才问得到点上、填得进去。
+// 这些表只用来问和填，信由页面自己生成，所以 build 不会被调用。
+const WHO: Field[] = [
+  { key: "name", about: "the sender's name", kind: "string" },
+  { key: "home", about: "the sender's street address or unit", kind: "string" },
+  { key: "hoaName", about: "name of the HOA or association", kind: "string" },
+];
+const pageOnly = () => { throw new Error("This letter is written on its page."); };
+const kindField: Field = { key: "kind", about: "condo if the home is a condominium, hoa for a house or townhome in a homeowners association; only if the person said which", kind: "enum", options: ["hoa", "condo"] };
+const GUIDE_FORMS: Form[] = [
+  {
+    id: "fine-dispute",
+    title: "Dispute an HOA fine",
+    fields: [
+      { key: "state", about: "US state of the home, full name", kind: "enum", options: FLOWS["fine-dispute"].states, required: true, ask: "Which state is the home in?" },
+      { key: "fines", free: true, about: "each fine or violation notice: the amount if any, the date and the reason given; several separated by a semicolon", kind: "string", required: true, ask: "What is the fine or notice for, how much is it, and what date is on it?" },
+      { key: "noticeOnly", about: "true only if the person said it is a warning or notice so far with no fine charged yet", kind: "boolean" },
+      { key: "others", free: true, about: "other homes with the same issue that were not cited, if the person mentioned any", kind: "string" },
+      kindField,
+      ...WHO,
+    ],
+    build: pageOnly,
+  },
+  {
+    id: "account-dispute",
+    title: "Dispute an HOA bill",
+    fields: [
+      { key: "state", about: "US state of the home, full name", kind: "enum", options: FLOWS["account-dispute"].states, required: true, ask: "Which state is the home in?" },
+      { key: "problems", about: `what is wrong with the account, every one that applies: ${Object.entries(PROBLEMS as Record<string, string>).map(([k, v]) => `${k} = ${v}`).join("; ")}`, kind: "list", options: PROBLEM_IDS },
+      { key: "details", free: true, about: "what is wrong on the account, with the amounts and dates the person gave", kind: "string", required: true, ask: "Which charge is wrong, how much is it, and when did it show up?" },
+      kindField,
+      ...WHO,
+    ],
+    build: pageOnly,
+  },
+  {
+    id: "owner-request",
+    title: "Get your manager to answer",
+    fields: [
+      { key: "request", free: true, about: "what the person asked the manager or management company for, and by when they need it", kind: "string", required: true, ask: "What did you ask the manager for, and by when do you need it?" },
+      { key: "state", about: "US state of the home, full name", kind: "enum", options: FLOWS["owner-request"].states },
+      { key: "phone", about: "the management office phone number, only if the person typed it", kind: "string" },
+      ...WHO,
+    ],
+    build: pageOnly,
+  },
+];
+const formOf = (id: string) => formById(id) ?? GUIDE_FORMS.find((f) => f.id === id);
+
 // 几个功能共用的答案：问一次，填进每一个用得上的功能。
 const SHARED = ["state", "name", "home", "hoaName", "to"];
 const MAX_ITEMS = 5;
@@ -37,7 +89,7 @@ export function cleanState(raw: unknown): GuideState {
     .filter((i) => i && typeof i.id === "string" && feature(i.id) && !seen.has(i.id) && seen.add(i.id))
     .slice(0, MAX_ITEMS)
     .map((i) => {
-      const form = formById(i.id);
+      const form = formOf(i.id);
       return { id: i.id, values: form ? clean(form, (i.values ?? {}) as Record<string, unknown>) : {}, off: i.off === true, detailAsked: i.detailAsked === true };
     });
   const asked = r.asked && typeof r.asked.key === "string" && typeof r.asked.q === "string" ? { tool: typeof r.asked.tool === "string" ? r.asked.tool : undefined, key: r.asked.key.slice(0, 40), q: r.asked.q.slice(0, 300) } : undefined;
@@ -138,10 +190,14 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
     const pool = () => Object.fromEntries(SHARED.flatMap((k) => { const hit = state.items.map((i) => i.values[k]).find((x) => x != null); return hit == null ? [] : [[k, hit]]; })) as Values;
     const message = asked ? `Question: ${asked.q}\nAnswer: ${text}` : transcript;
     await Promise.all(state.items.filter((i) => !i.off).map(async (item) => {
-      const form = formById(item.id);
+      const form = formOf(item.id);
       if (!form) return;
       const known: Values = { ...item.values };
-      const got = (await extract(form, added.includes(item.id) ? transcript : message, known).catch(() => null)) ?? {};
+      const source = added.includes(item.id) ? transcript : message;
+      const once = () => extract(form, source, known).catch(() => null);
+      let got = (await once()) ?? {};
+      // 一大段话却什么都没抽出来，多半是模型那一下没接住：再试一次（线上约五次里有一次）。
+      if (!Object.keys(got).length && source.length >= 60) got = (await once()) ?? {};
       let values: Values = { ...known, ...stating(form, clean(form, got as Record<string, unknown>), transcript) };
       // 模型没接住的直接回答
       if (asked && !input.skip && (asked.tool === item.id || SHARED.includes(asked.key))) {
@@ -158,7 +214,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
     if (asked?.key === "sign" && !input.skip && !pool().name) {
       const [name, ...rest] = text.split(/[,，\n]/).map((s) => s.trim()).filter(Boolean);
       for (const item of state.items) {
-        const form = formById(item.id);
+        const form = formOf(item.id);
         if (!form) continue;
         if (name && name.length <= 60 && form.fields.some((f) => f.key === "name")) item.values.name = name;
         if (rest.length && form.fields.some((f) => f.key === "home")) item.values.home = rest.join(", ").slice(0, 120);
@@ -167,7 +223,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
     // 共用的答案铺到每一个用得上的功能
     const shared = pool();
     for (const item of state.items) {
-      const form = formById(item.id);
+      const form = formOf(item.id);
       if (!form) continue;
       for (const [k, v] of Object.entries(shared)) if (item.values[k] == null && form.fields.some((f) => f.key === k)) item.values[k] = v;
       item.values = clean(form, item.values as Record<string, unknown>);
@@ -180,7 +236,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   // 没说新话也没跳过（只是在购物车里加减功能）：原来那一句还问得着就接着问它。
   if (!text && !input.skip && asked && (!asked.tool || live.some((i) => i.id === asked.tool))) next = asked;
   if (!next) for (const item of live) {
-    const form = formById(item.id);
+    const form = formOf(item.id);
     // 共用字段（州、署名……）跳过一次就对所有功能都算跳过。
     const gap = form && missing(form, item.values).find((f) => !state.skipped.includes(`${SHARED.includes(f.key) ? "" : item.id}:${f.key}`));
     if (gap) {
@@ -190,7 +246,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   }
   if (!next && state.said.length < MAX_TURNS - 1) {
     for (const item of live) {
-      const form = formById(item.id);
+      const form = formOf(item.id);
       if (!form || item.detailAsked || item.id === "free-letter") continue;
       const gaps = optionalGaps(form, item.values);
       item.detailAsked = true;
@@ -200,7 +256,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
       break;
     }
   }
-  const signable = live.some((i) => formById(i.id)?.fields.some((f) => f.key === "name"));
+  const signable = live.some((i) => formOf(i.id)?.fields.some((f) => f.key === "name"));
   if (!next && !state.signAsked && signable && !live.some((i) => i.values.name)) {
     state.signAsked = true;
     next = { key: "sign", q: "Last one: what name and address should the letters be signed with? You can skip this." };
@@ -211,8 +267,8 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   const items: GuideItem[] = state.items.flatMap((i) => {
     const f = feature(i.id);
     if (!f) return [];
-    const form = formById(i.id);
-    return [{ id: f.id, title: f.title, what: f.what, href: f.href, values: i.values, facts: factsOf(form, i.values), ready: !form || missing(form, i.values).length === 0, off: i.off === true }];
+    const form = formOf(i.id);
+    return [{ id: f.id, title: f.title, what: f.what, href: f.href, values: typeof i.values.hoaName === "string" ? { ...i.values, hoa: i.values.hoaName } : i.values, facts: factsOf(form, i.values), ready: !form || missing(form, i.values).length === 0, off: i.off === true }];
   });
   const names = added.map((id) => feature(id)?.title).filter(Boolean);
   const lead = first

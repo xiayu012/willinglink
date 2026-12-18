@@ -66,3 +66,18 @@ async function main() {
   console.log("guide ok");
 }
 main();
+
+// 三个老功能（罚款、账单、催物业）也问得到点上：各自的必填先问，州共用。
+(async () => {
+  const pick = (ids: string[]): GuideDeps => ({ suggest: async () => ids.map((id) => ({ id, title: id, what: "x.", href: `/#${id}-preview` })), extract: async () => ({}), detail: async () => null });
+  const a = await guideTurn({ text: "I got a fine and my account also shows a late fee I do not owe" }, pick(["fine-dispute", "account-dispute", "owner-request"]));
+  assert.equal(a.ask, "Which state is the home in?");
+  const b = await guideTurn({ text: "Florida", state: a.state }, pick([]));
+  assert.deepEqual(b.items.map((i) => i.values.state), ["Florida", "Florida", "Florida"]);
+  assert.equal(b.ask, "What is the fine or notice for, how much is it, and what date is on it?");
+  const c = await guideTurn({ text: "$100 for trash cans left out, dated March 3", state: b.state }, pick([]));
+  assert.equal(c.items[0].values.fines, "$100 for trash cans left out, dated March 3");
+  assert.equal(c.items[0].ready, true);
+  assert.equal(c.ask, "Which charge is wrong, how much is it, and when did it show up?");
+  console.log("guide old flows ok");
+})();
