@@ -1764,6 +1764,10 @@
 }
 /* 开始之后：一条细的步骤条贴在屏幕最上面（盖在功能弹层 z-index 100 之上），弹层自己往下让出位置，互不遮挡。 */
 .askRun {
+  /* 这条也挂在别的页面上（/amendment 等），那里没有首页的颜色变量：在这里自带一份。 */
+  --teal: #455f52;
+  --cream: #f5f4ef;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   position: fixed;
   top: 0;
   right: 0;
