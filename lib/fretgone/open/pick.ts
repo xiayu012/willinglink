@@ -44,9 +44,8 @@ export async function recordPaid(purpose: string, usd: number) {
   }
 }
 
-export type SmartPick = { features: string[]; unclear: string };
-
-export async function smartPick(system: string, message: string, request: typeof fetch = fetch): Promise<SmartPick | null> {
+/** 让聪明模型按 JSON 回答一次。没钥匙、到了每日上限、出错都返回 null，由调用方退回小模型。花费记到这次请求的账上。 */
+export async function smartJson(system: string, user: string, { maxTokens = 4000, timeout = 20_000, request = fetch }: { maxTokens?: number; timeout?: number; request?: typeof fetch } = {}): Promise<Record<string, unknown> | null> {
   const apiKey = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   if (!apiKey) return null;
   try {
@@ -55,21 +54,29 @@ export async function smartPick(system: string, message: string, request: typeof
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
       // 这是会先思考再回答的模型：回答长度要留够，400 的时候内容是空的（评测时踩过）。
-      body: JSON.stringify({ model: PICK_MODEL, messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ message }) }], response_format: { type: "json_object" }, max_tokens: 4000 }),
-      signal: AbortSignal.timeout(20_000),
+      body: JSON.stringify({ model: PICK_MODEL, messages: [{ role: "system", content: system }, { role: "user", content: user }], response_format: { type: "json_object" }, max_tokens: maxTokens }),
+      signal: AbortSignal.timeout(timeout),
     });
     if (!res.ok) throw new Error(`gateway ${res.status}`);
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[]; usage?: { cost?: number; prompt_tokens?: number; completion_tokens?: number } };
     const u = data.usage ?? {};
     charge(typeof u.cost === "number" ? u.cost : ((u.prompt_tokens ?? 0) * 0.1 + (u.completion_tokens ?? 0) * 0.5) / 1e6, true);
     const text = String(data.choices?.[0]?.message?.content ?? "");
-    const json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { features?: unknown; unclear?: unknown };
-    const features = (Array.isArray(json.features) ? json.features : []).filter((x): x is string => typeof x === "string");
-    if (!features.length) return null;
-    const unclear = typeof json.unclear === "string" ? json.unclear.replace(/\s+/g, " ").trim() : "";
-    return { features, unclear: unclear.length >= 8 && unclear.length <= 220 && /[?？]$/.test(unclear) ? unclear : "" };
+    const json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    return json && typeof json === "object" && !Array.isArray(json) ? (json as Record<string, unknown>) : null;
   } catch (error) {
-    console.warn("Smart pick failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
+    console.warn("Smart model failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
     return null;
   }
+}
+
+export type SmartPick = { features: string[]; unclear: string };
+
+export async function smartPick(system: string, message: string, request: typeof fetch = fetch): Promise<SmartPick | null> {
+  const json = await smartJson(system, JSON.stringify({ message }), { request });
+  if (!json) return null;
+  const features = (Array.isArray(json.features) ? json.features : []).filter((x): x is string => typeof x === "string");
+  if (!features.length) return null;
+  const unclear = typeof json.unclear === "string" ? json.unclear.replace(/\s+/g, " ").trim() : "";
+  return { features, unclear: unclear.length >= 8 && unclear.length <= 220 && /[?？]$/.test(unclear) ? unclear : "" };
 }
