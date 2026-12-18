@@ -1,0 +1,31 @@
+import { PROPOSAL_KINDS, boardProposalLetter } from "@/workers/gmail/board-proposal.mjs";
+import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
+
+// 把提议排上董事会的议程（2026-12-18，车轮找到的缺口）：想让董事会采纳、修改、取消一条规则或对一件事做决定。
+// 业主或一位董事都能用。没有后台流程，不引法条；从自己的邮箱发出。
+export const boardProposal: FeatureManifest = {
+  id: "board-proposal",
+  title: "Get your proposal on the board's agenda",
+  what: "You want the board to adopt, change or drop a rule or policy, or to decide on something the community needs: send the proposal in writing, ask for it to be put on the next open meeting's agenda, voted on and recorded, and for the result with reasons.",
+  example: "Owners in our HOA get fined for trash cans because no time is written down anywhere. I want the board to adopt a rule that cans may be at the curb from 6 pm the evening before pickup until 8 pm on pickup day, and 14 owners on my street support it. I'd like to speak for it at the meeting. I'm Ana Reyes, 12 Elm Street, Oak Hollow HOA.",
+  pickNote: "When the person wants the board to make a decision it has not made: adopt or change a rule or policy, drop a plan, fund or arrange something. Also for a director whose fellow directors will not take up an item. Not when the board already changed a rule and they object (use the rule tools), and not for changing the recorded governing documents by owner vote.",
+  audience: "both",
+  card: { group: "board", button: "Send a proposal to the board", text: "Want the board to adopt, change or drop a rule, or to decide on something? Send your proposal in writing and ask for it to go on the next meeting's agenda and be voted on." },
+  steps: [
+    { title: "Write the proposal as you want it adopted", text: "One or two sentences the board could vote on as written. Add why, and who else supports it." },
+    { title: "Ask for the agenda and a vote", text: "The letter asks the board to put it on the next open meeting's agenda, vote, and record the vote in the minutes." },
+    { title: "Ask for the result", text: "It asks for the decision in writing and, if it is a no, the reason and what change would make it acceptable. It cites no law." },
+  ],
+  recipient: "Board email",
+  fields: [
+    { key: "kind", kind: "choice", label: "What do you want the board to do?", about: "adopt if a new rule or policy; change if changing an existing one; drop if dropping a rule or plan; decide if another decision such as funding, hiring or arranging something", options: choicesOf(PROPOSAL_KINDS as Record<string, string>) },
+    { key: "proposal", kind: "text", long: true, label: "Your proposal, as you want it adopted", about: "the proposal the person wants the board to adopt or decide, in their own words", required: true, ask: "What exactly do you want the board to adopt or decide?" },
+    { key: "why", kind: "text", long: true, label: "Why", about: "why the person wants this, if said" },
+    { key: "support", kind: "text", label: "Who else supports it (optional, e.g. 14 owners on Elm Street)", about: "who else supports the proposal, if said" },
+    { key: "speak", kind: "check", label: "I want to speak for it at the meeting.", about: "true if the person wants to speak at the meeting" },
+    { key: "director", kind: "check", label: "I am a member of the board.", about: "true if the person is a director or board member themselves" },
+    ...SIGN,
+  ],
+  subject: "Proposal for the board's next meeting agenda",
+  letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director") }),
+};
