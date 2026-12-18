@@ -31,4 +31,5 @@ assert.match(reserveStudyLetter({ state: 'Ohio', today: '2026-12-18' }), /§5312
 assert.match(reserveStudyLetter({ state: 'Nevada', today: '2026-12-18' }), /NRS 116\.31152\(1\)[\s\S]*at least once every 5 years/);
 assert.match(reserveStudyLetter({ state: 'Oregon', today: '2026-12-18' }), /ORS 94\.595\(3\)\(a\)[\s\S]*annually determine the reserve account requirements/);
 assert.match(reserveStudyLetter({ state: 'Maryland', today: '2026-12-18' }), /§11B-112\.2\(b\)[\s\S]*at least every 5 years/);
+assert.match(reserveStudyLetter({ state: 'Utah', today: '2026-12-18' }), /§57-8a-211\(2\)[\s\S]*every six years/);
 console.log('reserve-study tests passed');
