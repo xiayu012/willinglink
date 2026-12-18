@@ -58,4 +58,7 @@ const flc = changeRequestLetter({ change: 'fence', state: 'Florida', today: '202
 assert.match(flc, /Florida Statutes chapter 720, §720\.3035\(1\)\(a\)/);
 assert.match(flc, /stating with specificity the rule or covenant it relied on/);
 assert.doesNotMatch(changeRequestLetter({ change: 'animal', state: 'Florida', today: '2026-12-18' }), /720\.3035/);
+const txc = changeRequestLetter({ change: 'fence', state: 'Texas', today: '2026-12-18' });
+assert.match(txc, /Texas Property Code chapter 209[\s\S]*§209\.00505\(d\)/);
+assert.match(txc, /not later than the 30th day after it receives the owner's request/);
 console.log('change-request tests passed');

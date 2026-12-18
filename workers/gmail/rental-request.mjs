@@ -5,7 +5,7 @@
 // 别的州一律不写条文号（没读过）：信只要书面的租赁规则、目前租赁数和上限、候补名单和程序、困难例外。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
 
-import { RENTAL_FL } from './law-notes.mjs';
+import { RENTAL_FL, RENTAL_TX } from './law-notes.mjs';
 
 export const RENTAL_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -23,6 +23,7 @@ export function rentalRequestLetter({ state = '', acquired = '', tenantName = ''
       'Under §4741, a community may not prohibit or unreasonably restrict rentals, may not limit them to less than 25 percent of the homes, and may prohibit only short-term rentals of 30 days or less.',
     ] : []),
     // 佛州：2021-07-01 之后的出租限制只管之后取得产权或同意的业主（§720.306(1)(h)，2026-12-18 读过原文）。
+    ...(state === 'Texas' ? ['', RENTAL_TX] : []),
     ...(state === 'Florida' ? ['', `${RENTAL_FL}${acquired ? ` I acquired title on ${t(acquired)}.` : ''}`] : []),
     '',
     'Please:',
