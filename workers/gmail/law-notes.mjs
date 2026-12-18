@@ -165,6 +165,18 @@ export const MEETINGS_OR =
 export const RESERVES_OR =
   `${OR_IF} ORS 94.595(2)(a) requires the association to establish a reserve account to fund major maintenance, repair or replacement of the items of common property that will normally require it in more than one and less than 30 years. Under ORS 94.595(3)(a), the board of directors must annually determine the reserve account requirements by conducting a reserve study or reviewing and updating an existing study, using the starting balance of the reserve account, the estimated remaining useful life of each item, and the estimated cost of its maintenance, repair and replacement.`;
 
+// 马里兰 Maryland Homeowners Association Act，Real Property §11B-111、§11B-112.2、§11B-112.3（2026-12-18 读自 mgaleg.maryland.gov 的 Statute Text）。
+// 只管 homeowners association；公寓是 Title 11（Condominium Act），没读。储备金两条只适用于按章程负责维护公共区域的协会（§11B-112.3 还要求部件总费用至少 1 万美元），信里写明。
+const MD_IF = 'If this is a homeowners association governed by the Maryland Homeowners Association Act (Real Property Article, Title 11B),';
+export const MEETINGS_MD =
+  `${MD_IF} §11B-111(1) provides that all meetings of the homeowners association, including meetings of the board of directors or other governing body and of its committees, shall be open to all members or their agents, and §11B-111(2) requires reasonable notice to all members of regularly scheduled open meetings. Under §11B-111(3), the governing body must provide a designated period during a meeting for lot owners to comment, and must convene at least one meeting each year at which the agenda is open to any matter relating to the association. Under §11B-111(4), a meeting may be held in closed session only for the purposes listed there, such as personnel matters, consultation with legal counsel, pending or potential litigation, and individual owner assessment accounts; and under §11B-111(5), the time, place and purpose of a closed meeting, the vote by which it was closed and the authority for closing it must be included in the minutes of the next meeting.`;
+
+export const RESERVES_MD =
+  `${MD_IF} and it is responsible under its declaration for maintaining and repairing common areas, §11B-112.2(b) requires the governing body to have an annual proposed budget prepared and submitted to the lot owners at least 30 days before its adoption, and §11B-112.2(c) requires the budget to provide for reserves and capital expenses among other items. Under §11B-112.2(d), the reserves in the budget must be the funding amount recommended in the most recent reserve study, unless the governing body has determined a financial hardship by a two-thirds vote as that subsection allows. Under §11B-112.3, where the total repair or replacement cost of the components is at least $10,000, the governing body must have a reserve study and then an updated reserve study at least every 5 years.`;
+
+export const ASSESSMENT_MD =
+  `${MD_IF} and it is responsible under its declaration for maintaining and repairing common areas, §11B-112.2(b) requires the governing body to have an annual proposed budget prepared and submitted to the lot owners at least 30 days before its adoption, and §11B-112.2(c) requires the budget to provide for income, administration, maintenance, utilities, general expenses, reserves and capital expenses.`;
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -200,13 +212,13 @@ export const ELECTION_CA =
 export const LAW_NOTES = {
   tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
   solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
-  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL, Arizona: ASSESSMENT_AZ, 'South Carolina': ASSESSMENT_SC, Ohio: ASSESSMENT_OH },
+  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL, Arizona: ASSESSMENT_AZ, 'South Carolina': ASSESSMENT_SC, Ohio: ASSESSMENT_OH, Maryland: ASSESSMENT_MD },
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
   election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX, Minnesota: ELECTION_MN, Ohio: ELECTION_OH },
-  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA, Ohio: RESERVES_OH, Nevada: RESERVES_NV, Oregon: RESERVES_OR },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA, Ohio: MEETINGS_OH, Nevada: MEETINGS_NV, Oregon: MEETINGS_OR },
+  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA, Ohio: RESERVES_OH, Nevada: RESERVES_NV, Oregon: RESERVES_OR, Maryland: RESERVES_MD },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA, Ohio: MEETINGS_OH, Nevada: MEETINGS_NV, Oregon: MEETINGS_OR, Maryland: MEETINGS_MD },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];
