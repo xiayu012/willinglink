@@ -54,4 +54,8 @@ assert.match(sfl, /45 degrees/);
 assert.doesNotMatch(changeRequestLetter({ change: 'fence', state: 'Texas', today: '2026-12-16' }), /202\.010/);
 assert.doesNotMatch(changeRequestLetter({ change: 'solar', state: 'Ohio', today: '2026-12-16' }), /§1(63|4)|202\.010|714/);
 assert.doesNotMatch(stx + sfl, /\.\./);
+const flc = changeRequestLetter({ change: 'fence', state: 'Florida', today: '2026-12-18' });
+assert.match(flc, /Florida Statutes chapter 720, §720\.3035\(1\)\(a\)/);
+assert.match(flc, /stating with specificity the rule or covenant it relied on/);
+assert.doesNotMatch(changeRequestLetter({ change: 'animal', state: 'Florida', today: '2026-12-18' }), /720\.3035/);
 console.log('change-request tests passed');
