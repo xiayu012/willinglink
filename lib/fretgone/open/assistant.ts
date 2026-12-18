@@ -71,6 +71,8 @@ export type ChatReply = {
   actions: ChatAction[];
   /** 页面应当自动做的一步（打开功能、打开信件页），聊着聊着就操作页面。 */
   go?: ChatAction;
+  /** 聊天里已经问清的答案：页面打开对应功能时自动填进去（2026-12-18 jimmy：聊清楚再替用户点功能按钮）。 */
+  fill?: { feature: string; values: Record<string, string> };
   contextId: string;
   intent: Intent;
   feedback?: string;
@@ -325,6 +327,23 @@ async function letterTurn(known: Known, shown: boolean, send = false): Promise<C
   return { text, spoken, actions, go, contextId: ctx, intent: "letter" };
 }
 
+// 聊天变成主入口（2026-12-18 jimmy）：像提出一笔交易，先说清用户要做什么、会得到什么。
+// 只陈述事实（几句话问完、我写信、他自己检查并发），不规定后面怎么问。
+const dealLine = (zh: boolean) =>
+  zh
+    ? "先说清楚我们要做的事：您回答我几个简短的问题，我来把信写好，您自己检查后从您自己的邮箱发出去。"
+    : "Here is what we will do: you answer a few short questions, I write the letter, and you check it and send it from your own email.";
+
+// 功能页接得住聊天答案的功能（页面里有对应的填写项）；其它功能先不动。
+const PREFILL = new Set(["group-action"]);
+const prefillOf = (contextId: string): Record<string, string> | undefined => {
+  const d = decodeForm(contextId);
+  if (!d) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(d.values)) if (typeof v === "string" && v) out[k] = v;
+  return Object.keys(out).length ? out : undefined;
+};
+
 export async function chat(
   { text, history = [], contextId, page }: { text: string; history?: ChatTurn[]; contextId?: unknown; page?: string },
   deps: { think?: Think; saveFeedback?: SaveFeedback; extract?: Extract } = {},
@@ -373,7 +392,13 @@ export async function chat(
       return { text: t, spoken: t, actions: [], go: { type: "mailto", href: r.mailto, label: "Email app" }, contextId: r.contextId, intent: "letter" };
     }
     const actions: ChatAction[] = r.mailto ? [{ type: "mailto", href: r.mailto, label: "Open it in my email app" }] : [];
-    return { text: r.text, spoken: r.spoken, actions, contextId: r.contextId, intent: "letter" };
+    // 第一次进入这张表单、还在问问题：先把这笔“交易”说清楚（用户要做什么、会得到什么）。
+    const opening = !active && Object.keys(had).length === 0 && !r.mailto;
+    const text = opening ? `${dealLine(chinese(msg))} ${r.text}` : r.text;
+    // 信出来了、而且这张功能页接得住这些答案：同时把功能页打开并替用户填好，就像他自己点过了功能按钮。
+    const fillValues = r.mailto && !complete && PREFILL.has(form.id) ? prefillOf(r.contextId) : undefined;
+    if (fillValues) return { text, spoken: r.spoken, actions, go: { type: "link", href: `/#${form.id}-preview`, label: "Open the page" }, fill: { feature: form.id, values: fillValues }, contextId: r.contextId, intent: "letter" };
+    return { text, spoken: opening ? `${dealLine(chinese(msg))} ${r.spoken}` : r.spoken, actions, contextId: r.contextId, intent: "letter" };
   }
   const words = guess(msg);
   // 已经在出信的对话里（知道是哪条线），补一句"Florida""condo"之类也算出信

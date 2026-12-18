@@ -20,7 +20,7 @@ async function main() {
   const none: Extract = async () => ({});
   const t1 = await formTurn(tow, "my car was towed", {}, none);
   assert.equal(t1.done, false);
-  assert.equal(t1.text, "Which state is the home in?");
+  assert.match(t1.text, /^(Here is what we will do: .*)?Which state is the home in\?$/);
 
   // 补上州，出信，信来自功能原来的写信函数；金额在话里出现过才保留
   const ex: Extract = async (_f, m): Promise<Record<string, string>> => (/California/.test(m) ? { state: "California", amount: "$480", when: "December 10" } : {});
@@ -59,21 +59,35 @@ async function main() {
   // 通过 chat 走完整一轮：没有 key 的环境里，模型路由退回关键词，聊天进入拖车问答
   const think = async () => ({ intent: "open_feature" as const, feature: "tow-notice" as const, facts: {} });
   const c1 = await chat({ text: "the HOA towed my car" }, { think, extract: none });
-  assert.equal(c1.text, "Which state is the home in?");
+  assert.match(c1.text, /^(Here is what we will do: .*)?Which state is the home in\?$/);
   assert.ok(decodeForm(c1.contextId));
   const think2 = async () => ({ intent: "other" as const, facts: {} });
   const c2 = await chat({ text: "Texas", contextId: c1.contextId }, { think: think2, extract: async () => ({ state: "Texas" }) });
   assert.match(c2.text, /Here is your letter/);
   assert.match(c2.text, /Occupations Code chapter 2308/);
   assert.equal(c2.actions[0].type, "mailto");
+  // 第一次进表单：先把交易说清楚；表单已经在进行就不再重复；中文提问用中文说
+  assert.match(c1.text, /^Here is what we will do: you answer a few short questions/);
+  assert.doesNotMatch(c2.text, /Here is what we will do/);
+  const zh = await chat({ text: "我的车被HOA拖走了" }, { think, extract: none });
+  assert.match(zh.text, /^先说清楚我们要做的事/);
+  // 聊天问清、信出来：功能页接得住的（业主一起办）同时打开并填好；其它功能不带 fill
+  assert.equal(c2.fill, undefined);
+  const gaThink = async () => ({ intent: "open_feature" as const, feature: "group-action" as const, facts: {} });
+  const g1 = await chat({ text: "we want to dissolve the hoa" }, { think: gaThink, extract: none });
+  assert.equal(g1.fill, undefined);
+  const g2 = await chat({ text: "dissolve it, write to the other owners", contextId: g1.contextId }, { think: gaThink, extract: async () => ({ goal: "dissolve", audience: "owners", why: "the declaration is out of date" }) });
+  assert.equal(g2.actions[0]?.type, "mailto");
+  assert.deepEqual(g2.fill, { feature: "group-action", values: { goal: "dissolve", audience: "owners", why: "the declaration is out of date" } });
+  assert.equal(g2.go?.href, "/#group-action-preview");
   // 说 send：直接打开邮箱
   const c3 = await chat({ text: "send it", contextId: c2.contextId }, { think: think2, extract: none });
   assert.equal(c3.go?.type, "mailto");
   // 模型只是聊天、没选功能时，关键词能认出的问答功能照样进入问答
   const chatty = await chat({ text: "The HOA towed my car from the visitor lot last week" }, { think: async () => ({ intent: "other" as const, facts: {}, reply: "I can help with that." }), extract: none });
-  assert.equal(chatty.text, "Which state is the home in?");
+  assert.match(chatty.text, /^(Here is what we will do: .*)?Which state is the home in\?$/);
   const generic = await chat({ text: "The HOA towed my car from the visitor lot last week" }, { think: async () => ({ intent: "letter" as const, facts: {} }), extract: none });
-  assert.equal(generic.text, "Which state is the home in?");
+  assert.match(generic.text, /^(Here is what we will do: .*)?Which state is the home in\?$/);
   assert.equal(decodeForm(generic.contextId)?.id, "tow-notice");
   // 模型什么都往自由写信送：关键词认得出具体功能就走具体功能
   const toFree = async () => ({ intent: "open_feature" as const, feature: "free-letter" as const, facts: {} });
@@ -98,7 +112,7 @@ async function main() {
   // 其余五个功能：问到该问的，出信走原来的函数
   const rent = formById("rental-request")!;
   const r1 = await formTurn(rent, "I want to rent my condo", {}, none);
-  assert.equal(r1.text, "Which state is the home in?");
+  assert.match(r1.text, /^(Here is what we will do: .*)?Which state is the home in\?$/);
   const r2 = await formTurn(rent, "California", {}, async () => ({ state: "California", acquired: "March 2021" }));
   assert.match(r2.text, /§4740\(a\)/);
   const nb = await formTurn(formById("neighbor-rules")!, "The neighbor above is loud at night", { state: "Florida" }, none);
@@ -130,7 +144,7 @@ async function main() {
   assert.match(n2.text, /Tell me a good time to talk/);
   const om = formById("open-meetings")!;
   const o1 = await formTurn(om, "the board never holds meetings", {}, none);
-  assert.equal(o1.text, "Which state is the home in?");
+  assert.match(o1.text, /^(Here is what we will do: .*)?Which state is the home in\?$/);
   const o2 = await formTurn(om, "California", {}, async () => ({ state: "California", problems: ["none", "minutes"] }));
   assert.match(o2.text, /§4920\(a\) and \(d\)/);
   const uw = formById("unauthorized-work")!;

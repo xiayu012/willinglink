@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { DraftLinks } from "./webmail-links";
 import { FillIn, type Field } from "./fill-in";
+import { usePrefill } from "./use-prefill";
 import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
 import styles from "./home.module.css";
 
@@ -35,6 +36,13 @@ export function GroupActionPreview() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
+  // 聊天里已经问清的答案：目标、写给谁、各个填写项，自动填好。
+  usePrefill("group-action", (v) => {
+    if (v.goal && v.goal in GROUP_GOALS) setGoal(v.goal);
+    if (v.audience && v.audience in GROUP_TO) setWho(v.audience);
+    if (v.to) setTo(v.to);
+    setValues((x) => ({ ...x, ...Object.fromEntries(FIELDS.map((f) => [f.key, v[f.key]]).filter(([, val]) => val)) }));
+  });
   useEffect(() => {
     setDraft(groupActionLetter({ ...values, goal, to: who, counted: TALLY && who === "owners" }));
   }, [values, goal, who]);
