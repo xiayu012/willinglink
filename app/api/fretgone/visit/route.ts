@@ -1,4 +1,4 @@
-import { readVid, saveVisit, VID_COOKIE } from "@/lib/fretgone/visit";
+import { readTeam, readVid, saveVisit, TEAM_COOKIE, teamCookie, VID_COOKIE } from "@/lib/fretgone/visit";
 
 export const runtime = "nodejs";
 
@@ -12,6 +12,12 @@ export async function POST(request: Request) {
   const client = Object.fromEntries(FIELDS.filter((k) => body[k] != null && body[k] !== "").map((k) => [k, String(body[k]).slice(0, 600)]));
   const sent = /^[a-z0-9-]{8,40}$/.test(String(body.vid ?? "")) ? String(body.vid) : null;
   const vid = readVid(request.headers) ?? sent ?? crypto.randomUUID();
-  await saveVisit(request.headers, String(client.page ?? "/").slice(0, 500), "BEACON", client, vid);
-  return new Response(null, { status: 204, headers: { "set-cookie": `${VID_COOKIE}=${vid}; Path=/; Max-Age=63072000; SameSite=Lax; Secure` } });
+  // 页面地址带 ?team=1：这个浏览器是自己人 / 测试，种上 fg_team（见 lib/fretgone/visit.ts）。
+  const markTeam = /[?&]team=1(?:&|$)/.test(String(client.page ?? ""));
+  const headers = new Headers(request.headers);
+  if (markTeam && !readTeam(headers)) headers.set("cookie", `${headers.get("cookie") ?? ""}; ${TEAM_COOKIE}=1`);
+  await saveVisit(headers, String(client.page ?? "/").slice(0, 500), "BEACON", client, vid);
+  const out = new Headers({ "set-cookie": `${VID_COOKIE}=${vid}; Path=/; Max-Age=63072000; SameSite=Lax; Secure` });
+  if (markTeam) out.append("set-cookie", teamCookie);
+  return new Response(null, { status: 204, headers: out });
 }

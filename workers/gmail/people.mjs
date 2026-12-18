@@ -100,7 +100,8 @@ function describe(p, ours) {
   const acted = clients.some((c) => c.kind === 'act') || p.events.length > 0 || p.messages.length > 0;
 
   let label, reason;
-  const teamHit = p.visits.find((v) => ours.has(`ip:${v.ip}`)) ? '用过我们自己的网络'
+  const teamHit = p.visits.some((v) => v.team === '1') ? '浏览器带着我们打的"自己人"标记（?team=1）'
+    : p.visits.find((v) => ours.has(`ip:${v.ip}`)) ? '用过我们自己的网络'
     : emails.some((e) => ours.has(`email:${e}`)) ? '我们自己的邮箱'
     : phones.some((e) => ours.has(`phone:${e}`)) ? '我们自己的电话'
     : vids.some((v) => ours.has(`vid:${v.toLowerCase()}`)) ? '标记过的自己设备' : '';
@@ -141,7 +142,7 @@ export function isOurs(sender, team = []) {
 /** 从库里读原始记录并认人。 */
 export async function loadPeople(sql, { days = 30 } = {}) {
   const [visits, events, messages, team] = await Promise.all([
-    sql`select created_at, ip, ua, vid, city, region, country, method, path, referer, client from fretgone.visit where created_at > now() - ${days} * interval '1 day' order by id desc limit 20000`,
+    sql`select created_at, ip, ua, vid, city, region, country, method, path, referer, client, headers->>'x-fg-team' as team from fretgone.visit where created_at > now() - ${days} * interval '1 day' order by id desc limit 20000`,
     sql`select created_at, flow, step, ref, detail, vid from fretgone.funnel_event where created_at > now() - ${days} * interval '1 day' order by id desc limit 10000`,
     sql`select m.created_at, m.channel, m.sender, left(m.body, 600) as body,
       coalesce((select bool_and(i.kind = 'spam') from fretgone.intake_item i where i.message_id = m.id), false) as spam

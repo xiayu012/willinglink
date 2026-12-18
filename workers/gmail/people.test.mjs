@@ -64,4 +64,7 @@ const emu = resolvePeople({
 });
 const emuBy = Object.fromEntries(emu.map((p) => [p.vids[0], p.label]));
 assert.deepEqual(emuBy, { dev: 'test', dev2: 'team', stranger: 'human' });
+// 带 ?team=1 种下的标记：不管 IP、设备、语言长什么样，直接认成自己人；没带标记的别人不受影响。
+const mark = resolvePeople({ visits: [v({ ip: '20.0.0.1', vid: 'tagged', team: '1', client: { kind: 'act' } }), v({ ip: '20.0.0.2', vid: 'plain', client: { kind: 'act' } })], events: [{ created_at: now, flow: 'x', step: 'draft_open', vid: 'tagged' }, { created_at: now, flow: 'x', step: 'draft_open', vid: 'plain' }] });
+assert.deepEqual(Object.fromEntries(mark.map((p) => [p.vids[0], p.label])), { tagged: 'team', plain: 'human' });
 console.log('people tests passed');
