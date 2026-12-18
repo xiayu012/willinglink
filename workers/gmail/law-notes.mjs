@@ -62,5 +62,5 @@ export const LAW_NOTES = {
   reserves: { California: RESERVES_CA, Florida: RESERVES_FL },
   open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL },
 };
-/** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对），在 free-letter.ts 里按州查。 */
+/** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];

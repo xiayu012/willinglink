@@ -22,7 +22,6 @@ import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
 import { AskSearch } from "./ask-search";
-import { FreeLetterPreview } from "./free-letter-preview";
 import { GroupActionPreview } from "./group-action-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
@@ -171,18 +170,6 @@ export default function Home() {
                   href="#group-action-preview"
                 >
                   Start together <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>Your situation does not fit any form?</h2>
-                  <p>Tell our AI assistant what happened and what you want in a few sentences. It drafts a polite letter to the board, manager, a neighbor or a vendor, with specific requests and a written reply by a date. You read it, change it and send it yourself.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#free-letter-preview"
-                >
-                  Write my own letter <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -636,18 +623,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <NeighborRulesPreview />
-        </div>
-      </section>
-      <section
-        id="free-letter-preview"
-        className={styles.idrPreview}
-        aria-label="Write your own letter"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Write your own letter">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <FreeLetterPreview />
         </div>
       </section>
       <section

@@ -7,7 +7,6 @@ import { neighborLeakLetter } from "@/workers/gmail/neighbor-leak.mjs";
 import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/escalation.mjs";
 import { groupTag, newGroupRef } from "@/workers/gmail/group-tally.mjs";
 import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
-import { looksLikeBoardNotice, writeLetter } from "./free-letter";
 
 // 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
 // 分工：模型只做一件事——从用户这一句话里抽出这个功能声明过的字段（只要他明说的，不猜）；
@@ -118,24 +117,6 @@ export const FORMS: Form[] = [
       return { subject: str(v, "goal") === "request" && to === "owners" ? "Neighbors: please co-sign a request to the board" : str(v, "goal") === "poll" ? "A question for all owners" : "Neighbors: let us look into this together", body: groupActionLetter({ goal: str(v, "goal") || "dissolve", to, ask: str(v, "ask"), signers: str(v, "signers"), why: str(v, "why"), counted, ...sign(v) }), tag: counted ? "group" : to === "board" ? undefined : "none" };
     },
   },
-  {
-    id: "free-letter",
-    title: "Write your own letter",
-    fields: [
-      { key: "situation", about: "what happened and what the person wants, in the person's own words, gathered from everything they said", kind: "string", required: true, ask: "Tell me what happened and what you want them to do, in a few sentences." },
-      { key: "recipient", about: "who the letter goes to; owners when it goes to all owners or residents, for example a board member announcing or asking something of the whole community", kind: "enum", options: ["board", "manager", "neighbor", "owners", "vendor", "insurer", "other"] },
-      { key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES },
-      ...PEOPLE.filter((f) => f.key !== "to"),
-      { key: "to", about: "email address of the recipient, only if the person typed one", kind: "string" },
-    ],
-    build: async (v) => {
-      const out = await writeLetter({ situation: str(v, "situation"), to: (str(v, "recipient") || "board") as never, state: str(v, "state"), ...sign(v), today: new Date().toISOString().slice(0, 10) });
-      if (!out.ok) throw new Error(out.error);
-      // 给全体业主的通知不是“等对方回复”的信：不带升级接力。
-      const toOwners = str(v, "recipient") === "owners" || looksLikeBoardNotice(str(v, "situation"));
-      return { subject: out.letter.subject, body: out.letter.body, cited: out.letter.cited, tag: toOwners ? "none" : undefined };
-    },
-  },
   // 已经改成“一个功能一份说明书”的功能（lib/fretgone/features/defs）：栏位表由说明书生成，不在这里手写。
   ...manifestForms(),
 ];
@@ -236,9 +217,6 @@ export type FormTurn = { text: string; spoken: string; mailto?: string; contextI
 export async function formTurn(form: Form, message: string, known: Values, extract: Extract = geminiExtract, force = false): Promise<FormTurn> {
   const got = (await extract(form, message, known)) ?? {};
   let values: Values = { ...known, ...stating(form, clean(form, got as Record<string, unknown>), message) };
-  // 自由写信：第一句话本身就是情况描述
-  if (form.id === "free-letter" && values.situation == null && message.trim().length >= 30) values.situation = message.trim().slice(0, 3000);
-  if (form.id === "free-letter" && known.situation && message.trim().length >= 30 && got && (got as Record<string, unknown>).situation == null) values.situation = `${known.situation} ${message.trim()}`.slice(0, 3000);
   values = clean(form, values);
   const gap = missing(form, values)[0];
   const ctx = encodeForm(form.id, values);

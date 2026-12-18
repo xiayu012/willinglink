@@ -477,11 +477,6 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
           if (d !== undefined) values[field.key] = d;
         }
       }
-      // 自己写信：说过的话就是“情况”；只有一两个词时不算，先请他多说两句。
-      if (item.id === "free-letter") {
-        if (weight(transcript) >= MIN_STORY) values.situation = transcript.slice(0, 3000);
-        else delete values.situation;
-      }
       item.values = sane(form, clean(form, values as Record<string, unknown>));
     }));
     // 署名那一句的直接回答：“名字, 地址”
@@ -527,7 +522,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   if (!next && state.said.length < MAX_TURNS - 1 && (state.asks ?? 0) < MAX_DETAIL_ASKS) {
     for (const item of live) {
       const form = formOf(item.id);
-      if (!form || item.detailAsked || item.id === "free-letter") continue;
+      if (!form || item.detailAsked) continue;
       const gaps = optionalGaps(form, item.values);
       if (gaps.length < 1) { item.detailAsked = true; continue; }
       // 第一轮已经花了时间挑功能、抽字段：先把购物车交出去，这一句下一次请求再想。

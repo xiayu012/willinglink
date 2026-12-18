@@ -214,10 +214,6 @@ export function fallbackThink(text: string): Brain {
     return { intent: "price", facts: {} };
   }
   if (/^\s*(hi|hello|hey|thanks|thank you)\b/.test(t)) return { intent: "smalltalk", facts: {} };
-  // 没有哪张固定表单合适，但明显是在讲自己的 HOA 情况：带去“自由写信”，用几句话说，AI 起草。
-  if (t.trim().split(/\s+/).length >= 8 && /\b(hoa|board|association|manager|management|neighbou?r|condo|townhome|unit|owners?|violation|denied|refus(ed|es|ing)|complain(ed|t|ts)?)\b/.test(t)) {
-    return { intent: "open_feature", feature: "free-letter", facts: {} };
-  }
   return { intent: "other", facts };
 }
 
@@ -321,23 +317,21 @@ export async function chat(
   if ((brain.intent === "other" || (brain.intent === "question" && /\b(my|our|i|we)\b/i.test(msg))) && kw?.intent === "letter" && kw.facts.flow) brain = kw;
   // 同理：关键词认出的是首页上的页面流程（查阅记录、特别会议……），而模型只聊几句，就把那张功能卡片给出去。
   if ((brain.intent === "other" || (brain.intent === "letter" && !brain.facts.flow)) && kw?.intent === "open_feature" && kw.feature && !formById(kw.feature)) brain = kw;
-  // 模型挑了“自由写信”，而关键词认出的是首页上的页面流程（罚款、请愿、查记录……）：给那张卡片，比泛泛写信更对路。
-  if (brain.intent === "open_feature" && brain.feature === "free-letter" && kw?.intent === "open_feature" && kw.feature && kw.feature !== "free-letter" && !formById(kw.feature)) brain = kw;
-  // 模型把“承包商弄坏了我的东西”也送去“别让承包商打扰你”：那张卡不处理赔偿，改写信。
-  if (brain.intent === "open_feature" && brain.feature === "contractor" && /\b(damag\w+|dent(ed)?|scratch\w*|broke|broken|destroy\w*|crash\w*|hit my)\b/i.test(msg)) brain = { ...brain, feature: "free-letter" };
-  // 董事、司库、经理自己说话（“我是董事会主席……”“我们是董事会……”）：业主那几张表单不对路，改走自由写信（写信人立场由提示词管）；董事专用的几张照旧。
-  const BOARD_FORMS = new Set(["board-dues-notice", "group-action", "free-letter", "developer-turnover"]);
+  // 模型把“承包商弄坏了我的东西”也送去“别让承包商打扰你”：那张卡不处理赔偿，不给卡，改成聊（没有对口功能）。
+  if (brain.intent === "open_feature" && brain.feature === "contractor" && /\b(damag\w+|dent(ed)?|scratch\w*|broke|broken|destroy\w*|crash\w*|hit my)\b/i.test(msg)) brain = { ...brain, intent: "other", feature: undefined };
+  // 董事、司库、经理自己说话（“我是董事会主席……”“我们是董事会……”）：业主那几张表单不对路，不给表单、改成聊；董事专用的几张照旧。
+  const BOARD_FORMS = new Set(["board-dues-notice", "group-action", "developer-turnover"]);
   const boardVoice = /\b(board( member)?|manager|treasurer|president|secretary|director) here\b|\bwe are a self.?managed\b|\bour self.?managed (hoa|association|community)\b|\b(our|we have a) (management company|property manager)\b.{0,40}\b(missed|failed|did not|didn.?t)\b|\b(i am|i\'?m|as|we are|we\'?re) (a |an |the |our |on the )?(hoa |board |association )?(board|board member|board president|president|director|treasurer|secretary|property manager|manager|vice president)\b|\bour board\b|\bwe are the board\b|\bthe board (needs|wants|has|have) to (tell|notify|inform|send|remind|write|respond|reply)\b|\bwe (need|want|have) to (tell|notify|inform|remind|write to|respond to) (an |the |our |all )?owners?\b/i.test(msg) && !/\b(my|the) (hoa |board |association )?(president|board|manager|treasurer|directors?)\b.{0,20}\b(is|are|refuses?|will not|won.?t|denied)\b/i.test(msg);
-  const kwForm = kw?.intent === "open_feature" && kw.feature && kw.feature !== "free-letter" && formById(kw.feature) ? kw.feature : undefined;
+  const kwForm = kw?.intent === "open_feature" && kw.feature && formById(kw.feature) ? kw.feature : undefined;
   const chatty = brain.intent === "other" || brain.intent === "question" || brain.intent === "letter";
   let picked: string | undefined = brain.intent === "open_feature" && brain.feature ? brain.feature : chatty && kw?.intent === "open_feature" ? kw.feature : undefined;
-  if ((!picked || picked === "free-letter") && kwForm) picked = kwForm;
-  if (boardVoice && (!picked || !BOARD_FORMS.has(picked)) && !active) picked = "free-letter";
+  if (!picked && kwForm) picked = kwForm;
+  if (boardVoice && (!picked || !BOARD_FORMS.has(picked)) && !active) picked = undefined;
   // 董事口吻选到“业主一起办”：只有“问全体业主一个问题”（民调、问意见）才对路，其余（办说明会、通知）是董事自己写给业主的信。
-  if (boardVoice && picked === "group-action" && !active && !/\b(poll|survey|vote|ask (the )?owners|get (the )?owners.? (opinion|view)|feedback from owners)\b/i.test(msg)) picked = "free-letter";
+  if (boardVoice && picked === "group-action" && !active && !/\b(poll|survey|vote|ask (the )?owners|get (the )?owners.? (opinion|view)|feedback from owners)\b/i.test(msg)) picked = undefined;
   // 正在填的那份：用户转去反馈、价格、别的功能就放下；模型只是又选了“自由写信”不算转走
-  const elsewhere = picked && picked !== active?.id && picked !== "free-letter" ? picked : undefined;
-  const leaving = brain.intent === "feedback" || brain.intent === "price" || (!!active && !!elsewhere) || (active?.id === "free-letter" && !!kwForm);
+  const elsewhere = picked && picked !== active?.id ? picked : undefined;
+  const leaving = brain.intent === "feedback" || brain.intent === "price" || (!!active && !!elsewhere);
   const formId = active && !leaving ? active.id : picked && formById(picked) ? picked : undefined;
   const form = formId ? formById(formId) : undefined;
   if (form) {

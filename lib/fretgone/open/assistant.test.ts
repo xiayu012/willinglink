@@ -23,16 +23,16 @@ async function main() {
   const charged = await chat({ text: "My HOA charges me for a landscaper I never asked for" }, { think: async () => ({ intent: "letter", facts: {} }) });
   assert.notEqual(charged.contextId && decodeForm(charged.contextId)?.id, "unauthorized-work");
   const boardSide = await chat({ text: "The board needs to tell an owner their fence request was denied" }, { think: async () => ({ intent: "open_feature", feature: "change-request", facts: {} }) });
-  assert.equal(decodeForm(boardSide.contextId)?.id, "free-letter");
+  assert.equal(decodeForm(boardSide.contextId) ?? undefined, undefined); // 董事口吻：业主表单不对路，也没有自由写信了：不给表单、改成聊
   const boardTreasurer = await chat({ text: "I am the HOA treasurer and I need a letter asking the management company for the bank statements" }, { think: async () => ({ intent: "letter", facts: {} }) });
-  assert.equal(decodeForm(boardTreasurer.contextId)?.id, "free-letter");
+  assert.equal(decodeForm(boardTreasurer.contextId) ?? undefined, undefined);
   const ownerSide = await chat({ text: "The board denied my fence request" }, { think: async () => ({ intent: "open_feature", feature: "change-request", facts: {} }) });
   assert.equal(decodeForm(ownerSide.contextId)?.id, "change-request");
   const fees = await chat({ text: "My hoa is adding fees for anything without responding to my appeals" }, { think: async () => ({ intent: "question", reply: "You can dispute.", facts: {} }) });
   assert.equal(fees.intent, "letter");
   const collector = await chat({ text: "My HOA sent my bill to a debt collector but I never received notice" }, { think: async () => ({ intent: "other", reply: "That sounds like a dispute.", facts: {} }) });
   assert.equal(collector.intent, "letter");
-  const removal = await chat({ text: "How to remove board members if state law says it must be on the agenda" }, { think: async () => ({ intent: "open_feature", feature: "free-letter", facts: {} }) });
+  const removal = await chat({ text: "How to remove board members if state law says it must be on the agenda" }, { think: async () => ({ intent: "other", facts: {} }) });
   assert.equal(removal.intent, "open_feature");
   assert.equal(removal.actions[0]?.href, "/#special-meeting-preview");
   const townHall = await chat({ text: "Board here: we want to invite owners to a town hall about the budget" }, { think: async () => ({ intent: "open_feature", feature: "free-letter", facts: {} }) });
@@ -182,7 +182,7 @@ async function main() {
     ["my next door neighbor lets the yard get overgrown and the HOA ignores it", "neighbor-rules"],
     ["the board never gives notice of its meetings and does not share minutes", "open-meetings"],
     ["I want to write to my neighbor about the music before I go to the board", "neighbor-letter"],
-    ["the board turned down my request last week and nobody told me why and I want them to reconsider their decision", "free-letter"],
+    
     ["do I have to join the hoa that started after I bought", "authority-request"],
     ["our management company ignores owners, can we replace it", "management-company"],
     ["the HOA towed my car from the visitor lot", "tow-notice"],
