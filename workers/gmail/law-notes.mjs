@@ -66,6 +66,21 @@ export const RESERVES_NC =
 export const ASSESSMENT_NC =
   'If this is a planned community governed by North Carolina General Statutes Chapter 47F, §47F-3-103(c) requires the executive board, within 30 days after adopting a proposed budget, to provide all lot owners a summary of the budget and a notice of the meeting to consider ratification, to be held not less than 10 nor more than 60 days after the summary and notice are mailed. The budget is ratified unless at that meeting a majority of all the lot owners in the association, or any larger vote specified in the declaration, rejects it; if it is rejected, the budget last ratified continues until the lot owners ratify a later one.';
 
+// 伊利诺伊 Common Interest Community Association Act，765 ILCS 160（2026-12-18 读自 ilga.gov 的逐条页面：§1-30、§1-40、§1-45；§1-45 页面上并列三个版本，引用的 (a)(c) 三个版本一致）。
+// 只管 common interest community association（独栋/联排的 HOA）；小协会可按 §1-75 豁免；公寓是 765 ILCS 605，没读。所以写成“如果适用该法”。
+const IL_IF = 'If this is a common interest community association governed by the Illinois Common Interest Community Association Act (765 ILCS 160),';
+export const MEETINGS_IL =
+  `${IL_IF} §1-40(b)(5) requires meetings of the board to be open to any unit owner, except for the portions it may close for the matters listed there, and any vote on those matters must be taken in a portion of the meeting open to members. Under §1-40(b)(4), the board must give members notice of all board meetings at least 48 hours before the meeting, by a prescribed delivery method or by posting. Under §1-40(b)(6), the board must reserve a portion of its meeting for comments by members. Under §1-40(a) and (b)(2), the membership must hold an annual meeting, with notice of the time, place and purpose given no less than 10 and no more than 30 days before it. Under §1-30(i)(1)(iii), the minutes of all board meetings must be kept for not less than 7 years and made available to any member for examination and copying.`;
+
+export const RESERVES_IL =
+  `${IL_IF} §1-45(a) requires each member to receive, at least 30 days but not more than 60 days before the board adopts it, a copy of the proposed annual budget together with an indication of which portions are intended for reserves, capital expenditures or repairs. Under §1-45(b), the board must provide all members with a reasonably detailed summary of the receipts, common expenses and reserves for the preceding budget year. Under §1-30(i)(1), the records the board must maintain and make available to any member for examination and copying include detailed records of receipts and expenditures, all contracts, and any reserve study.`;
+
+export const ASSESSMENT_IL =
+  `${IL_IF} §1-45(a) requires each member to receive a copy of the proposed annual budget at least 30 days but not more than 60 days before the board adopts it, and §1-40(b)(4) requires notice to members, 10 to 60 days ahead, of any board meeting concerning the adoption of the proposed annual budget, regular assessments, or a separate or special assessment. Under §1-45(c), if an adopted budget or separate assessment would make the regular and separate assessments payable in the current fiscal year exceed 115% of those payable in the preceding fiscal year, then on a written petition by members with 20% of the votes, delivered to the board within 14 days of the board action, the association must call a meeting of the members within 30 days to consider it; unless a majority of the total votes of the members are cast at the meeting to reject it, it is deemed ratified.`;
+
+export const CONFLICT_IL =
+  `${IL_IF} §1-30(b) provides that the association may not enter into a contract with a current board member, or with a corporation, limited liability company or partnership in which a board member or a member of his or her immediate family has a 25% or greater interest, unless notice of intent to enter into the contract is given to members within 20 days after the decision, and members are afforded the opportunity, by a petition signed by 20% of the membership and filed within 20 days after that notice, to have an election to approve or disapprove the contract, held within 30 days after the petition is filed.`;
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -101,13 +116,13 @@ export const ELECTION_CA =
 export const LAW_NOTES = {
   tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
   solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
-  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC },
+  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL },
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
   election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX },
-  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC },
+  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];

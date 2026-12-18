@@ -7,6 +7,7 @@
 //   把披露写入会议记录、由到场董事三分之二赞成批准、在下一次业主会议上向业主披露；经任何业主动议可付表决，到场业主过半数可取消，协会只付已提供部分的合理价值、无终止费。
 // 别的州一律不写条文号（没读过）。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { CONFLICT_IL } from './law-notes.mjs';
 
 export const CONFLICT_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -31,6 +32,8 @@ export function conflictNoticeLetter({ work = '', vendor = '', connection = '', 
       '',
       'Under Fla. Stat. §718.3027, a director or officer, or a relative of one, who has an interest in a contract with the association or in a business that deals with it must disclose it to the board. The proposed activity must be listed on the meeting agenda with the contract documents attached, the disclosure must be entered in the minutes, and approval requires a two-thirds vote of the other directors present. The existence of the contract must then be disclosed to the members, and members may vote to cancel it.',
     ] : []),
+    // 伊利诺伊 HOA（非公寓）：765 ILCS 160/1-30(b)（2026-12-18 读过原文）。
+    ...(state === 'Illinois' && !condo ? ['', CONFLICT_IL] : []),
     ...(flHoa ? [
       '',
       'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.3033(2) provides that when the association enters into a contract or other transaction with one of its directors, or with an entity in which a director is also a director or officer or is financially interested, the board must comply with §617.0832, enter the required disclosures into the written minutes of the meeting, and approve the contract by an affirmative vote of two-thirds of the directors present. At the next regular or special meeting of the members, the contract must be disclosed to the members; on the motion of any member it must be brought up for a vote and may be canceled by a majority vote of the members present, in which case the association is liable only for the reasonable value of goods and services provided up to the cancellation and not for any termination fee or penalty.',

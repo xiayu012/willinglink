@@ -32,4 +32,5 @@ assert.match(fl, /not less than 14 days before the meeting/);
 assert.doesNotMatch(fl, /§5605/);
 assert.doesNotMatch(assessmentIncreaseLetter({ state: 'Texas', today: '2026-12-18' }), /§/);
 assert.match(assessmentIncreaseLetter({ state: 'North Carolina', today: '2026-12-18' }), /§47F-3-103\(c\)[\s\S]*majority of all the lot owners/);
+assert.match(assessmentIncreaseLetter({ state: 'Illinois', today: '2026-12-18' }), /§1-45\(c\)[\s\S]*exceed 115%/);
 console.log('assessment-increase tests passed');
