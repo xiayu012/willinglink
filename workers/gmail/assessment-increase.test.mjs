@@ -37,4 +37,5 @@ assert.match(assessmentIncreaseLetter({ state: 'Arizona', today: '2026-12-18' })
 assert.match(assessmentIncreaseLetter({ state: 'South Carolina', today: '2026-12-18' }), /§27-30-140\(1\)[\s\S]*forty-eight hours/);
 assert.match(assessmentIncreaseLetter({ state: 'Ohio', today: '2026-12-18' }), /§5312\.10\(A\)\(3\)/);
 assert.match(assessmentIncreaseLetter({ state: 'Maryland', today: '2026-12-18' }), /§11B-112\.2\(b\)[\s\S]*at least 30 days before its adoption/);
+assert.match(assessmentIncreaseLetter({ state: 'Utah', today: '2026-12-18' }), /§57-8a-215[\s\S]*within 45 days/);
 console.log('assessment-increase tests passed');

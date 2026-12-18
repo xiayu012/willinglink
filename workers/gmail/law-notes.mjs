@@ -177,6 +177,18 @@ export const RESERVES_MD =
 export const ASSESSMENT_MD =
   `${MD_IF} and it is responsible under its declaration for maintaining and repairing common areas, §11B-112.2(b) requires the governing body to have an annual proposed budget prepared and submitted to the lot owners at least 30 days before its adoption, and §11B-112.2(c) requires the budget to provide for income, administration, maintenance, utilities, general expenses, reserves and capital expenses.`;
 
+// 犹他 Community Association Act，Utah Code §57-8a-226(1)-(5)、§57-8a-211(2)(5)(6)、§57-8a-215（2026-12-18 读自 le.utah.gov 现行版本：226 自 2017-05-09、211 自 2021-05-05、215 自 2026-05-06 生效）。
+// 只管这部法下的协会；公寓是 Condominium Ownership Act（Title 57 chapter 8），没读。226(9) 的起诉救济不写进信（不往官司上想）。
+const UT_IF = 'If this is an association governed by the Utah Community Association Act (Utah Code Title 57, Chapter 8a),';
+export const MEETINGS_UT =
+  `${UT_IF} §57-8a-226(1) provides that, except for an action taken without a meeting under Section 16-6a-813, a board may take action only at a board meeting. Under §57-8a-226(2), at least 48 hours before a board meeting the association must give written notice by email to each lot owner who requests notice, stating the time, date and location and how to take part electronically if board members may. Under §57-8a-226(3), a board meeting is open to each lot owner, and the board may close it only for the listed purposes, such as legal advice, litigation, a personnel matter, contract negotiations, or a delinquent assessment or fine. Under §57-8a-226(4), the board must give each lot owner a reasonable opportunity to offer comments at each board meeting. Please treat this letter as my request for email notice of every board meeting.`;
+
+export const RESERVES_UT =
+  `${UT_IF} §57-8a-211(2) requires the board, except as the governing documents otherwise provide, to cause a reserve analysis to be conducted no less frequently than every six years and to review and, if necessary, update it no less frequently than every three years. Under §57-8a-211(5), the association must annually provide lot owners a summary of the most recent reserve analysis or update, and must provide a copy of the complete reserve analysis or update to a lot owner who requests it. Under §57-8a-211(6), each year's budget must include a reserve fund line item in an amount the board determines, based on the reserve analysis, to be prudent, or a higher amount the governing documents require. Please treat this letter as my request for a copy of the complete reserve analysis.`;
+
+export const ASSESSMENT_UT =
+  `${UT_IF} §57-8a-215 requires the board to prepare and adopt a budget at least once annually and to present the adopted budget to association members at a meeting of the members. Under §57-8a-215(3), a budget is disapproved if, within 45 days after that meeting, at least 51% of all the allocated voting interests vote to disapprove it at a special meeting called for that purpose by lot owners, and under §57-8a-215(4) the budget the board last adopted then continues until a new one is adopted.`;
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -212,13 +224,13 @@ export const ELECTION_CA =
 export const LAW_NOTES = {
   tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
   solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
-  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL, Arizona: ASSESSMENT_AZ, 'South Carolina': ASSESSMENT_SC, Ohio: ASSESSMENT_OH, Maryland: ASSESSMENT_MD },
+  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL, Arizona: ASSESSMENT_AZ, 'South Carolina': ASSESSMENT_SC, Ohio: ASSESSMENT_OH, Maryland: ASSESSMENT_MD, Utah: ASSESSMENT_UT },
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
   election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX, Minnesota: ELECTION_MN, Ohio: ELECTION_OH },
-  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA, Ohio: RESERVES_OH, Nevada: RESERVES_NV, Oregon: RESERVES_OR, Maryland: RESERVES_MD },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA, Ohio: MEETINGS_OH, Nevada: MEETINGS_NV, Oregon: MEETINGS_OR, Maryland: MEETINGS_MD },
+  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA, Ohio: RESERVES_OH, Nevada: RESERVES_NV, Oregon: RESERVES_OR, Maryland: RESERVES_MD, Utah: RESERVES_UT },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA, Ohio: MEETINGS_OH, Nevada: MEETINGS_NV, Oregon: MEETINGS_OR, Maryland: MEETINGS_MD, Utah: MEETINGS_UT },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];
