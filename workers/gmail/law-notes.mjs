@@ -96,6 +96,15 @@ export const CONFLICT_AZ =
 export const VIOLATION_AZ =
   `${AZ_IF} §33-1803(C) lets a member who receives a written notice that the condition of the member's property violates the community documents send a written response by certified mail within twenty-one calendar days after the date of the notice. Under §33-1803(D), within ten business days after receiving that response the association must give a written explanation that provides, unless the notice already did: the provision of the community documents allegedly violated, the date of the violation or the date it was observed, the first and last name of the person or persons who observed it, and the process the member must follow to contest the notice. Under §33-1803(E), unless that process was stated in the notice, the association shall not proceed with any action to enforce the community documents before or during that exchange.`;
 
+// 弗吉尼亚 Property Owners' Association Act，Va. Code §55.1-1815(B)、§55.1-1816(A)(B)(C)(D)、§55.1-1826(A)(B)(C)（2026-12-18 读自 law.lis.virginia.gov）。
+// 只管 property owners' association；公寓是 Virginia Condominium Act（§55.1-1900 起），没读。
+const VA_IF = 'If this is a property owners\' association governed by the Virginia Property Owners\' Association Act,';
+export const MEETINGS_VA =
+  `${VA_IF} Va. Code §55.1-1816(A) requires all meetings of the board of directors, including any subcommittee or other committee, where the business of the association is discussed or transacted, to be open to all members of record, and forbids using work sessions or other informal gatherings to circumvent that. Under §55.1-1816(B), notice of the time, date and place of each meeting must be published where it is reasonably calculated to be available to a majority of the lot owners, a lot owner may ask in writing once a year to be notified of every meeting, the agenda packets given to the board must be available to members at the same time, and any member may record the open portion. Under §55.1-1816(C), no action agreed to in executive session becomes effective unless the board reconvenes in open meeting and votes on it. Under §55.1-1816(D), the board must provide a designated period during each meeting for members to comment. Minutes must be recorded and are available to members under §55.1-1815(B).`;
+
+export const RESERVES_VA =
+  `${VA_IF} Va. Code §55.1-1826(A) requires the board, before the fiscal year begins, to make available to lot owners either the annual budget or a summary of it. Under §55.1-1826(B), the board must conduct, at least once every five years, a study to determine the necessity and amount of reserves required to repair, replace and restore the capital components, review the results at least annually, and make the adjustments to the budget and assessment it deems necessary to maintain reserves. Under §55.1-1826(C), where the study indicates a need to budget for reserves, the budget must include the estimated replacement cost, remaining life and useful life of the capital components, the current amount of accumulated cash reserves and the expected contribution for the year, and the amount of reserves recommended in the study.`;
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -136,8 +145,8 @@ export const LAW_NOTES = {
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
   election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX },
-  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ },
+  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];
