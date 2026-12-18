@@ -1,8 +1,10 @@
 // “回应一封违规通知或警告”（2026-12-18，车轮：拿这个功能的说明先碾一遍，最像的 900 个帖子里完全办成 273 个，其中 185 个没有别的功能管）。
 // 罚款异议（fine-dispute）只在有听证法律的州可用、针对已经开出的罚款；这个功能任何州都能用，针对通知、警告、指控本身：
 // 业主书面回应：请对方给出依据的具体条款、证据（照片、日期、谁看到的）、到底要改什么和期限；写下自己的说法；
-// 请对方撤销或在答复前不再处理。不引任何法条，不替业主说“我没违规”；信不留 [方括号]，没填的整句省掉。
+// 请对方撤销或在答复前不再处理。不替业主说“我没违规”；信不留 [方括号]，没填的整句省掉。
+// 法条：只点出该州“罚款前通知与听证”那条法的名字（来自 fine-dispute-states.mjs 已逐州核对的表，HOA 和公寓分开），不展开、不下结论；表里没有法的州不提法律。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { fineRule } from './fine-dispute-states.mjs';
 
 export const VIOLATION_DAYS = 14;
 export const VIOLATION_STANCES = {
@@ -19,11 +21,13 @@ const SIDE = {
 };
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function violationResponseLetter({ stance = '', about = '', noticeDate = '', side = '', hold = true, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ stance = '', about = '', noticeDate = '', side = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, VIOLATION_DAYS);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
   const d = String(noticeDate ?? '').trim().replace(/[.\s]+$/, '');
   const fixed = stance === 'fixed';
+  const rule = state ? fineRule(state, condo ? 'condo' : 'hoa') : null;
+  const law = rule && !rule.none && rule.law ? rule.law : '';
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
@@ -36,6 +40,7 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
     '2. The evidence: any photo, the date and time it was observed, and who observed it or made the complaint (a name may be left out, but please say whether it was a board member, the manager, an inspector or another owner).',
     fixed ? '3. Written confirmation that the matter is closed and that no fine or charge has been or will be added to my account.' : '3. Exactly what I am expected to do, and by what date.',
     ...(fixed ? [] : ['4. What happens next under the association\'s enforcement policy, including any hearing I am entitled to before a fine.']),
+    ...(law && !fixed ? ['', `I understand that in ${state}, notice and a hearing before a fine are governed by ${law}. Please tell me how the association is following it in my case.`] : []),
     ...(hold ? ['', 'Until I have this, please do not fine me or take further action on this notice.'] : []),
     '',
     'Please reply to this email so that we both have a record.',
