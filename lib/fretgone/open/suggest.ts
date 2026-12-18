@@ -11,7 +11,7 @@ const OFFERED = FEATURES.filter((f) => f.id !== "letters");
 const IDS = OFFERED.map((f) => f.id) as string[];
 const MAX = 5;
 
-const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick every one of these site features that would help in it, in the order they should be used, at most ${MAX}; a real situation usually needs two to four tools one after another (for example first a calm note to the neighbor, then a written request to the board), so give two or more whenever the situation has more than one step and each would genuinely help. Put first the tool for the thing they most want solved, which is usually what they mention first or what cost them money. Do not pick two tools that would write nearly the same letter to the same people (for an unanswered email or call, owner-request, not management-company). Do pick tools that are different steps for the same trouble (for a fine that neighbors doing the same thing did not get: fine-dispute, then equal-enforcement). Usually one or two tools are right; add a third only for a separate problem. Do not add a tool as a general extra: records and court-records only when they want to see documents, numbers or proof; owner-request only when someone is not answering them; group-action only when they talk about acting with other owners. project-oversight only when the association is starting a big project that owners will pay for, never for a leak or a repair the person needs; damage only when they want to settle who pays for damage, and after the tool that fits the cause. A neighbor breaking the rules while the association does nothing: neighbor-rules. A director or manager who may profit from their position: conflict-notice. If the person is a board member, officer or manager asking how to run the association, the tools for owners do not fit: use board-dues-notice for an owner who has not paid, otherwise free-letter. If the matter is not something a letter to a board, manager, neighbor or vendor can help with (a family matter, a general question), use free-letter alone. A towing charge is not a fine and a fee on the account is not a fine: use fine-dispute only for a fine or violation notice. Pick a feature only when it clearly fits what they want to do; if none clearly fits, pick free-letter. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
+const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick every one of these site features that would help in it, in the order they should be used, at most ${MAX}; a real situation usually needs two to four tools one after another (for example first a calm note to the neighbor, then a written request to the board), so give two or more whenever the situation has more than one step and each would genuinely help. Put first the tool for the thing they most want solved, which is usually what they mention first or what cost them money. Do not pick two tools that would write nearly the same letter to the same people (for an unanswered email or call, owner-request, not management-company). Do pick tools that are different steps for the same trouble (for a fine that neighbors doing the same thing did not get: fine-dispute, then equal-enforcement). Usually two or three tools are right; go past three only when the person describes separate problems. Do not add a tool as a general extra: records and court-records only when they want to see documents, numbers or proof; owner-request only when someone is not answering them; group-action only when they talk about acting with other owners. A towing charge is not a fine and a fee on the account is not a fine: use fine-dispute only for a fine or violation notice. Pick a feature only when it clearly fits what they want to do; if none clearly fits, pick free-letter. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
 
 Features:
 ${OFFERED.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}`;
@@ -38,6 +38,32 @@ const BOARD_VOICE =
 const BOARD_VOICE_MORE =
   /\b(elected|appointed|volunteered|voted) (on ?to|onto|to) (the |my |our )?(hoa |condo )?board\b|\bi(\'?m| am| was)? (just |recently |newly )?(on|new to|joined) (the |my |our )?((hoa|condo|association)(\'s)? )?board\b|\b(me|i) as (the |our )?(hoa |board |association )?(president|treasurer|secretary|director)\b|\bwe (manage|run) (the|our) (hoa|association)\b/i;
 export const boardVoice = (text: string) => BOARD_VOICE.test(text) || BOARD_VOICE_MORE.test(text);
+
+// 模型挑完之后由代码把关（2026-12-18，人工标的 50 帖评测）：往提示词里加规则，小模型不照做、整体还变差（排第一挑对 76% → 66%）；
+// 所以明确的事交给代码：话里说得很明白的功能补上并排第一，明显是凑数的拿掉。每一条都来自那 50 帖里的真实错例。
+const MUST: [RegExp, string][] = [
+  [/\bconflicts? of interest\b/i, "conflict-notice"],
+  [/\b(can i|able to|allowed to|want to|whether i can) (rent|lease)( it| my| the| out)?\b|\brent(ing)? (it |my (property|unit|condo|home|house) )?out\b/i, "rental-request"],
+  [/\b(towed|tow(ing)? (company|truck|my|our|his|her|their))\b/i, "tow-notice"],
+];
+const FILLER: [string, (text: string, ids: string[]) => boolean][] = [
+  // “大工程监督”：只有话里真有大工程、特别摊派才留；漏水、维修的案例里常被顺手带上。
+  ["project-oversight", (t) => !/\b(special assessment|project|re-?roof|replac(e|ing|ement)|renovat|contractor|bid|engineer)/i.test(t)],
+  // “未经同意施工”：话里得有人在他家动了工。
+  ["unauthorized-work", (t) => !/\b(without (my |our )?(permission|consent|asking|notice)|on my (property|lot|yard)|cut (down|into)|removed my|trespass)/i.test(t)],
+  // “漏水入口”只是分流：已经挑了具体的漏水、维修功能就不要它；跟水无关更不要。
+  ["water-start", (t, ids) => ids.some((i) => i === "neighbor-leak" || i === "repair") || !/\b(water|leak|flood|drip|moisture|mold)/i.test(t)],
+  // “现场检查”：要拍照取证的场合才用。
+  ["inspection", (t) => !/\b(photo|picture|inspect|document the|evidence)/i.test(t)],
+];
+export function guard(text: string, picks: Suggestion[]): Suggestion[] {
+  const ids = picks.map((p) => p.id);
+  let out = picks.filter((p) => !FILLER.some(([id, drop]) => id === p.id && drop(text, ids)));
+  const must = MUST.filter(([re]) => re.test(text)).map(([, id]) => id);
+  const front = toSuggestions(must);
+  out = [...front, ...out.filter((p) => !must.includes(p.id))];
+  return (out.length ? out : picks).slice(0, MAX);
+}
 
 /** 没有模型（或模型出错）时：用关键词那条路挑一个，挑不出就给“自己写信”。 */
 export function suggestFallback(text: string): Suggestion[] {
@@ -69,7 +95,8 @@ export async function suggest(text: string): Promise<Suggestion[]> {
             systemInstruction: SYSTEM,
             responseMimeType: "application/json",
             responseJsonSchema: { type: "object", properties: { features: { type: "array", items: { type: "string", enum: IDS } } }, required: ["features"] },
-            temperature: 0.2,
+            // 2026-12-18：同一段话两次挑出来的不一样，评测也因此上下波动；挑功能不需要随机。
+            temperature: 0,
             maxOutputTokens: 120,
           },
         },
@@ -89,7 +116,7 @@ export async function suggest(text: string): Promise<Suggestion[]> {
         // “催物业回复”和“查物业合同”是近亲：没提合同、换物业，就只留前者。
         const wantsContract = /\b(contract|fire|replace|terminate|switch|get rid of|new (management|manager))\b/i.test(message);
         const specific = merged.filter((p) => p.id !== "free-letter" && !(p.id === "management-company" && !wantsContract && merged.some((x) => x.id === "owner-request")));
-        return forVoice(message, (specific.length ? specific : merged).slice(0, MAX));
+        return forVoice(message, guard(message, specific.length ? specific : merged));
       }
     } catch (error) {
       console.warn("Suggest model failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
