@@ -3,6 +3,7 @@
 // 不引法条（各州对催缴通知的形式、留置权前的通知期限不同，没读过）、不威胁、不提律师和留置权：
 // 只说“在采取治理文件规定的进一步步骤之前，我们更愿意先解决”。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 
 export const DUES_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -21,7 +22,7 @@ export function boardDuesNoticeLetter({ owner = '', unit = '', amount = '', peri
     '',
     `This is a courteous reminder from ${hoaName ? `the board of ${t(hoaName)}` : 'the board'}. Our records show ${amt ? `${amt} in ` : ''}unpaid assessments${period ? ` for ${t(period)}` : ''}.`,
     '',
-    `Please pay by ${due}${howToPay ? `: ${t(howToPay)}` : ''}, or write to us by then to talk about a payment plan.`,
+    `Please pay by ${human(due)}${howToPay ? `: ${t(howToPay)}` : ''}, or write to us by then to talk about a payment plan.`,
     'If you think our records are wrong, please send us your proof of payment so we can correct them.',
     '',
     'We would rather settle this together before any further step under the governing documents.',

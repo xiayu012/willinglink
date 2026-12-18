@@ -2,6 +2,7 @@
 // 不引法条（没读过各州移交条文，也不知道每个社区的章程怎么写）：只要求开发商书面说明移交的安排，并索要业主有权看的基本文件。
 // 信不留 [方括号]，没填的整句省掉；不指控、不威胁。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 
 export const TURNOVER_DAYS = 14;
 export const TURNOVER_PROBLEMS = {
@@ -33,7 +34,7 @@ export function developerTurnoverLetter({ problems = /** @type {string[]} */ ([]
     '',
     `I am an owner${hoaName ? ` in ${t(hoaName)}` : ''}${since ? ` since ${t(since)}` : ''}. I am asking for a clear plan to hand the association over to the owners${raised.length ? `, because ${raised.join('; ')}` : ''}.`,
     '',
-    `Please send me, by ${due}:`,
+    `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     '',
     'Several owners would like to take part in the handover. Please reply to this email.',

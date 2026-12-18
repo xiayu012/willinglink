@@ -5,7 +5,7 @@ const blank = reserveStudyLetter({ today: '2026-12-17' });
 assert.doesNotMatch(blank, /\[/);
 assert.doesNotMatch(blank, /\.\./);
 assert.doesNotMatch(blank, /§/);
-assert.match(blank, /Please send me, by 2026-12-31:/);
+assert.match(blank, /Please send me, by December 31, 2026:/);
 assert.match(blank, /1\. The date of the most recent reserve study/);
 assert.doesNotMatch(blank, /5\. The board's decision/);
 

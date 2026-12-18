@@ -2,6 +2,7 @@
 // 不引法条（各州对招标、特别摊派前的披露要求不同，没读过）：信只要求董事会和物业书面提供合同和范围、收到的报价和选择理由、
 // 承包商的执照和保险证明、工程师报告、付款进度和留置权放弃书、保修，并请求在动工或收费前开一次业主说明会。信不指控，不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 
 export const PROJECT_DAYS = 14;
 export const PROJECT_ASKS = {
@@ -30,7 +31,7 @@ export function projectOversightLetter({ project = '', asks = /** @type {string[
     '',
     `I am an owner and I would like to understand the ${project ? t(project) : 'work'} the association is planning${cost ? `, which I understand will cost about ${t(cost)}` : ''}. Owners will pay for it, so I would like to see the basic documents first.`,
     '',
-    `Please send me, by ${due}:`,
+    `Please send me, by ${human(due)}:`,
     ...lines.map((a, i) => `${i + 1}. ${a}`),
     '',
     'Please let owners ask questions before the work starts or any new charge is billed.',

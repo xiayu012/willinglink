@@ -3,6 +3,7 @@
 // 事先通知和听证的安排、明细账（有争议的部分单列）、并先恢复进出自己住处所必需的通道（楼门、车库、信箱），
 // 不替业主下“不用交”的结论。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 
 export const ACCESS_DAYS = 7;
 export const ACCESS_WHAT = {
@@ -28,8 +29,8 @@ export function accessCutoffLetter({ what = /** @type {string[]} */ ([]), cutOn 
     '',
     `My access to ${cut.length ? cut.join(', ') : 'parts of the community'} has been shut off${cutOn ? ` on ${t(cutOn)}` : ''}${reason ? `, which I understand is because ${t(reason)}` : ''}.`,
     '',
-    ...(essential ? [`I ask you to restore the access I need to get into my home, by ${due} at the latest, while we sort out the rest.`, ''] : []),
-    `Please send me, by ${due}:`,
+    ...(essential ? [`I ask you to restore the access I need to get into my home, by ${human(due)} at the latest, while we sort out the rest.`, ''] : []),
+    `Please send me, by ${human(due)}:`,
     '1. The rule or the section of the governing documents that allows the association to turn this access off.',
     '2. The notice I was given before it was turned off, and the date I was offered a hearing.',
     '3. An itemized statement of what the association says I owe, with any amount I dispute shown separately.',

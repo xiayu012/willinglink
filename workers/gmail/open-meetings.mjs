@@ -3,6 +3,7 @@
 // 只写 2026-12-17 读过原文的加州 Civil Code §§4910(a)、4920(a)(d)、4925、4950(a)（law-notes.mjs 的 MEETINGS_CA）。
 // 别的州一律不引条文（没读过）：信只要求书面说明会议安排、通知方式、业主能否旁听发言、最近 12 个月的会议记录。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 import { MEETINGS_CA } from './law-notes.mjs';
 
 export const MEETING_DAYS = 14;
@@ -39,7 +40,7 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
     `I am asking the board to hold, notice and open its meetings as the rules require${raised.length ? `: ${raised.join('; ')}` : ''}.`,
     ...(ca ? ['', MEETINGS_CA] : []),
     '',
-    `Please send me, by ${due}:`,
+    `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     '',
     'Please reply to this email.',

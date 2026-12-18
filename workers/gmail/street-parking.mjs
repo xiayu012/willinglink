@@ -3,6 +3,7 @@
 // 管这条街停车的已登记依据（声明里的条款、道路是否在协会名下、是否有地役权）、这条规则什么时候通过、通知过谁，并在出示前暂缓罚款。
 // 同时提醒业主自己去问镇或县：这条街是公共的还是私人的、谁在维护（卡片说明，不在信里替业主下结论）。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 
 export const STREET_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -15,7 +16,7 @@ export function streetParkingLetter({ street = '', noticeOn = '', townSays = '',
     `I received a notice${noticeOn ? ` dated ${t(noticeOn)}` : ''} about parking${street ? ` on ${t(street)}` : ' on the street'}. I would like to understand the basis for the rule that applies to this street.`,
     ...(townSays ? [`I understand that ${t(townSays)}.`] : []),
     '',
-    `Please send me, by ${due}:`,
+    `Please send me, by ${human(due)}:`,
     '1. The section of the recorded declaration or the rules that gives the association authority over parking on this street, and the date that rule was adopted.',
     '2. Whether the association owns this street or holds an easement over it, with the recorded document, or whether the street is a public road maintained by the town or county.',
     '3. How owners were told about the rule before it was enforced.',

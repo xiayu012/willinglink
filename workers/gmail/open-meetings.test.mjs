@@ -6,7 +6,7 @@ assert.doesNotMatch(blank, /\[/);
 assert.doesNotMatch(blank, /\.\./);
 assert.doesNotMatch(blank, /§/);
 assert.match(blank, /^To the Board of Directors and the manager\n\nI am asking the board to hold, notice and open its meetings as the rules require\./);
-assert.match(blank, /Please send me, by 2026-12-31:/);
+assert.match(blank, /Please send me, by December 31, 2026:/);
 assert.match(blank, /1\. The date, time and place of the next board meeting, with its agenda/);
 assert.doesNotMatch(blank, /5\. /);
 

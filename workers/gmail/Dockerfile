@@ -21,6 +21,7 @@ COPY escalation.mjs ./
 COPY group-tally.mjs ./
 COPY matter-link.mjs ./
 COPY thread-tags.mjs ./
+COPY dates.mjs ./
 COPY special-meeting-states.mjs ./
 COPY special-meeting.mjs ./
 COPY account-dispute.mjs ./

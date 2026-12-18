@@ -2,6 +2,7 @@
 // 不引法条（各州规定哪些规则要业主投票、通知和法定人数不同，没读过）：信只要求董事会书面提供这条规则或修订的完整文本、
 // 通过的会议或选票的日期、会议通知、投票结果和法定人数、已登记的副本，并在出示前暂缓按它处罚。信不指控，不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 
 export const RULES_DAYS = 14;
 export const RULES_PROBLEMS = {
@@ -26,7 +27,7 @@ export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @typ
     '',
     `I am asking how ${rule ? t(rule) : 'the new rule'} was adopted${adoptedOn ? `, which I understand was around ${t(adoptedOn)}` : ''}${raised.length ? `: ${raised.join('; ')}` : ''}.`,
     '',
-    `Please send me, by ${due}:`,
+    `Please send me, by ${human(due)}:`,
     '1. The full text of the rule or amendment as adopted.',
     '2. The date and the meeting or ballot at which it was adopted, and the notice that was sent to owners before it.',
     '3. The result of the vote: how many votes were needed, how many were cast, and how they were counted.',
