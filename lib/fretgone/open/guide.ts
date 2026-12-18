@@ -226,7 +226,7 @@ const MIN_STORY = 40;
 const MAX_DOUBTS = 2;
 // 没有合适的功能时的两句话（模型没给出问句时用）。
 const NO_TOOL_SAY = "I do not have a tool for this one yet.";
-const NO_TOOL_ASK = "What do you want to happen, and who do you need to act?";
+const NO_TOOL_ASK = "If something is going on with your own HOA, tell me what happened and what you want to happen.";
 // 一个汉字顶好几个字母：中文、日文按三倍算长度。
 const weight = (t: string) => t.length + 2 * (t.match(/[\u3040-\u30ff\u4e00-\u9fff]/g)?.length ?? 0);
 const feature = (id: string) => FEATURES.find((f) => f.id === id);
