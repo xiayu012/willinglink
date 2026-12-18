@@ -28,7 +28,7 @@ export function increasePercent(oldAmount, newAmount) {
 export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', newAmount = '', period = '', special = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, INCREASE_DAYS);
   const ca = state === 'California';
-  const note = LAW_NOTES.assessment_increase[/** @type {'California' | 'Florida'} */ (state)];
+  const note = /** @type {Record<string, string>} */ (LAW_NOTES.assessment_increase)[state];
   const pct = kind === 'regular' ? increasePercent(oldAmount, newAmount) : null;
   const per = period ? ` per ${t(period)}` : '';
   const what = kind === 'special'

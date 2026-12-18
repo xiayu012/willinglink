@@ -31,4 +31,5 @@ assert.match(fl, /Florida Statutes chapter 720, §720\.303\(2\)\(c\)2/);
 assert.match(fl, /not less than 14 days before the meeting/);
 assert.doesNotMatch(fl, /§5605/);
 assert.doesNotMatch(assessmentIncreaseLetter({ state: 'Texas', today: '2026-12-18' }), /§/);
+assert.match(assessmentIncreaseLetter({ state: 'North Carolina', today: '2026-12-18' }), /§47F-3-103\(c\)[\s\S]*majority of all the lot owners/);
 console.log('assessment-increase tests passed');

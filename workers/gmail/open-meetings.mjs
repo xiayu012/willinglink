@@ -19,7 +19,7 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
 export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), since = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, MEETING_DAYS);
-  const law = LAW_NOTES.open_meetings[/** @type {'California' | 'Florida' | 'Texas'} */ (state)] || '';
+  const law = /** @type {Record<string, string>} */ (LAW_NOTES.open_meetings)[state] || '';
   const has = (k) => problems.includes(k);
   const raised = [
     has('none') && 'I do not know of any board meeting held recently',

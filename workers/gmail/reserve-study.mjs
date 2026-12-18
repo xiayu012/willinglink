@@ -35,7 +35,7 @@ export function reserveStudyLetter({ problems = /** @type {string[]} */ ([]), it
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     `I am asking the board to plan for the community's major repairs and share its reserve information${raised.length ? `: ${raised.join('; ')}` : ''}.`,
-    ...(LAW_NOTES.reserves[/** @type {'California' | 'Florida'} */ (state)] ? ['', LAW_NOTES.reserves[/** @type {'California' | 'Florida'} */ (state)]] : []),
+    ...(/** @type {Record<string, string>} */ (LAW_NOTES.reserves)[state] ? ['', /** @type {Record<string, string>} */ (LAW_NOTES.reserves)[state]] : []),
     '',
     `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
