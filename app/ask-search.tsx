@@ -9,7 +9,7 @@ import styles from "./home.module.css";
 type Values = Record<string, string | boolean | string[]>;
 type Item = { id: string; title: string; what: string; href: string; values: Values; facts: string[]; ready: boolean; off: boolean };
 type GuideState = { items: { id: string; off?: boolean }[] } & Record<string, unknown>;
-type Guide = { say: string; ask?: string; items: Item[]; state: GuideState; done: boolean; hotline?: string };
+type Guide = { say: string; ask?: string; items: Item[]; state: GuideState; done: boolean; hotline?: string; more?: boolean };
 type Run = { queue: { id: string; title: string; href: string }[]; at: number };
 
 const EXAMPLES = [
@@ -85,11 +85,21 @@ export function AskSearch() {
     try {
       const res = await fetch("/api/open/guide", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, state: body.state ?? guide?.state }) });
       if (!res.ok) throw new Error(String(res.status));
-      const next = (await res.json()) as Guide;
-      const kept = { ...next, say: next.say || guide?.say || "", hotline: next.hotline ?? guide?.hotline };
+      let next = (await res.json()) as Guide;
+      let kept = { ...next, say: next.say || guide?.say || "", hotline: next.hotline ?? guide?.hotline };
       setGuide(kept);
       save(GUIDE_KEY, kept);
       setText("");
+      // 购物车先到；下一句问题服务器说“稍后”，这里马上再要一次。
+      if (next.more) {
+        const again = await fetch("/api/open/guide", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ state: next.state }) });
+        if (again.ok) {
+          next = (await again.json()) as Guide;
+          kept = { ...next, say: next.say || kept.say, hotline: next.hotline ?? kept.hotline };
+          setGuide(kept);
+          save(GUIDE_KEY, kept);
+        }
+      }
       if (kept.ask) input.current?.focus({ preventScroll: true });
     } catch {
       setFailed(true);
@@ -161,6 +171,7 @@ export function AskSearch() {
           <div>
             {guide.say && <p>{guide.say}</p>}
             {guide.ask && <p className={styles.askGuideAsk}>{guide.ask}</p>}
+            {guide.more && busy && <p className={styles.askGuideAsk}>One more moment, I am checking what else I need to ask…</p>}
           </div>
         </div>
       )}
