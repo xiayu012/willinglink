@@ -38,6 +38,11 @@ export const RENTAL_CA =
 export const MEETINGS_CA =
   'Under California Civil Code §4920(a) and (d), the association must give notice of the time and place of a board meeting, with the agenda, at least four days before the meeting (two days if it is held solely in executive session). Under §4925, any member may attend board meetings except in executive session and must be allowed to speak, and under §4910(a) the board may not take action on any item of business outside a board meeting. Under §4950(a), the minutes, draft minutes or a summary of the minutes of any board meeting other than an executive session must be available to members within 30 days of the meeting.';
 
+// 德州 Property Code §209.0051(c)(d)(e)(h)（2026-12-18 读自 statutes.capitol.texas.gov 的 chapter 209 页面）。该节 (a) 说明不适用于受 Government Code chapter 551 约束的协会；
+// chapter 209 管的是 property owners' association（独栋/联排的 HOA），公寓另有 chapter 82，没读，所以写成“如果适用 chapter 209”。
+export const MEETINGS_TX =
+  'If this association is a property owners\' association governed by Texas Property Code chapter 209, §209.0051(c) requires regular and special board meetings to be open to owners, subject to the board\'s right to reconvene in closed executive session for the matters listed there, and requires any decision made in executive session to be summarized orally and placed in the minutes. Under §209.0051(e), members must be given notice of the date, hour, place and general subject of a board meeting, either mailed to each owner not later than the 10th day or earlier than the 60th day before the meeting, or provided at least 144 hours before a regular meeting and 72 hours before a special meeting by posting it conspicuously on common property or on the association\'s website and by e-mail to each owner who has registered an e-mail address. Under §209.0051(d), the board must keep written minutes of each meeting and make them available to a member for inspection and copying on written request. Under §209.0051(h), the board may not, outside an open meeting for which that notice was given, consider or vote on matters including fines, increases in assessments, the levying of special assessments, and the approval of an annual budget.';
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -63,7 +68,7 @@ export const LAW_NOTES = {
   rental: { California: RENTAL_CA },
   election: { California: ELECTION_CA },
   reserves: { California: RESERVES_CA, Florida: RESERVES_FL },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];
