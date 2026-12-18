@@ -35,6 +35,8 @@ async function main() {
   const removal = await chat({ text: "How to remove board members if state law says it must be on the agenda" }, { think: async () => ({ intent: "open_feature", feature: "free-letter", facts: {} }) });
   assert.equal(removal.intent, "open_feature");
   assert.equal(removal.actions[0]?.href, "/#special-meeting-preview");
+  const townHall = await chat({ text: "Board here: we want to invite owners to a town hall about the budget" }, { think: async () => ({ intent: "open_feature", feature: "free-letter", facts: {} }) });
+  assert.equal(townHall.intent === "open_feature" ? townHall.actions?.[0]?.href !== "/#group-action-preview" : true, true);
   const hello = await chat({ text: "" }, { think: noModel });
   assert.match(hello.text, /letter/);
 
