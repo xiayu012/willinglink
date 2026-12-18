@@ -1713,8 +1713,13 @@
   .askPicks li {
     flex-wrap: wrap;
   }
+  /* 说明占满一行，按钮换到下一行，别把文字挤成一条窄柱。 */
+  .askPicks li div {
+    flex: 1 1 calc(100% - 44px);
+  }
   .askPicks li > button {
-    margin-left: 40px;
+    flex: 1 1 100%;
+    justify-content: center;
   }
   .askCartBar {
     flex-wrap: wrap;
