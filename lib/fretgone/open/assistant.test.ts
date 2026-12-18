@@ -37,6 +37,11 @@ async function main() {
   assert.equal(removal.actions[0]?.href, "/#special-meeting-preview");
   const townHall = await chat({ text: "Board here: we want to invite owners to a town hall about the budget" }, { think: async () => ({ intent: "open_feature", feature: "free-letter", facts: {} }) });
   assert.equal(townHall.intent === "open_feature" ? townHall.actions?.[0]?.href !== "/#group-action-preview" : true, true);
+  for (const text of ["Board member here, a neighbor is threatening to sue us over the fence decision", "We are a self-managed HOA and need to notify owners about the new gate code"]) {
+    const bv = await chat({ text }, { think: async () => ({ intent: "other", reply: "ok", facts: {} }) });
+    assert.notEqual(bv.intent === "open_feature" ? bv.actions?.[0]?.href : "", "/#access-cutoff-preview");
+    assert.ok(!/neighbor-letter|access-cutoff/.test(JSON.stringify(bv).slice(0, 400)), text);
+  }
   const hello = await chat({ text: "" }, { think: noModel });
   assert.match(hello.text, /letter/);
 
