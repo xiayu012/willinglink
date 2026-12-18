@@ -1,7 +1,7 @@
 import { logOpen } from "@/app/open/log";
 import { logIntake } from "@/lib/fretgone/intake";
 import { suggest } from "@/lib/fretgone/open/suggest";
-import { readVid } from "@/lib/fretgone/visit";
+import { readTeam, readVid } from "@/lib/fretgone/visit";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 import { after } from "next/server";
 
@@ -21,7 +21,8 @@ export async function POST(request: Request) {
   if (!text) return Response.json({ items: [] });
   const items = await suggest(text);
   const vid = readVid(request.headers);
-  after(() => logIntake({ channel: "web_chat", text, sender: vid ? `vid:${vid}` : null }));
+  // team 标记的测试请求不进总收件口（见 /api/open/guide）。
+  if (!readTeam(request.headers)) after(() => logIntake({ channel: "web_chat", text, sender: vid ? `vid:${vid}` : null }));
   logOpen("suggest", request.headers.get("user-agent"), null, items.map((i) => i.id).join(","));
   // 正在出事：把电话给他（这里派不了工）。
   return Response.json({ items, hotline: isHappening(text) ? HOTLINE : undefined }, { headers: { "cache-control": "no-store" } });

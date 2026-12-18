@@ -5,7 +5,7 @@ import { recordStep } from "@/lib/fretgone/funnel";
 import { cleanState, guideTurn } from "@/lib/fretgone/open/guide";
 import { metered } from "@/lib/fretgone/open/meter";
 import { recordPaid } from "@/lib/fretgone/open/pick";
-import { readVid } from "@/lib/fretgone/visit";
+import { readTeam, readVid } from "@/lib/fretgone/visit";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 
 // 首页搜索框“导购”的接口（lib/fretgone/open/guide.ts）。公开、无登录、服务器不存对话：状态由浏览器每轮带上来。
@@ -48,7 +48,8 @@ export async function POST(request: Request) {
   after(() => recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`));
   if (paid > 0) after(() => recordPaid("guide", paid));
   const vid = readVid(request.headers);
-  if (text.trim()) after(() => logIntake({ channel: "web_chat", text: text.slice(0, 2000), sender: vid ? `vid:${vid}` : null }));
+  // 带 team 标记的请求（我们自己的测试）不进总收件口：否则测试里编的“炉子漏气”会被当成紧急来信，发出“Urgent message”提醒邮件并进每日待办（2026-12-18 抽查时发现）。
+  if (text.trim() && !readTeam(request.headers)) after(() => logIntake({ channel: "web_chat", text: text.slice(0, 2000), sender: vid ? `vid:${vid}` : null }));
   logOpen("suggest", request.headers.get("user-agent"), null, reply.items.map((i) => i.id).join(","));
   return Response.json({ ...reply, hotline: isHappening(text) ? HOTLINE : undefined }, { headers: { "cache-control": "no-store" } });
 }
