@@ -50,10 +50,10 @@ export function AskSearch() {
           aria-label="Describe your HOA problem, and we will point you to the right tool"
         />
         <button type="submit" disabled={!text.trim()}>
-          Ask <ArrowRight size={17} aria-hidden="true" />
+          Ask our AI <ArrowRight size={20} aria-hidden="true" />
         </button>
       </form>
-      <p className={styles.askSearchHint}>Our AI assistant reads it and opens the right letter for you. Or try one:</p>
+      <p className={styles.askSearchHint}>Tell our AI what happened. It asks what it needs, then opens the right letter for you, already filled in. Or try one:</p>
       <div className={styles.askChips}>
         {EXAMPLES.map((example) => (
           <button key={example} type="button" onClick={() => ask(example, "chip")}>
