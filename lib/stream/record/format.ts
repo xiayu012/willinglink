@@ -78,6 +78,8 @@ export type Maker = {
   ) => Promise<string>;
   /** 一次交几件 */
   batch?: () => number;
+  /** 投出去多久没回音算丢了、放回重投；不写就是 6 分钟。开机慢的工厂要写长一点，免得同一件重复花钱 */
+  lostSeconds?: () => number;
   /** 回调带来的结果，按交出去的顺序拆成一件一件；做坏了的是 null */
   collect?: (output: unknown, genomes: unknown[]) => (Made | null)[];
   /** 不用等的：当场做好 */

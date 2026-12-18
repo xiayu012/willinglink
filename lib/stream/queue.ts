@@ -238,7 +238,7 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
       set status = case when attempts >= 2 then 'failed' else 'queued' end,
           attempts = attempts + 1, started_at = null, remote_id = null
       where kind = ${lane} and status = 'running'
-        and started_at < now() - make_interval(secs => ${LOST_SECONDS})`;
+        and started_at < now() - make_interval(secs => ${maker.lostSeconds?.() ?? LOST_SECONDS})`;
     const [running] = await sql<{ n: number }[]>`
       select count(*)::int n from stream.job where kind = ${lane} and status = 'running'`;
     const room = maker.inflight() - (running?.n ?? 0);
