@@ -89,6 +89,7 @@ export function reminderEmail(ref, c) {
       '----- end -----',
       '',
       'If they have answered, reply with the single word DONE and we will close this.',
+      ...(matterLine(ref) ? ['', matterLine(ref)] : []),
     ].join('\n'),
   };
 }

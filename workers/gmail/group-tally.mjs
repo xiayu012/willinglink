@@ -75,6 +75,7 @@ export function summaryEmail(ref, { subject = '', replies = /** @type {{ from_em
       count('yes') >= 2
         ? 'With several yes answers you can take the next step together: write to a lawyer as a group or send one joint letter to the board. Both drafts are in "Do it together with your neighbors" on fretgone.com.'
         : 'If you want more people on board, you can send the invitation again or talk to neighbors in person.',
+      ...(matterLine(ref) ? ['', matterLine(ref)] : []),
     ].join('\n'),
   };
 }

@@ -137,6 +137,11 @@ async function main() {
   await handleEscalationMail({ ...mail, db: rm.db, send: rsend, subject: 'Re: x [FG-ES-abc12345]', body: 'Sorry for the delay, we will fix it.', sender: 'board@oak.org' });
   assert.equal(rmails.length, n0 + 1);
 
+  // 有密钥时，提醒信也带事项页链接
+  process.env.FRETGONE_MATTER_SECRET = 'test-secret';
+  assert.match(reminderEmail('abc12345', { subject: '', letter: 'x'.repeat(50), sent_on: '2026-12-01', to: [], today: '2026-12-15' }).body, /follow it and add a comment here: https:\/\/fretgone\.com\/matter\/abc12345\./);
+  delete process.env.FRETGONE_MATTER_SECRET;
+
   // 提醒信里没有收件人时，主题和正文仍然完整
   const r = reminderEmail('abc12345', { subject: '', letter: 'x'.repeat(50), sent_on: '2026-12-01', to: [], today: '2026-12-15' });
   assert.match(r.body, /Send it in one tap: mailto:\?cc=/);
