@@ -49,13 +49,33 @@ export function FreeLetterPreview() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // 写之前问缺的关键事实（最多两句，可以不答）；问过一次就不再问。
+  const [asks, setAsks] = useState<string[]>([]);
+  const [answers, setAnswers] = useState<string[]>([]);
+  const [asked, setAsked] = useState(false);
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const write = async () => {
     setBusy(true);
     setError("");
+    if (!asked) {
+      setAsked(true);
+      try {
+        const r = await fetch("/api/open/letter-ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ situation }) });
+        const { questions } = (await r.json()) as { questions?: string[] };
+        if (questions?.length) {
+          send("ask_shown", reference, String(questions.length));
+          setAsks(questions);
+          setAnswers(questions.map(() => ""));
+          setBusy(false);
+          return;
+        }
+      } catch {}
+    }
     send("write_click", reference, to);
+    // 回答了的补问，连问题一起附在情况后面，信从完整的情况写起。
+    const extra = asks.map((q, i) => (answers[i]?.trim() ? `${q} ${answers[i].trim()}` : "")).filter(Boolean).join("\n");
     try {
-      const res = await fetch("/api/open/letter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ situation, to, state, name, home, hoaName }) });
+      const res = await fetch("/api/open/letter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ situation: extra ? `${situation}\n\n${extra}`.slice(0, 3000) : situation, to, state, name, home, hoaName }) });
       const data = await res.json();
       if (!res.ok) setError(data.error || "We could not write that right now.");
       else {
@@ -106,8 +126,19 @@ export function FreeLetterPreview() {
         <input type="text" placeholder="Your name (optional)" value={name} onChange={(event) => setName(event.target.value)} />
         <input type="text" placeholder="Your address or unit (optional)" value={home} onChange={(event) => setHome(event.target.value)} />
         <input type="text" placeholder="HOA name (optional)" value={hoaName} onChange={(event) => setHoaName(event.target.value)} />
+        {asks.length > 0 && (
+          <fieldset className={styles.fillIn}>
+            <legend>Two quick questions so the letter is specific (skip any)</legend>
+            {asks.map((q, i) => (
+              <label key={q}>
+                <span>{q}</span>
+                <input type="text" value={answers[i] ?? ""} onChange={(event) => setAnswers((a) => a.map((x, j) => (j === i ? event.target.value : x)))} />
+              </label>
+            ))}
+          </fieldset>
+        )}
         <button type="button" className={`${styles.serviceButton} ${styles.recordsStart}`} disabled={busy || situation.trim().length < 30} onClick={write}>
-          {busy ? "Writing…" : "Write my letter"}
+          {busy ? "Working…" : "Write my letter"}
         </button>
         {error && <p role="alert">{error}</p>}
       </div>
