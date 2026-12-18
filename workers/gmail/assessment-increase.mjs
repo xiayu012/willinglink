@@ -7,7 +7,7 @@
 // 华盛顿、科罗拉多、罗得岛、犹他的业主可以直接否决预算：见首页“Reject your HOA's budget”，不在这里重复。
 // 别的州一律不写条文号（没读过）。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
-import { ASSESSMENT_CA } from './law-notes.mjs';
+import { LAW_NOTES } from './law-notes.mjs';
 
 export const INCREASE_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -28,6 +28,7 @@ export function increasePercent(oldAmount, newAmount) {
 export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', newAmount = '', period = '', special = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, INCREASE_DAYS);
   const ca = state === 'California';
+  const note = LAW_NOTES.assessment_increase[/** @type {'California' | 'Florida'} */ (state)];
   const pct = kind === 'regular' ? increasePercent(oldAmount, newAmount) : null;
   const per = period ? ` per ${t(period)}` : '';
   const what = kind === 'special'
@@ -39,10 +40,8 @@ export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', new
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     `I am writing about ${what}.`,
-    ...(ca ? [
-      '',
-      ASSESSMENT_CA,
-    ] : []),
+    // 只引读过原文的条文：加州 Civil Code §5605、§5615 等；佛州 Fla. Stat. §720.303(2)(c)2（2026-12-18 读自 leg.state.fl.us，HOA；公寓适用 chapter 718，没读，不引）。
+    ...(note ? ['', note] : []),
     '',
     'Please send me, by ' + due + ':',
     '1. The budget report or budget behind it, and an explanation of each line that went up.',

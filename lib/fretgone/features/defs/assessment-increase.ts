@@ -19,8 +19,8 @@ export const assessmentIncrease: FeatureManifest = {
     const state = a.state;
     return [
       { title: "Ask for the numbers behind it", text: "The budget, the notice, the minutes of the meeting that adopted it, and the rule that allows it." },
-      { title: state === "California" ? "California limits big jumps" : rejectStates.includes(String(state)) ? "Your state lets owners vote a budget down" : "Ask for the authority", text: state === "California"
-                  ? "A regular increase of more than 20 percent, or special assessments above 5 percent of the budget, needs a member vote, with emergency exceptions. We cite it."
+      { title: state === "California" ? "California limits big jumps" : state === "Florida" ? "Florida requires notice before the board votes" : rejectStates.includes(String(state)) ? "Your state lets owners vote a budget down" : "Ask for the authority", text: state === "California"
+                  ? "A regular increase of more than 20 percent, or special assessments above 5 percent of the budget, needs a member vote, with emergency exceptions. We cite it." : state === "Florida" ? "For a homeowners' association (chapter 720): the meeting notice must say assessments will be considered, and a special assessment needs written notice to owners at least 14 days before the meeting. We cite it. Condominiums fall under a different chapter that we have not cited."
                   : rejectStates.includes(String(state))
                     ? "Owners can reject the budget at a meeting. Use \"Reject your HOA's budget\" on this page."
                     : "We ask for the provision of your governing documents that authorizes it." },
