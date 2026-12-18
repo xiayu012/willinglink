@@ -52,7 +52,7 @@ export async function submitSpicy(
         image_urls: [hostedUrl(genome.refs![0])],
         aspect_ratio: "auto",
       }
-    : { prompt: checked.prompt, aspect_ratio: "9:16" };
+    : { prompt: checked.prompt, width: 576, height: 1024 };
 
   const callback = new URL(webhook);
   callback.searchParams.set("provider", "spicy");
