@@ -14,7 +14,15 @@ export const openMeetings: FeatureManifest = {
     const state = a.state;
     return [
       { title: "Ask for the meeting, the notice and the minutes", text: "The letter asks the board for the date of its next meeting and its agenda, whether owners may attend and speak, and the minutes of the last 12 months." },
-      { title: state === "California" ? "California requires open, noticed meetings" : "Put it in writing", text: state === "California" ? "Four days' notice with an agenda, owners may attend and speak, no decisions outside a meeting, and minutes within 30 days. We cite it." : "We ask the board to say in writing when it meets, how owners are told, and to share the minutes." },
+      {
+        title: state === "California" ? "California requires open, noticed meetings" : state === "Florida" ? "Florida homeowners' associations must meet in the open" : "Put it in writing",
+        text:
+          state === "California"
+            ? "Four days' notice with an agenda, owners may attend and speak, no decisions outside a meeting, and minutes within 30 days. We cite it."
+            : state === "Florida"
+              ? "For a homeowners' association (chapter 720): meetings are open to members, who may speak on agenda items; notice with the agenda is posted at least 48 hours ahead, and the minutes are open to you within 10 business days of a written request. We cite it. Condominiums fall under a different chapter that we have not cited, so the letter asks in plain words."
+              : "We ask the board to say in writing when it meets, how owners are told, and to share the minutes.",
+      },
       { title: "Still nothing?", text: "Call a special meeting or ask directors to be removed with the tools already on this page." },
     ];
   },

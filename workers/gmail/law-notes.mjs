@@ -38,6 +38,9 @@ export const RENTAL_CA =
 export const MEETINGS_CA =
   'Under California Civil Code §4920(a) and (d), the association must give notice of the time and place of a board meeting, with the agenda, at least four days before the meeting (two days if it is held solely in executive session). Under §4925, any member may attend board meetings except in executive session and must be allowed to speak, and under §4910(a) the board may not take action on any item of business outside a board meeting. Under §4950(a), the minutes, draft minutes or a summary of the minutes of any board meeting other than an executive session must be available to members within 30 days of the meeting.';
 
+export const MEETINGS_FL =
+  'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
+
 export const RESERVES_CA =
   'Under California Civil Code §5550(a), the board must have a reserve study done at least once every three years, with a visual inspection of the major components the association must maintain, and must review it every year; under §5550(b) the study includes the components, their remaining useful life, the cost of replacing them and a reserve funding plan. Under §5300(a) and (b), the association must distribute an annual budget report 30 to 90 days before the end of its fiscal year, including a pro forma operating budget, a summary of the reserves and of the reserve funding plan, and the full reserve plan must be given to any member who asks.';
 
@@ -54,7 +57,7 @@ export const LAW_NOTES = {
   rental: { California: RENTAL_CA },
   election: { California: ELECTION_CA },
   reserves: { California: RESERVES_CA },
-  open_meetings: { California: MEETINGS_CA },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对），在 free-letter.ts 里按州查。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];
