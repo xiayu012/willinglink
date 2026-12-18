@@ -4,8 +4,13 @@
 # 云盘挂在 /workspace，文件在 /workspace/comfy 下。传完打印 DONE，机器由人删掉。
 import os, subprocess, sys
 
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "huggingface_hub[hf_xet]>=0.34"], check=True)
-from huggingface_hub import HfApi
+# 用 uv 跑最省事（机器上的 python 可能没有 pip）：
+#   uv run --python 3.12 --with "huggingface_hub[hf_xet]>=0.34" python upload-models.py
+try:
+    from huggingface_hub import HfApi
+except ImportError:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "huggingface_hub[hf_xet]>=0.34"], check=True)
+    from huggingface_hub import HfApi
 
 repo = os.environ["HF_REPO"]
 src = os.environ.get("SRC", "/workspace/comfy")
