@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import styles from "./home.module.css";
@@ -29,6 +30,10 @@ export function FreeLetterPreview() {
   const [state, setState] = useState("");
   const [cited, setCited] = useState<string[]>([]);
   const [situation, setSituation] = useState("");
+  // 搜索框里用户写的那段话，直接当作“情况”填进来。
+  usePrefill("free-letter", (v) => {
+    if (v.situation) setSituation(v.situation);
+  });
   const [name, setName] = useState("");
   const [home, setHome] = useState("");
   const [hoaName, setHoaName] = useState("");

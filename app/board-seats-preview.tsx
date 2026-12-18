@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { FillIn, type Field } from "./fill-in";
 import { DraftLinks } from "./webmail-links";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
@@ -70,6 +71,11 @@ const send = (step: string, ref: string, detail?: string) => {
 export function BoardSeatsPreview() {
   const [state, setState] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
+  // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
+  usePrefill("board-seats", (v) => {
+    setValues((x) => ({ ...x, ...v }));
+    if (v.state) setState(v.state);
+  });
   const [neighbors, setNeighbors] = useState(() => neighborsLetter({}));
   useEffect(() => setNeighbors(neighborsLetter(values)), [values]);
   const [board, setBoard] = useState(BOARD);

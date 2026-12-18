@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
 import { FillIn, type Field } from "./fill-in";
 import { FINE_STATES, fineRule, hasSeparateCondoRule } from "@/workers/gmail/fine-dispute-states.mjs";
@@ -35,6 +36,11 @@ export function FineDisputePreview() {
   const [draft, setDraft] = useState("");
   const [board, setBoard] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
+  // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
+  usePrefill("fine-dispute", (v) => {
+    setValues((x) => ({ ...x, ...v }));
+    if (v.state) setState(v.state);
+  });
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const split = state ? hasSeparateCondoRule(state) : false;
   const rule = state ? fineRule(state, split ? kind : "hoa") : null;
