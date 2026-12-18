@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { boardConductLetter } from './board-conduct.mjs';
+
+const blank = boardConductLetter({ today: '2026-12-18' });
+assert.doesNotMatch(blank, /\[|\.\.|§/);
+assert.match(blank, /^To the Board of Directors\n\nI am writing to the whole board about the conduct of a member of the board, who has treated me in a way I ask the board to look at\./);
+assert.match(blank, /1\. Tell me in writing, by 2027-01-01, whether a member of the board was acting with the authority of the board\./);
+assert.doesNotMatch(blank, /What happened:|When:/);
+
+const full = boardConductLetter({ kind: 'singled', who: 'the president, Dale Wirth.', what: 'He photographs my yard every week and has sent me four violation letters no one else gets', when: 'since September', hoaName: 'Oak HOA', name: 'Ana', home: '12 Elm St', today: '2026-12-18' });
+assert.match(full, /about the conduct of the president, Dale Wirth, who has singled me out or retaliated against me\./);
+assert.match(full, /What happened: He photographs my yard every week[^\n]*no one else gets\.\nWhen: since September\./);
+assert.match(full, /whether the president, Dale Wirth was acting with the authority of the board/);
+assert.match(full, /\n\nAna\n12 Elm St$/);
+assert.match(boardConductLetter({ kind: 'alone', director: true }), /to the whole board, as a fellow director, about[\s\S]*without a decision of the board/);
+console.log('board-conduct tests passed');

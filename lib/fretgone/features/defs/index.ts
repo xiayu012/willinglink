@@ -9,6 +9,7 @@ import { assessmentIncrease } from "./assessment-increase";
 import { authorityRequest } from "./authority-request";
 import { bankAccess } from "./bank-access";
 import { bindingOrder } from "./binding-order";
+import { boardConduct } from "./board-conduct";
 import { boardDuesNotice } from "./board-dues-notice";
 import { boardElection } from "./board-election";
 import { boardProposal } from "./board-proposal";
@@ -20,6 +21,7 @@ import { courtRecords } from "./court-records";
 import { damage } from "./damage";
 import { developerTurnover } from "./developer-turnover";
 import { emergency } from "./emergency";
+import { entryNotice } from "./entry-notice";
 import { equalEnforcement } from "./equal-enforcement";
 import { evCharger } from "./ev-charger";
 import { exceptionRequest } from "./exception-request";
@@ -63,12 +65,14 @@ export const MANIFEST_BY_ID = {
   "access-cutoff": accessCutoff,
   "assessment-increase": assessmentIncrease,
   "authority-request": authorityRequest,
+  "board-conduct": boardConduct,
   "board-dues-notice": boardDuesNotice,
   "board-election": boardElection,
   "board-proposal": boardProposal,
   "change-request": changeRequest,
   "conflict-notice": conflictNotice,
   "developer-turnover": developerTurnover,
+  "entry-notice": entryNotice,
   "equal-enforcement": equalEnforcement,
   "exception-request": exceptionRequest,
   "insurance-request": insuranceRequest,
