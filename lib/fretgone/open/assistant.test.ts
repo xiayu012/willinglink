@@ -133,6 +133,7 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["can someone pace back and forth on my patio", "neighbor-letter"],
     ["still suffering from noise issues between floors", "neighbor-letter"],
     ["我们小区的物业一直不修电梯，我想联合邻居一起写信给董事会", "group-action"],
     ["mi vecino hace mucho ruido de noche", "neighbor-letter"],
