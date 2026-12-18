@@ -35,7 +35,7 @@ const device = (ua = '') => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'i
  * messages: {created_at, channel, sender, body}
  * team: [{kind: 'ip'|'email'|'phone'|'vid', value}]
  */
-export function resolvePeople({ visits = [], events = [], messages = [], team = [] }) {
+export function resolvePeople({ visits = [], events = [], messages = [], team = [], profiles = [] }) {
   const parent = new Map();
   const find = (k) => { if (!parent.has(k)) parent.set(k, k); let x = k; while (parent.get(x) !== x) x = parent.get(x); parent.set(k, x); return x; };
   const join = (a, b) => parent.set(find(a), find(b));
@@ -63,6 +63,14 @@ export function resolvePeople({ visits = [], events = [], messages = [], team = 
     find(k);
     const ref = String(m.body || '').match(REF_IN_SUBJECT)?.[1]?.toLowerCase();
     if (ref && refKey.has(ref)) join(k, refKey.get(ref));
+  }
+
+  // 我们回信里的个人链接 ?c=<口令>：点开它的浏览器就是收信的人（2026-12-18：应聘者的浏览器和他的来信本来被算成两个人）。
+  const owner = new Map(profiles.flatMap((pr) => (pr.emails || []).map((e) => [String(pr.token), e.toLowerCase()])));
+  for (const vis of visits) {
+    const tok = String(vis.path || '').match(/[?&]c=([\w-]{6,})/)?.[1];
+    const mail = tok && owner.get(tok);
+    if (mail) join(vkey(vis), `email:${mail}`);
   }
 
   const people = new Map();
@@ -141,13 +149,22 @@ export function isOurs(sender, team = []) {
 
 /** 从库里读原始记录并认人。 */
 export async function loadPeople(sql, { days = 30 } = {}) {
-  const [visits, events, messages, team] = await Promise.all([
+  const [visits, events, messages, team, profiles] = await Promise.all([
     sql`select created_at, ip, ua, vid, city, region, country, method, path, referer, client, headers->>'x-fg-team' as team from fretgone.visit where created_at > now() - ${days} * interval '1 day' order by id desc limit 20000`,
     sql`select created_at, flow, step, ref, detail, vid from fretgone.funnel_event where created_at > now() - ${days} * interval '1 day' order by id desc limit 10000`,
     sql`select m.created_at, m.channel, m.sender, left(m.body, 600) as body,
       coalesce((select bool_and(i.kind = 'spam') from fretgone.intake_item i where i.message_id = m.id), false) as spam
       from fretgone.intake_message m where m.channel <> 'ai_finding' and m.created_at > now() - ${days} * interval '1 day' order by m.id desc limit 3000`,
     sql`select kind, value, note from fretgone.team_key`,
+    sql`select community, token from fretgone.community_profile`,
   ]);
-  return resolvePeople({ visits: [...visits].reverse(), events: [...events].reverse(), messages: [...messages].reverse(), team });
+  // 口令 → 收信邮箱：每个来信邮箱算出它的档案编号（和回信时同一个算法），对上口令表。
+  const { profileKey } = await import('./memory.mjs');
+  const byCommunity = new Map(profiles.map((r) => [r.community, String(r.token)]));
+  const owners = new Map();
+  for (const email of new Set(messages.map((m) => emailOf(m.sender)).filter(Boolean))) {
+    const token = byCommunity.get(await profileKey(sql, email).catch(() => null));
+    if (token) owners.set(token, [...(owners.get(token) || []), email]);
+  }
+  return resolvePeople({ visits: [...visits].reverse(), events: [...events].reverse(), messages: [...messages].reverse(), team, profiles: [...owners].map(([token, emails]) => ({ token, emails })) });
 }
