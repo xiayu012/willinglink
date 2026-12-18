@@ -1,8 +1,9 @@
 import { VIOLATION_STANCES, violationResponseLetter } from "@/workers/gmail/violation-response.mjs";
-import { choicesOf, SIGN, type FeatureManifest } from "../types";
+import { STATE } from "../common";
+import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
 
 // 回应一封违规通知或警告（2026-12-18，车轮：这个功能的说明碾过帖子，最像的 900 个里完全办成 273 个，185 个没有别的功能管）。
-// 任何州都能用，不引法条；业主从自己的邮箱发出。已经开了罚款、且所在州有听证法律的，走“罚款异议”。
+// 任何州都能用；填了州且该州有“罚款前通知与听证”的法（fine-dispute-states.mjs 已核对的表），信里点出法名；业主从自己的邮箱发出。已经开了罚款、且所在州有听证法律的，走“罚款异议”。
 export const violationResponse: FeatureManifest = {
   id: "violation-response",
   title: "Answer a violation notice",
@@ -14,7 +15,7 @@ export const violationResponse: FeatureManifest = {
   steps: [
     { title: "Reply in writing, early", text: "A written reply puts your side on record before any fine. Say in one or two sentences what you think of the notice." },
     { title: "Ask for the rule and the evidence", text: "The letter asks for the exact section, any photo, the date it was seen and who saw it, and exactly what you must do and by when." },
-    { title: "Ask them to hold", text: "It asks for no fine or further action until they answer, and what the next step in their enforcement policy is. It cites no law." },
+    { title: "Ask them to hold", text: "It asks for no fine or further action until they answer, and what the next step is. If your state has a law on notice and a hearing before a fine, the letter names it." },
   ],
   recipient: "Board and manager emails",
   fields: [
@@ -22,8 +23,10 @@ export const violationResponse: FeatureManifest = {
     { key: "stance", kind: "choice", label: "What do you think of it?", about: "unclear if the notice is vague about what was done or what to fix; disagree if the person thinks they broke no rule; fixed if they already fixed it; time if they will fix it and need a clear deadline", options: choicesOf(VIOLATION_STANCES as Record<string, string>) },
     { key: "noticeDate", kind: "text", label: "Date on the notice (optional)", about: "the date of the notice, if said" },
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said" },
+    { ...STATE, required: false, ask: undefined, label: "Your state (optional; we name your state's notice and hearing law if it has one)" },
+    { key: "condo", kind: "check", label: "My home is a condominium.", about: "true if the home is a condominium or condo unit" },
     ...SIGN,
   ],
   subject: "Reply to a violation notice",
-  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "" }),
+  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo") }),
 };
