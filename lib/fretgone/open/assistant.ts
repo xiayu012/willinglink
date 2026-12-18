@@ -12,38 +12,9 @@ import { converse, decodeContext, encodeContext, guess, type Known, merge, sanit
 import { buildDraft, FLOW_IDS, FLOWS, newReference, PROBLEM_IDS, SITE } from "./guides";
 
 /** 首页上的功能（跟 app/page.tsx 的按钮一一对应；href 是打开它的锚点或页面）。 */
-// 手写的老功能清单；已经改成说明书的功能不在这里（见下面的 FEATURES）。
-const HAND_FEATURES = [
-  { id: "idr", title: "Start IDR (talk it out with the board)", href: "/#idr-preview", what: "Request internal dispute resolution with your board." },
-  { id: "adr", title: "Start ADR (mediation)", href: "/#adr-preview", what: "Request alternative dispute resolution, such as mediation." },
-  { id: "records", title: "Get HOA financial records", href: "/#records-preview", what: "Ask your HOA for its financial records." },
-  { id: "court-records", title: "Make your HOA hand over records", href: "/#court-records-preview", what: "Use your state's courts when the HOA ignores a records request." },
-  { id: "fine-dispute", title: "Dispute an HOA fine", href: "/#fine-dispute-preview", what: "Make the board show the rule and give you the hearing your state requires." },
-  { id: "account-dispute", title: "Dispute an HOA bill", href: "/#account-dispute-preview", what: "Wrong charges, late fees, a repair charge, a payment plan, collection or court papers over dues." },
-  { id: "expense-discussion", title: "Discuss an HOA expense", href: "/#financial-discussion-preview", what: "Ask the board to invite homeowners into the conversation about an expense." },
-  { id: "inspection", title: "Visual inspection", href: "/inspection", what: "Photograph anything in question, add the HOA rule, and see what the evidence supports." },
-  { id: "damage", title: "Settle a damage claim", href: "/settlement", what: "Work toward an agreement on damage and repair costs." },
-  { id: "petition", title: "Remove directors or call a vote", href: "/#special-meeting-preview", what: "Remove board members, make the board call an owners' meeting, or send a letter many owners sign." },
-  { id: "board-seats", title: "Fill empty board seats", href: "/#board-seats-preview", what: "Too few directors or a deadlocked board: invite neighbors and ask the board to appoint them." },
-  { id: "amendment", title: "Change your HOA’s rules", href: "/amendment", what: "Invite your neighbors to change your governing documents together." },
-  { id: "owner-request", title: "Get your manager to answer", href: "/#follow-up-preview", what: "Calls and emails ignored? Email them with us copied; no answer in 2 business days and your AI assistant calls their office." },
-  { id: "contractor", title: "Stop a contractor bothering you", href: "/#contractor-notice-preview", what: "Crew starting at 6 a.m., working on your lot, or blocking your driveway? Email them and copy the association. Not for damage a contractor caused to your property: use a free letter for that." },
-  { id: "emergency", title: "Emergency repairs without a manager", href: "/#emergency-plan-preview", what: "Propose a plan to your board; once directors approve, our AI calls the approved vendor when an owner reports." },
-  { id: "ev-charger", title: "Get an EV charger approved", href: "/#ev-charger-preview", what: "Ask your board to approve an EV charger with a letter that accepts every condition your state lets the HOA set." },
-  { id: "bank-access", title: "Get bank access back", href: "/#bank-access-preview", what: "Our AI secretary runs a short online board meeting and prepares the bank papers." },
-  // 2026-12-16：首页搜索框就是这个聊天助手；漏水堆读完后新增的功能也要让它认得，能直接带人过去。
-  { id: "water-start", title: "Water coming in? Start here", href: "/#water-start-preview", what: "Not sure whose problem water coming in is? Say where it comes from, and we point you to the right letter." },
-  { id: "neighbor-leak", title: "Water from your neighbor's unit", href: "/#neighbor-leak-preview", what: "Water coming from the unit above or next door: a calm letter to the neighbor asking for their insurer and claim number, then a letter to the board." },
-  { id: "neighbor-rules", title: "A neighbor is breaking the rules", href: "/#neighbor-rules-preview", what: "Noise, smoke, work at the wrong hours, renters, trash: a calm note to the neighbor, then a letter asking the board to enforce the rule." },
-  { id: "change-request", title: "Get a change to your home approved", href: "/#change-request-preview", what: "Ask the board to approve a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, security screens or an assistance animal, with a disability accommodation option." },
-  { id: "free-letter", title: "Write your own letter", href: "/#free-letter-preview", what: "When no form fits: describe what happened and what you want in a few sentences and our AI assistant drafts a polite letter with specific requests and a written reply date, for you to edit and send; it can also write a notice to all owners." },
-  { id: "neighbor-letter", title: "A friendly note to your neighbor", href: "/#neighbor-rules-preview", what: "Before involving the board: a calm, specific note to a neighbor about noise, smoke, trash, parking or pets, that keeps the peace and leaves a record." },
-  { id: "group-action", title: "Do it together with your neighbors", href: "/#group-action-preview", what: "Owners acting together: invite neighbors, ask a lawyer to advise the group and tell the lender early (dissolving or changing the HOA), or sign one joint letter to the board; each from your own email." },
-  { id: "letters", title: "Free letters for every state", href: "/open", what: "All state-law letters in one place." },
-] as const;
 
-// 全部功能 = 手写的老清单 + 说明书（lib/fretgone/features/defs）生成的。加新功能只加说明书，这里不用动。
-export const FEATURES: { id: string; title: string; href: string; what: string }[] = [...HAND_FEATURES, ...catalog()];
+// 全部功能都来自功能名单（lib/fretgone/features/defs，一个功能一个文件）。加新功能只加文件，这里不用动。
+export const FEATURES: { id: string; title: string; href: string; what: string }[] = catalog();
 
 export type FeatureId = string;
 const FEATURE_IDS = FEATURES.map((f) => f.id) as string[];

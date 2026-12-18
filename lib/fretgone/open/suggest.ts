@@ -1,8 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { fallbackThink, FEATURES } from "./assistant";
 import { generateWithRetry } from "./gemini-call";
-import { MANIFESTS } from "@/lib/fretgone/features/defs";
-import { manifestById } from "@/lib/fretgone/features/registry";
+import { ALL_FEATURES, featureById } from "@/lib/fretgone/features/registry";
 import { GUIDE_BACKGROUND } from "./guide-voice";
 import { type SmartPick, smartPick } from "./pick";
 
@@ -35,8 +34,8 @@ const toSuggestions = (ids: unknown): Suggestion[] => {
 
 // 董事、主席、经理自己在说话（“我是董事会主席……”“我们是董事会……”）：业主那几十张“向董事会要东西”的功能不对路，
 // 只留董事这边用得上的几张，其余一律给“自己写信”（写信人的立场由写信那一步管）。和聊天里的 boardVoice 同一个思路，这里不依赖聊天。
-// 董事或物业说话时可以给的功能：还没迁成说明书的老功能记在这里，说明书功能看它自己的 audience。
-const BOARD_ONLY = new Set<string>(["group-action", "free-letter", "board-seats", ...MANIFESTS.filter((x) => x.audience !== "owner").map((x) => x.id)]);
+// 董事或物业说话时可以给的功能：看功能名单里每个功能自己的 audience。
+const BOARD_ONLY = new Set<string>(ALL_FEATURES.filter((x) => x.audience !== "owner").map((x) => x.id));
 const BOARD_VOICE =
   /\b(i am|i'?m|as|we are|we'?re) (a |an |the |our |on the )?(hoa |board |association )?(board member|board president|president|director|treasurer|secretary|property manager|manager|vice president)\b|\b(board|manager|treasurer|president|secretary|director) here\b|\bwe are the board\b|\bour (board|self.?managed)\b|(我是|我们是|作为|身为|本人是).{0,6}(业主委员会|业委会|董事会|HOA|物业)?.{0,4}(主席|董事|理事|财务|秘书|经理|会长)|(我|我们)(是|担任).{0,6}(董事|主席|经理)/i;
 // 2026-12-18 人工标的 50 帖里漏认的说法：“被选进董事会”“我在董事会里”“发给我这个 HOA 主席”“我们在管这个 HOA”。
@@ -105,18 +104,10 @@ export async function suggest(text: string): Promise<Suggestion[]> {
 }
 
 // 聪明模型（Haiku）用的提示词，2026-12-18 重写：开头是导购的“脑子”（guide-voice.ts，jimmy 的原话），后面只讲这一步要做什么。
-// 通用提示里不再点名任何具体功能。“这个功能什么时候用、什么时候别用”跟着功能自己走：说明书里的 pickNote（lib/fretgone/features/types.ts），
-// 还没迁成说明书的老功能暂时记在下面的 PICK_NOTES 里，迁一个搬一个。这样功能再多，这段提示词也不用动。
+// 通用提示里不再点名任何具体功能。“这个功能什么时候用、什么时候别用”跟着功能自己走：功能名单里每个功能的 pickNote（lib/fretgone/features/types.ts）。
+// 这样功能再多，这段提示词也不用动。
 // （实测过把这些注记整个删掉：50 个标了答案的帖子上，排第一挑对从 86% 掉到 77%，所以内容留着，只是换了地方。）
-const PICK_NOTES: Record<string, string> = {
-  "fine-dispute": "Only for a fine or a violation notice; a towing charge or a fee on the account is not a fine.",
-  "owner-request": "Only when someone is not answering the person.",
-  records: "Only when they want to see documents, numbers or proof.",
-  "court-records": "Only when they want to see documents, numbers or proof.",
-  "group-action": "Only when they talk about acting together with other owners.",
-  "free-letter": "The fallback when no other tool clearly fits what they want to do.",
-};
-const noteOf = (id: string) => manifestById(id)?.pickNote ?? PICK_NOTES[id];
+const noteOf = (id: string) => featureById(id)?.pickNote;
 
 export const SMART_SYSTEM = `${GUIDE_BACKGROUND}
 

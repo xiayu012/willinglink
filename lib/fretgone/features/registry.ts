@@ -1,5 +1,5 @@
 import type { Field, Form } from "@/lib/fretgone/open/form-chat";
-import { MANIFESTS } from "./defs";
+import { LISTED, MANIFESTS } from "./defs";
 import type { Answers, FeatureManifest } from "./types";
 
 // 从说明书生成别处要用的各种形状。别处不直接读说明书的细节，只用这里给的东西。
@@ -10,8 +10,15 @@ export const hrefOf = (m: FeatureManifest) => `/#${m.id}-preview`;
 export const flowOf = (m: FeatureManifest) => m.id.replace(/-/g, "_");
 export const subjectOf = (m: FeatureManifest, a: Answers, ref = "") => (typeof m.subject === "string" ? m.subject : m.subject(a, ref));
 
+/** 全部功能：专用页面的在前（按 order），说明书功能在后。 */
+export const ALL_FEATURES: { id: string; title: string; what: string; href: string; pickNote?: string; audience: "owner" | "board" | "both" }[] = [
+  ...[...LISTED].sort((a, b) => a.order - b.order),
+  ...MANIFESTS.map((m) => ({ id: m.id, title: m.title, what: m.what, href: hrefOf(m), pickNote: m.pickNote, audience: m.audience })),
+];
+export const featureById = (id: string) => ALL_FEATURES.find((f) => f.id === id);
+
 /** 功能清单里的一行：AI 挑功能时看的目录、聊天助手的功能表都用它。 */
-export const catalog = () => MANIFESTS.map((m) => ({ id: m.id, title: m.title, href: hrefOf(m), what: m.what }));
+export const catalog = () => ALL_FEATURES.map((f) => ({ id: f.id, title: f.title, href: f.href, what: f.what }));
 
 /** 导购和聊天助手用的栏位表（open/form-chat.ts 的 Form）：问什么、哪些必填、信怎么出。 */
 export function toForm(m: FeatureManifest): Form {
