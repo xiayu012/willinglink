@@ -6,9 +6,8 @@ import { SubmitError } from "../record/format";
 import { hostedUrl } from "../recipe/image-host";
 import type { LatentGenome } from "./genome";
 
-// Only the catalog's publisher-filtered Google image models are allowed here.
-// Deliberately no unfiltered, video, or chat model IDs.
-const TEXT_MODEL = "google/nano-banana-2-lite/text-to-image";
+// SpicyAPI text-to-image model. Reference-image edits keep their separate Nano Banana endpoint.
+const TEXT_MODEL = "alibaba/z-image-spicy-pro/text-to-image";
 const EDIT_MODEL = "google/nano-banana-2-lite/edit";
 const API_KEY_ENV = "SP_API_KEY";
 
