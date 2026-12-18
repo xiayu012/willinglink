@@ -146,6 +146,16 @@ export const ASSESSMENT_OH =
 export const ELECTION_OH =
   `${OH_IF} §5312.03(A)(1) provides that a board of directors the owners elect from among the owners and their spouses exercises the power and authority of the owners association, and §5312.03(C)(2) requires the owners to elect a board not later than the end of any period of declarant control. Under §5312.04(B), the board may appoint persons to fill vacancies in its membership for the unexpired portion of a term. Under §5312.04(C), the board must call a meeting of the owners association at least once each year.`;
 
+// 内华达 NRS chapter 116（Uniform Common-Interest Ownership Act），NRS 116.31083(1)(2)(5)(6)、116.31152(1)、116.3118(2)（2026-12-18 读自 leg.state.nv.us 的 NRS-116 页面）。
+// 该章的 common-interest community 包括公寓和规划社区，所以不区分公寓；有些小型或限定用途的协会按 116.1201 豁免，所以写成“如果适用第 116 章”。
+// 只写读过的这几款：通知、议程、业主发言时段、会议频率。“会议公开”的具体规定在 116.31085，没读，不写。
+const NV_IF = 'If this is a common-interest community governed by Nevada Revised Statutes chapter 116,';
+export const MEETINGS_NV =
+  `${NV_IF} NRS 116.31083(1) requires a meeting of the executive board at least once every quarter and not less than once every 100 days. Under NRS 116.31083(2), except in an emergency or for a meeting limited to executive session items, notice of a board meeting must be given to the units' owners not less than 10 days before it. Under NRS 116.31083(5), the notice must state the time and place and include the agenda or say where it can be obtained, and must tell owners of their right to have the minutes or audio recording on request and to speak to the board unless it is meeting in executive session. Under NRS 116.31083(6), a period for comments by the units' owners must be scheduled at both the beginning and the end of each meeting.`;
+
+export const RESERVES_NV =
+  `${NV_IF} NRS 116.31152(1) requires the executive board, at least once every 5 years, to cause a study to be conducted of the reserves required to repair, replace and restore the major components of the common elements, to review the results at least annually to determine whether the reserves are sufficient, and at least annually to make the adjustments to the funding plan it deems necessary to provide adequate funding. Under NRS 116.3118(2), all financial and other records of the association must be made reasonably available for any unit's owner to inspect, examine, photocopy and audit.`;
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -186,8 +196,8 @@ export const LAW_NOTES = {
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
   election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX, Minnesota: ELECTION_MN, Ohio: ELECTION_OH },
-  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA, Ohio: RESERVES_OH },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA, Ohio: MEETINGS_OH },
+  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA, Ohio: RESERVES_OH, Nevada: RESERVES_NV },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA, Ohio: MEETINGS_OH, Nevada: MEETINGS_NV },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];
