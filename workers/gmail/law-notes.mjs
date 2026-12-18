@@ -156,6 +156,15 @@ export const MEETINGS_NV =
 export const RESERVES_NV =
   `${NV_IF} NRS 116.31152(1) requires the executive board, at least once every 5 years, to cause a study to be conducted of the reserves required to repair, replace and restore the major components of the common elements, to review the results at least annually to determine whether the reserves are sufficient, and at least annually to make the adjustments to the funding plan it deems necessary to provide adequate funding. Under NRS 116.3118(2), all financial and other records of the association must be made reasonably available for any unit's owner to inspect, examine, photocopy and audit.`;
 
+// 俄勒冈 Oregon Planned Community Act，ORS 94.644(1)(2)(3)(6)、ORS 94.595(2)(a)(3)(a)（2026-12-18 读自 oregonlegislature.gov 的 ORS chapter 94）。
+// 只管 planned community；公寓是 ORS chapter 100，没读。较早或很小的社区只适用部分条款，所以写成“如果适用”。
+const OR_IF = 'If this is a planned community governed by the Oregon Planned Community Act (ORS chapter 94),';
+export const MEETINGS_OR =
+  `${OR_IF} ORS 94.644(1) provides that all meetings of the board of directors are open to owners' attendance, except for an executive session under subsection (2), and that an owner's right to participate is as the governing documents or the board provide. Under ORS 94.644(2), the board may meet in executive session only to consult with legal counsel or to consider personnel matters, the negotiation of contracts with third parties, or the collection of unpaid assessments, and a contract or action considered there is not effective unless the board reconvenes in an open meeting and votes to approve it. Under ORS 94.644(3), these requirements may not be circumvented by chance or social meetings or by any other means. Under ORS 94.644(6), in a planned community where most lots are principal residences, notice of board meetings other than emergency meetings must be posted on the property at least three days before the meeting or given by another method reasonably calculated to inform lot owners.`;
+
+export const RESERVES_OR =
+  `${OR_IF} ORS 94.595(2)(a) requires the association to establish a reserve account to fund major maintenance, repair or replacement of the items of common property that will normally require it in more than one and less than 30 years. Under ORS 94.595(3)(a), the board of directors must annually determine the reserve account requirements by conducting a reserve study or reviewing and updating an existing study, using the starting balance of the reserve account, the estimated remaining useful life of each item, and the estimated cost of its maintenance, repair and replacement.`;
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -196,8 +205,8 @@ export const LAW_NOTES = {
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
   election: { California: ELECTION_CA, Florida: ELECTION_FL, Texas: ELECTION_TX, Minnesota: ELECTION_MN, Ohio: ELECTION_OH },
-  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA, Ohio: RESERVES_OH, Nevada: RESERVES_NV },
-  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA, Ohio: MEETINGS_OH, Nevada: MEETINGS_NV },
+  reserves: { California: RESERVES_CA, Florida: RESERVES_FL, 'North Carolina': RESERVES_NC, Illinois: RESERVES_IL, Virginia: RESERVES_VA, Pennsylvania: RESERVES_PA, Ohio: RESERVES_OH, Nevada: RESERVES_NV, Oregon: RESERVES_OR },
+  open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX, 'North Carolina': MEETINGS_NC, Illinois: MEETINGS_IL, Arizona: MEETINGS_AZ, Virginia: MEETINGS_VA, Minnesota: MEETINGS_MN, Pennsylvania: MEETINGS_PA, Ohio: MEETINGS_OH, Nevada: MEETINGS_NV, Oregon: MEETINGS_OR },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对）（自由写信已于 2026-12-18 撤掉，这条留给以后用到的功能）。 */
 export const LAW_TOPICS = [...Object.keys(LAW_NOTES), 'fine_hearing'];
