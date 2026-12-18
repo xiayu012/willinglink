@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 type Action = { type: "open" | "mailto" | "link"; href: string; label: string };
 type Msg = { role: "user" | "assistant"; text: string; short?: string; actions?: Action[] };
-type Reply = { text?: string; spoken?: string; actions?: Action[]; go?: Action; contextId?: string };
+type Reply = { text?: string; spoken?: string; actions?: Action[]; go?: Action; fill?: { feature: string; values: Record<string, string> }; contextId?: string };
 
 type Recognition = {
   lang: string;
@@ -139,6 +139,13 @@ export function ChatWidget({ hideLauncher = false }: { hideLauncher?: boolean })
           voiceRef.current = true;
         }
         const go = r.go;
+        // 聊天里问清的答案先交给功能页（页面在就直接填；跨页的话存一份，页面一打开就取），再打开页面。
+        if (r.fill) {
+          try {
+            sessionStorage.setItem(`fg-prefill:${r.fill.feature}`, JSON.stringify(r.fill.values));
+          } catch {}
+          window.dispatchEvent(new CustomEvent("fg-prefill", { detail: r.fill }));
+        }
         if (go) {
           if (speak) say(r.spoken, () => perform(go));
           else perform(go);
