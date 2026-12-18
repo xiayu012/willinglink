@@ -206,6 +206,8 @@ const GUIDE_FORMS: Form[] = [
 ];
 // 页面里协会名、小区名的栏位叫法不一：导购统一用 hoaName，交给页面时按页面的叫法再给一份。
 const formOf = (id: string) => formById(id) ?? GUIDE_FORMS.find((f) => f.id === id);
+/** 导购知不知道这个功能要问什么、填什么（功能名单的检查用：新功能没接上导购会在测试里报错）。 */
+export const guideKnows = (id: string) => !!formOf(id);
 
 // 几个功能共用的答案：问一次，填进每一个用得上的功能。
 const SHARED = ["state", "name", "home", "hoaName", "to"];
