@@ -5,7 +5,7 @@
 // 这里不自动写代码：写代码的分级门槛还在和 jimmy 讨论。
 
 import { createHash } from 'node:crypto';
-import { isOurs } from './people.mjs';
+import { isOurs, loadPeople } from './people.mjs';
 
 export const KINDS = ['use_feature', 'feature_feedback', 'new_request', 'question', 'emergency', 'spam', 'other'];
 const GATEWAY = 'https://ai-gateway.vercel.sh/v1/chat/completions';
@@ -140,8 +140,13 @@ export async function dailyReview(sql, { apiKey, request, now = new Date() } = {
   if (!claimed.length) return null;
   try {
     const team = await sql`select kind, value from fretgone.team_key`.catch(() => []);
-    const rows = (await sql`select id, channel, sender, left(body, 1500) as body from fretgone.intake_message where created_at > now() - interval '24 hours' order by id desc limit 200`)
-      .filter(r => !isOurs(r.sender, team));
+    // 网页聊天和搜索框的话：只读认成“真人”的那些人（people.mjs 的分类）。我们自己测试时带着 ?team=1、或用自己的网络发出的话，
+    // 以前混进这里，通读就把测试里编的故事当成了用户的抱怨（2026-12-18 发现）。其它渠道（邮件、短信、电话）照旧只去掉自己人。
+    const humanVids = new Set((await loadPeople(sql, { days: 2 }).catch(() => [])).filter((p) => p.label === 'human').flatMap((p) => p.vids.map((v) => v.toLowerCase())));
+    const fromHuman = (r) => r.channel !== 'web_chat' || (/^vid:/.test(r.sender || '') && humanVids.has(String(r.sender).slice(4).toLowerCase()));
+    const rows = (await sql`select id, channel, sender, left(body, 1500) as body from fretgone.intake_message where created_at > now() - interval '24 hours' order by id desc limit 2000`)
+      .filter(r => !isOurs(r.sender, team) && fromHuman(r))
+      .slice(0, 200);
     const findings = rows.length
       ? (await ask({ apiKey, model: REVIEW_MODEL, system: reviewSystem, user: JSON.stringify(rows.reverse()), request, timeout: 240_000 })).findings || []
       : [];
