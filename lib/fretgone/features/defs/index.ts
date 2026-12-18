@@ -8,6 +8,7 @@ import { amendment } from "./amendment";
 import { assessmentIncrease } from "./assessment-increase";
 import { authorityRequest } from "./authority-request";
 import { bankAccess } from "./bank-access";
+import { bindingOrder } from "./binding-order";
 import { boardDuesNotice } from "./board-dues-notice";
 import { boardElection } from "./board-election";
 import { boardSeats } from "./board-seats";
@@ -21,10 +22,15 @@ import { emergency } from "./emergency";
 import { equalEnforcement } from "./equal-enforcement";
 import { evCharger } from "./ev-charger";
 import { expenseDiscussion } from "./expense-discussion";
+import { financialObligations } from "./financial-obligations";
 import { fineDispute } from "./fine-dispute";
 import { freeLetter } from "./free-letter";
 import { groupAction } from "./group-action";
+import { hoaAudit } from "./hoa-audit";
+import { holdElection } from "./hold-election";
+import { holdMeeting } from "./hold-meeting";
 import { idr } from "./idr";
+import { injunctiveRelief } from "./injunctive-relief";
 import { inspection } from "./inspection";
 import { letters } from "./letters";
 import { managementCompany } from "./management-company";
@@ -36,10 +42,12 @@ import { ownerRequest } from "./owner-request";
 import { petition } from "./petition";
 import { projectOversight } from "./project-oversight";
 import { records } from "./records";
+import { rejectBudget } from "./reject-budget";
 import { rentalRequest } from "./rental-request";
 import { repair } from "./repair";
 import { resaleDocs } from "./resale-docs";
 import { reserveStudy } from "./reserve-study";
+import { reverseRule } from "./reverse-rule";
 import { rulesVote } from "./rules-vote";
 import { streetParking } from "./street-parking";
 import { towNotice } from "./tow-notice";
@@ -76,6 +84,7 @@ export const LISTED_BY_ID = {
   "adr": adr,
   "amendment": amendment,
   "bank-access": bankAccess,
+  "binding-order": bindingOrder,
   "board-seats": boardSeats,
   "contractor": contractor,
   "court-records": courtRecords,
@@ -83,10 +92,15 @@ export const LISTED_BY_ID = {
   "emergency": emergency,
   "ev-charger": evCharger,
   "expense-discussion": expenseDiscussion,
+  "financial-obligations": financialObligations,
   "fine-dispute": fineDispute,
   "free-letter": freeLetter,
   "group-action": groupAction,
+  "hoa-audit": hoaAudit,
+  "hold-election": holdElection,
+  "hold-meeting": holdMeeting,
   "idr": idr,
+  "injunctive-relief": injunctiveRelief,
   "inspection": inspection,
   "letters": letters,
   "neighbor-leak": neighborLeak,
@@ -95,6 +109,8 @@ export const LISTED_BY_ID = {
   "owner-request": ownerRequest,
   "petition": petition,
   "records": records,
+  "reject-budget": rejectBudget,
+  "reverse-rule": reverseRule,
   "water-start": waterStart,
 } satisfies Record<string, ListedFeature>;
 
