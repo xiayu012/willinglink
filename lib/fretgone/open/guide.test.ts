@@ -117,5 +117,14 @@ main();
   assert.match(ev.ask ?? "", /Where would the charger go/);
   const ev2 = await guideTurn({ text: "my assigned parking space", state: ev.state }, pick([]));
   assert.deepEqual([ev2.items[0].values.where, ev2.items[0].ready], ["assigned", true]);
+  // 第一轮没有必填要问时：先交购物车（more），下一次不带话的请求才给补充细节那一句
+  const fast = await guideTurn({ text: "My neighbor two doors down keeps parking a boat on the street in front of my house in Texas" }, { ...pick(["street-parking"]), detail: async () => "What is the street called?" });
+  assert.deepEqual([fast.ask, fast.more, fast.done], [undefined, true, false]);
+  const then = await guideTurn({ state: fast.state }, { ...pick([]), detail: async () => "What is the street called?" });
+  assert.deepEqual([then.ask, then.more], ["What is the street called?", undefined]);
+  // 中文短句也算一段话：自己写信直接装好；只挑到兜底时会再挑一次
+  let tries = 0;
+  const zhFree = await guideTurn({ text: "物业把我的车拖走了，还收了我四百八十美元，没有任何标牌" }, { extract: async () => ({}), detail: async () => null, translate: async (t) => t, suggest: async () => { tries++; return tries === 1 ? [{ id: "free-letter", title: "Write your own letter", what: "x.", href: "/#free-letter-preview" }] : [{ id: "tow-notice", title: "The HOA towed your car", what: "x.", href: "/#tow-notice-preview" }]; } });
+  assert.deepEqual([tries, zhFree.items.map((i) => i.id)], [2, ["tow-notice"]]);
   console.log("guide old flows ok");
 })();
