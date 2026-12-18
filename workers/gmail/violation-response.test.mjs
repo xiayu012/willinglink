@@ -20,7 +20,10 @@ assert.match(violationResponseLetter({ stance: 'unclear' }), /does not tell me c
 const tx = violationResponseLetter({ stance: 'unclear', state: 'Texas', today: '2026-12-18' });
 assert.match(tx, /in Texas, notice and a hearing before a fine are governed by Tex\. Prop\. Code §§209\.006, 209\.007\./);
 assert.match(violationResponseLetter({ state: 'Texas', condo: true }), /Tex\. Prop\. Code §82\.102\(d\)/);
-assert.doesNotMatch(violationResponseLetter({ state: 'South Carolina' }), /§|governed by/);
+const scv = violationResponseLetter({ state: 'South Carolina', today: '2026-12-18' });
+assert.match(scv, /S\.C\. Code §27-30-130\(A\)\(1\)[\s\S]*book and page or instrument number/);
+assert.doesNotMatch(scv, /governed by/);
+assert.doesNotMatch(violationResponseLetter({ state: 'South Dakota' }), /§|governed by/);
 assert.doesNotMatch(violationResponseLetter({ state: 'Texas', stance: 'fixed' }), /governed by/);
 const azv = violationResponseLetter({ state: 'Arizona', today: '2026-12-18' });
 assert.match(azv, /§33-1803\(C\)[\s\S]*within ten business days/);

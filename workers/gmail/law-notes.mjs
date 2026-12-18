@@ -105,6 +105,14 @@ export const MEETINGS_VA =
 export const RESERVES_VA =
   `${VA_IF} Va. Code §55.1-1826(A) requires the board, before the fiscal year begins, to make available to lot owners either the annual budget or a summary of it. Under §55.1-1826(B), the board must conduct, at least once every five years, a study to determine the necessity and amount of reserves required to repair, replace and restore the capital components, review the results at least annually, and make the adjustments to the budget and assessment it deems necessary to maintain reserves. Under §55.1-1826(C), where the study indicates a need to budget for reserves, the budget must include the estimated replacement cost, remaining life and useful life of the capital components, the current amount of accumulated cash reserves and the expected contribution for the year, and the amount of reserves recommended in the study.`;
 
+// 南卡 South Carolina Homeowners Association Act，S.C. Code §27-30-130、§27-30-140（2026-12-18 读自 scstatehouse.gov 的 Title 27 Chapter 30）。
+// 该法的 homeowners association 定义同时包括 planned community 和 horizontal property regime（公寓），所以不必区分公寓。§27-30-140 不适用于按南卡非营利公司法设立的协会，段落里照实写明。
+export const RULES_SC =
+  'Under the South Carolina Homeowners Association Act, S.C. Code §27-30-130(A)(1), a homeowners association\'s governing documents must be recorded in the office of the clerk of court, register of mesne conveyance or register of deeds of the county where the property is located in order to be enforceable. Under §27-30-130(B)(2), rules, regulations and their amendments must be recorded in that office by January tenth of the year following their adoption or amendment in order to remain enforceable, and under §27-30-130(B)(1)(b) they must be made accessible to a member on request unless they are posted in a common area or available on the association\'s website. Please tell me the recording date and the book and page or instrument number of the rule the notice relies on.';
+
+export const ASSESSMENT_SC =
+  'Under the South Carolina Homeowners Association Act, S.C. Code §27-30-140(1), before a homeowners association may take action to increase an annual budget in any single year, it must give homeowners notice at least forty-eight hours in advance of the meeting at which the decision to raise the annual budget is made, by posting in a common area, on its website, by electronic mail or by a method in its bylaws that ensures actual notice. Under §27-30-140(2), that section does not apply to an association incorporated under the South Carolina Nonprofit Corporation Act; please tell me whether the association is so incorporated. Under §27-30-150, homeowners of an association not subject to that Act may inspect and copy the annual budget.';
+
 export const MEETINGS_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(2)(a) and (b) require its board meetings to be open to all members, except meetings with the association\'s attorney about proposed or pending litigation and meetings about personnel matters, and give members the right to attend and to speak on all designated agenda items. Under §720.303(2)(c)1, the bylaws are deemed to require that notice of each board meeting, identifying the agenda items, be posted in a conspicuous place in the community at least 48 hours before the meeting or else mailed or delivered to each member at least 7 days before it, except in an emergency. Under §720.303(4)(a)6 and (5)(a), the minutes of all meetings of the board are official records that must be made available to a parcel owner for inspection or photocopying within 10 business days after the board receives a written request.';
 
@@ -140,7 +148,7 @@ export const ELECTION_CA =
 export const LAW_NOTES = {
   tow: { California: TOW_CA, Florida: TOW_FL, Texas: TOW_TX },
   solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
-  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL, Arizona: ASSESSMENT_AZ },
+  assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL, 'North Carolina': ASSESSMENT_NC, Illinois: ASSESSMENT_IL, Arizona: ASSESSMENT_AZ, 'South Carolina': ASSESSMENT_SC },
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
   modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
   rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
