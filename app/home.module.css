@@ -1532,3 +1532,56 @@
   border-color: var(--teal);
   color: var(--teal);
 }
+
+/* 搜索框直接给出的功能（2026-12-18）：名字、一句话、一个按钮，不聊天。 */
+.askPicks {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.askPicks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #b6c5b7;
+  border-radius: 16px;
+  background: #fff;
+}
+.askPicks li div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.askPicks strong {
+  color: var(--ink);
+  font-size: 17px;
+}
+.askPicks span {
+  color: #4f6053;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.askPicks button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--cream);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.askUrgent {
+  margin: 12px 4px 0;
+  color: #8a2d1a;
+  font-size: 15px;
+  font-weight: 600;
+}
