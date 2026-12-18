@@ -1,16 +1,12 @@
 import "server-only";
 
+import { COMFY_FACTORY, freshComfy } from "../comfy/genome";
 // 场记板：他对着眼前这张说一句话，就照这句话画一张（老板 2026-12-15）。
 // 说的是眼前这张，就改这一张自己的生产记录、重新画，不拿成品图当来料（老板 2026-12-16）；
 // 说的是脑子里另一张，就从零画。哪一种由模型判断（direct.ts）。
 // 画好的先是他自己的：一直摆在他右上角，只有他看得到。他点了“发布”，才进公共池给别人刷、拿去繁殖（老板 2026-12-17）。
 // 他的原话只记在 stream.scene，不放进作品描述：描述会跟着图发给所有人的浏览器。
-import {
-  freshSeed,
-  isLatentGenome,
-  LATENT_FACTORY,
-  mainPrompt,
-} from "../latent/genome";
+import { freshSeed, LATENT_FACTORY } from "../latent/genome";
 import { isHidden, mayPublish } from "../moderate";
 import { enqueueBatch, roomFor } from "../queue";
 import {
@@ -23,6 +19,11 @@ import {
 } from "../recipe/store";
 import { tweakWork, wordsOfWork } from "../record";
 import { direct } from "./direct";
+
+const sceneFactory = () =>
+  process.env.STREAM_SCENE_FACTORY?.trim() === COMFY_FACTORY
+    ? COMFY_FACTORY
+    : LATENT_FACTORY;
 
 /** 一个人一天最多说多少次（算在每天总张数里面）。 */
 const PER_VISITOR = 100;
@@ -72,7 +73,13 @@ export async function makeScene(ask: {
           picture: told.picture,
         })
       : [];
-  const factory = (edited && front?.factory) || LATENT_FACTORY;
+  // 新画的交给哪个工厂：STREAM_SCENE_FACTORY 可以设成老板的 ComfyUI 工作流（comfy-lonecat-v26），
+  // 今天的额度用完、或没配好，就照旧用自己的小模型。
+  const fresh =
+    !edited && (await roomFor(sceneFactory())) > 0
+      ? sceneFactory()
+      : LATENT_FACTORY;
+  const factory = (edited && front?.factory) || fresh;
   if (factory !== LATENT_FACTORY && (await roomFor(factory)) <= 0) {
     return { state: "full" };
   }
@@ -88,10 +95,13 @@ export async function makeScene(ask: {
     {
       id,
       ...(edited ?? {
-        genome: {
-          noise: [{ seed: freshSeed(Math.random), w: 1 }],
-          text: [{ prompt: told.prompt.slice(0, 590), w: 1 }],
-        },
+        genome:
+          factory === COMFY_FACTORY
+            ? freshComfy(told.prompt, Math.random)
+            : {
+                noise: [{ seed: freshSeed(Math.random), w: 1 }],
+                text: [{ prompt: told.prompt.slice(0, 590), w: 1 }],
+              },
         parents: [],
       }),
       arm: "mine",
@@ -129,14 +139,10 @@ export async function publishScene(
   if ((await isHidden(id)) || !(await mayPublish(visitor))) {
     return { state: "declined", say: "" };
   }
-  for (const genome of story) {
+  for (const work of story) {
     // 有一张看不懂或没通过，就不发布。
-    const told = isLatentGenome(genome)
-      ? await direct(
-          [mainPrompt(genome), genome.ask].filter(Boolean).join("\n"),
-          ""
-        )
-      : null;
+    const words = wordsOfWork(work);
+    const told = words ? await direct(words, "") : null;
     if (!told || told.kind === "declined") {
       return { state: "declined", say: told?.say ?? "" };
     }
