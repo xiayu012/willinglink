@@ -15,7 +15,8 @@ type Base = {
   /** 没有它信就写不成：导购会专门问 */
   required?: boolean;
   /** 必填缺失时问用户的那一句（问他自己的情况，不问该我们做的事） */
-  ask?: string;
+  ask?: string;  /** 只在某些情况下才出现在页面上（例如只有某个州才问“是不是公寓”）。不写就一直出现。 */
+  when?: (a: Answers) => boolean;
 };
 export type FeatureField =
   /** 文字。exact：名字、金额、地址这类必须是用户原话里出现过的，AI 不许转述或猜；long：多行 */
@@ -26,11 +27,13 @@ export type FeatureField =
   | (Base & { kind: "choices"; options: Choice[] })
   /** 勾选：用户明说了才算 */
   | (Base & { kind: "check" })
-  /** 房子所在的州 */
-  | (Base & { kind: "state"; states: readonly string[] });
+  /** 房子所在的州。写了 required 的话，页面先只让选州，选了才出现后面的内容和信（各州的信不一样）。 */
+  | (Base & { kind: "state"; states: readonly string[]; /** 不必填（聊天里不专门问），但页面仍然要先选州才往下走。 */ gate?: boolean });
 
 /** 首页上的分组（和 app/page.tsx 里的四个标题对应）。 */
 export type CardGroup = "money" | "repairs" | "board" | "approvals";
+
+export type Step = { title: string; text: string };
 
 export type FeatureManifest = {
   /** 稳定编号：链接、埋点、导购都用它。小写字母和连字符。 */
@@ -44,8 +47,8 @@ export type FeatureManifest = {
   audience: "owner" | "board" | "both";
   /** 首页卡片：放哪一组、按钮上的字；text 是卡片上给人看的那段话，不写就用 what。 */
   card: { group: CardGroup; button: string; text?: string };
-  /** 功能页顶上的两三步说明 */
-  steps: { title: string; text: string }[];
+  /** 功能页顶上的两三步说明；各州说法不一样时写成函数。 */
+  steps: Step[] | ((a: Answers) => Step[]);
   /** 信寄给谁：功能页上收件人邮箱那一栏的提示文字 */
   recipient: string;
   fields: FeatureField[];

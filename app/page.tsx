@@ -24,16 +24,10 @@ import { WaterStartPreview } from "./water-start-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
 import { ResaleDocsPreview } from "./resale-docs-preview";
 import { ChangeRequestPreview } from "./change-request-preview";
-import { ConflictNoticePreview } from "./conflict-notice-preview";
 import { AskSearch } from "./ask-search";
-import { RentalRequestPreview } from "./rental-request-preview";
 import { AssessmentIncreasePreview } from "./assessment-increase-preview";
-import { TowNoticePreview } from "./tow-notice-preview";
 import { ManagementCompanyPreview } from "./management-company-preview";
 import { FreeLetterPreview } from "./free-letter-preview";
-import { OpenMeetingsPreview } from "./open-meetings-preview";
-import { ReserveStudyPreview } from "./reserve-study-preview";
-import { BoardElectionPreview } from "./board-election-preview";
 import { GroupActionPreview } from "./group-action-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
@@ -186,42 +180,6 @@ export default function Home() {
               </div>
               <div className={styles.recordsEntry}>
                 <div>
-                  <h2>The board election was not run fairly</h2>
-                  <p>Almost no notice, no way to run, ballots or proxies you doubt, or no election records? Ask in writing for the election rules and inspector, the nomination deadline and candidate list, when and where ballots are counted, and to inspect the ballots. In California we cite the election rules.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#board-election-preview"
-                >
-                  Ask about the election <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>The board will not plan for big repairs</h2>
-                  <p>No reserve study, no funding plan, a budget nobody sees, and repairs put off? Ask the board in writing for its latest reserve study, the reserve funding plan and balance, and the current budget. In California we cite the reserve study and budget report law.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#reserve-study-preview"
-                >
-                  Ask for the reserve study <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>The board does not hold or announce meetings</h2>
-                  <p>No meetings, no notice, owners shut out, no minutes? Ask the board in writing for the next meeting and its agenda, to confirm owners may attend and speak, and for the last 12 months of minutes. In California we cite the open meeting law.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#open-meetings-preview"
-                >
-                  Ask for open meetings <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
                   <h2>Your situation does not fit any form?</h2>
                   <p>Tell our AI assistant what happened and what you want in a few sentences. It drafts a polite letter to the board, manager, a neighbor or a vendor, with specific requests and a written reply by a date. You read it, change it and send it yourself.</p>
                 </div>
@@ -242,18 +200,6 @@ export default function Home() {
                   href="#management-company-preview"
                 >
                   Hold the manager accountable <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>The HOA towed your car</h2>
-                  <p>Towed from the lot or threatened with it? Ask in writing for the reason, the sign or notice relied on, the towing company and the authorization. In California the law sets strict conditions and double charges when they were not met, and we cite it.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#tow-notice-preview"
-                >
-                  The HOA towed my car <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -424,18 +370,6 @@ export default function Home() {
               <ManifestCards group="board" />
               <div className={styles.recordsEntry}>
                 <div>
-                  <h2>A director or manager may profit from a contract</h2>
-                  <p>A director&apos;s company, a relative, or the manager&apos;s sister company doing the work? Ask the board in writing to disclose any interest and to send the contract and every bid. In a Florida condominium, the law also sets a vote and lets owners cancel the contract.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#conflict-notice-preview"
-                >
-                  Ask about a conflict of interest <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
                   <h2>A neighbor is breaking the rules</h2>
                   <p>Noise, smoke, work at the wrong hours, renters, trash? Send your neighbor a calm written note first. If it continues, we give you the letter that asks your board to enforce the rule and to answer in writing.</p>
                 </div>
@@ -511,18 +445,6 @@ export default function Home() {
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>Approvals and board tasks</h3>
               <ManifestCards group="approvals" />
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>Rent out your home despite a limit</h2>
-                  <p>The HOA caps rentals or says no? Ask for the rule, the count and your place on the list, in writing. In California, a rule that came after you bought cannot stop you, and we cite it.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#rental-request-preview"
-                >
-                  Rent out your home <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Get a change to your home approved</h2>
@@ -818,30 +740,6 @@ export default function Home() {
         </div>
       </section>
       <section
-        id="conflict-notice-preview"
-        className={styles.idrPreview}
-        aria-label="A director or manager may profit from a contract"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close A director or manager may profit from a contract">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <ConflictNoticePreview />
-        </div>
-      </section>
-      <section
-        id="rental-request-preview"
-        className={styles.idrPreview}
-        aria-label="Rent out your home despite a limit"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Rent out your home despite a limit">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <RentalRequestPreview />
-        </div>
-      </section>
-      <section
         id="assessment-increase-preview"
         className={styles.idrPreview}
         aria-label="Dues jumped or a special assessment landed"
@@ -851,18 +749,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <AssessmentIncreasePreview />
-        </div>
-      </section>
-      <section
-        id="tow-notice-preview"
-        className={styles.idrPreview}
-        aria-label="The HOA towed your car"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close The HOA towed your car">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <TowNoticePreview />
         </div>
       </section>
       <section
@@ -887,42 +773,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <FreeLetterPreview />
-        </div>
-      </section>
-      <section
-        id="open-meetings-preview"
-        className={styles.idrPreview}
-        aria-label="The board does not hold or announce meetings"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close The board does not hold or announce meetings">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <OpenMeetingsPreview />
-        </div>
-      </section>
-      <section
-        id="reserve-study-preview"
-        className={styles.idrPreview}
-        aria-label="The board will not plan for big repairs"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close The board will not plan for big repairs">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <ReserveStudyPreview />
-        </div>
-      </section>
-      <section
-        id="board-election-preview"
-        className={styles.idrPreview}
-        aria-label="The board election was not run fairly"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close The board election was not run fairly">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <BoardElectionPreview />
         </div>
       </section>
       <section

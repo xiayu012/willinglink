@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { FEATURES } from "./assistant";
 import { clean, formById, geminiExtract, missing, stating, type Extract, type Form, type Values } from "./form-chat";
 import { generateWithRetry } from "./gemini-call";
+import { shownValue } from "@/lib/fretgone/features/registry";
 import { GUIDE_BACKGROUND } from "./guide-voice";
 import { FLOWS, PROBLEM_IDS } from "./guides";
 import { smartJson } from "./pick";
@@ -382,8 +383,10 @@ function factsOf(form: Form | undefined, v: Values): string[] {
   for (const f of form.fields) {
     const x = v[f.key];
     if (x == null || f.key === "situation" || f.key === "to") continue;
-    if (typeof x === "string") out.push(x.length > 34 ? `${x.slice(0, 32)}…` : x);
-    else if (Array.isArray(x)) out.push(...x.slice(0, 2).map((o) => o.replace(/[-_]/g, " ")));
+    // 选项显示它的文字，不显示内部编号（说明书功能有文字；老功能没有，只把连字符换成空格）。
+    const short = (t: string) => (t.length > 34 ? `${t.slice(0, 32)}…` : t);
+    if (typeof x === "string") out.push(short(shownValue(form.id, f.key, x)));
+    else if (Array.isArray(x)) out.push(...x.slice(0, 2).map((o) => { const t = shownValue(form.id, f.key, o); return t === o ? o.replace(/[-_]/g, " ") : short(t); }));
     if (out.length >= 4) break;
   }
   return [...new Set(out)].slice(0, 4);

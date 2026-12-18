@@ -4,11 +4,17 @@ import type { FeatureManifest } from "../types";
 import { accessCutoff } from "./access-cutoff";
 import { authorityRequest } from "./authority-request";
 import { boardDuesNotice } from "./board-dues-notice";
+import { boardElection } from "./board-election";
+import { conflictNotice } from "./conflict-notice";
 import { developerTurnover } from "./developer-turnover";
 import { equalEnforcement } from "./equal-enforcement";
+import { openMeetings } from "./open-meetings";
 import { projectOversight } from "./project-oversight";
+import { rentalRequest } from "./rental-request";
+import { reserveStudy } from "./reserve-study";
 import { rulesVote } from "./rules-vote";
 import { streetParking } from "./street-parking";
+import { towNotice } from "./tow-notice";
 import { unauthorizedWork } from "./unauthorized-work";
 
 /** 功能名单：按编号索引。新增说明书文件后自动出现在这里。 */
@@ -16,11 +22,17 @@ export const MANIFEST_BY_ID = {
   "access-cutoff": accessCutoff,
   "authority-request": authorityRequest,
   "board-dues-notice": boardDuesNotice,
+  "board-election": boardElection,
+  "conflict-notice": conflictNotice,
   "developer-turnover": developerTurnover,
   "equal-enforcement": equalEnforcement,
+  "open-meetings": openMeetings,
   "project-oversight": projectOversight,
+  "rental-request": rentalRequest,
+  "reserve-study": reserveStudy,
   "rules-vote": rulesVote,
   "street-parking": streetParking,
+  "tow-notice": towNotice,
   "unauthorized-work": unauthorizedWork,
 } satisfies Record<string, FeatureManifest>;
 

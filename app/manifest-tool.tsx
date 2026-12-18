@@ -37,19 +37,41 @@ export function ManifestTool({ id }: { id: string }) {
     if (texts.to) setTo(texts.to);
   });
   useEffect(() => {
-    if (m) setDraft(m.letter(answers));
+    if (!m) return;
+    const g = m.fields.find((f) => f.kind === "state" && (f.required || f.gate));
+    if (!g || answers[g.key]) setDraft(m.letter(answers));
   }, [m, answers]);
 
+  // 必须先选州的功能（各州的信不一样）：没选州之前只显示选州这一栏，信也不生成。
+  const gate = m?.fields.find((f) => f.kind === "state" && (f.required || f.gate));
+  const open = !gate || (typeof answers[gate.key] === "string" && answers[gate.key] !== "");
+  const shown = (m?.fields ?? []).filter((f) => !f.when || f.when(answers));
   const textFields = useMemo<Field[]>(() => (m?.fields ?? []).filter((f) => f.kind === "text").map((f) => ({ key: f.key, label: f.label, multiline: f.kind === "text" && f.long })), [m]);
-  const picks = (m?.fields ?? []).filter((f): f is Pick => f.kind !== "text");
+  const picks = shown.filter((f): f is Pick => f.kind !== "text" && f !== gate);
   if (!m) return null;
   const texts = Object.fromEntries(Object.entries(answers).filter(([, v]) => typeof v === "string")) as Record<string, string>;
   const subject = typeof m.subject === "string" ? m.subject : m.subject(answers);
+  const steps = typeof m.steps === "function" ? m.steps(answers) : m.steps;
+  const stateOf = gate && typeof answers[gate.key] === "string" ? (answers[gate.key] as string) : undefined;
+
+  const stateSelect = (f: Extract<FeatureField, { kind: "state" }>) => (
+    <label key={f.key}>
+      <span className="sr-only">{f.label}</span>
+      <select value={typeof answers[f.key] === "string" ? (answers[f.key] as string) : ""} onChange={(e) => { set(f.key, e.target.value); beacon(flow, "state_chosen", reference, e.target.value); }}>
+        <option value="" disabled={!!gate}>{f.label}</option>
+        {f.states.map((x) => (
+          <option key={x} value={x}>{x}</option>
+        ))}
+      </select>
+    </label>
+  );
+  if (gate && gate.kind === "state" && !open) return <div className={styles.idrFields}><div className={styles.recordsNote}>{stateSelect(gate)}</div></div>;
 
   return (
     <div className={styles.idrFields}>
+      {gate && gate.kind === "state" && <div className={styles.recordsNote}>{stateSelect(gate)}</div>}
       <ol className={styles.processList}>
-        {m.steps.map((s) => (
+        {steps.map((s) => (
           <li key={s.title}>
             <h3>{s.title}</h3>
             <p>{s.text}</p>
@@ -59,15 +81,7 @@ export function ManifestTool({ id }: { id: string }) {
       <div className={styles.recordsNote}>
         {picks.map((f) =>
           f.kind === "state" ? (
-            <label key={f.key}>
-              <span className="sr-only">{f.label}</span>
-              <select value={typeof answers[f.key] === "string" ? (answers[f.key] as string) : ""} onChange={(e) => { set(f.key, e.target.value); beacon(flow, "state_chosen", reference, e.target.value); }}>
-                <option value="">{f.label}</option>
-                {f.states.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </label>
+            stateSelect(f)
           ) : f.kind === "choice" ? (
             <label key={f.key}>
               <span>{f.label}</span>
@@ -100,10 +114,10 @@ export function ManifestTool({ id }: { id: string }) {
         )}
         <input type="email" multiple placeholder={m.recipient} value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
-      {textFields.length > 0 && <FillIn fields={textFields} values={texts} onChange={(k, v) => set(k, v)} />}
+      {textFields.length > 0 && <FillIn fields={textFields.filter((t) => shown.some((f) => f.key === t.key))} values={texts} onChange={(k, v) => set(k, v)} />}
       <div className={styles.idrDraftWrap}>
         <textarea className={styles.idrDraft} aria-label={`Editable letter: ${m.title}`} rows={16} value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <DraftLinks watch className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference)} />
+        <DraftLinks watch className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />
       </div>
     </div>
   );
