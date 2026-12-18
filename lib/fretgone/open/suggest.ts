@@ -11,7 +11,7 @@ const OFFERED = FEATURES.filter((f) => f.id !== "letters");
 const IDS = OFFERED.map((f) => f.id) as string[];
 const MAX = 5;
 
-const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick every one of these site features that would help in it, in the order they should be used, at most ${MAX}; a real situation usually needs two to four tools one after another (for example first a calm note to the neighbor, then a written request to the board), so give two or more whenever the situation has more than one step and each would genuinely help. Put first the tool for the thing they most want solved, which is usually what they mention first or what cost them money. Do not pick two tools that would write nearly the same letter to the same people (for an unanswered email or call, owner-request, not management-company). Do pick tools that are different steps for the same trouble (for a fine that neighbors doing the same thing did not get: fine-dispute, then equal-enforcement). A towing charge is not a fine and a fee on the account is not a fine: use fine-dispute only for a fine or violation notice. Pick a feature only when it clearly fits what they want to do; if none clearly fits, pick free-letter. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
+const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick every one of these site features that would help in it, in the order they should be used, at most ${MAX}; a real situation usually needs two to four tools one after another (for example first a calm note to the neighbor, then a written request to the board), so give two or more whenever the situation has more than one step and each would genuinely help. Put first the tool for the thing they most want solved, which is usually what they mention first or what cost them money. Do not pick two tools that would write nearly the same letter to the same people (for an unanswered email or call, owner-request, not management-company). Do pick tools that are different steps for the same trouble (for a fine that neighbors doing the same thing did not get: fine-dispute, then equal-enforcement). Usually two or three tools are right; go past three only when the person describes separate problems. Do not add a tool as a general extra: records and court-records only when they want to see documents, numbers or proof; owner-request only when someone is not answering them; group-action only when they talk about acting with other owners. A towing charge is not a fine and a fee on the account is not a fine: use fine-dispute only for a fine or violation notice. Pick a feature only when it clearly fits what they want to do; if none clearly fits, pick free-letter. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
 
 Features:
 ${OFFERED.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}`;
@@ -57,7 +57,7 @@ export async function suggest(text: string): Promise<Suggestion[]> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (apiKey) {
     try {
-      const res = await generateWithRetry(
+      const ask = () => generateWithRetry(
         new GoogleGenAI({ apiKey }),
         {
           model: process.env.FRETGONE_AGENT_MODEL?.trim() || "gemini-3.5-flash-lite",
@@ -72,6 +72,11 @@ export async function suggest(text: string): Promise<Suggestion[]> {
         },
         10_000,
       );
+      // 2026-12-18 评测：短时间请求多时模型被限流，退回关键词后挑对的比例从 64% 掉到 39%。限流多半一两秒就过去：等一下再试一次，还不行才用关键词。
+      const res = await ask().catch(async () => {
+        await new Promise((r) => setTimeout(r, 1500));
+        return ask();
+      });
       const picked = toSuggestions((JSON.parse(res.text ?? "null") as { features?: unknown } | null)?.features);
       if (picked.length) {
         // 关键词那条路很有把握的具体功能（拖车、罚款……）模型偶尔会漏：补在最前面。有具体功能时不再带“自己写信”这个兜底。
