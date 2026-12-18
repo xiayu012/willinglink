@@ -33,6 +33,14 @@ export const RECORDS_CA =
 export const MODIFICATION_FL =
   'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.3035(1)(a) permits the association or its architectural committee to review and approve plans only to the extent that authority is specifically stated or reasonably inferred in the declaration of covenants or in published guidelines and standards authorized by the declaration, and requires those standards to be applied reasonably and equitably to all parcel owners. Under §720.3035(4)(a), if the association or committee denies a request for a structure or other improvement on a parcel, it must give the owner written notice stating with specificity the rule or covenant it relied on and the specific aspect or part of the proposed improvement that does not conform to it.';
 
+// 德州 Property Code §209.00505(b)(d)(e)（2026-12-18 读自 statutes.capitol.texas.gov，含 2025 年 S.B. 711 的修订）。只适用于超过 40 个地块、且不在开发期的 property owners' association。
+export const MODIFICATION_TX =
+  'If this association is a property owners\' association of more than 40 lots governed by Texas Property Code chapter 209 and is not in its development period, §209.00505(d) provides that a decision of the architectural review authority denying an owner\'s application for the construction of improvements may be appealed to the board, and that written notice of the denial must be given to the owner by certified mail, hand delivery or electronic delivery, describing the basis for the denial in reasonable detail and any changes required as a condition of approval, and informing the owner that a hearing may be requested on or before the 30th day after the notice was mailed. Under §209.00505(e), the board must hold the hearing not later than the 30th day after it receives the owner\'s request and must notify the owner of its date, time and place not later than the 10th day before the hearing.';
+
+// 德州 Property Code §209.016(b)(d)(e)（2026-12-18 读自同一页面）。
+export const RENTAL_TX =
+  'If this association is a property owners\' association governed by Texas Property Code chapter 209, §209.016(b) provides that the association may not adopt or enforce a provision that requires a lease or rental applicant or a tenant to be submitted to and approved for tenancy by the association, or that requires a consumer or credit report or the lease or rental application to be submitted to it. Under §209.016(e), the association may request the contact information of each person who will reside at the property under a lease, and the commencement date and term of the lease. §209.016(d) states that the section does not prohibit a provision establishing a restriction relating to occupancy or leasing.';
+
 export const MODIFICATION_CA =
   'Under California Civil Code §4765, the board must decide in good faith and not unreasonably, arbitrarily or capriciously, must decide in writing, and if it disapproves must explain why and describe the reconsideration procedure. If I am turned down, I ask for reconsideration at an open board meeting.';
 
@@ -76,8 +84,8 @@ export const LAW_NOTES = {
   solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
   assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL },
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
-  modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL },
-  rental: { California: RENTAL_CA, Florida: RENTAL_FL },
+  modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL, Texas: MODIFICATION_TX },
+  rental: { California: RENTAL_CA, Florida: RENTAL_FL, Texas: RENTAL_TX },
   election: { California: ELECTION_CA, Florida: ELECTION_FL },
   reserves: { California: RESERVES_CA, Florida: RESERVES_FL },
   open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL, Texas: MEETINGS_TX },

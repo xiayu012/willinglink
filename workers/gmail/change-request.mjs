@@ -9,7 +9,7 @@
 //   联邦 Fair Housing Act 42 U.S.C. §3604(f)(3)(A)(B)（law.cornell.edu）：拒绝合理改建、拒绝在规则上做合理便利都构成歧视。
 // 太阳能权利（CA §714、各州太阳能法）没读过原文，不写。别的州不写州法条文。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
-import { MODIFICATION_CA, MODIFICATION_FL, SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
+import { MODIFICATION_CA, MODIFICATION_FL, MODIFICATION_TX, SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
 
 export const CHANGE_DAYS = 14;
 export const CHANGES = {
@@ -57,6 +57,10 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       SOLAR_FL,
     ] : []),
     // 佛州：对房屋外部的改动（不含助理动物，那不是“建筑或改良”）引 §720.3035。
+    ...(state === 'Texas' && change !== 'animal' ? [
+      '',
+      MODIFICATION_TX,
+    ] : []),
     ...(state === 'Florida' && change !== 'animal' ? [
       '',
       MODIFICATION_FL,

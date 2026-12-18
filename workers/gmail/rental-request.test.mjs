@@ -26,4 +26,8 @@ const flr = rentalRequestLetter({ state: 'Florida', acquired: 'March 3, 2019', t
 assert.match(flr, /Florida Statutes chapter 720, §720\.306\(1\)\(h\)1/);
 assert.match(flr, /less than 6 months[\s\S]*I acquired title on March 3, 2019\./);
 assert.doesNotMatch(flr, /§4740|Confirm in writing that I may rent/);
+const txr = rentalRequestLetter({ state: 'Texas', today: '2026-12-18' });
+assert.match(txr, /Texas Property Code chapter 209, §209\.016\(b\)/);
+assert.match(txr, /approved for tenancy by the association/);
+assert.doesNotMatch(txr, /§4740|720\.306/);
 console.log('rental-request tests passed');
