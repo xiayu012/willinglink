@@ -13,12 +13,18 @@ except ImportError:
     from huggingface_hub import HfApi
 
 repo = os.environ["HF_REPO"]
-src = os.environ.get("SRC", "/workspace/comfy")
+vol = os.environ.get("SRC", "/workspace/comfy")
+# 全球云盘不让在上面写临时文件，上传工具又要在要传的文件夹里记进度：在 /tmp 里搭一份软链接，从那里传。
+src = "/tmp/upload-tree"
+for part in ("models", "custom_nodes"):
+    if os.path.isdir(os.path.join(vol, part)) and not os.path.exists(os.path.join(src, part)):
+        os.makedirs(src, exist_ok=True)
+        subprocess.run(["cp", "-rs", os.path.join(vol, part), os.path.join(src, part)], check=True)
 api = HfApi(token=os.environ["HF_TOKEN"])
 api.create_repo(repo, private=True, exist_ok=True)
 # 只传工作流要用的：模型和节点包自带的权重；不传节点包压缩包、工具，也不传工作流用不到的成人内容检测器。
 skip = ["node_packs/**", "tools*", "**/penis*", "**/vagina*", "**/female-breast*", "**/*.tar.gz"]
-total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(src) for f in fs)
+total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(src, followlinks=True) for f in fs)
 print(f"uploading {src} ({total/1e9:.1f} GB on disk) to {repo}", flush=True)
 api.upload_large_folder(
     repo_id=repo,
