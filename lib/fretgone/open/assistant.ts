@@ -343,6 +343,8 @@ export async function chat(
   let picked: string | undefined = brain.intent === "open_feature" && brain.feature ? brain.feature : chatty && kw?.intent === "open_feature" ? kw.feature : undefined;
   if ((!picked || picked === "free-letter") && kwForm) picked = kwForm;
   if (boardVoice && (!picked || !BOARD_FORMS.has(picked)) && !active) picked = "free-letter";
+  // 董事口吻选到“业主一起办”：只有“问全体业主一个问题”（民调、问意见）才对路，其余（办说明会、通知）是董事自己写给业主的信。
+  if (boardVoice && picked === "group-action" && !active && !/\b(poll|survey|vote|ask (the )?owners|get (the )?owners.? (opinion|view)|feedback from owners)\b/i.test(msg)) picked = "free-letter";
   // 正在填的那份：用户转去反馈、价格、别的功能就放下；模型只是又选了“自由写信”不算转走
   const elsewhere = picked && picked !== active?.id && picked !== "free-letter" ? picked : undefined;
   const leaving = brain.intent === "feedback" || brain.intent === "price" || (!!active && !!elsewhere) || (active?.id === "free-letter" && !!kwForm);
