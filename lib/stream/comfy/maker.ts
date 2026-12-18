@@ -10,7 +10,9 @@ import { type ComfyGenome, isComfyGenome } from "./genome";
 import { loadComfyWorkflow } from "./store";
 
 const endpoint = () => process.env.RUNPOD_COMFY_ENDPOINT_ID?.trim() ?? "";
-const key = () => process.env.RUNPOD_API_KEY?.trim() ?? "";
+// 原来那把 RunPod 密钥只开了小模型那个服务的权限；这个服务用自己的一把（没有就退回原来那把）。
+const key = () =>
+  (process.env.RUNPOD_COMFY_API_KEY || process.env.RUNPOD_API_KEY)?.trim() ?? "";
 
 /** 每天最多花多少美元（老板 2026-12-18 定 3 美元），超了就排着不开机。 */
 function dailyUsd() {
