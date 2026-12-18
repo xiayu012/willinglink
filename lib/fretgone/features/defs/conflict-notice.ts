@@ -14,7 +14,7 @@ export const conflictNotice: FeatureManifest = {
     const state = a.state;
     return [
       { title: "Ask the board to say it on the record", text: "Ask whether any director, relative or the manager has an interest in the vendor, and for the contract and every bid." },
-      { title: state === "Florida" ? "Florida condominiums have a process" : "Ask for it on the agenda", text: state === "Florida" ? "A Florida condominium board must follow a disclosure and two-thirds vote process, and owners can vote to cancel the contract." : "Ask for the contract to be put on the next meeting agenda, with the documents attached." },
+      { title: state === "Florida" ? "Florida has a process for this" : "Ask for it on the agenda", text: state === "Florida" ? "In Florida, a board that contracts with a director's own business must disclose it in the minutes and approve it by two-thirds of the directors present, and owners can vote to cancel the contract. We cite the homeowners' association law, or the condominium law if you tick the box below." : "Ask for the contract to be put on the next meeting agenda, with the documents attached." },
     ];
   },
   recipient: "Board and manager emails",
