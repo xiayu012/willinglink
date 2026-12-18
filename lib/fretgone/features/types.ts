@@ -45,6 +45,8 @@ export type FeatureManifest = {
   what: string;
   /** 只给 AI 看的一句：什么时候该挑这个功能、什么时候别挑（容易和别的功能混的才写）。不显示给用户。 */
   pickNote?: string;
+  /** 在给 AI 看的目录里的先后（小的在前）。不写就排在写了的后面。 */
+  order?: number;
   /** 给谁用 */
   audience: "owner" | "board" | "both";
   /** 首页卡片：放哪一组、按钮上的字；text 是卡片上给人看的那段话，不写就用 what。 */
