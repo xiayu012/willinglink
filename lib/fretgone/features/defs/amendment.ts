@@ -5,6 +5,7 @@ export const amendment: ListedFeature = {
   id: "amendment",
   title: "Change your HOA’s rules",
   what: "Invite your neighbors to change your governing documents together.",
+  example: "My name is Sam Whitaker, and I live at 415 Juniper Ridge Way in Bend, Oregon, in the Juniper Ridge HOA. Our covenants currently ban all outdoor clotheslines, and several neighbors want that rule changed. I'd like to invite my neighbors to work together on amending our governing documents so the rule can be updated.",
   href: "/amendment",
   audience: "owner",
   order: 120,

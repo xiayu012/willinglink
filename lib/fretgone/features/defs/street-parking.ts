@@ -6,6 +6,7 @@ export const streetParking: FeatureManifest = {
   id: "street-parking",
   title: "The HOA bans parking on the street outside your home",
   what: "Fined or threatened with a tow for parking on a street that may be public: ask the association in writing where its authority over this street comes from, whether it owns the street, how owners were told, and to hold the fine and the tow.",
+  example: "The Westgrove HOA in Oregon sent me a fine notice dated June 2, 2025, for parking on Alder Street in front of my house, and it says cars may be towed from there. The city told me Alder Street is a public street that it maintains. My name is Kevin Doyle, 16 Alder Street, Westgrove HOA.",
   audience: "owner",
   card: { group: "money", button: "Ask for the authority", text: "Fined or threatened with a tow for parking on a street that may be public? Ask the association in writing where its authority over this street comes from, whether it owns the street, how owners were told, and to hold the fine and the tow. It cites no law." },
   steps: [

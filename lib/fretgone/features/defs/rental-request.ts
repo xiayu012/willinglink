@@ -7,6 +7,7 @@ export const rentalRequest: FeatureManifest = {
   id: "rental-request",
   title: "Rent out your home despite a limit",
   what: "The HOA caps rentals or will not let you rent: ask for the rule, the count and your place on the list in writing; California owners get the statute that protects them.",
+  example: "The Saguaro Ridge HOA in Arizona has capped rentals at 5 homes, and on May 9, 2025 the board told me I cannot lease my house. I bought the home on August 14, 2019, and I need to rent it because my job is moving me to another city; my prospective tenant is Ana Ruiz, 480-555-0142. My name is Gregory Holt, 3307 Saguaro Ridge Parkway, Saguaro Ridge HOA.",
   audience: "owner",
   card: { group: "approvals", button: "Rent out your home", text: "The HOA caps rentals or says no? Ask for the rule, the count and your place on the list, in writing. In California, a rule that came after you bought cannot stop you, and we cite it." },
   steps: (a) => {

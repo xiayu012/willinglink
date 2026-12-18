@@ -7,6 +7,7 @@ export const conflictNotice: FeatureManifest = {
   id: "conflict-notice",
   title: "A director or manager may profit from a contract",
   what: "A director's company, a relative or the manager's sister company doing the work: ask the board to disclose any interest and send the contract and every bid.",
+  example: "In Illinois, our director Gary Stoltz's brother-in-law runs Northwind Roofing, which was awarded a $64,500 roof replacement contract at our condominium on August 18. I want the board to disclose any interest it has in that contract and send us the contract and every bid. I'm Angela Ruiz at 301 Lakeview Terrace Unit 4, Brookfield Condominium Association.",
   audience: "owner",
   card: { group: "board", button: "Ask about a conflict of interest", text: "A director's company, a relative, or the manager's sister company doing the work? Ask the board in writing to disclose any interest and to send the contract and every bid. In a Florida condominium, the law also sets a vote and lets owners cancel the contract." },
   steps: (a) => {

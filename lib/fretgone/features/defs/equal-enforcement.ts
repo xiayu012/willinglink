@@ -6,6 +6,7 @@ export const equalEnforcement: FeatureManifest = {
   id: "equal-enforcement",
   title: "The HOA fines you for what others do too",
   what: "Cited for something neighbors do too and nothing happens to them: ask the board in writing for the rule and when it was first enforced, the similar complaints in the last 12 months and what was done, and to hold the fine until it replies.",
+  example: "On March 3, 2024, I was fined $150 in Ohio for a fence that is about 2 inches over the height limit, but the houses at 422 and 426 Cedar Hollow Drive have taller fences and have never received a notice. I want the Maple Ridge Estates board to show me the rule, when it was first enforced, and what it did about the similar complaints in the last 12 months, and I am asking it to hold my fine until it answers. My name is Dana Whitfield, 418 Cedar Hollow Drive, Maple Ridge Estates HOA.",
   pickNote: "A further step after fine-dispute when neighbors doing the same thing were not fined.",
   audience: "owner",
   card: { group: "money", button: "Ask for equal enforcement", text: "Cited for something your neighbors do and nothing happens to them? Ask the board in writing for the rule and when it was first enforced, the similar complaints in the last 12 months and what was done, and to hold the fine until it replies. It cites no law and accuses no one." },

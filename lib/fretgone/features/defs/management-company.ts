@@ -7,6 +7,7 @@ export const managementCompany: FeatureManifest = {
   id: "management-company",
   title: "Your management company is not doing its job",
   what: "Owners cannot fire a manager but the board can: ask the board in writing for the management contract, the fees and bank statements, and put the manager on the agenda; California owners get the statutes behind that right.",
+  example: "I live in a condo in California, and our management company, Bayview Property Group, has ignored my emails about a leaking balcony drain since February 2024. Their contract with our board renews on December 31, 2025, and they keep raising fees without showing us any bank statements. My name is Luis Ortega, 1182 Harbor View Way, Unit 4, Seabreeze Condominium Association.",
   pickNote: "Not for an unanswered email or call; that is owner-request.",
   audience: "owner",
   card: { group: "money", button: "Hold the manager accountable", text: "Owners cannot fire a manager, but the board can. Ask the board in writing for the contract, the fees and bank statements, and put the manager's performance on the agenda. California owners get the statutes that give them that right." },

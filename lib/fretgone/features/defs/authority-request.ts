@@ -6,6 +6,7 @@ export const authorityRequest: FeatureManifest = {
   id: "authority-request",
   title: "Is this HOA even valid? Do you have to pay?",
   what: "Never agreed to an HOA, or it started after you bought: ask in writing for the recorded document that gives it power over your home and the provision for your assessment, and for it to hold off on liens and collections until it answers.",
+  example: "My deed and closing papers from when I bought on February 14, 2024 never mentioned any homeowners association, but the Willow Bend HOA started in September 2024 and is demanding $860 from me in Arkansas. I want the recorded document giving them power over my home and the provision for this assessment, and I want them to hold off on liens and collections until they answer. I'm Cole Patterson at 2271 Fox Run Road, Willow Bend HOA.",
   audience: "owner",
   card: { group: "money", button: "Ask them to prove it", text: "Never agreed to an HOA, or the association started after you bought? Ask in writing for the recorded document that gives it power over your home, and for them to hold off on liens and collections until they show it." },
   steps: [

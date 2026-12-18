@@ -43,6 +43,8 @@ export type FeatureManifest = {
   title: string;
   /** 一两句话：什么情况下用、这封信要什么。AI 靠它挑功能，首页卡片也用它。 */
   what: string;
+  /** 需要这个功能的人会对导购说的一句话。自动试穿（scripts/fit-check.mjs）拿它走一遍：导购挑不挑得到、页面开不开、聊出来的每一项填没填上。 */
+  example?: string;
   /** 只给 AI 看的一句：什么时候该挑这个功能、什么时候别挑（容易和别的功能混的才写）。不显示给用户。 */
   pickNote?: string;
   /** 在给 AI 看的目录里的先后（小的在前）。不写就排在写了的后面。 */
@@ -94,6 +96,8 @@ export type ListedFeature = {
   id: string;
   title: string;
   what: string;
+  /** 需要这个功能的人会对导购说的一句话。自动试穿（scripts/fit-check.mjs）拿它走一遍：导购挑不挑得到、页面开不开、聊出来的每一项填没填上。 */
+  example?: string;
   /** 打开它的链接：首页弹层写 /#xxx-preview，独立页面写 /路径 */
   href: string;
   pickNote?: string;

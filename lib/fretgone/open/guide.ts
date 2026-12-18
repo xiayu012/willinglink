@@ -205,7 +205,13 @@ const GUIDE_FORMS: Form[] = [
   ),
 ];
 // 页面里协会名、小区名的栏位叫法不一：导购统一用 hoaName，交给页面时按页面的叫法再给一份。
-const formOf = (id: string) => formById(id) ?? GUIDE_FORMS.find((f) => f.id === id);
+// 页面第一步是选州、而聊天的表里州不必填的功能：导购要问到州，页面打开才不是空的（2026-12-18 自动试穿 scripts/fit-check.ts 查出来的）。
+const PAGE_NEEDS_STATE = new Set(["neighbor-leak", "neighbor-letter"]);
+const formOf = (id: string) => {
+  const form = formById(id) ?? GUIDE_FORMS.find((f) => f.id === id);
+  if (!form || !PAGE_NEEDS_STATE.has(id)) return form;
+  return { ...form, fields: form.fields.map((f) => (f.key === "state" ? { ...f, required: true, ask: "Which state is the home in?" } : f)) };
+};
 /** 导购知不知道这个功能要问什么、填什么（功能名单的检查用：新功能没接上导购会在测试里报错）。 */
 export const guideKnows = (id: string) => !!formOf(id);
 

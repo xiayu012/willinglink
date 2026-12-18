@@ -6,6 +6,7 @@ export const boardDuesNotice: FeatureManifest = {
   id: "board-dues-notice",
   title: "You are on the board: remind an owner about unpaid dues",
   what: "A courteous first notice from a board member or manager to an owner behind on dues: amount and period, how to pay, a payment plan, proof of payment if the records are wrong; no threats and no law.",
+  example: "Hi Carol, our records show $230 unpaid for July 1 through September 30 on your unit at 14 Maple Crossing. You can pay by check to the address on your statement or through the owner portal, and if these records are wrong, send me your proof of payment and we will correct them. We can also set up a payment plan if that helps, and you can reach me at treasurer@cedarpointehoa.org or 503-555-0142. Robert Kim, Treasurer, 90 Cedar Pointe Way, Cedar Pointe HOA.",
   audience: "board",
   card: { group: "money", button: "Write the reminder", text: "Write a courteous first notice with the amount and period, how to pay, an offer of a payment plan and a request for proof of payment if the owner thinks the records are wrong. It threatens nothing and cites no law." },
   steps: [

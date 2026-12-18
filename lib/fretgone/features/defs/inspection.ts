@@ -5,6 +5,7 @@ export const inspection: ListedFeature = {
   id: "inspection",
   title: "Visual inspection",
   what: "Photograph anything in question, add the HOA rule, and see what the evidence supports.",
+  example: "My name is Ray Nakamura, and I live at 8814 Fernhill Circle in Spokane, Washington, in the Fernhill Townhomes Association. On February 8 I found a water stain spreading across my ceiling near the shared wall with the unit next door. I took photos and want to check them against the association's maintenance rule to see whether the damage falls on the HOA.",
   href: "/inspection",
   audience: "owner",
   order: 80,

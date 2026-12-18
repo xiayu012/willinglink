@@ -6,6 +6,7 @@ export const rulesVote: FeatureManifest = {
   id: "rules-vote",
   title: "The board changed a rule without asking owners",
   what: "A new rule or an amendment you never voted on: ask the board in writing for its full text, the date and the meeting or ballot, the notice sent, the vote result and the number needed, and the recorded copy, and not to enforce it until then.",
+  example: "On September 22, 2024, the Lakeshore Villas board in Florida added a rule banning flags and holiday decorations left up more than 30 days, and I never received a notice or ballot about a vote on it. I want the full text of the rule, the date and meeting it was adopted at, the notice that was sent, the vote count and the number needed to pass, and a copy of the recorded amendment, and I ask that it not be enforced until then. My name is Helen Brandt, 741 Heron Point Drive, Lakeshore Villas Homeowners Association.",
   audience: "owner",
   card: { group: "money", button: "Ask how it was adopted", text: "A new rule or an amendment you never voted on? Ask the board in writing for its full text, the date and the meeting or ballot, the notice owners were sent, the vote result and the number needed, and the recorded copy, and not to enforce it until then. It cites no law." },
   steps: [

@@ -75,6 +75,8 @@ export const FORMS: Form[] = [
       { key: "what", free: true, about: "what happens, short and plain, from the speaker's point of view (for example a tree fell on my fence)", kind: "string" },
       { key: "when", free: true, about: "when or how often", kind: "string" },
       { key: "rule", free: true, about: "the rule being broken, if the person names it", kind: "string" },
+      // 页面第一步是选州。这里不必填（右下角聊天直接出信，用不到州）；搜索框导购会专门问（guide.ts 的 PAGE_NEEDS_STATE）。
+      { ...STATE, required: false, ask: undefined },
       ...PEOPLE.filter((f) => f.key !== "to"),
     ],
     build: (v) => ({ subject: "A note about a shared concern", body: neighborRulesLetter({ problem: str(v, "problem") || "other", neighbor: str(v, "neighbor"), unit: str(v, "unit"), what: str(v, "what"), when: str(v, "when"), rule: str(v, "rule"), ...sign(v) }) }),
@@ -91,6 +93,8 @@ export const FORMS: Form[] = [
       { key: "access", free: true, about: "when the person can let someone in to look", kind: "string" },
       { key: "ownInsurer", about: "true if the person says they already told their own insurance", kind: "boolean" },
       { key: "urgent", about: "true if water is actively coming in now", kind: "boolean" },
+      // 页面第一步是选州。这里不必填（右下角聊天直接出信，用不到州）；搜索框导购会专门问（guide.ts 的 PAGE_NEEDS_STATE）。
+      { ...STATE, required: false, ask: undefined },
       ...PEOPLE.filter((f) => f.key !== "to"),
       { key: "to", about: "email address of the recipient, only if the person typed one", kind: "string" },
     ],
