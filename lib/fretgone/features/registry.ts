@@ -11,7 +11,7 @@ export const flowOf = (m: FeatureManifest) => m.id.replace(/-/g, "_");
 export const subjectOf = (m: FeatureManifest, a: Answers, ref = "") => (typeof m.subject === "string" ? m.subject : m.subject(a, ref));
 
 /** 全部功能，按 order 排（没写 order 的说明书功能排在后面，彼此按编号）。 */
-export const ALL_FEATURES: { id: string; title: string; what: string; href: string; pickNote?: string; example?: string; states?: readonly string[]; audience: "owner" | "board" | "both" }[] = [
+export const ALL_FEATURES: { id: string; title: string; what: string; href: string; pickNote?: string; example?: string; states?: readonly string[]; hidden?: boolean; audience: "owner" | "board" | "both" }[] = [
   ...LISTED.map((f) => ({ ...f })),
   ...MANIFESTS.map((m) => ({ id: m.id, title: m.title, what: m.what, href: hrefOf(m), pickNote: m.pickNote, example: m.example, states: m.states, audience: m.audience, order: m.order ?? 1e6 })),
 ]
@@ -20,7 +20,7 @@ export const ALL_FEATURES: { id: string; title: string; what: string; href: stri
 export const featureById = (id: string) => ALL_FEATURES.find((f) => f.id === id);
 
 /** 功能清单里的一行：AI 挑功能时看的目录、聊天助手的功能表都用它。 */
-export const catalog = () => ALL_FEATURES.map((f) => ({ id: f.id, title: f.title, href: f.href, what: f.what }));
+export const catalog = () => ALL_FEATURES.map((f) => ({ id: f.id, title: f.title, href: f.href, what: f.what, hidden: f.hidden }));
 
 /** 导购和聊天助手用的栏位表（open/form-chat.ts 的 Form）：问什么、哪些必填、信怎么出。 */
 export function toForm(m: FeatureManifest): Form {

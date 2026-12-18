@@ -77,7 +77,8 @@ export async function smartPick(system: string, message: string, request: typeof
   const json = await smartJson(system, JSON.stringify({ message }), { request });
   if (!json) return null;
   const features = (Array.isArray(json.features) ? json.features : []).filter((x): x is string => typeof x === "string");
-  if (!features.length) return null;
+  // 模型明确回了空列表 = 它判断没有合适的功能，这是个有效答案；只有答案本身坏了（上面 smartJson 返回 null）才退回小模型。
+  if (!Array.isArray(json.features)) return null;
   const unclear = typeof json.unclear === "string" ? json.unclear.replace(/\s+/g, " ").trim() : "";
   const speaker = json.speaker === "board" || json.speaker === "resident" ? json.speaker : "unknown";
   return { features, unclear: unclear.length >= 8 && unclear.length <= 220 && /[?？]$/.test(unclear) ? unclear : "", speaker };

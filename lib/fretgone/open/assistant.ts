@@ -14,7 +14,7 @@ import { buildDraft, FLOW_IDS, FLOWS, newReference, PROBLEM_IDS, SITE } from "./
 /** 首页上的功能（跟 app/page.tsx 的按钮一一对应；href 是打开它的锚点或页面）。 */
 
 // 全部功能都来自功能名单（lib/fretgone/features/defs，一个功能一个文件）。加新功能只加文件，这里不用动。
-export const FEATURES: { id: string; title: string; href: string; what: string }[] = catalog();
+export const FEATURES: { id: string; title: string; href: string; what: string; hidden?: boolean }[] = catalog();
 
 export type FeatureId = string;
 const FEATURE_IDS = FEATURES.map((f) => f.id) as string[];
