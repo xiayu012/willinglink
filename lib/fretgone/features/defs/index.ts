@@ -21,6 +21,7 @@ import { contractor } from "./contractor";
 import { courtRecords } from "./court-records";
 import { damage } from "./damage";
 import { developerTurnover } from "./developer-turnover";
+import { directorRecord } from "./director-record";
 import { displayRule } from "./display-rule";
 import { drainage } from "./drainage";
 import { emergency } from "./emergency";
@@ -85,6 +86,7 @@ export const MANIFEST_BY_ID = {
   "change-request": changeRequest,
   "conflict-notice": conflictNotice,
   "developer-turnover": developerTurnover,
+  "director-record": directorRecord,
   "display-rule": displayRule,
   "drainage": drainage,
   "encroachment": encroachment,
