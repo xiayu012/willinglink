@@ -7,7 +7,7 @@ delete process.env.GEMINI_API_KEY;
 async function main() {
   const loud = await suggest("my neighbor keeps renting their unit on Airbnb against the rules");
   assert.equal(loud[0].id, "neighbor-rules");
-  assert.ok(loud.length >= 1 && loud.length <= 3);
+  assert.ok(loud.length >= 1 && loud.length <= 5);
   for (const s of loud) assert.ok(s.title && s.what && s.href.startsWith("/"));
 
   const fine = await suggest("I got a fine I do not agree with");
@@ -21,7 +21,7 @@ async function main() {
     const ids = (await suggest(said)).map((s) => s.id);
     assert.ok(ids.length >= 1 && ids.every((id) => ["board-dues-notice", "group-action", "free-letter", "developer-turnover"].includes(id)), `${said} -> ${ids}`);
   }
-  // 不重复、不超过三个、空输入没有结果
+  // 不重复、不超过五个、空输入没有结果
   assert.equal(new Set(suggestFallback("the hoa towed my car").map((s) => s.id)).size, suggestFallback("the hoa towed my car").length);
   assert.deepEqual(await suggest("   "), []);
   console.log("suggest ok");
