@@ -2,6 +2,7 @@
 
 import { ArrowRight, Check, Plus, Search, ShoppingCart, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { CartSteps, openTool, setCartRun } from "./cart-steps";
 import styles from "./home.module.css";
 
 // 首页搜索框 = 导购（2026-12-18 jimmy）：像店里的导购，聊着聊着把用得上的功能装进购物车、把答案填进每个功能，
@@ -10,7 +11,6 @@ type Values = Record<string, string | boolean | string[]>;
 type Item = { id: string; title: string; what: string; href: string; values: Values; facts: string[]; ready: boolean; off: boolean };
 type GuideState = { items: { id: string; off?: boolean }[] } & Record<string, unknown>;
 type Guide = { say: string; ask?: string; items: Item[]; state: GuideState; done: boolean; hotline?: string; more?: boolean };
-type Run = { queue: { id: string; title: string; href: string }[]; at: number };
 
 const EXAMPLES = [
   "Water is coming through my ceiling",
@@ -21,7 +21,6 @@ const EXAMPLES = [
   "I want to put in an air conditioner",
 ];
 const GUIDE_KEY = "fg-guide";
-const RUN_KEY = "fg-cart";
 
 const beacon = (step: string, detail?: string) => {
   const data = JSON.stringify({ flow: "ask_search", step, ref: "home", detail });
@@ -32,14 +31,9 @@ const beacon = (step: string, detail?: string) => {
 
 // 功能说明只留第一句，别让用户读一大段。
 const firstSentence = (s: string) => s.match(/^.*?[.!?:](?=\s|$)/)?.[0].replace(/:$/, ".") ?? s;
-const slugOf = (href: string) => href.match(/^\/#(.+)-preview$/)?.[1];
+// 功能页认的名字：首页弹层是锚点里的那一段；单独的页面（/amendment、/settlement）就是路径。
+const slugOf = (href: string) => href.match(/^\/#(.+)-preview$/)?.[1] ?? href.match(/^\/([a-z-]+)$/)?.[1];
 
-const goTo = (href: string) => {
-  // 首页上的功能：切锚点，页面自己打开；别的页面（/inspection 之类）直接翻过去。
-  if (!href.startsWith("/#")) return location.assign(href);
-  if (location.hash === href.slice(1)) location.hash = "";
-  location.hash = href.slice(1);
-};
 
 const save = (key: string, value: unknown) => {
   try {
@@ -53,7 +47,6 @@ export function AskSearch() {
   const [busy, setBusy] = useState(false);
   const [guide, setGuide] = useState<Guide | null>(null);
   const [failed, setFailed] = useState(false);
-  const [run, setRun] = useState<Run | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   // 刷新、翻页回来：对话和购物车还在。
@@ -61,22 +54,9 @@ export function AskSearch() {
     try {
       const g = sessionStorage.getItem(GUIDE_KEY);
       if (g) setGuide(JSON.parse(g));
-      const r = sessionStorage.getItem(RUN_KEY);
-      if (r) setRun(JSON.parse(r));
     } catch {}
   }, []);
-  // 步骤条在的时候，给功能弹层顶上留出位置（见 home.module.css）。
-  useEffect(() => {
-    if (run) document.body.dataset.cartRun = "1";
-    else delete document.body.dataset.cartRun;
-    return () => {
-      delete document.body.dataset.cartRun;
-    };
-  }, [run]);
-  const keepRun = (next: Run | null) => {
-    setRun(next);
-    save(RUN_KEY, next);
-  };
+  const keepRun = setCartRun;
 
   const turn = async (body: { text?: string; skip?: boolean; state?: GuideState }) => {
     if (busy) return;
@@ -140,20 +120,8 @@ export function AskSearch() {
       window.dispatchEvent(new CustomEvent("fg-prefill", { detail: { feature: slug, values: item.values } }));
     }
     keepRun({ queue: packed.map(({ id, title, href }) => ({ id, title, href })), at: 0 });
-    goTo(packed[0].href);
+    openTool(packed[0].href);
   };
-  const step = (at: number) => {
-    if (!run || at < 0) return;
-    if (at >= run.queue.length) {
-      keepRun(null);
-      if (location.hash) location.hash = "resolution";
-      return;
-    }
-    beacon("cart_next", run.queue[at].id);
-    keepRun({ ...run, at });
-    goTo(run.queue[at].href);
-  };
-
   return (
     <div className={styles.askSearch}>
       {busy && !guide && (
@@ -272,25 +240,7 @@ export function AskSearch() {
           </>
         )
       )}
-      {run && (
-        <nav className={styles.askRun} aria-label="Your cart, step by step">
-          <span className={styles.askRunDots} aria-hidden="true">
-            {run.queue.map((q, i) => (
-              <i key={q.id} data-on={i <= run.at || undefined} />
-            ))}
-          </span>
-          <span className={styles.askRunNow}>
-            <small>Step {run.at + 1} of {run.queue.length}</small>
-            <strong>{run.queue[run.at].title}</strong>
-          </span>
-          <button type="button" className={styles.askRunNext} onClick={() => step(run.at + 1)}>
-            {run.at + 1 < run.queue.length ? "Next" : "Done"} <ArrowRight size={16} aria-hidden="true" />
-          </button>
-          <button type="button" className={styles.askRunClose} aria-label="Close the step bar" onClick={() => keepRun(null)}>
-            <X size={16} aria-hidden="true" />
-          </button>
-        </nav>
-      )}
+      <CartSteps />
     </div>
   );
 }

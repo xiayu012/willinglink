@@ -1,10 +1,14 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
+import { fillForm, usePrefill } from "@/app/use-prefill";
 import { STATE_CODES, stateName } from "@/lib/fretgone/amendment/law";
 import styles from "../settlement/settlement.module.css";
 
 export function AmendmentForm() {
+  // 首页搜索框导购问清的内容自动填进来（见 app/use-prefill.ts）；已经有字的栏位不动。
+  const formRef = useRef<HTMLFormElement>(null);
+  usePrefill("amendment", (v) => fillForm(formRef.current, { ownerName: v.name, boardEmail: v.to, community: v.hoaName, state: v.state, title: v.title, proposal: v.proposal }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
@@ -41,7 +45,7 @@ export function AmendmentForm() {
   }
 
   return (
-    <form className={styles.card} onSubmit={submit}>
+    <form ref={formRef} className={styles.card} onSubmit={submit}>
       <div className={styles.fields}>
         <label>Your name<input name="ownerName" required minLength={2} maxLength={100} autoComplete="name" /></label>
         <label>Your email<input name="ownerEmail" type="email" required maxLength={254} autoComplete="email" /></label>

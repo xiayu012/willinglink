@@ -158,6 +158,32 @@ const GUIDE_FORMS: Form[] = [
     ],
     build: pageOnly,
   },
+  // 2026-12-18 第三批：IDR / ADR 的页面只需要州；修改章程、损坏索赔在各自的页面上（表单按 name 填）。
+  { id: "idr", title: "Start IDR", fields: [{ key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES, required: true, ask: "Which state is the home in?" }], build: pageOnly },
+  { id: "adr", title: "Start ADR", fields: [{ key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES, required: true, ask: "Which state is the home in?" }], build: pageOnly },
+  {
+    id: "amendment",
+    title: "Change your HOA's rules",
+    fields: [
+      { key: "title", free: true, about: "the rule change the person wants, as a short title of a few words (for example: Allow ductless mini-split systems)", kind: "string", required: true, ask: "Which rule do you want changed? A few words are enough." },
+      { key: "proposal", free: true, about: "what the new or changed rule should say, in the person's own words", kind: "string", required: true, ask: "What should the rule say instead?" },
+      { key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES, required: true, ask: "Which state is the home in?" },
+      { key: "name", about: "the sender's name", kind: "string" },
+      { key: "hoaName", about: "name of the HOA or community", kind: "string" },
+      { key: "to", about: "email address of the board or management, only if the person typed one", kind: "string" },
+    ],
+    build: pageOnly,
+  },
+  {
+    id: "damage",
+    title: "Settle a damage claim",
+    fields: [
+      { key: "summary", free: true, about: "what was damaged, how it happened and the repair cost if the person gave one, in two or three plain sentences", kind: "string", required: true, ask: "What was damaged, how did it happen, and roughly what will the repair cost?" },
+      { key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES, required: true, ask: "Which state is the home in?" },
+      { key: "to", about: "email address of the HOA or its manager, only if the person typed one", kind: "string" },
+    ],
+    build: pageOnly,
+  },
 ];
 // 页面里协会名、小区名的栏位叫法不一：导购统一用 hoaName，交给页面时按页面的叫法再给一份。
 const formOf = (id: string) => formById(id) ?? GUIDE_FORMS.find((f) => f.id === id);

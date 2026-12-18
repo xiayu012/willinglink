@@ -128,3 +128,17 @@ main();
   assert.deepEqual([tries, zhFree.items.map((i) => i.id)], [2, ["tow-notice"]]);
   console.log("guide old flows ok");
 })();
+
+// 第三批：修改章程在单独的页面，必填一项项问；IDR 只问州
+(async () => {
+  const pick = (ids: string[]): GuideDeps => ({ suggest: async () => ids.map((id) => ({ id, title: id, what: "x.", href: id === "amendment" ? "/amendment" : `/#${id}-preview` })), extract: async () => ({}), detail: async () => null });
+  const a = await guideTurn({ text: "Our rules ban mini-split air conditioners and most of us want that changed" }, pick(["amendment", "idr"]));
+  assert.equal(a.ask, "Which rule do you want changed? A few words are enough.");
+  const b = await guideTurn({ text: "Allow ductless mini-split systems", state: a.state }, pick([]));
+  assert.equal(b.items[0].values.title, "Allow ductless mini-split systems");
+  assert.equal(b.ask, "What should the rule say instead?");
+  const c = await guideTurn({ text: "Owners may install a mini-split with the outdoor unit behind the house", state: b.state }, pick([]));
+  const d = await guideTurn({ text: "Texas", state: c.state }, pick([]));
+  assert.deepEqual(d.items.map((i) => [i.values.state, i.ready]), [["Texas", true], ["Texas", true]]);
+  console.log("guide third batch ok");
+})();

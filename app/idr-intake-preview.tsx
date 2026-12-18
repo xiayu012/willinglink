@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { ArrowUpRight } from "lucide-react";
 import styles from "./home.module.css";
 
@@ -34,6 +35,10 @@ export function IdrIntakePreview({
       ? "Internal Dispute Resolution (IDR)"
       : "Alternative Dispute Resolution (ADR)";
   const [state, setState] = useState("");
+  // 首页搜索框导购问到的州自动选好（见 use-prefill.ts）；法条表里没有的州不动。
+  usePrefill(mode, (v) => {
+    if (v.state && v.state in laws) setState(v.state);
+  });
   const [provider, setProvider] = useState("");
   const [mobile, setMobile] = useState(false);
   useEffect(() => {

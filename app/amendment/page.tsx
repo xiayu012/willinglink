@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CartSteps } from "@/app/cart-steps";
 import Link from "next/link";
 import styles from "../settlement/settlement.module.css";
 import { AmendmentForm } from "./amendment-form";
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 export default function AmendmentPage() {
   return (
     <main className={styles.page}>
+      <CartSteps />
       <header className={styles.header}>
         <Link className={styles.brand} href="/">FretGone.</Link>
         <Link href="/">Back to services</Link>

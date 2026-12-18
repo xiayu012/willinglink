@@ -1,6 +1,7 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { fillForm, usePrefill } from "@/app/use-prefill";
 import { InspectionCamera } from "../inspection/inspection-camera";
 import styles from "./settlement.module.css";
 
@@ -84,6 +85,9 @@ export function ClaimIntake({
   cameraAvailable: boolean;
   cameraUnavailableReason: string | null;
 }) {
+  // 首页搜索框导购问清的内容自动填进来（见 app/use-prefill.ts）；已经有字的栏位不动。
+  const formRef = useRef<HTMLFormElement>(null);
+  usePrefill("settlement", (v) => fillForm(formRef.current, { state: v.state, summary: v.summary, hoaEmail: v.to }));
   const [files, setFiles] = useState<File[]>([]);
   const [showCamera, setShowCamera] = useState(false);
   const [error, setError] = useState("");
@@ -128,7 +132,7 @@ export function ClaimIntake({
   }
 
   return (
-    <form className={styles.card} method="post" onSubmit={submit}>
+    <form ref={formRef} className={styles.card} method="post" onSubmit={submit}>
       <div className={styles.fields}>
         <label>
           Your email
