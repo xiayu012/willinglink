@@ -16,7 +16,7 @@ import { ALL_FEATURES } from "../lib/fretgone/features/registry";
 
 const BASE = (process.env.BASE || "http://localhost:3111").replace(/\/$/, "");
 const only = process.argv.slice(2);
-const targets = ALL_FEATURES.filter((f) => f.example && (only.length ? only.includes(f.id) : true));
+const targets = ALL_FEATURES.filter((f) => f.example && !f.hidden && (only.length ? only.includes(f.id) : true));
 const skipped = ALL_FEATURES.filter((f) => !f.example).map((f) => f.id);
 
 type Row = { id: string; picked: number; cart: string[]; opened: boolean; heard: number; filled: number; missing: string[]; letter: "ok" | "none" | "holes"; note?: string };

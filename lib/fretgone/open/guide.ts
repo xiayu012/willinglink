@@ -224,6 +224,9 @@ const MAX_DETAIL_ASKS = 3;
 const MIN_STORY = 40;
 // 一段对话里最多因为“没听明白”问两次。
 const MAX_DOUBTS = 2;
+// 没有合适的功能时的两句话（模型没给出问句时用）。
+const NO_TOOL_SAY = "I do not have a tool for this one yet.";
+const NO_TOOL_ASK = "What do you want to happen, and who do you need to act?";
 // 一个汉字顶好几个字母：中文、日文按三倍算长度。
 const weight = (t: string) => t.length + 2 * (t.match(/[\u3040-\u30ff\u4e00-\u9fff]/g)?.length ?? 0);
 const feature = (id: string) => FEATURES.find((f) => f.id === id);
@@ -428,12 +431,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   const answeringDoubt = asked?.key === "?" && !!text && !input.skip;
   if (text && (first || answeringDoubt || weight(text) >= 60)) {
     const pickTools = deps.pick ?? (deps.suggest ? async (t: string): Promise<Picked> => ({ items: await deps.suggest!(t) }) : suggestSmart);
-    let picked = await pickTools(transcript);
-    // 只挑出“自己写信”这个兜底，多半是模型那一下没挑好（线上实测过）：再挑一次。
-    if (first && picked.items.every((p) => p.id === "free-letter")) {
-      const again = await pickTools(transcript).catch(() => ({ items: [] as Suggestion[] }));
-      if (again.items.some((p) => p.id !== "free-letter")) picked = again;
-    }
+    const picked = await pickTools(transcript);
     if (answeringDoubt && picked.items.length) state.items = state.items.filter((i) => i.off || picked.items.some((p) => p.id === i.id));
     for (const p of picked.items) {
       if (state.items.length >= MAX_ITEMS) break;
@@ -442,6 +440,18 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
       added.push(p.id);
     }
     if (picked.unclear && (state.doubts ?? 0) < MAX_DOUBTS) doubt = picked.unclear;
+    // 一个合适的功能都没有：老实说没有，并问他想要什么结果（这句话会被记下来，是我们下一个该做的功能的线索）。
+    // 不再塞一个“自己写信”凑数（2026-12-18 jimmy：自由写信撤掉，由导购替代）。
+    if (first && !picked.items.length && !state.items.length) {
+      const q = doubt || NO_TOOL_ASK;
+      state.asked = { key: "?", q };
+      state.doubts = (state.doubts ?? 0) + 1;
+      const language0 = languageOf(transcript);
+      const tr0 = deps.translate ?? smartTranslate;
+      const [say0, ask0] = await Promise.all([localize(NO_TOOL_SAY, language0, tr0), doubt ? q : localize(q, language0, tr0)]);
+      // 模型给了问句时，它自己已经说了“没有这个功能”，不再重复那句固定的话。
+      return { say: doubt ? "" : say0 ?? NO_TOOL_SAY, ask: ask0, items: [], state, done: false };
+    }
   }
 
   // 2) 从话里抽每个功能自己的字段。回答某一句问题时，把问题一并交给模型，让它知道这句话在答什么。

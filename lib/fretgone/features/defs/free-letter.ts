@@ -8,6 +8,7 @@ export const freeLetter: ListedFeature = {
   example: "I want to write a short, warm thank-you note to our board president for organizing the holiday lights this year. My name is Rita Alvarez, 9 Pinecrest Court, Pinecrest Commons HOA, in Georgia.",
   href: "/#free-letter-preview",
   pickNote: "The fallback when no other tool clearly fits what they want to do.",
+  hidden: true,
   audience: "both",
   order: 220,
 };

@@ -10,7 +10,8 @@ import { type SmartPick, smartPick } from "./pick";
 // 模型只负责排名（给 id）；名字、说明、链接全由代码从功能清单里取，不会编造功能。
 export type Suggestion = { id: string; title: string; what: string; href: string };
 
-const OFFERED = FEATURES.filter((f) => f.id !== "letters");
+// 导购不再提供的功能（hidden，目前只有自由写信）不进目录；右下角聊天里的老用法还在 FEATURES 里。
+const OFFERED = FEATURES.filter((f) => f.id !== "letters" && !f.hidden);
 const IDS = OFFERED.map((f) => f.id) as string[];
 const MAX = 5;
 
@@ -43,19 +44,18 @@ const BOARD_VOICE_MORE =
   /\b(elected|appointed|volunteered|voted) (on ?to|onto|to) (the |my |our )?(hoa |condo )?board\b|\bi(\'?m| am| was)? (just |recently |newly )?(on|new to|joined) (the |my |our )?((hoa|condo|association)(\'s)? )?board\b|\b(me|i) as (the |our )?(hoa |board |association )?(president|treasurer|secretary|director)\b|\bwe (manage|run) (the|our) (hoa|association)\b/i;
 export const boardVoice = (text: string) => BOARD_VOICE.test(text) || BOARD_VOICE_MORE.test(text);
 
-/** 没有模型（或模型出错）时：用关键词那条路挑一个，挑不出就给“自己写信”。 */
+/** 没有模型（或模型出错）时：用关键词那条路挑一个，挑不出就是空（没有合适的功能）。 */
 export function suggestFallback(text: string): Suggestion[] {
   const b = fallbackThink(text);
   const id = b.feature ?? (b.facts.flow as string | undefined);
   // 认出了具体功能就不再带“自己写信”这个兜底。
-  return forVoice(text, toSuggestions(id && id !== "free-letter" ? [id] : ["free-letter"]));
+  return forVoice(text, toSuggestions(id && id !== "free-letter" ? [id] : []));
 }
 
-/** 董事口吻：只留董事这边的功能，一个都不剩就给“自己写信”。 */
+/** 董事口吻：只留董事这边的功能。 */
 function forVoice(text: string, picks: Suggestion[]): Suggestion[] {
   if (!boardVoice(text)) return picks;
-  const kept = picks.filter((p) => BOARD_ONLY.has(p.id));
-  return kept.length ? kept : toSuggestions(["free-letter"]);
+  return picks.filter((p) => BOARD_ONLY.has(p.id));
 }
 
 export async function suggest(text: string): Promise<Suggestion[]> {
@@ -120,7 +120,7 @@ Your task now: read what the person wrote and pack their cart from the catalog b
 - Pick the tools that would really help in this situation, in the order they should be used, at most ${MAX}. Put first the tool for the thing they most want solved, which is usually what they mention first or what cost them money.
 - Pick one tool for each real step. One tool is right when one is enough. Pick a tool only when it clearly fits what they want to do; never add one as a general extra, and never pick two tools that would send nearly the same letter to the same people. Tools that are different steps for the same trouble do belong together.
 - Each tool's line says what it is for, and sometimes when not to use it; go by that. Mind who is speaking: an owner, a board member and a manager need different tools.
-- If no tool clearly fits, pick free-letter.
+- If no tool clearly fits what they want to do, return an empty features list. Then use the question to say, in one short honest line in their language, that we do not have a tool for this yet, and ask what they would want to happen. Never pick a tool just to have something in the cart.
 
 Then decide whether anything is unclear. Only if you cannot tell what happened or what the person wants without one more fact, write one short question about that specific detail of their own situation, in the language they wrote in. If their story is clear enough to act on, leave it empty; most stories are.
 
@@ -136,12 +136,9 @@ export type Picked = { items: Suggestion[]; unclear?: string };
 /** 聪明模型挑的结果整理成购物车。说话的人是哪一边由模型判断（2026-12-18：关键词规则把业主说的“our board passed a new rule”当成了董事，
  *  购物车只剩“自己写信”）；模型说是管协会的人，就只留给董事和物业用的功能（看说明书的 audience），一个不剩就给“自己写信”。 */
 export function fromSmart(smart: Pick<SmartPick, "features" | "speaker">): Suggestion[] {
-  const picked = toSuggestions(smart.features);
-  const specific = picked.filter((p) => p.id !== "free-letter");
-  const items = specific.length ? specific : picked;
+  const items = toSuggestions(smart.features);
   if (smart.speaker !== "board") return items;
-  const kept = items.filter((p) => BOARD_ONLY.has(p.id));
-  return kept.length ? kept : toSuggestions(["free-letter"]);
+  return items.filter((p) => BOARD_ONLY.has(p.id));
 }
 
 /** 导购用：先让聪明模型挑并说出疑虑；它不可用（没钥匙、到了每日上限、出错）就退回原来的小模型，那时没有疑虑这一项。 */
@@ -151,7 +148,8 @@ export async function suggestSmart(text: string): Promise<Picked> {
   const smart = await smartPick(SMART_SYSTEM, message);
   if (smart) {
     const items = fromSmart(smart);
-    if (items.length) return { items, unclear: smart.unclear || undefined };
+    // 模型明说没有合适的功能：就是没有，不再落到小模型去“凑一个”。
+    return { items, unclear: smart.unclear || undefined };
   }
   return { items: await suggest(message) };
 }

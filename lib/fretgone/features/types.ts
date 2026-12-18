@@ -105,6 +105,8 @@ export type ListedFeature = {
   /** 打开它的链接：首页弹层写 /#xxx-preview，独立页面写 /路径 */
   href: string;
   pickNote?: string;
+  /** 不再由搜索框导购提供（2026-12-18 jimmy：自由写信要撤掉、由导购替代）。页面和聊天里的老用法暂时还在，等换掉后整个删除。 */
+  hidden?: boolean;
   audience: "owner" | "board" | "both";
   /** 在给 AI 看的目录里的先后（小的在前；说明书功能排在它们后面）。 */
   order: number;

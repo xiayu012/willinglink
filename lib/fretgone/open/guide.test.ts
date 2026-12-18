@@ -122,10 +122,9 @@ main();
   assert.deepEqual([fast.ask, fast.more, fast.done], [undefined, true, false]);
   const then = await guideTurn({ state: fast.state }, { ...pick([]), detail: async () => "What is the street called?" });
   assert.deepEqual([then.ask, then.more], ["What is the street called?", undefined]);
-  // 中文短句也算一段话：自己写信直接装好；只挑到兜底时会再挑一次
-  let tries = 0;
-  const zhFree = await guideTurn({ text: "物业把我的车拖走了，还收了我四百八十美元，没有任何标牌" }, { extract: async () => ({}), detail: async () => null, translate: async (t) => t, suggest: async () => { tries++; return tries === 1 ? [{ id: "free-letter", title: "Write your own letter", what: "x.", href: "/#free-letter-preview" }] : [{ id: "tow-notice", title: "The HOA towed your car", what: "x.", href: "/#tow-notice-preview" }]; } });
-  assert.deepEqual([tries, zhFree.items.map((i) => i.id)], [2, ["tow-notice"]]);
+  // 中文短句也算一段话：直接挑、直接装
+  const zhFree = await guideTurn({ text: "物业把我的车拖走了，还收了我四百八十美元，没有任何标牌" }, { extract: async () => ({}), detail: async () => null, translate: async (t) => t, suggest: async () => [{ id: "tow-notice", title: "The HOA towed your car", what: "x.", href: "/#tow-notice-preview" }] });
+  assert.deepEqual(zhFree.items.map((i) => i.id), ["tow-notice"]);
   console.log("guide old flows ok");
 })();
 
@@ -183,4 +182,17 @@ main();
   const b = await guideTurn({ text: "Colorado", state: a.state }, deps as never);
   assert.deepEqual([b.items[0].id, b.items[0].values.state, b.items[0].ready], ["reject-budget", "Colorado", true]);
   console.log("guide state-only ok");
+})();
+
+// 没有合适的功能：老实说没有，并问他想要什么结果；购物车是空的，不塞自由写信
+(async () => {
+  const base = { extract: async () => ({}), detail: async () => null, translate: async (x: string) => x };
+  const none = await guideTurn({ text: "My neighbor's tree drops leaves in my pool and I would like some advice about it" }, { ...base, pick: async () => ({ items: [], unclear: "We do not have a tool for this yet. What would you want to happen with the tree?" }) });
+  assert.deepEqual([none.items.length, none.done, none.state.asked?.key], [0, false, "?"]);
+  assert.equal(none.say, ""); // 模型的问句已经说明了没有这个功能
+  assert.equal((await guideTurn({ text: "something odd is going on with my HOA and I do not know what to do" }, { ...base, pick: async () => ({ items: [] }) })).say, "I do not have a tool for this one yet.");
+  assert.equal(none.ask, "We do not have a tool for this yet. What would you want to happen with the tree?");
+  const plain = await guideTurn({ text: "something odd is going on with my HOA and I do not know what to do" }, { ...base, pick: async () => ({ items: [] }) });
+  assert.match(plain.ask ?? "", /What do you want to happen/);
+  console.log("guide no-tool ok");
 })();

@@ -14,12 +14,12 @@ async function main() {
   assert.equal(fine[0].id, "fine-dispute");
 
   const vague = await suggest("something weird is going on");
-  assert.deepEqual(vague.map((s) => s.id), ["free-letter"]);
+  assert.deepEqual(vague.map((s) => s.id), []); // 没有合适的功能就是空，不再塞“自己写信”
 
   // 董事自己说话：不推业主向董事会要东西的功能，只给董事这边的或“自己写信”（中英文）
   for (const said of ["As board president I received complaints about cardboard in the trash and I want to start fining owners", "作为业主委员会主席，我收到不少投诉，我准备开始开罚单了，这样做合理吗？", "I am the treasurer and our neighbor upstairs plays loud music"]) {
     const ids = (await suggest(said)).map((s) => s.id);
-    assert.ok(ids.length >= 1 && ids.every((id) => ["board-dues-notice", "group-action", "free-letter", "developer-turnover", "board-seats"].includes(id)), `${said} -> ${ids}`);
+    assert.ok(ids.every((id) => ["board-dues-notice", "group-action", "developer-turnover", "board-seats"].includes(id)), `${said} -> ${ids}`);
   }
   // 不重复、不超过五个、空输入没有结果
   assert.equal(new Set(suggestFallback("the hoa towed my car").map((s) => s.id)).size, suggestFallback("the hoa towed my car").length);
@@ -30,7 +30,8 @@ async function main() {
   assert.deepEqual(ids(fromSmart({ features: ["rules-vote", "free-letter"], speaker: "resident" })), ["rules-vote"]);
   assert.deepEqual(ids(fromSmart({ features: ["rules-vote"], speaker: "unknown" })), ["rules-vote"]);
   assert.deepEqual(ids(fromSmart({ features: ["fine-dispute", "board-dues-notice"], speaker: "board" })), ["board-dues-notice"]);
-  assert.deepEqual(ids(fromSmart({ features: ["fine-dispute"], speaker: "board" })), ["free-letter"]);
+  assert.deepEqual(ids(fromSmart({ features: ["fine-dispute"], speaker: "board" })), []);
+  assert.deepEqual(ids(fromSmart({ features: ["free-letter"], speaker: "resident" })), []); // 自由写信已不由导购提供
   assert.deepEqual(ids(fromSmart({ features: ["no-such-tool"], speaker: "resident" })), []);
 }
 console.log("suggest ok");

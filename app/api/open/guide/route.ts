@@ -47,6 +47,8 @@ export async function POST(request: Request) {
   const { cid, turns, cost } = reply.state;
   after(() => recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`));
   if (paid > 0) after(() => recordPaid("guide", paid));
+  // 没有合适功能的话记一笔（只记次数和对话编号，话本身已在收件口里）：这是“下一个该做什么功能”的线索。
+  if (reply.items.length === 0 && reply.state.said.length <= 1 && text.trim()) after(() => recordStep("ask_search", "no_tool", cid, "first"));
   const vid = readVid(request.headers);
   // 带 team 标记的请求（我们自己的测试）不进总收件口：否则测试里编的“炉子漏气”会被当成紧急来信，发出“Urgent message”提醒邮件并进每日待办（2026-12-18 抽查时发现）。
   if (text.trim() && !readTeam(request.headers)) after(() => logIntake({ channel: "web_chat", text: text.slice(0, 2000), sender: vid ? `vid:${vid}` : null }));
