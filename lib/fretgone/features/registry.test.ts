@@ -3,15 +3,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { FEATURES } from "@/lib/fretgone/open/assistant";
 import { formById } from "@/lib/fretgone/open/form-chat";
-import { MANIFESTS } from "./defs";
+import { execFileSync } from "node:child_process";
+import { MANIFEST_BY_ID, MANIFESTS } from "./defs";
 import { catalog, toForm } from "./registry";
 
 // 说明书的规矩由这里把关：加功能的人只要让这个测试过，导购、聊天、首页、埋点就都接上了。
 const dir = path.join(__dirname, "defs");
 const files = fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "index.ts");
 
-// 1) 文件夹里每个说明书都登记了（漏了 defs/index.ts 那一行就在这里报错），一个文件一个功能，文件名就是编号
-assert.deepEqual(MANIFESTS.map((m) => `${m.id}.ts`).sort(), [...files].sort(), "every file in defs/ must be listed in defs/index.ts, named <id>.ts");
+// 1) 名单是程序扫文件夹生成的（scripts/gen-feature-index.mjs）：磁盘上的 index.ts 必须是最新的，名单和文件一一对应
+execFileSync(process.execPath, [path.join(__dirname, "../../../scripts/gen-feature-index.mjs"), "--check"], { stdio: "pipe" });
+assert.deepEqual(Object.keys(MANIFEST_BY_ID).sort(), files.map((f) => f.slice(0, -3)).sort());
+for (const [id, m] of Object.entries(MANIFEST_BY_ID)) assert.equal(m.id, id, `the list key ${id} must be the manifest's own id`);
 
 const ids = new Set<string>();
 for (const m of MANIFESTS) {
@@ -44,4 +47,28 @@ for (const m of MANIFESTS) {
 // 6) 功能清单里没有重复的编号（老清单和说明书之间也不能撞）
 assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length, "duplicate feature id between the hand list and the manifests");
 assert.equal(catalog().length, MANIFESTS.length);
+
+// 7) 查死代码（2026-12-18 jimmy：名单是个列表，对不上的就该被发现）。老的手写功能还没迁完，这里把首页、功能清单、页面文件三样互相对一遍：
+const app = path.join(__dirname, "../../../app");
+const home = fs.readFileSync(path.join(app, "page.tsx"), "utf8");
+const sections = new Set([...home.matchAll(/id="([a-z-]+-preview)"/g)].map((x) => x[1]));
+for (const m of MANIFESTS) sections.add(`${m.id}-preview`);
+const linked = new Set([...home.matchAll(/href="#([a-z-]+-preview)"/g)].map((x) => x[1]));
+for (const m of MANIFESTS) linked.add(`${m.id}-preview`);
+const inCatalog = new Set(FEATURES.filter((f) => f.href.startsWith("/#")).map((f) => f.href.slice(2)));
+const appSources = fs.readdirSync(app, { recursive: true }).filter((f): f is string => typeof f === "string" && /\.tsx?$/.test(f)).map((f) => fs.readFileSync(path.join(app, f), "utf8")).join("\n");
+const problems = [
+  // 功能清单里指向的弹层，首页上没有
+  ...[...inCatalog].filter((id) => !sections.has(id)).map((id) => `catalog points to #${id} but the home page has no such section`),
+  // 首页上有弹层，却没有任何卡片或功能清单指向它（点不到的页面）
+  ...[...sections].filter((id) => !linked.has(id) && !inCatalog.has(id)).map((id) => `home page section #${id} is not linked from any card or the catalog`),
+  // 首页卡片指向的弹层不存在
+  ...[...linked].filter((id) => !sections.has(id)).map((id) => `a home card links to #${id} but there is no such section`),
+  // 页面文件没人用
+  ...fs.readdirSync(app).filter((f) => /-preview\.tsx$/.test(f)).filter((f) => !appSources.includes(`./${f.slice(0, -4)}"`)).map((f) => `app/${f} is not imported anywhere`),
+];
+// 已知、暂时保留的对不上（写明原因；新增的对不上一律报错）
+const KNOWN: string[] = [];
+const fresh = problems.filter((p) => !KNOWN.includes(p));
+assert.deepEqual(fresh, [], `dead code or broken links:\n${fresh.join("\n")}`);
 console.log(`feature manifests ok: ${MANIFESTS.length}`);
