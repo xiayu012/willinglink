@@ -638,25 +638,25 @@ export async function sceneStates(visitor: string, ids: string[]) {
 export async function sceneStory(
   visitor: string,
   id: string
-): Promise<unknown[] | null> {
+): Promise<{ factory: string; genome: unknown }[] | null> {
   const sql = db();
   try {
-    const rows = await sql<{ genome: unknown }[]>`
+    const rows = await sql<{ factory: string; genome: unknown }[]>`
       with recursive line as (
-        select a.id, a.genome, a.parents, 0 as depth
+        select a.id, a.factory, a.genome, a.parents, 0 as depth
         from stream.artifact a
         join stream.scene s on s.id = a.id and s.visitor = ${visitor}
         join stream.image i on i.artifact_id = a.id
         where a.id = ${id}
         union all
-        select a.id, a.genome, a.parents, line.depth + 1
+        select a.id, a.factory, a.genome, a.parents, line.depth + 1
         from line
         join stream.artifact a on a.id = any(line.parents)
         join stream.scene s on s.id = a.id
         where line.depth < 8
       )
-      select genome from line order by depth`;
-    return rows.length > 0 ? rows.map((r) => r.genome) : null;
+      select factory, genome from line order by depth`;
+    return rows.length > 0 ? rows : null;
   } finally {
     await sql.end();
   }

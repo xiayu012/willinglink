@@ -1,0 +1,98 @@
+// 老板的 ComfyUI 工作流工厂：不开机、不连库的检查。用一份假的小工作流（不是老板的）看：
+// 制作方法能不能原样记下、还原，说话改图是不是只改提示词，填工作流时提示词、种子、尺寸图放对了地方，
+// 关掉的节点连带去掉，Windows 路径换成斜杠。
+//   npx tsx scripts/stream-comfy-check.ts
+import assert from "node:assert/strict";
+import {
+  type ApiWorkflow,
+  fillWorkflow,
+  type Recipe,
+} from "../lib/stream/comfy/fill";
+import {
+  COMFY_FACTORY,
+  freshComfy,
+  isComfyGenome,
+} from "../lib/stream/comfy/genome";
+import {
+  describeWork,
+  genomeFrom,
+  tweakWork,
+  wordsOfWork,
+} from "../lib/stream/record";
+
+const work = {
+  id: "00000000-0000-4000-8000-000000000001",
+  factory: COMFY_FACTORY,
+  genome: freshComfy("a lighthouse in thick fog", () => 0.25),
+};
+assert.ok(isComfyGenome(work.genome));
+const record = describeWork({ ...work, parents: [] });
+assert.ok(record);
+assert.equal(record.workflow, "comfy-lonecat-v26");
+assert.deepEqual(genomeFrom(record), work.genome);
+assert.equal(wordsOfWork(work), "a lighthouse in thick fog");
+
+const [edited] = tweakWork(work, {
+  type: "language",
+  words: "a lighthouse in thick fog at night",
+  picture: "",
+});
+assert.deepEqual(edited.parents, [work.id]);
+assert.deepEqual(edited.genome, {
+  ...work.genome,
+  prompt: "a lighthouse in thick fog at night",
+});
+// 没人点名就不自己往下造
+assert.deepEqual(tweakWork(work, { type: "keep", count: 4 }), []);
+
+const template: ApiWorkflow = {
+  "1": {
+    class_type: "CheckpointLoader",
+    inputs: { ckpt_name: "Illustrious\\model.safetensors" },
+  },
+  "2": { class_type: "LoadImage", inputs: { image: "old.png" } },
+  "3": { class_type: "Caption", inputs: { image: ["2", 0] } },
+  "4": { class_type: "ShowText", inputs: { text: ["3", 0] } },
+  "5": {
+    class_type: "Join",
+    inputs: { string_1: ["4", 0], string_2: ["6", 0] },
+  },
+  "6": { class_type: "Positive", inputs: { text: "old words" } },
+  "7": {
+    class_type: "Sampler",
+    inputs: { seed: 1, model: ["1", 0], text: ["5", 0] },
+  },
+  "8": { class_type: "Stop", inputs: { enable: true, any: ["7", 0] } },
+  "9": {
+    class_type: "Lora",
+    inputs: {
+      lora_rows: JSON.stringify([{ name: "SDXL\\detail.safetensors" }]),
+    },
+  },
+};
+const recipe: Recipe = {
+  prompt: ["6", "text"],
+  seeds: [["7", "seed"]],
+  image: ["2", "image"],
+  set: [
+    ["5", "string_1"],
+    ["8", "enable", false],
+  ].map((s) => (s.length === 2 ? [s[0], s[1], ""] : s)) as Recipe["set"],
+  drop: ["3"],
+};
+const filled = fillWorkflow(template, recipe, work.genome, "size.png");
+assert.equal(filled["6"].inputs.text, "a lighthouse in thick fog");
+assert.equal(filled["7"].inputs.seed, work.genome.seed);
+assert.equal(filled["2"].inputs.image, "size.png");
+assert.equal(filled["8"].inputs.enable, false);
+assert.equal(filled["5"].inputs.string_1, "");
+assert.ok(!filled["3"] && !filled["4"], "看图写字那一段连带去掉");
+assert.equal(filled["1"].inputs.ckpt_name, "Illustrious/model.safetensors");
+assert.ok(
+  String(filled["9"].inputs.lora_rows).includes("SDXL/detail.safetensors")
+);
+assert.equal(template["6"].inputs.text, "old words", "存着的工作流不被改动");
+assert.throws(() =>
+  fillWorkflow(template, { ...recipe, drop: ["6"] }, work.genome, "x.png")
+);
+console.log("ok: comfy factory record, edit and fill");

@@ -1,0 +1,11 @@
+kijai/ComfyUI-KJNodes
+ltdrdata/ComfyUI-Impact-Pack
+ltdrdata/ComfyUI-Impact-Subpack
+rgthree/rgthree-comfy
+cubiq/ComfyUI_IPAdapter_plus
+lonecatone23/ComfyUI_LC123_nodes
+melMass/comfy_mtb
+Fannovel16/comfyui_controlnet_aux
+lonecatone23/ComfyUI_LC_MaskMaker_nodes
+ClownsharkBatwing/RES4LYF
+lonecatone23/ComfyUI_LC_Vision_nodes

@@ -1,5 +1,11 @@
 // 每条工作流登记：配方怎么写成阶段和配料、怎么原样还原成配方（不丢东西）、怎么“略微改”。
 // 还有交给谁做。加新工厂 = 在 WORKFLOWS 里加一条，生产这一边别处都不用改（README.md 写了怎么登记）。
+
+import {
+  COMFY_FACTORY,
+  type ComfyGenome,
+  isComfyGenome,
+} from "../comfy/genome";
 import {
   isLatentGenome,
   LATENT_FACTORY,
@@ -126,6 +132,56 @@ const klein: Workflow = {
   },
 };
 
+/**
+ * 老板的 ComfyUI 工作流（../comfy）。制作方法就是：哪条工作流、一句提示词、一个种子、画面尺寸。
+ * 改一张就是改那句提示词，种子和尺寸不动；没人点名时不自己往下造（一张约 5 美分）。
+ */
+const comfy: Workflow = {
+  factory: "image",
+  workflow: "comfy-lonecat-v26",
+  describe: (genome) =>
+    isComfyGenome(genome)
+      ? [
+          {
+            name: "render",
+            ingredients: [
+              made("workflow", genome.flow),
+              made("prompt", genome.prompt),
+              made("seed", genome.seed),
+              made("size", `${genome.width}x${genome.height}`),
+            ],
+          },
+        ]
+      : null,
+  restore(stages) {
+    const one = (kind: string) => only(stages, kind)[0]?.value;
+    const [width, height] = String(one("size")).split("x").map(Number);
+    return {
+      flow: one("workflow"),
+      prompt: one("prompt"),
+      seed: one("seed"),
+      width,
+      height,
+    };
+  },
+  tweak(stages, intent) {
+    if (intent.type !== "language") {
+      return [];
+    }
+    const genome = comfy.restore(stages) as ComfyGenome;
+    const next = comfy.describe({
+      ...genome,
+      prompt: intent.words.slice(0, 2000),
+    });
+    return next ? [next] : [];
+  },
+  words: (stages) => (comfy.restore(stages) as ComfyGenome).prompt,
+  make: {
+    lane: "comfy",
+    maker: async () => (await import("../comfy/maker")).comfyMaker,
+  },
+};
+
 /** 早先那两种工厂本来就会把配方拆成一类一类的料，直接用它们自己的拆法。 */
 function early<G>(f: Factory<G>): Workflow {
   return {
@@ -154,6 +210,7 @@ function early<G>(f: Factory<G>): Workflow {
 /** 作品表里的 factory 一栏 → 工作流 */
 export const WORKFLOWS: Record<string, Workflow> = {
   [LATENT_FACTORY]: klein,
+  [COMFY_FACTORY]: comfy,
   [promptFactory.id]: early(promptFactory),
   [proceduralFactory.id]: early(proceduralFactory),
 };
