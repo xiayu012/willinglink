@@ -1,10 +1,11 @@
 // 董事会不开会、不通知、不让业主旁听、不给会议记录（2026-12-17，覆盖地图：语义近邻里这类帖子很多，
 // 现有“召开特别会议”解决不了“董事会该公开开会却不开”）。业主写给董事会和物业：请按规则开会、通知、公开、给记录。
-// 只写 2026-12-17 读过原文的加州 Civil Code §§4910(a)、4920(a)(d)、4925、4950(a)（law-notes.mjs 的 MEETINGS_CA）。
+// 只写读过原文的条文：加州 Civil Code §§4910(a)、4920(a)(d)、4925、4950(a)（2026-12-17，law-notes.mjs 的 MEETINGS_CA）；
+// 佛州 Fla. Stat. §720.303(2)(a)(b)(c)1、(4)(a)6、(5)(a)（2026-12-18 读自 leg.state.fl.us，该页标到 ch. 2026-14；MEETINGS_FL）。佛州公寓适用的是 chapter 718，没读过，信里只说“如果是 chapter 720 的 HOA”。
 // 别的州一律不引条文（没读过）：信只要求书面说明会议安排、通知方式、业主能否旁听发言、最近 12 个月的会议记录。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
-import { MEETINGS_CA } from './law-notes.mjs';
+import { LAW_NOTES } from './law-notes.mjs';
 
 export const MEETING_DAYS = 14;
 export const MEETING_PROBLEMS = {
@@ -18,7 +19,7 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
 export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), since = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, MEETING_DAYS);
-  const ca = state === 'California';
+  const law = LAW_NOTES.open_meetings[/** @type {'California' | 'Florida'} */ (state)] || '';
   const has = (k) => problems.includes(k);
   const raised = [
     has('none') && 'I do not know of any board meeting held recently',
@@ -38,7 +39,7 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     `I am asking the board to hold, notice and open its meetings as the rules require${raised.length ? `: ${raised.join('; ')}` : ''}.`,
-    ...(ca ? ['', MEETINGS_CA] : []),
+    ...(law ? ['', law] : []),
     '',
     `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
