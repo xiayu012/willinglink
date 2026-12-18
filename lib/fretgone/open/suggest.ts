@@ -11,7 +11,7 @@ const OFFERED = FEATURES.filter((f) => f.id !== "letters");
 const IDS = OFFERED.map((f) => f.id) as string[];
 const MAX = 5;
 
-const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick every one of these site features that would help in it, in the order they should be used, at most ${MAX}; a real situation usually needs two to four tools one after another (for example first a calm note to the neighbor, then a written request to the board), so give two or more whenever the situation has more than one step and each would genuinely help. Put first the tool for the thing they most want solved, which is usually what they mention first or what cost them money. Do not pick two tools that would write nearly the same letter to the same people (for an unanswered email or call, owner-request, not management-company). Do pick tools that are different steps for the same trouble (for a fine that neighbors doing the same thing did not get: fine-dispute, then equal-enforcement). Pick a feature only when it clearly fits what they want to do; if none clearly fits, pick free-letter. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
+const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick every one of these site features that would help in it, in the order they should be used, at most ${MAX}; a real situation usually needs two to four tools one after another (for example first a calm note to the neighbor, then a written request to the board), so give two or more whenever the situation has more than one step and each would genuinely help. Put first the tool for the thing they most want solved, which is usually what they mention first or what cost them money. Do not pick two tools that would write nearly the same letter to the same people (for an unanswered email or call, owner-request, not management-company). Do pick tools that are different steps for the same trouble (for a fine that neighbors doing the same thing did not get: fine-dispute, then equal-enforcement). A towing charge is not a fine and a fee on the account is not a fine: use fine-dispute only for a fine or violation notice. Pick a feature only when it clearly fits what they want to do; if none clearly fits, pick free-letter. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
 
 Features:
 ${OFFERED.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}`;
@@ -40,7 +40,8 @@ export const boardVoice = (text: string) => BOARD_VOICE.test(text);
 export function suggestFallback(text: string): Suggestion[] {
   const b = fallbackThink(text);
   const id = b.feature ?? (b.facts.flow as string | undefined);
-  return forVoice(text, toSuggestions([id, "free-letter"]));
+  // 认出了具体功能就不再带“自己写信”这个兜底。
+  return forVoice(text, toSuggestions(id && id !== "free-letter" ? [id] : ["free-letter"]));
 }
 
 /** 董事口吻：只留董事这边的功能，一个都不剩就给“自己写信”。 */
