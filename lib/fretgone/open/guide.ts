@@ -65,7 +65,7 @@ const GUIDE_FORMS: Form[] = [
     id: "owner-request",
     title: "Get your manager to answer",
     fields: [
-      { key: "request", free: true, about: "what the person asked the manager or management company for, and by when they need it", kind: "string", required: true, ask: "What did you ask the manager for, and by when do you need it?" },
+      { key: "request", free: true, about: "in one short sentence, what the person wants the manager or management company to do or answer, and by when if said; not the whole story", kind: "string", required: true, ask: "What did you ask the manager for, and by when do you need it?" },
       { key: "state", about: "US state of the home, full name", kind: "enum", options: FLOWS["owner-request"].states },
       { key: "phone", about: "the management office phone number, only if the person typed it", kind: "string" },
       ...WHO,
