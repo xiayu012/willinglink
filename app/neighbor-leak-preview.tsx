@@ -36,9 +36,11 @@ export function NeighborLeakPreview() {
   const [boardEmail, setBoardEmail] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
   // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
-  usePrefill("neighbor-leak", (v) => {
+  usePrefill("neighbor-leak", (v, all) => {
     setValues((x) => ({ ...x, ...v }));
     if (v.state) setState(v.state);
+    if (typeof all.ownInsurer === "boolean") setOwnInsurer(all.ownInsurer);
+    if (typeof all.urgent === "boolean") setUrgent(all.urgent);
   });
   const [urgent, setUrgent] = useState(false);
   const [ownInsurer, setOwnInsurer] = useState(false);

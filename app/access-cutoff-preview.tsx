@@ -29,8 +29,10 @@ export function AccessCutoffPreview() {
   const [to, setTo] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
   // 聊天 / 搜索框已经问清或听到的内容，自动填进来（见 use-prefill.ts）。
-  usePrefill("access-cutoff", (v) => {
+  usePrefill("access-cutoff", (v, all) => {
     setValues((x) => ({ ...x, ...v }));
+    if (Array.isArray(all.what)) setWhat(all.what);
+    if (v.to) setTo(v.to);
   });
   const [draft, setDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
