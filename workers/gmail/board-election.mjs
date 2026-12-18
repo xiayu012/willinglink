@@ -2,6 +2,7 @@
 // 只引 2026-12-17 读过原文的加州 Civil Code §5105(a)(3)、§5115、§5125、§5145（law-notes.mjs 的 ELECTION_CA）；别的州不引条文，只问同样的问题。
 // 信不留 [方括号]，没填的整句省掉；不替董事会算该涨多少会费。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 import { ELECTION_CA } from './law-notes.mjs';
 
 export const ELECTION_DAYS = 14;
@@ -35,7 +36,7 @@ export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), i
     `I am asking the board to run the election of directors openly and fairly${raised.length ? `: ${raised.join('; ')}` : ''}.`,
     ...(state === 'California' ? ['', ELECTION_CA] : []),
     '',
-    `Please send me, by ${due}:`,
+    `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     '',
     'Please reply to this email.',

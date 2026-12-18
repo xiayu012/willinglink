@@ -6,7 +6,7 @@ assert.doesNotMatch(blank, /\[/);
 assert.doesNotMatch(blank, /\.\./);
 assert.doesNotMatch(blank, /§/);
 assert.match(blank, /I am writing about work done on my property\. I did not give permission for it\./);
-assert.match(blank, /Please send me, by 2026-12-24:/);
+assert.match(blank, /Please send me, by December 24, 2026:/);
 assert.match(blank, /3\. The name of the person who instructed the work/);
 assert.doesNotMatch(blank, /4\. /);
 

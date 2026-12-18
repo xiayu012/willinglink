@@ -7,7 +7,7 @@ assert.doesNotMatch(blank, /\.\./);
 assert.doesNotMatch(blank, /§/);
 assert.match(blank, /I received a notice\. I would like to understand how this rule is being enforced/);
 assert.doesNotMatch(blank, /same thing at other homes/);
-assert.match(blank, /by 2026-12-31:/);
+assert.match(blank, /by December 31, 2026:/);
 
 const full = equalEnforcementLetter({ cited: 'my trash cans being visible', citedOn: 'December 1', others: 'three houses on Elm Street have the same', hoaName: 'Oak HOA', name: 'Ana', home: 'Unit 3', today: '2026-12-17' });
 assert.match(full, /I received a notice dated December 1 about my trash cans being visible\./);

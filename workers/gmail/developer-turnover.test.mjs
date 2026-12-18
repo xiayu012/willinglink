@@ -6,7 +6,7 @@ assert.doesNotMatch(blank, /\[/);
 assert.doesNotMatch(blank, /\.\./);
 assert.doesNotMatch(blank, /§/);
 assert.match(blank, /^To the developer and the manager\n\nI am an owner\. I am asking for a clear plan to hand the association over to the owners\./);
-assert.match(blank, /Please send me, by 2026-12-31:/);
+assert.match(blank, /Please send me, by December 31, 2026:/);
 assert.doesNotMatch(blank, /5\. /);
 
 const full = developerTurnoverLetter({ problems: ['control', 'promised'], since: 'March 2023', hoaName: 'Oak HOA', name: 'Ana', home: 'Unit 3', today: '2026-12-17' });

@@ -6,7 +6,7 @@ for (const to of ['owners', 'lawyer', 'lender']) {
   assert.doesNotMatch(l, /\[/);
   assert.doesNotMatch(l, /\.\./);
   assert.doesNotMatch(l, /§/);
-  assert.match(l, /2026-12-31/);
+  assert.match(l, /December 31, 2026/);
   assert.match(l, /dissolve the association/);
 }
 const o = groupActionLetter({ to: 'owners', goal: 'amend', why: 'The declaration is out of date', hoaName: 'Oak HOA', name: 'Ana', home: 'Unit 3', today: '2026-12-17' });
@@ -23,7 +23,7 @@ assert.match(ln, /require notice to you, or your approval/);
 assert.doesNotMatch(ln, /must|required to approve/i);
 const jb = groupActionLetter({ to: 'board', goal: 'request', ask: 'repair the front gate', why: 'It has been broken for two months', signers: 'Ana Ruiz, Unit 3; Ben Lee, Unit 5', hoaName: 'Oak HOA', today: '2026-12-17' });
 assert.match(jb, /Together we ask the board to repair the front gate\. It has been broken for two months\./);
-assert.match(jb, /by 2026-12-31, to the first person who signed below/);
+assert.match(jb, /by December 31, 2026, to the first person who signed below/);
 assert.match(jb, /1\. Ana Ruiz, Unit 3\n2\. Ben Lee, Unit 5$/);
 assert.doesNotMatch(jb, /\[|\.\./);
 const jo = groupActionLetter({ to: 'owners', goal: 'request', ask: 'repair the front gate', name: 'Ana', home: 'Unit 3', today: '2026-12-17' });
@@ -38,7 +38,7 @@ assert.match(groupActionLetter({ to: 'owners', goal: 'request', ask: 'fix the ga
 const poll = groupActionLetter({ to: 'owners', goal: 'poll', ask: 'Should we repaint the clubhouse beige', why: 'The board needs a direction', counted: true, name: 'Ana', home: 'Unit 3', today: '2026-12-17' });
 assert.match(poll, /^Dear neighbors,\n\nI would like to ask all owners one question: Should we repaint the clubhouse beige\?/);
 assert.match(poll, /The board needs a direction\./);
-assert.match(poll, /by 2026-12-31 with Yes, No, or I need more information/);
+assert.match(poll, /by December 31, 2026 with Yes, No, or I need more information/);
 assert.match(poll, /Reply all/);
 assert.match(poll, /not a vote under our governing documents/);
 assert.doesNotMatch(poll, /\[|\.\./);

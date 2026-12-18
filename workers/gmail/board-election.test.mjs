@@ -6,7 +6,7 @@ assert.doesNotMatch(blank, /\[/);
 assert.doesNotMatch(blank, /\.\./);
 assert.doesNotMatch(blank, /§/);
 assert.match(blank, /run the election of directors openly and fairly\./);
-assert.match(blank, /Please send me, by 2026-12-31:/);
+assert.match(blank, /Please send me, by December 31, 2026:/);
 assert.doesNotMatch(blank, /inspect the ballots/);
 
 const ca = boardElectionLetter({ problems: ['notice', 'ballots'], item: 'the write-in candidate', state: 'California', hoaName: 'Oak HOA', name: 'Ana', home: 'Unit 3', today: '2026-12-17' });
