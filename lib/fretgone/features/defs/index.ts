@@ -35,6 +35,7 @@ import { groupAction } from "./group-action";
 import { hoaAudit } from "./hoa-audit";
 import { holdElection } from "./hold-election";
 import { holdMeeting } from "./hold-meeting";
+import { homeBusiness } from "./home-business";
 import { idr } from "./idr";
 import { injunctiveRelief } from "./injunctive-relief";
 import { inspection } from "./inspection";
@@ -44,6 +45,7 @@ import { managementCompany } from "./management-company";
 import { neighborLeak } from "./neighbor-leak";
 import { neighborLetter } from "./neighbor-letter";
 import { neighborRules } from "./neighbor-rules";
+import { newOwner } from "./new-owner";
 import { openMeetings } from "./open-meetings";
 import { ownerRequest } from "./owner-request";
 import { parkingSpace } from "./parking-space";
@@ -58,6 +60,8 @@ import { resaleDocs } from "./resale-docs";
 import { reserveStudy } from "./reserve-study";
 import { reverseRule } from "./reverse-rule";
 import { rulesVote } from "./rules-vote";
+import { sharedBill } from "./shared-bill";
+import { shortTermRental } from "./short-term-rental";
 import { streetParking } from "./street-parking";
 import { towNotice } from "./tow-notice";
 import { treeHazard } from "./tree-hazard";
@@ -85,8 +89,10 @@ export const MANIFEST_BY_ID = {
   "entry-notice": entryNotice,
   "equal-enforcement": equalEnforcement,
   "exception-request": exceptionRequest,
+  "home-business": homeBusiness,
   "insurance-request": insuranceRequest,
   "management-company": managementCompany,
+  "new-owner": newOwner,
   "open-meetings": openMeetings,
   "parking-space": parkingSpace,
   "pet-rule": petRule,
@@ -96,6 +102,8 @@ export const MANIFEST_BY_ID = {
   "resale-docs": resaleDocs,
   "reserve-study": reserveStudy,
   "rules-vote": rulesVote,
+  "shared-bill": sharedBill,
+  "short-term-rental": shortTermRental,
   "street-parking": streetParking,
   "tow-notice": towNotice,
   "tree-hazard": treeHazard,
