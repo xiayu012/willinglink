@@ -107,7 +107,12 @@ export async function suggest(text: string): Promise<Suggestion[]> {
 // 通用提示里不再点名任何具体功能。“这个功能什么时候用、什么时候别用”跟着功能自己走：功能名单里每个功能的 pickNote（lib/fretgone/features/types.ts）。
 // 这样功能再多，这段提示词也不用动。
 // （实测过把这些注记整个删掉：50 个标了答案的帖子上，排第一挑对从 86% 掉到 77%，所以内容留着，只是换了地方。）
-const noteOf = (id: string) => featureById(id)?.pickNote;
+// 功能只适用于部分州时（2026-12-18 自动试穿查出：导购把只支持两个州的 IDR 推给了俄亥俄的业主），把适用的州一并告诉它。
+const noteOf = (id: string) => {
+  const f = featureById(id);
+  const where = f?.states?.length ? `Works only for homes in: ${f.states.join(", ")}. If they say they are in another state, pick a different tool that fits.` : "";
+  return [f?.pickNote, where].filter(Boolean).join(" ") || undefined;
+};
 
 export const SMART_SYSTEM = `${GUIDE_BACKGROUND}
 

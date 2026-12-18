@@ -115,4 +115,11 @@ const coverage = [
   }),
 ];
 assert.deepEqual(coverage, [], `tools not connected to the search-box guide:\n${coverage.join("\n")}`);
+// 9) IDR / ADR 适用的州写在功能文件里，页面里也有一份：两边要一致
+{
+  const src = fs.readFileSync(path.join(app, "idr-intake-preview.tsx"), "utf8");
+  const keys = (name: string) => [...src.slice(src.indexOf(`const ${name}`), src.indexOf("};", src.indexOf(`const ${name}`))).matchAll(/^\s+"?([A-Z][A-Za-z ]+)"?: "/gm)].map((x) => x[1]).sort();
+  assert.deepEqual([...(ALL_FEATURES.find((f) => f.id === "idr")?.states ?? [])].sort(), keys("idrLaws"), "idr states differ from the page");
+  assert.deepEqual([...(ALL_FEATURES.find((f) => f.id === "adr")?.states ?? [])].sort(), keys("adrLaws"), "adr states differ from the page");
+}
 console.log(`feature list ok: ${MANIFESTS.length} manifests + ${LISTED.length} with their own page`);
