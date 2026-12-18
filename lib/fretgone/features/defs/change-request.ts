@@ -28,7 +28,7 @@ export const changeRequest: FeatureManifest = {
     const state = a.state;
     return [
       { title: "Ask in writing", text: "Describe the change, ask for a written decision by a date, and ask how the board reviews requests like this." },
-      { title: state === "California" ? "A written decision, with reasons" : "If it says no", text: state === "California" ? "California requires the board to decide in good faith, in writing, with reasons, and to reconsider at an open meeting if you ask." : "Ask for the reasons in writing and how to ask the board to reconsider." },
+      { title: state === "California" ? "A written decision, with reasons" : state === "Florida" ? "Florida: a denial must name the rule" : "If it says no", text: state === "Florida" ? "For a homeowners' association (chapter 720): the committee can only review what the declaration or published guidelines let it review, must apply the standards equally, and a denial must say in writing which rule it relied on and which part of your plan does not conform. We cite it. Condominiums fall under a different chapter that we have not cited." : state === "California" ? "California requires the board to decide in good faith, in writing, with reasons, and to reconsider at an open meeting if you ask." : "Ask for the reasons in writing and how to ask the board to reconsider." },
     ];
   },
   recipient: "Board and manager emails",

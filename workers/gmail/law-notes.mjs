@@ -29,6 +29,10 @@ export const RECORDS_WA =
 export const RECORDS_CA =
   'Under California Civil Code §5200(a)(4), (a)(10) and (b), executed contracts, the check register, invoices, receipts, canceled checks, bank account statements and credit card statements are association records that a member may inspect and copy. Under §5375, a managing agent must give the board a written disclosure before the agreement is signed.';
 
+// 佛州 Fla. Stat. §720.3035(1)(a)、(4)(a)（2026-12-18 读自 leg.state.fl.us，“The 2026 Florida Statutes”）。只管 chapter 720 的 HOA（parcel），公寓另一章没读。
+export const MODIFICATION_FL =
+  'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.3035(1)(a) permits the association or its architectural committee to review and approve plans only to the extent that authority is specifically stated or reasonably inferred in the declaration of covenants or in published guidelines and standards authorized by the declaration, and requires those standards to be applied reasonably and equitably to all parcel owners. Under §720.3035(4)(a), if the association or committee denies a request for a structure or other improvement on a parcel, it must give the owner written notice stating with specificity the rule or covenant it relied on and the specific aspect or part of the proposed improvement that does not conform to it.';
+
 export const MODIFICATION_CA =
   'Under California Civil Code §4765, the board must decide in good faith and not unreasonably, arbitrarily or capriciously, must decide in writing, and if it disapproves must explain why and describe the reconsideration procedure. If I am turned down, I ask for reconsideration at an open board meeting.';
 
@@ -64,7 +68,7 @@ export const LAW_NOTES = {
   solar: { California: SOLAR_CA, Texas: SOLAR_TX, Florida: SOLAR_FL },
   assessment_increase: { California: ASSESSMENT_CA, Florida: ASSESSMENT_FL },
   records: { California: RECORDS_CA, Washington: RECORDS_WA },
-  modification_review: { California: MODIFICATION_CA },
+  modification_review: { California: MODIFICATION_CA, Florida: MODIFICATION_FL },
   rental: { California: RENTAL_CA },
   election: { California: ELECTION_CA },
   reserves: { California: RESERVES_CA, Florida: RESERVES_FL },
