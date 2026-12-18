@@ -21,10 +21,16 @@ export function toForm(m: FeatureManifest): Form {
     if (f.kind === "choice") return { ...base, kind: "enum", options: f.options.map((o) => o.id) };
     if (f.kind === "choices") return { ...base, kind: "list", options: f.options.map((o) => o.id) };
     if (f.kind === "check") return { ...base, kind: "boolean" };
-    return { ...base, kind: "enum", options: f.states };
+    return { ...base, kind: "enum", options: [...f.states] };
   });
   // 收件人邮箱：只有用户自己打出来的才算。
   fields.push({ key: "to", about: "email address of the recipient, only if the person typed one", kind: "string" });
   return { id: m.id, title: m.title, fields, build: (v) => ({ subject: subjectOf(m, v), body: m.letter(v) }) };
 }
 export const manifestForms = () => MANIFESTS.map(toForm);
+
+/** 一个答案给人看的写法：选项显示它的文字而不是内部编号（购物车里的小标签用）。不是选项就原样返回。 */
+export function shownValue(id: string, key: string, value: string): string {
+  const f = manifestById(id)?.fields.find((x) => x.key === key);
+  return (f && (f.kind === "choice" || f.kind === "choices") && f.options.find((o) => o.id === value)?.label) || value;
+}

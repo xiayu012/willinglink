@@ -1,0 +1,29 @@
+import { openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meetings.mjs";
+import { STATE } from "../common";
+import { choicesOf, lists, SIGN, type FeatureManifest } from "../types";
+
+// 董事会不开会、不通知、不让旁听、不给会议记录（2026-12-17，语义近邻里这类帖子很多）。没有后台流程：业主从自己的邮箱发。加州多引读过原文的 Civil Code §§4910、4920、4925、4950。
+export const openMeetings: FeatureManifest = {
+  id: "open-meetings",
+  title: "The board does not hold or announce meetings",
+  what: "No meetings, no notice, owners shut out, no minutes: ask the board in writing for the next meeting and agenda, to confirm owners may attend and speak, and for the last 12 months of minutes; California owners get the open meeting law.",
+  audience: "owner",
+  card: { group: "money", button: "Ask for open meetings", text: "No meetings, no notice, owners shut out, no minutes? Ask the board in writing for the next meeting and its agenda, to confirm owners may attend and speak, and for the last 12 months of minutes. In California we cite the open meeting law." },
+  steps: (a) => {
+    const state = a.state;
+    return [
+      { title: "Ask for the meeting, the notice and the minutes", text: "The letter asks the board for the date of its next meeting and its agenda, whether owners may attend and speak, and the minutes of the last 12 months." },
+      { title: state === "California" ? "California requires open, noticed meetings" : "Put it in writing", text: state === "California" ? "Four days' notice with an agenda, owners may attend and speak, no decisions outside a meeting, and minutes within 30 days. We cite it." : "We ask the board to say in writing when it meets, how owners are told, and to share the minutes." },
+      { title: "Still nothing?", text: "Call a special meeting or ask directors to be removed with the tools already on this page." },
+    ];
+  },
+  recipient: "Board and manager emails",
+  fields: [
+    STATE,
+    { key: "problems", kind: "choices", label: "What is wrong (tick all that apply)", about: "what is wrong with the board meetings", options: choicesOf(MEETING_PROBLEMS as Record<string, string>) },
+    { key: "since", kind: "text", label: "Since when this has been going on (e.g. March 2024)", about: "since when this has been going on" },
+    ...SIGN,
+  ],
+  subject: "Request: board meeting notice, attendance and minutes",
+  letter: (a) => openMeetingsLetter({ ...a, ...lists(a, "problems") }),
+};

@@ -1,0 +1,31 @@
+import { rentalRequestLetter } from "@/workers/gmail/rental-request.mjs";
+import { STATE } from "../common";
+import { SIGN, type FeatureManifest } from "../types";
+
+// 想出租房子，HOA 有租赁上限或不让租（2026-12-16，覆盖地图缺口五）。没有后台流程：业主从自己的邮箱发给董事会和物业。加州多一段读过原文的 §4740、§4741；其他州只要书面规则、目前租赁数、候补名单、困难例外。
+export const rentalRequest: FeatureManifest = {
+  id: "rental-request",
+  title: "Rent out your home despite a limit",
+  what: "The HOA caps rentals or will not let you rent: ask for the rule, the count and your place on the list in writing; California owners get the statute that protects them.",
+  audience: "owner",
+  card: { group: "approvals", button: "Rent out your home", text: "The HOA caps rentals or says no? Ask for the rule, the count and your place on the list, in writing. In California, a rule that came after you bought cannot stop you, and we cite it." },
+  steps: (a) => {
+    const state = a.state;
+    const ca = state === "California";
+    return [
+      { title: "Ask for the rule in writing", text: "The rule on renting, when it took effect, how many homes are rented, the limit, and the waiting list." },
+      { title: ca ? "California protects most owners" : "Ask about exceptions", text: ca ? "A rule that took effect after you bought cannot stop you from renting, and a cap cannot be below 25 percent. We cite both, and you give the date you acquired title." : "Ask whether there is a hardship exception and where you are on the waiting list." },
+    ];
+  },
+  recipient: "Board and manager emails",
+  fields: [
+    STATE,
+    { key: "reason", kind: "text", label: "Why you want to rent (optional, e.g. I am moving for work)", about: "why the owner needs to rent, if said" },
+    { key: "acquired", kind: "text", label: "The date you acquired title (from your deed or closing papers)", about: "when the owner acquired title", when: (a) => a.state === "California" },
+    { key: "tenantName", kind: "text", exact: true, label: "Your tenant's name, if you have one", about: "the tenant's name, if said", when: (a) => a.state === "California" },
+    { key: "tenantContact", kind: "text", exact: true, label: "Your tenant's phone or email", about: "the tenant's phone or email, if said", when: (a) => a.state === "California" },
+    ...SIGN,
+  ],
+  subject: "Request: renting out my home",
+  letter: (a) => rentalRequestLetter({ ...a }),
+};

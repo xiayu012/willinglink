@@ -23,7 +23,8 @@ for (const m of MANIFESTS) {
   assert.ok(!ids.has(m.id), `duplicate id ${m.id}`);
   ids.add(m.id);
   // 3) 给人和给 AI 看的文字都要有内容
-  assert.ok(m.title.length >= 8 && m.what.length >= 40 && m.card.button.length >= 3 && m.steps.length >= 1 && m.recipient.length >= 3, `${m.id}: title, what, card, steps and recipient are required`);
+  const steps = typeof m.steps === "function" ? m.steps({}) : m.steps;
+  assert.ok(m.title.length >= 8 && m.what.length >= 40 && m.card.button.length >= 3 && steps.length >= 1 && m.recipient.length >= 3, `${m.id}: title, what, card, steps and recipient are required`);
   assert.ok(["money", "repairs", "board", "approvals"].includes(m.card.group), `${m.id}: unknown card group`);
   const keys = new Set<string>();
   for (const f of m.fields) {
@@ -36,7 +37,8 @@ for (const m of MANIFESTS) {
     if (f.kind === "choice" || f.kind === "choices") assert.ok(f.options.length >= 2, `${m.id}.${f.key}: options`);
   }
   // 4) 什么都没填也写得出一封信，信里不留方括号和 undefined
-  const empty = m.letter({});
+  // （必须先选州的功能：只填州）
+  const empty = m.letter(Object.fromEntries(m.fields.filter((f) => f.kind === "state" && (f.required || f.gate)).map((f) => [f.key, f.kind === "state" ? f.states[0] : ""])));
   assert.ok(empty.length > 80 && !/[\[\]]|undefined|null/.test(empty), `${m.id}: letter with nothing filled in`);
   // 5) 自动接上了：功能清单里有它、聊天和导购的栏位表里有它、收件人邮箱那一栏自动带上
   assert.ok(FEATURES.some((f) => f.id === m.id && f.href === `/#${m.id}-preview`), `${m.id}: not in the catalog`);

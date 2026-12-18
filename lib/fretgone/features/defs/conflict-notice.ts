@@ -1,0 +1,31 @@
+import { conflictNoticeLetter } from "@/workers/gmail/conflict-notice.mjs";
+import { STATE_NOT_ASKED } from "../common";
+import { checks, SIGN, type FeatureManifest } from "../types";
+
+// 董事或管理公司和承包商有利益关系（2026-12-16，覆盖地图缺口六）。没有后台流程：业主从自己的邮箱发给董事会和物业。佛州公寓多一段读过原文的 §718.3027；其他州不写条文。
+export const conflictNotice: FeatureManifest = {
+  id: "conflict-notice",
+  title: "A director or manager may profit from a contract",
+  what: "A director's company, a relative or the manager's sister company doing the work: ask the board to disclose any interest and send the contract and every bid.",
+  audience: "owner",
+  card: { group: "board", button: "Ask about a conflict of interest", text: "A director's company, a relative, or the manager's sister company doing the work? Ask the board in writing to disclose any interest and to send the contract and every bid. In a Florida condominium, the law also sets a vote and lets owners cancel the contract." },
+  steps: (a) => {
+    const state = a.state;
+    return [
+      { title: "Ask the board to say it on the record", text: "Ask whether any director, relative or the manager has an interest in the vendor, and for the contract and every bid." },
+      { title: state === "Florida" ? "Florida condominiums have a process" : "Ask for it on the agenda", text: state === "Florida" ? "A Florida condominium board must follow a disclosure and two-thirds vote process, and owners can vote to cancel the contract." : "Ask for the contract to be put on the next meeting agenda, with the documents attached." },
+    ];
+  },
+  recipient: "Board and manager emails",
+  fields: [
+    STATE_NOT_ASKED,
+    { key: "condo", kind: "check", label: "My home is in a condominium (not a townhome HOA).", about: "true if the home is a condominium", when: (a) => a.state === "Florida" },
+    { key: "work", kind: "text", label: "What the work or contract is (e.g. the roof replacement)", about: "the work or contract" },
+    { key: "vendor", kind: "text", exact: true, label: "The company (e.g. Top Roofing LLC)", about: "the vendor's name" },
+    { key: "amount", kind: "text", exact: true, label: "Amount, if you know it (e.g. $120,000)", about: "the contract amount, a plain number" },
+    { key: "connection", kind: "text", label: "The connection you have heard of (e.g. the owner of the company is the president's brother)", about: "how the director or manager is connected to the vendor, in the person's words", required: true, ask: "Who is connected to the contractor or vendor, and how?" },
+    ...SIGN,
+  ],
+  subject: "Request: any connection between the board or manager and this vendor",
+  letter: (a) => conflictNoticeLetter({ ...a, ...checks(a, "condo") }),
+};

@@ -30,27 +30,21 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   // 2026-12-16：申请批准修改自己的单元（没有后台流程，detail 只记州）。
   change_request: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：董事或管理公司与承包商有利益关系（没有后台流程，detail 只记州）。
-  conflict_notice: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：首页搜索框（Ask 机器人搬过来；detail 不记用户输入，只记是点了例子还是自己提交）。
   ask_search: { steps: new Set(["submit", "chip", "answer", "skip", "cart_toggle", "cart_start", "cart_next"]), ref: /^home$/ },
   // 2026-12-16：想出租房子，HOA 有租赁上限（没有后台流程，detail 只记州）。
-  rental_request: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：会费涨幅/特别摊派（没有后台流程，detail 只记州）。
   assessment_increase: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：HOA 拖了我的车（没有后台流程，detail 只记州）。
-  tow_notice: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：管理公司不作为（没有后台流程，detail 只记州）。
   management_company: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：要求 HOA 出示权力来源（没有后台流程）。
   // 2026-12-17：自由写信（不记写的内容，detail 只记收信人类型）。
   free_letter: { steps: new Set(["write_click", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：董事会不开会不通知（没有后台流程，detail 只记州）。
-  open_meetings: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：没经同意动了我的房子（没有后台流程，不记内容）。
   // 2026-12-17：储备金研究和预算（没有后台流程，detail 只记州）。
-  reserve_study: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：董事会选举（没有后台流程，detail 只记州）。
-  board_election: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：业主一起解散或修改章程（没有后台流程，detail 只记目标或收件人类别）。
   group_action: { steps: new Set(["goal_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-17：开发商控制 HOA，要求移交（没有后台流程，不记内容）。

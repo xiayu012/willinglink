@@ -2,21 +2,15 @@ import { generateWithRetry } from "./gemini-call";
 import { manifestForms } from "@/lib/fretgone/features/registry";
 import { GoogleGenAI } from "@google/genai";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
-import { towNoticeLetter } from "@/workers/gmail/tow-notice.mjs";
 import { managementCompanyLetter, MGMT_PROBLEMS } from "@/workers/gmail/management-company.mjs";
 import { assessmentIncreaseLetter } from "@/workers/gmail/assessment-increase.mjs";
 import { changeRequestLetter, CHANGES } from "@/workers/gmail/change-request.mjs";
-import { rentalRequestLetter } from "@/workers/gmail/rental-request.mjs";
 import { neighborRulesBoardLetter, neighborRulesLetter, PROBLEMS as NEIGHBOR_PROBLEMS } from "@/workers/gmail/neighbor-rules.mjs";
 import { resaleDocsLetter, DOCS as RESALE_DOCS } from "@/workers/gmail/resale-docs.mjs";
-import { conflictNoticeLetter } from "@/workers/gmail/conflict-notice.mjs";
 import { neighborLeakLetter } from "@/workers/gmail/neighbor-leak.mjs";
 import { repairLetter } from "@/workers/gmail/repair.mjs";
 import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/escalation.mjs";
 import { groupTag, newGroupRef } from "@/workers/gmail/group-tally.mjs";
-import { openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meetings.mjs";
-import { reserveStudyLetter, RESERVE_ASKS } from "@/workers/gmail/reserve-study.mjs";
-import { boardElectionLetter, ELECTION_PROBLEMS } from "@/workers/gmail/board-election.mjs";
 import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
 import { looksLikeBoardNotice, writeLetter } from "./free-letter";
 
@@ -62,21 +56,6 @@ const sign = (v: Values) => ({ name: str(v, "name"), home: str(v, "home"), hoaNa
 
 export const FORMS: Form[] = [
   {
-    id: "tow-notice",
-    title: "The HOA towed your car",
-    fields: [
-      STATE,
-      { key: "when", free: true, about: "when the car was towed", kind: "string" },
-      { key: "where", free: true, about: "where it was parked", kind: "string" },
-      { key: "company", about: "the towing company", kind: "string" },
-      { key: "amount", about: "what the owner paid to get the car back, with currency sign", kind: "string" },
-      { key: "noSign", about: "true only if the person says there was no sign warning of towing", kind: "boolean" },
-      { key: "noNotice", about: "true only if the person says they got no violation notice before the tow", kind: "boolean" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: the basis for towing my vehicle", body: towNoticeLetter({ state: str(v, "state"), when: str(v, "when"), where: str(v, "where"), company: str(v, "company"), amount: str(v, "amount"), noSign: bool(v, "noSign"), noNotice: bool(v, "noNotice"), ...sign(v) }) }),
-  },
-  {
     id: "management-company",
     title: "Your management company is not doing its job",
     fields: [
@@ -116,18 +95,6 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request for approval", body: changeRequestLetter({ state: str(v, "state"), change: str(v, "change") || "other", details: str(v, "details"), disability: bool(v, "disability"), applied: str(v, "applied"), approval: str(v, "approval"), ...sign(v) }) }),
-  },
-  {
-    id: "rental-request",
-    title: "Rent out your home despite a limit",
-    fields: [
-      STATE,
-      { key: "acquired", free: true, about: "when the owner acquired title", kind: "string" },
-      { key: "tenantName", about: "the tenant's name, if said", kind: "string" },
-      { key: "reason", free: true, about: "why the owner needs to rent, if said", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request to rent my home", body: rentalRequestLetter({ state: str(v, "state"), acquired: str(v, "acquired"), tenantName: str(v, "tenantName"), reason: str(v, "reason"), ...sign(v) }) }),
   },
   {
     id: "neighbor-rules",
@@ -173,20 +140,6 @@ export const FORMS: Form[] = [
     build: (v) => ({ subject: "Request: documents for the sale of my home", body: resaleDocsLetter({ state: str(v, "state"), condo: bool(v, "condo"), docs: list(v, "docs").length ? list(v, "docs") : ["governing", "assessments"], property: str(v, "property"), closingDate: str(v, "closingDate"), buyerName: str(v, "buyerName"), ...sign(v) }) }),
   },
   {
-    id: "conflict-notice",
-    title: "A director or manager may profit from a contract",
-    fields: [
-      { key: "connection", free: true, about: "how the director or manager is connected to the vendor, in the person's words", kind: "string", required: true, ask: "Who is connected to the contractor or vendor, and how?" },
-      { key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES },
-      { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
-      { key: "work", free: true, about: "the work or contract", kind: "string" },
-      { key: "vendor", about: "the vendor's name", kind: "string" },
-      { key: "amount", about: "the contract amount, a plain number", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Notice: a possible conflict of interest in a contract", body: conflictNoticeLetter({ work: str(v, "work"), vendor: str(v, "vendor"), connection: str(v, "connection"), amount: str(v, "amount"), state: str(v, "state"), condo: bool(v, "condo"), ...sign(v) }) }),
-  },
-  {
     id: "neighbor-leak",
     title: "Water from your neighbor's unit",
     fields: [
@@ -216,39 +169,6 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Repair request", body: repairLetter({ problem: str(v, "problem"), where: str(v, "where"), firstReported: str(v, "firstReported"), history: str(v, "history"), damage: str(v, "damage"), urgent: bool(v, "urgent"), ...sign(v) }) }),
-  },
-  {
-    id: "open-meetings",
-    title: "The board does not hold or announce meetings",
-    fields: [
-      STATE,
-      { key: "problems", about: "what is wrong with the board meetings", kind: "list", options: Object.keys(MEETING_PROBLEMS) },
-      { key: "since", free: true, about: "since when this has been going on", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: board meeting notice, attendance and minutes", body: openMeetingsLetter({ state: str(v, "state"), problems: list(v, "problems"), since: str(v, "since"), ...sign(v) }) }),
-  },
-  {
-    id: "reserve-study",
-    title: "The board will not plan for big repairs",
-    fields: [
-      STATE,
-      { key: "problems", about: "what is wrong with the reserves and budget", kind: "list", options: Object.keys(RESERVE_ASKS) },
-      { key: "item", free: true, about: "a repair the person wants planned, if said", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: the reserve study, funding plan and budget", body: reserveStudyLetter({ state: str(v, "state"), problems: list(v, "problems"), item: str(v, "item"), ...sign(v) }) }),
-  },
-  {
-    id: "board-election",
-    title: "The board election was not run fairly",
-    fields: [
-      STATE,
-      { key: "problems", about: "what was wrong with the election", kind: "list", options: Object.keys(ELECTION_PROBLEMS) },
-      { key: "item", free: true, about: "a question to answer in writing, if said", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: the board election rules, notice and records", body: boardElectionLetter({ state: str(v, "state"), problems: list(v, "problems"), item: str(v, "item"), ...sign(v) }) }),
   },
   {
     id: "group-action",
