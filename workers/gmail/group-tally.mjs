@@ -37,7 +37,7 @@ export function startedAck(ref, { due, invited }) {
     body: [
       `We saw your invitation${invited ? ` to ${invited} neighbor${invited === 1 ? '' : 's'}` : ''}.`,
       '',
-      `We will keep the count of replies until ${due} and then email you the totals and each person's answer. We only count replies that copy contact@fretgone.com (Reply all), and we share them with you alone. We never send anything to your neighbors or write to them for you.`,
+      `We will keep the count of replies until ${due} and then email you the totals and each person's answer. We only count replies that copy contact@fretgone.com (Reply all), and the count goes to you alone. Replies that use Reply all are also visible to everyone on the thread. We never send anything to your neighbors or write to them for you.`,
       '',
       ...(matterLine(ref) ? [matterLine(ref), ''] : []),
       'If you want to stop earlier, reply to this email with the single word DONE.',
