@@ -15,14 +15,14 @@ export const rentalRequest: FeatureManifest = {
     const ca = state === "California";
     return [
       { title: "Ask for the rule in writing", text: "The rule on renting, when it took effect, how many homes are rented, the limit, and the waiting list." },
-      { title: ca ? "California protects most owners" : "Ask about exceptions", text: ca ? "A rule that took effect after you bought cannot stop you from renting, and a cap cannot be below 25 percent. We cite both, and you give the date you acquired title." : "Ask whether there is a hardship exception and where you are on the waiting list." },
+      { title: ca ? "California protects most owners" : state === "Florida" ? "Florida: newer rental limits may not reach you" : "Ask about exceptions", text: state === "Florida" ? "For a homeowners' association (chapter 720): a rental rule adopted after July 1, 2021 only binds owners who bought after it took effect or who agreed to it, except limits on rentals shorter than 6 months or more than three a year. We cite it, and you give the date you acquired title. Condominiums fall under a different chapter that we have not cited." : ca ? "A rule that took effect after you bought cannot stop you from renting, and a cap cannot be below 25 percent. We cite both, and you give the date you acquired title." : "Ask whether there is a hardship exception and where you are on the waiting list." },
     ];
   },
   recipient: "Board and manager emails",
   fields: [
     STATE,
     { key: "reason", kind: "text", label: "Why you want to rent (optional, e.g. I am moving for work)", about: "why the owner needs to rent, if said" },
-    { key: "acquired", kind: "text", label: "The date you acquired title (from your deed or closing papers)", about: "when the owner acquired title", when: (a) => a.state === "California" },
+    { key: "acquired", kind: "text", label: "The date you acquired title (from your deed or closing papers)", about: "when the owner acquired title", when: (a) => a.state === "California" || a.state === "Florida" },
     { key: "tenantName", kind: "text", exact: true, label: "Your tenant's name, if you have one", about: "the tenant's name, if said", when: (a) => a.state === "California" },
     { key: "tenantContact", kind: "text", exact: true, label: "Your tenant's phone or email", about: "the tenant's phone or email, if said", when: (a) => a.state === "California" },
     ...SIGN,
