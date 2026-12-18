@@ -4,6 +4,7 @@
 // 其它功能就回一个"打开"按钮，由前端把首页对应的浮层打开——这就是"说话操作网页"。
 // 反馈存库并抄一份到 contact@ 邮箱。模型不可用时退回关键词识别，照样能出信、能收反馈。
 import { decodeForm, formById, formTurn, missing, type Extract, type Values } from "./form-chat";
+import { catalog } from "@/lib/fretgone/features/registry";
 import { generateWithRetry } from "./gemini-call";
 import { GoogleGenAI } from "@google/genai";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
@@ -11,7 +12,8 @@ import { converse, decodeContext, encodeContext, guess, type Known, merge, sanit
 import { buildDraft, FLOW_IDS, FLOWS, newReference, PROBLEM_IDS, SITE } from "./guides";
 
 /** 首页上的功能（跟 app/page.tsx 的按钮一一对应；href 是打开它的锚点或页面）。 */
-export const FEATURES = [
+// 手写的老功能清单；已经改成说明书的功能不在这里（见下面的 FEATURES）。
+const HAND_FEATURES = [
   { id: "idr", title: "Start IDR (talk it out with the board)", href: "/#idr-preview", what: "Request internal dispute resolution with your board." },
   { id: "adr", title: "Start ADR (mediation)", href: "/#adr-preview", what: "Request alternative dispute resolution, such as mediation." },
   { id: "records", title: "Get HOA financial records", href: "/#records-preview", what: "Ask your HOA for its financial records." },
@@ -45,13 +47,10 @@ export const FEATURES = [
   { id: "free-letter", title: "Write your own letter", href: "/#free-letter-preview", what: "When no form fits: describe what happened and what you want in a few sentences and our AI assistant drafts a polite letter with specific requests and a written reply date, for you to edit and send; it can also write a notice to all owners." },
   { id: "neighbor-letter", title: "A friendly note to your neighbor", href: "/#neighbor-rules-preview", what: "Before involving the board: a calm, specific note to a neighbor about noise, smoke, trash, parking or pets, that keeps the peace and leaves a record." },
   { id: "open-meetings", title: "The board does not hold or announce meetings", href: "/#open-meetings-preview", what: "No meetings, no notice, owners shut out, no minutes: ask the board in writing for the next meeting and agenda, to confirm owners may attend and speak, and for the last 12 months of minutes; California owners get the open meeting law." },
-  { id: "unauthorized-work", title: "Someone worked on your property without asking", href: "/#unauthorized-work-preview", what: "A director or the board had a contractor work on your property or changed your home or yard without permission: ask in writing to stop, to see the written authority, who did it and who pays for the damage." },
   { id: "reserve-study", title: "The board will not plan for big repairs", href: "/#reserve-study-preview", what: "No reserve study, no funding plan, a budget nobody sees, repairs put off: ask the board in writing for the latest reserve study, the funding plan and balance, and the budget; California owners get the reserve and budget report law." },
   { id: "board-election", title: "The board election was not run fairly", href: "/#board-election-preview", what: "Little notice, no way to run or nominate, doubts about ballots or proxies, or no election records: ask in writing for the election rules and inspector, nomination deadline and candidates, when and where ballots are counted, and to inspect ballots; California owners get the election rules." },
   { id: "group-action", title: "Do it together with your neighbors", href: "/#group-action-preview", what: "Owners acting together: invite neighbors, ask a lawyer to advise the group and tell the lender early (dissolving or changing the HOA), or sign one joint letter to the board; each from your own email." },
   { id: "developer-turnover", title: "The developer still controls the HOA", href: "/#developer-turnover-preview", what: "No elected board, no owners meeting, promised amenities not finished: ask the developer in writing for the handover date or conditions, the first owners meeting, the directors, the budget and the recorded documents." },
-  { id: "equal-enforcement", title: "The HOA fines you for what others do too", href: "/#equal-enforcement-preview", what: "Cited for something neighbors do too and nothing happens to them: ask the board in writing for the rule and when it was first enforced, similar complaints in the last 12 months and what was done, and to hold the fine until it replies." },
-  { id: "street-parking", title: "The HOA bans parking on the street outside your home", href: "/#street-parking-preview", what: "Fined or threatened with a tow for parking on a street that may be public: ask the association in writing where its authority over this street comes from, whether it owns the street, how owners were told, and to hold the fine and the tow." },
   { id: "access-cutoff", title: "The HOA shut off your gate fob, garage or mailbox", href: "/#access-cutoff-preview", what: "Locked out over your account or a dispute: ask in writing to restore the access you need to get into your home, and to see the rule, the notice and hearing, and an itemized balance with any disputed amount shown separately." },
   { id: "project-oversight", title: "The HOA is starting a big project and owners will pay", href: "/#project-oversight-preview", what: "A roof, a facade, a pipe replacement and a big bill coming: ask the board in writing for the contract and scope, the bids, the contractor's license and insurance, the engineer's report and the payment schedule, and for a meeting before work starts." },
   { id: "rules-vote", title: "The board changed a rule without asking owners", href: "/#rules-vote-preview", what: "A new rule or an amendment you never voted on: ask the board in writing for its full text, the date and the meeting or ballot, the notice sent, the vote result and the number needed, and the recorded copy, and not to enforce it until then." },
@@ -59,7 +58,10 @@ export const FEATURES = [
   { id: "letters", title: "Free letters for every state", href: "/open", what: "All state-law letters in one place." },
 ] as const;
 
-export type FeatureId = (typeof FEATURES)[number]["id"];
+// 全部功能 = 手写的老清单 + 说明书（lib/fretgone/features/defs）生成的。加新功能只加说明书，这里不用动。
+export const FEATURES: { id: string; title: string; href: string; what: string }[] = [...HAND_FEATURES, ...catalog()];
+
+export type FeatureId = string;
 const FEATURE_IDS = FEATURES.map((f) => f.id) as string[];
 
 export type ChatTurn = { role: "user" | "assistant"; text: string };

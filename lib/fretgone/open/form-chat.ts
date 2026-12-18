@@ -1,4 +1,5 @@
 import { generateWithRetry } from "./gemini-call";
+import { manifestForms } from "@/lib/fretgone/features/registry";
 import { GoogleGenAI } from "@google/genai";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { towNoticeLetter } from "@/workers/gmail/tow-notice.mjs";
@@ -15,13 +16,10 @@ import { repairLetter } from "@/workers/gmail/repair.mjs";
 import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/escalation.mjs";
 import { groupTag, newGroupRef } from "@/workers/gmail/group-tally.mjs";
 import { openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meetings.mjs";
-import { unauthorizedWorkLetter } from "@/workers/gmail/unauthorized-work.mjs";
 import { reserveStudyLetter, RESERVE_ASKS } from "@/workers/gmail/reserve-study.mjs";
 import { boardElectionLetter, ELECTION_PROBLEMS } from "@/workers/gmail/board-election.mjs";
 import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
 import { developerTurnoverLetter, TURNOVER_PROBLEMS } from "@/workers/gmail/developer-turnover.mjs";
-import { equalEnforcementLetter } from "@/workers/gmail/equal-enforcement.mjs";
-import { streetParkingLetter } from "@/workers/gmail/street-parking.mjs";
 import { accessCutoffLetter, ACCESS_WHAT } from "@/workers/gmail/access-cutoff.mjs";
 import { projectOversightLetter, PROJECT_ASKS } from "@/workers/gmail/project-oversight.mjs";
 import { rulesVoteLetter, RULES_PROBLEMS } from "@/workers/gmail/rules-vote.mjs";
@@ -33,7 +31,7 @@ import { looksLikeBoardNotice, writeLetter } from "./free-letter";
 // 缺哪个必填字段由代码决定、由代码问；字段齐了由该功能原来的写信函数出信。语音只是把话转成文字，走同一套。
 // 状态不放服务器：已经收集的字段放在 contextId 里（前缀 fgf1.），每一轮带回来。
 
-type Field = {
+export type Field = {
   key: string;
   /** 抽取时给模型看的说明 */
   about: string;
@@ -248,20 +246,6 @@ export const FORMS: Form[] = [
     build: (v) => ({ subject: "Request: board meeting notice, attendance and minutes", body: openMeetingsLetter({ state: str(v, "state"), problems: list(v, "problems"), since: str(v, "since"), ...sign(v) }) }),
   },
   {
-    id: "unauthorized-work",
-    title: "Someone worked on your property without asking",
-    fields: [
-      { key: "what", free: true, about: "what was done, one short line", kind: "string", required: true, ask: "What was done to your property, and where?" },
-      { key: "where", free: true, about: "where it was done", kind: "string" },
-      { key: "when", free: true, about: "when it was done", kind: "string" },
-      { key: "who", free: true, about: "who arranged it, if said", kind: "string" },
-      { key: "contractor", about: "the contractor's name, if said", kind: "string" },
-      { key: "damage", free: true, about: "the damage or result, one short line", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: stop work and show the authority for it", body: unauthorizedWorkLetter({ what: str(v, "what"), where: str(v, "where"), when: str(v, "when"), who: str(v, "who"), contractor: str(v, "contractor"), damage: str(v, "damage"), ...sign(v) }) }),
-  },
-  {
     id: "reserve-study",
     title: "The board will not plan for big repairs",
     fields: [
@@ -310,28 +294,6 @@ export const FORMS: Form[] = [
       ...PEOPLE,
     ],
     build: (v) => ({ subject: "Request: a plan to hand the association over to the owners", body: developerTurnoverLetter({ problems: list(v, "problems"), since: str(v, "since"), ...sign(v) }) }),
-  },
-  {
-    id: "equal-enforcement",
-    title: "The HOA fines you for what others do too",
-    fields: [
-      { key: "cited", free: true, about: "what the notice or fine is about, short", kind: "string", required: true, ask: "What does the notice say you did wrong?" },
-      { key: "citedOn", free: true, about: "date of the notice, if said", kind: "string" },
-      { key: "others", free: true, about: "where others do the same, if said", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: how this rule is enforced, and a hold on this notice", body: equalEnforcementLetter({ cited: str(v, "cited"), citedOn: str(v, "citedOn"), others: str(v, "others"), ...sign(v) }) }),
-  },
-  {
-    id: "street-parking",
-    title: "The HOA bans parking on the street outside your home",
-    fields: [
-      { key: "street", free: true, about: "the street name, if said", kind: "string" },
-      { key: "noticeOn", free: true, about: "date of the notice, if said", kind: "string" },
-      { key: "townSays", free: true, about: "what the town or county told the person about the street, if said", kind: "string" },
-      ...PEOPLE,
-    ],
-    build: (v) => ({ subject: "Request: the authority for this parking rule, and a hold on this notice", body: streetParkingLetter({ street: str(v, "street"), noticeOn: str(v, "noticeOn"), townSays: str(v, "townSays"), ...sign(v) }) }),
   },
   {
     id: "access-cutoff",
@@ -399,6 +361,8 @@ export const FORMS: Form[] = [
       return { subject: out.letter.subject, body: out.letter.body, cited: out.letter.cited, tag: toOwners ? "none" : undefined };
     },
   },
+  // 已经改成“一个功能一份说明书”的功能（lib/fretgone/features/defs）：栏位表由说明书生成，不在这里手写。
+  ...manifestForms(),
 ];
 
 export const formById = (id: string) => FORMS.find((f) => f.id === id);
