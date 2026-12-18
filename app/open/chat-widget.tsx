@@ -159,19 +159,6 @@ export function ChatWidget({ hideLauncher = false }: { hideLauncher?: boolean })
     [busy, msgs, contextId],
   );
 
-  // 首页搜索框（ask-search.tsx）发来的问题：展开聊天框并直接回答。
-  const sendRef = useRef(send);
-  sendRef.current = send;
-  useEffect(() => {
-    const onAsk = (e: Event) => {
-      const q = (e as CustomEvent<{ text?: string }>).detail?.text;
-      setView("open");
-      if (q) setTimeout(() => sendRef.current(q), 0);
-    };
-    window.addEventListener("fg-ask", onAsk);
-    return () => window.removeEventListener("fg-ask", onAsk);
-  }, []);
-
   const talk = () => {
     if (listening) {
       rec.current?.stop();
