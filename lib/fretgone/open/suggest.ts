@@ -70,7 +70,8 @@ export function suggestFallback(text: string): Suggestion[] {
   const b = fallbackThink(text);
   const id = b.feature ?? (b.facts.flow as string | undefined);
   // 认出了具体功能就不再带“自己写信”这个兜底。
-  return forVoice(text, toSuggestions(id && id !== "free-letter" ? [id] : ["free-letter"]));
+  // 关键词这条路同样过一遍代码把关：话里明说的功能（利益冲突、出租、拖车）在模型不可用时也不能漏。
+  return forVoice(text, guard(text, toSuggestions(id && id !== "free-letter" ? [id] : ["free-letter"])).filter((p, i, all) => p.id !== "free-letter" || all.length === 1));
 }
 
 /** 董事口吻：只留董事这边的功能，一个都不剩就给“自己写信”。 */

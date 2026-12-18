@@ -41,3 +41,6 @@ assert.deepEqual(guard("I own a condo and was wondering if I am able to rent it 
 assert.deepEqual(guard("The board announced a special assessment for a re-roof project", ["project-oversight", "assessment-increase"].map(sug)).map((p) => p.id), ["project-oversight", "assessment-increase"]);
 assert.deepEqual(guard("They cut down my tree without permission", ["unauthorized-work"].map(sug)).map((p) => p.id), ["unauthorized-work"]);
 assert.deepEqual(guard("Curbs painted red on our street", ["street-parking", "unauthorized-work"].map(sug)).map((p) => p.id), ["street-parking"]);
+
+// 模型不可用时（测试里没有 key）：话里明说“conflict of interest”也要挑到利益冲突
+assert.equal(suggestFallback("How can I explain a conflict of interest of a board member to my neighbors?")[0].id, "conflict-notice");
