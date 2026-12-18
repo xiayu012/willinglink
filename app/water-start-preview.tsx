@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { ArrowRight } from "lucide-react";
 import { WATER_CHOICES, waterRoute } from "@/workers/gmail/water-start.mjs";
 import styles from "./home.module.css";
@@ -15,6 +16,10 @@ const send = (step: string, detail?: string) => {
 
 export function WaterStartPreview() {
   const [choice, setChoice] = useState("");
+  // 搜索框导购问清的内容自动填进来（见 use-prefill.ts）。
+  usePrefill("water-start", (v) => {
+    if (v.choice && WATER_CHOICES.some((c) => c.id === v.choice)) setChoice(v.choice);
+  });
   const route = waterRoute(choice);
   return (
     <div className={styles.idrFields}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
 import { MEETING_STATES, RECALL_GUIDE_FL, REMOVAL_FACTS, budgetTool, developerTool, floridaRecallInvite, hasSeparateCondoMeetingRule, meetingRule, petitionNeedLine, ruleFor } from "@/workers/gmail/special-meeting-states.mjs";
 import { FIELD_LABELS } from "@/workers/gmail/owner-powers.mjs";
@@ -41,6 +42,12 @@ export function SpecialMeetingPreview() {
   const [state, setState] = useState("");
   const [kind, setKind] = useState<Kind>("hoa");
   const [mode, setMode] = useState<Mode>("meeting");
+  // 搜索框导购问清的内容自动填进来（见 use-prefill.ts）。
+  usePrefill("special-meeting", (v, all) => {
+    if (v.state) setState(v.state);
+    if (all.kind === "hoa" || all.kind === "condo") setKind(all.kind);
+    if (all.mode === "meeting" || all.mode === "letter" || all.mode === "remove") setMode(all.mode);
+  });
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const split = state ? hasSeparateCondoMeetingRule(state) : false;
   const removing = mode === "remove";
