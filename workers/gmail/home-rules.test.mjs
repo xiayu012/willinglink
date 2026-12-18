@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { displayLetter, petRuleLetter, treeHazardLetter } from './home-rules.mjs';
+import { displayLetter, petRuleLetter, treeHazardLetter, vehicleRuleLetter } from './home-rules.mjs';
 
 for (const blank of [petRuleLetter({ today: '2026-12-18' }), displayLetter({ today: '2026-12-18' }), treeHazardLetter({ today: '2026-12-18' })]) {
   assert.doesNotMatch(blank, /\[|\.\.|§/);
@@ -22,4 +22,11 @@ assert.doesNotMatch(h, /§|Flag Act/);
 const tr = treeHazardLetter({ where: 'common', what: 'a dead oak leaning toward my roof', damage: 'a limb broke my gutter in November', today: '2026-12-18' });
 assert.match(tr, /a tree on the common area that I believe is a hazard to my home\.\nWhat I see: a dead oak leaning toward my roof\.\nDamage so far: a limb broke my gutter in November\./);
 assert.match(treeHazardLetter({ where: 'neighbor' }), /whether the association will require the owner to deal with it/);
+const v = vehicleRuleLetter({ kind: 'work', vehicle: 'a Ford F-250 with my company logo', where: 'in my driveway', why: 'I am on call for my job', offer: 'I will park it behind the side gate', today: '2026-12-18' });
+assert.match(v, /objection to my work vehicle, parked in my driveway\.\nThe vehicle: a Ford F-250 with my company logo\.\nWhy I park it here: I am on call for my job\./);
+assert.match(v, /2\. How the rule defines this type of vehicle/);
+assert.match(v, /What I propose: I will park it behind the side gate\./);
+const vb = vehicleRuleLetter({ today: '2026-12-18' });
+assert.doesNotMatch(vb, /\[|\.\.|§/);
+assert.match(vb, /objection to my vehicle\.\n\nPlease send me, by 2027-01-01:/);
 console.log('home-rules tests passed');
