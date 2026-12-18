@@ -36,4 +36,5 @@ assert.match(openMeetingsLetter({ state: 'Illinois', today: '2026-12-18' }), /76
 assert.match(openMeetingsLetter({ state: 'Arizona', today: '2026-12-18' }), /Title 33, chapter 16, §33-1804\(A\)/);
 assert.match(openMeetingsLetter({ state: 'Virginia', today: '2026-12-18' }), /Va\. Code §55\.1-1816\(A\)/);
 assert.match(openMeetingsLetter({ state: 'Minnesota', today: '2026-12-18' }), /chapter 515B, §515B\.3-103\(g\)/);
+assert.match(openMeetingsLetter({ state: 'Pennsylvania', today: '2026-12-18' }), /68 Pa\.C\.S\. chapter 53[\s\S]*§5308\(a\)/);
 console.log('open-meetings tests passed');
