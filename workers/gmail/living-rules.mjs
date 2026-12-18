@@ -1,0 +1,88 @@
+// 四个小功能的信（2026-12-18，车轮先碾后做，露娜各碾 600 帖；括号里是“办成 / 其中原来没人管”）：
+//   短租（28 / 17）、没选过的共用账单（25 / 16）、在家办公或做生意（20 / 14）、刚买房找不到 HOA（19 / 13）。
+// 都是业主写给董事会和物业。不引任何法条，不替业主下结论；信不留 [方括号]，没填的整句省掉。
+import { addDays, fineToday } from './fine-dispute.mjs';
+
+export const LIVING_DAYS = 14;
+const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
+const t = (x) => String(x ?? '').trim().replace(/[.\s]+$/, '');
+const head = (hoaName) => (hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager');
+const sign = (name, home) => ([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []);
+
+export const STR_SIDES = { host: 'I want to rent my home short-term', neighbor: 'A neighbor runs a short-term rental' };
+export function shortTermRentalLetter({ side = '', details = '', acquired = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, LIVING_DAYS);
+  const host = side !== 'neighbor';
+  return [
+    head(hoaName), '',
+    host ? 'I am writing about renting my home for short stays.' : 'I am writing about a home in the community that is being rented for short stays.',
+    ...(sentence(details) ? [sentence(details)] : []),
+    ...(host && t(acquired) ? [`I acquired title on ${t(acquired)}.`] : []),
+    '',
+    `Please send me, by ${due}:`,
+    '1. The exact rule on rentals and short stays: the document, the section, its wording, the minimum lease term, and the date it was adopted and recorded.',
+    host ? '2. Whether the rule applies to owners who bought before it was adopted, and where that is written.' : '2. What the association has done about this home so far, and what it will do next.',
+    host ? '3. What registration, fee or insurance the association requires for a rental, if it allows them.' : '3. Whom I should report each new stay to, and what evidence the association needs.',
+    ...(host ? ['', 'Until I have this, please do not fine me.'] : []),
+    '',
+    'Please reply to this email.',
+    ...sign(name, home),
+  ].join('\n');
+}
+
+export const BILL_KINDS = { cable: 'Bulk cable or internet', water: 'Shared water or sewer', trash: 'Trash or another service', other: 'Another shared charge' };
+const BILL = { cable: 'the bulk cable or internet charge', water: 'the shared water or sewer charge', trash: 'the charge for trash or a similar service', other: 'a shared charge' };
+export function sharedBillLetter({ kind = '', amount = '', issue = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, LIVING_DAYS);
+  return [
+    head(hoaName), '',
+    `I am writing about ${BILL[/** @type {keyof typeof BILL} */ (kind)] ?? BILL.other} billed to my home${t(amount) ? `, ${t(amount)}` : ''}.`,
+    ...(sentence(issue) ? [sentence(issue)] : []),
+    '',
+    `Please send me, by ${due}:`,
+    '1. The contract or account behind this charge: the provider, the start date, the term, the total cost, and who signed it and when the board approved it.',
+    '2. How the cost is divided among the homes, and the provision of the governing documents that allows the association to charge it this way.',
+    '3. Whether a home can opt out or be billed for its own use, and how.',
+    '4. When the contract can be ended or renegotiated, and whether owners will be asked before it is renewed.',
+    '',
+    'Please reply to this email.',
+    ...sign(name, home),
+  ].join('\n');
+}
+
+export function homeBusinessLetter({ activity = '', told = '', offer = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, LIVING_DAYS);
+  return [
+    head(hoaName), '',
+    `I am writing about the association's objection to ${t(activity) ? t(activity) : 'work I do from my home'}.`,
+    ...(sentence(told) ? [`What I was told: ${sentence(told)}`] : []),
+    '',
+    `Please send me, by ${due}:`,
+    '1. The exact provision the association relies on: the document, the section and its wording.',
+    '2. What it is about my activity that the association says the provision prohibits: visitors, deliveries, vehicles, signs, noise, employees or something else.',
+    '3. The complaint, if there was one: what was reported and on what dates.',
+    '4. How the provision has been applied to other owners who work from home.',
+    ...(sentence(offer) ? ['', `What I propose: ${sentence(offer)}`] : []),
+    '',
+    'Until I have this, please do not fine me. Please reply to this email.',
+    ...sign(name, home),
+  ].join('\n');
+}
+
+export function newOwnerLetter({ closing = '', needs = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, LIVING_DAYS);
+  return [
+    head(hoaName), '',
+    `I am the new owner${t(home) ? ` of ${t(home)}` : ''}${t(closing) ? `. I closed on ${t(closing)}` : ''}. Please update the association's ownership records and send future notices to this email address.`,
+    '',
+    `Please send me, by ${due}:`,
+    '1. My account number, the current assessment and its due date, any balance carried over from the previous owner, and how to pay.',
+    '2. The governing documents and the current rules, and the name, phone and email of the manager or the board contact.',
+    '3. Keys, fobs, gate codes, parking passes and anything else assigned to my home, and how to get them.',
+    '4. The date of the next owners\' meeting and the next board meeting.',
+    ...(sentence(needs) ? ['', `I also need: ${sentence(needs)}`] : []),
+    '',
+    'Please do not add late fees while my account is being set up. Please reply to this email.',
+    ...sign(name, home),
+  ].join('\n');
+}
