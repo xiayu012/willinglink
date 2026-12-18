@@ -133,6 +133,8 @@ async function main() {
     ["my upstairs neighbor is too loud every night", "neighbor-rules"],
     ["I am selling and need the estoppel from my HOA", "resale-docs"],
     ["can I put in an air conditioner", "change-request"],
+    ["我们小区的物业一直不修电梯，我想联合邻居一起写信给董事会", "group-action"],
+    ["mi vecino hace mucho ruido de noche", "neighbor-letter"],
     ["the hoa refuses to recognize my esas are my rights being violated", "change-request"],
     ["self-benefit board members case advice", "conflict-notice"],
     ["do i have any recourse against a very large special assessment less than 6 months after closing on my condo", "assessment-increase"],
