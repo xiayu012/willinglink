@@ -6,7 +6,8 @@ import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { formById } from "@/lib/fretgone/open/form-chat";
 import { execFileSync } from "node:child_process";
 import { LISTED, LISTED_BY_ID, MANIFEST_BY_ID, MANIFESTS } from "./defs";
-import { catalog, toForm } from "./registry";
+import { guideKnows } from "@/lib/fretgone/open/guide";
+import { ALL_FEATURES, catalog, toForm } from "./registry";
 
 // 说明书的规矩由这里把关：加功能的人只要让这个测试过，导购、聊天、首页、埋点就都接上了。
 const dir = path.join(__dirname, "defs");
@@ -86,4 +87,32 @@ const problems = [
 const KNOWN: string[] = [];
 const fresh = problems.filter((p) => !KNOWN.includes(p));
 assert.deepEqual(fresh, [], `dead code or broken links:\n${fresh.join("\n")}`);
+
+// 8) 新功能有没有接上搜索框的导购（2026-12-18 jimmy：以后开发新功能，导购也得跟着适配，不能靠事后想起来。
+//    起因：首页上有 8 个功能从没进过导购的目录，是碰巧看首页才发现的）。三样都要对上，对不上就报错：
+const slugOfHref = (href: string) => href.match(/^\/#(.+)-preview$/)?.[1];
+const listedSlugs = new Set(ALL_FEATURES.map((f) => slugOfHref(f.href)).filter(Boolean));
+// 不需要导购问任何内容的功能，逐个写明原因；不在这里的都必须有导购要问的内容。
+const NOTHING_TO_ASK: Record<string, string> = {
+  emergency: "the page builds the plan itself; nothing the person said is entered on it",
+  "bank-access": "the page only shows a package to download",
+  inspection: "a camera page; nothing to fill in",
+  letters: "a link to the letters page, not a tool with fields",
+};
+// 页面用变量接答案的（源码里搜不到带编号的那一行）：写明是哪个文件。
+const DYNAMIC_PREFILL: Record<string, string> = { idr: "idr-intake-preview.tsx", adr: "idr-intake-preview.tsx", ...Object.fromEntries(Object.keys(POWERS).map((id) => [id, "owner-power-preview.tsx"])) };
+const coverage = [
+  // a) 首页上能打开的功能页，都要在导购的目录里
+  ...[...sections].map((x) => x.replace(/-preview$/, "")).filter((slug) => !listedSlugs.has(slug)).map((slug) => `the home page has #${slug}-preview but no feature in lib/fretgone/features/defs links to it, so the guide can never offer it`),
+  // b) 目录里的功能，导购要知道问什么（或者写明不用问）
+  ...ALL_FEATURES.filter((f) => !guideKnows(f.id) && !NOTHING_TO_ASK[f.id]).map((f) => `${f.id}: the guide has no field table for it (add one in open/guide.ts, write it as a manifest, or list it in NOTHING_TO_ASK with the reason)`),
+  ...Object.keys(NOTHING_TO_ASK).filter((id) => guideKnows(id)).map((id) => `${id}: listed in NOTHING_TO_ASK but the guide has a field table for it`),
+  // c) 导购问到的内容，功能页要接得住
+  ...ALL_FEATURES.filter((f) => guideKnows(f.id) && !MANIFESTS.some((m) => m.id === f.id)).flatMap((f) => {
+    const slug = slugOfHref(f.href) ?? f.href.slice(1);
+    const takes = DYNAMIC_PREFILL[slug] ? fs.readFileSync(path.join(app, DYNAMIC_PREFILL[slug]), "utf8").includes("usePrefill(") : appSources.includes(`usePrefill("${slug}"`);
+    return takes ? [] : [`${f.id}: the guide collects answers for it but no page calls usePrefill("${slug}")`];
+  }),
+];
+assert.deepEqual(coverage, [], `tools not connected to the search-box guide:\n${coverage.join("\n")}`);
 console.log(`feature list ok: ${MANIFESTS.length} manifests + ${LISTED.length} with their own page`);
