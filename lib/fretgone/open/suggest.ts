@@ -11,7 +11,7 @@ const OFFERED = FEATURES.filter((f) => f.id !== "letters");
 const IDS = OFFERED.map((f) => f.id) as string[];
 const MAX = 5;
 
-const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick every one of these site features that would help in it, in the order they should be used, at most ${MAX}; a real situation usually needs two to four tools one after another (for example first a calm note to the neighbor, then a written request to the board), so give several whenever each would genuinely help. Pick a feature only when it clearly fits what they want to do; if none clearly fits, pick free-letter. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
+const SYSTEM = `A person describes their situation with an HOA, in their own words. Pick every one of these site features that would help in it, in the order they should be used, at most ${MAX}; a real situation usually needs two to four tools one after another (for example first a calm note to the neighbor, then a written request to the board), so give two or more whenever the situation has more than one step and each would genuinely help. Pick a feature only when it clearly fits what they want to do; if none clearly fits, pick free-letter. The person may be a homeowner, a board member or a manager: pick what serves their role. Do not explain, advise or judge; return ids only.
 
 Features:
 ${OFFERED.map((f) => `- ${f.id}: ${f.title}: ${f.what}`).join("\n")}`;
@@ -65,6 +65,7 @@ export async function suggest(text: string): Promise<Suggestion[]> {
             systemInstruction: SYSTEM,
             responseMimeType: "application/json",
             responseJsonSchema: { type: "object", properties: { features: { type: "array", items: { type: "string", enum: IDS } } }, required: ["features"] },
+            temperature: 0.2,
             maxOutputTokens: 120,
           },
         },
