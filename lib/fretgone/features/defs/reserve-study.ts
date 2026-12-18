@@ -14,7 +14,15 @@ export const reserveStudy: FeatureManifest = {
     const state = a.state;
     return [
       { title: "Ask for the reserve study, the funding plan and the budget", text: "The letter asks the board for its latest reserve study, the reserve funding plan and account balance, the current budget, and when it will be discussed." },
-      { title: state === "California" ? "California requires a reserve study every three years" : "Put it in writing", text: state === "California" ? "A study at least every three years, reviewed every year, and an annual budget report with the reserve funding plan, which owners can ask to see in full. We cite it." : "We ask the board to say in writing whether it has a study and a plan, and to share the budget." },
+      {
+        title: state === "California" ? "California requires a reserve study every three years" : state === "Florida" ? "Florida homeowners' associations decide on reserves by owner vote" : "Put it in writing",
+        text:
+          state === "California"
+            ? "A study at least every three years, reviewed every year, and an annual budget report with the reserve funding plan, which owners can ask to see in full. We cite it."
+            : state === "Florida"
+              ? "For a homeowners' association (chapter 720): reserves are part of the budget only if a majority of owners voted to provide for them; the budget must be given to you or available free on request. We cite it. Condominiums fall under a different chapter that we have not cited."
+              : "We ask the board to say in writing whether it has a study and a plan, and to share the budget.",
+      },
       { title: "Still nothing?", text: "Ask for the records or call a special meeting with the tools already on this page." },
     ];
   },

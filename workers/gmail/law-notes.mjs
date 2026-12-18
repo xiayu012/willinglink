@@ -44,6 +44,9 @@ export const MEETINGS_FL =
 export const RESERVES_CA =
   'Under California Civil Code §5550(a), the board must have a reserve study done at least once every three years, with a visual inspection of the major components the association must maintain, and must review it every year; under §5550(b) the study includes the components, their remaining useful life, the cost of replacing them and a reserve funding plan. Under §5300(a) and (b), the association must distribute an annual budget report 30 to 90 days before the end of its fiscal year, including a pro forma operating budget, a summary of the reserves and of the reserve funding plan, and the full reserve plan must be given to any member who asks.';
 
+export const RESERVES_FL =
+  'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.303(6)(a) requires an annual budget showing the estimated revenues and expenses, and a copy of it, or written notice that a copy is available on request at no charge, must be provided to each member. Under §720.303(6)(b) and (d), reserve accounts for capital expenditures and deferred maintenance are part of the budget only once a majority of the total voting interests has approved providing for them; after that, §720.303(6)(e) requires the amount to be computed by a formula based on the estimated remaining useful life and replacement cost of each reserve item, and under §720.303(6)(f) the members may, by majority vote at a meeting at which a quorum is present, provide for no reserves or less reserves for a single budget year. Under §720.303(6)(c)1, if the budget does not provide for such reserve accounts and the association is responsible for capital improvements that may result in a special assessment, the annual financial report must carry a conspicuous statement that the budget does not provide for fully funded reserve accounts.';
+
 export const ELECTION_CA =
   'Under California Civil Code §5115, the association must give general notice of the procedure and deadline for submitting a nomination at least 30 days before the deadline, and at least 30 days before ballots are distributed must give notice of when and where ballots are to be returned, the date, time and place of the meeting at which the ballots will be counted, and the list of all candidates. Under §5105(a)(3), a nomination or election procedure is not reasonable if it disallows any member from nominating themself for the board. Under §5125, if there is a recount or other challenge to the election, the inspector of elections must, on written request, make the ballots available for inspection and review by a member, and under §5145 a member may bring a civil action for a violation of these rules within one year.';
 
@@ -56,7 +59,7 @@ export const LAW_NOTES = {
   modification_review: { California: MODIFICATION_CA },
   rental: { California: RENTAL_CA },
   election: { California: ELECTION_CA },
-  reserves: { California: RESERVES_CA },
+  reserves: { California: RESERVES_CA, Florida: RESERVES_FL },
   open_meetings: { California: MEETINGS_CA, Florida: MEETINGS_FL },
 };
 /** fine_hearing 的段落来自 fine-dispute-states.mjs（各州已核对），在 free-letter.ts 里按州查。 */

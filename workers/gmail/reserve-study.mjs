@@ -1,9 +1,10 @@
 // 业主要董事会做储备金研究、公布预算和储备金计划（2026-12-17，语义近邻约 1,300 个帖子，一半以上没被现有功能覆盖）。
-// 只引 2026-12-17 读过原文的加州 Civil Code §5550、§5300（law-notes.mjs 的 RESERVES_CA）；别的州不引条文，只问同样的问题。
+// 只引读过原文的条文：加州 Civil Code §5550、§5300（2026-12-17，law-notes.mjs 的 RESERVES_CA）；佛州 Fla. Stat. §720.303(6)(a)–(f)（2026-12-18 读自 leg.state.fl.us，
+// 该页标到 ch. 2026-14，RESERVES_FL；佛州公寓适用 chapter 718，没读过，信里写成“如果是 chapter 720 的 HOA”）。别的州不引条文，只问同样的问题。
 // 信不留 [方括号]，没填的整句省掉；不替董事会算该涨多少会费。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
-import { RESERVES_CA } from './law-notes.mjs';
+import { LAW_NOTES } from './law-notes.mjs';
 
 export const RESERVE_DAYS = 14;
 export const RESERVE_ASKS = {
@@ -34,7 +35,7 @@ export function reserveStudyLetter({ problems = /** @type {string[]} */ ([]), it
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     `I am asking the board to plan for the community's major repairs and share its reserve information${raised.length ? `: ${raised.join('; ')}` : ''}.`,
-    ...(state === 'California' ? ['', RESERVES_CA] : []),
+    ...(LAW_NOTES.reserves[/** @type {'California' | 'Florida'} */ (state)] ? ['', LAW_NOTES.reserves[/** @type {'California' | 'Florida'} */ (state)]] : []),
     '',
     `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
