@@ -70,7 +70,8 @@ export async function smartJson(system: string, user: string, { maxTokens = 4000
   }
 }
 
-export type SmartPick = { features: string[]; unclear: string };
+/** speaker：模型判断说话的人是哪一边：管协会的人（董事、物业）还是和协会打交道的人（业主、租客），看不出来就是 unknown。 */
+export type SmartPick = { features: string[]; unclear: string; speaker: "resident" | "board" | "unknown" };
 
 export async function smartPick(system: string, message: string, request: typeof fetch = fetch): Promise<SmartPick | null> {
   const json = await smartJson(system, JSON.stringify({ message }), { request });
@@ -78,5 +79,6 @@ export async function smartPick(system: string, message: string, request: typeof
   const features = (Array.isArray(json.features) ? json.features : []).filter((x): x is string => typeof x === "string");
   if (!features.length) return null;
   const unclear = typeof json.unclear === "string" ? json.unclear.replace(/\s+/g, " ").trim() : "";
-  return { features, unclear: unclear.length >= 8 && unclear.length <= 220 && /[?？]$/.test(unclear) ? unclear : "" };
+  const speaker = json.speaker === "board" || json.speaker === "resident" ? json.speaker : "unknown";
+  return { features, unclear: unclear.length >= 8 && unclear.length <= 220 && /[?？]$/.test(unclear) ? unclear : "", speaker };
 }
