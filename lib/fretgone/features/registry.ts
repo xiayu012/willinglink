@@ -8,7 +8,7 @@ export const manifestById = (id: string) => MANIFESTS.find((m) => m.id === id);
 export const hrefOf = (m: FeatureManifest) => `/#${m.id}-preview`;
 /** 埋点里的功能名：连字符换成下划线（和早先手写的功能保持同一种叫法）。 */
 export const flowOf = (m: FeatureManifest) => m.id.replace(/-/g, "_");
-export const subjectOf = (m: FeatureManifest, a: Answers) => (typeof m.subject === "string" ? m.subject : m.subject(a));
+export const subjectOf = (m: FeatureManifest, a: Answers, ref = "") => (typeof m.subject === "string" ? m.subject : m.subject(a, ref));
 
 /** 功能清单里的一行：AI 挑功能时看的目录、聊天助手的功能表都用它。 */
 export const catalog = () => MANIFESTS.map((m) => ({ id: m.id, title: m.title, href: hrefOf(m), what: m.what }));

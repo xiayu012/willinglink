@@ -1,0 +1,40 @@
+import { repairLetter } from "@/workers/gmail/repair.mjs";
+import { STATE_NOT_ASKED } from "../common";
+import { checks, SIGN, type FeatureManifest } from "../types";
+
+// 把维修办下来（2026-12-11，CA 阳台门漏水三年、CT 公共门坏了没人排期）。业主写给董事会和物业，抄送我们记期限。
+export const repair: FeatureManifest = {
+  id: "repair",
+  title: "Get a repair done",
+  what: "Asked for months and still waiting? Send the board a written repair request with every date and a date to answer by.",
+  audience: "owner",
+  card: { group: "repairs", button: "Get a repair done", text: "Asked for months and still waiting? Send the board a written repair request with every date you already asked and a date to answer by. If it stays silent, we send you the next step." },
+  steps: (a) => {
+    const state = a.state;
+    const urgent = a.urgent === true;
+    return [
+      { title: "Send a written repair request", text: "With the dates you already asked, and a date to answer by." },
+      { title: urgent ? "No answer in 2 days" : "No answer in 14 days", text: state === "California" ? "We send you a meet-and-confer request. The board can't refuse it." : "We send you a follow-up letter." },
+    ];
+  },
+  recipient: "Board and manager emails",
+  fields: [
+    // 信本身不随州变，聊天里不问州；页面上先选州，是因为下一步（没回音怎么办）各州不一样，邮件标题里也带州。
+    STATE_NOT_ASKED,
+    { key: "urgent", kind: "check", label: "It's urgent: sewage, no water, no heat, or an active leak. The board gets 2 days instead of 14.", about: "true if it is getting worse quickly or is unsafe" },
+    { key: "problem", kind: "text", label: "What needs fixing (e.g. rain comes in at the balcony door)", about: "what needs repairing", required: true, ask: "What needs to be repaired, and where?" },
+    { key: "where", kind: "text", label: "Where (e.g. Unit 3B balcony)", about: "where it is" },
+    { key: "cannot", kind: "text", label: "What you can't do because of it (e.g. I can't use any water)", about: "what the person cannot do because of the problem, if said", when: (a) => a.urgent === true },
+    { key: "tempFix", kind: "text", label: "Temporary fix you want to arrange (e.g. my plumber clearing the line)", about: "a temporary fix the person wants to arrange themselves, if said", when: (a) => a.urgent === true },
+    { key: "firstReported", kind: "text", label: "When you first reported it (e.g. March 2023)", about: "when the person first reported it to the HOA" },
+    { key: "history", kind: "text", long: true, label: "Requests since then, one per line (date and how)", about: "what the HOA said or did so far" },
+    { key: "damage", kind: "text", label: "Damage so far (e.g. warped flooring)", about: "damage caused so far" },
+    { key: "access", kind: "text", label: "When they can get in (e.g. weekdays after 5 p.m.)", about: "when the HOA or its contractor can get into the home, if said" },
+    ...SIGN,
+  ],
+  // 页面上的标题带州和追踪编号，并抄送给我们：到期没回音由我们跟进（meet-and-confer 或第二封信）。聊天里生成的信没有编号。
+  subject: (a, ref) => `${a.urgent === true ? "Urgent repair request" : "Repair request"}${ref && a.state ? ` — ${a.state} [FG-RP-${ref}]` : ""}`,
+  cc: "contact@fretgone.com",
+  watch: false,
+  letter: (a) => repairLetter({ ...a, ...checks(a, "urgent") }),
+};

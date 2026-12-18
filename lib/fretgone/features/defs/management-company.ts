@@ -1,0 +1,33 @@
+import { managementCompanyLetter, MGMT_PROBLEMS } from "@/workers/gmail/management-company.mjs";
+import { STATE } from "../common";
+import { checks, choicesOf, lists, SIGN, type FeatureManifest } from "../types";
+
+// 管理公司不作为或想换掉（2026-12-16）。业主不能直接炒管理公司，那是董事会的权力；业主的杠杆是看合同、看钱、把续约或更换排上议程，再往上是首页已有的召开特别会议和罢免董事。
+export const managementCompany: FeatureManifest = {
+  id: "management-company",
+  title: "Your management company is not doing its job",
+  what: "Owners cannot fire a manager but the board can: ask the board in writing for the management contract, the fees and bank statements, and put the manager on the agenda; California owners get the statutes behind that right.",
+  pickNote: "Not for an unanswered email or call; that is owner-request.",
+  audience: "owner",
+  card: { group: "money", button: "Hold the manager accountable", text: "Owners cannot fire a manager, but the board can. Ask the board in writing for the contract, the fees and bank statements, and put the manager's performance on the agenda. California owners get the statutes that give them that right." },
+  steps: (a) => {
+    const state = a.state;
+    const condo = a.condo === true;
+    return [
+      { title: "The board directs the manager", text: "You cannot fire a manager yourself, but the board can, and the board answers to the owners. So we write to the board, not the manager." },
+      { title: "See the contract and the money", text: state === "Texas" && !condo ? "Texas requires this request to go by certified mail to the address on the association's management certificate. Print the letter and send it that way. We cite the statute." : state === "California" ? "California owners can inspect executed contracts, bank statements, the check register and credit card statements, and the manager must have disclosed its owners and related businesses to the board. We cite it." : "We ask for the contract, the fees paid and the date it renews, and for the manager's performance to go on the next board agenda." },
+      { title: "Still nothing?", text: "Call a special meeting or remove directors with the tools already on this page." },
+    ];
+  },
+  recipient: "Board emails",
+  fields: [
+    STATE,
+    { key: "problems", kind: "choices", label: "What is wrong (tick all that apply)", about: "what is wrong with the management company", options: choicesOf(MGMT_PROBLEMS as Record<string, string>) },
+    { key: "condo", kind: "check", label: "My home is in a condominium (not a townhome HOA).", labelFor: (a) => (a.state === "Texas" ? "My home is in a condominium (not a property owners' association)." : "My home is in a condominium (not a townhome HOA)."), about: "true if the home is a condominium", when: (a) => ["Florida", "Illinois", "Massachusetts", "Texas"].includes(String(a.state)) },
+    { key: "company", kind: "text", exact: true, label: "Management company name", about: "management company name" },
+    { key: "renewal", kind: "text", label: "When its contract ends or renews, if you know (e.g. June 30)", about: "when its contract ends or renews" },
+    ...SIGN,
+  ],
+  subject: "Request: the management agreement and fees",
+  letter: (a) => managementCompanyLetter({ ...a, ...lists(a, "problems"), ...checks(a, "condo") }),
+};

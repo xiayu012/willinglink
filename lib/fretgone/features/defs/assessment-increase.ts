@@ -1,0 +1,45 @@
+import { assessmentIncreaseLetter, increasePercent } from "@/workers/gmail/assessment-increase.mjs";
+import { citedStates } from "@/workers/gmail/owner-powers.mjs";
+import { STATE } from "../common";
+import { type Answers, SIGN, type FeatureManifest } from "../types";
+
+// 会费涨得离谱、突然来一笔特别摊派（2026-12-16，覆盖地图“部分覆盖”里最大的一块）。没有后台流程：业主从自己的邮箱发给董事会和物业。加州多一段读过原文的 §5605、§5610；华盛顿、科罗拉多、罗得岛、犹他的业主可以直接否决预算，指向首页另一个功能。
+// 业主可以在会上否决预算的州（owner-powers.mjs 里读过原文的那几个）：第二步的说法不一样。
+const rejectStates = citedStates("reject-budget") as string[];
+const regular = (a: Answers) => a.kind !== "special";
+
+export const assessmentIncrease: FeatureManifest = {
+  id: "assessment-increase",
+  title: "Dues jumped or a special assessment landed",
+  what: "Ask the board in writing for the budget, the notice, the meeting minutes and the rule behind a big dues increase or a special assessment; California owners get the statute that limits big jumps.",
+  audience: "owner",
+  card: { group: "money", button: "Question a dues increase", text: "Ask the board in writing for the budget, the notice, the meeting minutes and the rule that allows it. In California, a big jump needs a member vote, and we cite it." },
+  steps: (a) => {
+    const state = a.state;
+    return [
+      { title: "Ask for the numbers behind it", text: "The budget, the notice, the minutes of the meeting that adopted it, and the rule that allows it." },
+      { title: state === "California" ? "California limits big jumps" : rejectStates.includes(String(state)) ? "Your state lets owners vote a budget down" : "Ask for the authority", text: state === "California"
+                  ? "A regular increase of more than 20 percent, or special assessments above 5 percent of the budget, needs a member vote, with emergency exceptions. We cite it."
+                  : rejectStates.includes(String(state))
+                    ? "Owners can reject the budget at a meeting. Use \"Reject your HOA's budget\" on this page."
+                    : "We ask for the provision of your governing documents that authorizes it." },
+    ];
+  },
+  recipient: "Board and manager emails",
+  fields: [
+    STATE,
+    { key: "kind", kind: "choice", label: "What is it?", about: "regular if regular dues went up, special if it is a special assessment", options: [{ id: "regular", label: "A big increase in my regular dues" }, { id: "special", label: "A special assessment" }], required: true, ask: "Did your regular dues go up, or is it a special assessment?" },
+    { key: "oldAmount", kind: "text", exact: true, label: "What you paid before (a number, e.g. 300)", about: "regular dues before, a plain number", when: regular },
+    { key: "newAmount", kind: "text", exact: true, label: "What they now charge (a number, e.g. 390)", about: "regular dues now, a plain number", when: regular },
+    { key: "period", kind: "text", exact: true, label: "Per what (e.g. month)", about: "per what, for example month", when: regular },
+    { key: "special", kind: "text", exact: true, label: "The special assessment amount (a number, e.g. 6000)", about: "the special assessment amount, a plain number", when: (a) => a.kind === "special" },
+    ...SIGN,
+  ],
+  subject: "Request: the basis for the assessment increase",
+  defaults: { kind: "regular" },
+  note: (a) => {
+    const pct = regular(a) ? increasePercent(a.oldAmount, a.newAmount) : null;
+    return pct === null ? null : `That is an increase of ${pct}%.`;
+  },
+  letter: (a) => assessmentIncreaseLetter({ ...a, kind: a.kind === "special" ? "special" : "regular" }),
+};
