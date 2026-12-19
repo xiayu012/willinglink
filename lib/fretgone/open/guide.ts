@@ -4,7 +4,7 @@ import { clean, formById, geminiExtract, missing, stating, type Extract, type Fo
 import { generateWithRetry } from "./gemini-call";
 import { featureById, shownValue } from "@/lib/fretgone/features/registry";
 import { GUIDE_BACKGROUND } from "./guide-voice";
-import { smartTalk, type Talk, type TalkInput } from "./guide-talk";
+import { smartAnswer, smartTalk, type AnswerInput, type Talk, type TalkInput } from "./guide-talk";
 import { FLOWS, PROBLEM_IDS } from "./guides";
 import { smartJson } from "./pick";
 import { suggestSmart, type Picked, type Suggestion } from "./suggest";
@@ -39,7 +39,7 @@ export type GuideState = {
 export type GuideItem = Suggestion & { values: Values; facts: string[]; ready: boolean; off: boolean; why?: string; pending?: boolean };
 /** more：购物车先给出去了，下一句问题还没想好——浏览器马上再要一次（不带话），省得第一轮让人干等。 */
 export type GuideReply = { say: string; ask?: string; items: GuideItem[]; state: GuideState; done: boolean; more?: boolean; /** 正在推荐某个功能：页面给“加上 / 先不要”两个按钮。 */ offer?: boolean };
-export type GuideDeps = { /** 聪明模型：挑功能并说出疑虑（默认用它）。测试里可以只给 suggest。 */ pick?: (text: string) => Promise<Picked>; suggest?: (text: string) => Promise<Suggestion[]>; extract?: Extract; detail?: (form: Form, gaps: Field[], said: string) => Promise<string | null>; translate?: (text: string, language: string) => Promise<string | null>; talk?: (input: TalkInput) => Promise<Talk | null> };
+export type GuideDeps = { /** 聪明模型：挑功能并说出疑虑（默认用它）。测试里可以只给 suggest。 */ pick?: (text: string) => Promise<Picked>; suggest?: (text: string) => Promise<Suggestion[]>; extract?: Extract; detail?: (form: Form, gaps: Field[], said: string) => Promise<string | null>; translate?: (text: string, language: string) => Promise<string | null>; talk?: (input: TalkInput) => Promise<Talk | null>; answer?: (input: AnswerInput) => Promise<string | null> };
 
 // 三个老功能（罚款异议、账户纠正、催物业回复）不在聊天的问答表里，页面在首页上：这里给它们各写一张字段表，
 // 字段名和各自页面的填写项一致（fine-dispute-preview / account-dispute-preview / follow-up-preview），导购才问得到点上、填得进去。
@@ -451,6 +451,19 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   let added: string[] = [];
   let doubt = "";
   // 上一句是“没听明白”的那一问：这一句就是答案，带着答案重新挑一遍，购物车以新挑的为准（留下的功能已装好的内容不动）。
+  // 他插话提问：答完，原来的问题原样留着。
+  const answer = deps.answer ?? (Object.keys(deps).length ? null : smartAnswer);
+  if (answer && asked && !input.skip && text && /[?？]\s*$|[吗么呢]\s*$/.test(text)) {
+    const ids = [...(asked.tool ? [asked.tool] : []), ...state.items.map((i) => i.id)].filter((v, i, a) => a.indexOf(v) === i);
+    const home = state.items.map((i) => i.values.state).find((v) => typeof v === "string" && v) as string | undefined;
+    const said = await answer({ said: state.said.join("\n"), question: text, toolIds: ids, state: home }).catch(() => null);
+    if (said) {
+      state.said.pop();
+      state.asked = asked;
+      const again = (await localize(asked.q, languageOf(state.said.join("\n")), deps.translate ?? smartTranslate).catch(() => null)) ?? asked.q;
+      return { say: said, ask: again, items: itemsOf(state), state, done: false, offer: asked.key === "offer" || undefined };
+    }
+  }
   // 正在推荐时的回答：“要 / 不要”由代码认，不叫模型，立刻接着推下一个。
   if (asked?.key === "offer") {
     const yes = !input.skip && yesNo(text) === true;
