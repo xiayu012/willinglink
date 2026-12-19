@@ -127,6 +127,8 @@ export function parseDate(raw, today) {
   return Number.isNaN(d.getTime()) || day(d) !== date ? null : date;
 }
 
+export const CA_IDR = 'I am requesting that we meet and confer under Civil Code §5915 (or the association\'s own dispute resolution procedure). This is my written request. The association may not refuse it (§5915(b)(2)) and may not charge me for it (§5915(d)). Please have the board designate a director and give me a time within 14 days.';
+
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 
@@ -159,6 +161,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
             'List them as disputed on any resale or payoff statement.',
           ]),
     ].map((a, i) => `${i + 1}. ${a}`),
+    // 2026-12-18 jimmy：别只做请求。加州这一条协会不能拒绝（§5915(b)(2)，读过原文），第一封信就用。
+    ...(state === 'California' ? ['', CA_IDR] : []),
     '',
     'Please reply in writing to this email.',
     ...[name, role, home].filter(Boolean).length ? ['', ...[name, role, home].filter(Boolean)] : [],
@@ -283,7 +287,7 @@ export function followUpEmail(ref, c) {
       '- Do not collect them or add late fees or interest.',
       '- Do not list them as owed on any resale or payoff statement.',
       '',
-      'Within 10 days, please confirm in writing that the fines are withdrawn, or give me a hearing date.',
+      ...(c.state === 'California' ? [CA_IDR] : ['Within 10 days, please confirm in writing that the fines are withdrawn, or give me a hearing date.']),
       ...(c.owner_name ? ['', c.owner_name] : []),
       '---',
       '',
