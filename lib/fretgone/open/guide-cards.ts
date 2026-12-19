@@ -39,7 +39,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Gives no legal advice itself.",
   },
   repair: {
-    use: "Something the association should fix is not being fixed: dated written request, asks for reports, insurance claim, other affected homes; follow-up if silent.",
+    use: "Something the association should fix is not being fixed: dated written request, asks for reports, insurance claim, other affected homes; follow-up if silent. Also when pests get in through the building (entry points sealed, connected homes checked), and when they were told there is no money (asks for the reserve balance and how and when the board will pay).",
     avoid: "Not for getting back money already spent: owners usually are not repaid without written approval. Not for a neighbor's own property.",
     cannot: "Does not tell them to stop paying dues, and they should not.",
   },

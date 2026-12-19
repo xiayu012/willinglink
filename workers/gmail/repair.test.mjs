@@ -84,6 +84,10 @@ console.log('repair tests passed');
   const y = repairLetter({ problem: 'mice chewed the wiring', damage: 'dead outlets' });
   assert.match(y, /6\. Tell me whether the association has reported this loss/);
   assert.doesNotMatch(repairLetter({ problem: 'the bath tile is loose' }), /pest/);
+  assert.match(repairLetter({ problem: 'squirrels in the attic' }), /pest control/);
+  const z = repairLetter({ problem: 'the balcony floor is rotten', damage: 'soft boards', noFunds: true });
+  assert.match(z, /5\. I was told there is no money for this repair\. Please tell me the current reserve balance/);
+  assert.match(z, /6\. Tell me whether the association has reported this loss/);
 }
 console.log('urgent repair tests passed');
 }
