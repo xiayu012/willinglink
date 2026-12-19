@@ -14,7 +14,6 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   emergency_plan: { steps: new Set(["draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 直接告诉承包商（没有后台流程，ref 固定为 home；detail 只记哪种情况）。
   contractor_notice: { steps: new Set(["situation_chosen", "draft_click"]), ref: /^home$/ },
-  ev_charger: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-16：邻居家漏水到我家（业主对业主，没有后台流程；detail 只记州）。
   // 2026-12-16：“水进来了，从哪开始”入口（ref 固定为 home；detail 只记选了哪一项）。
   water_start: { steps: new Set(["choice_made", "go_click"]), ref: /^home$/ },

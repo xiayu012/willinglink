@@ -33,17 +33,6 @@ const GUIDE_FORMS: Form[] = [
     build: pageOnly,
   },
   {
-    id: "ev-charger",
-    title: "Get an EV charger approved",
-    fields: [
-      { key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES, required: true, ask: "Which state is the home in?" },
-      { key: "where", about: "where the charger would go: own = the person's own garage or driveway; assigned = their assigned or deeded parking space; common = a shared common area", kind: "enum", options: ["own", "assigned", "common"], required: true, ask: "Where would the charger go: your own garage or driveway, your assigned parking space, or a shared area?" },
-      kindField,
-      ...WHO,
-    ],
-    build: pageOnly,
-  },
-  {
     id: "expense-discussion",
     title: "Discuss an HOA expense",
     fields: [

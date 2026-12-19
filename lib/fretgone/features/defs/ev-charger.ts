@@ -1,12 +1,40 @@
-import type { ListedFeature } from "../types";
+import { evLetter, evRule } from "@/workers/gmail/ev-charger.mjs";
+import { STATE } from "../common";
+import { type Answers, SIGN, texts, type FeatureManifest } from "../types";
 
-// 页面是专门写的（流程特殊），这里只把它登记进功能名单：给 AI 看的目录、谁能用、什么时候挑它。
-export const evCharger: ListedFeature = {
+const WHERE = [{ id: "own", label: "My own garage or driveway" }, { id: "assigned", label: "My assigned parking space" }, { id: "common", label: "Common parking area" }];
+const whereOf = (a: Answers) => (WHERE.some((w) => w.id === a.where) ? (a.where as string) : "assigned");
+const kindOf = (a: Answers) => (a.condo === true ? "condo" : "hoa");
+const ruleOf = (a: Answers) => (typeof a.state === "string" && a.state ? evRule(a.state, kindOf(a), whereOf(a)) : null);
+
+// 充电桩。2026-12-19 从手写页面改成说明书功能，AI 在聊天和邮件里也能写。主题带 [FG-EV-…]，抄送我们就记期限（workers/gmail/ev-charger.mjs）。
+export const evCharger: FeatureManifest = {
   id: "ev-charger",
   title: "Get an EV charger approved",
   what: "Ask your board to approve an EV charger with a letter that accepts every condition your state lets the HOA set.",
   example: "I want to install a Level 2 EV charger in my garage at 88 Larkspur Way in Boulder, Colorado, and I need the board's approval by June 30. The quote from ChargeRight is $1,850, and the work will be done by a licensed Colorado electrician. I'd like the approval to list the conditions the association is allowed to set under state law so there are no surprises later. My name is Marcus Oyelaran, 88 Larkspur Way, Larkspur Ridge Owners Association.",
-  href: "/#ev-charger-preview",
   audience: "owner",
   order: 160,
+  card: { group: "approvals", button: "Get an EV charger approved", text: "Want to charge at home? Send your board a request that agrees to every condition the law lets them set, so they have little reason to say no." },
+  steps: (a) => {
+    const rule = ruleOf(a);
+    return [
+      ...(rule ? [{ title: rule.law || "What your HOA can decide", text: rule.can }] : []),
+      { title: "Send your request", text: "It agrees to every condition the law lets your HOA set." },
+      { title: rule?.deemed ? "No written denial in 60 days" : `No answer in ${rule?.days ?? 30} days`, text: rule?.deemed ? "It may count as approved. We tell you what to check that day. Keep the copy to contact@fretgone.com." : "We send you a follow-up letter. Keep the copy to contact@fretgone.com." },
+    ];
+  },
+  recipient: "Board or manager email",
+  fields: [
+    STATE,
+    { key: "condo", kind: "check", label: "My home is a condominium.", about: "true if the home is a condominium or condo unit" },
+    { key: "where", kind: "choice", label: "Where would the charger go?", about: "where the charger would go: own = the person's own garage or driveway; assigned = their assigned or deeded parking space; common = a shared common area", options: WHERE, required: true, ask: "Where would the charger go: your own garage or driveway, your assigned parking space, or a common parking area?" },
+    ...SIGN,
+  ],
+  defaults: { where: "assigned" },
+  // 格式由收信程序认（parseEvSubject），别改。
+  subject: (a, ref) => (ref && a.state ? `EV charger request — ${a.state} ${kindOf(a) === "condo" ? "condo" : "HOA"}, ${whereOf(a)} [FG-EV-${ref}]` : "EV charger request"),
+  cc: "contact@fretgone.com",
+  watch: false,
+  letter: (a) => evLetter({ ...texts(a, "hoaName", "name", "home"), state: typeof a.state === "string" ? a.state : "", kind: kindOf(a), where: whereOf(a) }),
 };
