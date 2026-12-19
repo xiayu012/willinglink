@@ -42,13 +42,11 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const opened = await openFile(found.hits[0].at);
   assert.ok("text" in opened && opened.text.length > 100);
   for (const f of ["../../.env.local", ".env.local", "lib/fretgone/brain/brain.test.ts", "lib/chat/coliving/evals/schema.ts"]) assert.ok("error" in (await openFile(f)), f);
-  // 老板原话：没钥匙就没有；有钥匙时读得到，电话邮箱遮掉
+  // 老板原话：没钥匙就没有；有钥匙时全都读得到，只遮电话邮箱
   assert.deepEqual(await ownerWords(), []);
   process.env.XIA_MIND_TOKEN = "t";
-  const lines = await ownerWords(async () => new Response("# jimmy\n前言\n\n[2026-12-19T01:00:00Z] (领域:产品 类型:指令)\n业主打给我 415-555-0134 或 a.b@example.com\n\n[2026-12-19T02:00:00Z] (领域:环境操作 类型:指令)\n你操作我电脑\n\n[2026-12-19T03:00:00Z] (领域:产品 类型:指令)\n密钥放在桌面\n\n[2026-12-19T04:00:00Z] (领域:业主心理 类型:观点)\n业主很累"));
+  const lines = await ownerWords(async () => new Response("# jimmy\n打给我 415-555-0134 或 a.b@example.com\n2026-12-19 说了话"));
   delete process.env.XIA_MIND_TOKEN;
-  assert.equal(lines[1], "业主打给我 [phone hidden] 或 [email hidden]");
-  assert.match(lines.join("\n"), /业主很累/);
-  assert.doesNotMatch(lines.join("\n"), /操作我电脑|密钥|前言/);
+  assert.deepEqual(lines.slice(1), ["打给我 [phone hidden] 或 [email hidden]", "2026-12-19 说了话"]);
   console.log("brain ok");
 })();
