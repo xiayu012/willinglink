@@ -76,6 +76,15 @@ console.log('repair tests passed');
   const { repairLetter } = await import('./repair.mjs');
   assert.match(repairLetter({ problem: 'deck' }), /quote the provision of the governing documents/);
 }
+{
+  const x = repairLetter({ problem: 'rats in the walls and ceiling', where: 'Unit 4' });
+  assert.match(x, /5\. Have a licensed pest control company find and seal the entry points/);
+  assert.match(x, /ask the city or county health department to inspect\./);
+  assert.doesNotMatch(x, /home insurer/);
+  const y = repairLetter({ problem: 'mice chewed the wiring', damage: 'dead outlets' });
+  assert.match(y, /6\. Tell me whether the association has reported this loss/);
+  assert.doesNotMatch(repairLetter({ problem: 'the bath tile is loose' }), /pest/);
+}
 console.log('urgent repair tests passed');
 }
 
