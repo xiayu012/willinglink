@@ -128,8 +128,10 @@ function draftLetter(state: BrainState, id: string, facts: Record<string, unknow
   // 成品是代码写的，不让模型再读一遍（jimmy 2026-12-19：像复制粘贴，“第二遍只在两种情况下读”）：
   // 用户问到时它自己调 read_letter；改过的信（日期和要求会跟着变，实跑时它照旧日期说错过）和用户自己的一大段话填进了信里时，这里直接给它看。
   const ownWords = (form?.fields ?? []).some((f2) => f2.kind === "string" && String(got[f2.key] ?? "").length > 160);
+  // 页面上收件人上面那一行提示（例如“这个州要寄挂号信”）：聊天和邮件里由它转告。
+  const note = m && !gaps.includes("state") ? m.note?.(answers) : null;
   const refused = Object.keys(facts).filter((k) => values[k] == null);
-  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
+  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { tellThem: note } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
 }
 
 /** 已经写好的信，按记下的事实重新出一遍（会话里不存正文）。 */

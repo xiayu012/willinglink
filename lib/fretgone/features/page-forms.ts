@@ -70,15 +70,6 @@ const GUIDE_FORMS: Form[] = [
     build: pageOnly,
   },
   {
-    id: "records",
-    title: "Get HOA financial records",
-    fields: [
-      { key: "need", about: "what the person wants to see: financial = financial records, budget, bank statements; contract = a contract; minutes = minutes of a decision; invoice = invoices behind a charge; inspection = balcony inspection and reserve study; evidence = the rule and evidence behind a warning; lawsuit = lawsuits the association is part of; reserves = reserve study", kind: "enum", options: ["financial", "contract", "minutes", "invoice", "inspection", "evidence", "lawsuit", "reserves"], required: true, ask: "What do you want to see: financial records, a contract, meeting minutes, the invoices behind a charge, or something else?" },
-      { key: "state", about: "US state of the home, full name", kind: "enum", options: COURT_STATES },
-    ],
-    build: pageOnly,
-  },
-  {
     id: "ev-charger",
     title: "Get an EV charger approved",
     fields: [

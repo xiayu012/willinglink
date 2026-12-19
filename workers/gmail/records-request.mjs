@@ -1,0 +1,264 @@
+// 向协会要文件和账目（2026-12-19 从手写页面改成说明书功能：以前信里没有小区名、没有落款，也说不出要过几次、对方怎么回的，
+// AI 在聊天和邮件里写不出这封信）。业主要的常常不是整套财务记录，而是某一份，所以可以点名，也可以勾几样。
+// 2026-12-10/11/12 读帖：强制宽带合同、物业合同、授权砍树的会议纪要、一笔扣款的发票；加州买家贷款因为没有阳台检查报告被拒
+//   （Civ. Code §5551：公寓在 2025-01-01 前做完阳台等外部高架构件检查、每 9 年一次，报告要留档）；新罕布什尔协会输了官司没告诉业主；
+//   储备金只有应有的 16%、年报晚发对不上；佛州被指控遛狗不清理、不给录像，也找不到那条规定。
+// 2026-12-19 读 records 主题：只给自己打的汇总表、不给发票和对账单（10aiu90、113gy9a、11vuqt6）；要过几次没人理（10sqao8、119bu0i、11251ks、11s874c）；
+//   外州业主被要求到办公室看（103gu8w）；物业和董事会互相踢（10hwevm）；“依法不能给”却不说哪条（11vuqt6）。
+// 信里不说谁贪了钱，说不准；只把“汇总看过了，要的是底下的单据”说清楚。没读过的条文不写时限天数，只说“法律允许的时间内”。
+
+/** 各州的业主查阅权条文。note：只管哪类小区，或法律要求怎么寄。 */
+/** @type {Record<string, { citation: string; note?: string }>} */
+export const RECORDS_LAWS = {
+  Alabama: {
+    citation: "Ala. Code §35-8A-318",
+    note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
+  },
+  Alaska: {
+    citation: "Alaska Stat. §34.08.490",
+    note: "The cited provision applies to communities covered by Alaska’s Uniform Common Interest Ownership Act.",
+  },
+  Arizona: { citation: "A.R.S. §§33-1258 and 33-1805" },
+  Arkansas: {
+    citation: "Ark. Code §4-28-218",
+    note: "The cited provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  California: { citation: "California Civil Code §§5200–5210" },
+  Colorado: {
+    citation: "Colorado Revised Statutes §38-33.3-317",
+    note: "For the statutory request procedure, send this in writing by certified mail, return receipt requested.",
+  },
+  Delaware: { citation: "25 Del. C. §81-318", note: "Common-interest communities" },
+  Connecticut: {
+    citation: "Conn. Gen. Stat. §47-260",
+    note: "The cited provision applies to common-interest communities.",
+  },
+  Florida: {
+    citation: "Florida Statutes §§718.111(12) and 720.303(4)–(5)",
+    note: "For a rebuttable presumption of willful noncompliance, the written request must be sent by certified mail, return receipt requested.",
+  },
+  Illinois: {
+    citation: "765 ILCS 160/1-30 and 1-45; 765 ILCS 605/19",
+  },
+  Georgia: {
+    citation: "O.C.G.A. §§14-3-1602 and 14-3-1620",
+    note: "The cited nonprofit-corporation provisions apply when the HOA is incorporated as a nonprofit and the homeowner is a member.",
+  },
+  Hawaii: {
+    citation: "Haw. Rev. Stat. §421J-7",
+    note: "The cited provision applies to planned community associations.",
+  },
+  Idaho: {
+    citation: "Idaho Code §30-30-1102",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Indiana: {
+    citation: "Ind. Code §23-17-27-2",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Iowa: {
+    citation: "Iowa Code §504.1602",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Kansas: {
+    citation: "Kan. Stat. Ann. §58-4616",
+    note: "The cited provision applies to communities covered by the Kansas Uniform Common Interest Owners Bill of Rights Act.",
+  },
+  Kentucky: {
+    citation: "KRS §273.233",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Louisiana: {
+    citation: "La. R.S. §12:223",
+    note: "The cited provision applies to voting members of corporations.",
+  },
+  Maine: {
+    citation: "33 M.R.S. §1603-118",
+    note: "Condominiums; the law calls for 10 days’ written notice.",
+  },
+  Maryland: { citation: "Md. Code, Real Prop. §11B-112" },
+  Massachusetts: {
+    citation: "Mass. Gen. Laws ch. 183A, §10(c)",
+    note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
+  },
+  Michigan: { citation: "MCL §559.157", note: "Condominiums" },
+  Minnesota: {
+    citation: "Minn. Stat. §515B.3-118",
+    note: "The cited provision applies to communities under the Minnesota Common Interest Ownership Act.",
+  },
+  Mississippi: {
+    citation: "Miss. Code Ann. §79-11-285",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Missouri: {
+    citation: "Mo. Rev. Stat. §355.821",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Montana: {
+    citation: "Mont. Code Ann. §35-2-907",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Nebraska: {
+    citation: "Neb. Rev. Stat. §21-19,166",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  "New Hampshire": {
+    citation: "N.H. Rev. Stat. §356-B:37",
+    note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
+  },
+  "New Jersey": {
+    citation: "N.J. Stat. §15A:5-24",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  "New Mexico": {
+    citation: "N.M. Stat. §53-8-51",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  "New York": {
+    citation: "N.Y. Not-for-Profit Corp. Law §621",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Nevada: { citation: "NRS §§116.31175 and 116.3118" },
+  "North Carolina": {
+    citation: "N.C. Gen. Stat. §§47F-3-118 and 47C-3-118",
+  },
+  "North Dakota": {
+    citation: "N.D.C.C. §10-33-80",
+    note: "The cited provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Ohio: {
+    citation: "Ohio Rev. Code §§5311.091 and 5312.07",
+  },
+  Oklahoma: {
+    citation: "Okla. Stat. tit. 18, §1065",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Oregon: { citation: "ORS §§94.670 and 100.480" },
+  Pennsylvania: { citation: "68 Pa.C.S. §§3316 and 5316" },
+  "Rhode Island": {
+    citation: "R.I. Gen. Laws §34-36.1-3.18",
+    note: "The cited provision applies to communities under Rhode Island’s Common Interest Ownership Act.",
+  },
+  "South Carolina": {
+    citation: "S.C. Code §33-31-1602",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  "South Dakota": {
+    citation: "S.D. Codified Laws §47-28-20",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Tennessee: {
+    citation: "Tenn. Code §66-27-512",
+    note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
+  },
+  Texas: {
+    citation: "Texas Property Code §209.005",
+    note: "Texas requires a records request by certified mail to the HOA address in its management certificate; this email alone does not meet that delivery requirement.",
+  },
+  Utah: { citation: "Utah Code §§57-8a-227 and 57-8-17" },
+  Vermont: {
+    citation: "11B V.S.A. §16.02",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Virginia: { citation: "Virginia Code §55.1-1815" },
+  Washington: {
+    citation: "RCW 64.38.045 or RCW 64.90.495",
+    note: "Which statute applies depends on when the community was formed or whether it opted into the newer law.",
+  },
+  "West Virginia": {
+    citation: "W. Va. Code §31E-15-1502",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Wisconsin: {
+    citation: "Wis. Stat. §181.1602",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+  Wyoming: {
+    citation: "Wyo. Stat. §17-19-1602",
+    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+  },
+};
+
+export const RECORDS = {
+  financial: 'Budget, yearly financial statements and financial records',
+  ledger: 'What was actually paid: bank statements, ledger and vendor invoices',
+  meetings: 'Meeting minutes',
+  governing: 'CC&Rs, bylaws, rules, and who is on the board',
+  contract: 'A contract',
+  minutes: 'How one decision was made',
+  invoice: 'Invoices behind a charge on my account',
+  inspection: 'Balcony inspection and reserve study',
+  reserves: 'Reserve study and the records behind the financial report',
+  evidence: 'The rule and evidence behind a warning',
+  lawsuit: 'Lawsuits the association is part of',
+  // 2026-12-12 加州 1yisdi7（水电费几个月后才发现）、1yiqdo3（物业一换再换，未结的事每次重讲）：这两项是董事会写给物业经理的。
+  utilities: 'Board: utility bills and high-use alerts',
+  openitems: 'Board: one list of open issues from our manager',
+};
+export const RECORDS_ANSWERS = {
+  none: 'Nothing. They have not answered',
+  summary: 'Only a summary, not the documents behind it',
+  cannot: 'They say they cannot or will not share them',
+  inperson: 'I have to come and look in person',
+  missing: 'They say the records do not exist or cannot be found',
+  passed: 'The board and the manager send me to each other',
+};
+const t = (x) => String(x ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+
+const ASKS = (ca) => ({
+  financial: ['the current budget, the latest annual financial statements, and the financial records of the past three fiscal years'],
+  ledger: ['the bank statements for the operating and reserve accounts for the last 12 months', 'the general ledger or check register for the same months', 'the invoices and receipts behind the payments to vendors'],
+  meetings: ['the minutes of every board and owner meeting in the past 12 months, including drafts if they are not approved yet'],
+  governing: ['the recorded declaration (CC&Rs), the bylaws and the current rules, with all amendments', 'the names of the current directors and officers, and how an owner can write to them'],
+  contract: ['the contract, including the price, the term, how it can be ended or opted out of, and any disclosure that a director or the developer has an interest in the vendor'],
+  minutes: ['the minutes, written consents and votes of the board that authorized the decision, and the notice of the meeting where it was decided'],
+  invoice: ['the invoices, estimates, photos and reports supporting the charge on my account'],
+  inspection: [`the most recent inspection reports for balconies, decks and other exterior elevated elements${ca ? ' (including the inspection required by California Civil Code §5551)' : ''}, the latest reserve study, and any repair plan, bids or timeline for the work they recommend`],
+  reserves: [`the full current reserve study, with the site-visit date and the reserve funding plan${ca ? ' (Civil Code §5560)' : ''}`, "the annual financial report exactly as the accountant issued it, with the accountant's letter", 'the bank statements and bank reconciliations for the operating and reserve accounts for the last 12 months', 'the minutes and recorded votes of every board meeting in the last three years where reserves, dues or special assessments were discussed'],
+  evidence: ['the exact rule I am said to have broken, with the date the board adopted it and the minutes of that meeting', 'the evidence behind the warning I received, including any photos or video'],
+  lawsuit: ['for each lawsuit the association has been part of in the past five years: the complaint, any judgment or settlement, the engagement letter with the association\'s lawyer, the legal invoices and the amounts paid'],
+});
+
+const ANSWER = {
+  none: 'I have not had an answer.',
+  summary: 'I was given a summary. It does not show who was paid, for what, or when, so I am asking for the documents behind it.',
+  cannot: 'I was told these records cannot be shared. Please tell me the exact provision that prevents it, and send everything it does not cover. Account numbers and other owners\' personal details can be blacked out.',
+  inperson: 'I was told I have to come and look in person. That is hard for me. Please send electronic copies instead, or tell me the provision that does not allow it.',
+  missing: 'I was told these records do not exist or cannot be found. Please confirm in writing which ones, and for which period.',
+  passed: 'The board sends me to the manager and the manager sends me to the board. Please tell me who holds these records, and have that person answer me.',
+};
+
+const MANAGER = {
+  utilities: 'On behalf of the board: a large utility bill can sit for months before anyone on the board sees it. Could you do three things?\n- Give the board view access to each utility account.\n- Turn on high-use alerts and send them to the board too. If a utility has no alerts, please tell us.\n- Send us the last 12 months of bills, and copy us on each new one when it arrives.',
+  openitems: 'On behalf of the board: we want nothing to get lost when staff change. Could you send us one list of every open issue and project, with these for each?\n- what it is\n- who has it now\n- the last step and its date\n- the next step and when it is due\n\nPlease update it before each board meeting.',
+};
+
+export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', court = false, hoaName = '', name = '', home = '' }) {
+  const sign = [name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [];
+  const toManager = need.filter((k) => k in MANAGER);
+  if (toManager.length) return ['Hi,', '', ...toManager.map((k) => MANAGER[/** @type {keyof typeof MANAGER} */ (k)]).join('\n\n').split('\n'), '', 'Please reply to all. Thank you.', ...sign].join('\n');
+  const law = RECORDS_LAWS[state]?.citation;
+  const all = ASKS(state === 'California');
+  const picked = need.filter((k) => k in all);
+  const lines = (picked.length || which ? picked : ['financial']).flatMap((k) => all[/** @type {keyof typeof all} */ (k)]);
+  const before = t(asked);
+  return [
+    hoaName ? `To the Board of Directors and the manager, ${t(hoaName)}` : 'To the Board of Directors and the manager',
+    '',
+    `I am an owner, and I ask to see these records${law ? `, which are open to owners under ${law}, as applicable` : ''}:`,
+    ...(which ? [`- ${t(which)}`] : []),
+    ...lines.map((x) => `- ${x}`),
+    ...(before || ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] ? ['', [before ? `I have asked before: ${before}.` : '', ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] || ''].filter(Boolean).join(' ')] : []),
+    '',
+    'Please:',
+    '1. Send electronic copies, or give me a date and place to inspect them, within the time the law allows.',
+    '2. If you hold anything back, send the rest and list what was held back and why.',
+    '3. If there is a copying charge, tell me the amount first.',
+    ...(need.includes('evidence') ? ['4. Keep any video of the incident and do not delete it while this is open.'] : []),
+    // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。
+    ...(court ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
+    '',
+    'Please reply to this email.',
+    ...sign,
+  ].join('\n');
+}
