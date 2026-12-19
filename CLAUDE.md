@@ -27,6 +27,7 @@
 
 - **新功能要同时接上搜索框的导购**（老板 2026-12-18：“以后开发新功能，这个搜索框 AI 也得要去适配……总不能到时候再去回想起来”）。
   一个功能一个文件，放在 `lib/fretgone/features/defs/`，名单由 `scripts/gen-feature-index.mjs` 自动生成。
+  导购的背景自动装载（老板 2026-12-19）：功能文件和它写信模块里的 `//` 注释会收进 `lib/fretgone/open/guide-notes.ts`（跑 `node scripts/gen-feature-index.mjs`），信和步骤直接读代码；所以设计理由、引了和没读哪些法条要写成注释。新功能还必须在 `guide-cards.ts` 写一张内行卡，旧功能丰富了行为时一起改卡。
   加完或改完功能后跑 `npx tsx lib/fretgone/features/registry.test.ts`：功能没进导购的目录、导购不知道该问什么、页面接不住导购的答案，都会在这里报错并说明怎么补。
 
 **开始任何搜索/入库/AI 相关改动前，先读 `.claude/AGENT_LOG.md`** —— 那是历次

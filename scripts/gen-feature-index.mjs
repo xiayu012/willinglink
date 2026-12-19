@@ -43,6 +43,24 @@ export const LISTED: ListedFeature[] = Object.values(LISTED_BY_ID);
 `;
 }
 
+// 导购的背景材料（2026-12-19 jimmy：以后开发新功能、丰富旧功能时，上下文自动装给搜索框 AI）。
+// 开发时写在功能文件和它的写信模块里的 // 注释（为什么这样设计、引了哪些条文、哪些没读过）就是它要知道的；这里原样收进一个文件。
+const root = path.join(dir, "..", "..", "..", "..");
+const comments = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(/\r?\n/).filter((l) => /^\/\/ ?/.test(l)).map((l) => l.replace(/^\/\/ ?/, "").trim()).filter(Boolean) : []);
+export const notesFile = path.join(root, "lib", "fretgone", "open", "guide-notes.ts");
+export function generateNotes() {
+  const rows = fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "index.ts").sort().flatMap((file) => {
+    const id = file.slice(0, -3);
+    const text = [...comments(path.join(dir, file)), ...comments(path.join(root, "workers", "gmail", `${id}.mjs`))].join(" ").slice(0, 1200);
+    return text ? [`  "${id}": ${JSON.stringify(text)},`] : [];
+  });
+  return `// 自动生成，不要手改（node scripts/gen-feature-index.mjs）。内容是各功能代码里的开发注释，只给导购看。
+export const NOTES: Record<string, string> = {
+${rows.join("\n")}
+};
+`;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const next = generate();
   const file = path.join(dir, "index.ts");
@@ -52,9 +70,22 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.error("lib/fretgone/features/defs/index.ts is out of date. Run: node scripts/gen-feature-index.mjs");
       process.exit(1);
     }
+    const notesNow = fs.existsSync(notesFile) ? fs.readFileSync(notesFile, "utf8").replace(/\r\n/g, "\n") : "";
+    if (notesNow !== generateNotes()) {
+      console.error("lib/fretgone/open/guide-notes.ts is out of date. Run: node scripts/gen-feature-index.mjs");
+      process.exit(1);
+    }
     console.log("feature index is up to date");
   } else if (now !== next) {
     fs.writeFileSync(file, next);
     console.log("feature index written");
+  }
+  if (!process.argv.includes("--check")) {
+    const notes = generateNotes();
+    const old = fs.existsSync(notesFile) ? fs.readFileSync(notesFile, "utf8").replace(/\r\n/g, "\n") : "";
+    if (old !== notes) {
+      fs.writeFileSync(notesFile, notes);
+      console.log("guide notes written");
+    }
   }
 }
