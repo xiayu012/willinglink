@@ -81,6 +81,19 @@ export function bringOthersIn(sentOn, groupRef = newGroupRef()) {
   ];
 }
 
+// 不用等协会配合：市或县的查验员会自己上门，查到问题是对业主和协会之外的一方出面（2026-12-18 jimmy：别只做请求）。不引法条、不说结果。
+export function inspectorReport(sentOn) {
+  return [
+    'You do not need the association to answer. If the problem is a safety or health matter (a leak, mold, sewage, electrical or structural damage), report it to your city or county code enforcement or health department and ask for an inspection. You can send this, adding two sentences on the damage and dated photos:',
+    '',
+    '---',
+    'To code enforcement',
+    '',
+    `I am reporting a problem at my home that the homeowners association is responsible for or has been asked to repair. I asked the association in writing on ${sentOn} and have had no answer. Please inspect, and give me a case number.`,
+    '---',
+  ];
+}
+
 export function repairDueEmail(ref, c) {
   const sentOn = ymd(c.sent_on);
   const ca = c.state === 'California';
@@ -104,6 +117,8 @@ export function repairDueEmail(ref, c) {
         : `On ${sentOn} I asked in writing for a repair and have had no answer. Please tell me within 7 days when it will be done and who will do it. Please also put it on the agenda of the next board meeting and tell me the date of that meeting.`,
       '---',
       'Send it to every director, not only the manager.',
+      '',
+      ...inspectorReport(sentOn),
       '',
       ...bringOthersIn(sentOn),
       '',

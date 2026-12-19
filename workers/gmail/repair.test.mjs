@@ -63,5 +63,9 @@ console.log('repair tests passed');
   assert.equal(m.repairState('Urgent repair request — California [FG-RP-ab12cd34]'), 'California');
   assert.equal(m.isUrgentRepair('Urgent repair request — California [FG-RP-ab12cd34]'), true);
   assert.equal(m.isUrgentRepair('Re: Urgent repair request — California [FG-RP-ab12cd34]'), false);
-  console.log('urgent repair tests passed');
+  {
+  const { repairDueEmail } = await import('./repair.mjs');
+  assert.match(repairDueEmail('abc123', { state: 'Ohio', sent_on: '2026-12-01' }).body, /code enforcement[\s\S]*case number/);
+}
+console.log('urgent repair tests passed');
 }
