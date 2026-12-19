@@ -18,4 +18,12 @@ assert.match(full, /^To the Board of Directors and the manager, Oak HOA/);
   const { insuranceRequestLetter } = await import('./insurance-request.mjs');
   assert.match(insuranceRequestLetter({}), /send this request to the other owners/);
 }
+{
+  const { insuranceRequestLetter: w } = await import('./insurance-request.mjs');
+  const l = w({ worries: ['lender'], lender: 'Rocket Mortgage', needBy: 'January 15' });
+  if (!/by January 15:\n1\. The current proof of insurance[\s\S]*\(Rocket Mortgage\)/.test(l) || /other owners|\n4\./.test(l)) throw new Error(l);
+  const c = w({ worries: ['ownclaim'] });
+  if (!/cause of the damage as your records show them/.test(c)) throw new Error(c);
+  if (!/declarations page[\s\S]*signed statement/.test(w({ worries: ['premium', 'ownclaim'] }))) throw new Error('mixed');
+}
 console.log('insurance-request tests passed');

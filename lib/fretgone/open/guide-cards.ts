@@ -68,6 +68,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for damage the crew caused (unauthorized-work or damage) or for the quality of an association repair (repair).",
     cannot: "Working hours depend on the city and the association's contract; we have not read every city's rules.",
   },
+  "insurance-request": {
+    use: "They need to see or understand the association's insurance: cost, deductible, what is covered inside a unit, a lapse. Also when a mortgage company wants proof of it or threatens to buy coverage and bill them, and when their own insurer needs the association's papers for a loss assessment claim.",
+    avoid: "Not for a leak or damage itself (repair, damage).",
+    cannot: "Does not make an insurer pay. Never suggest asking the board to change how it describes the cause or date of a loss; it has to match the records.",
+  },
   "fine-dispute": {
     use: "A fine or violation notice they dispute, in a state with a hearing law. The letter carries their side: it was not them, the association approved it, it was there when they bought, already fixed.",
     avoid: "Not for ordinary bills or dues (account-dispute).",
