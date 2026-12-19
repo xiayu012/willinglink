@@ -261,33 +261,7 @@ export async function reportToTeam(sql, { kind, title, detail }, from) {
   await sql`insert into fretgone.intake_message (channel, sender, body) values ('ai_finding', 'our AI', ${body})`;
 }
 
-// ---------------- 紧急报修缺什么就问什么 ----------------
-
-/** 派工已经出发之后：修理公司上门还缺什么就问业主一句；不缺返回空串。 */
-/**
- * 所有渠道共用的对话入口（jimmy 2026-12-13："在对话的渠道上安装上 AI 就好了"）。不认功能，只看往来。
- * line 是固定代码这次要说的话（电话里用）；reply 为空表示不用再补；pass_on 是要带给另一方的原话。
- * history / context 只能放对方本人可见的东西：看不见就漏不出去。
- * @param {{ sql: any, apiKey?: string, channel: string, message: string, history?: string, context?: string, line?: string, outsider?: boolean, request?: typeof fetch, fast?: boolean }} args
- */
-export async function converse({ sql, apiKey, channel, message, history = '', context = '', line = '', outsider = false, request, fast = false }) {
-  const said = String(message || '');
-  // 只回了一个指令词：固定代码会处理，不用叫模型。
-  if (!line && onlyCommand(said)) return { reply: '', pass_on: '' };
-  const out = await think({
-    sql, apiKey, request, purpose: `${channel.split(' ')[0]}_ai`,
-    tools: fast ? [] : ['search_code', 'read_file', 'web_search', 'open_page', 'report_to_team'],
-    budgetMs: fast ? 9_000 : 120_000, timeout: fast ? 8_000 : 40_000, maxSteps: fast ? 2 : 8,
-    system: [
-      `Someone is writing to us by ${channel}. Fixed messages our system already sent are in the history. Add only what they do not cover; if there is nothing to add, reply with an empty string.`,
-      line ? `We are about to say on the call: "${line}". Reply with what to say now, keeping every fact and question in it.` : '',
-    ].filter(Boolean).join('\n'),
-    user: `${context ? `What we know:\n${context}\n\n` : ''}${history ? `History, oldest first:\n${history}\n\n` : ''}What they just said:\n${said.slice(0, 4000)}`,
-    answer: { reply: { type: 'string' }, pass_on: { type: 'string', description: 'During a repair job only: their words that the other side of the job needs. Sent for you. Otherwise empty.' } }, required: ['reply'],
-  });
-  const reply = guardReply(out?.reply, { said, history, line, outsider });
-  return { reply: reply.slice(0, fast ? 480 : 2000), pass_on: String(out?.pass_on || '').trim().slice(0, 600) };
-}
+// ---------------- 发出去之前的把关（对话本身在 lib/fretgone/brain） ----------------
 
 export const onlyCommand = (said) => COMMAND_ONLY.test(String(said).split('\n').filter((l) => l.trim()).slice(-1)[0] || '') && String(said).trim().length < 40;
 

@@ -1,5 +1,5 @@
 import { logIntake } from "@/lib/fretgone/intake";
-import { converse } from "@/workers/gmail/brain.mjs";
+import { sayLine } from "@/lib/fretgone/brain/live";
 import { after } from "next/server";
 import type { Member } from "@/lib/fretgone/board-meeting/rules";
 import { checkStep, db, outcome, parseSpokenVote, say, spokenName, stepUrl, twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       // 不是一句干脆的同意 / 反对：AI 来接话（对方问什么答什么），再请他投票。
       const words = params.SpeechResult || "";
       if (m && r < 2 && words) {
-        const { reply } = await converse({ sql, channel: "phone", message: words, fast: true, line: `${spokenName(m, i)}, is that a yes or a no?`, context: `A board vote by phone. The resolution: the directors who volunteered become authorized signers on the association's bank accounts. Proposed signers: ${signers || "not agreed yet"}.` });
+        const reply = await sayLine({ heard: words, line: `${spokenName(m, i)}, is that a yes or a no?`, context: `A board vote by phone. The resolution: the directors who volunteered become authorized signers on the association's bank accounts. Proposed signers: ${signers || "not agreed yet"}.` });
         if (reply) return twiml(say(reply) + `<Redirect method="POST">${xu(id, "vote", i, r + 1)}</Redirect>`);
       }
       if (m && r < 1) return twiml(say("Sorry, I did not catch that.") + `<Redirect method="POST">${xu(id, "vote", i, 1)}</Redirect>`);

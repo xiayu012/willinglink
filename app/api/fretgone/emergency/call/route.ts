@@ -1,7 +1,6 @@
 import { logIntake } from "@/lib/fretgone/intake";
 import { after } from "next/server";
-import { createGateway } from "@ai-sdk/gateway";
-import { generateText } from "ai";
+import { callTurn } from "@/lib/fretgone/brain/live";
 import { twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { base, callVoice, nextTurn, openingLine } from "@/workers/gmail/ai-call.mjs";
@@ -13,9 +12,6 @@ import { vendorList } from "@/workers/gmail/emergency-repair.mjs";
 // 电话里接下的单只改库（confirmed_via），收信程序 15 秒内发邮件告诉业主。
 // 没人接、不接、不要再打、答录机：只升级一次（result 从空变成有值的那一下），按顺序打给下一位同意过的董事。
 
-const MODEL = () => process.env.FRETGONE_CALL_MODEL?.trim() || "openai/gpt-4.1-mini";
-// 2026-12-10 实测一次 "Unauthenticated"：显式带上 key（去掉可能的空白），没有 key 再退回 Vercel OIDC。
-const gateway = createGateway(process.env.AI_GATEWAY_API_KEY?.trim() ? { apiKey: process.env.AI_GATEWAY_API_KEY.trim() } : {});
 const MAX_TURNS = 8;
 
 const esc = (t: string) => t.replace(/[<>&"']/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[ch]!);
@@ -88,8 +84,7 @@ export async function POST(request: Request) {
       const history = [...turns];
       const reply = await nextTurn({
         facts, history, heard, digits,
-        generate: async ({ system, messages }: { system: string; messages: { role: "user" | "assistant"; content: string }[] }) =>
-          (await generateText({ model: gateway.languageModel(MODEL()), system, messages, maxOutputTokens: 200, temperature: 0.3 })).text,
+        generate: callTurn,
       }).catch((e: Error) => {
         console.error("call turn failed:", e.message);
         return { say: "Sorry, I didn't catch that. Can you take it? Press 1 for yes, 2 for no.", outcome: "continue" as const };

@@ -9,6 +9,7 @@
 // 电话规则：只打企业座机。AI 语音按 TCPA 算人工语音，打手机要事先同意，打企业座机不需要；
 // 所以打之前用 Twilio 号码查询看线路类型，只有 landline / fixedVoip / tollFree 才打，其它只发邮件。
 // 对外以「某某业主的助理」说话，不报 FretGone 的名字（我们是业主手里的工具）。
+import { human } from './dates.mjs';
 import { addDays, stripForward } from './fine-dispute.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
 const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
@@ -206,14 +207,14 @@ export function followUpLetter(ref, c) {
 
 /** 电话开场：一句话，以业主的助理说话。 */
 export function followUpOpening(c) {
-  return `Hi, I'm calling for ${c.owner_name || 'an owner'}${c.home ? ` at ${c.home}` : ''}${c.hoa_name ? `, ${c.hoa_name}` : ''}. They emailed on ${c.emailed_on} and have no answer yet. When can they expect it?`;
+  return `Hi, I'm calling for ${c.owner_name || 'an owner'}${c.home ? ` at ${c.home}` : ''}${c.hoa_name ? `, ${c.hoa_name}` : ''}. They emailed on ${human(c.emailed_on)} and have no answer yet. When can they expect it?`;
 }
 
 /** 模型这一轮能用的事实和目标（不写台词）。 */
 export function followUpSystem(c) {
   return [
     `You are on a live phone call as ${c.owner_name || 'an owner'}'s assistant, calling their HOA management office${c.hoa_name ? ` for ${c.hoa_name}` : ''}. You are a tool the owner uses: do not mention any company or product name.`,
-    `Facts: on ${c.emailed_on} the owner emailed ${c.manager_email} asking: "${c.need}". No reply yet. Owner's home: ${c.home || 'not given'}.`,
+    `Facts: on ${human(c.emailed_on)} the owner emailed ${c.manager_email} asking: "${c.need}". No reply yet. Owner's home: ${c.home || 'not given'}.`,
     'Goal: get a concrete answer or a date, and who will send it. If they ask for the request again, say it is in their email from that date. Be polite and brief: one or two short sentences per turn.',
     'Reply with JSON only: {"say": "...", "outcome": "answered" | "refused" | "continue"}. "answered" when they gave an answer, a date, or said they will send it; then "say" is a short thank-you and goodbye.',
   ].join('\n');

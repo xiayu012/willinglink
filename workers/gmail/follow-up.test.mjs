@@ -23,7 +23,7 @@ assert.equal(isBusinessHours('California', new Date('2026-12-12T20:00:00Z')), fa
 
 // 话术：以业主的助理说话，不报 FretGone
 const c = { owner_name: 'Dana Ortiz', home: 'Unit 12', hoa_name: 'Harbor View Condo', manager_email: 'office@harbormgmt.test', need: 'the budget', emailed_on: '2026-12-10', manager_phone: '(401) 555-0100', calls_made: 1 };
-assert.equal(followUpOpening(c), "Hi, I'm calling for Dana Ortiz at Unit 12, Harbor View Condo. They emailed on 2026-12-10 and have no answer yet. When can they expect it?");
+assert.equal(followUpOpening(c), "Hi, I'm calling for Dana Ortiz at Unit 12, Harbor View Condo. They emailed on December 10, 2026 and have no answer yet. When can they expect it?");
 assert.doesNotMatch(followUpOpening(c) + followUpSystem(c) + managerEmail('ab12cd34', c).body, /FretGone/);
 assert.match(managerEmail('ab12cd34', c).body, /Dana Ortiz \(Unit 12\) asks:\n\nthe budget\n\nPlease reply to this email/);
 assert.match(callResultEmail('ab12cd34', c, [{ who: 'assistant', text: 'x' }], 'no answer').body, /No answer\. It tries once more next business day\./);

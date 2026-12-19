@@ -1,7 +1,6 @@
 import { logIntake } from "@/lib/fretgone/intake";
 import { after } from "next/server";
-import { createGateway } from "@ai-sdk/gateway";
-import { generateText } from "ai";
+import { callTurn } from "@/lib/fretgone/brain/live";
 import { twiml, verifyTwilio } from "@/lib/fretgone/board-meeting/voice";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { base, callVoice, parseTurn } from "@/workers/gmail/ai-call.mjs";
@@ -11,8 +10,6 @@ import { followUpOpening, followUpSystem } from "@/workers/gmail/follow-up.mjs";
 // 之后每一轮按 follow-up.mjs 的事实和目标由模型回答，拿到答复或日期就道谢挂断。
 // 只改库（follow_up_call.result / turns），收信程序把对方的话发给业主。不录音。
 
-const MODEL = () => process.env.FRETGONE_CALL_MODEL?.trim() || "openai/gpt-4.1-mini";
-const gateway = createGateway(process.env.AI_GATEWAY_API_KEY?.trim() ? { apiKey: process.env.AI_GATEWAY_API_KEY.trim() } : {});
 const esc = (t: string) => t.replace(/[<>&"']/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[ch]!);
 const say = (t: string) => `<Say voice="${callVoice()}">${esc(t)}</Say>`;
 const url = (c: string, s: string) => `${base()}/api/fretgone/followup/call?c=${c}&amp;s=${s}`;
@@ -60,8 +57,8 @@ export async function POST(request: Request) {
         return twiml(listen(c, again));
       }
       const messages = [...turns.map((t) => ({ role: t.who === "assistant" ? ("assistant" as const) : ("user" as const), content: t.text })), { role: "user" as const, content: heard }];
-      const reply = await generateText({ model: gateway.languageModel(MODEL()), system: followUpSystem(fc), messages, maxOutputTokens: 200, temperature: 0.3 })
-        .then((r) => parseTurn(r.text.replace(/"answered"/, '"accept"').replace(/"refused"/, '"decline"')))
+      const reply = await callTurn({ system: followUpSystem(fc), messages })
+        .then((text) => parseTurn(text.replace(/"answered"/, '"accept"').replace(/"refused"/, '"decline"')))
         .catch((e: Error) => {
           console.error("follow-up turn failed:", e.message);
           return { say: "Thank you. I'll pass that on. Goodbye.", outcome: "accept" as const };

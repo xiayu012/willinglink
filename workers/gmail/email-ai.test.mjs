@@ -33,24 +33,17 @@ const run = async (ids, content, site = null) => {
       return site ? { ok: true, text: async () => `${JSON.stringify({ t: 'text', piece: 'x' })}\n${JSON.stringify({ t: 'done', drafts: [], ...site })}\n` } : { ok: false, status: 503 };
     }
     asked.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ choices: [{ message: { content } }], usage: {} }) }; };
-  await emailAiClock({ sql, api, bodyOf: async (p) => Buffer.from(p.body.data, 'base64url').toString(), send: async (to, m) => sent.push({ to, ...m }), apiKey: 'k', mailbox: 'contact@fretgone.com', request });
+  await emailAiClock({ sql, api, bodyOf: async (p) => Buffer.from(p.body.data, 'base64url').toString(), send: async (to, m) => sent.push({ to, ...m }), apiKey: 'k', mailbox: 'contact@fretgone.com', waits: [0], request });
   return { sent, asked, siteAsked };
 };
 
-// 有话要补就发，AI 看得到之前我们发过什么
-{
-  const { sent, asked } = await run(['in1'], '{"reply":"No fee for you."}');
-  assert.equal(sent[0].to, 'ana@x.com');
-  assert.equal(sent[0].subject, 'Re: Question');
-  assert.match(sent[0].body, /No fee for you\.\n\nFretGone AI assistant/);
-  assert.match(asked[0].messages[1].content, /We sent \(Your plan\):\nWe got your plan\./);
-}
-// 不用补就不发；自动回复、只抄送我们的不进模型
-assert.equal((await run(['in1'], '{"reply":""}')).sent.length, 0);
-assert.equal((await run(['auto', 'cc'], '{"reply":"x"}')).asked.length, 0);
+// 网站答不了：这封不补话，也没有第二个脑子抢着答
+assert.equal((await run(['in1'], '')).sent.length, 0);
+// 自动回复、只抄送我们的不问 AI
+assert.equal((await run(['auto', 'cc'], '', { text: 'x' })).siteAsked.length, 0);
 // 和网站同一个 AI：往来递过去，写好的信附在回信下面，没有信文的功能给链接
 {
-  const { sent, asked, siteAsked } = await run(['in1'], '{"reply":"local"}', { text: 'Here is your letter.', drafts: [{ title: 'Get a repair done', href: '/#repair-preview', subject: 'Repair request', body: 'To the Board', cc: 'contact@fretgone.com' }, { title: 'Dispute an HOA fine', href: '/#fine-dispute-preview' }] });
+  const { sent, asked, siteAsked } = await run(['in1'], '', { text: 'Here is your letter.', drafts: [{ title: 'Get a repair done', href: '/#repair-preview', subject: 'Repair request', body: 'To the Board', cc: 'contact@fretgone.com' }, { title: 'Dispute an HOA fine', href: '/#fine-dispute-preview' }] });
   assert.equal(asked.length, 0);
   assert.equal(siteAsked[0].channel, 'email');
   // 正在跑的功能也递过去：只有进度和日期，没有内部编号
@@ -60,5 +53,5 @@ assert.equal((await run(['auto', 'cc'], '{"reply":"x"}')).asked.length, 0);
   assert.match(sent[0].body, /^Here is your letter\.\n\nFretGone AI assistant\n\n----- Letter: Get a repair done -----\nSubject: Repair request\nCc: contact@fretgone\.com\n\nTo the Board\n\nDispute an HOA fine: https:\/\/fretgone\.com\/#fine-dispute-preview$/);
 }
 // 它觉得不用回就不回；有人危险先写 911
-assert.equal((await run(['in1'], '{"reply":"x"}', { text: 'NOTHING' })).sent.length, 0);
+assert.equal((await run(['in1'], '', { text: 'NOTHING' })).sent.length, 0);
 console.log('email ai tests passed');

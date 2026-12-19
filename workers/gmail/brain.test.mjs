@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { converse, searchCode, think } from './brain.mjs';
+import { guardReply, onlyCommand, searchCode, think } from './brain.mjs';
 
 const rows = [];
 let spent = 0;
@@ -35,7 +35,6 @@ const reply = (tool_calls) => ({ ok: true, json: async () => ({ choices: [{ mess
 // 到了每天上限：不调模型
 spent = 20;
 assert.equal(await think({ sql, apiKey: 'k', system: 's', user: 'u', answer: {}, purpose: 'test', request: async () => { throw new Error('should not be called'); } }), null);
-assert.deepEqual(await converse({ sql, apiKey: 'k', channel: 'email', message: 'hi' }), { reply: '', pass_on: '' });
 spent = 0;
 // 模型出错：返回 null，调用方照原来的做法
 assert.equal(await think({ sql, apiKey: 'k', system: 's', user: 'u', answer: {}, purpose: 'test', request: async () => ({ ok: false, status: 500 }) }), null);
@@ -56,15 +55,6 @@ console.log('brain tests passed');
   assert.equal(bodies.length, 3);
   assert.match(bodies[2].messages.at(-1).content, /What you looked up[\s\S]*search_code/);
   console.log('brain final step tests passed');
-}
-
-// 渠道入口：返回要补的话和要带给另一方的话
-{
-  const ask = (content) => converse({ sql, apiKey: 'k', channel: 'email', message: 'hi', fast: true, request: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content } }], usage: {} }) }) });
-  spent = 0;
-  assert.deepEqual(await ask('{"reply":"Hello there.","pass_on":"gate code 12"}'), { reply: 'Hello there.', pass_on: 'gate code 12' });
-  assert.deepEqual(await ask('{"reply":""}'), { reply: '', pass_on: '' });
-  console.log('converse tests passed');
 }
 
 // 打开网页：内网和本机一律不开，跳转到内网也拦住
@@ -103,13 +93,10 @@ console.log('brain tests passed');
   const { scrub } = await import('./brain.mjs');
   assert.equal(scrub('leak at unit 3B, call 415-555-0101 or ana@x.com'), 'leak at , call or');
   assert.equal(scrub('Colorado HOA receiver statute 38-33.3'), 'Colorado HOA receiver statute 38-33.3');
-  spent = 0;
-  let calls = 0;
-  const ask = (message, extra = {}) => converse({ sql, apiKey: 'k', channel: 'email', message, fast: true, request: async () => { calls++; return { ok: true, json: async () => ({ choices: [{ message: { content: '{"reply":"FretGone noted it."}' } }], usage: {} }) }; }, ...extra });
-  assert.deepEqual(await ask('YES'), { reply: '', pass_on: '' });
-  assert.equal(calls, 0);
-  assert.equal((await ask('I smell gas in the hall')).reply, 'Call 911 first if anyone is in danger. FretGone noted it.');
-  assert.equal((await ask('who is this?', { outsider: true })).reply, 'the board noted it.');
+  assert.equal(onlyCommand('YES'), true);
+  assert.equal(onlyCommand('Yes, but who pays for the drywall?'), false);
+  assert.equal(guardReply('FretGone noted it.', { said: 'I smell gas in the hall' }), 'Call 911 first if anyone is in danger. FretGone noted it.');
+  assert.equal(guardReply('FretGone noted it.', { said: 'who is this?', outsider: true }), 'the board noted it.');
   console.log('code guard tests passed');
 }
 
