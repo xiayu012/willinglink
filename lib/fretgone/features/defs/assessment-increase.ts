@@ -42,7 +42,8 @@ export const assessmentIncrease: FeatureManifest = {
   watch: (a) => (a.needsVote ? "group" : true),
   defaults: { kind: "regular" },
   note: (a) => {
-    const pct = regular(a) ? increasePercent(a.oldAmount, a.newAmount) : null;
+    if (!regular(a)) return "Check your own condo or home policy for “loss assessment” coverage and call your insurer now. It may pay part of a special assessment that comes from damage or a claim.";
+    const pct = increasePercent(a.oldAmount, a.newAmount);
     return pct === null ? null : `That is an increase of ${pct}%.`;
   },
   letter: (a) => assessmentIncreaseLetter({ ...a, kind: a.kind === "special" ? "special" : "regular", ...checks(a, "needsVote") }),

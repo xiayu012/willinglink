@@ -53,6 +53,8 @@ export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', new
       '4. Whether the members approved it. If the board relies on an emergency under §5610, the resolution with its written findings.',
     ] : []),
     // 2026-12-18 整堆读特别摊派 45 帖：很多业主说章程要业主投票、董事会没投就收。一户问是抱怨，多户问就是投票的事。
+    // 2026-12-19 属性交叉发现：摊派和“自家保险”常在同一批帖里。不少住户险带摊派损失保障，但要协会给出理赔号和自付额文件。
+    ...(kind === 'special' ? ['', 'If any part of this covers an insurance deductible, a loss that the master policy did not pay in full, or a claim against the association, please say so and send me the claim number, the adjuster and the deductible, so that I can file with my own insurer under any loss assessment coverage.'] : []),
     ...(needsVote ? ['', 'Our governing documents require a vote of the owners for this. Please send me the date of that vote, the ballots cast and the result. If no vote was held, please do not collect this assessment until one is.', '', 'To my neighbors: if you also did not get to vote on this, please press Reply all and say so.'] : []),
     '',
     'Please reply to this email.',
