@@ -35,6 +35,8 @@ export const repair: FeatureManifest = {
     { key: "history", kind: "text", long: true, label: "Requests since then, one per line (date and how)", about: "what the HOA said or did so far" },
     { key: "damage", kind: "text", label: "Damage so far (e.g. warped flooring)", about: "damage caused so far" },
     { key: "noFunds", kind: "check", label: "They told me there is no money for it.", about: "true only if the HOA or manager said there is no money, budget or funds for this repair" },
+    { key: "redo", kind: "check", label: "Someone came, or they say it is fixed, but the problem is still there.", about: "true only if a contractor already came or the HOA said it was fixed, and the problem is still there" },
+    { key: "passedTo", kind: "text", label: "Optional: who else says it is not theirs to fix? (e.g. the city and the builder)", about: "who else the owner asked that said it is not theirs to fix: the city, the county, the builder, another association, a utility; names only, such as: the city and the builder" },
     { key: "selfDo", kind: "check", label: "If they cannot do it soon, I am willing to have it done myself.", about: "true only if the owner offered or wants to do the work or hire someone themselves" },
     { key: "waiting", kind: "check", label: "They say it has to wait for a bigger project or for bids.", about: "true only if the HOA or manager said this waits for a larger project, a replacement program, a vendor or bids" },
     { key: "access", kind: "text", label: "When they can get in (e.g. weekdays after 5 p.m.)", about: "when the HOA or its contractor can get into the home, if said" },
@@ -44,5 +46,5 @@ export const repair: FeatureManifest = {
   subject: (a, ref) => `${a.urgent === true ? "Urgent repair request" : "Repair request"}${ref && a.state ? ` — ${a.state} [FG-RP-${ref}]` : ""}`,
   cc: "contact@fretgone.com",
   watch: false,
-  letter: (a) => repairLetter({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo") }),
+  letter: (a) => repairLetter({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo", "redo") }),
 };

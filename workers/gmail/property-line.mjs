@@ -2,6 +2,7 @@
 //   邻居占用公共地或我的地（办成 37，其中 28 个没人管）；我的固定车位被占或被收回（24 / 21）；公共地或隔壁的水流到我家（23 / 16）。
 // 都是业主写给董事会：出示依据的文件（分区图、测量图、分配车位的文件），请董事会书面确认归属和它批没批、去看一眼、限期处理。
 // 不引任何法条，不下“越界”“违法”的结论；信不留 [方括号]，没填的整句省掉。
+import { BLAME_ASK } from './repair.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const PROPERTY_DAYS = 14;
@@ -54,12 +55,14 @@ export function parkingSpaceLetter({ problem = '', space = '', basis = '', detai
 }
 
 export const WATER_FROM = { common: 'The common area', neighbor: 'A neighboring lot', unsure: 'I am not sure' };
-export function drainageLetter({ from = '', what = '', since = '', damage = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+// “For three years” 前面不能再加 since（2026-12-19 实跑）。
+const sinceWhen = (x) => (/^(for|since|over|about|almost|nearly|more than|several|many|\d+ (years?|months?|weeks?))\b/i.test(x) ? `${/^(for|since)\b/i.test(x) ? '' : 'for '}${x[0].toLowerCase()}${x.slice(1)}` : `since ${x}`);
+export function drainageLetter({ from = '', what = '', since = '', damage = '', passedTo = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, PROPERTY_DAYS);
   const src = from === 'neighbor' ? 'a neighboring lot' : from === 'unsure' ? 'land next to mine' : 'the common area';
   return [
     head(hoaName), '',
-    `I am writing because water from ${src} is running onto my property${t(since) ? `, since ${t(since)}` : ''}.`,
+    `I am writing because water from ${src} is running onto my property${t(since) ? `, ${sinceWhen(t(since))}` : ''}.`,
     ...(sentence(what) ? [`What happens: ${sentence(what)}`] : []),
     ...(sentence(damage) ? [`Damage so far: ${sentence(damage)}`] : []),
     '',
@@ -68,6 +71,7 @@ export function drainageLetter({ from = '', what = '', since = '', damage = '', 
     '2. Tell me in writing who is responsible for the drainage, grading or irrigation there, with the provision or plan the association relies on.',
     `3. Tell me what will be done and when${from === 'neighbor' ? ', including whether the association will require the owner to correct it' : ''}.`,
     '4. Keep this letter in the association\'s records as notice of the problem.',
+    ...(t(passedTo) ? [BLAME_ASK(t(passedTo))(5)] : []),
     '',
     'I am keeping dated photos. Please reply to this email.',
     ...sign(name, home),

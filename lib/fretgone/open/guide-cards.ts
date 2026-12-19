@@ -39,7 +39,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Gives no legal advice itself.",
   },
   repair: {
-    use: "Something the association should fix is not being fixed: dated written request, asks for reports, insurance claim, other affected homes; follow-up if silent. Also when pests get in through the building (entry points sealed, connected homes checked), and when they were told there is no money (asks for the reserve balance and how and when the board will pay), or that it waits for a bigger project or bids (asks for the schedule and a small interim fix now). If they want to do the work themselves, it asks for written permission and who pays first; do not tell them to start without it.",
+    use: "Something the association should fix is not being fixed: dated written request, asks for reports, insurance claim, other affected homes; follow-up if silent. Also when pests get in through the building (entry points sealed, connected homes checked), and when they were told there is no money (asks for the reserve balance and how and when the board will pay), or that it waits for a bigger project or bids (asks for the schedule and a small interim fix now). If they want to do the work themselves, it asks for written permission and who pays first; do not tell them to start without it. When someone came but it is still broken, it asks to reopen it and check the result together. When the HOA, the city, the builder or another association each say it is not theirs, it asks the HOA to bring them together at the site and settle in writing who is responsible.",
     avoid: "Not for getting back money already spent: owners usually are not repaid without written approval. Not for a neighbor's own property.",
     cannot: "Does not tell them to stop paying dues, and they should not.",
   },
@@ -99,7 +99,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Does not approve anything; state limits on denials exist only where the law was read.",
   },
   drainage: {
-    use: "Water outdoors from common area or a neighboring lot onto their yard or home.",
+    use: "Water outdoors from common area or a neighboring lot onto their yard or home. When the city, the builder and the HOA each say it is not theirs, it asks the HOA to bring them together at the site.",
     avoid: "Not for leaks inside a building (neighbor-leak or repair).",
     cannot: "Cites no law and does not decide who pays.",
   },

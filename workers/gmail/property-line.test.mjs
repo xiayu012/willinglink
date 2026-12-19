@@ -18,3 +18,11 @@ const d = drainageLetter({ from: 'neighbor', what: 'runoff from their new patio 
 assert.match(d, /water from a neighboring lot is running onto my property, since October\.\nWhat happens: runoff[^\n]*\.\nDamage so far: my fence posts are rotting\./);
 assert.match(d, /whether the association will require the owner to correct it/);
 console.log('property-line tests passed');
+
+{
+  const w = drainageLetter({ what: 'x', since: 'For three years', passedTo: 'the city and the builder', today: '2026-12-19' });
+  assert.match(w, /my property, for three years\./);
+  assert.match(w, /5\. I have been sent from one party to another/);
+  assert.match(drainageLetter({ since: '3 years' }), /, for 3 years\./);
+  assert.match(drainageLetter({ since: 'October' }), /, since October\./);
+}
