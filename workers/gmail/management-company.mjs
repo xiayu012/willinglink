@@ -82,7 +82,7 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
     ] : []),
     ...(flCondo ? [
       '',
-      'Under Fla. Stat. §718.111(12)(a)9 and 11, the management agreement and the accounting records, including bank statements, are official records of the association, and under §718.111(12)(c) they must be made available within 10 working days after a written request; if they are not, the law presumes the failure is willful.',
+      'Under Fla. Stat. §718.111(12)(a)9 and 11, the management agreement and the accounting records, including bank statements, are official records of the association, and under §718.111(12)(c) they must be made available within 10 working days after a written request; if they are not, the law presumes the failure is willful. A unit owner denied access is entitled to actual damages or to minimum damages of $50 per calendar day for up to 10 days, beginning on the 11th working day after receipt of the written request, and a person who prevails in an enforcement action may recover reasonable attorney fees from the person in control of the records who knowingly denied access.',
     ] : []),
     '',
     `Please send me, by ${flCondo || ilCondo || txPoa || flHoa ? addBusinessDays(today, 10) : wa ? addDays(today, 10) : due}:`,
