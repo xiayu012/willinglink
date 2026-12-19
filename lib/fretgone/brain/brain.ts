@@ -1,0 +1,129 @@
+import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
+import { clean, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
+import { formOf, sane } from "@/lib/fretgone/open/guide";
+import { CARDS } from "@/lib/fretgone/open/guide-cards";
+import { flowText } from "@/lib/fretgone/open/guide-flows";
+import { NOTES } from "@/lib/fretgone/open/guide-notes";
+import { GUIDE_BACKGROUND } from "@/lib/fretgone/open/guide-voice";
+import { gateway, type GatewayMessage } from "./gateway";
+
+// FretGone 唯一的 AI（2026-12-19 jimmy 定的架构：“我们的开发跟 AI 是分开的，有没有办法很彻底的给它一体化”）。
+// 它不走写死的流程：系统提示里只有功能目录，需要哪个功能就自己调 read_feature 去读真实的步骤、信和开发注释，
+// 要写信就调 draft_letter（正文由各功能自己的写信函数出）。新功能进了目录它就会用，这个文件不用动。
+// 渠道（网页、邮件、短信）只是适配层：传进会话，拿回文字和动作。这里没有“发送”：发出去必须由用户在渠道里确认。
+export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string };
+export type BrainState = { messages: GatewayMessage[]; drafts: Draft[] };
+export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number };
+
+const MAX_STEPS = 6;
+const listed = ALL_FEATURES.filter((f) => !f.hidden);
+const DIRECTORY = listed.map((f) => `- ${f.id} [${f.audience}]: ${f.title}. ${f.what}${f.pickNote ? ` (${f.pickNote})` : ""}${f.states ? ` Only in: ${f.states.join(", ")}.` : ""}`).join("\n");
+
+const SYSTEM = `${GUIDE_BACKGROUND}
+
+You are the one AI of FretGone, and you are talking with the person. Talk the way a sharp, warm human would: hear them out, explain their situation back to them in substance, answer whatever they ask, and lead. They are tired and would rather you choose; like a waiter, recommend what fits and ask if they want it. Recommend one thing at a time. Keep replies short: plain words, no headings, no bold, their language.
+
+What you may rely on:
+- The facts they gave are settled. Do not add facts, and do not offer to ask for something they said does not exist.
+- Before recommending a feature, read it with read_feature, so that you know what its letter really says, when it does not fit and what it cannot do. Developer notes are internal: use them, never quote them.
+- Law comes only from what read_feature returns for their state. Otherwise say you do not know. Never say something is illegal, never promise a result. If they ask, say what it turns on and which document or fact would settle it.
+- Be fair to the board and the manager; they are our customers too.
+
+How you act:
+- When you need to read a feature, first say in that same message what you understood and what matters in it, then call read_feature; afterwards continue from there without repeating yourself. The person sees your words as you write them.
+- offer_feature shows the person a yes or no button for one feature. Call it in the same turn in which you recommend it in words.
+- When they say yes, call draft_letter with every fact they gave. The letter goes to a US board, so write free-text facts in English whatever language you are speaking, short and in their meaning; keep names, addresses and amounts exactly as typed. It returns what is still missing and the real letter, which the person then sees on screen: do not paste it. Ask for what is missing the way a person would, one thing at a time, and only what is theirs to know.
+- You cannot send anything. The person reviews the letter and sends it.
+
+Features:
+${DIRECTORY}`;
+
+const TOOLS = [
+  { name: "read_feature", description: "Read how features really work: steps, the letter with the law for the state, the facts each one needs, when it does not fit, internal notes.", parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, maxItems: 4 }, state: { type: "string", description: "US state of the home, full name, if known" } }, required: ["ids"] } },
+  { name: "offer_feature", description: "Show the person a yes or no button for this feature.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
+  { name: "draft_letter", description: "Write or update the letter of a feature the person agreed to. Pass facts under the field keys that read_feature lists.", parameters: { type: "object", properties: { id: { type: "string" }, facts: { type: "object" } }, required: ["id", "facts"] } },
+].map((f) => ({ type: "function" as const, function: f }));
+
+const describeFields = (id: string) =>
+  formOf(id)?.fields.map((f) => `${f.key}${f.required ? " (required)" : ""}: ${f.about}${f.options ? ` [one of: ${f.options.join(", ")}]` : ""}`) ?? [];
+
+function readFeature(id: string, state: string) {
+  const f = listed.find((x) => x.id === id);
+  if (!f) return { id, error: "no such feature" };
+  return { id, title: f.title, fits: CARDS[id] ?? f.what, facts: describeFields(id), how: flowText(id, state), internalNotes: NOTES[id] };
+}
+
+function draftLetter(state: BrainState, id: string, facts: Record<string, unknown>) {
+  const f = listed.find((x) => x.id === id);
+  if (!f) return { error: "no such feature" };
+  const form = formOf(id);
+  const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
+  const old = state.drafts.find((d) => d.id === id);
+  const got = form ? sane(form, clean(form, stating(form, clean(form, facts), said) as Record<string, unknown>)) : {};
+  const values: Values = { ...old?.values, ...got };
+  const m = manifestById(id);
+  const gaps = form ? missing(form, values).map((x) => x.key) : [];
+  const answers = { ...m?.defaults, ...values };
+  const draft: Draft = { id, title: f.title, href: f.href, values, missing: gaps };
+  if (m && !gaps.includes("state")) {
+    draft.subject = typeof m.subject === "string" ? m.subject : m.subject(answers, "");
+    draft.body = m.letter(answers);
+  }
+  state.drafts = [...state.drafts.filter((d) => d.id !== id), draft];
+  const refused = Object.keys(facts).filter((k) => values[k] == null);
+  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), letter: draft.body ?? "This one has its own page; it opens filled in with these facts." };
+}
+
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", call = gateway, model, onText }: { channel?: string; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+  const state: BrainState = { messages: [...(before?.messages ?? []), { role: "user", content: text.slice(0, 6000) }], drafts: [...(before?.drafts ?? [])] };
+  const steps: string[] = [];
+  let usd = 0;
+  let offer: string | undefined;
+  let spoken = "";
+  for (let i = 0; i < MAX_STEPS; i++) {
+    let begun = false;
+    const got = await call({ system: SYSTEM, note: `Channel: ${channel}. Today: ${new Date().toISOString().slice(0, 10)}.`, messages: state.messages, tools: i === MAX_STEPS - 1 ? [] : TOOLS, model, onText: onText && ((piece) => {
+      // 一轮里分几次说的话，中间空一行。
+      if (!begun && spoken) onText("\n\n");
+      begun = true;
+      onText(piece);
+    }) });
+    if (!got) return null;
+    usd += got.usd;
+    state.messages.push(got.message);
+    const said = String(got.message.content ?? "").trim();
+    if (said) spoken = spoken ? `${spoken}\n\n${said}` : said;
+    const calls = got.message.tool_calls ?? [];
+    if (!calls.length) break;
+    for (const c of calls) {
+      let args: Record<string, unknown> = {};
+      try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
+      const id = String(args.id ?? "");
+      steps.push(`${c.function.name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : "")}`);
+      let out: unknown = { error: "unknown tool" };
+      if (c.function.name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => readFeature(String(x), String(args.state ?? "")));
+      else if (c.function.name === "offer_feature") {
+        const ok = listed.some((f) => f.id === id);
+        if (ok) offer = id;
+        out = ok ? { shown: true } : { error: "no such feature" };
+      } else if (c.function.name === "draft_letter") out = draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>);
+      state.messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(out) });
+    }
+    // 话已经说了、按钮也亮了：不用再叫一次模型等它“收尾”。
+    if (said && calls.every((c) => c.function.name === "offer_feature")) break;
+  }
+  return { text: spoken, offer, drafts: state.drafts, state, steps, usd };
+}
+
+/** 会话暂时由浏览器每轮带上来，不可信：只留认得的角色和功能，太长的不要。 */
+export function cleanBrainState(raw: unknown): BrainState | undefined {
+  const r = raw as Partial<BrainState> | null;
+  if (!r || !Array.isArray(r.messages) || !r.messages.length || r.messages.length > 80 || JSON.stringify(r.messages).length > 160_000) return undefined;
+  if (r.messages[0]?.role !== "user" || r.messages.some((m) => !["user", "assistant", "tool"].includes(m?.role) || (m.content != null && typeof m.content !== "string"))) return undefined;
+  const drafts = (Array.isArray(r.drafts) ? r.drafts : []).flatMap((d) => {
+    const f = listed.find((x) => x.id === d?.id);
+    const form = f && formOf(f.id);
+    return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
+  });
+  return { messages: r.messages, drafts };
+}

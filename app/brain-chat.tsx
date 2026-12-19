@@ -1,0 +1,148 @@
+"use client";
+
+import { ArrowRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
+import { GuideLetters } from "./guide-letters";
+import styles from "./home.module.css";
+
+// 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
+// 页面只管显示，说什么、推荐什么、问什么全由 AI 定（lib/fretgone/brain）。
+type Line = { who: "you" | "ai"; text: string };
+type Saved = { lines: Line[]; state?: BrainState; offer?: string; drafts: Draft[]; hotline?: string };
+const KEY = "fg-brain";
+const EMPTY: Saved = { lines: [], drafts: [] };
+
+export function BrainChat() {
+  const [chat, setChat] = useState<Saved>(EMPTY);
+  const [live, setLive] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [text, setText] = useState("");
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Saved | null;
+      if (s?.lines) setChat(s);
+    } catch {}
+  }, []);
+  const keep = (next: Saved) => {
+    setChat(next);
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify(next));
+    } catch {}
+  };
+  const say = async (words: string) => {
+    const q = words.trim();
+    if (!q || busy) return;
+    const before = chat;
+    const lines: Line[] = [...before.lines, { who: "you", text: q }];
+    setBusy(true);
+    setFailed(false);
+    setText("");
+    setLive("");
+    setChat({ ...before, lines, offer: undefined });
+    try {
+      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state }) });
+      if (!res.ok || !res.body) throw new Error(String(res.status));
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let rest = "";
+      let spoken = "";
+      let finished = false;
+      for (;;) {
+        const { done, value } = await reader.read();
+        rest += done ? decoder.decode() : decoder.decode(value, { stream: true });
+        const rows = rest.split("\n");
+        rest = rows.pop() ?? "";
+        for (const row of rows) {
+          if (!row) continue;
+          const d = JSON.parse(row);
+          if (d.t === "text") {
+            spoken += d.piece;
+            setLive(spoken);
+          } else if (d.t === "done") {
+            finished = true;
+            keep({ lines: [...lines, { who: "ai", text: d.text || spoken }], state: d.state, offer: d.offer, drafts: d.drafts, hotline: d.hotline ?? before.hotline });
+          }
+        }
+        if (done) break;
+      }
+      if (!finished) throw new Error("unfinished");
+    } catch {
+      // 没答成：原来的对话不动，他的话放回输入框，再按一次就行。
+      setChat(before);
+      setText(q);
+      setFailed(true);
+    } finally {
+      setLive("");
+      setBusy(false);
+      input.current?.focus({ preventScroll: true });
+    }
+  };
+  const zh = /[\u4e00-\u9fff]/.test(chat.lines.filter((l) => l.who === "you").map((l) => l.text).join(""));
+  const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values }));
+  return (
+    <div className={styles.askSearch}>
+      <div role="log" aria-label="Conversation">
+        {chat.lines.map((l, i) =>
+          l.who === "ai" ? (
+            <div key={i} className={styles.askGuide}>
+              <span className={styles.askGuideMark} aria-hidden="true">AI</span>
+              <p style={{ whiteSpace: "pre-line" }}>{l.text}</p>
+            </div>
+          ) : (
+            <p key={i} style={{ whiteSpace: "pre-line", margin: "0 0 12px auto", width: "fit-content", maxWidth: "85%", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
+          ),
+        )}
+        {busy && (
+          <div className={styles.askGuide}>
+            <span className={styles.askGuideMark} data-busy="" aria-hidden="true">AI</span>
+            <p style={{ whiteSpace: "pre-line" }}>{live || "…"}</p>
+          </div>
+        )}
+      </div>
+      {chat.offer && !busy && (
+        <div className={styles.askChips}>
+          <button type="button" onClick={() => say(zh ? "好，加上" : "Yes, please")}>{zh ? "好，加上" : "Yes, please"}</button>
+          <button type="button" onClick={() => say(zh ? "先不要" : "Not now")}>{zh ? "先不要" : "Not now"}</button>
+        </div>
+      )}
+      <GuideLetters items={letters} onOpen={() => {}} />
+      <form
+        className={styles.askSearchBox}
+        data-guide=""
+        onSubmit={(e) => {
+          e.preventDefault();
+          say(text);
+        }}
+      >
+        <textarea
+          ref={input}
+          rows={1}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              say(text);
+            }
+          }}
+          placeholder={chat.lines.length ? "Type here" : "What is going on with your HOA?"}
+          aria-label="Talk to our AI assistant"
+          style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", font: "inherit", fontSize: 16, padding: "12px 14px", resize: "none", outline: "none" }}
+        />
+        <button type="submit" disabled={!text.trim() || busy}>
+          {busy ? "One moment…" : "Send"} <ArrowRight size={20} aria-hidden="true" />
+        </button>
+      </form>
+      {chat.lines.length > 0 && !busy && (
+        <div className={styles.askGuideLinks}>
+          <button type="button" onClick={() => { keep(EMPTY); setFailed(false); }}>{zh ? "重新开始" : "Start over"}</button>
+        </div>
+      )}
+      {chat.hotline && <p className={styles.askUrgent}>If this is happening right now, call or text {chat.hotline} to get a repair sent.</p>}
+      {failed && <p className={styles.askSearchHint}>Something went wrong on our side. Please try again.</p>}
+    </div>
+  );
+}

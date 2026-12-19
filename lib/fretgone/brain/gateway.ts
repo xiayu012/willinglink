@@ -1,0 +1,76 @@
+import { charge } from "@/lib/fretgone/open/meter";
+import { overCap } from "@/lib/fretgone/open/pick";
+
+// 带工具的模型调用（Vercel AI Gateway，OpenAI 兼容格式）。系统提示逐字不变，打上缓存断点：目录很长，每一步都重付一遍太贵。
+export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
+export type GatewayMessage = { role: "user" | "assistant" | "tool"; content: string | null; tool_calls?: ToolCall[]; tool_call_id?: string };
+export const BRAIN_MODEL = process.env.FRETGONE_BRAIN_MODEL?.trim() || "anthropic/claude-sonnet-5.5";
+
+type Usage = { cost?: number };
+type Chunk = { choices?: { delta?: { content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[]; usage?: Usage; error?: { message?: string } };
+
+/** 逐字流回：onText 每收到一小段就叫一次，人不用对着空白等。 */
+export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText }: { system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void }): Promise<{ message: GatewayMessage; usd: number } | null> {
+  const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
+  if (!key) return null;
+  try {
+    if (await overCap()) throw new Error("daily cap reached");
+    const res = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        model,
+        max_tokens: 4000,
+        stream: true,
+        stream_options: { include_usage: true },
+        // 系统提示拆成两段时缓存不生效（2026-12-19 实测写入 0）：所以日期和渠道放进第一句用户消息，系统提示一字不变。
+        messages: [{ role: "system", content: system }, ...messages.map((m, i) => (i === 0 ? { ...m, content: `[${note}]\n${m.content}` } : m))],
+        providerOptions: { gateway: { caching: "auto" } },
+        ...(tools.length ? { tools } : {}),
+      }),
+      signal: AbortSignal.timeout(50_000),
+    });
+    if (!res.ok || !res.body) throw new Error(`gateway ${res.status} ${(await res.text()).slice(0, 200)}`);
+    let content = "";
+    let usage: Usage = {};
+    const calls: ToolCall[] = [];
+    const read = (raw: string) => {
+      const l = raw.trim();
+      if (!l.startsWith("data:") || l === "data: [DONE]") return;
+      const d = JSON.parse(l.slice(5)) as Chunk;
+      if (d.error) throw new Error(d.error.message ?? "stream error");
+      if (d.usage) usage = d.usage;
+      const delta = d.choices?.[0]?.delta;
+      if (delta?.content) {
+        content += delta.content;
+        onText?.(delta.content);
+      }
+      for (const c of delta?.tool_calls ?? []) {
+        const at = c.index ?? 0;
+        calls[at] ??= { id: "", type: "function", function: { name: "", arguments: "" } };
+        if (c.id) calls[at].id = c.id;
+        if (c.function?.name) calls[at].function.name = c.function.name;
+        calls[at].function.arguments += c.function?.arguments ?? "";
+      }
+    };
+    const decoder = new TextDecoder();
+    const reader = res.body.getReader();
+    let rest = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      rest += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      const lines = rest.split("\n");
+      rest = done ? "" : (lines.pop() ?? "");
+      for (const l of lines) read(l);
+      if (done) break;
+    }
+    const tool_calls = calls.filter(Boolean).map((c) => ({ ...c, function: { ...c.function, arguments: c.function.arguments || "{}" } }));
+    if (!content && !tool_calls.length) throw new Error("empty reply");
+    const usd = Number(usage.cost ?? 0);
+    charge(usd, true);
+    return { usd, message: { role: "assistant", content: content || null, ...(tool_calls.length ? { tool_calls } : {}) } };
+  } catch (error) {
+    console.warn("Brain model failed", error instanceof Error ? error.message.slice(0, 260) : "unknown");
+    return null;
+  }
+}
