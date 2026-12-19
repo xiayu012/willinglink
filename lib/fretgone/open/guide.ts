@@ -241,7 +241,7 @@ export function cleanState(raw: unknown): GuideState {
     .slice(0, MAX_ITEMS)
     .map((i) => {
       const form = formOf(i.id);
-      return { id: i.id, values: form ? clean(form, (i.values ?? {}) as Record<string, unknown>) : {}, off: i.off === true, detailAsked: i.detailAsked === true, ...(typeof i.why === "string" ? { why: i.why.slice(0, 220) } : {}), ...(typeof i.pitch === "string" ? { pitch: i.pitch.slice(0, 320) } : {}), ...(i.pending === true ? { pending: true } : {}) };
+      return { id: i.id, values: form ? clean(form, (i.values ?? {}) as Record<string, unknown>) : {}, off: i.off === true, detailAsked: i.detailAsked === true, ...(typeof i.why === "string" ? { why: i.why.slice(0, 320) } : {}), ...(typeof i.pitch === "string" ? { pitch: i.pitch.slice(0, 320) } : {}), ...(i.pending === true ? { pending: true } : {}) };
     });
   const asked = r.asked && typeof r.asked.key === "string" && typeof r.asked.q === "string" ? { tool: typeof r.asked.tool === "string" ? r.asked.tool : undefined, key: r.asked.key.slice(0, 40), q: r.asked.q.slice(0, 300) } : undefined;
   return {
@@ -547,7 +547,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   if (opening) {
     const t = await opening;
     if (t) {
-      const picked: GuideState["items"] = t.offers.filter((o) => feature(o.id)).slice(0, 3).map((o) => ({ ...(state.items.find((i) => i.id === o.id) ?? { id: o.id, values: {} }), pitch: o.pitch, why: o.pitch, pending: true }));
+      const picked: GuideState["items"] = t.offers.filter((o) => feature(o.id)).slice(0, 3).map((o) => ({ ...(state.items.find((i) => i.id === o.id) ?? { id: o.id, values: {} }), pitch: o.pitch, why: o.pitch.replace(/(?<=[.。!！])[^.。!！]*[?？]\s*$/, "").trim(), pending: true }));
       if (picked.length) {
         // 推菜时新添的功能，也从他说过的话里把字段抽出来。
         await Promise.all(picked.filter((i) => !state.items.some((x) => x.id === i.id)).map(async (i) => {
