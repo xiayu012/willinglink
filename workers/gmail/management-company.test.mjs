@@ -54,4 +54,6 @@ assert.match(txp, /10th business day/);
 assert.match(txp, /Please send me, by 2026-12-30:/);
 assert.match(txp, /bank account statements/);
 assert.doesNotMatch(managementCompanyLetter({ state: 'Texas', condo: true, today: '2026-12-16' }), /209\.005/);
+assert.match(managementCompanyLetter({ state: 'Florida', problems: ['money'], today: '2026-12-18' }), /720\.303\(5\)\(b\) and \(c\)[\s\S]*\$50 per calendar day for up to 10 days/);
+assert.doesNotMatch(managementCompanyLetter({ state: 'Florida', condo: true, problems: ['money'], today: '2026-12-18' }), /720\.303/);
 console.log('management-company tests passed');
