@@ -28,4 +28,5 @@ assert.match(txe, /Texas Property Code chapter 209, §209\.00593\(a\)/);
 assert.match(txe, /not later than the 10th day or earlier than the 60th day/);
 assert.match(boardElectionLetter({ state: 'Minnesota', today: '2026-12-18' }), /§515B\.3-108\(a\)[\s\S]*election of successor directors/);
 assert.match(boardElectionLetter({ state: 'Ohio', today: '2026-12-18' }), /§5312\.03\(A\)\(1\)/);
+assert.match(boardElectionLetter({ state: 'Ohio', today: '2026-12-18' }), /\n\nIf instead this is a condominium[\s\S]*not less than one-fifth to expire annually/);
 console.log('board-election tests passed');
