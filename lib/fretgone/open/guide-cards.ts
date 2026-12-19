@@ -73,6 +73,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for a leak or damage itself (repair, damage).",
     cannot: "Does not make an insurer pay. Never suggest asking the board to change how it describes the cause or date of a loss; it has to match the records.",
   },
+  "resale-docs": {
+    use: "Two jobs. They are selling and the association will not send the documents or payoff statement. Or a loan was refused because of the building: low reserves, delinquencies, insurance, a lawsuit, open repairs, or an ineligible list nobody explains.",
+    avoid: "Not for a buyer deciding whether to buy.",
+    cannot: "Does not get the building off a lender's list; the association has to fix the cause and answer the lender. Whether the board had to tell owners depends on the state, so do not say it did.",
+  },
   "fine-dispute": {
     use: "A fine or violation notice they dispute, in a state with a hearing law. The letter carries their side: it was not them, the association approved it, it was there when they bought, already fixed.",
     avoid: "Not for ordinary bills or dues (account-dispute).",
