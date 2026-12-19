@@ -25,9 +25,12 @@ const PEST_ASK = (n) => `${n}. Have a licensed pest control company find and sea
 // 读帖 2026-12-19（1c5xc5i 加州阳台烂了、1qpf0mv、1fybgh6 地基、1d7mner、10s01rx 等约十帖）：协会一句“没钱修”就没下文。
 // 不说“没钱也得修”（要看各州和章程，没读过）：请董事会把账说清楚、说打算怎么筹、什么时候能修，这也是给董事会一条路。
 const FUNDS_ASK = (n) => `${n}. I was told there is no money for this repair. Please tell me the current reserve balance, the date of the last reserve study, what the budget sets aside for this item, and how and by when the board plans to pay for it (reserves, a special assessment, a loan or an insurance claim).`;
+// 读帖 2026-12-19（1fw4mft 说等整栋换灯具、灯泡都不换，1e6nt6x 围栏“在询价”好几年，1exsnig、1dscw0q、1ghc70o）：一句“等大工程”就一直拖。
+// 大工程慢是正常的，所以不催它：要一张能对照的时间表，再请先做个小的、安全的临时处理。
+const WAITING_ASK = (n) => `${n}. I was told this has to wait for a larger project or for bids. I understand that takes time. Please tell me how many bids the board has and how many it needs, the date of the meeting where it will vote, and the expected start date. Until then, please do a small interim fix or make the spot safe, separately from that project.`;
 const INSURER_ASK = (n) => `${n}. Tell me whether the association has reported this loss to its insurance company. If it has, send me the claim number. If it has not, I ask that it do so now.`;
 
-export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, today = fineToday() }) {
+export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -50,14 +53,14 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
           `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
           '3. Keep this request in the association\'s records.',
           REPORT_ASK(4),
-          ...[pest && PEST_ASK, noFunds && FUNDS_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
+          ...[pest && PEST_ASK, noFunds && FUNDS_ASK, waiting && WAITING_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
         ]
       : [
           `1. Tell me in writing, by ${due}, when the repair will be done.`,
           '2. Tell me who will do it.',
           '3. Keep this request in the association\'s records.',
           REPORT_ASK(4),
-          ...[pest && PEST_ASK, noFunds && FUNDS_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
+          ...[pest && PEST_ASK, noFunds && FUNDS_ASK, waiting && WAITING_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
         ]),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',
