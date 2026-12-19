@@ -122,6 +122,22 @@ export const POWERS = {
     blurb: 'No annual meeting in over a year? The law can require one, and a court can set it.',
     mode: 'letter',
     states: {
+      // Cal. Corp. Code §7510(b)(c)(d)（2026-12-19 读自 leginfo 原文）：一名成员即可申请，到场多少算足法定人数。
+      California: {
+        cite: 'Corp. Code §7510',
+        scope: 'For HOAs set up as nonprofit mutual benefit corporations, as most are.',
+        mechanism: {
+          trigger: 'The meeting where directors are to be elected was not held within 60 days after its date, or, with no date set, within 15 months after the last one.',
+          action: 'Hold the meeting.',
+          deadline: 'If it does not, one member can ask the superior court to order it.',
+          enforcement: 'Any member can apply to the superior court of the county, after giving the HOA notice. The court can set the time, place, record date and notice.',
+          consequence: 'At a court ordered meeting, whoever attends or votes is a quorum, whatever the bylaws say (§7510(d)).',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the meeting and elect directors', text: 'Call and hold the overdue meeting of the members to elect directors', cite: 'Corp. Code §7510(b)' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
       'North Carolina': {
         cite: 'G.S. 55A-7-03',
         scope: 'For HOAs set up as nonprofit corporations, as most are.',
