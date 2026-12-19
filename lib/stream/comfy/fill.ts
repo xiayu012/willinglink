@@ -1,7 +1,7 @@
 // 把存着的 API 格式工作流，按一件作品的制作方法填好，交给出图机器。纯函数，不连网、不读库。
 // 哪个节点放提示词、哪些是种子、哪些要关掉，写在跟工作流一起存的说明（Recipe）里，
 // 是转换工作流时照着连线认出来的，这里不认识任何具体节点。
-import type { Spot } from "../record/format";
+import type { Spot, SpotHow } from "../record/format";
 import type { ComfyGenome, Dial } from "./genome";
 
 /** 节点编号 + 输入名 */
@@ -36,9 +36,8 @@ export type Recipe = {
     into: Slot;
     /** 那一步时图有多大 */
     size: [width: number, height: number];
-    /** 修一修、整个重画各用哪一小段工作流 */
-    fix: PartFlow;
-    redraw: PartFlow;
+    /** 三种改法各用哪一小段工作流 */
+    parts: Record<SpotHow, PartFlow>;
   };
 };
 
@@ -135,7 +134,7 @@ function redraw(
         : value;
     };
     for (const [name, node] of Object.entries(
-      spot.fix ? plan.fix : plan.redraw
+      plan.parts[spot.how]
     )) {
       flow[id(name.slice(1))] = {
         class_type: node.class_type,
