@@ -15,7 +15,7 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 export const escalationReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
 export { escalationTag, newEscalationRef } from './thread-tags.mjs';
-import { escalationTag } from './thread-tags.mjs';
+import { escalationTag, groupTag, newGroupRef } from './thread-tags.mjs';
 /** 主题里去掉前缀（Fwd/Re）和标签，剩下的是业主写的主题。 */
 export const cleanSubject = (subject) => stripForward(String(subject || '')).replace(TAG, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
@@ -73,6 +73,21 @@ export function sentAck(ref, { sentOn, due, hasRecipients }) {
   };
 }
 
+// 按事项加“把别人拉进来”的步骤（2026-12-18 jimmy：到期不理时业主能直接做什么）。按第一封信的主题认事项。
+// 邻居扰民（读 20 个拖着的帖子：吵、烟味、停车、垃圾）：受影响的邻居一起记日期；对方是租客时，房东才是对协会负责的人。
+const oneTap = (subject, body) => `mailto:?cc=${encodeURIComponent('contact@fretgone.com')}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+const NEXT_STEPS = [
+  {
+    when: /enforce the community rules/i,
+    steps: (sentOn, groupRef) => [
+      'Bring others into it. Each is one tap, sent by you:',
+      `1. Neighbors who see or hear the same thing. Add their addresses; we count the replies and send you the total in 7 days: ${oneTap(`Is this bothering you too? ${groupTag(groupRef)}`, `On ${sentOn} I asked our board to enforce a community rule and have had no written answer. If the same thing affects you, please press Reply all with your home and the dates and times you noticed it.`)}`,
+      `2. If the neighbor rents, the owner of that home, who answers to the association for the tenant. Add their address: ${oneTap('Your tenant and the community rules', `On ${sentOn} I asked the board to enforce a community rule about conduct at your rental home and have had no written answer. As the owner of that home, please tell me within 7 days what you will do about it.`)}`,
+    ],
+  },
+];
+export const nextSteps = (subject, sentOn, groupRef = newGroupRef()) => NEXT_STEPS.find((n) => n.when.test(String(subject || '')))?.steps(sentOn, groupRef) ?? [];
+
 export function reminderEmail(ref, c) {
   const subject = `Second request — ${c.subject || 'my earlier letter'} ${escalationTag(ref)}`;
   const body = secondLetter({ letter: c.letter, sentOn: c.sent_on, subject: c.subject, today: c.today });
@@ -88,6 +103,7 @@ export function reminderEmail(ref, c) {
       body,
       '----- end -----',
       '',
+      ...(nextSteps(c.subject, longDate(c.sent_on)).length ? [...nextSteps(c.subject, longDate(c.sent_on)), ''] : []),
       'If they have answered, reply with the single word DONE and we will close this.',
       ...(matterLine(ref) ? ['', matterLine(ref)] : []),
     ].join('\n'),
