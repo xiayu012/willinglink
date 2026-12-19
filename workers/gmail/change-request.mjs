@@ -31,7 +31,7 @@ export const CHANGES = {
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
@@ -67,11 +67,17 @@ export function changeRequestLetter({ change = 'other', details = '', disability
         'If this would wait for the next meeting, tell me who can decide sooner, or whether the board can decide between meetings.',
         ...(interim ? [] : ['Until you decide, please allow temporary work that stops the damage and can be removed later.']),
       ] : []),
-      'Send me the procedure and the time limit for deciding requests like this under the governing documents.',
+      // 读帖 2026-12-19（12xmisf 写明一周、13oq6qa 60 天、13wa8br 30 天又用一个图上早写清的问题重新计时）：
+      // 业主自己查到了期限就直接引，请对方说从哪天算起；不替他断言“已经算批准”，各家章程写法不同。
+      ...(limit ? [
+        `The time the board has to decide, as I read it: ${t(limit)}. Tell me the date you count from and the date it ends.`,
+        'If you say a later question restarted that time, tell me what was missing from my application.',
+        'Send me the procedure for deciding requests like this.',
+      ] : ['Send me the procedure and the time limit for deciding requests like this under the governing documents.']),
       ...(denied ? [] : ['If you disapprove, give me the reasons in writing and tell me how to ask the board to reconsider.']),
       ...(interim ? [/^(please|let|tell|whether|can|could|may|i|we|the|my)\b/i.test(t(interim)) ? `Until you decide, I would also like an answer on this: ${t(interim)}.` : `Until you decide, tell me whether I may ${t(interim)}.`] : []),
       ...(approval ? ['If the board believes it can withdraw its written approval, tell me the provision it relies on and why.'] : []),
-      ...(applied ? ['Tell me how many days the governing documents give the board to decide, and the date that period started.'] : []),
+      ...(applied && !limit ? ['Tell me how many days the governing documents give the board to decide, and the date that period started.'] : []),
     ].map((a, i) => `${i + 1}. ${a}`),
     ...(change === 'solar' && state === 'Texas' ? [
       '',

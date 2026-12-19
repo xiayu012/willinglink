@@ -101,3 +101,10 @@ console.log('urgent approval tests passed');
   assert.match(x, /already in place here: the same screens at units 4 and 9\. If mine is treated differently/);
   assert.doesNotMatch(w({ change: 'screens' }), /standards you use|already in place/);
 }
+{
+  const { changeRequestLetter: w } = await import('./change-request.mjs');
+  const x = w({ change: 'fence', applied: 'March 3', silent: true, limit: '30 days after a complete application, section 7.2.' });
+  assert.match(x, /has to decide, as I read it: 30 days after a complete application, section 7\.2\. Tell me the date you count from/);
+  assert.doesNotMatch(x, /how many days the governing documents|and the time limit for deciding/);
+  assert.match(w({ change: 'fence', applied: 'March 3' }), /how many days the governing documents/);
+}
