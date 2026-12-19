@@ -54,6 +54,7 @@ import { parkingSpace } from "./parking-space";
 import { petRule } from "./pet-rule";
 import { petition } from "./petition";
 import { projectOversight } from "./project-oversight";
+import { receiverNotice } from "./receiver-notice";
 import { records } from "./records";
 import { rejectBudget } from "./reject-budget";
 import { rentalRequest } from "./rental-request";
@@ -101,6 +102,7 @@ export const MANIFEST_BY_ID = {
   "parking-space": parkingSpace,
   "pet-rule": petRule,
   "project-oversight": projectOversight,
+  "receiver-notice": receiverNotice,
   "rental-request": rentalRequest,
   "repair": repair,
   "resale-docs": resaleDocs,
