@@ -8,6 +8,8 @@
 //   不说“所以我不用管”：很多章程写明后来的业主也要负责，各州说法也不同。只请协会查自己的档案、说清第一次发现的时间，再请它保留原状或等下次更换时再改。
 // 读帖 2026-12-19：协会批过又说违规（10qzvel 按批准的色样刷了又要重刷；1bqg4hd 颜色；16b5y8c 说批准信发错了；szssxn 围栏；bqoatn 批准后三天开违规）。
 //   请对方指出做的和批的哪里不一样；指不出来就撤销。
+// 读帖 2026-12-19：认错人或认错房（1403kig 家里没狗，说他家狗吵；15018oo 别人扔的沙发，账记到他头上；133yas7 承包商放的路障；102txeb 从没有过的树）。
+//   业主没法证明“不是我”，所以请对方说清凭什么认定是这一户，并留住那天的录像；不替他指认邻居。
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
@@ -17,6 +19,7 @@ export const VIOLATION_DAYS = 14;
 export const VIOLATION_STANCES = {
   unclear: 'The notice does not say clearly what I did or what to fix',
   disagree: 'I do not think I broke the rule',
+  notme: 'It was not me or anyone in my home',
   fixed: 'I already fixed it',
   time: 'I will fix it and need a clear deadline',
   theirs: 'It is the association\'s to maintain, or its contractor caused it',
@@ -26,6 +29,7 @@ export const VIOLATION_STANCES = {
 const SIDE = {
   unclear: 'The notice does not tell me clearly what the violation is or what I am expected to do.',
   disagree: 'I do not believe I have broken a rule.',
+  notme: 'This was not me or anyone in my home.',
   fixed: 'The matter in the notice has already been corrected.',
   theirs: 'I believe what the notice describes is the association\'s to maintain, or was caused by its contractor or by the common area.',
   before: 'It was already like this when I bought the home. I did not make this change.',
@@ -57,6 +61,7 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
     fixed ? '3. Written confirmation that the matter is closed and that no fine or charge has been or will be added to my account.' : '3. Exactly what I am expected to do, and by what date.',
     ...(fixed ? [] : ['4. What happens next under the association\'s enforcement policy, including any hearing I am entitled to before a fine.']),
     ...(stance === 'theirs' ? ['5. The provision of the governing documents that makes this my responsibility. If it is the association\'s, please withdraw the notice and tell me when the association will fix it.'] : []),
+    ...(stance === 'notme' ? ['5. How this was connected to my home. Please keep any video or photos from that date. If nothing shows it was my home, please withdraw the notice in writing and remove any charge for it.'] : []),
     ...(stance === 'before' ? [
       '5. What your file for this address shows: any approval or notice from before I owned it, when the association first noticed this, and whether it was listed in the papers the association gave for the sale.',
       '6. Whether the board will leave it as it is, or let it be changed when it next needs replacing. If not, the provision that makes a new owner responsible for it.',
