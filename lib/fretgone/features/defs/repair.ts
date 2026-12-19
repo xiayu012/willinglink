@@ -39,6 +39,7 @@ export const repair: FeatureManifest = {
     { key: "passedTo", kind: "text", label: "Optional: who else says it is not theirs to fix? (e.g. the city and the builder)", about: "who else the owner asked that said it is not theirs to fix: the city, the county, the builder, another association, a utility; names only, such as: the city and the builder" },
     { key: "doneAt", kind: "text", label: "Optional: where the same work was already done (e.g. Buildings A and B)", about: "homes or buildings where the HOA already did the same kind of work while the owner is still waiting; places only, no accusations about who lives there" },
     { key: "paidFor", kind: "text", label: "Optional: what owners already paid for this work (e.g. a special assessment in March 2024)", about: "a special assessment or other charge owners already paid for this same work that has not been done: what and when, a short phrase" },
+    { key: "selling", kind: "check", label: "I am selling or refinancing, and this is holding it up.", about: "true only if the owner said they are selling, planning to sell soon, or refinancing" },
     { key: "selfDo", kind: "check", label: "If they cannot do it soon, I am willing to have it done myself.", about: "true only if the owner offered or wants to do the work or hire someone themselves" },
     { key: "waiting", kind: "check", label: "They say it has to wait for a bigger project or for bids.", about: "true only if the HOA or manager said this waits for a larger project, a replacement program, a vendor or bids" },
     { key: "access", kind: "text", label: "When they can get in (e.g. weekdays after 5 p.m.)", about: "when the HOA or its contractor can get into the home, if said" },
@@ -48,5 +49,5 @@ export const repair: FeatureManifest = {
   subject: (a, ref) => `${a.urgent === true ? "Urgent repair request" : "Repair request"}${ref && a.state ? ` — ${a.state} [FG-RP-${ref}]` : ""}`,
   cc: "contact@fretgone.com",
   watch: false,
-  letter: (a) => repairLetter({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo", "redo") }),
+  letter: (a) => repairLetter({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo", "selling", "redo") }),
 };
