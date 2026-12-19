@@ -18,7 +18,7 @@ export const towNotice: FeatureManifest = {
       { title: ca ? "California sets strict conditions" : state === "Florida" ? "Florida sets strict conditions" : state === "Texas" ? "Texas sets conditions for towing" : "Keep your evidence", text: ca ? "An association may tow only with a sign of the required size at every entrance, or after a 96-hour violation notice, or for an inoperable vehicle after 24 hours. If it did not comply, it owes double the towing and storage charges. We cite it." : state === "Texas" ? "Texas requires compliant signs, notice, and written verification to the towing company, where its parking law applies. We cite it." : state === "Florida" ? "A tow must follow Florida's notice, police report, fee and receipt rules. We cite them." : "Photograph the signs and the spot today, and keep your receipts." },
     ];
   },
-  recipient: "Board and manager emails",
+  recipient: "Board, manager and towing company emails",
   fields: [
     STATE,
     { key: "noSign", kind: "check", label: "There was no sign at the entrance warning of towing.", about: "true only if the person says there was no sign warning of towing" },
