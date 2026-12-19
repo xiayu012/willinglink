@@ -144,6 +144,8 @@ export function protestLines(c) {
   ];
 }
 
+export const CA_NEXT = 'If this is not resolved, I will pay the disputed amounts under protest and ask the small claims court to order them returned (Civil Code §5658(a)).';
+
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 
@@ -177,7 +179,7 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
           ]),
     ].map((a, i) => `${i + 1}. ${a}`),
     // 2026-12-18 jimmy：别只做请求。加州这一条协会不能拒绝（§5915(b)(2)，读过原文），第一封信就用。
-    ...(state === 'California' ? ['', CA_IDR] : []),
+    ...(state === 'California' ? ['', CA_IDR, ...(noticeOnly ? [] : ['', CA_NEXT])] : []),
     '',
     'Please reply in writing to this email.',
     ...[name, role, home].filter(Boolean).length ? ['', ...[name, role, home].filter(Boolean)] : [],

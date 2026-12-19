@@ -5,7 +5,7 @@
 // 都是"账户上有一笔不该这样记的钱"：要明细账、要按法律顺序入账、退滞纳金、赔偿扣款先给证据和申辩、
 // 要分期。业主从首页发来带 [FG-AC-xxxx] 的邮件 → 回一封写好的信（业主自己从自己邮箱发给董事会/物业）
 // → SENT [日期] → 30 天没回音发跟进信 → DONE 结案。全部确定性模板，不调模型、不替业主给 HOA 发信。
-import { addDays, fineToday, parseDate, stripForward, protestLines } from './fine-dispute.mjs';
+import { addDays, fineToday, parseDate, stripForward, protestLines, CA_NEXT } from './fine-dispute.mjs';
 import { MEETING_STATES } from './special-meeting-states.mjs';
 
 export const ACCOUNT_STATES = MEETING_STATES;
@@ -186,6 +186,8 @@ export function letterText(p) {
     '- List them as disputed on any resale or payoff statement.',
     ...(law.dispute || law.collection ? ['', `${law.dispute || ''}${law.dispute && law.collection ? ' ' : ''}${law.collection || ''}`] : []),
     '',
+    // 加州：下一步不用对方配合，写进信里。
+    ...(p.state === 'California' ? [CA_NEXT, ''] : []),
     'Please reply in writing within 30 days.',
     ...(p.name ? ['', p.name] : []),
   ].join('\n');

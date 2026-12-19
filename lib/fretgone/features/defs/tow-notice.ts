@@ -13,7 +13,7 @@ export const towNotice: FeatureManifest = {
   steps: (a) => {
     const state = a.state;
     return [
-      { title: "Do not wait for the towing company", text: "It may never answer. Start with what you can file alone: a report, a card dispute, or a court filing that makes them appear." },
+      { title: "Put them on notice with the consequences", text: "The letter says what you will file next and what the law lets you recover. If they do not answer, the filing is ready on this page: a court filing, a report, or a card dispute." },
       {
         title: state === "Texas" ? "Texas: ask for a tow hearing within 14 days" : state === "California" ? "California: up to four times the charges" : state === "Florida" ? "Florida: the person who towed improperly pays" : "Keep your evidence",
         text: state === "Texas"
@@ -29,7 +29,7 @@ export const towNotice: FeatureManifest = {
   recipient: "Where to send it (leave empty if you file it in person or online)",
   fields: [
     STATE,
-    { key: "path", kind: "choice", label: "What do you want to file?", about: "report unless the person asks otherwise; card if they paid by card and want the money back through the card; court if they want a hearing or small claims; letter if they only want to write to the association", options: [{ id: "report", label: "A report to police or the city attorney" }, { id: "card", label: "A dispute with my card company" }, { id: "court", label: "A court filing (tow hearing or small claims)" }, { id: "letter", label: "A letter to the HOA and towing company" }] },
+    { key: "path", kind: "choice", label: "What do you want to file?", about: "letter unless the person asks otherwise; report if they want to report it; card if they paid by card and want the money back through the card; court if they want a hearing or small claims; letter to write to the association and towing company, stating what comes next", options: [{ id: "letter", label: "A letter to the HOA and towing company (says what comes next)" }, { id: "court", label: "A court filing (tow hearing or small claims)" }, { id: "report", label: "A report to police or the city attorney" }, { id: "card", label: "A dispute with my card company" }] },
     { key: "noAuth", kind: "check", label: "They did not show me the written authorization before I paid.", about: "true only if the person says they were not shown any written authorization" },
     { key: "nobodyThere", kind: "check", label: "Nobody from the HOA was there when it was towed.", about: "true only if the person says no one from the association was present" },
     { key: "notReleased", kind: "check", label: "I asked while the car was still there and they would not release it.", about: "true only if the person says they asked before it left and were refused" },
@@ -44,7 +44,7 @@ export const towNotice: FeatureManifest = {
     { key: "phone", kind: "text", exact: true, label: "Your phone number", about: "the sender's phone", when: (a) => a.path === "court" || a.path === "report" },
     ...SIGN,
   ],
-  defaults: { path: "report" },
+  defaults: { path: "letter" },
   subject: (a) => (a.path === "card" ? "Disputed charge: towing" : a.path === "court" ? "Tow hearing or claim" : a.path === "letter" ? "Request: the basis for towing my vehicle" : "Report: tow from private property"),
   // 交给警察、发卡行、法院的东西不需要我们盯回信。
   watch: (a) => a.path === "letter",

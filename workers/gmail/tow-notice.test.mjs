@@ -45,4 +45,6 @@ for (const s of ['']) assert.doesNotMatch(towNoticeLetter({ state: s, amount: '$
   assert.match(towCourt({ state: 'Texas', noSign: true, company: 'Ace', hoaName: 'Oak HOA' }), /§2308\.452[\s\S]*No sign restricting parking[\s\S]*§2308\.404/);
   for (const f of [towReport, towCardDispute, towCourt]) assert.doesNotMatch(f({ state: 'Ohio' }), /§|\[|undefined/);
 }
+assert.match(towNoticeLetter({ state: 'California' }), /four times the towing/);
+assert.match(towNoticeLetter({ state: 'Ohio' }), /small claims court to recover/);
 console.log('tow-notice tests passed');

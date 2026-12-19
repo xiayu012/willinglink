@@ -38,6 +38,8 @@ export function neighborRulesLetter({ problem = 'noise', neighbor = '', unit = '
     '2. Tell me a good time to talk, or what would work for you.',
     '',
     `I am keeping a copy of this note${hoaName ? ` and, if it continues, I will ask the board of ${t(hoaName)} to step in` : '. If it continues, I will ask the board to step in'}.`,
+    // 2026-12-18 jimmy：信里写明后面会怎么做。
+    ...(AGENCY[/** @type {keyof typeof AGENCY} */ (problem)] ? [`If it continues, I will also report it to ${AGENCY[/** @type {keyof typeof AGENCY} */ (problem)]}, and I will keep a dated log.`] : []),
     'Thank you.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
@@ -68,6 +70,7 @@ export function neighborRulesBoardLetter({ problem = 'noise', state = '', condo 
     '3. Tell me who handles complaints like this, so I can report each new incident to the right person.',
     '4. Keep this letter in the association\'s records.',
     ...(reported ? ['5. If the association has decided not to act, tell me the reason in writing and the date the board decided it, and put this complaint on the agenda of the next open board meeting.'] : []),
+    ...(AGENCY[/** @type {keyof typeof AGENCY} */ (problem)] ? ['', `If it continues after ${due}, I will report it to ${AGENCY[/** @type {keyof typeof AGENCY} */ (problem)]} with my dated log.`] : []),
     ...(keepPrivate ? ['', 'Please do not give my name to the owner. Enforcing the rule does not require it.'] : []),
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');

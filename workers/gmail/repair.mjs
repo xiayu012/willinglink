@@ -113,8 +113,8 @@ export function repairDueEmail(ref, c) {
       '',
       '---',
       ca
-        ? `On ${sentOn} I asked in writing for a repair and have had no answer. Under Civil Code §5915, I request to meet and confer about it. Please name the director who will meet with me and propose a time within 10 days.`
-        : `On ${sentOn} I asked in writing for a repair and have had no answer. Please tell me within 7 days when it will be done and who will do it. Please also put it on the agenda of the next board meeting and tell me the date of that meeting.`,
+        ? `On ${sentOn} I asked in writing for a repair and have had no answer. Under Civil Code §5915, I request to meet and confer about it. Please name the director who will meet with me and propose a time within 10 days. If nothing is scheduled, I will ask code enforcement to inspect the condition.`
+        : `On ${sentOn} I asked in writing for a repair and have had no answer. Please tell me within 7 days when it will be done and who will do it. Please also put it on the agenda of the next board meeting and tell me the date of that meeting. If there is no date, I will ask code enforcement to inspect the condition.`,
       '---',
       'Send it to every director, not only the manager.',
       '',
