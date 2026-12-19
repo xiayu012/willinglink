@@ -35,4 +35,5 @@ assert.match(reserveStudyLetter({ state: 'Utah', today: '2026-12-18' }), /§57-8
 assert.match(reserveStudyLetter({ state: 'Connecticut', today: '2026-12-18' }), /§47-261e\(a\)\(1\)[\s\S]*basis on which the reserves are calculated and funded/);
 assert.match(reserveStudyLetter({ state: 'Florida', today: '2026-12-18' }), /§720\.303\(6\)[\s\S]*\n\nIf instead this is a condominium[\s\S]*§718\.112\(2\)\(f\)2\.a/);
 assert.match(reserveStudyLetter({ state: 'Illinois', today: '2026-12-18' }), /\n\nIf instead this is a condominium[\s\S]*§9\(c\)\(2\)[\s\S]*at least 25 days/);
+assert.match(reserveStudyLetter({ state: 'Virginia', today: '2026-12-18' }), /§55\.1-1826[\s\S]*\n\nIf instead this is a condominium[\s\S]*§55\.1-1965\(B\)[\s\S]*at least once every five years/);
 console.log('reserve-study tests passed');

@@ -45,4 +45,5 @@ assert.match(openMeetingsLetter({ state: 'Utah', today: '2026-12-18' }), /Chapte
 assert.match(openMeetingsLetter({ state: 'Connecticut', today: '2026-12-18' }), /chapter 828\) apply to this community, §47-250\(b\)\(1\)[\s\S]*at least five days before the meeting/);
 assert.match(openMeetingsLetter({ state: 'Florida', today: '2026-12-18' }), /chapter 720[\s\S]*\n\nIf instead this is a condominium governed by Florida Statutes chapter 718, §718\.112\(2\)\(c\)[\s\S]*48 continuous hours/);
 assert.match(openMeetingsLetter({ state: 'Illinois', today: '2026-12-18' }), /765 ILCS 160[\s\S]*\n\nIf instead this is a condominium governed by the Illinois Condominium Property Act \(765 ILCS 605\), §18\(a\)\(9\)\(A\)/);
+assert.match(openMeetingsLetter({ state: 'Virginia', today: '2026-12-18' }), /§55\.1-1816\(A\)[\s\S]*\n\nIf instead this is a condominium governed by the Virginia Condominium Act[\s\S]*§55\.1-1949\(B\)\(1\)/);
 console.log('open-meetings tests passed');
