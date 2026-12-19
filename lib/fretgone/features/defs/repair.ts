@@ -35,6 +35,7 @@ export const repair: FeatureManifest = {
     { key: "history", kind: "text", long: true, label: "Requests since then, one per line (date and how)", about: "what the HOA said or did so far" },
     { key: "damage", kind: "text", label: "Damage so far (e.g. warped flooring)", about: "damage caused so far" },
     { key: "noFunds", kind: "check", label: "They told me there is no money for it.", about: "true only if the HOA or manager said there is no money, budget or funds for this repair" },
+    { key: "waiting", kind: "check", label: "They say it has to wait for a bigger project or for bids.", about: "true only if the HOA or manager said this waits for a larger project, a replacement program, a vendor or bids" },
     { key: "access", kind: "text", label: "When they can get in (e.g. weekdays after 5 p.m.)", about: "when the HOA or its contractor can get into the home, if said" },
     ...SIGN,
   ],
@@ -42,5 +43,5 @@ export const repair: FeatureManifest = {
   subject: (a, ref) => `${a.urgent === true ? "Urgent repair request" : "Repair request"}${ref && a.state ? ` — ${a.state} [FG-RP-${ref}]` : ""}`,
   cc: "contact@fretgone.com",
   watch: false,
-  letter: (a) => repairLetter({ ...a, ...checks(a, "urgent", "noFunds") }),
+  letter: (a) => repairLetter({ ...a, ...checks(a, "urgent", "noFunds", "waiting") }),
 };

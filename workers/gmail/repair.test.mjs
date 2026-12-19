@@ -109,3 +109,10 @@ console.log('urgent repair tests passed');
   assert.match(r({ problem: 'gate is stuck open', today: '2026-12-19' }), /I will send this request to the other owners/);
   assert.doesNotMatch(r({ problem: 'leak', damage: 'wet wall', today: '2026-12-19' }), /send this request to the other owners/);
 }
+
+// 说要等大工程：要时间表，也要先做临时处理
+{
+  const w = repairLetter({ problem: 'hallway bulbs are out', waiting: true, today: '2026-12-19' });
+  assert.match(w, /5\. I was told this has to wait for a larger project[\s\S]*how many bids[\s\S]*interim fix/);
+  assert.doesNotMatch(repairLetter({ problem: 'hallway bulbs are out', today: '2026-12-19' }), /larger project/);
+}
