@@ -5,12 +5,18 @@ import { choicesOf, SIGN, type FeatureManifest } from "../types";
 export const boardManager: FeatureManifest = {
   id: "board-manager",
   title: "You are on the board: hold your management company to the contract",
-  what: "From a board member to the management company. Either the company is not doing the job (unpaid vendors, accounting mistakes, double charges, ignored requests, extra fees): list each failure and ask for a written correction plan, credits and a named contact by a date. Or the contract is ending or the manager quit: a dated turnover list of funds, bank access, financial records, owner roster, contracts, keys and logins, with a final accounting.",
+  what: "From a board member to the management company, or to former directors who will not hand over bank access and records. Either the company is not doing the job (unpaid vendors, accounting mistakes, double charges, ignored requests, extra fees): list each failure and ask for a written correction plan, credits and a named contact by a date. Or the contract is ending or the manager quit: a dated turnover list of funds, bank access, financial records, owner roster, contracts, keys and logins, with a final accounting.",
   example: "I'm the president of Oak Hollow HOA. Our management company, Summit Property Management, has left two snow-plow invoices from January unpaid and charged us twice for the pool service in March, and nobody answers our emails. I'm Ana Reyes.",
   pickNote: "Only when the person is on the board (or is the board's officer) and the letter goes to the management company. An owner unhappy with the manager goes to the owner's management company tool; an owner whose manager ignores them goes to the tool that gets the manager to answer.",
   audience: "board",
   card: { group: "board", button: "Write to the manager", text: "On the board and the management company is letting things slide, or the contract is ending and they are slow to hand over funds and records? Put it in writing with a date." },
-  steps: (a) => a.kind === "handover"
+  steps: (a) => a.kind === "former"
+    ? [
+        { title: "Send it to each former director", text: "A dated list: bank and card access, logins, records and keys, with nothing to be deleted. It says what the board will do next if they do not hand over." },
+        { title: "Go to the bank now", text: "Do not wait for the reply. Take the bank the minutes of the election or removal and ask it to change who can sign and to cancel the old cards." },
+        { title: "Then the owners and the court", text: "If the date passes, tell the owners what is missing. A court can order records and property returned. The letter cites no law." },
+      ]
+    : a.kind === "handover"
     ? [
         { title: "A dated turnover list", text: "Funds and bank access first, then ledgers, owner accounts, the roster, contracts, insurance, keys and every login held for the association." },
         { title: "A final accounting", text: "The letter asks for an accounting through the last day of service and for no payments without the board's written approval meanwhile." },
@@ -21,16 +27,16 @@ export const boardManager: FeatureManifest = {
         { title: "Ask for a plan, not an apology", text: "A written correction plan with dates, the invoices and credits for wrong charges, the contract section for each service, and one named contact." },
         { title: "Put it on the agenda", text: "The letter says the board will review the reply and the agreement at its next meeting. It cites no law and accuses no one." },
       ],
-  recipient: "Management company email",
+  recipient: "Management company or former directors' email",
   fields: [
-    { key: "kind", kind: "choice", label: "Which is it?", about: "handover if the management contract is ending, was terminated or the manager quit and things must be turned over; notice if the company is still the manager but is not doing the job", options: choicesOf(MANAGER_KINDS as Record<string, string>), required: true, ask: "Is the company still your manager, or is the contract ending?" },
-    { key: "company", kind: "text", exact: true, label: "The management company's name", about: "the management company's name, if said" },
+    { key: "kind", kind: "choice", label: "Which is it?", about: "former if former directors or officers have not handed over accounts and records to the new board; handover if the management contract is ending, was terminated or the manager quit and things must be turned over; notice if the company is still the manager but is not doing the job", options: choicesOf(MANAGER_KINDS as Record<string, string>), required: true, ask: "Is the company still your manager, or is the contract ending?" },
+    { key: "company", kind: "text", exact: true, label: "The management company's name", about: "the management company's name, if said", when: (a) => a.kind !== "former" },
     { key: "problems", kind: "text", long: true, label: "What has not been done, with dates if you have them", about: "what the management company has failed to do, short, in the person's words", when: (a) => a.kind !== "handover" },
-    { key: "endDate", kind: "text", label: "When the contract ends (optional)", about: "the date the management agreement ends or ended, if said", when: (a) => a.kind === "handover" },
+    { key: "endDate", kind: "text", label: "When the contract ends or when they left office (optional)", about: "the date the management agreement ends or ended, or the date the former directors left office, if said", when: (a) => a.kind === "handover" || a.kind === "former" },
     { key: "successor", kind: "text", label: "Who receives everything (e.g. the new company, or the treasurer)", about: "who should receive the records and funds, such as the new management company, if said", when: (a) => a.kind === "handover" },
     ...SIGN.filter((f) => f.key !== "home"),
     { key: "role", kind: "text", label: "Your role (e.g. President)", about: "the sender's role on the board such as President or Treasurer, if said" },
   ],
-  subject: "From the board: our management agreement",
+  subject: (a) => (a.kind === "former" ? "From the board: hand over the association's accounts and records" : "From the board: our management agreement"),
   letter: (a) => boardManagerLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "" }),
 };
