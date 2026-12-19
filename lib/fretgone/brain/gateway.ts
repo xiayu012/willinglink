@@ -4,9 +4,10 @@ import { overCap } from "@/lib/fretgone/open/pick";
 // 带工具的模型调用（Vercel AI Gateway，OpenAI 兼容格式）。系统提示逐字不变，打上缓存断点：目录很长，每一步都重付一遍太贵。
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 export type GatewayMessage = { role: "user" | "assistant" | "tool"; content: string | null; tool_calls?: ToolCall[]; tool_call_id?: string };
-// 2026-12-19 jimmy：五到九美分太贵。同样三段对话：Sonnet 5.5 约 5–9 美分，Haiku 5.5 约 0.3，GPT-6 Luna 约 0.5（单价和 Haiku 一样，但爱反复翻资料、重写信），
-// DeepSeek V4.1 Flash 约 1。资料和信都是从功能代码里取的，不靠模型自己懂，所以用 Haiku。
-export const BRAIN_MODEL = process.env.FRETGONE_BRAIN_MODEL?.trim() || "anthropic/claude-haiku-5.5";
+// 2026-12-19 jimmy：五到九美分太贵。Sonnet 5.5 约 5–9 美分一段，Haiku 5.5 和 GPT-6 Luna 单价一样，都约 0.2–0.4。
+// 八篇真实帖子对比：Luna 更老实（写完会自己校对、指出断句和不符的地方；过户前四天提醒找过户代理和律师；门弹簧崩了提醒先别开门），
+// Haiku 会描述自己没看到的信。所以用 Luna。
+export const BRAIN_MODEL = process.env.FRETGONE_BRAIN_MODEL?.trim() || "openai/gpt-6-luna";
 
 type Usage = { cost?: number };
 type Chunk = { choices?: { delta?: { content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[]; usage?: Usage; error?: { message?: string } };
