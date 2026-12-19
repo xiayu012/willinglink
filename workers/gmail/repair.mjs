@@ -46,6 +46,9 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
           '3. Keep this request in the association\'s records.',
           ...(damage ? [INSURER_ASK(4)] : []),
         ]),
+    // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
+    '',
+    'If the association says this is my responsibility, please quote the provision of the governing documents or the map that assigns it, in writing. Without it, I will treat the repair as the association\'s.',
     ...(access ? ['', `You can reach the area ${t(access)}.`] : []),
     // 2026-12-18 jimmy：信里写明后果和手段。只在有损害或紧急时写，免得为一个坏掉的小物件搬出查验员和保险。
     ...(damage || urgent ? ['', `If I have no date by ${due}, I will ask city or county code enforcement to inspect, and I will report the damage to my own home insurer, who may seek recovery from the association.`] : []),

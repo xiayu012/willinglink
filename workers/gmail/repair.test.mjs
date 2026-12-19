@@ -72,5 +72,9 @@ console.log('repair tests passed');
   assert.match(repairLetter({ problem: 'roof leak', damage: 'ceiling stains' }), /code enforcement to inspect[\s\S]*my own home insurer/);
   assert.doesNotMatch(repairLetter({ problem: 'broken gate' }), /code enforcement|insurer/);
 }
+{
+  const { repairLetter } = await import('./repair.mjs');
+  assert.match(repairLetter({ problem: 'deck' }), /quote the provision of the governing documents/);
+}
 console.log('urgent repair tests passed');
 }
