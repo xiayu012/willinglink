@@ -25,6 +25,7 @@ assert.equal(repairState(`Re: ${subject}`), null);
 assert.match(repairDueEmail('x', { state: 'California', sent_on: '2026-12-11' }).body, /Civil Code §5915, I request to meet and confer/);
 assert.match(repairDueEmail('x', { state: 'Connecticut', sent_on: '2026-12-11' }).body, /within 7 days when it will be done/);
 assert.match(repairDueEmail('x', { state: 'Connecticut', sent_on: '2026-12-11' }).body, /agenda of the next board meeting/);
+assert.match(repairDueEmail('x', { state: 'Connecticut', sent_on: '2026-12-11' }).body, /Bring others into it[\s\S]*FG-GA-[a-z0-9]{8}[\s\S]*home insurer[\s\S]*mailto:\?cc=contact%40fretgone\.com&subject=Claim%20notice/);
 
 // 流程
 const rows = new Map(), out = [];
