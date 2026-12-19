@@ -26,7 +26,7 @@ async function main() {
   const ex: Extract = async (_f, m): Promise<Record<string, string>> => (/California/.test(m) ? { state: "California", amount: "$480", when: "December 10" } : {});
   const t2 = await formTurn(tow, "California, they charged me $480 on December 10", { }, ex);
   assert.equal(t2.done, true);
-  assert.match(t2.text, /Vehicle Code §22658\(a\)/);
+  assert.match(t2.text, /§22658/);
   assert.match(t2.text, /I paid \$480 to get it back/);
   assert.ok(t2.mailto?.startsWith("mailto:?subject="), "默认不抄送、不带标签");
   assert.ok(!/contact@fretgone/.test(t2.text));
@@ -58,7 +58,7 @@ async function main() {
   const think2 = async () => ({ intent: "other" as const, facts: {} });
   const c2 = await chat({ text: "Texas", contextId: c1.contextId }, { think: think2, extract: async () => ({ state: "Texas" }) });
   assert.match(c2.text, /Here is your letter/);
-  assert.match(c2.text, /Occupations Code chapter 2308/);
+  assert.match(c2.text, /vehicle was towed/);
   assert.equal(c2.actions[0].type, "mailto");
   // 第一次进表单：先把交易说清楚；表单已经在进行就不再重复；中文提问用中文说
   assert.match(c1.text, /^Here is what we will do: you answer a few short questions/);

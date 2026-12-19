@@ -3,7 +3,7 @@ import { cleanBrainState, talk } from "@/lib/fretgone/brain/brain";
 import { logOpen } from "@/app/open/log";
 import { recordStep } from "@/lib/fretgone/funnel";
 import { logIntake } from "@/lib/fretgone/intake";
-import { recordPaid } from "@/lib/fretgone/open/pick";
+import { recordPaid } from "@/lib/fretgone/brain/spend";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 

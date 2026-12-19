@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { cleanBrainState, talk } from "./brain";
 import type { gateway, GatewayMessage } from "./gateway";
+import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { ownerWords } from "./owner-words";
 import { openFile, searchProject } from "./project";
 
@@ -45,5 +46,11 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const opened = await openFile(found.hits[0].at);
   assert.ok("text" in opened && opened.text.length > 100);
   for (const f of ["../../.env.local", ".env.local", "lib/fretgone/brain/brain.test.ts", "lib/chat/coliving/evals/schema.ts"]) assert.ok("error" in (await openFile(f)), f);
+  // 填进信的值要像样：州名当地址、“HOA”当协会名、“my neighbor”当姓名都不收
+  const tow = formOf("tow-notice");
+  assert.ok(tow);
+  const bad = sane(tow, { home: "Florida", hoaName: "HOA", name: "my neighbor", amount: "$480" });
+  assert.deepEqual([bad.home, bad.hoaName, bad.name, bad.amount], [undefined, undefined, undefined, "$480"]);
+  assert.equal(sane(tow, { home: "12 Oak Lane" }).home, "12 Oak Lane");
   console.log("brain ok");
 })();
