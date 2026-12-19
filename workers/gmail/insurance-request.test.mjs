@@ -14,4 +14,8 @@ assert.match(full, /about \$48,000 a year/);
 assert.match(full, /6\. The claims the association has made in the last three years/);
 assert.match(full, /\n\nAna\nUnit 3$/);
 assert.match(full, /^To the Board of Directors and the manager, Oak HOA/);
+{
+  const { insuranceRequestLetter } = await import('./insurance-request.mjs');
+  assert.match(insuranceRequestLetter({}), /send this request to the other owners/);
+}
 console.log('insurance-request tests passed');

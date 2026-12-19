@@ -43,6 +43,9 @@ export function insuranceRequestLetter({ worries = /** @type {string[]} */ ([]),
     '',
     'If any of these cannot be shared, please tell me which and why. I would also like this letter placed in the records of the next board meeting.',
     '',
+    // 2026-12-18 jimmy：信里写明后果。保单是全楼的事：贷款、卖房的业主都靠它。
+    `If I do not have these by ${human(due)}, I will send this request to the other owners, since every owner with a mortgage or a sale depends on this coverage, and my lender or insurer may ask you for it as well.`,
+    '',
     'Please reply to this email.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
