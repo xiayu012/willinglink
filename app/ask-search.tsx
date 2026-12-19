@@ -3,6 +3,7 @@
 import { ArrowRight, Check, Plus, Search, ShoppingCart, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CartSteps, openTool, setCartRun } from "./cart-steps";
+import { GuideLetters } from "./guide-letters";
 import styles from "./home.module.css";
 
 // 首页搜索框 = 导购（2026-12-18 jimmy）：像店里的导购，聊着聊着把用得上的功能装进购物车、把答案填进每个功能，
@@ -267,6 +268,7 @@ export function AskSearch() {
           </>
         )
       )}
+      {guide && !guide.offer && <GuideLetters items={packed} onOpen={(id) => beacon("chat_letter", id)} />}
       <CartSteps />
     </div>
   );
