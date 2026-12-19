@@ -67,5 +67,10 @@ console.log('repair tests passed');
   const { repairDueEmail } = await import('./repair.mjs');
   assert.match(repairDueEmail('abc123', { state: 'Ohio', sent_on: '2026-12-01' }).body, /code enforcement[\s\S]*case number/);
 }
+{
+  const { repairLetter } = await import('./repair.mjs');
+  assert.match(repairLetter({ problem: 'roof leak', damage: 'ceiling stains' }), /code enforcement to inspect[\s\S]*my own home insurer/);
+  assert.doesNotMatch(repairLetter({ problem: 'broken gate' }), /code enforcement|insurer/);
+}
 console.log('urgent repair tests passed');
 }
