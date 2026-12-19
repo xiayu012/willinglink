@@ -10,7 +10,7 @@ import { WATER_CHOICES } from "@/workers/gmail/water-start.mjs";
 type Field = Form["fields"][number];
 
 // 三个老功能（罚款异议、账户纠正、催物业回复）不在聊天的问答表里，页面在首页上：这里给它们各写一张字段表，
-// 字段名和各自页面的填写项一致（例如 follow-up-preview），AI 才问得到点上、填得进去。
+// 字段名和各自页面的填写项一致（例如 court-records-preview），AI 才问得到点上、填得进去。
 // 这些表只用来问和填，信由页面自己生成，所以 build 不会被调用。
 const WHO: Field[] = [
   { key: "name", about: "the sender's name", kind: "string" },
@@ -20,17 +20,6 @@ const WHO: Field[] = [
 const pageOnly = () => { throw new Error("This letter is written on its page."); };
 const kindField: Field = { key: "kind", about: "condo if the home is a condominium, hoa for a house or townhome in a homeowners association; only if the person said which", kind: "enum", options: ["hoa", "condo"] };
 const GUIDE_FORMS: Form[] = [
-  {
-    id: "owner-request",
-    title: "Get your manager to answer",
-    fields: [
-      { key: "request", free: true, about: "in one short sentence, what the person wants the manager or management company to do or answer, and by when if said; not the whole story", kind: "string", required: true, ask: "What did you ask the manager for, and by when do you need it?" },
-      { key: "state", about: "US state of the home, full name", kind: "enum", options: FLOWS["owner-request"].states },
-      { key: "phone", about: "the management office phone number, only if the person typed it", kind: "string" },
-      ...WHO,
-    ],
-    build: pageOnly,
-  },
   // 2026-12-18 第二批：下面八个也是首页上的页面，字段名同样跟着各自的页面走。
   {
     id: "court-records",

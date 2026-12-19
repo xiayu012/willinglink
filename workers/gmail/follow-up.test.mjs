@@ -141,3 +141,13 @@ assert.match(sent[0].body, /Missing: the manager's email/);
 }
 
 console.log('follow-up tests passed');
+
+// 功能写出来的信，收信程序照样读得出要什么、电话、名字
+{
+  const { parseDirectBody } = await import('./follow-up.mjs');
+  const { ownerRequestLetter } = await import('./owner-request-letter.mjs');
+  const l = ownerRequestLetter({ request: 'a date to fix the broken gate, by Friday.', asked: 'by email on July 9', phone: '(401) 555-0142', home: '73 Sycamore Court', hoaName: 'Sycamore Court HOA', name: 'Janet Fowler' });
+  const p = parseDirectBody(l, { sender: 'janet@example.com', recipients: ['office@pm.example', 'contact@fretgone.com'] });
+  if (p.managerEmail !== 'office@pm.example' || p.managerPhone !== '(401) 555-0142' || p.name !== 'Janet Fowler' || p.home !== '73 Sycamore Court' || !/broken gate, by Friday/.test(p.need)) throw new Error(JSON.stringify(p));
+  if (!/I asked before: by email on July 9\./.test(l) || /undefined/.test(ownerRequestLetter({}))) throw new Error(l);
+}
