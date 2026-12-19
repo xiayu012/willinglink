@@ -35,7 +35,7 @@ export const changeRequest: FeatureManifest = {
   recipient: "Board and manager emails",
   fields: [
     STATE,
-    { key: "change", kind: "choice", label: "What do you want to change?", about: "what the owner wants to change", options: choicesOf(Object.fromEntries(Object.keys(CHANGES as Record<string, unknown>).map((k) => [k, LABELS[k] ?? k]))), required: true, ask: "What do you want to change: a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens, an assistance animal, or something else?" },
+    { key: "change", kind: "choice", label: "What do you want to change?", about: "what the owner wants to change; animal only when asking to be allowed to keep the animal itself, other for anything the animal or a disability needs, such as a bin, a ramp or a parking space", options: choicesOf(Object.fromEntries(Object.keys(CHANGES as Record<string, unknown>).map((k) => [k, LABELS[k] ?? k]))), required: true, ask: "What do you want to change: a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens, an assistance animal, or something else?" },
     { key: "disability", kind: "check", label: "I need this because of a disability or medical condition. Add a reasonable accommodation request.", about: "true if the owner says it is needed because of a disability" },
     { key: "details", kind: "text", label: "What you plan to do (e.g. a ductless mini-split on the back wall)", about: "only the work itself, short (a 6 by 8 foot greenhouse behind the house); what the rules say and what the board answered belong in the other fields" },
     { key: "applied", kind: "text", label: "Optional: when you applied (e.g. October 2)", about: "when the owner applied, if said" },
@@ -44,6 +44,7 @@ export const changeRequest: FeatureManifest = {
     { key: "denied", kind: "text", label: "Optional: when they denied it, if they did (e.g. November 20)", about: "the date the association denied the request; if it was denied and no date is known, write yes; leave out if it was not denied" },
     { key: "why", kind: "text", label: "The reason they gave for saying no (e.g. nothing new may be visible outside)", about: "the reason the association gave for the denial, in a few words; leave out if none was given", when: (a) => typeof a.denied === "string" && a.denied !== "" },
     { key: "answer", kind: "text", long: true, label: "Your answer to that reason, or a change you would accept", about: "the person's own answer to that reason, or a change or compromise they would accept, in one or two sentences; only what they said", when: (a) => typeof a.denied === "string" && a.denied !== "" },
+    { key: "records", kind: "check", label: "They asked for my medical records or diagnosis.", about: "true if the association demands medical records, a diagnosis or proof of the disability before it will decide", when: (a) => a.disability === true || a.change === "animal" },
     { key: "urgent", kind: "text", label: "Optional: something is broken and cannot wait. What happens meanwhile? (e.g. the roof leaks into a bedroom)", about: "only if something is broken or getting worse while they wait for approval (no cooling or heat, a leak, a broken window or door): what is happening now, short" },
     { key: "built", kind: "check", more: true, label: "It is already done. I did not get approval first.", about: "true if the work was already done without approval, by the person or a contractor" },
     { key: "noStandards", kind: "check", more: true, label: "They will not tell me what the standards are.", about: "true only if the owner could not get the written standards, sizes, colors or specifications, or was told to just apply and see" },
@@ -55,5 +56,5 @@ export const changeRequest: FeatureManifest = {
   ],
   subject: "Request to approve a change to my home",
   defaults: { change: "ac" },
-  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built") }),
+  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built", "records") }),
 };
