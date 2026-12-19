@@ -20,7 +20,7 @@ export const URGENT_DAYS = 2;
 const REPORT_ASK = (n) => `${n}. If anyone has already inspected or looked at this, send me copies of the report, findings, bids or work orders, with the date and who did it.`;
 const INSURER_ASK = (n) => `${n}. Tell me whether the association has reported this loss to its insurance company. If it has, send me the claim number. If it has not, I ask that it do so now.`;
 
-export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', today = fineToday() }) {
+export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', paid = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -54,6 +54,7 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',
     'If the association says this is my responsibility, please quote the provision of the governing documents or the map that assigns it, in writing. Without it, I will treat the repair as the association\'s.',
+    ...(paid ? ['', `I have already paid to deal with this: ${t(paid)}. Please reimburse me by ${due}; I will send the receipt. If it is not paid, I may claim it in small claims court.`] : []),
     ...(access ? ['', `You can reach the area ${t(access)}.`] : []),
     // 2026-12-18 jimmy：信里写明后果和手段。只在有损害或紧急时写，免得为一个坏掉的小物件搬出查验员和保险。
     ...(damage || urgent
