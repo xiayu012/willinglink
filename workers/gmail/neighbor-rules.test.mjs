@@ -38,4 +38,10 @@ assert.match(again, /I reported this to the association on January 5\. Nothing h
 assert.match(again, /5\. If the association has decided not to act, tell me the reason in writing/);
 assert.match(again, /Please do not give my name to the owner\./);
 assert.doesNotMatch(neighborRulesBoardLetter({ problem: 'smoke', today: '2026-12-18' }), /reported this|5\. |do not give my name/);
+{
+  const { neighborReport } = await import('./neighbor-rules.mjs');
+  assert.match(neighborReport({ problem: 'pets', unit: 'Unit 4B', what: 'barking all day' }), /To animal control[\s\S]*\(Unit 4B\)[\s\S]*report number/);
+  assert.doesNotMatch(neighborReport({ problem: 'noise' }), /your unit|\[|undefined/);
+  assert.equal(neighborReport({ problem: 'parking' }), '');
+}
 console.log('neighbor-rules tests passed');

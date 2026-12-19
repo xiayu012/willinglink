@@ -5,7 +5,7 @@ import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
 import { FillIn, type Field } from "./fill-in";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
-import { PROBLEMS, californiaAdrNote, neighborRulesBoardLetter, neighborRulesLetter } from "@/workers/gmail/neighbor-rules.mjs";
+import { PROBLEMS, californiaAdrNote, neighborReport, neighborRulesBoardLetter, neighborRulesLetter } from "@/workers/gmail/neighbor-rules.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：邻居不守规矩（2026-12-16，覆盖地图第一大缺口：噪音、烟味、施工时间、租客、垃圾）。
@@ -52,6 +52,8 @@ export function NeighborRulesPreview() {
     setDraft(neighborRulesLetter({ ...values, problem }));
     setBoardDraft(neighborRulesBoardLetter({ ...values, problem, state, condo, keepPrivate }));
   }, [state, values, problem, condo, keepPrivate]);
+  // 报给有权上门的机关的那份，随页面上填的内容走；停车、烟味等没有对口机关的问题不显示。
+  const report = state ? neighborReport({ ...values, problem }) : "";
   return (
     <div className={styles.idrFields}>
       <div className={styles.recordsNote}>
@@ -126,6 +128,18 @@ export function NeighborRulesPreview() {
             <textarea className={styles.idrDraft} aria-label="Editable letter to your board" rows={14} value={boardDraft} onChange={(event) => setBoardDraft(event.target.value)} />
             <DraftLinks watch className={styles.idrOpenMail} to={boardEmail} subject="Please enforce the community rules" body={boardDraft} onOpen={() => send("draft_click", reference, `${state} board`)} />
           </div>
+          {report && (
+            <>
+              <div className={styles.recordsNote}>
+                <h3>Nobody answers? Report it yourself</h3>
+                <p>This goes to an office that can come out without your neighbor or the board agreeing. Keep a log with dates, and attach recordings or photos.</p>
+              </div>
+              <div className={styles.idrDraftWrap}>
+                <textarea className={styles.idrDraft} aria-label="Report to a local office" rows={11} readOnly value={report} />
+                <DraftLinks className={styles.idrOpenMail} to="" subject="Report of a problem at a neighboring home" body={report} onOpen={() => send("draft_click", reference, `${state} report`)} />
+              </div>
+            </>
+          )}
           {state === "California" && (
             <div className={styles.recordsNote}>
               <p>{californiaAdrNote}</p>
