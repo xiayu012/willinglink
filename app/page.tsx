@@ -11,7 +11,6 @@ import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { BoardSeatsPreview } from "./board-seats-preview";
 import { ProfilePrefill } from "./profile-prefill";
 import { EmergencyPlanPreview } from "./emergency-plan-preview";
-import { ContractorNoticePreview } from "./contractor-notice-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
@@ -256,18 +255,6 @@ export default function Home() {
                     Visual inspection <ArrowRight size={17} aria-hidden="true" />
                   </a>
                 </div>
-                <div className={styles.recordsEntry}>
-                  <div>
-                    <h2>Stop a contractor bothering you</h2>
-                    <p>Crew starting at 6 a.m., working on your lot, or blocking your driveway? The contractor can fix it fastest. Email them yourself and copy your board for the record.</p>
-                  </div>
-                  <a
-                    className={`${styles.serviceButton} ${styles.recordsStart}`}
-                    href="#contractor-notice-preview"
-                  >
-                    Stop a contractor bothering you <ArrowRight size={17} aria-hidden="true" />
-                  </a>
-                </div>
             </div>
             <div className={styles.cardGroup}>
               <h3 className={styles.cardGroupTitle}>The board or manager won’t act</h3>
@@ -508,18 +495,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <GroupActionPreview />
-        </div>
-      </section>
-      <section
-        id="contractor-notice-preview"
-        className={styles.idrPreview}
-        aria-label="Stop a contractor bothering you"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Stop a contractor bothering you">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <ContractorNoticePreview />
         </div>
       </section>
       <section

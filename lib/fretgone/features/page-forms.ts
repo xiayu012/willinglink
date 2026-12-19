@@ -53,16 +53,6 @@ const GUIDE_FORMS: Form[] = [
     build: pageOnly,
   },
   {
-    id: "contractor",
-    title: "Stop a contractor bothering you",
-    fields: [
-      { key: "situation", about: "what the contractor is doing: noise = work starts too early or runs too late; lot = work on the person's lot without notice (trees, plants, fence); access = work is blocking their driveway, parking or mailbox", kind: "enum", options: ["noise", "lot", "access"], required: true, ask: "What is the contractor doing: working too early or late, working on your lot without notice, or blocking your driveway, parking or mailbox?" },
-      { key: "when", free: true, about: "when it happens or happened (times or dates), if said", kind: "string" },
-      ...WHO,
-    ],
-    build: pageOnly,
-  },
-  {
     id: "petition",
     title: "Remove directors or call a vote",
     fields: [

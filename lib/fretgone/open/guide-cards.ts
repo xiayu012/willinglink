@@ -63,6 +63,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Other changes to the home use change-request.",
     cannot: "Only some states have a charger law we have read; elsewhere it is a clear request that accepts the usual conditions. Do not call it approved because time passed.",
   },
+  "contractor": {
+    use: "A crew working in the community starts too early, works on their lot without notice, or blocks their driveway. Writing to the crew is the fastest; the association gets a copy.",
+    avoid: "Not for damage the crew caused (unauthorized-work or damage) or for the quality of an association repair (repair).",
+    cannot: "Working hours depend on the city and the association's contract; we have not read every city's rules.",
+  },
   "fine-dispute": {
     use: "A fine or violation notice they dispute, in a state with a hearing law. The letter carries their side: it was not them, the association approved it, it was there when they bought, already fixed.",
     avoid: "Not for ordinary bills or dues (account-dispute).",
