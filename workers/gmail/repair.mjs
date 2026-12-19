@@ -16,6 +16,8 @@ export const REPAIR_DAYS = 14;
 export const URGENT_DAYS = 2;
 // 2026-12-16 读“HOA 不修公共部分”类（已通知超过 3 个月的帖子）：评论里被反复提到的第一杠杆是保险——先让协会向它的保险公司报案，业主自己也报。
 // 华盛顿州保险专员的页面也这么建议（先通知协会，由协会决定是否开总保单的理赔）。已经造成损失时才加这一句。
+// 读帖 2026-12-19：协会常说“查过了、评估过了”却不给报告、工单。
+const REPORT_ASK = (n) => `${n}. If anyone has already inspected or looked at this, send me copies of the report, findings, bids or work orders, with the date and who did it.`;
 const INSURER_ASK = (n) => `${n}. Tell me whether the association has reported this loss to its insurance company. If it has, send me the claim number. If it has not, I ask that it do so now.`;
 
 export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', today = fineToday() }) {
@@ -38,13 +40,15 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
           `1. Tell me by ${due} the date work will start and who will do it.`,
           `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
           '3. Keep this request in the association\'s records.',
-          ...(damage ? [INSURER_ASK(4)] : []),
+          REPORT_ASK(4),
+          ...(damage ? [INSURER_ASK(5)] : []),
         ]
       : [
           `1. Tell me in writing, by ${due}, when the repair will be done.`,
           '2. Tell me who will do it.',
           '3. Keep this request in the association\'s records.',
-          ...(damage ? [INSURER_ASK(4)] : []),
+          REPORT_ASK(4),
+          ...(damage ? [INSURER_ASK(5)] : []),
         ]),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',

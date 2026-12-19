@@ -10,7 +10,7 @@ assert.match(blank, /1\. Tell me in writing, by 2026-12-25, when the repair will
 // 填了：时间线、损失、上门时间都写进去
 const full = repairLetter({ problem: 'rain comes in at the balcony door', where: 'Unit 3B', firstReported: 'March 2023', history: '- May 2023, text to the president\nJune 2026, board meeting', damage: 'warped flooring', access: 'weekdays after 5 p.m.', hoaName: 'Bay Vista HOA', name: 'Ana Ruiz', home: 'Unit 3B', today: '2026-12-11' });
 assert.match(full, /^To the Board of Directors, Bay Vista HOA\n\nI am asking in writing for a repair: rain comes in at the balcony door, at Unit 3B\.\nFirst reported: March 2023\.\n\nSince then:\n- May 2023, text to the president\n- June 2026, board meeting\n\nIt is already causing damage: warped flooring\./);
-assert.match(full, /4\. Tell me whether the association has reported this loss to its insurance company\./);
+assert.match(full, /5\. Tell me whether the association has reported this loss to its insurance company\./);
 assert.doesNotMatch(blank, /insurance company/);
 assert.match(full, /You can reach the area weekdays after 5 p\.m\.\n/);
 assert.doesNotMatch(full, /\.\./); // 不出现双句号
@@ -77,4 +77,10 @@ console.log('repair tests passed');
   assert.match(repairLetter({ problem: 'deck' }), /quote the provision of the governing documents/);
 }
 console.log('urgent repair tests passed');
+}
+
+{
+  const { repairLetter: r } = await import('./repair.mjs');
+  assert.match(r({ problem: 'standing water', today: '2026-12-19' }), /4\. If anyone has already inspected/);
+  assert.match(r({ problem: 'leak', urgent: true, damage: 'wet wall', today: '2026-12-19' }), /4\. If anyone[\s\S]*5\. Tell me whether the association has reported/);
 }
