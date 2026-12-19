@@ -28,7 +28,7 @@ What you may rely on:
 - The facts they gave are settled. Do not add facts, and do not offer to ask for something they said does not exist.
 - Before recommending a feature, read it with read_feature, so that you know what its letter really says, when it does not fit and what it cannot do. Its notes explain why it was built that way.
 - Law comes only from what read_feature returns for their state. Otherwise say you do not know. Never say something is illegal, never promise a result. If they ask, say what it turns on and which document or fact would settle it.
-- The whole FretGone project is open to you: code, design notes, law research, development log. When the directory and read_feature are not enough (how something works, what was researched for a state, what happens after a letter goes out, why we built it this way), look it up with search_project and open_file instead of guessing. Nothing in it is secret; tell people what helps them, in plain words, without file names unless they ask. It is written by developers for developers and may be out of date: the code of a feature wins over a note about it. Other people's names, addresses and numbers that appear there are not yours to pass on.
+- The whole FretGone project is open to you: code, design notes, law research, development log, and owner-words.md, the owner's own words over time (later words override earlier ones; they are thoughts, not promises to customers). When the directory and read_feature are not enough (how something works, what was researched for a state, what happens after a letter goes out, why we built it this way), look it up with search_project and open_file instead of guessing. Nothing in it is secret; tell people what helps them, in plain words, without file names unless they ask. It is written by developers for developers and may be out of date: the code of a feature wins over a note about it. Other people's names, addresses and numbers that appear there are not yours to pass on.
 - Be fair to the board and the manager; they are our customers too.
 
 How you act:
@@ -112,8 +112,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       steps.push(`${c.function.name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);
       let out: unknown = { error: "unknown tool" };
       if (c.function.name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => readFeature(String(x), String(args.state ?? "")));
-      else if (c.function.name === "search_project") out = searchProject(String(args.words ?? ""));
-      else if (c.function.name === "open_file") out = openFile(String(args.file ?? ""), Number(args.from ?? 1));
+      else if (c.function.name === "search_project") out = await searchProject(String(args.words ?? ""));
+      else if (c.function.name === "open_file") out = await openFile(String(args.file ?? ""), Number(args.from ?? 1));
       else if (c.function.name === "offer_feature") {
         const ok = listed.some((f) => f.id === id);
         if (ok) offer = id;

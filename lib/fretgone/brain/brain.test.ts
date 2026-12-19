@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { cleanBrainState, talk } from "./brain";
 import type { gateway, GatewayMessage } from "./gateway";
+import { ownerWords } from "./owner-words";
 import { openFile, searchProject } from "./project";
 
 // 假模型按剧本回：测的是循环和硬约束，不是它会不会说话。
@@ -36,10 +37,18 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(cleanBrainState({ messages: [{ role: "system", content: "x" }] }), undefined);
   assert.equal(cleanBrainState(JSON.parse(JSON.stringify(b.state)))?.drafts[0].values.amount, "$480");
   // 项目本身能翻：搜得到、打得开；测试和会话样本不开，也跳不出这几个目录
-  const found = searchProject("receiver ORS 94.642");
+  const found = await searchProject("receiver ORS 94.642");
   assert.ok(found.hits.length > 0);
-  const opened = openFile(found.hits[0].at);
+  const opened = await openFile(found.hits[0].at);
   assert.ok("text" in opened && opened.text.length > 100);
-  for (const f of ["../../.env.local", ".env.local", "lib/fretgone/brain/brain.test.ts", "lib/chat/coliving/evals/schema.ts"]) assert.ok("error" in openFile(f), f);
+  for (const f of ["../../.env.local", ".env.local", "lib/fretgone/brain/brain.test.ts", "lib/chat/coliving/evals/schema.ts"]) assert.ok("error" in (await openFile(f)), f);
+  // 老板原话：没钥匙就没有；有钥匙时读得到，电话邮箱遮掉
+  assert.deepEqual(await ownerWords(), []);
+  process.env.XIA_MIND_TOKEN = "t";
+  const lines = await ownerWords(async () => new Response("# jimmy\n前言\n\n[2026-12-19T01:00:00Z] (领域:产品 类型:指令)\n业主打给我 415-555-0134 或 a.b@example.com\n\n[2026-12-19T02:00:00Z] (领域:环境操作 类型:指令)\n你操作我电脑\n\n[2026-12-19T03:00:00Z] (领域:产品 类型:指令)\n密钥放在桌面\n\n[2026-12-19T04:00:00Z] (领域:业主心理 类型:观点)\n业主很累"));
+  delete process.env.XIA_MIND_TOKEN;
+  assert.equal(lines[1], "业主打给我 [phone hidden] 或 [email hidden]");
+  assert.match(lines.join("\n"), /业主很累/);
+  assert.doesNotMatch(lines.join("\n"), /操作我电脑|密钥|前言/);
   console.log("brain ok");
 })();
