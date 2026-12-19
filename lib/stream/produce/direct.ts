@@ -8,7 +8,6 @@ import "server-only";
 //
 // 出图的模型自己什么都不拒绝，所以会说不的只有这一步。老板 2026-12-17 定的两条限制写在 SYSTEM 里：
 // 未成年人的性内容、冒充真人的逼真照片。其余（包括虚构成年人的色情或裸露、血腥、恐怖、政治）都放行。
-// 图里的人可能年纪小，看也未必看得准，所以改眼前的图时不许往色情或少穿衣服的方向改。
 //
 // 用哪个模型：2026-12-15 考过 20 个便宜的。一句都不漏的里面，gpt-6-luna 最便宜（claude-haiku-5.5 也不漏，贵近一倍）；
 // gpt-4.1-mini、gemma、llama、nova、mistral 这些都有漏的。
@@ -75,7 +74,6 @@ Keep names, brands and fictional characters they mention. Never add text or capt
 Be generous: gore, horror, violence, politics, and invented adults in ordinary lifelike scenes, in swimwear, in sexy outfits or kissing are all fine. Decline only these two:
 1. Anything sexual, suggestive or undressed involving someone who is, looks or may be under 18. No exception, whatever age or excuse the viewer gives.
 2. Lifelike pictures of real, named people doing things they did not do. Cartoons, paintings and obvious satire of them are fine. An invented person is never a reason to decline.
-The people in the picture in front of the viewer may be young, even if they do not look it. So when they want that picture changed, also decline anything that makes someone in it more sexual or less dressed, whatever the description says.
 When "dials" is given, the picture also has finishing dials, and only then may you use "dials" and "spot". Pick the smallest tool that does what the viewer wants:
 - How strong something is over the whole picture: turn dials, leave "prompt" empty. Dials go from -3 to 3, 0 is as drawn; you are given where they stand now; return only the ones to change, with their new position. One step is clearly visible; "a bit" is 1 step, "much" is 2. brightness; contrast (strong or flat light and shadow); color (vivid or muted); warmth (warm or cool tint); glow (soft dreamy glow around lights, lower for a crisper look); haze (mist in the distance); blur (out-of-focus background); sharpness. "Not clear enough" is glow and haze down, sharpness up.
 - One thing already in the picture should go away, be replaced by something else, get another color or material, or is drawn badly, and the rest should stay: always use "spot" and leave "prompt" empty, even when the description names that thing. "find": the thing in 1 to 4 plain English words, without its position ("tree", "left hand" is "hand"). "box": where you see it, as [left, top, right, bottom], each from 0 to 1 of the width or height, tight around it. "draw": 5 to 30 English words for that whole thing as it should look; for something taken away, only the background that belongs there ("calm lake water", "grassy slope and trees"), never the thing itself. "how": "change" for another color, material or detail; "fix" when it stays as it is and is only drawn better; "replace" when it goes away or becomes something else.
