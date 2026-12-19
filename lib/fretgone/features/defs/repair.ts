@@ -17,6 +17,7 @@ export const repair: FeatureManifest = {
     return [
       { title: "Send a written repair request", text: "With the dates you already asked, and a date to answer by." },
       { title: urgent ? "No answer in 2 days" : "No answer in 14 days", text: state === "California" ? "We send you a meet-and-confer request. The board can't refuse it." : "We send you a follow-up letter." },
+      { title: "Keep paying your dues", text: "Stopping payment usually brings late fees and collection, even when the repair is overdue. Pay, and say in writing that you are paying while you dispute the repair." },
     ];
   },
   recipient: "Board and manager emails",
