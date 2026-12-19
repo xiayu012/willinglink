@@ -36,6 +36,9 @@ const REDO_ASK = (n) => `${n}. Someone has already come, and the problem is stil
 // 读帖 2026-12-19（1oidka2 路边冒水，市里、协会、开发商互推好几年；1f7bie6 六个协会共用的路；1fftg2z、1ohuexy、1o6f5m2）：
 // 谁都说不归自己。业主一个人问不出结果，协会能把几方叫到一起，所以请它牵头一次现场碰面、拿图纸和文件定归属。不指责哪一方。
 export const BLAME_ASK = (others) => (n) => `${n}. I have been sent from one party to another, and each says this is not theirs to fix: ${others}. Please set up one visit at the site with everyone who may be responsible, and bring the plat, the drainage or road plans and any maintenance agreement that shows who maintains this. Then tell me in writing who is responsible. If the association believes it is someone else, please send that party a written request and copy me.`;
+// 读帖 2026-12-19（1hht1xy、1s1gjyf、1smz0y7：董事住的那几栋先修好了，别的楼没动静）：不说谁偏心，那说不准；问排序的依据，
+// 有依据董事会一句话就能答，没有依据它也会想到要有。
+const ORDER_ASK = (done) => (n) => `${n}. The same kind of work has already been done at ${done}. There may be a good reason for the order. Please tell me how the association decides which repairs come first, and where mine stands on the list.`;
 const INSURER_ASK = (n) => `${n}. Tell me whether the association has reported this loss to its insurance company. If it has, send me the claim number. If it has not, I ask that it do so now.`;
 
 // 地点原话可能自带介词或大写（"By my driveway"、"The hallway"），直接接 at 会变成 "at By my driveway"（2026-12-19 实跑两次）。
@@ -44,7 +47,7 @@ const place = (w) => {
   return /^(in|on|at|by|near|behind|under|next to|between|outside|inside|above|below)\b/.test(x) ? x : `at ${x}`;
 };
 
-export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, redo = false, passedTo = '', today = fineToday() }) {
+export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, redo = false, passedTo = '', doneAt = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -67,14 +70,14 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
           `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
           '3. Keep this request in the association\'s records.',
           REPORT_ASK(4),
-          ...[pest && PEST_ASK, redo && REDO_ASK, passedTo && BLAME_ASK(t(passedTo)), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
+          ...[pest && PEST_ASK, redo && REDO_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
         ]
       : [
           `1. Tell me in writing, by ${due}, when the repair will be done.`,
           '2. Tell me who will do it.',
           '3. Keep this request in the association\'s records.',
           REPORT_ASK(4),
-          ...[pest && PEST_ASK, redo && REDO_ASK, passedTo && BLAME_ASK(t(passedTo)), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
+          ...[pest && PEST_ASK, redo && REDO_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
         ]),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',
