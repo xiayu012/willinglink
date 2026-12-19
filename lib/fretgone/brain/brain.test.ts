@@ -34,6 +34,12 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(b.drafts[0].values.name, undefined);
   assert.match(b.drafts[0].body ?? "", /\$480/);
 
+  // 反馈：渠道能存才存得了；他没打过的邮箱不带上
+  const kept: { message: string; contact?: string }[] = [];
+  const told = script({ tool_calls: [call("leave_feedback", { message: "Add dark mode", email: "made@up.com" })] }, { content: "Passed on." });
+  await talk(undefined, "Please add dark mode to your site", { call: told, saveFeedback: async (f) => void kept.push(f) });
+  assert.deepEqual(kept, [{ message: "Add dark mode", contact: undefined }]);
+
   assert.equal(await talk(undefined, "hi", { call: async () => null }), null);
   assert.equal(cleanBrainState({ messages: [{ role: "system", content: "x" }] }), undefined);
   assert.equal(cleanBrainState(JSON.parse(JSON.stringify(b.state)))?.drafts[0].values.amount, "$480");

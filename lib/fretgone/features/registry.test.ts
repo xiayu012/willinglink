@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { FEATURES } from "@/lib/fretgone/open/assistant";
 import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { formById } from "@/lib/fretgone/open/form-chat";
 import { execFileSync } from "node:child_process";
 import { LISTED, LISTED_BY_ID, MANIFEST_BY_ID, MANIFESTS } from "./defs";
 import { formOf } from "./page-forms";
 import { ALL_FEATURES, catalog, toForm } from "./registry";
+
+const FEATURES = catalog();
 
 // 说明书的规矩由这里把关：加功能的人只要让这个测试过，导购、聊天、首页、埋点就都接上了。
 const dir = path.join(__dirname, "defs");

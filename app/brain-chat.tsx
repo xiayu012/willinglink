@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
 import { GuideLetters } from "./guide-letters";
 import styles from "./home.module.css";
+import { readAloud, useMic } from "./use-mic";
 
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
 // 页面只管显示，说什么、推荐什么、问什么全由 AI 定（lib/fretgone/brain）。
@@ -46,7 +47,7 @@ export function BrainChat() {
       sessionStorage.setItem(KEY, JSON.stringify(next));
     } catch {}
   };
-  const say = async (words: string) => {
+  const say = async (words: string, spokenAloud = false) => {
     const q = words.trim();
     if (!q || busy) return;
     const before = chat;
@@ -79,6 +80,7 @@ export function BrainChat() {
             setLive(spoken);
           } else if (d.t === "done") {
             finished = true;
+            if (spokenAloud) readAloud(d.text || spoken);
             keep({ lines: [...lines, { who: "ai", text: d.text || spoken }], state: d.state, offer: d.offer, drafts: d.drafts, hotline: d.hotline ?? before.hotline });
           }
         }
@@ -96,6 +98,7 @@ export function BrainChat() {
       input.current?.focus({ preventScroll: true });
     }
   };
+  const mic = useMic(setText, (words) => say(words, true));
   const zh = /[\u4e00-\u9fff]/.test(chat.lines.filter((l) => l.who === "you").map((l) => l.text).join(""));
   const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values }));
   return (
@@ -145,11 +148,16 @@ export function BrainChat() {
               say(text);
             }
           }}
-          placeholder={chat.lines.length ? "Type here" : "What is going on with your HOA?"}
+          placeholder={mic.listening ? "Listening…" : chat.lines.length ? "Type here" : "What is going on with your HOA?"}
           data-brain-input=""
           aria-label="Talk to our AI assistant"
           style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", font: "inherit", fontSize: 16, padding: "12px 14px", resize: "none", outline: "none", fieldSizing: "content", maxHeight: 180 } as React.CSSProperties}
         />
+        {mic.can && (
+          <button type="button" aria-label={mic.listening ? "Stop listening" : "Talk instead of typing"} onClick={mic.toggle} disabled={busy} style={{ padding: 13, background: mic.listening ? "#b3261e" : "transparent", color: mic.listening ? "#fff" : "var(--teal)" }}>
+            {mic.listening ? <Square size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
+          </button>
+        )}
         <button type="submit" disabled={!text.trim() || busy}>
           {busy ? "One moment…" : "Send"} <ArrowRight size={20} aria-hidden="true" />
         </button>

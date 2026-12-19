@@ -1,7 +1,9 @@
 import { after } from "next/server";
+import postgres from "postgres";
 import { cleanBrainState, talk } from "@/lib/fretgone/brain/brain";
 import { logOpen } from "@/app/open/log";
 import { recordStep } from "@/lib/fretgone/funnel";
+import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { logIntake } from "@/lib/fretgone/intake";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
@@ -23,6 +25,42 @@ function allowed(ip: string): boolean {
   return true;
 }
 
+async function saveFeedback(f: { message: string; contact?: string; page?: string }) {
+  const url = process.env.POSTGRES_URL?.trim();
+  if (url) {
+    const sql = postgres(url, { max: 1, idle_timeout: 5 });
+    try {
+      await sql`insert into fretgone.site_feedback (message, contact, page) values (${f.message}, ${f.contact ?? null}, ${f.page ?? null})`;
+    } finally {
+      await sql.end().catch(() => {});
+    }
+  }
+  // 抄一份到 contact@ 收件箱，jimmy 不用查库也能看到。发信失败不影响用户。
+  after(() =>
+    sendGmailMessage({
+      to: ["contact@fretgone.com"],
+      subject: `Site feedback${f.contact ? ` from ${f.contact}` : ""}`,
+      text: [f.message, "", `Page: ${f.page ?? "-"}`, `Reply to: ${f.contact ?? "(no email given)"}`].join("\n"),
+    }).then(
+      () => {},
+      (e) => console.warn("Feedback email failed", e instanceof Error ? e.message.slice(0, 120) : "unknown"),
+    ),
+  );
+}
+
+async function noteNotTriggered(text: string) {
+  const url = process.env.POSTGRES_URL?.trim();
+  if (!url) return;
+  const sql = postgres(url, { max: 1, idle_timeout: 5 });
+  try {
+    await sql`insert into fretgone.funnel_event (flow, step, detail) values ('emergency_intake', 'ask_not_triggered', ${text.slice(0, 300)})`;
+  } catch (e) {
+    console.warn("chat emergency note failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
+  } finally {
+    await sql.end().catch(() => {});
+  }
+}
+
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
@@ -36,7 +74,9 @@ export async function POST(request: Request) {
   if (!text) return Response.json({ error: "Bad request" }, { status: 400 });
   const vid = readVid(request.headers);
   // 我们自己的测试（team 标记）不进总收件口。
-  if (!readTeam(request.headers)) after(() => logIntake({ channel: "web_chat", text: text.slice(0, 2000), sender: vid ? `vid:${vid}` : null }));
+  const team = readTeam(request.headers);
+  if (!team && isHappening(text)) after(() => noteNotTriggered(text));
+  if (!team) after(() => logIntake({ channel: "web_chat", text: text.slice(0, 2000), sender: vid ? `vid:${vid}` : null }));
   const encoder = new TextEncoder();
   let usd = 0;
   let note: (() => Promise<unknown>) | undefined;
@@ -51,7 +91,7 @@ export async function POST(request: Request) {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
         } catch {}
       };
-      const reply = await talk(cleanBrainState(body.state), text, { onText: (piece) => send({ t: "text", piece }) }).catch(() => null);
+      const reply = await talk(cleanBrainState(body.state), text, { onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
       usd = reply?.usd ?? 0;
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。

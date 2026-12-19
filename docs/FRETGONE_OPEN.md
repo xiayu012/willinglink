@@ -46,15 +46,10 @@ jimmy 2026-12-10 敲定：比 MCP 更 open。别人在 ChatGPT / Claude / Gemini
 - `lib/fretgone/open/guides.test.ts`：3 个流程 × 51 州 × HOA/condo 共 306 份草稿，逐份用收信程序的解析器对一遍。
   跑法 `pnpm exec tsx lib/fretgone/open/guides.test.ts`。新增流程时先在这里加对照。
 
-## 给人用的聊天框（首页和 /open 右下角 "Ask"）
+## 给人用的对话（2026-12-19 起只有一个 AI）
 
-- 前端 `app/open/chat-widget.tsx`：文字 + 语音（浏览器自带的 SpeechRecognition；用语音提问时回答会读出来，只读一两句）。对话只存在本标签页的 sessionStorage。
-- 后端 `POST /api/open/chat` → `lib/fretgone/open/assistant.ts` 的 `chat()`：一次 Gemini 免费档调用判断意图（出信 / 打开功能 / 反馈 / 问题 / 闲聊），没 key 或失败时走关键词兜底。
-  - 出信：仍由 `converse()` 的确定性模板生成，按钮是 mailto（自带抄送 contact@）和信件页。
-  - 打开功能：`FEATURES` 目录里的锚点或页面，在首页直接切 hash 打开对应弹窗。
-  - 反馈：写进 `fretgone.site_feedback`，并抄一封到 contact@fretgone.com（主题 "Site feedback"）；没留邮箱会请他留，下一句给的邮箱自动补进去。
-- 像日常聊天（jimmy 2026-12-11）：聊天框里没有任何按钮；说"发/send"就直接打开邮箱应用（信、收件人、抄送都填好）。一次一两句、只问一个问题；出信不把信塞进聊天框，而是回 `go` 让页面自己打开信件页，每补一条信息页面刷新成新信；要某个功能就直接打开。自动操作时聊天框缩成右下角一条（最新一句 + 麦克风），眼睛看页面。
-- 声音：不自己开口。用户按过麦克风，之后的回答才读出来，读完再翻页；标题栏喇叭随时开关。
-- 价格（jimmy 定）：每个业主每个功能第一次免费；同一功能第二次起，须小区在付 $1/户/月才免费；不接受个人付费。
-- 检查点：funnel_event flow='open_guide'，step=chat，detail 是意图。
-- 测试：`pnpm exec tsx lib/fretgone/open/assistant.test.ts`。
+- 核心 `lib/fretgone/brain/brain.ts`：模型加工具的循环，没有写死的流程。工具：读功能、翻项目文件、亮按钮、写信、转交反馈。测试 `npx tsx lib/fretgone/brain/brain.test.ts`。
+- 网页接口 `POST /api/open/brain`，界面 `app/brain-chat.tsx`（首页），信件页右下角 `app/open/chat-widget.tsx` 装的是同一个，对话接得上（本标签页的 sessionStorage）。
+- 反馈写进 `fretgone.site_feedback`，并抄一封到 contact@fretgone.com。
+- 声音：不自己开口。用户按过麦克风说的那一句，回答才读出来，只读开头两句。
+- 价格（jimmy 定）：每个业主每个功能第一次免费；第二次起须小区在付 $1/户/月才免费；不接受个人付费。写在 brain.ts 的基础介绍里。
