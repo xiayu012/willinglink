@@ -132,7 +132,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const ownWords = (form?.fields ?? []).some((f2) => f2.kind === "string" && String(got[f2.key] ?? "").length > 160);
   // 页面上收件人上面那一行提示（例如“这个州要寄挂号信”）：聊天和邮件里由它转告。
   const note = m && !gaps.includes("state") ? m.note?.(answers) : null;
-  const refused = Object.keys(facts).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { const o = form?.fields.find((x) => x.key === k)?.options; return o ? `${k}: use only ${o.join(", ")}` : k; });
+  // 空着的栏位不算没收下：它常把不知道的填成空字符串，报回去只会让它再写一遍。
+  const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { const o = form?.fields.find((x) => x.key === k)?.options; return o ? `${k}: use only ${o.join(", ")}` : k; });
   return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { tellThem: note } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
 }
 

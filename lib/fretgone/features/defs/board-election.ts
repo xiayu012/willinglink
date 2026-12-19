@@ -6,7 +6,7 @@ import { choicesOf, lists, SIGN, type FeatureManifest } from "../types";
 export const boardElection: FeatureManifest = {
   id: "board-election",
   title: "The board election was not run fairly",
-  what: "Little notice, no way to run or nominate, doubts about ballots or proxies, or no election records: ask in writing for the election rules and inspector, nomination deadline and candidates, when and where ballots are counted, and to inspect ballots; California owners get the election rules.",
+  what: "Little notice, no way to run or nominate, doubts about ballots or proxies, or no election records: ask in writing for the election rules and inspector, nomination deadline and candidates, when and where ballots are counted, and to inspect ballots; California owners get the election rules. Also when a recall vote is already set and nobody will say who runs it, how ballots work, or what happens without a quorum.",
   example: "In Nevada our board election on October 9 was announced only four days ahead, and the ballots were never counted in front of owners. I want the election rules, the inspector's name, the nomination deadline and candidate list, and a chance to inspect the ballots. I'm Priya Raman at 530 Juniper Ridge Drive, Sierra Vista HOA.",
   audience: "owner",
   card: { group: "money", button: "Ask about the election", text: "Almost no notice, no way to run, ballots or proxies you doubt, or no election records? Ask in writing for the election rules and inspector, the nomination deadline and candidate list, when and where ballots are counted, and to inspect the ballots. In California we cite the election rules." },
@@ -21,10 +21,11 @@ export const boardElection: FeatureManifest = {
   recipient: "Board and manager emails",
   fields: [
     STATE,
-    { key: "problems", kind: "choices", label: "What is wrong (tick all that apply)", about: "what was wrong with the election", options: choicesOf(ELECTION_PROBLEMS as Record<string, string>) },
-    { key: "item", kind: "text", label: "A question you want answered in writing (e.g. the write-in candidate)", about: "a question to answer in writing, if said" },
+    { key: "problems", kind: "choices", label: "What is wrong (tick all that apply)", about: "what was wrong with the election; recall when a vote or meeting to remove directors is already set and how it will be run is unclear", options: choicesOf(ELECTION_PROBLEMS as Record<string, string>) },
+    { key: "when", kind: "text", label: "Date of the meeting or vote (e.g. April 19)", about: "only the calendar date of the meeting or vote to remove directors (April 19); leave out when the person did not give a date, and never work one out", when: (a) => Array.isArray(a.problems) && a.problems.includes("recall") },
+    { key: "item", kind: "text", label: "A question you want answered in writing (e.g. the write-in candidate)", about: "one specific extra question, as a short noun phrase (the write-in candidate), if said", when: (a) => !(Array.isArray(a.problems) && a.problems.includes("recall")) },
     ...SIGN,
   ],
-  subject: "Request: the board election rules, notice and records",
+  subject: (a) => (Array.isArray(a.problems) && a.problems.includes("recall") ? "Request: how the vote to remove directors will be run" : "Request: the board election rules, notice and records"),
   letter: (a) => boardElectionLetter({ ...a, ...lists(a, "problems") }),
 };

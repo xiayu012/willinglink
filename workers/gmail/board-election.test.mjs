@@ -30,4 +30,9 @@ assert.match(boardElectionLetter({ state: 'Minnesota', today: '2026-12-18' }), /
 assert.match(boardElectionLetter({ state: 'Ohio', today: '2026-12-18' }), /§5312\.03\(A\)\(1\)/);
 assert.match(boardElectionLetter({ state: 'Ohio', today: '2026-12-18' }), /\n\nIf instead this is a condominium[\s\S]*not less than one-fifth to expire annually/);
 assert.match(boardElectionLetter({ state: 'Florida', today: '2026-12-18' }), /720\.306[\s\S]*\n\nIf instead this is a condominium[\s\S]*§718\.112\(2\)\(d\)3[\s\S]*secret ballot/);
+const rc = boardElectionLetter({ problems: ['recall'], when: 'April 19', state: 'California' });
+assert.match(rc, /set for April 19\.[\s\S]*Civil Code §5100\)[\s\S]*1\. Who will run the vote[\s\S]*5\. If directors are removed/);
+assert.doesNotMatch(rc, /§5115|\[|6\./);
+assert.doesNotMatch(boardElectionLetter({ problems: ['recall'], state: 'Ohio' }), /§/);
+assert.match(boardElectionLetter({ problems: ['recall'], when: 'The recall meeting is in two weeks' }), /removing directors\. Owners/);
 console.log('board-election tests passed');

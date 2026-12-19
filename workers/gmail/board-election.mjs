@@ -1,6 +1,8 @@
 // 董事会选举：通知太晚、不能提名、选票委托书有疑问、不给选举记录（2026-12-17，语义近邻约 1,000 个帖子，一半没被覆盖）。
 // 只引 2026-12-17 读过原文的加州 Civil Code §5105(a)(3)、§5115、§5125、§5145（law-notes.mjs 的 ELECTION_CA）；别的州不引条文，只问同样的问题。
 // 信不留 [方括号]，没填的整句省掉；不替董事会算该涨多少会费。
+// 读帖 2026-12-19：罢免会已经定了日子，却没人管投票（11zzzou、12dba83、12lhcz4 同一类：物业说“我是董事会请的”，不安排无记名选票和监票人；差几个人不够法定人数就散会）。
+//   信只问谁来管、怎么投、差多少人怎么办；加州只提 §5100（罢免要无记名投票，2026-12-12 读过原文），监票人那条没读到官方原文，不引。业主自己办的投票算不算数，不下结论。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 import { LAW_NOTES } from './law-notes.mjs';
@@ -11,12 +13,36 @@ export const ELECTION_PROBLEMS = {
   nomination: 'I could not run or nominate someone',
   ballots: 'I question how ballots or proxies were counted',
   records: 'The board will not share election records',
+  recall: 'A vote to remove directors is coming and nobody will say who runs it',
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, ELECTION_DAYS);
   const has = (k) => problems.includes(k);
+  // 只认真的日子（“April 19”）；AI 有时把一整句塞进来（“The recall meeting is in two weeks”），那就当没填。
+  const day = /\d/.test(when) && t(when).length <= 40 ? t(when).replace(/^on /i, '') : '';
+  if (has('recall')) return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `I am writing about the owners' vote on removing directors${day ? ` set for ${day}` : ''}. Owners on both sides need a vote they can trust, so please settle how it will be run before the day.`,
+    ...(state === 'California' ? ['', 'In California, a vote to remove directors must be held by secret ballot (Civil Code §5100).'] : []),
+    '',
+    `Please tell all owners in writing${day ? ', well before that day' : `, by ${human(due)}`}:`,
+    ...[
+      'Who will run the vote and count the ballots, and how that person is independent of the board, the manager and the owners who asked for the vote.',
+      'How and when ballots and proxies go out, how they are returned, and how secrecy is kept.',
+      'How many owners must take part for the meeting to count, how many votes remove a director, and where the governing documents say so.',
+      'What happens if too few owners take part: the date and the number needed for a second meeting.',
+      'If directors are removed, how and when the seats are filled.',
+      ...(problems.some((k) => k !== 'recall') ? ['The written election rules, and how owners can inspect the ballots, proxies and tally afterwards.'] : []),
+    ].map((a, i) => `${i + 1}. ${a}`),
+    '',
+    'If the manager cannot arrange this, please tell us now who will, so that owners can agree on someone neutral in time.',
+    '',
+    'Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
   const raised = [
     has('notice') && 'owners were given little or no notice of the election',
     has('nomination') && 'owners were not given a fair way to run or to nominate a candidate',

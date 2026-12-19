@@ -78,6 +78,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for a buyer deciding whether to buy.",
     cannot: "Does not get the building off a lender's list; the association has to fix the cause and answer the lender. Whether the board had to tell owners depends on the state, so do not say it did.",
   },
+  "board-election": {
+    use: "A board election with little notice, no way to run, doubtful ballots or no records. Also a recall vote that is already scheduled when the manager or board will not say who runs it, how ballots are handled, or what happens if too few owners come.",
+    avoid: "To ask for a recall meeting in the first place, use petition. No election for years: hold-election.",
+    cannot: "Does not overturn a result or make a vote run by owners valid; the bylaws and the state decide that.",
+  },
   "fine-dispute": {
     use: "A fine or violation notice they dispute, in a state with a hearing law. The letter carries their side: it was not them, the association approved it, it was there when they bought, already fixed.",
     avoid: "Not for ordinary bills or dues (account-dispute).",
