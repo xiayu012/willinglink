@@ -116,3 +116,13 @@ console.log('urgent repair tests passed');
   assert.match(w, /5\. I was told this has to wait for a larger project[\s\S]*how many bids[\s\S]*interim fix/);
   assert.doesNotMatch(repairLetter({ problem: 'hallway bulbs are out', today: '2026-12-19' }), /larger project/);
 }
+
+// 愿意自己做：先要书面许可、先说清谁付钱
+{
+  const w = repairLetter({ problem: 'the tree blocks my driveway', selfDo: true, today: '2026-12-19' });
+  assert.match(w, /5\. If the association cannot do this by then[\s\S]*written permission[\s\S]*before I spend anything/);
+  assert.doesNotMatch(repairLetter({ problem: 'x' }), /done myself/);
+}
+assert.match(repairLetter({ problem: 'x', where: 'By my driveway' }), /: x, by my driveway\./);
+assert.match(repairLetter({ problem: 'x', where: 'The hallway' }), /: x, at the hallway\./);
+assert.match(repairLetter({ problem: 'x', where: 'Unit 3B' }), /: x, at Unit 3B\./);
