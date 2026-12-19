@@ -140,3 +140,5 @@ assert.match(repairLetter({ problem: 'x', paidFor: 'a special assessment in Marc
 assert.match(repairLetter({ problem: 'x', selling: true }), /5\. I am selling or refinancing[\s\S]*signed statement/);
 assert.match(repairLetter({ problem: 'x', admitted: 'the manager\'s email of May 3' }), /5\. The association told me earlier that this is its responsibility: the manager's email of May 3\. If it now/);
 assert.match(repairLetter({ problem: 'x', where: 'Facing the cul-de-sac' }), /: x, facing the cul-de-sac\./);
+assert.match(repairLetter({ problem: 'x', unseen: true }), /5\. I was told that no one else could notice it[\s\S]*right specialist/);
+assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my bathroom' }), /for a repair at my bathroom\. The problem: It smells\. I get headaches\./);
