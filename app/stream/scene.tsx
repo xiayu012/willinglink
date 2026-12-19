@@ -214,7 +214,7 @@ export function useScenes(visitor: () => string) {
           update(id, { published: reply.state === "published" });
           return reply.state === "published"
             ? "Published. Other people can now see this picture."
-            : "Taken back. Only you can see this picture.";
+            : "Taken back.";
         }
         if (reply.state === "declined") {
           return "This picture can't be published. You can still keep and download it.";
