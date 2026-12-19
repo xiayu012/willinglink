@@ -17,7 +17,7 @@ import { featureRequestClock, featureRequestReference, handleFeatureRequestReply
 import { escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
+import { boardReminderClock, consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
 import { emailAiClock } from './email-ai.mjs';
@@ -409,13 +409,18 @@ async function escalationClockTick() {
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
 // 不让主循环等它（模型可能要一分钟，紧急报修不能排在后面）。
-let lastCaseClock = 0, lastEmergencyClock = 0;
+let lastCaseClock = 0, lastEmergencyClock = 0, lastBoardReminderClock = 0;
 async function redditFeatureClocks() {
   if (Date.now() - lastEmergencyClock >= 60_000) {
     lastEmergencyClock = Date.now();
     await emergencyClock({ sql, sendPlain: sendAny }).catch(e => console.error('Emergency clock failed:', e.message));
     await consentReminderClock({ sql, sendPlain }).catch(e => console.error('Consent reminder clock failed:', e.message));
     await consentToOwnerClock({ sql, sendPlain }).catch(e => console.error('Consent copy clock failed:', e.message));
+  }
+  // 需求 #10：董事会两天没回紧急维修的请求就再发一次（只有开了开关的小区；10 分钟看一次就够）。
+  if (Date.now() - lastBoardReminderClock >= 600_000) {
+    lastBoardReminderClock = Date.now();
+    await boardReminderClock({ sql, sendPlain }).catch(e => console.error('Board reminder clock failed:', e.message));
   }
   // 电话里接下的单：每轮都查（15 秒一轮），业主越早知道越好。
   await phoneOutcomeClock({ sql, sendPlain: sendAny }).catch(e => console.error('Phone outcome clock failed:', e.message));

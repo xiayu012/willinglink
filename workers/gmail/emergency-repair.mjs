@@ -1063,3 +1063,79 @@ export async function consentToOwnerClock({ sql, sendPlain }) {
     await sendPlain(c.organizer_email, consentToOwner(c)).catch(e => console.error('Consent copy failed:', c.plan_ref, e.message));
   }
 }
+
+// ---------------- 董事会没回就再发一次（需求 #10，开关 fr_10_automatic_follow_up，默认关） ----------------
+// demo1213 提的：业主把紧急维修推荐给董事会后，董事会常常不回，业主只能干等或自己去催。
+// 催是我们的活，不是业主的（CLAUDE.md「什么算用户劳动」），所以开关打开时由程序代催：
+// 董事会两天没回，就把同一封请求（同一个按钮、同一个表单链接）再发给还没表态的董事，最多两次，然后停。
+// 「同一封请求」按当时卡在哪一步：还没人同意 → 再发「Review and approve」；
+// 已同意但缺修理公司 / 业主名单 → 再发当时那封「Add your repair company / homeowner list」。
+// 有董事回过 NO 就不催：董事会已经回答了，再发就是替业主跟董事会硬顶，不是提醒。
+// 发起的业主收一句「我们替你催了」，不用自己去问。这是程序定时发信，不是 AI 在做，信里不提 AI。
+// 开关关着时这个时钟什么都不发，其它流程一字不变。
+
+export const BOARD_FOLLOW_UP_FEATURE = 'fr_10_automatic_follow_up';
+export const BOARD_FOLLOW_UP_AFTER_MS = 2 * 24 * 60 * 60 * 1000;
+export const BOARD_FOLLOW_UP_MAX = 2;
+
+/** 这个方案现在在等董事会回什么、该发给谁。没在等（或董事会已回 NO）返回 null。 */
+export function pendingBoardRequest(plan, directors, { owners = 0, events = [] } = {}) {
+  if (!plan || plan.status !== 'proposed') return null;
+  const approvals = directors.filter(d => d.vote === 'approve').length;
+  const withLink = directors.filter(d => d.form_token);
+  const at = (step) => events.find(e => e.step === step)?.created_at || null;
+  if (!approvals) {
+    if (directors.some(d => d.vote === 'no')) return null;
+    const to = withLink.filter(d => !d.vote);
+    return to.length ? { kind: 'approve', since: plan.created_at, to } : null;
+  }
+  if (!vendorList(plan.vendors).length) return at('asked_vendor') && withLink.length ? { kind: 'vendor', since: at('asked_vendor'), to: withLink } : null;
+  if (!owners) return at('asked_owners') && withLink.length ? { kind: 'owners', since: at('asked_owners'), to: withLink } : null;
+  return null;
+}
+
+/** 给董事的那封：和原来的请求一样，主题前面加 Reminder。 */
+export function boardReminderEmail(ref, d, kind) {
+  const mail = boardLinkEmail(ref, d.name, d.form_token, { missingVendor: kind === 'vendor', missingOwners: kind === 'owners', email: d.email });
+  return { ...mail, subject: `Reminder: ${mail.subject}` };
+}
+
+/** 告诉发起的业主：我们替你催了。 */
+export function boardReminderToOrganizer(ref, kind, last) {
+  const what = kind === 'approve'
+    ? ['No director has answered yet.', 'We sent them your request again.']
+    : [`Your board approved. They have not added ${kind === 'vendor' ? 'a repair company' : 'your homeowner list'} yet.`, 'We asked them again.'];
+  return {
+    subject: planSubject(ref, 'We reminded your board'),
+    body: [...what, last ? 'This was the last reminder.' : 'If they still do not answer, we will send it once more.', '', 'FretGone'].join('\n'),
+  };
+}
+
+/** 董事会两天没回紧急维修的请求：开关打开的小区再发一次同样的请求，最多两次。 */
+export async function boardReminderClock({ sql, sendPlain, now = Date.now() }) {
+  const plans = await sql`select * from fretgone.emergency_plan where status = 'proposed' and created_at < now() - interval '2 days'`;
+  for (const plan of plans) {
+    const ref = plan.reference;
+    if (!(await featureOn(sql, ref, BOARD_FOLLOW_UP_FEATURE).catch(() => false))) continue;
+    const directors = await loadDirectors(sql, ref);
+    const events = await sql`select step, detail, created_at from fretgone.funnel_event
+      where flow = 'emergency_plan' and ref = ${ref} and step in ('asked_vendor', 'asked_owners', 'board_reminder') order by created_at`;
+    const [{ n: owners }] = await sql`select count(*)::int as n from fretgone.emergency_owner where reference=${ref}`;
+    const req = pendingBoardRequest(plan, directors, { owners, events });
+    if (!req) continue;
+    const sent = events.filter(e => e.step === 'board_reminder' && e.detail === req.kind);
+    if (sent.length >= BOARD_FOLLOW_UP_MAX) continue;
+    const last = sent.length ? sent[sent.length - 1].created_at : req.since;
+    if (!last || now - new Date(last).getTime() < BOARD_FOLLOW_UP_AFTER_MS) continue;
+    // 先占位再发：两个收信程序同时跑也只发一次。
+    const claimed = await sql`insert into fretgone.funnel_event (flow, step, ref, detail)
+      select 'emergency_plan', 'board_reminder', ${ref}, ${req.kind}
+      where (select count(*) from fretgone.funnel_event where flow = 'emergency_plan' and ref = ${ref} and step = 'board_reminder' and detail = ${req.kind}) = ${sent.length}
+      returning id`;
+    if (!claimed.length) continue;
+    for (const d of req.to) await sendPlain(d.email, boardReminderEmail(ref, d, req.kind)).catch(e => console.error('Board reminder failed:', ref, e.message));
+    if (plan.organizer_email && !directors.some(d => d.email === plan.organizer_email)) {
+      await sendPlain(plan.organizer_email, boardReminderToOrganizer(ref, req.kind, sent.length + 1 >= BOARD_FOLLOW_UP_MAX)).catch(e => console.error('Board reminder copy failed:', ref, e.message));
+    }
+  }
+}
