@@ -11,7 +11,7 @@ const DAILY_CAP_USD = 5;
 let capChecked = 0;
 let capHit = false;
 /** 今天花到上限没有：五分钟查一次库，查不到就当没到。 */
-async function overCap(): Promise<boolean> {
+export async function overCap(): Promise<boolean> {
   if (Date.now() - capChecked < 300_000) return capHit;
   capChecked = Date.now();
   const url = process.env.POSTGRES_URL?.trim();

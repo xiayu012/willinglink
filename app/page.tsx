@@ -21,7 +21,7 @@ import { EvChargerPreview } from "./ev-charger-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
-import { AskSearch } from "./ask-search";
+import { AskSwitch } from "./ask-switch";
 import { GroupActionPreview } from "./group-action-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
@@ -154,7 +154,7 @@ export default function Home() {
               homeowners and HOA.
             </p>
             <p className={styles.freeUseNote}>* One free case per homeowner.</p>
-            <AskSearch />
+            <AskSwitch />
             {/* 2026-12-12 jimmy：不收进 More，全部铺开，像报纸那样分栏，用户愿意翻着找。按「我遇到什么事」分组。 */}
             <div className={styles.newsColumns}>
             <div className={styles.cardGroup}>
