@@ -4,6 +4,7 @@ import { clean, formById, geminiExtract, missing, stating, type Extract, type Fo
 import { generateWithRetry } from "./gemini-call";
 import { featureById, shownValue } from "@/lib/fretgone/features/registry";
 import { GUIDE_BACKGROUND } from "./guide-voice";
+import { smartTalk, type Talk, type TalkInput } from "./guide-talk";
 import { FLOWS, PROBLEM_IDS } from "./guides";
 import { smartJson } from "./pick";
 import { suggestSmart, type Picked, type Suggestion } from "./suggest";
@@ -22,7 +23,7 @@ type Field = Form["fields"][number];
 export type GuideAsk = { tool?: string; key: string; q: string };
 export type GuideState = {
   said: string[];
-  items: { id: string; values: Values; off?: boolean; detailAsked?: boolean }[];
+  items: { id: string; values: Values; off?: boolean; detailAsked?: boolean; why?: string }[];
   skipped: string[];
   asked?: GuideAsk;
   signAsked?: boolean;
@@ -35,10 +36,10 @@ export type GuideState = {
   turns?: number;
   cost?: number;
 };
-export type GuideItem = Suggestion & { values: Values; facts: string[]; ready: boolean; off: boolean };
+export type GuideItem = Suggestion & { values: Values; facts: string[]; ready: boolean; off: boolean; why?: string };
 /** more：购物车先给出去了，下一句问题还没想好——浏览器马上再要一次（不带话），省得第一轮让人干等。 */
-export type GuideReply = { say: string; ask?: string; items: GuideItem[]; state: GuideState; done: boolean; more?: boolean };
-export type GuideDeps = { /** 聪明模型：挑功能并说出疑虑（默认用它）。测试里可以只给 suggest。 */ pick?: (text: string) => Promise<Picked>; suggest?: (text: string) => Promise<Suggestion[]>; extract?: Extract; detail?: (form: Form, gaps: Field[], said: string) => Promise<string | null>; translate?: (text: string, language: string) => Promise<string | null> };
+export type GuideReply = { say: string; ask?: string; items: GuideItem[]; state: GuideState; done: boolean; more?: boolean; /** 还在聊：购物车先不亮出来。 */ hold?: boolean };
+export type GuideDeps = { /** 聪明模型：挑功能并说出疑虑（默认用它）。测试里可以只给 suggest。 */ pick?: (text: string) => Promise<Picked>; suggest?: (text: string) => Promise<Suggestion[]>; extract?: Extract; detail?: (form: Form, gaps: Field[], said: string) => Promise<string | null>; translate?: (text: string, language: string) => Promise<string | null>; talk?: (input: TalkInput) => Promise<Talk | null> };
 
 // 三个老功能（罚款异议、账户纠正、催物业回复）不在聊天的问答表里，页面在首页上：这里给它们各写一张字段表，
 // 字段名和各自页面的填写项一致（fine-dispute-preview / account-dispute-preview / follow-up-preview），导购才问得到点上、填得进去。
@@ -240,7 +241,7 @@ export function cleanState(raw: unknown): GuideState {
     .slice(0, MAX_ITEMS)
     .map((i) => {
       const form = formOf(i.id);
-      return { id: i.id, values: form ? clean(form, (i.values ?? {}) as Record<string, unknown>) : {}, off: i.off === true, detailAsked: i.detailAsked === true };
+      return { id: i.id, values: form ? clean(form, (i.values ?? {}) as Record<string, unknown>) : {}, off: i.off === true, detailAsked: i.detailAsked === true, ...(typeof i.why === "string" ? { why: i.why.slice(0, 220) } : {}) };
     });
   const asked = r.asked && typeof r.asked.key === "string" && typeof r.asked.q === "string" ? { tool: typeof r.asked.tool === "string" ? r.asked.tool : undefined, key: r.asked.key.slice(0, 40), q: r.asked.q.slice(0, 300) } : undefined;
   return {
@@ -421,6 +422,9 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   if (text) state.said = [...state.said, text].slice(-MAX_TURNS);
   const transcript = state.said.join("\n");
   const extract = deps.extract ?? smartExtract;
+  // 测试里给了假依赖又没给 talk，就不聊（老行为）；线上用聪明模型。
+  const talk = deps.talk ?? (Object.keys(deps).length ? null : smartTalk);
+  const talkTools = () => state.items.filter((i) => !i.off).flatMap((i) => { const f = feature(i.id); return f ? [{ id: f.id, title: f.title, what: f.what }] : []; });
 
   if (input.skip && asked) state.skipped.push(`${asked.tool ?? ""}:${asked.key}`);
 
@@ -428,7 +432,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   let added: string[] = [];
   let doubt = "";
   // 上一句是“没听明白”的那一问：这一句就是答案，带着答案重新挑一遍，购物车以新挑的为准（留下的功能已装好的内容不动）。
-  const answeringDoubt = asked?.key === "?" && !!text && !input.skip;
+  const answeringDoubt = (asked?.key === "?" || asked?.key === "talk") && !!text && !input.skip;
   if (text && (first || answeringDoubt || weight(text) >= 60)) {
     const pickTools = deps.pick ?? (deps.suggest ? async (t: string): Promise<Picked> => ({ items: await deps.suggest!(t) }) : suggestSmart);
     const picked = await pickTools(transcript);
@@ -453,6 +457,9 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
       return { say: doubt ? "" : say0 ?? NO_TOOL_SAY, ask: ask0, items: [], state, done: false };
     }
   }
+
+  // 第一轮：先跟他聊明白再亮购物车。聊的和抽字段同时跑，不让人多等。
+  const opening = first && !!text && !!talk && state.items.length > 0 ? talk({ said: transcript, tools: talkTools(), stage: "open" }).catch(() => null) : null;
 
   // 2) 从话里抽每个功能自己的字段。回答某一句问题时，把问题一并交给模型，让它知道这句话在答什么。
   if (text) {
@@ -496,6 +503,31 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
       if (!form) continue;
       for (const [k, v] of Object.entries(shared)) if (item.values[k] == null && form.fields.some((f) => f.key === k)) item.values[k] = v;
       item.values = clean(form, item.values as Record<string, unknown>);
+    }
+  }
+
+  const itemsNow = (): GuideItem[] => state.items.flatMap((i) => {
+    const f = feature(i.id);
+    if (!f) return [];
+    const form = formOf(i.id);
+    return [{ id: f.id, title: f.title, what: f.what, href: f.href, values: typeof i.values.hoaName === "string" ? { ...i.values, hoa: i.values.hoaName, community: i.values.hoaName } : i.values, facts: factsOf(form, i.values), ready: !form || missing(form, i.values).length === 0, off: i.off === true, why: i.why }];
+  });
+  if (opening) {
+    const t = await opening;
+    if (t) {
+      const kept = state.items.filter((i) => !t.drop.includes(i.id));
+      if (kept.length) state.items = kept;
+      state.asked = { key: "talk", q: t.question };
+      return { say: t.say, ask: t.question, items: itemsNow(), state, done: false, hold: true };
+    }
+  }
+  // 他回答了开场那一问：回应他，并给每个功能写一句“对你有什么用”。
+  let replied = "";
+  if (talk && asked?.key === "talk" && text && !input.skip && state.items.length) {
+    const t = await talk({ said: transcript, tools: talkTools(), stage: "reply" }).catch(() => null);
+    if (t) {
+      replied = t.say;
+      for (const item of state.items) item.why = t.why[item.id] ?? item.why;
     }
   }
 
@@ -544,12 +576,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   state.asked = next;
 
   // 4) 给用户看的一句话：装了什么、下一句问什么。固定句式，不让模型发挥。
-  const items: GuideItem[] = state.items.flatMap((i) => {
-    const f = feature(i.id);
-    if (!f) return [];
-    const form = formOf(i.id);
-    return [{ id: f.id, title: f.title, what: f.what, href: f.href, values: typeof i.values.hoaName === "string" ? { ...i.values, hoa: i.values.hoaName, community: i.values.hoaName } : i.values, facts: factsOf(form, i.values), ready: !form || missing(form, i.values).length === 0, off: i.off === true }];
-  });
+  const items = itemsNow();
   const names = added.map((id) => feature(id)?.title).filter(Boolean);
   const lead = first
     ? names.length === 1 ? `I put 1 tool in your cart: ${names[0]}.` : `I put ${names.length} tools in your cart, in the order to use them.`
@@ -562,5 +589,5 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   // state.asked 里留英文原句（下一轮交给抽取模型看）；给用户看的那一句按他的语言来。
   // “没听明白”的那一问是聪明模型直接用对方的语言写的，不用再翻。
   const [sayOut, askOut] = await Promise.all([localize(say, language, tr), next?.key === "?" ? next.q : localize(next?.q, language, tr)]);
-  return { say: sayOut ?? "", ask: askOut, items, state, done, more: later || undefined };
+  return { say: replied || (sayOut ?? ""), ask: askOut, items, state, done, more: later || undefined };
 }

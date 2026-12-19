@@ -8,9 +8,9 @@ import styles from "./home.module.css";
 // 首页搜索框 = 导购（2026-12-18 jimmy）：像店里的导购，聊着聊着把用得上的功能装进购物车、把答案填进每个功能，
 // “开始”是最后一步：每个功能打开时已经填好。大脑在 lib/fretgone/open/guide.ts；和右下角的聊天互相独立。
 type Values = Record<string, string | boolean | string[]>;
-type Item = { id: string; title: string; what: string; href: string; values: Values; facts: string[]; ready: boolean; off: boolean };
+type Item = { id: string; title: string; what: string; href: string; values: Values; facts: string[]; ready: boolean; off: boolean; why?: string };
 type GuideState = { items: { id: string; off?: boolean }[] } & Record<string, unknown>;
-type Guide = { say: string; ask?: string; items: Item[]; state: GuideState; done: boolean; hotline?: string; more?: boolean };
+type Guide = { say: string; ask?: string; items: Item[]; state: GuideState; done: boolean; hotline?: string; more?: boolean; hold?: boolean };
 
 const EXAMPLES = [
   "Water is coming through my ceiling",
@@ -137,7 +137,7 @@ export function AskSearch() {
         <div className={styles.askGuide} aria-live="polite">
           <span className={styles.askGuideMark} data-busy="" aria-hidden="true">AI</span>
           <div>
-            <p className={styles.askGuideAsk}>Reading what you wrote and packing your cart…</p>
+            <p className={styles.askGuideAsk}>Reading what you wrote…</p>
             <p>This takes a few seconds.</p>
           </div>
         </div>
@@ -146,7 +146,7 @@ export function AskSearch() {
         <div className={styles.askGuide} aria-live="polite">
           <span className={styles.askGuideMark} data-busy={busy ? "" : undefined} aria-hidden="true">AI</span>
           <div>
-            {guide.say && <p>{guide.say}</p>}
+            {guide.say && <p style={{ whiteSpace: "pre-line" }}>{guide.say}</p>}
             {guide.ask && <p className={styles.askGuideAsk}>{guide.ask}</p>}
             {guide.more && busy && <p className={styles.askGuideAsk}>One more moment, I am checking what else I need to ask…</p>}
           </div>
@@ -177,7 +177,7 @@ export function AskSearch() {
       {guide?.ask && (
         <div className={styles.askGuideLinks}>
           <button type="button" disabled={busy} onClick={() => { beacon("skip"); turn({ skip: true }); }}>
-            Skip this question
+            {guide.hold ? "Just show me the tools" : "Skip this question"}
           </button>
           <button type="button" onClick={reset}>
             Start over
@@ -186,7 +186,7 @@ export function AskSearch() {
       )}
       {guide?.hotline && <p className={styles.askUrgent}>If this is happening right now, call or text {guide.hotline} to get a repair sent.</p>}
       {failed && <p className={styles.askSearchHint}>Something went wrong on our side. Please try again.</p>}
-      {guide && guide.items.length > 0 ? (
+      {guide && !guide.hold && guide.items.length > 0 ? (
         <section className={styles.askCart} aria-label="Your cart">
           <p className={styles.askCartHead}>
             <ShoppingCart size={18} aria-hidden="true" />
@@ -201,6 +201,8 @@ export function AskSearch() {
                   <strong>{item.title}</strong>
                   {item.off ? (
                     <span>Removed</span>
+                  ) : item.why ? (
+                    <span>{item.why}</span>
                   ) : item.facts.length > 0 ? (
                     <span className={styles.askFacts}>
                       {item.facts.map((f) => (

@@ -185,5 +185,15 @@ main();
   assert.equal(none.ask, "We do not have a tool for this yet. What would you want to happen with the tree?");
   const plain = await guideTurn({ text: "something odd is going on with my HOA and I do not know what to do" }, { ...base, pick: async () => ({ items: [] }) });
   assert.match(plain.ask ?? "", /tell me what happened and what you want to happen/);
+  // 先聊再亮购物车：第一轮只说话问一句（hold），回答后带着“对你有什么用”亮出来
+  const talking = deps({ talk: async ({ stage }: { stage: string }): Promise<{ say: string; question: string; why: Record<string, string>; drop: string[] }> => (stage === "open" ? { say: "You were towed from your own street.\n1. The reason matters.", question: "Do you want your money back?", why: {}, drop: ["management-company"] } : { say: "Then we start with the tow.", question: "", why: { "tow-notice": "Asks for the written reason." }, drop: [] }) });
+  const k = await guideTurn({ text: "The HOA towed my car from the street in front of my house" }, talking);
+  assert.equal(k.hold, true);
+  assert.equal(k.ask, "Do you want your money back?");
+  assert.deepEqual(k.items.map((i) => i.id), ["tow-notice"]);
+  const m = await guideTurn({ text: "Yes, the $480", state: k.state }, talking);
+  assert.equal(m.hold, undefined);
+  assert.equal(m.say, "Then we start with the tow.");
+  assert.equal(m.items[0].why, "Asks for the written reason.");
   console.log("guide no-tool ok");
 })();
