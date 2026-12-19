@@ -94,7 +94,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Only for states whose statute text is in the tool; no help undoing a decision already made.",
   },
   "account-dispute": {
-    use: "Wrong or disputed charges, a payment the HOA says it never got (often after a new manager or a stopped autopay), late fees, a repair charged to them, a payment plan, collection or court papers over dues. With a collector or law firm involved it can write two letters: one to the board, one that asks the collector to prove the debt.",
+    use: "Wrong or disputed charges, a payment the HOA says it never got (often after a new manager or a stopped autopay), old dues they were never billed for, the previous owner's debt, late fees, a repair charged to them, a payment plan, collection or court papers over dues. With a collector or law firm involved it can write two letters: one to the board, one that asks the collector to prove the debt.",
     avoid: "Not for a violation fine (fine-dispute) or for a general dues increase (assessment-increase).",
     cannot: "Does not stop collection or erase the balance; they should not just stop paying.",
   },

@@ -11,7 +11,7 @@ const kindOf = (a: Answers) => (a.state === "Florida" && a.condo === true ? "con
 export const accountDispute: FeatureManifest = {
   id: "account-dispute",
   title: "Dispute an HOA bill",
-  what: "Something on the account is wrong: a payment they say they never got, a payment put on the wrong charge, late fees, a repair charge, a new fee, a disputed charge at closing, or it went to collection or court. Ask for an itemized statement, the correction, or a payment plan.",
+  what: "Something on the account is wrong: a payment they say they never got, a payment put on the wrong charge, late fees, a repair charge, a new fee, years of dues never billed, the previous owner's debt, a disputed charge at closing, or it went to collection or court. Ask for an itemized statement, the correction, or a payment plan.",
   example: "My name is Kevin Alvarez, and I live at 5530 Desert Iris Way in Henderson, Nevada, in the Desert Iris HOA. The association charged me a $75 late fee in August even though I paid my $420 dues on August 1, and now I've received a collection notice. I need to dispute these charges and get my account corrected.",
   audience: "owner",
   order: 60,
@@ -40,7 +40,7 @@ export const accountDispute: FeatureManifest = {
   cc: "contact@fretgone.com",
   watch: (a) => toCollector(a),
   // 收到法院文书时，最要紧的是答辩期限，不是这封信。
-  note: (a) => (has(a, "lawsuit") && typeof a.state === "string" ? (courtWarning(a.state) as string[]).join(" ") : has(a, "closing") ? "Send this one to the title or closing agent too." : null),
+  note: (a) => (has(a, "lawsuit") && typeof a.state === "string" ? (courtWarning(a.state) as string[]).join(" ") : has(a, "closing") ? "Send this one to the title or closing agent too." : has(a, "prior") ? "Tell the title or closing company that handled your purchase now too. They worked from the association's payoff statement, and they may have to deal with this." : null),
   letter: (a) => {
     const v = texts(a, "state", "details", "hoaName", "home", "name");
     const p = { ...v, details: v.details.replace(/\s+/g, " ").trim(), kind: kindOf(a), problems: lists(a, "problems").problems };

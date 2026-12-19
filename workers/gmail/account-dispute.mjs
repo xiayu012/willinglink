@@ -73,6 +73,8 @@ export const PROBLEMS = {
   fees: 'Late fees or interest I should not owe',
   chargeback: 'A charge for damage or repairs I dispute',
   newfee: 'A new fee or charge I was never told about',
+  unbilled: 'They want old amounts I was never billed for',
+  prior: 'They want money the previous owner owed',
   plan: 'I want a payment plan',
   collection: 'My account was sent to a collection agency or lawyer',
   lawsuit: 'I got court papers (a lawsuit or foreclosure)',
@@ -154,7 +156,8 @@ const subjectFor = (ref, what) => `${what} [FG-AC-${ref}]`;
 export function letterText(p) {
   const law = accountLaw(p.state, p.kind) || {};
   const problems = p.problems.length ? p.problems : ['fees'];
-  const asks = ['Send me an itemized statement for the last 24 months. Show every charge, every payment, and how each payment was applied.'];
+  // 追多年前的钱时，只要两年的明细不够用。
+  const asks = [`Send me an itemized statement ${problems.includes('unbilled') || problems.includes('prior') ? 'going back to the first amount you are asking for' : 'for the last 24 months'}. Show every charge, every payment, and how each payment was applied.`];
   if (problems.includes('misapplied')) asks.push(`Correct how my payment was applied. Reverse any late fee or interest caused by the error.${law.order ? ` ${law.order}` : ''}`);
   // 读帖 2026-12-19：钱付了对方说没收到（11llrwu 换物业后查无此款；14gkvcs 物业被收购、自动扣款停了，直接收到催收；1dyl676 一张 85 元的支票没收到，律师费叠到 1400；
   // 1jg523x、1rgab9g、zkgzqt、vzxnas）。多半是换物业或付款公司的问题，所以请对方去那两处查。支票真没兑现的话本金还是要付，只请免掉由此来的费用，不说“我不欠”。
@@ -163,7 +166,14 @@ export function letterText(p) {
     'If it was received, credit it on the date I paid. If it never arrived, tell me the amount without any added fees and how to pay it. Either way, please remove the late fees, interest and legal costs that came only from this.',
   );
   // 付款没收到时，滞纳金在上面那条里已经请他去掉了，不重复说。
-  if (problems.includes('fees') && !problems.includes('missing')) asks.push(p.details ? 'Reverse the late fees and interest described above, or show me the rule and the missed payment behind each one.' : 'Reverse any late fees and interest that are not supported, or show me the rule and the missed payment behind each one.');
+  // 读帖 2026-12-19：几年没寄过账单，忽然要一大笔（13w66ph 子协会从来不收，换人后要几千；18xphdz 燃气费两年没寄账单；13y35u0、18z7fb）。会费本身照付，只请免掉没通知那段时间的费用、分期。
+  if (problems.includes('unbilled')) asks.push('Send me each bill or notice for these amounts, with the date and the address it was sent to. Where none was sent, please remove the late fees, interest and legal costs for that time, and let me pay the dues themselves in installments.');
+  // 前任业主的欠款（158lguw、ovwu7f、1dnyb5c、1wyka2a 拿我的付款去冲、15ifd3y 过户时弄错）。新业主要不要付，各州各章程不同，没读到依据，不写“我不用付”；请它拿出过户时给的结清单。
+  if (problems.includes('prior')) asks.push(
+    'Show me which of these amounts are from before I owned the home, and stop applying my payments to them.',
+    'Send me the payoff statement or certificate the association gave for my purchase, and show how the amounts in it were paid. If an amount was left out of it, tell me the provision that makes me responsible for that amount.',
+  );
+  if (problems.includes('fees') && !problems.includes('missing') && !problems.includes('unbilled')) asks.push(p.details ? 'Reverse the late fees and interest described above, or show me the rule and the missed payment behind each one.' : 'Reverse any late fees and interest that are not supported, or show me the rule and the missed payment behind each one.');
   if (problems.includes('chargeback')) {
     asks.push(`Before any damage charge is made or voted on, send me the invoice, the evidence that my household caused it, and the rule that allows it. Then give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
     // 2026-12-10 重读 IL 车碰门禁案：证据会消失（监控通常几周就被覆盖），先要求保全，比事后要发票更要紧。
