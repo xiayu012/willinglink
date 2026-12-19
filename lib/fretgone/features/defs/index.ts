@@ -1,6 +1,6 @@
 // 自动生成，不要手改。来源：这个文件夹里的每个说明书文件。重新生成：node scripts/gen-feature-index.mjs
 // （pnpm dev 和 pnpm build 开头会自动跑；测试会检查它是不是最新。）
-import type { FeatureManifest, ListedFeature } from "../types";
+import { type FeatureManifest, type ListedFeature, withPlainDates } from "../types";
 import { accessCutoff } from "./access-cutoff";
 import { accountDispute } from "./account-dispute";
 import { adr } from "./adr";
@@ -155,5 +155,5 @@ export const LISTED_BY_ID = {
 } satisfies Record<string, ListedFeature>;
 
 export type ManifestId = keyof typeof MANIFEST_BY_ID;
-export const MANIFESTS: FeatureManifest[] = Object.values(MANIFEST_BY_ID);
+export const MANIFESTS: FeatureManifest[] = Object.values(MANIFEST_BY_ID).map(withPlainDates);
 export const LISTED: ListedFeature[] = Object.values(LISTED_BY_ID);
