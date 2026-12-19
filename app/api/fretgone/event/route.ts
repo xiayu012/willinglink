@@ -30,7 +30,7 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   // 2026-12-16：申请批准修改自己的单元（没有后台流程，detail 只记州）。
   // 2026-12-16：董事或管理公司与承包商有利益关系（没有后台流程，detail 只记州）。
   // 2026-12-16：首页搜索框（Ask 机器人搬过来；detail 不记用户输入，只记是点了例子还是自己提交）。
-  ask_search: { steps: new Set(["submit", "chip", "answer", "skip", "cart_toggle", "cart_start", "cart_next"]), ref: /^home$/ },
+  ask_search: { steps: new Set(["submit", "chip", "answer", "skip", "cart_toggle", "cart_start", "cart_next", "chat_letter"]), ref: /^home$/ },
   // 2026-12-16：想出租房子，HOA 有租赁上限（没有后台流程，detail 只记州）。
   // 2026-12-16：会费涨幅/特别摊派（没有后台流程，detail 只记州）。
   // 2026-12-16：HOA 拖了我的车（没有后台流程，detail 只记州）。
