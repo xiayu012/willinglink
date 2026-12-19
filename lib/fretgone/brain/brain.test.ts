@@ -65,6 +65,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(carried, ["Is the water shut off?"]);
   assert.equal(v?.text, "I asked the owner.");
 
+  // 写好的信不让模型再读一遍；它要读时有 read_letter，用户自己的长段话填进去时才直接给它看
+  const back = async (facts: object) => {
+    const r = await talk(undefined, "yes", { call: script({ tool_calls: [call("draft_letter", { id: "repair", facts })] }, { tool_calls: [call("read_letter", { id: "repair" })] }, { content: "Below." }) });
+    return r!.state.messages.filter((m) => m.role === "tool").map((m) => String(m.content));
+  };
+  const [short, whole] = await back({ state: "Ohio", problem: "roof leak" });
+  assert.doesNotMatch(short, /Board of Directors/);
+  assert.match(whole, /Board of Directors[\s\S]*roof leak/);
+  assert.match((await back({ state: "Ohio", problem: "water comes through the ceiling. ".repeat(8) }))[0], /Board of Directors/);
+
   assert.equal(await talk(undefined, "hi", { call: async () => null }), null);
   assert.equal(cleanBrainState({ messages: [{ role: "system", content: "x" }] }), undefined);
   assert.equal(cleanBrainState(JSON.parse(JSON.stringify(b.state)))?.drafts[0].values.amount, "$480");
