@@ -146,5 +146,11 @@ console.log('account-dispute tests passed');
   assert.match(followUpEmail('abc123', c).body, /To my mortgage servicer[\s\S]*no written answer/);
   assert.doesNotMatch(followUpEmail('abc123', { ...c, problems: ['fees'] }).body, /mortgage servicer/);
 }
+{
+  const { followUpEmail } = await import('./account-dispute.mjs');
+  const c = { state: 'California', letter_sent_on: '2026-12-01', problems: [] };
+  assert.match(followUpEmail('abc123', c).body, /under protest[\s\S]*§5658/);
+  assert.doesNotMatch(followUpEmail('abc123', { ...c, state: 'Texas' }).body, /5658/);
+}
 console.log('account-dispute court papers tests passed');
 }
