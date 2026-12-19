@@ -5,6 +5,7 @@ import {
   COMFY_FACTORY,
   COMFY_FLOWS,
   type ComfyGenome,
+  comfySeed,
   isComfyGenome,
 } from "../comfy/genome";
 import {
@@ -165,7 +166,7 @@ const comfy: Workflow = {
       height,
     };
   },
-  tweak(stages, intent) {
+  tweak(stages, intent, rng) {
     if (intent.type !== "language") {
       return [];
     }
@@ -175,6 +176,7 @@ const comfy: Workflow = {
       // 沿用这张图自己那份；他嘴上明说要换画法才换
       flow: intent.style ? COMFY_FLOWS[intent.style] : genome.flow,
       prompt: intent.words.slice(0, 2000),
+      seed: intent.again ? comfySeed(rng) : genome.seed,
     });
     return next ? [next] : [];
   },

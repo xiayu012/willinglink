@@ -61,6 +61,8 @@ export type Intent =
       picture: string;
       /** 他嘴上明说了要哪种画法才有。没说就是 null，沿用这张图自己的 */
       style?: Style | null;
+      /** 他对这一张不满意，又没说要改什么：换个种子重画 */
+      again?: boolean;
     };
 
 export type Made = { bytes: Uint8Array; mime: string };

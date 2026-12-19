@@ -41,7 +41,7 @@ export async function submitSpicy(
 
   // Defense in depth: apply the same three content limits used by the product's clapperboard.
   const description = genome.text.map((part) => part.prompt).join(". ");
-  const checked = await direct(prompt, description);
+  const checked = await direct(prompt, { description });
   if (checked.kind === "declined") throw new SubmitError(422);
 
   const isEdit = Boolean(genome.refs?.length);

@@ -40,7 +40,9 @@ export async function POST(request: Request) {
       const source = await loadArtifact(ids[0]);
       const d = await direct(
         words,
-        source && isLatentGenome(source.genome) ? mainPrompt(source.genome) : ""
+        source && isLatentGenome(source.genome)
+          ? { description: mainPrompt(source.genome) }
+          : null
       );
       if (d.kind === "declined") {
         return NextResponse.json({ about: d.kind, say: d.say });

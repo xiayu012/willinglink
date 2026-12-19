@@ -54,6 +54,13 @@ const flowAfter = (style: Style | null) =>
   ).flow;
 assert.equal(flowAfter(null), COMFY_FLOWS.anime);
 assert.equal(flowAfter("photo"), COMFY_FLOWS.photo);
+// 说“换一张”：话不动，只换种子
+const [other] = tweakWork(
+  work,
+  { type: "language", words: work.genome.prompt, picture: "", again: true },
+  () => 0.75
+);
+assert.deepEqual(other.genome, { ...work.genome, seed: 0.75 * 2 ** 31 });
 // 没人点名就不自己往下造
 assert.deepEqual(tweakWork(work, { type: "keep", count: 4 }), []);
 

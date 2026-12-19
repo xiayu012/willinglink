@@ -602,6 +602,43 @@ export async function recordScene(scene: {
   }
 }
 
+export type Version = {
+  id: string;
+  /** 他说了什么才有这一版。别人的图、一开始就在的图是 null */
+  words: string | null;
+  factory: string;
+  genome: unknown;
+};
+
+/**
+ * 眼前这张，和它是从哪几版一路改过来的（从新到旧，眼前这张排第一）。
+ * 只带他自己说过的话：图可能是别人发布的，别人的原话不能给出来。
+ */
+export async function sceneThread(
+  visitor: string,
+  id: string
+): Promise<Version[]> {
+  const sql = db();
+  try {
+    return await sql<Version[]>`
+      with recursive line as (
+        select ${id}::uuid as id, 0 as depth
+        union all
+        select s.source, line.depth + 1
+        from line join stream.scene s on s.id = line.id
+        where s.visitor = ${visitor} and s.about = 'this'
+          and s.source is not null and line.depth < 6
+      )
+      select a.id::text, s.words, a.factory, a.genome
+      from line
+      join stream.artifact a on a.id = line.id
+      left join stream.scene s on s.id = line.id and s.visitor = ${visitor}
+      order by line.depth`;
+  } finally {
+    await sql.end();
+  }
+}
+
 export async function scenesToday(visitor: string): Promise<number> {
   const sql = db();
   try {
