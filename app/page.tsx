@@ -12,7 +12,6 @@ import { BoardSeatsPreview } from "./board-seats-preview";
 import { ProfilePrefill } from "./profile-prefill";
 import { EmergencyPlanPreview } from "./emergency-plan-preview";
 import { ContractorNoticePreview } from "./contractor-notice-preview";
-import { FollowUpPreview } from "./follow-up-preview";
 import { EvChargerPreview } from "./ev-charger-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
@@ -288,18 +287,6 @@ export default function Home() {
               </div>
               <div className={styles.recordsEntry}>
                 <div>
-                  <h2>Get your manager to answer</h2>
-                  <p>Calls and emails ignored? Email your manager from here. If there is no reply in 2 business days, our AI calls their office and tells you what they said.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#follow-up-preview"
-                >
-                  Get your manager to answer <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
                   <h2>Remove directors or call a vote</h2>
                   <p>Enough owners sign and the board must hold the meeting. Or send it a letter many owners sign.</p>
                 </div>
@@ -486,18 +473,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <BoardSeatsPreview />
-        </div>
-      </section>
-      <section
-        id="follow-up-preview"
-        className={styles.idrPreview}
-        aria-label="Get your manager to answer"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Get your manager to answer">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <FollowUpPreview />
         </div>
       </section>
       <section

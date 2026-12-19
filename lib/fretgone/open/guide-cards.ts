@@ -53,6 +53,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Owners use hold-meeting, petition or board-conduct instead.",
     cannot: "Does not itself call the meeting or make a decision valid; who may call one, the notice and whether email votes count depend on the bylaws and the state.",
   },
+  "owner-request": {
+    use: "The manager or management office is not answering calls or emails about one thing they asked for.",
+    avoid: "Not when the thing itself has its own letter (a repair, a change, records, a fine, a bill): that letter asks for it with the right questions and is followed up too.",
+    cannot: "Our assistant calls only the office phone the person gives, after two business days without a reply; it cannot make them agree.",
+  },
   "fine-dispute": {
     use: "A fine or violation notice they dispute, in a state with a hearing law. The letter carries their side: it was not them, the association approved it, it was there when they bought, already fixed.",
     avoid: "Not for ordinary bills or dues (account-dispute).",
