@@ -134,3 +134,5 @@ assert.match(repairLetter({ problem: 'x', where: 'Unit 3B' }), /: x, at Unit 3B\
   assert.match(w, /6\. I have been sent[\s\S]*: the city and the builder\.[\s\S]*one visit at the site/);
   assert.doesNotMatch(repairLetter({ problem: 'x' }), /already come|been sent/);
 }
+
+assert.match(repairLetter({ problem: 'x', doneAt: 'Buildings A and B' }), /5\. The same kind of work has already been done at Buildings A and B\.[\s\S]*which repairs come first/);
