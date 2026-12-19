@@ -31,4 +31,9 @@ assert.match(tx, /§2308\.255\(a\)/);
 assert.match(tx, /4\. The written verification/);
 assert.doesNotMatch(tx, /22658|715\.07|refund/);
 for (const s of ['']) assert.doesNotMatch(towNoticeLetter({ state: s, amount: '$480', today: '2026-12-16' }), /§|refund/);
+{
+  const { towNoticeLetter } = await import('./tow-notice.mjs');
+  assert.match(towNoticeLetter({ company: 'Ace Towing' }), /To Ace Towing: a copy of this letter goes to you/);
+  assert.doesNotMatch(towNoticeLetter({}), /goes to you/);
+}
 console.log('tow-notice tests passed');

@@ -45,6 +45,8 @@ export function towNoticeLetter({ state = '', when = '', where = '', company = '
     ...(state === 'Texas' ? ['4. The written verification the association gave the towing company, and the signs or notice it relied on.'] : []),
     ...(state === 'Florida' ? ['4. Where the vehicle was stored, and when the towing company reported the tow to the police.'] : []),
     '',
+    // 2026-12-18 整堆读拖车 45 帖：拖车公司是第二个有自己责任的当事方，让它和协会对同一件事各交一份依据。
+    ...(company ? [`To ${t(company)}: a copy of this letter goes to you. Please send me, by the same date, the authorization you received from the association for this tow and an itemized receipt, and keep your records and photos of the vehicle.`, ''] : []),
     'Please keep all records of this tow, including photos of the signs and the notice, and any messages with the towing company.',
     ...(ca && amount ? [`If the association did not follow §22658(a), I ask it to refund ${t(amount)} and to pay the additional amount the law requires.`] : []),
     '',
