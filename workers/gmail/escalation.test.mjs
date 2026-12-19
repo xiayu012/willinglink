@@ -149,18 +149,24 @@ async function main() {
   const { reminderEmail: r } = await import('./escalation.mjs');
   const n = r('abc12345', { subject: 'Please enforce the community rules', letter: 'x', sent_on: '2026-12-01', today: '2026-12-15', to: [] }).body;
   assert.match(n, /Neighbors who see or hear[\s\S]*FG-GA-[a-z0-9]{8}[\s\S]*If the neighbor rents/);
-  assert.doesNotMatch(r('abc12345', { subject: 'Records request', letter: 'x', sent_on: '2026-12-01', today: '2026-12-15', to: [] }).body, /Bring others/);
+  assert.doesNotMatch(r('abc12345', { subject: 'A note about the gate', letter: 'x', sent_on: '2026-12-01', today: '2026-12-15', to: [] }).body, /Bring others/);
 }
 {
   const { nextSteps } = await import('./escalation.mjs');
   assert.match(nextSteps('Reply to a violation notice', 'December 1, 2026', 'abcd1234').join('\n'), /FG-GA-abcd1234[\s\S]*management company/);
   assert.match(nextSteps('Request: the basis for the assessment increase', 'December 1, 2026').join('\n'), /special-meeting-preview/);
   assert.match(nextSteps('Request: a shared service charge', 'December 1, 2026').join('\n'), /special meeting/);
-  assert.equal(nextSteps('Records request', 'December 1, 2026').length, 0);
+  assert.equal(nextSteps('A note about the gate', 'December 1, 2026').length, 0);
 }
 {
   const { nextSteps } = await import('./escalation.mjs');
   assert.match(nextSteps('Request to approve a change to my home', 'December 1, 2026', 'abcd1234').join('\n'), /Do not start work[\s\S]*FG-GA-abcd1234[\s\S]*date%20it%20was%20received/);
+}
+{
+  const { nextSteps } = await import('./escalation.mjs');
+  for (const subject of ['HOA Records Request', 'HOA Financial Records Request', 'Request: the reserve study, funding plan and budget', 'Request: the management agreement and fees']) {
+    assert.match(nextSteps(subject, 'December 1, 2026', 'abcd1234').join('\n'), /\$500[\s\S]*\$50 a day[\s\S]*FG-GA-abcd1234/, subject);
+  }
 }
 console.log('escalation tests passed');
 }

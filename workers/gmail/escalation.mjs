@@ -114,6 +114,19 @@ const NEXT_STEPS = [
       `2. The manager, to fix the date the clock started. Add their address: ${oneTap('Please confirm the date my application was received', `On ${sentOn} I submitted a request to approve a change to my home. Please confirm in writing the date it was received, who is reviewing it, and the date by which a decision is due under the governing documents.`)}`,
     ],
   },
+  // 要记录没下文：很多州给“不给记录”定了价（加州查账流程见 court-records；佛州 HOA 见 §720.303(5)，2026-12-18 读过原文）。
+  {
+    when: /records? request|request: the (reserve study|management agreement|board election|board meeting)/i,
+    steps: (sentOn, groupRef) => [
+      'Withholding records can cost the association money:',
+      '- California: small claims court can award up to $500 for each written request it unreasonably denied.',
+      '- Florida HOA: if you sent it by certified mail and got no access within 10 business days, you can claim actual damages, or $50 a day for up to 10 days.',
+      '- Your state, step by step: https://fretgone.com/#court-records-preview',
+      '',
+      'Bring others into it. One tap, sent by you:',
+      `Neighbors who want the same records. Add their addresses; we count the replies and send you the total in 7 days: ${oneTap(`Do you want to see the records too? ${groupTag(groupRef)}`, `On ${sentOn} I asked in writing for our association's records and have had no answer. If you want to see them too, please press Reply all with your home address.`)}`,
+    ],
+  },
 ];
 export const nextSteps = (subject, sentOn, groupRef = newGroupRef()) => NEXT_STEPS.find((n) => n.when.test(String(subject || '')))?.steps(sentOn, groupRef) ?? [];
 

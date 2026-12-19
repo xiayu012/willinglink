@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePrefill } from "./use-prefill";
+import { escalationTag, newEscalationRef } from "@/workers/gmail/thread-tags.mjs";
 import { ArrowUpRight } from "lucide-react";
 import styles from "./home.module.css";
 
@@ -256,7 +257,10 @@ export function RecordsRequestPreview() {
   const draftKey = `${state}:${need}`;
   const ready = Boolean(law) || toManager(need);
   const draft = ready ? drafts[draftKey] ?? makeDraft(law?.citation ?? "", need, state) : "";
-  const subject = need === "utilities" ? "Utility bills and high-use alerts" : need === "openitems" ? "Our open issues list" : need === "financial" || need === "invoice" ? "HOA Financial Records Request" : "HOA Records Request";
+  const subjectBase = need === "utilities" ? "Utility bills and high-use alerts" : need === "openitems" ? "Our open issues list" : need === "financial" || need === "invoice" ? "HOA Financial Records Request" : "HOA Records Request";
+  // 带升级接力的标签：抄送我们的这封信开始记时，14 天没回给业主下一步（workers/gmail/escalation.mjs）。
+  const [followRef] = useState(() => newEscalationRef());
+  const subject = `${subjectBase} ${escalationTag(followRef)}`;
 
   const params = new URLSearchParams({
     cc: "contact@fretgone.com",
