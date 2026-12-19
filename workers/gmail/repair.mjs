@@ -65,7 +65,7 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
     ...(access ? ['', `You can reach the area ${t(access)}.`] : []),
     // 2026-12-18 jimmy：信里写明后果和手段。只在有损害或紧急时写，免得为一个坏掉的小物件搬出查验员和保险。
     ...(damage || urgent || pest
-      ? ['', `If I have no date by ${due}, I will ask ${pest ? 'the city or county health department' : 'city or county code enforcement'} to inspect${damage || !pest ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : ''}.`]
+      ? ['', `If I have no date by ${due}, I will ask ${pest ? 'the city or county health department' : 'city or county code enforcement'} to inspect${damage ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : pest ? '' : '. If my home is damaged, I will also report it to my own home insurer'}.`]
       // 读帖 2026-12-19：蟑螂、大门坏、井盖异响这类没写“损害”的，以前信里没有任何后果。
       : ['', `If I have no date by ${due}, I will send this request to the other owners and ask that it be put on the agenda of the next board meeting.`]),
     '',
