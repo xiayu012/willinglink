@@ -44,7 +44,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Does not tell them to stop paying dues, and they should not.",
   },
   "neighbor-rules": {
-    use: "A neighbor breaks noise, smoke, hours, rental or trash rules. Has a note to the neighbor, a letter to the board, and a report to a public office that can come out on its own.",
+    use: "A neighbor breaks noise, smoke, hours, rental or trash rules, or rats or insects keep coming from an attached home whose owner will not treat it (asks the board to check the shared walls and treat the connected homes together). Has a note to the neighbor, a letter to the board, and a report to a public office that can come out on its own.",
     avoid: "If they are afraid of the neighbor or already complained repeatedly, do not push the note to the neighbor: say they can skip it, write to the board (they can ask that their name be withheld) or report to the public office.",
     cannot: "Cannot make the board fine anyone.",
   },
