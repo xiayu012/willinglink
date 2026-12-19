@@ -13,4 +13,8 @@ assert.match(full, /What happened: He photographs my yard every week[^\n]*no one
 assert.match(full, /whether the president, Dale Wirth was acting with the authority of the board/);
 assert.match(full, /\n\nAna\n12 Elm St$/);
 assert.match(boardConductLetter({ kind: 'alone', director: true }), /to the whole board, as a fellow director, about[\s\S]*without a decision of the board/);
+{
+  const { boardConductLetter } = await import('./board-conduct.mjs');
+  assert.match(boardConductLetter({ who: 'the president' }), /liability insurance[\s\S]*collect signatures/);
+}
 console.log('board-conduct tests passed');
