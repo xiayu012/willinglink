@@ -25,7 +25,7 @@ export function increasePercent(oldAmount, newAmount) {
   return Math.round(((b - a) / a) * 1000) / 10;
 }
 
-export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', newAmount = '', period = '', special = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', newAmount = '', period = '', special = '', needsVote = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, INCREASE_DAYS);
   const ca = state === 'California';
   const note = /** @type {Record<string, string>} */ (LAW_NOTES.assessment_increase)[state];
@@ -37,7 +37,9 @@ export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', new
       ? `the increase in the regular assessment from ${money(num(oldAmount))} to ${money(num(newAmount))}${per}, which is ${pct}%`
       : 'the increase in the regular assessment';
   return [
-    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    needsVote
+      ? (hoaName ? `To the Board of Directors, the manager and the owners of ${hoaName}` : 'To the Board of Directors, the manager and the owners')
+      : (hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager'),
     '',
     `I am writing about ${what}.`,
     // 只引读过原文的条文：加州 Civil Code §5605、§5615 等；佛州 Fla. Stat. §720.303(2)(c)2（2026-12-18 读自 leg.state.fl.us，HOA；公寓适用 chapter 718，没读，不引）。
@@ -50,6 +52,8 @@ export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', new
     ...(ca ? [
       '4. Whether the members approved it. If the board relies on an emergency under §5610, the resolution with its written findings.',
     ] : []),
+    // 2026-12-18 整堆读特别摊派 45 帖：很多业主说章程要业主投票、董事会没投就收。一户问是抱怨，多户问就是投票的事。
+    ...(needsVote ? ['', 'Our governing documents require a vote of the owners for this. Please send me the date of that vote, the ballots cast and the result. If no vote was held, please do not collect this assessment until one is.', '', 'To my neighbors: if you also did not get to vote on this, please press Reply all and say so.'] : []),
     '',
     'Please reply to this email.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
