@@ -84,7 +84,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Does not overturn a result or make a vote run by owners valid; the bylaws and the state decide that.",
   },
   "fine-dispute": {
-    use: "A fine or violation notice they dispute, in a state with a hearing law. The letter carries their side: it was not them, the association approved it, it was there when they bought, already fixed.",
+    use: "A fine or violation notice they dispute, in a state with a hearing law. The letter carries their side: it was not them, the association approved it, it was there when they bought, already fixed. It also covers a hearing held without them because the notice came late, and a hearing that ended in a fine or no answer.",
     avoid: "Not for ordinary bills or dues (account-dispute).",
     cannot: "Does not cancel the fine; deadlines and hearing rights differ by state.",
   },

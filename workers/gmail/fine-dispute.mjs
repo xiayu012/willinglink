@@ -149,12 +149,15 @@ export const CA_NEXT = 'If this is not resolved, I will pay the disputed amounts
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 
-/** @param {{ state: string, kind: string, fines?: string[], hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean, say?: string[], asks?: string[] }} p */
+/** @param {{ state: string, kind: string, fines?: string[], hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean, say?: string[], asks?: string[], hearing?: string, heardOn?: string, taken?: boolean }} p */
+// hearing（读帖 2026-12-19）：missed = 通知来晚了或没收到，没能到场（15gnw32 信在听证后才到，500 美元直接从自动扣款里扣了）；
+//   done = 到场说过了，还是罚，或者一直没给答复（15struu 照片里不是他的车，照罚 1000；15kqdjf；1wja5jj；1fmriw2）。这时再要“给我听证”就不对了。
 // say / asks：业主自己的说法和这种说法该多问的事（2026-12-19：以前这封信没有地方写“不是我”“你们批过”“买房时就这样”）。
 // others：别的住户也有同样的情况却没被罚（2026-12-16，jimmy 提出的“选择性执法”）。不引任何判例，只要求协会书面说明这条规则的执法记录。
 // noticeOnly：只收到违规通知、还没被罚（覆盖地图第二张：违规通知约 600 帖）。信里换成“我对通知有异议”，只要依据、证据、听证，并要求在这之前不罚、不收滞纳金。
-export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]) }) {
+export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]), hearing = '', heardOn = '', taken = false }) {
   const rule = fineRule(state, kind);
+  const day = /\d/.test(heardOn) && heardOn.trim().length <= 40 ? heardOn.trim().replace(/^on /i, '').replace(/[.\s]+$/, '') : '';
   const role = signingAs && !/^owner$/i.test(signingAs) ? signingAs : '';
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
@@ -173,16 +176,21 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
       'Send me the date of each violation and the evidence, including who reported it.',
       ...(others ? ['Tell me in writing whether this rule has been enforced against other owners in the past two years, and how many notices were sent and when. Names can be left out.'] : []),
       ...asks,
-      'Give me written notice of a hearing where I can respond.',
+      ...(hearing === 'missed'
+        ? [`Set a new hearing and send me the notice early enough to attend.${day ? ` The one on ${day} took place without me because I did not get the notice in time.` : ' The last one took place without me because I did not get the notice in time.'} Send me proof of when and how that notice was sent.`]
+        : hearing === 'done'
+          ? [`Send me the written decision from my hearing${day ? ` on ${day}` : ''}: what was decided, the evidence it relies on, and how the amount was set.`, 'Tell me how to ask the board to reconsider, and put my request on the agenda of the next meeting.']
+          : ['Give me written notice of a hearing where I can respond.']),
       ...(noticeOnly
         ? ['Do not impose a fine, late fee or collection while this is open.']
         : [
+            ...(taken ? ['This amount was already taken with my regular payment. Credit it back to my account while this is open, and show me how the payment was applied.'] : []),
             'Treat these amounts as disputed. No late fees, interest or collection while this is open.',
             'List them as disputed on any resale or payoff statement.',
           ]),
     ].map((a, i) => `${i + 1}. ${a}`),
     // 2026-12-18 jimmy：别只做请求。加州这一条协会不能拒绝（§5915(b)(2)，读过原文），第一封信就用。
-    ...(state === 'California' ? ['', CA_IDR, ...(noticeOnly ? [] : ['', CA_NEXT])] : []),
+    ...(state === 'California' ? ['', CA_IDR, ...(noticeOnly || taken ? [] : ['', CA_NEXT])] : []),
     '',
     'Please reply in writing to this email.',
     ...[name, role, home].filter(Boolean).length ? ['', ...[name, role, home].filter(Boolean)] : [],
