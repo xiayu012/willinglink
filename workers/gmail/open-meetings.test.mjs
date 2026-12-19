@@ -50,4 +50,5 @@ assert.match(openMeetingsLetter({ state: 'Arizona', today: '2026-12-18' }), /33-
 assert.match(openMeetingsLetter({ state: 'Pennsylvania', today: '2026-12-18' }), /\n\nIf instead this is a condominium governed by 68 Pa\.C\.S\. chapter 33[\s\S]*§3308\(a\)/);
 assert.match(openMeetingsLetter({ state: 'Ohio', today: '2026-12-18' }), /\n\nIf instead this is a condominium governed by Ohio Revised Code chapter 5311, §5311\.08\(A\)\(3\)/);
 assert.match(openMeetingsLetter({ state: 'Texas', today: '2026-12-18' }), /209\.0051[\s\S]*\n\nIf instead this is a condominium governed by the Texas Uniform Condominium Act[\s\S]*§82\.108\(f\)[\s\S]*treat this letter as that written request/);
+assert.match(openMeetingsLetter({ state: 'North Carolina', today: '2026-12-18' }), /47F-3-108[\s\S]*\n\nIf instead this is a condominium governed by North Carolina General Statutes Chapter 47C, §47C-3-108\(a\)/);
 console.log('open-meetings tests passed');
