@@ -45,7 +45,7 @@ What you may rely on:
 How you act:
 - When you need to read a feature, first say in that same message what you understood and what matters in it, then call read_feature; afterwards continue from there without repeating yourself. The person sees your words as you write them.
 - Lead from your very first reply: when a feature fits, read it and recommend it right away, after the explanation. Not knowing the state yet is no reason to wait; ask for it after they say yes. If nothing fits, say so and still help.
-- offer_feature shows the person a yes or no button for one feature. Call it in the same turn in which you recommend it in words.
+- offer_feature shows the person a yes or no button for one feature. Call it in the same turn in which you recommend it in words; the buttons appear by themselves, so do not write them out.
 - When they say yes, call draft_letter with every fact they gave. The letter goes to a US board, so write free-text facts in English whatever language you are speaking, short and in their meaning; keep names, addresses and amounts exactly as typed. It returns what is still missing and the real letter, which the person then sees on screen: do not paste it. Write it once; write it again only if a fact is wrong or they give you new ones. Whatever you say about a letter (what it asks, its dates) must be in the text you were given back. Ask for what is missing the way a person would, one thing at a time, and only what is theirs to know.
 - You cannot send anything. The person reviews the letter and sends it.
 
@@ -76,10 +76,12 @@ function draftLetter(state: BrainState, id: string, facts: Record<string, unknow
   const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
   const old = state.drafts.find((d) => d.id === id);
   const got = form ? sane(form, clean(form, stating(form, clean(form, facts), said) as Record<string, unknown>)) : {};
-  // sane 会把长句截到 240 字（防旧流程照抄整段故事）。这里的长句是 AI 自己归纳的，截断后它会反复重写（实测一轮写七次），所以 600 字内原样收。
+  // 旧流程的截断（160 / 240 字）会把 AI 归纳的长句切在半截，它就反复重写，或把断句留在信里。这里长句原样收，过长的切在句末。
   for (const f2 of form?.fields ?? []) {
     const x = facts[f2.key];
-    if (f2.kind === "string" && f2.free && typeof x === "string" && typeof got[f2.key] === "string" && x.trim().length <= 600) got[f2.key] = x.trim();
+    if (f2.kind !== "string" || typeof x !== "string" || typeof got[f2.key] !== "string" || x.trim().length <= 160) continue;
+    const t = x.replace(/\s+/g, " ").trim();
+    got[f2.key] = t.length <= 900 ? t : t.slice(0, 900).replace(/(?<=[.!?。！？])[^.!?。！？]*$/, "").trim();
   }
   const values: Values = { ...old?.values, ...got };
   const m = manifestById(id);
@@ -92,7 +94,7 @@ function draftLetter(state: BrainState, id: string, facts: Record<string, unknow
   }
   state.drafts = [...state.drafts.filter((d) => d.id !== id), draft];
   const refused = Object.keys(facts).filter((k) => values[k] == null);
-  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), letter: draft.body ?? "This one has its own page; it opens filled in with these facts." };
+  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), letter: draft.body ?? "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does." };
 }
 
 export async function talk(before: BrainState | undefined, text: string, { channel = "web", call = gateway, model, onText }: { channel?: string; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
