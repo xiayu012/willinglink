@@ -122,6 +122,22 @@ export const POWERS = {
     blurb: 'No annual meeting in over a year? The law can require one, and a court can set it.',
     mode: 'letter',
     states: {
+      // 805 ILCS 105/107.05(b)（2026-12-19 读自 ilga.gov 原文）
+      Illinois: {
+        cite: '805 ILCS 105/107.05(b)',
+        scope: 'For HOAs set up as not-for-profit corporations, as most are.',
+        mechanism: {
+          trigger: 'No annual meeting within the earlier of six months after the fiscal year ends or 15 months after the last one, and, after a written request to the president, no meeting notice goes out within 60 days.',
+          action: 'Hold the meeting.',
+          deadline: '60 days after your written request to the president for notice to go out.',
+          enforcement: 'Any member entitled to vote can apply to the circuit court of the county of the registered office or principal place of business.',
+          consequence: 'The court can order the meeting, fix its time and place, and issue other orders needed to hold it.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue annual meeting', text: 'Deliver notice of the overdue annual meeting of the members within 60 days of this request to the president', cite: '805 ILCS 105/107.05(b)' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
       // A.R.S. §10-3703（2026-12-19 读过原文：azleg.gov）
       'Arizona': {
         cite: 'A.R.S. §10-3703',
