@@ -53,4 +53,8 @@ assert.match(openMeetingsLetter({ state: 'Texas', today: '2026-12-18' }), /209\.
 assert.match(openMeetingsLetter({ state: 'North Carolina', today: '2026-12-18' }), /47F-3-108[\s\S]*\n\nIf instead this is a condominium governed by North Carolina General Statutes Chapter 47C, §47C-3-108\(a\)/);
 assert.match(openMeetingsLetter({ state: 'Maryland', today: '2026-12-18' }), /11B-111[\s\S]*\n\nIf instead this is a condominium governed by the Maryland Condominium Act[\s\S]*§11-109\(d\)\(6\)/);
 assert.match(openMeetingsLetter({ state: 'Oregon', today: '2026-12-18' }), /ORS 94\.644[\s\S]*\n\nIf instead this is a condominium governed by the Oregon Condominium Act \(ORS chapter 100\), ORS 100\.420\(1\)/);
+{
+  const { openMeetingsLetter } = await import('./open-meetings.mjs');
+  assert.match(openMeetingsLetter({ problems: ['closed'] }), /collecting signatures to call a special meeting/);
+}
 console.log('open-meetings tests passed');
