@@ -74,6 +74,7 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
     ...(flHoa ? [
       '',
       'Under Fla. Stat. §720.303(5), the official records of the association, including every contract such as the management agreement and the financial and accounting records with itemized receipts and expenditures, must be made available to a parcel owner for inspection or copying within 10 business days after a written request.',
+      'Under §720.303(5)(b) and (c), if access is not provided within 10 business days after receipt of a written request submitted by certified mail, return receipt requested, the association is presumed to have willfully failed to comply, and a member denied access is entitled to actual damages or to minimum damages of $50 per calendar day for up to 10 days, counted from the 11th business day after receipt.',
     ] : []),
     ...(wa ? [
       '',
