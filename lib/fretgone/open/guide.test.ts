@@ -185,15 +185,18 @@ main();
   assert.equal(none.ask, "We do not have a tool for this yet. What would you want to happen with the tree?");
   const plain = await guideTurn({ text: "something odd is going on with my HOA and I do not know what to do" }, { ...base, pick: async () => ({ items: [] }) });
   assert.match(plain.ask ?? "", /tell me what happened and what you want to happen/);
-  // 先聊再亮购物车：第一轮只说话问一句（hold），回答后带着“对你有什么用”亮出来
-  const talking = deps({ talk: async ({ stage }: { stage: string }): Promise<{ say: string; question: string; why: Record<string, string>; drop: string[] }> => (stage === "open" ? { say: "You were towed from your own street.\n1. The reason matters.", question: "Do you want your money back?", why: {}, drop: ["management-company"] } : { say: "Then we start with the tow.", question: "", why: { "tow-notice": "Asks for the written reason." }, drop: [] }) });
+  // 像服务员推菜：看出问题就推一个功能问要不要；“要”进购物车、“不要”丢掉，都不叫模型
+  const talking = deps({ talk: async (): Promise<{ say: string; offers: { id: string; pitch: string }[] }> => ({ say: "You were towed.\n1. The reason matters.", offers: [{ id: "tow-notice", pitch: "No reason given: want us to ask for it?" }, { id: "management-company", pitch: "Want the board to take up the company?" }] }) });
   const k = await guideTurn({ text: "The HOA towed my car from the street in front of my house" }, talking);
-  assert.equal(k.hold, true);
-  assert.equal(k.ask, "Do you want your money back?");
-  assert.deepEqual(k.items.map((i) => i.id), ["tow-notice"]);
-  const m = await guideTurn({ text: "Yes, the $480", state: k.state }, talking);
-  assert.equal(m.hold, undefined);
-  assert.equal(m.say, "Then we start with the tow.");
-  assert.equal(m.items[0].why, "Asks for the written reason.");
+  assert.equal(k.offer, true);
+  assert.equal(k.ask, "No reason given: want us to ask for it?");
+  assert.deepEqual(k.items.map((i) => i.pending), [true, true]);
+  const m = await guideTurn({ text: "Add it", state: k.state }, talking);
+  assert.equal(m.ask, "Want the board to take up the company?");
+  assert.deepEqual(m.items.map((i) => i.pending), [false, true]);
+  const n = await guideTurn({ skip: true, state: m.state }, talking);
+  assert.equal(n.offer, undefined);
+  assert.deepEqual(n.items.map((i) => i.id), ["tow-notice"]);
+  assert.equal(n.ask, "Which state is the home in?");
   console.log("guide no-tool ok");
 })();
