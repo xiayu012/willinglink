@@ -76,6 +76,7 @@ export const PROBLEMS = {
   collection: 'My account was sent to a collection agency or lawyer',
   lawsuit: 'I got court papers (a lawsuit or foreclosure)',
   nopay: 'They will not take my payment or tell me what I owe',
+  closing: 'A disputed charge is on my closing statement or holding up a sale',
 };
 
 // 2026-12-12 新泽西 1yh5ybf：滞纳金 $700，交了 $1,400 没人回，一年后被律师提起止赎，发邮件没人答。
@@ -170,6 +171,8 @@ export function letterText(p) {
   if (problems.includes('lawsuit')) asks.push('A court case has been filed. Show how every payment I made was credited, and tell me in writing what you will file to end the case and to release any lien or lis pendens once the correct amount is paid.');
   // 2026-12-18 整堆读欠费被起诉 38 帖：很多人是想交而交不进去（网站封了、主席不收、律师不回电话）。
   if (problems.includes('nopay')) asks.push('I am ready to pay what I owe. Within 7 days, tell me in writing the exact payoff figure and how and to whom to pay it. If you will not accept a payment, say so in writing and give the reason.');
+  // 2026-12-19 整篇读“过户前冒出争议款项”14 帖：卖家要按时过户又不想认账。把过户公司拉进来：争议款暂扣，不直接付给协会。
+  if (problems.includes('closing')) asks.push('A sale is closing. Within 3 business days, give me and the closing agent an itemized payoff that shows the date, the rule and the notice for each charge.', 'To the title or closing agent, copied: if you are able to, please hold the disputed amount in escrow instead of paying it to the association, until the association shows the basis for it.');
   // jimmy 2026-12-11：不填也能直接发，信里不留 [方括号]，没填就整句省掉。
   return [
     p.hoaName ? `To the Board of Directors and the manager, ${p.hoaName}` : 'To the Board of Directors and the manager',
@@ -188,7 +191,7 @@ export function letterText(p) {
     '',
     // 加州：下一步不用对方配合，写进信里。
     ...(p.state === 'California' ? [CA_NEXT, ''] : []),
-    'Please reply in writing within 30 days.',
+    problems.includes('closing') ? 'Please reply in writing within 3 business days, because the closing date is near. If a disputed amount is taken at closing anyway, I will ask a small claims court to order it returned.' : 'Please reply in writing within 30 days.',
     ...(p.name ? ['', p.name] : []),
   ].join('\n');
 }
@@ -341,8 +344,8 @@ export async function handleAccountDisputeMail({ ref, subject, body, sender }, {
   if (direct) {
     const today = fineToday();
     // 直接发出去的信里认出是哪类事，跟进时用得上；交不进钱的 10 天就跟进。
-    const problems = [['collection', /written payoff statement/i], ['lawsuit', /court case has been filed/i], ['nopay', /ready to pay what I owe/i]].filter(([, re]) => re.test(String(body))).map(([k]) => k);
-    const due = addDays(today, problems.includes('nopay') ? 10 : 30);
+    const problems = [['collection', /written payoff statement/i], ['lawsuit', /court case has been filed/i], ['nopay', /ready to pay what I owe/i], ['closing', /a sale is closing/i]].filter(([, re]) => re.test(String(body))).map(([k]) => k);
+    const due = addDays(today, problems.includes('closing') ? 4 : problems.includes('nopay') ? 10 : 30);
     const hoa = String(body || '').match(/^\s*To the Board of Directors and the manager,\s*(.+)$/im)?.[1]?.trim() || '';
     const created = await db`insert into fretgone.account_dispute_case (reference, owner_email, state, kind, hoa_name, problems, stage, letter_sent_on, follow_due)
       values (${ref}, ${sender}, ${direct.state}, ${direct.kind}, ${/^\[.*\]$/.test(hoa) ? null : hoa.slice(0, 120) || null}, ${db.array(problems)}::text[], 'waiting', ${today}, ${due})
