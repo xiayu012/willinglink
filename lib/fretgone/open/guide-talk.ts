@@ -41,7 +41,7 @@ export async function smartTalk({ said, tools, menu = [], state = "" }: TalkInpu
     .map((o) => ({ id: String((o as { id?: unknown })?.id ?? ""), pitch: line((o as { pitch?: unknown })?.pitch, 320) }))
     .filter((o) => ids.has(o.id) && o.pitch.length >= 10);
   if (say.length < 20 || !offers.length) return null;
-  const checked = await smartJson(`${RULES}\n\n${CHECK}`, JSON.stringify({ whatTheySaid: said.slice(-3500), recommendations: offers.slice(0, 3).map((o) => ({ ...o, insider: CARDS[o.id], tool: flowText(o.id, state) })), stateOfHome: state || "not known: state no law" }), { maxTokens: 2500, timeout: 20_000 });
+  const checked = await smartJson(`${RULES}\n\n${CHECK}`, JSON.stringify({ whatTheySaid: said.slice(-3500), recommendations: offers.slice(0, 3).map((o) => ({ ...o, insider: CARDS[o.id], tool: flowText(o.id, state) })), stateOfHome: state || "not known: state no law" }), { maxTokens: 5000, timeout: 20_000 });
   const better = (Array.isArray(checked?.offers) ? checked.offers : [])
     .map((o) => ({ id: String((o as { id?: unknown })?.id ?? ""), pitch: line((o as { pitch?: unknown })?.pitch, 320) }))
     .filter((o) => offers.some((x) => x.id === o.id) && o.pitch.length >= 10);

@@ -58,4 +58,54 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not when meetings are held and only minutes are missing.",
     cannot: "Only for states whose statute text is in the tool; no help undoing a decision already made.",
   },
+  "account-dispute": {
+    use: "Wrong or disputed charges, late fees, a repair charged to them, a payment plan, collection or court papers over dues.",
+    avoid: "Not for a violation fine (fine-dispute) or for a general dues increase (assessment-increase).",
+    cannot: "Does not stop collection or erase the balance; they should not just stop paying.",
+  },
+  "assessment-increase": {
+    use: "Dues jumped or a special assessment appeared: asks for the budget, notice, minutes, the authority and how it was calculated. California and a few states have rules on big increases or owners rejecting a budget.",
+    avoid: "Not for a single wrong charge on their own account (account-dispute).",
+    cannot: "Does not cancel the increase.",
+  },
+  "management-company": {
+    use: "The management company performs badly or overcharges and owners want the board to see the contract, fees and bank statements and put the manager on the agenda.",
+    avoid: "Not for one unanswered email (owner-request).",
+    cannot: "Owners cannot fire the manager; only the board can.",
+  },
+  "board-conduct": {
+    use: "One director or officer is hostile to them, retaliates, acts alone without the board or misuses their information. Written to the whole board.",
+    avoid: "Not to remove directors (petition) and not for a threatening neighbor (that is for police).",
+    cannot: "Accuses no one of a crime and cites no law.",
+  },
+  "equal-enforcement": {
+    use: "They are cited for something neighbors also do with no consequence.",
+    avoid: "Only when they actually said others do the same.",
+    cannot: "Does not say the enforcement is unlawful (states differ and were not read).",
+  },
+  "violation-response": {
+    use: "A violation letter or warning in any state: ask for the exact rule, the evidence, what to fix and by when, and give their side.",
+    avoid: "If a fine is already charged and their state has a hearing law, fine-dispute fits better.",
+    cannot: "Does not claim they did not violate anything.",
+  },
+  "tow-notice": {
+    use: "Their car was towed or they were charged to get it back, or towing is threatened: papers they can file without the towing company (police or city attorney report, card dispute, tow hearing or small claims statement) or a letter to the HOA.",
+    avoid: "Not for parking disputes without towing.",
+    cannot: "Cannot promise the money comes back.",
+  },
+  "change-request": {
+    use: "They want approval for a change to their home, or were denied or ignored: fence, exterior, AC, solar, vent, internet line, screens, assistance animal. Disability requests get the fair housing wording.",
+    avoid: "Not for changing a rule for everyone (amendment).",
+    cannot: "Does not approve anything; state limits on denials exist only where the law was read.",
+  },
+  drainage: {
+    use: "Water outdoors from common area or a neighboring lot onto their yard or home.",
+    avoid: "Not for leaks inside a building (neighbor-leak or repair).",
+    cannot: "Cites no law and does not decide who pays.",
+  },
+  "access-cutoff": {
+    use: "Gate, fob, garage, mailbox or amenities switched off over their account or a dispute: ask to restore what is needed to get into their home and for the rule, notice, hearing and itemized balance.",
+    avoid: "Not for an entrance closed for construction.",
+    cannot: "Does not say the cutoff is illegal.",
+  },
 };
