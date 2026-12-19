@@ -6,7 +6,7 @@ export const secondNotice: FeatureManifest = {
   id: "second-notice",
   title: "They ignored you: send the second notice",
   what: "You already asked the board or the manager, by email, letter, phone or in person, and got silence, stalling, a vague answer or a bare no: a second written notice that recaps what you asked and when, asks for a dated written answer, the reason and provision if it is no, a place on the next board meeting agenda with the response in the minutes, and a copy to every director.",
-  example: "I emailed our HOA board on October 3 asking them to repair the fence between my yard and the common area, and they keep telling me to wait. I want a repair date. I'm Ana Reyes, 12 Elm Street, Oak Hollow HOA.",
+  example: "I emailed our HOA board on October 3 asking when they will decide on my request to reserve the clubhouse, and they keep telling me to wait. I want a decision date. I'm Ana Reyes, 12 Elm Street, Oak Hollow HOA.",
   pickNote: "Choose it only when the person says they already asked and were ignored or put off AND no other tool is made for what they asked about. Requests for records or account statements go to the records tool alone, neighbor noise or nuisance to the neighbor tool alone, repairs and damage to the repair tools alone, even if the person has already asked several times.",
   audience: "owner",
   card: { group: "approvals", button: "Send a second notice", text: "You asked and got silence or stalling? Send a dated follow-up: written answer by a deadline, on the next meeting agenda, copied to every director." },
