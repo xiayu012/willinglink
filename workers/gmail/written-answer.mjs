@@ -35,6 +35,9 @@ export function writtenAnswerLetter({ kind = '', question = '', told = '', hold 
     '2. The exact provision it relies on: the document, the section number and its wording.',
     '3. Who gave the answer: the board, or the manager on the board\'s behalf.',
     ...(hold ? ['', 'Until I have this answer, please do not fine me or take other action about this matter.'] : []),
+    // 2026-12-18 jimmy：信里写明后果。
+    '',
+    `If I have no answer by ${due}, I will share this letter with the other owners and ask for it to be put on the agenda of the next board meeting, and I will rely on the record that I asked and was not answered.`,
     '',
     'I am asking so that I can follow the rules as the association reads them. Please reply to this email so that we both have the answer on record.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
