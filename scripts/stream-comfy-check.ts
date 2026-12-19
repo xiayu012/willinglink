@@ -120,7 +120,7 @@ assert.equal(
   "best, a lighthouse in thick fog"
 );
 // 旋钮和局部：记得下、还原得回、接得对；没用到就和原来一模一样
-const spot = { find: "tree", draw: "bare grass", box: [0, 0.2, 0.3, 0.8] as [number, number, number, number], fix: false };
+const spot = { find: "tree", draw: "bare grass", box: [0, 0.2, 0.3, 0.8] as [number, number, number, number], how: "replace" as const };
 const say = (from: typeof work, more: object) =>
   tweakWork(from, { type: "language", words: from.genome.prompt, picture: "", ...more }, () => 0.75)[0]
     .genome as typeof work.genome;
@@ -150,10 +150,13 @@ const able: Recipe = {
     from: ["10", 0],
     into: ["12", "images"],
     size: [1080, 1344],
+    parts: {
+    change: {},
     fix: { "@out": { class_type: "Detailer", inputs: { image: "@image", prompt: "@find" } } },
-    redraw: {
+    replace: {
       "@words": { class_type: "Text", inputs: { text: "photo of @draw", clip: ["1", 1] } },
       "@out": { class_type: "Detailer", inputs: { image: "@image", prompt: "@find", words: ["@words", 0] } },
+    },
     },
   },
 };
@@ -161,7 +164,7 @@ assert.deepEqual(fillWorkflow(full, able, work.genome, "x.png"), fillWorkflow(fu
 const toned = fillWorkflow(full, able, { ...bright, spots: undefined }, "x.png");
 assert.deepEqual(toned.tone.inputs, { gamma: 0.5, image: ["10", 0] });
 assert.deepEqual(toned["12"].inputs.images, ["tone", 0]);
-const parts = fillWorkflow(full, able, { ...bright, dials: undefined, spots: [spot, { ...spot, fix: true }] }, "x.png");
+const parts = fillWorkflow(full, able, { ...bright, dials: undefined, spots: [spot, { ...spot, how: "fix" as const }] }, "x.png");
 assert.deepEqual(parts["12"].inputs.images, ["spot1-paste", 0]);
 assert.deepEqual(parts["spot1-crop"].inputs.image, ["spot0-paste", 0]);
 assert.deepEqual(parts["spot0-out"].inputs, { image: ["spot0-crop", 0], prompt: "tree", words: ["spot0-words", 0] });

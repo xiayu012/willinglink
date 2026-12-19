@@ -50,6 +50,9 @@ export type ProductionRecord = {
 /** 画法：写实（照片感）或动画 */
 export type Style = "photo" | "anime";
 
+export const SPOT_HOW = ["fix", "change", "replace"] as const;
+export type SpotHow = (typeof SPOT_HOW)[number];
+
 /** 一小块：在框里按文字找到那样东西，只重画它，别处一点不动。 */
 export type Spot = {
   /** 找什么（英文，一样东西） */
@@ -58,8 +61,8 @@ export type Spot = {
   draw: string;
   /** 大概在哪：左、上、右、下，占整张的比例 0 到 1 */
   box: [number, number, number, number];
-  /** 还是那样东西，只是画坏了要修好：改动小一些 */
-  fix: boolean;
+  /** 改多大：修好画坏的；同一样东西换颜色、材质；拿掉或换成别的 */
+  how: SpotHow;
 };
 
 /** 为什么要改一张作品：有人留下了它（要几张变体），或者有人对着它说了一句话。 */

@@ -2,7 +2,7 @@
 // 工作流本身存在数据库（store.ts），这里只认制作方法。不拿任何成品图当来料（老板 2026-12-18：
 // 用户说的话指向的是这张图背后的制作方法；工作流要的那张输入图只拿来定尺寸，交一张空白的）。
 
-import type { Spot, Style } from "../record/format";
+import { SPOT_HOW, type Spot, type Style } from "../record/format";
 
 export const COMFY_FACTORY = "comfy-lonecat-v26";
 /**
@@ -65,7 +65,7 @@ export function isSpot(value: unknown): value is Spot {
     [s.find, s.draw].every(
       (t) => typeof t === "string" && t.length > 0 && t.length <= 400
     ) &&
-    typeof s.fix === "boolean" &&
+    SPOT_HOW.includes(s.how) &&
     Array.isArray(s.box) &&
     s.box.length === 4 &&
     s.box.every((n) => Number.isFinite(n) && n >= 0 && n <= 1) &&
