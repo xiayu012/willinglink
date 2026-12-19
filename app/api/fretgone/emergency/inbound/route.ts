@@ -5,16 +5,13 @@ import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { logIntake } from "@/lib/fretgone/intake";
 import { callVoice } from "@/workers/gmail/ai-call.mjs";
 import { CALL_911, isDanger, takeEmergency, unitIn } from "@/workers/gmail/emergency-intake.mjs";
-import { converse } from "@/workers/gmail/brain.mjs";
+import { sayLine } from "@/lib/fretgone/brain/live";
 
 // 业主直接打我们的号码报紧急维修（2026-12-13 jimmy："业主就是直接给我们公司联系就行了"）。
 // 问一句"什么坏了、地址"，认得出小区就立刻交给收信程序派修理公司；认不出再问一次，还认不出告诉我们的人。
 // 不录音，只记听写出来的文字。报修本身不等模型；对方是在问问题时由 AI 答。
 
-/** 固定代码要说的话交给 AI 说（对方问了什么先答）；AI 用不了就照原话。 */
-async function speak(sql: ReturnType<typeof sqlClient>, heard: string, line: string) {
-  return (await converse({ sql, channel: "phone", message: heard, line, context: "They called our emergency repair number.", fast: true })).reply || line;
-}
+const speak = (heard: string, line: string) => sayLine({ heard, line, context: "They called the emergency repair number for HOAs." });
 
 const esc = (t: string) => t.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]!);
 const say = (t: string) => `<Say voice="${callVoice()}">${esc(t)}</Say>`;
@@ -52,15 +49,15 @@ export async function POST(request: Request) {
     if (took?.reference) {
       const got = `${isDanger(heard) ? CALL_911 : ""}Got it. We're contacting your repair company now.`;
       // 派工已经排队；AI 顺口问还缺的信息，答复转给修理公司。
-      const line = await speak(sql, heard, `${got} ${unitIn(heard) ? "How" : "Where exactly, and how"} does the repair company get in?`);
+      const line = await speak(heard, `${got} ${unitIn(heard) ? "How" : "Where exactly, and how"} does the repair company get in?`);
       return twiml(
         `<Gather input="speech" timeout="6" speechTimeout="auto" language="en-US" action="/api/fretgone/emergency/inbound?r=3&amp;more=1" method="POST">${say(line)}</Gather>` +
         say("We'll text you when they confirm. Goodbye.") + "<Hangup/>",
       );
     }
     // 还缺信息就接着问（小区 / 单元）；名单上没有就照实说。
-    if (took && "ask" in took && took.ask && round < 3) return twiml(listen(await speak(sql, heard, took.reply), round + 1));
-    return twiml(say(await speak(sql, heard, `${took?.reply ?? "I couldn't find your community."} If it's dangerous, call 911. Goodbye.`)) + "<Hangup/>");
+    if (took && "ask" in took && took.ask && round < 3) return twiml(listen(await speak(heard, took.reply), round + 1));
+    return twiml(say(await speak(heard, `${took?.reply ?? "I couldn't find your community."} If it's dangerous, call 911. Goodbye.`)) + "<Hangup/>");
   } finally {
     await sql.end();
   }

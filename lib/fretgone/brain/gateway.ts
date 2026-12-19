@@ -13,25 +13,26 @@ type Usage = { cost?: number };
 type Chunk = { choices?: { delta?: { content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[]; usage?: Usage; error?: { message?: string } };
 
 /** 逐字流回：onText 每收到一小段就叫一次，人不用对着空白等。 */
-export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText }: { system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void }): Promise<{ message: GatewayMessage; usd: number } | null> {
+export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText, urgent = false, json = false, timeout = 50_000, maxTokens = 4000 }: { /** 紧急报修和电话：不受每日上限管。 */ urgent?: boolean; json?: boolean; timeout?: number; maxTokens?: number; system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void }): Promise<{ message: GatewayMessage; usd: number } | null> {
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   if (!key) return null;
   try {
-    if (await overCap()) throw new Error("daily cap reached");
+    if (!urgent && (await overCap())) throw new Error("daily cap reached");
     const res = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify({
         model,
-        max_tokens: 4000,
+        max_tokens: maxTokens,
+        ...(json ? { response_format: { type: "json_object" } } : {}),
         stream: true,
         stream_options: { include_usage: true },
         // 系统提示拆成两段时缓存不生效（2026-12-19 实测写入 0）：所以日期和渠道放进第一句用户消息，系统提示一字不变。
-        messages: [{ role: "system", content: system }, ...messages.map((m, i) => (i === 0 ? { ...m, content: `[${note}]\n${m.content}` } : m))],
+        messages: [{ role: "system", content: system }, ...messages.map((m, i) => (i === 0 && note ? { ...m, content: `[${note}]\n${m.content}` } : m))],
         providerOptions: { gateway: { caching: "auto" } },
         ...(tools.length ? { tools } : {}),
       }),
-      signal: AbortSignal.timeout(50_000),
+      signal: AbortSignal.timeout(timeout),
     });
     if (!res.ok || !res.body) throw new Error(`gateway ${res.status} ${(await res.text()).slice(0, 200)}`);
     let content = "";

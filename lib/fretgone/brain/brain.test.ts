@@ -52,6 +52,19 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   await talk(undefined, "hi", { channel: "sms", call: async ({ tools }) => { given = (tools as { function: { name: string } }[]).map((t) => t.function.name); return { usd: 0, message: { role: "assistant", content: "Hi." } }; } });
   assert.deepEqual(given, ["read_feature", "search_project", "open_file"]);
 
+  // 修理公司：看不到产品资料和我们的名字，只能把话带给另一方
+  let seen = { system: "", tools: [] as string[] };
+  const carried: string[] = [];
+  const ask = script({ tool_calls: [call("pass_on", { words: "Is the water shut off?" })] }, { content: "I asked the owner." });
+  const v = await talk(undefined, "is the water shut off?", {
+    channel: "sms", outsider: true, passOn: (w) => void carried.push(w),
+    call: async (x) => { seen = { system: x.system, tools: (x.tools as { function: { name: string } }[]).map((t) => t.function.name) }; return ask(x); },
+  });
+  assert.doesNotMatch(seen.system, /FretGone/i);
+  assert.deepEqual(seen.tools, ["pass_on"]);
+  assert.deepEqual(carried, ["Is the water shut off?"]);
+  assert.equal(v?.text, "I asked the owner.");
+
   assert.equal(await talk(undefined, "hi", { call: async () => null }), null);
   assert.equal(cleanBrainState({ messages: [{ role: "system", content: "x" }] }), undefined);
   assert.equal(cleanBrainState(JSON.parse(JSON.stringify(b.state)))?.drafts[0].values.amount, "$480");

@@ -5,7 +5,7 @@ import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { toE164 } from "@/workers/gmail/ai-call.mjs";
 import { talk } from "@/lib/fretgone/brain/brain";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
-import { converse, guardReply, onlyCommand } from "@/workers/gmail/brain.mjs";
+import { guardReply, onlyCommand } from "@/workers/gmail/brain.mjs";
 import { factsFor } from "@/workers/gmail/memory.mjs";
 import { GOT_IT } from "@/workers/gmail/emergency-intake.mjs";
 
@@ -36,17 +36,6 @@ async function historyWith(phone: string): Promise<string> {
   return [...(await get("From")), ...(await get("To"))].sort((a, b) => a.at - b.at).slice(-10).map((x) => x.line).join("\n");
 }
 
-/** 业主发来的短信：和网站、邮件是同一个 AI（2026-12-19）。答不了时返回 null，退回下面原来的那个。 */
-async function askTheBrain(body: string, history: string, facts: string): Promise<string | null> {
-  if (onlyCommand(body)) return "";
-  const background = [facts && `What we know about them:\n${facts}`, history && `Our texts with them, oldest first:\n${history}`].filter(Boolean).join("\n\n");
-  const r = await talk(undefined, body, { channel: "sms", background }).catch(() => null);
-  if (!r) return null;
-  await recordPaid("sms_ai", r.usd);
-  const said = r.text.trim();
-  return /^NOTHING\.?$/i.test(said) ? "" : guardReply(said, { said: body, history });
-}
-
 /** 话要带给另一方时：业主的话给修理公司，修理公司的话给业主。由固定代码发出。 */
 async function passOn(sql: ReturnType<typeof sqlClient>, phone: string, words: string) {
   const [alert] = await sql`select plan_ref, report_number from fretgone.emergency_alert where phone=${phone} and role='vendor' and texted_at > now() - interval '24 hours' order by texted_at desc limit 1`;
@@ -68,16 +57,20 @@ export async function smsAi(from: string, body: string, codeReply: string | null
       const lines = history.split("\n"), at = lines.map((l) => /emergency job\./i.test(l)).lastIndexOf(true);
       if (at >= 0) history = lines.slice(at).join("\n");
     }
-    const context = await factsFor(sql, phone);
+    const outsider = vendor.length > 0;
     const texts = `${history}${codeReply ? `\nWe texted (just now): ${codeReply}` : ""}`;
-    // 手上有派出去的报修时还用原来那个：它会把业主的话带给修理公司，新的还不会。修理公司也是，对他们不报我们的名字。
-    const job = vendor.length > 0 || (await sql`select 1 from fretgone.emergency_report where (reporter_email=${phone} or phone=${phone}) and status='open' and created_at > now() - interval '3 days' limit 1`.catch(() => [])).length > 0;
-    const own = job ? null : await askTheBrain(body, texts, context);
-    const answer = own === null ? await converse({ sql, channel: "text message", message: body, outsider: vendor.length > 0, context, history: texts }) : { reply: own, pass_on: "" };
+    const facts = outsider ? "" : await factsFor(sql, phone);
+    const job = outsider || (await sql`select 1 from fretgone.emergency_report where (reporter_email=${phone} or phone=${phone}) and status not in ('closed') and created_at > now() - interval '3 days' limit 1`.catch(() => [])).length > 0;
+    let words = "";
+    const said = onlyCommand(body) ? null : await talk(undefined, body, {
+      channel: "sms", outsider, urgent: job, ...(job ? { passOn: (w: string) => { words = w; } } : {}),
+      background: [facts && `What we know about them:\n${facts}`, texts && `Our texts with them, oldest first:\n${texts}`].filter(Boolean).join("\n\n"),
+    }).catch(() => null);
+    if (said) await recordPaid("sms_ai", said.usd);
+    const reply = !said || /^NOTHING\.?$/i.test(said.text.trim()) ? "" : guardReply(said.text, { said: body, history: texts, outsider });
     // 这条刚开了单：内容已经在派工单里，不再当"带话"发第二遍。
-    // 修理公司问的话一定带给业主，不靠模型记得填。
-    const { reply } = answer;
-    const pass_on = answer.pass_on || (vendor.length && /[?？]/.test(body) ? body : "");
+    // 修理公司问的话一定带给业主，不靠模型记得。
+    const pass_on = words || (outsider && /[?？]/.test(body) ? body : "");
     if (pass_on && !codeReply?.includes(GOT_IT)) await passOn(sql, phone, pass_on);
     if (!reply) return;
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_sms', 'replied', ${phone})`;

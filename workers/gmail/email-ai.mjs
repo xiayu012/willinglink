@@ -1,7 +1,7 @@
 // 邮件渠道上的 AI（2026-12-13 jimmy："在那个对话的渠道上安装上 AI 就好了，不用按一个个功能看"）。
 // 固定代码照常发它的模板；这里独立看每一封来信，读得到双方往来（包括刚发的模板），决定要不要再补一句。
 // 往来记录就是 Gmail 本身，功能代码一行不用改。
-import { converse, guardReply, onlyCommand } from './brain.mjs';
+import { guardReply, onlyCommand } from './brain.mjs';
 import { factsFor, findingsFor, profileLink } from './memory.mjs';
 
 const WAIT_SECONDS = 90; // 让固定流程先发完，像 HR：系统邮件先到，人再跟一句。
@@ -11,12 +11,13 @@ const NOT_A_PERSON = /no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifica
 const SITE = 'https://fretgone.com';
 
 /** 和网站上是同一个 AI（2026-12-19 jimmy：“以后我包括电子邮件啊，各种渠道都会接上这个 AI”）：这里只把往来递过去、把话和信拿回来。
- *  网站答不了（上限、出错）返回 null，退回收信程序自己的那个。 */
-export async function askTheBrain({ text, background, request = fetch }) {
-  try {
+ *  网站正在部署或出错时隔一会儿再试；三次都不行就这封不补话（功能自己的回执照发）。 */
+export async function askTheBrain({ text, background, outsider = false, request = fetch, waits = [0, 30_000, 90_000] }) {
+  for (const wait of waits) try {
+    if (wait) await new Promise(r => setTimeout(r, wait));
     const res = await request(`${SITE}/api/open/brain`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, background, channel: 'email' }), signal: AbortSignal.timeout(110_000),
+      body: JSON.stringify({ text, background, outsider, channel: 'email' }), signal: AbortSignal.timeout(110_000),
     });
     if (!res.ok) throw new Error(`site ${res.status}`);
     const done = (await res.text()).trim().split('\n').map(l => JSON.parse(l)).find(x => x.t === 'done');
@@ -27,9 +28,9 @@ export async function askTheBrain({ text, background, request = fetch }) {
       : `${d.title}: ${SITE}${d.href}`));
     return { reply: /^NOTHING\.?$/i.test(said) && !letters.length ? '' : said.replace(/\n*^NOTHING\.?$/im, '').trim(), letters };
   } catch (e) {
-    console.error('site AI unavailable, using the local one:', e.message);
-    return null;
+    console.error('site AI did not answer:', e.message);
   }
+  return null;
 }
 
 // 功能自己的案子（报修、罚款、催物业、联名……）都存在 fretgone 的表里，用户的邮箱在这几种列里。
@@ -87,14 +88,13 @@ async function answerOne(row, deps) {
   const context = vendor ? 'They are a repair company an HOA board uses, outside the association.'
       : [await factsFor(sql, email), await findingsFor(sql, email).then(f => f && `What our own look into their community turned up (not told to them yet; mention only what helps): ${f}`), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n');
   const running = vendor ? '' : await runningCases(sql, email).catch(e => { console.error('running cases not read:', e.message); return ''; });
-  const asked = vendor ? null : await askTheBrain({ text: message, background: `${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
-  const reply = asked
-    ? guardReply(asked.reply, { said: message, history }) || (asked.letters.length ? 'Your letter is below.' : '')
-    : (await converse({ sql, apiKey, request, channel: 'email', outsider: !!vendor, message, history, context })).reply;
+  const asked = await askTheBrain({ waits: deps.waits, outsider: !!vendor, text: message, background: `${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
+  if (!asked) return 'no answer';
+  const reply = guardReply(asked.reply, { said: message, history, outsider: !!vendor }) || (asked.letters.length ? 'Your letter is below.' : '');
   if (!reply) return 'nothing to add';
   await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${email})`;
   await send(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, // 署名放在信的前面：跟在信后面会被当成信的落款一起抄给董事会（2026-12-19 真实往来里看到）。
-    body: [`${reply}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}`, ...(asked?.letters || [])].join('\n\n') });
+    body: [`${reply}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}`, ...asked.letters].join('\n\n') });
   return 'replied';
 }
 
