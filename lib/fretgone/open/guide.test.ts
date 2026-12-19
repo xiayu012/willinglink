@@ -198,5 +198,14 @@ main();
   assert.equal(n.offer, undefined);
   assert.deepEqual(n.items.map((i) => i.id), ["tow-notice"]);
   assert.equal(n.ask, "Which state is the home in?");
+  // 插话提问：回答他，原来的推荐问题还在，购物车不动
+  const asking = deps({ talk: async (): Promise<{ say: string; offers: { id: string; pitch: string }[] }> => ({ say: "You were towed.\n1. The reason matters.", offers: [{ id: "tow-notice", pitch: "Want us to ask for the reason?" }] }), answer: async () => "That depends on the signs." });
+  const q1 = await guideTurn({ text: "The HOA towed my car from the street in front of my house" }, asking);
+  const q2 = await guideTurn({ text: "Is that legal?", state: q1.state }, asking);
+  assert.equal(q2.say, "That depends on the signs.");
+  assert.equal(q2.ask, "Want us to ask for the reason?");
+  assert.equal(q2.offer, true);
+  assert.deepEqual(q2.items.map((x) => x.pending), [true]);
+  assert.equal(q2.state.said.length, 1);
   console.log("guide no-tool ok");
 })();
