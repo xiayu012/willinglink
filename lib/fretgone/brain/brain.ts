@@ -5,6 +5,7 @@ import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";
 import { GUIDE_BACKGROUND } from "@/lib/fretgone/open/guide-voice";
+import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
 import { gateway, type GatewayMessage } from "./gateway";
 import { openFile, searchProject } from "./project";
 
@@ -15,7 +16,7 @@ import { openFile, searchProject } from "./project";
 /** 价格只有这一个出处（jimmy 定）：收信程序写产品笔记时也从这一行读（workers/gmail/brain.mjs），改名或换行会让它读不到。 */
 export const PRICE = "Your first use of each feature is free. After that it stays free while your HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We don't take individual payments, it has to be your HOA; “Recommend to my HOA” on the home page drafts that email to your board.";
 
-export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string };
+export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
 export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number };
 export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number };
 
@@ -62,7 +63,7 @@ ${DIRECTORY}`;
 // 各渠道只差这一句：屏幕上有什么、没有什么。
 const CHANNEL: Record<string, string> = {
   web: "web chat",
-  email: "email. Write a short email reply without greeting lines or a signature. There is no screen and there are no buttons: recommend and ask in words, and take an agreement in their email as the yes. When you draft a letter, its full text is added below your reply by itself (or a link, for features with their own page), so do not paste it. Fixed messages our system already sent are in the history: add only what they do not cover, and if nothing is worth adding, for example a plain thank you, reply with exactly NOTHING",
+  email: "email. Write a short email reply without greeting lines or a signature. There is no screen and there are no buttons: recommend and ask in words, and take an agreement in their email as the yes. When you draft a letter, its full text is added below your reply by itself (or a link, for features with their own page), so do not paste it; tell them to send it with the same subject and cc, which is how our follow-up starts. Our features also work by email on their own: they confirm, count days, send reminders and tally replies. \"Running now\" lists what they are doing for this person; trust its dates, do not start the same thing twice, and never promise a step a feature does not take. Fixed messages our system already sent are in the history: add only what they do not cover, and if nothing is worth adding, for example a plain thank you, reply with exactly NOTHING",
 };
 export type Channel = "web" | "email";
 
@@ -85,7 +86,7 @@ function readFeature(id: string, state: string) {
   return { id, title: f.title, what: f.what, when: f.pickNote, onlyIn: f.states, fits: CARDS[id], facts: describeFields(id), how: flowText(id, state), notes: NOTES[id] };
 }
 
-function draftLetter(state: BrainState, id: string, facts: Record<string, unknown>) {
+function draftLetter(state: BrainState, id: string, facts: Record<string, unknown>, channel: Channel) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
   const form = formOf(id);
@@ -107,7 +108,13 @@ function draftLetter(state: BrainState, id: string, facts: Record<string, unknow
   const answers = { ...m?.defaults, ...values };
   const draft: Draft = { id, title: f.title, href: f.href, values, missing: gaps };
   if (m && !gaps.includes("state")) {
-    draft.subject = typeof m.subject === "string" ? m.subject : m.subject(answers, "");
+    draft.subject = typeof m.subject === "string" ? m.subject : m.subject(answers, channel === "email" ? crypto.randomUUID().slice(0, 8) : "");
+    // 邮件里没有网页那排发信按钮：主题的追踪编号和抄送由这里带上，和 app/webmail-links.tsx 一样，功能的跟进才接得上。
+    if (channel === "email") {
+      const watch = typeof m.watch === "function" ? m.watch(answers) : m.watch !== false;
+      if (watch) draft.subject += ` ${watch === "group" ? groupTag(newGroupRef()) : escalationTag(newEscalationRef())}`;
+      if (watch || m.cc) draft.cc = [...new Set([m.cc, watch ? "contact@fretgone.com" : ""].filter(Boolean))].join(", ");
+    }
     draft.body = m.letter(answers);
   }
   state.drafts = [...state.drafts.filter((d) => d.id !== id), draft];
@@ -156,7 +163,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const ok = listed.some((f) => f.id === id);
         if (ok) offer = id;
         out = ok ? { shown: true } : { error: "no such feature" };
-      } else if (c.function.name === "draft_letter") out = draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>);
+      } else if (c.function.name === "draft_letter") out = draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel);
       state.messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(out) });
     }
     // 话已经说了、按钮也亮了：不用再叫一次模型等它“收尾”。

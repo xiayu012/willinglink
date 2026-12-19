@@ -19,10 +19,12 @@ const run = async (ids, content, site = null) => {
     if (q.startsWith('update fretgone.intake_message')) return Promise.resolve(ids.map((id, i) => ({ id: i, source_ref: id, sender: boxes[id].payload.headers[0].value, created_at: new Date(i) })));
     if (q.includes('count(*)::int as n')) return Promise.resolve([{ n: 0 }]);
     if (q.startsWith('select 1 from fretgone.emergency_plan')) return Promise.resolve([]);
+    if (q.includes('information_schema.columns')) return Promise.resolve([{ table_name: 'repair_case', column_name: 'owner_email' }]);
     if (q.includes('from fretgone.ai_spend')) return Promise.resolve([{ usd: 0 }]);
     if (q.startsWith('insert')) { logged.push(v); return Promise.resolve([]); }
     return Promise.resolve([]);
   };
+  sql.unsafe = async (q, [who]) => (/fretgone\."repair_case"/.test(q) && who === 'ana@x.com' ? [{ row: { reference: 'secretref', owner_email: 'ana@x.com', stage: 'waiting', state: 'Ohio', due_on: '2027-01-02', created_at: '2026-12-19T10:00:00Z' } }] : []);
   const api = async (path) => (path.startsWith('/messages?q=') ? { messages: [{ id: 'in1' }, { id: 'old' }] } : boxes[decodeURIComponent(path.split('/')[2].split('?')[0])]);
   const request = async (url, init) => {
     if (String(url).includes('/api/open/brain')) {
@@ -48,11 +50,14 @@ assert.equal((await run(['in1'], '{"reply":""}')).sent.length, 0);
 assert.equal((await run(['auto', 'cc'], '{"reply":"x"}')).asked.length, 0);
 // 和网站同一个 AI：往来递过去，写好的信附在回信下面，没有信文的功能给链接
 {
-  const { sent, asked, siteAsked } = await run(['in1'], '{"reply":"local"}', { text: 'Here is your letter.', drafts: [{ title: 'Get a repair done', href: '/#repair-preview', subject: 'Repair request', body: 'To the Board' }, { title: 'Dispute an HOA fine', href: '/#fine-dispute-preview' }] });
+  const { sent, asked, siteAsked } = await run(['in1'], '{"reply":"local"}', { text: 'Here is your letter.', drafts: [{ title: 'Get a repair done', href: '/#repair-preview', subject: 'Repair request', body: 'To the Board', cc: 'contact@fretgone.com' }, { title: 'Dispute an HOA fine', href: '/#fine-dispute-preview' }] });
   assert.equal(asked.length, 0);
   assert.equal(siteAsked[0].channel, 'email');
+  // 正在跑的功能也递过去：只有进度和日期，没有内部编号
+  assert.match(siteAsked[0].background, /Running now for them:\n- repair case: stage waiting, state Ohio, due on 2027-01-02, created at 2026-12-19\n/);
+  assert.doesNotMatch(siteAsked[0].background, /secretref/);
   assert.match(siteAsked[0].background, /We sent \(Your plan\):\nWe got your plan\./);
-  assert.match(sent[0].body, /^Here is your letter\.\n\n----- Letter: Get a repair done -----\nSubject: Repair request\n\nTo the Board\n\nDispute an HOA fine: https:\/\/fretgone\.com\/#fine-dispute-preview\n\nFretGone AI assistant$/);
+  assert.match(sent[0].body, /^Here is your letter\.\n\n----- Letter: Get a repair done -----\nSubject: Repair request\nCc: contact@fretgone\.com\n\nTo the Board\n\nDispute an HOA fine: https:\/\/fretgone\.com\/#fine-dispute-preview\n\nFretGone AI assistant$/);
 }
 // 它觉得不用回就不回；有人危险先写 911
 assert.equal((await run(['in1'], '{"reply":"x"}', { text: 'NOTHING' })).sent.length, 0);

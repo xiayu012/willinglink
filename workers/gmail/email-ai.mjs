@@ -23,13 +23,31 @@ export async function askTheBrain({ text, background, request = fetch }) {
     if (!done) throw new Error('no answer');
     const said = String(done.text || '').trim();
     const letters = (done.drafts || []).map(d => (d.body
-      ? `----- Letter: ${d.title} -----\nSubject: ${d.subject || d.title}\n\n${d.body}`
+      ? `----- Letter: ${d.title} -----\nSubject: ${d.subject || d.title}${d.cc ? `\nCc: ${d.cc}` : ''}\n\n${d.body}`
       : `${d.title}: ${SITE}${d.href}`));
     return { reply: /^NOTHING\.?$/i.test(said) && !letters.length ? '' : said.replace(/\n*^NOTHING\.?$/im, '').trim(), letters };
   } catch (e) {
     console.error('site AI unavailable, using the local one:', e.message);
     return null;
   }
+}
+
+// 功能自己的案子（报修、罚款、催物业、联名……）都存在 fretgone 的表里，用户的邮箱在这几种列里。
+// 按列名去找，不按功能写名单：以后新功能建了自己的表，AI 自动就看得到。
+const OWNER_COLUMNS = ['owner_email', 'organizer_email', 'homeowner_email', 'initiator_email', 'reporter_email'];
+const TELLING = /(^|_)(stage|status|state|subject|on|due\d*|due|hearing|number|closed_at|created_at)$/;
+const PLAIN_NAME = /^[a-z_0-9]+$/;
+let caseTables = null;
+
+/** 这个人现在有哪些功能在替他办事：每件一行，只有进度和日期。 */
+export async function runningCases(sql, email) {
+  caseTables ??= (await sql`select table_name, column_name from information_schema.columns where table_schema = 'fretgone' and column_name = any(${OWNER_COLUMNS})`)
+    .filter(x => PLAIN_NAME.test(x.table_name) && PLAIN_NAME.test(x.column_name));
+  const found = await Promise.all(caseTables.map(async ({ table_name: t, column_name: c }) => {
+    const rows = await sql.unsafe(`select to_jsonb(t) as row from fretgone."${t}" t where lower(t."${c}") = $1 order by to_jsonb(t)->>'created_at' desc nulls last limit 3`, [email]).catch(() => []);
+    return rows.map(({ row }) => `- ${t.replace(/_/g, ' ')}: ${Object.entries(row).filter(([k, v]) => TELLING.test(k) && v != null && v !== '').map(([k, v]) => `${k.replace(/_/g, ' ')} ${String(v).slice(0, 120).replace(/T\d\d:.*$/, '')}`).join(', ')}`);
+  }));
+  return found.flat().slice(0, 15).join('\n');
 }
 
 const addressOf = (s) => (String(s || '').match(/[^\s<>,;"]+@[^\s<>,;"]+/) || [''])[0].toLowerCase();
@@ -68,7 +86,8 @@ async function answerOne(row, deps) {
   const history = await historyWith(email, row.source_ref, deps);
   const context = vendor ? 'They are a repair company an HOA board uses, outside the association.'
       : [await factsFor(sql, email), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n');
-  const asked = vendor ? null : await askTheBrain({ text: message, background: `${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
+  const running = vendor ? '' : await runningCases(sql, email).catch(e => { console.error('running cases not read:', e.message); return ''; });
+  const asked = vendor ? null : await askTheBrain({ text: message, background: `${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
   const reply = asked
     ? [guardReply(asked.reply, { said: message, history }), ...asked.letters].filter(Boolean).join('\n\n')
     : (await converse({ sql, apiKey, request, channel: 'email', outsider: !!vendor, message, history, context })).reply;

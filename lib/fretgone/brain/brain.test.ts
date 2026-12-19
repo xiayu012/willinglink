@@ -40,6 +40,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   await talk(undefined, "Please add dark mode to your site", { call: told, saveFeedback: async (f) => void kept.push(f) });
   assert.deepEqual(kept, [{ message: "Add dark mode", contact: undefined }]);
 
+  // 邮件里写的信带追踪编号和抄送，功能的跟进才接得上；网页上由发信按钮带，这里不重复
+  const write = () => script({ tool_calls: [call("draft_letter", { id: "repair", facts: { state: "Ohio", problem: "roof leak" } })] }, { content: "Below." });
+  const mail = await talk(undefined, "Ohio, roof leak", { channel: "email", call: write() });
+  assert.match(mail?.drafts[0].subject ?? "", /^Repair request — Ohio \[FG-RP-[a-z0-9]{6,12}\]$/);
+  assert.equal(mail?.drafts[0].cc, "contact@fretgone.com");
+  const site = await talk(undefined, "Ohio, roof leak", { call: write() });
+  assert.equal(site?.drafts[0].cc, undefined);
+
   assert.equal(await talk(undefined, "hi", { call: async () => null }), null);
   assert.equal(cleanBrainState({ messages: [{ role: "system", content: "x" }] }), undefined);
   assert.equal(cleanBrainState(JSON.parse(JSON.stringify(b.state)))?.drafts[0].values.amount, "$480");
