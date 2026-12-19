@@ -36,6 +36,35 @@ export function addBusinessDays(ymd, n) {
 
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
+// 贷款被协会卡住（2026-12-18，整堆读完 35 帖：储备金太低、欠费户多、保险按实际价值赔、在打官司、不填问卷、FHA 过期）。
+// 这些是整个协会的问题：一户贷不了，别人卖房、再融资一样被卡，所以信同时给董事会和全体业主，回复全部由我们计数。
+export const REFUSALS = {
+  reserves: ['Reserves too low', 'the reserve funds are too low', 'the current reserve balance, the share of the budget going to reserves, and what the board will do to raise it'],
+  delinquency: ['Too many owners behind on dues', 'too many units are behind on their assessments', 'the number of units more than 60 days behind and the plan to collect'],
+  insurance: ['Master insurance not enough', 'the master insurance policy does not meet the requirement', 'the master policy declarations and a quote for the coverage the lender requires'],
+  lawsuit: ['The association is in a lawsuit', 'of pending litigation involving the association', 'a written summary of the litigation, its status and the insurance covering it, for the lender'],
+  questionnaire: ['Lender questionnaire not filled in', "the lender's questionnaire has not been completed", "the completed lender questionnaire"],
+  fha: ['FHA approval lapsed', 'the condominium is not currently FHA approved', 'the status of FHA approval and whether the association will apply to renew it'],
+};
+
+export function blockedLoanLetter({ refused = 'reserves', property = '', closingDate = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const [, why, need] = REFUSALS[/** @type {keyof typeof REFUSALS} */ (refused)] ?? REFUSALS.reserves;
+  const due = addDays(today, 7);
+  return [
+    hoaName ? `To the Board of Directors, the manager and the owners of ${hoaName}` : 'To the Board of Directors, the manager and the owners',
+    '',
+    `The loan for the sale of my home${property ? ` at ${t(property)}` : ''} has been refused because ${why}.${closingDate ? ` Closing is scheduled for ${t(closingDate)}.` : ''}`,
+    'This is not only my sale. A lender looking at any other home here will look at the same association, so it affects anyone who wants to sell or refinance.',
+    '',
+    `To the board and manager, please send by ${due}:`,
+    `1. ${need[0].toUpperCase()}${need.slice(1)}.`,
+    '2. The date of the board meeting where this will be taken up. Please put it on the agenda.',
+    '',
+    'To my neighbors: if you may sell or refinance, or this has already happened to you, please press Reply all and say so.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+}
+
 export function resaleDocsLetter({ state = '', condo = false, docs = ['governing', 'assessments'], property = '', closingDate = '', buyerName = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const ca = state === 'California';
   const flCondo = state === 'Florida' && condo;

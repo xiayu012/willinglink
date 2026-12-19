@@ -46,4 +46,9 @@ assert.match(il, /Please send them by 2026-12-30\./);
 assert.doesNotMatch(resaleDocsLetter({ state: 'Illinois', condo: false, today: '2026-12-16' }), /ILCS/);
 assert.doesNotMatch(resaleDocsLetter({ state: 'Ohio', condo: true, today: '2026-12-16' }), /§|ILCS/);
 assert.doesNotMatch(tx + il, /\[|\.\./);
+{
+  const { blockedLoanLetter, REFUSALS } = await import('./resale-docs.mjs');
+  for (const k of Object.keys(REFUSALS)) assert.doesNotMatch(blockedLoanLetter({ refused: k, today: '2026-12-18' }), /\[|\.\.|§|undefined/);
+  assert.match(blockedLoanLetter({ refused: 'reserves', closingDate: 'January 15', hoaName: 'Oak HOA', today: '2026-12-18' }), /owners of Oak HOA[\s\S]*reserve funds are too low\. Closing is scheduled for January 15\.[\s\S]*by 2026-12-25[\s\S]*Reply all/);
+}
 console.log('resale-docs tests passed');
