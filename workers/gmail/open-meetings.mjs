@@ -44,6 +44,9 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
     `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     '',
+    // 2026-12-18 jimmy：信里写明后果。开会的事全体业主都有份：不答复就发给所有业主、征集召开特别会议的签名。
+    `If I have no answer by ${human(due)}, I will send this letter to the other owners and start collecting signatures to call a special meeting of the owners.`,
+    '',
     'Please reply to this email.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
