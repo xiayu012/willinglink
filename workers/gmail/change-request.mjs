@@ -8,10 +8,15 @@
 //   不批准要写明理由和董事会复议程序；申请人有权在董事会公开会议上要求复议。§4760(a)(2)：为残疾人改造单元，协会不得无正当理由拒绝。
 //   联邦 Fair Housing Act 42 U.S.C. §3604(f)(3)(A)(B)（law.cornell.edu）：拒绝合理改建、拒绝在规则上做合理便利都构成歧视。
 // 太阳能权利（CA §714、各州太阳能法）没读过原文，不写。别的州不写州法条文。信不留 [方括号]，没填的整句省掉。
+import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { MODIFICATION_CA, MODIFICATION_FL, MODIFICATION_TX, SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
 
 export const CHANGE_DAYS = 14;
+// 读帖 2026-12-19：东西坏了等审批的（1dohgzs 空调坏了 17 天、室内 85 度；1hzxarg 破窗等了两个多月；1l1n63d 屋顶在漏、规定最多等 45 天）。
+// 卡住的多半是“材料不全”拖着不说，或者要等下次开会。所以要三样：一次说清还缺什么、会前由有权的人先定、定之前先准做临时保护。
+// 不写“不回就自己动工”：没批准先动工会被罚，也没读过能这么做的条文。
+export const URGENT_CHANGE_DAYS = 3;
 export const CHANGES = {
   ac: 'an air conditioner',
   solar: 'solar panels',
@@ -19,14 +24,15 @@ export const CHANGES = {
   internet: 'an internet or cable line',
   screens: 'security screens or doors',
   fence: 'a fence',
+  roof: 'a roof repair or replacement',
   exterior: 'an exterior change (paint, windows, doors or landscaping)',
   animal: 'an exception to the pet rules for an assistance animal',
   other: 'a change to my home',
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
-  const due = addDays(today, CHANGE_DAYS);
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
   const disability = disabilityIn || change === 'animal';
@@ -36,6 +42,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
     `I am asking the board to ${denied ? 'reconsider its denial of my request for' : 'approve'} ${CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
     ...(details ? [`What I plan to do: ${t(details)}.`] : []),
+    ...(urgent ? [`This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
     ...(applied ? [`I applied on ${t(applied)}.`] : []),
     ...(approval ? [`The association approved this in writing on ${t(approval)}.`] : []),
     ...(denied ? [`The request was denied on ${t(denied)}.`] : []),
@@ -51,9 +58,14 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       ] : []),
       `Tell me in writing, by ${due}, whether the board ${approval ? 'confirms its approval' : denied ? 'now approves' : 'approves'}.`,
       ...(silent && !denied && !approval ? ['If the governing documents treat a request as approved when no decision is made within the time they allow, confirm in writing that my request is approved.'] : []),
+      ...(urgent && !denied && !approval ? [
+        'If anything is missing from my application (a permit, a certificate of insurance, a bid, a drawing), list all of it in one reply, so I can send everything at once.',
+        'If this would wait for the next meeting, tell me who can decide sooner, or whether the board can decide between meetings.',
+        ...(interim ? [] : ['Until you decide, please allow temporary work that stops the damage and can be removed later.']),
+      ] : []),
       'Send me the procedure and the time limit for deciding requests like this under the governing documents.',
       ...(denied ? [] : ['If you disapprove, give me the reasons in writing and tell me how to ask the board to reconsider.']),
-      ...(interim ? [`Until you decide, tell me whether I may ${t(interim)}.`] : []),
+      ...(interim ? [/^(please|let|tell|whether|can|could|may|i|we|the|my)\b/i.test(t(interim)) ? `Until you decide, I would also like an answer on this: ${t(interim)}.` : `Until you decide, tell me whether I may ${t(interim)}.`] : []),
       ...(approval ? ['If the board believes it can withdraw its written approval, tell me the provision it relies on and why.'] : []),
       ...(applied ? ['Tell me how many days the governing documents give the board to decide, and the date that period started.'] : []),
     ].map((a, i) => `${i + 1}. ${a}`),

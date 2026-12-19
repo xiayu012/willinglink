@@ -5,7 +5,7 @@ const blank = changeRequestLetter({ today: '2026-12-16' });
 assert.doesNotMatch(blank, /\[/);
 assert.doesNotMatch(blank, /\.\./);
 assert.match(blank, /^To the Board of Directors and the manager\n\nI am asking the board to approve a change to my home\./);
-assert.match(blank, /1\. Tell me in writing, by 2026-12-30, whether the board approves\./);
+assert.match(blank, /1\. Tell me in writing, by December 30, 2026, whether the board approves\./);
 assert.match(blank, /3\. If you disapprove, give me the reasons in writing/);
 assert.doesNotMatch(blank, /Fair Housing|Civil Code|disability/);
 
@@ -34,7 +34,7 @@ assert.match(an, /§4760\(a\)\(2\)/);
 const ap = changeRequestLetter({ change: 'exterior', details: 'paint the door green', applied: 'October 2', approval: 'October 20', interim: 'leave the paint as it is', today: '2026-12-16' });
 assert.match(ap, /I applied on October 2\./);
 assert.match(ap, /The association approved this in writing on October 20\./);
-assert.match(ap, /1\. Tell me in writing, by 2026-12-30, whether the board confirms its approval\./);
+assert.match(ap, /1\. Tell me in writing, by December 30, 2026, whether the board confirms its approval\./);
 assert.match(ap, /4\. Until you decide, tell me whether I may leave the paint as it is\./);
 assert.match(ap, /5\. If the board believes it can withdraw its written approval/);
 assert.match(ap, /6\. Tell me how many days the governing documents give the board to decide/);
@@ -65,7 +65,7 @@ const den = changeRequestLetter({ change: 'fence', denied: 'November 20', today:
 assert.match(den, /I am asking the board to reconsider its denial of my request for a fence\.\nThe request was denied on November 20\./);
 assert.match(den, /1\. Tell me the exact rule or guideline the denial relied on/);
 assert.match(den, /3\. Put my request for reconsideration on the agenda/);
-assert.match(den, /4\. Tell me in writing, by [^,]+, whether the board now approves\./);
+assert.match(den, /4\. Tell me in writing, by [A-Z][a-z]+ \d+, \d{4}, whether the board now approves\./);
 assert.doesNotMatch(den, /If you disapprove/);
 const sil = changeRequestLetter({ change: 'fence', applied: 'October 2', silent: true, today: '2026-12-18' });
 assert.match(sil, /I applied on October 2\.\nI have not received a decision\./);
@@ -81,3 +81,16 @@ console.log('change-request tests passed');
 assert.match(changeRequestLetter({ change: 'ac', disability: true, state: 'Ohio', today: '2026-12-19' }), /within one year \(42 U\.S\.C\. §3610\)/);
 assert.match(changeRequestLetter({ change: 'animal', state: 'Ohio', today: '2026-12-19' }), /§3617/);
 assert.doesNotMatch(changeRequestLetter({ change: 'fence', state: 'Ohio', today: '2026-12-19' }), /§3610/);
+
+// 坏了等审批：三天内答复、一次说清缺什么、先准临时保护；不说自己先动工
+{
+  const { changeRequestLetter: w } = await import('./change-request.mjs');
+  const u = w({ change: 'roof', urgent: 'the roof leaks into a bedroom', silent: true, today: '2026-12-19' });
+  assert.match(u, /by December 22, 2026/);
+  assert.match(u, /list all of it in one reply/);
+  assert.match(u, /temporary work that stops the damage/);
+  assert.doesNotMatch(w({ change: 'roof', urgent: 'it leaks', interim: 'put a tarp on the roof' }), /temporary work that stops/);
+  assert.doesNotMatch(w({ change: 'roof' }), /cannot wait|one reply/);
+}
+assert.doesNotMatch((await import('./change-request.mjs')).changeRequestLetter({ interim: 'Please let me know whether work may begin' }), /I may Please/);
+console.log('urgent approval tests passed');
