@@ -47,6 +47,10 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(mail?.drafts[0].cc, "contact@fretgone.com");
   const site = await talk(undefined, "Ohio, roof leak", { call: write() });
   assert.equal(site?.drafts[0].cc, undefined);
+  // 短信里看不了信：不给写信和按钮这两个动作
+  let given: string[] = [];
+  await talk(undefined, "hi", { channel: "sms", call: async ({ tools }) => { given = (tools as { function: { name: string } }[]).map((t) => t.function.name); return { usd: 0, message: { role: "assistant", content: "Hi." } }; } });
+  assert.deepEqual(given, ["read_feature", "search_project", "open_file"]);
 
   assert.equal(await talk(undefined, "hi", { call: async () => null }), null);
   assert.equal(cleanBrainState({ messages: [{ role: "system", content: "x" }] }), undefined);

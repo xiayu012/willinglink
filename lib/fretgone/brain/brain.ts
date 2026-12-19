@@ -64,8 +64,9 @@ ${DIRECTORY}`;
 const CHANNEL: Record<string, string> = {
   web: "web chat",
   email: "email. Write a short email reply without greeting lines or a signature. There is no screen and there are no buttons: recommend and ask in words, and take an agreement in their email as the yes. When you draft a letter, its full text is added below your reply by itself (or a link, for features with their own page), so do not paste it; tell them to send it with the same subject and cc, which is how our follow-up starts. Our features also work by email on their own: they confirm, count days, send reminders and tally replies. \"Running now\" lists what they are doing for this person; trust its dates, do not start the same thing twice, and never promise a step a feature does not take. Fixed messages our system already sent are in the history: add only what they do not cover, and if nothing is worth adding, for example a plain thank you, reply with exactly NOTHING",
+  sms: "text message. One or two plain sentences, under 300 characters, no lists and no signature. There is no screen here and no letter can be shown or written in a text: when a letter is what they need, say what it would do and that you write it with them at fretgone.com or if they email contact@fretgone.com. This number also takes emergency repair reports for HOAs: our system already texts the receipts, the repair company's answer and the arrival time, all in the history, so add only what it does not cover, never state an arrival time or a status that is not there, when they ask for something that is not there say plainly that you do not have it yet and that they will get a text when it comes, and if nothing is worth adding reply with exactly NOTHING",
 };
-export type Channel = "web" | "email";
+export type Channel = "web" | "email" | "sms";
 
 const TOOLS = [
   { name: "read_feature", description: "Read how features really work: steps, the letter with the law for the state, the facts each one needs, when it does not fit, internal notes.", parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, maxItems: 4 }, state: { type: "string", description: "US state of the home, full name, if known" } }, required: ["ids"] } },
@@ -130,7 +131,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let spoken = "";
   for (let i = 0; i < MAX_STEPS; i++) {
     let begun = false;
-    const got = await call({ system: SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.`, messages: state.messages, tools: i === MAX_STEPS - 1 ? [] : saveFeedback ? [...TOOLS, FEEDBACK_TOOL] : TOOLS, model, onText: onText && ((piece) => {
+    const got = await call({ system: SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.`, messages: state.messages, tools: i === MAX_STEPS - 1 ? [] : channel === "sms" ? TOOLS.filter((t) => !/^(offer|draft)_/.test(t.function.name)) : saveFeedback ? [...TOOLS, FEEDBACK_TOOL] : TOOLS, model, onText: onText && ((piece) => {
       // 一轮里分几次说的话，中间空一行。
       if (!begun && spoken) onText("\n\n");
       begun = true;
@@ -140,8 +141,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     usd += got.usd;
     state.messages.push(got.message);
     const said = String(got.message.content ?? "").trim();
-    // 网页上边想边说，人看着字出来；邮件是一次寄到的，只留最后那段完整的话。
-    if (said) spoken = channel === "email" ? (spoken && /^NOTHING\.?$/i.test(said) ? spoken : said) : spoken ? `${spoken}\n\n${said}` : said;
+    // 网页上边想边说，人看着字出来；邮件和短信是一次送到的，只留最后那段完整的话。
+    if (said) spoken = channel !== "web" ? (spoken && /^NOTHING\.?$/i.test(said) ? spoken : said) : spoken ? `${spoken}\n\n${said}` : said;
     const calls = got.message.tool_calls ?? [];
     if (!calls.length) break;
     for (const c of calls) {
