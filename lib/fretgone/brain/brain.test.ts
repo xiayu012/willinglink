@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { cleanBrainState, talk } from "./brain";
 import type { gateway, GatewayMessage } from "./gateway";
+import { openFile, searchProject } from "./project";
 
 // 假模型按剧本回：测的是循环和硬约束，不是它会不会说话。
 const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async ({ onText }) => {
@@ -34,5 +35,11 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(await talk(undefined, "hi", { call: async () => null }), null);
   assert.equal(cleanBrainState({ messages: [{ role: "system", content: "x" }] }), undefined);
   assert.equal(cleanBrainState(JSON.parse(JSON.stringify(b.state)))?.drafts[0].values.amount, "$480");
+  // 项目本身能翻：搜得到、打得开；测试和会话样本不开，也跳不出这几个目录
+  const found = searchProject("receiver ORS 94.642");
+  assert.ok(found.hits.length > 0);
+  const opened = openFile(found.hits[0].at);
+  assert.ok("text" in opened && opened.text.length > 100);
+  for (const f of ["../../.env.local", ".env.local", "lib/fretgone/brain/brain.test.ts", "lib/chat/coliving/evals/schema.ts"]) assert.ok("error" in openFile(f), f);
   console.log("brain ok");
 })();

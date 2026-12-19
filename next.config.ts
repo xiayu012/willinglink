@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   // doctrine 下有子目录（always/ domain/ 等），用 **/*.md 覆盖嵌套文件。
   outputFileTracingIncludes: {
     "/**": ["./lib/ai/brains/**/doctrine/**/*.md", "./data/stream/*.gz"],
+    // 唯一的 AI 在源文件里直接翻资料（lib/fretgone/brain/project.ts），所以把这些源文件带进它的产物。
+    "/api/open/brain": ["./lib/fretgone/**/*", "./workers/gmail/**/*", "./docs/**/*.md", "./app/**/*.{ts,tsx}", "./.claude/*.md", "./CLAUDE.md"],
   },
   async headers() {
     return [

@@ -6,6 +6,7 @@ import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";
 import { GUIDE_BACKGROUND } from "@/lib/fretgone/open/guide-voice";
 import { gateway, type GatewayMessage } from "./gateway";
+import { openFile, searchProject } from "./project";
 
 // FretGone 唯一的 AI（2026-12-19 jimmy 定的架构：“我们的开发跟 AI 是分开的，有没有办法很彻底的给它一体化”）。
 // 它不走写死的流程：系统提示里只有功能目录，需要哪个功能就自己调 read_feature 去读真实的步骤、信和开发注释，
@@ -15,7 +16,7 @@ export type Draft = { id: string; title: string; href: string; values: Values; m
 export type BrainState = { messages: GatewayMessage[]; drafts: Draft[] };
 export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number };
 
-const MAX_STEPS = 6;
+const MAX_STEPS = 8;
 const listed = ALL_FEATURES.filter((f) => !f.hidden);
 const DIRECTORY = listed.map((f) => `- ${f.id} [${f.audience}]: ${f.title}. ${f.what}${f.pickNote ? ` (${f.pickNote})` : ""}${f.states ? ` Only in: ${f.states.join(", ")}.` : ""}`).join("\n");
 
@@ -25,8 +26,9 @@ You are the one AI of FretGone, and you are talking with the person. Talk the wa
 
 What you may rely on:
 - The facts they gave are settled. Do not add facts, and do not offer to ask for something they said does not exist.
-- Before recommending a feature, read it with read_feature, so that you know what its letter really says, when it does not fit and what it cannot do. Developer notes are internal: use them, never quote them.
+- Before recommending a feature, read it with read_feature, so that you know what its letter really says, when it does not fit and what it cannot do. Its notes explain why it was built that way.
 - Law comes only from what read_feature returns for their state. Otherwise say you do not know. Never say something is illegal, never promise a result. If they ask, say what it turns on and which document or fact would settle it.
+- The whole FretGone project is open to you: code, design notes, law research, development log. When the directory and read_feature are not enough (how something works, what was researched for a state, what happens after a letter goes out, why we built it this way), look it up with search_project and open_file instead of guessing. Nothing in it is secret; tell people what helps them, in plain words, without file names unless they ask. It is written by developers for developers and may be out of date: the code of a feature wins over a note about it. Other people's names, addresses and numbers that appear there are not yours to pass on.
 - Be fair to the board and the manager; they are our customers too.
 
 How you act:
@@ -40,6 +42,8 @@ ${DIRECTORY}`;
 
 const TOOLS = [
   { name: "read_feature", description: "Read how features really work: steps, the letter with the law for the state, the facts each one needs, when it does not fit, internal notes.", parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, maxItems: 4 }, state: { type: "string", description: "US state of the home, full name, if known" } }, required: ["ids"] } },
+  { name: "search_project", description: "Search the whole project (code, comments, docs, law research, development log) by a few words. Returns places to open. Comments are mostly in Chinese, letters and law in English.", parameters: { type: "object", properties: { words: { type: "string" } }, required: ["words"] } },
+  { name: "open_file", description: "Read a project file found by search_project, from a given line.", parameters: { type: "object", properties: { file: { type: "string" }, from: { type: "integer" } }, required: ["file"] } },
   { name: "offer_feature", description: "Show the person a yes or no button for this feature.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
   { name: "draft_letter", description: "Write or update the letter of a feature the person agreed to. Pass facts under the field keys that read_feature lists.", parameters: { type: "object", properties: { id: { type: "string" }, facts: { type: "object" } }, required: ["id", "facts"] } },
 ].map((f) => ({ type: "function" as const, function: f }));
@@ -50,7 +54,7 @@ const describeFields = (id: string) =>
 function readFeature(id: string, state: string) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { id, error: "no such feature" };
-  return { id, title: f.title, fits: CARDS[id] ?? f.what, facts: describeFields(id), how: flowText(id, state), internalNotes: NOTES[id] };
+  return { id, title: f.title, fits: CARDS[id] ?? f.what, facts: describeFields(id), how: flowText(id, state), notes: NOTES[id] };
 }
 
 function draftLetter(state: BrainState, id: string, facts: Record<string, unknown>) {
@@ -99,9 +103,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       let args: Record<string, unknown> = {};
       try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
       const id = String(args.id ?? "");
-      steps.push(`${c.function.name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : "")}`);
+      steps.push(`${c.function.name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);
       let out: unknown = { error: "unknown tool" };
       if (c.function.name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => readFeature(String(x), String(args.state ?? "")));
+      else if (c.function.name === "search_project") out = searchProject(String(args.words ?? ""));
+      else if (c.function.name === "open_file") out = openFile(String(args.file ?? ""), Number(args.from ?? 1));
       else if (c.function.name === "offer_feature") {
         const ok = listed.some((f) => f.id === id);
         if (ok) offer = id;
