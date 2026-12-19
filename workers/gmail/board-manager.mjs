@@ -3,13 +3,38 @@
 // 不引法条，不替董事会下结论（不说“违约”）；合同怎么写以合同为准。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
 
-export const MANAGER_KINDS = { notice: 'The manager is not doing the job', handover: 'The contract is ending: get everything back' };
+export const MANAGER_KINDS = { notice: 'The manager is not doing the job', handover: 'The contract is ending: get everything back', former: 'Former directors will not hand over' };
 export const MANAGER_DAYS = 10;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 const t = (x) => String(x ?? '').trim().replace(/[.\s]+$/, '');
 
+// 新董事会对卸任但不交接的前董事（2026-12-19，读帖：前主席和司库清掉邮箱、不交银行账户和公司卡；旧董事会拖着不交接）。不引法条。
+function formerDirectorsLetter({ problems, endDate, hoaName, name, role, due }) {
+  const sign = [name, role, hoaName].filter(Boolean);
+  return [
+    'To the former directors and officers',
+    '',
+    `I am writing on behalf of the current Board of Directors${hoaName ? ` of ${hoaName}` : ''}. You no longer hold office${t(endDate) ? ` as of ${t(endDate)}` : ''}, and the association's property, records and accounts belong to the association.`,
+    ...(sentence(problems) ? ['', `So far: ${sentence(problems)}`] : []),
+    '',
+    `Please hand over to the current board by ${due}:`,
+    '1. Online banking, investment and card access, all checks, debit and credit cards, and the latest statements.',
+    '2. The logins and passwords for the association email, website, portal, utilities and vendor accounts, without deleting any message or file.',
+    '3. Books, budgets, owner accounts, the owner roster, contracts, insurance policies, minutes and correspondence.',
+    '4. Keys, fobs, gate codes and any equipment held for the association.',
+    '',
+    'From today, please do not use any association account, card or login, or delete any record.',
+    '',
+    `If this is not done by ${due}, the board will give the bank the record of the change in directors and ask it to remove your access, tell the owners in writing what is still missing, and may ask a court to order the return and to make whoever held it back pay the costs the law allows.`,
+    '',
+    'Please reply to this email.',
+    ...(sign.length ? ['', ...sign] : []),
+  ].join('\n');
+}
+
 export function boardManagerLetter({ kind = '', company = '', problems = '', endDate = '', successor = '', hoaName = '', name = '', role = '', today = fineToday() }) {
   const due = addDays(today, MANAGER_DAYS);
+  if (kind === 'former') return formerDirectorsLetter({ problems, endDate, hoaName, name, role, due });
   const who = hoaName ? `the Board of Directors of ${hoaName}` : 'the Board of Directors';
   const sign = [name, role, hoaName].filter(Boolean);
   const body = kind === 'handover'
