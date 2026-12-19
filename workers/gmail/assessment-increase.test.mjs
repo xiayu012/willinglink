@@ -48,4 +48,9 @@ assert.match(assessmentIncreaseLetter({ state: 'Florida', today: '2026-12-18' })
   assert.match(assessmentIncreaseLetter({ kind: 'special', needsVote: true, hoaName: 'Oak HOA' }), /owners of Oak HOA[\s\S]*ballots cast[\s\S]*Reply all/);
   assert.doesNotMatch(assessmentIncreaseLetter({ kind: 'special' }), /Reply all|ballots/);
 }
+{
+  const { assessmentIncreaseLetter } = await import('./assessment-increase.mjs');
+  assert.match(assessmentIncreaseLetter({ kind: 'special' }), /loss assessment coverage/);
+  assert.doesNotMatch(assessmentIncreaseLetter({ kind: 'regular' }), /loss assessment/);
+}
 console.log('assessment-increase tests passed');
