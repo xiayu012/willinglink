@@ -149,5 +149,11 @@ console.log('fine-dispute tests passed');
   const f = m.followUpEmail('ab12cd34', { state: 'Illinois', kind: 'hoa', letter_sent_on: '2026-12-11', fines: [] });
   assert.doesNotMatch(f.body, /\[/);
   assert.match(f.body, /I disputed the fines on my account in writing/);
-  console.log('fine follow-up tests passed');
+  {
+  const { letterText, followUpEmail } = await import('./fine-dispute.mjs');
+  assert.match(letterText({ state: 'California', kind: 'hoa' }), /may not refuse it \(§5915\(b\)\(2\)\)/);
+  assert.doesNotMatch(letterText({ state: 'Texas', kind: 'hoa' }), /5915/);
+  assert.match(followUpEmail('abc', { state: 'California', kind: 'hoa', letter_sent_on: '2026-12-01' }).body, /meet and confer under Civil Code §5915/);
+}
+console.log('fine follow-up tests passed');
 }
