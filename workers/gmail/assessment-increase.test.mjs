@@ -41,4 +41,5 @@ assert.match(assessmentIncreaseLetter({ state: 'Utah', today: '2026-12-18' }), /
 assert.match(assessmentIncreaseLetter({ state: 'Connecticut', today: '2026-12-18' }), /§47-261e\(a\)\(1\)[\s\S]*majority of all unit owners/);
 assert.match(assessmentIncreaseLetter({ state: 'Illinois', today: '2026-12-18' }), /\n\nIf instead this is a condominium[\s\S]*exceed 115%[\s\S]*20 percent of the votes/);
 assert.match(assessmentIncreaseLetter({ state: 'North Carolina', today: '2026-12-18' }), /\n\nIf instead this is a condominium[\s\S]*§47C-3-103\(c\)/);
+assert.match(assessmentIncreaseLetter({ state: 'Maryland', today: '2026-12-18' }), /\n\nIf instead this is a condominium[\s\S]*§11-109\.2\(a\)/);
 console.log('assessment-increase tests passed');
