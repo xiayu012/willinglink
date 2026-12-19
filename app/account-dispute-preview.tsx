@@ -121,7 +121,7 @@ export function AccountDisputePreview() {
           <div className={styles.recordsNote}>
             <label>
               <span className="sr-only">Board and manager emails</span>
-              <input type="email" multiple placeholder="Board and manager emails" value={board} onChange={(event) => setBoard(event.target.value)} />
+              <input type="email" multiple placeholder={problems.includes("closing" as Problem) ? "Board, manager and title or closing agent emails" : "Board and manager emails"} value={board} onChange={(event) => setBoard(event.target.value)} />
             </label>
           </div>
           <FillIn fields={ACCOUNT_FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
