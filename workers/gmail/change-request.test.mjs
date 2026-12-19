@@ -94,3 +94,10 @@ assert.doesNotMatch(changeRequestLetter({ change: 'fence', state: 'Ohio', today:
 }
 assert.doesNotMatch((await import('./change-request.mjs')).changeRequestLetter({ interim: 'Please let me know whether work may begin' }), /I may Please/);
 console.log('urgent approval tests passed');
+{
+  const { changeRequestLetter: w } = await import('./change-request.mjs');
+  const x = w({ change: 'screens', noStandards: true, similar: 'the same screens at units 4 and 9.' });
+  assert.match(x, /written standards you use/);
+  assert.match(x, /already in place here: the same screens at units 4 and 9\. If mine is treated differently/);
+  assert.doesNotMatch(w({ change: 'screens' }), /standards you use|already in place/);
+}

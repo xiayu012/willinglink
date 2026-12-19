@@ -31,7 +31,7 @@ export const CHANGES = {
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
@@ -58,6 +58,10 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       ] : []),
       `Tell me in writing, by ${due}, whether the board ${approval ? 'confirms its approval' : denied ? 'now approves' : 'approves'}.`,
       ...(silent && !denied && !approval ? ['If the governing documents treat a request as approved when no decision is made within the time they allow, confirm in writing that my request is approved.'] : []),
+      // 读帖 2026-12-19（10ly4fm：规格要批准后才给，申请又要先写规格；10wzejt：标准没写下来，批不批看心情；1mmz9um）。
+      ...(noStandards ? ['Send me the written standards you use for this kind of change (sizes, colors, materials, placement, who may do the work). If there are none in writing, say so and tell me what would be approved.'] : []),
+      // 读帖 2026-12-19（1vha429 冬天没暖气、同样的机子别家有；10wzejt、1okifk9、11yinaz）：不指责谁偏心，只请说明差别在哪。
+      ...(similar ? [`Similar changes are already in place here: ${t(similar)}. If mine is treated differently, tell me what the difference is.`] : []),
       ...(urgent && !denied && !approval ? [
         'If anything is missing from my application (a permit, a certificate of insurance, a bid, a drawing), list all of it in one reply, so I can send everything at once.',
         'If this would wait for the next meeting, tell me who can decide sooner, or whether the board can decide between meetings.',

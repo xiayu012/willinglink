@@ -1,6 +1,14 @@
 // 信里的日期：2026-12-31 读起来像系统，改成 December 31, 2026（2026-12-17 抽检信件措辞时统一）。
-/** 整封信里的 2026-12-31 都换成 December 31, 2026（功能名单统一过这一道，见 features/types.ts 的 withPlainDates）。 */
-export const humanDates = (text) => String(text).replace(/\b20\d\d-\d\d-\d\d\b(?![\w-])/g, (d) => human(d));
+// 写信函数都写成 "on ${用户填的时间}"，用户却常填“2019”“March 2023”“last week”（2026-12-19 实跑出过 "approved this in writing on 2019"）。
+const MONTH = '(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)';
+const END = '(?=[.,;:)]|$| (?:and|but|from|by|into|without|with|that|to)\\b)';
+const ON_FIXES = [
+  [new RegExp(` on ((?:early |mid-?|late )?(?:${MONTH},? )?(?:19|20)\\d\\d|(?:early |mid-?|late )?${MONTH}|(?:the )?(?:spring|summer|fall|winter)(?: of)?(?: \\d{4})?)${END}`, 'gim'), ' in $1'],
+  [/ on ((?:on|in|about|around|last|over|more than) )/gi, (_, w) => ` ${w.toLowerCase()}`],
+  [/ on ((?:\d+|a|an|one|two|three|four|five|six|several|a few) (?:days?|weeks?|months?|years?) ago)\b/gi, (_, w) => ` ${w.toLowerCase()}`],
+];
+/** 整封信里的日期：2026-12-31 换成 December 31, 2026，“on 2019”换成“in 2019”（功能名单统一过这一道，见 features/types.ts 的 withPlainDates）。 */
+export const humanDates = (text) => ON_FIXES.reduce((t, [re, to]) => t.replace(re, /** @type {string} */ (to)), String(text).replace(/\b20\d\d-\d\d-\d\d\b(?![\w-])/g, (d) => human(d)));
 export const human = (ymd) => {
   const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return String(ymd || '');

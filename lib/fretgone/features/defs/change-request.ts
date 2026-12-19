@@ -43,10 +43,12 @@ export const changeRequest: FeatureManifest = {
     { key: "silent", kind: "check", label: "I applied and have had no decision.", about: "true if the owner applied and the board or committee has not answered" },
     { key: "denied", kind: "text", label: "Optional: when they denied it, if they did (e.g. November 20)", about: "when the association denied the request, if it did" },
     { key: "urgent", kind: "text", label: "Optional: something is broken and cannot wait. What happens meanwhile? (e.g. the roof leaks into a bedroom)", about: "only if something is broken or getting worse while they wait for approval (no cooling or heat, a leak, a broken window or door): what is happening now, short" },
+    { key: "noStandards", kind: "check", more: true, label: "They will not tell me what the standards are.", about: "true only if the owner could not get the written standards, sizes, colors or specifications, or was told to just apply and see" },
+    { key: "similar", kind: "text", more: true, label: "Similar changes others already have (e.g. the same unit at 12 and 18 Elm Street)", about: "similar changes that other homes in the community already have, with addresses if given" },
     { key: "interim", kind: "text", label: "Optional: what you want to do until they decide (e.g. keep my window unit in my bedroom)", about: "what the owner wants to do until the board decides, if said: a short phrase that completes 'whether I may ...', starting with a verb (use a portable unit in the bedroom)" },
     ...SIGN,
   ],
   subject: "Request to approve a change to my home",
   defaults: { change: "ac" },
-  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent") }),
+  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards") }),
 };
