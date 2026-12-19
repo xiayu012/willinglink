@@ -29,20 +29,24 @@ export type Recipe = {
     into: Slot;
     nodes: { id: string; class_type: string; inputs: Record<string, unknown> }[];
   };
-  /** 局部重画照着哪个节点做（工作流里修脸的那个），接在它后面 */
+  /** 局部重画怎么做。做法整段存在这里，调做法不用改代码 */
   spot?: {
-    node: string;
-    /** 它的提示词节点 */
-    text: string;
-    /** 修完脸的图交给谁 */
+    /** 从哪张图开始改（修完脸的那张），改完交给谁 */
+    from: [node: string, output: number];
     into: Slot;
     /** 那一步时图有多大 */
     size: [width: number, height: number];
-    set?: Record<string, unknown>;
-    /** 修一修、重画各用多大的改动 */
-    denoise: { fix: number; redraw: number };
+    /** 修一修、整个重画各用哪一小段工作流 */
+    fix: PartFlow;
+    redraw: PartFlow;
   };
 };
+
+/**
+ * 一小段工作流。"@image" 是裁下来的那块，"@find"、"@draw" 是找什么、画成什么（可以夹在一句话里），
+ * 连到 ["@名字", 0] 是这一小段自己的节点，连到别的编号是大工作流里的节点。改好的图从 "@out" 的 0 号口出来。
+ */
+export type PartFlow = Record<string, Node>;
 
 type Node = { class_type: string; inputs: Record<string, unknown> };
 export type ApiWorkflow = Record<string, Node>;
@@ -91,17 +95,14 @@ const SPOT_MARGIN = 0.06;
 function redraw(
   flow: ApiWorkflow,
   plan: NonNullable<Recipe["spot"]>,
-  spots: Spot[],
-  lead: string
+  spots: Spot[]
 ) {
-  const base = flow[plan.node];
-  const words = flow[plan.text];
   const into = flow[plan.into[0]];
-  if (!(base && words && into)) {
+  if (!(flow[plan.from[0]] && into)) {
     throw new Error("workflow has no place to redraw a part");
   }
   const [width, height] = plan.size;
-  let image: [string, number] = [plan.node, 0];
+  let image = plan.from;
   spots.forEach((spot, i) => {
     const at = (n: number, size: number) =>
       Math.round((Math.max(0, Math.min(1, n)) * size) / 8) * 8;
@@ -118,27 +119,36 @@ function redraw(
         height: Math.max(64, at(spot.box[3] + SPOT_MARGIN, height) - y),
       },
     };
-    flow[id("words")] = {
-      ...words,
-      inputs: { ...words.inputs, text: `${lead}${spot.draw}` },
+    // 逗号、冒号在找东西的节点里另有意思
+    const find = spot.find.replace(/[,:\n]+/g, " ").trim();
+    const filled = (value: unknown): unknown => {
+      if (value === "@image") {
+        return [id("crop"), 0];
+      }
+      if (isLink(value)) {
+        return value[0].startsWith("@")
+          ? [id(value[0].slice(1)), value[1]]
+          : value;
+      }
+      return typeof value === "string"
+        ? value.replace("@find", () => find).replace("@draw", () => spot.draw)
+        : value;
     };
-    flow[id("draw")] = {
-      ...base,
-      inputs: {
-        ...base.inputs,
-        ...plan.set,
-        image: [id("crop"), 0],
-        // 逗号、冒号在那个节点里另有意思
-        prompt: spot.find.replace(/[,:\n]+/g, " ").trim(),
-        inpaint_positive: [id("words"), 0],
-        denoise: spot.fix ? plan.denoise.fix : plan.denoise.redraw,
-      },
-    };
+    for (const [name, node] of Object.entries(
+      spot.fix ? plan.fix : plan.redraw
+    )) {
+      flow[id(name.slice(1))] = {
+        class_type: node.class_type,
+        inputs: Object.fromEntries(
+          Object.entries(node.inputs).map(([k, v]) => [k, filled(v)])
+        ),
+      };
+    }
     flow[id("paste")] = {
       class_type: "ImageCompositeMasked",
       inputs: {
         destination: image,
-        source: [id("draw"), 0],
+        source: [id("out"), 0],
         x,
         y,
         resize_source: false,
@@ -190,7 +200,7 @@ export function fillWorkflow(
     put([node, input], value);
   }
   if (recipe.spot && genome.spots?.length) {
-    redraw(flow, recipe.spot, genome.spots, recipe.lead ?? "");
+    redraw(flow, recipe.spot, genome.spots);
   }
   // 去掉不跑的节点，再去掉只能靠它们才跑得起来的节点。
   const gone = new Set(recipe.drop ?? []);

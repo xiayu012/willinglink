@@ -146,7 +146,16 @@ const able: Recipe = {
   ...recipe,
   dials: { brightness: { "3": [["tone", "gamma", 0.5]] } },
   tail: { into: ["12", "images"], nodes: [{ id: "tone", class_type: "Tone", inputs: { gamma: 1 } }] },
-  spot: { node: "10", text: "11", into: ["12", "images"], size: [1080, 1344], denoise: { fix: 0.5, redraw: 0.9 } },
+  spot: {
+    from: ["10", 0],
+    into: ["12", "images"],
+    size: [1080, 1344],
+    fix: { "@out": { class_type: "Detailer", inputs: { image: "@image", prompt: "@find" } } },
+    redraw: {
+      "@words": { class_type: "Text", inputs: { text: "photo of @draw", clip: ["1", 1] } },
+      "@out": { class_type: "Detailer", inputs: { image: "@image", prompt: "@find", words: ["@words", 0] } },
+    },
+  },
 };
 assert.deepEqual(fillWorkflow(full, able, work.genome, "x.png"), fillWorkflow(full, recipe, work.genome, "x.png"));
 const toned = fillWorkflow(full, able, { ...bright, spots: undefined }, "x.png");
@@ -155,7 +164,8 @@ assert.deepEqual(toned["12"].inputs.images, ["tone", 0]);
 const parts = fillWorkflow(full, able, { ...bright, dials: undefined, spots: [spot, { ...spot, fix: true }] }, "x.png");
 assert.deepEqual(parts["12"].inputs.images, ["spot1-paste", 0]);
 assert.deepEqual(parts["spot1-crop"].inputs.image, ["spot0-paste", 0]);
-assert.equal(parts["spot0-draw"].inputs.denoise, 0.9);
-assert.equal(parts["spot1-draw"].inputs.denoise, 0.5);
+assert.deepEqual(parts["spot0-out"].inputs, { image: ["spot0-crop", 0], prompt: "tree", words: ["spot0-words", 0] });
+assert.deepEqual(parts["spot0-words"].inputs, { text: "photo of bare grass", clip: ["1", 1] });
+assert.deepEqual(parts["spot1-out"].inputs, { image: ["spot1-crop", 0], prompt: "tree" });
 assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
 console.log("ok: comfy factory record, edit and fill");
