@@ -75,6 +75,7 @@ export const PROBLEMS = {
   plan: 'I want a payment plan',
   collection: 'My account was sent to a collection agency or lawyer',
   lawsuit: 'I got court papers (a lawsuit or foreclosure)',
+  nopay: 'They will not take my payment or tell me what I owe',
 };
 
 // 2026-12-12 新泽西 1yh5ybf：滞纳金 $700，交了 $1,400 没人回，一年后被律师提起止赎，发邮件没人答。
@@ -167,6 +168,8 @@ export function letterText(p) {
   // 要一张写明「付清这个数就结案」的书面结清单，每一笔律师费和成本都列出来。
   if (problems.includes('collection')) asks.push('Send me a written payoff statement: the total that closes my account, with every attorney fee and cost listed separately, and a written confirmation that paying it ends the collection.');
   if (problems.includes('lawsuit')) asks.push('A court case has been filed. Show how every payment I made was credited, and tell me in writing what you will file to end the case and to release any lien or lis pendens once the correct amount is paid.');
+  // 2026-12-18 整堆读欠费被起诉 38 帖：很多人是想交而交不进去（网站封了、主席不收、律师不回电话）。
+  if (problems.includes('nopay')) asks.push('I am ready to pay what I owe. Within 7 days, tell me in writing the exact payoff figure and how and to whom to pay it. If you will not accept a payment, say so in writing and give the reason.');
   // jimmy 2026-12-11：不填也能直接发，信里不留 [方括号]，没填就整句省掉。
   return [
     p.hoaName ? `To the Board of Directors and the manager, ${p.hoaName}` : 'To the Board of Directors and the manager',
@@ -274,6 +277,17 @@ export function doneReply(ref) {
   return { subject: subjectFor(ref, 'Closed: your account dispute'), body: 'Good. We closed this and will not email you about it again.\n\nFretGone' };
 }
 
+// 房子有按揭的话，放贷方自己在这套房子上有利益：把它拉进同一件事。不写法律结论。
+export function lenderLetter(c) {
+  return [
+    'To my mortgage servicer',
+    '',
+    `My homeowners association${c.hoa_name ? `, ${c.hoa_name},` : ''} is pursuing an amount on my account${c.home ? ` for ${c.home}` : ''} through collection, a lien or a court case. I wrote to them on ${c.letter_sent_on} and have no written answer.`,
+    'Please tell me in writing: what you need from me, whether you can contact the association about it, and whether you would pay or advance any amount, and on what terms.',
+    ...(c.owner_name ? ['', c.owner_name] : []),
+  ].join('\n');
+}
+
 export function followUpEmail(ref, c) {
   const law = accountLaw(c.state, c.kind) || {};
   return {
@@ -299,6 +313,14 @@ export function followUpEmail(ref, c) {
       ...(law.collection ? ['', law.collection] : []),
       ...(c.owner_name ? ['', c.owner_name] : []),
       '---',
+      ...((c.problems || []).some((x) => ['collection', 'lawsuit', 'nopay'].includes(x)) ? [
+        '',
+        'If you have a mortgage, also send this to your mortgage servicer (the address is on your statement):',
+        '',
+        '---',
+        lenderLetter(c),
+        '---',
+      ] : []),
       '',
       'Keep both letters and your receipts. They show you disputed this in writing.',
       '',
@@ -315,10 +337,12 @@ export async function handleAccountDisputeMail({ ref, subject, body, sender }, {
   const direct = parseDirectAccountSubject(subject);
   if (direct) {
     const today = fineToday();
-    const due = addDays(today, 30);
+    // 直接发出去的信里认出是哪类事，跟进时用得上；交不进钱的 10 天就跟进。
+    const problems = [['collection', /written payoff statement/i], ['lawsuit', /court case has been filed/i], ['nopay', /ready to pay what I owe/i]].filter(([, re]) => re.test(String(body))).map(([k]) => k);
+    const due = addDays(today, problems.includes('nopay') ? 10 : 30);
     const hoa = String(body || '').match(/^\s*To the Board of Directors and the manager,\s*(.+)$/im)?.[1]?.trim() || '';
     const created = await db`insert into fretgone.account_dispute_case (reference, owner_email, state, kind, hoa_name, problems, stage, letter_sent_on, follow_due)
-      values (${ref}, ${sender}, ${direct.state}, ${direct.kind}, ${/^\[.*\]$/.test(hoa) ? null : hoa.slice(0, 120) || null}, ${db.array([])}::text[], 'waiting', ${today}, ${due})
+      values (${ref}, ${sender}, ${direct.state}, ${direct.kind}, ${/^\[.*\]$/.test(hoa) ? null : hoa.slice(0, 120) || null}, ${db.array(problems)}::text[], 'waiting', ${today}, ${due})
       on conflict do nothing returning reference`;
     if (!created.length) return;
     await send(directSentAck(ref, today, due));

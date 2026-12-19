@@ -138,5 +138,13 @@ console.log('account-dispute tests passed');
   assert.match(m.letterText(p), /release any lien or lis pendens/);
   assert.match(m.collectorLetter(p), /not my answer to the court/);
   assert.match(m.buildAccountDisputeEmail('ab12cd34', p).body, /IMPORTANT, do this first:\n- Court papers have their own deadline/);
-  console.log('account-dispute court papers tests passed');
+  {
+  const { followUpEmail, letterText, PROBLEMS } = await import('./account-dispute.mjs');
+  assert.ok(PROBLEMS.nopay);
+  assert.match(letterText({ state: 'Ohio', problems: ['nopay'] }), /ready to pay what I owe/);
+  const c = { state: 'Ohio', letter_sent_on: '2026-12-18', problems: ['nopay'] };
+  assert.match(followUpEmail('abc123', c).body, /To my mortgage servicer[\s\S]*no written answer/);
+  assert.doesNotMatch(followUpEmail('abc123', { ...c, problems: ['fees'] }).body, /mortgage servicer/);
+}
+console.log('account-dispute court papers tests passed');
 }
