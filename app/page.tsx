@@ -7,7 +7,6 @@ import { IdrIntakePreview } from "./idr-intake-preview";
 import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 import { BankAccessPreview } from "./bank-access-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
-import { FineDisputePreview } from "./fine-dispute-preview";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { BoardSeatsPreview } from "./board-seats-preview";
 import { ProfilePrefill } from "./profile-prefill";
@@ -168,18 +167,6 @@ export default function Home() {
                   href="#group-action-preview"
                 >
                   Start together <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>Dispute an HOA fine</h2>
-                  <p>Make the board show the rule and give you a hearing.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#fine-dispute-preview"
-                >
-                  Dispute an HOA fine <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               <div className={styles.recordsEntry}>
@@ -487,18 +474,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <CourtRecordsPreview />
-        </div>
-      </section>
-      <section
-        id="fine-dispute-preview"
-        className={styles.idrPreview}
-        aria-label="HOA fine dispute"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close HOA fine dispute">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <FineDisputePreview />
         </div>
       </section>
       <section

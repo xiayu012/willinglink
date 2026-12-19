@@ -11,7 +11,6 @@ import { CourtRecordsPreview } from "./court-records-preview";
 import { EvChargerPreview } from "./ev-charger-preview";
 import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
-import { FineDisputePreview } from "./fine-dispute-preview";
 import { FollowUpPreview } from "./follow-up-preview";
 import { GroupActionPreview } from "./group-action-preview";
 import { IdrIntakePreview } from "./idr-intake-preview";
@@ -33,7 +32,6 @@ const PAGES: Record<string, () => React.ReactNode> = {
   "ev-charger": () => <EvChargerPreview />,
   "financial-discussion": () => <FinancialDiscussionPreview />,
   "financial-obligations": () => <FinancialObligationsPreview />,
-  "fine-dispute": () => <FineDisputePreview />,
   "follow-up": () => <FollowUpPreview />,
   "group-action": () => <GroupActionPreview />,
   idr: () => <IdrIntakePreview subject="Formal IDR Request" />,

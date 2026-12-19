@@ -22,19 +22,6 @@ const pageOnly = () => { throw new Error("This letter is written on its page.");
 const kindField: Field = { key: "kind", about: "condo if the home is a condominium, hoa for a house or townhome in a homeowners association; only if the person said which", kind: "enum", options: ["hoa", "condo"] };
 const GUIDE_FORMS: Form[] = [
   {
-    id: "fine-dispute",
-    title: "Dispute an HOA fine",
-    fields: [
-      { key: "state", about: "US state of the home, full name", kind: "enum", options: FLOWS["fine-dispute"].states, required: true, ask: "Which state is the home in?" },
-      { key: "fines", free: true, about: "each fine or violation notice: the amount if any, the date and the reason given; several separated by a semicolon", kind: "string", required: true, ask: "What is the fine or notice for, how much is it, and what date is on it?" },
-      { key: "noticeOnly", about: "true only if the person said it is a warning or notice so far with no fine charged yet", kind: "boolean" },
-      { key: "others", free: true, about: "other homes with the same issue that were not cited, if the person mentioned any", kind: "string" },
-      kindField,
-      ...WHO,
-    ],
-    build: pageOnly,
-  },
-  {
     id: "account-dispute",
     title: "Dispute an HOA bill",
     fields: [
