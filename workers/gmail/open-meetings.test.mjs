@@ -62,4 +62,10 @@ for (const [state, cite] of [['Florida', /720\.303\(2\)\(a\) the same rules appl
   assert.match(x, cite);
   assert.match(x, /architectural or other committee/);
 }
+{
+  const x = openMeetingsLetter({ problems: ['nominutes'], since: 'February 2026' });
+  assert.match(x, /a meeting was held \(February 2026\) and I understand no minutes were taken/);
+  assert.match(x, /ballots or vote count, any recording and any presentation/);
+  assert.doesNotMatch(x, /minutes of the board meetings held in the last 12 months/);
+}
 console.log('open-meetings tests passed');

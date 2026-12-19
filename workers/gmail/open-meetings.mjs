@@ -14,6 +14,7 @@ export const MEETING_PROBLEMS = {
   notice: 'The board does not give notice of its meetings',
   closed: 'Owners are not allowed to attend or speak',
   minutes: 'The board does not share minutes',
+  nominutes: 'A meeting was held but no minutes were taken',
   outside: 'The board decides things without a meeting',
   committee: 'A design review or spending committee meets without owners',
 };
@@ -28,13 +29,16 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
     has('notice') && 'owners are not given notice of board meetings',
     has('closed') && 'owners are not allowed to attend or speak',
     has('minutes') && 'minutes are not shared',
+    has('nominutes') && `a meeting was held${since ? ` (${t(since)})` : ''} and I understand no minutes were taken`,
     has('outside') && 'decisions seem to be made without a meeting',
     has('committee') && 'a committee that decides requests or spending meets without owners',
   ].filter(Boolean);
   const asks = [
     'The date, time and place of the next board meeting, with its agenda, and how owners will be notified of it.',
     'Confirmation, in writing, that owners may attend the open part of board meetings and speak at them.',
-    `The minutes of the board meetings held in the last 12 months${since ? ` (I understand this has been going on since ${t(since)})` : ''}, or a statement that no meetings were held.`,
+    has('nominutes')
+      ? 'Written confirmation of whether minutes were kept for that meeting, and, if none were, copies of every other record of it: the notice, the sign-in or attendance list, the ballots or vote count, any recording and any presentation shown.'
+      : `The minutes of the board meetings held in the last 12 months${since ? ` (I understand this has been going on since ${t(since)})` : ''}, or a statement that no meetings were held.`,
     'The schedule of regular board meetings for the coming year.',
     ...(has('committee') ? ['The meeting dates and minutes of the architectural or other committee that decides owners\' requests or spends association money, and how owners can attend.'] : []),
     ...(has('outside') ? ['A list of the decisions the board made since then, and the date of the meeting at which each was made.'] : []),
