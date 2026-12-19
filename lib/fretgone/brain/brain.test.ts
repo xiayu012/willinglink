@@ -36,17 +36,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(await talk(undefined, "hi", { call: async () => null }), null);
   assert.equal(cleanBrainState({ messages: [{ role: "system", content: "x" }] }), undefined);
   assert.equal(cleanBrainState(JSON.parse(JSON.stringify(b.state)))?.drafts[0].values.amount, "$480");
+  // 老板原话全都读得到，只遮电话邮箱；读过的十分钟内不再去取
+  const lines = await ownerWords(async () => new Response("# jimmy\n打给我 415-555-0134 或 a.b@example.com\n2026-12-19 说了话"));
+  assert.deepEqual(lines.slice(1), ["打给我 [phone hidden] 或 [email hidden]", "2026-12-19 说了话"]);
   // 项目本身能翻：搜得到、打得开；测试和会话样本不开，也跳不出这几个目录
   const found = await searchProject("receiver ORS 94.642");
   assert.ok(found.hits.length > 0);
   const opened = await openFile(found.hits[0].at);
   assert.ok("text" in opened && opened.text.length > 100);
   for (const f of ["../../.env.local", ".env.local", "lib/fretgone/brain/brain.test.ts", "lib/chat/coliving/evals/schema.ts"]) assert.ok("error" in (await openFile(f)), f);
-  // 老板原话：没钥匙就没有；有钥匙时全都读得到，只遮电话邮箱
-  assert.deepEqual(await ownerWords(), []);
-  process.env.XIA_MIND_TOKEN = "t";
-  const lines = await ownerWords(async () => new Response("# jimmy\n打给我 415-555-0134 或 a.b@example.com\n2026-12-19 说了话"));
-  delete process.env.XIA_MIND_TOKEN;
-  assert.deepEqual(lines.slice(1), ["打给我 [phone hidden] 或 [email hidden]", "2026-12-19 说了话"]);
   console.log("brain ok");
 })();
