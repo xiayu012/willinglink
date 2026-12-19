@@ -247,7 +247,7 @@ export async function refreshProductNotes({ sql, apiKey, request = fetch }) {
     answer: { notes: { type: 'string' } }, required: ['notes'],
   });
   // 价格只有一个出处，由代码原样带上，不靠模型去找。
-  const price = (await readFile('lib/fretgone/open/assistant.ts', request).catch(() => null))?.match(/^export const PRICE = "(.*)";/m)?.[1] || '';
+  const price = (await readFile('lib/fretgone/brain/brain.ts', request).catch(() => null))?.match(/^export const PRICE = "(.*)";/m)?.[1] || '';
   const written = String(out?.notes || '').trim();
   if (written.length < 100) return false;
   const notes = `${price}\n\n${written}`.trim().slice(0, 3000);
@@ -273,7 +273,7 @@ export async function reportToTeam(sql, { kind, title, detail }, from) {
 export async function converse({ sql, apiKey, channel, message, history = '', context = '', line = '', outsider = false, request, fast = false }) {
   const said = String(message || '');
   // 只回了一个指令词：固定代码会处理，不用叫模型。
-  if (!line && COMMAND_ONLY.test(said.split('\n').filter((l) => l.trim()).slice(-1)[0] || '') && said.trim().length < 40) return { reply: '', pass_on: '' };
+  if (!line && onlyCommand(said)) return { reply: '', pass_on: '' };
   const out = await think({
     sql, apiKey, request, purpose: `${channel.split(' ')[0]}_ai`,
     tools: fast ? [] : ['search_code', 'read_file', 'web_search', 'open_page', 'report_to_team'],
@@ -285,10 +285,17 @@ export async function converse({ sql, apiKey, channel, message, history = '', co
     user: `${context ? `What we know:\n${context}\n\n` : ''}${history ? `History, oldest first:\n${history}\n\n` : ''}What they just said:\n${said.slice(0, 4000)}`,
     answer: { reply: { type: 'string' }, pass_on: { type: 'string', description: 'During a repair job only: their words that the other side of the job needs. Sent for you. Otherwise empty.' } }, required: ['reply'],
   });
-  let reply = String(out?.reply || '').trim();
+  const reply = guardReply(out?.reply, { said, history, line, outsider });
+  return { reply: reply.slice(0, fast ? 480 : 2000), pass_on: String(out?.pass_on || '').trim().slice(0, 600) };
+}
+
+export const onlyCommand = (said) => COMMAND_ONLY.test(String(said).split('\n').filter((l) => l.trim()).slice(-1)[0] || '') && String(said).trim().length < 40;
+
+/** 不管哪个模型写的，发出去前都过这一道。 */
+export function guardReply(text, { said = '', history = '', line = '', outsider = false } = {}) {
+  let reply = String(text || '').trim();
   // 外面的公司不报品牌名；危险的话一定带 911。
   if (outsider) reply = reply.replace(/FretGone('s)?/g, (m, s) => (s ? "the board's" : 'the board'));
   if (reply && isDanger(said) && !/911/.test(reply)) reply = `Call 911 first if anyone is in danger. ${reply}`;
-  reply = noFalseEta(reply, `${history}\n${line}`);
-  return { reply: reply.slice(0, fast ? 480 : 2000), pass_on: String(out?.pass_on || '').trim().slice(0, 600) };
+  return noFalseEta(reply, `${history}\n${line}`);
 }
