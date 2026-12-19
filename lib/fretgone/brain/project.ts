@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { ownerWords } from "./owner-words";
 
 // 把项目本身打开给 AI 翻（2026-12-19 jimmy：“所有的信息本来自己就存在在那里，我们只是做了一个暴露的动作，打开了接口”）。
 // 不整理、不抄第二份：直接在源文件里搜。代码、注释、设计文档、开发日志都算；文件怎么进产物见 next.config.ts 的 outputFileTracingIncludes。
@@ -26,11 +27,17 @@ function files(): SourceFile[] {
   return out;
 }
 
+/** 项目文件，加上老板的原话档案（配了钥匙才有）。 */
+async function sources(): Promise<SourceFile[]> {
+  const words = await ownerWords();
+  return words.length ? [...files(), { file: "owner-words.md", lines: words }] : files();
+}
+
 /** 按词找：一行里命中的不同词越多越靠前，同一个文件最多给三处。 */
-export function searchProject(query: string): { hits: { at: string; text: string }[]; note?: string } {
+export async function searchProject(query: string): Promise<{ hits: { at: string; text: string }[]; note?: string }> {
   const words = [...new Set(query.toLowerCase().split(/[\s,，、;；]+/).filter((w) => w.length > 1))].slice(0, 12);
   const hits: { at: string; score: number; text: string }[] = [];
-  for (const f of files()) {
+  for (const f of await sources()) {
     const name = f.file.toLowerCase();
     const bonus = words.filter((w) => name.includes(w)).length;
     const here: typeof hits = [];
@@ -46,8 +53,8 @@ export function searchProject(query: string): { hits: { at: string; text: string
 }
 
 /** 从某一行起读一段。 */
-export function openFile(file: string, from = 1): { file: string; from: number; to: number; of: number; text: string } | { error: string } {
-  const f = files().find((x) => x.file === file.replace(/:\d+$/, ""));
+export async function openFile(file: string, from = 1): Promise<{ file: string; from: number; to: number; of: number; text: string } | { error: string }> {
+  const f = (await sources()).find((x) => x.file === file.replace(/:\d+$/, ""));
   if (!f) return { error: "no such file; use a path from search_project" };
   const start = Math.max(1, Math.floor(Number(from)) || 1);
   let text = "";
