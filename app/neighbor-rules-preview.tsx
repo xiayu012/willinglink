@@ -124,7 +124,7 @@ export function NeighborRulesPreview() {
           </div>
           <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable letter to your board" rows={14} value={boardDraft} onChange={(event) => setBoardDraft(event.target.value)} />
-            <DraftLinks className={styles.idrOpenMail} to={boardEmail} subject="Please enforce the community rules" body={boardDraft} onOpen={() => send("draft_click", reference, `${state} board`)} />
+            <DraftLinks watch className={styles.idrOpenMail} to={boardEmail} subject="Please enforce the community rules" body={boardDraft} onOpen={() => send("draft_click", reference, `${state} board`)} />
           </div>
           {state === "California" && (
             <div className={styles.recordsNote}>

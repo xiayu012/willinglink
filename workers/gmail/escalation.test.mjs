@@ -145,6 +145,12 @@ async function main() {
   // 提醒信里没有收件人时，主题和正文仍然完整
   const r = reminderEmail('abc12345', { subject: '', letter: 'x'.repeat(50), sent_on: '2026-12-01', to: [], today: '2026-12-15' });
   assert.match(r.body, /Send it in one tap: mailto:\?cc=/);
-  console.log('escalation tests passed');
+  {
+  const { reminderEmail: r } = await import('./escalation.mjs');
+  const n = r('abc12345', { subject: 'Please enforce the community rules', letter: 'x', sent_on: '2026-12-01', today: '2026-12-15', to: [] }).body;
+  assert.match(n, /Neighbors who see or hear[\s\S]*FG-GA-[a-z0-9]{8}[\s\S]*If the neighbor rents/);
+  assert.doesNotMatch(r('abc12345', { subject: 'Records request', letter: 'x', sent_on: '2026-12-01', today: '2026-12-15', to: [] }).body, /Bring others/);
+}
+console.log('escalation tests passed');
 }
 main().catch((e) => { console.error(e); process.exit(1); });
