@@ -89,11 +89,12 @@ async function answerOne(row, deps) {
   const running = vendor ? '' : await runningCases(sql, email).catch(e => { console.error('running cases not read:', e.message); return ''; });
   const asked = vendor ? null : await askTheBrain({ text: message, background: `${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
   const reply = asked
-    ? [guardReply(asked.reply, { said: message, history }), ...asked.letters].filter(Boolean).join('\n\n')
+    ? guardReply(asked.reply, { said: message, history }) || (asked.letters.length ? 'Your letter is below.' : '')
     : (await converse({ sql, apiKey, request, channel: 'email', outsider: !!vendor, message, history, context })).reply;
   if (!reply) return 'nothing to add';
   await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${email})`;
-  await send(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, body: `${reply}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}` });
+  await send(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, // 署名放在信的前面：跟在信后面会被当成信的落款一起抄给董事会（2026-12-19 真实往来里看到）。
+    body: [`${reply}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}`, ...(asked?.letters || [])].join('\n\n') });
   return 'replied';
 }
 

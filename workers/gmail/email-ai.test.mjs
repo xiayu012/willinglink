@@ -57,7 +57,7 @@ assert.equal((await run(['auto', 'cc'], '{"reply":"x"}')).asked.length, 0);
   assert.match(siteAsked[0].background, /Running now for them:\n- repair case: stage waiting, state Ohio, due on 2027-01-02, created at 2026-12-19\n/);
   assert.doesNotMatch(siteAsked[0].background, /secretref/);
   assert.match(siteAsked[0].background, /We sent \(Your plan\):\nWe got your plan\./);
-  assert.match(sent[0].body, /^Here is your letter\.\n\n----- Letter: Get a repair done -----\nSubject: Repair request\nCc: contact@fretgone\.com\n\nTo the Board\n\nDispute an HOA fine: https:\/\/fretgone\.com\/#fine-dispute-preview\n\nFretGone AI assistant$/);
+  assert.match(sent[0].body, /^Here is your letter\.\n\nFretGone AI assistant\n\n----- Letter: Get a repair done -----\nSubject: Repair request\nCc: contact@fretgone\.com\n\nTo the Board\n\nDispute an HOA fine: https:\/\/fretgone\.com\/#fine-dispute-preview$/);
 }
 // 它觉得不用回就不回；有人危险先写 911
 assert.equal((await run(['in1'], '{"reply":"x"}', { text: 'NOTHING' })).sent.length, 0);

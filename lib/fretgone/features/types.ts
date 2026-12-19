@@ -1,3 +1,5 @@
+import { humanDates } from "@/workers/gmail/dates.mjs";
+
 // 一个功能一份“说明书”（2026-12-18 jimmy：以后功能越来越多，不能到处写死；加功能要能自动带上）。
 // 说明书是功能的唯一出处：功能清单、给 AI 看的目录、导购问什么、聊天助手怎么填、首页卡片、功能页上的填写表单和信，全部从它生成。
 // 加一个新功能 = 在 defs/ 里加一个文件，并在 defs/index.ts 里加一行；漏了那一行，registry.test.ts 会报错。
@@ -114,3 +116,6 @@ export type ListedFeature = {
   /** 在给 AI 看的目录里的先后（小的在前；说明书功能排在它们后面）。 */
   order: number;
 };
+
+/** 信里的日期一律写成人话。写信函数各写各的，三十来个功能曾经写成 2027-01-02（2026-12-19），所以在名单这一处统一换。 */
+export const withPlainDates = (m: FeatureManifest): FeatureManifest => ({ ...m, letter: (a) => humanDates(m.letter(a)) });
