@@ -120,3 +120,9 @@ console.log('urgent approval tests passed');
   assert.doesNotMatch(w({ change: 'fence', built: true, approval: 'May 2' }), /already done/);
   assert.match(w({ change: 'fence', denied: 'yes' }), /My request was denied\.[\s\S]*exact rule or guideline/);
 }
+{
+  const { changeRequestLetter: w } = await import('./change-request.mjs');
+  const x = w({ denied: 'May 2', why: 'sound travels up.', answer: 'my unit is on the ground floor and I will add an underlayment' });
+  assert.match(x, /The reason I was given: sound travels up\.\nMy answer to that: my unit is on the ground floor[\s\S]*whether my answer above settles the concern/);
+  assert.doesNotMatch(w({ why: 'x', answer: 'y' }), /reason I was given|My answer/);
+}
