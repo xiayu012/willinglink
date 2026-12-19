@@ -138,3 +138,5 @@ assert.match(repairLetter({ problem: 'x', where: 'Unit 3B' }), /: x, at Unit 3B\
 assert.match(repairLetter({ problem: 'x', doneAt: 'Buildings A and B' }), /5\. The same kind of work has already been done at Buildings A and B\.[\s\S]*which repairs come first/);
 assert.match(repairLetter({ problem: 'x', paidFor: 'a special assessment in March 2024' }), /5\. Owners have already paid for this work \(a special assessment in March 2024\)\.[\s\S]*how much is left/);
 assert.match(repairLetter({ problem: 'x', selling: true }), /5\. I am selling or refinancing[\s\S]*signed statement/);
+assert.match(repairLetter({ problem: 'x', admitted: 'the manager\'s email of May 3' }), /5\. The association told me earlier that this is its responsibility: the manager's email of May 3\. If it now/);
+assert.match(repairLetter({ problem: 'x', where: 'Facing the cul-de-sac' }), /: x, facing the cul-de-sac\./);
