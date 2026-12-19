@@ -82,6 +82,11 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       ...(change === 'solar' ? [SOLAR_CA] : []),
       ...(disability ? ['Under §4760(a)(2), the association may not deny approval of a modification for a person with a disability without good cause.'] : []),
     ] : []),
+    // 残疾便利：写明后果（42 U.S.C. §3610(a)(1)(A)(i)、§3617，2026-12-19 读过条文）。
+    ...(disability || change === 'animal' ? [
+      '',
+      `If this request is refused or left unanswered, I may file a fair housing complaint with the U.S. Department of Housing and Urban Development, which must be filed within one year (42 U.S.C. §3610). The law also forbids interfering with or retaliating against a person for using these rights (§3617).`,
+    ] : []),
     '',
     'Please reply to this email.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
