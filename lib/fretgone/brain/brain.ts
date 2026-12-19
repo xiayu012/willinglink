@@ -93,10 +93,12 @@ function readFeature(id: string, state: string) {
   return { id, title: f.title, what: f.what, when: f.pickNote, onlyIn: f.states, fits: CARDS[id], facts: describeFields(id), how: flowText(id, state), notes: NOTES[id] };
 }
 
-function draftLetter(state: BrainState, id: string, facts: Record<string, unknown>, channel: Channel) {
+function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
   const form = formOf(id);
+  // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
+  const facts = Object.fromEntries(Object.entries(given).map(([k, x]) => [k, typeof x === "string" && form?.fields.some((f2) => f2.key === k && f2.kind === "list") ? x.split(/[,;]/).map((y) => y.trim()).filter(Boolean) : x]));
   const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
   const old = state.drafts.find((d) => d.id === id);
   const got = form ? sane(form, clean(form, stating(form, clean(form, facts), said) as Record<string, unknown>)) : {};
@@ -130,7 +132,7 @@ function draftLetter(state: BrainState, id: string, facts: Record<string, unknow
   const ownWords = (form?.fields ?? []).some((f2) => f2.kind === "string" && String(got[f2.key] ?? "").length > 160);
   // 页面上收件人上面那一行提示（例如“这个州要寄挂号信”）：聊天和邮件里由它转告。
   const note = m && !gaps.includes("state") ? m.note?.(answers) : null;
-  const refused = Object.keys(facts).filter((k) => values[k] == null);
+  const refused = Object.keys(facts).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { const o = form?.fields.find((x) => x.key === k)?.options; return o ? `${k}: use only ${o.join(", ")}` : k; });
   return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { tellThem: note } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
 }
 

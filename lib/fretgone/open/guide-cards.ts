@@ -48,6 +48,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "If they are afraid of the neighbor or already complained repeatedly, do not push the note to the neighbor: say they can skip it, write to the board (they can ask that their name be withheld) or report to the public office.",
     cannot: "Cannot make the board fine anyone.",
   },
+  "director-record": {
+    use: "A director or officer whose fellow directors act without a vote, leave them out, withhold records, or will not hold a board meeting. Also a president whose board never meets and who needs a meeting on the calendar, for example so an owner can answer a violation.",
+    avoid: "Owners use hold-meeting, petition or board-conduct instead.",
+    cannot: "Does not itself call the meeting or make a decision valid; who may call one, the notice and whether email votes count depend on the bylaws and the state.",
+  },
   "fine-dispute": {
     use: "A fine or violation notice they dispute, in a state with a hearing law. The letter carries their side: it was not them, the association approved it, it was there when they bought, already fixed.",
     avoid: "Not for ordinary bills or dues (account-dispute).",

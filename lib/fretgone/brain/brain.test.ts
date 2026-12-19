@@ -75,6 +75,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(whole, /Board of Directors[\s\S]*roof leak/);
   assert.match((await back({ state: "Ohio", problem: "water comes through the ceiling. ".repeat(8) }))[0], /Board of Directors/);
 
+  // 可多选的栏位只给了一个词也接得住；给错了就把能用的选项告诉它
+  const memo = async (asks: unknown) => {
+    const r = await talk(undefined, "yes", { call: script({ tool_calls: [call("draft_letter", { id: "director-record", facts: { issue: "The president will not call a board meeting", asks } })] }, { content: "Ready." }) });
+    return { body: r!.drafts[0]?.body ?? "", told: String(r!.state.messages.find((m) => m.role === "tool")?.content) };
+  };
+  assert.match((await memo("meeting")).body, /Set a date for a board meeting/);
+  assert.match((await memo("call it")).told, /asks: use only .*meeting/);
+
   assert.equal(await talk(undefined, "hi", { call: async () => null }), null);
   assert.equal(cleanBrainState({ messages: [{ role: "system", content: "x" }] }), undefined);
   assert.equal(cleanBrainState(JSON.parse(JSON.stringify(b.state)))?.drafts[0].values.amount, "$480");
