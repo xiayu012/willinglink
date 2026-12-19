@@ -4,6 +4,10 @@
 // 请对方撤销或在答复前不再处理。不替业主说“我没违规”；信不留 [方括号]，没填的整句省掉。
 // 法条：只点出该州“罚款前通知与听证”那条法的名字（来自 fine-dispute-states.mjs 已逐州核对的表，HOA 和公寓分开），不展开、不下结论；表里没有法的州不提法律。
 // 读帖 2026-12-19（1q5ch63 去问外墙朽木、反收到违规；1tllh0y 协会的承包商撞坏围栏、罚业主；1twtgmt 公共地的杂草蔓延过来、罚业主）：该协会管的事开到了业主头上。
+// 读帖 2026-12-19：买房时就这样了（102txeb 说缺一棵从来没有的树；109j817 屋顶是上任业主 2018 年换的；16jes0j 围墙 16 年前就这样；1f86ws5 卫星锅；1bzcog3 露台）。
+//   不说“所以我不用管”：很多章程写明后来的业主也要负责，各州说法也不同。只请协会查自己的档案、说清第一次发现的时间，再请它保留原状或等下次更换时再改。
+// 读帖 2026-12-19：协会批过又说违规（10qzvel 按批准的色样刷了又要重刷；1bqg4hd 颜色；16b5y8c 说批准信发错了；szssxn 围栏；bqoatn 批准后三天开违规）。
+//   请对方指出做的和批的哪里不一样；指不出来就撤销。
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
@@ -16,17 +20,22 @@ export const VIOLATION_STANCES = {
   fixed: 'I already fixed it',
   time: 'I will fix it and need a clear deadline',
   theirs: 'It is the association\'s to maintain, or its contractor caused it',
+  before: 'It was already like this when I bought the home',
+  approved: 'The association approved it',
 };
 const SIDE = {
   unclear: 'The notice does not tell me clearly what the violation is or what I am expected to do.',
   disagree: 'I do not believe I have broken a rule.',
   fixed: 'The matter in the notice has already been corrected.',
   theirs: 'I believe what the notice describes is the association\'s to maintain, or was caused by its contractor or by the common area.',
+  before: 'It was already like this when I bought the home. I did not make this change.',
+  approved: 'The association approved this.',
   time: 'I intend to correct this and need to know exactly what is required and by when.',
 };
+const t = (/** @type {unknown} */ x) => String(x ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function violationResponseLetter({ stance = '', about = '', noticeDate = '', side = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ stance = '', about = '', noticeDate = '', side = '', bought = '', approvedOn = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, VIOLATION_DAYS));
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
   const d = String(noticeDate ?? '').trim().replace(/[.\s]+$/, '');
@@ -38,6 +47,8 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
     '',
     `I am replying to the violation notice${d ? ` dated ${d}` : ' I received'}${a ? ` about ${a}` : ''}.`,
     ...(SIDE[/** @type {keyof typeof SIDE} */ (stance)] ? [SIDE[/** @type {keyof typeof SIDE} */ (stance)]] : []),
+    ...(stance === 'before' && t(bought) ? [`I bought it on ${t(bought).replace(/^(in|on) /i, '')}.`] : []),
+    ...(stance === 'approved' && t(approvedOn) ? [`The approval is dated ${t(approvedOn).replace(/^(in|on) /i, '')}. I can send you a copy.`] : []),
     ...(s ? [s] : []),
     '',
     `Please send me, by ${due}:`,
@@ -46,6 +57,11 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
     fixed ? '3. Written confirmation that the matter is closed and that no fine or charge has been or will be added to my account.' : '3. Exactly what I am expected to do, and by what date.',
     ...(fixed ? [] : ['4. What happens next under the association\'s enforcement policy, including any hearing I am entitled to before a fine.']),
     ...(stance === 'theirs' ? ['5. The provision of the governing documents that makes this my responsibility. If it is the association\'s, please withdraw the notice and tell me when the association will fix it.'] : []),
+    ...(stance === 'before' ? [
+      '5. What your file for this address shows: any approval or notice from before I owned it, when the association first noticed this, and whether it was listed in the papers the association gave for the sale.',
+      '6. Whether the board will leave it as it is, or let it be changed when it next needs replacing. If not, the provision that makes a new owner responsible for it.',
+    ] : []),
+    ...(stance === 'approved' ? ['5. Exactly how what was done differs from what was approved. If it does not differ, please withdraw the notice in writing. If the board believes it can take the approval back, the provision it relies on.'] : []),
     // 亚利桑那 planned community（非公寓）有专门针对违规通知的条文 §33-1803(C)(D)(E)：比只点法名更有用，替换掉那一句。信要按该条用挂号信寄才触发 10 个工作日的答复期，页面步骤里说明。
     ...(state === 'Arizona' && !fixed ? ['', condo ? VIOLATION_AZ_CONDO : VIOLATION_AZ] : []),
     // 南卡没有“罚款前听证”的法，但规则必须登记才可执行（§27-30-130，2026-12-18 读过原文，公寓也适用）：请对方给出登记信息。
