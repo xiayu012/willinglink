@@ -23,7 +23,7 @@ export function ChatWidget() {
           <X size={18} aria-hidden="true" />
         </button>
       </header>
-      <div className="flex-1 overflow-y-auto px-4 py-3 [&>div]:m-0">
+      <div className="flex-1 overflow-y-auto px-4 py-3 [&>div]:!m-0 [&>div]:!w-full">
         <BrainChat />
       </div>
     </section>
