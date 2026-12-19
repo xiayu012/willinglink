@@ -42,12 +42,13 @@ export function tweakLatent(
     return [];
   }
   if (intent.type === "language") {
-    // 种子不动，只换那句话：没提到的地方尽量长得和原来一样。
+    // 种子不动，只换那句话：没提到的地方尽量长得和原来一样。说“换一张”才换种子。
+    const from = intent.again ? reseed(source, rng) : source;
     return [
-      source.ask === undefined
-        ? { ...source, text: [{ prompt: intent.words.slice(0, 590), w: 1 }] }
+      from.ask === undefined
+        ? { ...from, text: [{ prompt: intent.words.slice(0, 590), w: 1 }] }
         : {
-            ...source,
+            ...from,
             text: [{ prompt: intent.picture.slice(0, 590), w: 1 }],
             ask: intent.words.slice(0, 1190),
           },

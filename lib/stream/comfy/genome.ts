@@ -46,6 +46,8 @@ export function isComfyGenome(value: unknown): value is ComfyGenome {
   );
 }
 
+export const comfySeed = (rng: () => number) => Math.floor(rng() * MAX_SEED);
+
 export function freshComfy(
   prompt: string,
   rng: () => number,
@@ -54,7 +56,7 @@ export function freshComfy(
   return {
     flow: COMFY_FLOWS[style ?? "photo"],
     prompt: prompt.slice(0, 2000),
-    seed: Math.floor(rng() * MAX_SEED),
+    seed: comfySeed(rng),
     ...COMFY_SIZE,
   };
 }
