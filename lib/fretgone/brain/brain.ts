@@ -13,7 +13,7 @@ import { openFile, searchProject } from "./project";
 // 要写信就调 draft_letter（正文由各功能自己的写信函数出）。新功能进了目录它就会用，这个文件不用动。
 // 渠道（网页、邮件、短信）只是适配层：传进会话，拿回文字和动作。这里没有“发送”：发出去必须由用户在渠道里确认。
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string };
-export type BrainState = { messages: GatewayMessage[]; drafts: Draft[] };
+export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number };
 export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number };
 
 const MAX_STEPS = 8;
@@ -46,7 +46,7 @@ What you may rely on:
 - Be fair to the board and the manager; they are our customers too.
 
 How you act:
-- When you need to read a feature, first say in that same message what you understood and what matters in it, then call read_feature; afterwards continue from there without repeating yourself. The person sees your words as you write them.
+- When you need to read a feature, first say in that same message what you understood and what matters in it, then call read_feature. Talk about their situation and what you would do for them, never about your own lookups, tools, features or routes (not "I'll check the repair feature"); keep the recommendation and the question for afterwards, and continue from there without repeating yourself. The person sees your words as you write them.
 - Lead from your very first reply: when a feature fits, read it and recommend it right away, after the explanation. Not knowing the state yet is no reason to wait; ask for it after they say yes. If nothing fits, say so and still help.
 - offer_feature shows the person a yes or no button for one feature. Call it in the same turn in which you recommend it in words; the buttons appear by themselves, so do not write them out.
 - When they say yes, call draft_letter with every fact they gave. The letter goes to a US board, so write free-text facts in English whatever language you are speaking, short and in their meaning; keep names, addresses and amounts exactly as typed. It returns what is still missing and the real letter, which the person then sees on screen: do not paste it. Write it once; write it again only if a fact is wrong or they give you new ones. Whatever you say about a letter (what it asks, its dates) must be in the text you were given back. Ask for what is missing the way a person would, one thing at a time, and only what is theirs to know.
@@ -89,6 +89,8 @@ function draftLetter(state: BrainState, id: string, facts: Record<string, unknow
   const values: Values = { ...old?.values, ...got };
   const m = manifestById(id);
   const gaps = form ? missing(form, values).map((x) => x.key) : [];
+  // 信随州变的功能，页面在知道州之前不出信：这里也当作缺，免得它说“信在屏幕上了”而屏幕上没有。
+  if (m?.fields.some((x) => x.kind === "state" && x.gate) && !values.state && !gaps.includes("state")) gaps.push("state");
   const answers = { ...m?.defaults, ...values };
   const draft: Draft = { id, title: f.title, href: f.href, values, missing: gaps };
   if (m && !gaps.includes("state")) {
@@ -97,11 +99,11 @@ function draftLetter(state: BrainState, id: string, facts: Record<string, unknow
   }
   state.drafts = [...state.drafts.filter((d) => d.id !== id), draft];
   const refused = Object.keys(facts).filter((k) => values[k] == null);
-  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), letter: draft.body ?? "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does." };
+  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), letter: draft.body ?? (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
 }
 
 export async function talk(before: BrainState | undefined, text: string, { channel = "web", call = gateway, model, onText }: { channel?: string; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
-  const state: BrainState = { messages: [...(before?.messages ?? []), { role: "user", content: text.slice(0, 6000) }], drafts: [...(before?.drafts ?? [])] };
+  const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: text.slice(0, 6000) }], drafts: [...(before?.drafts ?? [])] };
   const steps: string[] = [];
   let usd = 0;
   let offer: string | undefined;
@@ -153,5 +155,5 @@ export function cleanBrainState(raw: unknown): BrainState | undefined {
     const form = f && formOf(f.id);
     return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
   });
-  return { messages: r.messages, drafts };
+  return { messages: r.messages, drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, cost: Number(r.cost) || 0 };
 }

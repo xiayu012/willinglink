@@ -50,8 +50,8 @@ const save = (key: string, value: unknown) => {
   } catch {}
 };
 
-export function AskSearch() {
-  const [text, setText] = useState("");
+export function AskSearch({ initial = "" }: { initial?: string }) {
+  const [text, setText] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [guide, setGuide] = useState<Guide | null>(null);
   const [failed, setFailed] = useState(false);
