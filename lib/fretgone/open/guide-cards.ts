@@ -94,7 +94,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Cannot promise the money comes back.",
   },
   "change-request": {
-    use: "They want approval for a change to their home, or were denied or ignored: fence, exterior, AC, solar, vent, internet line, screens, assistance animal. Disability requests get the fair housing wording.",
+    use: "They want approval for a change to their home, or were denied or ignored: fence, exterior, AC, solar, vent, internet line, screens, assistance animal. Disability requests get the fair housing wording. When something is broken and approval is slow (AC, window, leaking roof), it asks for a quick decision, one full list of missing papers, and temporary protection meanwhile. Do not tell them to start without approval.",
     avoid: "Not for changing a rule for everyone (amendment).",
     cannot: "Does not approve anything; state limits on denials exist only where the law was read.",
   },
