@@ -77,3 +77,7 @@ assert.doesNotMatch(changeRequestLetter({ change: 'fence', today: '2026-12-18' }
   assert.doesNotMatch(changeRequestLetter({ state: 'Texas', change: 'fence' }), /hearing now/);
 }
 console.log('change-request tests passed');
+
+assert.match(changeRequestLetter({ change: 'ac', disability: true, state: 'Ohio', today: '2026-12-19' }), /within one year \(42 U\.S\.C\. §3610\)/);
+assert.match(changeRequestLetter({ change: 'animal', state: 'Ohio', today: '2026-12-19' }), /§3617/);
+assert.doesNotMatch(changeRequestLetter({ change: 'fence', state: 'Ohio', today: '2026-12-19' }), /§3610/);
