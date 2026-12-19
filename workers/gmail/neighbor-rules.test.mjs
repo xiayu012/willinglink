@@ -44,4 +44,10 @@ assert.doesNotMatch(neighborRulesBoardLetter({ problem: 'smoke', today: '2026-12
   assert.doesNotMatch(neighborReport({ problem: 'noise' }), /your unit|\[|undefined/);
   assert.equal(neighborReport({ problem: 'parking' }), '');
 }
+{
+  const { neighborRulesLetter, neighborRulesBoardLetter } = await import('./neighbor-rules.mjs');
+  assert.match(neighborRulesLetter({ problem: 'pets' }), /report it to animal control/);
+  assert.match(neighborRulesBoardLetter({ problem: 'noise' }), /police non-emergency/);
+  assert.doesNotMatch(neighborRulesLetter({ problem: 'parking' }), /report it to/);
+}
 console.log('neighbor-rules tests passed');

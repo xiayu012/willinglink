@@ -47,6 +47,15 @@ export function towNoticeLetter({ state = '', when = '', where = '', company = '
     '',
     // 2026-12-18 整堆读拖车 45 帖：拖车公司是第二个有自己责任的当事方，让它和协会对同一件事各交一份依据。
     ...(company ? [`To ${t(company)}: a copy of this letter goes to you. Please send me, by the same date, the authorization you received from the association for this tow and an itemized receipt, and keep your records and photos of the vehicle.`, ''] : []),
+    // 2026-12-18 jimmy：信里写明后果和手段，把对方拉进来；法院、报案等材料在功能里当后手。
+    state === 'California'
+      ? `If I do not have this by ${due}, I will file in small claims court for what Vehicle Code §22658 provides: up to four times the towing and storage charges for a violation of subdivision (l), and double charges under subdivision (e)(1). The claim is already prepared.`
+      : state === 'Texas'
+        ? 'I can ask a justice court for a tow hearing under Occupations Code §2308.452; the request is due before the 14th day after the tow (weekends and holidays not counted). The request is already prepared, and I will file it in time unless this is resolved first.'
+        : state === 'Florida'
+          ? `If I do not have this by ${due}, I will file a claim under Fla. Stat. §715.07(4), which makes a person who improperly causes a removal liable for towing and storage, damages, attorney’s fees and court costs. The claim is already prepared.`
+          : `If I do not have this by ${due}, I will file in small claims court to recover what I paid. The claim is already prepared.`,
+    '',
     'Please keep all records of this tow, including photos of the signs and the notice, and any messages with the towing company.',
     ...(ca && amount ? [`If the association did not follow §22658(a), I ask it to refund ${t(amount)} and to pay the additional amount the law requires.`] : []),
     '',
