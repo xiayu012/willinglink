@@ -54,3 +54,72 @@ export function towNoticeLetter({ state = '', when = '', where = '', company = '
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
 }
+
+// 2026-12-18 jimmy：拖车公司多半联系不上，不理就什么也没发生。默认不再是请求信，而是业主一个人就能交出去、让对方必须出面的材料：
+// 报案陈述、刷卡争议、法院听证或小额诉讼。只写读过原文的：加州 Vehicle Code §22658（2026-12-18 读全文：(a)、(e)(1)、(l)(1)(A)(C)、(l)(4)(5)、(m)）、
+// 佛州 §715.07(2)(a)、(4)、(5)；德州 Occupations Code §2308.404、.452、.453、.454、.456、.458（同日读）。只写业主勾了的事实，不下结论。
+const gaps = ({ state, noSign, noNotice, noAuth, nobodyThere, notReleased }) => [
+  ...(noSign ? [`I did not see a towing sign at the entrance.${state === 'California' ? ' (§22658(a)(1) requires one at all entrances unless another ground in §22658(a) applies.)' : state === 'Florida' ? ' (§715.07(2)(a)5 requires a posted notice unless an exception applies.)' : ''}`] : []),
+  ...(noNotice ? [`I did not receive a parking violation notice before the tow.${state === 'California' ? ' (§22658(a)(2) is one ground: a notice and then 96 hours.)' : ''}`] : []),
+  ...(noAuth ? [`I was not given a copy of the written authorization for the tow before I paid.${state === 'California' ? ' (§22658(l)(1)(C) requires it.)' : ''}`] : []),
+  ...(nobodyThere ? [`As far as I know, nobody from the association was present to verify the violation.${state === 'California' ? ' (§22658(l)(1)(A) requires the person authorizing the tow to be present, with limited exceptions.)' : ''}`] : []),
+  ...(notReleased ? [`I asked for the vehicle while it was still there and it was not released.${state === 'California' ? ' (§22658(g) requires release before the vehicle leaves the property.)' : state === 'Florida' ? ' (§715.07(2)(a)3 requires the tow to stop.)' : ''}`] : []),
+];
+const facts = ({ when, where, company, amount, hoaName }) => [
+  `My vehicle was towed${when ? ` on ${t(when)}` : ''}${where ? ` from ${t(where)}` : ''}${company ? ` by ${t(company)}` : ''}${hoaName ? ` at the request of, or on property run by, ${t(hoaName)}` : ''}.`,
+  ...(amount ? [`I paid ${t(amount)} to get it back.`] : []),
+];
+const attach = ['', 'Attached: the receipt, photos of every entrance and of where the vehicle was parked, any notice or sticker, and my messages or call log.'];
+const sign = ({ name, home, phone }) => [name, home, phone].filter(Boolean).length ? ['', ...[name, home, phone].filter(Boolean)] : [];
+
+export function towReport(a) {
+  const g = gaps(a);
+  return [
+    'To the police department or prosecuting agency for the place where the vehicle was towed',
+    '',
+    'I am reporting a tow from private property that I believe did not meet the legal requirements.',
+    '',
+    ...facts(a),
+    ...(g.length ? ['', ...g.map((x, i) => `${i + 1}. ${x}`)] : []),
+    ...(a.state === 'California' ? ['', 'A violation of §22658(l) is a misdemeanor, and a towing company must notify local law enforcement after a tow (§22658(m)). Please tell me whether and when this tow was reported, and by whom it was authorized.'] : []),
+    ...(a.state === 'Florida' ? ['', 'A towing company must report a tow to the police within 30 minutes (§715.07(2)(a)2). Please tell me whether and when this tow was reported.'] : []),
+    '',
+    'Please take a report and give me the report number.',
+    ...attach, ...sign(a),
+  ].join('\n');
+}
+
+export function towCardDispute(a) {
+  return [
+    'To my card issuer',
+    '',
+    `I dispute the charge${a.amount ? ` of ${t(a.amount)}` : ''}${a.company ? ` from ${t(a.company)}` : ''}${a.when ? ` for a tow on ${t(a.when)}` : ''}. I paid it only to get my vehicle back.`,
+    ...gaps(a).map((x, i) => `${i + 1}. ${x}`),
+    '',
+    'Please open a dispute, ask the merchant for the written authorization for this tow, and tell me what else you need.',
+    ...attach, ...sign(a),
+  ].join('\n');
+}
+
+export function towCourt(a) {
+  const tx = a.state === 'Texas';
+  const g = gaps(a);
+  return [
+    tx ? 'To the Justice Court for the county where the vehicle was towed' : 'To the small claims court',
+    '',
+    tx ? 'Request for a tow hearing under Texas Occupations Code §2308.452.' : 'Statement of my claim about a tow from private property.',
+    '',
+    ...facts(a),
+    ...(tx && a.hoaName ? [`The removal was authorized by (parking facility owner): ${t(a.hoaName)}${a.hoaAddress ? `, ${t(a.hoaAddress)}` : ''}.`] : []),
+    ...(tx && a.company ? [`Towing company: ${t(a.company)}${a.companyAddress ? `, ${t(a.companyAddress)}` : ''}.`] : []),
+    ...(tx && a.storage ? [`Vehicle storage facility: ${t(a.storage)}.`] : []),
+    ...(tx && a.noSign ? ['No sign restricting parking was posted at the parking facility.'] : []),
+    ...(g.length ? ['', ...g.map((x, i) => `${i + 1}. ${x}`)] : []),
+    ...(tx ? ['', 'I ask the court to decide whether there was probable cause for the removal and whether the charge was more than allowed, and to order the costs repaid (§2308.451). If the chapter was violated, I also claim what §2308.404 provides.'] : []),
+    ...(a.state === 'California' ? ['', 'I claim what Vehicle Code §22658 provides for the failures listed: up to four times the towing and storage charges for a violation of subdivision (l) (§22658(l)(5)), three times if police were not notified in 30 minutes (§22658(m)(3)), and double charges from the association under §22658(e)(1).'] : []),
+    ...(a.state === 'Florida' ? ['', 'If the removal was improper, Fla. Stat. §715.07(4) makes the person who caused it liable for the cost of removal and storage, damages, attorney’s fees and court costs, and I claim them.'] : []),
+    '',
+    tx ? 'Attached: a copy of each receipt or notice I received, and photos of any sign posted at the facility.' : 'Attached: the receipt, photos of the entrances, and my messages or call log.',
+    ...sign(a),
+  ].join('\n');
+}

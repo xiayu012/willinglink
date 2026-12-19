@@ -36,4 +36,13 @@ for (const s of ['']) assert.doesNotMatch(towNoticeLetter({ state: s, amount: '$
   assert.match(towNoticeLetter({ company: 'Ace Towing' }), /To Ace Towing: a copy of this letter goes to you/);
   assert.doesNotMatch(towNoticeLetter({}), /goes to you/);
 }
+{
+  const { towReport, towCardDispute, towCourt } = await import('./tow-notice.mjs');
+  const a = { state: 'California', noAuth: true, nobodyThere: true, company: 'Ace', amount: '$480', when: 'December 1' };
+  assert.match(towReport(a), /report number/);
+  assert.match(towReport(a), /§22658\(l\)\(1\)\(A\)/);
+  assert.match(towCardDispute(a), /dispute the charge of \$480 from Ace/);
+  assert.match(towCourt({ state: 'Texas', noSign: true, company: 'Ace', hoaName: 'Oak HOA' }), /§2308\.452[\s\S]*No sign restricting parking[\s\S]*§2308\.404/);
+  for (const f of [towReport, towCardDispute, towCourt]) assert.doesNotMatch(f({ state: 'Ohio' }), /§|\[|undefined/);
+}
 console.log('tow-notice tests passed');
