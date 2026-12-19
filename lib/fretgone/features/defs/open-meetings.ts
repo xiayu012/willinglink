@@ -27,6 +27,7 @@ export const openMeetings: FeatureManifest = {
                   ? "For a planned community (Chapter 47F): a members' meeting at least once a year with 10 to 60 days' notice and an agenda, a regular chance for owners to attend part of a board meeting and speak, and meeting records open to owners. We cite it. Condominiums fall under a different chapter that we have not cited."
                   : "We ask the board to say in writing when it meets, how owners are told, and to share the minutes.",
       },
+      { title: "Closed design or spending committee?", text: state === "Florida" || state === "Arizona" || state === "Virginia" || state === "Washington" ? "Tick the committee box. Florida, Arizona, Virginia and Washington open-meeting rules reach certain committees, and we cite the one for your state." : "Tick the committee box and the letter asks when the committee meets, how owners attend, and for its minutes." },
       { title: "Still nothing?", text: "Call a special meeting or ask directors to be removed with the tools already on this page." },
     ];
   },

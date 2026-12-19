@@ -57,4 +57,9 @@ assert.match(openMeetingsLetter({ state: 'Oregon', today: '2026-12-18' }), /ORS 
   const { openMeetingsLetter } = await import('./open-meetings.mjs');
   assert.match(openMeetingsLetter({ problems: ['closed'] }), /collecting signatures to call a special meeting/);
 }
+for (const [state, cite] of [['Florida', /720\.303\(2\)\(a\) the same rules apply to a committee/], ['Arizona', /33-1804\(A\)/], ['Virginia', /55\.1-1816/], ['Washington', /64\.90\.445/]]) {
+  const x = openMeetingsLetter({ problems: ['committee'], state });
+  assert.match(x, cite);
+  assert.match(x, /architectural or other committee/);
+}
 console.log('open-meetings tests passed');
