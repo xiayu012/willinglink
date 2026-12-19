@@ -12,8 +12,23 @@ type Line = { who: "you" | "ai"; text: string };
 type Saved = { lines: Line[]; state?: BrainState; offer?: string; drafts: Draft[]; hotline?: string };
 const KEY = "fg-brain";
 const EMPTY: Saved = { lines: [], drafts: [] };
+const EXAMPLES = ["I got a fine I do not think is fair", "The HOA will not fix a leak", "Our dues went up a lot", "Nobody answers my emails"];
 
-export function BrainChat() {
+const beacon = (step: string, detail?: string) => {
+  const data = JSON.stringify({ flow: "ask_search", step, ref: "home", detail });
+  if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
+    fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
+  }
+};
+// 上一件事留给各功能页的答案：新开一段对话时清掉，免得填进新的事情里。
+const clearPrefills = () => {
+  try {
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith("fg-prefill:")) sessionStorage.removeItem(k);
+  } catch {}
+};
+
+/** onDown：AI 暂时用不了（到了每日上限、服务出错），由外面换回旧的搜索框，带上他刚写的话。 */
+export function BrainChat({ onDown }: { onDown?: (words: string) => void }) {
   const [chat, setChat] = useState<Saved>(EMPTY);
   const [live, setLive] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,6 +51,8 @@ export function BrainChat() {
     const q = words.trim();
     if (!q || busy) return;
     const before = chat;
+    if (!before.lines.length) clearPrefills();
+    beacon(before.lines.length ? "answer" : "submit");
     const lines: Line[] = [...before.lines, { who: "you", text: q }];
     setBusy(true);
     setFailed(false);
@@ -72,6 +89,7 @@ export function BrainChat() {
     } catch {
       // 没答成：原来的对话不动，他的话放回输入框，再按一次就行。
       setChat(before);
+      if (!before.lines.length && onDown) return onDown(q);
       setText(q);
       setFailed(true);
     } finally {
@@ -108,10 +126,11 @@ export function BrainChat() {
           <button type="button" onClick={() => say(zh ? "先不要" : "Not now")}>{zh ? "先不要" : "Not now"}</button>
         </div>
       )}
-      <GuideLetters items={letters} onOpen={() => {}} />
+      <GuideLetters items={letters} onOpen={(id) => beacon("chat_letter", id)} />
       <form
         className={styles.askSearchBox}
         data-guide=""
+        style={{ borderRadius: 28 }}
         onSubmit={(e) => {
           e.preventDefault();
           say(text);
@@ -129,13 +148,24 @@ export function BrainChat() {
             }
           }}
           placeholder={chat.lines.length ? "Type here" : "What is going on with your HOA?"}
+          data-brain-input=""
           aria-label="Talk to our AI assistant"
-          style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", font: "inherit", fontSize: 16, padding: "12px 14px", resize: "none", outline: "none" }}
+          style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", font: "inherit", fontSize: 16, padding: "12px 14px", resize: "none", outline: "none", fieldSizing: "content", maxHeight: 180 } as React.CSSProperties}
         />
         <button type="submit" disabled={!text.trim() || busy}>
           {busy ? "One moment…" : "Send"} <ArrowRight size={20} aria-hidden="true" />
         </button>
       </form>
+      {!chat.lines.length && !busy && (
+        <>
+          <p className={styles.askSearchHint}>Tell our AI assistant what happened. It listens, explains, and writes the letter for you. Or try one:</p>
+          <div className={styles.askChips}>
+            {EXAMPLES.map((x) => (
+              <button key={x} type="button" onClick={() => say(x)}>{x}</button>
+            ))}
+          </div>
+        </>
+      )}
       {chat.lines.length > 0 && !busy && (
         <div className={styles.askGuideLinks}>
           <button type="button" onClick={() => { keep(EMPTY); setFailed(false); }}>{zh ? "重新开始" : "Start over"}</button>

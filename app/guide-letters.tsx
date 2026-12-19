@@ -86,7 +86,9 @@ export function GuideLetters({ items, onOpen }: { items: { id: string; title: st
     return body ? [{ m, item, answers, body }] : [];
   });
   const pages = items.filter((i) => !MANIFESTS.some((x) => x.id === i.id) && PAGES[slugOf(i.href)]);
-  if (!letters.length && !pages.length) return null;
+  // 单独页面的功能（/amendment、/settlement、/inspection）：给个按钮过去，答案先存好。
+  const away = items.filter((i) => !MANIFESTS.some((x) => x.id === i.id) && !PAGES[slugOf(i.href)]);
+  if (!letters.length && !pages.length && !away.length) return null;
   return (
     <section aria-label="Your letters">
       {letters.map(({ m, item, answers, body }) => {
@@ -104,6 +106,22 @@ export function GuideLetters({ items, onOpen }: { items: { id: string; title: st
       })}
       {pages.map((i) => (
         <InlinePage key={i.id} slug={slugOf(i.href)} title={i.title} values={i.values} />
+      ))}
+      {away.map((i) => (
+        <a
+          key={i.id}
+          className={styles.idrDraftWrap}
+          style={{ minHeight: 44, display: "flex", alignItems: "center", fontWeight: 600 }}
+          href={i.href}
+          onClick={() => {
+            onOpen(i.id);
+            try {
+              if (Object.keys(i.values).length) sessionStorage.setItem(`fg-prefill:${slugOf(i.href)}`, JSON.stringify(i.values));
+            } catch {}
+          }}
+        >
+          Open: {i.title}
+        </a>
       ))}
     </section>
   );
