@@ -126,3 +126,11 @@ console.log('urgent repair tests passed');
 assert.match(repairLetter({ problem: 'x', where: 'By my driveway' }), /: x, by my driveway\./);
 assert.match(repairLetter({ problem: 'x', where: 'The hallway' }), /: x, at the hallway\./);
 assert.match(repairLetter({ problem: 'x', where: 'Unit 3B' }), /: x, at Unit 3B\./);
+
+// 来过了没修好；几方互推
+{
+  const w = repairLetter({ problem: 'water comes up at the curb', redo: true, passedTo: 'the city and the builder.', today: '2026-12-19' });
+  assert.match(w, /5\. Someone has already come[\s\S]*reopen this/);
+  assert.match(w, /6\. I have been sent[\s\S]*: the city and the builder\.[\s\S]*one visit at the site/);
+  assert.doesNotMatch(repairLetter({ problem: 'x' }), /already come|been sent/);
+}

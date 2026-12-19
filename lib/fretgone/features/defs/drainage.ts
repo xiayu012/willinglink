@@ -21,6 +21,7 @@ export const drainage: FeatureManifest = {
     { key: "what", kind: "text", long: true, label: "What happens (e.g. runoff from the new patio floods my side yard)", about: "what the water does and where, short", required: true, ask: "What does the water do, and where?" },
     { key: "since", kind: "text", label: "Since when (optional)", about: "since when it has been happening, if said" },
     { key: "damage", kind: "text", label: "Damage so far (optional)", about: "what has been damaged, if said" },
+    { key: "passedTo", kind: "text", label: "Optional: who else says it is not theirs to fix? (e.g. the city and the builder)", about: "who else the owner asked that said it is not theirs to fix: the city, the county, the builder, another association, a utility; names only, such as: the city and the builder" },
     ...SIGN,
   ],
   subject: "Notice: water running onto my property",
