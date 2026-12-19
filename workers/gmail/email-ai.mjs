@@ -2,7 +2,7 @@
 // 固定代码照常发它的模板；这里独立看每一封来信，读得到双方往来（包括刚发的模板），决定要不要再补一句。
 // 往来记录就是 Gmail 本身，功能代码一行不用改。
 import { converse, guardReply, onlyCommand } from './brain.mjs';
-import { factsFor, profileLink } from './memory.mjs';
+import { factsFor, findingsFor, profileLink } from './memory.mjs';
 
 const WAIT_SECONDS = 90; // 让固定流程先发完，像 HR：系统邮件先到，人再跟一句。
 const DAILY_PER_PERSON = 6; // 也防两个机器人对聊
@@ -85,7 +85,7 @@ async function answerOne(row, deps) {
   if (onlyCommand(message)) return 'nothing to add';
   const history = await historyWith(email, row.source_ref, deps);
   const context = vendor ? 'They are a repair company an HOA board uses, outside the association.'
-      : [await factsFor(sql, email), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n');
+      : [await factsFor(sql, email), await findingsFor(sql, email).then(f => f && `What our own look into their community turned up (not told to them yet; mention only what helps): ${f}`), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n');
   const running = vendor ? '' : await runningCases(sql, email).catch(e => { console.error('running cases not read:', e.message); return ''; });
   const asked = vendor ? null : await askTheBrain({ text: message, background: `${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
   const reply = asked

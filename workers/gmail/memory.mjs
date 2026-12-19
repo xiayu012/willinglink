@@ -36,6 +36,15 @@ export async function factsFor(sql, sender) {
     .map(f => `${f.key}: ${f.value} (${f.certainty})`).join('\n').slice(0, 2500);
 }
 
+/** 读档案时查到、还没跟他说过的事（最近一天）：由回信的那个 AI 决定要不要带一句。 */
+export async function findingsFor(sql, sender) {
+  const community = await profileKey(sql, sender);
+  const me = addressOf(sender) || String(sender);
+  const rows = community ? await sql`select a.detail from fretgone.community_action a join fretgone.intake_message m on m.id = a.message_id
+    where a.community = ${community} and a.kind = 'found' and a.created_at > now() - interval '1 day' and lower(m.sender) like ${'%' + me + '%'} order by a.created_at desc limit 2` : [];
+  return rows.map(r => r.detail).join('\n');
+}
+
 /** 本人打开网页用的链接参数；没有档案返回 ''。 */
 export async function profileLink(sql, sender) {
   const community = await profileKey(sql, sender);
@@ -121,6 +130,9 @@ async function react(community, row, fresh, { sql, apiKey, send, request }) {
   }
   const message = whole(String(out?.message || '').trim());
   if (!message) return;
+  // 邮件里只有一个 AI 开口（2026-12-19 实测：业主刚写信问楼道灯，这里先寄了一封“你应该知道”，一分半后回信 AI 又回一封，
+  // 而且前一封把业主自己说过的话用第三人称复述了一遍）。查到的先记下，回信时由那个 AI 看着办。
+  if (row.channel === 'email') return void (await note('found', message));
   // 主动开口一天最多一次。
   const [{ n }] = await sql`select count(*)::int as n from fretgone.community_action where community=${community} and kind='message' and created_at > now() - interval '1 day'`;
   const to = addressOf(row.sender) || String(row.sender);
