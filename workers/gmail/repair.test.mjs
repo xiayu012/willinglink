@@ -84,3 +84,9 @@ console.log('urgent repair tests passed');
   assert.match(r({ problem: 'standing water', today: '2026-12-19' }), /4\. If anyone has already inspected/);
   assert.match(r({ problem: 'leak', urgent: true, damage: 'wet wall', today: '2026-12-19' }), /4\. If anyone[\s\S]*5\. Tell me whether the association has reported/);
 }
+
+{
+  const { repairLetter: r } = await import('./repair.mjs');
+  assert.match(r({ problem: 'flooding', others: 'units 4 and 7.', today: '2026-12-19' }), /Also affected: units 4 and 7\./);
+  assert.doesNotMatch(r({ problem: 'flooding', today: '2026-12-19' }), /Also affected/);
+}
