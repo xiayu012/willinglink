@@ -52,7 +52,7 @@ export const FORMS: Form[] = [
     title: "A neighbor is breaking the rules",
     fields: [
       STATE,
-      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is the neighbor doing: noise, smoke or odor, construction hours, the people renting the unit, trash in shared areas, parking, pets, an overgrown or run-down yard or exterior, a hazard, or something else?" },
+      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is the neighbor doing: noise, smoke or odor, construction hours, the people renting the unit, trash in shared areas, parking, pets, rats or insects coming from their home, an overgrown or run-down yard or exterior, a hazard, or something else?" },
       { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
       { key: "unit", about: "the neighbor's unit or address, if said", kind: "string" },
       { key: "what", free: true, about: "what happens, short", kind: "string" },

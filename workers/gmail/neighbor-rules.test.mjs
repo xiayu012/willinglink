@@ -5,7 +5,7 @@ const blank = neighborRulesLetter({ today: '2026-12-16' });
 assert.doesNotMatch(blank, /\[/);
 assert.doesNotMatch(blank, /\.\./);
 assert.match(blank, /^To my neighbor,\n\nI am writing about noise from your unit\./);
-assert.match(blank, /1\. Change this by 2026-12-23\./);
+assert.match(blank, /1\. Change this by December 23, 2026\./);
 assert.match(blank, /If it continues, I will ask the board to step in\./);
 
 const full = neighborRulesLetter({ problem: 'smoke', neighbor: 'Mr. Park', unit: 'Unit 4B', what: 'cigarette smoke in my bathroom', when: 'most evenings', rule: 'no smoking inside units (rules, section 5)', hoaName: 'Bay Vista HOA', name: 'Ana', home: 'Unit 3B', today: '2026-12-16' });
@@ -17,7 +17,7 @@ assert.doesNotMatch(full, /\.\./);
 
 const ca = neighborRulesBoardLetter({ state: 'California', today: '2026-12-16' });
 assert.match(ca, /§5975\(a\)/);
-assert.match(ca, /by 2026-12-23/);
+assert.match(ca, /by December 23, 2026/);
 assert.doesNotMatch(ca, /\[/);
 assert.match(neighborRulesBoardLetter({ state: 'Florida', condo: true, today: '2026-12-16' }), /§718\.303\(1\)/);
 assert.doesNotMatch(neighborRulesBoardLetter({ state: 'Florida', condo: false, today: '2026-12-16' }), /718\.303/);
@@ -51,3 +51,13 @@ assert.doesNotMatch(neighborRulesBoardLetter({ problem: 'smoke', today: '2026-12
   assert.doesNotMatch(neighborRulesLetter({ problem: 'parking' }), /report it to/);
 }
 console.log('neighbor-rules tests passed');
+
+{
+  const to = neighborRulesLetter({ problem: 'pests', today: '2026-12-19' });
+  assert.match(to, /Let a pest control company check your home by December 26, 2026/);
+  assert.doesNotMatch(to, /Change this/);
+  const board = neighborRulesBoardLetter({ problem: 'pests', today: '2026-12-19' });
+  assert.match(board, /treat all the connected homes together/);
+  assert.match(board, /health department/);
+  assert.doesNotMatch(board, /written notice that the rule applies/);
+}

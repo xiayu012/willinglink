@@ -5,6 +5,7 @@
 //   起诉前必须先尝试 ADR：§5930（leginfo.legislature.ca.gov）。
 //   佛州 Fla. Stat. §718.303(1)（flsenate.gov 2025 版，仅公寓）：协会或业主可以对违规的业主、租客和访客提起诉讼，胜诉方得律师费。
 // 别的州一律不写条文号（没读过）。
+import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const NEIGHBOR_RULES_DAYS = 7;
@@ -18,12 +19,15 @@ export const PROBLEMS = {
   pets: { label: 'Pets', phrase: 'a pet that does not follow the community rules' },
   yard: { label: 'Overgrown yard or run-down exterior', phrase: 'the upkeep of the yard or the outside of the home, which the community rules ask owners to maintain' },
   unsafe: { label: 'A hazard next door', phrase: 'a condition at your home that looks unsafe, such as a damaged fence, a dangerous tree or accumulated junk' },
+  // 车轮 2026-12-19：1aguykw、1dbvovb、1ea5fkv——连排房里老鼠从邻居家过来，自己家治了又来，邻居不治，协会说是民事。
+  // 抓手：虫鼠走的是共用的墙和屋顶，只治一户没用；请协会查共用部分、一次治完相连的几户。是不是邻居的错说不准，所以不怪他。
+  pests: { label: 'Rats, mice or insects coming from next door', phrase: 'rats, mice or insects that seem to be moving between our homes' },
   other: { label: 'Something else', phrase: 'a problem with the community rules' },
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
 export function neighborRulesLetter({ problem = 'noise', neighbor = '', unit = '', what = '', when = '', rule = '', hoaName = '', name = '', home = '', today = fineToday() }) {
-  const due = addDays(today, NEIGHBOR_RULES_DAYS);
+  const due = human(addDays(today, NEIGHBOR_RULES_DAYS));
   const to = neighbor ? `Dear ${t(neighbor)},` : unit ? `To the owner of ${t(unit)},` : 'To my neighbor,';
   return [
     to,
@@ -34,7 +38,9 @@ export function neighborRulesLetter({ problem = 'noise', neighbor = '', unit = '
     ...(rule ? [`The community rule I understand applies: ${t(rule)}.`] : []),
     '',
     'Could you please:',
-    `1. Change this by ${due}.`,
+    ...(problem === 'pests'
+      ? [`1. Let a pest control company check your home by ${due} and close any openings it finds. We could book one visit for both homes; treating only one tends to send them back and forth.`]
+      : [`1. Change this by ${due}.`]),
     '2. Tell me a good time to talk, or what would work for you.',
     '',
     `I am keeping a copy of this note${hoaName ? ` and, if it continues, I will ask the board of ${t(hoaName)} to step in` : '. If it continues, I will ask the board to step in'}.`,
@@ -46,7 +52,7 @@ export function neighborRulesLetter({ problem = 'noise', neighbor = '', unit = '
 }
 
 export function neighborRulesBoardLetter({ problem = 'noise', state = '', condo = false, unit = '', what = '', when = '', rule = '', firstWritten = '', reported = '', keepPrivate = false, hoaName = '', name = '', home = '', today = fineToday() }) {
-  const due = addDays(today, NEIGHBOR_RULES_DAYS);
+  const due = human(addDays(today, NEIGHBOR_RULES_DAYS));
   const law = state === 'California'
     ? 'Under California Civil Code §5975(a), unless the declaration says otherwise, the covenants and restrictions may be enforced by any owner or by the association. I would rather the association act.'
     : state === 'Florida' && condo
@@ -55,17 +61,21 @@ export function neighborRulesBoardLetter({ problem = 'noise', state = '', condo 
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    `I am writing about ${PROBLEMS[problem]?.phrase?.replace(/ from your unit| your unit/g, (m) => (m.includes('from') ? ' from a neighboring unit' : ' a neighboring unit')) || 'a problem with the community rules'}${unit ? ` (${t(unit)})` : ''}.`,
+    `I am writing about ${problem === 'pests' ? 'rats, mice or insects that seem to be moving between a neighboring home and mine' : PROBLEMS[problem]?.phrase?.replace(/ from your unit| your unit/g, (m) => (m.includes('from') ? ' from a neighboring unit' : ' a neighboring unit')) || 'a problem with the community rules'}${unit ? ` (${t(unit)})` : ''}.`,
     ...(what ? [`What happens: ${t(what)}.`] : []),
     ...(when ? [`When: ${t(when)}.`] : []),
     ...(rule ? [`The rule I understand applies: ${t(rule)}.`] : []),
+    ...(problem === 'pests' ? ['This does not look like something two owners can fix alone: pests can travel through the walls and roof that attached homes share.'] : []),
     ...(firstWritten ? [`I wrote to the owner on ${t(firstWritten)}. It has continued.`] : []),
     // 车轮 2026-12-18：办成一半的帖子里反复出现——早就跟董事会或物业说过，没人管；以及怕邻居知道是谁举报的。
     ...(reported ? [`I reported this to the association on ${t(reported)}. Nothing has changed.`] : []),
     ...(law ? ['', law] : []),
     '',
     'Please:',
-    '1. Send the owner a written notice that the rule applies.',
+    ...(problem === 'pests'
+      ? ['1. Have a pest control company inspect the walls, roof and other shared parts between our homes, share the report with the owners affected, and close the openings the association is responsible for.',
+        'Please also ask it for one price to treat all the connected homes together. Treating one home at a time lets the pests move next door and come back.']
+      : ['1. Send the owner a written notice that the rule applies.']),
     `2. Tell me in writing, by ${due}, what the association will do.`,
     '3. Tell me who handles complaints like this, so I can report each new incident to the right person.',
     '4. Keep this letter in the association\'s records.',
@@ -87,6 +97,7 @@ export const AGENCY = {
   trash: 'city or county code enforcement',
   yard: 'city or county code enforcement',
   unsafe: 'city or county code enforcement',
+  pests: 'the city or county health department',
 };
 
 export function neighborReport({ problem = 'noise', unit = '', what = '', when = '', name = '', home = '' }) {
@@ -96,7 +107,7 @@ export function neighborReport({ problem = 'noise', unit = '', what = '', when =
   return [
     `To ${agency}`,
     '',
-    `I am reporting ${p.phrase.replace(' from your unit', '').replace('your home', 'a neighboring home').replace('your unit', 'a neighboring unit')}${unit ? ` (${t(unit)})` : ''}.`,
+    `I am reporting ${problem === 'pests' ? 'rats, mice or insects that seem to be moving between attached homes' : p.phrase.replace(' from your unit', '').replace('your home', 'a neighboring home').replace('your unit', 'a neighboring unit')}${unit ? ` (${t(unit)})` : ''}.`,
     ...(what ? [`What happens: ${t(what)}.`] : []),
     ...(when ? [`When: ${t(when)}.`] : []),
     'I have kept a dated log and can give it to you with any recordings or photos.',
