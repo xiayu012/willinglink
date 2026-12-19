@@ -27,7 +27,7 @@ function files(): SourceFile[] {
   return out;
 }
 
-/** 项目文件，加上老板的原话档案（配了钥匙才有）。 */
+/** 项目文件，加上老板的原话档案。 */
 async function sources(): Promise<SourceFile[]> {
   const words = await ownerWords();
   return words.length ? [...files(), { file: "owner-words.md", lines: words }] : files();

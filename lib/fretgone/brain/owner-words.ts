@@ -1,7 +1,7 @@
 // jimmy 的原话（2026-12-19：“我和你之间的聊天记录……打开这个接口给它接进去”）。
-// 档案本来就在云端：私有仓库 xiayu012/xia-mind 的 core.md，每天自动归档。这里只是用只读钥匙去读，不另存一份。
-// 没配 XIA_MIND_TOKEN 时当作没有这份资料，AI 照常用项目文件。
-const URL_CORE = "https://api.github.com/repos/xiayu012/xia-mind/contents/core.md";
+// 档案本来就在云端：仓库 xiayu012/xia-mind 的 core.md，每天自动归档；jimmy 同日把它改成了公开，所以直接读，不用钥匙，不另存一份。
+// 读不到时当作没有这份资料，AI 照常用项目文件。
+const URL_CORE = "https://raw.githubusercontent.com/xiayu012/xia-mind/main/core.md";
 const FRESH = 10 * 60_000;
 
 /** 内容不筛（2026-12-19 jimmy：“其实我是愿意我的所有的话都能够被看到”，什么时候该翻、什么话不对劲由 AI 自己判断，不写死规则）。
@@ -15,11 +15,9 @@ export const maskContacts = (s: string) =>
 let kept: { at: number; lines: string[] } | undefined;
 
 export async function ownerWords(request: typeof fetch = fetch): Promise<string[]> {
-  const token = process.env.XIA_MIND_TOKEN?.trim();
-  if (!token) return [];
   if (kept && Date.now() - kept.at < FRESH) return kept.lines;
   try {
-    const res = await request(URL_CORE, { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github.raw+json", "user-agent": "app" }, signal: AbortSignal.timeout(6000) });
+    const res = await request(URL_CORE, { signal: AbortSignal.timeout(6000) });
     if (!res.ok) throw new Error(`archive ${res.status}`);
     const text = await res.text();
     if (!text.startsWith("# jimmy")) throw new Error("archive looks wrong");
