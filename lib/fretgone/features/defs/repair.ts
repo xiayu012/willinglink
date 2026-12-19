@@ -25,7 +25,7 @@ export const repair: FeatureManifest = {
   fields: [
     // 信本身不随州变，聊天里不问州；页面上先选州，是因为下一步（没回音怎么办）各州不一样，邮件标题里也带州。
     STATE_NOT_ASKED,
-    { key: "urgent", kind: "check", label: "It's urgent: sewage, no water, no heat, or an active leak. The board gets 2 days instead of 14.", about: "true if it is getting worse quickly or is unsafe" },
+    { key: "urgent", kind: "check", label: "It's urgent: sewage, no water, no heat, or an active leak. The board gets 2 days instead of 14.", about: "true if it is getting worse quickly or is unsafe, such as sewage or sewer gas, no water, no heat, no power, an active leak or a fire risk" },
     { key: "problem", kind: "text", label: "What needs fixing (e.g. rain comes in at the balcony door)", about: "what needs repairing", required: true, ask: "What needs to be repaired, and where?" },
     { key: "where", kind: "text", label: "Where (e.g. Unit 3B balcony)", about: "where it is" },
     { key: "cannot", kind: "text", label: "What you can't do because of it (e.g. I can't use any water)", about: "what the person cannot do because of the problem, if said", when: (a) => a.urgent === true },
@@ -36,6 +36,7 @@ export const repair: FeatureManifest = {
     { key: "damage", kind: "text", label: "Damage so far (e.g. warped flooring)", about: "damage caused so far" },
     { key: "noFunds", kind: "check", more: true, label: "They told me there is no money for it.", about: "true only if the HOA or manager said there is no money, budget or funds for this repair" },
     { key: "redo", kind: "check", more: true, label: "Someone came, or they say it is fixed, but the problem is still there.", about: "true only if a contractor already came or the HOA said it was fixed, and the problem is still there" },
+    { key: "unseen", kind: "check", more: true, label: "They say they cannot smell, hear or find it. It comes and goes.", about: "true only if the HOA or manager said they did not notice, smell, hear or find the problem" },
     { key: "passedTo", kind: "text", more: true, label: "Who else says it is not theirs to fix? (e.g. the city and the builder)", about: "who else the owner asked that said it is not theirs to fix: the city, the county, the builder, another association, a utility; names only, such as: the city and the builder" },
     { key: "doneAt", kind: "text", more: true, label: "Where the same work was already done (e.g. Buildings A and B)", about: "homes or buildings where the HOA already did the same kind of work while the owner is still waiting; places only, no accusations about who lives there" },
     { key: "paidFor", kind: "text", more: true, label: "What owners already paid for this work (e.g. a special assessment in March 2024)", about: "a special assessment or other charge owners already paid for this same work that has not been done: what and when, a short phrase" },
@@ -50,5 +51,5 @@ export const repair: FeatureManifest = {
   subject: (a, ref) => `${a.urgent === true ? "Urgent repair request" : "Repair request"}${ref && a.state ? ` — ${a.state} [FG-RP-${ref}]` : ""}`,
   cc: "contact@fretgone.com",
   watch: false,
-  letter: (a) => repairLetter({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo", "selling", "redo") }),
+  letter: (a) => repairLetter({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo", "selling", "redo", "unseen") }),
 };

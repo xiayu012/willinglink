@@ -48,6 +48,9 @@ const SELLING_ASK = (n) => `${n}. I am selling or refinancing my home, and the b
 // 读帖 2026-12-19（abc05j 经理先说围栏归协会、第四次催才改口；1fjza2z、1ks7zvz、1lirmi0）：把对方自己写过的话原样放回去，问改口的依据。
 // 不说“你们承认过就得赔”：经理说的话能不能约束协会，各地不一样，没读过。
 const ADMITTED_ASK = (said) => (n) => `${n}. The association told me earlier that this is its responsibility: ${said}. If it now takes a different view, please tell me what changed, who decided it and when, and the provision it relies on. That message should be in your records.`;
+// 读帖 2026-12-19（1f7ukyh 楼里垃圾味、1mtai53 房子震动、jzcnlt 屋顶空调机响、1u2bsvc 下水气体）：物业来一次“没闻到、没听到”就不管了，
+// 还要业主自己找人证明。这类问题时有时无，所以约在它出现的时候来，派对口的人查，不靠谁的鼻子。
+const UNSEEN_ASK = (n) => `${n}. I was told that no one else could notice it. It comes and goes. Please send the right specialist (for example a plumber, an electrician or a ventilation contractor) to test the shared systems near my home, at a time when it usually happens, and send me the findings. I can write down the dates and times it happens.`;
 // 读帖 2026-12-19（hscibi 半个家没电六天，到会才发现物业根本没告诉董事会，主席第二天就来了；1tec7lj、1vzgfv5、1cdc4v7 也一直只跟物业打交道）：
 // 所以第 3 条固定请对方转给每一位董事。
 const INSURER_ASK = (n) => `${n}. Tell me whether the association has reported this loss to its insurance company. If it has, send me the claim number. If it has not, I ask that it do so now.`;
@@ -58,7 +61,7 @@ const place = (w) => {
   return /^(in|on|at|by|near|behind|under|next to|between|outside|inside|above|below|facing|along|across|beside|around)\b/.test(x) ? x : `at ${x}`;
 };
 
-export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', today = fineToday() }) {
+export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -67,7 +70,8 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    problem ? `I am asking in writing for a repair: ${t(problem)}${where ? `, ${place(t(where))}` : ''}.` : `I am asking in writing for a repair${where ? ` ${place(t(where))}` : ''}.`,
+    // 说了好几句的，地点不能接在最后一句后面。
+    problem && /[.!?]\s/.test(t(problem)) ? `I am asking in writing for a repair${where ? ` ${place(t(where))}` : ''}. The problem: ${t(problem)}.` : problem ? `I am asking in writing for a repair: ${t(problem)}${where ? `, ${place(t(where))}` : ''}.` : `I am asking in writing for a repair${where ? ` ${place(t(where))}` : ''}.`,
     ...(firstReported ? [`First reported: ${t(firstReported)}.`] : []),
     ...(timeline.length ? ['', 'Since then:', ...timeline.map(t => `- ${t}`)] : []),
     ...(damage ? ['', `It is already causing damage: ${t(damage)}.`] : []),
@@ -81,14 +85,14 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
           `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4),
-          ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
+          ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
         ]
       : [
           `1. Tell me in writing, by ${due}, when the repair will be done.`,
           '2. Tell me who will do it.',
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4),
-          ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
+          ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
         ]),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',
