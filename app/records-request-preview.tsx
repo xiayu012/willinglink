@@ -1,5 +1,6 @@
 "use client";
 
+import { courtRoute } from "@/lib/fretgone/court-records/states";
 import { useEffect, useState } from "react";
 import { usePrefill } from "./use-prefill";
 import { escalationTag, newEscalationRef } from "@/workers/gmail/thread-tags.mjs";
@@ -256,7 +257,9 @@ export function RecordsRequestPreview() {
   const law = state ? stateLaws[state] : undefined;
   const draftKey = `${state}:${need}`;
   const ready = Boolean(law) || toManager(need);
-  const draft = ready ? drafts[draftKey] ?? makeDraft(law?.citation ?? "", need, state) : "";
+  // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。
+  const next = courtRoute(state) ? "\n\nIf the records are not provided in the time the law allows, I will file to have a court or the enforcing agency order them, and ask for what the law provides." : "";
+  const draft = ready ? drafts[draftKey] ?? makeDraft(law?.citation ?? "", need, state) + next : "";
   const subjectBase = need === "utilities" ? "Utility bills and high-use alerts" : need === "openitems" ? "Our open issues list" : need === "financial" || need === "invoice" ? "HOA Financial Records Request" : "HOA Records Request";
   // 带升级接力的标签：抄送我们的这封信开始记时，14 天没回给业主下一步（workers/gmail/escalation.mjs）。
   const [followRef] = useState(() => newEscalationRef());
