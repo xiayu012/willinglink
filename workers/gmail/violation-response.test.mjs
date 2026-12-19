@@ -29,4 +29,5 @@ const azv = violationResponseLetter({ state: 'Arizona', today: '2026-12-18' });
 assert.match(azv, /§33-1803\(C\)[\s\S]*within ten business days/);
 assert.doesNotMatch(azv, /are governed by/);
 assert.doesNotMatch(violationResponseLetter({ state: 'Arizona', condo: true, today: '2026-12-18' }), /33-1803\(C\)/);
+assert.match(violationResponseLetter({ state: 'Arizona', condo: true, today: '2026-12-18' }), /chapter 9, §33-1242\(B\)[\s\S]*§33-1242\(D\)/);
 console.log('violation-response tests passed');
