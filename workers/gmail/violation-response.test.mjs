@@ -3,7 +3,7 @@ import { violationResponseLetter } from './violation-response.mjs';
 
 const blank = violationResponseLetter({ today: '2026-12-18' });
 assert.doesNotMatch(blank, /\[|\.\.|§/);
-assert.match(blank, /^To the Board of Directors and the manager\n\nI am replying to the violation notice I received\.\n\nPlease send me, by 2027-01-01:/);
+assert.match(blank, /^To the Board of Directors and the manager\n\nI am replying to the violation notice I received\.\n\nPlease send me, by January 1, 2027:/);
 assert.match(blank, /3\. Exactly what I am expected to do, and by what date\.\n4\. What happens next/);
 assert.match(blank, /please do not fine me/);
 
@@ -31,3 +31,4 @@ assert.doesNotMatch(azv, /are governed by/);
 assert.doesNotMatch(violationResponseLetter({ state: 'Arizona', condo: true, today: '2026-12-18' }), /33-1803\(C\)/);
 assert.match(violationResponseLetter({ state: 'Arizona', condo: true, today: '2026-12-18' }), /chapter 9, §33-1242\(B\)[\s\S]*§33-1242\(D\)/);
 console.log('violation-response tests passed');
+assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to maintain[\s\S]*5\. The provision of the governing documents that makes this my responsibility/);
