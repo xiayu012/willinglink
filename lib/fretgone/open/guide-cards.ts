@@ -29,7 +29,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Cites no law and forces nothing by itself.",
   },
   records: {
-    use: "They want to see money records, contracts, invoices, ballots or other documents that exist.",
+    use: "They want to see money records, contracts, invoices, minutes, CC&Rs, ballots or other documents that exist. Also when they got only a summary, were refused without a reason, must come in person, or the board and the manager send them to each other.",
     avoid: "Not for documents they were told were never made.",
     cannot: "Gets copies only; time limits and certified-mail rules differ by state.",
   },

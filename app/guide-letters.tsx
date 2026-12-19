@@ -18,7 +18,6 @@ import { IdrIntakePreview } from "./idr-intake-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
-import { RecordsRequestPreview } from "./records-request-preview";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -42,7 +41,6 @@ const PAGES: Record<string, () => React.ReactNode> = {
   "injunctive-relief": () => <InjunctiveReliefPreview />,
   "neighbor-leak": () => <NeighborLeakPreview />,
   "neighbor-rules": () => <NeighborRulesPreview />,
-  "records": () => <RecordsRequestPreview />,
   "special-meeting": () => <SpecialMeetingPreview />,
   "water-start": () => <WaterStartPreview />,
   ...Object.fromEntries(Object.keys(POWERS).map((id) => [id, () => <OwnerPowerPreview id={id as PowerId} />])),

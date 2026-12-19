@@ -4,7 +4,6 @@ import Image from "next/image";
 import { ArrowRight, ChevronDown, X } from "lucide-react";
 import styles from "./home.module.css";
 import { IdrIntakePreview } from "./idr-intake-preview";
-import { RecordsRequestPreview } from "./records-request-preview";
 import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 import { BankAccessPreview } from "./bank-access-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
@@ -208,18 +207,6 @@ export default function Home() {
                   Make your HOA fulfill its financial obligations <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
-                <div className={styles.recordsEntry}>
-                  <div>
-                    <h2>Get HOA financial records</h2>
-                    <p>Ask your HOA for its financial records.</p>
-                  </div>
-                  <a
-                    className={`${styles.serviceButton} ${styles.recordsStart}`}
-                    href="#records-preview"
-                  >
-                    Get HOA financial records <ArrowRight size={17} aria-hidden="true" />
-                  </a>
-                </div>
                 <div className={styles.recordsEntry}>
                   <div>
                     <h2>Discuss an HOA expense</h2>
@@ -488,31 +475,6 @@ export default function Home() {
             </li>
           </ol>
           <IdrIntakePreview subject="Formal IDR Request" />
-        </div>
-      </section>
-      <section
-        id="records-preview"
-        className={styles.idrPreview}
-        aria-label="HOA financial records request"
-      >
-        <a
-          href="#resolution"
-          className={styles.idrClose}
-          aria-label="Close records request"
-        >
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <ol className={styles.idrProgress}>
-            <li aria-current="step" aria-label="Step 1" />
-            <li>
-              <span>Prepare your request</span>
-            </li>
-            <li>
-              <span>Send it to your HOA</span>
-            </li>
-          </ol>
-          <RecordsRequestPreview />
         </div>
       </section>
       <section
