@@ -62,6 +62,7 @@ import { resaleDocs } from "./resale-docs";
 import { reserveStudy } from "./reserve-study";
 import { reverseRule } from "./reverse-rule";
 import { rulesVote } from "./rules-vote";
+import { secondNotice } from "./second-notice";
 import { sharedBill } from "./shared-bill";
 import { shortTermRental } from "./short-term-rental";
 import { streetParking } from "./street-parking";
@@ -106,6 +107,7 @@ export const MANIFEST_BY_ID = {
   "resale-docs": resaleDocs,
   "reserve-study": reserveStudy,
   "rules-vote": rulesVote,
+  "second-notice": secondNotice,
   "shared-bill": sharedBill,
   "short-term-rental": shortTermRental,
   "street-parking": streetParking,
