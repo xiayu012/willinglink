@@ -114,3 +114,9 @@ console.log('urgent approval tests passed');
   assert.doesNotMatch(w({ noRule: true, denied: 'May 2' }), /If a rule limits this/);
   assert.doesNotMatch(w({}), /did not find a rule/);
 }
+{
+  const { changeRequestLetter: w } = await import('./change-request.mjs');
+  assert.match(w({ change: 'fence', built: true }), /The work is already done\.[\s\S]*Review it as you would have before the work\.[\s\S]*hold any fine/);
+  assert.doesNotMatch(w({ change: 'fence', built: true, approval: 'May 2' }), /already done/);
+  assert.match(w({ change: 'fence', denied: 'yes' }), /My request was denied\.[\s\S]*exact rule or guideline/);
+}

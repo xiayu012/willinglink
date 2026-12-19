@@ -12,7 +12,6 @@ import { BoardSeatsPreview } from "./board-seats-preview";
 import { ProfilePrefill } from "./profile-prefill";
 import { EmergencyPlanPreview } from "./emergency-plan-preview";
 import { ContractorNoticePreview } from "./contractor-notice-preview";
-import { EvChargerPreview } from "./ev-charger-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
@@ -340,18 +339,6 @@ export default function Home() {
               <ManifestCards group="approvals" />
               <div className={styles.recordsEntry}>
                 <div>
-                  <h2>Get an EV charger approved</h2>
-                  <p>Want to charge at home? Send your board a request that agrees to every condition the law lets them set, so they have little reason to say no.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#ev-charger-preview"
-                >
-                  Get an EV charger approved <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
                   <h2>Get bank access back</h2>
                   <p>Our AI secretary runs a short online board meeting and prepares the bank papers.</p>
                 </div>
@@ -521,18 +508,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <GroupActionPreview />
-        </div>
-      </section>
-      <section
-        id="ev-charger-preview"
-        className={styles.idrPreview}
-        aria-label="Get an EV charger approved"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Get an EV charger approved">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <EvChargerPreview />
         </div>
       </section>
       <section

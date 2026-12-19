@@ -41,8 +41,9 @@ export const changeRequest: FeatureManifest = {
     { key: "applied", kind: "text", label: "Optional: when you applied (e.g. October 2)", about: "when the owner applied, if said" },
     { key: "approval", kind: "text", label: "Optional: when they approved it in writing, if they did (e.g. October 20)", about: "when the association approved it in writing, if it did" },
     { key: "silent", kind: "check", label: "I applied and have had no decision.", about: "true if the owner applied and the board or committee has not answered" },
-    { key: "denied", kind: "text", label: "Optional: when they denied it, if they did (e.g. November 20)", about: "when the association denied the request, if it did" },
+    { key: "denied", kind: "text", label: "Optional: when they denied it, if they did (e.g. November 20)", about: "the date the association denied the request; if it was denied and no date is known, write yes; leave out if it was not denied" },
     { key: "urgent", kind: "text", label: "Optional: something is broken and cannot wait. What happens meanwhile? (e.g. the roof leaks into a bedroom)", about: "only if something is broken or getting worse while they wait for approval (no cooling or heat, a leak, a broken window or door): what is happening now, short" },
+    { key: "built", kind: "check", more: true, label: "It is already done. I did not get approval first.", about: "true if the work was already done without approval, by the person or a contractor" },
     { key: "noStandards", kind: "check", more: true, label: "They will not tell me what the standards are.", about: "true only if the owner could not get the written standards, sizes, colors or specifications, or was told to just apply and see" },
     { key: "noRule", kind: "check", more: true, label: "I read our documents and found no rule against it.", about: "true if the owner says they read the CC&Rs, bylaws or rules and nothing in them bans or mentions this change" },
     { key: "similar", kind: "text", more: true, label: "Similar changes others already have (e.g. the same unit at 12 and 18 Elm Street)", about: "similar changes that other homes in the community already have, with addresses if given" },
@@ -52,5 +53,5 @@ export const changeRequest: FeatureManifest = {
   ],
   subject: "Request to approve a change to my home",
   defaults: { change: "ac" },
-  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule") }),
+  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built") }),
 };

@@ -58,6 +58,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not when the thing itself has its own letter (a repair, a change, records, a fine, a bill): that letter asks for it with the right questions and is followed up too.",
     cannot: "Our assistant calls only the office phone the person gives, after two business days without a reply; it cannot make them agree.",
   },
+  "ev-charger": {
+    use: "They want to install an electric car charger at home, in their parking space or in a shared area.",
+    avoid: "Other changes to the home use change-request.",
+    cannot: "Only some states have a charger law we have read; elsewhere it is a clear request that accepts the usual conditions. Do not call it approved because time passed.",
+  },
   "fine-dispute": {
     use: "A fine or violation notice they dispute, in a state with a hearing law. The letter carries their side: it was not them, the association approved it, it was there when they bought, already fixed.",
     avoid: "Not for ordinary bills or dues (account-dispute).",
@@ -109,7 +114,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Cannot promise the money comes back.",
   },
   "change-request": {
-    use: "They want approval for a change to their home, or were denied or ignored: fence, exterior, AC, solar, vent, internet line, screens, assistance animal. Disability requests get the fair housing wording. When something is broken and approval is slow (AC, window, leaking roof), it asks for a quick decision, one full list of missing papers, and temporary protection meanwhile. Do not tell them to start without approval. If they read the documents and found no rule against it, the letter asks the board to name the section; many documents still require approval for any exterior change, so do not call it allowed. If their documents give a time limit for deciding, the letter quotes it and asks which date the board counts from; whether silence means approval depends on what those documents say. It can also ask for the written standards when nobody will say what is allowed, and ask why theirs differs when other homes already have the same thing.",
+    use: "They want approval for a change to their home, or were denied or ignored: fence, exterior, AC, solar, vent, internet line, screens, assistance animal. Disability requests get the fair housing wording. When something is broken and approval is slow (AC, window, leaking roof), it asks for a quick decision, one full list of missing papers, and temporary protection meanwhile. Do not tell them to start without approval. If they read the documents and found no rule against it, the letter asks the board to name the section; many documents still require approval for any exterior change, so do not call it allowed. If their documents give a time limit for deciding, the letter quotes it and asks which date the board counts from; whether silence means approval depends on what those documents say. If the work was already done without approval (often by a contractor who was meant to ask), the letter says so plainly and asks the board to review it now and say what would need to change. It can also ask for the written standards when nobody will say what is allowed, and ask why theirs differs when other homes already have the same thing.",
     avoid: "Not for changing a rule for everyone (amendment).",
     cannot: "Does not approve anything; state limits on denials exist only where the law was read.",
   },

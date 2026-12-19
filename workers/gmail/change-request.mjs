@@ -31,7 +31,7 @@ export const CHANGES = {
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
@@ -41,12 +41,15 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     '',
     // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
     `I am asking the board to ${denied ? 'reconsider its denial of my request for' : 'approve'} ${CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
-    ...(details ? [`What I plan to do: ${t(details)}.`] : []),
+    ...(details ? [`${built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
     ...(urgent ? [`This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
     ...(applied ? [`I applied on ${t(applied)}.`] : []),
     ...(approval ? [`The association approved this in writing on ${t(approval)}.`] : []),
-    ...(denied ? [`The request was denied on ${t(denied)}.`] : []),
+    ...(denied ? [/^(yes|true|denied)$/i.test(t(denied)) ? 'My request was denied.' : `The request was denied on ${t(denied)}.`] : []),
     ...(silent && !denied && !approval ? ['I have not received a decision.'] : []),
+    // 读帖 2026-12-19：先做了才发现要批（10wm6me 搬家太赶忘了申请、16nbw5p 狗栏建了三年、18u4a5s 承包商说好去办批准却没办、1bvy2zt 围栏、1bpbmbx）。
+    // 如实说没先拿到批准，不辩解；请对方照平常的标准审，不合的地方说清怎么改。
+    ...(built && !approval ? ['The work is already done. I did not have the board\'s approval first, and I am asking for it now.'] : []),
     ...(noRule ? ['I read our governing documents and did not find a rule against this.'] : []),
     ...(disability ? ['', 'I need this because of a disability. I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). I can give you a letter from my health care provider that confirms the need.'] : []),
     '',
@@ -79,6 +82,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
         'Send me the procedure for deciding requests like this.',
       ] : ['Send me the procedure and the time limit for deciding requests like this under the governing documents.']),
       ...(denied ? [] : ['If you disapprove, give me the reasons in writing and tell me how to ask the board to reconsider.']),
+      ...(built && !approval ? ['Review it as you would have before the work. If something does not meet the standard, tell me what to change so that it can stay, and allow reasonable time.', 'Please hold any fine while you review this.'] : []),
       ...(interim ? [/^(please|let|tell|whether|can|could|may|i|we|the|my)\b/i.test(t(interim)) ? `Until you decide, I would also like an answer on this: ${t(interim)}.` : `Until you decide, tell me whether I may ${t(interim)}.`] : []),
       ...(approval ? ['If the board believes it can withdraw its written approval, tell me the provision it relies on and why.'] : []),
       ...(applied && !limit ? ['Tell me how many days the governing documents give the board to decide, and the date that period started.'] : []),

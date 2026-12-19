@@ -7,7 +7,6 @@ import styles from "./home.module.css";
 import { BoardSeatsPreview } from "./board-seats-preview";
 import { ContractorNoticePreview } from "./contractor-notice-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
-import { EvChargerPreview } from "./ev-charger-preview";
 import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { GroupActionPreview } from "./group-action-preview";
@@ -26,7 +25,6 @@ const PAGES: Record<string, () => React.ReactNode> = {
   "board-seats": () => <BoardSeatsPreview />,
   "contractor-notice": () => <ContractorNoticePreview />,
   "court-records": () => <CourtRecordsPreview />,
-  "ev-charger": () => <EvChargerPreview />,
   "financial-discussion": () => <FinancialDiscussionPreview />,
   "financial-obligations": () => <FinancialObligationsPreview />,
   "group-action": () => <GroupActionPreview />,
