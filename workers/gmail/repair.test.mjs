@@ -136,3 +136,4 @@ assert.match(repairLetter({ problem: 'x', where: 'Unit 3B' }), /: x, at Unit 3B\
 }
 
 assert.match(repairLetter({ problem: 'x', doneAt: 'Buildings A and B' }), /5\. The same kind of work has already been done at Buildings A and B\.[\s\S]*which repairs come first/);
+assert.match(repairLetter({ problem: 'x', paidFor: 'a special assessment in March 2024' }), /5\. Owners have already paid for this work \(a special assessment in March 2024\)\.[\s\S]*how much is left/);
