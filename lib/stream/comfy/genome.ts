@@ -2,7 +2,7 @@
 // 工作流本身存在数据库（store.ts），这里只认制作方法。不拿任何成品图当来料（老板 2026-12-18：
 // 用户说的话指向的是这张图背后的制作方法；工作流要的那张输入图只拿来定尺寸，交一张空白的）。
 
-import type { Style } from "../record/format";
+import type { Spot, Style } from "../record/format";
 
 export const COMFY_FACTORY = "comfy-lonecat-v26";
 /**
@@ -21,7 +21,68 @@ export type ComfyGenome = {
   seed: number;
   width: number;
   height: number;
+  /** 拧过的旋钮（只记不是 0 的）。只动最后的后期，同一个种子画出来的底子不变 */
+  dials?: Partial<Record<Dial, number>>;
+  /** 画好底子以后，只重画的几小块，照先后 */
+  spots?: Spot[];
 };
+
+/** 每个旋钮拧的是哪些节点，写在跟工作流一起存的说明里（fill.ts 的 Recipe.dials） */
+export const DIALS = [
+  "brightness",
+  "contrast",
+  "color",
+  "warmth",
+  "glow",
+  "haze",
+  "blur",
+  "sharpness",
+] as const;
+export type Dial = (typeof DIALS)[number];
+export const MAX_DIAL = 3;
+export const MAX_SPOTS = 4;
+
+/** 把听来的档位并进原来的，不认得的名字丢掉，回到 0 的不记。 */
+export function turnDials(
+  now: ComfyGenome["dials"],
+  to: Record<string, number>
+): ComfyGenome["dials"] {
+  const next: Partial<Record<Dial, number>> = {};
+  for (const dial of DIALS) {
+    const level = Math.round(Number(to[dial] ?? now?.[dial] ?? 0)) || 0;
+    if (level !== 0) {
+      next[dial] = Math.max(-MAX_DIAL, Math.min(MAX_DIAL, level));
+    }
+  }
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+export function isSpot(value: unknown): value is Spot {
+  const s = value as Spot | null;
+  return (
+    typeof s === "object" &&
+    s !== null &&
+    [s.find, s.draw].every(
+      (t) => typeof t === "string" && t.length > 0 && t.length <= 400
+    ) &&
+    typeof s.fix === "boolean" &&
+    Array.isArray(s.box) &&
+    s.box.length === 4 &&
+    s.box.every((n) => Number.isFinite(n) && n >= 0 && n <= 1) &&
+    s.box[2] > s.box[0] &&
+    s.box[3] > s.box[1]
+  );
+}
+
+const areDials = (value: unknown) =>
+  typeof value === "object" &&
+  value !== null &&
+  Object.entries(value).every(
+    ([name, level]) =>
+      (DIALS as readonly string[]).includes(name) &&
+      Number.isInteger(level) &&
+      Math.abs(level as number) <= MAX_DIAL
+  );
 
 const MAX_SEED = 2 ** 31;
 /** 竖图，SDXL 系的常用尺寸 */
@@ -40,6 +101,11 @@ export function isComfyGenome(value: unknown): value is ComfyGenome {
     Number.isInteger(g.seed) &&
     g.seed >= 0 &&
     g.seed < MAX_SEED &&
+    (g.dials === undefined || areDials(g.dials)) &&
+    (g.spots === undefined ||
+      (Array.isArray(g.spots) &&
+        g.spots.length <= MAX_SPOTS &&
+        g.spots.every(isSpot))) &&
     [g.width, g.height].every(
       (n) => Number.isInteger(n) && n >= 256 && n <= 2048 && n % 8 === 0
     )

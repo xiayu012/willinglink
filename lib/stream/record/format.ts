@@ -50,6 +50,18 @@ export type ProductionRecord = {
 /** 画法：写实（照片感）或动画 */
 export type Style = "photo" | "anime";
 
+/** 一小块：在框里按文字找到那样东西，只重画它，别处一点不动。 */
+export type Spot = {
+  /** 找什么（英文，一样东西） */
+  find: string;
+  /** 重画成什么；拿掉一样东西就写那里该看见什么 */
+  draw: string;
+  /** 大概在哪：左、上、右、下，占整张的比例 0 到 1 */
+  box: [number, number, number, number];
+  /** 还是那样东西，只是画坏了要修好：改动小一些 */
+  fix: boolean;
+};
+
 /** 为什么要改一张作品：有人留下了它（要几张变体），或者有人对着它说了一句话。 */
 export type Intent =
   | { type: "keep"; count: number }
@@ -63,6 +75,10 @@ export type Intent =
       style?: Style | null;
       /** 他对这一张不满意，又没说要改什么：换个种子重画 */
       again?: boolean;
+      /** 整张的程度：旋钮名 → 要拧到的档（-3 到 3，0 是原样）。只有认得旋钮的工厂会理 */
+      dials?: Record<string, number>;
+      /** 只重画一小块 */
+      spot?: Spot | null;
     };
 
 export type Made = { bytes: Uint8Array; mime: string };

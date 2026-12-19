@@ -20,7 +20,12 @@ import {
   scenesToday,
   setPublished,
 } from "../recipe/store";
-import { tweakWork, wordsOfWork } from "../record";
+import {
+  allWordsOfWork,
+  editsOfWork,
+  tweakWork,
+  wordsOfWork,
+} from "../record";
 import { direct } from "./direct";
 
 const sceneFactory = () =>
@@ -79,9 +84,11 @@ export async function makeScene(ask: {
     here && {
       description: wordsOfWork(here),
       seen,
+      edits: editsOfWork(here),
       versions: versions.map((v) => ({
         said: v.words,
         description: wordsOfWork(v),
+        edits: editsOfWork(v),
       })),
     }
   );
@@ -103,9 +110,12 @@ export async function makeScene(ask: {
     front && told.kind === "this"
       ? tweakWork(front, {
           type: "language",
-          // 只是换一张：话一个字都不动
-          words: told.again ? wordsOfWork(front) : told.prompt,
+          // 只是换一张、只拧旋钮、只改一小块：话一个字都不动
+          words:
+            told.again || !told.prompt ? wordsOfWork(front) : told.prompt,
           again: told.again,
+          dials: told.dials,
+          spot: told.spot,
           picture: told.picture,
           style: told.style,
         })
@@ -178,7 +188,7 @@ export async function publishScene(
   }
   for (const work of story) {
     // 有一张看不懂或没通过，就不发布。
-    const words = wordsOfWork(work);
+    const words = allWordsOfWork(work);
     const told = words ? await direct(words, null) : null;
     if (!told || told.kind === "declined") {
       return { state: "declined", say: told?.say ?? "" };

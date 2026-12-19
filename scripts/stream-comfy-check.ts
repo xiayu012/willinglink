@@ -15,6 +15,7 @@ import {
   isComfyGenome,
 } from "../lib/stream/comfy/genome";
 import {
+  allWordsOfWork,
   describeWork,
   genomeFrom,
   tweakWork,
@@ -118,4 +119,43 @@ assert.equal(
   fillWorkflow(template, { ...recipe, lead: "best, " }, work.genome, "x.png")["6"].inputs.text,
   "best, a lighthouse in thick fog"
 );
+// 旋钮和局部：记得下、还原得回、接得对；没用到就和原来一模一样
+const spot = { find: "tree", draw: "bare grass", box: [0, 0.2, 0.3, 0.8] as [number, number, number, number], fix: false };
+const say = (from: typeof work, more: object) =>
+  tweakWork(from, { type: "language", words: from.genome.prompt, picture: "", ...more }, () => 0.75)[0]
+    .genome as typeof work.genome;
+const bright = say(work, { dials: { brightness: 9, nonsense: 1 }, spot });
+assert.deepEqual(bright, { ...work.genome, dials: { brightness: 3 }, spots: [spot] });
+assert.ok(isComfyGenome(bright));
+assert.deepEqual(
+  genomeFrom(describeWork({ ...work, genome: bright, parents: [] }) as NonNullable<typeof record>),
+  bright
+);
+assert.deepEqual(say({ ...work, genome: bright }, { dials: { brightness: 0 }, again: true }), {
+  ...work.genome,
+  seed: 0.75 * 2 ** 31,
+});
+assert.ok(allWordsOfWork({ ...work, genome: bright }).includes("bare grass"), "发布前连局部写的话一起复查");
+const full: ApiWorkflow = {
+  ...template,
+  "10": { class_type: "Detailer", inputs: { image: ["7", 0], prompt: "Face", denoise: 0.3, inpaint_positive: ["11", 0] } },
+  "11": { class_type: "Text", inputs: { text: "face" } },
+  "12": { class_type: "Save", inputs: { images: ["10", 0] } },
+};
+const able: Recipe = {
+  ...recipe,
+  dials: { brightness: { "3": [["tone", "gamma", 0.5]] } },
+  tail: { into: ["12", "images"], nodes: [{ id: "tone", class_type: "Tone", inputs: { gamma: 1 } }] },
+  spot: { node: "10", text: "11", into: ["12", "images"], size: [1080, 1344], denoise: { fix: 0.5, redraw: 0.9 } },
+};
+assert.deepEqual(fillWorkflow(full, able, work.genome, "x.png"), fillWorkflow(full, recipe, work.genome, "x.png"));
+const toned = fillWorkflow(full, able, { ...bright, spots: undefined }, "x.png");
+assert.deepEqual(toned.tone.inputs, { gamma: 0.5, image: ["10", 0] });
+assert.deepEqual(toned["12"].inputs.images, ["tone", 0]);
+const parts = fillWorkflow(full, able, { ...bright, dials: undefined, spots: [spot, { ...spot, fix: true }] }, "x.png");
+assert.deepEqual(parts["12"].inputs.images, ["spot1-paste", 0]);
+assert.deepEqual(parts["spot1-crop"].inputs.image, ["spot0-paste", 0]);
+assert.equal(parts["spot0-draw"].inputs.denoise, 0.9);
+assert.equal(parts["spot1-draw"].inputs.denoise, 0.5);
+assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
 console.log("ok: comfy factory record, edit and fill");
