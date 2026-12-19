@@ -17,4 +17,8 @@ assert.match(full, /please do not fine me/);
 assert.match(full, /\n\nAna\n12 Elm St$/);
 assert.match(writtenAnswerLetter({ kind: 'responsible' }), /who is responsible for this/);
 assert.match(writtenAnswerLetter({ kind: 'allowed', question: 'Can I park my work van in my driveway?' }), /Before I go ahead[\s\S]*My question: Can I park my work van in my driveway\?\n/);
+{
+  const { writtenAnswerLetter } = await import('./written-answer.mjs');
+  assert.match(writtenAnswerLetter({}), /asked and was not answered/);
+}
 console.log('written-answer tests passed');
