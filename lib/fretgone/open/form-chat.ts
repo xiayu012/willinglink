@@ -8,10 +8,8 @@ import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/esc
 import { groupTag, newGroupRef } from "@/workers/gmail/group-tally.mjs";
 import { groupActionLetter, GROUP_GOALS, GROUP_TO } from "@/workers/gmail/group-action.mjs";
 
-// 聊天里问答出信（jimmy 2026-12-17：AI 只问最小必要信息，问完走我们的业务代码出信，“代码结合 AI”）。
-// 分工：模型只做一件事——从用户这一句话里抽出这个功能声明过的字段（只要他明说的，不猜）；
-// 缺哪个必填字段由代码决定、由代码问；字段齐了由该功能原来的写信函数出信。语音只是把话转成文字，走同一套。
-// 状态不放服务器：已经收集的字段放在 contextId 里（前缀 fgf1.），每一轮带回来。
+// 各功能要哪些事实、怎么由事实出信。唯一的 AI（lib/fretgone/brain）和一键填表（api/open/prefill）都用这里的表；
+// 值要先过 clean（类型、枚举、长度）和 stating（名字、金额等必须是他说过的）。
 
 export type Field = {
   key: string;
@@ -125,23 +123,6 @@ export const FORMS: Form[] = [
 
 export const formById = (id: string) => FORMS.find((f) => f.id === id);
 
-// ---- 状态在 contextId 里 ----
-const PREFIX = "fgf1.";
-export function encodeForm(id: string, values: Values): string {
-  return PREFIX + Buffer.from(JSON.stringify({ id, v: values })).toString("base64url");
-}
-export function decodeForm(ctx: unknown): { id: string; values: Values } | null {
-  if (typeof ctx !== "string" || !ctx.startsWith(PREFIX) || ctx.length > 12000) return null;
-  try {
-    const raw = JSON.parse(Buffer.from(ctx.slice(PREFIX.length), "base64url").toString("utf8")) as { id?: unknown; v?: unknown };
-    const form = typeof raw.id === "string" ? formById(raw.id) : undefined;
-    if (!form || !raw.v || typeof raw.v !== "object") return null;
-    return { id: form.id, values: clean(form, raw.v as Record<string, unknown>) };
-  } catch {
-    return null;
-  }
-}
-
 /** 只留这个功能声明过的字段，类型、长度、枚举都收拾好。 */
 export function clean(form: Form, raw: Record<string, unknown>): Values {
   const out: Values = {};
@@ -212,41 +193,3 @@ export const geminiExtract: Extract = async (form, message, known) => {
 };
 
 export const missing = (form: Form, v: Values) => form.fields.filter((f) => f.required && v[f.key] == null);
-
-export type FormTurn = { text: string; spoken: string; mailto?: string; contextId: string; done: boolean };
-
-/** 一轮：抽字段 → 合并 → 缺必填就问一句 → 齐了出信。 */
-export async function formTurn(form: Form, message: string, known: Values, extract: Extract = geminiExtract, force = false): Promise<FormTurn> {
-  const got = (await extract(form, message, known)) ?? {};
-  let values: Values = { ...known, ...stating(form, clean(form, got as Record<string, unknown>), message) };
-  values = clean(form, values);
-  const gap = missing(form, values)[0];
-  const ctx = encodeForm(form.id, values);
-  // 信已经出过、这一句没带来任何新信息（谢谢、好的……）：不再把整封信重打一遍
-  if (!force && !gap && Object.keys(known).length > 0 && JSON.stringify(values) === JSON.stringify(clean(form, known as Record<string, unknown>)) && missing(form, known).length === 0) {
-    const t = "Your letter is above. Tell me anything to add or change, or say send it and I will open it in your email app.";
-    return { text: t, spoken: t, contextId: ctx, done: true };
-  }
-  if (gap) {
-    const t = gap.ask || "Tell me a bit more.";
-    return { text: t, spoken: t, contextId: ctx, done: false };
-  }
-  try {
-    const built = await form.build(values);
-    const to = typeof values.to === "string" && /^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(values.to) ? values.to : "";
-    // 升级接力（workers/gmail/escalation.mjs）：信抄送我们、主题带标签；对方 14 天没回，我们给他一封写好的第二封。发信的永远是业主自己。
-    // 默认关：要等个案表建好、poller 部署了再设 FRETGONE_ESCALATION=1，否则会对用户许下做不到的跟进。
-    const watching = process.env.FRETGONE_ESCALATION === "1" && built.tag !== "none";
-    const mailto = watching
-      ? mailtoHref({ to: to ? [to] : [], subject: `${built.subject} ${built.tag === "group" ? groupTag(newGroupRef()) : escalationTag(newEscalationRef())}`, body: built.body })
-      : `mailto:${to}?subject=${encodeURIComponent(built.subject)}&body=${encodeURIComponent(built.body)}`;
-    const tail = values.name ? "Tell me anything to add or change, or open it in your email app." : "Tell me your name and anything to add or change, or open it in your email app.";
-    const watch = " Your email app will copy contact@fretgone.com. Add neighbors, other directors or a lawyer to bring them into the same thread. If anyone answers with Reply all we stop the reminder, and if no one answers in 14 days we email you a second letter to send yourself. Take the copy off if you do not want that.";
-    const groupNote = " Your email app will copy contact@fretgone.com. Ask your neighbors to use Reply all: we count their answers and email you the totals in 7 days. We never write to them for you.";
-    const text = `Here is your letter. Check every fact before you send it.\n\n${built.body}\n\n${tail}${watching ? (built.tag === "group" ? groupNote : watch) : ""}`;
-    return { text, spoken: `Your letter is ready. ${tail}`, mailto: mailto.length < 6000 ? mailto : undefined, contextId: ctx, done: true };
-  } catch (error) {
-    const t = error instanceof Error && error.message ? error.message : "I could not write that right now. Try again in a minute.";
-    return { text: t, spoken: t, contextId: ctx, done: false };
-  }
-}

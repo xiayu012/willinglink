@@ -16,7 +16,6 @@ import { AccountDisputePreview } from "./account-dispute-preview";
 import { EmergencyPlanPreview } from "./emergency-plan-preview";
 import { ContractorNoticePreview } from "./contractor-notice-preview";
 import { FollowUpPreview } from "./follow-up-preview";
-import { ChatWidget } from "./open/chat-widget";
 import { EvChargerPreview } from "./ev-charger-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
@@ -923,7 +922,6 @@ export default function Home() {
           <a href="/terms">Terms</a>
         </nav>
       </footer>
-      <ChatWidget hideLauncher />
     </div>
   );
 }
