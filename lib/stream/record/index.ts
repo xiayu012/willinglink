@@ -91,6 +91,21 @@ export function wordsOfWork(source: Pick<WorkRow, "factory" | "genome">) {
   return (stages && flow.words?.(stages)) ?? "";
 }
 
+/** 除了改那句话，这件作品还能怎么改（旋钮、局部）。不能就是 null。 */
+export function editsOfWork(source: Pick<WorkRow, "factory" | "genome">) {
+  const flow = WORKFLOWS[source.factory];
+  const stages = flow?.describe(source.genome);
+  return (stages && flow.edits?.(stages)) ?? null;
+}
+
+/** 这件作品里用户能影响的每一句话：那句描述，加上局部重画写的。发布前复查用这个。 */
+export function allWordsOfWork(source: Pick<WorkRow, "factory" | "genome">) {
+  const spots = editsOfWork(source)?.spots ?? [];
+  return [wordsOfWork(source), ...spots.map((s) => `${s.find}: ${s.draw}`)]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** 从记录还原成能直接生产的配方。 */
 export function genomeFrom(record: ProductionRecord): unknown {
   return Object.values(WORKFLOWS)

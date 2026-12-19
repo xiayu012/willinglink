@@ -1,7 +1,8 @@
 // 把存着的 API 格式工作流，按一件作品的制作方法填好，交给出图机器。纯函数，不连网、不读库。
 // 哪个节点放提示词、哪些是种子、哪些要关掉，写在跟工作流一起存的说明（Recipe）里，
 // 是转换工作流时照着连线认出来的，这里不认识任何具体节点。
-import type { ComfyGenome } from "./genome";
+import type { Spot } from "../record/format";
+import type { ComfyGenome, Dial } from "./genome";
 
 /** 节点编号 + 输入名 */
 export type Slot = [node: string, input: string];
@@ -19,6 +20,28 @@ export type Recipe = {
   set?: [node: string, input: string, value: unknown][];
   /** 每次都不跑的节点（看图写提示词、提示音之类）。依赖它们的节点一起去掉 */
   drop?: string[];
+  /** 每个旋钮的每一档，把哪些节点的哪个输入设成多少。档位写成 "-2"、"1" 这样 */
+  dials?: Partial<
+    Record<Dial, Record<string, [node: string, input: string, value: unknown][]>>
+  >;
+  /** 原来的工作流里没有、拧了旋钮才接在最后的节点（调明暗、冷暖）。没拧到就不接，图和原来一模一样 */
+  tail?: {
+    into: Slot;
+    nodes: { id: string; class_type: string; inputs: Record<string, unknown> }[];
+  };
+  /** 局部重画照着哪个节点做（工作流里修脸的那个），接在它后面 */
+  spot?: {
+    node: string;
+    /** 它的提示词节点 */
+    text: string;
+    /** 修完脸的图交给谁 */
+    into: Slot;
+    /** 那一步时图有多大 */
+    size: [width: number, height: number];
+    set?: Record<string, unknown>;
+    /** 修一修、重画各用多大的改动 */
+    denoise: { fix: number; redraw: number };
+  };
 };
 
 type Node = { class_type: string; inputs: Record<string, unknown> };
@@ -58,6 +81,74 @@ function slashes(value: unknown): unknown {
   return value;
 }
 
+/** 给的框不会刚刚好，四边各多留这么多 */
+const SPOT_MARGIN = 0.06;
+
+/**
+ * 局部重画：照框裁一块下来，在里面按文字找到那样东西重画，再贴回原处。
+ * 先裁再找，所以“左边那棵树”不会把右边的也改了。找不到就原样贴回去。
+ */
+function redraw(
+  flow: ApiWorkflow,
+  plan: NonNullable<Recipe["spot"]>,
+  spots: Spot[],
+  lead: string
+) {
+  const base = flow[plan.node];
+  const words = flow[plan.text];
+  const into = flow[plan.into[0]];
+  if (!(base && words && into)) {
+    throw new Error("workflow has no place to redraw a part");
+  }
+  const [width, height] = plan.size;
+  let image: [string, number] = [plan.node, 0];
+  spots.forEach((spot, i) => {
+    const at = (n: number, size: number) =>
+      Math.round((Math.max(0, Math.min(1, n)) * size) / 8) * 8;
+    const x = at(spot.box[0] - SPOT_MARGIN, width);
+    const y = at(spot.box[1] - SPOT_MARGIN, height);
+    const id = (what: string) => `spot${i}-${what}`;
+    flow[id("crop")] = {
+      class_type: "ImageCrop",
+      inputs: {
+        image,
+        x,
+        y,
+        width: Math.max(64, at(spot.box[2] + SPOT_MARGIN, width) - x),
+        height: Math.max(64, at(spot.box[3] + SPOT_MARGIN, height) - y),
+      },
+    };
+    flow[id("words")] = {
+      ...words,
+      inputs: { ...words.inputs, text: `${lead}${spot.draw}` },
+    };
+    flow[id("draw")] = {
+      ...base,
+      inputs: {
+        ...base.inputs,
+        ...plan.set,
+        image: [id("crop"), 0],
+        // 逗号、冒号在那个节点里另有意思
+        prompt: spot.find.replace(/[,:\n]+/g, " ").trim(),
+        inpaint_positive: [id("words"), 0],
+        denoise: spot.fix ? plan.denoise.fix : plan.denoise.redraw,
+      },
+    };
+    flow[id("paste")] = {
+      class_type: "ImageCompositeMasked",
+      inputs: {
+        destination: image,
+        source: [id("draw"), 0],
+        x,
+        y,
+        resize_source: false,
+      },
+    };
+    image = [id("paste"), 0];
+  });
+  into.inputs[plan.into[1]] = image;
+}
+
 export function fillWorkflow(
   template: ApiWorkflow,
   recipe: Recipe,
@@ -80,6 +171,27 @@ export function fillWorkflow(
     put(slot, genome.seed);
   }
   put(recipe.image, imageName);
+  const turned = Object.entries(genome.dials ?? {}).flatMap(
+    ([dial, level]) => recipe.dials?.[dial as Dial]?.[String(level)] ?? []
+  );
+  if (recipe.tail) {
+    const { into, nodes } = recipe.tail;
+    for (const { id, class_type, inputs } of nodes) {
+      if (turned.some(([node]) => node === id)) {
+        flow[id] = {
+          class_type,
+          inputs: { ...inputs, image: flow[into[0]].inputs[into[1]] },
+        };
+        put(into, [id, 0]);
+      }
+    }
+  }
+  for (const [node, input, value] of turned) {
+    put([node, input], value);
+  }
+  if (recipe.spot && genome.spots?.length) {
+    redraw(flow, recipe.spot, genome.spots, recipe.lead ?? "");
+  }
   // 去掉不跑的节点，再去掉只能靠它们才跑得起来的节点。
   const gone = new Set(recipe.drop ?? []);
   for (let changed = true; changed; ) {

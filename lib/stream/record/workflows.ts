@@ -6,7 +6,11 @@ import {
   COMFY_FLOWS,
   type ComfyGenome,
   comfySeed,
+  DIALS,
   isComfyGenome,
+  isSpot,
+  MAX_SPOTS,
+  turnDials,
 } from "../comfy/genome";
 import {
   isLatentGenome,
@@ -23,9 +27,12 @@ import {
   type Ingredient,
   type Intent,
   type Maker,
+  type Spot,
   type Stage,
   workRef,
 } from "./format";
+
+export type Edits = { dials: Record<string, number>; spots: Spot[] };
 
 export type Workflow = {
   factory: string;
@@ -39,6 +46,8 @@ export type Workflow = {
   tweak?: (stages: Stage[], intent: Intent, rng: Rng) => Stage[][];
   /** 有人对着它说话时，拿给语言模型改的那句话 */
   words?: (stages: Stage[]) => string;
+  /** 除了那句话还能怎么改：旋钮现在各在几档、已经重画过哪几小块。没有就是只能改话 */
+  edits?: (stages: Stage[]) => Edits;
   /**
    * 交给谁做。lane 是队列里它自己的一条道，各道互不占位。用到时才加载。
    * 不写 = 不再生产，只读得出旧作品。
@@ -136,7 +145,7 @@ const klein: Workflow = {
 
 /**
  * 老板的 ComfyUI 工作流（../comfy）。制作方法就是：哪条工作流、一句提示词、一个种子、画面尺寸。
- * 改一张就是改那句提示词，种子和尺寸不动；没人点名时不自己往下造（一张约 5 美分）。
+ * 改一张就是改那句提示词、拧后期的旋钮、或只重画一小块，种子和尺寸不动；没人点名时不自己往下造（一张约 5 美分）。
  */
 const comfy: Workflow = {
   factory: "image",
@@ -151,6 +160,10 @@ const comfy: Workflow = {
               made("prompt", genome.prompt),
               made("seed", genome.seed),
               made("size", `${genome.width}x${genome.height}`),
+              ...Object.entries(genome.dials ?? {}).map(([name, level]) =>
+                made("dial", { name, level })
+              ),
+              ...(genome.spots ?? []).map((spot) => made("spot", spot)),
             ],
           },
         ]
@@ -158,12 +171,20 @@ const comfy: Workflow = {
   restore(stages) {
     const one = (kind: string) => only(stages, kind)[0]?.value;
     const [width, height] = String(one("size")).split("x").map(Number);
+    const all = <T>(kind: string) =>
+      only(stages, kind).map((i) => i.value as T);
+    const dials = all<{ name: string; level: number }>("dial");
+    const spots = all<Spot>("spot");
     return {
       flow: one("workflow"),
       prompt: one("prompt"),
       seed: one("seed"),
       width,
       height,
+      ...(dials.length > 0
+        ? { dials: Object.fromEntries(dials.map((d) => [d.name, d.level])) }
+        : {}),
+      ...(spots.length > 0 ? { spots } : {}),
     };
   },
   tweak(stages, intent, rng) {
@@ -171,8 +192,15 @@ const comfy: Workflow = {
       return [];
     }
     const genome = comfy.restore(stages) as ComfyGenome;
+    // 换了种子，画面全变了，原来圈的那几小块就不作数；旋钮是他要的味道，留着。
+    const spots = [
+      ...(intent.again ? [] : (genome.spots ?? [])),
+      ...(isSpot(intent.spot) ? [intent.spot] : []),
+    ].slice(-MAX_SPOTS);
     const next = comfy.describe({
       ...genome,
+      dials: turnDials(genome.dials, intent.dials ?? {}),
+      spots: spots.length > 0 ? spots : undefined,
       // 沿用这张图自己那份；他嘴上明说要换画法才换
       flow: intent.style ? COMFY_FLOWS[intent.style] : genome.flow,
       prompt: intent.words.slice(0, 2000),
@@ -181,6 +209,13 @@ const comfy: Workflow = {
     return next ? [next] : [];
   },
   words: (stages) => (comfy.restore(stages) as ComfyGenome).prompt,
+  edits(stages) {
+    const { dials, spots } = comfy.restore(stages) as ComfyGenome;
+    return {
+      dials: Object.fromEntries(DIALS.map((d) => [d, dials?.[d] ?? 0])),
+      spots: spots ?? [],
+    };
+  },
   make: {
     lane: "comfy",
     maker: async () => (await import("../comfy/maker")).comfyMaker,
