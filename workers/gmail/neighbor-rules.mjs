@@ -75,3 +75,29 @@ export function neighborRulesBoardLetter({ problem = 'noise', state = '', condo 
 
 /** 加州：起诉前必须先尝试 ADR（Civil Code §5930，只适用于纯声明、禁令、令状救济或限额内的赔偿）。 */
 export const californiaAdrNote = 'California requires trying mediation or similar dispute resolution before filing a lawsuit to enforce the rules (Civil Code §5930). Do this with a lawyer if the problem continues.';
+
+// 2026-12-18 jimmy：别只做请求。邻居和董事会不理时，业主一个人就能报给有权上门的机关。不引法条、不说结果。
+export const AGENCY = {
+  pets: 'animal control',
+  noise: 'the police non-emergency line or the city noise officer',
+  construction: 'city or county code enforcement',
+  trash: 'city or county code enforcement',
+  yard: 'city or county code enforcement',
+  unsafe: 'city or county code enforcement',
+};
+
+export function neighborReport({ problem = 'noise', unit = '', what = '', when = '', name = '', home = '' }) {
+  const agency = AGENCY[/** @type {keyof typeof AGENCY} */ (problem)];
+  if (!agency) return '';
+  const p = PROBLEMS[/** @type {keyof typeof PROBLEMS} */ (problem)];
+  return [
+    `To ${agency}`,
+    '',
+    `I am reporting ${p.phrase.replace(' from your unit', '').replace('your home', 'a neighboring home').replace('your unit', 'a neighboring unit')}${unit ? ` (${t(unit)})` : ''}.`,
+    ...(what ? [`What happens: ${t(what)}.`] : []),
+    ...(when ? [`When: ${t(when)}.`] : []),
+    'I have kept a dated log and can give it to you with any recordings or photos.',
+    'Please take a report and give me the report number.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+}
