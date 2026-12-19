@@ -351,7 +351,7 @@ export function RecordsRequestPreview() {
         />
         <a
           className={styles.idrOpenMail}
-          href={emailUrl}
+          href={ready ? emailUrl : undefined}
           aria-disabled={!ready}
           onClick={(event) => {
             if (!ready) event.preventDefault();

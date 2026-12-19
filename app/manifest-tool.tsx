@@ -70,19 +70,7 @@ export function ManifestTool({ id }: { id: string }) {
   );
   if (gate && gate.kind === "state" && !open) return <div className={styles.idrFields}><div className={styles.recordsNote}>{stateSelect(gate)}</div></div>;
 
-  return (
-    <div className={styles.idrFields}>
-      {gate && gate.kind === "state" && <div className={styles.recordsNote}>{stateSelect(gate)}</div>}
-      <ol className={styles.processList}>
-        {steps.map((s) => (
-          <li key={s.title}>
-            <h3>{s.title}</h3>
-            <p>{s.text}</p>
-          </li>
-        ))}
-      </ol>
-      <div className={styles.recordsNote}>
-        {picks.map((f) =>
+  const pickInput = (f: Pick) =>
           f.kind === "state" ? (
             stateSelect(f)
           ) : f.kind === "choice" ? (
@@ -102,7 +90,7 @@ export function ManifestTool({ id }: { id: string }) {
                 const on = Array.isArray(answers[f.key]) && (answers[f.key] as string[]).includes(o.id);
                 return (
                   <label key={o.id} style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
-                    <input type="checkbox" checked={on} onChange={() => set(f.key, f.options.map((x) => x.id).filter((x) => (x === o.id ? !on : Array.isArray(answers[f.key]) && (answers[f.key] as string[]).includes(x))))} style={{ width: 20, height: 20 }} />
+                    <input type="checkbox" checked={on} onChange={() => set(f.key, f.options.map((x) => x.id).filter((x) => (x === o.id ? !on : Array.isArray(answers[f.key]) && (answers[f.key] as string[]).includes(x))))} style={{ width: 20, height: 20, flexShrink: 0 }} />
                     <span>{o.label}</span>
                   </label>
                 );
@@ -110,15 +98,38 @@ export function ManifestTool({ id }: { id: string }) {
             </fieldset>
           ) : (
             <label key={f.key} style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
-              <input type="checkbox" checked={answers[f.key] === true} onChange={(e) => set(f.key, e.target.checked)} style={{ width: 20, height: 20 }} />
+              <input type="checkbox" checked={answers[f.key] === true} onChange={(e) => set(f.key, e.target.checked)} style={{ width: 20, height: 20, flexShrink: 0 }} />
               <span>{labelOf(f)}</span>
             </label>
-          ),
-        )}
+          );
+  const given = (f: FeatureField) => answers[f.key] === true || (typeof answers[f.key] === "string" && answers[f.key] !== "" && answers[f.key] !== m.defaults?.[f.key]);
+  const more = shown.filter((f) => f.more);
+  const textsOf = (some: boolean) => textFields.filter((t) => shown.some((f) => f.key === t.key && !!f.more === some));
+
+  return (
+    <div className={styles.idrFields}>
+      {gate && gate.kind === "state" && <div className={styles.recordsNote}>{stateSelect(gate)}</div>}
+      <ol className={styles.processList}>
+        {steps.map((s) => (
+          <li key={s.title}>
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+          </li>
+        ))}
+      </ol>
+      <div className={styles.recordsNote}>
+        {picks.filter((f) => !f.more).map(pickInput)}
         {note && <p>{note}</p>}
         <input type="email" multiple placeholder={m.recipient} value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
-      {textFields.length > 0 && <FillIn fields={textFields.filter((t) => shown.some((f) => f.key === t.key))} values={texts} onChange={(k, v) => set(k, v)} />}
+      {textsOf(false).length > 0 && <FillIn fields={textsOf(false)} values={texts} onChange={(k, v) => set(k, v)} />}
+      {more.length > 0 && (
+        <details className={styles.moreFields} open={more.some(given) || undefined}>
+          <summary>Does any of this fit? Add it and the letter changes</summary>
+          <div className={styles.recordsNote}>{picks.filter((f) => f.more).map(pickInput)}</div>
+          {textsOf(true).length > 0 && <FillIn fields={textsOf(true)} values={texts} onChange={(k, v) => set(k, v)} />}
+        </details>
+      )}
       <div className={styles.idrDraftWrap}>
         <textarea className={styles.idrDraft} aria-label={`Editable letter: ${m.title}`} rows={16} value={draft} onChange={(e) => setDraft(e.target.value)} />
         <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />

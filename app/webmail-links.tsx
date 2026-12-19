@@ -7,10 +7,15 @@ import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/worker
 // 电脑上很多人没有默认邮件程序，mailto 会弹出"你要如何打开"。所以同时给 Gmail / Outlook 网页版写信入口。
 // watch：升级接力（workers/gmail/escalation.mjs）。信抄送 contact@、主题带标签，对方 14 天没回我们给业主发一封写好的第二封。
 // 只给“业主写给对方、对方该回话”的信打开；罚款、账单有自己的跟进，不开。发信的永远是业主自己。
-export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled, watch = false }: {
+export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled: off, watch = false }: {
   to?: string; cc?: string; subject: string; body: string; className: string; onOpen?: () => void; disabled?: boolean; watch?: boolean | "group";
 }) {
   const e = encodeURIComponent;
+  // 首页是部署时生成好的静态页：服务器那份链接里的追踪编号人人相同，日期也停在部署那天，而 React 接管页面时不会改已有的 href。
+  // 没动过任何栏位就点发信的人会用到它（2026-12-19 本地看控制台发现）。所以等页面接管后才给链接。
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const disabled = off || !ready;
   const [ref] = useState(() => (watch === "group" ? newGroupRef() : newEscalationRef()));
   const cc = watch ? [ccIn, "contact@fretgone.com"].filter(Boolean).join(",") : ccIn;
   const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
