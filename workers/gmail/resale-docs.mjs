@@ -44,6 +44,9 @@ export const REFUSALS = {
   insurance: ['Master insurance not enough', 'the master insurance policy does not meet the requirement', 'the master policy declarations and a quote for the coverage the lender requires'],
   lawsuit: ['The association is in a lawsuit', 'of pending litigation involving the association', 'a written summary of the litigation, its status and the insurance covering it, for the lender'],
   questionnaire: ['Lender questionnaire not filled in', "the lender's questionnaire has not been completed", "the completed lender questionnaire"],
+  // 读帖 2026-12-19：上了房利美、房地美的不可贷名单，协会知道却不说（16as1uz、1ny4azk 几户都丢了合同、1gbmlyy；180wgow 城市检查违规没修；1llvkph 结构维修）。
+  repairs: ['Open repairs or city violations', 'of open repairs or safety violations in the building', 'the list of open repairs and violations, any city or engineer notices behind them, and the schedule for fixing each one'],
+  list: ['The building is on a list lenders will not finance, and nobody says why', 'the association is on a list of projects that some lenders will not finance, and owners have not been told the reason', 'when the association learned of this, the reason it was given, and the notices or questionnaire answers behind it'],
   fha: ['FHA approval lapsed', 'the condominium is not currently FHA approved', 'the status of FHA approval and whether the association will apply to renew it'],
 };
 
@@ -59,6 +62,7 @@ export function blockedLoanLetter({ refused = 'reserves', property = '', closing
     `To the board and manager, please send by ${due}:`,
     `1. ${need[0].toUpperCase()}${need.slice(1)}.`,
     '2. The date of the board meeting where this will be taken up. Please put it on the agenda.',
+    ...(refused === 'list' || refused === 'repairs' ? ['3. Who at the association is working with the lender on this, and what will be done by what date.'] : []),
     '',
     'To my neighbors: if you may sell or refinance, or this has already happened to you, please press Reply all and say so.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],

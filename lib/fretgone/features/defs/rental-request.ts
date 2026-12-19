@@ -6,7 +6,7 @@ import { SIGN, type FeatureManifest } from "../types";
 export const rentalRequest: FeatureManifest = {
   id: "rental-request",
   title: "Rent out your home despite a limit",
-  what: "The HOA caps rentals or will not let you rent: ask for the rule, the count and your place on the list in writing; California owners get the statute that protects them.",
+  what: "The HOA caps rentals or will not let you rent: ask for the rule, the count and your place on the list in writing, or for the list itself when it is not being followed; California owners get the statute that protects them.",
   example: "The Saguaro Ridge HOA in Arizona has capped rentals at 5 homes, and on May 9, 2025 the board told me I cannot lease my house. I bought the home on August 14, 2019, and I need to rent it because my job is moving me to another city; my prospective tenant is Ana Ruiz, 480-555-0142. My name is Gregory Holt, 3307 Saguaro Ridge Parkway, Saguaro Ridge HOA.",
   audience: "owner",
   card: { group: "approvals", button: "Rent out your home", text: "The HOA caps rentals or says no? Ask for the rule, the count and your place on the list, in writing. In California, a rule that came after you bought cannot stop you, and we cite it." },
@@ -22,6 +22,7 @@ export const rentalRequest: FeatureManifest = {
   fields: [
     STATE,
     { key: "reason", kind: "text", label: "Why you want to rent (optional, e.g. I am moving for work)", about: "why the owner needs to rent, if said" },
+    { key: "place", kind: "text", label: "Something wrong with the waiting list? (e.g. I was number 11 and now I am number 35)", about: "what is wrong with the rental waiting list or the rental permits, in one or two sentences: the person moved down, one owner holds several, a free spot was not passed on, no list is kept; leave out if nothing is wrong" },
     { key: "acquired", kind: "text", label: "The date you acquired title (from your deed or closing papers)", about: "when the owner acquired title", when: (a) => a.state === "California" || a.state === "Florida" },
     { key: "tenantName", kind: "text", exact: true, label: "Your tenant's name, if you have one", about: "the tenant's name, if said", when: (a) => a.state === "California" },
     { key: "tenantContact", kind: "text", exact: true, label: "Your tenant's phone or email", about: "the tenant's phone or email, if said", when: (a) => a.state === "California" },

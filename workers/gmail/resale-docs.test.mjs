@@ -51,4 +51,9 @@ assert.doesNotMatch(tx + il, /\[|\.\./);
   for (const k of Object.keys(REFUSALS)) assert.doesNotMatch(blockedLoanLetter({ refused: k, today: '2026-12-18' }), /\[|\.\.|§|undefined/);
   assert.match(blockedLoanLetter({ refused: 'reserves', closingDate: 'January 15', hoaName: 'Oak HOA', today: '2026-12-18' }), /owners of Oak HOA[\s\S]*reserve funds are too low\. Closing is scheduled for January 15\.[\s\S]*by 2026-12-25[\s\S]*Reply all/);
 }
+{
+  const { blockedLoanLetter: w } = await import('./resale-docs.mjs');
+  if (!/owners have not been told the reason\.[\s\S]*1\. When the association learned of this[\s\S]*3\. Who at the association/.test(w({ refused: 'list' }))) throw new Error(w({ refused: 'list' }));
+  if (/3\. Who/.test(w({ refused: 'reserves' }))) throw new Error('reserves');
+}
 console.log('resale-docs tests passed');
