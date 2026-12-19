@@ -71,6 +71,8 @@ export type FeatureManifest = {
   watch?: boolean | ((a: Answers) => boolean | "group");
   /** 收件人上面的一行提示，随答案算出来（例如“涨了 30%”）；没有就返回 null。 */
   note?: (a: Answers) => string | null;
+  /** 这封信必须寄纸质件：页面给“自己寄”和“我们代寄”两个选项。 */
+  paper?: boolean;
   /** 由填好的内容生成信。没填的内容整句省掉，信里不留方括号。 */
   letter: (a: Answers) => string;
 };
