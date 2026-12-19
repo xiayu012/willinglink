@@ -1,6 +1,6 @@
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
-import { formOf, sane } from "@/lib/fretgone/open/guide";
+import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";

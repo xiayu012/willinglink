@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { CartSteps } from "@/app/cart-steps";
 import Link from "next/link";
 
 import { inspectionConfig } from "@/lib/fretgone/inspection/config";
@@ -20,7 +19,6 @@ export default function InspectionPage() {
 
   return (
     <main className={styles.page}>
-      <CartSteps />
       <header className={styles.topbar}>
         <Link className={styles.brand} href="/" aria-label="FretGone home">
           FretGone<span>.</span>

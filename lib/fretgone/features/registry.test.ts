@@ -6,7 +6,7 @@ import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { formById } from "@/lib/fretgone/open/form-chat";
 import { execFileSync } from "node:child_process";
 import { LISTED, LISTED_BY_ID, MANIFEST_BY_ID, MANIFESTS } from "./defs";
-import { guideKnows } from "@/lib/fretgone/open/guide";
+import { formOf } from "./page-forms";
 import { ALL_FEATURES, catalog, toForm } from "./registry";
 
 // 说明书的规矩由这里把关：加功能的人只要让这个测试过，导购、聊天、首页、埋点就都接上了。
@@ -105,16 +105,16 @@ const coverage = [
   // a) 首页上能打开的功能页，都要在导购的目录里
   ...[...sections].map((x) => x.replace(/-preview$/, "")).filter((slug) => !listedSlugs.has(slug)).map((slug) => `the home page has #${slug}-preview but no feature in lib/fretgone/features/defs links to it, so the guide can never offer it`),
   // b) 目录里的功能，导购要知道问什么（或者写明不用问）
-  ...ALL_FEATURES.filter((f) => !guideKnows(f.id) && !NOTHING_TO_ASK[f.id]).map((f) => `${f.id}: the guide has no field table for it (add one in open/guide.ts, write it as a manifest, or list it in NOTHING_TO_ASK with the reason)`),
-  ...Object.keys(NOTHING_TO_ASK).filter((id) => guideKnows(id)).map((id) => `${id}: listed in NOTHING_TO_ASK but the guide has a field table for it`),
+  ...ALL_FEATURES.filter((f) => !formOf(f.id) && !NOTHING_TO_ASK[f.id]).map((f) => `${f.id}: the guide has no field table for it (add one in features/page-forms.ts, write it as a manifest, or list it in NOTHING_TO_ASK with the reason)`),
+  ...Object.keys(NOTHING_TO_ASK).filter((id) => formOf(id)).map((id) => `${id}: listed in NOTHING_TO_ASK but the guide has a field table for it`),
   // c) 导购问到的内容，功能页要接得住
-  ...ALL_FEATURES.filter((f) => guideKnows(f.id) && !MANIFESTS.some((m) => m.id === f.id)).flatMap((f) => {
+  ...ALL_FEATURES.filter((f) => formOf(f.id) && !MANIFESTS.some((m) => m.id === f.id)).flatMap((f) => {
     const slug = slugOfHref(f.href) ?? f.href.slice(1);
     const takes = DYNAMIC_PREFILL[slug] ? fs.readFileSync(path.join(app, DYNAMIC_PREFILL[slug]), "utf8").includes("usePrefill(") : appSources.includes(`usePrefill("${slug}"`);
     return takes ? [] : [`${f.id}: the guide collects answers for it but no page calls usePrefill("${slug}")`];
   }),
 ];
-assert.deepEqual(coverage, [], `tools not connected to the search-box guide:\n${coverage.join("\n")}`);
+assert.deepEqual(coverage, [], `tools not connected to the AI:\n${coverage.join("\n")}`);
 // 9) IDR / ADR 适用的州写在功能文件里，页面里也有一份：两边要一致
 {
   const src = fs.readFileSync(path.join(app, "idr-intake-preview.tsx"), "utf8");

@@ -27,8 +27,7 @@ const clearPrefills = () => {
   } catch {}
 };
 
-/** onDown：AI 暂时用不了（到了每日上限、服务出错），由外面换回旧的搜索框，带上他刚写的话。 */
-export function BrainChat({ onDown }: { onDown?: (words: string) => void }) {
+export function BrainChat() {
   const [chat, setChat] = useState<Saved>(EMPTY);
   const [live, setLive] = useState("");
   const [busy, setBusy] = useState(false);
@@ -89,7 +88,6 @@ export function BrainChat({ onDown }: { onDown?: (words: string) => void }) {
     } catch {
       // 没答成：原来的对话不动，他的话放回输入框，再按一次就行。
       setChat(before);
-      if (!before.lines.length && onDown) return onDown(q);
       setText(q);
       setFailed(true);
     } finally {
@@ -172,7 +170,7 @@ export function BrainChat({ onDown }: { onDown?: (words: string) => void }) {
         </div>
       )}
       {chat.hotline && <p className={styles.askUrgent}>If this is happening right now, call or text {chat.hotline} to get a repair sent.</p>}
-      {failed && <p className={styles.askSearchHint}>Something went wrong on our side. Please try again.</p>}
+      {failed && <p className={styles.askSearchHint}>Our AI assistant cannot answer right now. What you wrote is still here, so you can try again, or pick a tool from the list below.</p>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { charge } from "@/lib/fretgone/open/meter";
-import { overCap } from "@/lib/fretgone/open/pick";
+import { overCap } from "./spend";
 
 // 带工具的模型调用（Vercel AI Gateway，OpenAI 兼容格式）。系统提示逐字不变，打上缓存断点：目录很长，每一步都重付一遍太贵。
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
