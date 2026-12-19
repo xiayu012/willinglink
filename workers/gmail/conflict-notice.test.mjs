@@ -26,4 +26,6 @@ assert.match(conflictNoticeLetter({ state: 'Illinois', today: '2026-12-18' }), /
 assert.doesNotMatch(conflictNoticeLetter({ state: 'Illinois', condo: true, today: '2026-12-18' }), /§1-30/);
 assert.match(conflictNoticeLetter({ state: 'Arizona', today: '2026-12-18' }), /§33-1811[\s\S]*void and unenforceable/);
 assert.doesNotMatch(conflictNoticeLetter({ state: 'Arizona', condo: true, today: '2026-12-18' }), /33-1811/);
+assert.match(conflictNoticeLetter({ state: 'Illinois', condo: true, today: '2026-12-18' }), /765 ILCS 605\), §18\(a\)\(16\)/);
+assert.match(conflictNoticeLetter({ state: 'Arizona', condo: true, today: '2026-12-18' }), /chapter 9, §33-1243\(C\)/);
 console.log('conflict-notice tests passed');
