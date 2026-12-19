@@ -161,6 +161,12 @@ console.log('account-dispute tests passed');
 }
 console.log('account-dispute court papers tests passed');
 }
+{
+  const { letterText: l } = await import('./account-dispute.mjs');
+  assert.match(l({ state: 'Ohio', problems: ['unbilled', 'fees'] }), /Where none was sent, please remove the late fees[\s\S]*installments/);
+  assert.doesNotMatch(l({ state: 'Ohio', problems: ['unbilled', 'fees'] }), /Reverse any late fees/);
+  assert.match(l({ state: 'Ohio', problems: ['prior'] }), /stop applying my payments to them[\s\S]*gave for my purchase/);
+}
 // 钱付了、对方说没收到：请对方去查，没收到的本金照付，只免由此来的费用
 {
   const { letterText: l } = await import('./account-dispute.mjs');
