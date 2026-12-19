@@ -85,6 +85,24 @@ const NEXT_STEPS = [
       `2. If the neighbor rents, the owner of that home, who answers to the association for the tenant. Add their address: ${oneTap('Your tenant and the community rules', `On ${sentOn} I asked the board to enforce a community rule about conduct at your rental home and have had no written answer. As the owner of that home, please tell me within 7 days what you will do about it.`)}`,
     ],
   },
+  // 违规通知没人回：同样情况没被罚的邻居是“选择性执行”的证据；账户上的罚款由管理公司记，让它先别记。
+  {
+    when: /reply to a violation notice/i,
+    steps: (sentOn, groupRef) => [
+      'Bring others into it. Each is one tap, sent by you:',
+      `1. Neighbors with the same thing. Add their addresses; we count the replies and send you the total in 7 days: ${oneTap(`Do you have this too? ${groupTag(groupRef)}`, `I received a violation notice and on ${sentOn} I replied in writing; the board has not answered. If your home has the same thing, or you have been cited for it, please press Reply all and say which, and since when.`)}`,
+      `2. The management company, which keeps your account. Add its address: ${oneTap('No charge on my account while my reply is unanswered', `On ${sentOn} I replied in writing to a violation notice and have had no answer. Please do not post a fine, late fee or interest to my account before the board has answered me in writing, and confirm this within 7 days.`)}`,
+    ],
+  },
+  // 涨费、共用账单的依据要不到：邻居联名要同一份文件；还不给就用现成的特别会议请愿。
+  {
+    when: /basis for the assessment increase|a shared service charge/i,
+    steps: (sentOn, groupRef) => [
+      'Bring others into it:',
+      `1. One tap. Add your neighbors' addresses; we count the replies and send you the total in 7 days: ${oneTap(`Do you want to see the numbers too? ${groupTag(groupRef)}`, `On ${sentOn} I asked the board in writing for the basis of a charge to our homes and have had no answer. If you want to see it too, please press Reply all with your home address.`)}`,
+      '2. If enough owners answer, owners can petition for a special meeting on it. We collect the signatures: https://fretgone.com/#special-meeting-preview',
+    ],
+  },
 ];
 export const nextSteps = (subject, sentOn, groupRef = newGroupRef()) => NEXT_STEPS.find((n) => n.when.test(String(subject || '')))?.steps(sentOn, groupRef) ?? [];
 
