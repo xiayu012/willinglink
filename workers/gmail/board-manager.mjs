@@ -25,7 +25,7 @@ function formerDirectorsLetter({ problems, endDate, hoaName, name, role, due }) 
     '',
     'From today, please do not use any association account, card or login, or delete any record.',
     '',
-    `If this is not done by ${due}, the board will give the bank the record of the change in directors and ask it to remove your access, tell the owners in writing what is still missing, and may ask a court to order the return and to make whoever held it back pay the costs the law allows.`,
+    `If this is not done by ${due}, the board will give the bank the record of the change in directors and ask it to remove your access, tell the owners in writing what is still missing, and may ask a court to order the return.`,
     '',
     'Please reply to this email.',
     ...(sign.length ? ['', ...sign] : []),
