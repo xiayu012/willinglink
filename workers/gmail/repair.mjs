@@ -47,6 +47,8 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
           ...(damage ? [INSURER_ASK(4)] : []),
         ]),
     ...(access ? ['', `You can reach the area ${t(access)}.`] : []),
+    // 2026-12-18 jimmy：信里写明后果和手段。只在有损害或紧急时写，免得为一个坏掉的小物件搬出查验员和保险。
+    ...(damage || urgent ? ['', `If I have no date by ${due}, I will ask city or county code enforcement to inspect, and I will report the damage to my own home insurer, who may seek recovery from the association.`] : []),
     '',
     'Please reply to this email.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
