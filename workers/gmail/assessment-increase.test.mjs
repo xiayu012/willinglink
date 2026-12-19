@@ -53,4 +53,9 @@ assert.match(assessmentIncreaseLetter({ state: 'Florida', today: '2026-12-18' })
   assert.match(assessmentIncreaseLetter({ kind: 'special' }), /loss assessment coverage/);
   assert.doesNotMatch(assessmentIncreaseLetter({ kind: 'regular' }), /loss assessment/);
 }
+{
+  const l = assessmentIncreaseLetter({ kind: 'share', share: 'Our bylaws use square footage, but we are charged by the number of bedrooms.', state: 'California' });
+  assert.match(l, /charged by the number of bedrooms\.\n[\s\S]*set the share of each home[\s\S]*not a refusal to pay/);
+  assert.doesNotMatch(l, /§|the increase/);
+}
 console.log('assessment-increase tests passed');
