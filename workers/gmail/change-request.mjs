@@ -70,6 +70,8 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       '',
       MODIFICATION_TX,
     ] : []),
+    // 2026-12-18：被拒了不只请求复议，直接要听证——董事会收到要求后必须在 30 天内开（§209.00505(e)）。
+    ...(denied && state === 'Texas' && change !== 'animal' ? ['I request that hearing now, under §209.00505. Please send me its date, time and place.'] : []),
     ...(state === 'Florida' && change !== 'animal' ? [
       '',
       MODIFICATION_FL,

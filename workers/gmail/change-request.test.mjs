@@ -71,4 +71,9 @@ const sil = changeRequestLetter({ change: 'fence', applied: 'October 2', silent:
 assert.match(sil, /I applied on October 2\.\nI have not received a decision\./);
 assert.match(sil, /treat a request as approved when no decision is made within the time they allow/);
 assert.doesNotMatch(changeRequestLetter({ change: 'fence', today: '2026-12-18' }), /reconsider its denial|not received a decision|treat a request as approved/);
+{
+  const { changeRequestLetter } = await import('./change-request.mjs');
+  assert.match(changeRequestLetter({ state: 'Texas', change: 'fence', denied: 'December 1' }), /I request that hearing now/);
+  assert.doesNotMatch(changeRequestLetter({ state: 'Texas', change: 'fence' }), /hearing now/);
+}
 console.log('change-request tests passed');
