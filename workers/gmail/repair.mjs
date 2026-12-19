@@ -18,12 +18,17 @@ export const URGENT_DAYS = 2;
 // 华盛顿州保险专员的页面也这么建议（先通知协会，由协会决定是否开总保单的理赔）。已经造成损失时才加这一句。
 // 读帖 2026-12-19：协会常说“查过了、评估过了”却不给报告、工单。
 const REPORT_ASK = (n) => `${n}. If anyone has already inspected or looked at this, send me copies of the report, findings, bids or work orders, with the date and who did it.`;
+// 读帖 2026-12-19（1aguykw 连排屋鼠患、1byo711 费城墙里老鼠拖四个月、1aj4450）：虫鼠只治一户没用，协会常只放一个毒饵盒就算办了。
+// 信里改要：找出入口、封堵、连着的各户一起查；没答复就请市县卫生部门来看（不引法条，各地管不管、归谁管不一样，所以只说“请他们查看”）。
+const PEST = /\b(rats?|mouse|mice|rodents?|(?:cock)?roach(?:es)?|bed ?bugs?|termites?|bats?|pests?|infestation)\b/i;
+const PEST_ASK = (n) => `${n}. Have a licensed pest control company find and seal the entry points, check the connected homes and shared walls too, and send me its report and the dates of its follow-up visits.`;
 const INSURER_ASK = (n) => `${n}. Tell me whether the association has reported this loss to its insurance company. If it has, send me the claim number. If it has not, I ask that it do so now.`;
 
 export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+  const pest = PEST.test(String(problem));
   const timeline = String(history || '').split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
@@ -42,22 +47,24 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
           `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
           '3. Keep this request in the association\'s records.',
           REPORT_ASK(4),
-          ...(damage ? [INSURER_ASK(5)] : []),
+          ...(pest ? [PEST_ASK(5)] : []),
+          ...(damage ? [INSURER_ASK(pest ? 6 : 5)] : []),
         ]
       : [
           `1. Tell me in writing, by ${due}, when the repair will be done.`,
           '2. Tell me who will do it.',
           '3. Keep this request in the association\'s records.',
           REPORT_ASK(4),
-          ...(damage ? [INSURER_ASK(5)] : []),
+          ...(pest ? [PEST_ASK(5)] : []),
+          ...(damage ? [INSURER_ASK(pest ? 6 : 5)] : []),
         ]),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',
     'If the association says this is my responsibility, please quote the provision of the governing documents or the map that assigns it, in writing. Without it, I will treat the repair as the association\'s.',
     ...(access ? ['', `You can reach the area ${t(access)}.`] : []),
     // 2026-12-18 jimmy：信里写明后果和手段。只在有损害或紧急时写，免得为一个坏掉的小物件搬出查验员和保险。
-    ...(damage || urgent
-      ? ['', `If I have no date by ${due}, I will ask city or county code enforcement to inspect, and I will report the damage to my own home insurer, who may seek recovery from the association.`]
+    ...(damage || urgent || pest
+      ? ['', `If I have no date by ${due}, I will ask ${pest ? 'the city or county health department' : 'city or county code enforcement'} to inspect${damage || !pest ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : ''}.`]
       // 读帖 2026-12-19：蟑螂、大门坏、井盖异响这类没写“损害”的，以前信里没有任何后果。
       : ['', `If I have no date by ${due}, I will send this request to the other owners and ask that it be put on the agenda of the next board meeting.`]),
     '',
@@ -97,7 +104,7 @@ export function bringOthersIn(sentOn, groupRef = newGroupRef()) {
 // 不用等协会配合：市或县的查验员会自己上门，查到问题是对业主和协会之外的一方出面（2026-12-18 jimmy：别只做请求）。不引法条、不说结果。
 export function inspectorReport(sentOn) {
   return [
-    'You do not need the association to answer. If the problem is a safety or health matter (a leak, mold, sewage, electrical or structural damage), report it to your city or county code enforcement or health department and ask for an inspection. You can send this, adding two sentences on the damage and dated photos:',
+    'You do not need the association to answer. If the problem is a safety or health matter (a leak, mold, sewage, rats or other pests, electrical or structural damage), report it to your city or county code enforcement or health department and ask for an inspection. You can send this, adding two sentences on the damage and dated photos:',
     '',
     '---',
     'To code enforcement',
