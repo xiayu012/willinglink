@@ -154,6 +154,22 @@ export const POWERS = {
           { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
         ],
       },
+      // 8 Del. C. §215(d)（2026-12-19 读过原文：delcode.delaware.gov）。nonstock corporation，多数协会就是。
+      'Delaware': {
+        cite: '8 Del. C. §215(d)',
+        scope: 'For HOAs set up as nonstock corporations, as most are.',
+        mechanism: {
+          trigger: 'The election of the governing body was not held on the day the bylaws set.',
+          action: 'Hold the election as soon as convenient.',
+          deadline: 'If it does not, a member can ask the court to order it.',
+          enforcement: 'Any member can ask the Court of Chancery, which may summarily order the election.',
+          consequence: 'At a court ordered election, whoever attends in person or by proxy is a quorum, whatever the bylaws say.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue election', text: 'Call and hold the overdue election of the governing body', cite: '8 Del. C. §215(d)' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
       // MCL §450.2402（2026-12-19 读过原文：legislature.mi.gov）
       'Michigan': {
         cite: 'MCL §450.2402',

@@ -16,4 +16,16 @@ assert.match(mt, /by 2026-12-23, to:\n1\. Set a date for a board meeting\. I pro
 const mt0 = directorRecordLetter({ asks: ['meeting'] });
 assert.match(mt0, /Set a date for a board meeting\. Reply with two dates/);
 assert.doesNotMatch(mt0, /let directors call/);
+{
+  const { courtStep, ownersTurnoutLetter } = await import('./court-step.mjs');
+  const de = directorRecordLetter({ asks: ['meeting'], state: 'Delaware' });
+  assert.match(de, /What it costs if we do not:[\s\S]*§215\(d\)[\s\S]*send this to every owner/);
+  assert.doesNotMatch(directorRecordLetter({ asks: ['meeting'], state: 'Ohio' }), /What it costs|§/);
+  assert.doesNotMatch(directorRecordLetter({ asks: ['documents'], state: 'Delaware' }), /§/);
+  assert.match(courtStep('Florida').join(' '), /receiver[\s\S]*all of us pay/);
+  assert.equal(courtStep('Texas').length, 0);
+  const o = ownersTurnoutLetter({ state: 'Oregon', when: 'May 3' });
+  assert.match(o, /ORS 65\.207[\s\S]*ORS 94\.642[\s\S]*I will attend on May 3\./);
+  assert.doesNotMatch(ownersTurnoutLetter({}), /§|undefined|\n\n\n/);
+}
 console.log('director-record tests passed');

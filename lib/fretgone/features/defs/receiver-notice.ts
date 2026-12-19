@@ -8,7 +8,7 @@ export const receiverNotice: FeatureManifest = {
   what: "Board seats sit empty, directors quit or vanished, nobody can approve repairs or answer: give the statutory notice that you will ask a court to appoint a receiver to run the association unless the seats are filled (Florida, Maryland, Oregon).",
   example: "All but one director of Sandpiper Cove HOA in Florida quit and nothing gets done; the pool is closed and nobody answers. My name is Dana Holt, 12 Sandpiper Way.",
   states: RECEIVER_STATES,
-  pickNote: "Only when the board lacks a quorum. A board that exists but does not meet or answer is open-meetings or hold-meeting.",
+  pickNote: "Only when the board lacks a quorum. If owners do not attend or nobody volunteers, do not stop to ask: draft director-record with sendTo owners, which states both consequences. A board that exists but does not meet or answer is open-meetings or hold-meeting.",
   audience: "owner",
   card: { group: "board", button: "Give receivership notice", text: "Directors quit and nobody is left to run things? In Florida, Maryland and Oregon you can give notice that you will ask a court to put a receiver in charge unless the seats are filled." },
   steps: (a) => {

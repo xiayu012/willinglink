@@ -49,7 +49,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Cannot make the board fine anyone.",
   },
   "director-record": {
-    use: "A director or officer whose fellow directors act without a vote, leave them out, withhold records, or will not hold a board meeting. Also a president whose board never meets and who needs a meeting on the calendar, for example so an owner can answer a violation.",
+    use: "When a meeting cannot happen, do not just ask for a date: say what a court can do in their state and that every owner pays. If owners do not show up or volunteer, send it to all owners (sendTo owners). When owners do not show up, draft that at once: every court sentence in the letter is conditional (if the meeting or election is not held, if the board has no quorum), so it is accurate without first asking which meeting it is or how many directors are seated; name and HOA name may stay blank. Also a director or officer whose fellow directors act without a vote, leave them out, withhold records, or will not hold a board meeting. Also a president whose board never meets and who needs a meeting on the calendar, for example so an owner can answer a violation.",
     avoid: "Owners use hold-meeting, petition or board-conduct instead.",
     cannot: "Does not itself call the meeting or make a decision valid; who may call one, the notice and whether email votes count depend on the bylaws and the state.",
   },
@@ -90,7 +90,7 @@ export const CARDS: Record<string, Card> = {
   },
   "hold-meeting": {
     use: "Offer it whenever they say no annual or board meetings have been held, the board has dwindled to one or two people, or the manager runs everything without meetings: several states let a member ask a court to order a meeting.",
-    avoid: "Not when meetings are held and only minutes are missing.",
+    avoid: "Owners who never attend or volunteer: director-record with sendTo owners, drafted at once. A director whose fellow directors will not meet: director-record. Not when meetings are held and only minutes are missing.",
     cannot: "Only for states whose statute text is in the tool; no help undoing a decision already made.",
   },
   "account-dispute": {
