@@ -441,9 +441,11 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   const extract = deps.extract ?? smartExtract;
   // 测试里给了假依赖又没给 talk，就不聊（老行为）；线上用聪明模型。
   const talk = deps.talk ?? (Object.keys(deps).length ? null : smartTalk);
-  const talkTools = () => state.items.filter((i) => !i.off).flatMap((i) => { const f = feature(i.id); return f ? [{ id: f.id, title: f.title, what: f.what }] : []; });
 
   if (input.skip && asked) state.skipped.push(`${asked.tool ?? ""}:${asked.key}`);
+
+  // 第一轮：先跟他聊明白再亮购物车。一收到话就开跑，和挑功能、抽字段同时进行。
+  const opening = first && !!text && !!talk ? talk({ said: transcript, tools: [], menu: FEATURES.map((f) => ({ id: f.id, title: f.title, what: f.what ?? "" })) }).catch(() => null) : null;
 
   // 1) 挑功能：第一句话，或者后来又说了一大段新情况。已经在车里的不动，用户拿掉的不再放回。
   let added: string[] = [];
@@ -496,9 +498,6 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
       return { say: doubt ? "" : say0 ?? NO_TOOL_SAY, ask: ask0, items: [], state, done: false };
     }
   }
-
-  // 第一轮：先跟他聊明白再亮购物车。聊的和抽字段同时跑，不让人多等。
-  const opening = first && !!text && !!talk ? talk({ said: transcript, tools: talkTools(), menu: FEATURES.map((f) => ({ id: f.id, title: f.title, what: f.what ?? "" })) }).catch(() => null) : null;
 
   // 2) 从话里抽每个功能自己的字段。回答某一句问题时，把问题一并交给模型，让它知道这句话在答什么。
   if (text) {
