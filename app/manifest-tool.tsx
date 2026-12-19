@@ -120,7 +120,7 @@ export function ManifestTool({ id }: { id: string }) {
       {textFields.length > 0 && <FillIn fields={textFields.filter((t) => shown.some((f) => f.key === t.key))} values={texts} onChange={(k, v) => set(k, v)} />}
       <div className={styles.idrDraftWrap}>
         <textarea className={styles.idrDraft} aria-label={`Editable letter: ${m.title}`} rows={16} value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <DraftLinks watch={m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />
+        <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />
       </div>
     </div>
   );

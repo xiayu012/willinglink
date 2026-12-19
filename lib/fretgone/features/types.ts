@@ -67,7 +67,8 @@ export type FeatureManifest = {
   /** 抄送地址（要我们跟进的功能抄送给我们）。 */
   cc?: string;
   /** 打开邮箱的按钮下面要不要带“没回音我们来跟进”那一项，默认要。 */
-  watch?: boolean;
+  /** 也可以按答案决定："group" = 邻居回复全部由我们计数。 */
+  watch?: boolean | ((a: Answers) => boolean | "group");
   /** 收件人上面的一行提示，随答案算出来（例如“涨了 30%”）；没有就返回 null。 */
   note?: (a: Answers) => string | null;
   /** 由填好的内容生成信。没填的内容整句省掉，信里不留方括号。 */
