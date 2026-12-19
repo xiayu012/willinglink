@@ -5,7 +5,7 @@
 // 法条：只点出该州“罚款前通知与听证”那条法的名字（来自 fine-dispute-states.mjs 已逐州核对的表，HOA 和公寓分开），不展开、不下结论；表里没有法的州不提法律。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
-import { RULES_SC, VIOLATION_AZ } from './law-notes.mjs';
+import { RULES_SC, VIOLATION_AZ, VIOLATION_AZ_CONDO } from './law-notes.mjs';
 
 export const VIOLATION_DAYS = 14;
 export const VIOLATION_STANCES = {
@@ -42,10 +42,10 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
     fixed ? '3. Written confirmation that the matter is closed and that no fine or charge has been or will be added to my account.' : '3. Exactly what I am expected to do, and by what date.',
     ...(fixed ? [] : ['4. What happens next under the association\'s enforcement policy, including any hearing I am entitled to before a fine.']),
     // 亚利桑那 planned community（非公寓）有专门针对违规通知的条文 §33-1803(C)(D)(E)：比只点法名更有用，替换掉那一句。信要按该条用挂号信寄才触发 10 个工作日的答复期，页面步骤里说明。
-    ...(state === 'Arizona' && !condo && !fixed ? ['', VIOLATION_AZ] : []),
+    ...(state === 'Arizona' && !fixed ? ['', condo ? VIOLATION_AZ_CONDO : VIOLATION_AZ] : []),
     // 南卡没有“罚款前听证”的法，但规则必须登记才可执行（§27-30-130，2026-12-18 读过原文，公寓也适用）：请对方给出登记信息。
     ...(state === 'South Carolina' && !fixed ? ['', RULES_SC] : []),
-    ...(law && !fixed && !(state === 'Arizona' && !condo) ? ['', `I understand that in ${state}, notice and a hearing before a fine are governed by ${law}. Please tell me how the association is following it in my case.`] : []),
+    ...(law && !fixed && state !== 'Arizona' ? ['', `I understand that in ${state}, notice and a hearing before a fine are governed by ${law}. Please tell me how the association is following it in my case.`] : []),
     ...(hold ? ['', 'Until I have this, please do not fine me or take further action on this notice.'] : []),
     '',
     'Please reply to this email so that we both have a record.',

@@ -13,7 +13,7 @@ export const violationResponse: FeatureManifest = {
   audience: "owner",
   card: { group: "approvals", button: "Answer the notice", text: "A violation letter or a warning, maybe a vague one? Reply in writing: ask for the exact rule, the evidence, what to fix and by when, and for no fine until they answer." },
   steps: (a) => [
-    a.state === "Arizona" && !a.condo
+    a.state === "Arizona"
       ? { title: "Arizona: send it by certified mail within 21 days", text: "Arizona law gives you 21 days from the date on the notice to answer by certified mail. The association then has 10 business days to tell you the rule, the date, who observed it and how to contest it and, unless the notice already told you how to contest it, may not enforce in the meantime. Email this letter too, but mail it certified to the address on the notice. We cite the law." }
       : { title: "Reply in writing, early", text: "A written reply puts your side on record before any fine. Say in one or two sentences what you think of the notice." },
     { title: "Ask for the rule and the evidence", text: "The letter asks for the exact section, any photo, the date it was seen and who saw it, and exactly what you must do and by when." },
