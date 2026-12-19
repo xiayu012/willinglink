@@ -157,6 +157,17 @@ console.log('fine-dispute tests passed');
 }
 console.log('fine follow-up tests passed');
 }
+{
+  const { letterText: w } = await import('./fine-dispute.mjs');
+  assert.match(w({ state: 'California', kind: 'hoa', hearing: 'missed', heardOn: 'July 3' }), /Set a new hearing[\s\S]*The one on July 3 took place without me/);
+  const tk = w({ state: 'California', kind: 'hoa', taken: true });
+  assert.match(tk, /already taken with my regular payment/);
+  assert.doesNotMatch(tk, /pay the disputed amounts under protest/);
+  const d = w({ state: 'Florida', kind: 'hoa', hearing: 'done', heardOn: 'last week' });
+  assert.match(d, /written decision from my hearing: what was decided/);
+  assert.doesNotMatch(d, /written notice of a hearing where I can respond/);
+  assert.match(w({ state: 'Florida', kind: 'hoa' }), /written notice of a hearing where I can respond/);
+}
 // 业主自己的说法写进信里；没有法可引时不写空话；收信程序照样认得出罚款清单
 {
   const m = await import('./fine-dispute.mjs');

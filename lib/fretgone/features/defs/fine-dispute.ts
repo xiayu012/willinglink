@@ -47,19 +47,23 @@ export const fineDispute: FeatureManifest = {
     // 没有“罚款前听证”法的州不在名单里：直接指给他任何州都能用的那一个。
     { ...STATE, states, label: "Select your state (not listed? Use Answer a violation notice)" } as FeatureField,
     { key: "condo", kind: "check", label: "My home is a condominium.", about: "true if the home is a condominium or condo unit" },
-    { key: "fines", kind: "text", long: true, label: "Each fine or notice: amount (if any), date, reason (one per line)", about: "each fine or violation notice: the amount if any, the date and the reason given; several separated by a semicolon", required: true, ask: "What is the fine or notice for, how much is it, and what date is on it?" },
+    { key: "fines", kind: "text", long: true, label: "Each fine or notice: amount (if any), date, reason (one per line)", about: "each fine or violation notice as one phrase with commas (a $1,000 fine for parking on grass, May 4); leave out what is not known; put a semicolon only between two different fines", required: true, ask: "What is the fine or notice for, how much is it, and what date is on it?" },
     { key: "noticeOnly", kind: "check", label: "I only got a violation notice so far. No fine yet.", about: "true only if the person said it is a warning or notice so far with no fine charged yet" },
-    { key: "stance", kind: "choice", label: "What do you think of it?", about: "notme if someone else did it or the notice has the wrong person or home; disagree if they think they broke no rule; fixed if they already fixed it; approved if the association approved it earlier; before if it was already there when they bought the home; unclear if the notice does not say what they did", options: choicesOf(SIDES) },
+    { key: "taken", kind: "check", label: "They already took the money (for example with my autopay).", about: "true only if the fine was already collected, for example through autopay or out of a dues payment", when: (a) => a.noticeOnly !== true },
+    { key: "stance", kind: "choice", label: "What do you think of it?", about: "notme if someone else did it or the notice has the wrong person or home; disagree if they think they broke no rule; fixed if they already fixed it; approved if the association approved it earlier; before if it was already there when they bought the home; unclear only if they said the notice does not say what they did; leave out when none of these is what they said", options: choicesOf(SIDES) },
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said; leave out who else did it" },
+    { key: "hearing", kind: "choice", more: true, label: "Was there already a hearing?", about: "missed if a hearing was held without them because the notice came late or never came; done if they were heard and were fined anyway or got no decision; leave out if no hearing has happened", options: [{ id: "missed", label: "Yes, but I got the notice too late or not at all" }, { id: "done", label: "Yes, I was heard, and they fined me anyway or never answered" }] },
+    { key: "heardOn", kind: "text", more: true, label: "Date of that hearing (e.g. July 3)", about: "only the calendar date of the hearing that already happened, if said", when: (a) => a.hearing === "missed" || a.hearing === "done" },
     { key: "others", kind: "text", more: true, label: "Other homes with the same issue that were not cited (e.g. five other houses on Oak Street have the same fence)", about: "other homes with the same issue that were not cited, if the person mentioned any" },
     { key: "bought", kind: "text", more: true, label: "When you bought the home, if it was already like this (e.g. March 2021)", about: "when the person bought the home, only if the condition was there before they owned it" },
     { key: "approvedOn", kind: "text", more: true, label: "Date of the approval, if the association approved it (e.g. June 4, 2024)", about: "the date of the association's written approval, only if they have one in writing" },
     ...SIGN,
   ],
   // 格式由收信程序认（parseDirectFineSubject），别改；没有法可引的情况不立案，走普通的“没回音我们来跟进”。
-  subject: (a, ref) => { const r = ruleOf(a); return r.lawful && ref ? `Dispute of fines — ${r.state} ${r.kind === "condo" ? "condo" : "HOA"} [FG-FN-${ref}]` : "Dispute of fines"; },
+  subject: (a, ref) => { const r = ruleOf(a); return r.lawful && ref && a.hearing !== "done" ? `Dispute of fines — ${r.state} ${r.kind === "condo" ? "condo" : "HOA"} [FG-FN-${ref}]` : "Dispute of fines"; },
   cc: "contact@fretgone.com",
-  watch: (a) => !ruleOf(a).lawful,
+  // 已经听证过的，立案后的跟进信会再要一次听证，对不上：走普通的 14 天跟进。
+  watch: (a) => !ruleOf(a).lawful || a.hearing === "done",
   note: (a) => { const { rule, lawful } = ruleOf(a); return rule && !lawful ? (rule.note ?? null) : null; },
   letter: (a) => {
     const { state, kind } = ruleOf(a);
@@ -68,8 +72,12 @@ export const fineDispute: FeatureManifest = {
     const side = v.side.trim();
     return letterText({
       state: state || states[0], kind, noticeOnly: a.noticeOnly === true, hoaName: v.hoaName, name: v.name, home: v.home, others: v.others,
-      fines: v.fines.split(/\n|;/).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean),
+      // 一笔罚款被写成“$1,000; 日期; 原因”时别拆成三笔：只有一个金额、又没有换行，就当一笔。
+      taken: a.taken === true,
+      fines: ((v.fines.match(/\$/g) ?? []).length === 1 && !v.fines.includes("\n") ? [v.fines.split(";").map((x) => x.trim()).filter((x) => x && !/^(date|reason)?\s*(not (provided|given|known|stated)|unknown)$/i.test(x)).join(", ")] : v.fines.split(/\n|;/)).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean),
       say: [...mine.say, ...(side ? [/[.!?]$/.test(side) ? side : `${side}.`] : [])],
+      hearing: typeof a.hearing === "string" ? a.hearing : "",
+      heardOn: typeof a.heardOn === "string" ? a.heardOn : "",
       asks: mine.asks.map((x) => (/^(Exactly|What|Whether|The|How) /.test(x) ? `Tell me ${x[0].toLowerCase()}${x.slice(1)}` : x)),
     });
   },
