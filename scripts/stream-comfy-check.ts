@@ -2,6 +2,7 @@
 // 制作方法能不能原样记下、还原，说话改图是不是只改提示词，填工作流时提示词、种子、尺寸图放对了地方，
 // 关掉的节点连带去掉，Windows 路径换成斜杠。
 //   npx tsx scripts/stream-comfy-check.ts
+import type { Style } from "../lib/stream/record/format";
 import assert from "node:assert/strict";
 import {
   type ApiWorkflow,
@@ -9,7 +10,7 @@ import {
   type Recipe,
 } from "../lib/stream/comfy/fill";
 import {
-  COMFY_FACTORY,
+  COMFY_FACTORY, COMFY_FLOWS,
   freshComfy,
   isComfyGenome,
 } from "../lib/stream/comfy/genome";
@@ -42,6 +43,17 @@ assert.deepEqual(edited.genome, {
   ...work.genome,
   prompt: "a lighthouse in thick fog at night",
 });
+// 没说画法：新画的走写实，改一张就沿用这张自己的那份；明说了才换
+assert.equal(work.genome.flow, COMFY_FLOWS.photo);
+const drawn = { ...work, genome: freshComfy("a fox", () => 0.5, "anime") };
+assert.equal(drawn.genome.flow, COMFY_FLOWS.anime);
+const flowAfter = (style: Style | null) =>
+  (
+    tweakWork(drawn, { type: "language", words: "a fox at night", picture: "", style })[0]
+      .genome as typeof drawn.genome
+  ).flow;
+assert.equal(flowAfter(null), COMFY_FLOWS.anime);
+assert.equal(flowAfter("photo"), COMFY_FLOWS.photo);
 // 没人点名就不自己往下造
 assert.deepEqual(tweakWork(work, { type: "keep", count: 4 }), []);
 
@@ -94,5 +106,9 @@ assert.ok(
 assert.equal(template["6"].inputs.text, "old words", "存着的工作流不被改动");
 assert.throws(() =>
   fillWorkflow(template, { ...recipe, drop: ["6"] }, work.genome, "x.png")
+);
+assert.equal(
+  fillWorkflow(template, { ...recipe, lead: "best, " }, work.genome, "x.png")["6"].inputs.text,
+  "best, a lighthouse in thick fog"
 );
 console.log("ok: comfy factory record, edit and fill");

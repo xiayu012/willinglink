@@ -71,6 +71,7 @@ export async function makeScene(ask: {
           type: "language",
           words: told.prompt,
           picture: told.picture,
+          style: told.style,
         })
       : [];
   // 新画的交给哪个工厂：STREAM_SCENE_FACTORY 可以设成老板的 ComfyUI 工作流（comfy-lonecat-v26），
@@ -97,7 +98,7 @@ export async function makeScene(ask: {
       ...(edited ?? {
         genome:
           factory === COMFY_FACTORY
-            ? freshComfy(told.prompt, Math.random)
+            ? freshComfy(told.prompt, Math.random, told.style)
             : {
                 noise: [{ seed: freshSeed(Math.random), w: 1 }],
                 text: [{ prompt: told.prompt.slice(0, 590), w: 1 }],

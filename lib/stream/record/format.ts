@@ -47,6 +47,9 @@ export type ProductionRecord = {
   alsoFrom?: string[];
 };
 
+/** 画法：写实（照片感）或动画 */
+export type Style = "photo" | "anime";
+
 /** 为什么要改一张作品：有人留下了它（要几张变体），或者有人对着它说了一句话。 */
 export type Intent =
   | { type: "keep"; count: number }
@@ -56,6 +59,8 @@ export type Intent =
       words: string;
       /** 改完以后的画面是什么样 */
       picture: string;
+      /** 他嘴上明说了要哪种画法才有。没说就是 null，沿用这张图自己的 */
+      style?: Style | null;
     };
 
 export type Made = { bytes: Uint8Array; mime: string };

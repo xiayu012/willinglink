@@ -3,6 +3,7 @@
 
 import {
   COMFY_FACTORY,
+  COMFY_FLOWS,
   type ComfyGenome,
   isComfyGenome,
 } from "../comfy/genome";
@@ -171,6 +172,8 @@ const comfy: Workflow = {
     const genome = comfy.restore(stages) as ComfyGenome;
     const next = comfy.describe({
       ...genome,
+      // 沿用这张图自己那份；他嘴上明说要换画法才换
+      flow: intent.style ? COMFY_FLOWS[intent.style] : genome.flow,
       prompt: intent.words.slice(0, 2000),
     });
     return next ? [next] : [];
