@@ -8,9 +8,9 @@ import styles from "./home.module.css";
 // 首页搜索框 = 导购（2026-12-18 jimmy）：像店里的导购，聊着聊着把用得上的功能装进购物车、把答案填进每个功能，
 // “开始”是最后一步：每个功能打开时已经填好。大脑在 lib/fretgone/open/guide.ts；和右下角的聊天互相独立。
 type Values = Record<string, string | boolean | string[]>;
-type Item = { id: string; title: string; what: string; href: string; values: Values; facts: string[]; ready: boolean; off: boolean; why?: string };
+type Item = { id: string; title: string; what: string; href: string; values: Values; facts: string[]; ready: boolean; off: boolean; why?: string; pending?: boolean };
 type GuideState = { items: { id: string; off?: boolean }[] } & Record<string, unknown>;
-type Guide = { say: string; ask?: string; items: Item[]; state: GuideState; done: boolean; hotline?: string; more?: boolean; hold?: boolean };
+type Guide = { say: string; ask?: string; items: Item[]; state: GuideState; done: boolean; hotline?: string; more?: boolean; offer?: boolean };
 
 const EXAMPLES = [
   "Water is coming through my ceiling",
@@ -116,7 +116,10 @@ export function AskSearch() {
     input.current?.focus();
   };
 
-  const packed = guide?.items.filter((i) => !i.off) ?? [];
+  // 还没点头的推荐不进购物车。
+  const cart = guide?.items.filter((i) => !i.pending) ?? [];
+  const packed = cart.filter((i) => !i.off);
+  const zh = /[\u4e00-\u9fff]/.test(guide?.ask ?? "");
   const start = () => {
     if (!packed.length) return;
     beacon("cart_start", packed.map((i) => i.id).join(","));
@@ -152,6 +155,19 @@ export function AskSearch() {
           </div>
         </div>
       )}
+      {guide?.offer && (
+        <div className={styles.askChips}>
+          <button type="button" disabled={busy} onClick={() => { beacon("answer", "offer_yes"); turn({ text: zh ? "好，加上" : "Add it" }); }}>
+            {zh ? "好，加上" : "Yes, add it"}
+          </button>
+          <button type="button" disabled={busy} onClick={() => { beacon("skip", "offer_no"); turn({ skip: true }); }}>
+            {zh ? "先不要" : "Not now"}
+          </button>
+          <button type="button" onClick={reset}>
+            {zh ? "重新说" : "Start over"}
+          </button>
+        </div>
+      )}
       <form
         className={styles.askSearchBox}
         data-guide={guide ? "" : undefined}
@@ -174,10 +190,10 @@ export function AskSearch() {
           {busy ? "One moment…" : !guide ? "Find the right tools" : guide.ask ? "Answer" : "Add"} <ArrowRight size={20} aria-hidden="true" />
         </button>
       </form>
-      {guide?.ask && (
+      {guide?.ask && !guide.offer && (
         <div className={styles.askGuideLinks}>
           <button type="button" disabled={busy} onClick={() => { beacon("skip"); turn({ skip: true }); }}>
-            {guide.hold ? "Just show me the tools" : "Skip this question"}
+            Skip this question
           </button>
           <button type="button" onClick={reset}>
             Start over
@@ -186,7 +202,7 @@ export function AskSearch() {
       )}
       {guide?.hotline && <p className={styles.askUrgent}>If this is happening right now, call or text {guide.hotline} to get a repair sent.</p>}
       {failed && <p className={styles.askSearchHint}>Something went wrong on our side. Please try again.</p>}
-      {guide && !guide.hold && guide.items.length > 0 ? (
+      {guide && cart.length > 0 ? (
         <section className={styles.askCart} aria-label="Your cart">
           <p className={styles.askCartHead}>
             <ShoppingCart size={18} aria-hidden="true" />
@@ -194,7 +210,7 @@ export function AskSearch() {
             <span>{packed.length === 1 ? "1 tool" : `${packed.length} tools`}, in the order to use them</span>
           </p>
           <ol className={styles.askPicks}>
-            {guide.items.map((item, i) => (
+            {cart.map((item, i) => (
               <li key={item.id} data-in={!item.off || undefined}>
                 <span className={styles.askPickNum} aria-hidden="true">{item.off ? "" : i + 1}</span>
                 <div>

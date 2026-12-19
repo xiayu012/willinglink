@@ -23,7 +23,7 @@ type Field = Form["fields"][number];
 export type GuideAsk = { tool?: string; key: string; q: string };
 export type GuideState = {
   said: string[];
-  items: { id: string; values: Values; off?: boolean; detailAsked?: boolean; why?: string }[];
+  items: { id: string; values: Values; off?: boolean; detailAsked?: boolean; why?: string; pitch?: string; pending?: boolean }[];
   skipped: string[];
   asked?: GuideAsk;
   signAsked?: boolean;
@@ -36,9 +36,9 @@ export type GuideState = {
   turns?: number;
   cost?: number;
 };
-export type GuideItem = Suggestion & { values: Values; facts: string[]; ready: boolean; off: boolean; why?: string };
+export type GuideItem = Suggestion & { values: Values; facts: string[]; ready: boolean; off: boolean; why?: string; pending?: boolean };
 /** more：购物车先给出去了，下一句问题还没想好——浏览器马上再要一次（不带话），省得第一轮让人干等。 */
-export type GuideReply = { say: string; ask?: string; items: GuideItem[]; state: GuideState; done: boolean; more?: boolean; /** 还在聊：购物车先不亮出来。 */ hold?: boolean };
+export type GuideReply = { say: string; ask?: string; items: GuideItem[]; state: GuideState; done: boolean; more?: boolean; /** 正在推荐某个功能：页面给“加上 / 先不要”两个按钮。 */ offer?: boolean };
 export type GuideDeps = { /** 聪明模型：挑功能并说出疑虑（默认用它）。测试里可以只给 suggest。 */ pick?: (text: string) => Promise<Picked>; suggest?: (text: string) => Promise<Suggestion[]>; extract?: Extract; detail?: (form: Form, gaps: Field[], said: string) => Promise<string | null>; translate?: (text: string, language: string) => Promise<string | null>; talk?: (input: TalkInput) => Promise<Talk | null> };
 
 // 三个老功能（罚款异议、账户纠正、催物业回复）不在聊天的问答表里，页面在首页上：这里给它们各写一张字段表，
@@ -241,7 +241,7 @@ export function cleanState(raw: unknown): GuideState {
     .slice(0, MAX_ITEMS)
     .map((i) => {
       const form = formOf(i.id);
-      return { id: i.id, values: form ? clean(form, (i.values ?? {}) as Record<string, unknown>) : {}, off: i.off === true, detailAsked: i.detailAsked === true, ...(typeof i.why === "string" ? { why: i.why.slice(0, 220) } : {}) };
+      return { id: i.id, values: form ? clean(form, (i.values ?? {}) as Record<string, unknown>) : {}, off: i.off === true, detailAsked: i.detailAsked === true, ...(typeof i.why === "string" ? { why: i.why.slice(0, 220) } : {}), ...(typeof i.pitch === "string" ? { pitch: i.pitch.slice(0, 320) } : {}), ...(i.pending === true ? { pending: true } : {}) };
     });
   const asked = r.asked && typeof r.asked.key === "string" && typeof r.asked.q === "string" ? { tool: typeof r.asked.tool === "string" ? r.asked.tool : undefined, key: r.asked.key.slice(0, 40), q: r.asked.q.slice(0, 300) } : undefined;
   return {
@@ -414,6 +414,23 @@ function factsOf(form: Form | undefined, v: Values): string[] {
   return [...new Set(out)].slice(0, 4);
 }
 
+// “要不要加上”的回答。认不出来返回 null。
+function yesNo(t: string): boolean | null {
+  const a = t.trim().toLowerCase();
+  if (/^(no|nope|not now|no thanks|skip|不|不要|不用|先不要|先不|算了)([\s,，.。!！]|$)/.test(a) || /^(不要|不用|先不)/.test(a)) return false;
+  if (/^(yes|yeah|yep|ok|okay|sure|add it|add|please|好|要|可以|行|加上|是|对)([\s,，.。!！]|$)/.test(a) || /^(好的|要的|加上|可以)/.test(a)) return true;
+  return null;
+}
+
+function itemsOf(state: GuideState): GuideItem[] {
+  return state.items.flatMap((i) => {
+    const f = feature(i.id);
+    if (!f) return [];
+    const form = formOf(i.id);
+    return [{ id: f.id, title: f.title, what: f.what, href: f.href, values: typeof i.values.hoaName === "string" ? { ...i.values, hoa: i.values.hoaName, community: i.values.hoaName } : i.values, facts: factsOf(form, i.values), ready: !form || missing(form, i.values).length === 0, off: i.off === true, why: i.why, pending: i.pending === true }];
+  });
+}
+
 export async function guideTurn(input: { text?: string; state?: unknown; skip?: boolean }, deps: GuideDeps = {}): Promise<GuideReply> {
   const state = cleanState(input.state);
   const text = (input.text ?? "").trim().slice(0, 2000);
@@ -432,7 +449,29 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   let added: string[] = [];
   let doubt = "";
   // 上一句是“没听明白”的那一问：这一句就是答案，带着答案重新挑一遍，购物车以新挑的为准（留下的功能已装好的内容不动）。
-  const answeringDoubt = (asked?.key === "?" || asked?.key === "talk") && !!text && !input.skip;
+  // 正在推荐时的回答：“要 / 不要”由代码认，不叫模型，立刻接着推下一个。
+  if (asked?.key === "offer") {
+    const yes = !input.skip && yesNo(text) === true;
+    const no = input.skip || yesNo(text) === false;
+    if (yes || no) {
+      if (text) state.said.pop();
+      state.items = state.items.flatMap((i) => (i.id !== asked.tool ? [i] : yes ? [{ ...i, pending: false }] : []));
+      const offer = state.items.find((i) => i.pending);
+      if (offer) {
+        state.asked = { key: "offer", tool: offer.id, q: offer.pitch ?? "" };
+        return { say: "", ask: offer.pitch, items: itemsOf(state), state, done: false, offer: true };
+      }
+      if (!state.items.length) {
+        state.asked = undefined;
+        const none = "No problem, nothing added. Tell me more whenever something else is bothering you.";
+        return { say: (await localize(none, languageOf(state.said.join("\n")), deps.translate ?? smartTranslate)) ?? none, items: [], state, done: false };
+      }
+    } else {
+      // 他说的是别的：当作补充情况，这一项就算要了，接着往下走。
+      state.items = state.items.map((i) => ({ ...i, pending: false }));
+    }
+  }
+  const answeringDoubt = asked?.key === "?" && !!text && !input.skip;
   if (text && (first || answeringDoubt || weight(text) >= 60)) {
     const pickTools = deps.pick ?? (deps.suggest ? async (t: string): Promise<Picked> => ({ items: await deps.suggest!(t) }) : suggestSmart);
     const picked = await pickTools(transcript);
@@ -446,7 +485,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
     if (picked.unclear && (state.doubts ?? 0) < MAX_DOUBTS) doubt = picked.unclear;
     // 一个合适的功能都没有：老实说没有，并问他想要什么结果（这句话会被记下来，是我们下一个该做的功能的线索）。
     // 不再塞一个“自己写信”凑数（2026-12-18 jimmy：自由写信撤掉，由导购替代）。
-    if (first && !picked.items.length && !state.items.length) {
+    if (first && !picked.items.length && !state.items.length && !(deps.talk ?? !Object.keys(deps).length)) {
       const q = doubt || NO_TOOL_ASK;
       state.asked = { key: "?", q };
       state.doubts = (state.doubts ?? 0) + 1;
@@ -459,7 +498,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   }
 
   // 第一轮：先跟他聊明白再亮购物车。聊的和抽字段同时跑，不让人多等。
-  const opening = first && !!text && !!talk && state.items.length > 0 ? talk({ said: transcript, tools: talkTools(), stage: "open" }).catch(() => null) : null;
+  const opening = first && !!text && !!talk ? talk({ said: transcript, tools: talkTools(), menu: FEATURES.map((f) => ({ id: f.id, title: f.title, what: f.what ?? "" })) }).catch(() => null) : null;
 
   // 2) 从话里抽每个功能自己的字段。回答某一句问题时，把问题一并交给模型，让它知道这句话在答什么。
   if (text) {
@@ -506,28 +545,21 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
     }
   }
 
-  const itemsNow = (): GuideItem[] => state.items.flatMap((i) => {
-    const f = feature(i.id);
-    if (!f) return [];
-    const form = formOf(i.id);
-    return [{ id: f.id, title: f.title, what: f.what, href: f.href, values: typeof i.values.hoaName === "string" ? { ...i.values, hoa: i.values.hoaName, community: i.values.hoaName } : i.values, facts: factsOf(form, i.values), ready: !form || missing(form, i.values).length === 0, off: i.off === true, why: i.why }];
-  });
   if (opening) {
     const t = await opening;
     if (t) {
-      const kept = state.items.filter((i) => !t.drop.includes(i.id));
-      if (kept.length) state.items = kept;
-      state.asked = { key: "talk", q: t.question };
-      return { say: t.say, ask: t.question, items: itemsNow(), state, done: false, hold: true };
-    }
-  }
-  // 他回答了开场那一问：回应他，并给每个功能写一句“对你有什么用”。
-  let replied = "";
-  if (talk && asked?.key === "talk" && text && !input.skip && state.items.length) {
-    const t = await talk({ said: transcript, tools: talkTools(), stage: "reply" }).catch(() => null);
-    if (t) {
-      replied = t.say;
-      for (const item of state.items) item.why = t.why[item.id] ?? item.why;
+      const picked: GuideState["items"] = t.offers.filter((o) => feature(o.id)).slice(0, 3).map((o) => ({ ...(state.items.find((i) => i.id === o.id) ?? { id: o.id, values: {} }), pitch: o.pitch, why: o.pitch, pending: true }));
+      if (picked.length) {
+        // 推菜时新添的功能，也从他说过的话里把字段抽出来。
+        await Promise.all(picked.filter((i) => !state.items.some((x) => x.id === i.id)).map(async (i) => {
+          const form = formOf(i.id);
+          const got = form && (await extract(form, transcript, {}).catch(() => null));
+          if (form && got) i.values = sane(form, clean(form, stating(form, clean(form, got as Record<string, unknown>), transcript) as Record<string, unknown>));
+        }));
+        state.items = picked;
+        state.asked = { key: "offer", tool: picked[0].id, q: picked[0].pitch ?? "" };
+        return { say: t.say, ask: picked[0].pitch, items: itemsOf(state), state, done: false, offer: true };
+      }
     }
   }
 
@@ -536,7 +568,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   let next: GuideAsk | undefined;
   let later = false;
   // 没说新话也没跳过（只是在购物车里加减功能）：原来那一句还问得着就接着问它。
-  if (!text && !input.skip && asked && (!asked.tool || live.some((i) => i.id === asked.tool))) next = asked;
+  if (!text && !input.skip && asked && asked.key !== "offer" && (!asked.tool || live.some((i) => i.id === asked.tool))) next = asked;
   // 有没听明白的地方：先问清这一处，再问别的（先定是什么事，再问细节）。
   if (!next && doubt) {
     next = { key: "?", q: doubt };
@@ -576,7 +608,7 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   state.asked = next;
 
   // 4) 给用户看的一句话：装了什么、下一句问什么。固定句式，不让模型发挥。
-  const items = itemsNow();
+  const items = itemsOf(state);
   const names = added.map((id) => feature(id)?.title).filter(Boolean);
   const lead = first
     ? names.length === 1 ? `I put 1 tool in your cart: ${names[0]}.` : `I put ${names.length} tools in your cart, in the order to use them.`
@@ -589,5 +621,5 @@ export async function guideTurn(input: { text?: string; state?: unknown; skip?: 
   // state.asked 里留英文原句（下一轮交给抽取模型看）；给用户看的那一句按他的语言来。
   // “没听明白”的那一问是聪明模型直接用对方的语言写的，不用再翻。
   const [sayOut, askOut] = await Promise.all([localize(say, language, tr), next?.key === "?" ? next.q : localize(next?.q, language, tr)]);
-  return { say: replied || (sayOut ?? ""), ask: askOut, items, state, done, more: later || undefined };
+  return { say: sayOut ?? "", ask: askOut, items, state, done, more: later || undefined };
 }
