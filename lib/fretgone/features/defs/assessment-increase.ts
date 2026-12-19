@@ -1,7 +1,7 @@
 import { assessmentIncreaseLetter, increasePercent } from "@/workers/gmail/assessment-increase.mjs";
 import { citedStates } from "@/workers/gmail/owner-powers.mjs";
 import { STATE } from "../common";
-import { type Answers, SIGN, type FeatureManifest } from "../types";
+import { type Answers, checks, SIGN, type FeatureManifest } from "../types";
 
 // 会费涨得离谱、突然来一笔特别摊派（2026-12-16，覆盖地图“部分覆盖”里最大的一块）。没有后台流程：业主从自己的邮箱发给董事会和物业。加州多一段读过原文的 §5605、§5610；华盛顿、科罗拉多、罗得岛、犹他的业主可以直接否决预算，指向首页另一个功能。
 // 业主可以在会上否决预算的州（owner-powers.mjs 里读过原文的那几个）：第二步的说法不一样。
@@ -34,13 +34,16 @@ export const assessmentIncrease: FeatureManifest = {
     { key: "newAmount", kind: "text", exact: true, label: "What they now charge (a number, e.g. 390)", about: "regular dues now, a plain number", when: regular },
     { key: "period", kind: "text", exact: true, label: "Per what (e.g. month)", about: "per what, for example month", when: regular },
     { key: "special", kind: "text", exact: true, label: "The special assessment amount (a number, e.g. 6000)", about: "the special assessment amount, a plain number", when: (a) => a.kind === "special" },
+    { key: "needsVote", kind: "check", label: "Our documents say the owners must vote on this (I will look for the vote).", about: "true only if the person says the governing documents or bylaws require an owner vote for this charge" },
     ...SIGN,
   ],
   subject: "Request: the basis for the assessment increase",
+  // 章程要投票的，信同时给全体业主，回复全部由我们计数。
+  watch: (a) => (a.needsVote ? "group" : true),
   defaults: { kind: "regular" },
   note: (a) => {
     const pct = regular(a) ? increasePercent(a.oldAmount, a.newAmount) : null;
     return pct === null ? null : `That is an increase of ${pct}%.`;
   },
-  letter: (a) => assessmentIncreaseLetter({ ...a, kind: a.kind === "special" ? "special" : "regular" }),
+  letter: (a) => assessmentIncreaseLetter({ ...a, kind: a.kind === "special" ? "special" : "regular", ...checks(a, "needsVote") }),
 };
