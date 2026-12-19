@@ -25,7 +25,7 @@ export function increasePercent(oldAmount, newAmount) {
   return Math.round(((b - a) / a) * 1000) / 10;
 }
 
-export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', newAmount = '', period = '', special = '', needsVote = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', newAmount = '', period = '', special = '', share = '', needsVote = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, INCREASE_DAYS);
   const ca = state === 'California';
   const note = /** @type {Record<string, string>} */ (LAW_NOTES.assessment_increase)[state];
@@ -36,6 +36,26 @@ export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', new
     : pct !== null
       ? `the increase in the regular assessment from ${money(num(oldAmount))} to ${money(num(newAmount))}${per}, which is ${pct}%`
       : 'the increase in the regular assessment';
+  // 读帖 2026-12-19：每户份额算错（18bji6j 章程按面积、实际按卧室数收，律师都说了也不改；17fjwvv 小户该少付 18%，多付了十年；14pkeyy 加盖后没重算；1743rjy 小楼和大楼一样多）。
+  // 差额怎么退各家章程和各州说法不同，没读到依据，所以只请董事会说明怎么处理，不写“必须退”。别户的数字也要改，所以请它放到会上议，别只改一家。
+  if (kind === 'share') return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    'I am writing about how my share of the dues and assessments is calculated. I believe it does not follow our governing documents.',
+    ...(t(share) ? [`${t(share)}.`] : []),
+    '',
+    'Please send me, by ' + due + ':',
+    '1. The section and the table in the governing documents that set the share of each home, with any recorded amendments.',
+    '2. The calculation used for my home now, and since when.',
+    '3. If the two differ, the date from which every home will be charged the share in the documents, and how the board will treat the difference already paid.',
+    '4. If the board believes the current method is right, the provision it relies on.',
+    '',
+    'This affects every owner, so please put it on the agenda of the next board meeting and tell me the date.',
+    'I will keep paying while you look into it. This letter is not a refusal to pay.',
+    '',
+    'Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
   return [
     needsVote
       ? (hoaName ? `To the Board of Directors, the manager and the owners of ${hoaName}` : 'To the Board of Directors, the manager and the owners')
