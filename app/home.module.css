@@ -1285,6 +1285,19 @@
   height: 17px;
   accent-color: var(--teal);
 }
+.moreFields {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+}
+.moreFields summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .recordsNote {
   display: grid;
   gap: 8px;

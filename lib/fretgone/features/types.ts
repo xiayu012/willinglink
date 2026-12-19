@@ -21,6 +21,8 @@ type Base = {
   labelFor?: (a: Answers) => string;
   /** 只在某些情况下才出现在页面上（例如只有某个州才问“是不是公寓”）。不写就一直出现。 */
   when?: (a: Answers) => boolean;
+  /** 少数人才用得上的栏位：页面上收进一个折叠的“更多”，AI 照常能填，填了就自动展开。栏位多起来时用它，别让人一进来就看到一墙空格（2026-12-19 报修有二十栏）。 */
+  more?: boolean;
 };
 export type FeatureField =
   /** 文字。exact：名字、金额、地址这类必须是用户原话里出现过的，AI 不许转述或猜；long：多行 */
