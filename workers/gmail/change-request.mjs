@@ -31,7 +31,7 @@ export const CHANGES = {
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
@@ -47,6 +47,10 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ...(approval ? [`The association approved this in writing on ${t(approval)}.`] : []),
     ...(denied ? [/^(yes|true|denied)$/i.test(t(denied)) ? 'My request was denied.' : `The request was denied on ${t(denied)}.`] : []),
     ...(silent && !denied && !approval ? ['I have not received a decision.'] : []),
+    // 读帖 2026-12-19：拒批时给了理由，业主要对着理由说（12laitn 一楼的地板说声音往上传；127cckf 说外墙不许打孔，其实装在后院看不见；12i0nu3、107ta7y、13mqy1u）。
+    // 分开写：对方的理由、我的回答。有回答才请它重新看，没有就请它说明怎样改能批。
+    ...(denied && t(why) ? [`The reason I was given: ${t(why)}.`] : []),
+    ...(denied && t(answer) ? [`My answer to that: ${t(answer)}.`] : []),
     // 读帖 2026-12-19：先做了才发现要批（10wm6me 搬家太赶忘了申请、16nbw5p 狗栏建了三年、18u4a5s 承包商说好去办批准却没办、1bvy2zt 围栏、1bpbmbx）。
     // 如实说没先拿到批准，不辩解；请对方照平常的标准审，不合的地方说清怎么改。
     ...(built && !approval ? ['The work is already done. I did not have the board\'s approval first, and I am asking for it now.'] : []),
@@ -57,7 +61,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ...[
       ...(denied ? [
         'Tell me the exact rule or guideline the denial relied on, and which part of my plan does not conform to it.',
-        'Tell me what change to my plan would make it approvable.',
+        t(answer) ? 'Tell me whether my answer above settles the concern. If not, tell me what change to my plan would.' : 'Tell me what change to my plan would make it approvable.',
         'Put my request for reconsideration on the agenda of the next open board meeting, and let me speak to it.',
       ] : []),
       `Tell me in writing, by ${due}, whether the board ${approval ? 'confirms its approval' : denied ? 'now approves' : 'approves'}.`,
