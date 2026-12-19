@@ -3,6 +3,8 @@
 // 不引法条，不下结论（不说“违法”“无效”）。信不留 [方括号]，没填的整句省掉。
 // 2026-12-19 读会议选举的帖子：董事自己想开会开不成（11b8du9 五位董事里三位要开、主席和财务不回；124tps7 三年没开过董事会，全靠邮件，要给业主听证却没有会；
 // 10ffoe9 加州新董事，非紧急的事全用邮件表决）。加一项“开董事会”：提一个日期，不行请给两个别的；写了章程哪条允许董事召集才提那一步，不说主席违规。
+// 2026-12-19 jimmy：光请大家定日期太弱。要开会的备忘录写明开不成的法律后果（court-step.mjs），过期就发给全体业主。
+import { courtStep } from './court-step.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const DIRECTOR_ASKS = {
@@ -16,7 +18,7 @@ export const DIRECTOR_DAYS = 10;
 export const MEETING_DAYS = 5;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function directorRecordLetter({ issue = '', asks = [], documents = '', position = '', when = '', agenda = '', bylaw = '', hoaName = '', name = '', role = '', today = fineToday() }) {
+export function directorRecordLetter({ issue = '', asks = [], documents = '', position = '', when = '', agenda = '', bylaw = '', state = '', hoaName = '', name = '', role = '', today = fineToday() }) {
   const picked = (Array.isArray(asks) ? asks : []).filter((k) => k in DIRECTOR_ASKS);
   const list = picked.length ? picked : ['vote', 'minutes'];
   const due = addDays(today, list.includes('meeting') ? MEETING_DAYS : DIRECTOR_DAYS);
@@ -37,6 +39,12 @@ export function directorRecordLetter({ issue = '', asks = [], documents = '', po
     '',
     `I ask the board, by ${due}, to:`,
     ...list.map((k, i) => `${i + 1}. ${lines[/** @type {keyof typeof lines} */ (k)]}`),
+    ...(list.includes('meeting') && courtStep(state).length ? [
+      '',
+      'What it costs if we do not:',
+      ...courtStep(state),
+      `If no date is set by ${due}, I will send this to every owner, because each of us would be paying.`,
+    ] : []),
     '',
     'I am asking this so that the board acts as a board and each of us can meet our duty to the association. Please keep this memo with the board\'s records and reply to all.',
     '', ...sign,
