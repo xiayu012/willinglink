@@ -11,4 +11,9 @@ assert.match(l, /on the record\.\nThe president signed a \$40,000 paving contrac
 assert.match(l, /1\. Send every director the following: the paving contract and the two other bids\.\n2\. Give me the same access/);
 assert.doesNotMatch(l, /3\. /);
 assert.match(l, /\n\nAna Reyes\nTreasurer\nOak Hollow HOA$/);
+const mt = directorRecordLetter({ asks: ['meeting'], when: 'June 12 at 7 pm', agenda: 'the dog complaint.', bylaw: 'Article 5, section 2', today: '2026-12-18' });
+assert.match(mt, /by 2026-12-23, to:\n1\. Set a date for a board meeting\. I propose June 12 at 7 pm\. If that does not work for you[\s\S]*Agenda: the dog complaint\.[\s\S]*\(Article 5, section 2\)/);
+const mt0 = directorRecordLetter({ asks: ['meeting'] });
+assert.match(mt0, /Set a date for a board meeting\. Reply with two dates/);
+assert.doesNotMatch(mt0, /let directors call/);
 console.log('director-record tests passed');

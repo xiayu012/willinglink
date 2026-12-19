@@ -4,8 +4,8 @@ import { choicesOf, lists, SIGN, type FeatureManifest } from "../types";
 // 董事会这一侧：一位董事写给全体董事（2026-12-18，读董事没办成的帖子发现；车轮先碾后做）。业主投诉某位董事另有 board-conduct。不引法条。
 export const directorRecord: FeatureManifest = {
   id: "director-record",
-  title: "You are on the board: put your position on the record",
-  what: "You are a director and the president, another officer or the majority acts without a board vote, leaves you out of decisions, keeps documents, accounts or the manager and attorney away from you, or pushes through something you think is wrong: a memo to every director that states the matter, asks for a recorded vote at a board meeting, the documents a director needs, equal access, and your objection in the minutes.",
+  title: "You are on the board: write to your fellow directors",
+  what: "Get a board meeting on the calendar when the board never meets or the president will not call one. Or: you are a director and the president, another officer or the majority acts without a board vote, leaves you out of decisions, keeps documents, accounts or the manager and attorney away from you, pushes through something you think is wrong, or will not hold a board meeting: a memo to every director that states the matter, asks for a recorded vote at a board meeting, the documents a director needs, equal access, and your objection in the minutes.",
   example: "I'm the treasurer on our HOA board. Last week the president signed a $40,000 paving contract without any board vote and will not show the rest of us the other bids. I think it should be paused until the board votes. I'm Ana Reyes, Oak Hollow HOA.",
   pickNote: "Only when the person is a director or officer and the difficulty is with fellow directors or how the board decides. An owner complaining about a director goes to the director's conduct tool; a director's problem with the management company goes to the board's management company tool.",
   audience: "board",
@@ -18,8 +18,11 @@ export const directorRecord: FeatureManifest = {
   recipient: "Every director's email",
   fields: [
     { key: "issue", kind: "text", long: true, label: "What is happening, in a sentence or two", about: "what the president, an officer or the board majority is doing, short, in the person's words", required: true, ask: "What is the board, or one of its members, doing?" },
-    { key: "asks", kind: "choices", label: "What you ask for (tick all that apply)", about: "vote if the person wants the matter decided by a board vote; documents if they want documents; access if they are kept from records, accounts, the manager or the attorney; minutes if they want their objection recorded", options: choicesOf(DIRECTOR_ASKS as Record<string, string>) },
+    { key: "asks", kind: "choices", label: "What you ask for (tick all that apply)", about: "always fill this in from what the person wants: meeting if the person wants a board meeting held or the board never meets; vote if the person wants the matter decided by a board vote; documents if they want documents; access if they are kept from records, accounts, the manager or the attorney; minutes if they want their objection recorded", options: choicesOf(DIRECTOR_ASKS as Record<string, string>), required: true, ask: "What do you want the board to do: hold a meeting, decide by a vote, send documents, give you equal access, or record your objection?" },
     { key: "documents", kind: "text", label: "Which documents (optional)", about: "the documents the director wants to see, if said", when: (a) => Array.isArray(a.asks) && a.asks.includes("documents") },
+    { key: "when", kind: "text", label: "The date and time you propose (optional)", about: "the meeting date and time the person proposes, only if they gave one; never work one out yourself", when: (a) => Array.isArray(a.asks) && a.asks.includes("meeting") },
+    { key: "agenda", kind: "text", label: "What is on the agenda (optional)", about: "what the board meeting should decide, if said", when: (a) => Array.isArray(a.asks) && a.asks.includes("meeting") },
+    { key: "bylaw", kind: "text", label: "The bylaw that lets directors call a meeting, if there is one (e.g. Article 5, section 2)", about: "the bylaw that lets directors call a board meeting, only if the person said there is one; give the section if known, otherwise how it works in a few words", when: (a) => Array.isArray(a.asks) && a.asks.includes("meeting") },
     { key: "position", kind: "text", label: "Your position (optional)", about: "what the director thinks should happen, if said" },
     ...SIGN.filter((f) => f.key !== "home"),
     { key: "role", kind: "text", label: "Your role (e.g. Treasurer)", about: "the sender's role on the board such as Treasurer or Director, if said" },
