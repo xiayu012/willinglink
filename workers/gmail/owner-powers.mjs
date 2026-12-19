@@ -122,6 +122,150 @@ export const POWERS = {
     blurb: 'No annual meeting in over a year? The law can require one, and a court can set it.',
     mode: 'letter',
     states: {
+      // A.R.S. §10-3703（2026-12-19 读过原文：azleg.gov）
+      'Arizona': {
+        cite: 'A.R.S. §10-3703',
+        scope: 'For HOAs set up as nonprofit corporations, as most are.',
+        mechanism: {
+          trigger: 'No annual meeting within 15 months after the last one.',
+          action: 'Hold the meeting.',
+          deadline: 'If it does not, a member can ask the court to order it.',
+          enforcement: 'Any member can ask the court of the county of the principal office, which may summarily order the meeting.',
+          consequence: 'The court may order the HOA to pay your costs, including reasonable attorney fees.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue meeting', text: 'Call and hold the overdue annual meeting of the members', cite: 'A.R.S. §10-3703' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
+      // MCL §450.2402（2026-12-19 读过原文：legislature.mi.gov）
+      'Michigan': {
+        cite: 'MCL §450.2402',
+        scope: 'For HOAs set up as nonprofit corporations, as most are.',
+        mechanism: {
+          trigger: 'The annual meeting was not held for 90 days after its set date, or, with no date set, within 15 months after the last one.',
+          action: 'Hold the meeting.',
+          deadline: 'If it does not, a member can ask the court to order it.',
+          enforcement: 'Any member can ask the circuit court, which may summarily order the meeting.',
+          consequence: 'At a court ordered meeting, the members present in person or by proxy are a quorum.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue meeting', text: 'Call and hold the overdue annual meeting of the members', cite: 'MCL §450.2402' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
+      // Minn. Stat. §317A.434（2026-12-19 读过原文：revisor.mn.gov）
+      'Minnesota': {
+        cite: 'Minn. Stat. §317A.434',
+        scope: 'For HOAs set up as nonprofit corporations, as most are.',
+        mechanism: {
+          trigger: 'No meeting within the earlier of six months after the fiscal year ends or 15 months after the last meeting.',
+          action: 'Hold the meeting.',
+          deadline: 'If it does not, a member can ask the court to order it.',
+          enforcement: 'Members can ask the district court. It takes at least 50 members or ten percent of the voting members, whichever is less.',
+          consequence: 'The court may set the quorum and may order the HOA to pay costs, including reasonable attorney fees.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue meeting', text: 'Call and hold the overdue annual meeting of the members', cite: 'Minn. Stat. §317A.434' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
+      // RSMo §355.241（2026-12-19 读过原文：revisor.mo.gov）
+      'Missouri': {
+        cite: 'RSMo §355.241',
+        scope: 'For HOAs set up as nonprofit corporations, as most are.',
+        mechanism: {
+          trigger: 'No annual meeting within the earlier of six months after the fiscal year ends or 15 months after the last one.',
+          action: 'Hold the meeting.',
+          deadline: 'If it does not, a member can ask the court to order it.',
+          enforcement: 'Any member can ask the circuit court, which may summarily order the meeting.',
+          consequence: 'The court may set the quorum and may order the HOA to pay costs, including reasonable counsel fees.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue meeting', text: 'Call and hold the overdue annual meeting of the members', cite: 'RSMo §355.241' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
+      // ORS 65.207（2026-12-19 读过原文：oregonlegislature.gov）
+      'Oregon': {
+        cite: 'ORS 65.207',
+        scope: 'For HOAs set up as nonprofit corporations, as most are.',
+        mechanism: {
+          trigger: 'No annual meeting within the earlier of six months after the fiscal year ends or 15 months after the last one.',
+          action: 'Hold the meeting.',
+          deadline: 'If it does not, a member can ask the court to order it.',
+          enforcement: 'Any member can ask the circuit court, which may summarily order the meeting.',
+          consequence: 'The court may set the quorum. It may award attorney fees to whichever side prevails.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue meeting', text: 'Call and hold the overdue annual meeting of the members', cite: 'ORS 65.207' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
+      // S.C. Code §33-31-703（2026-12-19 读过原文：scstatehouse.gov）
+      'South Carolina': {
+        cite: 'S.C. Code §33-31-703',
+        scope: 'For HOAs set up as nonprofit corporations, as most are.',
+        mechanism: {
+          trigger: 'No annual meeting within the earlier of six months after the fiscal year ends or 15 months after the last one.',
+          action: 'Hold the meeting.',
+          deadline: 'If it does not, a member can ask the court to order it.',
+          enforcement: 'Any member can ask the court of common pleas, which may summarily order the meeting.',
+          consequence: 'The court may set the quorum and may order the HOA to pay costs, including reasonable counsel fees.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue meeting', text: 'Call and hold the overdue annual meeting of the members', cite: 'S.C. Code §33-31-703' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
+      // Utah Code §16-6a-703（2026-12-19 读过原文：le.utah.gov）
+      'Utah': {
+        cite: 'Utah Code §16-6a-703',
+        scope: 'For HOAs set up as nonprofit corporations, as most are.',
+        mechanism: {
+          trigger: 'The annual meeting was required and was not held within 15 months after the last one.',
+          action: 'Hold the meeting.',
+          deadline: 'If it does not, a member can ask the court to order it.',
+          enforcement: 'A voting member can petition the court, which may summarily order the meeting.',
+          consequence: 'The court may set the quorum or direct that the votes present are a quorum.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue meeting', text: 'Call and hold the overdue annual meeting of the members', cite: 'Utah Code §16-6a-703' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
+      // Va. Code §13.1-840（2026-12-19 读过原文：law.lis.virginia.gov）
+      'Virginia': {
+        cite: 'Va. Code §13.1-840',
+        scope: 'For HOAs set up as nonprofit corporations, as most are.',
+        mechanism: {
+          trigger: 'No annual meeting within 15 months after the last one.',
+          action: 'Hold the meeting.',
+          deadline: 'If it does not, a member can ask the court to order it.',
+          enforcement: 'A member entitled to take part can petition the circuit court, which may order the meeting after notice to the HOA.',
+          consequence: 'The court can fix the time, place, record date and notice of the meeting.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue meeting', text: 'Call and hold the overdue annual meeting of the members', cite: 'Va. Code §13.1-840' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
+      // RCW 24.03A.400（2026-12-19 读过原文：app.leg.wa.gov）
+      'Washington': {
+        cite: 'RCW 24.03A.400',
+        scope: 'For HOAs set up as nonprofit corporations, as most are.',
+        mechanism: {
+          trigger: 'No annual meeting within 18 months after the last one.',
+          action: 'Hold the meeting.',
+          deadline: 'If it does not, a member can ask the court to order it.',
+          enforcement: 'A member entitled to take part can ask the court to order the meeting.',
+          consequence: 'The court may set the quorum or direct that the votes present are a quorum.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue meeting', text: 'Call and hold the overdue annual meeting of the members', cite: 'RCW 24.03A.400' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the meeting as the bylaws require' },
+        ],
+      },
       // Cal. Corp. Code §7510(b)(c)(d)（2026-12-19 读自 leginfo 原文）：一名成员即可申请，到场多少算足法定人数。
       California: {
         cite: 'Corp. Code §7510',
@@ -184,6 +328,22 @@ export const POWERS = {
     blurb: "Board seats not up for a vote? Some states let owners hold the election themselves, or have a court void one that broke the rules.",
     mode: 'letter',
     states: {
+      // NRS 82.306、82.291（2026-12-19 读过原文，leg.state.nv.us）
+      Nevada: {
+        cite: 'NRS 82.306',
+        scope: 'For HOAs set up as nonprofit corporations. Community association law in NRS chapter 116 may also apply.',
+        mechanism: {
+          trigger: 'Directors were not elected within 18 months after the last election.',
+          action: 'Hold the election.',
+          deadline: 'If it does not, members can ask the district court to order it.',
+          enforcement: 'One or more members holding 10 percent of the voting power can apply to the district court of the county of the principal office.',
+          consequence: 'The court can order the election of directors.',
+        },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue election', text: 'Call and hold the overdue election of directors', cite: 'NRS 82.306' },
+          { id: 'notice', label: 'Give notice', text: 'Send every owner notice of the election as the bylaws require' },
+        ],
+      },
       Texas: {
         cite: 'Property Code §209.014',
         mechanism: {
