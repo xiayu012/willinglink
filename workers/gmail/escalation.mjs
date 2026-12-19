@@ -103,6 +103,17 @@ const NEXT_STEPS = [
       '2. If enough owners answer, owners can petition for a special meeting on it. We collect the signatures: https://fretgone.com/#special-meeting-preview',
     ],
   },
+  // 改动申请没回音（读 14 个拖着的帖子）：很多文件写了“超时视为批准”，钟从对方收到申请起算；邻居不反对是董事会最难绕开的话。
+  {
+    when: /request to approve a change to my home/i,
+    steps: (sentOn, groupRef) => [
+      'Before anything else: look in your documents for how many days the association has to decide. Some say a request with no decision in that time is approved. Do not start work unless yours says so and the time has passed.',
+      '',
+      'Bring others into it. Each is one tap, sent by you:',
+      `1. Your neighbors. Add the ones next to you; we count the replies and send you the total in 7 days: ${oneTap(`Any objection to my change? ${groupTag(groupRef)}`, `On ${sentOn} I asked the association to approve a change to my home and have had no decision. If you have no objection, please press Reply all and say so, with your home address.`)}`,
+      `2. The manager, to fix the date the clock started. Add their address: ${oneTap('Please confirm the date my application was received', `On ${sentOn} I submitted a request to approve a change to my home. Please confirm in writing the date it was received, who is reviewing it, and the date by which a decision is due under the governing documents.`)}`,
+    ],
+  },
 ];
 export const nextSteps = (subject, sentOn, groupRef = newGroupRef()) => NEXT_STEPS.find((n) => n.when.test(String(subject || '')))?.steps(sentOn, groupRef) ?? [];
 

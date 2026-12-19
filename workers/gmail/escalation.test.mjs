@@ -158,6 +158,10 @@ async function main() {
   assert.match(nextSteps('Request: a shared service charge', 'December 1, 2026').join('\n'), /special meeting/);
   assert.equal(nextSteps('Records request', 'December 1, 2026').length, 0);
 }
+{
+  const { nextSteps } = await import('./escalation.mjs');
+  assert.match(nextSteps('Request to approve a change to my home', 'December 1, 2026', 'abcd1234').join('\n'), /Do not start work[\s\S]*FG-GA-abcd1234[\s\S]*date it was received/);
+}
 console.log('escalation tests passed');
 }
 main().catch((e) => { console.error(e); process.exit(1); });
