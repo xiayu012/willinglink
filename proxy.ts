@@ -66,7 +66,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   }
 
   // 被举报的图的审核页（app/stream-review/[token]），凭链接里的口令。
-  if (pathname.startsWith("/stream-review/")) {
+  if (
+    pathname.startsWith("/stream-review/") ||
+    // 老板自己看的作品相册（app/stream-album/[token]），同一个口令。
+    pathname.startsWith("/stream-album/")
+  ) {
     return NextResponse.next();
   }
 
