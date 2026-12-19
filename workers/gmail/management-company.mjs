@@ -88,6 +88,9 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
     `Please send me, by ${flCondo || ilCondo || txPoa || flHoa ? addBusinessDays(today, 10) : wa ? addDays(today, 10) : due}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     '',
+    // 2026-12-18 jimmy：信里写明后果。换不换管理公司是全体业主的事。
+    'If I do not have these by that date, I will share this letter with the other owners and collect signatures to put the management agreement before a special meeting.',
+    '',
     'The board directs the manager, so I am asking the board to answer. Please reply to this email.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
