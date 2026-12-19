@@ -25,13 +25,19 @@ const request = async (url, init) => {
 };
 await memoryClock({ sql, apiKey: 'k', send: async (to, m) => sent.push({ to, ...m }), request });
 assert.deepEqual(facts.map(f => f.key), ['state', 'last_election']);
-assert.deepEqual(actions.map(a => a.kind), ['profile', 'message']);
-assert.equal(sent[0].to, 'ana@x.com');
-assert.match(sent[0].body, /\?c=tok/);
+// 邮件里只有回信的那个 AI 开口：查到的只记下，不另寄一封
+assert.deepEqual(actions.map(a => a.kind), ['profile', 'found']);
+assert.equal(sent.length, 0);
 // 别人看不到私人的事实
 assert.equal(await factsFor(sql, 'ana@x.com'), 'last_election: two years ago (said)\nstate: Texas (said)');
 facts[1].source = 'someone@else.com';
 assert.equal(await factsFor(sql, 'ana@x.com'), 'state: Texas (said)');
+// 短信照旧：一天最多主动说一句
+row = { id: 8, channel: 'sms', sender: '+15125550134', body: 'We are in Austin, Texas. No election for two years.' };
+facts.length = 0;
+await memoryClock({ sql, apiKey: 'k', send: async (to, m) => sent.push({ to, ...m }), request });
+assert.equal(sent[0].to, '+15125550134');
+assert.match(sent[0].body, /\?c=tok/);
 const { uncited, whole } = await import('./memory.mjs');
 assert.deepEqual(uncited('See Property Code §209.014.', ['Sec. 209.014. MANDATORY ELECTION']), []);
 assert.deepEqual(uncited('See §209.00593.', ['Sec. 209.014']), ['209.00593']);
