@@ -10,7 +10,6 @@ import { CourtRecordsPreview } from "./court-records-preview";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { BoardSeatsPreview } from "./board-seats-preview";
 import { ProfilePrefill } from "./profile-prefill";
-import { AccountDisputePreview } from "./account-dispute-preview";
 import { EmergencyPlanPreview } from "./emergency-plan-preview";
 import { ContractorNoticePreview } from "./contractor-notice-preview";
 import { FollowUpPreview } from "./follow-up-preview";
@@ -167,18 +166,6 @@ export default function Home() {
                   href="#group-action-preview"
                 >
                   Start together <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>Dispute an HOA bill</h2>
-                  <p>Wrong charges, late fees, a repair bill, a payment plan, or court papers over dues.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#account-dispute-preview"
-                >
-                  Dispute an HOA bill <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
               {/* 2026-12-12 jimmy：名字直接说要干成的事；小字说大意，不念某州条文，各州的事在浮层里处理。 */}
@@ -499,18 +486,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <BoardSeatsPreview />
-        </div>
-      </section>
-      <section
-        id="account-dispute-preview"
-        className={styles.idrPreview}
-        aria-label="HOA account dispute"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close HOA account dispute">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <AccountDisputePreview />
         </div>
       </section>
       <section

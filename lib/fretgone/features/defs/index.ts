@@ -77,6 +77,7 @@ import { writtenAnswer } from "./written-answer";
 /** 说明书功能：页面、栏位、信都由说明书生成。按编号索引，新增文件后自动出现在这里。 */
 export const MANIFEST_BY_ID = {
   "access-cutoff": accessCutoff,
+  "account-dispute": accountDispute,
   "assessment-increase": assessmentIncrease,
   "authority-request": authorityRequest,
   "board-conduct": boardConduct,
@@ -123,7 +124,6 @@ export const MANIFEST_BY_ID = {
 
 /** 专用页面的功能：只登记进名单。按编号索引。 */
 export const LISTED_BY_ID = {
-  "account-dispute": accountDispute,
   "adr": adr,
   "amendment": amendment,
   "bank-access": bankAccess,

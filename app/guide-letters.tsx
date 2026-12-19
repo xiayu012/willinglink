@@ -4,7 +4,6 @@ import { useState } from "react";
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import type { Answers } from "@/lib/fretgone/features/types";
 import styles from "./home.module.css";
-import { AccountDisputePreview } from "./account-dispute-preview";
 import { BoardSeatsPreview } from "./board-seats-preview";
 import { ContractorNoticePreview } from "./contractor-notice-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
@@ -25,7 +24,6 @@ import { DraftLinks } from "./webmail-links";
 
 // 手写页面的功能：原样搬进对话里，答案经 use-prefill 自己填上。页面本身没有 id，放两份不打架。
 const PAGES: Record<string, () => React.ReactNode> = {
-  "account-dispute": () => <AccountDisputePreview />,
   "board-seats": () => <BoardSeatsPreview />,
   "contractor-notice": () => <ContractorNoticePreview />,
   "court-records": () => <CourtRecordsPreview />,
