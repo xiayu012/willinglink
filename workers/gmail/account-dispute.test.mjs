@@ -161,3 +161,10 @@ console.log('account-dispute tests passed');
 }
 console.log('account-dispute court papers tests passed');
 }
+// 钱付了、对方说没收到：请对方去查，没收到的本金照付，只免由此来的费用
+{
+  const { letterText: l } = await import('./account-dispute.mjs');
+  const x = l({ state: 'Ohio', problems: ['missing'], details: 'I mailed $85 in October 2023' });
+  assert.match(x, /Look for my payment in your records, with the payment company, and with the former manager/);
+  assert.match(x, /If it never arrived, tell me the amount without any added fees/);
+}

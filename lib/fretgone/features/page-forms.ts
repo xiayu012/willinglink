@@ -1,8 +1,7 @@
 import { featureById } from "./registry";
 import { formById, type Form, type Values } from "@/lib/fretgone/open/form-chat";
-import { FLOWS, PROBLEM_IDS } from "@/lib/fretgone/open/guides";
+import { FLOWS } from "@/lib/fretgone/open/guides";
 import { STATES as COURT_STATES } from "@/lib/fretgone/court-records/states";
-import { PROBLEMS } from "@/workers/gmail/account-dispute.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { WATER_CHOICES } from "@/workers/gmail/water-start.mjs";
 
@@ -11,7 +10,7 @@ import { WATER_CHOICES } from "@/workers/gmail/water-start.mjs";
 type Field = Form["fields"][number];
 
 // 三个老功能（罚款异议、账户纠正、催物业回复）不在聊天的问答表里，页面在首页上：这里给它们各写一张字段表，
-// 字段名和各自页面的填写项一致（fine-dispute-preview / account-dispute-preview / follow-up-preview），AI 才问得到点上、填得进去。
+// 字段名和各自页面的填写项一致（例如 follow-up-preview），AI 才问得到点上、填得进去。
 // 这些表只用来问和填，信由页面自己生成，所以 build 不会被调用。
 const WHO: Field[] = [
   { key: "name", about: "the sender's name", kind: "string" },
@@ -21,18 +20,6 @@ const WHO: Field[] = [
 const pageOnly = () => { throw new Error("This letter is written on its page."); };
 const kindField: Field = { key: "kind", about: "condo if the home is a condominium, hoa for a house or townhome in a homeowners association; only if the person said which", kind: "enum", options: ["hoa", "condo"] };
 const GUIDE_FORMS: Form[] = [
-  {
-    id: "account-dispute",
-    title: "Dispute an HOA bill",
-    fields: [
-      { key: "state", about: "US state of the home, full name", kind: "enum", options: FLOWS["account-dispute"].states, required: true, ask: "Which state is the home in?" },
-      { key: "problems", about: `what is wrong with the account, every one that applies: ${Object.entries(PROBLEMS as Record<string, string>).map(([k, v]) => `${k} = ${v}`).join("; ")}`, kind: "list", options: PROBLEM_IDS },
-      { key: "details", free: true, about: "what is wrong on the account, with the amounts and dates the person gave", kind: "string", required: true, ask: "Which charge is wrong, how much is it, and when did it show up?" },
-      kindField,
-      ...WHO,
-    ],
-    build: pageOnly,
-  },
   {
     id: "owner-request",
     title: "Get your manager to answer",

@@ -17,7 +17,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   useEffect(() => setReady(true), []);
   const disabled = off || !ready;
   const [ref] = useState(() => (watch === "group" ? newGroupRef() : newEscalationRef()));
-  const cc = watch ? [ccIn, "contact@fretgone.com"].filter(Boolean).join(",") : ccIn;
+  const cc = watch ? [...new Set([ccIn, "contact@fretgone.com"].filter(Boolean))].join(",") : ccIn;
   const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
   const note = watch ? (
     <p style={{ margin: "6px 0 0", fontSize: 13, textAlign: "right" }}>

@@ -69,6 +69,7 @@ export function accountLawLines(state, kind = 'hoa') {
 
 export const PROBLEMS = {
   misapplied: 'A payment was applied to the wrong charge',
+  missing: 'I paid, but they say they did not get it (or autopay stopped)',
   fees: 'Late fees or interest I should not owe',
   chargeback: 'A charge for damage or repairs I dispute',
   newfee: 'A new fee or charge I was never told about',
@@ -155,7 +156,14 @@ export function letterText(p) {
   const problems = p.problems.length ? p.problems : ['fees'];
   const asks = ['Send me an itemized statement for the last 24 months. Show every charge, every payment, and how each payment was applied.'];
   if (problems.includes('misapplied')) asks.push(`Correct how my payment was applied. Reverse any late fee or interest caused by the error.${law.order ? ` ${law.order}` : ''}`);
-  if (problems.includes('fees')) asks.push(p.details ? 'Reverse the late fees and interest described above, or show me the rule and the missed payment behind each one.' : 'Reverse any late fees and interest that are not supported, or show me the rule and the missed payment behind each one.');
+  // 读帖 2026-12-19：钱付了对方说没收到（11llrwu 换物业后查无此款；14gkvcs 物业被收购、自动扣款停了，直接收到催收；1dyl676 一张 85 元的支票没收到，律师费叠到 1400；
+  // 1jg523x、1rgab9g、zkgzqt、vzxnas）。多半是换物业或付款公司的问题，所以请对方去那两处查。支票真没兑现的话本金还是要付，只请免掉由此来的费用，不说“我不欠”。
+  if (problems.includes('missing')) asks.push(
+    'Look for my payment in your records, with the payment company, and with the former manager if the manager changed. Tell me in writing what you found. I can send my bank record or receipt.',
+    'If it was received, credit it on the date I paid. If it never arrived, tell me the amount without any added fees and how to pay it. Either way, please remove the late fees, interest and legal costs that came only from this.',
+  );
+  // 付款没收到时，滞纳金在上面那条里已经请他去掉了，不重复说。
+  if (problems.includes('fees') && !problems.includes('missing')) asks.push(p.details ? 'Reverse the late fees and interest described above, or show me the rule and the missed payment behind each one.' : 'Reverse any late fees and interest that are not supported, or show me the rule and the missed payment behind each one.');
   if (problems.includes('chargeback')) {
     asks.push(`Before any damage charge is made or voted on, send me the invoice, the evidence that my household caused it, and the rule that allows it. Then give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
     // 2026-12-10 重读 IL 车碰门禁案：证据会消失（监控通常几周就被覆盖），先要求保全，比事后要发票更要紧。

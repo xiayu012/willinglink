@@ -1,12 +1,49 @@
-import type { ListedFeature } from "../types";
+import { ACCOUNT_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, letterText } from "@/workers/gmail/account-dispute.mjs";
+import { STATE } from "../common";
+import { type Answers, choicesOf, lists, SIGN, texts, type FeatureField, type FeatureManifest } from "../types";
 
-// 页面是专门写的（流程特殊），这里只把它登记进功能名单：给 AI 看的目录、谁能用、什么时候挑它。
-export const accountDispute: ListedFeature = {
+const has = (a: Answers, ...ids: string[]) => Array.isArray(a.problems) && ids.some((p) => (a.problems as string[]).includes(p));
+const toCollector = (a: Answers) => a.sendTo === "collector" && has(a, "collection", "lawsuit");
+const kindOf = (a: Answers) => (a.state === "Florida" && a.condo === true ? "condo" : "hoa");
+
+// 账单和欠费。2026-12-19 从手写页面改成说明书功能：以前 AI 在聊天和邮件里写不出这封信。
+// 寄给董事会的那封主题带 [FG-AC-…]，抄送我们就立案，30 天没回音发跟进信（workers/gmail/account-dispute.mjs）；寄给催收方的是另一封（要求核实债务），不立案。
+export const accountDispute: FeatureManifest = {
   id: "account-dispute",
   title: "Dispute an HOA bill",
-  what: "Wrong charges, late fees, a repair charge, a payment plan, collection or court papers over dues.",
+  what: "Something on the account is wrong: a payment they say they never got, a payment put on the wrong charge, late fees, a repair charge, a new fee, a disputed charge at closing, or it went to collection or court. Ask for an itemized statement, the correction, or a payment plan.",
   example: "My name is Kevin Alvarez, and I live at 5530 Desert Iris Way in Henderson, Nevada, in the Desert Iris HOA. The association charged me a $75 late fee in August even though I paid my $420 dues on August 1, and now I've received a collection notice. I need to dispute these charges and get my account corrected.",
-  href: "/#account-dispute-preview",
   audience: "owner",
   order: 60,
+  card: { group: "money", button: "Dispute an HOA bill", text: "Wrong charges, a payment they say they never got, late fees, a repair bill, a payment plan, or court papers over dues." },
+  steps: (a) => {
+    const facts = typeof a.state === "string" ? (accountLawLines(a.state, kindOf(a)) as string[]) : [];
+    return [
+      { title: "Say what is wrong", text: `Tick everything that fits and give the amounts and dates.${has(a, "chargeback") ? " Photograph the spot today, with the date." : ""}` },
+      { title: "Send it to the board and the manager", text: "Attach the receipt or the notice if you have one. Keep paying what you don't dispute." },
+      ...(has(a, "collection", "lawsuit") ? [{ title: "Write to the collector too", text: "Choose the collector below for a second letter that asks them to prove the debt. Send it within 30 days of their first notice." }] : []),
+      { title: "If nobody answers", text: "Keep the copy to contact@fretgone.com on your email. No answer in 30 days, and we send you a follow-up." },
+      ...(facts.length ? [{ title: `In ${a.state}`, text: facts.join(" ") }] : []),
+    ];
+  },
+  recipient: "Board and manager (or collector) emails",
+  fields: [
+    { ...STATE, states: ACCOUNT_STATES as readonly string[] } as FeatureField,
+    { key: "condo", kind: "check", when: (a) => a.state === "Florida", label: "My home is a condominium.", about: "true if the home is a condominium or condo unit" },
+    { key: "problems", kind: "choices", label: "What is wrong?", about: "what is wrong with the account, every one that applies", options: choicesOf(PROBLEMS as Record<string, string>) },
+    { key: "sendTo", kind: "choice", when: (a) => has(a, "collection", "lawsuit"), label: "Who is this letter for?", about: "collector only when the person wants the letter to the collection agency or the law firm; otherwise leave out", options: [{ id: "board", label: "The board and the manager" }, { id: "collector", label: "The collection agency or law firm" }] },
+    { key: "details", kind: "text", long: true, label: "What is wrong (amounts and dates)", about: "what is wrong on the account, with the amounts and dates the person gave", required: true, ask: "Which charge is wrong, how much is it, and when did it show up?" },
+    ...SIGN,
+  ],
+  // 格式由收信程序认（parseDirectAccountSubject），别改。
+  subject: (a, ref) => (toCollector(a) ? "Debt verification request" : ref && a.state ? `Account dispute — ${a.state} ${kindOf(a) === "condo" ? "condo" : "HOA"} [FG-AC-${ref}]` : "Account dispute"),
+  cc: "contact@fretgone.com",
+  watch: (a) => toCollector(a),
+  // 收到法院文书时，最要紧的是答辩期限，不是这封信。
+  note: (a) => (has(a, "lawsuit") && typeof a.state === "string" ? (courtWarning(a.state) as string[]).join(" ") : has(a, "closing") ? "Send this one to the title or closing agent too." : null),
+  letter: (a) => {
+    const v = texts(a, "state", "details", "hoaName", "home", "name");
+    const p = { ...v, details: v.details.replace(/\s+/g, " ").trim(), kind: kindOf(a), problems: lists(a, "problems").problems };
+    return toCollector(a) ? collectorLetter(p) : letterText(p);
+  },
 };
