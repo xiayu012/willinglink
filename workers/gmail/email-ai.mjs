@@ -1,12 +1,36 @@
 // 邮件渠道上的 AI（2026-12-13 jimmy："在那个对话的渠道上安装上 AI 就好了，不用按一个个功能看"）。
 // 固定代码照常发它的模板；这里独立看每一封来信，读得到双方往来（包括刚发的模板），决定要不要再补一句。
 // 往来记录就是 Gmail 本身，功能代码一行不用改。
-import { converse } from './brain.mjs';
+import { converse, guardReply, onlyCommand } from './brain.mjs';
 import { factsFor, profileLink } from './memory.mjs';
 
 const WAIT_SECONDS = 90; // 让固定流程先发完，像 HR：系统邮件先到，人再跟一句。
 const DAILY_PER_PERSON = 6; // 也防两个机器人对聊
 const NOT_A_PERSON = /no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?@|@fretgone\.com$/i;
+
+const SITE = 'https://fretgone.com';
+
+/** 和网站上是同一个 AI（2026-12-19 jimmy：“以后我包括电子邮件啊，各种渠道都会接上这个 AI”）：这里只把往来递过去、把话和信拿回来。
+ *  网站答不了（上限、出错）返回 null，退回收信程序自己的那个。 */
+export async function askTheBrain({ text, background, request = fetch }) {
+  try {
+    const res = await request(`${SITE}/api/open/brain`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text, background, channel: 'email' }), signal: AbortSignal.timeout(110_000),
+    });
+    if (!res.ok) throw new Error(`site ${res.status}`);
+    const done = (await res.text()).trim().split('\n').map(l => JSON.parse(l)).find(x => x.t === 'done');
+    if (!done) throw new Error('no answer');
+    const said = String(done.text || '').trim();
+    const letters = (done.drafts || []).map(d => (d.body
+      ? `----- Letter: ${d.title} -----\nSubject: ${d.subject || d.title}\n\n${d.body}`
+      : `${d.title}: ${SITE}${d.href}`));
+    return { reply: /^NOTHING\.?$/i.test(said) && !letters.length ? '' : said.replace(/\n*^NOTHING\.?$/im, '').trim(), letters };
+  } catch (e) {
+    console.error('site AI unavailable, using the local one:', e.message);
+    return null;
+  }
+}
 
 const addressOf = (s) => (String(s || '').match(/[^\s<>,;"]+@[^\s<>,;"]+/) || [''])[0].toLowerCase();
 const headersOf = (msg) => new Map((msg.payload?.headers || []).map(x => [x.name.toLowerCase(), x.value]));
@@ -39,13 +63,15 @@ async function answerOne(row, deps) {
   if (n >= DAILY_PER_PERSON) return 'daily limit';
   // 修理公司是小区以外的人：对外不报 FretGone 名字。
   const [vendor] = await sql`select 1 from fretgone.emergency_plan where lower(array_to_string(vendors, ' ')) like ${'%' + email + '%'} limit 1`;
-  const { reply } = await converse({
-    sql, apiKey, request, channel: 'email', outsider: !!vendor,
-    message: `${h.get('subject') || ''}\n\n${await bodyOf(msg.payload, row.source_ref)}`,
-    history: await historyWith(email, row.source_ref, deps),
-    context: vendor ? 'They are a repair company an HOA board uses, outside the association.'
-      : [await factsFor(sql, email), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n'),
-  });
+  const message = `${h.get('subject') || ''}\n\n${await bodyOf(msg.payload, row.source_ref)}`;
+  if (onlyCommand(message)) return 'nothing to add';
+  const history = await historyWith(email, row.source_ref, deps);
+  const context = vendor ? 'They are a repair company an HOA board uses, outside the association.'
+      : [await factsFor(sql, email), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n');
+  const asked = vendor ? null : await askTheBrain({ text: message, background: `${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
+  const reply = asked
+    ? [guardReply(asked.reply, { said: message, history }), ...asked.letters].filter(Boolean).join('\n\n')
+    : (await converse({ sql, apiKey, request, channel: 'email', outsider: !!vendor, message, history, context })).reply;
   if (!reply) return 'nothing to add';
   await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${email})`;
   await send(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, body: `${reply}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}` });

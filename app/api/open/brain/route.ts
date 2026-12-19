@@ -64,7 +64,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -72,11 +72,14 @@ export async function POST(request: Request) {
   }
   const text = typeof body.text === "string" ? body.text.trim() : "";
   if (!text) return Response.json({ error: "Bad request" }, { status: 400 });
+  // 收信程序也走这里（workers/gmail/email-ai.mjs）：来信它自己已经进了总收件口，这里不重复记。
+  const channel = body.channel === "email" ? "email" : "web";
+  const background = typeof body.background === "string" ? body.background : "";
   const vid = readVid(request.headers);
   // 我们自己的测试（team 标记）不进总收件口。
   const team = readTeam(request.headers);
-  if (!team && isHappening(text)) after(() => noteNotTriggered(text));
-  if (!team) after(() => logIntake({ channel: "web_chat", text: text.slice(0, 2000), sender: vid ? `vid:${vid}` : null }));
+  if (!team && channel === "web" && isHappening(text)) after(() => noteNotTriggered(text));
+  if (!team && channel === "web") after(() => logIntake({ channel: "web_chat", text: text.slice(0, 2000), sender: vid ? `vid:${vid}` : null }));
   const encoder = new TextEncoder();
   let usd = 0;
   let note: (() => Promise<unknown>) | undefined;
@@ -91,7 +94,7 @@ export async function POST(request: Request) {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
         } catch {}
       };
-      const reply = await talk(cleanBrainState(body.state), text, { onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
+      const reply = await talk(cleanBrainState(body.state), text, { channel, background, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
       usd = reply?.usd ?? 0;
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
