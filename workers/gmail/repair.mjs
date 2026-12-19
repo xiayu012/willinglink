@@ -20,7 +20,7 @@ export const URGENT_DAYS = 2;
 const REPORT_ASK = (n) => `${n}. If anyone has already inspected or looked at this, send me copies of the report, findings, bids or work orders, with the date and who did it.`;
 const INSURER_ASK = (n) => `${n}. Tell me whether the association has reported this loss to its insurance company. If it has, send me the claim number. If it has not, I ask that it do so now.`;
 
-export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', today = fineToday() }) {
+export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -32,6 +32,7 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
     ...(firstReported ? [`First reported: ${t(firstReported)}.`] : []),
     ...(timeline.length ? ['', 'Since then:', ...timeline.map(t => `- ${t}`)] : []),
     ...(damage ? ['', `It is already causing damage: ${t(damage)}.`] : []),
+    ...(others ? ['', `This is not only my home. Also affected: ${t(others)}.`] : []),
     ...(urgent ? ['', `This is urgent.${cannot ? ` Because of it, ${t(cannot)}.` : ''}`] : []),
     '',
     'Please:',

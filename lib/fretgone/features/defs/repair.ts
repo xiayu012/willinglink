@@ -30,6 +30,7 @@ export const repair: FeatureManifest = {
     { key: "cannot", kind: "text", label: "What you can't do because of it (e.g. I can't use any water)", about: "what the person cannot do because of the problem, if said", when: (a) => a.urgent === true },
     { key: "tempFix", kind: "text", label: "Temporary fix you want to arrange (e.g. my plumber clearing the line)", about: "a temporary fix the person wants to arrange themselves, if said", when: (a) => a.urgent === true },
     { key: "firstReported", kind: "text", label: "When you first reported it (e.g. March 2023)", about: "when the person first reported it to the HOA" },
+    { key: "others", kind: "text", label: "Other homes with the same problem (e.g. units 4 and 7)", about: "other homes or units with the same problem, if the person said" },
     { key: "history", kind: "text", long: true, label: "Requests since then, one per line (date and how)", about: "what the HOA said or did so far" },
     { key: "damage", kind: "text", label: "Damage so far (e.g. warped flooring)", about: "damage caused so far" },
     { key: "access", kind: "text", label: "When they can get in (e.g. weekdays after 5 p.m.)", about: "when the HOA or its contractor can get into the home, if said" },
