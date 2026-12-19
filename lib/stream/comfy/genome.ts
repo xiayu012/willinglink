@@ -2,8 +2,18 @@
 // 工作流本身存在数据库（store.ts），这里只认制作方法。不拿任何成品图当来料（老板 2026-12-18：
 // 用户说的话指向的是这张图背后的制作方法；工作流要的那张输入图只拿来定尺寸，交一张空白的）。
 
+import type { Style } from "../record/format";
+
 export const COMFY_FACTORY = "comfy-lonecat-v26";
-export const COMFY_FLOW = "lonecat-illu-v26.1";
+/**
+ * 同一条工作流存两份（stream.comfy_workflow），差别只在拿哪个底层模型打底：
+ * photo 全程用写实的；anime 是老板原来那份，动画的打底、写实的收尾，一个字没动。
+ * 没说画法就走 photo，嘴上明说了动画才走 anime（老板 2026-12-18）。
+ */
+export const COMFY_FLOWS: Record<Style, string> = {
+  photo: "lonecat-illu-v26.1-photo",
+  anime: "lonecat-illu-v26.1",
+};
 
 export type ComfyGenome = {
   flow: string;
@@ -36,9 +46,13 @@ export function isComfyGenome(value: unknown): value is ComfyGenome {
   );
 }
 
-export function freshComfy(prompt: string, rng: () => number): ComfyGenome {
+export function freshComfy(
+  prompt: string,
+  rng: () => number,
+  style: Style | null = null
+): ComfyGenome {
   return {
-    flow: COMFY_FLOW,
+    flow: COMFY_FLOWS[style ?? "photo"],
     prompt: prompt.slice(0, 2000),
     seed: Math.floor(rng() * MAX_SEED),
     ...COMFY_SIZE,

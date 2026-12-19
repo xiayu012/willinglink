@@ -9,6 +9,8 @@ export type Slot = [node: string, input: string];
 export type Recipe = {
   /** 这张作品的提示词放进哪里 */
   prompt: Slot;
+  /** 每次都写在提示词最前面的几个词（有的底层模型靠它们出好画质）。不记进作品的提示词 */
+  lead?: string;
   /** 种子放进哪些地方 */
   seeds: Slot[];
   /** 定尺寸用的那张图放进哪里（交一张空白图，名字由这里定） */
@@ -73,7 +75,7 @@ export function fillWorkflow(
   for (const [node, input, value] of recipe.set ?? []) {
     put([node, input], value);
   }
-  put(recipe.prompt, genome.prompt);
+  put(recipe.prompt, `${recipe.lead ?? ""}${genome.prompt}`);
   for (const slot of recipe.seeds) {
     put(slot, genome.seed);
   }
