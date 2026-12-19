@@ -122,4 +122,14 @@ assert.deepEqual(coverage, [], `tools not connected to the search-box guide:\n${
   assert.deepEqual([...(ALL_FEATURES.find((f) => f.id === "idr")?.states ?? [])].sort(), keys("idrLaws"), "idr states differ from the page");
   assert.deepEqual([...(ALL_FEATURES.find((f) => f.id === "adr")?.states ?? [])].sort(), keys("adrLaws"), "adr states differ from the page");
 }
+// 导购的内行卡（2026-12-19 jimmy：新功能要自动装上下文给搜索框 AI）。新功能必须在 lib/fretgone/open/guide-cards.ts 写一张；
+// 下面是写卡之前就有的旧功能，名单只能缩短，不能加。开发注释由生成器自动收进 guide-notes.ts。
+{
+  const { CARDS } = require("../open/guide-cards") as typeof import("../open/guide-cards");
+  const OLD = ["adr", "authority-request", "bank-access", "binding-order", "board-dues-notice", "board-election", "board-manager", "board-proposal", "board-seats", "conflict-notice", "contractor", "court-records", "damage", "developer-turnover", "director-record", "display-rule", "emergency", "encroachment", "entry-notice", "ev-charger", "exception-request", "expense-discussion", "financial-obligations", "hoa-audit", "hold-election", "home-business", "idr", "injunctive-relief", "inspection", "insurance-request", "letters", "neighbor-leak", "neighbor-letter", "new-owner", "owner-request", "parking-space", "pet-rule", "petition", "project-oversight", "receiver-notice", "reject-budget", "rental-request", "resale-docs", "reserve-study", "shared-bill", "short-term-rental", "street-parking", "tree-hazard", "unauthorized-work", "vehicle-rule", "water-start"];
+  for (const f of ALL_FEATURES) {
+    assert(CARDS[f.id] || OLD.includes(f.id), `${f.id}: add an insider note (use, avoid, cannot) in lib/fretgone/open/guide-cards.ts so the search guide knows when to offer it`);
+    assert(!(CARDS[f.id] && OLD.includes(f.id)), `${f.id}: it has a note now, remove it from the OLD list here`);
+  }
+}
 console.log(`feature list ok: ${MANIFESTS.length} manifests + ${LISTED.length} with their own page`);

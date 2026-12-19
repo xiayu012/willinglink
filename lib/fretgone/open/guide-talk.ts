@@ -1,5 +1,6 @@
 import { CARDS } from "./guide-cards";
 import { flowText } from "./guide-flows";
+import { NOTES } from "./guide-notes";
 import { GUIDE_BACKGROUND } from "./guide-voice";
 import { smartJson } from "./pick";
 
@@ -20,7 +21,7 @@ In "offers": usually two or three tools, best first, each answering a different 
 Return JSON {"say": string, "offers": [{"id": string, "pitch": string}]}.`;
 
 // 推荐前拿功能的实际流程和信、对照他说过的事实核一遍。
-const CHECK = `You are checking recommendations before the person sees them. For each one you get the tool's real steps and the letter it writes, sometimes "insider" notes on when it fits, when not and what it cannot do (follow them strictly), and what the person said.
+const CHECK = `You are checking recommendations before the person sees them. For each one you get the tool's real steps and the letter it writes, sometimes "insider" notes on when it fits, when not and what it cannot do (follow them strictly), and what the person said. "developerNotes" are our own internal notes from building the tool (why it is designed this way, which laws were and were not read): use them to judge fit and accuracy, never quote or mention them.
 The facts the person gave are settled. If they said something does not exist, was never made, or was already refused (for example: no minutes were taken), never offer to ask for that same thing; say instead what the tool can still do with that fact, such as putting it on record or getting the records that do exist.
 Every statement about their situation must be something they said: never add facts, never put words in their neighbors' mouths, never say something was not sent or not done unless they said so. Every pitch must match what the letter actually asks for. Rewrite a pitch that claims more or something else. Drop a tool whose letter would mainly ask for what they already have or know does not exist, or that does not address anything they described. Keep at least one, the most useful first.
 Keep the style: what was spotted in their story, what the tool does, then a yes or no question, under 55 words (under 100 Chinese characters), in the person's language.
@@ -41,7 +42,7 @@ export async function smartTalk({ said, tools, menu = [], state = "" }: TalkInpu
     .map((o) => ({ id: String((o as { id?: unknown })?.id ?? ""), pitch: line((o as { pitch?: unknown })?.pitch, 320) }))
     .filter((o) => ids.has(o.id) && o.pitch.length >= 10);
   if (say.length < 20 || !offers.length) return null;
-  const checked = await smartJson(`${RULES}\n\n${CHECK}`, JSON.stringify({ whatTheySaid: said.slice(-3500), recommendations: offers.slice(0, 3).map((o) => ({ ...o, insider: CARDS[o.id], tool: flowText(o.id, state) })), stateOfHome: state || "not known: state no law" }), { maxTokens: 5000, timeout: 20_000 });
+  const checked = await smartJson(`${RULES}\n\n${CHECK}`, JSON.stringify({ whatTheySaid: said.slice(-3500), recommendations: offers.slice(0, 3).map((o) => ({ ...o, insider: CARDS[o.id], developerNotes: NOTES[o.id], tool: flowText(o.id, state) })), stateOfHome: state || "not known: state no law" }), { maxTokens: 5000, timeout: 20_000 });
   const better = (Array.isArray(checked?.offers) ? checked.offers : [])
     .map((o) => ({ id: String((o as { id?: unknown })?.id ?? ""), pitch: line((o as { pitch?: unknown })?.pitch, 320) }))
     .filter((o) => offers.some((x) => x.id === o.id) && o.pitch.length >= 10);
