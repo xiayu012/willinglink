@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import type { Answers, FeatureField } from "@/lib/fretgone/features/types";
 import { FillIn, type Field } from "./fill-in";
+import { MailOptions } from "./mail-options";
 import styles from "./home.module.css";
 import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
@@ -122,6 +123,7 @@ export function ManifestTool({ id }: { id: string }) {
         <textarea className={styles.idrDraft} aria-label={`Editable letter: ${m.title}`} rows={16} value={draft} onChange={(e) => setDraft(e.target.value)} />
         <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />
       </div>
+      {m.paper && draft && <MailOptions letter={draft} onPick={(step) => beacon(flow, step, reference, stateOf)} />}
     </div>
   );
 }

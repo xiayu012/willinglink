@@ -27,6 +27,7 @@ export const receiverNotice: FeatureManifest = {
       { title: "Tell the neighbors what it costs them", text: "Because every owner pays for a receiver, this notice is often what gets someone to volunteer for the board." },
     ];
   },
+  paper: true,
   recipient: "The association and owner emails (a copy; the statute requires paper)",
   fields: [
     { key: "state", kind: "state", label: "Select your state", about: "US state of the home, full name", states: RECEIVER_STATES, required: true, ask: "Which state is the home in?" },
