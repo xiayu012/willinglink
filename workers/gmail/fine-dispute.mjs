@@ -149,10 +149,11 @@ export const CA_NEXT = 'If this is not resolved, I will pay the disputed amounts
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 
-/** @param {{ state: string, kind: string, fines?: string[], hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean }} p */
+/** @param {{ state: string, kind: string, fines?: string[], hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean, say?: string[], asks?: string[] }} p */
+// say / asks：业主自己的说法和这种说法该多问的事（2026-12-19：以前这封信没有地方写“不是我”“你们批过”“买房时就这样”）。
 // others：别的住户也有同样的情况却没被罚（2026-12-16，jimmy 提出的“选择性执法”）。不引任何判例，只要求协会书面说明这条规则的执法记录。
 // noticeOnly：只收到违规通知、还没被罚（覆盖地图第二张：违规通知约 600 帖）。信里换成“我对通知有异议”，只要依据、证据、听证，并要求在这之前不罚、不收滞纳金。
-export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false }) {
+export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]) }) {
   const rule = fineRule(state, kind);
   const role = signingAs && !/^owner$/i.test(signingAs) ? signingAs : '';
   return [
@@ -161,8 +162,9 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...(noticeOnly
       ? (fines.length ? ['I dispute these violation notices:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the violation notice I received.'])
       : fines.length ? ['I dispute these fines on my account:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the fines on my account.']),
-    '',
-    rule.basis,
+    ...(say.length ? ['', say.join(' ')] : []),
+    // 有的州只有公寓有这条法：没有法可引时整句省掉。
+    ...(rule.basis && !rule.none ? ['', rule.basis] : []),
     ...(others ? ['', `Other homes in the community have the same issue and have not been cited: ${String(others).trim().replace(/[.\s]+$/, '')}.`] : []),
     '',
     'Until this is resolved, please:',
@@ -170,6 +172,7 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
       'Tell me in writing which rule each fine is based on.',
       'Send me the date of each violation and the evidence, including who reported it.',
       ...(others ? ['Tell me in writing whether this rule has been enforced against other owners in the past two years, and how many notices were sent and when. Names can be left out.'] : []),
+      ...asks,
       'Give me written notice of a hearing where I can respond.',
       ...(noticeOnly
         ? ['Do not impose a fine, late fee or collection while this is open.']

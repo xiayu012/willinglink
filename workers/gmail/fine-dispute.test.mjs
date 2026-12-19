@@ -157,3 +157,14 @@ console.log('fine-dispute tests passed');
 }
 console.log('fine follow-up tests passed');
 }
+// 业主自己的说法写进信里；没有法可引时不写空话；收信程序照样认得出罚款清单
+{
+  const m = await import('./fine-dispute.mjs');
+  const { stanceParts } = await import('./violation-response.mjs');
+  const mine = stanceParts({ stance: 'notme' });
+  const l = m.letterText({ state: 'Oregon', kind: 'condo', fines: ['$75, June 16, a loveseat'], say: mine.say, asks: mine.asks });
+  assert.match(l, /- \$75, June 16, a loveseat\n\nThis was not me or anyone in my home\.\n\nUnder ORS 100\.405/);
+  assert.match(l, /3\. How this was connected to my home/);
+  assert.deepEqual(m.parseDirectFineLetter(l).fines, ['$75, June 16, a loveseat']);
+  assert.doesNotMatch(m.letterText({ state: 'Michigan', kind: 'hoa' }), /undefined|\n\n\n/);
+}

@@ -49,7 +49,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Cannot make the board fine anyone.",
   },
   "fine-dispute": {
-    use: "A fine or violation notice they dispute.",
+    use: "A fine or violation notice they dispute, in a state with a hearing law. The letter carries their side: it was not them, the association approved it, it was there when they bought, already fixed.",
     avoid: "Not for ordinary bills or dues (account-dispute).",
     cannot: "Does not cancel the fine; deadlines and hearing rights differ by state.",
   },
