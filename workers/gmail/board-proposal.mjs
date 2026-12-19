@@ -3,6 +3,9 @@
 // 现有功能只管“董事会已经改了规则”（rules-vote / reverse-rule）和“改章程要全体业主投票”（amendment），没有“向董事会提一个议案”）。
 // 业主或一位董事写给董事会：议案的原话、理由、有多少人支持；请排进下次公开会议的议程、表决、书面告知结果。
 // 不引任何法条，不说董事会“必须”采纳；信不留 [方括号]，没填的整句省掉。
+// 读帖 2026-12-19（1tuso7k、1tvre8l、1u3zyc1：入口绿地荒了，协会说没预算，几户邻居愿意自己出钱出力）：
+// 董事会怕的是责任、保险和以后没人管，所以信里先把这些摆出来由它定条件，让它容易说“可以”。挖地前要先标地下管线（全美 811）。
+import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const PROPOSAL_DAYS = 14;
@@ -11,18 +14,20 @@ export const PROPOSAL_KINDS = {
   change: 'Change an existing rule or policy',
   drop: 'Drop a rule or a plan',
   decide: 'Decide on something the community needs',
+  volunteer: 'Let neighbors clean up or improve a shared area themselves',
 };
 const ASK = {
   adopt: 'I am asking the board to consider adopting a rule or policy.',
   change: 'I am asking the board to consider changing an existing rule or policy.',
   drop: 'I am asking the board to consider dropping a rule or plan.',
   decide: 'I am asking the board to consider and decide on a matter for the community.',
+  volunteer: 'Some of us would like to clean up or improve a shared area ourselves, with the board\'s approval.',
 };
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', speak = false, director = false, hoaName = '', name = '', home = '', today = fineToday() }) {
-  const due = addDays(today, PROPOSAL_DAYS);
-  const [p, y, s] = [sentence(proposal), sentence(why), sentence(support)];
+export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = human(addDays(today, PROPOSAL_DAYS));
+  const [p, y, s, o] = [sentence(proposal), sentence(why), sentence(support), sentence(offer)];
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
@@ -30,6 +35,15 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
     ...(p ? ['', `The proposal: ${p}`] : []),
     ...(y ? [`Why: ${y}`] : []),
     ...(s ? [`Who supports it: ${s}`] : []),
+    ...(o ? [`What we offer to put in: ${o}`] : []),
+    ...(kind === 'volunteer' ? [
+      '',
+      'We will not start without written approval. The area stays the association\'s, and the board can set the conditions, for example:',
+      '- It approves the plan and the plants before any work, and can stop it.',
+      '- It tells us what its insurance needs from volunteers, or that only an insured contractor may do the work.',
+      '- Underground lines are marked before anyone digs (call 811, free).',
+      '- We agree in writing who looks after the area afterwards.',
+    ] : []),
     '',
     'Please:',
     '1. Put this proposal on the agenda of the next open board meeting, and tell me the date.',

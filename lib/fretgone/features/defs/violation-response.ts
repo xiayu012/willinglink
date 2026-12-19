@@ -22,7 +22,7 @@ export const violationResponse: FeatureManifest = {
   recipient: "Board and manager emails",
   fields: [
     { key: "about", kind: "text", label: "What the notice is about (e.g. weeds in my front yard)", about: "what the violation notice or warning is about, a short phrase", required: true, ask: "What is the notice about?" },
-    { key: "stance", kind: "choice", label: "What do you think of it?", about: "unclear if the notice is vague about what was done or what to fix; disagree if the person thinks they broke no rule; fixed if they already fixed it; time if they will fix it and need a clear deadline", options: choicesOf(VIOLATION_STANCES as Record<string, string>) },
+    { key: "stance", kind: "choice", label: "What do you think of it?", about: "unclear if the notice is vague about what was done or what to fix; disagree if the person thinks they broke no rule; fixed if they already fixed it; theirs if it is the association's to maintain or its contractor or common area caused it; time if they will fix it and need a clear deadline", options: choicesOf(VIOLATION_STANCES as Record<string, string>) },
     { key: "noticeDate", kind: "text", label: "Date on the notice (optional)", about: "the date of the notice, if said" },
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said" },
     { ...STATE, required: false, ask: undefined, label: "Your state (optional; we name your state's notice and hearing law if it has one)" },

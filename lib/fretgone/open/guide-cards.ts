@@ -83,8 +83,13 @@ export const CARDS: Record<string, Card> = {
     avoid: "Only when they actually said others do the same.",
     cannot: "Does not say the enforcement is unlawful (states differ and were not read).",
   },
+  "board-proposal": {
+    use: "They want the board to adopt, change, drop or decide something: a written proposal for the next agenda, a recorded vote and a written answer. Also when neighbors offer to clean up or improve a shared area themselves: it lets the board set the conditions (plan, insurance, buried lines, upkeep).",
+    avoid: "Not for changing the recorded documents (amendment). For one repair at their own home, use repair.",
+    cannot: "Does not make the board adopt anything; they should not start on common property before written approval.",
+  },
   "violation-response": {
-    use: "A violation letter or warning in any state: ask for the exact rule, the evidence, what to fix and by when, and give their side.",
+    use: "A violation letter or warning in any state: ask for the exact rule, the evidence, what to fix and by when, and give their side. Also when they are cited for something the association should maintain or its contractor broke.",
     avoid: "If a fine is already charged and their state has a hearing law, fine-dispute fits better.",
     cannot: "Does not claim they did not violate anything.",
   },

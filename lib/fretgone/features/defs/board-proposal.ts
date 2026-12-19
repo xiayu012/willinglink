@@ -18,10 +18,11 @@ export const boardProposal: FeatureManifest = {
   ],
   recipient: "Board email",
   fields: [
-    { key: "kind", kind: "choice", label: "What do you want the board to do?", about: "adopt if a new rule or policy; change if changing an existing one; drop if dropping a rule or plan; decide if another decision such as funding, hiring or arranging something", options: choicesOf(PROPOSAL_KINDS as Record<string, string>) },
+    { key: "kind", kind: "choice", label: "What do you want the board to do?", about: "adopt if a new rule or policy; change if changing an existing one; drop if dropping a rule or plan; volunteer if neighbors want to do or pay for work on a shared area themselves; decide if another decision such as funding, hiring or arranging something", options: choicesOf(PROPOSAL_KINDS as Record<string, string>) },
     { key: "proposal", kind: "text", long: true, label: "Your proposal, as you want it adopted", about: "the proposal the person wants the board to adopt or decide, in their own words", required: true, ask: "What exactly do you want the board to adopt or decide?" },
     { key: "why", kind: "text", long: true, label: "Why", about: "why the person wants this, if said" },
     { key: "support", kind: "text", label: "Who else supports it (optional, e.g. 14 owners on Elm Street)", about: "who else supports the proposal, if said" },
+    { key: "offer", kind: "text", label: "What you and your neighbors would put in (optional, e.g. a Saturday of work and $400 for plants)", about: "what the person and neighbors offer to contribute: time, money, materials, if said" },
     { key: "speak", kind: "check", label: "I want to speak for it at the meeting.", about: "true if the person wants to speak at the meeting" },
     { key: "director", kind: "check", label: "I am a member of the board.", about: "true if the person is a director or board member themselves" },
     ...SIGN,
