@@ -43,13 +43,18 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for getting back money already spent: owners usually are not repaid without written approval. Not for a neighbor's own property.",
     cannot: "Does not tell them to stop paying dues, and they should not.",
   },
+  "neighbor-rules": {
+    use: "A neighbor breaks noise, smoke, hours, rental or trash rules. Has a note to the neighbor, a letter to the board, and a report to a public office that can come out on its own.",
+    avoid: "If they are afraid of the neighbor or already complained repeatedly, do not push the note to the neighbor: say they can skip it, write to the board (they can ask that their name be withheld) or report to the public office.",
+    cannot: "Cannot make the board fine anyone.",
+  },
   "fine-dispute": {
     use: "A fine or violation notice they dispute.",
     avoid: "Not for ordinary bills or dues (account-dispute).",
     cannot: "Does not cancel the fine; deadlines and hearing rights differ by state.",
   },
   "hold-meeting": {
-    use: "No annual meeting in over a year: several states let a member ask a court to order one.",
+    use: "Offer it whenever they say no annual or board meetings have been held, the board has dwindled to one or two people, or the manager runs everything without meetings: several states let a member ask a court to order a meeting.",
     avoid: "Not when meetings are held and only minutes are missing.",
     cannot: "Only for states whose statute text is in the tool; no help undoing a decision already made.",
   },
