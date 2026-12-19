@@ -129,6 +129,21 @@ export function parseDate(raw, today) {
 
 export const CA_IDR = 'I am requesting that we meet and confer under Civil Code §5915 (or the association\'s own dispute resolution procedure). This is my written request. The association may not refuse it (§5915(b)(2)) and may not charge me for it (§5915(d)). Please have the board designate a director and give me a time within 14 days.';
 
+// 加州 Civil Code §5658(a)（2026-12-18 读过原文）：对有争议的款项，业主可以附异议交钱、再自己去小额法庭起诉，不需要对方配合。
+export function protestLines(c) {
+  return c.state !== 'California' ? [] : [
+    '',
+    'You do not need them to answer. In California you can pay the disputed amount under protest and ask a small claims court to decide (Civil Code §5658(a); the amount must be within the small claims limit). Pay everything they levied, keep proof, and send this with the payment:',
+    '',
+    '---',
+    c.hoa_name ? `To ${c.hoa_name}` : 'To the association',
+    '',
+    'I am paying the disputed amount under protest under Civil Code §5658(a). I do not agree that I owe it and I reserve the right to ask the small claims court to order it returned.',
+    ...(c.owner_name ? ['', c.owner_name] : []),
+    '---',
+  ];
+}
+
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 
@@ -290,6 +305,7 @@ export function followUpEmail(ref, c) {
       ...(c.state === 'California' ? [CA_IDR] : ['Within 10 days, please confirm in writing that the fines are withdrawn, or give me a hearing date.']),
       ...(c.owner_name ? ['', c.owner_name] : []),
       '---',
+      ...protestLines(c),
       '',
       'Keep both letters. They show you disputed the fines in writing.',
       '',
