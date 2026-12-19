@@ -6,6 +6,7 @@
 // 要一个书面的维修日期；抄送我们记期限；14 天没回就给业主下一步（加州是 IDR：Civ. Code §5915，
 // 业主书面要求面谈，协会不能拒绝；首页就有我们的免费 IDR）。信里不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { groupTag, newGroupRef } from './thread-tags.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
 const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
 
@@ -66,6 +67,20 @@ export function repairAck(ref, due) {
   };
 }
 
+// 到期没回音时，除了催董事会，再给两步“把别人拉进来”（2026-12-18 jimmy：第一封信寄出就在计时，
+// 让业主直接触发后果；两方以上用我们协作同一件事就行）。读 24 个拖了几个月的维修帖：房子受损的还能走自家保险
+// （保险公司赔了会向协会追），受影响的不止一家时邻居一起上。邻居那封带 [FG-GA]，回复全部由我们计数。
+const oneTap = (subject, body) => `mailto:?cc=${encodeURIComponent('contact@fretgone.com')}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+export function bringOthersIn(sentOn, groupRef = newGroupRef()) {
+  const neighbors = oneTap(`Is this happening to you too? ${groupTag(groupRef)}`, `On ${sentOn} I asked our board in writing for a repair and have had no answer. If you have the same problem, or a repair of your own that is still waiting, please press Reply all and say which home and since when.`);
+  const insurer = oneTap('Claim notice: damage to my home', `On ${sentOn} I asked my association in writing for a repair and have had no answer. My home has been damaged. Please open a claim under my policy and tell me what you need from me. If the association or its insurer is responsible, please pursue them.`);
+  return [
+    'Bring others into it. Each is one tap, sent by you:',
+    `1. Your neighbors. Add their addresses; we count the replies and send you the total in 7 days: ${neighbors}`,
+    `2. Your own home insurer, if anything in your home is damaged. Add their address. If they pay, they can go after the association for it: ${insurer}`,
+  ];
+}
+
 export function repairDueEmail(ref, c) {
   const sentOn = ymd(c.sent_on);
   const ca = c.state === 'California';
@@ -88,6 +103,9 @@ export function repairDueEmail(ref, c) {
         ? `On ${sentOn} I asked in writing for a repair and have had no answer. Under Civil Code §5915, I request to meet and confer about it. Please name the director who will meet with me and propose a time within 10 days.`
         : `On ${sentOn} I asked in writing for a repair and have had no answer. Please tell me within 7 days when it will be done and who will do it. Please also put it on the agenda of the next board meeting and tell me the date of that meeting.`,
       '---',
+      'Send it to every director, not only the manager.',
+      '',
+      ...bringOthersIn(sentOn),
       '',
       'If that goes nowhere, our free IDR service can take it from there: https://fretgone.com/#idr-preview',
       '',
