@@ -6,6 +6,7 @@ import { usePrefill } from "./use-prefill";
 import { escalationTag, newEscalationRef } from "@/workers/gmail/thread-tags.mjs";
 import { ArrowUpRight } from "lucide-react";
 import styles from "./home.module.css";
+import { MailOptions } from "./mail-options";
 
 const providers = ["Gmail", "Outlook / Hotmail", "Other"];
 
@@ -361,6 +362,15 @@ export function RecordsRequestPreview() {
           Open email draft <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </div>
+      {/* 法条要求挂号信的州：同样给“自己寄 / 代寄”两个选项。 */}
+      {ready && law?.note?.includes("certified mail") && (
+        <MailOptions
+          letter={draft}
+          onPick={(step) => {
+            navigator.sendBeacon?.("/api/fretgone/event", new Blob([JSON.stringify({ flow: "records_mail", step, ref: followRef.slice(0, 12).toLowerCase().replace(/[^a-z0-9]/g, "0").padEnd(6, "0"), detail: state })], { type: "application/json" }));
+          }}
+        />
+      )}
     </div>
   );
 }
