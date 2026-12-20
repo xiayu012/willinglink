@@ -60,3 +60,30 @@ export function Decide({
     </div>
   );
 }
+
+/** 一份私密图申请处理完了。 */
+export function Close({ code, token }: { code: string; token: string }) {
+  const router = useRouter();
+  const [state, setState] = useState<"" | "busy" | "failed">("");
+  return (
+    <button
+      className="mt-2 min-h-11 rounded-full border px-5 disabled:opacity-50"
+      disabled={state === "busy"}
+      onClick={async () => {
+        setState("busy");
+        const res = await fetch("/api/stream/review", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ token, close: code }),
+        }).catch(() => null);
+        setState(res?.ok ? "" : "failed");
+        if (res?.ok) {
+          router.refresh();
+        }
+      }}
+      type="button"
+    >
+      {state === "failed" ? "没成功，再点一次" : "处理完了"}
+    </button>
+  );
+}
