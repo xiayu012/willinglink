@@ -27,7 +27,7 @@ for (const [kind, ...paths] of changed) {
   }
 }
 if (process.argv.includes('--ids')) {
-  console.log(changed.map(([, ...p]) => /^lib\/fretgone\/features\/defs\/([a-z0-9-]+)\.ts$/.exec(p.at(-1))?.[1]).filter(Boolean).join(','));
+  console.log(changed.map(([, ...p]) => /^lib\/fretgone\/features\/defs\/([a-z0-9-]+)\.ts$/.exec(p.at(-1))?.[1]).filter((x) => x && x !== 'index').join(','));
   process.exit(0);
 }
 if (bad.length) {
