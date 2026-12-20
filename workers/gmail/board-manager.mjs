@@ -2,6 +2,7 @@
 // 两种信：notice = 列出没做到的事，要书面整改计划；handover = 合同结束，限期交还资金、记录、钥匙和账号。
 // 不引法条，不替董事会下结论（不说“违约”）；合同怎么写以合同为准。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 
 export const MANAGER_KINDS = { notice: 'The manager is not doing the job', handover: 'The contract is ending: get everything back', former: 'Former directors will not hand over' };
 export const MANAGER_DAYS = 10;
@@ -62,7 +63,7 @@ export function boardManagerLetter({ kind = '', company = '', problems = '', end
         '3. The section of the management agreement that covers each service, and any fee you say applies to this work.',
         '4. The name and direct contact of the person responsible for our account.',
         '',
-        'The board will review your reply, and the agreement, at its next meeting.',
+        'The board will review your reply, and the agreement, at its next meeting. If these are not corrected, the board will consider its remedies under the agreement, including ending it.',
       ];
   return [
     company ? `To ${t(company)}` : 'To our management company', '',
