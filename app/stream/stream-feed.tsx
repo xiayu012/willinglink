@@ -19,12 +19,13 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type FeedItem, toFeedItem } from "@/lib/stream/feed-item";
 import type { Reason } from "@/lib/stream/moderate/reasons";
+import { Profile } from "./profile";
 import { ReportSheet } from "./report";
 import {
   loadPicture,
   type Scene,
   SceneBar,
-  SceneDots,
+  SceneCircle,
   SceneSheet,
   useScenes,
 } from "./scene";
@@ -999,37 +1000,22 @@ export function StreamFeed({
     },
     [removeScene]
   );
-  /** 点开自己做的：排到下一张，直接翻过去。圆圈留着，随时能再看。 */
-  const openScene = useCallback(
-    async (scene: Scene) => {
-      if (itemsRef.current[indexRef.current]?.id === scene.id) {
+  /** 把一张排到下一张，直接翻过去（图真的到了再翻，不让他看到上一张的残影）。 */
+  const showNext = useCallback(
+    async (id: string, src: string | undefined) => {
+      if (itemsRef.current[indexRef.current]?.id === id) {
         return;
       }
-      // 图真的到了再翻过去，不让他看到上一张的残影。
-      const [src] = await Promise.all([
-        loadPicture(scene),
-        fetch("/api/stream/scene", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ visitor: visitorRef.current, open: scene.id }),
-        }).catch(() => null),
-      ]);
-      if (!src) {
+      const loaded = await loadPicture({ id, src });
+      if (!loaded) {
         toast("Couldn't open this one. Try again.");
         return;
       }
       const at = Math.min(itemsRef.current.length, indexRef.current + 1);
-      const others = itemsRef.current.filter(
-        (i, k) => k < at || i.id !== scene.id
-      );
+      const others = itemsRef.current.filter((i, k) => k < at || i.id !== id);
       itemsRef.current = [
         ...others.slice(0, at),
-        {
-          id: scene.id,
-          factory: "latent-v1",
-          genome: null,
-          src,
-        },
+        { id, factory: "latent-v1", genome: null, src: loaded },
         ...others.slice(at),
       ];
       setItems(itemsRef.current);
@@ -1037,6 +1023,55 @@ export function StreamFeed({
     },
     [goTo]
   );
+  /** 点开自己做的。 */
+  const openScene = useCallback(
+    async (scene: Scene) => {
+      seenScene(scene.id);
+      await Promise.all([
+        showNext(scene.id, scene.src),
+        fetch("/api/stream/scene", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ visitor: visitorRef.current, open: scene.id }),
+        }).catch(() => null),
+      ]);
+    },
+    [seenScene, showNext]
+  );
+  // 画好的自己排进信息流的下一张：接着往下刷就刷到了，不用点圆圈（老板 2026-12-20）。
+  const queuedRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (items.length === 0) {
+      return;
+    }
+    for (const scene of scenes) {
+      if (
+        scene.state !== "ready" ||
+        !scene.fresh ||
+        !scene.src ||
+        queuedRef.current.has(scene.id) ||
+        itemsRef.current.some((i) => i.id === scene.id)
+      ) {
+        continue;
+      }
+      queuedRef.current.add(scene.id);
+      const at = Math.min(itemsRef.current.length, indexRef.current + 1);
+      itemsRef.current = [
+        ...itemsRef.current.slice(0, at),
+        { id: scene.id, factory: "latent-v1", genome: null, src: scene.src },
+        ...itemsRef.current.slice(at),
+      ];
+      setItems(itemsRef.current);
+    }
+  }, [scenes, items.length]);
+  // ---- 个人页 ----
+  const [view, setView] = useState<"feed" | "profile">("feed");
+  const [visitorShown, setVisitorShown] = useState("");
+  const openProfile = useCallback(() => {
+    setSheet(null);
+    setVisitorShown(visitorRef.current);
+    setView("profile");
+  }, []);
   /** 看完自己那张：拿掉它，回到点开之前那张。圆圈还在，随时能再开。 */
   const closeScene = useCallback(() => {
     const at = indexRef.current;
@@ -1101,6 +1136,12 @@ export function StreamFeed({
   // 翻页就收起小框。
   const currentId = items[index]?.id;
   const mine = scenes.find((s) => s.id === currentId && s.state === "ready");
+  // 刷到了自己刚画好的那张，就算看过了，圆圈收起来。
+  useEffect(() => {
+    if (mine?.fresh) {
+      seenScene(mine.id);
+    }
+  }, [mine, seenScene]);
   useEffect(() => {
     if (currentId) {
       setReporting(null);
@@ -1184,7 +1225,11 @@ export function StreamFeed({
           WillingLink
         </a>
         <nav className={styles.sideNav}>
-          <button className={styles.sideActive} type="button">
+          <button
+            className={view === "feed" ? styles.sideActive : undefined}
+            onClick={() => setView("feed")}
+            type="button"
+          >
             <House aria-hidden size={22} /> For You
           </button>
           <button onClick={() => comingSoon("Explore")} type="button">
@@ -1196,7 +1241,11 @@ export function StreamFeed({
           <button onClick={() => comingSoon("Live")} type="button">
             <Radio aria-hidden size={22} /> Live
           </button>
-          <button onClick={() => comingSoon("Profile")} type="button">
+          <button
+            className={view === "profile" ? styles.sideActive : undefined}
+            onClick={openProfile}
+            type="button"
+          >
             <User aria-hidden size={22} /> Profile
           </button>
         </nav>
@@ -1249,17 +1298,35 @@ export function StreamFeed({
         </div>
       </main>
 
-      <SceneDots
-        current={mine?.id ?? null}
+      <SceneCircle
         onGone={removeScene}
         onOpen={(scene) => {
-          seenScene(scene.id);
+          setView("feed");
           return openScene(scene);
         }}
-        onRetry={retryScene}
+        onRetry={(scene) => {
+          setView("feed");
+          retryScene(scene);
+        }}
         scenes={scenes}
       />
-      {mine && !sheet ? (
+      {view === "profile" ? (
+        <Profile
+          comingSoon={comingSoon}
+          likes={[...likes]}
+          onOpenLiked={(id) => {
+            setView("feed");
+            showNext(id, undefined);
+          }}
+          onOpenScene={(scene) => {
+            setView("feed");
+            openScene(scene);
+          }}
+          scenes={scenes}
+          visitor={visitorShown}
+        />
+      ) : null}
+      {mine && !sheet && view === "feed" ? (
         <SceneBar
           key={mine.id}
           onClose={closeScene}
@@ -1312,7 +1379,11 @@ export function StreamFeed({
       </div>
 
       <nav aria-label="App" className={styles.bottomNav}>
-        <button className={styles.bottomActive} type="button">
+        <button
+          className={view === "feed" ? styles.bottomActive : undefined}
+          onClick={() => setView("feed")}
+          type="button"
+        >
           <House aria-hidden size={24} />
           <span>Home</span>
         </button>
@@ -1332,7 +1403,11 @@ export function StreamFeed({
           <MessageSquare aria-hidden size={24} />
           <span>Inbox</span>
         </button>
-        <button onClick={() => comingSoon("Profile")} type="button">
+        <button
+          className={view === "profile" ? styles.bottomActive : undefined}
+          onClick={openProfile}
+          type="button"
+        >
           <User aria-hidden size={24} />
           <span>Profile</span>
         </button>
