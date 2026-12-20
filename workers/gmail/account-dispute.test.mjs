@@ -179,3 +179,8 @@ console.log('account-dispute court papers tests passed');
   assert.match(l, /Return the money of mine[\s\S]*small claims court/);
   assert.doesNotMatch(l, /Reverse any late fees/);
 }
+{
+  const l = letterText({ state: 'Florida', problems: ['notmember'] });
+  assert.match(l, /recording date and number/);
+  assert.doesNotMatch(l, /itemized statement|Reverse any late fees/);
+}

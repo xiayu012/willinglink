@@ -80,6 +80,7 @@ export const PROBLEMS = {
   lawsuit: 'I got court papers (a lawsuit or foreclosure)',
   nopay: 'They will not take my payment or tell me what I owe',
   closing: 'A disputed charge is on my closing statement or holding up a sale',
+  notmember: 'They say my home is in the HOA and I do not believe it is',
   owed: 'They hold money of mine and have not returned it (credit, overpayment, deposit)',
 };
 
@@ -158,7 +159,7 @@ export function letterText(p) {
   const law = accountLaw(p.state, p.kind) || {};
   const problems = p.problems.length ? p.problems : ['fees'];
   // 追多年前的钱时，只要两年的明细不够用。
-  const asks = [`Send me an itemized statement ${problems.includes('unbilled') || problems.includes('prior') ? 'going back to the first amount you are asking for' : 'for the last 24 months'}. Show every charge, every payment, and how each payment was applied.`];
+  const asks = problems.every((x) => x === 'notmember') ? [] : [`Send me an itemized statement ${problems.includes('unbilled') || problems.includes('prior') ? 'going back to the first amount you are asking for' : 'for the last 24 months'}. Show every charge, every payment, and how each payment was applied.`];
   if (problems.includes('misapplied')) asks.push(`Correct how my payment was applied. Reverse any late fee or interest caused by the error.${law.order ? ` ${law.order}` : ''}`);
   // 读帖 2026-12-19：钱付了对方说没收到（11llrwu 换物业后查无此款；14gkvcs 物业被收购、自动扣款停了，直接收到催收；1dyl676 一张 85 元的支票没收到，律师费叠到 1400；
   // 1jg523x、1rgab9g、zkgzqt、vzxnas）。多半是换物业或付款公司的问题，所以请对方去那两处查。支票真没兑现的话本金还是要付，只请免掉由此来的费用，不说“我不欠”。
@@ -195,6 +196,12 @@ export function letterText(p) {
   // 读帖 2026-12-20：协会拿着业主的钱不还——换物业后账上结余 4000 刀三个月不退（196zpyu）、装修押金被扣（1xchs52）、错罚的钱要退（1ae0pzt）。
   // 要结余来历、退款日期；扣着不退要说依据。小额法庭是业主自己能走的下一步，不保证结果。
   if (problems.includes('owed')) asks.push('Return the money of mine that you are holding within 14 days. Send with it a statement showing how the balance arose. If you keep any part of it, tell me the amount, the provision that allows it and the facts you rely on. If it is not returned, I may ask a small claims court to order it.');
+  // 读帖 2026-12-20（约 18 帖）：买房时说不属于协会，后来收到账单、有人上门要钱（1dl7mqn）。协会约束靠登记在这块地上的文件，
+  // 所以只要对方拿出登记号和覆盖本地块的那一页；不替业主断言“我不属于”。
+  if (problems.includes('notmember')) asks.push(
+    'Send me the recorded document that makes my property subject to the association: the declaration or supplement that covers my lot, with its recording date and number, and the page that names or maps my lot.',
+    'Until you have sent it, please do not bill, fine, refer to collection or record a lien against me. I am checking the county records and my title documents.',
+  );
   // jimmy 2026-12-11：不填也能直接发，信里不留 [方括号]，没填就整句省掉。
   return [
     p.hoaName ? `To the Board of Directors and the manager, ${p.hoaName}` : 'To the Board of Directors and the manager',
@@ -206,13 +213,13 @@ export function letterText(p) {
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     '',
     // 只是要回自己的钱时，没有“争议款项”可言。
-    ...(problems.every((x) => x === 'owed') ? [] : [
+    ...(problems.every((x) => x === 'owed' || x === 'notmember') ? [] : [
       'Until this is resolved, please treat the amounts I dispute as disputed:',
       '- No new late fees or interest on them.',
       '- No collection and no lien.',
       '- List them as disputed on any resale or payoff statement.',
     ]),
-    ...(law.dispute || law.collection ? ['', `${law.dispute || ''}${law.dispute && law.collection ? ' ' : ''}${law.collection || ''}`] : []),
+    ...((law.dispute || law.collection) && !problems.every((x) => x === 'notmember') ? ['', `${law.dispute || ''}${law.dispute && law.collection ? ' ' : ''}${law.collection || ''}`] : []),
     '',
     // 加州：下一步不用对方配合，写进信里。
     ...(p.state === 'California' ? [CA_NEXT, ''] : []),
