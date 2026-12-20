@@ -1,0 +1,25 @@
+# 网页访客提的开发单在 jimmy 电脑上写（scripts/local-build.mjs），代码不在那台电脑上运行：检查在这里跑。
+# 不给任何密钥，只读权限。
+name: Web build check
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: startsWith(github.head_ref, 'auto-feature/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run fretgone:gmail-worker-test
+      - run: npx tsx lib/fretgone/features/registry.test.ts
