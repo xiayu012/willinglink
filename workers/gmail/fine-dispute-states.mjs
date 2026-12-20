@@ -21,6 +21,8 @@ export const FINE_STATES = [
   'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon',
   'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah',
   'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming',
+  // 属地（2026-12-20 读原文）：VI 和 AS 没读到条文，不列。
+  'Puerto Rico', 'Guam', 'Northern Mariana Islands',
 ];
 
 const WORST_DEFAULT = 'Unpaid fines stay on your account and show up on the payoff statement when the home is sold or refinanced. Whether they can also become a lien depends on your governing documents.';
@@ -422,6 +424,22 @@ export function hasSeparateCondoRule(state) {
 }
 
 /** kind: 'hoa' | 'condo'。 */
+// 属地只读了共管法；独栋协会的法没读，所以照实说。
+const HOA_UNREAD = { none: true, note: 'We have read no law for homeowners associations here (only the condominium law). Your declaration and bylaws decide the fine process, so there is no state-law letter we can prepare for you.' };
+FINE_RULES['Northern Mariana Islands'] = { hoa: HOA_UNREAD, condo: uniform('2 CMC §6302(a)(11)') };
+FINE_RULES['Puerto Rico'] = {
+  hoa: HOA_UNREAD,
+  condo: uniform('Condominium Act (Ley 129-2020), art. 49', {
+    hearing: 'The act does not set a hearing before the fine. It requires that the bylaws expressly let the board fine, and that each new violation be notified to you.',
+    cap: '$100 per violation ($200 for a short-term rental occupant).',
+    basis: 'Under Puerto Rico’s Condominium Act (Ley 129-2020), art. 49, a board may fine only if the bylaws expressly delegate that power, no more than $100 per violation ($200 for short-term rental occupants), and each new violation must be notified to the owner.',
+  }),
+};
+FINE_RULES.Guam = {
+  hoa: HOA_UNREAD,
+  condo: { none: true, note: 'We found no law that lets a Guam condominium board fine: the Horizontal Property Act (21 GCA chapter 45) gives no such power. Ask the board to show the provision of the declaration or bylaws it relies on.' },
+};
+
 export function fineRule(state, kind = 'hoa') {
   const r = FINE_RULES[state];
   if (!r) return null;
