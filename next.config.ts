@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": ["./lib/ai/brains/**/doctrine/**/*.md", "./data/stream/*.gz"],
     // 引擎自带一个两百多兆的运行程序，只有聊天接口带它（要开 VERCEL_SUPPORT_LARGE_FUNCTIONS）。
-    "/api/open/brain": ["./node_modules/.pnpm/@anthropic-ai+claude-agent-sdk*/**"],
+    "/api/open/brain": ["./node_modules/.pnpm/@anthropic-ai+claude-agent-sdk-linux-x64@*/node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/*"],
     // 唯一的 AI 在源文件里直接翻资料（lib/fretgone/brain/project.ts），所以把这些源文件带进它的产物。
     "/api/open/brain": ["./lib/fretgone/**/*", "./workers/gmail/**/*", "./docs/**/*.md", "./app/**/*.{ts,tsx}", "./.claude/*.md", "./CLAUDE.md"],
   },
