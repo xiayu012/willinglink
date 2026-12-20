@@ -5,6 +5,7 @@ import { sendSms } from "@/lib/chat/twilio";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { toE164 } from "@/workers/gmail/ai-call.mjs";
 import { talk } from "@/lib/fretgone/brain/brain";
+import { recall, remember } from "@/lib/fretgone/brain/plate";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
 import { guardReply, onlyCommand } from "@/workers/gmail/brain.mjs";
 import { factsFor } from "@/workers/gmail/memory.mjs";
@@ -77,12 +78,15 @@ export async function smsAi(from: string, body: string, codeReply: string | null
     const job = outsider || (await sql`select 1 from fretgone.emergency_report where (reporter_email=${phone} or phone=${phone}) and status not in ('closed') and created_at > now() - interval '3 days' limit 1`.catch(() => [])).length > 0;
     let words = "";
     const attached = await mediaText(media).catch(() => "");
+    // 同一个人在别的渠道说过的话（短信号码就是凭证；同号的短信往来上面已经给了）。
+    const known = await recall(`sms:${phone}`, body, "", "sms", false);
     const said = !attached && onlyCommand(body) ? null : await talk(undefined, body, {
-      attached,
+      attached, status: known,
       channel: "sms", outsider, urgent: job, ...(job ? { passOn: (w: string) => { words = w; } } : {}),
       background: [facts && `What we know about them:\n${facts}`, texts && `Our texts with them, oldest first:\n${texts}`].filter(Boolean).join("\n\n"),
     }).catch(() => null);
     if (said) await recordPaid("sms_ai", said.usd);
+    if (said) await remember(`sms:${phone}`, "", "sms", body, said.text);
     const reply = !said || /^NOTHING\.?$/i.test(said.text.trim()) ? "" : guardReply(said.text, { said: body, history: texts, outsider });
     // 这条刚开了单：内容已经在派工单里，不再当"带话"发第二遍。
     // 修理公司问的话一定带给业主，不靠模型记得。
