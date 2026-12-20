@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { cleanBrainState, talk } from "@/lib/fretgone/brain/brain";
-import { recall, remember } from "@/lib/fretgone/brain/plate";
+import { device, recall, remember } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
 import { buildNote, buildStatuses, signedBuild, startBuild } from "@/lib/fretgone/brain/builds";
 import { logOpen } from "@/app/open/log";
@@ -117,7 +117,8 @@ export async function POST(request: Request) {
       const who = typeof body.who === "string" ? body.who.toLowerCase().slice(0, 200) : "";
       const key = channel === "email" ? (who && body.whoSig === signWho(who) ? `email:${who}` : "") : vid ? `web:${vid}` : "";
       const where = channel === "web" ? hashIp(ip) : "";
-      const known = done ? "" : await recall(key, words, where, channel, !before);
+      const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
+      const known = done ? "" : await recall(key, words, where, channel, !before, on);
       const reply = await talk(before, words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "web" || body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
       if (reply) {
@@ -129,7 +130,7 @@ export async function POST(request: Request) {
         const { cid, turns, cost } = s;
         note = async () => {
           await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
-          if (!done) await remember(key, where, channel, text || words, reply.text);
+          if (!done) await remember(key, where, channel, text || words, reply.text, on);
         };
         // 说过的就记下，页面不再催第二遍。
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing")) b.told = true;
