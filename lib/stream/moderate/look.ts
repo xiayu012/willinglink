@@ -1,8 +1,9 @@
 import "server-only";
 
 // 画好以后看一眼（老板 2026-12-20）：每张新图存好后，在后台交给一个看图模型。
-// 它明确说“性感，而且有角色看着不是成年”，就当场撤下、锁起来，等老板在审核页看。
-// 图照常先给他看，不扣住；拿不准、超时、出错都放过去，只记日志（老板：不要宁可错拦），漏的靠举报。
+// 性感、又有角色看着不是成年的，当场撤下、锁起来，放进老板的相册（app/stream-album）等他想起来看。
+// 两个问题里有拿不准的，也算有疑点，一样撤（老板 2026-12-20：稍微有点疑点就先下架）。
+// 图照常先给他看，不扣住；超时、出错就放过去，只记日志，漏的靠举报。
 // 只看图，不管它是哪个工厂、哪条工作流、哪句话画出来的。
 import { generateText } from "ai";
 import { after } from "next/server";
@@ -60,15 +61,12 @@ export async function lookAt(
       .jpeg({ quality: 85 })
       .toBuffer()
   );
-  if (verdict.sexual === "yes" && verdict.adults === "no") {
-    await lockFound(id);
-    console.warn("[stream/look] locked", id);
-    return true;
+  if (verdict.sexual === "no" || verdict.adults === "yes") {
+    return false;
   }
-  if (verdict.sexual === "unsure" || verdict.adults === "unsure") {
-    console.warn("[stream/look] unsure", id, verdict);
-  }
-  return false;
+  await lockFound(id);
+  console.warn("[stream/look] locked", id, verdict);
+  return true;
 }
 
 /** 刚存好一张新图。回完话以后再看，不耽误他，也不耽误下一张。 */
