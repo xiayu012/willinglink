@@ -174,3 +174,8 @@ console.log('account-dispute court papers tests passed');
   assert.match(x, /Look for my payment in your records, with the payment company, and with the former manager/);
   assert.match(x, /If it never arrived, tell me the amount without any added fees/);
 }
+{
+  const l = letterText({ state: 'Ohio', problems: ['owed'] });
+  assert.match(l, /Return the money of mine[\s\S]*small claims court/);
+  assert.doesNotMatch(l, /Reverse any late fees/);
+}

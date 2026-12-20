@@ -80,6 +80,7 @@ export const PROBLEMS = {
   lawsuit: 'I got court papers (a lawsuit or foreclosure)',
   nopay: 'They will not take my payment or tell me what I owe',
   closing: 'A disputed charge is on my closing statement or holding up a sale',
+  owed: 'They hold money of mine and have not returned it (credit, overpayment, deposit)',
 };
 
 // 2026-12-12 新泽西 1yh5ybf：滞纳金 $700，交了 $1,400 没人回，一年后被律师提起止赎，发邮件没人答。
@@ -191,6 +192,9 @@ export function letterText(p) {
   if (problems.includes('nopay')) asks.push('I am ready to pay what I owe. Within 7 days, tell me in writing the exact payoff figure and how and to whom to pay it. If you will not accept a payment, say so in writing and give the reason.');
   // 2026-12-19 整篇读“过户前冒出争议款项”14 帖：卖家要按时过户又不想认账。把过户公司拉进来：争议款暂扣，不直接付给协会。
   if (problems.includes('closing')) asks.push('A sale is closing. Within 3 business days, give me and the closing agent an itemized payoff that shows the date, the rule and the notice for each charge.', 'To the title or closing agent, copied: if you are able to, please hold the disputed amount in escrow instead of paying it to the association, until the association shows the basis for it.');
+  // 读帖 2026-12-20：协会拿着业主的钱不还——换物业后账上结余 4000 刀三个月不退（196zpyu）、装修押金被扣（1xchs52）、错罚的钱要退（1ae0pzt）。
+  // 要结余来历、退款日期；扣着不退要说依据。小额法庭是业主自己能走的下一步，不保证结果。
+  if (problems.includes('owed')) asks.push('Return the money of mine that you are holding within 14 days. Send with it a statement showing how the balance arose. If you keep any part of it, tell me the amount, the provision that allows it and the facts you rely on. If it is not returned, I may ask a small claims court to order it.');
   // jimmy 2026-12-11：不填也能直接发，信里不留 [方括号]，没填就整句省掉。
   return [
     p.hoaName ? `To the Board of Directors and the manager, ${p.hoaName}` : 'To the Board of Directors and the manager',
@@ -201,17 +205,20 @@ export function letterText(p) {
     'Please:',
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     '',
-    'Until this is resolved, please treat the amounts I dispute as disputed:',
-    '- No new late fees or interest on them.',
-    '- No collection and no lien.',
-    '- List them as disputed on any resale or payoff statement.',
+    // 只是要回自己的钱时，没有“争议款项”可言。
+    ...(problems.every((x) => x === 'owed') ? [] : [
+      'Until this is resolved, please treat the amounts I dispute as disputed:',
+      '- No new late fees or interest on them.',
+      '- No collection and no lien.',
+      '- List them as disputed on any resale or payoff statement.',
+    ]),
     ...(law.dispute || law.collection ? ['', `${law.dispute || ''}${law.dispute && law.collection ? ' ' : ''}${law.collection || ''}`] : []),
     '',
     // 加州：下一步不用对方配合，写进信里。
     ...(p.state === 'California' ? [CA_NEXT, ''] : []),
     problems.includes('closing') ? 'Please reply in writing within 3 business days, because the closing date is near. If a disputed amount is taken at closing anyway, I will ask a small claims court to order it returned.' : 'Please reply in writing within 30 days.',
     ...(p.name ? ['', p.name] : []),
-  ].join('\n');
+  ].join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
 /**
