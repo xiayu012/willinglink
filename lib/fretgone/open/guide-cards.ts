@@ -29,7 +29,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Cites no law and forces nothing by itself.",
   },
   records: {
-    use: "They want to see money records, contracts, invoices, minutes, CC&Rs, ballots or other documents that exist. Also when they got only a summary, were refused without a reason, must come in person, or the board and the manager send them to each other.",
+    use: "They want to see money records, contracts, invoices, minutes, CC&Rs, ballots or other documents that exist. Also when they got only a summary, were refused without a reason, must come in person, or the board and the manager send them to each other. If they want only one past year's adopted budget, tick budget alone; do not add the other financial records. In Virginia, keep condo ticked when they said the home is a condominium (the letter then does not cite the homeowners association law), and ask why they want the records.",
     avoid: "Not for documents they were told were never made.",
     cannot: "Gets copies only; time limits and certified-mail rules differ by state.",
   },

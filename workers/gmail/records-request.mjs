@@ -166,6 +166,7 @@ export const RECORDS_LAWS = {
     citation: "11B V.S.A. §16.02",
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
+  // 这条是业主协会法（POAA），只管非公寓的协会。公寓走 recordsLawFor 的分流（2026-12-20 web 请求 #13）。
   Virginia: { citation: "Virginia Code §55.1-1815" },
   Washington: {
     citation: "RCW 64.38.045 or RCW 64.90.495",
@@ -195,7 +196,9 @@ export const RECORDS_PENALTY = {
   'New Mexico': 'Under the Homeowner Association Act (NMSA §47-16-5), an owner denied access is entitled to the greater of actual damages for a willful failure or $50 a calendar day, starting on the eleventh business day after the association received the written request.',
 };
 
+// 2026-12-20 web #13：业主常常只要往年通过的那一份预算。勾这一项只要预算和随附的表，不顺带要别的。
 export const RECORDS = {
+  budget: "A past year's adopted budget",
   financial: 'Budget, yearly financial statements and financial records',
   ledger: 'What was actually paid: bank statements, ledger and vendor invoices',
   meetings: 'Meeting minutes',
@@ -222,6 +225,7 @@ export const RECORDS_ANSWERS = {
 const t = (x) => String(x ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
 
 const ASKS = (ca) => ({
+  budget: ['the budget as the board adopted it for the past fiscal year, with the schedules adopted with it'],
   financial: ['the current budget, the latest annual financial statements, and the financial records of the past three fiscal years'],
   ledger: ['the bank statements for the operating and reserve accounts for the last 12 months', 'the general ledger or check register for the same months', 'the invoices and receipts behind the payments to vendors'],
   meetings: ['the minutes of every board and owner meeting in the past 12 months, including drafts if they are not approved yet'],
@@ -249,11 +253,29 @@ const MANAGER = {
   openitems: 'On behalf of the board: we want nothing to get lost when staff change. Could you send us one list of every open issue and project, with these for each?\n- what it is\n- who has it now\n- the last step and its date\n- the next step and when it is due\n\nPlease update it before each board meeting.',
 };
 
-export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', court = false, hoaName = '', name = '', home = '' }) {
+// 弗吉尼亚的公寓（condominium）不归业主协会法管，以前的信一律引 §55.1-1815，公寓业主拿去引错了法（2026-12-20 web #13）。
+// 公寓有自己的查阅条文，但这次是网站访客提的请求，我们还没按两条硬规矩读原文、查遍全美入 law-sweeps，所以公寓先不引任何条文，
+// 只写清两件事：要哪几份具体记录、为什么要（和业主身份相关的目的）。也不写提前通知几天，那不是对方交记录的期限。
+// 用户明说是公寓就照用（condo: true），不替他猜；没说就按原来的协会路线。
+/** 这类小区该引的条文；没有可引的返回 undefined。 */
+export function recordsLawFor(state = '', condo = false) {
+  if (state === 'Virginia' && condo) return undefined;
+  return RECORDS_LAWS[state]?.citation;
+}
+
+/** 给页面和导购的提醒：哪类小区，或法律要求怎么寄。 */
+export function recordsNoteFor(state = '', condo = false) {
+  if (state === 'Virginia' && condo) return 'For a condominium, the letter does not cite the homeowners association law, which covers other HOAs. It names the records and why you want them.';
+  return RECORDS_LAWS[state]?.note;
+}
+
+export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', condo = false, purpose = '', court = false, hoaName = '', name = '', home = '' }) {
   const sign = [name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [];
   const toManager = need.filter((k) => k in MANAGER);
   if (toManager.length) return ['Hi,', '', ...toManager.map((k) => MANAGER[/** @type {keyof typeof MANAGER} */ (k)]).join('\n\n').split('\n'), '', 'Please reply to all. Thank you.', ...sign].join('\n');
-  const law = RECORDS_LAWS[state]?.citation;
+  const law = recordsLawFor(state, condo);
+  const vaCondo = state === 'Virginia' && condo;
+  const why = t(purpose);
   const all = ASKS(state === 'California');
   const picked = need.filter((k) => k in all);
   const lines = (picked.length || which ? picked : ['financial']).flatMap((k) => all[/** @type {keyof typeof all} */ (k)]);
@@ -264,6 +286,7 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     `I am an owner, and I ask to see these records${law ? `, which are open to owners under ${law}, as applicable` : ''}:`,
     ...(which ? [`- ${t(which)}`] : []),
     ...lines.map((x) => `- ${x}`),
+    ...(vaCondo ? ['', why ? `I own a unit in this condominium. I ask for these records for this reason: ${why}.` : 'I own a unit in this condominium. I ask for these records to understand how the association I belong to is run.'] : []),
     ...(before || ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] ? ['', [before ? `I have asked before: ${before}.` : '', ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] || ''].filter(Boolean).join(' ')] : []),
     '',
     'Please:',
