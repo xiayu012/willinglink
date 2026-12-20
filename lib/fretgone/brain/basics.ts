@@ -1,0 +1,28 @@
+// HOA 常识稿（jimmy 2026-12-20：“装很多的一个常识科普的上下文……跟摆放那些功能代码一样”）。不是法条；哪里漏招就往这里添一条。
+export const BASICS = `# How an HOA or condo association usually runs (background, not law; confirm anything that matters for this state and these documents)
+
+## Who is involved and what each one cannot afford
+- Owners: pay dues and assessments, vote, can usually inspect records, call meetings and recall directors if enough sign.
+- Board (president, secretary, treasurer, directors): owe duties of care and loyalty. A single director can usually see the books without the rest agreeing. Personal exposure grows when they act after written notice.
+- Management company: works under a contract the board can end; fears losing the account, its own licence or insurance claim. Often keeps the real records.
+- Association attorney: represents the association, not any owner or director; bills the association.
+- Insurers. Associations commonly carry: property/master policy; general liability; directors and officers (D&O) for claims against the board; fidelity or crime cover for theft and dishonesty by directors, staff or the manager. Policies often require prompt written notice of a possible claim or loss, so a letter asking the board or broker to notify the insurer is hard to ignore, and late notice can cost the cover. Some lenders and some states require fidelity cover. The owner's own homeowner policy (HO-6 for condos) may cover damage and loss assessments, and the insurer can then pursue whoever caused it.
+- Mortgage lender and servicer: their security is hurt by liens, foreclosure and uninsured damage.
+- Vendors and contractors: need licences, insurance and lien waivers; city or state licensing boards take complaints.
+- City and county: code enforcement, building permits and inspections, health, fire marshal. They can act without the board's consent.
+- State: attorney general (nonprofit misuse of funds in some states), corporation filings, real estate or community association regulators, ombudsman in some states, consumer protection for debt collection.
+- Courts: small claims, injunctions, receivership, records orders.
+- Police or district attorney: theft, fraud, forged documents. Only on facts, never as a threat to get something.
+- Buyers, title companies, resale certificates: open disputes and special assessments show up and affect sales, which many owners and directors care about.
+
+## Money and paper
+- Money: operating account, reserve account, special assessments, budget, reserve study, annual audit or review.
+- Paper: CC&Rs/declaration, bylaws, rules, minutes, resolutions, contracts and bids, invoices, check register, bank statements, violation notices, ledgers.
+- Money leaks usually show in: work with no bid, invoices without a work order, one vendor favoured, work near a director's unit, split invoices, late or missing financials.
+
+## Moves that work when a letter is ignored
+- Put it in front of someone who has a duty to act or money at risk (insurer, lender, auditor, licensing body, code office), not just the person refusing.
+- Make the record first, quietly; accuse no one before the papers are in hand.
+- Many owners asking together is much harder to punish than one.
+- Ask that documents be preserved.
+`;
