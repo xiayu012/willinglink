@@ -6,7 +6,7 @@ import { choicesOf, lists, SIGN, type FeatureManifest } from "../types";
 export const openMeetings: FeatureManifest = {
   id: "open-meetings",
   title: "The board does not hold or announce meetings",
-  what: "No meetings, no notice, owners shut out, no minutes: ask the board in writing for the next meeting and agenda, to confirm owners may attend and speak, and for the last 12 months of minutes; California owners get the open meeting law.",
+  what: "No meetings, no notice, owners shut out, removed or muted from an online meeting, no minutes: ask the board in writing for the next meeting and agenda, to confirm owners may attend and speak, and for the last 12 months of minutes; California owners get the open meeting law.",
   example: "Since about June 2024, the board of Pinecrest Commons in Connecticut has not posted any meeting notice or agenda that I can find, and owners have been turned away when they showed up. No minutes have been shared with us in that time. My name is Marisol Vance, 67 Juniper Lane, Pinecrest Commons Homeowners Association.",
   audience: "owner",
   card: { group: "money", button: "Ask for open meetings", text: "No meetings, no notice, owners shut out, no minutes? Ask the board in writing for the next meeting and its agenda, to confirm owners may attend and speak, and for the last 12 months of minutes. In California we cite the open meeting law." },
@@ -35,6 +35,7 @@ export const openMeetings: FeatureManifest = {
   fields: [
     STATE,
     { key: "problems", kind: "choices", label: "What is wrong (tick all that apply)", about: "what is wrong with the board meetings", options: choicesOf(MEETING_PROBLEMS as Record<string, string>) },
+    { key: "when", kind: "text", label: "Date of the meeting you were kept out of (e.g. May 3)", about: "the date of the meeting the person was removed, muted or locked out of, if said", when: (a) => Array.isArray(a.problems) && a.problems.includes("removed") },
     { key: "since", kind: "text", label: "Since when this has been going on (e.g. March 2024)", about: "since when this has been going on" },
     ...SIGN,
   ],
