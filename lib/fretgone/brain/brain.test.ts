@@ -4,9 +4,12 @@ import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { ownerWords } from "./owner-words";
 import { openFile, searchProject } from "./project";
+import { PLAN_MODEL } from "./plan";
 
 // 假模型按剧本回：测的是循环和硬约束，不是它会不会说话。
-const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async ({ onText }) => {
+const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async ({ onText, model }) => {
+  // 通盘想一遍那次（plan.ts）：剧本里不占位置，回“很简单”。
+  if (model === PLAN_MODEL) return { usd: 0, message: { role: "assistant", content: "SIMPLE" } };
   const m = { role: "assistant" as const, content: null, ...replies.shift() };
   if (m.content) onText?.(m.content);
   return { usd: 0.01, message: m };
@@ -25,6 +28,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(a.offer, "tow-notice");
   assert.equal(a.drafts.length, 0);
   assert.match(String(a.state.messages.find((m) => m.role === "tool")?.content), /The letter it writes/);
+
+  // 通盘想过的话原样给人看、亮第一封信的按钮，只想这一次
+  const think: typeof gateway = async ({ model }) => ({ usd: 0.02, message: { role: "assistant", ...(model === PLAN_MODEL ? { content: "Aim: get answers.\n1. Keep evidence.\nFIRST: conflict-notice" } : { content: "I see.", tool_calls: [call("read_feature", { ids: ["conflict-notice"] })] }) } });
+  const p = await talk(undefined, "A vendor is working on a director's unit", { call: think });
+  assert.equal(p?.text, "I see.\n\nAim: get answers.\n1. Keep evidence.");
+  assert.equal(p?.offer, "conflict-notice");
+  assert.equal(p?.state.planned, true);
 
   // 写信：正文来自功能自己的函数；他没说过的名字不收；没有的功能不认
   const b = await talk(a.state, "Yes", { call: script({ tool_calls: [call("draft_letter", { id: "tow-notice", facts: { state: "Texas", amount: "$480", name: "Made Up" } }), call("offer_feature", { id: "nope" })] }, { content: "Here it is." }) });
