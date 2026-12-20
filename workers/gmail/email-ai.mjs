@@ -1,9 +1,11 @@
 // 邮件渠道上的 AI（2026-12-13 jimmy："在那个对话的渠道上安装上 AI 就好了，不用按一个个功能看"）。
 // 固定代码照常发它的模板；这里独立看每一封来信，读得到双方往来（包括刚发的模板），决定要不要再补一句。
 // 往来记录就是 Gmail 本身，功能代码一行不用改。
-import { guardReply, onlyCommand } from './brain.mjs';
+import { guardReply, onlyCommand, spendDay } from './brain.mjs';
 import { factsFor, findingsFor, profileLink } from './memory.mjs';
 import { communityFor } from './intake.mjs';
+import { collectAttachmentParts } from './mail-parts.mjs';
+import { MAX_FILE_BYTES, MAX_FILES, readFiles } from './read-files.mjs';
 import { buildsFor, requestBuild } from './feature-pipeline.mjs';
 
 const WAIT_SECONDS = 90; // 让固定流程先发完，像 HR：系统邮件先到，人再跟一句。
@@ -14,12 +16,12 @@ const SITE = 'https://fretgone.com';
 
 /** 和网站上是同一个 AI（2026-12-19 jimmy：“以后我包括电子邮件啊，各种渠道都会接上这个 AI”）：这里只把往来递过去、把话和信拿回来。
  *  网站正在部署或出错时隔一会儿再试；三次都不行就这封不补话（功能自己的回执照发）。 */
-export async function askTheBrain({ text, background, outsider = false, mayBuild = false, request = fetch, waits = [0, 30_000, 90_000] }) {
+export async function askTheBrain({ text, background, outsider = false, mayBuild = false, attached = '', request = fetch, waits = [0, 30_000, 90_000] }) {
   for (const wait of waits) try {
     if (wait) await new Promise(r => setTimeout(r, wait));
     const res = await request(`${SITE}/api/open/brain`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, background, outsider, mayBuild, channel: 'email' }), signal: AbortSignal.timeout(110_000),
+      body: JSON.stringify({ text, background, outsider, mayBuild, attached, channel: 'email' }), signal: AbortSignal.timeout(110_000),
     });
     if (!res.ok) throw new Error(`site ${res.status}`);
     const done = (await res.text()).trim().split('\n').map(l => JSON.parse(l)).find(x => x.t === 'done');
@@ -80,6 +82,25 @@ const A_JOB = /\b(community coordinator|dialogue volunteer|job|employment|intern
 const FIRST_PERSON = /\b(i am|i'm|i would like to|i want to|i wish to)\s+(apply|applying)\b((?!\b(board|committee|director)\b).){0,60}\b(role|position|job|internship|community coordinator|dialogue volunteer)\b/is;
 export const isJobMail = (subject, body = '') => (APPLYING.test(subject || '') && A_JOB.test(subject || '')) || FIRST_PERSON.test(String(body).slice(0, 1500));
 
+const BY_NAME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain' };
+
+/** 信里的附件（照片、PDF、文本）读成文字。签名里的小图标不算。 */
+async function attachmentsOf(msg, id, { sql, api, apiKey, request }) {
+  const parts = collectAttachmentParts(msg.payload)
+    .map(p => ({ ...p, mimeType: p.mimeType === 'application/octet-stream' ? BY_NAME[p.filename.split('.').pop().toLowerCase()] || p.mimeType : p.mimeType }))
+    .filter(p => !(p.mimeType.startsWith('image/') && p.declaredSize < 20_000))
+    .slice(0, MAX_FILES);
+  const files = [];
+  for (const p of parts) {
+    const raw = p.declaredSize > MAX_FILE_BYTES ? '' : p.inlineData || (await api(`/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(p.attachmentId)}`).catch(() => null))?.data || '';
+    files.push({ name: p.filename, type: p.mimeType, data: Buffer.from(raw, 'base64url').toString('base64') });
+  }
+  if (!files.length) return '';
+  const read = await readFiles(files, { apiKey, ...(request ? { request } : {}) });
+  if (read.usd) await sql`insert into fretgone.ai_spend (day, purpose, usd) values (${spendDay()}, 'email_files', ${read.usd})`.catch(() => {});
+  return read.attached;
+}
+
 async function answerOne(row, deps) {
   const { sql, api, bodyOf, send, apiKey, mailbox, request } = deps;
   const msg = await api(`/messages/${encodeURIComponent(row.source_ref)}?format=full`);
@@ -94,7 +115,9 @@ async function answerOne(row, deps) {
   const [vendor] = await sql`select 1 from fretgone.emergency_plan where lower(array_to_string(vendors, ' ')) like ${'%' + email + '%'} limit 1`;
   const message = `${h.get('subject') || ''}\n\n${await bodyOf(msg.payload, row.source_ref)}`;
   if (isJobMail(h.get('subject'), message)) return 'job application';
-  if (onlyCommand(message)) return 'nothing to add';
+  const hasFiles = collectAttachmentParts(msg.payload).length > 0;
+  if (!hasFiles && onlyCommand(message)) return 'nothing to add';
+  const attached = hasFiles ? await attachmentsOf(msg, row.source_ref, deps).catch(e => { console.error('attachments not read:', e.message); return ''; }) : '';
   const history = await historyWith(email, row.source_ref, deps);
   const context = vendor ? 'They are a repair company an HOA board uses, outside the association.'
       : [await factsFor(sql, email), await findingsFor(sql, email).then(f => f && `What our own look into their community turned up (not told to them yet; mention only what helps): ${f}`), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n');
@@ -102,7 +125,7 @@ async function answerOne(row, deps) {
   // 认得出小区的人才给“交去开发”这个动作；正在做的也告诉 AI，免得同一件事建两张单子。
   const community = vendor ? null : await communityFor(sql, email).catch(() => null);
   const builds = community ? await buildsFor(sql, community).catch(() => '') : '';
-  const asked = await askTheBrain({ waits: deps.waits, mayBuild: !!community, outsider: !!vendor, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
+  const asked = await askTheBrain({ waits: deps.waits, mayBuild: !!community, attached, outsider: !!vendor, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
   if (!asked) return 'no answer';
   if (community && asked.build?.request) await requestBuild(sql, { community, requester: email, ...asked.build });
   const reply = guardReply(asked.reply, { said: message, history, outsider: !!vendor }) || (asked.letters.length ? 'Your letter is below.' : '');

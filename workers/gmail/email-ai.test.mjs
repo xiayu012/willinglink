@@ -64,6 +64,13 @@ assert.equal((await run(['auto', 'cc'], '', { text: 'x' })).siteAsked.length, 0)
   assert.equal(no.siteAsked[0].mayBuild, false);
   assert.equal(no.built.length, 0);
 }
+// 附件读成文字一起递过去
+{
+  boxes.in1.payload.parts = [{ filename: 'notice.txt', mimeType: 'text/plain', body: { data: b64('Fine $150 dated May 3'), size: 20 } }];
+  const { siteAsked } = await run(['in1'], '', { text: 'ok' });
+  assert.match(siteAsked[0].attached, /notice\.txt[\s\S]*Fine \$150 dated May 3/);
+  delete boxes.in1.payload.parts;
+}
 // 它觉得不用回就不回；有人危险先写 911
 assert.equal((await run(['in1'], '', { text: 'NOTHING' })).sent.length, 0);
 console.log('email ai tests passed');

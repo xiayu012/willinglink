@@ -8,6 +8,7 @@ import { logIntake } from "@/lib/fretgone/intake";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
+import { MAX_FILES, readFiles } from "@/workers/gmail/read-files.mjs";
 
 // 唯一的 AI（lib/fretgone/brain）在网页上的入口。逐行 JSON 流回：{t:"text"} 一小段话，最后 {t:"done"} 带按钮、信和会话。
 // 会话还在浏览器里。防滥用：同一 IP 每小时 80 轮；每日花费上限和其它付费调用共用。
@@ -64,14 +65,16 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; files?: unknown; attached?: unknown };
   try {
     body = await request.json();
   } catch {
     return Response.json({ error: "Bad request" }, { status: 400 });
   }
   const text = typeof body.text === "string" ? body.text.trim() : "";
-  if (!text) return Response.json({ error: "Bad request" }, { status: 400 });
+  // 网页传文件本身，在这里读；收信程序自己读好了传文字（它收到的图片常超过一次请求能收的大小）。
+  const files = (Array.isArray(body.files) ? body.files : []).slice(0, MAX_FILES + 1) as { name?: string; type?: string; data?: string }[];
+  if (!text && !files.length) return Response.json({ error: "Bad request" }, { status: 400 });
   // 收信程序也走这里（workers/gmail/email-ai.mjs）：来信它自己已经进了总收件口，这里不重复记。
   const channel = body.channel === "email" ? "email" : "web";
   const background = typeof body.background === "string" ? body.background : "";
@@ -79,7 +82,7 @@ export async function POST(request: Request) {
   // 我们自己的测试（team 标记）不进总收件口。
   const team = readTeam(request.headers);
   if (!team && channel === "web" && isHappening(text)) after(() => noteNotTriggered(text));
-  if (!team && channel === "web") after(() => logIntake({ channel: "web_chat", text: text.slice(0, 2000), sender: vid ? `vid:${vid}` : null }));
+  if (!team && channel === "web") after(() => logIntake({ channel: "web_chat", text: [text.slice(0, 2000), files.length ? `[attached: ${files.map((f) => String(f?.name ?? "file").slice(0, 60)).join(", ")}]` : ""].filter(Boolean).join("\n"), sender: vid ? `vid:${vid}` : null }));
   const encoder = new TextEncoder();
   let usd = 0;
   let note: (() => Promise<unknown>) | undefined;
@@ -94,8 +97,10 @@ export async function POST(request: Request) {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
         } catch {}
       };
-      const reply = await talk(cleanBrainState(body.state), text, { channel, background, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "email" && body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
-      usd = reply?.usd ?? 0;
+      const read = channel === "web" && files.length ? await readFiles(files).catch(() => null) : null;
+      const attached = read?.attached ?? (channel === "email" && typeof body.attached === "string" ? body.attached : "");
+      const reply = await talk(cleanBrainState(body.state), text, { channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "email" && body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
+      usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
         const s = reply.state;
