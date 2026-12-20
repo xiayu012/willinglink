@@ -42,6 +42,12 @@ export const startBuild = (build: { request: string; slug: string }) =>
     if (Number(n?.n ?? 0) >= PER_DAY) return null;
     const id = Number(await requestBuild(sql, { community: "web", requester: "web", ...build }));
     if (!id) return null;
+    // jimmy 电脑上的守单程序开着（三分钟内打过记号）就排给它，用订阅额度（scripts/local-build.mjs）；不在就照旧走 GitHub。
+    const [home] = await sql`select 1 as x from fretgone.funnel_event where flow = 'builder' and created_at > now() - interval '3 minutes' limit 1`;
+    if (home) {
+      await sql`update fretgone.feature_request set status = 'queued', updated_at = now() where id = ${id} and status = 'confirmed'`;
+      return { id, key: sign(id), what: build.request.slice(0, 500), at: Date.now() };
+    }
     // 先占住状态，收信程序的钟就不会再派一次；派不出去再还回去让它派。
     const [r] = await sql`update fretgone.feature_request set status = 'building', updated_at = now() where id = ${id} and status = 'confirmed' returning *`;
     if (r && !(await dispatchBuild(r).catch(() => false))) await sql`update fretgone.feature_request set status = 'confirmed' where id = ${id}`;
