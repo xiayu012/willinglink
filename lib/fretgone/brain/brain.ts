@@ -136,7 +136,10 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const note = m && !gaps.includes("state") ? m.note?.(answers) : null;
   // 空着的栏位不算没收下：它常把不知道的填成空字符串，报回去只会让它再写一遍。
   const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { const o = form?.fields.find((x) => x.key === k)?.options; return o ? `${k}: use only ${o.join(", ")}` : k; });
-  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { tellThem: note } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
+  // 2026-12-20 实跑：科罗拉多业主说太阳能申请 70 天没人理，信里写了“60 天不拒即视为批准”，AI 却只说“信好了”——最要紧的一句没告诉人。
+  // 信里的法条行一并交给它，让它讲这对本人意味着什么。
+  const law = (draft.body ?? "").split("\n").filter((l) => /§|^Under [A-Z]/.test(l.trim()));
+  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { tellThem: note } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "If this law changes where they stand (a deadline already passed, a right they did not know, money or fees at stake), tell them that in one plain sentence, with the condition it depends on. Otherwise say only that the letter is ready." } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
 }
 
 /** 已经写好的信，按记下的事实重新出一遍（会话里不存正文）。 */
