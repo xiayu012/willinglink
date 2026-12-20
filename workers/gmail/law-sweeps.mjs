@@ -9,9 +9,11 @@ export const JURISDICTIONS = MEETING_STATES;
  * 一条记录 = 一个手段（比如“太阳能申请逾期视为批准”）。
  * citations：这次写进代码的引用原文（和代码里一字不差，如 '§714(e)(2)'）。
  * where：每个辖区一项，三种之一：
- *   { has: '引用', url }   读过官方原文，有这条手段
- *   { none: true, url }    查过官方原文或官方目录，没有
- *   { blocked: '原因', url } 官网打不开或要付费（不绕过），信里对这个辖区不写法条
+ *   { has: '引用', url }   读到条文原文，有这条手段
+ *   { none: true, url }    读过条文或可靠总表，没有
+ *   { blocked: '原因', url } 换过多种来源仍读不到，信里对这个辖区不写法条
+ * 来源不限于州政府官网（2026-12-19 jimmy：“只要能够查到法律不就够了吗”）：法律转载站、研究机构总表、转引原文的文章都可以，
+ * 官网打不开就换来源。人机验证不去破解，换别处。要钱、期限、后果写进信里的，必须读到条文原句。
  * @type {{ topic: string, checked: string, citations: string[], where: Record<string, { has?: string, none?: boolean, blocked?: string, url: string }> }[]}
  */
 export const SWEEPS = [
@@ -46,7 +48,7 @@ export const SWEEPS = [
       'Wyoming': { none: true, url: 'https://wyoleg.gov/statutes/compress/title34.pdf' },
       'Iowa': { none: true, url: 'https://www.legis.iowa.gov/docs/code/564A.8.pdf' },
       'Illinois': { has: '765 ILCS 165/30(c)', url: 'https://www.ilga.gov/documents/legislation/ilcs/documents/076501650K30.htm' },
-      'Idaho': { blocked: '总表标有合理限制条，现行节号没找到', url: 'https://legislature.idaho.gov/statutesrules/idstat/title55/t55ch32/sect55-3212/' },
+      'Idaho': { none: true, url: 'https://legislature.idaho.gov/statutesrules/idstat/title55/t55ch32/sect55-3208/' },
       'Alabama': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
       'Alaska': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
       'Arkansas': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
@@ -64,19 +66,19 @@ export const SWEEPS = [
       'Virginia': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
       'Wisconsin': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
       'Rhode Island': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
-      'Oregon': { blocked: '读到的是非官方转载，官网原文待核', url: 'https://www.oregonlegislature.gov/bills_laws/ors/ors094.html' },
-      'Hawaii': { blocked: '官网拒绝访问', url: 'https://www.capitol.hawaii.gov/hrscurrent/Vol03_Ch0121-0200D/HRS0196/HRS_0196-0007.htm' },
-      'Louisiana': { blocked: '没找到现行条文页面', url: 'https://legis.la.gov/legis/Law.aspx?d=107285' },
-      'Montana': { blocked: '条文页面 404', url: 'https://leg.mt.gov/bills/mca/title_0700/chapter_0010/part_0050/section_0230/0700-0010-0050-0230.html' },
-      'New York': { blocked: '只读到地役权条文，协会限制条没找到', url: 'https://www.nysenate.gov/legislation/laws/RPP/335-B' },
-      'New Mexico': { blocked: '官方数据库拒绝访问', url: 'https://nmonesource.com/nmos/nmsa/en/item/4370/index.do' },
-      'New Hampshire': { blocked: '共管法页面没有相关内容，未读全', url: 'https://gc.nh.gov/rsa/html/XXXI/356-B/356-B-mrg.htm' },
-      'District of Columbia': { blocked: '只查了共管章目录', url: 'https://code.dccouncil.gov/us/dc/council/code/titles/42/chapters/19/' },
-      'Puerto Rico': { blocked: '没有取到现行法条', url: 'https://www.oslpr.org/' },
-      'Guam': { blocked: '官网跳转后没取到', url: 'https://guamcourts.org/CompilerofLaws/GCA/21gca.html' },
-      'U.S. Virgin Islands': { blocked: '官方代码只在付费服务商页面', url: 'https://www.lexisnexis.com/hottopics/vicode/' },
-      'Northern Mariana Islands': { blocked: '官网只到目录，未逐节查', url: 'https://cnmilaw.gov/commonwealth-code' },
-      'American Samoa': { blocked: '网站拒绝访问', url: 'https://asbar.org/code-annotated/' },
+      'Oregon': { none: true, url: 'https://oregon.public.law/statutes/ors_94.778' },
+      'Hawaii': { none: true, url: 'https://data.capitol.hawaii.gov/sessions/session2017/HRS-Chapter-PDF\'s/HRS_0196.pdf' },
+      'Louisiana': { none: true, url: 'https://www.hopb.co/miscellaneous-louisiana-statutes-relevant-to-hoa' },
+      'Montana': { none: true, url: 'https://www.hopb.co/montana-servitudes-easements-and-covenants-running-with-the-land-title-70-chapter-17' },
+      'New York': { none: true, url: 'https://newyork.public.law/laws/n.y._real_property_law_section_342' },
+      'New Mexico': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
+      'New Hampshire': { none: true, url: 'https://gencourt.state.nh.us/rsa/html/XXXI/356-B/356-B-mrg.htm' },
+      'District of Columbia': { none: true, url: 'https://code.dccouncil.gov/us/dc/council/laws/22-142' },
+      'Puerto Rico': { none: true, url: 'https://www.lexjuris.com/lexlex/leyes2020/lexl2020129.htm' },
+      'Guam': { blocked: '多种来源都搜过，没见到相关条文；法典全文没读到', url: 'https://guamcourts.org/CompilerofLaws/GCA/21gca.html' },
+      'U.S. Virgin Islands': { none: true, url: 'https://solarusa.org/solar-rebates-and-incentives/virgin-islands/us-virgin-islands-solar-and-wind-easements-rights-laws' },
+      'Northern Mariana Islands': { blocked: '多种来源都搜过，没见到相关条文；法典全文没读到', url: 'https://cnmilaw.gov/commonwealth-code' },
+      'American Samoa': { blocked: '多种来源都搜过，没见到相关条文；法典全文没读到', url: 'https://asbar.org/code-annotated/' },
     },
   },
 ];

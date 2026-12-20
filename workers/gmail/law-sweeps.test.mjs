@@ -19,7 +19,7 @@ for (const s of SWEEPS) {
   assert.deepEqual(missing, [], `“${s.topic}”还有 ${missing.length} 个辖区没查：${missing.join(', ')}`);
   for (const [j, w] of Object.entries(s.where)) {
     assert.ok(JURISDICTIONS.includes(j), `${s.topic}: 不认识的辖区 ${j}`);
-    assert.ok([w.has, w.none, w.blocked].filter(Boolean).length === 1 && /^https:\/\//.test(w.url), `${s.topic} / ${j}: 要写 has、none 或 blocked 之一，并附官方网址`);
+    assert.ok([w.has, w.none, w.blocked].filter(Boolean).length === 1 && /^https:\/\//.test(w.url), `${s.topic} / ${j}: 要写 has、none 或 blocked 之一，并附来源网址`);
   }
 }
 const swept = new Set(SWEEPS.flatMap((s) => s.citations));

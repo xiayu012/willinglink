@@ -34,7 +34,7 @@
 ## FretGone 开发的两条硬规矩（老板 2026-12-19）
 
 1. **加一条法，就查遍全美。** 50 个州、华盛顿特区、波多黎各、关岛、美属维尔京群岛、北马里亚纳、美属萨摩亚，一个不少。
-   记录写进 `workers/gmail/law-sweeps.mjs`，`law-sweeps.test.mjs` 不过不许合并。只读官方原文；打不开就记 blocked，不绕过。
+   记录写进 `workers/gmail/law-sweeps.mjs`，`law-sweeps.test.mjs` 不过不许合并。来源不限于州政府官网（老板 2026-12-19：能查到法律就够了）：官网打不开就换法律转载站、研究机构总表等；换过多种来源仍读不到才记 blocked。写进信里的期限和后果必须读到条文原句。
    先把一个手段挖到底（各辖区、各类似场景），再去找下一个缺口。
 2. **动手前读 `~/.claude/projects/D--WillingLink/memory/principles_priority.md` 全文**，不是凭记忆。
 
