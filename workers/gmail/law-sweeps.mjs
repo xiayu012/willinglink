@@ -21,7 +21,7 @@ export const SWEEPS = [
     topic: '太阳能申请逾期未答复的后果（视为批准或可直接安装）',
     checked: '2026-12-19',
     // 堪萨斯立法研究部总表（2024-02）标“无相关立法”的州记 none，出处就是那张表；表本身漏过明尼苏达和密歇根，以后读到原文要改。
-    citations: ['§714(e)(2)', '§38-30-168(2)(a)', '§500.216', '§559.311', '§559.313', '§559.315'],
+    citations: ['§55.1-1820.1', '§55.1-1951.1', '§236.292(2)', '§342', '§196-7', '§714(e)(2)', '§38-30-168(2)(a)', '§500.216', '§559.311', '§559.313', '§559.315'],
     where: {
       'California': { has: '§714(e)(2)', url: 'https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=714.' },
       'Colorado': { has: '§38-30-168(2)(a)', url: 'https://leg.colorado.gov/sites/default/files/2021a_1229_signed.pdf' },
@@ -63,8 +63,8 @@ export const SWEEPS = [
       'South Carolina': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
       'South Dakota': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
       'Tennessee': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
-      'Virginia': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
-      'Wisconsin': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
+      'Virginia': { none: true, url: 'https://law.lis.virginia.gov/vacodefull/title55.1/subtitleIV/' },
+      'Wisconsin': { none: true, url: 'https://docs.legis.wisconsin.gov/statutes/statutes/236.pdf' },
       'Rhode Island': { none: true, url: 'https://klrd.gov/2024/02/01/state-regulations-of-homeowners-associations-abilities-to-restrict-solar-panels/' },
       'Oregon': { none: true, url: 'https://oregon.public.law/statutes/ors_94.778' },
       'Hawaii': { none: true, url: 'https://data.capitol.hawaii.gov/sessions/session2017/HRS-Chapter-PDF\'s/HRS_0196.pdf' },
