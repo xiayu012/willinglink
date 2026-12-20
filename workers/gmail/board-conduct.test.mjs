@@ -24,3 +24,9 @@ console.log('board-conduct tests passed');
   assert.match(l, /quote the exact words/);
   assert.doesNotMatch(boardConductLetter({ kind: 'alone', state: 'Florida' }), /718/);
 }
+{
+  const l = boardConductLetter({ kind: 'threat', who: 'the management company', what: 'They say they will sue me over a review' });
+  assert.match(l, /from the management company/);
+  assert.match(l, /whether the board decided on this/);
+  assert.match(boardConductLetter({ kind: 'threat', who: 'the president, Dale Wirth' }), /was acting with the authority/);
+}
