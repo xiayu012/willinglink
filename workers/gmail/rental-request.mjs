@@ -10,11 +10,35 @@ import { addDays, fineToday } from './fine-dispute.mjs';
 import { RENTAL_FL, RENTAL_TX } from './law-notes.mjs';
 
 export const RENTAL_DAYS = 14;
+
+// 读帖 2026-12-20（约 5 帖：1p6ydr0 按信用分拒租客、1sumt9a 六天内赶人、lhrpdj、1keqkai）：协会拒了租客。
+// 有没有审批权看登记文件，所以要条款原文、书面标准和理由；公平住房法是联邦法，全美含属地都适用（42 U.S.C. §3602(h)），
+// §3610 原文读过：歧视行为发生或终止后一年内可向 HUD 投诉。
+function rejectedLetter({ reason, hoaName, name, home, due }) {
+  return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `The association has rejected, or refused to approve, the person I chose to rent my home${home ? ` at ${t(home)}` : ''}.${reason ? ` ${t(reason)}.` : ''}`,
+    '',
+    'Please:',
+    `1. Send me, by ${due}, the provision of the recorded declaration or bylaws that gives the association power to approve or reject a tenant.`,
+    '2. Send me the written criteria, the specific reason for this decision, who decided it and when.',
+    '3. Tell me the date the application was received and was complete, and the time limit the documents give for deciding it.',
+    '4. Confirm that the same criteria have been applied to other applications.',
+    '5. Until you have shown this, please do not fine me, remove access or treat the tenancy as unauthorized.',
+    '',
+    'The federal Fair Housing Act (42 U.S.C. §3604) forbids refusing a home because of race, color, religion, sex, familial status, national origin or disability. If a reason like that played a part, a complaint may be filed with HUD within one year.',
+    '',
+    'Please keep the application and all related messages. Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function rentalRequestLetter({ state = '', acquired = '', tenantName = '', tenantContact = '', reason = '', place = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function rentalRequestLetter({ state = '', acquired = '', tenantName = '', tenantContact = '', reason = '', place = '', rejected = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, RENTAL_DAYS);
   const ca = state === 'California';
+  if (rejected) return rejectedLetter({ reason, hoaName, name, home, due });
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
