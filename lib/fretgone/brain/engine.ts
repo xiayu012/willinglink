@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { z } from "zod/v4";
 import { BASICS } from "./basics";
 import type { GatewayMessage } from "./gateway";
@@ -21,6 +23,17 @@ const field = (p: Schema) =>
 function record(history: GatewayMessage[]) {
   const lines = history.flatMap((m) => (m.content && (m.role === "user" || m.role === "assistant") ? [`${m.role === "user" ? "Them" : "You"}: ${m.content}`] : []));
   return lines.join("\n\n").slice(-40_000);
+}
+
+/** 引擎的运行程序在另一个平台包里，pnpm 的链接打包后找不到，直接按目录找。 */
+function binary() {
+  const store = join(process.cwd(), "node_modules", ".pnpm");
+  if (!existsSync(store)) return undefined;
+  for (const d of readdirSync(store).filter((n) => n.startsWith("@anthropic-ai+claude-agent-sdk-linux-x64@"))) {
+    const file = join(store, d, "node_modules", "@anthropic-ai", "claude-agent-sdk-linux-x64", "claude");
+    if (existsSync(file)) return file;
+  }
+  return undefined;
 }
 
 export async function runEngine({ system, note, history, message, tools, use, onText }: Args): Promise<{ text: string; usd: number }> {
@@ -53,7 +66,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
     for await (const m of query({
       prompt: past ? `What was said before (your record with this person):\n${past}\n\nWhat they just wrote:\n${message}` : message,
       options: {
-        model: ENGINE_MODEL, env, cwd: "/tmp", abortController: stop, persistSession: false,
+        model: ENGINE_MODEL, env, cwd: "/tmp", pathToClaudeCodeExecutable: binary(), abortController: stop, persistSession: false,
         systemPrompt: `${system}${HANDS}\n\n${BASICS}\n${note}`,
         mcpServers: { fg: server }, strictMcpConfig: true, settingSources: [],
         tools: ["TodoWrite"], allowedTools: ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
