@@ -144,3 +144,9 @@ console.log('urgent approval tests passed');
   assert.match(w({ change: 'solar', state: 'Illinois' }), /165\/30[\s\S]*ten business days/);
   assert.doesNotMatch(w({ change: 'fence', state: 'Michigan' }), /559/);
 }
+{
+  const { changeRequestLetter: w } = await import('./change-request.mjs');
+  assert.match(w({ change: 'solar', state: 'Virginia' }), /§55\.1-1820\.1/);
+  assert.match(w({ change: 'solar', state: 'Wisconsin' }), /§236\.292\(2\)/);
+  assert.doesNotMatch(w({ change: 'fence', state: 'Wisconsin' }), /236\.292/);
+}

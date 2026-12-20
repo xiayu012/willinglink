@@ -46,6 +46,14 @@ export const SOLAR_DEADLINE = {
   Michigan: 'Under Michigan law (MCL §559.311), an association must approve or deny a solar request within 30 days after receiving the written application (120 days if it has not yet adopted its solar policy). If it does not, the member may proceed with the installation and may not be fined for it. This does not apply to a common area or a shared roof (§559.313), and a member may sue for damages for a violation (§559.315).',
 };
 
+// 协会能限制到什么程度（跟逾期后果分开）。只写读过原句的州；2026-12-20 发现堪萨斯总表把 VA、WI 标成“无立法”是错的。
+export const SOLAR_LIMITS = {
+  Virginia: 'Under Virginia Code §55.1-1820.1 (property owners’ associations) and §55.1-1951.1 (condominiums), the association may not prohibit solar on the owner’s property unless the recorded declaration does, and a restriction is not reasonable if it adds 5% to the installation cost or cuts energy production by 10%.',
+  Wisconsin: 'Under Wis. Stat. §236.292(2), restrictions on platted land that prevent or unduly restrict a solar energy system are void.',
+  'New York': 'Under N.Y. Real Property Law §342, a homeowners’ association may not effectively prohibit solar or limit it unreasonably (for example by cutting efficiency or adding more than 10% to the initial cost), and any denial must give the exact basis in writing with specific examples.',
+  Hawaii: 'Under Haw. Rev. Stat. §196-7, no covenant may prevent solar on a single-family home or townhouse you own, rules may not cut efficiency by more than 25% or add more than 15% to the cost, and no fee may be charged for placing it.',
+};
+
 export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, records = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
@@ -129,6 +137,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       '',
       MODIFICATION_FL,
     ] : []),
+    ...(change === 'solar' && SOLAR_LIMITS[state] ? ['', SOLAR_LIMITS[state]] : []),
     ...(change === 'solar' && SOLAR_DEADLINE[state] ? ['', SOLAR_DEADLINE[state]] : []),
     ...(ca ? [
       '',
