@@ -13,6 +13,7 @@ export const MEETING_PROBLEMS = {
   none: 'The board is not holding meetings',
   notice: 'The board does not give notice of its meetings',
   closed: 'Owners are not allowed to attend or speak',
+  removed: 'I was removed, muted or locked out of a meeting',
   minutes: 'The board does not share minutes',
   nominutes: 'A meeting was held but no minutes were taken',
   outside: 'The board decides things without a meeting',
@@ -20,7 +21,7 @@ export const MEETING_PROBLEMS = {
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), since = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), since = '', when = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, MEETING_DAYS);
   const law = /** @type {Record<string, string>} */ (LAW_NOTES.open_meetings)[state] || '';
   const has = (k) => problems.includes(k);
@@ -28,12 +29,14 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
     has('none') && 'I do not know of any board meeting held recently',
     has('notice') && 'owners are not given notice of board meetings',
     has('closed') && 'owners are not allowed to attend or speak',
+    has('removed') && `I was removed, muted or locked out of the meeting${t(when) ? ` on ${t(when).replace(/^on /i, '')}` : ''}`,
     has('minutes') && 'minutes are not shared',
     has('nominutes') && `a meeting was held${since ? ` (${t(since)})` : ''} and I understand no minutes were taken`,
     has('outside') && 'decisions seem to be made without a meeting',
     has('committee') && 'a committee that decides requests or spending meets without owners',
   ].filter(Boolean);
   const asks = [
+    ...(has('removed') ? ['The reason I was removed or kept out, who decided it, and the rule it rests on. Please keep any recording, chat and attendance log of that meeting, and confirm in writing that I will be admitted to the next one and how to join.'] : []),
     'The date, time and place of the next board meeting, with its agenda, and how owners will be notified of it.',
     'Confirmation, in writing, that owners may attend the open part of board meetings and speak at them.',
     has('nominutes')

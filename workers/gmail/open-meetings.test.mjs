@@ -69,3 +69,8 @@ for (const [state, cite] of [['Florida', /720\.303\(2\)\(a\) the same rules appl
   assert.doesNotMatch(x, /minutes of the board meetings held in the last 12 months/);
 }
 console.log('open-meetings tests passed');
+{
+  const { openMeetingsLetter: w } = await import('./open-meetings.mjs');
+  const x = w({ problems: ['removed'], when: 'on May 3', state: 'California' });
+  assert.match(x, /meeting on May 3[\s\S]*§4925[\s\S]*1\. The reason I was removed/);
+}
