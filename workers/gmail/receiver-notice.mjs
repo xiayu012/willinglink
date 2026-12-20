@@ -1,6 +1,6 @@
 // 董事会空缺到凑不齐法定人数时，业主寄“拟向法院申请接管人”的通知（2026-12-19）。
 // 读“手里什么都没有”的帖子发现：董事会跑光、没人回信的小区，业主以为无处下手。
-// 原文（2026-12-19 读自各州官网）：Fla. Stat. §720.3053、§718.1124；ORS 94.642；Md. Code, Real Prop. §11B-111.5。
+// 原文（2026-12-19 读自各州官网）：Fla. Stat. §720.3053、§718.1124；ORS 94.642；Md. Code, Real Prop. §11B-111.5（HOA）、§11-109.3（共管，2026-12-19 读自 hopb.co 全文）。
 // 佛州两条连通知格式都是法定的，照抄；没读过原文的州不出信。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
@@ -41,11 +41,11 @@ export function receiverNoticeLetter({ state = '', condo = false, hoaName = '', 
     ].join('\n');
   }
   return [
-    `To the governing body of ${hoa || 'our homeowners association'} and the owner of every lot`,
+    `To the ${condo ? 'council of unit owners' : 'governing body'} of ${hoa || (condo ? 'our condominium' : 'our homeowners association')} and ${condo ? 'every unit owner' : 'the owner of every lot'}`,
     '',
-    'Notice of intended petition for a receiver under Md. Code, Real Property §11B-111.5.',
+    `Notice of intended petition for a receiver under Md. Code, Real Property ${condo ? '§11-109.3' : '§11B-111.5'}.`,
     '',
-    `The association has failed to fill vacancies on the governing body sufficient to constitute a quorum. At least three lot owners intend to petition the circuit court of the county to appoint a receiver to manage the affairs of the association. The receiver would have all powers and duties of a governing body and serve until the vacancies are filled.`,
+    `The association has failed to fill vacancies on the ${condo ? 'board of directors' : 'governing body'} sufficient to constitute a quorum. At least three ${condo ? 'unit' : 'lot'} owners intend to petition the circuit court of the county to appoint a receiver to manage the affairs of the association. The receiver would have all powers and duties of a ${condo ? 'board of directors' : 'governing body'} and serve until the vacancies are filled.`,
     '',
     'If the vacancies are not filled within 30 days after this notice is mailed, we may proceed with the petition. The receiver\'s salary, court costs and reasonable attorney\'s fees are expenses of the association.',
     '',
