@@ -262,6 +262,18 @@
   }
 }
 
+/* 正在图上写字时，图上别的东西让开 */
+.info,
+.actions {
+  transition: opacity 0.2s ease;
+}
+
+.writing .info,
+.writing .actions {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ---------- 底部导航（手机） ---------- */
 
 .bottomNav {
@@ -396,6 +408,11 @@
 
   .info {
     padding-right: 16px;
+  }
+
+  .writing .actions {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .actions {

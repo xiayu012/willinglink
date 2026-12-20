@@ -969,7 +969,13 @@ export function StreamFeed({
   );
   // ---- 场记板 ----
   const visitor = useCallback(() => visitorRef.current, []);
-  const { scenes, say, remove: removeScene, publish } = useScenes(visitor);
+  const {
+    scenes,
+    say,
+    remove: removeScene,
+    publish,
+    seen: seenScene,
+  } = useScenes(visitor);
   /** 打开着的小框：对着哪一张说、先填好的话 */
   const [sheet, setSheet] = useState<{ source: string; words: string } | null>(
     null
@@ -1172,7 +1178,7 @@ export function StreamFeed({
   }, []);
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${sheet ? styles.writing : ""}`}>
       <aside aria-label="Main navigation" className={styles.sidebar}>
         <a className={styles.brand} href="/">
           WillingLink
@@ -1244,8 +1250,12 @@ export function StreamFeed({
       </main>
 
       <SceneDots
+        current={mine?.id ?? null}
         onGone={removeScene}
-        onOpen={openScene}
+        onOpen={(scene) => {
+          seenScene(scene.id);
+          return openScene(scene);
+        }}
         onRetry={retryScene}
         scenes={scenes}
       />

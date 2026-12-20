@@ -1,9 +1,9 @@
 "use client";
 
-// 场记板：点一下，底下滑出一个小框，打字或说话都行；说完收成右上角一个小圆圈，转着等图画好。
+// 场记板：点一下，图的下半截暗下来，话直接写在图上，打字或说话都行；说完收成右上角一个小圆圈，转着等图画好。
 // 画好的就一直摆在那里，只有他自己看得到，想看随时点开。
 // 点开以后，一边看一边有三个按钮：下载、发布到公共池、关掉回到刚才那张（老板 2026-12-17）。
-import { Check, Download, Globe, Mic, Send, Square, X } from "lucide-react";
+import { ArrowUp, Check, Download, Globe, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./scene.module.css";
 
@@ -29,6 +29,8 @@ export type Scene = {
   src?: string;
   /** 已经发布到公共池 */
   published?: boolean;
+  /** 刚画好，还没点开看过 */
+  fresh?: boolean;
 };
 
 const FAILED = "That one didn't come out. Tap to try again.";
@@ -184,7 +186,7 @@ export function useScenes(visitor: () => string) {
             if (!arrivingRef.current.has(s.id)) {
               arrivingRef.current.add(s.id);
               loadPicture({ id: s.id, src }).then((url) =>
-                update(s.id, { state: "ready", src: url ?? src })
+                update(s.id, { state: "ready", src: url ?? src, fresh: true })
               );
             }
             return s;
@@ -227,7 +229,12 @@ export function useScenes(visitor: () => string) {
     [visitor, update]
   );
 
-  return { scenes, say, remove, publish };
+  const seen = useCallback(
+    (id: string) => update(id, { fresh: false }),
+    [update]
+  );
+
+  return { scenes, say, remove, publish, seen };
 }
 
 /** 画不了的：圆圈旁边轻轻冒一句，过一会儿自己散掉；点它就带着原话回到小框。 */
@@ -255,13 +262,19 @@ function Note({
   );
 }
 
+/** 多过这么多个，左边就渐渐淡出去 */
+const DOTS_SHOWN = 6;
+
 export function SceneDots({
   scenes,
+  current,
   onOpen,
   onRetry,
   onGone,
 }: {
   scenes: Scene[];
+  /** 眼前正在看的这张，是自己做的哪一张 */
+  current: string | null;
   onOpen: (scene: Scene) => Promise<void>;
   onRetry: (scene: Scene) => void;
   onGone: (id: string) => void;
@@ -277,7 +290,10 @@ export function SceneDots({
   }, [scenes.length]);
   return (
     <div aria-live="polite" className={styles.corner}>
-      <div className={styles.dots} ref={rowRef}>
+      <div
+        className={`${styles.dots} ${scenes.length > DOTS_SHOWN ? styles.many : ""}`}
+        ref={rowRef}
+      >
         {scenes.map((scene) => (
           <button
             aria-label={
@@ -287,7 +303,13 @@ export function SceneDots({
                   ? `Drawing: ${scene.words}`
                   : "Say it another way"
             }
-            className={`${styles.dot} ${styles[opening === scene.id ? "drawing" : scene.state]}`}
+            aria-current={scene.id === current ? "true" : undefined}
+            className={[
+              styles.dot,
+              styles[opening === scene.id ? "drawing" : scene.state],
+              scene.fresh ? styles.fresh : "",
+              scene.id === current ? styles.current : "",
+            ].join(" ")}
             disabled={scene.state === "drawing"}
             key={scene.id}
             onClick={() => {
@@ -377,20 +399,20 @@ function fly(from: DOMRect) {
   }
   const el = document.createElement("div");
   el.className = styles.flying;
-  el.style.left = `${from.left + from.width / 2 - 22}px`;
-  el.style.top = `${from.top + from.height / 2 - 22}px`;
+  el.style.left = `${from.left + from.width / 2 - 11}px`;
+  el.style.top = `${from.top + from.height / 2 - 11}px`;
   document.body.append(el);
-  const dx = window.innerWidth - 32 - (from.left + from.width / 2);
-  const dy = 32 - (from.top + from.height / 2);
+  const dx = window.innerWidth - 28 - (from.left + from.width / 2);
+  const dy = 34 - (from.top + from.height / 2);
   el.animate(
     [
-      { transform: "translate(0, 0) scale(1.5)", opacity: 1 },
+      { transform: "translate(0, 0) scale(2)", opacity: 1 },
       {
         transform: `translate(${dx * 0.35}px, ${dy * 0.7}px) scale(1.1)`,
         opacity: 1,
         offset: 0.55,
       },
-      { transform: `translate(${dx}px, ${dy}px) scale(0.8)`, opacity: 0.5 },
+      { transform: `translate(${dx}px, ${dy}px) scale(1)`, opacity: 0.6 },
     ],
     { duration: 520, easing: "cubic-bezier(0.5, 0, 0.2, 1)" }
   ).onfinish = () => el.remove();
@@ -522,37 +544,51 @@ export function SceneSheet({
   return (
     <section
       aria-label="Say what you'd like to see"
-      className={styles.sheet}
+      className={styles.say}
       ref={sheetRef}
     >
-      <div className={styles.row}>
-        <textarea
-          aria-label="What you'd like to see"
-          className={styles.box}
-          enterKeyHint="send"
-          maxLength={600}
-          onChange={(event) => setWords(event.target.value)}
-          onKeyDown={(event) => {
-            if (
-              event.key === "Enter" &&
-              !event.shiftKey &&
-              !event.nativeEvent.isComposing
-            ) {
-              event.preventDefault();
-              send();
-            } else if (event.key === "Escape") {
-              onClose();
-            }
-          }}
-          placeholder={
-            listening
-              ? "Listening…"
-              : "Change this picture, or describe a new one"
+      <textarea
+        aria-label="What you'd like to see"
+        className={styles.box}
+        enterKeyHint="send"
+        maxLength={600}
+        onChange={(event) => setWords(event.target.value)}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Enter" &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing
+          ) {
+            event.preventDefault();
+            send();
+          } else if (event.key === "Escape") {
+            onClose();
           }
-          ref={boxRef}
-          rows={2}
-          value={words}
-        />
+        }}
+        placeholder={
+          listening
+            ? "Listening…"
+            : "Change this picture, or describe a new one"
+        }
+        ref={boxRef}
+        rows={2}
+        value={words}
+      />
+      <div className={styles.row}>
+        <p className={styles.kept} role="status">
+          {problem || (
+            <>
+              Saved
+              <button
+                aria-label="Remove from saved"
+                onClick={onUnsave}
+                type="button"
+              >
+                Remove
+              </button>
+            </>
+          )}
+        </p>
         {canListen ? (
           <button
             aria-label={listening ? "Stop listening" : "Speak"}
@@ -562,9 +598,9 @@ export function SceneSheet({
             type="button"
           >
             {listening ? (
-              <Square aria-hidden fill="currentColor" size={16} />
+              <Square aria-hidden fill="currentColor" size={15} />
             ) : (
-              <Mic aria-hidden size={20} />
+              <Mic aria-hidden size={22} strokeWidth={1.75} />
             )}
           </button>
         ) : null}
@@ -576,13 +612,7 @@ export function SceneSheet({
           ref={sendRef}
           type="button"
         >
-          <Send aria-hidden size={18} />
-        </button>
-      </div>
-      <div className={styles.foot}>
-        <span>{problem || "Saved. Keep scrolling to skip this."}</span>
-        <button onClick={onUnsave} type="button">
-          Remove from saved
+          <ArrowUp aria-hidden size={22} strokeWidth={2.25} />
         </button>
       </div>
     </section>
