@@ -28,11 +28,13 @@ function record(history: GatewayMessage[]) {
 /** 引擎的运行程序在另一个平台包里，pnpm 的链接打包后找不到，直接按目录找。 */
 function binary() {
   const store = join(process.cwd(), "node_modules", ".pnpm");
-  if (!existsSync(store)) return undefined;
-  for (const d of readdirSync(store).filter((n) => n.startsWith("@anthropic-ai+claude-agent-sdk-linux-x64@"))) {
-    const file = join(store, d, "node_modules", "@anthropic-ai", "claude-agent-sdk-linux-x64", "claude");
-    if (existsSync(file)) return file;
+  const seen = existsSync(store) ? readdirSync(store).filter((n) => n.startsWith("@anthropic-ai+claude-agent-sdk")) : [];
+  for (const d of seen) {
+    const dir = join(store, d, "node_modules", "@anthropic-ai", "claude-agent-sdk-linux-x64");
+    if (existsSync(join(dir, "claude"))) return join(dir, "claude");
   }
+  // 找不到时把看到的记下来，好改打包设置。
+  console.warn("engine program missing", process.cwd(), existsSync(store), seen.join(","), seen.map((d) => `${d}:${readdirSync(join(store, d, "node_modules", "@anthropic-ai")).join("+")}`).join(" ").slice(0, 600));
   return undefined;
 }
 
