@@ -18,3 +18,9 @@ assert.match(boardConductLetter({ kind: 'alone', director: true }), /to the whol
   assert.match(boardConductLetter({ who: 'the president' }), /liability insurance[\s\S]*collect signatures/);
 }
 console.log('board-conduct tests passed');
+{
+  const l = boardConductLetter({ kind: 'threat', state: 'Florida' });
+  assert.match(l, /718\.1224/);
+  assert.match(l, /quote the exact words/);
+  assert.doesNotMatch(boardConductLetter({ kind: 'alone', state: 'Florida' }), /718/);
+}
