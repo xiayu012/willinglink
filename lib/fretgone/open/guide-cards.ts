@@ -30,8 +30,8 @@ export const CARDS: Record<string, Card> = {
   },
   records: {
     use: "They want to see money records, contracts, invoices, minutes, CC&Rs, ballots or other documents that exist. Also when they got only a summary, were refused without a reason, must come in person, or the board and the manager send them to each other.",
-    avoid: "Not for documents they were told were never made.",
-    cannot: "Gets copies only; time limits and certified-mail rules differ by state.",
+    avoid: "Not for documents they were told were never made. When they want one year's budget, tick budget with that year only, not all the financial records.",
+    cannot: "Gets copies only; time limits and certified-mail rules differ by state. Condos and other associations can fall under different laws: note which one it is from the chat. A Virginia condo letter cites no law; it says the owner is in good standing, gives the purpose (for money records, understanding the finances and how assessments are used) and asks for electronic copies or inspection and the adopted copying cost schedule. Its advance-notice period is preparation time, not a delivery deadline.",
   },
   "group-action": {
     use: "Several owners have the same problem: invite neighbors, share a lawyer, sign one letter. Good when they want to hear others first or split lawyer costs.",

@@ -166,7 +166,9 @@ export const RECORDS_LAWS = {
     citation: "11B V.S.A. §16.02",
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
-  Virginia: { citation: "Virginia Code §55.1-1815" },
+  // 2026-12-20 网站访客：这条是业主协会法（POAA），弗吉尼亚的公寓（condo）不归它管。业主说是公寓时信里不再引它（见 lawFor）。
+  //   公寓那部法这次没有按“查遍全美”的规矩入库，所以公寓信不引任何条文、不写天数，只写对方查阅时会看的几件事（见 VA_CONDO）。
+  Virginia: { citation: "Virginia Code §55.1-1815", note: "The cited provision applies to property owners' associations. Condominiums are under a different Virginia law." },
   Washington: {
     citation: "RCW 64.38.045 or RCW 64.90.495",
     note: "Which statute applies depends on when the community was formed or whether it opted into the newer law.",
@@ -196,6 +198,8 @@ export const RECORDS_PENALTY = {
 };
 
 export const RECORDS = {
+  // 2026-12-20：只要某一年的预算，就只要那一年的，不顺手加三年账目（信越窄越难推）。
+  budget: 'The budget for one year',
   financial: 'Budget, yearly financial statements and financial records',
   ledger: 'What was actually paid: bank statements, ledger and vendor invoices',
   meetings: 'Meeting minutes',
@@ -211,6 +215,15 @@ export const RECORDS = {
   utilities: 'Board: utility bills and high-use alerts',
   openitems: 'Board: one list of open issues from our manager',
 };
+// 小区是哪一类：公寓和其它业主协会常常归不同的法（例如弗吉尼亚）。聊天里已经说过的就直接用，不再问。
+export const COMMUNITY_KINDS = {
+  condo: 'A condominium (I own a unit)',
+  hoa: 'A homeowners or property owners association',
+};
+
+/** 这封信引哪条：弗吉尼亚的公寓不引业主协会法（引错比不引更糟）。 */
+export const lawFor = (state = '', kind = '') => (state === 'Virginia' && kind === 'condo' ? undefined : RECORDS_LAWS[state]?.citation);
+
 export const RECORDS_ANSWERS = {
   none: 'Nothing. They have not answered',
   summary: 'Only a summary, not the documents behind it',
@@ -221,7 +234,8 @@ export const RECORDS_ANSWERS = {
 };
 const t = (x) => String(x ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
 
-const ASKS = (ca) => ({
+const ASKS = (ca, year = '') => ({
+  budget: [`the approved budget${year ? ` for ${year}` : ''}`],
   financial: ['the current budget, the latest annual financial statements, and the financial records of the past three fiscal years'],
   ledger: ['the bank statements for the operating and reserve accounts for the last 12 months', 'the general ledger or check register for the same months', 'the invoices and receipts behind the payments to vendors'],
   meetings: ['the minutes of every board and owner meeting in the past 12 months, including drafts if they are not approved yet'],
@@ -249,28 +263,48 @@ const MANAGER = {
   openitems: 'On behalf of the board: we want nothing to get lost when staff change. Could you send us one list of every open issue and project, with these for each?\n- what it is\n- who has it now\n- the last step and its date\n- the next step and when it is due\n\nPlease update it before each board meeting.',
 };
 
-export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', court = false, hoaName = '', name = '', home = '' }) {
+// 弗吉尼亚公寓（2026-12-20 网站访客读了公寓法原文后转述，我们没有自己入库）：业主要处于良好状态（good standing），
+// 目的要和业主身份有关、不为牟利或拉生意，书面通知要说清目的和具体是哪些记录；对方有一段事先通知期（有物业公司和自管的长短不同），
+// 那是准备时间，不是“到期必须寄到”的期限，所以信里不写天数，也不说成期限。可以要电子副本或去看；收费要按董事会定的、对谁都一样的复印价目表。
+const VA_CONDO_PURPOSE = "to understand the association's finances and how assessments are used";
+const VA_CONDO = {
+  intro: 'I am a unit owner in good standing. This is my written notice asking to examine and copy these records:',
+  purpose: (/** @type {string} */ p) => `My purpose is ${p}. It relates to my membership in the association. It is not for financial gain or commercial solicitation.`,
+  asks: [
+    '1. Tell me the date the records will be ready. I understand the association has an advance-notice period to prepare them.',
+    '2. Electronic copies are fine. If you prefer, give me a date and place to inspect them.',
+    '3. If you hold anything back, send the rest and list what was held back and why.',
+    '4. If there is a copying charge, tell me the amount first, and send the copying cost schedule the board adopted.',
+  ],
+};
+
+export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', kind = '', year = '', purpose = '', court = false, hoaName = '', name = '', home = '' }) {
   const sign = [name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [];
   const toManager = need.filter((k) => k in MANAGER);
   if (toManager.length) return ['Hi,', '', ...toManager.map((k) => MANAGER[/** @type {keyof typeof MANAGER} */ (k)]).join('\n\n').split('\n'), '', 'Please reply to all. Thank you.', ...sign].join('\n');
-  const law = RECORDS_LAWS[state]?.citation;
-  const all = ASKS(state === 'California');
+  const law = lawFor(state, kind);
+  const vaCondo = state === 'Virginia' && kind === 'condo';
+  const why = t(purpose) || (vaCondo ? VA_CONDO_PURPOSE : '');
+  const all = ASKS(state === 'California', t(year));
   const picked = need.filter((k) => k in all);
   const lines = (picked.length || which ? picked : ['financial']).flatMap((k) => all[/** @type {keyof typeof all} */ (k)]);
   const before = t(asked);
   return [
     hoaName ? `To the Board of Directors and the manager, ${t(hoaName)}` : 'To the Board of Directors and the manager',
     '',
-    `I am an owner, and I ask to see these records${law ? `, which are open to owners under ${law}, as applicable` : ''}:`,
+    vaCondo ? VA_CONDO.intro : `I am an owner, and I ask to see these records${law ? `, which are open to owners under ${law}, as applicable` : ''}:`,
     ...(which ? [`- ${t(which)}`] : []),
     ...lines.map((x) => `- ${x}`),
     ...(before || ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] ? ['', [before ? `I have asked before: ${before}.` : '', ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] || ''].filter(Boolean).join(' ')] : []),
+    ...(why ? ['', vaCondo ? VA_CONDO.purpose(why) : `My purpose is ${why}.`] : []),
     '',
     'Please:',
-    '1. Send electronic copies, or give me a date and place to inspect them, within the time the law allows.',
-    '2. If you hold anything back, send the rest and list what was held back and why.',
-    '3. If there is a copying charge, tell me the amount first.',
-    ...(need.includes('evidence') ? ['4. Keep any video of the incident and do not delete it while this is open.'] : []),
+    ...(vaCondo ? VA_CONDO.asks : [
+      '1. Send electronic copies, or give me a date and place to inspect them, within the time the law allows.',
+      '2. If you hold anything back, send the rest and list what was held back and why.',
+      '3. If there is a copying charge, tell me the amount first.',
+    ]),
+    ...(need.includes('evidence') ? [`${vaCondo ? 5 : 4}. Keep any video of the incident and do not delete it while this is open.`] : []),
     ...(RECORDS_PENALTY[state] ? ['', RECORDS_PENALTY[state]] : []),
     // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。
     ...(court ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
