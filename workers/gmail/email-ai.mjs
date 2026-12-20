@@ -1,3 +1,4 @@
+import { signWho } from './who.mjs';
 // 邮件渠道上的 AI（2026-12-13 jimmy："在那个对话的渠道上安装上 AI 就好了，不用按一个个功能看"）。
 // 固定代码照常发它的模板；这里独立看每一封来信，读得到双方往来（包括刚发的模板），决定要不要再补一句。
 // 往来记录就是 Gmail 本身，功能代码一行不用改。
@@ -16,12 +17,12 @@ const SITE = 'https://fretgone.com';
 
 /** 和网站上是同一个 AI（2026-12-19 jimmy：“以后我包括电子邮件啊，各种渠道都会接上这个 AI”）：这里只把往来递过去、把话和信拿回来。
  *  网站正在部署或出错时隔一会儿再试；三次都不行就这封不补话（功能自己的回执照发）。 */
-export async function askTheBrain({ text, background, outsider = false, mayBuild = false, attached = '', request = fetch, waits = [0, 30_000, 90_000] }) {
+export async function askTheBrain({ text, background, outsider = false, mayBuild = false, attached = '', who = '', request = fetch, waits = [0, 30_000, 90_000] }) {
   for (const wait of waits) try {
     if (wait) await new Promise(r => setTimeout(r, wait));
     const res = await request(`${SITE}/api/open/brain`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, background, outsider, mayBuild, attached, channel: 'email' }), signal: AbortSignal.timeout(280_000),
+      body: JSON.stringify({ text, background, outsider, mayBuild, attached, channel: 'email', who, whoSig: signWho(who) }), signal: AbortSignal.timeout(280_000),
     });
     if (!res.ok) throw new Error(`site ${res.status}`);
     const done = (await res.text()).trim().split('\n').map(l => JSON.parse(l)).find(x => x.t === 'done');
@@ -125,7 +126,7 @@ async function answerOne(row, deps) {
   // 认得出小区的人才给“交去开发”这个动作；正在做的也告诉 AI，免得同一件事建两张单子。
   const community = vendor ? null : await communityFor(sql, email).catch(() => null);
   const builds = community ? await buildsFor(sql, community).catch(() => '') : '';
-  const asked = await askTheBrain({ waits: deps.waits, mayBuild: !!community, attached, outsider: !!vendor, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
+  const asked = await askTheBrain({ waits: deps.waits, who: email, mayBuild: !!community, attached, outsider: !!vendor, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
   if (!asked) return 'no answer';
   if (community && asked.build?.request) await requestBuild(sql, { community, requester: email, ...asked.build });
   const reply = guardReply(asked.reply, { said: message, history, outsider: !!vendor }) || (asked.letters.length ? 'Your letter is below.' : '');
