@@ -4,7 +4,7 @@ import {
   letterText, parseAccountDisputeBody, parseAccountDisputeSubject, parseAccountReply,
 } from './account-dispute.mjs';
 
-assert.equal(ACCOUNT_STATES.length, 51);
+assert.equal(ACCOUNT_STATES.length, 56);
 for (const s of ACCOUNT_STATES) assert.ok(accountLaw(s), s);
 assert.equal(accountLaw('Narnia'), null);
 assert.match(accountLaw('Florida', 'condo').order, /718\.116\(3\)/);

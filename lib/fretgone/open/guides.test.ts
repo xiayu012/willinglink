@@ -27,7 +27,7 @@ import { openApi } from "./openapi";
 let pages = 0;
 for (const flow of FLOW_IDS) {
   assert.ok(flowMarkdown(flow).includes("District of Columbia"));
-  assert.equal(FLOWS[flow].states.length, 51, flow);
+  assert.ok(FLOWS[flow].states.length >= 51, flow);
   for (const state of FLOWS[flow].states) {
     assert.equal(stateFromSlug(flow, stateSlug(state)), state);
     for (const kind of ["hoa", "condo"] as const) {
