@@ -284,6 +284,10 @@ importers:
       zod:
         specifier: ^3.25.76
         version: 3.25.76
+    optionalDependencies:
+      '@anthropic-ai/claude-agent-sdk-linux-x64':
+        specifier: 0.3.353
+        version: 0.3.353
     devDependencies:
       '@biomejs/biome':
         specifier: 2.2.2
