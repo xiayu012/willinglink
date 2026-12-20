@@ -6,7 +6,7 @@ import {
 } from './fine-dispute.mjs';
 
 // 50 州 + DC，每个都有规则；有法可依的五栏都填了，没法可依的有说明。
-assert.equal(FINE_STATES.length, 51);
+assert.equal(FINE_STATES.length, 54);
 for (const s of FINE_STATES) {
   assert.ok(FINE_RULES[s], s);
   for (const k of ['hoa', 'condo']) {
