@@ -48,6 +48,21 @@ export const SOLAR_DEADLINE = {
 
 // 协会能限制到什么程度（跟逾期后果分开）。只写读过原句的州；2026-12-20 发现堪萨斯总表把 VA、WI 标成“无立法”是错的。
 export const SOLAR_LIMITS = {
+  Arizona: 'Under A.R.S. §33-1816, an association may not prohibit a solar energy device; its placement rules may not prevent the installation or impair how it works, and the prevailing party in a case is awarded fees.',
+  Colorado: 'Under C.R.S. §38-30-168, a restriction may not raise the cost of a renewable energy device or cut its performance by more than 10%.',
+  Delaware: 'Under 25 Del. C. §318, a covenant that effectively prohibits or unreasonably restricts a roof-mounted solar system on your property is void.',
+  'District of Columbia': 'Under D.C. law (Law 22-142), an association may not prohibit solar on your unit or on a roof that covers only your unit, and may not impose aesthetic guidelines on it.',
+  Florida: 'Under Fla. Stat. §163.04, a covenant or declaration may not prohibit solar collectors, and an owner may not be denied permission to install them.',
+  Idaho: 'Under Idaho Code §55-3208, a homeowners’ association may not prohibit rooftop solar; it may choose the roof location only if south, or within 45 degrees of due south, remains allowed.',
+  Illinois: 'Under Illinois law (765 ILCS 165/20), an association may not prohibit solar, and its choice of placement on a roof face may not cut production by more than 10%.',
+  Maine: 'Under 33 M.R.S. §1423, a covenant may not prohibit you from installing a solar energy device on residential property you own, subject to the statute’s exceptions.',
+  Massachusetts: 'Under M.G.L. c. 184 §23C, a provision that forbids or unreasonably restricts installing a solar energy system is void.',
+  Missouri: 'Under RSMo §442.404, a homeowners’ association may set placement rules for solar on a roof you own and maintain only if they do not prevent the installation, impair it or add cost or reduce efficiency.',
+  'New Jersey': 'Under N.J.S.A. §45:22A-48.2, an association may not prohibit solar collectors on the roof of a single-family home that you solely own and that is not a common element.',
+  Oregon: 'Under ORS 94.778, a planned community provision that prohibits solar panels on a roof or exterior you may use for them is void, apart from the statute’s exceptions.',
+  Texas: 'Under Texas Property Code §202.010, a property owners’ association may not prohibit a solar device except on the listed grounds, and may not withhold approval when the permitted conditions are met unless it states in writing why the placement would interfere with others.',
+  Vermont: 'Under 27 V.S.A. §544, a covenant may not prohibit solar collectors, you may not be denied permission to install them, and the prevailing party in a case gets attorney fees.',
+  Washington: 'Under RCW 64.38.055, the governing documents may not prohibit a solar panel on your property that meets the statute’s health, safety and installation standards.',
   Virginia: 'Under Virginia Code §55.1-1820.1 (property owners’ associations) and §55.1-1951.1 (condominiums), the association may not prohibit solar on the owner’s property unless the recorded declaration does, and a restriction is not reasonable if it adds 5% to the installation cost or cuts energy production by 10%.',
   Wisconsin: 'Under Wis. Stat. §236.292(2), restrictions on platted land that prevent or unduly restrict a solar energy system are void.',
   'New York': 'Under N.Y. Real Property Law §342, a homeowners’ association may not effectively prohibit solar or limit it unreasonably (for example by cutting efficiency or adding more than 10% to the initial cost), and any denial must give the exact basis in writing with specific examples.',
