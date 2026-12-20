@@ -79,7 +79,7 @@ export function BrainChat() {
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     try {
-      // 有东西正在替他开发时另存一份在本机：关了页面过一阵回来还接得上。
+      // 本机也存一份：他发完信过几天带着回音回来，接着出下一招（开发中的东西也靠它接上）。
       const s = JSON.parse(sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? "null") as Saved | null;
       if (s?.lines) setChat(s);
     } catch {}
@@ -88,7 +88,7 @@ export function BrainChat() {
     setChat(next);
     try {
       sessionStorage.setItem(KEY, JSON.stringify(next));
-      if (next.state?.builds?.some((b) => !b.told)) localStorage.setItem(KEY, JSON.stringify(next));
+      if (next.lines.length) localStorage.setItem(KEY, JSON.stringify(next));
       else localStorage.removeItem(KEY);
     } catch {}
   };

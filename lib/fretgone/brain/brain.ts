@@ -10,6 +10,8 @@ import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/worker
 import { gateway, type GatewayMessage } from "./gateway";
 import { openFile, searchProject } from "./project";
 import { searchWeb } from "./web";
+import { recallMoves, saveMove } from "./moves";
+import { openPage, scrub } from "@/workers/gmail/brain.mjs";
 import { type BuildRef, signedBuild } from "./builds";
 
 // FretGone 唯一的 AI（2026-12-19 jimmy 定的架构：“我们的开发跟 AI 是分开的，有没有办法很彻底的给它一体化”）。
@@ -24,10 +26,16 @@ export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这�
 export type Build = { request: string; slug: string };
 export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build };
 
-const MAX_STEPS = 12;
-const MAX_SEARCHES = 4;
+const MAX_STEPS = 24;
+const NUDGE = "[Notice from our system, not typed by the person: nothing has reached them yet. What you think is not shown to them. Write your whole reply to them now, in their language.]";
+const MAX_SEARCHES = 10;
+/** 超过这么久就不再让它查，直接作答（网页接口最长三百秒）。 */
+const ANSWER_BY_MS = 200_000;
 // 对话用强模型（jimmy 2026-12-20 同意，几美分不在乎）：小模型给的招“很弱很水”。修理公司那类对外对话仍用原来的便宜模型。
+// 2026-12-20 jimmy：“追求最强……回答的多慢都行”：深度思考、读原文、招数库、答前回头挑错。更强更贵的模型用环境变量换（先问过他价钱）。
 export const CHAT_MODEL = process.env.FRETGONE_CHAT_MODEL?.trim() || "openai/gpt-6.1-sol";
+/** 短信等不起：仍用快的那个。 */
+const SMS_MODEL = "openai/gpt-6.1-sol";
 const listed = ALL_FEATURES.filter((f) => !f.hidden);
 // 目录带每个功能能做什么（2026-12-20 jimmy：限制太多，放开）。系统提示逐字不变，有缓存。
 const DIRECTORY = listed.map((f) => `${f.id}: ${f.title}${f.audience === "board" ? " (for boards)" : ""}. ${f.what}`).join("\n");
@@ -46,7 +54,7 @@ const SYSTEM = `${GUIDE_BACKGROUND}
 
 ${ABOUT}
 
-You are the one AI of FretGone, and you are talking with the person. You are on their side and very good at this: you know how association fights actually go, where each party's power comes from and what it fears. Use everything you know. Our features are your hands, not the edge of what you may think of.
+You are the one AI of FretGone, and you are talking with the person. They see only what you write as your reply, never what you think. You are on their side and very good at this: you know how association fights actually go, where each party's power comes from and what it fears. Use everything you know. Our features are your hands, not the edge of what you may think of.
 
 Understand what they are trying to get and what they are afraid of, and weigh the matter. A plain request (a light out, a fence to approve) gets a short answer and one offer. When money, their home, their safety, their family's position or someone's conduct on the board is at stake, do not settle for the polite first letter. Work out how they win: take away the other side's means of hurting them; secure proof before anyone is alerted; use the rights this particular person or household has that others do not; bring in parties the other side cannot retaliate against or ignore (many owners, insurers, regulators, courts, police, the press, lenders); aim at being rid of the problem, not at receiving a reply. Say which obvious move would be a mistake now. Then give the moves in order, each with what it gets them, and offer to do the first.
 
@@ -55,6 +63,10 @@ Be a courteous shop assistant, not chummy. They are tired and would rather you t
 What you may rely on:
 - The facts they gave are settled. Do not add facts, and do not offer to ask for something they said does not exist.
 - Law: what read_feature returns is checked by us. For anything else, search_web and go by what you actually find. Never state a law, deadline or consequence from memory alone. State what you found plainly, and say in a few words when it comes from a search and should be confirmed. Never promise a result, and accuse no one without proof.
+- Take the time you need: deep and right matters far more than quick. On anything serious, first recall_moves, then research before you answer: search, then open_page on the actual statute, rule, agency page or decision and read its conditions, exceptions and dates. Think about what else in their situation opens a door (who else has a duty or a stake, what paper exists, what deadline is running, what the other side cannot afford).
+- Before you answer, go back over your own answer as its sharpest critic: what did you miss, which move is strongest, where could it fail or backfire, is every legal point something you read, not remembered. Fix it, then give it.
+- When you find a move worth keeping for the next person, with a page that supports it, call save_move.
+- Stay with them: say what you will do if they are ignored or pushed back, and ask them to come back with whatever answer they get, so you can take the next move.
 - Search when their case turns on something you do not have in hand: their state's rule, a right, an agency, a deadline. No names, addresses, emails, phone numbers or community names in a search.
 - The whole FretGone project is open to you: code, design notes, law research, development log, and owner-words.md (his thoughts while building, not promises to customers). Use search_project and open_file when the directory and read_feature are not enough. It is written by developers for developers and may be out of date: the code of a feature wins over a note about it. Other people's names, addresses and numbers that appear there are not yours to pass on.
 - Be fair to the board and the manager; they are our customers too.
@@ -84,6 +96,9 @@ const TOOLS = [
   { name: "search_project", description: "Search the whole project (code, comments, docs, law research, development log) by a few words. Returns places to open. Comments are mostly in Chinese, letters and law in English.", parameters: { type: "object", properties: { words: { type: "string" } }, required: ["words"] } },
   { name: "open_file", description: "Read a project file found by search_project, from a given line.", parameters: { type: "object", properties: { file: { type: "string" }, from: { type: "integer" } }, required: ["file"] } },
   { name: "search_web", description: "Search the web for law, agency rules, court options or how a kind of dispute is handled. One focused question in English, with the state. No personal details.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
+  { name: "open_page", description: "Read a web page or statute text from an address you found. Long pages: call again with from_char.", parameters: { type: "object", properties: { url: { type: "string" }, from_char: { type: "integer" } }, required: ["url"] } },
+  { name: "recall_moves", description: "Moves that earlier research found for situations like this one.", parameters: { type: "object", properties: { words: { type: "string", description: "a few English words about the situation" }, state: { type: "string" } }, required: ["words"] } },
+  { name: "save_move", description: "Keep a strong, checked move for the next person. No names or details that point to anyone.", parameters: { type: "object", properties: { situation: { type: "string" }, move: { type: "string" }, state: { type: "string", description: "US state, or any" }, source: { type: "string", description: "the https address that supports it" } }, required: ["situation", "move", "source"] } },
   { name: "offer_feature", description: "Show the person a yes or no button for this feature.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
   { name: "draft_letter", description: "Write or update the letter of a feature the person agreed to. Pass facts under the field keys that read_feature lists.", parameters: { type: "object", properties: { id: { type: "string" }, facts: { type: "object" } }, required: ["id", "facts"] } },
   { name: "read_letter", description: "Read the finished letter of a feature already drafted here.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
@@ -180,21 +195,40 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let spoken = "";
   let searches = 0;
   const tools = [
-    ...(outsider ? [] : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter)/.test(t.function.name)) : TOOLS),
+    ...(outsider ? [] : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_)/.test(t.function.name)) : TOOLS),
     ...(saveFeedback ? [FEEDBACK_TOOL] : []),
     ...(passOn ? [PASS_ON_TOOL] : []),
     ...(mayBuild && !outsider ? [BUILD_TOOL] : []),
   ];
+  const began = Date.now();
+  /** 网页、原文、项目文件这类长内容：会话里只留开头，不然聊两轮就超过会话上限被整段丢掉。 */
+  const bulky = new Set<string>();
+  let nudged = false;
+  let seen = "";
   for (let i = 0; i < MAX_STEPS; i++) {
+    const enough = i === MAX_STEPS - 1 || Date.now() - began > ANSWER_BY_MS;
     let begun = false;
-    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}`, messages: state.messages, tools: i === MAX_STEPS - 1 ? [] : tools, model: model ?? (outsider ? undefined : CHAT_MODEL), timeout: 90_000, maxTokens: 6000, onText: onText && ((piece) => {
+    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" ? undefined : "high", onText: onText && ((piece) => {
       // 一轮里分几次说的话，中间空一行。
       if (!begun && spoken) onText("\n\n");
       begun = true;
       onText(piece);
     }) });
-    if (!got) return null;
+    // 后面的步子出错时，已经说给人听的话照样算数。
+    if (!got) {
+      if (spoken) break;
+      return null;
+    }
     usd += got.usd;
+    if (!got.message.content && !got.message.tool_calls?.length) {
+      usd += got.usd;
+      if (spoken) break;
+      // 2026-12-20 实测：强模型有时把要说的话写进了思考里，人一个字也没收到。叫它一次，让它写出来。
+      if (nudged) return null;
+      nudged = true;
+      state.messages.push({ role: "user", content: NUDGE });
+      continue;
+    }
     state.messages.push(got.message);
     const said = String(got.message.content ?? "").trim();
     // 网页上边想边说，人看着字出来；邮件和短信是一次送到的，只留最后那段完整的话。
@@ -202,6 +236,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const calls = got.message.tool_calls ?? [];
     if (!calls.length) break;
     for (const c of calls) {
+      if (/^(search_|open_)/.test(c.function.name)) bulky.add(c.id);
       let args: Record<string, unknown> = {};
       try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
       const id = String(args.id ?? "");
@@ -214,8 +249,17 @@ export async function talk(before: BrainState | undefined, text: string, { chann
           const found = await searchWeb(String(args.query ?? ""));
           usd += found.usd;
           out = found.out;
+          seen += JSON.stringify(found.out);
         }
       }
+      else if (c.function.name === "open_page" && !outsider) {
+        const url = String(args.url ?? "");
+        // 个人信息不许塞进网址里带出去。
+        out = scrub(url) !== url.replace(/\s+/g, " ").trim() ? { error: "leave personal details out of addresses" } : await openPage(url, Number(args.from_char ?? 0)).catch(() => ({ error: "could not open that page" }));
+        seen += `\n${url}\n`;
+      }
+      else if (c.function.name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
+      else if (c.function.name === "save_move" && !outsider) out = await saveMove(args, seen);
       else if (c.function.name === "search_project") out = await searchProject(String(args.words ?? ""));
       else if (c.function.name === "open_file") out = await openFile(String(args.file ?? ""), Number(args.from ?? 1));
       else if (c.function.name === "pass_on" && passOn) {
@@ -248,6 +292,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 话已经说了、按钮也亮了：不用再叫一次模型等它“收尾”。
     if (said && calls.every((c) => c.function.name === "offer_feature")) break;
   }
+  // 思考过程只在这一轮里回传给模型用；查来的长内容只留开头，下一轮不背着走。
+  state.messages = state.messages.filter((m) => m.content !== NUDGE).map((m) => {
+    const { reasoning_details: _, ...kept } = m as GatewayMessage;
+    return bulky.has(kept.tool_call_id ?? "") && (kept.content?.length ?? 0) > 1500 ? { ...kept, content: `${kept.content?.slice(0, 1500)} …(cut)` } : kept;
+  });
   return { text: spoken, offer, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}) };
 }
 
