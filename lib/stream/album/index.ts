@@ -1,8 +1,11 @@
 // 老板自己看的相册（app/stream-album/[token]）。
 // 只有点了“发布”的作品才给看图和原话；没发布的只算进数字（老板 2026-12-19）。
+// 例外：机器看出疑点或被举报而撤下的，没发布的也给看，等他决定（老板 2026-12-20）。
 import "server-only";
 import postgres from "postgres";
+import { type Case, loadCases } from "../moderate";
 import { hostedUrl } from "../recipe/image-host";
+import { allWordsOfWork } from "../record";
 
 function db() {
   const url = process.env.POSTGRES_URL?.trim();
@@ -91,6 +94,40 @@ export async function loadAlbum(
       next:
         rows.length === PAGE ? (rows.at(-1)?.at.toISOString() ?? null) : null,
     };
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 撤下来、等他决定的一张。said 是用户的原话，没人说话的（自动画的）是空的；prompt 是交给机器的那句。 */
+export type TakenDown = Case & { said: string | null; prompt: string };
+
+export async function loadTakenDown(): Promise<TakenDown[]> {
+  const cases = (await loadCases()).open.filter((c) => c.hidden);
+  if (cases.length === 0) {
+    return [];
+  }
+  const sql = db();
+  try {
+    const rows = await sql<
+      {
+        id: string;
+        factory: string;
+        genome: unknown;
+        said: string | null;
+      }[]
+    >`
+      select a.id::text, a.factory, a.genome, s.words as said
+      from stream.artifact a left join stream.scene s on s.id = a.id
+      where a.id = any(${cases.map((c) => c.id)}::uuid[])`;
+    return cases.map((c) => {
+      const row = rows.find((r) => r.id === c.id);
+      return {
+        ...c,
+        said: row?.said ?? null,
+        prompt: row ? allWordsOfWork(row) : "",
+      };
+    });
   } finally {
     await sql.end();
   }
