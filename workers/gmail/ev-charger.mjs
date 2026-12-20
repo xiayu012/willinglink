@@ -4,13 +4,27 @@
 // 谁最有动力：想买电动车的业主。谁能拍板：董事会。所以信由业主直接写给董事会（抄送我们记时间）。
 // 我们的价值：按州法，把"协会依法可以要求的条件"一次全部主动答应（持牌电工、自付安装和电费、保险、
 // 赔偿、拆除复原），让董事会没有理由拖；并按州法给出答复期限，到期没回就提醒业主下一步。
+// 2026-12-20 查遍 56 辖区的答复期限（law-sweeps.mjs“建筑申请逾期”）：下面 EV_DEADLINE 是有期限的州。
 // 只写 2026-12-11 读过原文的州：加州 Civ. Code §4745、弗吉尼亚 §55.1-1823.1（HOA）/ §55.1-1962.1（公寓）、
 // 佛州公寓 §718.113(8)。其它州不写州法句子，信照样能用（只是按"合理条件"去请求）。
 import { addDays, fineToday } from './fine-dispute.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
 const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
 
-export const EV_STATES = ['California', 'Florida', 'Virginia'];
+/** 有答复期限的州。only：'condo' 表示只读到公寓法。deemed=false 是“必须批”而不是“逾期视为批准”。 */
+const EV_DEADLINE = {
+  Connecticut: { law: 'Conn. Gen. Stat. §47-90h', only: 'condo', deemed: true },
+  Illinois: { law: '765 ILCS 1085/30', deemed: true },
+  Maine: { law: '33 M.R.S. §576-A', only: 'condo', deemed: true },
+  Maryland: { law: 'Md. Code, Real Prop. §11B-111.8', condoLaw: 'Md. Code, Real Prop. §11-111.4', deemed: true },
+  Massachusetts: { law: 'M.G.L. c. 183A §10A', only: 'condo', deemed: true },
+  'New Jersey': { law: 'N.J.S.A. §45:22A-48.4', deemed: true },
+  'New York': { law: 'N.Y. Real Prop. Law §339-ll', only: 'condo', deemed: true },
+  Oregon: { law: 'ORS 94.762', deemed: false },
+  Washington: { law: 'RCW 64.90.513', deemed: true, note: ' (communities governed by chapter 64.90)' },
+};
+
+export const EV_STATES = ['California', 'Florida', 'Virginia', ...Object.keys(EV_DEADLINE)];
 
 /**
  * where：own = 自己的车库 / 车道（自己的地）；assigned = 分配 / 专用车位；common = 公共停车区。
@@ -34,6 +48,17 @@ export function evRule(state, kind, where) {
   if (state === 'Florida' && kind === 'condo') {
     if (where === 'common') return { law: 'Florida Statutes §718.113(8)', can: 'The law protects chargers in your limited common element or exclusively designated space, with an easement across common elements to run power.', days: 30, deemed: false };
     return { law: 'Florida Statutes §718.113(8)', can: 'The condo cannot prohibit it in your limited common element or exclusively designated parking space.', days: 30, deemed: false };
+  }
+  const d = /** @type {Record<string, any>} */ (EV_DEADLINE)[state];
+  if (d && where !== 'common' && (!d.only || d.only === kind)) {
+    const law = kind === 'condo' && d.condoLaw ? d.condoLaw : d.law;
+    return {
+      law, days: 60, deemed: d.deemed,
+      can: d.deemed ? `If the association does not deny the application in writing within 60 days, it is deemed approved${d.note || ''}. A reasonable request for more information pauses this.` : 'The association must approve a completed application within 60 days when you meet the statute\'s conditions.',
+      answer: d.deemed
+        ? `Under ${law}, a request not denied in writing within 60 days is deemed approved${d.note || ''}, unless the delay comes from a reasonable request for more information.`
+        : `Under ${law}, the association must approve a completed application within 60 days when the owner agrees to the statute's conditions.`,
+    };
   }
   return { law: '', can: 'We have not checked your state\'s law yet. The letter asks on terms most boards accept.', days: 30, deemed: false };
 }
@@ -69,8 +94,8 @@ export function evLetter({ state, kind, where, hoaName = '', name = '', home = '
     ...conditions.map((c, i) => `${i + 1}. ${c}`),
     '',
     rule.deemed
-      ? `Please answer in writing by ${due}.\nUnder California Civil Code §4745(e), a request not denied in writing within 60 days is approved.`
-      : `Please answer in writing by ${due}.\nIf you deny it, please tell me why and what would make it acceptable.`,
+      ? `Please answer in writing by ${due}.\n${rule.answer || 'Under California Civil Code §4745(e), a request not denied in writing within 60 days is approved.'}`
+      : `Please answer in writing by ${due}.\n${rule.answer || 'If you deny it, please tell me why and what would make it acceptable.'}`,
     '',
     ...(name ? [name] : []),
   ].join('\n').replace(/\n+$/, '');
@@ -95,7 +120,7 @@ export function evAck(ref, rule, due) {
       `Your board has it. Answer due by ${due}.`,
       '',
       rule.deemed
-        ? `No written denial or request for more information by then? Under California Civil Code §4745(e) it may count as approved. We'll email you that day with what to check.`
+        ? `No written denial or request for more information by then? Under ${rule.law === 'California Civil Code §4745' ? 'California Civil Code §4745(e)' : rule.law} it may count as approved. We'll email you that day with what to check.`
         : "No answer by then? We'll email you a follow-up.",
       '',
       'Reply APPROVED, DENIED or DONE when you hear back.',
@@ -120,12 +145,12 @@ export function evDueEmail(ref, c) {
         '1. Did the board deny it in writing?',
         '2. Did the board ask you for more information? A reasonable request pauses the 60 days.',
         '',
-        `If neither happened, California Civil Code §4745(e) treats the request as approved. The 60 days count from the day the board received it, so use that date if it was later than ${sentOn}.`,
+        `If neither happened, ${rule.law === 'California Civil Code §4745' ? 'California Civil Code §4745(e)' : rule.law} treats the request as approved. The 60 days count from the day the board received it, so use that date if it was later than ${sentOn}.`,
         '',
         'Then send this to your board, and wait a week before starting:',
         '',
         '---',
-        `On ${sentOn} I applied to install an electric vehicle charger. I have not received a written denial or a request for more information. I understand the application is deemed approved under California Civil Code §4745(e). Unless you tell me within 7 days that I am mistaken, I will proceed on the conditions in my application and send the insurance certificate before work starts.`,
+        `On ${sentOn} I applied to install an electric vehicle charger. I have not received a written denial or a request for more information. I understand the application is deemed approved under ${rule.law === 'California Civil Code §4745' ? 'California Civil Code §4745(e)' : rule.law}. Unless you tell me within 7 days that I am mistaken, I will proceed on the conditions in my application and send the insurance certificate before work starts.`,
         '---',
         '',
         'If the board says it did answer, reply here with what it said.',

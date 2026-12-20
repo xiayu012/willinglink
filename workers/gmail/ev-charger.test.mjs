@@ -75,3 +75,9 @@ console.log('ev-charger tests passed');
 // 2026-12-11 全流程实测：数据库的 date 是 Date 对象，不能显示成 "Fri Dec 11"
 assert.match(evDueEmail('x', { state: 'California', kind: 'condo', location: 'assigned', sent_on: new Date('2026-12-11') }).body, /request on 2026-12-11\./);
 console.log('ev-charger date tests passed');
+{
+  const { evLetter: w, evRule: r } = await import('./ev-charger.mjs');
+  assert.match(w({ state: 'New Jersey', kind: 'hoa', where: 'own' }), /§45:22A-48\.4[\s\S]*deemed approved/);
+  assert.match(w({ state: 'Maryland', kind: 'condo', where: 'assigned' }), /§11-111\.4/);
+  assert.equal(r('New York', 'hoa', 'own').deemed, false);
+}
