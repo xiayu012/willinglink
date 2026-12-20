@@ -133,7 +133,7 @@ export async function POST(request: Request) {
           if (!done) await remember(key, where, channel, text || words, reply.text, on);
         };
         // 说过的就记下，页面不再催第二遍。
-        for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing")) b.told = true;
+        for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
       }
       send(reply ? { t: "done", text: reply.text, offer: reply.offer, drafts: reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: isHappening(text) ? HOTLINE : undefined } : { t: "failed" });

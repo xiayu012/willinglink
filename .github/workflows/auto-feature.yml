@@ -58,7 +58,8 @@ jobs:
             If the community id is "web", this came from a visitor of the public website (or from our own assistant
             noticing a gap), and that person is waiting in the chat. Ignore rules 1, 3 and 4 and be quick:
             add one feature (a manifest in lib/fretgone/features/defs plus its letter module in workers/gmail) or
-            enrich an existing one, following CLAUDE.md; add its card in lib/fretgone/open/guide-cards.ts; run
+            enrich an existing one, following CLAUDE.md; add its card in lib/fretgone/open/guide-cards.ts next to
+            the most related card, not at the end of the list (other builds may be running); run
             nothing. Only those paths may change. Never cite a statute and never use process, fetch or a new
             dependency. Do not write or change test files or package.json.
 
@@ -114,6 +115,17 @@ jobs:
         run: |
           report() { test "$(curl -sS -o /dev/null -w '%{http_code}' "$@")" = 200; }
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # 同时在做的另一张单子可能先合并了：把主线并进来，生成的汇总文件重新生成。
+          git fetch -q origin main
+          if ! git -c user.name=fretgone-build -c user.email=build@fretgone.com merge -q --no-edit origin/main; then
+            git checkout --theirs -- lib/fretgone/open/guide-notes.ts lib/fretgone/features/defs/index.ts || true
+            node scripts/gen-feature-index.mjs
+            git add lib
+            git -c user.name=fretgone-build -c user.email=build@fretgone.com commit -q --no-edit
+          elif [ "$FR_COMMUNITY" = "web" ]; then
+            node scripts/gen-feature-index.mjs
+            git diff --quiet || git -c user.name=fretgone-build -c user.email=build@fretgone.com commit -qam "Regenerate the feature index"
+          fi
           git push -u origin "auto-feature/${FR_ID}"
           url=$(gh pr create --base main --head "auto-feature/${FR_ID}" --title "Auto feature #${FR_ID}: ${FR_FEATURE}" --body "Request #${FR_ID} for one community, behind the switch \`${FR_FEATURE}\` (off for everyone else). Built and checked automatically.")
           report -X POST "$CALLBACK" -H "x-pipeline-secret: ${{ secrets.FEATURE_PIPELINE_SECRET }}" -H 'content-type: application/json' \
