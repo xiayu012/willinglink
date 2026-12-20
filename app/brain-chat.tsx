@@ -160,7 +160,7 @@ export function BrainChat() {
     if (!waiting || busy) return;
     let stop = false;
     const look = async () => {
-      const res = await fetch(`/api/open/brain/build?id=${waiting.id}&key=${waiting.key}&at=${waiting.at}`).catch(() => null);
+      const res = await fetch(`/api/open/brain-build?id=${waiting.id}&key=${waiting.key}&at=${waiting.at}`).catch(() => null);
       const got = res?.ok ? await res.json() : null;
       if (!stop && got?.status && got.status !== "writing") {
         stop = true;
