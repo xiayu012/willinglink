@@ -9,7 +9,6 @@ import { GUIDE_BACKGROUND } from "@/lib/fretgone/open/guide-voice";
 import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
 import { gateway, type GatewayMessage } from "./gateway";
 import { openFile, searchProject } from "./project";
-import { planCase } from "./plan";
 
 // FretGone 唯一的 AI（2026-12-19 jimmy 定的架构：“我们的开发跟 AI 是分开的，有没有办法很彻底的给它一体化”）。
 // 它不走写死的流程：系统提示里只有功能目录，需要哪个功能就自己调 read_feature 去读真实的步骤、信和开发注释，
@@ -19,7 +18,7 @@ import { planCase } from "./plan";
 export const PRICE = "Your first use of each feature is free. After that it stays free while your HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We don't take individual payments, it has to be your HOA; “Recommend to my HOA” on the home page drafts that email to your board.";
 
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
-export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 通盘想过一次了。 */ planned?: boolean };
+export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number };
 export type Build = { request: string; slug: string };
 export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build };
 
@@ -196,16 +195,6 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     asked ||= channel === "web" && /[?？]|\bI can (help|prepare|write)|我可以/i.test(said);
     const calls = got.message.tool_calls ?? [];
     if (!calls.length) break;
-    // 第一次翻功能，说明他有件要办的事：先通盘想一遍（见 plan.ts）。短信和小区外的人不用。
-    let plan = "";
-    let first = "";
-    if (!state.planned && !outsider && channel !== "sms" && calls.some((c) => c.function.name === "read_feature")) {
-      state.planned = true;
-      const thought = await planCase(state.messages.slice(0, -1), call, urgent).catch(() => ({ plan: "", first: "", usd: 0 }));
-      ({ plan, first } = thought);
-      usd += thought.usd;
-      if (plan) steps.push("plan");
-    }
     for (const c of calls) {
       let args: Record<string, unknown> = {};
       try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
@@ -237,15 +226,6 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       else if (c.function.name === "draft_letter") out = draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel);
       state.messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(out) + (asked && c.function.name === "read_feature" ? "\n\nThe person has already read your offer or question. Do not say it again: if a feature fits, call offer_feature and write nothing more." : "") });
     }
-    // 想过一遍的那段话就是这轮的回答：原样给人看，亮第一封信的按钮，不再叫小模型转述。
-    if (plan) {
-      state.messages.push({ role: "assistant", content: plan });
-      if (spoken) onText?.("\n\n");
-      onText?.(plan);
-      spoken = spoken ? `${spoken}\n\n${plan}` : plan;
-      if (listed.some((f) => f.id === first)) offer = first;
-      break;
-    }
     // 话已经说了、按钮也亮了：不用再叫一次模型等它“收尾”。
     if ((said || asked) && calls.every((c) => c.function.name === "offer_feature")) break;
   }
@@ -262,5 +242,5 @@ export function cleanBrainState(raw: unknown): BrainState | undefined {
     const form = f && formOf(f.id);
     return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
   });
-  return { messages: r.messages, drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, cost: Number(r.cost) || 0, planned: r.planned === true };
+  return { messages: r.messages, drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, cost: Number(r.cost) || 0 };
 }

@@ -4,14 +4,14 @@ import { conflictNoticeLetter } from './conflict-notice.mjs';
 const blank = conflictNoticeLetter({ today: '2026-12-16' });
 assert.doesNotMatch(blank, /\[/);
 assert.doesNotMatch(blank, /\.\./);
-assert.match(blank, /^To the Board of Directors and the manager\n\nI am writing about work the association has contracted or may be paying for\./);
+assert.match(blank, /^To the Board of Directors and the manager\n\nI am writing about work the association has contracted or plans to contract\./);
 assert.match(blank, /1\. Tell me in writing, by 2026-12-30,/);
 assert.match(blank, /I am not accusing anyone\./);
 assert.doesNotMatch(blank, /Fla\. Stat|connection:/);
 
 const fl = conflictNoticeLetter({ work: 'the roof replacement', vendor: 'Top Roofing LLC', amount: '$120,000', connection: 'the owner of the company is the president\'s brother', state: 'Florida', condo: true, hoaName: 'Palm Condo', name: 'Ana', home: 'Unit 3B', today: '2026-12-16' });
-assert.match(fl, /with Top Roofing LLC, about \$120,000\.\nThe work: the roof replacement\./);
-assert.match(fl, /What makes me ask: the owner of the company is the president's brother\./);
+assert.match(fl, /about the roof replacement with Top Roofing LLC, about \$120,000\./);
+assert.match(fl, /I understand there may be a connection: the owner of the company is the president's brother\./);
 assert.match(fl, /§718\.3027/);
 assert.match(fl, /two-thirds/);
 assert.match(fl, /\n\nAna\nUnit 3B$/);
