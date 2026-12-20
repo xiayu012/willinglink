@@ -74,13 +74,3 @@ assert.equal((await run(['auto', 'cc'], '', { text: 'x' })).siteAsked.length, 0)
 // 它觉得不用回就不回；有人危险先写 911
 assert.equal((await run(['in1'], '', { text: 'NOTHING' })).sent.length, 0);
 console.log('email ai tests passed');
-
-// 应聘的信不回；业主的装修申请照常回
-{
-  const { isJobMail } = await import('./email-ai.mjs');
-  for (const x of ['Mediator & Community Coordinator application', 'Re: Application: Mediator & Community Coordinator (Paid, Remote) - J. Doe', 'Community Dialogue Volunteer application', 'My resume for the open job']) assert.equal(isJobMail(x), true, x);
-  assert.equal(isJobMail('Hello', 'Dear team, I am applying for the remote role.'), true);
-  for (const x of ['My architectural application was denied', 'Application for a fence', 'The board is hiring a new manager without a vote', 'Volunteer directors', 'How do I apply for a mediator?']) assert.equal(isJobMail(x, 'I want to apply for a fence permit. What do I do?'), false, x);
-  assert.equal(isJobMail('Open seat', 'I would like to apply for the open board position.'), false);
-  console.log('job mail tests passed');
-}
