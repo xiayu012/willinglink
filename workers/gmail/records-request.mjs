@@ -82,7 +82,11 @@ export const RECORDS_LAWS = {
     citation: "33 M.R.S. §1603-118",
     note: "Condominiums; the law calls for 10 days’ written notice.",
   },
-  Maryland: { citation: "Md. Code, Real Prop. §11B-112" },
+  // 公寓另有公寓法：业主协会法条不能套给公寓业主（2026-12-20，弗吉尼亚同类）。条号等 56 辖区扫完再加。
+  Maryland: {
+    citation: "Md. Code, Real Prop. §11B-112 (homeowners associations) or the Maryland Condominium Act (condominiums)",
+    note: "A condominium is covered by the Maryland Condominium Act; homeowners associations by §11B-112.",
+  },
   Massachusetts: {
     citation: "Mass. Gen. Laws ch. 183A, §10(c)",
     note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
@@ -121,8 +125,8 @@ export const RECORDS_LAWS = {
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
   "New York": {
-    citation: "N.Y. Not-for-Profit Corp. Law §621",
-    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+    citation: "N.Y. Not-for-Profit Corp. Law §621 (incorporated associations) or the New York Condominium Act (condominiums)",
+    note: "The nonprofit-corporation provision applies when the HOA is a not-for-profit corporation and the homeowner is a member; a condominium is covered by the New York Condominium Act.",
   },
   Nevada: { citation: "NRS §§116.31175 and 116.3118" },
   "North Carolina": {
@@ -158,8 +162,8 @@ export const RECORDS_LAWS = {
     note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
   },
   Texas: {
-    citation: "Texas Property Code §209.005",
-    note: "Texas requires a records request by certified mail to the HOA address in its management certificate; this email alone does not meet that delivery requirement.",
+    citation: "Texas Property Code §209.005 (property owners' associations) or the Texas Uniform Condominium Act (condominiums)",
+    note: "For a property owners' association under §209.005, Texas requires a records request by certified mail to the HOA address in its management certificate; this email alone does not meet that delivery requirement. A condominium is covered by the Texas Uniform Condominium Act.",
   },
   Utah: { citation: "Utah Code §§57-8a-227 and 57-8-17" },
   Vermont: {
