@@ -20,4 +20,4 @@ const res = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
 if (!res.ok) { console.error('REJECT: review unavailable', res.status); process.exit(1); }
 const text = String((await res.json()).choices?.[0]?.message?.content ?? '').trim();
 console.log(text.slice(0, 600));
-process.exit(/^APPROVE\b/.test(text) ? 0 : 1);
+process.exitCode = /^APPROVE\b/.test(text) ? 0 : 1;
