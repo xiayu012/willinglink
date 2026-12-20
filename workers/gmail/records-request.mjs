@@ -179,6 +179,16 @@ export const RECORDS_LAWS = {
   },
 };
 
+// 拖着不给记录要赔多少（2026-12-19 查遍 56 辖区，见 law-sweeps.mjs；条文原句读自 leginfo/hopb.co 全文）。
+// CO、FL(HOA) 的罚款认挂号信；邮件本身不够，所以句子里写明。
+export const RECORDS_PENALTY = {
+  California: 'Under Civil Code §5235, a court may award a civil penalty of up to $500 for the denial of each separate written request, with costs and attorney’s fees, and the claim can be brought in small claims court.',
+  Colorado: 'Under C.R.S. §38-33.3-317(4.5), if records are not made available within thirty calendar days after a written request sent by certified mail, return receipt requested (with any fee paid), the association is liable for $50 a day from the eleventh business day, up to $500 or my actual damages, whichever is greater.',
+  Florida: 'If the association willfully fails to provide access, an owner may recover actual damages or minimum damages of $50 a calendar day for up to 10 days, beginning on the 11th business day after the written request is received (Fla. Stat. §720.303(5) for homeowners associations, §718.111(12) for condominiums). Certified mail, return receipt requested, strengthens the request.',
+  Nevada: 'Under NRS 116.31175(3), if the board does not provide the copies required by subsection 2 within 21 days, it must pay a penalty of $25 for each day it fails to provide them.',
+  'New Mexico': 'Under the Homeowner Association Act (NMSA §47-16-5), an owner denied access is entitled to the greater of actual damages for a willful failure or $50 a calendar day, starting on the eleventh business day after the association received the written request.',
+};
+
 export const RECORDS = {
   financial: 'Budget, yearly financial statements and financial records',
   ledger: 'What was actually paid: bank statements, ledger and vendor invoices',
@@ -255,6 +265,7 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     '2. If you hold anything back, send the rest and list what was held back and why.',
     '3. If there is a copying charge, tell me the amount first.',
     ...(need.includes('evidence') ? ['4. Keep any video of the incident and do not delete it while this is open.'] : []),
+    ...(RECORDS_PENALTY[state] ? ['', RECORDS_PENALTY[state]] : []),
     // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。
     ...(court ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
     '',
