@@ -11,7 +11,7 @@ export const JURISDICTIONS = MEETING_STATES;
  * where：每个辖区一项，三种之一：
  *   { has: '引用', url }   读到条文原文，有这条手段
  *   { none: true, url }    读过条文或可靠总表，没有
- *   { blocked: '原因', url } 换过多种来源仍读不到，信里对这个辖区不写法条
+ *   { blocked: '原因', url, tried: [三个以上实际查过的网址] } 换过多种来源仍读不到，信里对这个辖区不写法条
  * 来源不限于州政府官网（2026-12-19 jimmy：“只要能够查到法律不就够了吗”）：法律转载站、研究机构总表、转引原文的文章都可以，
  * 官网打不开就换来源。人机验证不去破解，换别处。要钱、期限、后果写进信里的，必须读到条文原句。
  * @type {{ topic: string, checked: string, citations: string[], where: Record<string, { has?: string, none?: boolean, blocked?: string, url: string }> }[]}
@@ -78,13 +78,13 @@ export const SWEEPS = [
       'Guam': { none: true, url: 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf' },
       'U.S. Virgin Islands': { none: true, url: 'https://solarusa.org/solar-rebates-and-incentives/virgin-islands/us-virgin-islands-solar-and-wind-easements-rights-laws' },
       'Northern Mariana Islands': { none: true, url: 'https://cnmilaw.gov/document/1991' },
-      'American Samoa': { blocked: '多种来源都搜过，没见到相关条文；法典全文没读到', url: 'https://asbar.org/code-annotated/' },
+      'American Samoa': { none: true, url: 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/' },
     },
   },
   {
     topic: '逾期不开会：法院下令开会，或会员自己召集',
     checked: '2026-12-19',
-    citations: ['§10-33-67', '§11B-111.5', '§14-3-703', '§15A:5-2', '§17-19-703', '§21-1953', '§23-17-10-3', '§29-405.03', '§30-30-503', '§31E-7-703', '§33-1063', '§4-33-703', '§414D-103', '§48-57-103', '§504.703', '§5755(a)', '§604', '§604)', '§7-127-103', '§7.03', '§718.1124', '§720.3053', '§79-11-201'],
+    citations: ['§17-6505(d)', '§1062(D)', '§1062', '§10-33-67', '§11B-111.5', '§14-3-703', '§15A:5-2', '§17-19-703', '§21-1953', '§23-17-10-3', '§29-405.03', '§30-30-503', '§31E-7-703', '§33-1063', '§4-33-703', '§414D-103', '§48-57-103', '§504.703', '§5755(a)', '§604', '§604)', '§7-127-103', '§7.03', '§718.1124', '§720.3053', '§79-11-201'],
     where: {
       'Arizona': { has: 'A.R.S. §10-3703', url: 'https://www.azleg.gov/ars/10/03703.htm' },
       'California': { has: 'Civil Code §4365', url: 'https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CORP&sectionNum=7510.' },
@@ -135,13 +135,13 @@ export const SWEEPS = [
       'Wisconsin': { none: true, url: 'https://docs.legis.wisconsin.gov/statutes/statutes/181.pdf' },
       'New York': { has: '§604', url: 'https://newyork.public.law/laws/n.y._not-for-profit_corporation_law_section_604' },
       'Pennsylvania': { has: '§5755(a)', url: 'https://www.palegis.us/statutes/consolidated/view-statute?txtType=PDF&ttl=15&div=00.&chpt=57' },
-      'Kansas': { blocked: '读到的是一般公司法股东条款，是否适用协会未核', url: 'https://www.ksrevisor.gov/statutes/chapters/ch17/017_065_0001.html' },
-      'Oklahoma': { blocked: '读到的是一般公司法股东条款，是否适用协会未核', url: 'https://www.hopb.co/oklahoma-general-corporation-act-title-18-chapter-22' },
+      'Kansas': { has: 'K.S.A. §17-6505(d)', url: 'https://www.ksrevisor.gov/statutes/chapters/ch17/017_065_0005.html' },
+      'Oklahoma': { has: '18 O.S. §1062(D)', url: 'https://www.hopb.co/oklahoma-general-corporation-act-title-18-chapter-22' },
       'Puerto Rico': { has: 'Ley 129-2020 art. 57', url: 'https://www.lexjuris.com/lexlex/leyes2020/lexl2020129.htm' },
       'Guam': { has: '§2210', url: 'https://col.guamcourts.gov/sites/default/files/18gc002.pdf' },
-      'U.S. Virgin Islands': { blocked: '13 V.I.C. §193 只见股东条款摘要，协会适用未核', url: 'https://law.justia.com/codes/virgin-islands/2019/title-13/chapter-1/subchapter-vii/193/' },
-      'Northern Mariana Islands': { blocked: '营利公司法 4 CMC §4393 有法院令开会（股东），协会适用未核；共管法 §6308 无法院条', url: 'https://cnmilaw.gov/docs/cmc_section/T4/4393.pdf' },
-      'American Samoa': { blocked: '只见律师协会案例注解说高等法院可下令开股东会，没读到条文', url: 'https://asbar.org/code-annotated/' },
+      'U.S. Virgin Islands': { blocked: '13 V.I.C. §193 只见股东条款摘要，协会适用未核', url: 'https://law.justia.com/codes/virgin-islands/2019/title-13/chapter-1/subchapter-vii/193/', tried: ['https://law.justia.com/codes/virgin-islands/2019/title-13/chapter-1/subchapter-vii/193/', 'https://www.lexisnexis.com/hottopics/vicode/', 'https://www.lawserver.com/law/state/virgin-islands/virgin_islands_code/virgin_islands_code_title_28_chapter_33'] },
+      'Northern Mariana Islands': { blocked: '4 CMC §4393 只给股东，共管法 §6308 无法院条', url: 'https://cnmilaw.gov/docs/cmc_section/T4/4393.pdf', tried: ['https://cnmilaw.gov/docs/cmc_section/T4/4393.pdf', 'https://cnmilaw.gov/docs/cmc_section/T2/6308.pdf', 'https://cnmilaw.gov/commonwealth-code'] },
+      'American Samoa': { none: true, url: 'https://asbar.org/section/title-30-corporations-and-partnerships/chapter-01-general-corporation-law/' },
     },
   },
   {
@@ -203,9 +203,9 @@ export const SWEEPS = [
       'District of Columbia': { none: true, url: 'https://www.hopb.co/district-of-columbia' },
       'Puerto Rico': { has: 'Ley 129-2020 art. 57', url: 'https://www.lexjuris.com/lexlex/leyes2020/lexl2020129.htm' },
       'Guam': { none: true, url: 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf' },
-      'U.S. Virgin Islands': { blocked: '没取到可查的共管法全文', url: 'https://law.justia.com/codes/virgin-islands/' },
+      'U.S. Virgin Islands': { blocked: 'justia 人机验证、lexis 报错、lawserver 404，没读到第 33 章全文', url: 'https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/', tried: ['https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/', 'https://www.lexisnexis.com/hottopics/vicode/', 'https://www.lawserver.com/law/state/virgin-islands/virgin_islands_code/virgin_islands_code_title_28_chapter_33'] },
       'Northern Mariana Islands': { none: true, url: 'https://cnmilaw.gov/document/2012' },
-      'American Samoa': { blocked: '没取到可查的共管法全文', url: 'https://asbar.org/code-annotated/' },
+      'American Samoa': { none: true, url: 'https://asbar.org/section/title-30-corporations-and-partnerships/chapter-01-general-corporation-law/' },
     },
   },
   {
@@ -269,7 +269,7 @@ export const SWEEPS = [
       'Guam': { none: true, url: 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf' },
       'U.S. Virgin Islands': { none: true, url: 'https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/919/' },
       'Northern Mariana Islands': { none: true, url: 'https://cnmilaw.gov/docs/cmc_section/T2/6316.pdf' },
-      'American Samoa': { blocked: '没取到可查的共管法全文', url: 'https://www.hopb.co/american-samoa' },
+      'American Samoa': { none: true, url: 'https://asbar.org/code-annotated/30-0160-required-books-and-accounts-right-of-inspection/' },
     },
   },
   {
@@ -333,7 +333,7 @@ export const SWEEPS = [
       'Guam': { has: '21 GCA §45121', url: 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf' },
       'U.S. Virgin Islands': { has: '28 V.I.C. §919', url: 'https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/919/' },
       'Northern Mariana Islands': { has: '2 CMC §6316', url: 'https://cnmilaw.gov/docs/cmc_section/T2/6316.pdf' },
-      'American Samoa': { blocked: '律师协会网站拒绝访问，没读到共管或社团查阅条', url: 'https://asbar.org/code-annotated/' },
+      'American Samoa': { blocked: '30.0160 只给股东查阅权，非股份协会适用未核', url: 'https://asbar.org/code-annotated/30-0160-required-books-and-accounts-right-of-inspection/', tried: ['https://asbar.org/code-annotated/30-0160-required-books-and-accounts-right-of-inspection/', 'https://asbar.org/section/title-30-corporations-and-partnerships/chapter-01-general-corporation-law/', 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/'] },
     },
   },
   {
@@ -395,9 +395,9 @@ export const SWEEPS = [
       'District of Columbia': { has: 'D.C. Code §42-1903.08(a)(11)', url: 'https://www.hopb.co/district-of-columbia' },
       'Puerto Rico': { has: 'Condominium Act (Ley 129-2020), art. 49', url: 'https://www.lexjuris.com/lexlex/leyes2020/lexl2020129.htm' },
       'Guam': { none: true, url: 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf' },
-      'U.S. Virgin Islands': { blocked: '28 V.I.C. 第 33 章没取到处罚条原文', url: 'https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/' },
+      'U.S. Virgin Islands': { blocked: 'justia 人机验证、lexis 报错、lawserver 404，没读到第 33 章全文', url: 'https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/', tried: ['https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/', 'https://www.lexisnexis.com/hottopics/vicode/', 'https://www.lawserver.com/law/state/virgin-islands/virgin_islands_code/virgin_islands_code_title_28_chapter_33'] },
       'Northern Mariana Islands': { has: '2 CMC §6302(a)(11)', url: 'https://cnmilaw.gov/docs/cmc_section/T2/6302.pdf' },
-      'American Samoa': { blocked: '网站拒绝访问，没读到条文', url: 'https://asbar.org/code-annotated/' },
+      'American Samoa': { none: true, url: 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/' },
     },
   },
   {
@@ -459,9 +459,9 @@ export const SWEEPS = [
       'District of Columbia': { none: true, url: 'https://www.hopb.co/district-of-columbia' },
       'Puerto Rico': { none: true, url: 'https://www.lexjuris.com/lexlex/leyes2020/lexl2020129.htm' },
       'Guam': { none: true, url: 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf' },
-      'U.S. Virgin Islands': { blocked: '共管法全文没取到', url: 'https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/' },
+      'U.S. Virgin Islands': { blocked: 'justia 人机验证、lexis 报错、lawserver 404，没读到第 33 章全文', url: 'https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/', tried: ['https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/', 'https://www.lexisnexis.com/hottopics/vicode/', 'https://www.lawserver.com/law/state/virgin-islands/virgin_islands_code/virgin_islands_code_title_28_chapter_33'] },
       'Northern Mariana Islands': { none: true, url: 'https://cnmilaw.gov/document/2012' },
-      'American Samoa': { blocked: '网站拒绝访问', url: 'https://asbar.org/code-annotated/' },
+      'American Samoa': { none: true, url: 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/' },
     },
   },
 ];

@@ -23,6 +23,11 @@ const RULES = [
 // New Jersey 单独一条：期限写法不同（N.J.S.A. 15A:5-2）。
 RULES.push(['New Jersey', 'N.J.S.A. §15A:5-2', 'No meeting within 30 days after the date set for it, or, if no date is set, within 13 months after the last annual meeting (25 months where meetings are every two years).', 'The Superior Court can set the time and place, and the members present in person or by proxy are a quorum, whatever the bylaws say.']);
 
+// 堪萨斯、俄克拉何马没有单独的非营利法，一般公司法里有非股份公司专条（2026-12-20 原文）。
+for (const [state, cite] of [['Kansas', 'K.S.A. §17-6505(d)'], ['Oklahoma', '18 O.S. §1062(D)']]) {
+  RULES.push([state, cite, 'The election of the governing body of a nonstock corporation was not held within the time the bylaws set.', 'At a court-ordered election, the members present in person or by proxy are a quorum, whatever the governing documents say.']);
+}
+
 export const NONPROFIT_MEETING = Object.fromEntries(RULES.map(([state, cite, trigger, consequence]) => [state, {
   cite,
   scope: 'For HOAs set up as nonprofit corporations, as most are.',
