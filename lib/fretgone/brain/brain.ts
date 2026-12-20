@@ -3,6 +3,7 @@ import { clean, missing, stating, type Values } from "@/lib/fretgone/open/form-c
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
+import { courtStep } from "@/workers/gmail/court-step.mjs";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";
 import { GUIDE_BACKGROUND } from "@/lib/fretgone/open/guide-voice";
 import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
@@ -138,8 +139,11 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { const o = form?.fields.find((x) => x.key === k)?.options; return o ? `${k}: use only ${o.join(", ")}` : k; });
   // 2026-12-20 实跑：科罗拉多业主说太阳能申请 70 天没人理，信里写了“60 天不拒即视为批准”，AI 却只说“信好了”——最要紧的一句没告诉人。
   // 信里的法条行一并交给它，让它讲这对本人意味着什么。
-  const law = (draft.body ?? "").split("\n").filter((l) => /§|^Under [A-Z]/.test(l.trim()));
-  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { tellThem: note } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "If this law changes where they stand (a deadline already passed, a right they did not know, money or fees at stake), tell them that in one plain sentence, with the condition it depends on. Otherwise say only that the letter is ready." } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
+  // 开会/选举这几个还在自己的页面出信，这里没有正文：把“开不成会”的法律后果直接给它。
+  const law = draft.body
+    ? draft.body.split("\n").filter((l) => /§|^Under [A-Z]/.test(l.trim()))
+    : id === "hold-meeting" || id === "hold-election" ? courtStep(String(values.state ?? "")) : [];
+  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { tellThem: note } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "Compare each deadline in this law with what they told you. If one has already passed, or the law gives a penalty, fees, a deemed approval or a court remedy that applies to them, you must say it in one plain sentence with the condition it depends on. Only if none of that applies, say just that the letter is ready." } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
 }
 
 /** 已经写好的信，按记下的事实重新出一遍（会话里不存正文）。 */
