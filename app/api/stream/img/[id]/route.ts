@@ -2,6 +2,7 @@
 // 浏览器拿到一批作品后会立刻预加载这些地址，所以出图和用户刷前面几张是同时进行的。
 
 import { LATENT_FACTORY } from "@/lib/stream/latent/genome";
+import { lookLater } from "@/lib/stream/moderate/look";
 import { hostedSize, hostedUrl } from "@/lib/stream/recipe/image-host";
 import { promptFactory, referenceOf } from "@/lib/stream/recipe/prompt";
 import { dailyImageCap, renderPrompt } from "@/lib/stream/recipe/render-image";
@@ -87,6 +88,7 @@ export async function GET(
       out = await renderPrompt(artifact.genome);
     }
     await saveImage(id, out.bytes, out.mime);
+    lookLater(id, out.bytes);
     return image(out.bytes, out.mime);
   } catch (error) {
     console.error("[stream/img]", error);

@@ -37,7 +37,8 @@ function Item({
   /** 还等着他决定 */
   open: boolean;
 }) {
-  const minor = c.reasons.some((r) => r.reason === "minor");
+  const minor =
+    c.machine || c.reasons.some((r) => r.reason === "minor");
   const state =
     c.decision === "removed"
       ? "已删除"
@@ -49,16 +50,23 @@ function Item({
   return (
     <article className="mt-4 rounded-lg border p-3">
       <p className="font-medium">
-        {c.reasons.map((r) => `${NAMES[r.reason]} ${r.n} 人`).join("，")}
+        {[
+          ...(c.machine ? ["机器看图发现：性感，而且有角色看着未成年"] : []),
+          ...c.reasons.map((r) => `${NAMES[r.reason]} ${r.n} 人`),
+        ].join("，")}
       </p>
       <p className="opacity-70">
-        最近一次举报：{when(c.at)}。{state}。
+        最近一次：{when(c.at)}。{state}。
         {c.kids > 0 ? `照着它做出来的 ${c.kids} 张会跟着一起处理。` : ""}
       </p>
       {minor ? (
         <p className="mt-1">
           如果确实是未成年人的性内容，按美国法律要报告
-          NCMEC，请先交给法律团队。点“删除”以后，图和记录会锁起来留着，不会丢。
+          NCMEC，请先交给法律团队。
+          {c.reported
+            ? `已在 ${when(c.reported)} 报告。`
+            : "这张还没有报告。"}
+          点“删除”以后，图和记录会锁起来留着，不会丢。
         </p>
       ) : null}
       <details className="my-2" open={!minor}>
@@ -93,7 +101,7 @@ export default async function ReviewPage({
   const { open, done } = await loadCases();
   return (
     <main className="mx-auto max-w-2xl px-4 py-8 text-sm leading-6">
-      <h1 className="font-semibold text-xl">被举报的图</h1>
+      <h1 className="font-semibold text-xl">被举报、被机器拦下的图</h1>
       <p className="opacity-70">
         {open.length > 0
           ? `有 ${open.length} 张等你看。“放回”或“留着”，别人就能看到；“删除”就再也不出现。`

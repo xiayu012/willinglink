@@ -116,6 +116,32 @@ export async function reportWork(
   }
 }
 
+/** 机器看图发现的（look.ts）在举报表里的署名 */
+const MACHINE = "check";
+
+/** 机器看出涉及未成年人的：没发布的也撤，图锁起来留着。人看过放回来的不再撤。 */
+export async function lockFound(id: string) {
+  const sql = db();
+  try {
+    await sql`
+      insert into stream.report (artifact_id, visitor, reason, hid)
+      values (${id}, ${MACHINE}, 'minor', true)
+      on conflict (artifact_id, visitor) do nothing`;
+    const locked = await sql`
+      insert into stream.moderation (artifact_id, reason, hidden_at)
+      values (${id}, 'minor', now())
+      on conflict (artifact_id) do update set
+        reason = 'minor', hidden_at = coalesce(stream.moderation.hidden_at, now())
+      where stream.moderation.decision is distinct from 'restored'
+      returning artifact_id`;
+    if (locked.length > 0) {
+      await seal(sql, [id]);
+    }
+  } finally {
+    await sql.end();
+  }
+}
+
 /** 这张现在撤下来了吗。 */
 export async function isHidden(id: string): Promise<boolean> {
   const sql = db();
@@ -165,6 +191,10 @@ export type Case = {
   /** 一起撤下来的后代有几张 */
   kids: number;
   at: Date;
+  /** 是看图的机器发现的 */
+  machine: boolean;
+  /** 涉及未成年人的，什么时候报告了 NCMEC */
+  reported: Date | null;
 };
 
 /** 还没看的（或放回以后又有人举报的）排前面，最近决定过的在后面。 */
@@ -173,9 +203,13 @@ export async function loadCases(): Promise<{ open: Case[]; done: Case[] }> {
   try {
     const rows = await sql<(Case & { open: boolean })[]>`
       select m.artifact_id::text as id, m.hidden_at is not null as hidden, m.decision,
-        (select json_agg(json_build_object('reason', x.reason, 'n', x.n) order by x.n desc)
+        (select coalesce(json_agg(json_build_object('reason', x.reason, 'n', x.n) order by x.n desc), '[]')
           from (select reason, count(*)::int n from stream.report r
-            where r.artifact_id = m.artifact_id group by reason) x) as reasons,
+            where r.artifact_id = m.artifact_id and r.visitor <> ${MACHINE}
+            group by reason) x) as reasons,
+        exists (select 1 from stream.report r
+          where r.artifact_id = m.artifact_id and r.visitor = ${MACHINE}) as machine,
+        m.ncmec_reported_at as reported,
         (select count(*)::int from stream.moderation k where k.because = m.artifact_id) as kids,
         r.last as at,
         (m.decision is null or (m.decision = 'restored' and r.last > m.decided_at)) as open
