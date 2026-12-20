@@ -166,7 +166,11 @@ export const RECORDS_LAWS = {
     citation: "11B V.S.A. §16.02",
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
-  Virginia: { citation: "Virginia Code §55.1-1815" },
+  // 公寓归《弗吉尼亚公寓法》，业主协会归 §55.1-1815：以前公寓业主拿到的信引错了法（2026-12-20）。公寓法的具体条号等查遍各州时一起加。
+  Virginia: {
+    citation: "Virginia Code §55.1-1815 (property owners' associations) or the Virginia Condominium Act (condominiums)",
+    note: "A condominium is covered by the Virginia Condominium Act; other owners' associations by §55.1-1815.",
+  },
   Washington: {
     citation: "RCW 64.38.045 or RCW 64.90.495",
     note: "Which statute applies depends on when the community was formed or whether it opted into the newer law.",
