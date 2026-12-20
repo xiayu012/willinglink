@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 // 用共享密钥 FEATURE_PIPELINE_SECRET 认人。
 // TODO(auto-dev) 需要在 Vercel 和 GitHub 仓库的 Secrets 里都设同一个 FEATURE_PIPELINE_SECRET；没设时这个接口一律拒绝。
 
-type Body = { id?: number; stage?: string; feature?: string; pr_url?: string; note?: string };
+type Body = { id?: number; stage?: string; feature?: string; pr_url?: string; note?: string; ids?: string };
 
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -32,7 +32,11 @@ export async function POST(request: Request) {
     await sql`update fretgone.feature_request set status = ${body.stage!}, feature = ${feature}, updated_at = now() where id = ${id}`;
     // 埋点：pr_open / live / build_failed（自动开发没通过）。
     await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('feature_request', ${body.stage === "failed" ? "build_failed" : body.stage!}, ${String(id)}, ${body.pr_url || null})`.catch(() => {});
-    if (body.stage === "live") {
+    // 网页聊天里提的：没有小区开关和邮件，记下做出了哪个功能，聊天里的 AI 会告诉他。
+    if (r.community === "web") {
+      const ids = String(body.ids ?? "").replace(/[^a-z0-9,-]/g, "").slice(0, 200);
+      if (body.stage === "live" && ids) await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('feature_request', 'built_ids', ${String(id)}, ${ids})`.catch(() => {});
+    } else if (body.stage === "live") {
       // 只对提要求的这个小区打开；别的小区默认关。推广由我们自己判断，不等人点头。
       await setFeature(sql, r.community, feature, true, "auto-feature");
       const mail = liveEmail(id, r.understanding || "");

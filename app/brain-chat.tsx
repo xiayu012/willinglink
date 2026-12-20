@@ -3,6 +3,7 @@
 import { ArrowRight, Mic, Paperclip, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
+import type { BuildRef } from "@/lib/fretgone/brain/builds";
 import { GuideLetters } from "./guide-letters";
 import styles from "./home.module.css";
 import { readAloud, useMic } from "./use-mic";
@@ -78,7 +79,8 @@ export function BrainChat() {
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     try {
-      const s = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Saved | null;
+      // 有东西正在替他开发时另存一份在本机：关了页面过一阵回来还接得上。
+      const s = JSON.parse(sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? "null") as Saved | null;
       if (s?.lines) setChat(s);
     } catch {}
   }, []);
@@ -86,25 +88,30 @@ export function BrainChat() {
     setChat(next);
     try {
       sessionStorage.setItem(KEY, JSON.stringify(next));
+      if (next.state?.builds?.some((b) => !b.told)) localStorage.setItem(KEY, JSON.stringify(next));
+      else localStorage.removeItem(KEY);
     } catch {}
   };
-  const say = async (words: string, spokenAloud = false) => {
+  const say = async (words: string, spokenAloud = false, ready?: BuildRef) => {
     const q = words.trim();
-    const sending = files;
-    if ((!q && !sending.length) || busy) return;
+    // 开发好了的那一轮不是他说的话：不带他正在打的字和文件。
+    const sending = ready ? [] : files;
+    if ((!q && !sending.length && !ready) || busy) return;
     const before = chat;
     if (!before.lines.length) clearPrefills();
-    beacon(before.lines.length ? "answer" : "submit");
-    const lines: Line[] = [...before.lines, { who: "you", text: [q, ...sending.map((f) => `Attached: ${f.name}`)].filter(Boolean).join("\n") }];
+    if (!ready) beacon(before.lines.length ? "answer" : "submit");
+    const lines: Line[] = ready ? before.lines : [...before.lines, { who: "you", text: [q, ...sending.map((f) => `Attached: ${f.name}`)].filter(Boolean).join("\n") }];
     setBusy(true);
     setFailed(false);
-    setText("");
-    setFiles([]);
-    setFileNote("");
+    if (!ready) {
+      setText("");
+      setFiles([]);
+      setFileNote("");
+    }
     setLive("");
     setChat({ ...before, lines, offer: undefined });
     try {
-      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending }) });
+      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending, ready }) });
       if (!res.ok || !res.body) throw new Error(String(res.status));
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -134,15 +141,39 @@ export function BrainChat() {
     } catch {
       // 没答成：原来的对话不动，他的话放回输入框，再按一次就行。
       setChat(before);
-      setText(q);
-      setFiles(sending);
-      setFailed(true);
+      if (!ready) {
+        setText(q);
+        setFiles(sending);
+        setFailed(true);
+      }
     } finally {
       setLive("");
       setBusy(false);
       input.current?.focus({ preventScroll: true });
     }
   };
+  // 有东西在开发：页面开着就每半分钟看一次，好了（或没成）让 AI 自己开口。
+  const waiting = chat.state?.builds?.find((b) => !b.told);
+  const speak = useRef(say);
+  speak.current = say;
+  useEffect(() => {
+    if (!waiting || busy) return;
+    let stop = false;
+    const look = async () => {
+      const res = await fetch(`/api/open/brain/build?id=${waiting.id}&key=${waiting.key}&at=${waiting.at}`).catch(() => null);
+      const got = res?.ok ? await res.json() : null;
+      if (!stop && got?.status && got.status !== "writing") {
+        stop = true;
+        speak.current("", false, waiting);
+      }
+    };
+    look();
+    const timer = setInterval(look, 30_000);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, [waiting, busy]);
   const mic = useMic(setText, (words) => say(words, true));
   const zh = /[\u4e00-\u9fff]/.test(chat.lines.filter((l) => l.who === "you").map((l) => l.text).join(""));
   const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values }));

@@ -26,6 +26,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(a.drafts.length, 0);
   assert.match(String(a.state.messages.find((m) => m.role === "tool")?.content), /The letter it writes/);
 
+  // 聊天里交开发：当场拿到凭条记在会话里，对话照常；同时只做一件；没签名的凭条进不来
+  let filed = 0;
+  const make = async () => ({ id: ++filed, key: "k", what: "x", at: 0 });
+  const file = () => script({ tool_calls: [call("hand_to_dev", { request: "a yearly reminder", slug: "reminder" })] }, { content: "Building it." });
+  const h = await talk(undefined, "Can you remind me every year?", { call: file(), mayBuild: true, startBuild: make });
+  assert.equal(h?.state.builds?.[0].id, 1);
+  await talk(h?.state, "And now?", { call: file(), mayBuild: true, startBuild: make });
+  assert.equal(filed, 1);
+  assert.deepEqual(cleanBrainState(h?.state)?.builds, []);
+
   // 写信：正文来自功能自己的函数；他没说过的名字不收；没有的功能不认
   const b = await talk(a.state, "Yes", { call: script({ tool_calls: [call("draft_letter", { id: "tow-notice", facts: { state: "Texas", amount: "$480", name: "Made Up" } }), call("offer_feature", { id: "nope" })] }, { content: "Here it is." }) });
   assert.ok(b);

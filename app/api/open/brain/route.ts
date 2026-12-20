@@ -1,13 +1,13 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { cleanBrainState, talk } from "@/lib/fretgone/brain/brain";
+import { buildNote, buildStatuses, signedBuild, startBuild } from "@/lib/fretgone/brain/builds";
 import { logOpen } from "@/app/open/log";
 import { recordStep } from "@/lib/fretgone/funnel";
 import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { logIntake } from "@/lib/fretgone/intake";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
-import { requestBuild } from "@/workers/gmail/feature-pipeline.mjs";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 import { MAX_FILES, readFiles } from "@/workers/gmail/read-files.mjs";
 
@@ -50,21 +50,6 @@ async function saveFeedback(f: { message: string; contact?: string; page?: strin
   );
 }
 
-// 网页聊天里交来的开发需求（jimmy 2026-12-20）。来的是任何访客，所以只写代码开 PR，不自动合并（auto-feature.yml），一天最多三张。
-async function requestFromWeb(build: { request: string; slug: string }) {
-  const url = process.env.POSTGRES_URL?.trim();
-  if (!url) return;
-  const sql = postgres(url, { max: 1, idle_timeout: 5 });
-  try {
-    const [n] = await sql`select count(*)::int as n from fretgone.feature_request where community = 'web' and created_at > now() - interval '1 day'`;
-    if (Number(n?.n ?? 0) < 3) await requestBuild(sql, { community: "web", requester: "web", ...build });
-  } catch (e) {
-    console.warn("web feature request failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
-  } finally {
-    await sql.end().catch(() => {});
-  }
-}
-
 async function noteNotTriggered(text: string) {
   const url = process.env.POSTGRES_URL?.trim();
   if (!url) return;
@@ -81,7 +66,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; files?: unknown; attached?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; files?: unknown; attached?: unknown; ready?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -90,7 +75,9 @@ export async function POST(request: Request) {
   const text = typeof body.text === "string" ? body.text.trim() : "";
   // 网页传文件本身，在这里读；收信程序自己读好了传文字（它收到的图片常超过一次请求能收的大小）。
   const files = (Array.isArray(body.files) ? body.files : []).slice(0, MAX_FILES + 1) as { name?: string; type?: string; data?: string }[];
-  if (!text && !files.length) return Response.json({ error: "Bad request" }, { status: 400 });
+  // ready：页面查到开发好了（或没做成），请 AI 主动开口。凭条要有我们的签名，话是这里写的，不收页面传来的话。
+  const ready = signedBuild(body.ready) ? body.ready.id : 0;
+  if (!text && !files.length && !ready) return Response.json({ error: "Bad request" }, { status: 400 });
   // 收信程序也走这里（workers/gmail/email-ai.mjs）：来信它自己已经进了总收件口，这里不重复记。
   const channel = body.channel === "email" ? "email" : "web";
   const background = typeof body.background === "string" ? body.background : "";
@@ -115,7 +102,16 @@ export async function POST(request: Request) {
       };
       const read = channel === "web" && files.length ? await readFiles(files).catch(() => null) : null;
       const attached = read?.attached ?? (channel === "email" && typeof body.attached === "string" ? body.attached : "");
-      const reply = await talk(cleanBrainState(body.state), text, { channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "web" || body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
+      const before = cleanBrainState(body.state);
+      const statuses = before?.builds?.length ? await buildStatuses(before.builds) : [];
+      const done = ready ? statuses.find((x) => x.id === ready && x.status !== "writing") : undefined;
+      const words = done ? `[Notice from our system, not typed by the person. ${buildNote(before?.builds ?? [], [done])} Tell them now, in the language they have been using: if it is ready, read it, say what it does for their case and offer it; if it did not work out, say so plainly and what we can still do today.]` : text;
+      if (!words && !files.length) {
+        send({ t: "failed" });
+        controller.close();
+        return;
+      }
+      const reply = await talk(before, words, { status: done ? "" : buildNote(before?.builds ?? [], statuses), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "web" || body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
@@ -124,11 +120,9 @@ export async function POST(request: Request) {
         s.turns = (s.turns ?? 0) + 1;
         s.cost = Math.round(((s.cost ?? 0) + usd) * 1e6) / 1e6;
         const { cid, turns, cost } = s;
-        const wanted = channel === "web" && !team ? reply.build : undefined;
-        note = async () => {
-          await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
-          if (wanted) await requestFromWeb(wanted);
-        };
+        note = () => recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
+        // 说过的就记下，页面不再催第二遍。
+        for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing")) b.told = true;
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
       }
       send(reply ? { t: "done", text: reply.text, offer: reply.offer, drafts: reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: isHappening(text) ? HOTLINE : undefined } : { t: "failed" });

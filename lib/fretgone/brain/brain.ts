@@ -10,6 +10,7 @@ import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/worker
 import { gateway, type GatewayMessage } from "./gateway";
 import { openFile, searchProject } from "./project";
 import { searchWeb } from "./web";
+import { type BuildRef, signedBuild } from "./builds";
 
 // FretGone 唯一的 AI（2026-12-19 jimmy 定的架构：“我们的开发跟 AI 是分开的，有没有办法很彻底的给它一体化”）。
 // 它不走写死的流程：系统提示里只有功能目录，需要哪个功能就自己调 read_feature 去读真实的步骤、信和开发注释，
@@ -19,7 +20,7 @@ import { searchWeb } from "./web";
 export const PRICE = "Your first use of each feature is free. After that it stays free while your HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We don't take individual payments, it has to be your HOA; “Recommend to my HOA” on the home page drafts that email to your board.";
 
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
-export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number };
+export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[] };
 export type Build = { request: string; slug: string };
 export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build };
 
@@ -57,7 +58,7 @@ What you may rely on:
 - Search when their case turns on something you do not have in hand: their state's rule, a right, an agency, a deadline. No names, addresses, emails, phone numbers or community names in a search.
 - The whole FretGone project is open to you: code, design notes, law research, development log, and owner-words.md (his thoughts while building, not promises to customers). Use search_project and open_file when the directory and read_feature are not enough. It is written by developers for developers and may be out of date: the code of a feature wins over a note about it. Other people's names, addresses and numbers that appear there are not yours to pass on.
 - Be fair to the board and the manager; they are our customers too.
-- We keep getting better from real cases: when searching turns up a law or a move that clearly helps cases like theirs and no feature carries it, call hand_to_dev (if you have it) with it, in the same turn, and go on helping.
+- We keep getting better from real cases: when searching turns up a law or a move that clearly helps cases like theirs and no feature carries it, or they want something we cannot do yet, call hand_to_dev (if you have it) with it, in the same turn, and go on helping. What we build for them is usually ready in about ten minutes and you will be told; never call something ready until you are.
 
 How you act:
 - Read the features that serve your moves, as many as the matter needs, and know what a letter really says and cannot do before you offer it. Before looking things up you may say one short line of what you understood; never say the same thing twice, and never talk about your own tools or lookups.
@@ -169,7 +170,7 @@ function readLetter(state: BrainState, id: string) {
 // 仓库和构建日志是公开的：交过去的是一段去掉个人信息的需求，不是原话。
 const BUILD_TOOL = { type: "function" as const, function: { name: "hand_to_dev", description: "Hand a new feature to the people who build FretGone. Use it in two cases: this person really wants us to do something we do not do (a passing question, a stock phrase or a test line is not a request); or, while helping them, you found a law or a move that clearly helps cases like theirs and none of our features carries it (put the law and its source link in the request, and go on helping them now). First check the features, and the project if unsure, that we do not already do it. Write the request in English as the builder's whole brief: what should happen, for whom, when, and the situation behind it. It goes into a public code repository, so no names, addresses, emails, phone numbers, community names or amounts that point to a person.", parameters: { type: "object", properties: { request: { type: "string" }, slug: { type: "string", description: "two to four lowercase words naming the feature" } }, required: ["request", "slug"] } } };
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, onText, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false }: { /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, onText, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, startBuild, status = "" }: { /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const wrote = [text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])] };
   const steps: string[] = [];
@@ -186,7 +187,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   ];
   for (let i = 0; i < MAX_STEPS; i++) {
     let begun = false;
-    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.`, messages: state.messages, tools: i === MAX_STEPS - 1 ? [] : tools, model: model ?? (outsider ? undefined : CHAT_MODEL), timeout: 90_000, maxTokens: 6000, onText: onText && ((piece) => {
+    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}`, messages: state.messages, tools: i === MAX_STEPS - 1 ? [] : tools, model: model ?? (outsider ? undefined : CHAT_MODEL), timeout: 90_000, maxTokens: 6000, onText: onText && ((piece) => {
       // 一轮里分几次说的话，中间空一行。
       if (!begun && spoken) onText("\n\n");
       begun = true;
@@ -224,7 +225,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       } else if (c.function.name === "hand_to_dev" && mayBuild && !outsider) {
         const request = String(args.request ?? "").trim().slice(0, 2000);
         if (request) build = { request, slug: String(args.slug ?? "").slice(0, 60) };
-        out = request ? { passedOn: true, tell: channel === "email" ? "If they asked for this, say in one plain sentence that we are working on it and will email them when it is done. Promise nothing else." : "If they asked for this, say in one sentence that we have passed it to the people who build the site. Promise nothing else." } : { error: "empty" };
+        if (request && startBuild) {
+          // 一段对话里同一时间只做一件。
+          const ref = state.builds?.some((x) => !x.told) ? undefined : await startBuild(build as Build);
+          if (ref) state.builds = [...(state.builds ?? []), ref].slice(-3);
+          out = ref ? { started: true, tell: "We are building it now, usually about ten minutes. Say so the way a person would: they can stay or leave and come back to this page, and you carry on helping with everything else. Do not end the conversation on it." } : { error: "it could not be started just now; do not promise it, go on with what we can do today" };
+        } else out = request ? { passedOn: true, tell: channel === "email" ? "If they asked for this, say in one plain sentence that we are working on it and will email them when it is done. Promise nothing else." : "If they asked for this, say in one sentence that we have passed it to the people who build the site. Promise nothing else." } : { error: "empty" };
       } else if (c.function.name === "leave_feedback" && saveFeedback) {
         const message = String(args.message ?? "").trim().slice(0, 4000);
         const email = String(args.email ?? "").trim();
@@ -255,5 +261,5 @@ export function cleanBrainState(raw: unknown): BrainState | undefined {
     const form = f && formOf(f.id);
     return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
   });
-  return { messages: r.messages, drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, cost: Number(r.cost) || 0 };
+  return { messages: r.messages, builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-3), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, cost: Number(r.cost) || 0 };
 }
