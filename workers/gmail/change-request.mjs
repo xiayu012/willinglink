@@ -35,6 +35,15 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 // 除非拖延是因为合理地要补充材料；故意违反赔实际损失加最多 1000 美元罚款；律师费归胜诉方（对双方都一样，照实写）。
 const SOLAR_CA_DECIDE = 'Under §714(e)(2), the association must approve or deny a solar application in writing, and an application that is not denied in writing within 45 days of receipt is deemed approved, unless the delay results from a reasonable request for additional information. An association that willfully violates §714 is liable for actual damages and a civil penalty of up to $1,000, and the prevailing party in an action to enforce it is awarded reasonable attorney’s fees (§714(f) and (g)).';
 
+// 2026-12-19 查遍 56 辖区（law-sweeps.mjs“太阳能逾期”一条）：除加州外，科罗拉多、明尼苏达、密歇根也有逾期后果。都读过官方原文。
+// 科罗拉多是 HB21-1229 会期法（leg.colorado.gov 签署版）改的 38-30-168(2)(a)；明尼苏达只管整栋独占的房子；密歇根不管公共区域和共用屋顶。
+export const SOLAR_DEADLINE = {
+  Colorado: 'Under Colorado law (C.R.S. §38-30-168(2)(a)), an application for a renewable energy generation device that is not denied or returned for modifications within sixty days is deemed approved, and a denial must not be arbitrary or capricious.',
+  Minnesota: 'Under Minnesota Statutes §500.216, an association must approve or deny a solar application in writing, and an application not denied in writing within 60 days of receipt is deemed approved unless the delay is the result of a reasonable request for additional information. This covers a roof-mounted system where the owner solely owns and maintains the whole building; the written application includes a copy of the utility interconnection application.',
+  Illinois: 'Under Illinois law (765 ILCS 165/30), a solar application must be processed within 30 days of submission (120 days if the association has not adopted its energy policy statement). If it is not, the owner may give written notice of the failure and, after ten business days to cure, proceed with the installation, and may not be fined for it. A willful violation makes the association liable for actual damages (165/35), and the prevailing party in litigation receives costs and reasonable attorney fees (165/40).',
+  Michigan: 'Under Michigan law (MCL §559.311), an association must approve or deny a solar request within 30 days after receiving the written application (120 days if it has not yet adopted its solar policy). If it does not, the member may proceed with the installation and may not be fined for it. This does not apply to a common area or a shared roof (§559.313), and a member may sue for damages for a violation (§559.315).',
+};
+
 export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, records = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
@@ -118,6 +127,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       '',
       MODIFICATION_FL,
     ] : []),
+    ...(change === 'solar' && SOLAR_DEADLINE[state] ? ['', SOLAR_DEADLINE[state]] : []),
     ...(ca ? [
       '',
       MODIFICATION_CA,
