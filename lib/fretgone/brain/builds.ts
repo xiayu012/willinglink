@@ -9,7 +9,7 @@ import { dispatchBuild, requestBuild } from "@/workers/gmail/feature-pipeline.mj
 export type BuildRef = { id: number; key: string; what: string; at: number; told?: boolean };
 export type BuildStatus = { id: number; status: "writing" | "ready" | "failed"; features: string[]; minutes: number };
 
-const PER_DAY = 6;
+const PER_DAY = 10;
 /** 过了这么久还没好，当作没做成（工作流本身六十分钟超时）。 */
 const GIVE_UP_MINUTES = 60;
 
@@ -51,7 +51,7 @@ export const startBuild = (build: { request: string; slug: string }) =>
 export const buildStatuses = (refs: BuildRef[]) =>
   withDb<BuildStatus[]>([], async (sql) => {
     const out: BuildStatus[] = [];
-    for (const ref of refs.filter(signedBuild).slice(0, 3)) {
+    for (const ref of refs.filter(signedBuild).slice(-6)) {
       const [r] = await sql`select status from fretgone.feature_request where id = ${ref.id} and community = 'web'`;
       if (!r) continue;
       const minutes = Math.round((Date.now() - ref.at) / 60_000);

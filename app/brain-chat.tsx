@@ -153,18 +153,26 @@ export function BrainChat() {
     }
   };
   // 有东西在开发：页面开着就每半分钟看一次，好了（或没成）让 AI 自己开口。
-  const waiting = chat.state?.builds?.find((b) => !b.told);
+  const waiting = chat.state?.builds?.filter((b) => !b.told) ?? [];
+  const pending = waiting.map((b) => b.id).join();
   const speak = useRef(say);
   speak.current = say;
+  const refs = useRef(waiting);
+  refs.current = waiting;
   useEffect(() => {
-    if (!waiting || busy) return;
+    if (!pending || busy) return;
     let stop = false;
+    // 几件一起做时，先好的先说。
     const look = async () => {
-      const res = await fetch(`/api/open/brain-build?id=${waiting.id}&key=${waiting.key}&at=${waiting.at}`).catch(() => null);
-      const got = res?.ok ? await res.json() : null;
-      if (!stop && got?.status && got.status !== "writing") {
-        stop = true;
-        speak.current("", false, waiting);
+      for (const b of refs.current) {
+        const res = await fetch(`/api/open/brain-build?id=${b.id}&key=${b.key}&at=${b.at}`).catch(() => null);
+        const got = res?.ok ? await res.json() : null;
+        if (stop) return;
+        if (got?.status && got.status !== "writing") {
+          stop = true;
+          speak.current("", false, b);
+          return;
+        }
       }
     };
     look();
@@ -173,7 +181,7 @@ export function BrainChat() {
       stop = true;
       clearInterval(timer);
     };
-  }, [waiting, busy]);
+  }, [pending, busy]);
   const mic = useMic(setText, (words) => say(words, true));
   const zh = /[\u4e00-\u9fff]/.test(chat.lines.filter((l) => l.who === "you").map((l) => l.text).join(""));
   const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values }));

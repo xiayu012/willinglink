@@ -32,8 +32,8 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const file = () => script({ tool_calls: [call("hand_to_dev", { request: "a yearly reminder", slug: "reminder" })] }, { content: "Building it." });
   const h = await talk(undefined, "Can you remind me every year?", { call: file(), mayBuild: true, startBuild: make });
   assert.equal(h?.state.builds?.[0].id, 1);
-  await talk(h?.state, "And now?", { call: file(), mayBuild: true, startBuild: make });
-  assert.equal(filed, 1);
+  const h2 = await talk(h?.state, "And now?", { call: file(), mayBuild: true, startBuild: make });
+  assert.equal(h2?.state.builds?.length, 2);
   assert.deepEqual(cleanBrainState(h?.state)?.builds, []);
 
   // 写信：正文来自功能自己的函数；他没说过的名字不收；没有的功能不认

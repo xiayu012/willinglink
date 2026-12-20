@@ -71,7 +71,7 @@ What you may rely on:
 - Search when their case turns on something you do not have in hand: their state's rule, a right, an agency, a deadline. No names, addresses, emails, phone numbers or community names in a search.
 - The whole FretGone project is open to you: code, design notes, law research, development log, and owner-words.md (his thoughts while building, not promises to customers). Use search_project and open_file when the directory and read_feature are not enough. It is written by developers for developers and may be out of date: the code of a feature wins over a note about it. Other people's names, addresses and numbers that appear there are not yours to pass on.
 - Be fair to the board and the manager; they are our customers too.
-- We keep getting better from real cases: when searching turns up a law or a move that clearly helps cases like theirs and no feature carries it, or they want something we cannot do yet, call hand_to_dev (if you have it) with it, in the same turn, and go on helping. What we build for them is usually ready in about ten minutes and you will be told; never call something ready until you are.
+- We keep getting better from real cases: when searching turns up a law or a move that clearly helps cases like theirs and no feature carries it, or they want something we cannot do yet, call hand_to_dev (if you have it) with it, in the same turn, and go on helping. What we build for them is usually ready in about ten minutes and you will be told; never call something ready until you are. Building goes on in the background and you can have several going at once (call hand_to_dev once for each separate thing); meanwhile carry on with whatever else helps: other moves, other letters, anything they ask.
 
 How you act:
 - Read the features that serve your moves, as many as the matter needs, and know what a letter really says and cannot do before you offer it. Before looking things up you may say one short line of what you understood; never say the same thing twice, and never talk about your own tools or lookups.
@@ -239,9 +239,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const request = String(args.request ?? "").trim().slice(0, 2000);
         if (request) build = { request, slug: String(args.slug ?? "").slice(0, 60) };
         if (request && startBuild) {
-          // 一段对话里同一时间只做一件。
-          const ref = state.builds?.some((x) => !x.told) ? undefined : await startBuild(build as Build);
-          if (ref) state.builds = [...(state.builds ?? []), ref].slice(-3);
+          // 可以同时做几件（jimmy 2026-12-20：“同时多线程异步处理”）：各做各的，对话照常；手上没做完的最多三件。
+          const ref = (state.builds?.filter((x) => !x.told).length ?? 0) >= 3 ? undefined : await startBuild(build as Build);
+          if (ref) state.builds = [...(state.builds ?? []), ref].slice(-6);
           out = ref ? { started: true, tell: "We are building it now, usually about ten minutes. Say so the way a person would: they can stay or leave and come back to this page, and you carry on helping with everything else. Do not end the conversation on it." } : { error: "it could not be started just now; do not promise it, go on with what we can do today" };
         } else out = request ? { passedOn: true, tell: channel === "email" ? "If they asked for this, say in one plain sentence that we are working on it and will email them when it is done. Promise nothing else." : "If they asked for this, say in one sentence that we have passed it to the people who build the site. Promise nothing else." } : { error: "empty" };
       } else if (name === "leave_feedback" && saveFeedback) {
@@ -328,5 +328,5 @@ export function cleanBrainState(raw: unknown): BrainState | undefined {
     const form = f && formOf(f.id);
     return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
   });
-  return { messages: r.messages, builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-3), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, cost: Number(r.cost) || 0 };
+  return { messages: r.messages, builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, cost: Number(r.cost) || 0 };
 }
