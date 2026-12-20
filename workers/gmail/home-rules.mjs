@@ -5,6 +5,7 @@
 //   限制或阻止成员在自己拥有或专用的住宅物业上悬挂美国国旗的政策；但不排除为保护协会重大利益所必需的、关于时间地点方式的合理限制（§4）。
 //   只在选了“美国国旗”时带上，而且把 §4 的限制一起写出，不替业主下结论。其余不引法条。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 
 export const HOME_RULES_DAYS = 14;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
@@ -70,6 +71,8 @@ export function displayLetter({ item = '', where = '', duration = '', told = '',
     '2. What size, place and period of display the rule does allow.',
     '3. How the rule has been applied to other homes with similar displays in the last 12 months.',
     '',
+    `If I do not have the rule in writing by ${human(due)}, I will tell the other owners that the association could not show me the rule it relies on, and raise it at the next meeting.`,
+    '',
     'Until I have this, please do not fine me or remove anything. Please reply to this email.',
     ...sign(name, home),
   ].join('\n');
@@ -90,6 +93,8 @@ export function treeHazardLetter({ where = '', what = '', damage = '', hoaName =
     `2. Tell me in writing who is responsible for this tree${where === 'neighbor' ? ', and whether the association will require the owner to deal with it' : ''}.`,
     '3. Tell me what will be done and when: trimming, removal or another fix.',
     '4. Keep this letter in the association\'s records as notice of the condition.',
+    '',
+    `If the tree causes damage after today, I will send this letter and my photos to my home insurer and claim the cost from whoever is responsible. Without a written answer by ${human(due)}, I will send it to the other owners, since a falling tree can hurt anyone.`,
     '',
     'I am keeping dated photos. Please reply to this email.',
     ...sign(name, home),
@@ -120,6 +125,8 @@ export function vehicleRuleLetter({ kind = '', vehicle = '', where = '', why = '
     '3. How the rule has been applied to similar vehicles at other homes in the last 12 months.',
     '4. Whether the rule allows screening, a time limit, a permit or another way for the vehicle to stay.',
     ...(sentence(offer) ? ['', `What I propose: ${sentence(offer)}`] : []),
+    '',
+    `If I do not have the rule in writing by ${human(due)}, I will tell the other owners that the association could not show me the rule it relies on, and raise it at the next meeting.`,
     '',
     'Until I have this, please do not fine me or have the vehicle towed. Please reply to this email.',
     ...sign(name, home),

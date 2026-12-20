@@ -26,6 +26,8 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
     '',
     'I ask that this letter be added to the agenda and the records of the next board meeting.',
     '',
+    `I will dispute in writing any charge for this work, and if I have to pay to put it right I may take that cost to small claims court. Without a written answer by ${human(due)}, I will send this to the other owners, since the same could happen to any home.`,
+    '',
     'Please reply to this email.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');

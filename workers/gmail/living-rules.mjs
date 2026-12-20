@@ -2,6 +2,7 @@
 //   短租（28 / 17）、没选过的共用账单（25 / 16）、在家办公或做生意（20 / 14）、刚买房找不到 HOA（19 / 13）。
 // 都是业主写给董事会和物业。不引任何法条，不替业主下结论；信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 
 export const LIVING_DAYS = 14;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
@@ -24,6 +25,8 @@ export function shortTermRentalLetter({ side = '', details = '', acquired = '', 
     host ? '2. Whether the rule applies to owners who bought before it was adopted, and where that is written.' : '2. What the association has done about this home so far, and what it will do next.',
     host ? '3. What registration, fee or insurance the association requires for a rental, if it allows them.' : '3. Whom I should report each new stay to, and what evidence the association needs.',
     ...(host ? ['', 'Until I have this, please do not fine me.'] : []),
+    '',
+    `If I do not have the rule in writing by ${human(due)}, I will tell the other owners that the association could not show me the rule it relies on, and raise it at the next meeting.`,
     '',
     'Please reply to this email.',
     ...sign(name, home),
