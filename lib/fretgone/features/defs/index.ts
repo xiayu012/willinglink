@@ -27,6 +27,7 @@ import { drainage } from "./drainage";
 import { emergency } from "./emergency";
 import { encroachment } from "./encroachment";
 import { entryNotice } from "./entry-notice";
+import { entryRequest } from "./entry-request";
 import { equalEnforcement } from "./equal-enforcement";
 import { evCharger } from "./ev-charger";
 import { exceptionRequest } from "./exception-request";
@@ -94,6 +95,7 @@ export const MANIFEST_BY_ID = {
   "drainage": drainage,
   "encroachment": encroachment,
   "entry-notice": entryNotice,
+  "entry-request": entryRequest,
   "equal-enforcement": equalEnforcement,
   "ev-charger": evCharger,
   "exception-request": exceptionRequest,

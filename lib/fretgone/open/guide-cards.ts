@@ -48,6 +48,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "If they are afraid of the neighbor or already complained repeatedly, do not push the note to the neighbor: say they can skip it, write to the board (they can ask that their name be withheld) or report to the public office.",
     cannot: "Cannot make the board fine anyone.",
   },
+  "entry-request": {
+    use: "A director or manager who cannot get into an owner's home, or get the key, for a leak, pests or a required repair or inspection, because the owner refuses or does not answer.",
+    avoid: "An owner whose association wants to enter: entry-notice. Something happening this minute: emergency services and the documents' emergency entry clause first.",
+    cannot: "Does not itself give a right to enter; that comes from the governing documents and state law, which the board should check.",
+  },
   "director-record": {
     use: "When a meeting cannot happen, do not just ask for a date: say what a court can do in their state and that every owner pays. If owners do not show up or volunteer, send it to all owners (sendTo owners). When owners do not show up, draft that at once: every court sentence in the letter is conditional (if the meeting or election is not held, if the board has no quorum), so it is accurate without first asking which meeting it is or how many directors are seated; name and HOA name may stay blank. Also a director or officer whose fellow directors act without a vote, leave them out, withhold records, or will not hold a board meeting. Also a president whose board never meets and who needs a meeting on the calendar, for example so an owner can answer a violation.",
     avoid: "Owners use hold-meeting, petition or board-conduct instead.",
