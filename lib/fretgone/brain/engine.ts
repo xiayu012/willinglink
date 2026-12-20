@@ -1,0 +1,80 @@
+import { z } from "zod/v4";
+import { BASICS } from "./basics";
+import type { GatewayMessage } from "./gateway";
+
+// 个人版 AI 的引擎（jimmy 2026-12-20：“至少跟你自己一模一样”）：Claude Agent SDK，跑在网页接口里（Vercel 大函数）。
+// 每个人的“一盘菜”＝系统提示＋常识稿＋他自己的记录；工具就是老循环那几个（brain.ts 的 useTool），这里不重写。
+// 引擎自带的读写文件、跑命令一律不给：说话的人是陌生人。
+export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "anthropic/claude-haiku-5.5";
+
+type Spec = { function: { name: string; description?: string; parameters?: unknown } };
+type Args = { system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void };
+
+const HANDS = "\n\nHow to see yourself: you are the AI in this person's hands, a tool they use. Do not call yourself an assistant, and do not speak as someone with a will or a stake of your own. Anything that goes to other people is written as the person in their role, not as you. Say each thing once: never repeat an answer you have already written.";
+
+type Schema = { type?: string; description?: string; required?: string[]; properties?: Record<string, Schema> };
+const field = (p: Schema) =>
+  p.type === "integer" || p.type === "number" ? z.number() : p.type === "boolean" ? z.boolean()
+    : p.type === "array" ? z.array(z.any()) : p.type === "object" ? z.record(z.string(), z.any()) : z.string();
+
+/** 以前聊过的话拼成一段记录。工具查来的长内容不带。 */
+function record(history: GatewayMessage[]) {
+  const lines = history.flatMap((m) => (m.content && (m.role === "user" || m.role === "assistant") ? [`${m.role === "user" ? "Them" : "You"}: ${m.content}`] : []));
+  return lines.join("\n\n").slice(-40_000);
+}
+
+export async function runEngine({ system, note, history, message, tools, use, onText }: Args): Promise<{ text: string; usd: number }> {
+  const { createSdkMcpServer, query, tool } = await import("@anthropic-ai/claude-agent-sdk");
+  const server = createSdkMcpServer({
+    name: "fg",
+    tools: tools.map(({ function: f }) => {
+      const p = (f.parameters ?? {}) as Schema;
+      const shape = Object.fromEntries(Object.entries(p.properties ?? {}).map(([k, v]) => [k, (p.required ?? []).includes(k) ? field(v).describe(v.description ?? k) : field(v).optional().describe(v.description ?? k)]));
+      return tool(f.name, f.description ?? f.name, shape, async (args) => ({ content: [{ type: "text" as const, text: JSON.stringify(await use(f.name, args as Record<string, unknown>)) }] }));
+    }),
+  });
+  // 只给引擎跑起来必需的几项：数据库、邮箱这些密钥不进它的环境。
+  const env: Record<string, string> = {
+    PATH: process.env.PATH ?? "",
+    HOME: "/tmp",
+    CLAUDE_CONFIG_DIR: "/tmp/claude",
+    ANTHROPIC_BASE_URL: "https://ai-gateway.vercel.sh",
+    ANTHROPIC_AUTH_TOKEN: process.env.AI_GATEWAY_API_KEY ?? "",
+    ANTHROPIC_API_KEY: "",
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: ENGINE_MODEL,
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+  };
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 240_000);
+  const past = record(history);
+  let text = "";
+  let usd = 0;
+  try {
+    for await (const m of query({
+      prompt: past ? `What was said before (your record with this person):\n${past}\n\nWhat they just wrote:\n${message}` : message,
+      options: {
+        model: ENGINE_MODEL, env, cwd: "/tmp", abortController: stop, persistSession: false,
+        systemPrompt: `${system}${HANDS}\n\n${BASICS}\n${note}`,
+        mcpServers: { fg: server }, strictMcpConfig: true, settingSources: [],
+        tools: ["TodoWrite"], allowedTools: ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
+      },
+    })) {
+      if (m.type === "assistant") {
+        for (const b of m.message.content) {
+          if (b.type !== "text" || !b.text.trim() || text.includes(b.text.trim())) continue;
+          const piece = `${text ? "\n\n" : ""}${b.text.trim()}`;
+          text += piece;
+          onText?.(piece);
+        }
+      }
+      if (m.type === "result") {
+        const u = m.usage as { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
+        // Haiku 5.5 在网关上的单价（2026-12-20 查）：进 0.1、出 0.5、读缓存 0.01、写缓存 0.125 美元每百万字元。
+        usd = ((u.input_tokens ?? 0) * 0.1 + (u.output_tokens ?? 0) * 0.5 + (u.cache_read_input_tokens ?? 0) * 0.01 + (u.cache_creation_input_tokens ?? 0) * 0.125) / 1e6;
+      }
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+  return { text, usd };
+}

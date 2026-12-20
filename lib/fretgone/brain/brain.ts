@@ -12,6 +12,7 @@ import { openFile, searchProject } from "./project";
 import { searchWeb } from "./web";
 import { recallMoves, saveMove } from "./moves";
 import { openPage, scrub } from "@/workers/gmail/brain.mjs";
+import { runEngine } from "./engine";
 import { type BuildRef, signedBuild } from "./builds";
 
 // FretGone 唯一的 AI（2026-12-19 jimmy 定的架构：“我们的开发跟 AI 是分开的，有没有办法很彻底的给它一体化”）。
@@ -185,7 +186,7 @@ function readLetter(state: BrainState, id: string) {
 // 仓库和构建日志是公开的：交过去的是一段去掉个人信息的需求，不是原话。
 const BUILD_TOOL = { type: "function" as const, function: { name: "hand_to_dev", description: "Hand a new feature to the people who build FretGone. Use it in two cases: this person really wants us to do something we do not do (a passing question, a stock phrase or a test line is not a request); or, while helping them, you found a law or a move that clearly helps cases like theirs and none of our features carries it (put the law and its source link in the request, and go on helping them now). First check the features, and the project if unsure, that we do not already do it. Write the request in English as the builder's whole brief: what should happen, for whom, when, and the situation behind it. It goes into a public code repository, so no names, addresses, emails, phone numbers, community names or amounts that point to a person.", parameters: { type: "object", properties: { request: { type: "string" }, slug: { type: "string", description: "two to four lowercase words naming the feature" } }, required: ["request", "slug"] } } };
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, onText, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, startBuild, status = "" }: { /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, onText, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, engine = process.env.FRETGONE_ENGINE === "1" ? runEngine : undefined, startBuild, status = "" }: { engine?: typeof runEngine; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const wrote = [text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])] };
   const steps: string[] = [];
@@ -205,6 +206,70 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   const bulky = new Set<string>();
   let nudged = false;
   let seen = "";
+  /** 执行一个工具。老循环和引擎（engine.ts）共用，行为一致。 */
+  const useTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+      const id = String(args.id ?? "");
+      steps.push(`${name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);
+      let out: unknown = { error: "unknown tool" };
+      if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => readFeature(String(x), String(args.state ?? "")));
+      else if (name === "search_web" && !outsider) {
+        if (searches++ >= MAX_SEARCHES) out = { error: "no more searches in this reply" };
+        else {
+          const found = await searchWeb(String(args.query ?? ""));
+          usd += found.usd;
+          out = found.out;
+          seen += JSON.stringify(found.out);
+        }
+      }
+      else if (name === "open_page" && !outsider) {
+        const url = String(args.url ?? "");
+        // 个人信息不许塞进网址里带出去。
+        out = scrub(url) !== url.replace(/\s+/g, " ").trim() ? { error: "leave personal details out of addresses" } : await openPage(url, Number(args.from_char ?? 0)).catch(() => ({ error: "could not open that page" }));
+        seen += `\n${url}\n`;
+      }
+      else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
+      else if (name === "save_move" && !outsider) out = await saveMove(args, seen);
+      else if (name === "search_project") out = await searchProject(String(args.words ?? ""));
+      else if (name === "open_file") out = await openFile(String(args.file ?? ""), Number(args.from ?? 1));
+      else if (name === "pass_on" && passOn) {
+        const words = String(args.words ?? "").trim().slice(0, 600);
+        if (words) passOn(words);
+        out = { passedOn: !!words };
+      } else if (name === "hand_to_dev" && mayBuild && !outsider) {
+        const request = String(args.request ?? "").trim().slice(0, 2000);
+        if (request) build = { request, slug: String(args.slug ?? "").slice(0, 60) };
+        if (request && startBuild) {
+          // 一段对话里同一时间只做一件。
+          const ref = state.builds?.some((x) => !x.told) ? undefined : await startBuild(build as Build);
+          if (ref) state.builds = [...(state.builds ?? []), ref].slice(-3);
+          out = ref ? { started: true, tell: "We are building it now, usually about ten minutes. Say so the way a person would: they can stay or leave and come back to this page, and you carry on helping with everything else. Do not end the conversation on it." } : { error: "it could not be started just now; do not promise it, go on with what we can do today" };
+        } else out = request ? { passedOn: true, tell: channel === "email" ? "If they asked for this, say in one plain sentence that we are working on it and will email them when it is done. Promise nothing else." : "If they asked for this, say in one sentence that we have passed it to the people who build the site. Promise nothing else." } : { error: "empty" };
+      } else if (name === "leave_feedback" && saveFeedback) {
+        const message = String(args.message ?? "").trim().slice(0, 4000);
+        const email = String(args.email ?? "").trim();
+        // 邮箱必须是他自己打过的。
+        const typed = state.messages.some((m) => m.role === "user" && email && String(m.content).includes(email));
+        out = message ? await saveFeedback({ message, contact: typed ? email : undefined }).then(() => ({ passedOn: true }), () => ({ error: "could not save it just now" })) : { error: "empty" };
+      } else if (name === "offer_feature") {
+        const ok = listed.some((f) => f.id === id);
+        if (ok) offer = id;
+        out = ok ? { shown: true } : { error: "no such feature" };
+      } else if (name === "read_letter") out = readLetter(state, id);
+      else if (name === "draft_letter") out = draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel);
+      return out;
+  };
+  // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
+  if (engine) {
+    const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined }).catch((e) => {
+      console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
+      return null;
+    });
+    if (got?.text) {
+      state.messages.push({ role: "assistant", content: got.text });
+      return { text: got.text, offer, drafts: state.drafts, state, steps, usd: usd + got.usd, ...(build ? { build } : {}) };
+    }
+    usd += got?.usd ?? 0;
+  }
   for (let i = 0; i < MAX_STEPS; i++) {
     const enough = i === MAX_STEPS - 1 || Date.now() - began > ANSWER_BY_MS;
     let begun = false;
@@ -239,54 +304,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (/^(search_|open_)/.test(c.function.name)) bulky.add(c.id);
       let args: Record<string, unknown> = {};
       try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
-      const id = String(args.id ?? "");
-      steps.push(`${c.function.name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);
-      let out: unknown = { error: "unknown tool" };
-      if (c.function.name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => readFeature(String(x), String(args.state ?? "")));
-      else if (c.function.name === "search_web" && !outsider) {
-        if (searches++ >= MAX_SEARCHES) out = { error: "no more searches in this reply" };
-        else {
-          const found = await searchWeb(String(args.query ?? ""));
-          usd += found.usd;
-          out = found.out;
-          seen += JSON.stringify(found.out);
-        }
-      }
-      else if (c.function.name === "open_page" && !outsider) {
-        const url = String(args.url ?? "");
-        // 个人信息不许塞进网址里带出去。
-        out = scrub(url) !== url.replace(/\s+/g, " ").trim() ? { error: "leave personal details out of addresses" } : await openPage(url, Number(args.from_char ?? 0)).catch(() => ({ error: "could not open that page" }));
-        seen += `\n${url}\n`;
-      }
-      else if (c.function.name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
-      else if (c.function.name === "save_move" && !outsider) out = await saveMove(args, seen);
-      else if (c.function.name === "search_project") out = await searchProject(String(args.words ?? ""));
-      else if (c.function.name === "open_file") out = await openFile(String(args.file ?? ""), Number(args.from ?? 1));
-      else if (c.function.name === "pass_on" && passOn) {
-        const words = String(args.words ?? "").trim().slice(0, 600);
-        if (words) passOn(words);
-        out = { passedOn: !!words };
-      } else if (c.function.name === "hand_to_dev" && mayBuild && !outsider) {
-        const request = String(args.request ?? "").trim().slice(0, 2000);
-        if (request) build = { request, slug: String(args.slug ?? "").slice(0, 60) };
-        if (request && startBuild) {
-          // 一段对话里同一时间只做一件。
-          const ref = state.builds?.some((x) => !x.told) ? undefined : await startBuild(build as Build);
-          if (ref) state.builds = [...(state.builds ?? []), ref].slice(-3);
-          out = ref ? { started: true, tell: "We are building it now, usually about ten minutes. Say so the way a person would: they can stay or leave and come back to this page, and you carry on helping with everything else. Do not end the conversation on it." } : { error: "it could not be started just now; do not promise it, go on with what we can do today" };
-        } else out = request ? { passedOn: true, tell: channel === "email" ? "If they asked for this, say in one plain sentence that we are working on it and will email them when it is done. Promise nothing else." : "If they asked for this, say in one sentence that we have passed it to the people who build the site. Promise nothing else." } : { error: "empty" };
-      } else if (c.function.name === "leave_feedback" && saveFeedback) {
-        const message = String(args.message ?? "").trim().slice(0, 4000);
-        const email = String(args.email ?? "").trim();
-        // 邮箱必须是他自己打过的。
-        const typed = state.messages.some((m) => m.role === "user" && email && String(m.content).includes(email));
-        out = message ? await saveFeedback({ message, contact: typed ? email : undefined }).then(() => ({ passedOn: true }), () => ({ error: "could not save it just now" })) : { error: "empty" };
-      } else if (c.function.name === "offer_feature") {
-        const ok = listed.some((f) => f.id === id);
-        if (ok) offer = id;
-        out = ok ? { shown: true } : { error: "no such feature" };
-      } else if (c.function.name === "read_letter") out = readLetter(state, id);
-      else if (c.function.name === "draft_letter") out = draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel);
+      const out = await useTool(c.function.name, args);
       state.messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(out) });
     }
     // 话已经说了、按钮也亮了：不用再叫一次模型等它“收尾”。
