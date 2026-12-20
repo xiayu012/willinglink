@@ -1,7 +1,7 @@
 "use client";
 
 // 场记板：点一下，图的下半截暗下来，话直接写在图上，打字或说话都行；说完收成右上角一个小圆圈，转着等图画好。
-// 画好的就一直摆在那里，只有他自己看得到，想看随时点开。
+// 画好的排进信息流；做过的都在个人页里，只有他自己看得到，想看随时点开。
 // 点开以后，一边看一边有三个按钮：下载、发布到公共池、关掉回到刚才那张（老板 2026-12-17）。
 import { ArrowUp, Check, Download, Globe, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -262,79 +262,52 @@ function Note({
   );
 }
 
-/** 多过这么多个，左边就渐渐淡出去 */
-const DOTS_SHOWN = 6;
-
-export function SceneDots({
+/**
+ * 右上角只有一个圆圈（老板 2026-12-20）。画好的图自己排进信息流的下一张，接着往下刷就能刷到；
+ * 不刷的话，圆圈一直亮着等他点，点了直接翻过去。看到了，圆圈就收起来。
+ */
+export function SceneCircle({
   scenes,
-  current,
   onOpen,
   onRetry,
   onGone,
 }: {
   scenes: Scene[];
-  /** 眼前正在看的这张，是自己做的哪一张 */
-  current: string | null;
   onOpen: (scene: Scene) => Promise<void>;
   onRetry: (scene: Scene) => void;
   onGone: (id: string) => void;
 }) {
-  const rowRef = useRef<HTMLDivElement>(null);
-  /** 点了、图还在路上的那个：马上转起来，让他知道点到了 */
-  const [opening, setOpening] = useState<string | null>(null);
-  // 多了就横着划；新来的在最右边，总能看见。
-  useEffect(() => {
-    if (scenes.length > 0) {
-      rowRef.current?.scrollTo({ left: rowRef.current.scrollWidth });
-    }
-  }, [scenes.length]);
+  const [opening, setOpening] = useState(false);
+  const ready = scenes.filter((s) => s.state === "ready" && s.fresh);
+  const drawing = scenes.filter((s) => s.state === "drawing");
+  const failed = scenes.filter((s) => s.state === "declined").slice(-1);
+  const waiting = ready.length + drawing.length;
+  const first = ready[0];
   return (
     <div aria-live="polite" className={styles.corner}>
-      <div
-        className={`${styles.dots} ${scenes.length > DOTS_SHOWN ? styles.many : ""}`}
-        ref={rowRef}
-      >
-        {scenes.map((scene) => (
-          <button
-            aria-label={
-              scene.state === "ready"
-                ? `Open your picture: ${scene.words}`
-                : scene.state === "drawing"
-                  ? `Drawing: ${scene.words}`
-                  : "Say it another way"
+      {waiting > 0 ? (
+        <button
+          aria-label={
+            first
+              ? `Open your new picture: ${first.words}`
+              : `Drawing ${drawing.length === 1 ? "your picture" : `${drawing.length} pictures`}`
+          }
+          className={`${styles.dot} ${first && !opening ? styles.fresh : styles.drawing}`}
+          disabled={!first || opening}
+          onClick={() => {
+            if (first) {
+              setOpening(true);
+              onOpen(first).finally(() => setOpening(false));
             }
-            aria-current={scene.id === current ? "true" : undefined}
-            className={[
-              styles.dot,
-              styles[opening === scene.id ? "drawing" : scene.state],
-              scene.fresh ? styles.fresh : "",
-              scene.id === current ? styles.current : "",
-            ].join(" ")}
-            disabled={scene.state === "drawing"}
-            key={scene.id}
-            onClick={() => {
-              if (scene.state !== "ready") {
-                onRetry(scene);
-                return;
-              }
-              setOpening(scene.id);
-              onOpen(scene).finally(() => setOpening(null));
-            }}
-            type="button"
-          />
-        ))}
-      </div>
-      {scenes
-        .filter((s) => s.state === "declined")
-        .slice(-1)
-        .map((scene) => (
-          <Note
-            key={scene.id}
-            onGone={onGone}
-            onRetry={onRetry}
-            scene={scene}
-          />
-        ))}
+          }}
+          type="button"
+        >
+          {waiting > 1 ? <span className={styles.many}>{waiting}</span> : null}
+        </button>
+      ) : null}
+      {failed.map((scene) => (
+        <Note key={scene.id} onGone={onGone} onRetry={onRetry} scene={scene} />
+      ))}
     </div>
   );
 }
