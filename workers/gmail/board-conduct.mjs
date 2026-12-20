@@ -35,17 +35,24 @@ const t = (x) => String(x ?? '').trim().replace(/[.\s]+$/, '');
 export function boardConductLetter({ kind = '', who = '', what = '', when = '', director = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, CONDUCT_DAYS);
   const person = t(who) || 'a member of the board';
+  // 实跑（2026-12-20）：威胁常常来自“董事会”或物业公司本身，不是某一位董事：信不能写成“董事会里的某人有没有董事会授权”。
+  const threat = kind === 'threat';
+  const whole = threat && (!t(who) || /\b(the board|board of directors|management|manager|hoa|association|company|attorney|lawyer)\b/i.test(who) && !/president|treasurer|secretary|director /i.test(who));
   const law = kind === 'threat' || kind === 'singled' ? RETALIATION_LAWS[/** @type {keyof typeof RETALIATION_LAWS} */ (state)] : '';
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    `I am writing to the whole board${director ? ', as a fellow director,' : ''} about the conduct of ${person}, who ${WHAT[/** @type {keyof typeof WHAT} */ (kind)] ?? 'has treated me in a way I ask the board to look at'}.`,
+    threat
+      ? `I am writing to the whole board${director ? ', as a fellow director,' : ''} about a threat or penalty against me after I spoke up or complained${t(who) ? `, from ${t(who)}` : ''}.`
+      : `I am writing to the whole board${director ? ', as a fellow director,' : ''} about the conduct of ${person}, who ${WHAT[/** @type {keyof typeof WHAT} */ (kind)] ?? 'has treated me in a way I ask the board to look at'}.`,
     ...(sentence(what) ? [`What happened: ${sentence(what)}`] : []),
     ...(t(when) ? [`When: ${t(when)}.`] : []),
     'I am stating what happened as I experienced it. I am not asking the board to take my word without hearing the other side.',
     '',
     'Please:',
-    `1. Tell me in writing, by ${due}, whether ${person} was acting with the authority of the board.`,
+    whole
+      ? `1. Tell me in writing, by ${due}, whether the board decided on this, at which meeting, and whether you stand by it or withdraw it.`
+      : `1. Tell me in writing, by ${due}, whether ${person} was acting with the authority of the board.`,
     '2. Name one person I should deal with on association matters from now on, in writing only.',
     '3. Put this on the agenda of the next board meeting and tell me what the board decides.',
     "4. Send me the association's code of conduct or ethics policy for directors, if it has one.",
