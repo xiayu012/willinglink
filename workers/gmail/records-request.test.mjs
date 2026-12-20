@@ -31,3 +31,9 @@ assert.match(recordsRequestLetter({ need: ['evidence'] }), /4\. Keep any video/)
   }
 }
 console.log('records request tests passed');
+{
+  const { recordsRequestLetter: w } = await import('./records-request.mjs');
+  assert.match(w({ state: 'Nevada' }), /\$25 for each day/);
+  assert.match(w({ state: 'New Mexico' }), /§47-16-5/);
+  assert.doesNotMatch(w({ state: 'Ohio' }), /a day|civil penalty/);
+}
