@@ -19,6 +19,8 @@ export const MEETING_STATES = [
   'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon',
   'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah',
   'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming',
+  // 2026-12-19 jimmy：美国不只五十个州。属地的业主以前选不了自己的地方。
+  'Puerto Rico', 'Guam', 'U.S. Virgin Islands', 'Northern Mariana Islands', 'American Samoa',
 ];
 
 const BYLAWS = { pct: null, cite: null, boardDays: null, ifIgnored: null };

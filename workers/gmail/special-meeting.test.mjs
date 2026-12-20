@@ -7,7 +7,7 @@ import {
 } from './special-meeting.mjs';
 
 // 50 州 + DC 都有一条；有数字的都有条文。
-assert.equal(MEETING_STATES.length, 51);
+assert.equal(MEETING_STATES.length, 56);
 for (const s of MEETING_STATES) {
   assert.ok(MEETING_RULES[s], s);
   for (const k of ['hoa', 'condo']) {

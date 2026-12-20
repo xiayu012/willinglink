@@ -31,6 +31,13 @@
   导购的背景自动装载（老板 2026-12-19）：功能文件和它写信模块里的 `//` 注释会收进 `lib/fretgone/open/guide-notes.ts`（跑 `node scripts/gen-feature-index.mjs`），信和步骤直接读代码；所以设计理由、引了和没读哪些法条要写成注释。新功能还必须在 `guide-cards.ts` 写一张内行卡，旧功能丰富了行为时一起改卡。
   加完或改完功能后跑 `npx tsx lib/fretgone/features/registry.test.ts`：功能没进导购的目录、导购不知道该问什么、页面接不住导购的答案，都会在这里报错并说明怎么补。
 
+## FretGone 开发的两条硬规矩（老板 2026-12-19）
+
+1. **加一条法，就查遍全美。** 50 个州、华盛顿特区、波多黎各、关岛、美属维尔京群岛、北马里亚纳、美属萨摩亚，一个不少。
+   记录写进 `workers/gmail/law-sweeps.mjs`，`law-sweeps.test.mjs` 不过不许合并。只读官方原文；打不开就记 blocked，不绕过。
+   先把一个手段挖到底（各辖区、各类似场景），再去找下一个缺口。
+2. **动手前读 `~/.claude/projects/D--WillingLink/memory/principles_priority.md` 全文**，不是凭记忆。
+
 **开始任何搜索/入库/AI 相关改动前，先读 `.claude/AGENT_LOG.md`** —— 那是历次
 Claude 会话的决策记录（为什么代码长这样、哪些坑已经踩过、哪些代码看似废弃实则
 是保留的回退路径）。改动这些区域前不读它，大概率会重复已解决的问题或破坏有意
