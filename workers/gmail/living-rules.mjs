@@ -48,6 +48,8 @@ export function sharedBillLetter({ kind = '', amount = '', issue = '', hoaName =
     '3. Whether a home can opt out or be billed for its own use, and how.',
     '4. When the contract can be ended or renegotiated, and whether owners will be asked before it is renewed.',
     '',
+    `If I have no written answer by ${human(due)}, I will send this letter to the other owners who pay this charge and ask for it on the agenda of the next meeting.`,
+    '',
     'Please reply to this email.',
     ...sign(name, home),
   ].join('\n');

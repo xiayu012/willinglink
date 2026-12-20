@@ -7,6 +7,7 @@
 //   把披露写入会议记录、由到场董事三分之二赞成批准、在下一次业主会议上向业主披露；经任何业主动议可付表决，到场业主过半数可取消，协会只付已提供部分的合理价值、无终止费。
 // 别的州一律不写条文号（没读过）。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 import { CONFLICT_AZ, CONFLICT_AZ_CONDO, CONFLICT_IL, CONFLICT_IL_CONDO } from './law-notes.mjs';
 
 export const CONFLICT_DAYS = 14;
@@ -40,6 +41,8 @@ export function conflictNoticeLetter({ work = '', vendor = '', connection = '', 
       '',
       'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.3033(2) provides that when the association enters into a contract or other transaction with one of its directors, or with an entity in which a director is also a director or officer or is financially interested, the board must comply with §617.0832, enter the required disclosures into the written minutes of the meeting, and approve the contract by an affirmative vote of two-thirds of the directors present. At the next regular or special meeting of the members, the contract must be disclosed to the members; on the motion of any member it must be brought up for a vote and may be canceled by a majority vote of the members present, in which case the association is liable only for the reasonable value of goods and services provided up to the cancellation and not for any termination fee or penalty.',
     ] : []),
+    '',
+    `If I do not have these by ${human(addDays(today, 14))}, I will send this letter to the other owners, since it is all owners' money, and ask that no further payment be approved until the board has discussed it at an open meeting.`,
     '',
     'Please reply to this email.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],

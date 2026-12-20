@@ -37,6 +37,8 @@ export function developerTurnoverLetter({ problems = /** @type {string[]} */ ([]
     `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     '',
+    `If I do not have a written answer by ${human(addDays(today, 30))}, I will send this letter to the other owners and ask them to sign a joint request with me.`,
+    '',
     'Several owners would like to take part in the handover. Please reply to this email.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
