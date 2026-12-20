@@ -7,6 +7,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { freshLatent, LATENT_FACTORY } from "./latent/genome";
+import { lookLater } from "./moderate/look";
 import { imagesToday, SOURCE_SINCE, saveImage } from "./recipe/store";
 import { describeWork } from "./record";
 import { type Maker, SubmitError } from "./record/format";
@@ -374,6 +375,9 @@ async function keep(
       }
     ));
   await finish(job.id, saved, job.attempts);
+  if (saved) {
+    lookLater(job.artifact_id, made.bytes);
+  }
 }
 
 /** 做好（或失败）的回调：存好、结单。几单一起做的按顺序拆。重复回调无害。 */

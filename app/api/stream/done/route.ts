@@ -4,7 +4,8 @@ import { timingSafeEqual } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { completeJobs, dispatch, jobTokens } from "@/lib/stream/queue";
 
-export const maxDuration = 30;
+// 回话很快；多出来的时间留给回话以后的看图检查和投递。
+export const maxDuration = 60;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
