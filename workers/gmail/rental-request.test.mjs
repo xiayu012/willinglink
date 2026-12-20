@@ -37,3 +37,9 @@ assert.doesNotMatch(txr, /§4740|720\.306/);
   if (/About the waiting list|4\./.test(w({ state: 'Ohio' }))) throw new Error('plain');
 }
 console.log('rental-request tests passed');
+{
+  const l = rentalRequestLetter({ rejected: true, state: 'Florida' });
+  assert.match(l, /power to approve or reject a tenant/);
+  assert.match(l, /§3604/);
+  assert.doesNotMatch(l, /waiting list/);
+}
