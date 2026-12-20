@@ -4,6 +4,7 @@
 // 不引任何法条，不下“越界”“违法”的结论；信不留 [方括号]，没填的整句省掉。
 import { BLAME_ASK } from './repair.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
 
 export const PROPERTY_DAYS = 14;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
@@ -49,6 +50,8 @@ export function parkingSpaceLetter({ problem = '', space = '', basis = '', detai
       ? ['2. Send me the provision and the board decision, with its date, that allow this change.', '3. Leave the space as it was until I have these.']
       : ['2. Mark the space, and tell me what the association will do about the vehicle using it.', '3. Tell me whom to contact when it happens again, and whether I may have the vehicle towed under the association\'s rules.']),
     '',
+    `If nothing has changed and I have no written answer by ${human(due)}, I will send this letter and my dated record to the other owners and ask for it on the agenda of the next meeting.`,
+    '',
     'Please reply to this email.',
     ...sign(name, home),
   ].join('\n');
@@ -73,6 +76,8 @@ export function drainageLetter({ from = '', what = '', since = '', damage = '', 
     '4. Keep this letter in the association\'s records as notice of the problem.',
     ...(t(passedTo) ? [BLAME_ASK(t(passedTo))(5)] : []),
     '',
+    '',
+    `If water or damage keeps coming after today, I will send this letter and my photos to my home insurer and claim the cost from whoever is responsible. Without a written answer by ${human(due)}, I will send it to the other owners and ask for it on the agenda of the next meeting.`,
     'I am keeping dated photos. Please reply to this email.',
     ...sign(name, home),
   ].join('\n');
