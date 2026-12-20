@@ -64,7 +64,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
         } catch {}
       };
-      const reply = await talk(cleanBrainState(body.state), text, { channel, background, outsider: channel === "email" && body.outsider === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
+      const reply = await talk(cleanBrainState(body.state), text, { channel, background, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "email" && body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
       usd = reply?.usd ?? 0;
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
         note = () => recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
       }
-      send(reply ? { t: "done", text: reply.text, offer: reply.offer, drafts: reply.drafts, state: reply.state, hotline: isHappening(text) ? HOTLINE : undefined } : { t: "failed" });
+      send(reply ? { t: "done", text: reply.text, offer: reply.offer, drafts: reply.drafts, state: reply.state, build: reply.build, hotline: isHappening(text) ? HOTLINE : undefined } : { t: "failed" });
       try {
         controller.close();
       } catch {}
