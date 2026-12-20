@@ -75,14 +75,6 @@ async function historyWith(email, currentId, { api, bodyOf }) {
   return out.sort((a, b) => a.at - b.at).map(x => x.line).join('\n---\n').slice(-6000);
 }
 
-// 应聘和问招聘的信，AI 一律不回（jimmy 2026-12-19：“用死代码解决”）。2026-12-17 旧 AI 自己编过付款方式和工时。
-// 要同时像“应聘”又像“工作”才算，免得把业主的装修申请（architectural application）挡掉。
-const APPLYING = /\b(appl(y|ying|ication|icant)|r[eé]sum[eé]|cv|curriculum vitae)\b/i;
-const A_JOB = /\b(community coordinator|dialogue volunteer|job|employment|internship|r[eé]sum[eé]|cv|curriculum vitae)\b/i;
-// 想进董事会的业主也会说“我想申请这个空缺”，不算应聘。
-const FIRST_PERSON = /\b(i am|i'm|i would like to|i want to|i wish to)\s+(apply|applying)\b((?!\b(board|committee|director)\b).){0,60}\b(role|position|job|internship|community coordinator|dialogue volunteer)\b/is;
-export const isJobMail = (subject, body = '') => (APPLYING.test(subject || '') && A_JOB.test(subject || '')) || FIRST_PERSON.test(String(body).slice(0, 1500));
-
 const BY_NAME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain' };
 
 /** 信里的附件（照片、PDF、文本）读成文字。签名里的小图标不算。 */
@@ -115,7 +107,6 @@ async function answerOne(row, deps) {
   // 修理公司是小区以外的人：对外不报 FretGone 名字。
   const [vendor] = await sql`select 1 from fretgone.emergency_plan where lower(array_to_string(vendors, ' ')) like ${'%' + email + '%'} limit 1`;
   const message = `${h.get('subject') || ''}\n\n${await bodyOf(msg.payload, row.source_ref)}`;
-  if (isJobMail(h.get('subject'), message)) return 'job application';
   const hasFiles = collectAttachmentParts(msg.payload).length > 0;
   if (!hasFiles && onlyCommand(message)) return 'nothing to add';
   const attached = hasFiles ? await attachmentsOf(msg, row.source_ref, deps).catch(e => { console.error('attachments not read:', e.message); return ''; }) : '';
