@@ -20,6 +20,13 @@ export const BASICS = `# How an HOA or condo association usually runs (backgroun
 - Paper: CC&Rs/declaration, bylaws, rules, minutes, resolutions, contracts and bids, invoices, check register, bank statements, violation notices, ledgers.
 - Money leaks usually show in: work with no bid, invoices without a work order, one vendor favoured, work near a director's unit, split invoices, late or missing financials.
 
+## When foreclosure or a suit over dues is threatened
+- First find out what the paper actually is (demand letter, lien notice, sale notice, court papers) and every date on it; court papers have their own answer deadline and missing it loses by default.
+- Look up this state's limits on when an association may foreclose (recall_moves, then check), and get an itemized ledger to test them: fines and fees often may not count.
+- Offer in writing what they can pay and a plan, pay in a traceable way, and keep proof of anything refused.
+- A mortgage lender has its own reason to keep the association's claim off the home; tell it early.
+- Legal aid offices take these; say so without making it the whole answer.
+
 ## Moves that work when a letter is ignored
 - Put it in front of someone who has a duty to act or money at risk (insurer, lender, auditor, licensing body, code office), not just the person refusing.
 - Make the record first, quietly; accuse no one before the papers are in hand.
