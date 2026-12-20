@@ -4,7 +4,7 @@
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 
-export const MANAGER_KINDS = { notice: 'The manager is not doing the job', handover: 'The contract is ending: get everything back', former: 'Former directors will not hand over' };
+export const MANAGER_KINDS = { notice: 'The manager is not doing the job', nonrenew: 'Stop the contract from renewing, or end it', handover: 'The contract is ending: get everything back', former: 'Former directors will not hand over' };
 export const MANAGER_DAYS = 10;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 const t = (x) => String(x ?? '').trim().replace(/[.\s]+$/, '');
@@ -33,12 +33,27 @@ function formerDirectorsLetter({ problems, endDate, hoaName, name, role, due }) 
   ].join('\n');
 }
 
-export function boardManagerLetter({ kind = '', company = '', problems = '', endDate = '', successor = '', hoaName = '', name = '', role = '', today = fineToday() }) {
+export function boardManagerLetter({ kind = '', company = '', problems = '', endDate = '', clause = '', successor = '', hoaName = '', name = '', role = '', today = fineToday() }) {
   const due = addDays(today, MANAGER_DAYS);
   if (kind === 'former') return formerDirectorsLetter({ problems, endDate, hoaName, name, role, due });
   const who = hoaName ? `the Board of Directors of ${hoaName}` : 'the Board of Directors';
   const sign = [name, role, hoaName].filter(Boolean);
-  const body = kind === 'handover'
+  // 2026-12-20 读帖：合同自动续约（1bz9mm7、17j44wb、18ml8fk、1evtsr1、1l3k3ya、1xyddt0）。过了通知期就又锁一年，
+  // 所以信里要对方书面确认“不续约”和最后服务日，并先把交接清单列上。合同条款以合同为准，不引法条。
+  const body = kind === 'nonrenew'
+    ? [
+        `${who.replace(/^t/, 'T')} gives written notice that it will not renew the management agreement${t(endDate) ? `, which ends or renews on ${t(endDate)}` : ''}, and that the agreement ends on that date or on the earliest date the agreement allows.`,
+        ...(t(clause) ? ['', `This notice is given under the agreement's notice provision: ${t(clause)}.`] : []),
+        '',
+        `Please confirm in writing by ${due}:`,
+        '1. That you received this notice, and on what date.',
+        '2. The last day of service you calculate, and the exact contract language it rests on.',
+        '3. That the agreement will not renew automatically and no new term, fee increase or termination charge applies. If you say one does, send the clause and the amount.',
+        '',
+        'By the last day of service, please turn over the association funds and bank access, the financial records and owner accounts, the owner roster, contracts and insurance, minutes and correspondence, and every key, login and password, with a final accounting.',
+        'The board is not agreeing to any renewal by paying for services already received.',
+      ]
+    : kind === 'handover'
     ? [
         `I am writing on behalf of ${who} about the end of the management agreement${t(endDate) ? ` on ${t(endDate)}` : ''}.`,
         '',

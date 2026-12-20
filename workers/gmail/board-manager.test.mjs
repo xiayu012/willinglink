@@ -22,3 +22,8 @@ assert.match(f, /by 2026-12-29/);
 assert.match(f, /give the bank the record of the change in directors/);
 assert.doesNotMatch(f, /management agreement|police/);
 console.log('board-manager tests passed');
+{
+  const x = boardManagerLetter({ kind: 'nonrenew', company: 'Summit', endDate: 'March 1, 2027', hoaName: 'Oak Hollow', name: 'Ana Reyes' });
+  assert.match(x, /will not renew[\s\S]*March 1, 2027[\s\S]*confirm in writing/);
+  assert.doesNotMatch(x, /\[|undefined/);
+}
