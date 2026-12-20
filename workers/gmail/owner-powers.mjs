@@ -34,6 +34,8 @@ export const FIELD_LABELS = {
   consequence: 'What you get',
 };
 
+import { NONPROFIT_MEETING } from './court-meeting.mjs';
+
 const courtLine = 'You can ask a court to order it. See Injunctive relief.';
 
 /**
@@ -122,6 +124,7 @@ export const POWERS = {
     blurb: 'No annual meeting in over a year? The law can require one, and a court can set it.',
     mode: 'letter',
     states: {
+      ...NONPROFIT_MEETING,
       // 805 ILCS 105/107.05(b)（2026-12-19 读自 ilga.gov 原文）
       Illinois: {
         cite: '805 ILCS 105/107.05(b)',
