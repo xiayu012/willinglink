@@ -1,3 +1,4 @@
+import { markImage } from "../mark";
 import { fetchHosted, hostImage, unhost } from "./image-host";
 import "server-only";
 
@@ -145,9 +146,16 @@ export async function storedBytes(id: string) {
 
 export async function saveImage(
   artifactId: string,
-  bytes: Uint8Array,
-  mime: string
+  original: Uint8Array,
+  originalMime: string
 ) {
+  // 每张图都带上 AI 标记再存。万一加不上，图照样给他，日志里留着。
+  const { bytes, mime } = await markImage(artifactId, original).catch(
+    (error) => {
+      console.error("[stream/mark]", artifactId, error);
+      return { bytes: original, mime: originalMime };
+    }
+  );
   // 图放文件托管，库里只记“这张画好了”（bytes 留空）。先放好图再记，不会出现记了却没图。
   await hostImage(artifactId, bytes, mime);
   const sql = db();

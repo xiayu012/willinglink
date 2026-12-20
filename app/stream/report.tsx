@@ -37,7 +37,8 @@ export function ReportSheet({
       </div>
       <div className={styles.foot}>
         <span>
-          {dmcaEmail ? `Copyright owners can also write to ${dmcaEmail}.` : ""}
+          {dmcaEmail ? `Copyright owners can also write to ${dmcaEmail}. ` : ""}
+          <a href="/verify">Check if a picture is AI-made here</a>
         </span>
         <button onClick={onClose} type="button">
           Cancel
