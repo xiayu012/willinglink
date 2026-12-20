@@ -131,3 +131,8 @@ console.log('urgent approval tests passed');
   assert.match(w({ change: 'animal', records: true }), /questions 17 and 18[\s\S]*I will give the reliable confirmation/);
   assert.doesNotMatch(w({ change: 'fence', records: true }), /medical records/);
 }
+{
+  const { changeRequestLetter: w } = await import('./change-request.mjs');
+  assert.match(w({ change: 'solar', state: 'California' }), /within 45 days of receipt is deemed approved/);
+  assert.doesNotMatch(w({ change: 'solar', state: 'Ohio' }), /45 days/);
+}

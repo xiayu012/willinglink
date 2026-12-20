@@ -31,6 +31,10 @@ export const CHANGES = {
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
+// Civil Code §714(e)(2)、(f)、(g)：2026-12-19 在 leginfo 读过原文（读帖 16jy23n：申请三个月还卡着）。45 天没书面拒绝视为批准，
+// 除非拖延是因为合理地要补充材料；故意违反赔实际损失加最多 1000 美元罚款；律师费归胜诉方（对双方都一样，照实写）。
+const SOLAR_CA_DECIDE = 'Under §714(e)(2), the association must approve or deny a solar application in writing, and an application that is not denied in writing within 45 days of receipt is deemed approved, unless the delay results from a reasonable request for additional information. An association that willfully violates §714 is liable for actual damages and a civil penalty of up to $1,000, and the prevailing party in an action to enforce it is awarded reasonable attorney’s fees (§714(f) and (g)).';
+
 export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, records = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
@@ -117,7 +121,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ...(ca ? [
       '',
       MODIFICATION_CA,
-      ...(change === 'solar' ? [SOLAR_CA] : []),
+      ...(change === 'solar' ? [SOLAR_CA, SOLAR_CA_DECIDE] : []),
       ...(disability ? ['Under §4760(a)(2), the association may not deny approval of a modification for a person with a disability without good cause.'] : []),
     ] : []),
     // 残疾便利：写明后果（42 U.S.C. §3610(a)(1)(A)(i)、§3617，2026-12-19 读过条文）。
