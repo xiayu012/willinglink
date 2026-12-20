@@ -6,6 +6,7 @@ COPY poller.mjs ./
 COPY settlement.mjs ./
 COPY mail-parts.mjs ./
 COPY read-files.mjs ./
+COPY entry-request.mjs ./
 COPY financial-records.mjs ./
 COPY financial-discussion.mjs ./
 COPY import-discussion-fixture.mjs ./
