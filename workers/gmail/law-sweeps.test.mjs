@@ -20,6 +20,8 @@ for (const s of SWEEPS) {
   for (const [j, w] of Object.entries(s.where)) {
     assert.ok(JURISDICTIONS.includes(j), `${s.topic}: 不认识的辖区 ${j}`);
     assert.ok([w.has, w.none, w.blocked].filter(Boolean).length === 1 && /^https:\/\//.test(w.url), `${s.topic} / ${j}: 要写 has、none 或 blocked 之一，并附来源网址`);
+    // 2026-12-20：有两次扫查的脚本把属地直接写成 blocked，一次都没搜。所以记“读不到”必须列出实际试过的网址。
+    if (w.blocked) assert.ok(new Set(w.tried).size >= 3 && w.tried.every((u) => /^https:\/\//.test(u)), `${s.topic} / ${j}: blocked 要在 tried 里列出至少 3 个实际查过的网址`);
   }
 }
 const swept = new Set(SWEEPS.flatMap((s) => s.citations));
