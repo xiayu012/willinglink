@@ -12,8 +12,8 @@ const boxes = {
   auto: mail('bot@x.com', 'contact@fretgone.com', 'Out of office', 'away', { headers: [{ name: 'Auto-Submitted', value: 'auto-replied' }] }),
   cc: mail('d@x.com', 'owner@x.com', 'Re: vote', 'ok'),
 };
-const run = async (ids, content, site = null) => {
-  const sent = [], asked = [], logged = [], siteAsked = [];
+const run = async (ids, content, site = null, known = false) => {
+  const sent = [], asked = [], logged = [], siteAsked = [], built = [];
   const sql = (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ');
     if (q.startsWith('update fretgone.intake_message')) return Promise.resolve(ids.map((id, i) => ({ id: i, source_ref: id, sender: boxes[id].payload.headers[0].value, created_at: new Date(i) })));
@@ -21,6 +21,8 @@ const run = async (ids, content, site = null) => {
     if (q.startsWith('select 1 from fretgone.emergency_plan')) return Promise.resolve([]);
     if (q.includes('information_schema.columns')) return Promise.resolve([{ table_name: 'repair_case', column_name: 'owner_email' }]);
     if (q.includes('from fretgone.ai_spend')) return Promise.resolve([{ usd: 0 }]);
+    if (q.startsWith('insert into fretgone.feature_request')) { built.push(v); return Promise.resolve([{ id: 7 }]); }
+    if (q.includes('select p.reference')) return Promise.resolve(known ? [{ reference: 'c1' }] : []);
     if (q.startsWith('insert')) { logged.push(v); return Promise.resolve([]); }
     return Promise.resolve([]);
   };
@@ -34,7 +36,7 @@ const run = async (ids, content, site = null) => {
     }
     asked.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ choices: [{ message: { content } }], usage: {} }) }; };
   await emailAiClock({ sql, api, bodyOf: async (p) => Buffer.from(p.body.data, 'base64url').toString(), send: async (to, m) => sent.push({ to, ...m }), apiKey: 'k', mailbox: 'contact@fretgone.com', waits: [0], request });
-  return { sent, asked, siteAsked };
+  return { sent, asked, siteAsked, built };
 };
 
 // 网站答不了：这封不补话，也没有第二个脑子抢着答
@@ -51,6 +53,16 @@ assert.equal((await run(['auto', 'cc'], '', { text: 'x' })).siteAsked.length, 0)
   assert.doesNotMatch(siteAsked[0].background, /secretref/);
   assert.match(siteAsked[0].background, /We sent \(Your plan\):\nWe got your plan\./);
   assert.match(sent[0].body, /^Here is your letter\.\n\nFretGone AI assistant\n\n----- Letter: Get a repair done -----\nSubject: Repair request\nCc: contact@fretgone\.com\n\nTo the Board\n\nDispute an HOA fine: https:\/\/fretgone\.com\/#fine-dispute-preview$/);
+}
+// 第零关：认得出小区的人才给“交去开发”；AI 交了才建单，认不出的人即使带回来也不建
+{
+  const site = { text: 'We are working on it.', build: { request: 'Send owners a monthly repair summary.', slug: 'monthly summary' } };
+  const yes = await run(['in1'], '', site, true);
+  assert.equal(yes.siteAsked[0].mayBuild, true);
+  assert.deepEqual(yes.built[0].slice(0, 2), ['c1', 'ana@x.com']);
+  const no = await run(['in1'], '', site, false);
+  assert.equal(no.siteAsked[0].mayBuild, false);
+  assert.equal(no.built.length, 0);
 }
 // 它觉得不用回就不回；有人危险先写 911
 assert.equal((await run(['in1'], '', { text: 'NOTHING' })).sent.length, 0);

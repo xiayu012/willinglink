@@ -18,7 +18,8 @@ export const PRICE = "Your first use of each feature is free. After that it stay
 
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
 export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number };
-export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number };
+export type Build = { request: string; slug: string };
+export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build };
 
 const MAX_STEPS = 8;
 const listed = ALL_FEATURES.filter((f) => !f.hidden);
@@ -147,16 +148,23 @@ function readLetter(state: BrainState, id: string) {
   return { letter: m.letter({ ...m.defaults, ...d.values }) };
 }
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, onText, saveFeedback, passOn, outsider = false, urgent = false }: { /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+// 第零关（jimmy 2026-12-19：原来的两个小模型和三道关“不轻巧、太冗余”；2026-12-19 同意）：不另装防骗模型、不多调一次。
+// 正在回信的这个 AI 本来就分得出一句话正不正常，只多给它一个动作。网站这边什么都不做，只把它交回给收信程序去建单。
+// 仓库和构建日志是公开的：交过去的是一段去掉个人信息的需求，不是原话。
+const BUILD_TOOL = { type: "function" as const, function: { name: "hand_to_dev", description: "Hand a new feature to the people who build FretGone. Use it only when this person really wants us to do something we do not do: first use your common sense (a passing question, a complaint, a stock phrase or a test line is not a request), then check the features, and the project if unsure, that we do not already do it. Write the request in English as the builder's whole brief: what should happen, for whom, when, and the situation behind it. It goes into a public code repository, so no names, addresses, emails, phone numbers, community names or amounts that point to a person.", parameters: { type: "object", properties: { request: { type: "string" }, slug: { type: "string", description: "two to four lowercase words naming the feature" } }, required: ["request", "slug"] } } };
+
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, onText, saveFeedback, passOn, mayBuild = false, outsider = false, urgent = false }: { /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${text.slice(0, 6000)}` : text.slice(0, 6000) }], drafts: [...(before?.drafts ?? [])] };
   const steps: string[] = [];
   let usd = 0;
   let offer: string | undefined;
+  let build: Build | undefined;
   let spoken = "";
   const tools = [
     ...(outsider ? [] : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter)/.test(t.function.name)) : TOOLS),
     ...(saveFeedback ? [FEEDBACK_TOOL] : []),
     ...(passOn ? [PASS_ON_TOOL] : []),
+    ...(mayBuild && !outsider ? [BUILD_TOOL] : []),
   ];
   for (let i = 0; i < MAX_STEPS; i++) {
     let begun = false;
@@ -187,6 +195,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const words = String(args.words ?? "").trim().slice(0, 600);
         if (words) passOn(words);
         out = { passedOn: !!words };
+      } else if (c.function.name === "hand_to_dev" && mayBuild && !outsider) {
+        const request = String(args.request ?? "").trim().slice(0, 2000);
+        if (request) build = { request, slug: String(args.slug ?? "").slice(0, 60) };
+        out = request ? { passedOn: true, tell: "Say in one plain sentence that we are working on it for their community and will email them when it is done. Promise nothing else." } : { error: "empty" };
       } else if (c.function.name === "leave_feedback" && saveFeedback) {
         const message = String(args.message ?? "").trim().slice(0, 4000);
         const email = String(args.email ?? "").trim();
@@ -204,7 +216,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 话已经说了、按钮也亮了：不用再叫一次模型等它“收尾”。
     if (said && calls.every((c) => c.function.name === "offer_feature")) break;
   }
-  return { text: spoken, offer, drafts: state.drafts, state, steps, usd };
+  return { text: spoken, offer, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}) };
 }
 
 /** 会话暂时由浏览器每轮带上来，不可信：只留认得的角色和功能，太长的不要。 */

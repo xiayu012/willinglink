@@ -3,6 +3,8 @@
 // 往来记录就是 Gmail 本身，功能代码一行不用改。
 import { guardReply, onlyCommand } from './brain.mjs';
 import { factsFor, findingsFor, profileLink } from './memory.mjs';
+import { communityFor } from './intake.mjs';
+import { buildsFor, requestBuild } from './feature-pipeline.mjs';
 
 const WAIT_SECONDS = 90; // 让固定流程先发完，像 HR：系统邮件先到，人再跟一句。
 const DAILY_PER_PERSON = 6; // 也防两个机器人对聊
@@ -12,12 +14,12 @@ const SITE = 'https://fretgone.com';
 
 /** 和网站上是同一个 AI（2026-12-19 jimmy：“以后我包括电子邮件啊，各种渠道都会接上这个 AI”）：这里只把往来递过去、把话和信拿回来。
  *  网站正在部署或出错时隔一会儿再试；三次都不行就这封不补话（功能自己的回执照发）。 */
-export async function askTheBrain({ text, background, outsider = false, request = fetch, waits = [0, 30_000, 90_000] }) {
+export async function askTheBrain({ text, background, outsider = false, mayBuild = false, request = fetch, waits = [0, 30_000, 90_000] }) {
   for (const wait of waits) try {
     if (wait) await new Promise(r => setTimeout(r, wait));
     const res = await request(`${SITE}/api/open/brain`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, background, outsider, channel: 'email' }), signal: AbortSignal.timeout(110_000),
+      body: JSON.stringify({ text, background, outsider, mayBuild, channel: 'email' }), signal: AbortSignal.timeout(110_000),
     });
     if (!res.ok) throw new Error(`site ${res.status}`);
     const done = (await res.text()).trim().split('\n').map(l => JSON.parse(l)).find(x => x.t === 'done');
@@ -26,7 +28,7 @@ export async function askTheBrain({ text, background, outsider = false, request 
     const letters = (done.drafts || []).map(d => (d.body
       ? `----- Letter: ${d.title} -----\nSubject: ${d.subject || d.title}${d.cc ? `\nCc: ${d.cc}` : ''}\n\n${d.body}`
       : `${d.title}: ${SITE}${d.href}`));
-    return { reply: /^NOTHING\.?$/i.test(said) && !letters.length ? '' : said.replace(/\n*^NOTHING\.?$/im, '').trim(), letters };
+    return { reply: /^NOTHING\.?$/i.test(said) && !letters.length ? '' : said.replace(/\n*^NOTHING\.?$/im, '').trim(), letters, build: done.build };
   } catch (e) {
     console.error('site AI did not answer:', e.message);
   }
@@ -97,8 +99,12 @@ async function answerOne(row, deps) {
   const context = vendor ? 'They are a repair company an HOA board uses, outside the association.'
       : [await factsFor(sql, email), await findingsFor(sql, email).then(f => f && `What our own look into their community turned up (not told to them yet; mention only what helps): ${f}`), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n');
   const running = vendor ? '' : await runningCases(sql, email).catch(e => { console.error('running cases not read:', e.message); return ''; });
-  const asked = await askTheBrain({ waits: deps.waits, outsider: !!vendor, text: message, background: `${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
+  // 认得出小区的人才给“交去开发”这个动作；正在做的也告诉 AI，免得同一件事建两张单子。
+  const community = vendor ? null : await communityFor(sql, email).catch(() => null);
+  const builds = community ? await buildsFor(sql, community).catch(() => '') : '';
+  const asked = await askTheBrain({ waits: deps.waits, mayBuild: !!community, outsider: !!vendor, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
   if (!asked) return 'no answer';
+  if (community && asked.build?.request) await requestBuild(sql, { community, requester: email, ...asked.build });
   const reply = guardReply(asked.reply, { said: message, history, outsider: !!vendor }) || (asked.letters.length ? 'Your letter is below.' : '');
   if (!reply) return 'nothing to add';
   await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${email})`;

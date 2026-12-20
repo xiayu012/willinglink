@@ -12,12 +12,12 @@ import { alertClock, consentReference, handleConsentReply  } from './ai-call.mjs
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
 import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
 import { dropoffClock } from './dropoff.mjs';
-import { collectEmail, dailyReview, sortIntake } from './intake.mjs';
-import { featureRequestClock, featureRequestReference, handleFeatureRequestReply } from './feature-pipeline.mjs';
+import { alertUrgent, collectEmail, dailyReview } from './intake.mjs';
+import { featureRequestClock, featureRequestReference } from './feature-pipeline.mjs';
 import { escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { boardReminderClock, consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
+import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
 import { emailAiClock } from './email-ai.mjs';
@@ -409,18 +409,13 @@ async function escalationClockTick() {
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
 // 不让主循环等它（模型可能要一分钟，紧急报修不能排在后面）。
-let lastCaseClock = 0, lastEmergencyClock = 0, lastBoardReminderClock = 0;
+let lastCaseClock = 0, lastEmergencyClock = 0;
 async function redditFeatureClocks() {
   if (Date.now() - lastEmergencyClock >= 60_000) {
     lastEmergencyClock = Date.now();
     await emergencyClock({ sql, sendPlain: sendAny }).catch(e => console.error('Emergency clock failed:', e.message));
     await consentReminderClock({ sql, sendPlain }).catch(e => console.error('Consent reminder clock failed:', e.message));
     await consentToOwnerClock({ sql, sendPlain }).catch(e => console.error('Consent copy clock failed:', e.message));
-  }
-  // 需求 #10：董事会两天没回紧急维修的请求就再发一次（只有开了开关的小区；10 分钟看一次就够）。
-  if (Date.now() - lastBoardReminderClock >= 600_000) {
-    lastBoardReminderClock = Date.now();
-    await boardReminderClock({ sql, sendPlain }).catch(e => console.error('Board reminder clock failed:', e.message));
   }
   // 电话里接下的单：每轮都查（15 秒一轮），业主越早知道越好。
   await phoneOutcomeClock({ sql, sendPlain: sendAny }).catch(e => console.error('Phone outcome clock failed:', e.message));
@@ -436,11 +431,10 @@ async function redditFeatureClocks() {
   // 短信发出两分钟没回：打电话。
   await alertClock({ sql }).catch(e => console.error('Alert clock failed:', e.message));
   await followUpCallResultClock({ sql, sendPlain, today: fineToday() }).catch(e => console.error('Follow-up result clock failed:', e.message));
-  // 邮件里的话每轮都拆、都看（15 秒一轮）：问了问题不能让人等十分钟。
-  // 总收件口：邮件抄进来 → 拆成几件事 → 每天大模型通读一遍。
+  // 总收件口：邮件抄进来 → 紧急的立刻告诉我们 → 每天大模型通读一遍。
   const intakeKey = process.env.AI_GATEWAY_API_KEY?.trim();
   await collectEmail(sql)
-    .then(() => sortIntake(sql, { apiKey: intakeKey, onEmergency: (m, item) => sendPlain(mailbox, { subject: `Urgent message from ${m.channel}`, body: `${item.summary}\n\n${m.body}` }) }))
+    .then(() => alertUrgent(sql, { onEmergency: (m) => sendPlain(mailbox, { subject: `Urgent message from ${m.channel}`, body: m.body }) }))
     .then(() => dailyReview(sql, { apiKey: intakeKey }))
     .catch(e => console.error('Intake failed:', e.message));
   if (Date.now() - lastCaseClock < 600_000) return;
@@ -449,7 +443,7 @@ async function redditFeatureClocks() {
   await accountDisputeClock({ sql, sendPlain }).catch(e => console.error('Account dispute clock failed:', e.message));
   await evClock({ sql, sendPlain }).catch(e => console.error('EV charger clock failed:', e.message));
   await repairClock({ sql, sendPlain }).catch(e => console.error('Repair clock failed:', e.message));
-  await featureRequestClock({ sql, sendPlain }).catch(e => console.error('Feature request clock failed:', e.message));
+  await featureRequestClock({ sql }).catch(e => console.error('Feature request clock failed:', e.message));
   await dropoffClock({ sql }).catch(e => console.error('Drop-off clock failed:', e.message));
   await followUpClock({ sql, sendPlain, today: fineToday(), call: (c) => placeFollowUpCall(sql, c) }).catch(e => console.error('Follow-up clock failed:', e.message));
 }
@@ -583,12 +577,8 @@ async function saveMessage(db, id, enableReply = false) {
     await handleConsentReply({ token: ccRef, body, sender: parseMailboxAddress(h.get('from')), messageId: h.get('message-id') || '', receivedAt: new Date() }, { db, sendPlain, replyText }).catch(e => console.error('Consent reply failed:', e.message));
     return null;
   }
-  // 需求单的回信 [FG-FR-编号]：YES 确认开发；其它话是修改意见（feature-pipeline.mjs）。
-  const frId = featureRequestReference(h.get('subject'));
-  if (frId) {
-    if (enableReply && inserted.length) await handleFeatureRequestReply({ id: frId, sender: parseMailboxAddress(h.get('from')), text: replyText(body) }, { db, sendPlain }).catch(e => console.error('Feature request reply failed:', e.message));
-    return null;
-  }
+  // 需求单的回信 [FG-FR-编号]：不归任何固定流程，回信的 AI 读得到往来，由它接（intake → email-ai）。
+  if (featureRequestReference(h.get('subject'))) return null;
   // 把维修办下来 [FG-RP]：业主写给董事会、抄送我们；之后只认业主的 DONE。
   const rpRef = repairReference(h.get('subject'));
   if (rpRef) {

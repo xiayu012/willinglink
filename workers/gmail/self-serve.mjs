@@ -5,7 +5,7 @@
 //   3) 新功能：AI 写代码放在只对这个小区打开的开关后面，自动把关、上线、请提要求的人验收。
 //      推广到别的小区不等 jimmy 点头（"效率不要卡在我这个人身上"），由我们自己判断。
 //
-// 第 3 类的流水线在 feature-pipeline.mjs + .github/workflows/auto-feature.yml + /api/fretgone/feature-request；
+// 第 3 类由回信的 AI 交过来，流水线在 feature-pipeline.mjs + .github/workflows/auto-feature.yml + /api/fretgone/feature-request；
 // 项目里还没有的东西（密钥、关开关行为不变的检查、审查任务等）用 TODO(auto-dev) 留空。谁说了算、同一小区意见冲突这些先不管（jimmy 说他来解决）。
 
 // ---------------- 功能开关：每个小区一份 ----------------
@@ -15,7 +15,6 @@ export const FEATURE_DEFAULTS = {
   emergency_dispatch: true, // 紧急维修整条链路（报修 → 派工 → 短信电话）
   fr_6_attach_photo_report: false, // 需求 #6：业主报修邮件里的照片随派工信转给修理公司、随抄送给董事
   fr_9_attach_photo_report: false, // 需求 #9（demo1213）：同一套报修照片流程，外加报修页和写好的报修信提醒业主附照片
-  fr_10_automatic_follow_up: false, // 需求 #10（demo1213）：董事会对紧急维修的请求两天没回，就把同一封请求再发一次（最多两次）
 };
 
 /** 读一个小区的开关；没设过就用默认值。community = 方案编号（以后有小区表再换）。 */
@@ -77,32 +76,6 @@ export function dispatchOffEmail(ref, plan) {
       `Your board has turned off emergency repairs for ${plan.community || 'your community'} for now.`,
       'Your report was not sent to any repair company.',
       'We forwarded it to your directors.',
-      '',
-      'FretGone',
-    ].join('\n'),
-  };
-}
-
-// ---------------- 第 3 类：需求单（新功能） ----------------
-
-/** 认不出是设置改动的意见：记一张需求单，并回一句「收到了」。 */
-export async function recordFeatureRequest(sql, { community, requester, text }) {
-  const [row] = await sql`insert into fretgone.feature_request (community, requester, original_text, status)
-    values (${community}, ${requester}, ${String(text).slice(0, 4000)}, 'received') returning id`;
-  if (row?.id != null) await sql`insert into fretgone.funnel_event (flow, step, ref) values ('feature_request', 'received', ${String(row.id)})`.catch(() => {});
-  // 之后的理解、确认、派给编程任务、上线、验收：见 feature-pipeline.mjs。
-  return row?.id ?? null;
-}
-
-export function featureRequestAck(ref, id) {
-  return {
-    subject: subj(ref, 'Got your suggestion'),
-    body: [
-      'Thank you. We got your suggestion. We will email you shortly to check we understood it.',
-      '',
-      'Some changes take effect right away. Reply OFF or ON to turn emergency repairs off or on, or LIMIT 3000 to change the spending limit.',
-      '',
-      `Reference: #${id}`,
       '',
       'FretGone',
     ].join('\n'),
