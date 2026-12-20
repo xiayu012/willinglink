@@ -27,6 +27,8 @@ function record(history: GatewayMessage[]) {
 
 /** 引擎的运行程序在另一个平台包里，pnpm 的链接打包后找不到，直接按目录找。 */
 function binary() {
+  const direct = join(process.cwd(), "node_modules", "@anthropic-ai", "claude-agent-sdk-linux-x64", "claude");
+  if (existsSync(direct)) return direct;
   const store = join(process.cwd(), "node_modules", ".pnpm");
   const seen = existsSync(store) ? readdirSync(store).filter((n) => n.startsWith("@anthropic-ai+claude-agent-sdk")) : [];
   for (const d of seen) {
