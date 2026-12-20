@@ -11,6 +11,7 @@ export const CONDUCT_KINDS = {
   singled: 'Singling me out or retaliating against me',
   alone: 'Acting alone, without the board deciding',
   private: 'Sharing or misusing my private information',
+  orders: 'We manage the association and one director is instructing our staff without a board decision',
 };
 const WHAT = {
   threat: 'has threatened or penalized me after I spoke up or complained',
@@ -34,6 +35,29 @@ const t = (x) => String(x ?? '').trim().replace(/[.\s]+$/, '');
 
 export function boardConductLetter({ kind = '', who = '', what = '', when = '', director = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, CONDUCT_DAYS);
+  // 实测 2026-12-20：物业公司说“主席不经董事会表决就指挥我们的员工”，原来没有信可写。物业也是服务对象。
+  // 不引法条：指示权限来自管理合同和董事会决议。
+  if (kind === 'orders') {
+    return [
+      hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
+      '',
+      `We manage the association, and ${t(who) || 'one director'} has been giving instructions to our staff without a decision of the board that we know of.`,
+      ...(sentence(what) ? [`What happened: ${sentence(what)}`] : []),
+      ...(t(when) ? [`When: ${t(when)}.`] : []),
+      'We want to carry out the board\'s decisions and need to know who speaks for it.',
+      '',
+      'Please:',
+      `1. By ${due}, confirm in writing who may give us instructions, and on which matters and spending limits.`,
+      `2. State whether the board authorized the instructions described above, and if so send the resolution or minutes.`,
+      '3. Name one director as our contact for day-to-day matters.',
+      '4. Put this on the agenda of the next board meeting and record the answer in the minutes.',
+      '',
+      'Until we have the answer, we will ask that instructions be put in writing and will bring to the board any that spend money, sign for the association or affect an owner\'s account.',
+      '',
+      'Please reply to this email.',
+      ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+    ].join('\n');
+  }
   const person = t(who) || 'a member of the board';
   // 实跑（2026-12-20）：威胁常常来自“董事会”或物业公司本身，不是某一位董事：信不能写成“董事会里的某人有没有董事会授权”。
   const threat = kind === 'threat';

@@ -30,3 +30,8 @@ console.log('board-conduct tests passed');
   assert.match(l, /whether the board decided on this/);
   assert.match(boardConductLetter({ kind: 'threat', who: 'the president, Dale Wirth' }), /was acting with the authority/);
 }
+{
+  const l = boardConductLetter({ kind: 'orders', who: 'the president' });
+  assert.match(l, /who may give us instructions/);
+  assert.doesNotMatch(l, /I am writing to the whole board/);
+}
