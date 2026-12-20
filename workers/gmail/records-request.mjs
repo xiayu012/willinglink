@@ -10,6 +10,12 @@
 /** 各州的业主查阅权条文。note：只管哪类小区，或法律要求怎么寄。 */
 /** @type {Record<string, { citation: string; note?: string }>} */
 export const RECORDS_LAWS = {
+  // 特区和属地（2026-12-20 jimmy：“不多搜搜吗”）：共管法原文，PR/GU/MP 读全文，VI 读转引的条文。
+  "District of Columbia": { citation: "D.C. Code §42-1903.14", note: "Condominiums" },
+  "Puerto Rico": { citation: "Ley 129-2020 (Ley de Condominios), art. 53", note: "Condominiums: the books and receipts are open to every owner on business days at set hours." },
+  Guam: { citation: "21 GCA §45121", note: "Condominiums (Horizontal Property Act)" },
+  "U.S. Virgin Islands": { citation: "28 V.I.C. §919", note: "Condominiums" },
+  "Northern Mariana Islands": { citation: "2 CMC §6316", note: "Condominiums" },
   Alabama: {
     citation: "Ala. Code §35-8A-318",
     note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",

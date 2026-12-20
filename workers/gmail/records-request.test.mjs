@@ -37,3 +37,8 @@ console.log('records request tests passed');
   assert.match(w({ state: 'New Mexico' }), /§47-16-5/);
   assert.doesNotMatch(w({ state: 'Ohio' }), /a day|civil penalty/);
 }
+{
+  const { recordsRequestLetter: w } = await import('./records-request.mjs');
+  assert.match(w({ state: 'Guam' }), /§45121/);
+  assert.match(w({ state: 'Puerto Rico' }), /Ley 129-2020/);
+}

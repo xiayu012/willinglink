@@ -15,6 +15,8 @@ const RECEIVER = {
 
 // 没有法院条、但会员可以自己召集的州（2026-12-19 读原文：N-PCL §604；15 Pa.C.S. §5755(a)）。
 const SELF_CALL = {
+  Guam: 'When the officer who should call a meeting refuses or neglects to, a Superior Court judge, on good cause shown, may order a stockholder or member to call it by giving the proper notice (18 GCA §2210).',
+  'Puerto Rico': 'In a condominium where no director or board can be elected because nobody can or will serve, any owner may ask for a receiver (síndico) to be appointed to do the board’s job. The receiver’s fees go into the common expense budget, so all owners pay them (Condominium Act, Ley 129-2020, art. 57).',
   'New York': 'If the annual election has not happened, New York law (Not-for-Profit Corporation Law §604) requires the board to call a special meeting one month after the date set for it (or 13 months after the last annual meeting if no date is set). If the board does not call it within two weeks, members with 100 votes or 10% of the votes, whichever is less, may demand it in writing themselves.',
   Pennsylvania: 'If the annual or other regular meeting is not called and held within six months after its set time, any member may call it (15 Pa.C.S. §5755(a), nonprofit corporations).',
 };
