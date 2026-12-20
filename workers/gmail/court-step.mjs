@@ -1,7 +1,7 @@
 // 开不了会会怎样（2026-12-19 jimmy：“这个太弱了。我们是负能量推动：开不了会，法律就派付费的人来管，逼得大家为了省钱不得不出现”）。
 // 只说读过原文的两种手段，没读过的州什么都不写：
 //   法院下令开会或选举：owner-powers.mjs 里 hold-meeting 的各州条文（德州那条是业主自己组织选举，不是法院，不算）；
-//   董事空缺到凑不齐法定人数时法院派接管人：FL §720.3053/§718.1124、OR ORS 94.642/100.418、MD RP §11B-111.5（只管 HOA）。原文核对见 receiver-notice.mjs 和 docs/research/BOARD_VACANCY_LAW_2026-12-13.md。
+//   董事空缺到凑不齐法定人数时法院派接管人：FL §720.3053/§718.1124、OR ORS 94.642/100.418、MD RP §11B-111.5（HOA）/§11-109.3（共管）。原文核对见 receiver-notice.mjs 和 docs/research/BOARD_VACANCY_LAW_2026-12-13.md。
 // 费用写成“从我们大家的会费里出”，这是事实，不是威胁某个人。
 import { POWERS } from './owner-powers.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
@@ -10,7 +10,7 @@ import { human } from './dates.mjs';
 const RECEIVER = {
   Florida: { who: 'any owner', days: 30, cite: 'Fla. Stat. §720.3053 for homeowners associations, §718.1124 for condominiums' },
   Oregon: { who: 'any owner or first mortgagee', days: 45, cite: 'ORS 94.642 for planned communities, ORS 100.418 for condominiums' },
-  Maryland: { who: 'any three lot owners', days: 30, cite: 'Md. Code, Real Prop. §11B-111.5, for homeowners associations' },
+  Maryland: { who: 'any three lot or unit owners', days: 30, cite: 'Md. Code, Real Prop. §11B-111.5 for homeowners associations, §11-109.3 for condominiums' },
 };
 
 // 没有法院条、但会员可以自己召集的州（2026-12-19 读原文：N-PCL §604；15 Pa.C.S. §5755(a)）。

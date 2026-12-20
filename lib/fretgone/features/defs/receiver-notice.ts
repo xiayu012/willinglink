@@ -15,12 +15,12 @@ export const receiverNotice: FeatureManifest = {
     const state = a.state;
     return [
       {
-        title: state === "Oregon" ? "Mail it certified or registered, and post a copy" : state === "Maryland" ? "Three lot owners mail it to the board and every lot" : "Certified mail or hand delivery, posted, and to every owner",
+        title: state === "Oregon" ? "Mail it certified or registered, and post a copy" : state === "Maryland" ? "Three owners mail it to the board and every owner" : "Certified mail or hand delivery, posted, and to every owner",
         text:
           state === "Oregon"
             ? "Mail the notice to the association and post it where owners will see it, at least 45 days before going to court. Email alone does not count."
             : state === "Maryland"
-              ? "At least three owners of lots mail the notice to the governing body and a copy to every lot owner, at least 30 days before filing. Email alone does not count."
+              ? "At least three lot or unit owners mail the notice to the board and give every owner a copy (a condominium also posts it on the property), at least 30 days before filing. Email alone does not count."
               : "Send it to the association and to every owner by certified mail or personal delivery, and post it in a conspicuous place, at least 30 days before filing. Email alone does not count.",
       },
       { title: "The board fills the seats, or you file", text: "If the seats are still empty when the notice period ends, you can petition the circuit court. A receiver has the powers of the board, and the association pays for the receiver." },
@@ -31,9 +31,9 @@ export const receiverNotice: FeatureManifest = {
   recipient: "The association and owner emails (a copy; the statute requires paper)",
   fields: [
     { key: "state", kind: "state", label: "Select your state", about: "US state of the home, full name", states: RECEIVER_STATES, required: true, ask: "Which state is the home in?" },
-    { key: "condo", kind: "check", label: "This is a condominium", about: "the home is a condominium unit", when: (a) => a.state === "Florida" },
+    { key: "condo", kind: "check", label: "This is a condominium", about: "the home is a condominium unit", when: (a) => a.state === "Florida" || a.state === "Maryland" },
     ...SIGN,
-    { key: "others", kind: "text", long: true, exact: true, label: "The other two or more lot owners (one per line: name, address)", about: "names and addresses of the other lot owners joining the notice", when: (a) => a.state === "Maryland" },
+    { key: "others", kind: "text", long: true, exact: true, label: "The other two or more owners (one per line: name, address)", about: "names and addresses of the other owners joining the notice", when: (a) => a.state === "Maryland" },
   ],
   subject: "Notice of intent to apply for a receiver",
   letter: (a) => receiverNoticeLetter({ ...texts(a, "state", "hoaName", "name", "home", "others"), condo: a.condo === true }),
