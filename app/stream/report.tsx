@@ -6,10 +6,12 @@ import { REASONS, type Reason } from "@/lib/stream/moderate/reasons";
 import styles from "./scene.module.css";
 
 export function ReportSheet({
+  id,
   dmcaEmail,
   onReport,
   onClose,
 }: {
+  id: string;
   dmcaEmail: string | null;
   onReport: (reason: Reason) => Promise<void>;
   onClose: () => void;
@@ -25,6 +27,11 @@ export function ReportSheet({
               disabled={busy}
               key={reason}
               onClick={() => {
+                // 私密图要填申请：法律要求留下姓名、联系方式和声明。
+                if (reason === "intimate") {
+                  window.location.assign(`/takedown?id=${id}`);
+                  return;
+                }
                 setBusy(true);
                 onReport(reason).finally(() => setBusy(false));
               }}

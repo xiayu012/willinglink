@@ -1,6 +1,6 @@
 // 举报和下架（老板 2026-12-17：模仿大平台，事前拦一道，漏网的靠举报）。见 README.md。
 import "server-only";
-import { timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import postgres from "postgres";
 import { hostImage, unhost } from "../recipe/image-host";
 import { loadImage } from "../recipe/store";
@@ -137,6 +137,123 @@ export async function mayPublish(visitor: string): Promise<boolean> {
       from stream.moderation m join stream.scene s on s.id = m.artifact_id
       where s.visitor = ${visitor} and m.decision = 'removed'`;
     return !row?.minor && (row?.n ?? 0) < STRIKES;
+  } finally {
+    await sql.end();
+  }
+}
+
+// ── 私密图删除申请（TAKE IT DOWN Act：收到有效申请后 48 小时内删掉，一样的副本也删）──
+
+/** 一天最多当场撤这么多，防有人拿它清空整个池子；超过的照样收下、计时，等人处理 */
+const TAKEDOWNS_PER_DAY = { email: 10, everyone: 100 };
+
+export type Takedown = {
+  /** 认得出的作品编号 */
+  id: string | null;
+  details: string;
+  name: string;
+  email: string;
+  relation: "me" | "agent";
+};
+
+/** 先撤再核实。返回编号，和图是不是已经撤下来了。 */
+export async function requestTakedown(
+  ask: Takedown
+): Promise<{ code: string; hidden: boolean }> {
+  const sql = db();
+  try {
+    const code = `T-${randomBytes(5).toString("hex").toUpperCase()}`;
+    const [known] = ask.id
+      ? await sql<{ id: string }[]>`
+          select a.id::text from stream.artifact a
+          join stream.image i on i.artifact_id = a.id where a.id = ${ask.id}`
+      : [];
+    const [used] = await sql<{ mine: number; all: number }[]>`
+      select count(*) filter (where lower(email) = ${ask.email.toLowerCase()})::int as mine,
+        count(*)::int as all
+      from stream.takedown where hidden_at > now() - interval '1 day'`;
+    // 先把申请记下来：后面哪一步出错，都还有人能看到、在计时。
+    await sql`insert into stream.takedown (code, artifact_id, details, name, email, relation)
+      values (${code}, ${known?.id ?? null}, ${ask.details}, ${ask.name}, ${ask.email}, ${ask.relation})`;
+    if (!known) {
+      return { code, hidden: false };
+    }
+    const hide =
+      used.mine < TAKEDOWNS_PER_DAY.email &&
+      used.all < TAKEDOWNS_PER_DAY.everyone;
+    await sql`insert into stream.report (artifact_id, visitor, reason, hid)
+      values (${known.id}, ${`takedown:${code}`}, 'intimate', ${hide})`;
+    // 同一份配方画出来的是同一张图，算副本；照着它改出来的也一起撤。
+    const same = await sql<{ id: string }[]>`
+      select b.id::text from stream.artifact a
+      join stream.artifact b on b.factory = a.factory and b.genome = a.genome and b.id <> a.id
+      where a.id = ${known.id} limit ${FAMILY}`;
+    const others = hide
+      ? [
+          ...new Set([
+            ...same.map((r) => r.id),
+            ...(await family(sql, known.id)),
+          ]),
+        ].filter((id) => id !== known.id)
+      : [];
+    // 之前放回过的也重新撤下来，等人再看一次。
+    await sql`
+      insert into stream.moderation (artifact_id, reason, hidden_at)
+      values (${known.id}, 'intimate', ${hide ? sql`now()` : null})
+      on conflict (artifact_id) do update set
+        reason = case when stream.moderation.reason = 'minor' then 'minor' else 'intimate' end,
+        hidden_at = coalesce(stream.moderation.hidden_at, excluded.hidden_at),
+        decision = case when stream.moderation.decision = 'removed' then 'removed' end`;
+    if (others.length > 0) {
+      await sql`
+        insert into stream.moderation (artifact_id, reason, because, hidden_at)
+        select k, 'intimate', ${known.id}, now() from unnest(${others}::uuid[]) k
+        on conflict (artifact_id) do update set
+          hidden_at = coalesce(stream.moderation.hidden_at, now())`;
+    }
+    if (!hide) {
+      return { code, hidden: false };
+    }
+    await sql`update stream.takedown set hidden_at = now() where code = ${code}`;
+    await seal(sql, [known.id, ...others]);
+    return { code, hidden: true };
+  } finally {
+    await sql.end();
+  }
+}
+
+export type OpenTakedown = {
+  code: string;
+  id: string | null;
+  details: string;
+  name: string;
+  email: string;
+  relation: string;
+  due: Date;
+};
+
+/** 还没撤下来、也没处理完的申请，最急的在前。 */
+export async function openTakedowns(): Promise<OpenTakedown[]> {
+  const sql = db();
+  try {
+    // 在审核页点了“删除”或已经撤下来的，就不用再催。
+    return await sql<OpenTakedown[]>`
+      select t.code, t.artifact_id::text as id, t.details, t.name, t.email, t.relation, t.due_at as due
+      from stream.takedown t
+      left join stream.moderation m on m.artifact_id = t.artifact_id
+      where t.hidden_at is null and t.closed_at is null and m.hidden_at is null
+      order by t.due_at limit 100`;
+  } finally {
+    await sql.end();
+  }
+}
+
+export async function closeTakedown(code: string): Promise<boolean> {
+  const sql = db();
+  try {
+    const rows = await sql`update stream.takedown set closed_at = now()
+      where code = ${code} and closed_at is null returning code`;
+    return rows.length > 0;
   } finally {
     await sql.end();
   }

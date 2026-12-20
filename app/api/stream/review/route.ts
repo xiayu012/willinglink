@@ -1,6 +1,12 @@
-// 审核页用的：GET ?token=&id= 看被举报的图；POST { token, id, decision } 放回或删除。口令不对一律 404。
+// 审核页用的：GET ?token=&id= 看被举报的图；POST { token, id, decision } 放回或删除，
+// POST { token, close } 一份私密图申请处理完了。口令不对一律 404。
 import { NextResponse } from "next/server";
-import { caseImage, decide, isReviewer } from "@/lib/stream/moderate";
+import {
+  caseImage,
+  closeTakedown,
+  decide,
+  isReviewer,
+} from "@/lib/stream/moderate";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -30,7 +36,14 @@ export async function POST(request: Request) {
     string,
     unknown
   > | null;
-  const { token, id, decision } = body ?? {};
+  const { token, id, decision, close } = body ?? {};
+  if (typeof close === "string") {
+    return typeof token === "string" &&
+      (await isReviewer(token)) &&
+      (await closeTakedown(close))
+      ? NextResponse.json({ ok: true })
+      : missing();
+  }
   if (
     typeof token !== "string" ||
     typeof id !== "string" ||

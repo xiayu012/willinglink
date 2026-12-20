@@ -2,6 +2,7 @@
 export const REASONS = {
   sexual: "Sexual or nude",
   minor: "Involves someone under 18",
+  intimate: "A private or intimate picture of me, real or fake",
   impersonation: "Fake picture of a real person",
   copyright: "Uses my work without permission",
   other: "Something else",

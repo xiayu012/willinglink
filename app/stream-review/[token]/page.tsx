@@ -1,7 +1,12 @@
 import { notFound } from "next/navigation";
-import { type Case, isReviewer, loadCases } from "@/lib/stream/moderate";
+import {
+  type Case,
+  isReviewer,
+  loadCases,
+  openTakedowns,
+} from "@/lib/stream/moderate";
 import type { Reason } from "@/lib/stream/moderate/reasons";
-import { Decide } from "./decide";
+import { Close, Decide } from "./decide";
 
 // 只给老板看：被举报的图，放回或删除。链接里的口令在库里（stream.review_token）。
 export const dynamic = "force-dynamic";
@@ -14,6 +19,7 @@ export const metadata = {
 const NAMES: Record<Reason, string> = {
   sexual: "色情或裸露",
   minor: "涉及未成年人",
+  intimate: "本人的私密图（真的或仿的）",
   impersonation: "冒充真人",
   copyright: "侵权",
   other: "其他",
@@ -90,9 +96,39 @@ export default async function ReviewPage({
   if (!(await isReviewer(token))) {
     notFound();
   }
-  const { open, done } = await loadCases();
+  const [{ open, done }, urgent] = await Promise.all([
+    loadCases(),
+    openTakedowns(),
+  ]);
+  const now = Date.now();
   return (
     <main className="mx-auto max-w-2xl px-4 py-8 text-sm leading-6">
+      {urgent.map((t) => {
+        const hours = Math.floor((t.due.getTime() - now) / 3_600_000);
+        return (
+          <article
+            className="mb-4 rounded-lg border-2 border-red-600 p-3"
+            key={t.code}
+          >
+            <p className="font-semibold text-red-600 text-base">
+              {hours < 0
+                ? `私密图申请已经超时 ${-hours} 小时，马上处理`
+                : `私密图申请，还剩 ${hours} 小时`}
+            </p>
+            <p>
+              {t.code}，{t.relation === "me" ? "本人" : "代理人"}：{t.name}，
+              {t.email}
+            </p>
+            <p className="whitespace-pre-wrap break-words">{t.details}</p>
+            <p className="opacity-70">
+              {t.id
+                ? "这张在下面的名单里，确认后点“删除”。"
+                : "系统认不出是哪张。请找到那张图举报并删除，再点“处理完了”。"}
+            </p>
+            <Close code={t.code} token={token} />
+          </article>
+        );
+      })}
       <h1 className="font-semibold text-xl">被举报的图</h1>
       <p className="opacity-70">
         {open.length > 0

@@ -1262,6 +1262,7 @@ export function StreamFeed({
       ) : null}
       {reporting ? (
         <ReportSheet
+          id={reporting}
           dmcaEmail={dmcaEmail}
           onClose={() => setReporting(null)}
           onReport={(reason) => report(reporting, reason)}
