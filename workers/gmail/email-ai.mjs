@@ -21,7 +21,7 @@ export async function askTheBrain({ text, background, outsider = false, mayBuild
     if (wait) await new Promise(r => setTimeout(r, wait));
     const res = await request(`${SITE}/api/open/brain`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, background, outsider, mayBuild, attached, channel: 'email' }), signal: AbortSignal.timeout(110_000),
+      body: JSON.stringify({ text, background, outsider, mayBuild, attached, channel: 'email' }), signal: AbortSignal.timeout(280_000),
     });
     if (!res.ok) throw new Error(`site ${res.status}`);
     const done = (await res.text()).trim().split('\n').map(l => JSON.parse(l)).find(x => x.t === 'done');

@@ -7,13 +7,14 @@ import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { logIntake } from "@/lib/fretgone/intake";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
+import { requestBuild } from "@/workers/gmail/feature-pipeline.mjs";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 import { MAX_FILES, readFiles } from "@/workers/gmail/read-files.mjs";
 
 // 唯一的 AI（lib/fretgone/brain）在网页上的入口。逐行 JSON 流回：{t:"text"} 一小段话，最后 {t:"done"} 带按钮、信和会话。
 // 会话还在浏览器里。防滥用：同一 IP 每小时 80 轮；每日花费上限和其它付费调用共用。
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const hits = new Map<string, number[]>();
 const HOUR = 3_600_000;
@@ -47,6 +48,21 @@ async function saveFeedback(f: { message: string; contact?: string; page?: strin
       (e) => console.warn("Feedback email failed", e instanceof Error ? e.message.slice(0, 120) : "unknown"),
     ),
   );
+}
+
+// 网页聊天里交来的开发需求（jimmy 2026-12-20）。来的是任何访客，所以只写代码开 PR，不自动合并（auto-feature.yml），一天最多三张。
+async function requestFromWeb(build: { request: string; slug: string }) {
+  const url = process.env.POSTGRES_URL?.trim();
+  if (!url) return;
+  const sql = postgres(url, { max: 1, idle_timeout: 5 });
+  try {
+    const [n] = await sql`select count(*)::int as n from fretgone.feature_request where community = 'web' and created_at > now() - interval '1 day'`;
+    if (Number(n?.n ?? 0) < 3) await requestBuild(sql, { community: "web", requester: "web", ...build });
+  } catch (e) {
+    console.warn("web feature request failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
+  } finally {
+    await sql.end().catch(() => {});
+  }
 }
 
 async function noteNotTriggered(text: string) {
@@ -99,7 +115,7 @@ export async function POST(request: Request) {
       };
       const read = channel === "web" && files.length ? await readFiles(files).catch(() => null) : null;
       const attached = read?.attached ?? (channel === "email" && typeof body.attached === "string" ? body.attached : "");
-      const reply = await talk(cleanBrainState(body.state), text, { channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "email" && body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
+      const reply = await talk(cleanBrainState(body.state), text, { channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "web" || body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
@@ -108,10 +124,14 @@ export async function POST(request: Request) {
         s.turns = (s.turns ?? 0) + 1;
         s.cost = Math.round(((s.cost ?? 0) + usd) * 1e6) / 1e6;
         const { cid, turns, cost } = s;
-        note = () => recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
+        const wanted = channel === "web" && !team ? reply.build : undefined;
+        note = async () => {
+          await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
+          if (wanted) await requestFromWeb(wanted);
+        };
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
       }
-      send(reply ? { t: "done", text: reply.text, offer: reply.offer, drafts: reply.drafts, state: reply.state, build: reply.build, hotline: isHappening(text) ? HOTLINE : undefined } : { t: "failed" });
+      send(reply ? { t: "done", text: reply.text, offer: reply.offer, drafts: reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: isHappening(text) ? HOTLINE : undefined } : { t: "failed" });
       try {
         controller.close();
       } catch {}
