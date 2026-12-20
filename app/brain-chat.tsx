@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Mic, Square } from "lucide-react";
+import { ArrowRight, Mic, Paperclip, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
 import { GuideLetters } from "./guide-letters";
@@ -14,6 +14,30 @@ type Saved = { lines: Line[]; state?: BrainState; offer?: string; drafts: Draft[
 const KEY = "fg-brain";
 const EMPTY: Saved = { lines: [], drafts: [] };
 const EXAMPLES = ["I got a fine I do not think is fair", "The HOA will not fix a leak", "Our dues went up a lot", "Nobody answers my emails"];
+
+// 能传的文件。服务器一次请求最多收四兆多，手机照片先在浏览器里缩小。
+type Picked = { name: string; type: string; data: string };
+const ACCEPT = "image/*,application/pdf,text/plain";
+const MAX_FILES = 4;
+const MAX_SEND = 4_000_000; // base64 字符
+const toBase64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result).split(",")[1] ?? "");
+  r.onerror = () => reject(r.error);
+  r.readAsDataURL(blob);
+});
+async function shrink(file: File): Promise<Picked> {
+  if (!file.type.startsWith("image/")) return { name: file.name, type: file.type || "application/pdf", data: await toBase64(file) };
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, 1800 / Math.max(img.width, img.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.82));
+  if (!blob) throw new Error("image");
+  return { name: file.name.replace(/\.[^.]+$/, ".jpg"), type: "image/jpeg", data: await toBase64(blob) };
+}
 
 const beacon = (step: string, detail?: string) => {
   const data = JSON.stringify({ flow: "ask_search", step, ref: "home", detail });
@@ -34,6 +58,23 @@ export function BrainChat() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [text, setText] = useState("");
+  const [files, setFiles] = useState<Picked[]>([]);
+  const [fileNote, setFileNote] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
+  const addFiles = async (list: FileList | File[] | null) => {
+    const chosen = Array.from(list ?? []);
+    if (!chosen.length) return;
+    setFileNote("");
+    let next = files;
+    for (const f of chosen) {
+      if (next.length >= MAX_FILES) { setFileNote(`Up to ${MAX_FILES} files at a time.`); break; }
+      const got = await shrink(f).catch(() => null);
+      if (!got) setFileNote(`We could not open ${f.name}. A photo, a PDF or a text file works.`);
+      else if (next.reduce((n, x) => n + x.data.length, got.data.length) > MAX_SEND) setFileNote(`${f.name} is too large. Try a photo of the pages that matter.`);
+      else next = [...next, got];
+    }
+    setFiles(next);
+  };
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     try {
@@ -49,18 +90,21 @@ export function BrainChat() {
   };
   const say = async (words: string, spokenAloud = false) => {
     const q = words.trim();
-    if (!q || busy) return;
+    const sending = files;
+    if ((!q && !sending.length) || busy) return;
     const before = chat;
     if (!before.lines.length) clearPrefills();
     beacon(before.lines.length ? "answer" : "submit");
-    const lines: Line[] = [...before.lines, { who: "you", text: q }];
+    const lines: Line[] = [...before.lines, { who: "you", text: [q, ...sending.map((f) => `Attached: ${f.name}`)].filter(Boolean).join("\n") }];
     setBusy(true);
     setFailed(false);
     setText("");
+    setFiles([]);
+    setFileNote("");
     setLive("");
     setChat({ ...before, lines, offer: undefined });
     try {
-      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state }) });
+      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending }) });
       if (!res.ok || !res.body) throw new Error(String(res.status));
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -91,6 +135,7 @@ export function BrainChat() {
       // 没答成：原来的对话不动，他的话放回输入框，再按一次就行。
       setChat(before);
       setText(q);
+      setFiles(sending);
       setFailed(true);
     } finally {
       setLive("");
@@ -127,6 +172,16 @@ export function BrainChat() {
           <button type="button" onClick={() => say(zh ? "先不要" : "Not now")}>{zh ? "先不要" : "Not now"}</button>
         </div>
       )}
+      {(files.length > 0 || fileNote) && (
+        <div className={styles.askChips}>
+          {files.map((f, i) => (
+            <button key={`${f.name}-${i}`} type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((_, n) => n !== i))}>
+              {f.name} <X size={14} aria-hidden="true" />
+            </button>
+          ))}
+          {fileNote && <p className={styles.askSearchHint}>{fileNote}</p>}
+        </div>
+      )}
       <GuideLetters items={letters} onOpen={(id) => beacon("chat_letter", id)} />
       <form
         className={styles.askSearchBox}
@@ -137,8 +192,13 @@ export function BrainChat() {
           say(text);
         }}
       >
+        <input ref={picker} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { addFiles(e.target.files).finally(() => { e.target.value = ""; }); }} />
+        <button type="button" aria-label="Attach a photo or a file" onClick={() => picker.current?.click()} disabled={busy} style={{ padding: 13, background: "transparent", color: "var(--teal)" }}>
+          <Paperclip size={20} aria-hidden="true" />
+        </button>
         <textarea
           ref={input}
+          onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }}
           rows={1}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -158,7 +218,7 @@ export function BrainChat() {
             {mic.listening ? <Square size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
           </button>
         )}
-        <button type="submit" disabled={!text.trim() || busy}>
+        <button type="submit" disabled={(!text.trim() && !files.length) || busy}>
           {busy ? "One moment…" : "Send"} <ArrowRight size={20} aria-hidden="true" />
         </button>
       </form>

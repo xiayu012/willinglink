@@ -1,5 +1,6 @@
 import "server-only";
 
+import { readFiles } from "@/workers/gmail/read-files.mjs";
 import { sendSms } from "@/lib/chat/twilio";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { toE164 } from "@/workers/gmail/ai-call.mjs";
@@ -43,7 +44,20 @@ async function passOn(sql: ReturnType<typeof sqlClient>, phone: string, words: s
   else await sql`insert into fretgone.emergency_inbox (channel, sender, text) values ('to_vendor', ${phone}, ${words})`;
 }
 
-export async function smsAi(from: string, body: string, codeReply: string | null): Promise<void> {
+/** 彩信附件：带账号从 Twilio 取回来，读成文字。 */
+async function mediaText(media: { url: string; type: string }[]): Promise<string> {
+  const sid = process.env.TWILIO_ACCOUNT_SID?.trim(), token = process.env.TWILIO_AUTH_TOKEN?.trim();
+  if (!media.length || !sid || !token) return "";
+  const files = await Promise.all(media.map(async (m, i) => {
+    const res = await fetch(m.url, { headers: { authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}` }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    return { name: `picture ${i + 1}`, type: m.type, data: res?.ok ? Buffer.from(await res.arrayBuffer()).toString("base64") : "" };
+  }));
+  const read = await readFiles(files).catch(() => null);
+  if (read?.usd) await recordPaid("sms_files", read.usd);
+  return read?.attached ?? "";
+}
+
+export async function smsAi(from: string, body: string, codeReply: string | null, media: { url: string; type: string }[] = []): Promise<void> {
   const phone = toE164(from);
   if (!phone || !process.env.POSTGRES_URL || /^\s*(stop|stopall|unsubscribe|cancel|end|quit)\s*$/i.test(body)) return;
   const sql = sqlClient();
@@ -62,7 +76,9 @@ export async function smsAi(from: string, body: string, codeReply: string | null
     const facts = outsider ? "" : await factsFor(sql, phone);
     const job = outsider || (await sql`select 1 from fretgone.emergency_report where (reporter_email=${phone} or phone=${phone}) and status not in ('closed') and created_at > now() - interval '3 days' limit 1`.catch(() => [])).length > 0;
     let words = "";
-    const said = onlyCommand(body) ? null : await talk(undefined, body, {
+    const attached = await mediaText(media).catch(() => "");
+    const said = !attached && onlyCommand(body) ? null : await talk(undefined, body, {
+      attached,
       channel: "sms", outsider, urgent: job, ...(job ? { passOn: (w: string) => { words = w; } } : {}),
       background: [facts && `What we know about them:\n${facts}`, texts && `Our texts with them, oldest first:\n${texts}`].filter(Boolean).join("\n\n"),
     }).catch(() => null);

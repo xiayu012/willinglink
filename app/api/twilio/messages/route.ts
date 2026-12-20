@@ -82,6 +82,13 @@ export async function POST(request: Request) {
   const body = (params.Body ?? "").trim();
   const messageSid = (params.MessageSid ?? "").trim();
 
+  // 彩信里的照片和文件（FretGone 渠道；合租房的处理不变）。只有图没有字的，以前整条丢掉。
+  const media = Array.from({ length: Math.min(Number(params.NumMedia) || 0, 4) }, (_, i) => ({ url: params[`MediaUrl${i}`] ?? "", type: params[`MediaContentType${i}`] ?? "" })).filter((m) => m.url.startsWith("https://api.twilio.com/"));
+  if (from && !body && media.length && !(await isColivingPhone(from)) && (process.env.TWILIO_BRAIN ?? "coliving").trim() === "coliving") {
+    after(() => smsAi(from, "", null, media));
+    return emptyTwiml();
+  }
+
   // 送达回执等非消息回调也会打到这里，静默收下
   if (!(from && body)) {
     return emptyTwiml();
@@ -99,7 +106,7 @@ export async function POST(request: Request) {
   });
   // 合租房以外的号码：固定代码做它的动作，渠道上的 AI 另外看这条话和往来。
   const fretgone = !coliving && (process.env.TWILIO_BRAIN ?? "coliving").trim() === "coliving";
-  if (fretgone) after(() => smsAi(from, body, emergencyReply));
+  if (fretgone) after(() => smsAi(from, body, emergencyReply, media));
   if (!emergencyReply && fretgone) return emptyTwiml();
   if (!emergencyReply && emergencyOnly) {
     console.log("[twilio] 验签失败（按 TWILIO_WEBHOOK_URL），且不是紧急维修短信回复");
