@@ -15,6 +15,7 @@ import { boardElection } from "./board-election";
 import { boardManager } from "./board-manager";
 import { boardProposal } from "./board-proposal";
 import { boardSeats } from "./board-seats";
+import { boardSnowRemovalPlan } from "./board-snow-removal-plan";
 import { boardWelcomeLetterFeature } from "./board-welcome-letter";
 import { changeRequest } from "./change-request";
 import { conflictNotice } from "./conflict-notice";
@@ -87,6 +88,7 @@ export const MANIFEST_BY_ID = {
   "board-election": boardElection,
   "board-manager": boardManager,
   "board-proposal": boardProposal,
+  "board-snow-removal-plan": boardSnowRemovalPlan,
   "board-welcome-letter": boardWelcomeLetterFeature,
   "change-request": changeRequest,
   "conflict-notice": conflictNotice,

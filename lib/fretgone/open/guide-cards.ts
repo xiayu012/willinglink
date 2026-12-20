@@ -53,6 +53,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for a new owner asking the association for setup information (new-owner), and not for unpaid dues (board-dues-notice). Do not fill in dues, rules or contacts the sender did not give.",
     cannot: "It is not a resale disclosure or any notice state law may require, and cites no law. Blank items are left out; it does not summarize the governing documents.",
   },
+  "board-snow-removal-plan": {
+    use: "A board member or manager wants every owner to know how snow is handled this season: the areas the association clears, who does the work, when plowing starts, the timing owners can expect, salt and ice, where to report a missed area and the season it covers. Usually sent once before the season, because the same questions come every fall.",
+    avoid: "Not for an owner whose walk or driveway was missed, or who wants the association to start clearing something it does not clear (repair or owner-request). Do not fill in areas, a snow depth, timing or salting the sender did not decide.",
+    cannot: "Cites no law: who is responsible for snow and ice on a walk was not read for any state. The notice does not change the governing documents and does not decide who is responsible if someone is hurt on snow or ice.",
+  },
   "entry-request": {
     use: "A director or manager who cannot get into an owner's home, or get the key, for a leak, pests or a required repair or inspection, because the owner refuses or does not answer.",
     avoid: "An owner whose association wants to enter: entry-notice. Something happening this minute: emergency services and the documents' emergency entry clause first.",
