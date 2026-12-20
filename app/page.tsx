@@ -89,9 +89,6 @@ export default function Home() {
         <a className={styles.brand} href="/" aria-label="FretGone home">
           FretGone<span>.</span>
         </a>
-        <nav aria-label="Main navigation">
-          <a href="/careers">Careers</a>
-        </nav>
       </header>
       <main id="main" className={styles.services} aria-label="Our services">
         <section
@@ -752,7 +749,6 @@ export default function Home() {
           <span>© {new Date().getFullYear()} FretGone LLC</span>
         </div>
         <nav aria-label="Footer navigation">
-          <a href="/careers">Careers</a>
           <a href="mailto:contact@fretgone.com">Contact</a>
           <a href="tel:+16506862424">Emergency repairs: (650) 686-2424</a>
           <a href="/privacy">Privacy</a>

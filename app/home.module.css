@@ -330,75 +330,9 @@
   gap: 24px;
   font-size: 12px;
 }
-/* The careers page stays text-led, with no application system. */
-.careers {
-  max-width: 980px;
-  margin: auto;
-  padding: 65px 56px 90px;
-}
 .backLink {
   font-size: 12px;
   color: var(--muted) !important;
-}
-.careers h1 {
-  font-size: clamp(42px, 5vw, 64px);
-  letter-spacing: -2.5px;
-  margin: 32px 0 22px;
-  line-height: 1.08;
-  max-width: 720px;
-}
-.careersLead {
-  max-width: 650px;
-  font-size: 18px;
-  color: var(--muted);
-}
-.rosterNote {
-  margin: 25px 0 45px !important;
-  padding-left: 18px;
-  border-left: 2px solid var(--gold);
-  max-width: 660px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.role {
-  padding: 34px 0 38px;
-  border-top: 1px solid #ccd4c4;
-}
-.roleMeta {
-  font-size: 11px;
-  letter-spacing: 0.4px;
-  color: var(--muted);
-}
-.role h2 {
-  font-size: 29px;
-  line-height: 1.25;
-  font-weight: 500;
-  letter-spacing: -0.7px;
-  margin: 13px 0 20px;
-}
-.role p {
-  font-size: 14px;
-  max-width: 710px;
-  color: var(--muted);
-}
-.role ul {
-  font-size: 14px;
-  color: var(--muted);
-  padding-left: 19px;
-  margin: 17px 0 24px;
-}
-.role li {
-  padding-bottom: 5px;
-}
-.role .button {
-  font-size: 12px;
-  padding: 12px 18px;
-}
-.applicationNote {
-  font-size: 12px;
-  color: var(--muted);
-  border-top: 1px solid #ccd4c4;
-  padding-top: 25px;
 }
 @media (max-width: 1440px) {
   .resolution,
@@ -585,23 +519,6 @@
     justify-content: space-between;
     gap: 16px;
     font-size: 11px;
-  }
-  .careers {
-    padding: 35px 24px 55px;
-  }
-  .careers h1 {
-    font-size: 44px;
-    letter-spacing: -2px;
-  }
-  .careersLead {
-    font-size: 16px;
-  }
-  .role h2 {
-    font-size: 26px;
-  }
-  .role p,
-  .role ul {
-    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

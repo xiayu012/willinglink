@@ -1,4 +1,5 @@
 # HOA service homepage
+> 2026-12-20: the /careers page and its links were removed entirely at the owner's request; mentions below are history.
 
 > Current offer (2026-11-15): free IDR/ADR; separately, ongoing HOA coordination at $1/unit/month. /careers lists rolling worldwide remote roles. Earlier pricing and setup descriptions below are historical; see the final service-pivot entry.
 
