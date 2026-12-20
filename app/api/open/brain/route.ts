@@ -1,7 +1,6 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { cleanBrainState, talk } from "@/lib/fretgone/brain/brain";
-import { runEngine } from "@/lib/fretgone/brain/engine";
 import { buildNote, buildStatuses, signedBuild, startBuild } from "@/lib/fretgone/brain/builds";
 import { logOpen } from "@/app/open/log";
 import { recordStep } from "@/lib/fretgone/funnel";
@@ -112,7 +111,7 @@ export async function POST(request: Request) {
         controller.close();
         return;
       }
-      const reply = await talk(before, words, { engine: team ? runEngine : undefined, status: done ? "" : buildNote(before?.builds ?? [], statuses), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "web" || body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
+      const reply = await talk(before, words, { status: done ? "" : buildNote(before?.builds ?? [], statuses), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "web" || body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
