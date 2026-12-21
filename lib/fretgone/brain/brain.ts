@@ -160,6 +160,18 @@ export function addedContacts(value: string, said: string) {
   return CONTACTED.filter(([, inLetter, inWords]) => inLetter.test(value) && !inWords.test(said)).map(([name]) => name);
 }
 
+/**
+ * 前面的信里已经有的本人姓名、住址、小区和州：后面的信自动带上，不让人再说一遍（2026-12-21 实测：第一句就说过的，第二步又问）。
+ * 只带说明里写明是“本人的”那几栏；有的功能里 home 指的是对方那户（entry-request），不能串。
+ */
+const OWN: Record<string, RegExp> = { name: /^the sender's name/, home: /^the sender's/, hoaName: /^name of the HOA/, state: /^US state of the home/ };
+const ownKeys = (id: string) => (formOf(id)?.fields ?? []).filter((f) => OWN[f.key]?.test(String(f.about))).map((f) => f.key);
+export function knownFacts(drafts: { id: string; values: Values }[]): Record<string, string> {
+  const known: Record<string, string> = {};
+  for (const d of drafts) for (const k of ownKeys(d.id)) if (typeof d.values?.[k] === "string" && d.values[k]) known[k] = String(d.values[k]);
+  return known;
+}
+
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
@@ -184,7 +196,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     added[f2.key] = extra;
     delete got[f2.key];
   }
-  const values: Values = { ...old?.values, ...got };
+  const known = knownFacts(state.drafts);
+  const values: Values = { ...Object.fromEntries(ownKeys(id).filter((k) => known[k]).map((k) => [k, known[k]])), ...old?.values, ...got };
   const m = manifestById(id);
   const gaps = form ? missing(form, values).map((x) => x.key) : [];
   // 信随州变的功能，页面在知道州之前不出信：这里也当作缺，免得它说“信在屏幕上了”而屏幕上没有。
@@ -295,6 +308,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let searches = 0;
   let ownLawShown = false;
   const soFar = outsider ? "" : lettersSoFar(before);
+  const told = outsider ? [] : Object.entries(knownFacts(before?.drafts ?? []));
+  const alreadyTold = told.length ? ` They already told us, so never ask for these again: ${told.map(([k, v]) => `${k === "hoaName" ? "association" : k} = ${v}`).join("; ")}.` : "";
   const tools = [
     ...(outsider ? [] : channel === "email" ? TOOLS.filter((t) => t.function.name !== "offer_feature") : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_|state_)/.test(t.function.name)) : TOOLS),
     ...(saveFeedback ? [FEEDBACK_TOOL] : []),
@@ -371,7 +386,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   };
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {
-    const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined,
+    const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined,
       unfinished: !outsider && channel !== "sms" && before?.drafts?.length ? (t) => (!steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) ? WRITE_NOW : undefined) : undefined }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
@@ -385,7 +400,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   for (let i = 0; i < MAX_STEPS; i++) {
     const enough = i === MAX_STEPS - 1 || Date.now() - began > ANSWER_BY_MS;
     let begun = false;
-    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" ? undefined : "high", onText: onText && ((piece) => {
+    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" ? undefined : "high", onText: onText && ((piece) => {
       // 一轮里分几次说的话，中间空一行。
       if (!begun && spoken) onText("\n\n");
       begun = true;
