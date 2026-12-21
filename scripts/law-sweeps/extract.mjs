@@ -54,7 +54,8 @@ function queriesFor(name, topic, haveFiles) {
   if (aud.secs && aud.secs.length) queries.push(secQuery(nm, aud.secs.slice(0, 3)));
   return queries;
 }
-const secQuery = (nm, secs) => `${nm} statutes ${secs.join(', ')}: give the URL of a page showing the full text of these sections (official legislature site or a legal publisher other than justia).`;
+// 带上主题：光给条号（如加州 “5375”）搜索会说不知道是哪部法典（12-21 management 考题因此挂过）
+const secQuery = (nm, secs) => `${nm} statutes ${secs.join(', ')} (HOA / condominium / common-interest community law${SPEC.label ? ' on ' + SPEC.label : ''}): give the URL of a page showing the full text of these sections (official legislature site or a legal publisher other than justia).`;
 function auditOf(name) { try { return JSON.parse(fs.readFileSync(path.join(OUT, topicKey + '.audit.json'), 'utf8'))[name] || {}; } catch { return {}; } }
 const searchBody = (x) => ({ model: 'perplexity/sonar', max_tokens: 700, messages: [{ role: 'system', content: 'Find official or legal-publisher pages. List section numbers and the exact page URLs that contain the full statute text.' }, { role: 'user', content: x.q }] });
 // 联网搜索的考题：已读过原文、确有条文的辖区，第一种问法的回答里必须出现那条的条号（topics.json exam.yes 的值）。
