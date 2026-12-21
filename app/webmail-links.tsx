@@ -7,7 +7,8 @@ import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/worker
 // 电脑上很多人没有默认邮件程序，mailto 会弹出"你要如何打开"。所以同时给 Gmail / Outlook 网页版写信入口。
 // watch：升级接力（workers/gmail/escalation.mjs）。信抄送 contact@、主题带标签，对方 14 天没回我们给业主发一封写好的第二封。
 // 只给“业主写给对方、对方该回话”的信打开；罚款、账单有自己的跟进，不开。发信的永远是业主自己。
-export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled: off, watch = false }: {
+export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled: off, watch = false, zh = false }: {
+  zh?: boolean;
   to?: string; cc?: string; subject: string; body: string; className: string; onOpen?: () => void; disabled?: boolean; watch?: boolean | "group";
 }) {
   const e = encodeURIComponent;
@@ -22,8 +23,8 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const note = watch ? (
     <p style={{ margin: "6px 0 0", fontSize: 13, textAlign: "right" }}>
       {watch === "group"
-        ? "Your email will copy contact@fretgone.com. Ask your neighbors to use Reply all: we count their answers and email you the totals in 7 days. We never write to them for you. Take the copy off if you do not want that."
-        : "Your email will copy contact@fretgone.com. Add neighbors, other directors or a lawyer to the To or cc to bring them into the same thread. If anyone answers with Reply all we stop the reminder, and if no one answers in 14 days we email you a second letter to send yourself. Take the copy off if you do not want that."}
+        ? zh ? "信会抄送 contact@fretgone.com。请邻居点“回复全部”，7 天后我们把回复数发给您。不想要就删掉抄送。" : "Your email copies contact@fretgone.com. Ask neighbors to Reply all and we email you the totals in 7 days. Remove the copy if you do not want that."
+        : zh ? "信会抄送 contact@fretgone.com：14 天没人回，我们给您写好第二封。不想要就删掉抄送。" : "Your email copies contact@fretgone.com: if no one answers in 14 days we send you a second letter. Remove the copy if you do not want that."}
     </p>
   ) : null;
   // 手机上 mailto 会打开自带邮件 App，最顺手，放第一个；电脑上先给网页版。
@@ -59,7 +60,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     { label: "Open in Outlook", href: `https://outlook.live.com/mail/0/deeplink/compose?to=${e(to)}&cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`, web: true },
     { label: "Other email app", href: `mailto:${e(to)}?cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`, web: false },
   ];
-  if (mobile) links.unshift({ ...links.pop()!, label: "Open email app" });
+  if (mobile) links.unshift({ ...links.pop()!, label: zh ? "打开邮件发送" : "Open email app" });
   if (mobile) {
     // 手机：一个主按钮占满宽度，网页版退成一行小字链接，别堆三个大按钮。
     const [main, ...rest] = links;
@@ -73,7 +74,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
           {rest.map((l, i) => {
             const href = appHref(l.label.includes("Gmail") ? "gmail" : "outlook", l.href);
             return (
-              <span key={l.label}>{i ? " · " : "Or "}
+              <span key={l.label}>{i ? " · " : zh ? "或 " : "Or "}
                 <a href={disabled ? undefined : href} style={{ textDecoration: "underline" }} onClick={openApp(href, l.href)}>{l.label.replace("Open in ", "")}</a>
               </span>
             );

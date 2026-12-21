@@ -39,7 +39,9 @@ async function shoot() {
       for (let i = 0; i < 90 && same < 6; i++) {
         await page.waitForTimeout(1000);
         const now = await page.locator('[data-guide]').first().innerText({ timeout: 5000 }).catch(() => '');
-        same = now === last && i > 5 ? same + 1 : 0;
+        // 还在写信时按钮是“…”，不算答完。
+        const busy = (await page.locator('button[type=submit]').first().innerText().catch(() => '')).includes('…');
+        same = now === last && !busy && i > 5 ? same + 1 : 0;
         last = now;
       }
       // 这一轮从他那句话开始到输入框，一整段截下来。
