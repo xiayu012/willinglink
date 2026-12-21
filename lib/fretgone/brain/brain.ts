@@ -471,8 +471,22 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // 网页上先由 Jev 挑功能放进购物车，再让聊天的 AI 照着车里的讲（2026-12-21 jimmy）。
   let cartNote = "";
   let whole = false;
+  // 点了购物车的“开始”：页面发来的是“好，加上：标题 / Yes, please: 标题”。代码当场按已知的事实把那封信起草好（缺什么就报缺什么），
+  // 不再让聊天的 AI 回一句“请点开始”绕回来（2026-12-21 挑刺：点开始后循环）。
   if (channel === "web" && !outsider) {
-    const done = new Set((before?.drafts ?? []).map((d) => d.id));
+    const clicked = text.match(/^(?:好，加上：|Yes, please: )(.+)$/s)?.[1]?.trim();
+    const f = clicked ? listed.find((x) => x.title === clicked || cardText(x.id, x.title, x.what).zh?.title === clicked) : undefined;
+    if (f && !gateFor(state, f.id)) {
+      const r = draftLetter(state, f.id, {}, channel) as { error?: string };
+      const d = state.drafts.find((x) => x.id === f.id);
+      steps.push(`draft_letter:${f.id}`);
+      if (!r.error && d) cartNote = d.missing.length
+        ? ` They pressed Start on "${f.title}". Its letter cannot be written yet: still missing ${d.missing.join(", ")}. Ask for the single most needed one, nothing else, and do not tell them to press Start again.`
+        : ` They pressed Start on "${f.title}" and the letter is already on their screen. Say only that it is ready and anything that changes what they do.`;
+    }
+  }
+  if (channel === "web" && !outsider) {
+    const done = new Set(state.drafts.map((d) => d.id));
     // 只看最近几句他说的话，后说的算数。
     const picked = await pick(state.messages.filter((m) => m.role === "user").slice(-4).map((m) => String(m.content ?? "")).join("\n\nThen they said:\n"), listed.filter((f) => f.id !== "letters"));
     whole = !!picked.ok;
@@ -486,7 +500,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (picked.top) steps.push(`pick:${picked.top}`);
     const zh = /[\u4e00-\u9fff]/.test(text);
     // 2026-12-21 挑刺第一轮：它把卡片又念一遍、中文问话回英文、一次问两件。
-    if (offers.length) cartNote = ` Their cart, shown under your reply, already holds: ${offers.map((o) => (zh && o.zh?.title) || o.title).join("; ")}. Each card says what it does and has a Start button, so do not list, describe or announce the cards, do not call offer_feature for them, and do not suggest they write these themselves.`;
+    if (offers.length) cartNote += ` Their cart, shown under your reply, already holds: ${offers.map((o) => (zh && o.zh?.title) || o.title).join("; ")}. Each card says what it does and has a Start button, so do not list, describe or announce the cards, do not call offer_feature for them, and do not suggest they write these themselves.`;
     cartNote += " Reply in the language of their latest message (a letter to their association stays in English). Ask one question at most: a single fact, never two joined by and or or. Do not open by restating their situation. Never say how many things are in the cart, and do not repeat what a letter on screen or your earlier reply already says. Advice you already gave in this conversation (such as taking photos) is not given again. A question they left unanswered is not asked a second time: say what you can do without it and move on.";
   }
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
