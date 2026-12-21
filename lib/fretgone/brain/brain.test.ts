@@ -69,6 +69,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   let mailTools: string[] = [];
   await talk(undefined, "hi", { channel: "email", call: async ({ tools }) => { mailTools = (tools as { function: { name: string } }[]).map((t) => t.function.name); return { usd: 0, message: { role: "assistant", content: "Hi." } }; } });
   assert.ok(mailTools.includes("draft_letter") && !mailTools.includes("offer_feature"));
+  // 罚款信的听证期限必须交给它说；下一轮它看得到自己信里的法条
+  const sentToModel: string[] = [];
+  const spy = (steps: Parameters<typeof script>) => { const inner = script(...steps); return async (x: Parameters<typeof inner>[0]) => { sentToModel.push(JSON.stringify(x)); return inner(x); }; };
+  const fine = await talk(undefined, "Ohio HOA fined me $100 for a trash bin", { call: spy([{ tool_calls: [call("draft_letter", { id: "fine-dispute", facts: { state: "Ohio", fines: "$100, trash bin" } })] }, { content: "Ready." }]) });
+  assert.match(sentToModel.join(""), /mustTellThem[^}]*10 days/);
+  sentToModel.length = 0;
+  await talk(fine?.state, "They refused a hearing", { call: spy([{ content: "Next." }]) });
+  assert.match(sentToModel[0], /Letters already written here[^|]*5312\.11/);
   // 短信里看不了信：不给写信和按钮这两个动作
   let given: string[] = [];
   await talk(undefined, "hi", { channel: "sms", call: async ({ tools }) => { given = (tools as { function: { name: string } }[]).map((t) => t.function.name); return { usd: 0, message: { role: "assistant", content: "Hi." } }; } });
