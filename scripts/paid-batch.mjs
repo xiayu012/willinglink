@@ -5,7 +5,7 @@
 //   2. 问过不再问：每个回答一到手就落盘；问法和材料没变直接用旧答案。中途停、断电，重跑只补没做的。
 //   3. 没有“全部重来”的开关：要重问只能用 redo 点名。
 //   4. 先估后花：用考题的实际花费估全量，超过上限不开工；跑的时候按实际花费数，到上限就停。
-//   5. 给网站留底：余额低于底线、或跑完会低于底线，不开工；网关拒绝（401/402）立刻全停。
+//   5. 余额不留底（老板 2026-12-21：“五块钱的限制彻底去掉……花光了就自动停下来”）：网关拒绝（401/402）立刻全停，已问到的都存着。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,7 +31,6 @@ const textOf = (j) => {
  * @param {{ item: any, want: string, ok: (text: string) => boolean }[]} o.exam 已知答案的考题；want 写期望答案，至少要有两种不同的 want
  * @param {string[]} [o.redo] 点名要重问的编号
  * @param {number} [o.maxUsd] 这一批最多花多少；超过 2 美元要先问老板，同意后才调高
- * @param {number} [o.floorUsd] 余额底线，留给网站
  * @param {number} [o.concurrency]
  * @param {string} [o.dir] 缓存目录
  * @param {string} [o.token]
@@ -39,7 +38,7 @@ const textOf = (j) => {
  * @param {(s: string) => void} [o.log]
  * @returns {Promise<{ answers: Record<string, string>, asked: number, reused: number, failed: string[], usd: number }>}
  */
-export async function paidBatch({ name, items, id, body, exam, redo = [], maxUsd = 2, floorUsd = 5, concurrency = 8, dir = process.env.PAID_BATCH_DIR || '.paid-batch', token = process.env.AI_GATEWAY_API_KEY || '', request = fetch, log = console.log }) {
+export async function paidBatch({ name, items, id, body, exam, redo = [], maxUsd = 2, concurrency = 8, dir = process.env.PAID_BATCH_DIR || '.paid-batch', token = process.env.AI_GATEWAY_API_KEY || '', request = fetch, log = console.log }) {
   if (!Array.isArray(exam) || exam.length < 3 || new Set(exam.map((e) => e.want)).size < 2) throw new Stop(`${name}: 考题至少 3 道，并且正例反例都要有`);
   const box = path.join(dir, name.replace(/[^\w.-]+/g, '_'));
   fs.mkdirSync(box, { recursive: true });
@@ -99,7 +98,7 @@ export async function paidBatch({ name, items, id, body, exam, redo = [], maxUsd
   }
 
   const start = await balance();
-  if (start < floorUsd) throw new Stop(`${name}: 余额 $${start.toFixed(2)}，低于留给网站的 $${floorUsd}，不跑`);
+
 
   // 考题也走缓存：问法没变就不重考。单价取考题里最贵的一条。
   let unit = 0;
@@ -129,10 +128,6 @@ export async function paidBatch({ name, items, id, body, exam, redo = [], maxUsd
   if (usd + need > maxUsd) {
     book('over cap');
     throw new Stop(`${name}: 预计 $${need.toFixed(2)}，超过这批的上限 $${maxUsd}，先问老板`);
-  }
-  if (start - usd - need < floorUsd) {
-    book('would breach floor');
-    throw new Stop(`${name}: 跑完余额会低于 $${floorUsd}，不跑`);
   }
 
   /** @type {string[]} */

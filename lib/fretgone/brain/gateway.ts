@@ -1,5 +1,4 @@
 import { charge } from "@/lib/fretgone/open/meter";
-import { overCap } from "./spend";
 
 // 带工具的模型调用（Vercel AI Gateway，OpenAI 兼容格式）。系统提示逐字不变，打上缓存断点：目录很长，每一步都重付一遍太贵。
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
@@ -13,11 +12,10 @@ type Usage = { cost?: number };
 type Chunk = { choices?: { delta?: { reasoning_details?: { index?: number; type?: string; text?: string; signature?: string; data?: string }[]; content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[]; usage?: Usage; error?: { message?: string } };
 
 /** 逐字流回：onText 每收到一小段就叫一次，人不用对着空白等。 */
-export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText, urgent = false, json = false, timeout = 50_000, maxTokens = 4000, effort }: { /** 思考力度。 */ effort?: string; /** 紧急报修和电话：不受每日上限管。 */ urgent?: boolean; json?: boolean; timeout?: number; maxTokens?: number; system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void }): Promise<{ message: GatewayMessage; usd: number } | null> {
+export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText, urgent = false, json = false, timeout = 50_000, maxTokens = 4000, effort }: { /** 思考力度。 */ effort?: string; urgent?: boolean; json?: boolean; timeout?: number; maxTokens?: number; system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void }): Promise<{ message: GatewayMessage; usd: number } | null> {
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   if (!key) return null;
   try {
-    if (!urgent && (await overCap())) throw new Error("daily cap reached");
     const res = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
