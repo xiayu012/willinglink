@@ -78,6 +78,8 @@ def build(topic,key,label_has,comment):
     J=list(R.keys())
     global AUD
     AUD=json.load(open(f'out/{topic}.audit.json',encoding='utf8')) if os.path.exists(f'out/{topic}.audit.json') else {}
+    # 精度这一步（verify.mjs）读过点名条文的结论：confirmed=读到原句记“有”，refuted=条文本身读完没有这句记“没有”，其余照旧存疑
+    VER=json.load(open(f'out/{topic}.verify.json',encoding='utf8')) if os.path.exists(f'out/{topic}.verify.json') else {}
     L=[]
     for j in sorted(J):
         x=R[j]; c=C[j]; files=x.get('files') or []
@@ -98,6 +100,11 @@ def build(topic,key,label_has,comment):
             u=u or first
             sec=c['sec'].strip().replace("'","") or label_has
             L.append(f"      '{j}': {{ has: '{sec[:40]}', url: '{u}' }},")
+        elif VER.get(j,{}).get('result')=='confirmed' and VER[j].get('url'):
+            v=VER[j]; sec=(v.get('sec') or label_has).replace("'","").rstrip(':').strip()
+            L.append(f"      '{j}': {{ has: '{sec[:40]}', url: '{v['url']}' }},  // 存疑项由 verify.mjs 读点名条文确认")
+        elif VER.get(j,{}).get('result')=='refuted' and VER[j].get('url'):
+            L.append(f"      '{j}': {{ none: true, url: '{VER[j]['url']}' }},  // 独立搜索点名的条文 verify.mjs 读完，没有这句")
         elif j in BLK:
             r,u,t=BLK[j]; L.append(f"      '{j}': {{ blocked: '{r}', url: '{u}', tried: {t!r} }},")
         elif files and first and AUD.get(j,{}).get('disputed'):

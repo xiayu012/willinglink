@@ -73,7 +73,7 @@ jobs:
         run: |
           cd scripts/law-sweeps
           export LAW_SWEEP_RUN_AT=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
-          for t in $TOPICS; do node extract.mjs "$t" "$STATES" --fallback && node audit.mjs "$t" || exit $?; done
+          for t in $TOPICS; do node extract.mjs "$t" "$STATES" --fallback && node audit.mjs "$t" && STATES="$STATES" node verify.mjs "$t" || exit $?; done
       - name: Full run
         if: inputs.states == '' && inputs.topics != 'pubkey' && !inputs.check_only
         run: |
