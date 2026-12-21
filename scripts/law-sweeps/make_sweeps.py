@@ -72,6 +72,7 @@ def read_lines(key):
     return out
 def build(topic,key,label_has,comment):
     OLD=old_has(key); global READ; READ=read_lines(key)
+    MISF=cfg.get(topic,{}).get('misfire',{})
     R={x['name']:x for x in json.load(open(f'out/{topic}.json',encoding='utf8'))}
     C=json.load(open(f'out/{topic}.class.json',encoding='utf8'))
     J=list(R.keys())
@@ -86,7 +87,7 @@ def build(topic,key,label_has,comment):
             if u: first=u; break
         if j in READ:
             L.append(READ[j])  # 人读过原文的记录（带 read 字段），自动流程不改
-        elif j in OLD and not c['has']:
+        elif j in OLD and not c['has'] and j not in MISF:  # misfire 名单上的旧“有”是摘错的，不保留
             o=OLD[j]; L.append(f"      '{j}': {{ has: {o['has']!r}, url: {o['url']!r} }},")  # 保留手工核过的“有”
         elif c['has']:
             k=[k for k in x['kept'] if k['sentence'][:200]==c['ex'][:200] or True][0]
