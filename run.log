@@ -31,9 +31,9 @@ audit receiver: checked 41 (reused 41, asked 0, $0.000), disputed 27
   disputed Washington 24.03A.940, 24.03A.900., 24.03A
   disputed Wisconsin § 181.1432(1), § 181.1431(2)
   disputed Wyoming § 17-19-1432
-law-verify-receiver: 考题全过；还要问 16 条（5 条用旧答案），预计 $0.04，余额 $5.93
-law-verify-receiver: 问了 22 条，花 $0.029
-verify receiver: 27 disputed (asked 22, reused 5, $0.029) → confirmed 10, refuted 7, unresolved 10
+law-verify-receiver: 考题全过；还要问 4 条（17 条用旧答案），预计 $0.01，余额 $5.81
+law-verify-receiver: 问了 6 条，花 $0.008
+verify receiver: 27 disputed (asked 6, reused 17, $0.008) → confirmed 11, refuted 6, unresolved 10
    Alabama                  unresolved § 10A-3A-11.20(a)(2)(vi), § 10A-3A-11.21(c), § 10A-3A-11.22(a), § 10A-3A-11.20, 10A-3A-11.20)
    California               unresolved § 6513(a)., § 564, § 6513
    Colorado                 confirmed § 7-134-303
@@ -46,7 +46,7 @@ verify receiver: 27 disputed (asked 22, reused 5, $0.029) → confirmed 10, refu
    Maine                    refuted § 1106
    Massachusetts            unresolved § 14.32
    Minnesota                refuted § 317A.753
-   Nebraska                 refuted § 21-19
+   Nebraska                 confirmed 21-19,142
    New Jersey               confirmed 15A:12-12
    New Mexico               refuted § 53-8-54, § 53-8-56
    Ohio                     refuted § 1702.50(A)(8)
@@ -54,17 +54,17 @@ verify receiver: 27 disputed (asked 22, reused 5, $0.029) → confirmed 10, refu
    Pennsylvania             confirmed 5767
    Puerto Rico              unresolved 129-2020.
    South Dakota             unresolved 47-28-183, § 47-28-182
-   Tennessee                confirmed § 48-64-302
+   Tennessee                confirmed § 48-64-302(c)
    Texas                    unresolved § 11.404(a)(5)
    Utah                     unresolved § 16-6a-1414(6)(b), § 16-6a-1416(2)(a), 16-6a-S1414.html, 16-6a-S1416.html
    Vermont                  refuted § 14.32, § 14.01
    Washington               confirmed 24.03A.940
    Wisconsin                unresolved § 181.1432(1), § 181.1431(2)
    Wyoming                  confirmed 17-19-1432
-law-extract-records_penalty: 55 条都问过，没花钱
-extract records_penalty: 55 with text (reused 55, asked 0, $0.000)
+law-extract-records_penalty: 考题全过；还要问 1 条（54 条用旧答案），预计 $0.00，余额 $5.75
+law-extract-records_penalty: 问了 1 条，花 $0.000
+extract records_penalty: 55 with text (reused 54, asked 1, $0.000)
 fallback for 0 jurisdictions, 0 got new pages
-done 56 jurisdictions
 law-audit-records_penalty: 24 条都问过，没花钱
 audit records_penalty: checked 24 (reused 24, asked 0, $0.000), disputed 16
   disputed Alabama § 35-20-13(a)
@@ -83,22 +83,22 @@ audit records_penalty: checked 24 (reused 24, asked 0, $0.000), disputed 16
   disputed Virginia § 13.1-935(A), § 55.1-1945(A), 55.1-1945
   disputed West Virginia §36B-3-118, §31E-15-1504(c), §36B-3-118:, 36B-3-118, §31E-15-1504:
   disputed Wyoming § 17-19-1604(c)
-law-verify-records_penalty: 考题全过；还要问 14 条（1 条用旧答案），预计 $0.03，余额 $5.90
-law-verify-records_penalty: 问了 20 条，花 $0.032
-verify records_penalty: 16 disputed (asked 20, reused 1, $0.032) → confirmed 3, refuted 8, unresolved 5
+law-verify-records_penalty: 考题全过；还要问 12 条（3 条用旧答案），预计 $0.02，余额 $5.75
+law-verify-records_penalty: 问了 15 条，花 $0.021
+verify records_penalty: 16 disputed (asked 15, reused 3, $0.021) → confirmed 3, refuted 8, unresolved 5
    Alabama                  refuted § 35-20-13(a)
    Arizona                  refuted § 33-1258(A), § 33-1805(A)
    Guam                     unresolved § 4202.
    Kentucky                 refuted 273.233(4), 273.233.
    Massachusetts            unresolved § 10(d)
    Missouri                 unresolved § 355.836(3), 355.836))
-   Nebraska                 confirmed 21-1959
+   Nebraska                 refuted § 21-19
    New Hampshire            unresolved 292:8-m(III)(b), 292:8-m:, 292-8-m.htm
    Ohio                     refuted § 5311.09(A)(1)
    Oregon                   confirmed 100.480
    South Carolina           refuted § 33-31-1604(c)
    Tennessee                confirmed § 66-27-502
-   Vermont                  refuted § 4-117(a), § 3-118(b), § 16.04(c), § 4-117, § 3-118
+   Vermont                  confirmed 4-117
    Virginia                 unresolved § 13.1-935(A), § 55.1-1945(A), 55.1-1945
    West Virginia            refuted §36B-3-118, §31E-15-1504(c), §36B-3-118:, 36B-3-118, §31E-15-1504:
    Wyoming                  refuted § 17-19-1604(c)
@@ -122,14 +122,14 @@ audit meeting_court: checked 16 (reused 16, asked 0, $0.000), disputed 14
   disputed Ohio § 1702.16, § 1702.17
   disputed Puerto Rico 129-2020, § 6623
   disputed Tennessee § 48-57-103(a)(1), § 66-27-408
-law-verify-meeting_court: 考题全过；还要问 10 条（2 条用旧答案），预计 $0.03，余额 $5.87
-law-verify-meeting_court: 问了 16 条，花 $0.025
-verify meeting_court: 14 disputed (asked 16, reused 2, $0.025) → confirmed 4, refuted 4, unresolved 6
+law-verify-meeting_court: 考题全过；还要问 5 条（7 条用旧答案），预计 $0.01，余额 $5.71
+law-verify-meeting_court: 问了 7 条，花 $0.011
+verify meeting_court: 14 disputed (asked 7, reused 7, $0.011) → confirmed 4, refuted 4, unresolved 6
    Alabama                  unresolved § 10A-3A-7.03(a)(1), 10A-3A-7.03, 10A-3A-7.03).
    American Samoa           unresolved § 450.2402, 450.2403
    California               confirmed 7510(c)
    Florida                  unresolved § 617.0701(4)
-   Georgia                  confirmed 14-3-703
+   Georgia                  confirmed § 14-3-703
    Idaho                    confirmed 30-30-503
    Kentucky                 unresolved 273.193(2), 381.792(1), 272.430
    Maine                    refuted § 602(2), § 1603-108
@@ -138,7 +138,7 @@ verify meeting_court: 14 disputed (asked 16, reused 2, $0.025) → confirmed 4, 
    New York                 refuted § 603(c)
    Ohio                     refuted § 1702.16, § 1702.17
    Puerto Rico              unresolved 129-2020, § 6623
-   Tennessee                confirmed 48-57-103
+   Tennessee                confirmed § 48-57-103
 law-extract-directors_records: 50 条都问过，没花钱
 extract directors_records: 50 with text (reused 50, asked 0, $0.000)
 fallback for 0 jurisdictions, 0 got new pages
@@ -160,9 +160,9 @@ audit directors_records: checked 31 (reused 31, asked 0, $0.000), disputed 15
   disputed Utah § 16-6a-1602, 16-6a-S1602.html
   disputed Wisconsin § 181.1603(1), § 181.1603, § 703.20, § 181.1603.
   disputed Wyoming § 17-16-1605(a)
-law-verify-directors_records: 考题全过；还要问 10 条（2 条用旧答案），预计 $0.01，余额 $5.84
-law-verify-directors_records: 问了 16 条，花 $0.015
-verify directors_records: 15 disputed (asked 16, reused 2, $0.015) → confirmed 3, refuted 4, unresolved 8
+law-verify-directors_records: 考题全过；还要问 5 条（7 条用旧答案），预计 $0.01，余额 $5.69
+law-verify-directors_records: 问了 7 条，花 $0.008
+verify directors_records: 15 disputed (asked 7, reused 7, $0.008) → confirmed 3, refuted 4, unresolved 8
    Arizona                  unresolved § 10-830, § 10-11602
    California               confirmed 8334
    Colorado                 unresolved § 7-136-103, 207-121, 207-137.pdf
@@ -188,6 +188,21 @@ audit fine_hearing: checked 22 (reused 22, asked 0, $0.000), disputed 4
   disputed New Jersey 46:8B-15(f), 46:8B-14(k).
   disputed Northern Mariana Islands § 6302(11)
   disputed Ohio § 5311.081(C), § 5311.081, § 5312.11(C), § 5312.11
+law-verify-fine_hearing: 考题全过；还要问 4 条（0 条用旧答案），预计 $0.01，余额 $5.69
+law-verify-fine_hearing: 问了 10 条，花 $0.019
+verify fine_hearing: 4 disputed (asked 10, reused 0, $0.019) → confirmed 1, refuted 3, unresolved 0
+   Idaho                    refuted § 55-3206(1)
+   New Jersey               refuted 46:8B-15(f), 46:8B-14(k).
+   Northern Mariana Islands refuted § 6302(11)
+   Ohio                     confirmed 5311.081
+law-extract-deemed_approval: 考题全过；还要问 1 条（53 条用旧答案），预计 $0.00，余额 $5.67
+law-extract-deemed_approval: 问了 1 条，花 $0.001
+extract deemed_approval: 54 with text (reused 53, asked 1, $0.001)
+fallback for 0 jurisdictions, 0 got new pages
+law-audit-deemed_approval: 37 条都问过，没花钱
+audit deemed_approval: checked 37 (reused 37, asked 0, $0.000), disputed 2
+  disputed Michigan § 559.147(3)
+  disputed New Mexico § 47-7E-6(B)
   exam Connecticut: quoted 0, verbatim 0, rule 0, has 0, not 0, body 60000
-STOP: law-verify-fine_hearing: 考题错 1 道，先改问法，不许全量：
+STOP: law-verify-deemed_approval: 考题错 1 道，先改问法，不许全量：
   Connecticut（应为 YES）：{"quotes":[]}
