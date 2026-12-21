@@ -37,7 +37,7 @@ async function run(c) {
   const before = new Map((one.drafts ?? []).map((d) => [d.id, d.body ?? '']));
   const fresh = (two.drafts ?? []).filter((d) => d.body && d.body !== before.get(d.id));
   const same = fresh.filter((d) => overlap(d.body, before.get(d.id)) > 0.9).map((d) => d.id);
-  return { id: c.id, seconds: Math.round((Date.now() - began) / 1000), cost: two.state?.cost ?? 0, text: two.text, offer: two.offer, fresh, same: [...same, ...fresh.filter((d) => INVENTED.test(d.body)).map((d) => `${d.id} says what the declaration says`)] };
+  return { id: c.id, seconds: Math.round((Date.now() - began) / 1000), cost: two.state?.cost ?? 0, text: two.text, offer: two.offer, fresh, same: [...same, ...fresh.filter((d) => INVENTED.test(d.body)).map((d) => `${d.id} says what the declaration says`), ...(/don't rely on that|do not rely on that|could not confirm (that|the) (statute|law)/i.test(two.text) ? ['distrusts our own law'] : [])] };
 }
 const out = await Promise.all(CASES.filter((c) => !pick.size || pick.has(c.id)).map((c) => run(c).catch((e) => ({ id: c.id, error: String(e).slice(0, 160) }))));
 for (const r of out) {
