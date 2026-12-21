@@ -1,7 +1,7 @@
 /* 还剩多少：一直在，但不抢图 */
 .left {
   position: absolute;
-  top: calc(24px + env(safe-area-inset-top));
+  top: calc(20px + env(safe-area-inset-top));
   left: 16px;
   z-index: 8;
   margin: 0;
@@ -16,10 +16,10 @@
   pointer-events: none;
 }
 
-/* 个人页左上角有铅笔，手机上让到右边 */
+/* 个人页左上角有铅笔、右上角有三条杠，手机上放在三条杠左边 */
 .aside {
   left: auto;
-  right: 16px;
+  right: 60px;
 }
 
 .topup {
