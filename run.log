@@ -1,4 +1,19 @@
-STOP: law-extract-state_complaint_office: 考题错 1 道，先改问法，不许全量：
-  Virginia（应为 YES）：{"quotes":[]}
-STOP: law-extract-state_complaint_office: 考题错 1 道，先改问法，不许全量：
-摘句 state_complaint_office 停下（退出码 3），后面不跑
+law-extract-state_complaint_office: 考题全过；还要问 45 条（6 条用旧答案），预计 $0.18，余额 $7.86
+law-extract-state_complaint_office: 问了 45 条，花 $0.038
+extract state_complaint_office: 51 with text (reused 6, asked 45, $0.038)
+law-search-state_complaint_office: 考题全过；还要问 129 条（0 条用旧答案），预计 $0.61，余额 $7.77
+law-audit-state_complaint_office: 考题全过；还要问 38 条（0 条用旧答案），预计 $0.13，余额 $7.27
+law-audit-state_complaint_office: 问了 44 条，花 $0.113
+audit state_complaint_office: checked 38 (reused 0, asked 44, $0.113), disputed 6
+  disputed California § 8216
+  disputed Colorado § 12-10-801(3)(c)(IV), § 12-10-801).
+  disputed Georgia § 43-17A-5
+  disputed Indiana § 32-25.5-5-2, § 32-25.5-5-3
+  disputed Maryland §§ 11B-112, 11B-115(c).
+  disputed Michigan 559.245
+records written: ['state_complaint_office']
+law sweeps ok: 17 swept, 401 citations still owed
+=== 自查清单 ===
+state_complaint_office: 有 18 / 没有 31 / 读不到或存疑 7；对账反驳 6 个
+一直失败的来源（次数）: law.justia.com 147, www.hopb.co 33, www.nysenate.gov 28, webserver.rilegislature.gov 28, gc.nh.gov 20, sdlegislature.gov 20
+自检全过
