@@ -197,7 +197,7 @@ export async function download(
           throw new Error("no such wallet");
         }
         // 没送成就抛错，上面那一行跟着作废。
-        const hash = await pay(t, from, maker ?? null, part, proof);
+        const hash = await pay(from, maker ?? null, part, proof);
         await t`update stream.download set tx = ${hash}
           where visitor = ${visitor} and artifact_id = ${id}`;
       }
@@ -303,7 +303,6 @@ export async function settleScene(id: string) {
         return;
       }
       const hash = await pay(
-        t,
         from,
         null,
         { theirs: 0, ours: row.pay.paid },

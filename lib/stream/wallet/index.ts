@@ -5,7 +5,7 @@ import "server-only";
 import {
   type Address,
   createPublicClient,
-  createWalletClient,
+  encodeFunctionData,
   getAddress,
   type Hex,
   http,
@@ -19,6 +19,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { polygon } from "viem/chains";
 import { db, type Sql } from "../person";
 import { pointOf } from "../person/passkey";
+import { cardReady, carry, feesWork, landed } from "./fees";
 import {
   ALLOWANCES,
   type Allow,
@@ -39,25 +40,23 @@ import {
 
 /**
  * STREAM_COMPANY_WALLET：公司收连接费的地址。
- * STREAM_RELAY_KEY：专门付网费的账户的钥匙，里面只放一点 POL，不收用户的钱。
- * 三样没配齐，钱包就不开，送的 1.00 照样能用。
+ * STREAM_RELAY_KEY：递单子的那个账户的钥匙，里面没有钱。STREAM_PIMLICO_KEY：垫网费的（fees.ts）。
+ * 没配齐，钱包就不开，送的 1.00 照样能用。
  */
 export function setup() {
   const rpc = process.env.STREAM_POLYGON_RPC?.trim();
   const company = process.env.STREAM_COMPANY_WALLET?.trim();
   const key = process.env.STREAM_RELAY_KEY?.trim();
-  if (!(rpc && company && isAddress(company) && key && isHex(key))) {
+  if (!(rpc && company && isAddress(company) && key && isHex(key) && cardReady())) {
     return null;
   }
   const transport = http(rpc, { batch: true, timeout: 10_000 });
   return {
     company: getAddress(company),
-    chain: createPublicClient({ chain: polygon, transport, pollingInterval: 500 }),
-    relay: createWalletClient({
-      account: privateKeyToAccount(key),
-      chain: polygon,
-      transport,
-    }),
+    chain: createPublicClient({ chain: polygon, transport }),
+    key,
+    /** 只用来空跑一遍，看单子通不通 */
+    relay: privateKeyToAccount(key).address,
   };
 }
 type On = NonNullable<ReturnType<typeof setup>>;
@@ -111,27 +110,8 @@ export async function payeesOf(sql: Sql, makers: string[]) {
   return new Map(rows.map((r) => [r.visitor, r.address]));
 }
 
-/** 付网费的账户至少要有这么多 POL，大约够付一百次 */
-const FEE_FLOOR = 10n ** 18n;
-/**
- * 付网费的账户还有没有钱。没有就先不让人充值：钱进得来、花不出去，比充不了更糟。
- * 问不到也当没有。
- */
-export async function canCarry(): Promise<boolean> {
-  const on = setup();
-  if (!on) {
-    return false;
-  }
-  try {
-    const left = await on.chain.getBalance({ address: on.relay.account.address });
-    if (left < FEE_FLOOR) {
-      console.error("[stream/wallet] fee account is low", String(left));
-    }
-    return left >= FEE_FLOOR;
-  } catch {
-    return false;
-  }
-}
+/** 网费有人垫，才让人充值：钱进得来、花不出去，比充不了更糟。 */
+export const canCarry = async () => setup() !== null && (await feesWork());
 
 const balance = async (on: On, address: Address) =>
   cents(
@@ -201,45 +181,19 @@ export async function purseOf(
   };
 }
 
-/**
- * 我们的账户送一笔。大家共用一个账户，号码要一个接一个，所以排队取号；
- * 送出去就放手，不等链上确认。
- */
-async function relay(sql: Sql, on: On, request: object): Promise<Hex> {
-  await sql`select pg_advisory_lock(hashtextextended('stream-relay', 0))`;
-  try {
-    const nonce = await on.chain.getTransactionCount({
-      address: on.relay.account.address,
-      blockTag: "pending",
-    });
-    // biome-ignore lint/suspicious/noExplicitAny: 几种合约调用共用一个口子
-    return await on.relay.writeContract({ ...request, nonce } as any);
-  } finally {
-    await sql`select pg_advisory_unlock(hashtextextended('stream-relay', 0))`;
-  }
-}
-async function settled(on: On, hash: Hex) {
-  const receipt = await on.chain.waitForTransactionReceipt({
-    hash,
-    timeout: 40_000,
-  });
-  if (receipt.status !== "success") {
-    throw new Error("transaction failed");
-  }
-}
-
 /** 钱包先有地址，后有本体：第一次要动钱时才建，网费我们付。 */
-async function build(sql: Sql, on: On, address: Address, owners: Hex[]) {
+async function build(on: On, address: Address, owners: Hex[]) {
   if (await on.chain.getCode({ address })) {
     return;
   }
-  await settled(
-    on,
-    await relay(sql, on, {
-      address: FACTORY,
-      abi: factoryAbi,
-      functionName: "createAccount",
-      args: [owners, 0n],
+  await landed(
+    await carry(on.chain, on.key, {
+      to: FACTORY,
+      data: encodeFunctionData({
+        abi: factoryAbi,
+        functionName: "createAccount",
+        args: [owners, 0n],
+      }),
     })
   );
 }
@@ -257,7 +211,6 @@ export const signed = (v: unknown): Signed | null => {
 
 /** 把他签好的一单送出去。先在链上空跑一遍，跑不通就不送、不花网费。 */
 async function submit(
-  sql: Sql,
   on: On,
   sender: Address,
   callData: Hex,
@@ -271,16 +224,18 @@ async function submit(
     functionName: "handleOps",
     args: [
       [{ ...operation(sender, callData, nonce), signature }],
-      on.relay.account.address,
+      on.relay,
     ],
   } as const;
-  await on.chain.simulateContract({ ...request, account: on.relay.account });
-  return relay(sql, on, request);
+  await on.chain.simulateContract({ ...request, account: on.relay });
+  return carry(on.chain, on.key, {
+    to: ENTRY,
+    data: encodeFunctionData(request),
+  });
 }
 
 /** 从他答应的额度里付：创作者一笔，公司一笔。 */
 export function pay(
-  sql: Sql,
   pocket: Wallet,
   creator: Address | null,
   part: { theirs: number; ours: number },
@@ -291,7 +246,6 @@ export function pay(
     throw new Error("wallet is not ready");
   }
   return submit(
-    sql,
     on,
     pocket.address,
     payData(pocket.allow, payees(on.company, creator, part)),
@@ -391,7 +345,7 @@ export const saveAllow = (
       abi: allowancesAbi,
       functionName: "approveWithSignature",
       args: [permission(allow), signature],
-      account: on.relay.account,
+      account: on.relay,
     });
     await sql`update stream.wallet
       set allow = ${sql.json(allow)}, allow_signature = ${signature}, ready_at = null
@@ -405,14 +359,15 @@ export const makeReady = (visitor: string, pocketAddress: string) =>
     const pocket = await pocketOf(sql, visitor, pocketAddress);
     const before = await purseOf(sql, visitor, pocketAddress);
     if (pocket?.allow && pocket.allow_signature && !pocket.ready && before.ready > 0) {
-      await build(sql, on, pocket.address, [pocket.public_key]);
-      await settled(
-        on,
-        await relay(sql, on, {
-          address: ALLOWANCES,
-          abi: allowancesAbi,
-          functionName: "approveWithSignature",
-          args: [permission(pocket.allow), pocket.allow_signature],
+      await build(on, pocket.address, [pocket.public_key]);
+      await landed(
+        await carry(on.chain, on.key, {
+          to: ALLOWANCES,
+          data: encodeFunctionData({
+            abi: allowancesAbi,
+            functionName: "approveWithSignature",
+            args: [permission(pocket.allow), pocket.allow_signature],
+          }),
         })
       );
       await sql`update stream.wallet set ready_at = now() where address = ${pocket.address}`;
@@ -435,15 +390,14 @@ export const collect = (
     if (!(face && pocket) || amount < 1 || (await balance(on, pocket.address)) < amount) {
       return { ok: false };
     }
-    await build(sql, on, pocket.address, [pocket.public_key]);
+    await build(on, pocket.address, [pocket.public_key]);
     const hash = await submit(
-      sql,
       on,
       pocket.address,
       moveData({ to: face.address, cents: amount }),
       proof
     );
-    await settled(on, hash);
+    await landed(hash);
     return { ok: true };
   });
 
@@ -466,14 +420,13 @@ export const sendOut = (
     ) {
       return { ok: false };
     }
-    await build(sql, on, face.address, faceOwners(face.public_key));
+    await build(on, face.address, faceOwners(face.public_key));
     const hash = await submit(
-      sql,
       on,
       face.address,
       moveData({ to, cents: amount }),
       proof
     );
-    await settled(on, hash);
+    await landed(hash);
     return { ok: true, hash };
   });

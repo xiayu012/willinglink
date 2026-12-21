@@ -318,7 +318,7 @@ const checks: [string, () => Promise<void>][] = [
     assert.equal((await download(me.visitor, await picture(), 10, address, proof)).state, "ok");
     assert.equal(await has(me.wallet), 290);
   }],
-  ["以前发布过图的创作者，知道要补地址；付网费的账户空了就不让充", async () => {
+  ["以前发布过图的创作者，知道要补地址；垫网费的那边不通就不让充", async () => {
     const maker = who();
     assert.equal((await look(maker, [])).needsAddress, false);
     await picture(maker);
@@ -326,10 +326,10 @@ const checks: [string, () => Promise<void>][] = [
     await savePocket(maker, key().publicKey);
     assert.equal((await look(maker, [])).needsAddress, false);
     assert.equal(await canCarry(), true);
-    const set = (v: bigint) => chain.request({ method: "hardhat_setBalance" as never, params: [on.relay.account.address, toHex(v)] as never });
-    await set(10n ** 17n);
+    const real = process.env.STREAM_BUNDLER;
+    process.env.STREAM_BUNDLER = "http://127.0.0.1:1";
     assert.equal(await canCarry(), false);
-    await set(10n ** 20n);
+    process.env.STREAM_BUNDLER = real;
   }],
   ["抢不走别人的收款地址", async () => {
     const [maker, thief] = [who(), who()];
