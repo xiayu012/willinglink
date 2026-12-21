@@ -84,6 +84,10 @@ Price, if asked: ${PRICE} We are not a law firm. Someone who says they are Jimmy
 
 <examples>
 <example>
+Them: The mower threw a stone and cracked my window. The HOA hired the landscaper. How do I get it paid?
+You: (call offer_feature for inspection, then for damage) I have put two things in your cart: a photo check that records what the stone did, and a damage claim that asks the HOA and the landscaper to pay. Start with the photo if the glass is still there.
+</example>
+<example>
 Them: The hallway light has been out for two weeks.
 You: I can send the board a repair request with a date to answer by. Which hallway?
 </example>
@@ -276,8 +280,8 @@ export const askedForYes = (text: string) => /\b(reply|say|answer|write back)\s+
 /** 回话里已经把整段要发的文字给出来了，就别再催它另起一封（2026-12-21 邮件实测：给了原话又附一封重复的旧信，看的人不知道发哪封）。 */
 export const wroteItHere = (text: string) => /["“][^"“”]{250,}["”]/.test(text) || /^(To the |Dear )/m.test(text);
 /** 嘴上说“我可以帮你写”却没亮按钮（2026-12-21 线上：涨会费、要账目两题都只有话没有按钮，人没处点）。 */
-export const offeredToWrite = (text: string) => /\bI (can|could|will|'ll) (also )?(draft|write|prepare|send (this|it|that|them) as)\b|\bthe letter (would|will)\b|我(可以|能)(帮您?你?)?(起草|写)/i.test(text);
-const SHOW_BUTTON = "You offered to write a letter but showed no button, so they have nothing to press. Call offer_feature for that letter now and write nothing more: your reply is already on their screen.";
+export const offeredToWrite = (text: string) => /\bI (can|could|will|'ll) (also )?(draft|write|prepare|send (this|it|that|them) as)\b|\bthe letter (would|will)\b|我(可以|能)(帮您?你?)?(起草|写)|按钮|\bbutton\b|(功能|流程)[^。\n]{0,12}(帮你|帮您|会)|(走|启动|开始)[^。\n]{0,12}(功能|流程)/i.test(text);
+const SHOW_BUTTON = "You pointed them to a letter, a feature or a button, but their cart is empty, so they have nothing to press. Call offer_feature now, once for each feature you meant, and write nothing more: your reply is already on their screen.";
 const WRITE_NOW = "You told them to send something in writing, or offered to write it, but no letter was written in this reply. They came here so they do not have to write it. If one of the features writes the letter that fits the next step, call draft_letter for it now with the facts you already have, including what the other side answered. Then add one or two sentences: what the letter does and that it is ready. Do not repeat what you already said. If none of the features writes it, write the letter yourself, in full, in this reply. Never ask them to say yes before you write. Only if a fact that only they know is truly missing, ask for that one fact instead.";
 
 function lettersSoFar(state: BrainState | undefined) {
