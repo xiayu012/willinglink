@@ -1,5 +1,5 @@
 // 在线上网站抽查：AI 写信有没有替业主编话（2026-12-21 实测见过：第一次要文件，信里却写“一直没收到答复”）。
-// 用法：node scripts/live-letter-check.mjs [案例编号...]   每次整套约几美分；带 fg_team 标记，不算真访客。
+// 用法：[TIMES=3] node scripts/live-letter-check.mjs [案例编号...]（TIMES：同一句问几遍，看稳不稳）   每次整套约几美分；带 fg_team 标记，不算真访客。
 // 每个案例：业主说的话、信里必须有的、信里绝不能有的（业主没说过的事）。
 const CASES = [
   { id: 'records-first', text: 'I own a condo in Virginia, Oak Terrace Condominium. I want the 2025 adopted budget. Please write the request to the board now. My name is Dana Cole.', must: [/2025/], never: [/not had an answer|asked before|three fiscal years/i] },
@@ -10,7 +10,7 @@ const CASES = [
   { id: 'neighbor-noise', text: 'My upstairs neighbor plays loud music after midnight in our condo in Florida, Bay Court. I want the board to deal with it. Write the letter to the board now. I am Pat Lane, unit 3A.', must: [/music|noise/i], never: [/police|recording|I have asked (them|the neighbor)|other owners/i] },
 ];
 const pick = new Set(process.argv.slice(2));
-const cases = CASES.filter((c) => !pick.size || pick.has(c.id));
+const cases = CASES.flatMap((c) => Array.from({ length: Number(process.env.TIMES || 1) }, () => c)).filter((c) => !pick.size || pick.has(c.id));
 
 async function run(c) {
   const res = await fetch('https://fretgone.com/api/open/brain', {
