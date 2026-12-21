@@ -232,10 +232,21 @@ export const RECORDS_PENALTY = {
   'North Carolina': "If the association is a nonprofit corporation and refuses, a court that orders the inspection must also order it to pay my costs, including reasonable attorney's fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (N.C. Gen. Stat. §55A-16-04(c)).",
   Wisconsin: "If the association is a nonprofit corporation and refuses, a court that orders the inspection must also order it to pay my costs, including reasonable attorney's fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (Wis. Stat. §181.1604(3)).",
   'District of Columbia': "If the association is a nonprofit corporation and refuses, a court that orders the inspection must also order it to pay my costs, including reasonable attorney's fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (D.C. Code §29-413.04).",
+  // 2026-12-21 云端串按 law-sweeps 的“有”逐句读原文补（只写读到的原句）：
+  // 堪萨斯 K.S.A. 58-4616(b)“upon 10 days' written notice reasonably identifying the specific records”，58-4621(a)“The court may award reasonable attorney's fees and costs.”（业主协会权利法，公寓那边只在评注里见到引用，没读到条文，所以只给业主协会）。
+  Kansas: "Under K.S.A. 58-4616(b), association records must be available for examination and copying upon 10 days' written notice reasonably identifying the records requested, and under K.S.A. 58-4621 I may bring an action to enforce that right, in which the court may award reasonable attorney's fees and costs.",
+  // 夏威夷规划社区法 HRS §421J-7(e)：“The board shall give written authorization, or written refusal with an explanation of the refusal, for the examination within sixty calendar days of receipt of the request.”（公寓是 514B，另一部法，没读，不用这句）
+  Hawaii: 'Under HRS §421J-7(e), the board must give written authorization, or a written refusal with an explanation, within sixty calendar days of receiving this request.',
+  // 马里兰公寓法 §11-116(c)(1)(ii)：财务报表、董事会纪要“Within 21 days after receipt of the written request”（三年内的），“Within 45 days”（更早的）。只管公寓。
+  Maryland: 'Under Md. Code, Real Prop. §11-116(c)(1)(ii), a written request for financial statements or board minutes must be answered by sending them within 21 days if they were prepared in the last 3 years, or within 45 days if they are older.',
+  // 俄勒冈公寓法 ORS 100.480(11)：“The association, within 10 business days after receipt of a written request by an owner, shall furnish the requested information required to be maintained under subsection (10)”（声明书、章程、规则、最近年度财报、当前预算、储备金研究、建筑标准）。只管公寓。
+  Oregon: 'Under ORS 100.480(11), the association must furnish the declaration, bylaws, rules, latest annual financial statement, current budget, reserve study and architectural standards within 10 business days after receiving a written request.',
 };
 
-// 这两条罚则只管业主协会，不管公寓。
-const HOA_ONLY_PENALTY = new Set(['Texas', 'New Mexico']);
+// 这几条罚则只管业主协会，不管公寓。
+const HOA_ONLY_PENALTY = new Set(['Texas', 'New Mexico', 'Kansas', 'Hawaii']);
+// 这两条只管公寓（马里兰 §11-116、俄勒冈 ORS 100.480 都是公寓法）。
+const CONDO_ONLY_PENALTY = new Set(['Maryland', 'Oregon']);
 
 export const RECORDS = {
   financial: 'Budget, yearly financial statements and financial records',
@@ -316,7 +327,7 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     '2. If you hold anything back, send the rest and list what was held back and why.',
     '3. If there is a copying charge, tell me the amount first.',
     ...(need.includes('evidence') ? ['4. Keep any video of the incident and do not delete it while this is open.'] : []),
-    ...(RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) ? ['', RECORDS_PENALTY[state]] : []),
+    ...(RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) && !(!condo && CONDO_ONLY_PENALTY.has(state)) ? ['', RECORDS_PENALTY[state]] : []),
     // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。
     ...(court ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
     '',
