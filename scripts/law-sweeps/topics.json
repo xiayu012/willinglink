@@ -4,48 +4,123 @@
   "has": "(may not|shall not|only if|unless|at least)[^.]{0,200}(foreclos)|(foreclos)[^.]{0,200}(at least|months|\\$[0-9]|days|vote|solely)",
   "label": "foreclosure",
   "comment": "有：条文写明至少一条止赎前置条件；没有：只写“可像抵押一样止赎”和时效。摘句由 Luna 摘出，程序核对逐字存在于原文。",
-  "ask": "conditions an HOA or condominium association must meet before foreclosing its lien for unpaid assessments (minimum amount or months overdue, board vote, notice period, payment plan, no foreclosure for fines)"
+  "ask": "conditions an HOA or condominium association must meet before foreclosing its lien for unpaid assessments (minimum amount or months overdue, board vote, notice period, payment plan, no foreclosure for fines)",
+  "exam": {
+   "yes": {
+    "California": "5720",
+    "Colorado": "38-33.3-316.3",
+    "Florida": "718.116"
+   },
+   "no": [
+    "Kansas",
+    "Missouri",
+    "Atlantis"
+   ]
+  }
  },
  "receiver": {
   "key": "法院为协会任命接管人（董事会凑不齐法定人数、协会瘫痪或失管，业主、抵押权人或主管部门可申请）",
   "has": "(fails? to fill vacancies|distressed|(appoint\\w*|petition)[^.]{0,60}(receiver|custodian)[^.]{0,80}(association|condominium|corporation|unit owners|board)|custodian)",
   "label": "receiver",
   "comment": "有：条文写明法院可为协会任命接管人；没有：没摘到。止赎诉讼中为收租任命接管人是单位层面，不算。",
-  "ask": "a court appointing a receiver or custodian for an HOA, condominium association or nonprofit corporation, for example when the board cannot reach a quorum or the association is not functioning"
+  "ask": "a court appointing a receiver or custodian for an HOA, condominium association or nonprofit corporation, for example when the board cannot reach a quorum or the association is not functioning",
+  "exam": {
+   "yes": {
+    "Oregon": "100.418",
+    "Montana": "35-2-730",
+    "Georgia": "14-3-1432"
+   },
+   "no": [
+    "Atlantis"
+   ]
+  }
  },
  "records_penalty": {
   "key": "协会逾期不给记录的期限和后果（天数、每天罚款、推定故意、赔偿、律师费）",
   "has": "(\\$\\s?[0-9]+[^.]{0,30}(per|each|a) day|per day|rebuttable presumption|willful|within (ten|10|twenty|21|thirty|30|forty|45|sixty|60|five|5|fifteen|15)[^.]{0,30}days|attorney)",
   "label": "records",
   "comment": "有：写明答复期限或逾期后果；部分句子是非营利公司对会员的查阅，用到信里前要逐条读原文。",
-  "ask": "a deadline for an HOA or condominium association to provide records to an owner, or a penalty, damages or attorney fees when it does not"
+  "ask": "a deadline for an HOA or condominium association to provide records to an owner, or a penalty, damages or attorney fees when it does not",
+  "exam": {
+   "yes": {
+    "Florida": "718.111",
+    "Georgia": "14-3-1604",
+    "Texas": "209.005"
+   },
+   "no": [
+    "Atlantis"
+   ]
+  }
  },
  "fine_hearing": {
   "key": "罚款前的通知与听证程序",
   "has": "(opportunity to be heard|hearing)",
   "label": "fine",
   "comment": "有：条文要求罚款前通知并给机会陈述或听证；没有：没摘到，不代表可以不经通知罚款。",
-  "ask": "notice and an opportunity to be heard before an HOA or condominium association may fine an owner"
+  "ask": "notice and an opportunity to be heard before an HOA or condominium association may fine an owner",
+  "exam": {
+   "yes": {
+    "Florida": "718.303",
+    "Colorado": "38-33.3-209.5",
+    "Connecticut": "47-244"
+   },
+   "no": [
+    "Wisconsin",
+    "Atlantis"
+   ]
+  }
  },
  "deemed_approval": {
   "key": "建筑、改造申请逾期未答复视为批准",
   "has": "(deemed|considered|presumed|shall be) (to be )?(approved|granted)|failure (of the \\w+ )?to (respond|act|approve|disapprove)|is not (approved|disapproved|denied) within|shall be (approved|deemed)",
   "label": "approval",
   "comment": "有：写明逾期不答复视为批准；多数针对特定用途（电动车充电、防火材料、太阳能）。",
-  "ask": "an architectural or improvement application to an HOA or condominium association being deemed approved if the association does not answer within a time limit"
+  "ask": "an architectural or improvement application to an HOA or condominium association being deemed approved if the association does not answer within a time limit",
+  "exam": {
+   "yes": {
+    "California": "4765",
+    "Connecticut": "47-261",
+    "New Jersey": "45:22A-48"
+   },
+   "no": [
+    "Wisconsin",
+    "Atlantis"
+   ]
+  }
  },
  "meeting_court": {
   "key": "逾期不开年会时业主可要求法院下令开会或自行召集",
   "has": "(court|circuit|district|superior)[^.]{0,300}(order|compel|call|direct)[^.]{0,200}meeting|meeting[^.]{0,200}(court|circuit|district|superior)|may call a (special )?meeting|petition",
   "label": "meeting",
   "comment": "有：条文写明协会不开会时，法院可下令开会，或会员可自行召集；没有：本地和联网都没摘到。",
-  "ask": "a court ordering a meeting of an HOA, condominium association or nonprofit corporation when the annual meeting is not held, or members being allowed to call it themselves"
+  "ask": "a court ordering a meeting of an HOA, condominium association or nonprofit corporation when the annual meeting is not held, or members being allowed to call it themselves",
+  "exam": {
+   "yes": {
+    "Arizona": "10-3703",
+    "Oregon": "65.207",
+    "Iowa": "504.703"
+   },
+   "no": [
+    "Ohio",
+    "Atlantis"
+   ]
+  }
  },
  "directors_records": {
   "key": "董事（理事）查阅公司账簿和记录的法定权利",
   "ask": "the right of a director of a nonprofit corporation, HOA or condominium association to inspect and copy the corporation's books and records, as distinct from the right of ordinary members",
   "has": "director",
   "label": "director",
-  "comment": "有：条文明确写董事（理事）可查阅或复制公司账簿和记录；没有：本地和联网都没摘到专门针对董事的句子（不等于董事无权，他们可能靠普通法或会员身份）。"
+  "comment": "有：条文明确写董事（理事）可查阅或复制公司账簿和记录；没有：本地和联网都没摘到专门针对董事的句子（不等于董事无权，他们可能靠普通法或会员身份）。",
+  "exam": {
+   "yes": {
+    "Michigan": "450.2487",
+    "Iowa": "504.1606",
+    "Maine": "715"
+   },
+   "no": [
+    "Atlantis"
+   ]
+  }
  }
 }

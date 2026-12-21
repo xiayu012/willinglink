@@ -15,7 +15,12 @@ export class Stop extends Error {}
 
 const sha = (x) => crypto.createHash('sha256').update(x).digest('hex').slice(0, 32);
 const usdOf = (j) => Number(j?.usage?.cost) || 0;
-const textOf = (j) => j?.choices?.[0]?.message?.content || '';
+// 联网搜索模型（perplexity/sonar）把来源网址放在 citations 里、不在正文：一起存下，不然换个地方再问一遍就白花钱。
+const textOf = (j) => {
+  const t = j?.choices?.[0]?.message?.content || '';
+  const c = Array.isArray(j?.citations) ? j.citations.filter((u) => typeof u === 'string') : [];
+  return t && c.length ? `${t}\n\nSOURCES:\n${c.join('\n')}` : t;
+};
 
 /**
  * @param {object} o
