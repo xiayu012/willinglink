@@ -99,6 +99,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.ok(alreadySaid(saidAll));
   assert.ok(!alreadySaid("Let me check that. Is it a condo?"));
   assert.ok(!alreadySaid("Board meetings must be open to all members. ".repeat(12)));
+  assert.ok(alreadySaid("I can draft a calm note to your neighbor now. It will ask them to stop the smoke reaching your unit. Which state is your home in?"));
   // 第一次提问，我们读过的法条先拿出来；公寓和独栋小区两条都给；不对题、没读过的不硬塞
   const ohio = ourLaw("Ohio", "how many days do I have to ask my HOA for a hearing after a fine notice");
   assert.match(ohio, /5312\.11/);
