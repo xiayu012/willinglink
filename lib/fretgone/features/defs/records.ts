@@ -11,7 +11,7 @@ export const records: FeatureManifest = {
   title: "Get HOA financial records",
   what: "Ask the board and the manager in writing for the records owners may see: budget and statements, bank statements and invoices, meeting minutes, contracts, CC&Rs, reserve studies, the evidence behind a warning. It also answers a summary, a refusal, or a board and manager who send you to each other.",
   example: "I'm Priya Raman at 96 Willow Creek Drive in Plano, Texas, and I'm an owner in Willow Creek Estates HOA. On June 10 I asked the association for its 2023 budget, bank statements, and current reserve study, and I want to see the actual numbers behind the $310 monthly dues increase. Please send copies of those financial records to my address.",
-  pickNote: "Only when they want to see documents, numbers or proof.",
+  pickNote: "When they want to see documents, numbers or proof, one contract included, and when an earlier request went unanswered.",
   audience: "both",
   order: 30,
   card: { group: "money", button: "Ask for the records", text: "Budget, bank statements, invoices, minutes, a contract: ask your HOA in writing, under your state's law." },
