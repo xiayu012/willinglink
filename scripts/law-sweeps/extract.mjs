@@ -36,8 +36,18 @@ function filesFor(name) {
       if (hit && !/director|nonprofit|np\b|hopb_|_nonprofit|nonstock|_np|^..\.txt$/i.test(f) || (hit && /condo|cic|hoa|poa|lien|planned|27|3315|5315|339|1123|3_16|3_21|34_35|34_08|14_204|21gc|ley129|43_15|57_8|209/i.test(f))) out.push(path.join(d, f));
     }
   }
-  const wd = path.join(LAW, 'web', slug); if (fs.existsSync(wd)) for (const f of fs.readdirSync(wd)) if (f.endsWith('.txt')) out.push(path.join(wd, f));
+  // 联网下载的页面只认讲本辖区的：搜索常拿别州的页面凑数（12-21 缅因目录里存的是宾州法、马萨诸塞摘到的是未通过的议案）。
+  const wd = path.join(LAW, 'web', slug); if (fs.existsSync(wd)) for (const f of fs.readdirSync(wd)) if (f.endsWith('.txt') && aboutHere(name, path.join(wd, f))) out.push(path.join(wd, f));
   return [...new Set(out)];
+}
+const NAME_RE = (name) => new RegExp(name === 'U.S. Virgin Islands' ? 'Virgin Islands' : name === 'District of Columbia' ? 'District of Columbia|D\\.C\\. Code' : name.replace(/ /g, '\\s+'), 'i');
+const BILL = /\/bills?\/(?!(\d{4}\/)?mca\b)|billtext|\/bill_?status|legiscan|\bproposed\b/i; // 蒙大拿法典本身放在 /bills/mca/ 下，不是议案
+function aboutHere(name, file) {
+  const head = fs.readFileSync(file, 'utf8').slice(0, 8000);
+  const src = (head.match(/^SOURCE: (\S+)/m) || [])[1] || '';
+  if (!src) return true; // 早年手工下载、没有来源头的文件照旧信任
+  if (BILL.test(src)) return false; // 议案不是法律
+  return NAME_RE(name).test(head);
 }
 function windows(text, kw, pad = 700, max = 36000) {
   const t = text.replace(/\s+/g, ' '); const spans = [];
@@ -168,6 +178,7 @@ async function download(name, answers) {
   const deadline = Date.now() + 45000; // 每辖区总时限 45 秒：超时的网址记为 timeout，不拖整批
   await Promise.all([...urls].slice(0, 7).map(async (u) => {
     if (BLOCKED_HOST.test(u)) { tried.push({ u, r: 'skipped (captcha host)' }); return; }
+    if (BILL.test(u)) { tried.push({ u, r: 'skipped (bill, not law)' }); return; }
     const p = await Promise.race([fetchPage(u), new Promise((r) => setTimeout(() => r({ err: 'timeout 45s' }), Math.max(1000, deadline - Date.now())))]);
     if (p.err) { tried.push({ u, r: String(p.err) }); return; }
     if (p.via) tried.push({ u, r: 'via archive ' + p.via });

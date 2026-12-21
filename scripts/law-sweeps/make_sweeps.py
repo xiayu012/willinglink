@@ -117,7 +117,7 @@ for t in names:
     c=cfg[t]
     # 先分类
     import subprocess
-    subprocess.run(['python','classify.py',t,c['has']],capture_output=True,env={**os.environ,'PYTHONIOENCODING':'utf8'})
+    subprocess.run([sys.executable,'classify.py',t,c['has'],c.get('not','')],capture_output=True,env={**os.environ,'PYTHONIOENCODING':'utf8'})
     rec=build(t,c['key'],c['label'],c['comment'])
     k="topic: '"+c['key'][:12]
     if k in s:
