@@ -30,3 +30,11 @@ run_topic.sh 最后跑 selftest.py：每个出过的漏洞一条检查（对账�
 手动触发 Actions 里的 “Law sweep”（.github/workflows/law-sweep.yml）：topics 填主题（空格分隔）；states 填了就只对这几个辖区试摘句。
 法条库和上一轮结果加密存在分支 lawdb-data（lawdb.tar.gz.enc、out.tar.gz.enc，vault.py），跑完自动加密推回，连同重写后的 law-sweeps.mjs 和 run.log。仓库公开而库里有第三方网站整页，所以绝不放明文。
 密钥用仓库 Secrets 里的 AI_GATEWAY_API_KEY（解密私钥也由它推导）。云端会话要往库里加东西：python vault.py seal $(cat PUBKEY) 明文包 加密包，再推回分支；要读完整库就用项目资料库 lawdb-cloud/ 里的副本。把结果合进 main：从 lawdb-data 取 law-sweeps.mjs，开 PR。
+
+## 花钱规矩（2026-12-21，写在 budget.mjs，开工自动执行）
+那天七个主题整批重跑，联网搜索 2722 次花光网关余额，网站 AI 跟着停摆。从这个现象定的通用规则：
+1. 只为变了的东西花钱：对账答案按问法缓存 30 天，兜底搜索 7 天内查过的不再查，摘句按提示词缓存；估价只算没缓存的。
+2. 新问法先小样：要新问的辖区超过 8 个、且这个问法没跑过小样，就只跑均匀挑出的 8 个辖区，停下看结果；再跑同一命令才是全量。
+3. 余额低于 $5、查不到余额、或跑完会低于 $5：不跑。预计超过 $2：等 jimmy 点头（workflow 勾 approved）。
+4. 中途网关 402/401：写 out/STOP_GATEWAY，后面的步骤全停。
+5. 只跑部分辖区时结果并进原文件，不覆盖其他辖区。

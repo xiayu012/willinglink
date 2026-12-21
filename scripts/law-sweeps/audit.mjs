@@ -1,6 +1,7 @@
 // 自动对账（2026-12-21 老板：流程要自己找自己的漏洞）。对某主题里“没摘到句子”的每个辖区，用独立的一条路（联网搜索模型）反问：这州到底有没有这条法？
 // 回答 YES 并给出条号的，记为“存疑”，写进 out/<主题>.audit.json；make_sweeps.py 见到存疑就不许记“没有”。用法：node audit.mjs <主题>
 import fs from 'node:fs';
+import { auditQuestion, cacheKey } from './question.mjs';
 
 const T = JSON.parse(fs.readFileSync('topics.json', 'utf8'));
 const key = process.argv[2];
@@ -10,10 +11,11 @@ const tok = (process.env.AI_GATEWAY_API_KEY || '').trim();
 const R = JSON.parse(fs.readFileSync('out/' + key + '.json', 'utf8'));
 let hasRe = null; try { hasRe = new RegExp(t.has, 'i'); } catch {}
 // 凡是最后不会记成“有”的辖区都对账（包括摘到了别的句子但不是本主题的）
-const need = R.filter((r) => !(r.kept || []).some((k) => (hasRe ? hasRe.test(k.sentence) : true))).map((r) => r.name);
+// STATES（逗号分隔）只对这几个辖区对账：小样和试跑用。
+const only = process.env.STATES ? new Set(process.env.STATES.split(',')) : null;
+const need = R.filter((r) => !only || only.has(r.name)).filter((r) => !(r.kept || []).some((k) => (hasRe ? hasRe.test(k.sentence) : true))).map((r) => r.name);
 const out = {};
 // 对账缓存（2026-12-21：重跑一次七个主题光对账就上百次联网搜索）。问法一字不变且 30 天内问过，就用上次的答案，不再花钱。
-import crypto from 'node:crypto';
 const CACHE_F = 'out/audit-cache-' + key + '.json'; // 每个主题一份，几个主题并行跑时互不覆盖
 const cache = fs.existsSync(CACHE_F) ? JSON.parse(fs.readFileSync(CACHE_F, 'utf8')) : {};
 const FRESH = 30 * 86400e3;
@@ -25,9 +27,8 @@ const SEC = /§+\s?[0-9][0-9A-Za-z.:()-]*|\b[0-9]{1,3}[A-Z]?[-:.][0-9][0-9A-Za-z
 async function worker() {
   while (i < need.length) {
     const n = need[i++];
-    const nm = n === 'U.S. Virgin Islands' ? 'Virgin Islands (U.S.)' : n;
-    const question = 'Does ' + nm + ' have a statute providing ' + t.ask + '? Look in the condominium act, the HOA or planned community act, and the nonprofit corporation act. Answer YES only if a statute itself states this specific thing; a general or related statute on the same broad subject (for example one that only says a lien may be foreclosed like a mortgage, or that only gives members a right to inspect) does NOT count. First word of your answer must be YES or NO. If YES give the exact section number(s) and the URL(s) of pages showing the full text of those sections (prefer official legislature sites; not justia). If you are not sure, answer NO.';
-    const ck = crypto.createHash('sha256').update(question).digest('hex').slice(0, 24);
+    const question = auditQuestion(n, t.ask);
+    const ck = cacheKey(question);
     const c = cache[ck];
     if (c && Date.now() - c.at < FRESH) { out[n] = c.v; hits++; continue; }
     try {
@@ -52,7 +53,9 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: 24 }, worker));
-fs.writeFileSync('out/' + key + '.audit.json', JSON.stringify(out, null, 1));
+// 只跑了部分辖区时并进原有结果，不覆盖别的辖区。
+const prev = only && fs.existsSync('out/' + key + '.audit.json') ? JSON.parse(fs.readFileSync('out/' + key + '.audit.json', 'utf8')) : {};
+fs.writeFileSync('out/' + key + '.audit.json', JSON.stringify({ ...prev, ...out }, null, 1));
 fs.writeFileSync(CACHE_F, JSON.stringify(cache));
 const d = Object.entries(out).filter(([, v]) => v.disputed);
 console.log('audit ' + key + ': checked ' + need.length + ' (cached ' + hits + '), disputed ' + d.length + ', about $' + cost.toFixed(2));

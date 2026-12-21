@@ -147,7 +147,13 @@ if (process.argv.includes('--fallback')) {
   console.log('fallback for', need.length, 'jurisdictions; cost $', Object.values(fbRes).reduce((a, x) => a + (x.cost || 0), 0).toFixed(3));
 }
 results.sort((a, b) => a.name.localeCompare(b.name));
-fs.writeFileSync(path.join(OUT, `${topicKey}.json`), JSON.stringify(results, null, 1));
+// 只跑了部分辖区（试跑、小样）时并进原有结果。2026-12-21 试跑一个州把整份结果覆盖成只剩那一个州，估价随之算错。
+const outFile = path.join(OUT, `${topicKey}.json`);
+let merged = results;
+if (names.length < Object.keys(ST).length && fs.existsSync(outFile)) {
+  try { const got = new Set(results.map((r) => r.name)); merged = [...JSON.parse(fs.readFileSync(outFile, 'utf8')).filter((r) => !got.has(r.name)), ...results].sort((a, b) => a.name.localeCompare(b.name)); } catch {}
+}
+fs.writeFileSync(outFile, JSON.stringify(merged, null, 1));
 const tokens = results.reduce((a, r) => a + (r.usage?.total_tokens || 0), 0);
 console.log(`done ${results.length} jurisdictions, tokens ${tokens}`);
 for (const r of results) console.log(r.name.padEnd(24), r.error ? 'ERR ' + r.error : `files ${r.files?.length ?? 0} kept ${r.kept?.length ?? 0} dropped ${r.dropped ?? 0} ${r.note || ''}`);
