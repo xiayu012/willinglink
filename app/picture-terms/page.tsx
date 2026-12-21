@@ -77,9 +77,10 @@ const SECTIONS: [string, ReactNode][] = [
   [
     "AI labels",
     <p key="5">
-      New pictures carry a small visible label and a hidden mark that say they
-      were made with AI. You may not remove, hide or change either one, or help
-      anyone else do so. Anyone can{" "}
+      New pictures carry hidden marks that say they were made with AI. You may
+      not remove, hide or change them, or help anyone else do so. If you share a
+      picture where people could take it for a real photograph, tell them it was
+      made with AI. Anyone can{" "}
       <Link className="underline" href="/verify">
         check a picture
       </Link>{" "}

@@ -170,6 +170,8 @@ const Slide = memo(function Slide({
             }}
             src={item.src}
           />
+          <div aria-hidden className={styles.sign} data-sign />
+          <span className={styles.madeBy}>AI-generated</span>
           {burst && (
             <Heart aria-hidden className={styles.burst} fill="currentColor" />
           )}
@@ -649,7 +651,7 @@ export function StreamFeed({
       }
     };
     const onMenu = (event: MouseEvent) => {
-      if (event.target instanceof HTMLImageElement) {
+      if ((event.target as Element).closest?.("[data-sign], img")) {
         mark();
       }
     };

@@ -105,6 +105,25 @@
   object-fit: cover;
 }
 
+/* 斜着的手写 willinglink，盖在每张图上，不印进图里：截图带着它，下载的没有。
+   它也接住长按和右键，免得直接存到干净的图。老板 2026-12-20 挑的样子。 */
+.sign {
+  position: absolute;
+  inset: 0;
+  background: url("./sign.svg") center / 100% 100% no-repeat;
+  -webkit-touch-callout: none;
+}
+
+.madeBy {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 14px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
 .placeholderLabel {
   font-size: 13px;
   letter-spacing: 0.08em;

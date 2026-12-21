@@ -4,7 +4,6 @@ import "server-only";
 import postgres from "postgres";
 import sharp from "sharp";
 import { addMark, readMark } from "./watermark";
-import { WORDS } from "./words";
 
 export const PROVIDER = "WillingLink (FretGone LLC)";
 export const SYSTEM = "WillingLink Image Generator";
@@ -35,40 +34,16 @@ const label = (id: string, at: Date) => `<?xpacket begin="\uFEFF" id="W5M0MpCehi
 </rdf:Description></rdf:RDF></x:xmpmeta>
 <?xpacket end="w"?>`;
 
-/** 手机上刷的时候，宽的图左右会被裁掉，字要写在裁不到的地方。 */
-const PHONE = 0.49;
-
-/** 左上角写一行小字。 */
-async function writeOn(image: Uint8Array) {
-  const { width, height } = await sharp(image).metadata();
-  const seen = Math.min(width, height * PHONE);
-  const wide = Math.round(seen * 0.4);
-  const words = await sharp(Buffer.from(WORDS.png, "base64"))
-    .resize({ width: wide })
-    .toBuffer();
-  return await sharp(image)
-    .composite([
-      {
-        input: words,
-        left: Math.round((width - seen) / 2 + seen * 0.03),
-        top: Math.round(seen * 0.03),
-      },
-    ])
-    .png({ compressionLevel: 1 })
-    .toBuffer();
-}
-
-/** 给一张新图加上三种标记：角上的小字、文件里的说明、藏在画面里的编号。压缩完自己读一遍，读不出就加重再来。 */
+/** 给一张新图加上两种看不见的标记：文件里的说明、藏在画面里的编号。压缩完自己读一遍，读不出就加重再来。 */
 export async function markImage(
   id: string,
   bytes: Uint8Array
 ): Promise<{ bytes: Uint8Array; mime: string }> {
   const xmp = label(id, new Date());
   const short = id.replaceAll("-", "").slice(0, 12);
-  const written = await writeOn(bytes);
   let out: Buffer | null = null;
   for (const push of [0.8, 1.2, 1.8, 2.6, 3.8]) {
-    out = await (await addMark(written, id, push))
+    out = await (await addMark(bytes, id, push))
       .webp({ quality: 85 })
       .withXmp(xmp)
       .toBuffer();
