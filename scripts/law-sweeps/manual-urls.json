@@ -122,5 +122,23 @@
    "to": 23,
    "pad": 4
   }
+ ],
+ "California": [
+  {
+   "url": "https://california.public.law/codes/ca_veh_code_section_22658",
+   "act": "towing Veh. Code 22658"
+  }
+ ],
+ "Florida": [
+  {
+   "url": "https://www.flsenate.gov/Laws/Statutes/2026/715.07",
+   "act": "towing 715.07"
+  }
+ ],
+ "Texas": [
+  {
+   "url": "https://texas.public.law/statutes/tex._occ._code_section_2308.252",
+   "act": "towing Occ. Code 2308.252"
+  }
  ]
 }

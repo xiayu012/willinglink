@@ -260,5 +260,23 @@
     "misfire": {
       "Northern Mariana Islands": "47-04.1-07 是北达科他法条号（govinfo 那份联邦法规 PDF 不是北马里亚纳法），不是北马里亚纳"
     }
+  },
+  "towing": {
+    "key": "协会能不能拖车、拖之前要不要通知或立牌、公共街道上的车管不管得着",
+    "has": "(tow|towed|towing|remov(e|al) of (a |any )?vehicles?)[^.]{0,300}(sign|notice|posted|hours?|days?|may|shall|must|not)|(sign|notice)[^.]{0,250}(tow|towed|towing|tow-away)|(public (street|road|roadway)|thoroughfare)[^.]{0,250}(park|vehicle|tow)|(may|shall|must)[^.]{0,150}(tow|remov[a-z]*)[^.]{0,150}vehicle|vehicles?[^.]{0,150}(will|may|shall) be (towed|removed)",
+    "label": "towing and parking enforcement",
+    "comment": "有：条文写明协会（或私人停车场业主）可以拖车、拖之前要立牌或通知多少小时/天、牌子尺寸，或协会能否管公共街道上停的车；没有：本地和联网都没摘到。起因：5.5 万帖里“停车和拖车”872 帖，排第七（第零关串 12-21 给的名单）。很多州的拖车规矩在车辆法/私人停车场拖车法里，不在协会法里，也算。",
+    "ask": "rules on towing or removing vehicles parked on HOA, condominium or other private residential property: whether the association or property owner may tow, required warning signs (size, wording, placement) or advance notice to the vehicle owner, waiting periods, and whether an association may enforce parking rules on public streets",
+    "exam": {
+      "yes": {
+        "Nevada": "116.3102",
+        "California": "22658",
+        "Florida": "715.07"
+      },
+      "no": [
+        "Atlantis"
+      ],
+      "note": "内州 116.3102(1)(t) 本地原文已读：协会可指令拖走违规停放车辆，不能只因牌照过期拖车。加州车辆法 22658(a) 原文已读：含共有利益开发协会，入口立不小于 17×22 英寸的牌；(a)(2) 违停通知后满 96 小时可拖。佛州 715.07(2)(a)5 已读：每个车道入口立牌、tow-away zone 字高 4 英寸。加州和佛州原文由 manual-urls.json 下载。"
+    }
   }
 }
