@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { ourLaw } from "./our-law";
 import { sameNetworkFits } from "./plate";
 import { cleanBrainState, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
-import { isEngineError, streamer } from "./engine";
+import { isEngineError, streamer, alreadySaid } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { ownerWords } from "./owner-words";
@@ -83,6 +83,11 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   sentToModel.length = 0;
   await talk(fine?.state, "They refused a hearing", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing refused" })] }, { content: "The board may not levy the charge before the hearing." }]) });
   assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
+  // 说完整并且问过了，亮按钮之后不再重复；没说完的、短的照常说
+  const saidAll = `${"Board meetings must be open to all members. ".repeat(12)}Is your community a condo or an HOA with houses?`;
+  assert.ok(alreadySaid(saidAll));
+  assert.ok(!alreadySaid("Let me check that. Is it a condo?"));
+  assert.ok(!alreadySaid("Board meetings must be open to all members. ".repeat(12)));
   // 第一次提问，我们读过的法条先拿出来；公寓和独栋小区两条都给；不对题、没读过的不硬塞
   const ohio = ourLaw("Ohio", "how many days do I have to ask my HOA for a hearing after a fine notice");
   assert.match(ohio, /5312\.11/);
