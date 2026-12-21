@@ -182,7 +182,7 @@
   },
   "late_fees": {
     "key": "会费逾期的滞纳金和利息有没有上限、宽限期和先抵扣什么",
-    "has": "(late (charge|fee)s?|interest)[^.]{0,250}(not (to )?exceed|greater of|lesser of|maximum|may not|shall not|percent|per cent|\\$ ?\\d)|(days?)[^.]{0,120}(before|after)[^.]{0,120}late (charge|fee)|payment[^.]{0,120}applied first",
+    "has": "(late (charge|fee|payment)s?|charges? for (the )?late payment|interest)[^.]{0,250}(not (to )?exceed|greater of|lesser of|limited to|maximum|may not|shall not|percent|per cent|\\$ ?\\d)|deemed late|(days?)[^.]{0,120}(before|after)[^.]{0,120}late (charge|fee)|payment[^.]{0,120}applied first",
     "label": "late fees",
     "comment": "有：条文对协会收会费滞纳金或逾期利息设了上限、宽限期、事先通知，或规定业主付款先抵哪一项；没有：本地和联网都没摘到。起因：5.5 万帖里“会费和滞纳金”1147 帖，按帖数排第二（jimmy 2026-12-21 13:03 “动手”）。",
     "ask": "limits on what an HOA or condominium association may charge when an owner pays assessments late: a cap on the late charge or late fee, a cap on the interest rate, a grace period before a payment counts as late, notice required before a late charge, or the order in which an owner's payment must be applied (for example interest first, then late fee, then assessment)",
