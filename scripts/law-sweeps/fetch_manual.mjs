@@ -9,19 +9,28 @@ const T = JSON.parse(fs.readFileSync(path.join(HERE, 'manual-urls.json'), 'utf8'
 const slugOf = (name) => name.toLowerCase().replace(/[. ]+/g, '-').replace('u-s-', '');
 const expand = (e) => e.letters ? e.letters.map((x) => e.url.replace('{x}', x)) : e.from ? Array.from({ length: e.to - e.from + 1 }, (_, i) => e.url.replace('{x}', String(e.from + i).padStart(e.pad || 0, '0'))) : [e.url];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let got = 0, had = 0;
+let got = 0, had = 0, skipped = 0;
+// 2026-12-21：一次扫描卡了 40 分钟（逐页网址每页最多试三种取法）。所以：整段最多 10 分钟；一页最多 60 秒；
+// 连续 4 页取不到就放弃这一条；取不到的当天不再重试（.failed 记日期），第二天再试一次。
+const DEADLINE = Date.now() + Number(process.env.MANUAL_MAX_MS || 600000);
+const today = new Date().toISOString().slice(0, 10);
+const race = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r({ err: 'timeout ' + ms / 1000 + 's' }), ms))]);
 for (const [name, list] of Object.entries(T)) {
   if (name.startsWith('_')) continue;
   const dir = path.join(LAW, 'web', slugOf(name)); fs.mkdirSync(dir, { recursive: true });
   for (const e of list) {
     const fn = path.join(dir, 'manual_' + e.url.replace(/^https?:\/\//, '').replace(/\{x\}/, 'ALL').replace(/[^a-z0-9]+/gi, '_').slice(0, 90) + '.txt');
     if (fs.existsSync(fn)) { had++; continue; }
-    const parts = []; const tried = [];
+    if (fs.existsSync(fn + '.failed') && fs.readFileSync(fn + '.failed', 'utf8').trim() === today) { skipped++; continue; }
+    if (Date.now() > DEADLINE) { console.log(`manual ${name} ${e.act}: out of time, next run`); continue; }
+    const parts = []; const tried = []; let miss = 0;
     for (const u of expand(e)) {
-      const p = await fetchPage(u); tried.push({ u, r: p.err ? String(p.err).slice(0, 60) : 'ok ' + p.text.length });
-      if (p.text) parts.push(`\n\n===== ${u}\n${p.text}`);
+      if (Date.now() > DEADLINE) { tried.push({ u, r: 'out of time' }); break; }
+      const p = await race(fetchPage(u), 60000); tried.push({ u, r: p.err ? String(p.err).slice(0, 60) : 'ok ' + p.text.length });
+      if (p.text) { parts.push(`\n\n===== ${u}\n${p.text}`); miss = 0; } else if (++miss >= (parts.length ? 8 : 4)) break;
       if (expand(e).length > 1) await sleep(500);
     }
+    if (!parts.length && !tried.some((t) => t.r === 'out of time')) fs.writeFileSync(fn + '.failed', today);
     const ok = parts.length;
     if (ok) {
       fs.writeFileSync(fn, `SOURCE: ${expand(e)[0]}\nDOWNLOADED: ${new Date().toISOString().slice(0, 10)}\nFOUND-BY: manual-urls.json (${e.act}) ${name}\n${parts.join('')}`);
@@ -32,4 +41,4 @@ for (const [name, list] of Object.entries(T)) {
     console.log(`manual ${name} ${e.act}: ${ok}/${tried.length} pages`);
   }
 }
-console.log(`manual urls: ${got} new files, ${had} already saved`);
+console.log(`manual urls: ${got} new files, ${had} already saved, ${skipped} failed earlier today`);
