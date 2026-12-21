@@ -1,4 +1,7 @@
-manual urls: 0 new files, 13 already saved, 1 failed earlier today
+manual California towing Veh. Code 22658: 1/1 pages
+manual Florida towing 715.07: 1/1 pages
+manual Texas towing Occ. Code 2308.252: 1/1 pages
+manual urls: 3 new files, 13 already saved, 1 failed earlier today
 chapters: 50/56 jurisdictions have all three acts locally
   missing New York                   hoa, nonprofit
   missing Wyoming                    hoa
@@ -6,23 +9,71 @@ chapters: 50/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-board_elections: 考题全过；还要问 56 条（0 条用旧答案），预计 $0.34，余额 $3.54
-law-extract-board_elections: 问了 60 条，花 $0.244
-extract board_elections: 56 with text (reused 0, asked 60, $0.244)
-law-search-board_elections: 考题全过；还要问 3 条（0 条用旧答案），预计 $0.01，余额 $3.30
-law-audit-board_elections: 考题全过；还要问 3 条（0 条用旧答案），预计 $0.01，余额 $3.28
-law-audit-board_elections: 问了 7 条，花 $0.024
-audit board_elections: checked 3 (reused 0, asked 7, $0.024), disputed 2
-  disputed Northern Mariana Islands §§ 6306, § 6306., § 6308., § 6309., § 6310.
-  disputed South Dakota 47-23-7, 47-23-9, 47-23-18, 47-23-21, § 47-23-9
-law-verify-board_elections: 考题全过；还要问 2 条（0 条用旧答案），预计 $0.01，余额 $3.26
-law-verify-board_elections: 问了 8 条，花 $0.018
-verify board_elections: 2 disputed (asked 8, reused 0, $0.018) → confirmed 0, refuted 2, unresolved 0
-   Northern Mariana Islands refuted §§ 6306, § 6306., § 6308., § 6309., § 6310.
-   South Dakota             refuted 47-23-7, 47-23-9, 47-23-18, 47-23-21, § 47-23-9
-records written: ['board_elections']
+law-extract-towing: 考题全过；还要问 43 条（0 条用旧答案），预计 $0.14，余额 $3.24
+law-extract-towing: 问了 47 条，花 $0.028
+extract towing: 43 with text (reused 0, asked 47, $0.028)
+law-search-towing: 考题全过；还要问 18 条（0 条用旧答案），预计 $0.05，余额 $3.21
+law-audit-towing: 考题全过；还要问 52 条（0 条用旧答案），预计 $0.20，余额 $3.13
+law-audit-towing: 问了 56 条，花 $0.172
+audit towing: checked 52 (reused 0, asked 56, $0.172), disputed 26
+  disputed Arizona § 33-1818, § 33-1809
+  disputed Arkansas § 27-50-1101(a)(1)(A), § 27-49-106(a)(3), § 27-50-1101:
+  disputed Colorado § 40-10.1-405(3), § 40-10.1-405.
+  disputed Connecticut §§ 14-145, 14-145c, § 14-145, § 14-145c
+  disputed Delaware § 6901A(4), § 6903A(a), § 6904A(a), §§ 6903A
+  disputed Hawaii § 290-11(a)
+  disputed Idaho § 49-1806
+  disputed Illinois 4-203(f).
+  disputed Louisiana § 32:1736
+  disputed Maryland § 21-10A-02, 21-10A-04, 21-10A-02, § 21-10A-04
+  disputed Massachusetts § 120D
+  disputed Michigan 257.252k, 257-252K
+  disputed Minnesota § 515B.3-107(f), 515B.3-107., § 168B.04, § 168B.035(5)
+  disputed New Hampshire 262:40-a, 262-40-a.htm
+  disputed New Jersey 56:13-13, 56:13-13.
+  disputed New York § 399-v
+  disputed North Carolina § 20-219.2, 219.2.pdf
+  disputed Ohio § 4513.601(A)(1), § 4513.60(A)(1):, §§ 5311.081, § 4513.601, § 4513.60
+  disputed Oregon 98.810, 98.812, 98.854, 98.854.
+  disputed Rhode Island § 39-12.1-12
+  disputed South Carolina § 16-11-760(B)
+  disputed Tennessee § 66-27-602
+  disputed Utah § 72-9-603(4), §§ 57-8-8.1, 57-8a-218, § 57-8-10., § 72-9-603:
+  disputed Virginia § 46.2-1231, § 46.2-1232, § 46.2-1216, § 46.2-121
+  disputed Washington 46.55.070(2)
+  disputed Wisconsin § 349.13(3m)
+law-verify-towing: 考题全过；还要问 18 条（0 条用旧答案），预计 $0.03，余额 $2.95
+law-verify-towing: 问了 22 条，花 $0.023
+verify towing: 26 disputed (asked 22, reused 0, $0.023) → confirmed 8, refuted 2, unresolved 16
+   Arizona                  refuted § 33-1818, § 33-1809
+   Arkansas                 confirmed 27-50-1101
+   Colorado                 unresolved § 40-10.1-405(3), § 40-10.1-405.
+   Connecticut              confirmed 14-145
+   Delaware                 confirmed § 6903A(a)
+   Hawaii                   confirmed 290-11(a)
+   Idaho                    confirmed 49-1806
+   Illinois                 unresolved 4-203(f).
+   Louisiana                unresolved § 32:1736
+   Maryland                 unresolved § 21-10A-02, 21-10A-04, 21-10A-02, § 21-10A-04
+   Massachusetts            confirmed 120D
+   Michigan                 confirmed 257.252k
+   Minnesota                unresolved § 515B.3-107(f), 515B.3-107., § 168B.04, § 168B.035(5)
+   New Hampshire            unresolved 262:40-a, 262-40-a.htm
+   New Jersey               unresolved 56:13-13, 56:13-13.
+   New York                 unresolved § 399-v
+   North Carolina           confirmed § 20-219.2
+   Ohio                     unresolved § 4513.601(A)(1), § 4513.60(A)(1):, §§ 5311.081, § 4513.601, § 4513.60
+   Oregon                   unresolved 98.810, 98.812, 98.854, 98.854.
+   Rhode Island             unresolved § 39-12.1-12
+   South Carolina           unresolved § 16-11-760(B)
+   Tennessee                refuted § 66-27-602
+   Utah                     unresolved § 72-9-603(4), §§ 57-8-8.1, 57-8a-218, § 57-8-10., § 72-9-603:
+   Virginia                 unresolved § 46.2-1231, § 46.2-1232, § 46.2-1216, § 46.2-121
+   Washington               unresolved 46.55.070(2)
+   Wisconsin                unresolved § 349.13(3m)
+records written: ['towing']
 law sweeps ok: 23 swept, 401 citations still owed
 === 自查清单 ===
-board_elections: 有 53 / 没有 0 / 读不到或存疑 3；对账反驳 2 个
-一直失败的来源（次数）: law.justia.com 172, www.nysenate.gov 40, www.hopb.co 33, webserver.rilegislature.gov 29, leginfo.legislature.ca.gov 22, bvirtualogp.pr.gov 20
+towing: 有 12 / 没有 24 / 读不到或存疑 20；对账反驳 26 个
+一直失败的来源（次数）: law.justia.com 179, www.nysenate.gov 46, www.hopb.co 33, webserver.rilegislature.gov 29, bvirtualogp.pr.gov 23, leginfo.legislature.ca.gov 22
 自检全过
