@@ -4,6 +4,7 @@ import { type Address, getAddress, type Hex, isAddress, isHex, size } from "viem
 import { paying } from "@/lib/stream/credit/open";
 import { VISITOR } from "@/lib/stream/person";
 import {
+  canCarry,
   collect,
   makeReady,
   openFace,
@@ -51,8 +52,10 @@ async function answer(
         : null;
     }
     // 他的刷脸钱包；没存过脸就是 null
-    case "face":
-      return { face: await openFace(visitor) };
+    case "face": {
+      const [face, open] = await Promise.all([openFace(visitor), canCarry()]);
+      return { face, open };
+    }
     // 他刷脸答应的额度
     case "allow": {
       const [salt, signature] = [hex(body.salt, 32), hex(body.signature)];
@@ -63,6 +66,9 @@ async function answer(
     }
     // 充值窗口的地址
     case "topup":
+      if (!(await canCarry())) {
+        return { off: true };
+      }
       return cents && isMethod(body.method)
         ? { url: await topUpUrl(visitor, cents, body.method, request) }
         : null;

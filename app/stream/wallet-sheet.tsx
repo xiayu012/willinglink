@@ -9,6 +9,9 @@ import { type Money, wallet } from "./credit";
 import styles from "./credit.module.css";
 import { faceName } from "./keep";
 
+/** 再少就不值得转：跟服务器的 LEAST_OUT 一样 */
+const LEAST_OUT = 10;
+
 export function WalletSheet({
   money,
   visitor,
@@ -88,7 +91,7 @@ export function WalletSheet({
       <button className={styles.add} onClick={onAdd} type="button">
         Add money
       </button>
-      {purse.total > 0 ? (
+      {purse.total >= LEAST_OUT ? (
         <form
           className={styles.out}
           onSubmit={(event) => {
