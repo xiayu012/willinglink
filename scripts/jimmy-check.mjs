@@ -30,7 +30,9 @@ async function shoot() {
     const context = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 });
     await context.addCookies([{ name: 'fg_team', value: '1', domain: 'fretgone.com', path: '/' }]);
     const page = await context.newPage();
-    await page.goto('https://fretgone.com/?team=1', { waitUntil: 'networkidle' });
+    await page.goto('https://fretgone.com/?team=1', { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await page.locator('[data-guide] textarea, [data-guide] input:not([type="file"])').first().waitFor({ timeout: 60_000 });
+    await page.waitForTimeout(2500);
     const box = page.locator('[data-guide] input:not([type="file"]), [data-guide] textarea').first();
     for (const [t, text] of turns.entries()) {
       console.error(`case ${n + 1} turn ${t + 1}`);
