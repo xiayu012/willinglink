@@ -386,7 +386,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       else if (name === "read_law" && !outsider) {
         const passages = await searchLaw(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? "")]).catch((e) => { console.warn("read_law failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; });
         out = passages.length
-          ? { passages, how: "Passages from our copy of this state's law; some pages are summaries with commentary, so rely on the statute wording and give its section. Look for an exception or a different rule for the other kind of community, or for older ones, before you state the rule. If the passages do not settle it, search the web." }
+          ? { passages, how: "Passages from our copy of this state's law; some pages are summaries with commentary, so rely on the statute wording and give its section. Look for an exception or a different rule for the other kind of community, or for older ones, before you state the rule. An act often governs only communities that opted into it, were created after a date, or are of one type: before you say which rule governs them, read_law once more asking who that act applies to, and lead with the rule that applies when nothing shows they are in the special act. If the passages do not settle it, search the web." }
           : { passages: [], how: "Nothing found in our library for this state; search the web." };
       }
       else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
