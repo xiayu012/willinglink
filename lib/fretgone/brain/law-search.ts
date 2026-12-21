@@ -12,7 +12,7 @@ let db: ReturnType<typeof postgres> | undefined;
 
 export async function searchLaw(state: string, questions: string[]): Promise<{ url: string; text: string }[]> {
   const code = stateCode(state);
-  const asked = questions.map((q) => q.trim().slice(0, 800)).filter(Boolean).slice(0, 2);
+  const asked = questions.map((q) => q.trim().slice(0, 800)).filter(Boolean).slice(0, 3);
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   const url = process.env.POSTGRES_URL?.trim();
   if (!code || !asked.length || !key || !url) return [];
@@ -23,7 +23,7 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
   const found = new Map<string, { url: string; text: string }>();
   for (const d of data) {
     const v = d.embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
-    const rows = await db`select id, url, body from fretgone.law_passage where state = ${code} order by v <=> ${`[${v.map((x) => (x / n).toFixed(4)).join(",")}]`}::halfvec limit 7`;
+    const rows = await db`select id, url, body from fretgone.law_passage where state = ${code} order by v <=> ${`[${v.map((x) => (x / n).toFixed(4)).join(",")}]`}::halfvec limit 6`;
     for (const r of rows) found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800) });
   }
   return [...found.values()];
