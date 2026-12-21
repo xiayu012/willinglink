@@ -5,7 +5,7 @@
 //   起诉前必须先尝试 ADR：§5930（leginfo.legislature.ca.gov）。
 //   佛州 Fla. Stat. §718.303(1)（flsenate.gov 2025 版，仅公寓）：协会或业主可以对违规的业主、租客和访客提起诉讼，胜诉方得律师费。
 // 别的州一律不写条文号（没读过）。
-import { human } from './dates.mjs';
+import { greeting, human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const NEIGHBOR_RULES_DAYS = 7;
@@ -28,7 +28,7 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
 export function neighborRulesLetter({ problem = 'noise', neighbor = '', unit = '', what = '', when = '', rule = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, NEIGHBOR_RULES_DAYS));
-  const to = neighbor ? `Dear ${t(neighbor)},` : unit ? `To the owner of ${t(unit)},` : 'To my neighbor,';
+  const to = neighbor ? greeting(t(neighbor)) : unit ? `To the owner of ${t(unit)},` : 'To my neighbor,';
   return [
     to,
     '',

@@ -5,6 +5,7 @@
 // 约定检修；不理就请董事会行使章程里的进入权。信是第一人称、业主自己发，中性、不指责，不留 [方括号]，没填的整句省掉。
 // 伊利诺伊公寓法 765 ILCS 605/18.4(j)（2026-12-16 读过 ilga.gov 原文）：董事会可进入各单元，为维修公共部分
 // 或为防止损坏公共部分或其他单元所必需的紧急维修。别的州没读过原文，不写进信里。
+import { greeting } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const NEIGHBOR_DAYS = 7;
@@ -13,7 +14,7 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
 export function neighborLeakLetter({ neighbor = '', unit = '', firstNoticed = '', symptoms = '', damage = '', evidence = '', access = '', ownInsurer = false, copyBoard = false, hoaName = '', name = '', home = '', urgent = false, today = fineToday() }) {
   const due = addDays(today, urgent ? NEIGHBOR_URGENT_DAYS : NEIGHBOR_DAYS);
-  const to = neighbor ? `Dear ${t(neighbor)},` : unit ? `To the owner of ${t(unit)},` : 'To my neighbor,';
+  const to = neighbor ? greeting(t(neighbor)) : unit ? `To the owner of ${t(unit)},` : 'To my neighbor,';
   return [
     to,
     '',

@@ -18,7 +18,7 @@ export const boardDuesNotice: FeatureManifest = {
   fields: [
     { key: "owner", kind: "text", exact: true, label: "The owner's name, if you want it on the letter", about: "the owner's name, if said" },
     { key: "unit", kind: "text", exact: true, label: "The owner's unit or address", about: "the owner's unit or address, if said" },
-    { key: "amount", kind: "text", exact: true, label: "Amount unpaid (e.g. 1800)", about: "the amount unpaid, a plain number, if said" },
+    { key: "amount", kind: "text", exact: true, label: "Amount unpaid (e.g. 1800)", about: "the amount unpaid as they said it: a plain number for one total, or with its words if it is per month (180 each)" },
     { key: "period", kind: "text", label: "For what period (e.g. the last twelve months)", about: "for what period, if said" },
     { key: "howToPay", kind: "text", label: "How to pay (e.g. by check to the HOA office or through the portal)", about: "how the owner can pay, if said" },
     { key: "contact", kind: "text", exact: true, label: "How the owner can reach you (an email or phone)", about: "how the owner can reach the board, if said" },
