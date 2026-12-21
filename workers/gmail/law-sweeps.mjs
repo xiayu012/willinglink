@@ -789,7 +789,7 @@ export const SWEEPS = [
     topic: '协会逾期不给记录的期限和后果（天数、每天罚款、推定故意、赔偿、律师费）',
     checked: '2026-12-21',
     // 有：写明答复期限或逾期后果；部分句子是非营利公司对会员的查阅，用到信里前要逐条读原文。
-    citations: [],
+    citations: ['§55.1-1915', '§55.1-1828'],
     where: {
       'Alabama': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（§ 35-20-13(a)），原文未读到，不能记没有', url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20', tried: ['https://alaleg.gov/code-of-alabama?section=35-8-3', 'https://alaleg.gov/code-of-alabama?section=35-8A-102', 'https://alaleg.gov/code-of-alabama?section=35-20-10', 'https://alaleg.gov/code-of-alabama?section=35-20-1', 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20', 'https://alison.legislature.state.al.us/code-of-alabama?section=35-8-3'] },
       'Alaska': { has: '10.06.430', url: 'https://www.commerce.alaska.gov/web/portals/5/pub/corporationsstatutesandregulations.pdf' },
@@ -842,7 +842,7 @@ export const SWEEPS = [
       'U.S. Virgin Islands': { has: 'records', url: 'https://usvipublicrecords.com/law/code/title-28' },
       'Utah': { has: 'records', url: 'https://le.utah.gov/xcode/Title57/Chapter8A/C57-8a_1800010118000101.pdf' },
       'Vermont': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（§ 4-117(a), § 3-118(b), § 16.04(c), § 4-117, § 3-118），原文未读到，不能记没有', url: 'https://legislature.vermont.gov/statutes/fullchapter/27A/001', tried: ['https://legislature.vermont.gov/statutes/section/27A/003/00118', 'https://legislature.vermont.gov/statutes/section/11B/016/00016.02', 'https://legislature.vermont.gov/statutes/section/11B/016/00016.04', 'https://legislature.vermont.gov/statutes/fullchapter/27/015', 'https://legislature.vermont.gov/statutes/fullchapter/27A/001', 'https://legislature.vermont.gov/statutes/fullchapter/11B/016'] },
-      'Virginia': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（§ 13.1-935(A), § 55.1-1945(A), 55.1-1945），原文未读到，不能记没有', url: 'https://law.lis.virginia.gov/vacode/title55.1/chapter19/', tried: ['https://law.lis.virginia.gov/vacodefull/title55.1/chapter18/', 'https://law.lis.virginia.gov/vacodefull/title55.1/chapter19/article3/', 'https://law.lis.virginia.gov/vacode/title55.1/chapter18/', 'https://law.lis.virginia.gov/vacode/title55.1/chapter19/', 'https://law.lis.virginia.gov/vacodefull/title55.1/chapter18/article3/', 'https://law.lis.virginia.gov/vacode/title55.1/chapter18/section55.1-1805/'] },
+      'Virginia': { has: '§§ 55.1-1915(A), 55.1-1828(A)', url: 'https://law.lis.virginia.gov/vacode/title55.1/chapter19/section55.1-1915/', read: '2026-12-21 读原文：条文没有按天罚款；书面通知 5 个工作日（有物业公司）或 10 个工作日（自管）后可查阅（55.1-1945(B)、55.1-1815(B)）；不遵守可起诉要求禁令，胜诉方可收回律师费和费用，双向适用。' },
       'Washington': { has: 'records', url: 'https://app.leg.wa.gov/RCW/default.aspx?cite=24.03A&full=true' },
       'West Virginia': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（§36B-3-118, §31E-15-1504(c), §36B-3-118:, 36B-3-118, §31E-15-1504:），原文未读到，不能记没有', url: 'https://www.hopb.co/west-virginia-uniform-common-interest-ownership-act-chapter-36b', tried: ['https://code.wvlegislature.gov/email/8a-13-2/', 'https://code.wvlegislature.gov/36A/', 'https://code.wvlegislature.gov/pdf/36B/', 'https://code.wvlegislature.gov/36B-3/', 'https://www.hopb.co/west-virginia-uniform-common-interest-ownership-act-chapter-36b', 'https://code.wvlegislature.gov/36-11/'] },
       'Wisconsin': { has: '181.1604(3)', url: 'https://docs.legis.wisconsin.gov/statutes/statutes/181/xvi/1602' },

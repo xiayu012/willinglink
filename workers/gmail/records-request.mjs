@@ -211,6 +211,8 @@ export function recordsNote(state = '', condo = false) {
 // CO、FL(HOA) 的罚款认挂号信；邮件本身不够，所以句子里写明。
 // 2026-12-21 云端重跑 records_penalty 后逐句读原文补：UT（每天 $25，旧记录漏了）、TX、IL 公寓、MN、ND，以及按示范非营利法要赔律师费的各州。
 export const RECORDS_PENALTY = {
+  // 2026-12-21 读原文：胜诉方都能要律师费，业主输了也得付，所以写成“胜的一方”，不写成业主一定拿得到。
+  Virginia: "If the records are not provided in the time the law allows, I may ask a court to order them, and the side that prevails is entitled to recover its reasonable attorney fees and costs (Va. Code §55.1-1915(A) for condominiums, §55.1-1828(A) for other associations).",
   California: 'Under Civil Code §5235, a court may award a civil penalty of up to $500 for the denial of each separate written request, with costs and attorney’s fees, and the claim can be brought in small claims court.',
   Colorado: 'Under C.R.S. §38-33.3-317(4.5), if records are not made available within thirty calendar days after a written request sent by certified mail, return receipt requested (with any fee paid), the association is liable for $50 a day from the eleventh business day, up to $500 or my actual damages, whichever is greater.',
   Florida: 'If the association willfully fails to provide access, an owner may recover actual damages or minimum damages of $50 a calendar day for up to 10 days, beginning on the 11th business day after the written request is received (Fla. Stat. §720.303(5) for homeowners associations, §718.111(12) for condominiums). Certified mail, return receipt requested, strengthens the request.',
