@@ -1,13 +1,14 @@
 # 全美 56 辖区法条扫描（scripts/law-sweeps）在 GitHub 上跑，不占 jimmy 电脑内存（2026-12-21 电脑蓝屏后搬到云端）。
-# 只能手动触发。法条库（公开法律原文）和上一轮结果放在分支 lawdb-data 的 lawdb.tar.gz / out.tar.gz 里，
-# 跑完把更新后的法条库、结果和重写后的 workers/gmail/law-sweeps.mjs 推回 lawdb-data；合进 main 另开 PR。
-# 仓库公开：日志里不打印密钥，也不放任何用户资料。
+# 只能手动触发。法条库和上一轮结果加密后放在分支 lawdb-data（lawdb.tar.gz.enc / out.tar.gz.enc，见 scripts/law-sweeps/vault.py）：
+# 库里有第三方网站整页，仓库又是公开的，所以不放明文。私钥由 AI_GATEWAY_API_KEY 推导，公钥在 lawdb-data 的 PUBKEY。
+# 跑完把更新后的法条库、结果（加密）和重写后的 workers/gmail/law-sweeps.mjs 推回 lawdb-data；合进 main 另开 PR。
+# 日志里不打印密钥、条文内容或任何用户资料。
 name: Law sweep
 on:
   workflow_dispatch:
     inputs:
       topics:
-        description: 主题（空格分隔，见 scripts/law-sweeps/topics.json）
+        description: 主题（空格分隔，见 scripts/law-sweeps/topics.json）；填 pubkey 只打印加密公钥
         required: true
       states:
         description: 试跑用：只摘这几个辖区（逗号分隔，填了就只摘句、不重写记录）
@@ -23,6 +24,7 @@ jobs:
     timeout-minutes: 90
     env:
       AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+      LAWDB_SECRET: ${{ secrets.AI_GATEWAY_API_KEY }}
       CHROME_PATH: /usr/bin/google-chrome
       TOPICS: ${{ inputs.topics }}
       STATES: ${{ inputs.states }}
@@ -32,29 +34,44 @@ jobs:
         with:
           node-version: 22
       - name: Tools
-        run: sudo apt-get install -y poppler-utils >/dev/null
-      - name: Law db
         run: |
+          sudo apt-get install -y poppler-utils >/dev/null
+          python3 -c 'import cryptography' 2>/dev/null || pip install -q cryptography
+      - name: Public key
+        if: inputs.topics == 'pubkey'
+        run: python3 scripts/law-sweeps/vault.py pubkey
+      - name: Law db
+        if: inputs.topics != 'pubkey'
+        run: |
+          V=scripts/law-sweeps/vault.py
           git fetch --depth=1 origin lawdb-data
-          git show origin/lawdb-data:lawdb.tar.gz > /tmp/lawdb.tar.gz
-          git show origin/lawdb-data:out.tar.gz > /tmp/out.tar.gz
+          git show origin/lawdb-data:lawdb.tar.gz.enc > /tmp/lawdb.enc
+          git show origin/lawdb-data:out.tar.gz.enc > /tmp/out.enc
+          python3 $V open /tmp/lawdb.enc /tmp/lawdb.tar.gz
+          python3 $V open /tmp/out.enc /tmp/out.tar.gz
           mkdir -p .lawdb scripts/law-sweeps/out
           tar xzf /tmp/lawdb.tar.gz -C .lawdb
           tar xzf /tmp/out.tar.gz -C scripts/law-sweeps/out
       - name: Smoke (only listed states)
-        if: inputs.states != ''
+        if: inputs.states != '' && inputs.topics != 'pubkey'
         run: |
           cd scripts/law-sweeps
           for t in $TOPICS; do node extract.mjs "$t" "$STATES" --fallback; done
       - name: Full run
-        if: inputs.states == ''
+        if: inputs.states == '' && inputs.topics != 'pubkey'
         run: sh scripts/law-sweeps/run_topic.sh $TOPICS 2>&1 | tee /tmp/run.log
       - name: Save back to lawdb-data
-        if: always()
+        if: always() && inputs.topics != 'pubkey'
         run: |
+          [ -d .lawdb ] || exit 0
+          V=$PWD/scripts/law-sweeps/vault.py
+          PUB=$(python3 $V pubkey)
           mkdir -p /tmp/save
-          tar czf /tmp/save/lawdb.tar.gz -C .lawdb .
-          tar czf /tmp/save/out.tar.gz -C scripts/law-sweeps/out .
+          tar czf /tmp/lawdb.tar.gz -C .lawdb .
+          tar czf /tmp/out.tar.gz -C scripts/law-sweeps/out .
+          python3 $V seal $PUB /tmp/lawdb.tar.gz /tmp/save/lawdb.tar.gz.enc
+          python3 $V seal $PUB /tmp/out.tar.gz /tmp/save/out.tar.gz.enc
+          echo $PUB > /tmp/save/PUBKEY
           cp workers/gmail/law-sweeps.mjs /tmp/save/law-sweeps.mjs
           cp /tmp/run.log /tmp/save/run.log 2>/dev/null || true
           git config user.name "law-sweep bot"
@@ -63,6 +80,7 @@ jobs:
           git rm -rq --cached . >/dev/null
           git clean -fdxq
           cp /tmp/save/* .
+          echo '法条扫描数据分支：lawdb/out 都是加密包（scripts/law-sweeps/vault.py），只有 Law sweep 流程能解开。PUBKEY 是加密公钥。' > README.md
           git add -A
           git commit -qm "law sweep: $TOPICS ${STATES:+($STATES)}" || exit 0
           git push origin lawdb-data
