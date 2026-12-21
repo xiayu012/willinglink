@@ -76,6 +76,9 @@ export const alreadySaid = (text: string) => text.trim().length >= 400 && /[?？
 
 export type Timing = { firstTextMs?: number; totalMs?: number; tools: string[]; cacheRead?: number; cacheWrite?: number; fresh?: number; out?: number };
 
+/** 去掉已经说过的整段（2026-12-21 线上：亮完按钮回来把上一段原样再写一遍，后面才接一个问题）。 */
+export const unsaid = (block: string, said: string) => block.trim().split(/\n{2,}/).filter((p) => !said.includes(p.trim())).join("\n\n");
+
 export async function runEngine({ system, note, history, message, tools, use, onText, unfinished }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
   const began = Date.now();
   const timing: Timing = { tools: [] };
@@ -140,8 +143,10 @@ export async function runEngine({ system, note, history, message, tools, use, on
         for (const b of m.message.content) {
           if (b.type !== "text" || !b.text.trim() || text.includes(b.text.trim())) continue;
           if (isEngineError(b.text)) throw new Error(b.text.trim().slice(0, 200));
-          if (quiet) continue;
-          const piece = `${text ? "\n\n" : ""}${b.text.trim()}`;
+          // 边写边送过的整段照旧；没送过的，只留新的段落。
+          const fresh = live.sent() ? b.text.trim() : unsaid(b.text, text);
+          if (quiet || !fresh) continue;
+          const piece = `${text ? "\n\n" : ""}${fresh}`;
           // 太短、没边写边送的整段在这里送；送过一半的只补剩下的。
           const rest = live.sent() ? b.text.trim().slice(live.sent()) : piece;
           text += piece;
