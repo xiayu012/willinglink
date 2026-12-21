@@ -12,7 +12,8 @@ import { gateway, type GatewayMessage } from "./gateway";
 import { openFile, searchProject } from "./project";
 import { searchWeb } from "./web";
 import { recallMoves, saveMove } from "./moves";
-import { openPage, scrub } from "@/workers/gmail/brain.mjs";
+import { scrub } from "@/workers/gmail/brain.mjs";
+import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { type BuildRef, signedBuild } from "./builds";
 
@@ -250,7 +251,7 @@ function readLetter(state: BrainState, id: string) {
 // 仓库和构建日志是公开的：交过去的是一段去掉个人信息的需求，不是原话。
 const BUILD_TOOL = { type: "function" as const, function: { name: "hand_to_dev", description: "Hand a new feature to the people who build FretGone. Use it in two cases: this person really wants us to do something we do not do (a passing question, a stock phrase or a test line is not a request); or, while helping them, you found a law or a move that clearly helps cases like theirs and none of our features carries it (put the law and its source link in the request, and go on helping them now). First check the features, and the project if unsure, that we do not already do it. Write the request in English as the builder's whole brief: what should happen, for whom, when, and the situation behind it. It goes into a public code repository, so no names, addresses, emails, phone numbers, community names or amounts that point to a person.", parameters: { type: "object", properties: { request: { type: "string" }, slug: { type: "string", description: "two to four lowercase words naming the feature" } }, required: ["request", "slug"] } } };
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, onText, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "" }: { engine?: typeof runEngine; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "" }: { /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const wrote = [text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])] };
   const steps: string[] = [];
@@ -274,6 +275,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   /** 执行一个工具。老循环和引擎（engine.ts）共用，行为一致。 */
   const useTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
       const id = String(args.id ?? "");
+      onStep?.(name);
       steps.push(`${name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);
       let out: unknown = { error: "unknown tool" };
       if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => readFeature(String(x), String(args.state ?? "")));
@@ -290,7 +292,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       else if (name === "open_page" && !outsider) {
         const url = String(args.url ?? "");
         // 个人信息不许塞进网址里带出去。
-        out = scrub(url) !== url.replace(/\s+/g, " ").trim() ? { error: "leave personal details out of addresses" } : await openPage(url, Number(args.from_char ?? 0)).catch(() => ({ error: "could not open that page" }));
+        out = scrub(url) !== url.replace(/\s+/g, " ").trim() ? { error: "leave personal details out of addresses" } : await openPageFast(url, Number(args.from_char ?? 0)).catch(() => ({ error: "could not open that page" }));
         seen += `\n${url}\n`;
       }
       // 它总在“网页打不开”的那一刻否定自己信里的法条（2026-12-21 实测 3 次有 2 次）：提醒放在那一刻，不放在开头。
