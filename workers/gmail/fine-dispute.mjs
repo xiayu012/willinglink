@@ -2,6 +2,7 @@
 // 收信程序回一封写好的异议信（按州引法条，业主自己从自己邮箱发给董事会），然后按业主回信推进：
 // SENT [日期] → 等董事会回应；到期没回音就发一封跟进信 → HEARING [日期] → 听证前一天发准备清单 → DONE 结案。
 // 全部是确定性模板，只填业主自己写的内容，不调模型、不替业主给 HOA 发信。
+import { whereElse } from './state-offices.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
 
 const TAG = /\[FG-FN-([a-z0-9]{6,12})\]/i;
@@ -321,6 +322,8 @@ export function followUpEmail(ref, c) {
       ...protestLines(c),
       '',
       'Keep both letters. They show you disputed the fines in writing.',
+      '',
+      ...whereElse(c.state, 'fine'),
       '',
       'FretGone',
     ].join('\n'),
