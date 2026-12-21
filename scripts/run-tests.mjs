@@ -6,6 +6,8 @@ import os from 'node:os';
 const TESTS = [
   'scripts/paid-batch.test.mjs',
   'scripts/live-pick.test.mjs',
+  'workers/gmail/corrections.test.mjs',
+  'scripts/watch-chats.test.mjs',
   'workers/gmail/state-office.test.mjs',
   'workers/gmail/virginia-records.test.mjs',
   'workers/gmail/law-sweeps.test.mjs',
