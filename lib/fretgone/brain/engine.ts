@@ -79,7 +79,7 @@ export function streamer(already: () => string, emit: (piece: string) => void) {
  * 话已经说完整、结尾也问了该问的，之后只是去亮一个按钮：回来再说的多半是把刚才的话重复一遍（2026-12-21 佛州那题实测，嘱咐过“每件事只说一次”仍会犯）。
  * 只有这种情况才收声；之后又去写信、查东西，照常说话。
  */
-export const alreadySaid = (text: string) => text.trim().length >= 100 && /[?？][^?？]{0,120}$/.test(text.trim());
+export const alreadySaid = (text: string) => text.trim().length >= 60 && /[?？][^?？]{0,120}$/.test(text.trim());
 
 export type Timing = { firstTextMs?: number; totalMs?: number; tools: string[]; cacheRead?: number; cacheWrite?: number; fresh?: number; out?: number };
 
