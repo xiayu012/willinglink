@@ -25,6 +25,8 @@ for (const [state, cite, trigger, consequence] of [
   ['Washington', 'RCW 24.03A.400', 'No annual meeting within eighteen months after the last annual meeting.', 'The court can decide who may vote at the meeting, appoint a person to hold it, and order that notice be given (RCW 24.03A.964).'],
   ['Michigan', 'MCL 450.2402', 'The annual meeting is not held for 90 days after the date set for it, or, if no date is set, for 15 months after the corporation was formed or after its last annual meeting.', 'The court can order the corporation to hold the meeting or the election, or both.'],
   ['New Mexico', 'NMSA §53-8-13', 'No annual meeting within any thirteen-month period.', 'The court can order the meeting to be held.'],
+  ['North Carolina', 'N.C. Gen. Stat. §55A-7-03', 'No annual meeting within 15 months after the last annual meeting, or a member who signed a valid demand for a special meeting finds it was not held as required.', 'The superior court may summarily order the meeting, after notice to the corporation and any further notice and opportunity to be heard the court thinks appropriate.'],
+  ['Missouri', 'Mo. Rev. Stat. §355.241', 'More than six months have passed since the fiscal year ended, or fifteen months since the last annual meeting, without a membership meeting.', 'A member can ask the circuit court to order one. Missing the meeting does not affect the validity of corporate action already taken.'],
   ['Texas', 'Tex. Bus. Orgs. Code §22.154', 'A required annual meeting is not called before the 61st day after a member demands it.', 'The member can compel the meeting by legal action against the board, and the ordinary and equity writs of the courts are available.'],
 ]) RULES.push([state, cite, trigger, consequence]);
 
