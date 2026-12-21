@@ -19,9 +19,16 @@ const field = (p: Schema) =>
   p.type === "integer" || p.type === "number" ? z.number() : p.type === "boolean" ? z.boolean()
     : p.type === "array" ? z.array(z.any()) : p.type === "object" ? z.record(z.string(), z.any()) : z.string();
 
+/** 界面只显示纯文本：去掉加粗和标题记号（jimmy 2026-12-21 手机上看到满屏 **）。 */
+export const plain = (text: string) => text.replace(/\*/g, "").replace(/^#{1,6} /gm, "");
+
+/** 自己以前的回话只留开头：模型会照着历史的长短写，一段旧的长回答能把后面每一轮带长
+ * （2026-12-21 实测：新对话 123 字，接在长回答后面 411 字）。 */
+export const gist = (said: string) => { const t = plain(said).replace(/\s+/g, " ").trim(); return t.length > 200 ? `${t.slice(0, 200)}…` : t; };
+
 /** 以前聊过的话拼成一段记录。工具查来的长内容不带。 */
-function record(history: GatewayMessage[]) {
-  const lines = history.flatMap((m) => (m.content && (m.role === "user" || m.role === "assistant") ? [`${m.role === "user" ? "Them" : "You"}: ${m.content}`] : []));
+export function record(history: GatewayMessage[]) {
+  const lines = history.flatMap((m) => (m.content && (m.role === "user" || m.role === "assistant") ? [m.role === "user" ? `Them: ${m.content}` : `You (shortened): ${gist(String(m.content))}`] : []));
   return lines.join("\n\n").slice(-40_000);
 }
 
@@ -116,7 +123,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
   let usd = 0;
   const live = streamer(() => text, (piece) => {
     timing.firstTextMs ??= Date.now() - began;
-    onText?.(piece);
+    onText?.(piece.replace(/\*/g, ""));
   });
   try {
     for await (const m of query({
@@ -152,7 +159,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
           text += piece;
           if (rest) {
             timing.firstTextMs ??= Date.now() - began;
-            onText?.(rest);
+            onText?.(rest.replace(/\*/g, ""));
           }
           live.start();
         }
@@ -168,5 +175,5 @@ export async function runEngine({ system, note, history, message, tools, use, on
     clearTimeout(timer);
   }
   timing.totalMs = Date.now() - began;
-  return { text, usd, timing };
+  return { text: plain(text), usd, timing };
 }
