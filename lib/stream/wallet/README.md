@@ -15,7 +15,7 @@
 
 1. 浏览器和服务器用 `shared.ts` 各自算出同一单：从额度里拿钱 → 创作者 $0.10 → 公司 $0.10。要么全成，要么全不成。
 2. 小钥匙签字，服务器先在链上空跑一遍，再送出去。金额或收款人对不上，签字就通不过。
-3. 网费由 `STREAM_RELAY_KEY` 那个账户付，里面只放一点 POL。送出去就给图，不等链上确认。
+3. 网费由 Pimlico 垫，每月从公司信用卡扣，加收一成（`fees.ts`）。我们不用备 POL。送出去就给图，不等链上确认。
 
 送的 $1.00 先用；不够的零头从钱包出，这时创作者先拿够，剩下的归公司。
 场记板：先收下签好的单子，画成了才送（`settleScene`），所以没画成不用退钱。
@@ -31,7 +31,7 @@
 
 ## 开通要配的
 
-`STREAM_POLYGON_RPC`、`STREAM_COMPANY_WALLET`、`STREAM_RELAY_KEY`，没配齐钱包就不开。
+`STREAM_POLYGON_RPC`、`STREAM_COMPANY_WALLET`、`STREAM_RELAY_KEY`（递单子的账户，里面没有钱）、`STREAM_PIMLICO_KEY`，没配齐钱包就不开。
 充值窗口另要 `STREAM_CDP_KEY_ID`、`STREAM_CDP_KEY_SECRET`（Coinbase 开发者账户）。Cash App 不用开户，用户把 USDC 转到自己的地址。
 
 真钱开通前：请懂的人检查一遍；问律师；识别露骨的图要先做好。
