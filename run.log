@@ -6,13 +6,23 @@ chapters: 50/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-verify-governing_docs: 1 条都问过，没花钱
-verify governing_docs: 2 disputed (asked 0, reused 1, $0.000) → confirmed 0, refuted 0, unresolved 2
-   Massachusetts            unresolved § 11, § 11:
-   Puerto Rico              unresolved 129-2020
-records written: ['governing_docs']
-law sweeps ok: 22 swept, 401 citations still owed
+law-extract-board_elections: 考题全过；还要问 56 条（0 条用旧答案），预计 $0.34，余额 $3.54
+law-extract-board_elections: 问了 60 条，花 $0.244
+extract board_elections: 56 with text (reused 0, asked 60, $0.244)
+law-search-board_elections: 考题全过；还要问 3 条（0 条用旧答案），预计 $0.01，余额 $3.30
+law-audit-board_elections: 考题全过；还要问 3 条（0 条用旧答案），预计 $0.01，余额 $3.28
+law-audit-board_elections: 问了 7 条，花 $0.024
+audit board_elections: checked 3 (reused 0, asked 7, $0.024), disputed 2
+  disputed Northern Mariana Islands §§ 6306, § 6306., § 6308., § 6309., § 6310.
+  disputed South Dakota 47-23-7, 47-23-9, 47-23-18, 47-23-21, § 47-23-9
+law-verify-board_elections: 考题全过；还要问 2 条（0 条用旧答案），预计 $0.01，余额 $3.26
+law-verify-board_elections: 问了 8 条，花 $0.018
+verify board_elections: 2 disputed (asked 8, reused 0, $0.018) → confirmed 0, refuted 2, unresolved 0
+   Northern Mariana Islands refuted §§ 6306, § 6306., § 6308., § 6309., § 6310.
+   South Dakota             refuted 47-23-7, 47-23-9, 47-23-18, 47-23-21, § 47-23-9
+records written: ['board_elections']
+law sweeps ok: 23 swept, 401 citations still owed
 === 自查清单 ===
-governing_docs: 有 50 / 没有 2 / 读不到或存疑 4；对账反驳 2 个
+board_elections: 有 53 / 没有 0 / 读不到或存疑 3；对账反驳 2 个
 一直失败的来源（次数）: law.justia.com 172, www.nysenate.gov 40, www.hopb.co 33, webserver.rilegislature.gov 29, leginfo.legislature.ca.gov 22, bvirtualogp.pr.gov 20
 自检全过
