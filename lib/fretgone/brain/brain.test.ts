@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cleanBrainState, talk, addedContacts } from "./brain";
+import { cleanBrainState, letterPromised, talk, addedContacts } from "./brain";
 import { isEngineError, streamer } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
@@ -87,6 +87,9 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(addedContacts("I emailed them", "楼上漏水，物业不管 😡"), ["emails"]);
   const entry = await talk(undefined, "Water from unit 4C, they will not answer us", { call: script({ tool_calls: [call("draft_letter", { id: "entry-request", facts: { home: "4C", reason: "water", tried: "No answer by phone and email" } })] }, { content: "Ready." }) });
   assert.doesNotMatch(entry?.drafts[0].body ?? "", /phone/);
+  // 叫人发信却没写：认得出；单纯讲法律、讲怎么保安全的不算
+  for (const s of ["3. Send the board one more written demand, separate from the first one.", "So ask the manager in writing to quote the provision.", "Once you tell me, I'll write the code-office complaint text.", "接下来可以再给董事会发一封书面通知。"]) assert.ok(letterPromised(s), s);
+  for (const s of ["Stay out from under it and move belongings out of that room.", "In Ohio the board must give you written notice 7 days before a hearing.", "Keep the manager's reply as your proof."]) assert.ok(!letterPromised(s), s);
   // 边写边送：正常的话逐段送出且不丢字；报错和重复的段落不送
   const flow = (already: string, pieces: string[]) => { let shown = ""; const s = streamer(() => already, (p) => { shown += p; }); s.start(); for (const p of pieces) s.push(p); return { shown, sent: s.sent() }; };
   const long = "The dispute letter is ready for you to review. It asks for a hearing.";
