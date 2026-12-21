@@ -31,6 +31,7 @@ COPY emergency-repair.mjs ./
 COPY emergency-intake.mjs ./
 COPY brain.mjs ./
 COPY email-ai.mjs ./
+COPY corrections.mjs ./
 COPY who.mjs ./
 COPY memory.mjs ./
 COPY ai-call.mjs ./

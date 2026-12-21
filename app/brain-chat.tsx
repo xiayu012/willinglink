@@ -210,6 +210,37 @@ export function BrainChat() {
       clearInterval(timer);
     };
   }, [pending, busy]);
+  // 事后发现说错了：我们会补一条更正。打开页面、切回来、和聊完后的一段时间里来取（见 api/open/brain-note）。
+  const talked = chat.lines.length > 0;
+  const now = useRef(chat);
+  now.current = chat;
+  useEffect(() => {
+    if (!talked || busy) return;
+    let stop = false;
+    let left = 40;
+    const look = async () => {
+      if (document.hidden) return;
+      const res = await fetch("/api/open/brain-note").catch(() => null);
+      const got = res?.ok ? ((await res.json().catch(() => null)) as { notes?: { id: number; text: string }[] } | null) : null;
+      if (stop || !got?.notes?.length) return;
+      const c = now.current;
+      keep({
+        ...c,
+        lines: [...c.lines, ...got.notes.map((n) => ({ who: "ai" as const, text: n.text }))],
+        // 也告诉正在聊的 AI：它自己更正过这句话，后面别再照错的说。
+        state: c.state && { ...c.state, messages: [...c.state.messages, ...got.notes.map((n) => ({ role: "assistant" as const, content: n.text }))] },
+      });
+      fetch("/api/open/brain-note", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ told: got.notes.map((n) => n.id) }), keepalive: true }).catch(() => {});
+    };
+    look();
+    const timer = setInterval(() => (left-- > 0 ? look() : clearInterval(timer)), 45_000);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [talked, busy]);
   const mic = useMic(setText, (words) => say(words, true));
   const zh = /[\u4e00-\u9fff]/.test(chat.lines.filter((l) => l.who === "you").map((l) => l.text).join(""));
   const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values }));

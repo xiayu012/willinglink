@@ -151,7 +151,7 @@ export async function POST(request: Request) {
         const { cid, turns, cost } = s;
         note = async () => {
           await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
-          if (!done) await remember(key, where, channel, text || words, reply.text, on);
+          if (!done) await remember(key, where, channel, text || words, reply.text, on, { letters: reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)), team });
         };
         // 说过的就记下，页面不再催第二遍。
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;

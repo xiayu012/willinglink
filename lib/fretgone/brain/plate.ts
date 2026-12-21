@@ -5,7 +5,8 @@ import { stateNamed } from "./states";
 // 借用 fretgone.funnel_event（flow = 'plate'）：step 是这个人的键（web:<浏览器号>、email:<地址>、sms:<号码>），ref 是 IP 的散列，detail 是这一来一回。
 // 认人不写匹配规则：把事实给 AI（靠什么认出来的、网络和设备变没变），要不要随口核一句由它自己判断（jimmy 2026-12-20：
 // “抽查这个事情……我不是叫你一定要执行，只是告诉你身上有什么能力”）。只守一条：只是“可能是他”的记录，没把握前不能讲给眼前这个人。
-type Turn = { c: string; u: string; a: string; d?: string };
+// l：这一轮写的信（事后观察要看得到信写成了什么）；t：我们自己的浏览器；x：事后给这个人发过的更正（scripts/watch-chats.mjs 写入）。
+type Turn = { c: string; u: string; a: string; d?: string; l?: { id: string; body: string }[]; t?: 1; x?: string };
 
 /** 从浏览器自报的字符串里认出大概是什么设备。 */
 export const device = (ua: string | null) => (/iPhone|iPad|Android|Windows|Macintosh|Linux/.exec(ua ?? "")?.[0] ?? "");
@@ -24,10 +25,11 @@ async function withDb<T>(fallback: T, run: (sql: ReturnType<typeof postgres>) =>
   }
 }
 
-export const remember = (key: string, ip: string, channel: string, said: string, answered: string, on = "") =>
+export const remember = (key: string, ip: string, channel: string, said: string, answered: string, on = "", more: { letters?: { id: string; body?: string; values?: unknown }[]; team?: boolean } = {}) =>
   withDb(undefined, async (sql) => {
     if (!key || !said.trim()) return;
-    const turn: Turn = { c: channel, u: said.slice(0, 1500), a: answered.slice(0, 2000), ...(on ? { d: on } : {}) };
+    const l = (more.letters ?? []).slice(0, 4).map((x) => ({ id: x.id, body: (x.body ?? JSON.stringify(x.values ?? {})).slice(0, 5000) }));
+    const turn: Turn = { c: channel, u: said.slice(0, 3000), a: answered.slice(0, 6000), ...(on ? { d: on } : {}), ...(l.length ? { l } : {}), ...(more.team ? { t: 1 as const } : {}) };
     await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('plate', ${key}, ${ip || null}, ${JSON.stringify(turn)})`;
   });
 
@@ -42,7 +44,7 @@ const lines = (rows: { detail: string | null; created_at: Date }[]) =>
   rows.reverse().flatMap((r) => {
     try {
       const t = JSON.parse(r.detail ?? "") as Turn;
-      return [`${new Date(r.created_at).toISOString().slice(0, 10)} by ${t.c} — They: ${t.u}\n  You: ${t.a.slice(0, 700)}`];
+      return [`${new Date(r.created_at).toISOString().slice(0, 10)} by ${t.c} — They: ${t.u.slice(0, 1500)}\n  You: ${t.a.slice(0, 700)}${t.x ? `\n  You corrected this later: ${t.x.slice(0, 700)}` : ""}`];
     } catch {
       return [];
     }
