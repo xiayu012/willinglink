@@ -43,7 +43,7 @@ const core = (sec) => String(sec).replace(/^[§\s]+|^(sec(tion)?\.?\s*)/i, '').r
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** 在一份原文里找条号：返回出现位置，heading=是否像条文本身的开头（行首，前面最多有 §/Sec.）。 */
 function locate(raw, c) {
-  const re = new RegExp(`(?<![0-9A-Za-z.-])${esc(c)}(?![0-9])`, 'g'); const at = [];
+  const re = new RegExp(`(?<![0-9A-Za-z.-])${esc(c)}(?![0-9A-Za-z])`, 'g'); const at = [];
   for (const m of raw.matchAll(re)) {
     const lineStart = raw.lastIndexOf('\n', m.index) + 1;
     const before = raw.slice(lineStart, m.index);
