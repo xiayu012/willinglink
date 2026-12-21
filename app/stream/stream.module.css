@@ -114,9 +114,10 @@
   -webkit-touch-callout: none;
 }
 
+/* 放左下：12 月 20 日画的那一批左上角印着字，会叠在一起 */
 .madeBy {
   position: absolute;
-  top: calc(10px + env(safe-area-inset-top));
+  bottom: calc(var(--nav-h, 0px) + 10px);
   left: 14px;
   color: rgba(255, 255, 255, 0.6);
   font-size: 11px;
