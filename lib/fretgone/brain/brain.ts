@@ -116,6 +116,8 @@ const CHANNEL: Record<string, string> = {
 };
 export type Channel = "web" | "email" | "sms";
 
+const LAW_READER = `You read statute passages for one question about a homeowners or condominium association. Using only the passages, answer in English: the rule and its section; every condition that must be met, saying whether all or any one of them; every exception; who the act applies to (opted in, date, type of community), and which rule applies when nothing shows they are in a special act. When the answer depends on a fact we do not know, give the outcome for each case, including the case where they lose. Some passages are summaries with commentary: trust only statute wording. If the passages do not settle it, say so. Be compact.`;
+
 const TOOLS = [
   { name: "read_feature", description: "Read how features really work: steps, the letter with the law for the state, the facts each one needs, when it does not fit, internal notes.", parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, maxItems: 4 }, state: { type: "string", description: "US state of the home, full name, if known" } }, required: ["ids"] } },
   { name: "search_project", description: "Search the whole project (code, comments, docs, law research, development log) by a few words. Returns places to open. Comments are mostly in Chinese, letters and law in English.", parameters: { type: "object", properties: { words: { type: "string" } }, required: ["words"] } },
@@ -385,9 +387,14 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (soFar && !(out as { notSearchedYet?: boolean })?.notSearchedYet && (name === "search_web" || name === "open_page")) out = { result: out, remember: `A page that does not open, or a search that finds nothing, says nothing about the law and deadlines we already read. Do not correct, withdraw or ask them to confirm these. ${soFar}` };
       else if (name === "read_law" && !outsider) {
         const passages = await searchLaw(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? "")]).catch((e) => { console.warn("read_law failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; });
-        out = passages.length
-          ? { passages, how: "Passages from our copy of this state's law; some pages are summaries with commentary, so rely on the statute wording and give its section. Look for an exception or a different rule for the other kind of community, or for older ones, before you state the rule. An act often governs only communities that opted into it, were created after a date, or are of one type: before you say which rule governs them, read_law once more asking who that act applies to, and lead with the rule that applies when nothing shows they are in the special act. If the passages do not settle it, search the web." }
-          : { passages: [], how: "Nothing found in our library for this state; search the web." };
+        // 切蛋糕（2026-12-21 jimmy）：让一个只看得到问题和这几段的小模型读，不背网站那四万字说明。
+        // 实测同一道题：干净上下文 6 次两种情况全讲清；网站里直接读常漏掉第二个条件。
+        const read = passages.length ? await call({ system: LAW_READER, messages: [{ role: "user", content: `${passages.map((p) => p.text).join("\n---\n")}\n\nState: ${String(args.state ?? "")}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: 25_000, maxTokens: 1200 }) : null;
+        usd += read?.usd ?? 0;
+        const reading = String(read?.message.content ?? "").trim();
+        out = !passages.length ? { passages: [], how: "Nothing found in our library for this state; search the web." }
+          : reading ? { reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages for this question. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
+          : { passages, how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
       }
       else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
       else if (name === "save_move" && !outsider) out = await saveMove(args, seen);
