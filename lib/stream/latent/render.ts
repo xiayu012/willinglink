@@ -209,10 +209,27 @@ export const latentMaker: Maker = {
   accepts: (genome) =>
     isLatentGenome(genome) &&
     ((spicyConfigured() && canUseSpicy(genome)) || latentConfigured()),
-  submit: (genomes, webhook, context) =>
-    genomes.length === 1 && canUseSpicy(genomes[0] as LatentGenome)
-      ? submitSpicy(genomes[0] as LatentGenome, webhook, context)
-      : submitLatent(genomes as LatentGenome[], webhook),
+  // 两条路（老板 2026-12-17）：平时走 SpicyAPI；它说没钱了（402），就走自己的 RunPod，不让图排着没人画。
+  submit: async (genomes, webhook, context) => {
+    if (genomes.length === 1 && canUseSpicy(genomes[0] as LatentGenome)) {
+      try {
+        return await submitSpicy(
+          genomes[0] as LatentGenome,
+          webhook,
+          context
+        );
+      } catch (error) {
+        if (
+          !(error instanceof SubmitError) ||
+          error.status !== 402 ||
+          !latentConfigured()
+        ) {
+          throw error;
+        }
+      }
+    }
+    return submitLatent(genomes as LatentGenome[], webhook);
+  },
   collect: (output, genomes) => {
     const spicy = (output as Output | null)?.provider === "spicy";
     const images = imagesFromOutput(output, genomes.length);
