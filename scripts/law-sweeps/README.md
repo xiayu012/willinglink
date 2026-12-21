@@ -25,3 +25,8 @@ run_topic.sh 在摘句和兜底之后自动跑 node audit.mjs <主题>：对每�
 
 ## 自检与自查清单（2026-12-21）
 run_topic.sh 最后跑 selftest.py：每个出过的漏洞一条检查（对账反驳过的不许记 none；兜底没存下页面的不许记 none；blocked 要 3 个网址），并打印自查清单（每主题有/没有/读不到、对账反驳数、一直失败的来源）。任何一条不过就退出码非零，我这一轮就不算跑完。
+
+## 在 GitHub 上跑（2026-12-21，jimmy 电脑内存扛不住后搬到云端）
+手动触发 Actions 里的 “Law sweep”（.github/workflows/law-sweep.yml）：topics 填主题（空格分隔）；states 填了就只对这几个辖区试摘句。
+法条库和上一轮结果存在分支 lawdb-data（lawdb.tar.gz、out.tar.gz），跑完自动推回那里，连同重写后的 law-sweeps.mjs 和 run.log。
+密钥用仓库 Secrets 里的 AI_GATEWAY_API_KEY。把结果合进 main：从 lawdb-data 取 law-sweeps.mjs，开 PR。

@@ -1,0 +1,68 @@
+# 全美 56 辖区法条扫描（scripts/law-sweeps）在 GitHub 上跑，不占 jimmy 电脑内存（2026-12-21 电脑蓝屏后搬到云端）。
+# 只能手动触发。法条库（公开法律原文）和上一轮结果放在分支 lawdb-data 的 lawdb.tar.gz / out.tar.gz 里，
+# 跑完把更新后的法条库、结果和重写后的 workers/gmail/law-sweeps.mjs 推回 lawdb-data；合进 main 另开 PR。
+# 仓库公开：日志里不打印密钥，也不放任何用户资料。
+name: Law sweep
+on:
+  workflow_dispatch:
+    inputs:
+      topics:
+        description: 主题（空格分隔，见 scripts/law-sweeps/topics.json）
+        required: true
+      states:
+        description: 试跑用：只摘这几个辖区（逗号分隔，填了就只摘句、不重写记录）
+        required: false
+        default: ''
+permissions:
+  contents: write
+concurrency:
+  group: law-sweep
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+      CHROME_PATH: /usr/bin/google-chrome
+      TOPICS: ${{ inputs.topics }}
+      STATES: ${{ inputs.states }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tools
+        run: sudo apt-get install -y poppler-utils >/dev/null
+      - name: Law db
+        run: |
+          git fetch --depth=1 origin lawdb-data
+          git show origin/lawdb-data:lawdb.tar.gz > /tmp/lawdb.tar.gz
+          git show origin/lawdb-data:out.tar.gz > /tmp/out.tar.gz
+          mkdir -p .lawdb scripts/law-sweeps/out
+          tar xzf /tmp/lawdb.tar.gz -C .lawdb
+          tar xzf /tmp/out.tar.gz -C scripts/law-sweeps/out
+      - name: Smoke (only listed states)
+        if: inputs.states != ''
+        run: |
+          cd scripts/law-sweeps
+          for t in $TOPICS; do node extract.mjs "$t" "$STATES" --fallback; done
+      - name: Full run
+        if: inputs.states == ''
+        run: sh scripts/law-sweeps/run_topic.sh $TOPICS 2>&1 | tee /tmp/run.log
+      - name: Save back to lawdb-data
+        if: always()
+        run: |
+          mkdir -p /tmp/save
+          tar czf /tmp/save/lawdb.tar.gz -C .lawdb .
+          tar czf /tmp/save/out.tar.gz -C scripts/law-sweeps/out .
+          cp workers/gmail/law-sweeps.mjs /tmp/save/law-sweeps.mjs
+          cp /tmp/run.log /tmp/save/run.log 2>/dev/null || true
+          git config user.name "law-sweep bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -f -B lawdb-data origin/lawdb-data
+          git rm -rq --cached . >/dev/null
+          git clean -fdxq
+          cp /tmp/save/* .
+          git add -A
+          git commit -qm "law sweep: $TOPICS ${STATES:+($STATES)}" || exit 0
+          git push origin lawdb-data
