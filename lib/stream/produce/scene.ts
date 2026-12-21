@@ -7,7 +7,7 @@ import { COMFY_FACTORY, freshComfy } from "../comfy/genome";
 // 说的是脑子里另一张，就从零画。哪一种由模型判断（direct.ts）。
 // 画好的先是他自己的：一直摆在他右上角，只有他看得到。他点了“发布”，才进公共池给别人刷、拿去繁殖（老板 2026-12-17）。
 // 他的原话只记在 stream.scene，不放进作品描述：描述会跟着图发给所有人的浏览器。
-import { canDraw, chargeScene } from "../credit";
+import { chargeScene, type Proof, sceneCost } from "../credit";
 import { freshSeed, LATENT_FACTORY } from "../latent/genome";
 import { isHidden, mayPublish } from "../moderate";
 import { enqueueBatch, roomFor } from "../queue";
@@ -57,25 +57,34 @@ export type SceneReply =
   | { state: "declined"; say: string }
   | { state: "full" }
   /** 剩的不够画一张（../credit） */
-  | { state: "short" };
+  | { state: "short" }
+  /** 送的不够、钱包里够：要他的设备签个字再来 */
+  | { state: "sign" };
 
 export async function makeScene(ask: {
   id: string;
   visitor: string;
   source: string | null;
   words: string;
+  /** 这台设备小钥匙的地址，和它签好的付款 */
+  pocket?: string | null;
+  proof?: Proof | null;
 }): Promise<SceneReply> {
   const { id, visitor, words } = ask;
-  const [mine, room, enough] = await Promise.all([
+  const [mine, room, cost] = await Promise.all([
     scenesToday(visitor),
     roomFor(LATENT_FACTORY),
-    canDraw(visitor),
+    sceneCost(
+      visitor,
+      ask.proof?.pocket ?? ask.pocket ?? null,
+      ask.proof?.signed ?? null
+    ),
   ]);
   if (mine >= PER_VISITOR || room <= 0) {
     return { state: "full" };
   }
-  if (!enough) {
-    return { state: "short" };
+  if (cost !== "ok") {
+    return { state: cost };
   }
   // 被举报撤下来的，不能拿来接着改。
   const found =
@@ -144,7 +153,7 @@ export async function makeScene(ask: {
     source: edited && front ? front.id : ask.source,
     words,
     about: edited ? "this" : "new",
-  });
+  }, ask.proof);
   if (!charged) {
     return { state: "short" };
   }

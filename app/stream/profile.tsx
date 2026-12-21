@@ -74,7 +74,7 @@ function Tile({
 }
 
 /** 右上角三条杠：条款和隐私收在里面，不摆在外面（老板 2026-12-21）。 */
-function More() {
+function More({ onWallet }: { onWallet: () => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) {
@@ -109,6 +109,15 @@ function More() {
             type="button"
           />
           <nav aria-label="More" className={styles.menu}>
+            <button
+              onClick={() => {
+                setOpen(false);
+                onWallet();
+              }}
+              type="button"
+            >
+              Wallet
+            </button>
             <a href="/picture-terms">Terms</a>
             <a href="/privacy">Privacy</a>
           </nav>
@@ -124,6 +133,7 @@ export function Profile({
   likes,
   onOpenScene,
   onOpenLiked,
+  onWallet,
   comingSoon,
 }: {
   visitor: string;
@@ -131,6 +141,7 @@ export function Profile({
   likes: string[];
   onOpenScene: (scene: Scene) => void;
   onOpenLiked: (id: string) => void;
+  onWallet: () => void;
   comingSoon: (label: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>("made");
@@ -162,7 +173,7 @@ export function Profile({
         >
           <Pencil aria-hidden size={22} />
         </button>
-        <More />
+        <More onWallet={onWallet} />
       </header>
       <div className={styles.head}>
         <div className={styles.who}>

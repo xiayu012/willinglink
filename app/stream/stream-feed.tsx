@@ -40,6 +40,7 @@ import {
 } from "./scene";
 import styles from "./stream.module.css";
 import { TopUp } from "./topup";
+import { EarnedBar, WalletSheet } from "./wallet-sheet";
 
 // 竖屏图片信息流：手机上整屏一张、上下滑切换；电脑上中间一列，按钮在右侧。
 // 点赞 / 收藏在浏览器本地记着（显示用），同时作为判断交给服务器。
@@ -255,6 +256,10 @@ const VISITOR_KEY = "wl-stream-visitor";
 const PREFETCH_AHEAD = 28;
 const BATCH = 10;
 
+/** 赚到的钱，上次告诉他时是多少 */
+const EARNED_KEY = "wl-stream-earned";
+const NO_PURSE = { total: 0, inside: 0, ready: 0, waiting: 0 };
+
 /** 那一条问过了没有 */
 const KEEP_KEY = "wl-stream-keep";
 
@@ -331,12 +336,14 @@ export function StreamFeed({
   // ---- 数字和付费下载（lib/stream/credit/README.md）----
   const visitor = useCallback(() => visitorRef.current, []);
   const {
-    left,
+    money,
     costs,
     pay,
+    signScene,
     refresh: refreshCredit,
     restart: restartCredit,
   } = useCredit(visitor, items, index);
+  const left = money?.left ?? null;
   /** 不够了：要多少，充好以后接着做什么 */
   const [short, setShort] = useState<{ need: number; then: () => void } | null>(
     null
@@ -1015,7 +1022,7 @@ export function StreamFeed({
     publish,
     seen: seenScene,
     bring: bringScenes,
-  } = useScenes(visitor);
+  } = useScenes(visitor, signScene);
   /** 打开着的小框：对着哪一张说、先填好的话 */
   const [sheet, setSheet] = useState<{ source: string; words: string } | null>(
     null
@@ -1201,6 +1208,32 @@ export function StreamFeed({
     setIndex(back);
     setOffset(-back * heightRef.current, false);
   }, [finalizeJudgment, resetZoom, setOffset]);
+  // ---- 赚到钱 ----
+  const [walletOpen, setWalletOpen] = useState(false);
+  /** 还没刷过脸、又有钱等着收 */
+  const [claim, setClaim] = useState(false);
+  const earned = money?.earned ?? 0;
+  const mustClaim = Boolean(money && !money.face && money.purse.waiting > 0);
+  useEffect(() => {
+    if (earned === 0) {
+      return;
+    }
+    let before = 0;
+    try {
+      before = Number(window.localStorage.getItem(EARNED_KEY)) || 0;
+      window.localStorage.setItem(EARNED_KEY, String(earned));
+    } catch {
+      // 记不下来就每次打开说一遍
+    }
+    if (earned <= before) {
+      return;
+    }
+    if (mustClaim) {
+      setClaim(true);
+    } else {
+      toast(`Someone downloaded your picture. +${dollars(earned - before)}`);
+    }
+  }, [earned, mustClaim]);
   // ---- 举报 ----
   const [reporting, setReporting] = useState<string | null>(null);
   const openReport = useCallback(() => {
@@ -1442,6 +1475,7 @@ export function StreamFeed({
       {view === "profile" ? (
         <Profile
           comingSoon={comingSoon}
+          onWallet={() => setWalletOpen(true)}
           likes={[...likes]}
           onOpenLiked={(id) => {
             setView("feed");
@@ -1500,15 +1534,40 @@ export function StreamFeed({
         <TopUp
           left={left ?? 0}
           need={short.need}
-          onAdded={() => {
+          onAdded={async () => {
             setShort(null);
-            refreshCredit();
+            await refreshCredit();
             short.then();
           }}
           onClose={() => setShort(null)}
+          purse={money?.purse ?? NO_PURSE}
+          visitor={visitor}
         />
       ) : null}
-      {keep && keep !== "quiz" && !short && !sheet && !reporting && view === "feed" ? (
+      {walletOpen && money && !short ? (
+        <WalletSheet
+          money={money}
+          onAdd={() => {
+            setWalletOpen(false);
+            setShort({ need: 0, then: () => undefined });
+          }}
+          onChanged={refreshCredit}
+          onClose={() => setWalletOpen(false)}
+          visitor={visitor}
+        />
+      ) : null}
+      {claim && money && !short && !walletOpen && !sheet && !reporting ? (
+        <EarnedBar
+          money={money}
+          onDone={(said) => {
+            setClaim(false);
+            closeKeep(said);
+            refreshCredit();
+          }}
+          visitor={visitor}
+        />
+      ) : null}
+      {keep && keep !== "quiz" && !claim && !walletOpen && !short && !sheet && !reporting && view === "feed" ? (
         <KeepBar
           ask={keep}
           onDone={closeKeep}

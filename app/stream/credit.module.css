@@ -57,6 +57,8 @@
 }
 
 .topup .add {
+  display: grid;
+  place-items: center;
   width: 100%;
   min-height: 50px;
   margin: 18px 0 0;
@@ -65,6 +67,7 @@
   color: #111;
   font-size: 17px;
   font-weight: 600;
+  text-decoration: none;
 }
 
 .topup .add:disabled {
@@ -85,7 +88,100 @@
   height: 44px;
 }
 
-.topup button:focus-visible {
+/* 几种付款方式，一样大 */
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 18px 0 0;
+}
+
+.topup .ways button,
+.topup .address {
+  min-height: 50px;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: #fff;
+  color: #111;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.ways button:disabled {
+  opacity: 0.5;
+}
+
+.address {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin: 14px 0 0;
+}
+
+.address span {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  text-align: left;
+}
+
+.address svg {
+  flex: none;
+}
+
+.topup .fine {
+  margin-top: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+}
+
+.sums {
+  margin: 12px 0 0;
+}
+
+.sums div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 2px;
+  font-size: 16px;
+}
+
+.sums dt {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.sums dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.out {
+  margin-top: 20px;
+  text-align: left;
+}
+
+.out label {
+  display: block;
+  margin: 0 2px 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.out input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 14px;
+  background: transparent;
+  color: #fff;
+  font-size: 16px;
+}
+
+.topup button:focus-visible,
+.out input:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }

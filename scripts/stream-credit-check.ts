@@ -2,7 +2,7 @@
 //   POSTGRES_URL=postgres://postgres@127.0.0.1:54390/postgres npx tsx --conditions=react-server scripts/stream-credit-check.ts
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { canDraw, chargeScene, download, look } from "../lib/stream/credit";
+import { chargeScene, download, look, type Reply, sceneCost } from "../lib/stream/credit";
 import { db, keptBy, merge } from "../lib/stream/person";
 
 const host = new URL(process.env.POSTGRES_URL ?? "postgres://none").hostname;
@@ -36,24 +36,28 @@ async function draw(visitor: string, status: string | null) {
   }
   return { id, ok };
 }
+/** 只看跟钱有关的三样 */
+const say = ({ state, left, cents }: Reply) => ({ state, left, cents });
 const left = async (v: string) => (await look(v, [])).left;
 
 const checks: [string, () => Promise<void>][] = [
   ["一来 1.00，价钱 0.10 / 0.20，下载过的不再收", async () => {
     const [me, maker] = [who(), who()];
     const [plain, made] = [await picture(), await picture(maker)];
-    assert.deepEqual(await look(me, [plain, made]), { left: 100, costs: { [plain]: 10, [made]: 20 } });
-    assert.deepEqual(await download(me, plain, 10), { state: "ok", left: 90, cents: 10 });
-    assert.deepEqual(await download(me, plain, 0), { state: "ok", left: 90, cents: 0 });
-    assert.deepEqual(await download(me, made, 20), { state: "ok", left: 70, cents: 20 });
-    const [row] = await sql`select creator_cents, paid from stream.download where artifact_id = ${made}`;
-    assert.deepEqual({ ...row }, { creator_cents: 0, paid: "gift" });
+    const first = await look(me, [plain, made]);
+    assert.equal(first.left, 100);
+    assert.deepEqual(first.costs, { [plain]: 10, [made]: 20 });
+    assert.deepEqual(say(await download(me, plain, 10)), { state: "ok", left: 90, cents: 10 });
+    assert.deepEqual(say(await download(me, plain, 0)), { state: "ok", left: 90, cents: 0 });
+    assert.deepEqual(say(await download(me, made, 20)), { state: "ok", left: 70, cents: 20 });
+    const [row] = await sql`select creator_cents, gift_cents from stream.download where artifact_id = ${made}`;
+    assert.deepEqual({ ...row }, { creator_cents: 0, gift_cents: 20 });
     assert.equal(await left(maker), 100);
   }],
   ["按钮上写少了不扣，先告诉他", async () => {
     const me = who();
     const made = await picture(who());
-    assert.deepEqual(await download(me, made, 10), { state: "price", left: 100, cents: 20 });
+    assert.deepEqual(say(await download(me, made, 10)), { state: "price", left: 100, cents: 20 });
     assert.equal(await left(me), 100);
   }],
   ["自己做的不收；别人没发布的、撤下来的不给", async () => {
@@ -98,7 +102,7 @@ const checks: [string, () => Promise<void>][] = [
     const all = await Promise.all(Array.from({ length: 15 }, () => draw(me, "queued")));
     assert.equal(all.filter((s) => s.ok).length, 12);
     assert.equal(await left(me), 4);
-    assert.equal(await canDraw(me), false);
+    assert.equal(await sceneCost(me, null, null), "short");
   }],
   ["换设备认出来：下载过的跟着走，两边都下过的只算一次，不会是负的", async () => {
     const [old, now] = [who(), who()];
@@ -107,7 +111,9 @@ const checks: [string, () => Promise<void>][] = [
     await download(now, both, 10);
     await download(now, only, 10);
     await merge(sql, now, old, "quiz");
-    assert.deepEqual(await look(old, [both, only]), { left: 80, costs: { [both]: 0, [only]: 0 } });
+    const after = await look(old, [both, only]);
+    assert.equal(after.left, 80);
+    assert.deepEqual(after.costs, { [both]: 0, [only]: 0 });
     assert.equal(await left(now), 100);
     const [a, b] = [who(), who()];
     for (const v of [a, b]) {

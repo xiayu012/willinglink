@@ -1,35 +1,190 @@
 "use client";
 
 // 不够了，当场弹出来的充值（老板 2026-12-21：“等到要花钱的时候，就瞬间弹出来充值的页面”）。
-import { X } from "lucide-react";
-import { useState } from "react";
-import { dollars } from "@/lib/stream/credit/prices";
+// 按钮用他认得的付款方式起名，一样大，越多人用的越靠前；背后走哪家他不用管。规矩见 lib/stream/wallet/README.md。
+import { Copy, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { dollars, TOP_UP } from "@/lib/stream/credit/prices";
+import type { Method, Purse } from "@/lib/stream/wallet";
+import { wallet } from "./credit";
 import styles from "./credit.module.css";
 
-/**
- * 空位：充值和他自己的钱包还没接，接的人只改这一个函数。
- * 充好了返回 true，外面会接着做他刚才要做的事。接上以前这一页不能上线。
- */
-async function startTopUp(): Promise<boolean> {
-  return false;
+type Way = { name: string; method: Method | "cashapp" };
+/** Apple Pay 只有苹果设备有，Google Pay 反过来：点不通的不摆出来 */
+function ways(): Way[] {
+  const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+  return [
+    apple
+      ? { name: "Apple Pay", method: "apple" }
+      : { name: "Google Pay", method: "google" },
+    { name: "Debit card", method: "card" },
+    { name: "Cash App", method: "cashapp" },
+    { name: "Bank", method: "bank" },
+  ];
 }
+/** 每隔几秒看一次钱到了没有 */
+const LOOK_MS = 4000;
+const OFF = "Adding money isn't available right now.";
 
 export function TopUp({
   left,
   need,
+  purse,
+  visitor,
   onAdded,
   onClose,
 }: {
   left: number;
+  /** 他要做的那件事多少钱。只是来充值的就是 0 */
   need: number;
+  purse: Purse;
+  visitor: () => string;
   onAdded: () => void;
   onClose: () => void;
 }) {
+  type Kit = Awaited<ReturnType<typeof wallet>>;
+  type Prepared = Awaited<ReturnType<Kit["prepare"]>>;
+  const kitRef = useRef<Kit | null>(null);
+  const readyRef = useRef<Prepared>(null);
+  const [state, setState] = useState<"loading" | "open" | "off">("loading");
+  /** 刷过脸以后才有：他钱包的地址 */
+  const [address, setAddress] = useState("");
+  const [picked, setPicked] = useState<Way | null>(null);
+  /** 付款窗口的地址 */
+  const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [say, setSay] = useState("");
+  /** 钱本来就够，只是答应的额度用完了，或者换了设备：再刷一次脸就行 */
+  const enough = need > 0 && left >= need && purse.total > 0;
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const kit = await wallet();
+      const ready = await kit.prepare(visitor());
+      if (live) {
+        kitRef.current = kit;
+        readyRef.current = ready;
+        setState(ready ? "open" : "off");
+      }
+    })().catch(() => live && setState("off"));
+    return () => {
+      live = false;
+    };
+  }, [visitor]);
+
+  /** 钱到了没有。到了就准备好，接着做他刚才要做的事。 */
+  const check = useCallback(async () => {
+    const kit = kitRef.current;
+    const pocket = await kit?.myPocket();
+    const now = pocket
+      ? await kit?.call<Purse>({
+          visitor: visitor(),
+          step: "ready",
+          pocket: pocket.address,
+        })
+      : null;
+    return Boolean(now && now.ready > (enough ? 0 : purse.total));
+  }, [visitor, purse.total, enough]);
+
+  /** 刷脸：没有钱包就开一个，再答应这台设备能花多少。一次充值只做一回。 */
+  const useFace = async (): Promise<string> => {
+    const [kit, ready] = [kitRef.current, readyRef.current];
+    if (address || !(kit && ready)) {
+      return address;
+    }
+    const face = await kit.openWallet(visitor(), ready);
+    if (!face) {
+      throw new Error("no wallet");
+    }
+    // 钱包已经有了：下面要是没成，再点时直接从签字开始。
+    readyRef.current = { face, options: null };
+    if (purse.waiting > 0) {
+      await kit.collect(visitor(), face, purse.waiting);
+    }
+    if (
+      !(await kit.allow(
+        visitor(),
+        face,
+        purse.total + (enough ? 0 : TOP_UP)
+      ))
+    ) {
+      throw new Error("not allowed");
+    }
+    setAddress(face.address);
+    return face.address;
+  };
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    setSay("");
+    try {
+      await work();
+    } catch {
+      setSay("That didn't work. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const again = () =>
+    run(async () => {
+      await useFace();
+      if (!(await check())) {
+        throw new Error("not ready");
+      }
+      onAdded();
+    });
+  const choose = (way: Way) =>
+    run(async () => {
+      await useFace();
+      if (way.method !== "cashapp") {
+        const reply = await kitRef.current?.call<{ url?: string }>({
+          visitor: visitor(),
+          step: "topup",
+          cents: TOP_UP,
+          method: way.method,
+        });
+        if (!reply?.url) {
+          throw new Error("no window");
+        }
+        setUrl(reply.url);
+      } else {
+        setWaiting(true);
+      }
+      setPicked(way);
+    });
+
+  useEffect(() => {
+    if (!waiting) {
+      return;
+    }
+    let live = true;
+    const timer = window.setInterval(async () => {
+      if (
+        live &&
+        document.visibilityState === "visible" &&
+        (await check()) &&
+        live
+      ) {
+        live = false;
+        onAdded();
+      }
+    }, LOOK_MS);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [waiting, check, onAdded]);
+
+  const cash = picked?.method === "cashapp";
+  const title = cash
+    ? "Send it from Cash App"
+    : enough
+      ? "Confirm it's you to keep going"
+      : "Add money to keep going";
   return (
     <section
-      aria-label="Add money"
+      aria-label={title}
       aria-modal="true"
       className={styles.topup}
       role="dialog"
@@ -42,31 +197,85 @@ export function TopUp({
       >
         <X aria-hidden size={22} />
       </button>
-      <h2>Add money to keep going</h2>
-      <p>
-        This costs {dollars(need)}. You have {dollars(left)}.
-      </p>
-      <button
-        className={styles.add}
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setFailed(false);
-          const added = await startTopUp().catch(() => false);
-          setBusy(false);
-          if (added) {
-            onAdded();
-          } else {
-            setFailed(true);
-          }
-        }}
-        type="button"
-      >
-        Add money
-      </button>
-      {failed ? (
-        <p role="alert">That didn't go through. You weren't charged.</p>
+      <h2>{title}</h2>
+      {cash ? (
+        <>
+          <p>
+            In Cash App, send USDC on the Polygon network to this address. Money
+            sent on another network won't arrive.
+          </p>
+          <button
+            className={styles.address}
+            onClick={async () => {
+              await navigator.clipboard.writeText(address).catch(() => null);
+              setSay("Copied");
+            }}
+            type="button"
+          >
+            <span>{address}</span>
+            <Copy aria-hidden size={18} />
+          </button>
+        </>
+      ) : (
+        <p>
+          {need > 0
+            ? `This costs ${dollars(need)}. You have ${dollars(left)}.`
+            : `You have ${dollars(left)}.`}
+        </p>
+      )}
+      {state === "off" ? (
+        <p role="alert">{OFF}</p>
+      ) : enough ? (
+        <button
+          className={styles.add}
+          disabled={busy || state === "loading"}
+          onClick={again}
+          type="button"
+        >
+          {busy ? "One moment…" : "Continue"}
+        </button>
+      ) : picked ? (
+        url && !cash ? (
+          <a
+            className={styles.add}
+            href={url}
+            onClick={() => {
+              setWaiting(true);
+              // 付款窗口只能打开一次
+              setUrl("");
+              setPicked(null);
+            }}
+            rel="noopener"
+            target="_blank"
+          >
+            Pay {dollars(TOP_UP)} with {picked.name}
+          </a>
+        ) : null
+      ) : (
+        <>
+          <div className={styles.ways}>
+            {ways().map((way) => (
+              <button
+                disabled={busy || state === "loading"}
+                key={way.name}
+                onClick={() => choose(way)}
+                type="button"
+              >
+                {way.name}
+              </button>
+            ))}
+          </div>
+          <p className={styles.fine}>
+            You add {dollars(TOP_UP)}. The payment company may keep a small fee.
+          </p>
+        </>
+      )}
+      {waiting ? (
+        <p className={styles.fine} role="status">
+          Waiting for your money…
+        </p>
       ) : null}
+      {say ? <p role="alert">{say}</p> : null}
     </section>
   );
 }
