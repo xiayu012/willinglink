@@ -4,7 +4,19 @@ const REFERENCES = /^(<[^<>\s\x00-\x1f\x7f]+>)(\s+<[^<>\s\x00-\x1f\x7f]+>)*$/;
 const MESSAGE_ID = /^[^\s\x00-\x1f\x7f]+$/;
 const IDR_TRIGGER = /\b(?:internal dispute resolution|idr)\b/i;
 
-export const IDR_REPLY_BODY = 'test idr';
+// 2026-12-21 逐封读信时发现：这里原来是上线试跑用的占位字“test idr”，而且会发给业主和董事会全部收件人。
+// 现在只回业主本人，写明接下来怎么走；董事会那边由业主自己联系，我们不代发。
+export const IDR_REPLY_BODY = [
+  'We have a copy of your request to resolve this with the board.',
+  '',
+  'Your letter asks the board to respond within 14 days. This note went only to you, not to the board.',
+  '',
+  'If the board answers, or if the 14 days pass with no answer, tell our AI assistant at https://fretgone.com what happened. It prepares the next step with you.',
+  '',
+  'Keep your letter and every reply. They show when you asked.',
+  '',
+  'FretGone',
+].join('\n');
 
 // Recognize the website's IDR request, not unrelated messages or subsequent replies.
 export function isIdrRequest(body) {
@@ -23,17 +35,12 @@ export function buildIdrReply(message, mailbox) {
   if (references && !REFERENCES.test(references)) return null;
   if (typeof message.id !== 'string' || !MESSAGE_ID.test(message.id)) return null;
   if (!subject || /[\r\n\x00-\x1f\x7f]/.test(subject)) return null;
-  const seen = new Set([mailbox, sender[0].toLowerCase()]);
-  const unique = values => values.filter(value => {
-    const key = value.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  // The reply puts the original sender, To and Cc recipients in a single To
-  // header and never adds a Cc header. Our own mailbox is removed.
-  const to = [sender[0], ...unique([...(headers.get('to') || '').match(EMAIL) || [], ...(headers.get('cc') || '').match(EMAIL) || []])];
-  if (!to.length || to.length > 100) return null;
+  // 往来回信（董事会点“全部回复”时会带着原文）不是新的申请。
+  if (/^\s*(re|fwd?)\s*:/i.test(subject)) return null;
+  // 抄送里要另有收件人（董事会）才算一封真的申请；但回信只给业主。
+  const others = [...(headers.get('to') || '').match(EMAIL) || [], ...cc].filter(v => ![mailbox, sender[0].toLowerCase()].includes(v.toLowerCase()));
+  if (!others.length) return null;
+  const to = [sender[0]];
   return {
     sourceMessageId: message.id,
     to,

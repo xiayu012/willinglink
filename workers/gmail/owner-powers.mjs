@@ -21,6 +21,7 @@
 // 主题、正文格式和 financial-obligations 一样，special-meeting.mjs 照常解析。
 // binding-order 发 [FG-BO]，binding-order.mjs 回一份申请材料包。FretGone 不能下命令，只帮业主去申请。
 
+import { OFFICES } from './state-offices.mjs';
 import { MEETING_STATES } from './special-meeting-states.mjs';
 
 export const POWER_STATES = MEETING_STATES;
@@ -32,6 +33,14 @@ export const FIELD_LABELS = {
   deadline: 'Deadline',
   enforcement: "If the board won't",
   consequence: 'What you get',
+};
+/** 找州部门的功能：动作是业主自己做的，不是协会（2026-12-21 看页面时发现标反了）。 */
+export const AGENCY_LABELS = {
+  trigger: 'What it covers',
+  action: 'What you do',
+  deadline: 'Time limits',
+  enforcement: 'What the office can do',
+  consequence: 'What else can follow',
 };
 
 import { NONPROFIT_MEETING } from './court-meeting.mjs';
@@ -559,9 +568,43 @@ export const POWERS = {
           consequence: 'A board member who knowingly and willfully broke the law can be removed from office.',
         },
       },
+      // 2026-12-21 逐字读过原文后加上（见 state-offices.mjs）。这三个只管公寓。
+      Florida: {
+        cite: 'Fla. Stat. §718.501',
+        scope: 'For condominiums only, not homeowners associations.',
+        mechanism: {
+          trigger: 'After the developer has turned over control: financial records and reports, budgets, fines, elections and recall, access to records, how meetings are held, conflicts of interest, removal of directors, reserve studies and milestone inspections. An ordinary repair dispute is not on the list.',
+          action: 'File a complaint with the Florida Division of Condominiums, Timeshares, and Mobile Homes.',
+          deadline: 'The Division must acknowledge it within 30 days and act on it within 90 days, though it may go on after that.',
+          enforcement: 'It can investigate and order the association to stop.',
+          consequence: 'It can seek civil penalties of up to $5,000 for an offense.',
+        },
+      },
+      Hawaii: {
+        cite: 'HRS §514B-61, §514B-65, §514B-66',
+        scope: 'For condominiums only, and only for some duties: registration, and the records the association must keep and give to owners.',
+        mechanism: {
+          trigger: 'The association did not register, or did not give you records the law says owners may have. Repairs and ordinary fines are not covered.',
+          action: 'File a complaint with the Hawaii Real Estate Commission.',
+          deadline: 'These sections set no deadline for you.',
+          enforcement: 'It can investigate, examine the records, hold a hearing and order the association to stop the violation.',
+          consequence: 'It can also ask a court for an injunction.',
+        },
+      },
+      'Puerto Rico': {
+        cite: 'Act 129-2020, Sections 65, 66 and 69',
+        scope: 'For condominiums with at least one residential apartment.',
+        mechanism: {
+          trigger: 'An act or decision of the board, the council of owners or the managing agent that breaks the Act, the master deed or the bylaws, or seriously harms you.',
+          action: 'File a complaint with the Department of Consumer Affairs (DACO). You must show you owe nothing to the council, unless the debt is what you dispute.',
+          deadline: 'Thirty days to challenge a decision, counted from the day it was made if you were there or from its notice if not. Two years when it breaks the Act, the master deed or the bylaws.',
+          enforcement: 'DACO decides the complaint and can impose civil fines.',
+          consequence: 'The side that acted recklessly pays costs and attorney fees.',
+        },
+      },
     },
     general: {
-      intro: 'In most states no agency can order an HOA; a court can. Use Injunctive relief to ask one.',
+      intro: 'We found no state agency here that can order an HOA to act; a court can. Use Injunctive relief to ask one.',
       asks: [],
     },
   },
@@ -575,7 +618,10 @@ export function powerFor(id, state) {
   if (!p || !state) return null;
   const rule = p.states[state];
   if (rule) return { cited: true, state, cite: rule.cite, scope: rule.scope || '', mechanism: rule.mechanism, tip: rule.tip || '', asks: rule.asks || [] };
-  return { cited: false, state, cite: '', scope: '', mechanism: null, tip: '', intro: p.general.intro, asks: p.general.asks };
+  // 有部门受理、但不能下命令的州：照实说它能做什么（2026-12-21）。
+  const o = id === 'binding-order' ? /** @type {Record<string, any>} */ (OFFICES)[state] : null;
+  const intro = o ? `No state agency here can order an HOA to act, but one can look at your complaint: the ${o.office} (${o.cite}). ${o.can} First: ${o.first}${o.deadline ? ` Deadline: ${o.deadline}` : ''}${o.cost ? ` Cost: ${o.cost}` : ''} A court can order the HOA; use Injunctive relief to ask one.` : p.general.intro;
+  return { cited: false, state, cite: '', scope: '', mechanism: null, tip: '', intro, office: Boolean(o), asks: p.general.asks };
 }
 
 /** 有条文的州（浮层里提示「我们核对过这几个州」）。 */

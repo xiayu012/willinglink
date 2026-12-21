@@ -5,6 +5,8 @@
 // 我们的价值：一封带完整时间线的书面维修要求（第一次报修日期、之后几次、已经造成的损失、可以上门的时间），
 // 要一个书面的维修日期；抄送我们记期限；14 天没回就给业主下一步（加州是 IDR：Civ. Code §5915，
 // 业主书面要求面谈，协会不能拒绝；首页就有我们的免费 IDR）。信里不留 [方括号]，没填的整句省掉。
+import { whereElse } from './state-offices.mjs';
+import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { groupTag, newGroupRef } from './thread-tags.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
@@ -154,7 +156,8 @@ export function inspectorReport(sentOn) {
 }
 
 export function repairDueEmail(ref, c) {
-  const sentOn = ymd(c.sent_on);
+  // 要放进一键邮件的链接里，发信出口改不到，所以这里就写成人看的日期。
+  const sentOn = human(ymd(c.sent_on));
   const ca = c.state === 'California';
   return {
     subject: subj(ref, 'No answer yet: next step'),
@@ -181,7 +184,9 @@ export function repairDueEmail(ref, c) {
       '',
       ...bringOthersIn(sentOn),
       '',
-      'If that goes nowhere, our free IDR service can take it from there: https://fretgone.com/#idr-preview',
+      // 免费 IDR 只在这两个州能用，别的州原来也指过去（2026-12-21）。
+      ...(['California', 'Delaware'].includes(c.state) ? ['If that goes nowhere, our free IDR service can take it from there: https://fretgone.com/#idr-preview', ''] : []),
+      ...whereElse(c.state, 'repair'),
       '',
       'FretGone',
     ].join('\n'),

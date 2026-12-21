@@ -7,7 +7,7 @@ import { toE164 } from "@/workers/gmail/ai-call.mjs";
 import { talk } from "@/lib/fretgone/brain/brain";
 import { recall, remember } from "@/lib/fretgone/brain/plate";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
-import { guardReply, onlyCommand } from "@/workers/gmail/brain.mjs";
+import { guardReply, onlyCommand, wholeSentences } from "@/workers/gmail/brain.mjs";
 import { factsFor } from "@/workers/gmail/memory.mjs";
 import { GOT_IT } from "@/workers/gmail/emergency-intake.mjs";
 
@@ -94,7 +94,7 @@ export async function smsAi(from: string, body: string, codeReply: string | null
     if (pass_on && !codeReply?.includes(GOT_IT)) await passOn(sql, phone, pass_on);
     if (!reply) return;
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_sms', 'replied', ${phone})`;
-    await sendSms(phone, reply.slice(0, 640));
+    await sendSms(phone, wholeSentences(reply, 640));
   } catch (e) {
     console.error("sms ai failed:", (e as Error).message);
   } finally {

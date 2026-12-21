@@ -24,7 +24,13 @@ for (const id of POWER_IDS) {
 }
 assert.deepEqual(citedStates('reject-budget'), ['Washington', 'Colorado', 'Rhode Island', 'Utah']);
 assert.match(powerFor('reject-budget', 'Rhode Island').mechanism.deadline, /14 to 30 days/);
-assert.deepEqual(citedStates('binding-order'), ['Arizona', 'Nevada']);
+assert.deepEqual(citedStates('binding-order'), ['Arizona', 'Nevada', 'Florida', 'Hawaii', 'Puerto Rico']);
+// 有部门受理但不能下命令的州：照实说，也给材料包；没有的州仍指向法院
+assert.match(powerFor('binding-order', 'Virginia').intro, /No state agency here can order[^]*Ombudsman[^]*30 days[^]*\$25/);
+assert.equal(powerFor('binding-order', 'Virginia').office, true);
+assert.equal(powerFor('binding-order', 'Ohio').office, false);
+assert.match(buildBindingPacket('zz9yy8xx', { state: 'Florida', issues: ['x'], hoaName: 'Bay Court', name: 'Ann' }).body, /condominiums only[^]*STEP 2/);
+assert.match(buildBindingPacket('zz9yy8xx', { state: 'Ohio', issues: ['x'] }).body, /have not found a state agency in Ohio/);
 assert.equal(powerFor('nope', 'Ohio'), null);
 assert.equal(powerFor('hold-meeting', ''), null);
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { cleanBrainState, talk, addedContacts } from "./brain";
+import { sameNetworkFits } from "./plate";
+import { cleanBrainState, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, streamer } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
@@ -77,12 +78,48 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   sentToModel.length = 0;
   await talk(fine?.state, "They refused a hearing", { call: spy([{ content: "Next." }]) });
   assert.match(sentToModel[0], /Letters already written here[^|]*5312\.11/);
+  // 读过法条的案子，第一次搜索先递回我们读过的原文，不联网
+  sentToModel.length = 0;
+  await talk(fine?.state, "They refused a hearing", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing refused" })] }, { content: "The board may not levy the charge before the hearing." }]) });
+  assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
+  // 同一个网络上的别人：对话开了头就不看；州对不上也不看
+  const neighbour = JSON.stringify({ c: "web", u: "I live in a condo in Virginia", a: "The Virginia ombudsman" });
+  assert.equal(sameNetworkFits("My HOA in Arizona", neighbour, true), false);
+  assert.equal(sameNetworkFits("They refused both times", neighbour, false), false);
+  assert.equal(sameNetworkFits("My condo in Virginia again", neighbour, true), true);
+  // 只管某个州的功能，别的州的人用不了
+  const va = ["Virginia"];
+  assert.match(wrongState(va, "My HOA in Arizona will not show me the contract", [], "Virginia"), /only for Virginia, and this person is in arizona/);
+  assert.match(wrongState(va, "my condo in West Virginia", [], undefined), /west virginia/);
+  assert.match(wrongState(va, "They refused both times", ["Arizona"], undefined), /arizona/);
+  assert.equal(wrongState(va, "I live in virginia.", [], undefined), "");
+  assert.equal(wrongState(va, "我在弗吉尼亚", [], "Virginia"), "");
+  assert.match(wrongState(va, "They refused both times", [], undefined), /ask that first/);
+  assert.equal(wrongState(undefined, "Arizona", [], undefined), "");
+  const az = await talk(undefined, "My HOA in Arizona refuses my records request", { call: script({ tool_calls: [call("draft_letter", { id: "virginia-records", facts: { stage: "again" } })] }, { content: "ok" }) });
+  assert.equal(az?.drafts.length, 0);
+  // 前一封信里的姓名、住址、小区、州，后面的信自动带上，也告诉它别再问；对方那户的地址不带
+  const who = { state: "Arizona", hoaName: "Desert Crest", name: "Jo Park", home: "8 Crest Way" };
+  assert.deepEqual(knownFacts([{ id: "records", values: who }]), who);
+  assert.equal(knownFacts([{ id: "entry-request", values: { home: "4C" } }]).home, undefined);
+  const first = await talk(undefined, "Records please. Desert Crest, Arizona. I am Jo Park, 8 Crest Way.", { call: script({ tool_calls: [call("draft_letter", { id: "records", facts: who })] }, { content: "ok" }) });
+  sentToModel.length = 0;
+  const next = await talk(first?.state, "They added a late fee", { call: spy([{ tool_calls: [call("draft_letter", { id: "account-dispute", facts: { problems: ["fees"] } })] }, { content: "ok" }]) });
+  assert.match(sentToModel[0], /never ask for these again[^"]*name = Jo Park/);
+  assert.match(next?.drafts.at(-1)?.body ?? "", /Jo Park/);
   // 没说过的联系方式写不进信里；说过的、换了说法的照收
   assert.deepEqual(addedContacts("No answer today, by phone, text and email.", "Unit 4C will not answer us"), ["phone calls", "text messages", "emails"]);
   assert.deepEqual(addedContacts("I called twice and emailed on May 3", "I phoned twice, then sent a note on May 3"), []);
-  assert.deepEqual(addedContacts("I called twice", "我打了两次电话"), []);
+  // 别的语言：说过的放行，没说过的拦下，认不准的文字不查
+  for (const s of ["我打了两次电话", "두 번 전화했어요", "Llamé dos veces y nadie contesta", "Liguei duas vezes", "J'ai appelé deux fois", "Tumawag ako nang dalawang beses", "Я звонил два раза", "Tôi đã gọi hai lần"]) assert.deepEqual(addedContacts("I called twice", s), [], s);
+  for (const s of ["物业一直不理我", "관리사무소가 답을 안 해요", "La administración no me responde", "A administração não responde", "Le syndic ne répond pas"]) assert.deepEqual(addedContacts("I called twice and sent text messages", s), ["phone calls", "text messages"], s);
+  for (const s of ["我五月三号写了邮件", "Les escribí el 3 de mayo", "5월 3일에 이메일을 보냈어요"]) assert.deepEqual(addedContacts("I emailed on May 3", s), [], s);
+  assert.deepEqual(addedContacts("I emailed them", "楼上漏水，物业不管 😡"), ["emails"]);
   const entry = await talk(undefined, "Water from unit 4C, they will not answer us", { call: script({ tool_calls: [call("draft_letter", { id: "entry-request", facts: { home: "4C", reason: "water", tried: "No answer by phone and email" } })] }, { content: "Ready." }) });
   assert.doesNotMatch(entry?.drafts[0].body ?? "", /phone/);
+  // 叫人发信却没写：认得出；单纯讲法律、讲怎么保安全的不算
+  for (const s of ["3. Send the board one more written demand, separate from the first one.", "So ask the manager in writing to quote the provision.", "Once you tell me, I'll write the code-office complaint text.", "接下来可以再给董事会发一封书面通知。"]) assert.ok(letterPromised(s), s);
+  for (const s of ["Stay out from under it and move belongings out of that room.", "In Ohio the board must give you written notice 7 days before a hearing.", "Keep the manager's reply as your proof."]) assert.ok(!letterPromised(s), s);
   // 边写边送：正常的话逐段送出且不丢字；报错和重复的段落不送
   const flow = (already: string, pieces: string[]) => { let shown = ""; const s = streamer(() => already, (p) => { shown += p; }); s.start(); for (const p of pieces) s.push(p); return { shown, sent: s.sent() }; };
   const long = "The dispute letter is ready for you to review. It asks for a hearing.";
