@@ -151,5 +151,23 @@
    "Pennsylvania": "5316 是协会费用留置权等条文，不是州部门受理投诉",
    "Minnesota": "515B.3-102 是协会自身权力，不是州部门受理投诉"
   }
+ },
+ "maintenance_duty": {
+  "key": "公用部分和单元的维修责任归谁（含漏水造成的损坏由谁负责）",
+  "has": "(responsib\\w*|shall maintain|duty to maintain|obligat\\w* to maintain|liable)[^.]{0,200}(common element|common area|limited common|unit)|(maintenance|maintain|repair)[^.]{0,120}(replacement|replace)[^.]{0,150}(common element|common area|limited common|unit)|(damage|leak)[^.]{0,200}(common element|common area|unit)[^.]{0,200}(liable|responsib|repair|pay)",
+  "label": "maintenance",
+  "comment": "有：条文写明公用部分、限用公用部分或单元由协会还是业主维修、更换，或漏水等损坏由谁负责；没有：本地和联网都没摘到。起因：5.5 万帖里“漏水和谁负责修”3535 帖，最多（jimmy 2026-12-21 “动手”）。",
+  "ask": "who must maintain, repair and replace the common elements, limited common elements and units of a condominium or HOA (the association or the unit owner), and who is liable for damage such as water leaks coming from the common elements or another unit",
+  "exam": {
+   "yes": {
+    "Connecticut": "47-249",
+    "Colorado": "38-33.3-307",
+    "West Virginia": "36B-3-107"
+   },
+   "no": [
+    "Atlantis"
+   ],
+   "note": "三条都已读原文（2026-12-21）：UCIOA 3-107 “协会修公用部分，业主修本单元”。"
+  }
  }
 }
