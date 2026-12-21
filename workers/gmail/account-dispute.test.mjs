@@ -184,3 +184,14 @@ console.log('account-dispute court papers tests passed');
   assert.match(l, /recording date and number/);
   assert.doesNotMatch(l, /itemized statement|Reverse any late fees/);
 }
+{
+  // 2026-12-21 起诉或止赎时加该州法律要求协会先满足的条件（原句读过）；没读到原句的州什么都不加。
+  const { letterText: l2, foreclosureConditions } = await import('./account-dispute.mjs');
+  const ga = l2({ state: 'Georgia', kind: 'hoa', problems: ['lawsuit'] });
+  assert.match(ga, /If the association is seeking to foreclose on its lien: O\.C\.G\.A\. §44-3-109\(c\) and §44-3-232\(c\) bar a foreclosure action[\s\S]*at least \$2,000\.00\. Please confirm in writing/);
+  assert.match(foreclosureConditions('Arizona', 'condo'), /§33-1256\(A\)[\s\S]*one year or in the amount of \$1,200/);
+  assert.match(foreclosureConditions('Arizona', 'hoa'), /§33-1807\(A\)[\s\S]*eighteen months or in the amount of \$10,000/);
+  assert.equal(foreclosureConditions('Ohio'), '');
+  assert.doesNotMatch(l2({ state: 'Georgia', kind: 'hoa', problems: ['fees'] }), /foreclose on its lien/);
+  assert.doesNotMatch(l2({ state: 'Ohio', kind: 'hoa', problems: ['lawsuit'] }), /foreclose on its lien/);
+}

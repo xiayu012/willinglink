@@ -111,7 +111,7 @@ export const CARDS: Record<string, Card> = {
   "account-dispute": {
     use: "Wrong or disputed charges, a payment the HOA says it never got (often after a new manager or a stopped autopay), old dues they were never billed for, the previous owner's debt, late fees, a repair charged to them, a payment plan, collection or court papers over dues. With a collector or law firm involved it can write two letters: one to the board, one that asks the collector to prove the debt.",
     avoid: "Not for a violation fine (fine-dispute) or for a general dues increase (assessment-increase).",
-    cannot: "Does not stop collection or erase the balance; they should not just stop paying.",
+    cannot: "Does not stop collection or erase the balance; they should not just stop paying. When the owner has court papers and gives the state, the letter adds what that state requires before an association may foreclose (a minimum amount or months overdue, a board vote, or no foreclosure for fines alone) for the states where that was found: Arizona, California, Connecticut, Delaware, Georgia, Maryland, North Carolina, Vermont, Washington. Other states get no such line, and that does not mean there are no conditions.",
   },
   "assessment-increase": {
     use: "Dues jumped or a special assessment appeared: asks for the budget, notice, minutes, the authority and how it was calculated. California and a few states have rules on big increases or owners rejecting a budget. Also when each home's share is calculated differently from the documents (bedrooms instead of square footage, small units paying the same); they should keep paying meanwhile.",
