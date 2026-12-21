@@ -43,14 +43,48 @@ function binary() {
 // 引擎自己的报错也以“助手说的话”出现（2026-12-21 实测：网关余额用完，访客看到整段英文报错和后台充值网址）。认出来就当失败处理，一个字都不给人看。
 export const isEngineError = (text: string) => /^\s*API Error\b/i.test(text) || /AI Gateway requires|vercel\.com\/\S*ai-gateway/i.test(text);
 
-export async function runEngine({ system, note, history, message, tools, use, onText }: Args): Promise<{ text: string; usd: number }> {
+/** 一段话边写边送出去。开头先扣住一小截：引擎的报错、和前面说过的话重复的段落，不能让人看到。 */
+export function streamer(already: () => string, emit: (piece: string) => void) {
+  const HOLD = 40;
+  let block = "";
+  let sent = 0;
+  return {
+    start() {
+      block = "";
+      sent = 0;
+    },
+    push(piece: string) {
+      block += piece;
+      const t = block.trimStart();
+      if (!sent) {
+        if (t.length < HOLD || isEngineError(t) || already().includes(t.slice(0, HOLD))) return;
+        if (already()) emit("\n\n");
+      }
+      emit(t.slice(sent));
+      sent = t.length;
+    },
+    /** 这一段已经送出去的长度；整段到齐后，没送的部分由调用方补上。 */
+    sent: () => sent,
+  };
+}
+
+export type Timing = { firstTextMs?: number; totalMs?: number; tools: string[]; cacheRead?: number; cacheWrite?: number; fresh?: number; out?: number };
+
+export async function runEngine({ system, note, history, message, tools, use, onText }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
+  const began = Date.now();
+  const timing: Timing = { tools: [] };
   const { createSdkMcpServer, query, tool } = await import("@anthropic-ai/claude-agent-sdk");
   const server = createSdkMcpServer({
     name: "fg",
     tools: tools.map(({ function: f }) => {
       const p = (f.parameters ?? {}) as Schema;
       const shape = Object.fromEntries(Object.entries(p.properties ?? {}).map(([k, v]) => [k, (p.required ?? []).includes(k) ? field(v).describe(v.description ?? k) : field(v).optional().describe(v.description ?? k)]));
-      return tool(f.name, f.description ?? f.name, shape, async (args) => ({ content: [{ type: "text" as const, text: JSON.stringify(await use(f.name, args as Record<string, unknown>)) }] }));
+      return tool(f.name, f.description ?? f.name, shape, async (args) => {
+        const from = Date.now();
+        const out = JSON.stringify(await use(f.name, args as Record<string, unknown>));
+        timing.tools.push(`${f.name} at ${from - began} took ${Date.now() - from}`);
+        return { content: [{ type: "text" as const, text: out }] };
+      });
     }),
   });
   // 只给引擎跑起来必需的几项：数据库、邮箱这些密钥不进它的环境。
@@ -69,27 +103,44 @@ export async function runEngine({ system, note, history, message, tools, use, on
   const past = record(history);
   let text = "";
   let usd = 0;
+  const live = streamer(() => text, (piece) => {
+    timing.firstTextMs ??= Date.now() - began;
+    onText?.(piece);
+  });
   try {
     for await (const m of query({
-      prompt: past ? `What was said before (your record with this person):\n${past}\n\nWhat they just wrote:\n${message}` : message,
+      // 每次都变的（日期、渠道、已写的信）放在这里，不放进说明书：说明书一字不变，才能一直用缓存，又快又省（2026-12-21）。
+      prompt: `From our system, not typed by the person: ${note}\n\n${past ? `What was said before (your record with this person):\n${past}\n\nWhat they just wrote:\n${message}` : `What they just wrote:\n${message}`}`,
       options: {
         model: ENGINE_MODEL, env, cwd: "/tmp", pathToClaudeCodeExecutable: binary(), abortController: stop, persistSession: false,
-        systemPrompt: `${system}${HANDS}\n\n${BASICS}\n${note}`,
+        systemPrompt: `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
         mcpServers: { fg: server }, strictMcpConfig: true, settingSources: [],
         tools: ["TodoWrite"], allowedTools: ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
       },
     })) {
+      if (m.type === "stream_event") {
+        const e = m.event as unknown as { type: string; content_block?: { type: string }; delta?: { type: string; text?: string } };
+        if (e.type === "content_block_start") live.start();
+        else if (e.type === "content_block_delta" && e.delta?.type === "text_delta") live.push(e.delta.text ?? "");
+      }
       if (m.type === "assistant") {
         for (const b of m.message.content) {
           if (b.type !== "text" || !b.text.trim() || text.includes(b.text.trim())) continue;
           if (isEngineError(b.text)) throw new Error(b.text.trim().slice(0, 200));
           const piece = `${text ? "\n\n" : ""}${b.text.trim()}`;
+          // 太短、没边写边送的整段在这里送；送过一半的只补剩下的。
+          const rest = live.sent() ? b.text.trim().slice(live.sent()) : piece;
           text += piece;
-          onText?.(piece);
+          if (rest) {
+            timing.firstTextMs ??= Date.now() - began;
+            onText?.(rest);
+          }
+          live.start();
         }
       }
       if (m.type === "result") {
         const u = m.usage as { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
+        Object.assign(timing, { cacheRead: u.cache_read_input_tokens, cacheWrite: u.cache_creation_input_tokens, fresh: u.input_tokens, out: u.output_tokens });
         // Haiku 5.5 在网关上的单价（2026-12-20 查）：进 0.1、出 0.5、读缓存 0.01、写缓存 0.125 美元每百万字元。
         usd = ((u.input_tokens ?? 0) * 0.1 + (u.output_tokens ?? 0) * 0.5 + (u.cache_read_input_tokens ?? 0) * 0.01 + (u.cache_creation_input_tokens ?? 0) * 0.125) / 1e6;
       }
@@ -97,5 +148,6 @@ export async function runEngine({ system, note, history, message, tools, use, on
   } finally {
     clearTimeout(timer);
   }
-  return { text, usd };
+  timing.totalMs = Date.now() - began;
+  return { text, usd, timing };
 }

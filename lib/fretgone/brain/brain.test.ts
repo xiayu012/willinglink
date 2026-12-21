@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cleanBrainState, talk, addedContacts } from "./brain";
-import { isEngineError } from "./engine";
+import { isEngineError, streamer } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { ownerWords } from "./owner-words";
@@ -83,6 +83,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(addedContacts("I called twice", "我打了两次电话"), []);
   const entry = await talk(undefined, "Water from unit 4C, they will not answer us", { call: script({ tool_calls: [call("draft_letter", { id: "entry-request", facts: { home: "4C", reason: "water", tried: "No answer by phone and email" } })] }, { content: "Ready." }) });
   assert.doesNotMatch(entry?.drafts[0].body ?? "", /phone/);
+  // 边写边送：正常的话逐段送出且不丢字；报错和重复的段落不送
+  const flow = (already: string, pieces: string[]) => { let shown = ""; const s = streamer(() => already, (p) => { shown += p; }); s.start(); for (const p of pieces) s.push(p); return { shown, sent: s.sent() }; };
+  const long = "The dispute letter is ready for you to review. It asks for a hearing.";
+  assert.equal(flow("", [long.slice(0, 20), long.slice(20, 50), long.slice(50)]).shown, long);
+  assert.equal(flow("Hello.", [long]).shown, `\n\n${long}`);
+  assert.equal(flow("", ["API Error: 402 the AI Gateway requires a payment method to go on"]).shown, "");
+  assert.equal(flow(long, [long]).shown, "");
+  assert.equal(flow("", ["Short."]).sent, 0);
   // 短信里看不了信：不给写信和按钮这两个动作
   let given: string[] = [];
   await talk(undefined, "hi", { channel: "sms", call: async ({ tools }) => { given = (tools as { function: { name: string } }[]).map((t) => t.function.name); return { usd: 0, message: { role: "assistant", content: "Hi." } }; } });

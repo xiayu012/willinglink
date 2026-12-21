@@ -41,14 +41,15 @@ async function run(c) {
   const before = new Map((one.drafts ?? []).map((d) => [d.id, d.body ?? '']));
   const fresh = (two.drafts ?? []).filter((d) => d.body && d.body !== before.get(d.id));
   const same = fresh.filter((d) => overlap(d.body, before.get(d.id)) > 0.9).map((d) => d.id);
-  return { id: c.id, seconds: Math.round((Date.now() - began) / 1000), cost: two.state?.cost ?? 0, text: two.text, offer: two.offer, fresh, same: [...same, ...fresh.filter((d) => INVENTED.test(d.body)).map((d) => `${d.id} says what the declaration says`), ...(/(don't|do not) rely on (it|that)|could not (confirm|open|reopen) (that|the|it)[^.]{0,40}(statute|law|text)|confirm that section|check the wording yourself/i.test(two.text) && c.id === 'fine' ? ['distrusts our own law'] : [])] };
+  return { timing: two.timing, id: c.id, seconds: Math.round((Date.now() - began) / 1000), cost: two.state?.cost ?? 0, text: two.text, offer: two.offer, fresh, same: [...same, ...fresh.filter((d) => INVENTED.test(d.body)).map((d) => `${d.id} says what the declaration says`), ...(/(don't|do not) rely on (it|that)|could not (confirm|open|reopen) (that|the|it)[^.]{0,40}(statute|law|text)|confirm that section|check the wording yourself/i.test(two.text) && c.id === 'fine' ? ['distrusts our own law'] : [])] };
 }
 const out = await Promise.all(CASES.filter((c) => !pick.size || pick.has(c.id)).map((c) => run(c).catch((e) => ({ id: c.id, error: String(e).slice(0, 160) }))));
 for (const r of out) {
   console.log(`\n===== ${r.id} ${r.error ?? `${r.seconds}s offer=${r.offer ?? '-'} new letters=${r.fresh.map((d) => d.id).join(',') || '-'}${r.same.length ? ` LOOK same letter again or invented: ${r.same}` : ''}`}`);
   if (r.error) continue;
-  console.log(r.text);
-  for (const d of r.fresh) console.log(`--- ${d.id} ${JSON.stringify(d.values)}\n${d.body ?? ''}`);
+  if (process.env.TIMING) console.log(JSON.stringify(r.timing));
+  if (!process.env.TIMING) console.log(r.text);
+  if (!process.env.TIMING) for (const d of r.fresh) console.log(`--- ${d.id} ${JSON.stringify(d.values)}\n${d.body ?? ''}`);
 }
 console.log(`\ncost $${out.reduce((a, r) => a + (r.cost ?? 0), 0).toFixed(3)}`);
 process.exitCode = out.some((r) => r.error || r.same.length) ? 1 : 0;

@@ -13,7 +13,7 @@ import { openFile, searchProject } from "./project";
 import { searchWeb } from "./web";
 import { recallMoves, saveMove } from "./moves";
 import { openPage, scrub } from "@/workers/gmail/brain.mjs";
-import { runEngine } from "./engine";
+import { runEngine, type Timing } from "./engine";
 import { type BuildRef, signedBuild } from "./builds";
 
 // FretGone 唯一的 AI（2026-12-19 jimmy 定的架构：“我们的开发跟 AI 是分开的，有没有办法很彻底的给它一体化”）。
@@ -26,7 +26,7 @@ export const PRICE = "Your first use of each feature is free. After that it stay
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
 export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[] };
 export type Build = { request: string; slug: string };
-export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build };
+export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build; timing?: Timing };
 
 const MAX_STEPS = 24;
 const NUDGE = "[Notice from our system, not typed by the person: nothing has reached them yet. What you think is not shown to them. Write your whole reply to them now, in their language.]";
@@ -334,7 +334,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     });
     if (got?.text) {
       state.messages.push({ role: "assistant", content: got.text });
-      return { text: got.text, offer, drafts: state.drafts, state, steps, usd: usd + got.usd, ...(build ? { build } : {}) };
+      return { text: got.text, offer, drafts: state.drafts, state, steps, usd: usd + got.usd, timing: got.timing, ...(build ? { build } : {}) };
     }
     usd += got?.usd ?? 0;
   }
