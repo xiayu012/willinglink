@@ -234,9 +234,9 @@ export function boardLinkEmail(ref, name, token, { missingVendor = false, missin
   const hi = name && name !== email.split('@')[0] ? ` ${name}` : '';
   const url = boardPage(token);
   const lead = missingOwners
-    ? 'The board approved emergency repairs. One thing is left: your homeowner list, so only your owners can call a repair.'
+    ? 'A director approved emergency repairs for your association. One thing is left: your homeowner list, so only your owners can call a repair.'
     : missingVendor
-      ? 'The board approved emergency repairs. One thing is left: which repair company should we send?'
+      ? 'A director approved emergency repairs for your association. One thing is left: which repair company should we send?'
       : 'A homeowner suggested a tool for emergency repairs. When something breaks, it dispatches your repair company right away.';
   const button = missingOwners ? 'Add your homeowner list' : missingVendor ? 'Add your repair company' : 'Review and approve';
   return {
