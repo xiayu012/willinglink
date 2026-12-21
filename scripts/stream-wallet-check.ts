@@ -25,6 +25,7 @@ import {
 } from "viem";
 import { toCoinbaseSmartAccount, toWebAuthnAccount } from "viem/account-abstraction";
 import { polygon } from "viem/chains";
+import { privateKeyToAccount } from "viem/accounts";
 import { chargeScene, download, look, sceneCost, settleScene } from "../lib/stream/credit";
 import { db } from "../lib/stream/person";
 import {
@@ -333,17 +334,19 @@ const checks: [string, () => Promise<void>][] = [
     assert.equal((await buy(me.visitor, await picture(), 10, address, proof)).state, "ok");
     assert.equal(await has(me.wallet), 290);
   }],
-  ["以前发布过图的创作者，知道要补地址；垫网费的那边不通就不让充", async () => {
+  ["以前发布过图的创作者，知道要补地址；付网费的账户快空了就不让充", async () => {
     const maker = who();
     assert.equal((await look(maker, [])).needsAddress, false);
     await picture(maker);
     assert.equal((await look(maker, [])).needsAddress, true);
     await savePocket(maker, key().publicKey);
     assert.equal((await look(maker, [])).needsAddress, false);
-    const real = process.env.STREAM_BUNDLER;
-    process.env.STREAM_BUNDLER = "http://127.0.0.1:1";
+    const relay = privateKeyToAccount(process.env.STREAM_RELAY_KEY as Hex).address;
+    const set = (v: bigint) =>
+      chain.request({ method: "hardhat_setBalance" as never, params: [relay, toHex(v)] as never });
+    await set(10n ** 18n);
     assert.equal(await canCarry(), false);
-    process.env.STREAM_BUNDLER = real;
+    await set(10n ** 20n);
     assert.equal(await canCarry(), true);
   }],
   ["钱到的时候他不在页面上：回来能看出来，点下载时会先登记好", async () => {
@@ -368,15 +371,25 @@ const checks: [string, () => Promise<void>][] = [
     const to = [{ to: theirs, cents: 10 }, { to: company, cents: 10 }];
     const id = await picture(maker);
     const proof = await me.sign(to);
-    await fetch(process.env.STREAM_BUNDLER as string, {
-      method: "POST",
-      body: JSON.stringify({ id: 1, method: "test_mute", params: [] }),
-    });
+    // 下一单照送，但假装没有回音
+    const real = globalThis.fetch;
+    let lost = 0;
+    globalThis.fetch = async (url, init) => {
+      const reply = await real(url, init);
+      if (!lost && String(init?.body).includes("eth_sendRawTransaction")) {
+        lost++;
+        throw new Error("no reply");
+      }
+      return reply;
+    };
     assert.equal((await buy(me.visitor, id, 20, me.pocket, proof)).state, "ok");
     const row = async (of: string) =>
       (await sql`select tx, creator_cents from stream.download
         where visitor = ${me.visitor} and artifact_id = ${of}`)[0];
-    assert.deepEqual([(await row(id)).tx, (await row(id)).creator_cents], ["0x", 10]);
+    globalThis.fetch = real;
+    assert.equal(lost, 1);
+    assert.match((await row(id)).tx, /^0x/);
+    assert.equal((await row(id)).creator_cents, 10);
     assert.deepEqual([await has(theirs), await has(me.wallet)], [10, 80]);
     // 答应他以后、送出去以前，钱包空了
     const next = await picture(maker);

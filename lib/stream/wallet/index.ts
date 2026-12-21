@@ -21,7 +21,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { polygon } from "viem/chains";
 import { db, type Sql } from "../person";
 import { pointOf } from "../person/passkey";
-import { cardReady, carry, feesWork, landed } from "./fees";
+import { carry, feesWork, landed } from "./fees";
 import {
   ALLOWANCES,
   type Allow,
@@ -42,14 +42,14 @@ import {
 
 /**
  * STREAM_COMPANY_WALLET：公司收连接费的地址。
- * STREAM_RELAY_KEY：递单子的那个账户的钥匙，里面没有钱。STREAM_PIMLICO_KEY：垫网费的（fees.ts）。
+ * STREAM_RELAY_KEY：付网费的小账户的钥匙，里面只放一点 POL，不收用户的钱（fees.ts）。
  * 没配齐，钱包就不开，送的 1.00 照样能用。
  */
 export function setup() {
   const rpc = process.env.STREAM_POLYGON_RPC?.trim();
   const company = process.env.STREAM_COMPANY_WALLET?.trim();
   const key = process.env.STREAM_RELAY_KEY?.trim();
-  if (!(rpc && company && isAddress(company) && key && isHex(key) && cardReady())) {
+  if (!(rpc && company && isAddress(company) && key && isHex(key))) {
     return null;
   }
   const transport = http(rpc, { batch: true, timeout: 10_000 });
@@ -112,18 +112,11 @@ export async function payeesOf(sql: Sql, makers: string[]) {
   return new Map(rows.map((r) => [r.visitor, r.address]));
 }
 
-/** 网费有人垫，才让人充值：钱进得来、花不出去，比充不了更糟。 */
+/** 网费付得起，才让人充值：钱进得来、花不出去，比充不了更糟。 */
 export async function canCarry() {
   const on = setup();
   return on
-    ? await feesWork(on.chain, on.key, {
-        to: USDC,
-        data: encodeFunctionData({
-          abi: usdcAbi,
-          functionName: "balanceOf",
-          args: [on.company],
-        }),
-      })
+    ? await feesWork(on.chain, on.key)
     : false;
 }
 
@@ -216,6 +209,7 @@ async function build(on: On, address: Address, owners: Hex[]) {
     return;
   }
   await landed(
+      on.chain,
     await carry(on.chain, on.key, {
       to: FACTORY,
       data: encodeFunctionData({
@@ -269,7 +263,7 @@ async function check(
     const events = parseEventLogs({
       abi: entryPoint06Abi,
       eventName: "UserOperationEvent",
-      logs: await landed(hash, seconds),
+      logs: await landed(on.chain, hash, seconds),
     });
     if (events.some((e) => isAddressEqual(e.args.sender, sender) && !e.args.success)) {
       throw new Refused("payment failed");
@@ -453,6 +447,7 @@ async function register(sql: Sql, on: On, pocket: Wallet) {
     }
     await build(on, address, [pocket.public_key]);
     await landed(
+      on.chain,
       await carry(on.chain, on.key, {
         to: ALLOWANCES,
         data: encodeFunctionData({

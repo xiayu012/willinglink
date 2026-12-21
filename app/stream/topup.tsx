@@ -9,7 +9,8 @@ import type { Method, Purse } from "@/lib/stream/wallet";
 import { wallet } from "./credit";
 import styles from "./credit.module.css";
 
-type Way = { name: string; method: Method | "cashapp" };
+/** app：他从自己的 App 里转过来，我们只给地址 */
+type Way = { name: string; method: Method | "app" };
 /** Apple Pay 只有苹果设备有，Google Pay 反过来：点不通的不摆出来 */
 function ways(): Way[] {
   const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
@@ -18,7 +19,8 @@ function ways(): Way[] {
       ? { name: "Apple Pay", method: "apple" }
       : { name: "Google Pay", method: "google" },
     { name: "Debit card", method: "card" },
-    { name: "Cash App", method: "cashapp" },
+    { name: "Cash App", method: "app" },
+    { name: "Robinhood", method: "app" },
     { name: "Bank", method: "bank" },
   ];
 }
@@ -151,7 +153,7 @@ export function TopUp({
   const choose = (way: Way) =>
     run(async () => {
       await useFace();
-      if (way.method !== "cashapp") {
+      if (way.method !== "app") {
         const reply = await kitRef.current?.call<{ url?: string }>({
           visitor: visitor(),
           step: "topup",
@@ -190,9 +192,9 @@ export function TopUp({
     };
   }, [waiting, check, onAdded]);
 
-  const cash = picked?.method === "cashapp";
-  const title = cash
-    ? "Send it from Cash App"
+  const app = picked?.method === "app" ? picked.name : null;
+  const title = app
+    ? `Send it from ${app}`
     : enough
       ? "Confirm it's you to keep going"
       : "Add money to keep going";
@@ -212,12 +214,12 @@ export function TopUp({
         <X aria-hidden size={22} />
       </button>
       <h2>{title}</h2>
-      {cash ? (
+      {app ? (
         <>
           <p>
             1. Tap the address to copy it.
             <br />
-            2. In Cash App, send USDC and paste it.
+            2. In {app}, send USDC and paste it.
             <br />
             3. Choose the <strong>Polygon</strong> network. On any other network
             the money is lost.
@@ -253,7 +255,7 @@ export function TopUp({
           {busy ? "One moment…" : "Continue"}
         </button>
       ) : picked ? (
-        url && !cash ? (
+        url && !app ? (
           <a
             className={styles.add}
             href={url}
