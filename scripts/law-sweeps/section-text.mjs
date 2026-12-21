@@ -1,0 +1,52 @@
+// 把扫描到的条号对应的原文从本地法条库摘出来，给网站 AI 用（2026-12-21：扫描结果只有条号，AI 不敢据此说话，又去联网）。
+// 不调模型、不联网。用法：LAW_DB=<本地法条库> node scripts/law-sweeps/section-text.mjs → 写 lib/fretgone/brain/section-text.json
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SWEEPS } from '../../workers/gmail/law-sweeps.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const LAW = process.env.LAW_DB || path.resolve(HERE, '../../.lawdb');
+// 要带原文的主题：键名、在主题标题里认它的词、正文里必须出现的词（用来排除认错的条号）。
+const TOPICS = [{ key: 'maintenance', topic: /维修责任归谁/, about: /repair|maintenan|maintain|upkeep|damage/i }];
+
+const files = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.txt')).map((f) => path.join(dir, f)) : []);
+const slugOf = (name) => name.toLowerCase().replace(/[. ]+/g, '-').replace('u-s-', '');
+const textsFor = (name, url) => {
+  const slug = slugOf(name), act = url.split('/').filter(Boolean).pop();
+  const all = [...files(path.join(LAW, 'hopb')).filter((f) => path.basename(f).startsWith(`${slug}-`)), ...files(path.join(LAW, 'web', slug))];
+  // 扫描时记下的那部法排在前面。
+  return all.sort((a, b) => Number(path.basename(b).startsWith(act)) - Number(path.basename(a).startsWith(act)));
+};
+
+/** 找“以这个条号开头”的段落；目录行后面跟的是别的标题，正文后面跟的是句子，取句子最多的一处。 */
+function sectionIn(raw, number, about) {
+  const n = number.replace(/^§\s*/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[-–]/g, '[-–]');
+  const at = new RegExp(`^[ \\t]*(?:§+\\s*|Section\\s+|Sec\\.\\s*)?${n}(?![\\d])[^\\n]*`, 'gim');
+  let best = null;
+  for (const m of raw.matchAll(at)) {
+    let body = raw.slice(m.index, m.index + 2600);
+    // 到下一个条号行为止：目录行一截就只剩标题，自然被淘汰。
+    const next = body.slice(m[0].length).search(/\n[ \t]*(?:§+\s*|Sec\.\s*|Section\s+)?\d{1,3}[A-Z]?(?:\.\d+)?[-.–:]\d[\dA-Z.–-]*\s*[A-Z–—-]/);
+    if (next >= 0) body = body.slice(0, m[0].length + next);
+    const sentences = (body.match(/[a-z]{3,}[.;:]\s/g) ?? []).length;
+    if (body.length >= 250 && sentences >= 2 && about.test(body.slice(0, 300)) && (body.match(/\b\d{4}\. [A-Z]|\b\d{3}[–-][A-Z]{1,2} /g) ?? []).length < 3 && (!best || sentences > best.sentences)) best = { sentences, body };
+  }
+  return best && best.body.replace(/\s+/g, ' ').replace(/Effective: .{0,200}?Authenticated PDF\s*/, '').trim().slice(0, 1400);
+}
+
+const out = {};
+for (const t of TOPICS) {
+  const sweep = SWEEPS.find((s) => t.topic.test(s.topic));
+  out[t.key] = {};
+  const missed = [];
+  for (const [state, w] of Object.entries(sweep.where)) {
+    if (!w.has || !/\d/.test(w.has)) continue;
+    let text = '';
+    for (const f of textsFor(state, w.url)) if ((text = sectionIn(fs.readFileSync(f, 'utf8'), w.has, t.about) || '')) break;
+    if (text) out[t.key][state] = { section: w.has, url: w.url, text };
+    else missed.push(`${state} ${w.has}`);
+  }
+  console.log(`${t.key}: ${Object.keys(out[t.key]).length} with text; not found: ${missed.join(', ') || 'none'}`);
+}
+fs.writeFileSync(path.resolve(HERE, '../../lib/fretgone/brain/section-text.json'), `${JSON.stringify(out, null, 1)}\n`);
