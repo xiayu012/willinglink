@@ -68,11 +68,19 @@ export function streamer(already: () => string, emit: (piece: string) => void) {
   };
 }
 
+/**
+ * 话已经说完整、结尾也问了该问的，之后只是去亮一个按钮：回来再说的多半是把刚才的话重复一遍（2026-12-21 佛州那题实测，嘱咐过“每件事只说一次”仍会犯）。
+ * 只有这种情况才收声；之后又去写信、查东西，照常说话。
+ */
+export const alreadySaid = (text: string) => text.trim().length >= 400 && /[?？][^?？]{0,120}$/.test(text.trim());
+
 export type Timing = { firstTextMs?: number; totalMs?: number; tools: string[]; cacheRead?: number; cacheWrite?: number; fresh?: number; out?: number };
 
 export async function runEngine({ system, note, history, message, tools, use, onText, unfinished }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
   const began = Date.now();
   const timing: Timing = { tools: [] };
+  let text = "";
+  let quiet = false;
   const { createSdkMcpServer, query, tool } = await import("@anthropic-ai/claude-agent-sdk");
   const server = createSdkMcpServer({
     name: "fg",
@@ -81,6 +89,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
       const shape = Object.fromEntries(Object.entries(p.properties ?? {}).map(([k, v]) => [k, (p.required ?? []).includes(k) ? field(v).describe(v.description ?? k) : field(v).optional().describe(v.description ?? k)]));
       return tool(f.name, f.description ?? f.name, shape, async (args) => {
         const from = Date.now();
+        quiet = f.name === "offer_feature" ? alreadySaid(text) : false;
         const out = JSON.stringify(await use(f.name, args as Record<string, unknown>));
         timing.tools.push(`${f.name} at ${from - began} took ${Date.now() - from}`);
         return { content: [{ type: "text" as const, text: out }] };
@@ -101,7 +110,6 @@ export async function runEngine({ system, note, history, message, tools, use, on
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 240_000);
   const past = record(history);
-  let text = "";
   let usd = 0;
   const live = streamer(() => text, (piece) => {
     timing.firstTextMs ??= Date.now() - began;
@@ -126,12 +134,13 @@ export async function runEngine({ system, note, history, message, tools, use, on
       if (m.type === "stream_event") {
         const e = m.event as unknown as { type: string; content_block?: { type: string }; delta?: { type: string; text?: string } };
         if (e.type === "content_block_start") live.start();
-        else if (e.type === "content_block_delta" && e.delta?.type === "text_delta") live.push(e.delta.text ?? "");
+        else if (!quiet && e.type === "content_block_delta" && e.delta?.type === "text_delta") live.push(e.delta.text ?? "");
       }
       if (m.type === "assistant") {
         for (const b of m.message.content) {
           if (b.type !== "text" || !b.text.trim() || text.includes(b.text.trim())) continue;
           if (isEngineError(b.text)) throw new Error(b.text.trim().slice(0, 200));
+          if (quiet) continue;
           const piece = `${text ? "\n\n" : ""}${b.text.trim()}`;
           // 太短、没边写边送的整段在这里送；送过一半的只补剩下的。
           const rest = live.sent() ? b.text.trim().slice(live.sent()) : piece;

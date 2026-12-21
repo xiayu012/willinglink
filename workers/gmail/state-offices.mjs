@@ -10,6 +10,7 @@ export const OFFICES = {
     covers: 'Associations incorporated as nonprofit mutual benefit corporations, as most are. A member can complain that the association is not following the corporation law on meetings and voting, elections and ballots, or financial reports and access to records. Not repairs, fines or rule disputes.',
     can: 'The Attorney General may send the association notice of the complaint. If the answer is not satisfactory, or none comes within 30 days, the Attorney General may go to court, for example for an injunction. The law lets the office act but does not require it to.',
     first: 'Nothing in this section requires a step with the association first, but a dated written request that was refused or ignored is the evidence.',
+    cost: 'This section does not say whether there is a fee.',
   },
   Arizona: {
     office: 'Arizona Department of Real Estate (HOA petition), heard by an administrative law judge',
