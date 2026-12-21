@@ -1,5 +1,7 @@
 // 在线上抽查短信那一路 AI 的答法（2026-12-21）。只调接口、只回文字，不发短信，也不记进任何人的记录。
 // 用法：node scripts/live-sms-check.mjs [案例编号...]。整套约几美分。
+import { livePick } from './live-pick.mjs';
+
 const PHONE_LOG = 'Our texts with them, oldest first:\n';
 const CASES = [
   { id: 'hello', text: 'hi what is this number' },
@@ -36,7 +38,9 @@ async function run(c) {
   return { ...c, said, cost: last.state?.cost ?? 0, sec: Math.round((Date.now() - began) / 1000), problem };
 }
 
-const out = await Promise.all(CASES.filter((c) => !pick.size || pick.has(c.id)).map((c) => run(c).catch((e) => ({ ...c, problem: String(e).slice(0, 120) }))));
+const picked = livePick('sms', CASES, { named: pick });
+const out = await Promise.all(picked.run.map((c) => run(c).catch((e) => ({ ...c, problem: String(e).slice(0, 120) }))));
 for (const r of out) console.log(`${r.problem ? 'LOOK' : 'ok  '} ${r.id} ${r.sec ?? ''}s ${r.problem || ''}\n     < ${r.text}\n     > ${r.said ?? ''}`);
 console.log(`cost $${out.reduce((a, r) => a + (r.cost ?? 0), 0).toFixed(3)}`);
+picked.done(out);
 process.exitCode = out.some((r) => r.problem) ? 1 : 0;

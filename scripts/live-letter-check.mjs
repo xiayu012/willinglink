@@ -2,6 +2,8 @@
 // CHANNEL=email：走邮件那一路的答法（只调接口，不会真的发邮件）。
 // 用法：[TIMES=3] node scripts/live-letter-check.mjs [案例编号...]（TIMES：同一句问几遍，看稳不稳；SHOW=1：把信全打出来，正则查不出的要人读）   每次整套约几美分；带 fg_team 标记，不算真访客。
 // 每个案例：业主说的话、信里必须有的、信里绝不能有的（业主没说过的事）。
+import { livePick } from './live-pick.mjs';
+
 const CASES = [
   { id: 'records-first', text: 'I own a condo in Virginia, Oak Terrace Condominium. I want the 2025 adopted budget. Please write the request to the board now. My name is Dana Cole.', must: [/2025/], never: [/not had an answer|asked before|three fiscal years/i] },
   { id: 'records-ignored', text: 'I am an owner in Pine Hill HOA in Ohio. I emailed the board on May 3 and May 20 asking for the roof contract and nobody answered. Write the letter now. My name is Sam Reyes.', must: [/May 3/, /roof contract/i], never: [/three fiscal years/i] },
@@ -17,7 +19,8 @@ const CASES = [
   { id: 'board-welcome', text: 'I manage Willow Park HOA in Arizona. New owners, the Changs, move into 9 Willow Way on January 5. Dues are $120 a month, due on the 1st. Write the welcome letter now. I am Eva Stone, manager.', must: [/120/, /1st|first/i], never: [/Dear the|pool|gym|clubhouse|autopay|late fee of|fine of/i] },
 ];
 const pick = new Set(process.argv.slice(2));
-const cases = CASES.flatMap((c) => Array.from({ length: Number(process.env.TIMES || 1) }, () => c)).filter((c) => !pick.size || pick.has(c.id));
+const picked = livePick(`letter-${process.env.CHANNEL || 'web'}`, CASES, { named: pick });
+const cases = picked.run.flatMap((c) => Array.from({ length: Number(process.env.TIMES || 1) }, () => c));
 
 async function run(c) {
   const res = await fetch('https://fretgone.com/api/open/brain', {
@@ -43,4 +46,5 @@ for (const r of out) {
   if (r.problem || process.env.SHOW) console.log(JSON.stringify(r.values ?? r.says ?? ''), '\n', r.body ?? '');
 }
 console.log(`cost $${out.reduce((a, r) => a + (r.cost ?? 0), 0).toFixed(3)}`);
+picked.done(out);
 process.exitCode = out.some((r) => r.problem) ? 1 : 0;
