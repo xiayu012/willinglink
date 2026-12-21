@@ -30,7 +30,7 @@ const textOf = (j) => {
  * @param {(item: any) => object} o.body 这一条发给网关的请求体（model、messages…）
  * @param {{ item: any, want: string, ok: (text: string) => boolean }[]} o.exam 已知答案的考题；want 写期望答案，至少要有两种不同的 want
  * @param {string[]} [o.redo] 点名要重问的编号
- * @param {number} [o.maxUsd] 这一批最多花多少；超过 2 美元要先问老板，同意后才调高
+ * @param {number} [o.maxUsd] 这一批最多花多少；默认不限（老板 2026-12-21 取消了 2 美元先问的上限），需要时由调用方给
  * @param {number} [o.concurrency]
  * @param {string} [o.dir] 缓存目录
  * @param {string} [o.token]
@@ -38,7 +38,7 @@ const textOf = (j) => {
  * @param {(s: string) => void} [o.log]
  * @returns {Promise<{ answers: Record<string, string>, asked: number, reused: number, failed: string[], usd: number }>}
  */
-export async function paidBatch({ name, items, id, body, exam, redo = [], maxUsd = 2, concurrency = 8, dir = process.env.PAID_BATCH_DIR || '.paid-batch', token = process.env.AI_GATEWAY_API_KEY || '', request = fetch, log = console.log }) {
+export async function paidBatch({ name, items, id, body, exam, redo = [], maxUsd = Number.POSITIVE_INFINITY, concurrency = 8, dir = process.env.PAID_BATCH_DIR || '.paid-batch', token = process.env.AI_GATEWAY_API_KEY || '', request = fetch, log = console.log }) {
   if (!Array.isArray(exam) || exam.length < 3 || new Set(exam.map((e) => e.want)).size < 2) throw new Stop(`${name}: 考题至少 3 道，并且正例反例都要有`);
   const box = path.join(dir, name.replace(/[^\w.-]+/g, '_'));
   fs.mkdirSync(box, { recursive: true });
@@ -127,7 +127,7 @@ export async function paidBatch({ name, items, id, body, exam, redo = [], maxUsd
   log(`${name}: 考题全过；还要问 ${todo.length} 条（${reused} 条用旧答案），预计 $${need.toFixed(2)}，余额 $${start.toFixed(2)}`);
   if (usd + need > maxUsd) {
     book('over cap');
-    throw new Stop(`${name}: 预计 $${need.toFixed(2)}，超过这批的上限 $${maxUsd}，先问老板`);
+    throw new Stop(`${name}: 预计 $${need.toFixed(2)}，超过这批的上限 $${maxUsd}`);
   }
 
   /** @type {string[]} */

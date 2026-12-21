@@ -49,7 +49,7 @@ const job = (w, dir, more = {}) =>
   // 余额不留底：低于 5 美元也照跑；超过上限、报不出价钱：不开工
   assert.equal((await job(world({ balance: 0.5 }), fresh())).asked, 23);
   const dear = world({ cost: 0.2 });
-  await assert.rejects(job(dear, fresh()), /先问老板/);
+  await assert.rejects(job(dear, fresh(), { maxUsd: 2 }), /超过这批的上限/);
   assert.equal(dear.calls, 3);
   await assert.rejects(job(world({ cost: 0 }), fresh()), /估不出/);
 }
