@@ -179,3 +179,12 @@ console.log('fine follow-up tests passed');
   assert.deepEqual(m.parseDirectFineLetter(l).fines, ['$75, June 16, a loveseat']);
   assert.doesNotMatch(m.letterText({ state: 'Michigan', kind: 'hoa' }), /undefined|\n\n\n/);
 }
+// 对方拒绝听证：引原话、要求撤销，不再发一封普通的“请给我听证”（2026-12-21）
+{
+  const { letterText: r } = await import('./fine-dispute.mjs');
+  const t = r({ state: 'Ohio', kind: 'hoa', hearing: 'refused', refusal: '"No hearings for trash."', fines: ['$100, trash bin'] });
+  assert.match(t, /You have refused to hold a hearing\. Your words were: "No hearings for trash\."\n/);
+  assert.match(t, /Withdraw this\. If you will not, set a hearing/);
+  assert.doesNotMatch(t, /notice of a hearing where I can respond/);
+  assert.match(r({ state: 'Ohio', kind: 'hoa', hearing: 'refused' }), /You have told me that no hearing will be held\./);
+}

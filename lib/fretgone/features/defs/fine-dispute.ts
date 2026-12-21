@@ -52,7 +52,8 @@ export const fineDispute: FeatureManifest = {
     { key: "taken", kind: "check", label: "They already took the money (for example with my autopay).", about: "true only if the fine was already collected, for example through autopay or out of a dues payment", when: (a) => a.noticeOnly !== true },
     { key: "stance", kind: "choice", label: "What do you think of it?", about: "notme if someone else did it or the notice has the wrong person or home; disagree if they think they broke no rule; fixed if they already fixed it; approved if the association approved it earlier; before if it was already there when they bought the home; unclear only if they said the notice does not say what they did; leave out when none of these is what they said", options: choicesOf(SIDES) },
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said; leave out who else did it" },
-    { key: "hearing", kind: "choice", more: true, label: "Was there already a hearing?", about: "missed if a hearing was held without them because the notice came late or never came; done if they were heard and were fined anyway or got no decision; leave out if no hearing has happened", options: [{ id: "missed", label: "Yes, but I got the notice too late or not at all" }, { id: "done", label: "Yes, I was heard, and they fined me anyway or never answered" }] },
+    { key: "hearing", kind: "choice", more: true, label: "Was there already a hearing?", about: "refused if the board said it will not hold a hearing; missed if a hearing was held without them because the notice came late or never came; done if they were heard and were fined anyway or got no decision; leave out if no hearing has happened", options: [{ id: "refused", label: "They say they will not hold one" }, { id: "missed", label: "Yes, but I got the notice too late or not at all" }, { id: "done", label: "Yes, I was heard, and they fined me anyway or never answered" }] },
+    { key: "refusal", kind: "text", more: true, label: "Their words refusing a hearing (optional)", about: "the exact words the board or manager used to refuse a hearing, copied as written", when: (a) => a.hearing === "refused" },
     { key: "heardOn", kind: "text", more: true, label: "Date of that hearing (e.g. July 3)", about: "only the calendar date of the hearing that already happened, if said", when: (a) => a.hearing === "missed" || a.hearing === "done" },
     { key: "others", kind: "text", more: true, label: "Other homes with the same issue that were not cited (e.g. five other houses on Oak Street have the same fence)", about: "other homes with the same issue that were not cited, if the person mentioned any" },
     { key: "bought", kind: "text", more: true, label: "When you bought the home, if it was already like this (e.g. March 2021)", about: "when the person bought the home, only if the condition was there before they owned it" },
@@ -79,6 +80,7 @@ export const fineDispute: FeatureManifest = {
       say: [...mine.say, ...(side ? [/[.!?]$/.test(side) ? side : `${side}.`] : [])],
       hearing: typeof a.hearing === "string" ? a.hearing : "",
       heardOn: typeof a.heardOn === "string" ? a.heardOn : "",
+      refusal: typeof a.refusal === "string" ? a.refusal : "",
       asks: mine.asks.map((x) => (/^(Exactly|What|Whether|The|How) /.test(x) ? `Tell me ${x[0].toLowerCase()}${x.slice(1)}` : x)),
     });
   },
