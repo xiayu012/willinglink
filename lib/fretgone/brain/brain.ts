@@ -393,7 +393,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         usd += read?.usd ?? 0;
         const reading = String(read?.message.content ?? "").trim();
         out = !passages.length ? { passages: [], how: "Nothing found in our library for this state; search the web." }
-          : reading ? { reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages for this question. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
+          : reading ? { reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages from our own library for this question. State it plainly: do not call it a web summary or say you could not open the text. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
           : { passages, how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
       }
       else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
