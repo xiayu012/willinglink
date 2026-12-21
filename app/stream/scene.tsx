@@ -5,6 +5,7 @@
 // 点开以后，一边看一边有三个按钮：下载、发布到公共池、关掉回到刚才那张（老板 2026-12-17）。
 import { ArrowUp, Check, Download, Globe, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { dollars, SCENE_FEE } from "@/lib/stream/credit/prices";
 import styles from "./scene.module.css";
 
 const KEY = "wl-stream-scenes";
@@ -92,7 +93,11 @@ export function loadPicture({
 }
 
 /** 正在画和画好的那些：记在浏览器里，刷新页面还在。 */
-export function useScenes(visitor: () => string) {
+export function useScenes(
+  visitor: () => string,
+  /** 送的钱不够时，这台设备签好的付款 */
+  signScene: () => Promise<object>
+) {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const loadedRef = useRef(false);
   /** 图正在下载的那些 */
@@ -122,8 +127,9 @@ export function useScenes(visitor: () => string) {
     );
   }, []);
 
+  /** 返回 false：剩的钱不够画，这次没记下来。 */
   const say = useCallback(
-    async (words: string, source: string | null) => {
+    async (words: string, source: string | null): Promise<boolean> => {
       const id = crypto.randomUUID();
       setScenes((all) => [
         ...all,
@@ -133,9 +139,19 @@ export function useScenes(visitor: () => string) {
         const res = await fetch("/api/stream/scene", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ visitor: visitor(), id, source, words }),
+          body: JSON.stringify({
+            visitor: visitor(),
+            id,
+            source,
+            words,
+            ...(await signScene()),
+          }),
         });
         const reply = (await res.json()) as { state?: string; say?: string };
+        if (reply.state === "short") {
+          remove(id);
+          return false;
+        }
         if (reply.state === "declined") {
           update(id, { state: "declined", say: reply.say || DECLINED });
         } else if (reply.state === "full") {
@@ -146,8 +162,9 @@ export function useScenes(visitor: () => string) {
       } catch {
         update(id, { state: "declined", say: FAILED });
       }
+      return true;
     },
-    [visitor, update]
+    [visitor, signScene, update, remove]
   );
 
   // 有在画的才去问，画完就停。
@@ -206,6 +223,10 @@ export function useScenes(visitor: () => string) {
   const publish = useCallback(
     async (id: string, on: boolean): Promise<string> => {
       try {
+        if (on) {
+          // 悄悄备好他收钱的地址，他什么都不用做；没备成也照样发布。
+          await import("./wallet").then((kit) => kit.ensurePocket(visitor())).catch(() => null);
+        }
         const res = await fetch("/api/stream/scene", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -429,8 +450,11 @@ export function SceneSheet({
   onSay,
   onClose,
   onUnsave,
+  priced,
 }: {
   initialWords: string;
+  /** 对他收钱时才写价钱 */
+  priced: boolean;
   onSay: (words: string) => void;
   onClose: () => void;
   onUnsave: () => void;
@@ -585,8 +609,11 @@ export function SceneSheet({
             )}
           </button>
         ) : null}
+        {priced ? (
+          <span className={styles.fee}>{dollars(SCENE_FEE)}</span>
+        ) : null}
         <button
-          aria-label="Make it"
+          aria-label={priced ? `Make it for ${dollars(SCENE_FEE)}` : "Make it"}
           className={`${styles.round} ${styles.send}`}
           disabled={!words.trim()}
           onClick={send}

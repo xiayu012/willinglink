@@ -192,6 +192,14 @@
   }
 }
 
+/* 画一张多少钱，挨着发送键 */
+.fee {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .sheet {
   --keyboard: 0px;
   position: absolute;

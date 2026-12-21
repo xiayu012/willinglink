@@ -4,6 +4,7 @@
 //   内华达：先寄挂号信给 HOA，给合理机会改正，发现（或理应发现）违规后一年内向 Real Estate Division 交 Form 530（NRS 116.760），委员会可下令（NRS 116.785）。
 //   其它州：没有我们核对过的州机构，指向 Injunctive relief。
 // 全部确定性模板，不调模型、不替业主给 HOA 或州政府发任何东西。FretGone 不能下命令，只帮业主去申请。
+import { OFFICES } from './state-offices.mjs';
 import { ARIZONA_PETITION, BINDING_TAG, POWER_STATES, arizonaFeeNote } from './owner-powers.mjs';
 
 export function bindingReference(subject) {
@@ -121,6 +122,37 @@ function nevadaSteps(p, hoa, name) {
   ];
 }
 
+/** 有州部门受理的其它州：照条文列出能做什么、先做什么、期限和费用（2026-12-21，见 state-offices.mjs）。 */
+function officeSteps(p, hoa, name, o) {
+  return [
+    `In ${p.state} the office to go to is the ${o.office} (${o.cite}).`,
+    '',
+    `What it covers: ${o.covers}`,
+    `What it can do: ${o.can}`,
+    '',
+    `STEP 1. ${o.first}`,
+    'If you have not put it in writing yet, you can send this:',
+    '',
+    '---',
+    `To the Board of Directors, ${hoa}`,
+    '',
+    'This is my written complaint about the following:',
+    numbered(p.issues, '[what the association did, and the document or law you believe it broke]'),
+    '',
+    `To correct this, I ask the association to: ${p.fix || '[what the HOA should do]'}`,
+    '',
+    'Please send me a written, dated decision with the reasons for it.',
+    '',
+    name,
+    ...(p.home ? [p.home] : []),
+    '---',
+    '',
+    `STEP 2. File with the office on its own form. Check the current form on its site.${o.deadline ? ` Deadline: ${o.deadline}` : ''}${o.cost ? ` Cost: ${o.cost}` : ''}`,
+    '',
+    'STEP 3. If that does not settle it, a court can order the HOA to act. Start Injunctive relief from the FretGone homepage and mention this reference.',
+  ];
+}
+
 function otherSteps(state) {
   return [
     `We have not found a state agency in ${state} that can order an HOA to act. A court can.`,
@@ -135,7 +167,7 @@ function otherSteps(state) {
 export function buildBindingPacket(ref, p) {
   const hoa = p.hoaName || '[HOA name]';
   const name = p.name || '[Your name]';
-  const steps = p.state === 'Arizona' ? arizonaSteps(p, hoa) : p.state === 'Nevada' ? nevadaSteps(p, hoa, name) : otherSteps(p.state);
+  const steps = p.state === 'Arizona' ? arizonaSteps(p, hoa) : p.state === 'Nevada' ? nevadaSteps(p, hoa, name) : OFFICES[p.state] ? officeSteps(p, hoa, name, OFFICES[p.state]) : otherSteps(p.state);
   return {
     subject: `Your binding order packet: ${hoa === '[HOA name]' ? p.state : hoa} [FG-BO-${ref}]`,
     body: [

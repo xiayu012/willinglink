@@ -16,9 +16,8 @@ const message = { id: 'source-1', threadId: 'thread-1', payload: { headers: [
   { name: 'References', value: '<earlier@example.com>\r\n <older@example.com>' },
 ] } };
 const reply = buildIdrReply(message, mailbox);
-// Sender, To and Cc are merged into one To list; our mailbox and duplicates
-// are removed, and no Cc list is produced.
-assert.deepEqual(reply.to, ['owner@example.com', 'board@example.com', 'second@example.com', 'neighbor@example.com']);
+// 只回业主本人，董事会和邻居都不收到
+assert.deepEqual(reply.to, ['owner@example.com']);
 assert.equal('cc' in reply, false);
 assert.equal(reply.sourceMessageId, 'source-1');
 assert.equal(reply.threadId, 'thread-1');
@@ -26,7 +25,8 @@ assert.equal(reply.originalId, '<original@example.com>');
 assert.equal(reply.references, '<earlier@example.com> <older@example.com>');
 assert.equal(reply.subject, 'Formal IDR Request');
 assert.equal(reply.body, IDR_REPLY_BODY);
-assert.equal(IDR_REPLY_BODY.trim(), 'test idr');
+assert.doesNotMatch(IDR_REPLY_BODY, /\btest\b/i);
+assert.match(IDR_REPLY_BODY, /14 days[^]*only to you/);
 
 const noReferences = structuredClone(message);
 noReferences.payload.headers = noReferences.payload.headers.filter(h => h.name !== 'References');
@@ -44,8 +44,11 @@ const ownSender = structuredClone(message); ownSender.payload.headers.find(h => 
 assert.equal(buildIdrReply(ownSender, mailbox), null);
 const badSubject = structuredClone(message); badSubject.payload.headers.find(h => h.name === 'Subject').value = 'bad\r\nBcc: bad@example.com';
 assert.equal(buildIdrReply(badSubject, mailbox), null);
-const tooMany = structuredClone(message);
-tooMany.payload.headers.find(h => h.name === 'To').value = Array.from({ length: 100 }, (_, i) => `person${i}@example.com`).join(', ');
-assert.equal(buildIdrReply(tooMany, mailbox), null);
+const boardReply = structuredClone(message); boardReply.payload.headers.find(h => h.name === 'Subject').value = 'Re: Formal IDR Request';
+assert.equal(buildIdrReply(boardReply, mailbox), null);
+const onlyUs = structuredClone(message);
+onlyUs.payload.headers.find(h => h.name === 'To').value = 'contact@fretgone.com';
+onlyUs.payload.headers.find(h => h.name === 'Cc').value = 'contact@fretgone.com';
+assert.equal(buildIdrReply(onlyUs, mailbox), null);
 
-console.log('IDR reply eligibility and combined-To participant tests passed; no email was sent.');
+console.log('IDR reply eligibility and owner-only tests passed; no email was sent.');

@@ -1,5 +1,6 @@
 "use client";
 
+import { EARLY, takeEarly } from "./brain-early";
 import { ArrowRight, Mic, Paperclip, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
@@ -13,6 +14,16 @@ import { readAloud, useMic } from "./use-mic";
 type Line = { who: "you" | "ai"; text: string };
 type Saved = { lines: Line[]; state?: BrainState; offer?: string; drafts: Draft[]; hotline?: string };
 const KEY = "fg-brain";
+// 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
+const DOING: Record<string, [string, string]> = {
+  think: ["Thinking it through…", "正在想您这件事…"],
+  read_feature: ["Checking what we can do for this…", "正在看我们能怎么帮您…"],
+  recall_moves: ["Checking what we can do for this…", "正在看我们能怎么帮您…"],
+  state_office: ["Checking whether a state office can help…", "正在查州里有没有部门能管…"],
+  search_web: ["Looking up the law and the options…", "正在查法律和可行的办法…"],
+  open_page: ["Reading the source itself…", "正在读原文…"],
+  draft_letter: ["Writing your letter…", "正在写您的信…"],
+};
 const EMPTY: Saved = { lines: [], drafts: [] };
 const EXAMPLES = ["I got a fine I do not think is fair", "The HOA will not fix a leak", "Our dues went up a lot", "Nobody answers my emails"];
 
@@ -57,6 +68,10 @@ export function BrainChat() {
   const [chat, setChat] = useState<Saved>(EMPTY);
   const [live, setLive] = useState("");
   const [busy, setBusy] = useState(false);
+  const [doing, setDoing] = useState("");
+  // 页面程序接手之前：发送键不能是灰的，按了要算数（见 brain-early.ts）。
+  const [ready, setReady] = useState(false);
+  const [sendNow, setSendNow] = useState("");
   const [failed, setFailed] = useState(false);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Picked[]>([]);
@@ -83,6 +98,10 @@ export function BrainChat() {
       const s = JSON.parse(sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? "null") as Saved | null;
       if (s?.lines) setChat(s);
     } catch {}
+    const early = takeEarly(input.current);
+    if (early.text) setText(early.text);
+    if (early.send) setSendNow(early.text);
+    setReady(true);
   }, []);
   const keep = (next: Saved) => {
     setChat(next);
@@ -109,6 +128,7 @@ export function BrainChat() {
       setFileNote("");
     }
     setLive("");
+    setDoing("");
     setChat({ ...before, lines, offer: undefined });
     try {
       const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending, ready }) });
@@ -129,6 +149,9 @@ export function BrainChat() {
           if (d.t === "text") {
             spoken += d.piece;
             setLive(spoken);
+            setDoing("");
+          } else if (d.t === "doing") {
+            setDoing(String(d.tool ?? ""));
           } else if (d.t === "done") {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
@@ -154,6 +177,11 @@ export function BrainChat() {
   };
   // 有东西在开发：页面开着就每半分钟看一次，好了（或没成）让 AI 自己开口。
   const waiting = chat.state?.builds?.filter((b) => !b.told) ?? [];
+  useEffect(() => {
+    if (!sendNow || busy) return;
+    setSendNow("");
+    say(sendNow);
+  }, [sendNow, busy]);
   const pending = waiting.map((b) => b.id).join();
   const speak = useRef(say);
   speak.current = say;
@@ -201,7 +229,10 @@ export function BrainChat() {
         {busy && (
           <div className={styles.askGuide}>
             <span className={styles.askGuideMark} data-busy="" aria-hidden="true">AI</span>
-            <p style={{ whiteSpace: "pre-line" }}>{live || "…"}</p>
+            <p style={{ whiteSpace: "pre-line" }}>
+              {live}
+              {(doing || !live) && <span role="status" style={{ display: "block", marginTop: live ? 10 : 0, opacity: 0.7 }}>{(DOING[doing] ?? DOING.think)[zh ? 1 : 0]}</span>}
+            </p>
           </div>
         )}
       </div>
@@ -222,6 +253,7 @@ export function BrainChat() {
         </div>
       )}
       <GuideLetters items={letters} onOpen={(id) => beacon("chat_letter", id)} />
+      <script dangerouslySetInnerHTML={{ __html: EARLY }} />
       <form
         className={styles.askSearchBox}
         data-guide=""
@@ -257,7 +289,7 @@ export function BrainChat() {
             {mic.listening ? <Square size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
           </button>
         )}
-        <button type="submit" disabled={(!text.trim() && !files.length) || busy}>
+        <button type="submit" disabled={(ready && !text.trim() && !files.length) || busy} style={ready ? undefined : { opacity: 0.6 }}>
           {busy ? "One moment…" : "Send"} <ArrowRight size={20} aria-hidden="true" />
         </button>
       </form>

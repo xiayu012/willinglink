@@ -789,7 +789,7 @@ export const SWEEPS = [
     topic: '协会逾期不给记录的期限和后果（天数、每天罚款、推定故意、赔偿、律师费）',
     checked: '2026-12-21',
     // 有：写明答复期限或逾期后果；部分句子是非营利公司对会员的查阅，用到信里前要逐条读原文。
-    citations: [],
+    citations: ['§55.1-1915', '§55.1-1828'],
     where: {
       'Alabama': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（§ 35-20-13(a)），程序读了点名条文本身也没摘到这句，但一次没摘到不能证明没有，不能记没有', url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20', tried: ['https://alaleg.gov/code-of-alabama?section=35-8-3', 'https://alaleg.gov/code-of-alabama?section=35-8A-102', 'https://alaleg.gov/code-of-alabama?section=35-20-10', 'https://alaleg.gov/code-of-alabama?section=35-20-1', 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20', 'https://alison.legislature.state.al.us/code-of-alabama?section=35-8-3'] },
       'Alaska': { has: '10.06.430', url: 'https://www.commerce.alaska.gov/web/portals/5/pub/corporationsstatutesandregulations.pdf' },
@@ -842,7 +842,7 @@ export const SWEEPS = [
       'U.S. Virgin Islands': { has: 'records', url: 'https://usvipublicrecords.com/law/code/title-28' },
       'Utah': { has: 'records', url: 'https://le.utah.gov/xcode/Title57/Chapter8A/C57-8a_1800010118000101.pdf' },
       'Vermont': { has: '4-117', url: 'https://legislature.vermont.gov/statutes/fullchapter/27A/004' },  // 存疑项由 verify.mjs 读点名条文确认
-      'Virginia': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（§ 13.1-935(A), § 55.1-1945(A), 55.1-1945），原文未读到，不能记没有', url: 'https://law.lis.virginia.gov/vacode/title55.1/chapter19/', tried: ['https://law.lis.virginia.gov/vacodefull/title55.1/chapter18/', 'https://law.lis.virginia.gov/vacodefull/title55.1/chapter19/article3/', 'https://law.lis.virginia.gov/vacode/title55.1/chapter18/', 'https://law.lis.virginia.gov/vacode/title55.1/chapter19/', 'https://law.lis.virginia.gov/vacodefull/title55.1/chapter18/article3/', 'https://law.lis.virginia.gov/vacode/title55.1/chapter18/section55.1-1805/'] },
+      'Virginia': { has: '§§ 55.1-1915(A), 55.1-1828(A)', url: 'https://law.lis.virginia.gov/vacode/title55.1/chapter19/section55.1-1915/', read: '2026-12-21 读原文：条文没有按天罚款；书面通知 5 个工作日（有物业公司）或 10 个工作日（自管）后可查阅（55.1-1945(B)、55.1-1815(B)）；不遵守可起诉要求禁令，胜诉方可收回律师费和费用，双向适用。' },
       'Washington': { has: 'records', url: 'https://app.leg.wa.gov/RCW/default.aspx?cite=24.03A&full=true' },
       'West Virginia': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（§36B-3-118, §31E-15-1504(c), §36B-3-118:, 36B-3-118, §31E-15-1504:），程序读了点名条文本身也没摘到这句，但一次没摘到不能证明没有，不能记没有', url: 'https://www.hopb.co/west-virginia-uniform-common-interest-ownership-act-chapter-36b', tried: ['https://code.wvlegislature.gov/email/8a-13-2/', 'https://code.wvlegislature.gov/36A/', 'https://code.wvlegislature.gov/pdf/36B/', 'https://code.wvlegislature.gov/36B-3/', 'https://www.hopb.co/west-virginia-uniform-common-interest-ownership-act-chapter-36b', 'https://code.wvlegislature.gov/36-11/'] },
       'Wisconsin': { has: '181.1604(3)', url: 'https://docs.legis.wisconsin.gov/statutes/statutes/181/xvi/1602' },
@@ -1045,7 +1045,7 @@ export const SWEEPS = [
     topic: '州级受理业主对协会投诉的部门（监察员、委员会、房地产局等）：能做什么（调解、听证、命令、罚款或只登记转介）、是否须先走协会自己的投诉程序、期限和费用',
     checked: '2026-12-21',
     // 有：条文写明州级部门受理或调查业主对协会的投诉；没有：两路都没查到，可能只有总检察长的一般消费者投诉，信里不写。用到信里前逐条读原文：部门的权力（能否下令、罚款）差别很大。
-    citations: ['§2544', '§27-30-340', '§718.501', '§§13-79-103', '§§32-2199.01', '§§514B-103', '§§514B-61', '§§54.1-2354.3'],
+    citations: ['§514B-61', '§514B-65', '§514B-66', '§54.1-2354.4', '§2544', '§27-30-340', '§718.501', '§§13-79-103', '§§32-2199.01', '§§514B-103', '§§514B-61', '§§54.1-2354.3'],
     where: {
       'Alabama': { none: true, url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20' },
       'Alaska': { none: true, url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07' },

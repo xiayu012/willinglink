@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { guardReply, onlyCommand, searchCode, think } from './brain.mjs';
+import { guardReply, onlyCommand, searchCode, think, wholeSentences } from './brain.mjs';
 
 const rows = [];
 let spent = 0;
@@ -39,6 +39,10 @@ spent = 0;
 // 模型出错：返回 null，调用方照原来的做法
 assert.equal(await think({ sql, apiKey: 'k', system: 's', user: 'u', answer: {}, purpose: 'test', request: async () => ({ ok: false, status: 500 }) }), null);
 assert.equal(typeof searchCode, 'function');
+// 短信超长时收在句子结尾
+assert.equal(wholeSentences('Short one.', 640), 'Short one.');
+assert.equal(wholeSentences('First part. Second part is long', 20), 'First part.');
+assert.equal(wholeSentences('The fee is $1.50 a page and more', 20), 'The fee is $1.50...');
 console.log('brain tests passed');
 
 // 一直查不交卷：最后一步不给工具，用查到的材料要答案

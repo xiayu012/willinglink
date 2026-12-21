@@ -12,9 +12,10 @@ import { LAW_NOTES } from './law-notes.mjs';
 
 export const INCREASE_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
-// 只认纯数字（可带 $ 和逗号）；"about 6k"、"6k" 这类不猜，当作没填。
+// 只认纯数字（可带 $ 和逗号，后面可以跟“a month”“per quarter”这类周期）；"about 6k"、"6k" 这类不猜，当作没填。
+// 2026-12-21：业主常说“$285 a month”，原来连数字一起丢掉，信里就只剩“常规会费涨了”。
 const num = (x) => {
-  const s = String(x ?? '').replace(/[$,\s]/g, '');
+  const s = String(x ?? '').trim().replace(/[.\s]+$/, '').replace(/\s*(?:\/|(?:a|per|each|every)\s)\s*(?:month|quarter|year)$|\s+(?:monthly|quarterly|yearly|annually)$/i, '').replace(/[$,\s]/g, '');
   return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? Number(s) : 0;
 };
 const money = (n) => `$${Number.isInteger(n) ? n.toLocaleString('en-US') : n.toFixed(2)}`;

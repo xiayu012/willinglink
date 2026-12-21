@@ -22,7 +22,7 @@ const TITLES: Record<KeepAsk, string> = {
 };
 
 /** 他的设备上管这个叫什么。不是苹果的就用说得明白的大白话。 */
-function faceName() {
+export function faceName() {
   const ua = navigator.userAgent;
   if (/iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1)) {
     return "Face ID";

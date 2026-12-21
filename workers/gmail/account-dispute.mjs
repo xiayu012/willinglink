@@ -5,6 +5,7 @@
 // 都是"账户上有一笔不该这样记的钱"：要明细账、要按法律顺序入账、退滞纳金、赔偿扣款先给证据和申辩、
 // 要分期。业主从首页发来带 [FG-AC-xxxx] 的邮件 → 回一封写好的信（业主自己从自己邮箱发给董事会/物业）
 // → SENT [日期] → 30 天没回音发跟进信 → DONE 结案。全部确定性模板，不调模型、不替业主给 HOA 发信。
+import { whereElse } from './state-offices.mjs';
 import { addDays, fineToday, parseDate, stripForward, protestLines, CA_NEXT } from './fine-dispute.mjs';
 import { MEETING_STATES } from './special-meeting-states.mjs';
 
@@ -382,6 +383,8 @@ export function followUpEmail(ref, c) {
       ...protestLines(c),
       '',
       'Keep both letters and your receipts. They show you disputed this in writing.',
+      '',
+      ...whereElse(c.state, 'account'),
       '',
       'FretGone',
     ].join('\n'),

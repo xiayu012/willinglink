@@ -12,8 +12,10 @@ import { gateway, type GatewayMessage } from "./gateway";
 import { openFile, searchProject } from "./project";
 import { searchWeb } from "./web";
 import { recallMoves, saveMove } from "./moves";
-import { openPage, scrub } from "@/workers/gmail/brain.mjs";
-import { runEngine } from "./engine";
+import { scrub } from "@/workers/gmail/brain.mjs";
+import { openPageFast } from "./pages";
+import { runEngine, type Timing } from "./engine";
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { type BuildRef, signedBuild } from "./builds";
 
 // FretGone 唯一的 AI（2026-12-19 jimmy 定的架构：“我们的开发跟 AI 是分开的，有没有办法很彻底的给它一体化”）。
@@ -26,7 +28,7 @@ export const PRICE = "Your first use of each feature is free. After that it stay
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
 export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[] };
 export type Build = { request: string; slug: string };
-export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build };
+export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build; timing?: Timing };
 
 const MAX_STEPS = 24;
 const NUDGE = "[Notice from our system, not typed by the person: nothing has reached them yet. What you think is not shown to them. Write your whole reply to them now, in their language.]";
@@ -65,7 +67,7 @@ Be a courteous shop assistant, not chummy. They are tired and would rather you t
 
 What you may rely on:
 - The facts they gave are settled. Do not add facts, and do not offer to ask for something they said does not exist.
-- Law: what read_feature and state_office return, and every law printed in our own letters, was read by us from the statute. Never tell someone to distrust it because you could not open a page yourself; call read_feature with the state to see it again. For anything else, search_web and go by what you actually find. Never state a law, deadline or consequence from memory alone. Name a court case only after opening the decision itself and seeing that it decided this very point. State what you found plainly, and say in a few words when it comes from a search and should be confirmed. Never promise a result, and accuse no one without proof.
+- Law: what read_feature and state_office return, and every law printed in our own letters, was read by us from the statute. It is settled: state it plainly, with no word about whether you could open it, and call read_feature with the state to see it again. For anything else, search_web and go by what you actually find. Never state a law, deadline or consequence from memory alone. Name a court case only after opening the decision itself and seeing that it decided this very point. State what you found plainly, and say in a few words when it comes from a search and should be confirmed. Never promise a result, and accuse no one without proof.
 - Take the time you need: deep and right matters far more than quick. On anything serious, first recall_moves, then research before you answer: search, then open_page on the actual statute, rule, agency page or decision and read its conditions, exceptions and dates. Think about what else in their situation opens a door (who else has a duty or a stake, what paper exists, what deadline is running, what the other side cannot afford).
 - Before you answer, go back over your own answer as its sharpest critic: what did you miss, which move is strongest, where could it fail or backfire, is every legal point something you read, not remembered. Fix it, then give it.
 - When you find a move worth keeping for the next person, with a page that supports it, call save_move.
@@ -119,10 +121,55 @@ export type Feedback = { message: string; contact?: string };
 const describeFields = (id: string) =>
   formOf(id)?.fields.map((f) => `${f.key}${f.required ? " (required)" : ""}: ${f.about}${f.options ? ` [one of: ${f.options.join(", ")}]` : ""}`) ?? [];
 
+// 长的州名先认，免得把 West Virginia 认成 Virginia。
+const STATE_NAMES = new RegExp(`\\b(${[...MEETING_STATES].sort((a: string, b: string) => b.length - a.length).join("|").replace(/\./g, "\\.")})(?![a-z])`, "gi");
+const stateNamed = (text: string) => [...new Set([...text.matchAll(STATE_NAMES)].map((m) => m[1].toLowerCase()))];
+/**
+ * 只管某几个州的功能，别的州的人不许用（2026-12-21 线上实测：业主在亚利桑那，它却照弗吉尼亚的法条写了信，还叫人去找弗吉尼亚的监察员）。
+ * 州只认本人说过的、或已写的信里记下的；都没有时才认 AI 填的。返回的话是给 AI 看的；可以用就返回空。
+ */
+export function wrongState(only: readonly string[] | undefined, said: string, noted: unknown[], given: unknown): string {
+  if (!only?.length) return "";
+  const theirs = [...stateNamed(said), ...noted.flatMap((x) => (typeof x === "string" && x ? [x.toLowerCase()] : []))];
+  const ok = new Set(only.map((x) => x.toLowerCase()));
+  if (theirs.some((x) => ok.has(x))) return "";
+  if (theirs.length) return `This feature is only for ${only.join(", ")}, and this person is in ${[...new Set(theirs)].join(" or ")}. Do not use it, do not mention its law or its offices to them, and do not offer it. Use a feature that covers their state, and state_office for who takes complaints there.`;
+  if (typeof given === "string" && ok.has(given.trim().toLowerCase())) return "";
+  return `This feature is only for ${only.join(", ")}. They have not said which state the home is in: ask that first. If they already told you in another language, call again with state set.`;
+}
+const theirWords = (state: BrainState) => state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
+const gateFor = (state: BrainState, id: string, given?: unknown) => wrongState(listed.find((x) => x.id === id)?.states, theirWords(state), state.drafts.map((d) => d.values?.state), given);
+
 function readFeature(id: string, state: string) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { id, error: "no such feature" };
   return { id, title: f.title, what: f.what, when: f.pickNote, onlyIn: f.states, fits: CARDS[id], facts: describeFields(id), how: flowText(id, state), notes: NOTES[id] };
+}
+
+// 信是以本人名义写的：他没说过的联系方式不许写进去（2026-12-21 线上实测：他只说“没人应”，信里写成“打过电话、发过短信和邮件”）。
+// 只查三种能准确认出来的说法。他用中文、日文、韩文、西班牙文、葡萄牙文、法文、他加禄文讲的，也认得出打电话、发短信、写邮件的说法；
+// 其它文字（俄文、越南文、阿拉伯文等）认不准，不查，免得把真话退回去。
+const CONTACTED: [string, RegExp, RegExp][] = [
+  ["phone calls", /\b(by|via|over the) (tele)?phone\b|\bphone(d| calls?)\b|\bcalled\b|\bcalls\b|\bvoice ?mails?\b/i, /phone|\bcall|voice ?mail|\brang\b|\bring\b|dial|电话|電話|打给|打給|致电|致電|留言|전화|통화|llam|tel[eéè]f|\bfon|lig(uei|ou|ar|amos|ação)|appel|\btawag|tumawag|tinawag/i],
+  ["text messages", /\b(by|via) text\b|\btext(ed| messages?)\b|, text(,| and)|\bSMS\b/i, /\btext|\bsms\b|messag|短信|简讯|簡訊|微信|信息|訊息|消息|メッセージ|メール|문자|메시지|mensaj|mensag|torpedo|whats ?app|nag-?text/i],
+  ["emails", /\be-?mail(s|ed)?\b/i, /e-?mail|\bsent\b|\bwrote\b|\bwritten\b|\bwriting\b|邮|郵|信件|写信|寫信|写了|寫了|发了|發了|发过|發過|书面|書面|メール|送っ|이메일|메일|보냈|correo|escrib|escrit|escrev|\benvi|\bmand[eéóaá]|carta|courriel|[ée]cri[tv]|envoy|sulat|nagpadala/i],
+];
+/** 他没说过、却写进了栏位的联系方式。 */
+export function addedContacts(value: string, said: string) {
+  if (/[^\u0000-\u024f\u2000-\u206f\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef\p{Extended_Pictographic}\ufe0f]/u.test(said)) return [];
+  return CONTACTED.filter(([, inLetter, inWords]) => inLetter.test(value) && !inWords.test(said)).map(([name]) => name);
+}
+
+/**
+ * 前面的信里已经有的本人姓名、住址、小区和州：后面的信自动带上，不让人再说一遍（2026-12-21 实测：第一句就说过的，第二步又问）。
+ * 只带说明里写明是“本人的”那几栏；有的功能里 home 指的是对方那户（entry-request），不能串。
+ */
+const OWN: Record<string, RegExp> = { name: /^the sender's name/, home: /^the sender's/, hoaName: /^name of the HOA/, state: /^US state of the home/ };
+const ownKeys = (id: string) => (formOf(id)?.fields ?? []).filter((f) => OWN[f.key]?.test(String(f.about))).map((f) => f.key);
+export function knownFacts(drafts: { id: string; values: Values }[]): Record<string, string> {
+  const known: Record<string, string> = {};
+  for (const d of drafts) for (const k of ownKeys(d.id)) if (typeof d.values?.[k] === "string" && d.values[k]) known[k] = String(d.values[k]);
+  return known;
 }
 
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel) {
@@ -141,7 +188,16 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     const t = x.replace(/\s+/g, " ").trim();
     got[f2.key] = t.length <= 900 ? t : t.slice(0, 900).replace(/(?<=[.!?。！？])[^.!?。！？]*$/, "").trim();
   }
-  const values: Values = { ...old?.values, ...got };
+  const added: Record<string, string[]> = {};
+  for (const f2 of form?.fields ?? []) {
+    const x = got[f2.key];
+    const extra = f2.kind === "string" && typeof x === "string" ? addedContacts(x, said) : [];
+    if (!extra.length) continue;
+    added[f2.key] = extra;
+    delete got[f2.key];
+  }
+  const known = knownFacts(state.drafts);
+  const values: Values = { ...Object.fromEntries(ownKeys(id).filter((k) => known[k]).map((k) => [k, known[k]])), ...old?.values, ...got };
   const m = manifestById(id);
   const gaps = form ? missing(form, values).map((x) => x.key) : [];
   // 信随州变的功能，页面在知道州之前不出信：这里也当作缺，免得它说“信在屏幕上了”而屏幕上没有。
@@ -178,6 +234,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const note = m && !gaps.includes("state") ? m.note?.(answers) : null;
   // 空着的栏位不算没收下：它常把不知道的填成空字符串，报回去只会让它再写一遍。
   const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { // 只报栏位名时它不知道为什么没收下（2026-12-21 实测：把两个月的 $180 加成 $360，信里就没了金额）。
+    if (added[k]) return `${k}: left out of the letter because it says ${added[k].join(" and ")}, and they never said that; send it again with only what they told you`;
     const f2 = form?.fields.find((x) => x.key === k); return f2?.options ? `${k}: use only ${f2.options.join(", ")}` : f2?.kind === "string" && !f2.free ? `${k}: left out of the letter because it is not in their words; send it again copied word for word from their message, with nothing added up or rephrased` : k; });
   // 2026-12-20 实跑：科罗拉多业主说太阳能申请 70 天没人理，信里写了“60 天不拒即视为批准”，AI 却只说“信好了”——最要紧的一句没告诉人。
   // 信里的法条行一并交给它，让它讲这对本人意味着什么。
@@ -195,6 +252,18 @@ function pageLetter(id: string, values: Values) {
 }
 
 /** 以前几轮写好的信里的法条和提醒：工具结果不进历史，不带上的话，它下一轮会不认得自己信里的法条（2026-12-21 实测：叫业主别信那一行）。 */
+/**
+ * 案子已经走到第二步，它叫人“再给董事会发一封书面要求”，自己却没写（2026-12-21 漏水那题实测，嘱咐过仍会犯）：
+ * 收尾前由代码认出来，让它当场写。只管已经写过信的对话：第一次开口时事实往往还不够，说“我可以帮您写”是对的。
+ */
+export function letterPromised(text: string) {
+  return /\b(send|write|email|give|mail)\b[^.!?\n]{0,60}\b(board|manager|management|association|HOA|owner|neighbou?r|insurer|company)\b[^.!?\n]{0,80}\b(written|letter|demand|notice|request|complaint|in writing)\b/i.test(text)
+    || /\b(ask|tell)\b[^.!?\n]{0,40}\b(board|manager|association|HOA)\b[^.!?\n]{0,30}\bin writing\b/i.test(text)
+    || /\b(I'll|I will|I can|want me to|shall I)\b[^.!?\n]{0,30}\b(write|draft|prepare)\b/i.test(text)
+    || /(再|接着|然后|可以|要)[^。！？\n]{0,20}(发|寄|写)[^。！？\n]{0,20}(信|书面|函|通知)/.test(text);
+}
+const WRITE_NOW = "You told them to send something in writing, or offered to write it, but no letter was written in this reply. They came here so they do not have to write it. If one of the features writes the letter that fits the next step, call draft_letter for it now with the facts you already have, including what the other side answered. Then add one or two sentences: what the letter does and that it is ready. Do not repeat what you already said. Only if a fact that only they know is truly missing, ask for that one fact instead.";
+
 function lettersSoFar(state: BrainState | undefined) {
   const lines = (state?.drafts ?? []).slice(-6).flatMap((d) => {
     const m = manifestById(d.id);
@@ -228,7 +297,7 @@ function readLetter(state: BrainState, id: string) {
 // 仓库和构建日志是公开的：交过去的是一段去掉个人信息的需求，不是原话。
 const BUILD_TOOL = { type: "function" as const, function: { name: "hand_to_dev", description: "Hand a new feature to the people who build FretGone. Use it in two cases: this person really wants us to do something we do not do (a passing question, a stock phrase or a test line is not a request); or, while helping them, you found a law or a move that clearly helps cases like theirs and none of our features carries it (put the law and its source link in the request, and go on helping them now). First check the features, and the project if unsure, that we do not already do it. Write the request in English as the builder's whole brief: what should happen, for whom, when, and the situation behind it. It goes into a public code repository, so no names, addresses, emails, phone numbers, community names or amounts that point to a person.", parameters: { type: "object", properties: { request: { type: "string" }, slug: { type: "string", description: "two to four lowercase words naming the feature" } }, required: ["request", "slug"] } } };
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, onText, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "" }: { engine?: typeof runEngine; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "" }: { /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const wrote = [text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])] };
   const steps: string[] = [];
@@ -237,7 +306,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let build: Build | undefined;
   let spoken = "";
   let searches = 0;
+  let ownLawShown = false;
   const soFar = outsider ? "" : lettersSoFar(before);
+  const told = outsider ? [] : Object.entries(knownFacts(before?.drafts ?? []));
+  const alreadyTold = told.length ? ` They already told us, so never ask for these again: ${told.map(([k, v]) => `${k === "hoaName" ? "association" : k} = ${v}`).join("; ")}.` : "";
   const tools = [
     ...(outsider ? [] : channel === "email" ? TOOLS.filter((t) => t.function.name !== "offer_feature") : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_|state_)/.test(t.function.name)) : TOOLS),
     ...(saveFeedback ? [FEEDBACK_TOOL] : []),
@@ -252,10 +324,17 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   /** 执行一个工具。老循环和引擎（engine.ts）共用，行为一致。 */
   const useTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
       const id = String(args.id ?? "");
+      onStep?.(name);
       steps.push(`${name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);
       let out: unknown = { error: "unknown tool" };
-      if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => readFeature(String(x), String(args.state ?? "")));
+      if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => { const no = gateFor(state, String(x), args.state); return no ? { id: String(x), error: no } : readFeature(String(x), String(args.state ?? "")); });
       else if (name === "state_office") out = stateOffice(String(args.state ?? ""));
+      // 这个案子的法条我们已经读过原文：它第一次要搜时先把原文递给它，不真的去搜；上面没有的，再搜一次就放行。
+      // 2026-12-21 实测：它拿着原文还去搜，搜到打不开的网页，就叫业主“自己核对”。顺带省一次搜索的钱和几秒钟。
+      else if (name === "search_web" && !outsider && soFar.includes("§") && !ownLawShown) {
+        ownLawShown = true;
+        out = { notSearchedYet: true, alreadyRead: soFar, say: "This is the law of this case, read from the statute itself, not from a web search. Answer from it and state it plainly, with its deadline. Do not say that it needs checking. If your question is about something it does not cover, call search_web again and it will run." };
+      }
       else if (name === "search_web" && !outsider) {
         if (searches++ >= MAX_SEARCHES) out = { error: "no more searches in this reply" };
         else {
@@ -268,9 +347,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       else if (name === "open_page" && !outsider) {
         const url = String(args.url ?? "");
         // 个人信息不许塞进网址里带出去。
-        out = scrub(url) !== url.replace(/\s+/g, " ").trim() ? { error: "leave personal details out of addresses" } : await openPage(url, Number(args.from_char ?? 0)).catch(() => ({ error: "could not open that page" }));
+        out = scrub(url) !== url.replace(/\s+/g, " ").trim() ? { error: "leave personal details out of addresses" } : await openPageFast(url, Number(args.from_char ?? 0)).catch(() => ({ error: "could not open that page" }));
         seen += `\n${url}\n`;
       }
+      // 它总在“网页打不开”的那一刻否定自己信里的法条（2026-12-21 实测 3 次有 2 次）：提醒放在那一刻，不放在开头。
+      if (soFar && !(out as { notSearchedYet?: boolean })?.notSearchedYet && (name === "search_web" || name === "open_page")) out = { result: out, remember: `A page that does not open, or a search that finds nothing, says nothing about the law and deadlines we already read. Do not correct, withdraw or ask them to confirm these. ${soFar}` };
       else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
       else if (name === "save_move" && !outsider) out = await saveMove(args, seen);
       else if (name === "search_project") out = await searchProject(String(args.words ?? ""));
@@ -295,29 +376,31 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const typed = state.messages.some((m) => m.role === "user" && email && String(m.content).includes(email));
         out = message ? await saveFeedback({ message, contact: typed ? email : undefined }).then(() => ({ passedOn: true }), () => ({ error: "could not save it just now" })) : { error: "empty" };
       } else if (name === "offer_feature") {
-        const ok = listed.some((f) => f.id === id);
-        if (ok) offer = id;
-        out = ok ? { shown: true } : { error: "no such feature" };
+        const no = listed.some((f) => f.id === id) ? gateFor(state, id) : "no such feature";
+        if (!no) offer = id;
+        out = no ? { error: no } : { shown: true };
       } else if (name === "read_letter") out = readLetter(state, id);
+      else if (name === "draft_letter" && gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state)) out = { error: gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state) };
       else if (name === "draft_letter") out = draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel);
       return out;
   };
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {
-    const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined }).catch((e) => {
+    const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined,
+      unfinished: !outsider && channel !== "sms" && before?.drafts?.length ? (t) => (!steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) ? WRITE_NOW : undefined) : undefined }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });
     if (got?.text) {
       state.messages.push({ role: "assistant", content: got.text });
-      return { text: got.text, offer, drafts: state.drafts, state, steps, usd: usd + got.usd, ...(build ? { build } : {}) };
+      return { text: got.text, offer, drafts: state.drafts, state, steps, usd: usd + got.usd, timing: got.timing, ...(build ? { build } : {}) };
     }
     usd += got?.usd ?? 0;
   }
   for (let i = 0; i < MAX_STEPS; i++) {
     const enough = i === MAX_STEPS - 1 || Date.now() - began > ANSWER_BY_MS;
     let begun = false;
-    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" ? undefined : "high", onText: onText && ((piece) => {
+    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" ? undefined : "high", onText: onText && ((piece) => {
       // 一轮里分几次说的话，中间空一行。
       if (!begun && spoken) onText("\n\n");
       begun = true;

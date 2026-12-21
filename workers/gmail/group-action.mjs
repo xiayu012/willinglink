@@ -39,11 +39,15 @@ export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', 
       ...sign,
     ].join('\n');
   }
-  if (goal === 'request' && to === 'board') {
+  // 联名写给董事会：不管目的是解散、改章程还是问大家一句话，都得是写给董事会的信（2026-12-21 逐封读信时发现：选了董事会，出来的是“亲爱的邻居”）。
+  if (to === 'board') {
+    const wish = goal === 'dissolve' ? 'call a meeting of the owners to discuss and vote on whether to dissolve the association'
+      : goal === 'amend' ? `call a meeting of the owners to discuss and vote on a change to the governing documents${ask ? `: ${t(ask)}` : ''}`
+        : goal === 'poll' ? ask ? `put this question to all owners and share the result: ${t(ask)}` : 'put a question to all owners and share the result' : t(ask);
     return [
       hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
       '',
-      `We are owners in ${community}. Together we ask the board${ask ? ` to ${t(ask)}` : ' to act on the request below'}${why ? `. ${cap(why)}` : ''}.`,
+      `We are owners in ${community}. Together we ask the board${wish ? ` to ${wish}` : ' to act on the request below'}${why ? `. ${cap(why)}` : ''}.`,
       '',
       `Please reply in writing, by ${human(due)}, to the first person who signed below, and tell us the date of the board meeting at which this will be discussed.`,
       '',

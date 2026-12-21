@@ -42,4 +42,5 @@ assert.match(poll, /by December 31, 2026 with Yes, No, or I need more informatio
 assert.match(poll, /Reply all/);
 assert.match(poll, /not a vote under our governing documents/);
 assert.doesNotMatch(poll, /\[|\.\./);
+for (const goal of ['dissolve', 'amend', 'other', 'request', 'poll']) assert.match(groupActionLetter({ goal, to: 'board', today: '2026-12-21' }), /^To the Board of Directors/);
 console.log('group-action tests passed');

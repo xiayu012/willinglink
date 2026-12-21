@@ -83,7 +83,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; files?: unknown; attached?: unknown; ready?: unknown; who?: unknown; whoSig?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; files?: unknown; attached?: unknown; ready?: unknown; who?: unknown; whoSig?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -96,11 +96,13 @@ export async function POST(request: Request) {
   const ready = signedBuild(body.ready) ? body.ready.id : 0;
   if (!text && !files.length && !ready) return Response.json({ error: "Bad request" }, { status: 400 });
   // 收信程序也走这里（workers/gmail/email-ai.mjs）：来信它自己已经进了总收件口，这里不重复记。
-  const channel = body.channel === "email" ? "email" : "web";
   const background = typeof body.background === "string" ? body.background : "";
   const vid = readVid(request.headers);
   // 我们自己的测试（team 标记）不进总收件口。
   const team = readTeam(request.headers);
+  // sms 只给我们自己抽查用（scripts/live-sms-check.mjs），只回文字，不发短信；真短信走 sms-ai.ts。
+  const channel = body.channel === "email" ? "email" : body.channel === "sms" && team && body.test === true ? "sms" : "web";
+  // 测试脚本带 test：照常回答，但不许下开发单（2026-12-21 测速时真下了两张）。只有带 team 标记的才认。
   if (!team && channel === "web" && isHappening(text)) after(() => noteNotTriggered(text));
   if (!team && channel === "web") after(() => logIntake({ channel: "web_chat", text: [text.slice(0, 2000), files.length ? `[attached: ${files.map((f) => String(f?.name ?? "file").slice(0, 60)).join(", ")}]` : ""].filter(Boolean).join("\n"), sender: vid ? `vid:${vid}` : null }));
   const encoder = new TextEncoder();
@@ -132,11 +134,11 @@ export async function POST(request: Request) {
       }
       // 这个人是谁：邮件带签名的寄件地址；网页用浏览器号。IP 只当线索。
       const who = typeof body.who === "string" ? body.who.toLowerCase().slice(0, 200) : "";
-      const key = channel === "email" ? (who && body.whoSig === signWho(who) ? `email:${who}` : "") : vid ? `web:${vid}` : "";
+      const key = channel === "email" ? (who && body.whoSig === signWho(who) ? `email:${who}` : "") : channel === "web" && vid ? `web:${vid}` : "";
       const where = channel === "web" ? hashIp(ip) : "";
       const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
       const known = done ? "" : await recall(key, words, where, channel, !before, on);
-      const reply = await talk(before, words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "web" || body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
+      const reply = await talk(before, words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
       down = !reply;
       if (reply) {
@@ -154,7 +156,7 @@ export async function POST(request: Request) {
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
       }
-      send(reply ? { t: "done", text: reply.text, offer: reply.offer, drafts: reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: isHappening(text) ? HOTLINE : undefined } : { t: "failed" });
+      send(reply ? { t: "done", text: reply.text, offer: reply.offer, drafts: reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined } : { t: "failed" });
       try {
         controller.close();
       } catch {}

@@ -6,6 +6,7 @@ import { DraftLinks } from "./webmail-links";
 import { FillIn, type Field } from "./fill-in";
 import {
   ARIZONA_PETITION,
+  AGENCY_LABELS,
   FIELD_LABELS,
   POWERS,
   POWER_STATES,
@@ -24,7 +25,7 @@ import styles from "./home.module.css";
 // 勾选要董事会做的事 → 前五个走现成的联名信 [FG-SM]；Get a binding order 发 [FG-BO]，回一份申请材料包。
 type Ask = { id: string; label: string; text: string; cite?: string };
 type Mechanism = Record<keyof typeof FIELD_LABELS, string>;
-type Plan = { cited: boolean; state: string; cite: string; scope: string; mechanism: Mechanism | null; tip: string; intro?: string; asks: Ask[] };
+type Plan = { cited: boolean; state: string; cite: string; scope: string; mechanism: Mechanism | null; tip: string; intro?: string; office?: boolean; asks: Ask[] };
 export type PowerId = "reverse-rule" | "hold-meeting" | "hold-election" | "reject-budget" | "hoa-audit" | "binding-order";
 
 const RELATED: Record<PowerId, { label: string; href: string }[]> = {
@@ -89,8 +90,8 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const plan: Plan | null = state ? powerFor(id, state) : null;
   const asks: Ask[] = plan?.asks ?? [];
-  // binding order 只在核对过的州（亚利桑那、内华达）给草稿；其它州指向 Injunctive relief。
-  const canDraft = !!plan && (agency ? plan.cited : true);
+  // binding order 只在核对过原文、有部门受理的州给草稿；其它州指向 Injunctive relief。
+  const canDraft = !!plan && (agency ? plan.cited || !!plan.office : true);
   const fields: Field[] = agency ? AGENCY_FIELDS : power.extraField ? [LETTER_FIELDS[0], power.extraField, ...LETTER_FIELDS.slice(1)] : LETTER_FIELDS;
 
   // 换州时默认全选。
@@ -136,7 +137,7 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
               <dl style={{ display: "grid", gap: 8, margin: 0, textAlign: "left", width: "100%" }}>
                 {(Object.keys(FIELD_LABELS) as (keyof typeof FIELD_LABELS)[]).map((k) => (
                   <div key={k}>
-                    <dt style={{ fontWeight: 600 }}>{FIELD_LABELS[k]}</dt>
+                    <dt style={{ fontWeight: 600 }}>{(agency ? AGENCY_LABELS : FIELD_LABELS)[k]}</dt>
                     <dd style={{ margin: 0 }}>{plan.mechanism?.[k]}</dd>
                   </div>
                 ))}
@@ -152,7 +153,7 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
             </>
           ) : (
             <p className={styles.recordsNote}>
-              {plan.intro} We have checked the law in {checked.join(" and ")}.
+              {plan.intro} We have checked the law in {new Intl.ListFormat("en").format(checked)}.
             </p>
           )}
           {!agency && asks.length > 0 && (

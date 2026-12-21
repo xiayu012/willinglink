@@ -10,7 +10,22 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
+import { decodeCredentialPublicKey } from "@simplewebauthn/server/helpers";
 import { db, merge, type Sql } from ".";
+
+/** 能开钱包的那种钥匙（P-256）的 x、y；别的种类是 null。 */
+export function pointOf(cose: Uint8Array): Uint8Array | null {
+  const key = decodeCredentialPublicKey(new Uint8Array(cose)) as unknown as Map<
+    number,
+    unknown
+  >;
+  const [x, y] = [key.get(-2), key.get(-3)] as (Uint8Array | undefined)[];
+  return key.get(3) === ES256 && x?.length === 32 && y?.length === 32
+    ? new Uint8Array([...x, ...y])
+    : null;
+}
+/** 钱包的合约只认这一种，新存的都用它 */
+const ES256 = -7;
 
 /** 只认自己的网站。本地开发时是 localhost。 */
 function site(request: Request) {
@@ -44,13 +59,17 @@ const take = (sql: Sql, visitor: string) => async (challenge: string) => {
 export async function saveOptions(request: Request, visitor: string) {
   const sql = db();
   try {
-    const had = await sql<{ id: string }[]>`
-      select id from stream.passkey where visitor = ${visitor}`;
+    const had = await sql<{ id: string; public_key: Uint8Array }[]>`
+      select id, public_key from stream.passkey where visitor = ${visitor}`;
     const options = await generateRegistrationOptions({
       rpName: "WillingLink",
       rpID: site(request).rpID,
       userName: "My WillingLink pictures",
-      excludeCredentials: had.map(({ id }) => ({ id })),
+      supportedAlgorithmIDs: [ES256],
+      // 开不了钱包的旧钥匙不算有，让他能再存一把
+      excludeCredentials: had
+        .filter((k) => pointOf(k.public_key))
+        .map(({ id }) => ({ id })),
       authenticatorSelection: {
         residentKey: "required",
         userVerification: "required",
