@@ -155,7 +155,7 @@ export function BrainChat() {
           } else if (d.t === "done") {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
-            keep({ lines: [...lines, { who: "ai", text: d.text || spoken }], state: d.state, offer: d.offer, cart: [...(before.cart ?? []).filter((x) => !(d.offers ?? []).some((y: { id: string }) => y.id === x.id)), ...(d.offers ?? [])].slice(-4), drafts: d.drafts, hotline: d.hotline ?? before.hotline });
+            keep({ lines: [...lines, { who: "ai", text: d.text || spoken }], state: d.state, offer: d.offer, cart: d.whole ? (d.offers ?? []) : [...(before.cart ?? []).filter((x) => !(d.offers ?? []).some((y: { id: string }) => y.id === x.id)), ...(d.offers ?? [])].slice(-4), drafts: d.drafts, hotline: d.hotline ?? before.hotline });
           }
         }
         if (done) break;
