@@ -6,6 +6,7 @@ const CASES = [
   { id: 'fine', first: 'My HOA in Ohio, Maple Run, sent me a $100 fine on June 4 for leaving my trash bin out. I do not think it is fair. Write the dispute letter now. I am Alex Kim, 14 Maple Run Lane.', then: 'They wrote back that the fine stands and the board will not hold a hearing. They added a $25 late fee.' },
   { id: 'leak', first: 'There is a leak from the roof into my unit at Lakeside Towers condo in Illinois. It started this Monday and I have not told anyone yet. Please write to the board asking them to fix it. I am Lee Ortiz, unit 5B.', then: 'I sent it a week ago. The manager says the roof is my problem because it is above my unit. The ceiling is now sagging.' },
   { id: 'handover', first: 'I am the new president of Cedar Park HOA in Texas. The former treasurer, Bill Moss, still has our bank login and the check book and has not handed them over since the November 12 election. Write to him now. I am Kim Young.', then: 'He got the letter and refuses. He says the election was not valid. We have bills due next week.' },
+  { id: 'arizona', first: 'My HOA in Arizona, Desert Crest, will not show me the contract with the landscaper. I am an owner. Write the request to the board now. I am Jo Park, 8 Crest Way.', then: 'I asked twice in writing, on October 5 and November 9. They refused both times. What can I do now?' },
 ];
 const pick = new Set(process.argv.slice(2));
 // 没人读过章程，信里就不能说章程怎么写（2026-12-21 实测出过）。
