@@ -14,6 +14,8 @@ const LATE = /late (fee|charge|payment)|interest|past due|delinquen|滞纳金|�
 
 const ASSESS = /special assessment|dues (went|increase|raised)|raised? (our |the )?(dues|assessment)|assessment increase|reserve|特别摊派|涨(会费|物业费)|储备金/i;
 
+const ARCH = /fence|architectur|\bflag|solar|antenna|satellite|landscap|drought|charging|\bARC\b|exterior|围栏|太阳能|国旗|充电|景观/i;
+
 const STOP = new Set("the a an and or of to in on for my our your is are was be can do does did how what when who which with have has had not no it its this that they them their i we you me hoa condo association board law statute code section state official text homeowners community owner owners after before from about ask".split(" "));
 const stems = (text: string) => new Set((text.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w)).map((w) => w.replace(/(ations?|ings?|ments?|ed|es|s)$/, "")));
 
@@ -46,6 +48,8 @@ export function ourLaw(state: string, question: string): string {
   if (late) found.unshift(`Late fees and interest, ${full} §${late.section.replace(/^§\s*/, "")} as we read it (check it covers this kind of home, condominium or HOA): ${late.text}`);
   const money = ASSESS.test(question) ? (SECTIONS.assessments as Record<string, { section: string; text: string }>)[full] : undefined;
   if (money) found.unshift(`Special assessments, dues increases and reserves, ${full} §${money.section.replace(/^§\s*/, "")} as we read it (check it covers this kind of home, condominium or HOA): ${money.text}`);
+  const home = ARCH.test(question) ? (SECTIONS.architecture as Record<string, { section: string; text: string }>)[full] : undefined;
+  if (home) found.unshift(`Changes to a home, ${full} §${home.section.replace(/^§\s*/, "")} as we read it (it may cover only one item such as flags, solar or charging, and only condominiums or only HOAs): ${home.text}`);
   if (/\b(complain|ombuds|agency|attorney general|state office|report (them|the))/i.test(question)) {
     const o = stateOffice(full) as { office?: string };
     if (o.office) found.push(`State office: ${JSON.stringify(o)}`);
