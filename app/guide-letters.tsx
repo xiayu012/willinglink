@@ -86,8 +86,8 @@ export function GuideLetters({ items, onOpen, zh = false }: { zh?: boolean; item
         const text = edit && edit.from === body ? edit.text : body;
         return (
           <details key={item.id} className={styles.idrDraftWrap} open={letters.length === 1}>
-            <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{zh ? `信写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Letter ready: ${item.title}`}</summary>
-            <input type="email" multiple placeholder={m.recipient} aria-label={m.recipient} value={to[item.id] ?? ""} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} style={{ width: "100%", minHeight: 44, marginBottom: 8 }} />
+            <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{zh ? `给对方的信：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Letter ready: ${item.title}`}</summary>
+            <input type="email" multiple placeholder={zh ? "收信人邮箱" : m.recipient} aria-label={m.recipient} value={to[item.id] ?? ""} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} style={{ width: "100%", minHeight: 44, marginBottom: 8 }} />
             <textarea className={styles.idrDraft} aria-label={`Editable letter: ${item.title}`} rows={14} value={text} onChange={(e) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: e.target.value } }))} />
             <DraftLinks zh={zh} watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to[item.id] ?? ""} subject={typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />
           </details>
