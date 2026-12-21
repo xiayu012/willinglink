@@ -9,6 +9,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); cd "$HERE" || exit 1; mkdir -p out
 LAW_SWEEP_RUN_AT=$(date -u +%Y-%m-%dT%H:%M:%S.000Z); export LAW_SWEEP_RUN_AT
 PY=$(command -v python3 || command -v python)
 # FROM_STEP=verify：摘句和对账的结果已在 out 里，只重跑核对存疑（改了 verify.mjs 时用，不重花摘句的钱）。
+node chapters.mjs   # 每州整章在不在本地；整章齐全的州摘句后不再联网搜
 for t in "$@"; do
   if [ "$FROM_STEP" = verify ]; then node verify.mjs "$t" || exit $?; continue; fi
   node extract.mjs "$t" --fallback > "out/$t.extract.log" 2>&1; rc=$?

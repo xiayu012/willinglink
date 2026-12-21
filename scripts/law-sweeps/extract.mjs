@@ -104,7 +104,11 @@ const results = await extractAll(names, topic);
 if (process.argv.includes('--fallback')) {
   // 7 天内联网找过的辖区不再下载一遍（搜索的回答本来就存着，不会重花钱）；要重找用 REDO=州名 点名。
   const recent = new Set(); try { for (const l of fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean)) { const x = JSON.parse(l); if (x.topic === topicKey && Date.now() - Date.parse(x.at) < 7 * 864e5) recent.add(x.name); } } catch {}
-  const need = results.filter((r) => !r.error && !(r.kept && r.kept.length) && (REDO.includes(r.name) || !recent.has(r.name)));
+  // 整章都在本地（out/chapters.json，由 chapters.mjs 生成）的辖区不再花钱联网搜：本地整部法都在而没摘到，联网也只会找回同一部法
+  // （2026-12-21 jimmy：联网只该是兜底）。漏摘的由对账（audit.mjs）和核对（verify.mjs）兜住。没有清单时照旧全搜。
+  let CH = null; try { CH = JSON.parse(fs.readFileSync(path.join(OUT, 'chapters.json'), 'utf8')); } catch {}
+  const lacking = (n) => !CH || !CH[n] || CH[n].missing.length > 0;
+  const need = results.filter((r) => !r.error && !(r.kept && r.kept.length) && (REDO.includes(r.name) || (!recent.has(r.name) && lacking(r.name))));
   const found = need.length ? await searchAll(need, topic) : {};
   const fb = {};
   let k = 0;
