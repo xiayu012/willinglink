@@ -1,0 +1,39 @@
+import { MANIFESTS } from "@/lib/fretgone/features/defs";
+import { stateOffice } from "@/workers/gmail/state-office.mjs";
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+
+// 我们自己读过原文的法条，按州和问题翻出来（2026-12-21 观察真实页面时发现：第一次提问就问“俄亥俄几天内要申请听证”，
+// 我们的罚款信里明明写着，它却去联网搜，再叫人自己核对）。这些句子都来自各功能的信和提醒，信里的法条必须读过原文才许写。
+// 不调模型、不联网，几十毫秒。
+const STOP = new Set("the a an and or of to in on for my our your is are was be can do does did how what when who which with have has had not no it its this that they them their i we you me hoa condo association board law statute code section state official text homeowners community owner owners after before from about ask".split(" "));
+const stems = (text: string) => new Set((text.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w)).map((w) => w.replace(/(ations?|ings?|ments?|ed|es|s)$/, "")));
+
+export function ourLaw(state: string, question: string): string {
+  const full = MEETING_STATES.find((s: string) => s.toLowerCase() === state.toLowerCase());
+  if (!full) return "";
+  const asked = stems(question.replace(new RegExp(full, "gi"), " "));
+  const found = MANIFESTS.flatMap((m) => {
+    if (!m.fields.some((f) => f.kind === "state")) return [];
+    const lines = new Set<string>();
+    // 独栋小区和公寓常常是两条不同的法：两种都翻。
+    for (const home of [{}, { condo: true, kind: "condo" }]) {
+      try {
+        const answers = { ...m.defaults, ...home, state: full } as Parameters<typeof m.letter>[0];
+        for (const l of m.letter(answers).split("\n")) if (l.includes("§")) lines.add(l.trim());
+        const note = m.note?.(answers);
+        if (note?.includes("§")) lines.add(note);
+      } catch {}
+    }
+    if (!lines.size) return [];
+    // 标题说的是这个功能管什么，比信里的长句更能说明对不对题。
+    const topic = stems(`${m.id} ${m.title} ${m.what}`);
+    const body = stems([...lines].join(" "));
+    const score = [...asked].reduce((n, w) => n + (topic.has(w) ? 3 : body.has(w) ? 1 : 0), 0);
+    return score >= 4 ? [{ score, text: `${m.title}: ${[...lines].join(" ")}`.slice(0, 1600) }] : [];
+  }).sort((a, b) => b.score - a.score).slice(0, 2).map((x) => x.text);
+  if (/\b(complain|ombuds|agency|attorney general|state office|report (them|the))/i.test(question)) {
+    const o = stateOffice(full) as { office?: string };
+    if (o.office) found.push(`State office: ${JSON.stringify(o)}`);
+  }
+  return found.join(" | ");
+}

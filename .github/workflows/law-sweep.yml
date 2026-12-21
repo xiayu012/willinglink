@@ -19,7 +19,7 @@ on:
         type: boolean
         default: false
       max_usd:
-        description: 这次扫描最多花多少美元；留空不限（2026-12-21 jimmy 去掉上限，网关没钱自动停）
+        description: 这次扫描最多花多少美元；留空就是不限（花钱规矩见 scripts/paid-batch.mjs）
         required: false
         default: ''
       from_step:

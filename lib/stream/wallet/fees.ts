@@ -7,6 +7,7 @@ import {
   type Address,
   encodeFunctionData,
   type Hex,
+  type Log,
   parseAbi,
   type PublicClient,
   toHex,
@@ -163,18 +164,20 @@ export async function feesWork(
   return good.ok;
 }
 
-/** 等它真的上链。没成就抛错。 */
-export async function landed(hash: Hex) {
-  for (let i = 0; i < 40; i++) {
-    const receipt = await ask<{ success: boolean } | null>(
+/** 等它真的上链，返回链上留下的记录。没成、或者等太久，都抛错。 */
+export async function landed(hash: Hex, seconds = 40): Promise<Log[]> {
+  const until = Date.now() + seconds * 1000;
+  while (Date.now() < until) {
+    // 问一次没问到不算什么，接着问
+    const receipt = await ask<{ success: boolean; logs?: Log[] } | null>(
       "eth_getUserOperationReceipt",
       [hash]
-    );
+    ).catch(() => null);
     if (receipt) {
       if (!receipt.success) {
         throw new Error("transaction failed");
       }
-      return;
+      return receipt.logs ?? [];
     }
     await new Promise((r) => setTimeout(r, 1000));
   }

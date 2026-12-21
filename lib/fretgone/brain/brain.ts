@@ -16,6 +16,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { stateNamed } from "./states";
+import { ourLaw } from "./our-law";
 import { type BuildRef, signedBuild } from "./builds";
 
 // FretGone 唯一的 AI（2026-12-19 jimmy 定的架构：“我们的开发跟 AI 是分开的，有没有办法很彻底的给它一体化”）。
@@ -304,6 +305,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let spoken = "";
   let searches = 0;
   let ownLawShown = false;
+  // 已写的信带着法条就用那封的；第一次提问还没有信，按他说的州去翻我们读过的。
+  const ownLaw = (query: string) => {
+    if (soFar.includes("§")) return soFar;
+    const [st, ...more] = stateNamed(`${theirWords(state)}\n${query}`);
+    return st && !more.length ? ourLaw(st, `${query} ${text}`) : "";
+  };
   const soFar = outsider ? "" : lettersSoFar(before);
   const told = outsider ? [] : Object.entries(knownFacts(before?.drafts ?? []));
   const alreadyTold = told.length ? ` They already told us, so never ask for these again: ${told.map(([k, v]) => `${k === "hoaName" ? "association" : k} = ${v}`).join("; ")}.` : "";
@@ -328,9 +335,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       else if (name === "state_office") out = stateOffice(String(args.state ?? ""));
       // 这个案子的法条我们已经读过原文：它第一次要搜时先把原文递给它，不真的去搜；上面没有的，再搜一次就放行。
       // 2026-12-21 实测：它拿着原文还去搜，搜到打不开的网页，就叫业主“自己核对”。顺带省一次搜索的钱和几秒钟。
-      else if (name === "search_web" && !outsider && soFar.includes("§") && !ownLawShown) {
+      else if (name === "search_web" && !outsider && !ownLawShown && ownLaw(String(args.query ?? ""))) {
         ownLawShown = true;
-        out = { notSearchedYet: true, alreadyRead: soFar, say: "This is the law of this case, read from the statute itself, not from a web search. Answer from it and state it plainly, with its deadline. Do not say that it needs checking. If your question is about something it does not cover, call search_web again and it will run." };
+        out = { notSearchedYet: true, alreadyRead: ownLaw(String(args.query ?? "")), say: "Our own notes for this state, read from the statutes themselves, not from a web search. If they answer the question, answer from them and state it plainly, with the deadline, and say which kind of community each one covers when there are two. Do not say that it needs checking. If your question is about something it does not cover, call search_web again and it will run." };
       }
       else if (name === "search_web" && !outsider) {
         if (searches++ >= MAX_SEARCHES) out = { error: "no more searches in this reply" };
@@ -442,15 +449,23 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   return { text: spoken, offer, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}) };
 }
 
+const cleanDrafts = (raw: unknown): Draft[] =>
+  (Array.isArray(raw) ? raw : []).flatMap((d) => {
+    const f = listed.find((x) => x.id === d?.id);
+    const form = f && formOf(f.id);
+    return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
+  });
+/** 只有以前写过的信、没有对话原文的一段（邮件第二封来时用）。 */
+export const stateFromLetters = (letters: unknown): BrainState | undefined => {
+  const drafts = cleanDrafts(letters);
+  return drafts.length ? { messages: [], drafts } : undefined;
+};
+
 /** 会话暂时由浏览器每轮带上来，不可信：只留认得的角色和功能，太长的不要。 */
 export function cleanBrainState(raw: unknown): BrainState | undefined {
   const r = raw as Partial<BrainState> | null;
   if (!r || !Array.isArray(r.messages) || !r.messages.length || r.messages.length > 80 || JSON.stringify(r.messages).length > 160_000) return undefined;
   if (r.messages[0]?.role !== "user" || r.messages.some((m) => !["user", "assistant", "tool"].includes(m?.role) || (m.content != null && typeof m.content !== "string"))) return undefined;
-  const drafts = (Array.isArray(r.drafts) ? r.drafts : []).flatMap((d) => {
-    const f = listed.find((x) => x.id === d?.id);
-    const form = f && formOf(f.id);
-    return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
-  });
+  const drafts = cleanDrafts(r.drafts);
   return { messages: r.messages, builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, cost: Number(r.cost) || 0 };
 }

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { sameNetworkFits } from "./plate";
-import { cleanBrainState, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
-import { isEngineError, streamer } from "./engine";
+import { ourLaw } from "./our-law";
+import { lettersIn, sameNetworkFits } from "./plate";
+import { cleanBrainState, stateFromLetters, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
+import { isEngineError, streamer, alreadySaid } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { ownerWords } from "./owner-words";
@@ -81,6 +82,32 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   // 读过法条的案子，第一次搜索先递回我们读过的原文，不联网
   sentToModel.length = 0;
   await talk(fine?.state, "They refused a hearing", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing refused" })] }, { content: "The board may not levy the charge before the hearing." }]) });
+  assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
+  // 邮件第二封：以前写过的信找得回来，法条和本人信息接得上；同一种信只留最近的；认不出的丢掉
+  const turnOf = (l: unknown[]) => ({ detail: JSON.stringify({ c: "email", u: "q", a: "a", l }) });
+  const mailed = lettersIn([turnOf([{ id: "fine-dispute", body: "", v: { state: "Ohio", name: "Alex Kim" } }]), { detail: "broken" }, turnOf([{ id: "fine-dispute", body: "", v: { state: "Texas" } }, { id: "nope", body: "", v: {} }])]);
+  assert.equal(mailed.length, 2);
+  const again = stateFromLetters(mailed);
+  assert.deepEqual(again?.drafts.map((d) => [d.id, d.values.state]), [["fine-dispute", "Ohio"]]);
+  assert.equal(stateFromLetters([]), undefined);
+  sentToModel.length = 0;
+  await talk(again, "They refused the hearing.", { channel: "email", call: spy([{ content: "ok" }]) });
+  assert.match(sentToModel[0], /5312\.11/);
+  assert.match(sentToModel[0], /name = Alex Kim/);
+  // 说完整并且问过了，亮按钮之后不再重复；没说完的、短的照常说
+  const saidAll = `${"Board meetings must be open to all members. ".repeat(12)}Is your community a condo or an HOA with houses?`;
+  assert.ok(alreadySaid(saidAll));
+  assert.ok(!alreadySaid("Let me check that. Is it a condo?"));
+  assert.ok(!alreadySaid("Board meetings must be open to all members. ".repeat(12)));
+  // 第一次提问，我们读过的法条先拿出来；公寓和独栋小区两条都给；不对题、没读过的不硬塞
+  const ohio = ourLaw("Ohio", "how many days do I have to ask my HOA for a hearing after a fine notice");
+  assert.match(ohio, /5312\.11/);
+  assert.match(ohio, /5311\.081/);
+  assert.match(ohio, /10 days/);
+  assert.equal(ourLaw("Ohio", "can my neighbor park a boat in his driveway"), "");
+  assert.match(ourLaw("Virginia", "where can I complain about the board"), /Ombudsman/);
+  sentToModel.length = 0;
+  await talk(undefined, "In Ohio, how many days do I have to ask for a hearing after a fine notice?", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing request deadline days" })] }, { content: "Ten days." }]) });
   assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
   // 同一个网络上的别人：对话开了头就不看；州对不上也不看
   const neighbour = JSON.stringify({ c: "web", u: "I live in a condo in Virginia", a: "The Virginia ombudsman" });

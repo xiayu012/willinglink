@@ -6,7 +6,7 @@ import { stateNamed } from "./states";
 // 认人不写匹配规则：把事实给 AI（靠什么认出来的、网络和设备变没变），要不要随口核一句由它自己判断（jimmy 2026-12-20：
 // “抽查这个事情……我不是叫你一定要执行，只是告诉你身上有什么能力”）。只守一条：只是“可能是他”的记录，没把握前不能讲给眼前这个人。
 // l：这一轮写的信（事后观察要看得到信写成了什么）；t：我们自己的浏览器；x：事后给这个人发过的更正（scripts/watch-chats.mjs 写入）。
-type Turn = { c: string; u: string; a: string; d?: string; l?: { id: string; body: string }[]; t?: 1; x?: string };
+type Turn = { c: string; u: string; a: string; d?: string; l?: { id: string; body: string; v?: unknown }[]; t?: 1; x?: string };
 
 /** 从浏览器自报的字符串里认出大概是什么设备。 */
 export const device = (ua: string | null) => (/iPhone|iPad|Android|Windows|Macintosh|Linux/.exec(ua ?? "")?.[0] ?? "");
@@ -28,10 +28,28 @@ async function withDb<T>(fallback: T, run: (sql: ReturnType<typeof postgres>) =>
 export const remember = (key: string, ip: string, channel: string, said: string, answered: string, on = "", more: { letters?: { id: string; body?: string; values?: unknown }[]; team?: boolean } = {}) =>
   withDb(undefined, async (sql) => {
     if (!key || !said.trim()) return;
-    const l = (more.letters ?? []).slice(0, 4).map((x) => ({ id: x.id, body: (x.body ?? JSON.stringify(x.values ?? {})).slice(0, 5000) }));
+    const l = (more.letters ?? []).slice(0, 4).map((x) => ({ id: x.id, body: (x.body ?? JSON.stringify(x.values ?? {})).slice(0, 5000), v: x.values ?? {} }));
     const turn: Turn = { c: channel, u: said.slice(0, 3000), a: answered.slice(0, 6000), ...(on ? { d: on } : {}), ...(l.length ? { l } : {}), ...(more.team ? { t: 1 as const } : {}) };
     await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('plate', ${key}, ${ip || null}, ${JSON.stringify(turn)})`;
   });
+
+/** 从存下的几轮里取出写过的信（同一种只留最近一封）。rows 从新到旧。 */
+export function lettersIn(rows: { detail: string | null }[]): { id: string; values: unknown }[] {
+  const seen = new Map<string, unknown>();
+  for (const r of rows) {
+    try {
+      for (const x of (JSON.parse(r.detail ?? "") as Turn).l ?? []) if (x.v && !seen.has(x.id)) seen.set(x.id, x.v);
+    } catch {}
+  }
+  return [...seen].slice(0, 6).reverse().map(([id, values]) => ({ id, values }));
+}
+/**
+ * 邮件每封都是单独来的，没有网页那样带着的会话：把这个人最近三十天写过的信找回来，第二封邮件才知道案子走到哪一步
+ * （2026-12-21 查出：原来邮件每次从零开始，读过的法条、说过的姓名地址都接不上）。
+ */
+export const lettersBefore = (key: string) =>
+  withDb<{ id: string; values: unknown }[]>([], async (sql) =>
+    key ? lettersIn(await sql<{ detail: string | null }[]>`select detail from fretgone.funnel_event where flow = 'plate' and step = ${key} and created_at > now() - interval '30 days' order by created_at desc limit 14`) : []);
 
 /** 打在话里的邮箱和电话：只算线索，不算凭证。 */
 export function mentioned(text: string): string[] {
