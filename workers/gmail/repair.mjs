@@ -61,6 +61,9 @@ const place = (w) => {
   return /^(in|on|at|by|near|behind|under|next to|between|outside|inside|above|below|facing|along|across|beside|around)\b/.test(x) ? x : `at ${x}`;
 };
 
+// 栏位问的是“你做不了什么”，常只填动词（“Use the kitchen”），直接接上去不通（2026-12-21 线上抽查）。
+const canNot = (x) => (/^(use|sleep|cook|live|stay|work|shower|bathe|wash|get|go|enter|open|close|turn|run|flush|drink|heat|cool|park|leave|access|reach|walk|sit|stand|keep|store|have|do|let)\b/i.test(x) ? `I can't ${x[0].toLowerCase()}${x.slice(1)}` : x);
+
 export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
@@ -76,7 +79,7 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
     ...(timeline.length ? ['', 'Since then:', ...timeline.map(t => `- ${t}`)] : []),
     ...(damage ? ['', `It is already causing damage: ${t(damage)}.`] : []),
     ...(others ? ['', `This is not only my home. Also affected: ${t(others)}.`] : []),
-    ...(urgent ? ['', `This is urgent.${cannot ? ` Because of it, ${t(cannot)}.` : ''}`] : []),
+    ...(urgent ? ['', `This is urgent.${cannot ? ` Because of it, ${canNot(t(cannot))}.` : ''}`] : []),
     '',
     'Please:',
     ...(urgent
