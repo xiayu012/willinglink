@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { human, humanDates } from './dates.mjs';
+import { human, humanDates, mailDates } from './dates.mjs';
 
 assert.equal(human('2026-12-31'), 'December 31, 2026');
 for (const [a, b] of [
@@ -18,4 +18,7 @@ for (const [a, b] of [
   ['parking on May Street', 'parking on May Street'],
   ['the sign on the summer house', 'the sign on the summer house'],
 ]) assert.equal(humanDates(a), b);
+assert.equal(mailDates('Your letter went out on 2026-12-01. No answer by 2026-12-31? Reply SENT with the date, like SENT 2026-12-10, or HEARING 2026-12-20.'), 'Your letter went out on December 1, 2026. No answer by December 31, 2026? Reply SENT with the date, like SENT 2026-12-10, or HEARING 2026-12-20.');
+assert.equal(mailDates('https://fretgone.com/x?day=2026-12-10 and /files/2026-12-10/a.pdf'), 'https://fretgone.com/x?day=2026-12-10 and /files/2026-12-10/a.pdf');
+assert.equal(mailDates(undefined), '');
 console.log('dates tests passed');
