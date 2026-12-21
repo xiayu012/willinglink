@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { lettersIn, sameNetworkFits } from "./plate";
 import { ourLaw } from "./our-law";
 import { pickFeatures } from "./picker";
+import { guardReply, sameQuestion } from "./brain";
 import { offeredToWrite, askedForYes, wroteItHere, cleanBrainState, stateFromLetters, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, streamer, alreadySaid, unsaid, plain, record } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
@@ -179,6 +180,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
     const { ALL_FEATURES } = await import("@/lib/fretgone/features/registry");
     const { cardText } = await import("./card-text");
     assert.deepEqual(ALL_FEATURES.filter((f) => !f.hidden && f.id !== "letters" && !cardText(f.id, f.title, f.what).zh).map((f) => f.id), []);
+  }
+  {
+    const none = { stateKnown: false, letterThisTurn: false, earlier: [] as string[] };
+    assert.ok(guardReply("Under Cal. Civil Code §4765 you may ask.", none), "没说州不许引法条");
+    assert.equal(guardReply("Under Cal. Civil Code §4765 you may ask.", { ...none, stateKnown: true }), undefined);
+    assert.ok(guardReply("x".repeat(500), { ...none, letterThisTurn: true }), "信出了回复要短");
+    assert.equal(guardReply("信在屏幕上了。", { ...none, letterThisTurn: true }), undefined);
+    assert.ok(guardReply("Okay. Which date did your payment leave your bank account?", { ...none, earlier: ["Which date did the payment leave your bank account?"] }), "同一问题不重问");
+    assert.equal(guardReply("What is the name of your association?", { ...none, earlier: ["Which date did the payment leave your bank?"] }), undefined);
+    assert.ok(sameQuestion("通知上写的日期是哪天？", "通知上的日期是哪天？"));
   }
   for (const s of ["Reply yes and I will write the reply to the board.", "Just say \"yes\" and I'll draft it.", "回复“好”我就帮您写给董事会。"]) assert.ok(askedForYes(s), s);
   for (const s of ["I have written the letter; send it today.", "Say what you received and when.", "Did the board say yes to your request?"]) assert.ok(!askedForYes(s), s);
