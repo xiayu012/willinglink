@@ -2,9 +2,8 @@ law-extract-state_complaint_office: 56 条都问过，没花钱
 extract state_complaint_office: 56 with text (reused 56, asked 0, $0.000)
 fallback for 0 jurisdictions, 0 got new pages
 done 56 jurisdictions
-law-audit-state_complaint_office: 考题全过；还要问 5 条（39 条用旧答案），预计 $0.02，余额 $7.05
-law-audit-state_complaint_office: 问了 5 条，花 $0.013
-audit state_complaint_office: checked 44 (reused 39, asked 5, $0.013), disputed 8
+law-audit-state_complaint_office: 44 条都问过，没花钱
+audit state_complaint_office: checked 44 (reused 44, asked 0, $0.000), disputed 8
   disputed California § 8216
   disputed Colorado § 12-10-801(3)(c)(IV), § 12-10-801).
   disputed Georgia § 43-17A-5
@@ -16,6 +15,6 @@ audit state_complaint_office: checked 44 (reused 39, asked 5, $0.013), disputed 
 records written: ['state_complaint_office']
 law sweeps ok: 17 swept, 401 citations still owed
 === 自查清单 ===
-state_complaint_office: 有 16 / 没有 32 / 读不到或存疑 8；对账反驳 8 个
+state_complaint_office: 有 11 / 没有 35 / 读不到或存疑 10；对账反驳 8 个
 一直失败的来源（次数）: law.justia.com 147, www.hopb.co 33, www.nysenate.gov 28, webserver.rilegislature.gov 28, gc.nh.gov 20, sdlegislature.gov 20
 自检全过
