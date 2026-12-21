@@ -58,8 +58,20 @@ def old_has(key):
     for s in json.loads(out):
         if s['topic'].startswith(key[:12]): return {j:v for j,v in s['where'].items() if v.get('has')}
     return {}
+def read_lines(key):
+    # 已有记录里带 read 字段的辖区（人读过原文、写明读到什么）原样保留，整行照抄
+    out={}
+    src=open(REPO+'/workers/gmail/law-sweeps.mjs',encoding='utf8').read()
+    k="topic: '"+key[:12]
+    if k not in src: return out
+    i=src.index(k); j=src.index('\n  },\n',i)
+    import re as _r
+    for line in src[i:j].split('\n'):
+        m=_r.match(r"\s+'([^']+)': \{.*\bread: '",line)
+        if m: out[m.group(1)]=line
+    return out
 def build(topic,key,label_has,comment):
-    OLD=old_has(key)
+    OLD=old_has(key); global READ; READ=read_lines(key)
     R={x['name']:x for x in json.load(open(f'out/{topic}.json',encoding='utf8'))}
     C=json.load(open(f'out/{topic}.class.json',encoding='utf8'))
     J=list(R.keys())
@@ -72,7 +84,9 @@ def build(topic,key,label_has,comment):
         for f in files:
             u=src_of(f)
             if u: first=u; break
-        if j in OLD and not c['has']:
+        if j in READ:
+            L.append(READ[j])  # 人读过原文的记录（带 read 字段），自动流程不改
+        elif j in OLD and not c['has']:
             o=OLD[j]; L.append(f"      '{j}': {{ has: {o['has']!r}, url: {o['url']!r} }},")  # 保留手工核过的“有”
         elif c['has']:
             k=[k for k in x['kept'] if k['sentence'][:200]==c['ex'][:200] or True][0]

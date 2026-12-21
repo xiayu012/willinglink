@@ -143,6 +143,13 @@
    ],
    "note": "yes：NV 业主监察员 NRS 116.625、FL 公寓处 718.501、VA 共同利益社区监察员 54.1-2354.x、AZ 房地产局听证 32-2199。no：KS、MO 没有专管协会的州部门。 Virginia（54.1-2354.x 监察员）确有，但本地库只有条文里顺带提到条号的句子，摘句考题会答“没有”，所以不放进考题。"
   },
-  "not": "discriminat|civil rights|fair housing|human rights|human relations"
+  "not": "discriminat|civil rights|fair housing|human rights|human relations",
+  "misfire": {
+   "Arkansas": "16-123-304 是公平住房（反歧视）委员会，不是受理协会纠纷的部门",
+   "Idaho": "摘到的条号 514B-61 是夏威夷法，不是爱达荷",
+   "Maine": "句子来自宾州统一规划社区法（5316），不是缅因",
+   "Pennsylvania": "5316 是协会费用留置权等条文，不是州部门受理投诉",
+   "Minnesota": "515B.3-102 是协会自身权力，不是州部门受理投诉"
+  }
  }
 }
