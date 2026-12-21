@@ -267,16 +267,24 @@ export function BrainChat() {
           </div>
         )}
       </div>
-      {/* 购物车（2026-12-21 jimmy：“跟个导购一样，往购物车里添功能”）：这件事用得上的功能都列出来，写好的就从这里拿走。 */}
-      {!busy && (chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id)).map((x) => (
-        <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", margin: "0 0 8px", padding: "10px 14px", border: "1px solid #b6c5b7", borderRadius: 14, background: "#fff" }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <strong style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{(zh && x.zh?.title) || x.title}</strong>
-            <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 13, lineHeight: 1.45, opacity: 0.7 }}>{(zh && x.zh?.what) || x.what}</span>
-          </div>
-          <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", padding: "8px 14px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>
-        </div>
-      ))}
+      {/* 购物车（2026-12-21 jimmy：“我没有看到购物车呀”）：要一眼认得出是购物车——有名字、有件数，一样一行。 */}
+      {(() => {
+        const items = busy ? [] : (chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id));
+        return items.length > 0 && (
+          <section aria-label={zh ? "购物车" : "Your cart"} style={{ margin: "0 0 12px", border: "2px solid var(--teal)", borderRadius: 16, background: "#fff", overflow: "hidden" }}>
+            <header style={{ padding: "8px 14px", background: "var(--teal)", color: "#fff", fontSize: 14, fontWeight: 600 }}>🛒 {zh ? `购物车 · ${items.length} 样` : `Your cart · ${items.length}`}</header>
+            {items.map((x, i) => (
+              <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 14px", borderTop: i ? "1px solid #e3e9e3" : 0 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <strong style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{(zh && x.zh?.title) || x.title}</strong>
+                  <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 13, lineHeight: 1.45, opacity: 0.7 }}>{(zh && x.zh?.what) || x.what}</span>
+                </div>
+                <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", padding: "8px 14px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>
+              </div>
+            ))}
+          </section>
+        );
+      })()}
       {(files.length > 0 || fileNote) && (
         <div className={styles.askChips}>
           {files.map((f, i) => (
