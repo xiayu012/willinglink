@@ -89,6 +89,14 @@ export async function POST(request: Request) {
       recommend(visitor, n),
       backlogOf(visitor),
     ]);
+    if (items.length === 0 && judgments.length === 0) {
+      // 没有图可发，他也就没有判断可交：由这里叫一声，不然没人开始画。
+      after(() =>
+        produceFrom(visitor, []).catch((e) =>
+          console.error("[stream/produce]", e)
+        )
+      );
+    }
     return NextResponse.json({ items, pending });
   } catch (error) {
     console.error("[stream/next]", error);

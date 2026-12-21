@@ -441,7 +441,11 @@ export async function topUpStock(): Promise<number> {
       where created_at > now() - interval '15 minutes'
         and visitor not like 'robot%' and visitor <> ${STOCK_OWNER}`;
     if ((active?.n ?? 0) === 0) {
-      return 0;
+      // 一张图都没有时，没有图发给谁，也就没有“真人在刷”的记录：照补，不然永远空着。
+      const [any] = await sql`select 1 from stream.image limit 1`;
+      if (any) {
+        return 0;
+      }
     }
     // 好几张图同时画完时，回调会同时来补库存，各补一批就超过排队上限、互相挤掉（白建单）。
     // 20 秒内补过就不再补。
