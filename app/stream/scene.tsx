@@ -234,7 +234,15 @@ export function useScenes(visitor: () => string) {
     [update]
   );
 
-  return { scenes, say, remove, publish, seen };
+  /** 认出是老用户：把他以前做的并进来，排在前面。 */
+  const bring = useCallback((old: Scene[]) => {
+    setScenes((all) => {
+      const known = new Set(all.map((s) => s.id));
+      return [...old.filter((s) => !known.has(s.id)), ...all];
+    });
+  }, []);
+
+  return { scenes, say, remove, publish, seen, bring };
 }
 
 /** 画不了的：圆圈旁边轻轻冒一句，过一会儿自己散掉；点它就带着原话回到小框。 */

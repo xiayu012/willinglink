@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         information when you use the WillingLink website and related services.
       </p>
 
-      <p className="text-muted-foreground">Updated December 13, 2026</p>
+      <p className="text-muted-foreground">Updated December 20, 2026</p>
 
       <h2 className="mt-4 font-semibold text-lg">1. Information We Collect</h2>
       <p>
@@ -40,6 +40,15 @@ export default function PrivacyPage() {
           device details, screen size, language, time zone, the page you came
           from, and the pages and features you use. A cookie keeps a random
           identifier in your browser so we can tell returning visitors apart
+        </li>
+        <li>
+          On the WillingLink picture feed: the pictures you look at, like, make
+          and publish, and the words you type to make them
+        </li>
+        <li>
+          If you choose Face ID, fingerprint or another device unlock: a public
+          key from your device. Your device checks your face or fingerprint. We
+          never receive it
         </li>
         <li>
           Photos you choose to take for visual inspection (processed as
@@ -68,6 +77,12 @@ export default function PrivacyPage() {
         </li>
         <li>Maintain service records and operate and secure our website</li>
         <li>Understand who visits and how the website is used</li>
+        <li>
+          Recognize you on the picture feed without an account. If a new device
+          looks like one you may have used, we may ask you to use Face ID or to
+          pick out pictures you liked, made or looked at. Only pictures that
+          other people can already see are used in these questions
+        </li>
       </ul>
       <p>
         We do not use your information for unrelated promotional campaigns. Our

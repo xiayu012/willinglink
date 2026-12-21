@@ -33,8 +33,17 @@ export async function recordJudgments(visitor: string, judgments: Judgment[]) {
       revisited: Boolean(j.revisited),
       captured: Boolean(j.captured),
     }));
-    // 只接受确实给这个人看过的作品，别人伪造不了别人的判断。
+    // 给他看过的，或谁都能看的才算；没发布的、撤下来的不算。
+    // 打开网站时最先摆出来的几张不经过推荐，没记“给他看过”，以前点的赞就丢了：在这里补记。
     const ids = [...new Set(rows.map((r) => r.artifact_id))];
+    await sql`
+      insert into stream.served (visitor, artifact_id, arm)
+      select ${visitor}, a.id, 'pool' from stream.artifact a
+      join stream.image i on i.artifact_id = a.id
+      where a.id = any(${ids}::uuid[])
+        and not exists (select 1 from stream.scene s where s.id = a.id and s.published_at is null)
+        and not exists (select 1 from stream.moderation m where m.artifact_id = a.id and m.hidden_at is not null)
+      on conflict do nothing`;
     const served = await sql<{ artifact_id: string }[]>`
       select artifact_id from stream.served
       where visitor = ${visitor} and artifact_id = any(${ids}::uuid[])`;

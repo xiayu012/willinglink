@@ -16,6 +16,15 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type FeedItem, toFeedItem } from "@/lib/stream/feed-item";
 import type { Reason } from "@/lib/stream/moderate/reasons";
+import {
+  canUseFace,
+  type Found,
+  type KeepAsk,
+  KeepBar,
+  KeepQuiz,
+  type Kept,
+  whoAmI,
+} from "./keep";
 import { Profile } from "./profile";
 import { ReportSheet } from "./report";
 import {
@@ -235,17 +244,21 @@ const VISITOR_KEY = "wl-stream-visitor";
 const PREFETCH_AHEAD = 28;
 const BATCH = 10;
 
-function visitorId(): string {
+/** 那一条问过了没有 */
+const KEEP_KEY = "wl-stream-keep";
+
+/** 这个浏览器的编号。fresh：里面本来没有，是刚起的。 */
+function visitorId(): { id: string; fresh: boolean } {
   try {
     const saved = window.localStorage.getItem(VISITOR_KEY);
     if (saved && /^[a-z0-9-]{8,40}$/.test(saved)) {
-      return saved;
+      return { id: saved, fresh: false };
     }
-    const fresh = crypto.randomUUID();
-    window.localStorage.setItem(VISITOR_KEY, fresh);
-    return fresh;
+    const id = crypto.randomUUID();
+    window.localStorage.setItem(VISITOR_KEY, id);
+    return { id, fresh: true };
   } catch {
-    return crypto.randomUUID();
+    return { id: crypto.randomUUID(), fresh: true };
   }
 }
 
@@ -301,6 +314,9 @@ export function StreamFeed({
   const likesRef = useRef<Set<string>>(new Set());
   const savesRef = useRef<Set<string>>(new Set());
   const capturedRef = useRef<Set<string>>(new Set());
+  /** 认出是老用户以后要做的事、要不要滑出那一条。在下面填上。 */
+  const restoreRef = useRef<(found: Found) => void>(() => undefined);
+  const askRef = useRef<(ask: KeepAsk) => void>(() => undefined);
 
   const itemAt = useCallback((i: number) => items[i], [items]);
   /** 还在出图 / 下载中的张数：没好的图不进队列，刷到的永远是已经能看的图。 */
@@ -447,7 +463,15 @@ export function StreamFeed({
   }, []);
 
   useEffect(() => {
-    visitorRef.current = visitorId();
+    const me = visitorId();
+    visitorRef.current = me.id;
+    whoAmI(me.id, me.fresh).then((reply) => {
+      if (reply?.kept) {
+        restoreRef.current({ visitor: reply.visitor, kept: reply.kept });
+      } else if (reply?.ask) {
+        askRef.current("back");
+      }
+    });
     enteredAtRef.current = performance.now();
     fetchMore().then(() => {
       enteredAtRef.current = performance.now();
@@ -948,7 +972,12 @@ export function StreamFeed({
   );
 
   const like = useCallback(
-    (id: string, force?: boolean) => toggle(LIKES_KEY, id, setLikes, force),
+    (id: string, force?: boolean) => {
+      if (force ?? !likesRef.current.has(id)) {
+        askRef.current("likes");
+      }
+      toggle(LIKES_KEY, id, setLikes, force);
+    },
     [toggle]
   );
   // ---- 场记板 ----
@@ -959,6 +988,7 @@ export function StreamFeed({
     remove: removeScene,
     publish,
     seen: seenScene,
+    bring: bringScenes,
   } = useScenes(visitor);
   /** 打开着的小框：对着哪一张说、先填好的话 */
   const [sheet, setSheet] = useState<{ source: string; words: string } | null>(
@@ -983,6 +1013,53 @@ export function StreamFeed({
     },
     [removeScene]
   );
+  // ---- 不登录，但认得你 ----
+  const [keep, setKeep] = useState<KeepAsk | "quiz" | null>(null);
+  /** “Been here before?” 还能陪他刷几张 */
+  const backLeftRef = useRef(5);
+  const restore = useCallback(
+    ({ visitor: owner, kept }: Found | { visitor: string; kept: Kept }) => {
+      visitorRef.current = owner;
+      try {
+        window.localStorage.setItem(VISITOR_KEY, owner);
+        window.localStorage.setItem(KEEP_KEY, "1");
+      } catch {
+        // 隐私模式写不进去：这次打开期间照样有效。
+      }
+      setLikes((now) => {
+        const all = new Set([...kept.likes, ...now]);
+        writeSet(LIKES_KEY, all);
+        return all;
+      });
+      bringScenes(kept.scenes);
+      setKeep(null);
+    },
+    [bringScenes]
+  );
+  restoreRef.current = restore;
+  askRef.current = async (ask) => {
+    try {
+      if (window.localStorage.getItem(KEEP_KEY)) {
+        return;
+      }
+      // 能用脸或指纹才出这一条；回来的老用户，没有脸也还能答题。
+      if (ask !== "back" && !(await canUseFace())) {
+        return;
+      }
+      if (ask !== "back") {
+        window.localStorage.setItem(KEEP_KEY, "1");
+      }
+      setKeep((open) => open ?? ask);
+    } catch {
+      // 浏览器不让记，就不问，免得每次都问。
+    }
+  };
+  const closeKeep = useCallback((said?: string) => {
+    setKeep(null);
+    if (said) {
+      toast(said);
+    }
+  }, []);
   /** 把一张排到下一张，直接翻过去（图真的到了再翻，不让他看到上一张的残影）。 */
   const showNext = useCallback(
     async (id: string, src: string | undefined) => {
@@ -1129,6 +1206,13 @@ export function StreamFeed({
     if (currentId) {
       setReporting(null);
       setSheet(null);
+      // 接着刷就收起来，不催他。问老用户的那条多留几张，免得一滑就错过。
+      backLeftRef.current -= 1;
+      setKeep((open) =>
+        open === "quiz" || (open === "back" && backLeftRef.current > 0)
+          ? open
+          : null
+      );
     }
   }, [currentId]);
 
@@ -1317,11 +1401,35 @@ export function StreamFeed({
           onSay={(words) => {
             setSheet(null);
             say(words, sheet.source);
+            askRef.current("pictures");
           }}
           onUnsave={() => {
             toggle(SAVES_KEY, sheet.source, setSaves, false);
             setSheet(null);
           }}
+        />
+      ) : null}
+
+      {keep && keep !== "quiz" && !sheet && !reporting && view === "feed" ? (
+        <KeepBar
+          ask={keep}
+          onDone={closeKeep}
+          onFound={(found) => {
+            restore(found);
+            toast("Welcome back");
+          }}
+          onQuiz={() => setKeep("quiz")}
+          visitor={visitor}
+        />
+      ) : null}
+      {keep === "quiz" ? (
+        <KeepQuiz
+          onClose={closeKeep}
+          onFound={(found) => {
+            restore(found);
+            toast("Welcome back");
+          }}
+          visitor={visitor}
         />
       ) : null}
 
