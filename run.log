@@ -1,5 +1,4 @@
-manual Florida community association manager license 468.432: 1/1 pages
-manual urls: 1 new files, 33 already saved, 3 failed earlier today
+manual urls: 0 new files, 34 already saved, 3 failed earlier today
 chapters: 50/56 jurisdictions have all three acts locally
   missing New York                   hoa, nonprofit
   missing Wyoming                    hoa
@@ -7,10 +6,11 @@ chapters: 50/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-STOP: law-extract-management: 考题错 2 道，先改问法，不许全量：
-  Nevada（应为 YES）：{"quotes":[]}
-  California（应为 YES）：{"quotes":[]}
-STOP: law-extract-management: 考题错 2 道，先改问法，不许全量：
-  Nevada（应为 YES）：{"quotes":[]}
-  California（应为 YES）：{"quotes":[]}
+law-extract-management: 考题全过；还要问 51 条（0 条用旧答案），预计 $0.16，余额 $2.88
+law-extract-management: 问了 55 条，花 $0.085
+extract management: 51 with text (reused 0, asked 55, $0.085)
+STOP: law-search-management: 考题错 2 道，先改问法，不许全量：
+STOP: law-search-management: 考题错 2 道，先改问法，不许全量：
+  Colorado#sec（应为 38-33.3-305）：I can’t verify a qualifying page URL from the available results; they don’t incl
+  California#sec（应为 5375）：“Section 5375” is ambiguous without the California code name (for example, Civil
 摘句 management 停下（退出码 3），后面不跑
