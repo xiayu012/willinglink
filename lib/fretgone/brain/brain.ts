@@ -15,7 +15,7 @@ import { recallMoves, saveMove } from "./moves";
 import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
-import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { stateNamed } from "./states";
 import { type BuildRef, signedBuild } from "./builds";
 
 // FretGone 唯一的 AI（2026-12-19 jimmy 定的架构：“我们的开发跟 AI 是分开的，有没有办法很彻底的给它一体化”）。
@@ -121,9 +121,6 @@ export type Feedback = { message: string; contact?: string };
 const describeFields = (id: string) =>
   formOf(id)?.fields.map((f) => `${f.key}${f.required ? " (required)" : ""}: ${f.about}${f.options ? ` [one of: ${f.options.join(", ")}]` : ""}`) ?? [];
 
-// 长的州名先认，免得把 West Virginia 认成 Virginia。
-const STATE_NAMES = new RegExp(`\\b(${[...MEETING_STATES].sort((a: string, b: string) => b.length - a.length).join("|").replace(/\./g, "\\.")})(?![a-z])`, "gi");
-const stateNamed = (text: string) => [...new Set([...text.matchAll(STATE_NAMES)].map((m) => m[1].toLowerCase()))];
 /**
  * 只管某几个州的功能，别的州的人不许用（2026-12-21 线上实测：业主在亚利桑那，它却照弗吉尼亚的法条写了信，还叫人去找弗吉尼亚的监察员）。
  * 州只认本人说过的、或已写的信里记下的；都没有时才认 AI 填的。返回的话是给 AI 看的；可以用就返回空。
