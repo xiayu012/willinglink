@@ -44,7 +44,7 @@ export const repair: FeatureManifest = {
     { key: "selling", kind: "check", more: true, label: "I am selling or refinancing, and this is holding it up.", about: "true only if the owner said they are selling, planning to sell soon, or refinancing" },
     { key: "selfDo", kind: "check", more: true, label: "If they cannot do it soon, I am willing to have it done myself.", about: "true only if the owner offered or wants to do the work or hire someone themselves" },
     { key: "waiting", kind: "check", more: true, label: "They say it has to wait for a bigger project or for bids.", about: "true only if the HOA or manager said this waits for a larger project, a replacement program, a vendor or bids" },
-    { key: "access", kind: "text", label: "When they can get in (e.g. weekdays after 5 p.m.)", about: "when the HOA or its contractor can get into the home, if said" },
+    { key: "access", kind: "text", label: "When they can get in (e.g. weekdays after 5 p.m.)", about: "the days or hours the HOA or its contractor can get into the home, only if they gave them" },
     ...SIGN,
   ],
   // 页面上的标题带州和追踪编号，并抄送给我们：到期没回音由我们跟进（meet-and-confer 或第二封信）。聊天里生成的信没有编号。

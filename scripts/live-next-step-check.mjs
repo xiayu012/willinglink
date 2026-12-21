@@ -15,7 +15,7 @@ async function say(text, state) {
   const res = await fetch('https://fretgone.com/api/open/brain', {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: 'fg_team=1' },
-    body: JSON.stringify({ text, channel: 'web', ...(state ? { state } : {}) }),
+    body: JSON.stringify({ text, channel: process.env.CHANNEL || 'web', ...(state ? { state } : {}) }),
     signal: AbortSignal.timeout(280_000),
   });
   const last = (await res.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l)).at(-1);
