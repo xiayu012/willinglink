@@ -5,7 +5,6 @@ import "server-only";
 
 import { loadImage } from "../recipe/store";
 import { type Maker, SubmitError } from "../record/format";
-import { canUseSpicy, spicyConfigured, submitSpicy } from "./spicy";
 import { isLatentGenome, type LatentGenome } from "./genome";
 
 /** 一张作品交给机器的来料。用了来料图的，把图取出来一起交；图不在了就报错，不能悄悄画成别的。 */
@@ -46,8 +45,6 @@ type Output = {
   refs?: number[];
   /** 显卡上花的毫秒 */
   ms?: number;
-  provider?: "spicy";
-  mime?: string;
 };
 
 // 出图尺寸。2026-12-14 老板同意省钱：720×1280 → 576×1024，手机上几乎看不出差别，
@@ -180,7 +177,7 @@ export function imagesFromOutput(
     return typeof image === "string" && image.length > 0
       ? {
           bytes: new Uint8Array(Buffer.from(image, "base64")),
-          mime: o?.mime ?? "image/webp",
+          mime: "image/webp",
           refs: o?.refs?.[i] ?? 0,
         }
       : null;
@@ -201,25 +198,18 @@ function batchSize(): number {
 
 /** 图片工厂的生产入口，登记在 ../record/workflows.ts。 */
 export const latentMaker: Maker = {
-  ready: () => latentConfigured() || spicyConfigured(),
+  ready: latentConfigured,
   dailyCap: latentDailyCap,
   inflight: inflightLimit,
-  // SpicyAPI's selected image models return one image per task.
-  batch: () => (spicyConfigured() ? 1 : batchSize()),
-  accepts: (genome) =>
-    isLatentGenome(genome) &&
-    ((spicyConfigured() && canUseSpicy(genome)) || latentConfigured()),
-  submit: (genomes, webhook, context) =>
-    genomes.length === 1 && canUseSpicy(genomes[0] as LatentGenome)
-      ? submitSpicy(genomes[0] as LatentGenome, webhook, context)
-      : submitLatent(genomes as LatentGenome[], webhook),
-  collect: (output, genomes) => {
-    const spicy = (output as Output | null)?.provider === "spicy";
-    const images = imagesFromOutput(output, genomes.length);
-    return images.map((image, i) =>
-      image && (spicy || image.refs === ((genomes[i] as LatentGenome).refs?.length ?? 0))
+  batch: batchSize,
+  accepts: isLatentGenome,
+  submit: (genomes, webhook) =>
+    submitLatent(genomes as LatentGenome[], webhook),
+  // 该用来料图却没用上的（显卡上还是旧版程序）不收，退回去重画。
+  collect: (output, genomes) =>
+    imagesFromOutput(output, genomes.length).map((image, i) =>
+      image && image.refs === ((genomes[i] as LatentGenome).refs?.length ?? 0)
         ? image
         : null
-    );
-  },
+    ),
 };
