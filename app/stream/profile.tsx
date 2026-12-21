@@ -207,6 +207,10 @@ export function Profile({
               ))}
         </ul>
       )}
+      <p className={styles.legal}>
+        <a href="/picture-terms">Terms</a>
+        <a href="/privacy">Privacy</a>
+      </p>
     </section>
   );
 }
