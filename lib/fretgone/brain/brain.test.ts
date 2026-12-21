@@ -77,6 +77,10 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   sentToModel.length = 0;
   await talk(fine?.state, "They refused a hearing", { call: spy([{ content: "Next." }]) });
   assert.match(sentToModel[0], /Letters already written here[^|]*5312\.11/);
+  // 读过法条的案子，第一次搜索先递回我们读过的原文，不联网
+  sentToModel.length = 0;
+  await talk(fine?.state, "They refused a hearing", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing refused" })] }, { content: "The board may not levy the charge before the hearing." }]) });
+  assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
   // 没说过的联系方式写不进信里；说过的、换了说法的照收
   assert.deepEqual(addedContacts("No answer today, by phone, text and email.", "Unit 4C will not answer us"), ["phone calls", "text messages", "emails"]);
   assert.deepEqual(addedContacts("I called twice and emailed on May 3", "I phoned twice, then sent a note on May 3"), []);
