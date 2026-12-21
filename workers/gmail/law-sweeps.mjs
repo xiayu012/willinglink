@@ -707,7 +707,7 @@ export const SWEEPS = [
       'Pennsylvania': { none: true, url: 'https://www.palegis.us/statutes/consolidated/view-statute?txtType=HTM&ttl=68&div=0&chpt=33&sctn=15&subsctn=0' },
       'Rhode Island': { has: '34-36.1-3.16', url: 'https://webserver.rilegislature.gov/Statutes/TITLE34/34-36.1/34-36.1-3.16.htm' },
       'South Carolina': { none: true, url: 'https://www.scstatehouse.gov/code/t27c031.php' },
-      'South Dakota': { blocked: 'SDCL 43-15A 全章下载但没读到留置权条，43-15 没读到', url: 'https://sdlegislature.gov/api/Statutes/43-15A.html?all=true', tried: ['https://sdlegislature.gov/api/Statutes/43-15A.html?all=true', 'https://sdlegislature.gov/Statutes/43-15A', 'https://sdlegislature.gov/Statutes/43-15'] },
+      'South Dakota': { none: true, url: 'https://sdlegislature.gov/api/Statutes/43-15A.html' },
       'Tennessee': { has: '66-27-706', url: 'https://www.hopb.co/tennessee-hoa-laws-title-66-chapter-27-parts-6-to-10' },
       'Texas': { has: 'Prop. Code 209.009', url: 'https://texas.public.law/statutes/tex._prop._code_section_209.009' },
       'Utah': { has: '57-8a-303', url: 'https://le.utah.gov/xcode/Title57/Chapter8A/C57-8a_S303_2020051220200512.html' },
