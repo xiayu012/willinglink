@@ -789,7 +789,7 @@ export const SWEEPS = [
     topic: '协会逾期不给记录的期限和后果（天数、每天罚款、推定故意、赔偿、律师费）',
     checked: '2026-12-21',
     // 有：写明答复期限或逾期后果；部分句子是非营利公司对会员的查阅，用到信里前要逐条读原文。
-    citations: ['§55.1-1915', '§55.1-1828'],
+    citations: ['§55.1-1915', '§55.1-1828', '§421J-7(e)', '§11-116(c)(1)(ii)'],
     where: {
       'Alabama': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（§ 35-20-13(a)），程序读了点名条文本身也没摘到这句，但一次没摘到不能证明没有，不能记没有', url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20', tried: ['https://alaleg.gov/code-of-alabama?section=35-8-3', 'https://alaleg.gov/code-of-alabama?section=35-8A-102', 'https://alaleg.gov/code-of-alabama?section=35-20-10', 'https://alaleg.gov/code-of-alabama?section=35-20-1', 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20', 'https://alison.legislature.state.al.us/code-of-alabama?section=35-8-3'] },
       'Alaska': { has: '10.06.430', url: 'https://www.commerce.alaska.gov/web/portals/5/pub/corporationsstatutesandregulations.pdf' },
