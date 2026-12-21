@@ -114,9 +114,10 @@ for (const [name, a] of todo) {
 // ---- 考题：读过原文、确有这条的辖区（topics.json exam.yes），本地能找到那一条的，必须摘出命中 has 的原句；
 // 同一段原文删掉命中 has 的句子后，必须摘不出（考它不乱摘）。 ----
 const exam = [];
-for (const [name, sec] of Object.entries(examOf(SPEC).yes)) {
-  if (!ST[name]) continue;
-  const g = gather(name, [sec]); if (!g.body || !Object.values(g.found).some((f) => f.heading)) continue;
+// 优先考读得到条文本身的辖区；这样的不到两个时，只读到引用的也考（12-21 投诉部门主题三道里两道本地只有评注引用）。
+const cand = Object.entries(examOf(SPEC).yes).filter(([n]) => ST[n]).map(([n, sec]) => [n, sec, gather(n, [sec])]).filter(([, , g]) => g.body);
+const withHead = cand.filter(([, , g]) => Object.values(g.found).some((f) => f.heading));
+for (const [name, sec, g] of withHead.length >= 2 ? withHead : cand) {
   const yes = { name, files: g.files, sources: g.sources, prompt: `The excerpts below are around ${name} section(s) ${sec}.\n` + promptFor(name, topic, g.body) };
   exam.push({ item: yes, want: 'YES', ok: (t) => {
     if (hits(yes, t).length) return true;
