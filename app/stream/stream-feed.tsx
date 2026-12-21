@@ -1528,6 +1528,7 @@ export function StreamFeed({
       {sheet && !reporting ? (
         <SceneSheet
           priced={money !== null}
+          visitor={visitor}
           initialWords={sheet.words}
           key={`${sheet.source}${sheet.words}`}
           onClose={() => setSheet(null)}

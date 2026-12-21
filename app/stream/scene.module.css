@@ -337,18 +337,33 @@
   color: rgba(255, 255, 255, 0.5) !important;
 }
 
-.listening {
-  background: #ff3d6e !important;
-  animation: pulse 1.4s ease-out infinite;
+.wave {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  margin: 0 8px;
 }
 
-@keyframes pulse {
-  from {
-    box-shadow: 0 0 0 0 rgba(255, 61, 110, 0.5);
-  }
-  to {
-    box-shadow: 0 0 0 14px rgba(255, 61, 110, 0);
-  }
+.wave i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: #fff;
+  transform: scaleY(0.1);
+}
+
+.writing {
+  flex: 1;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 15px;
+  text-align: center;
+}
+
+.turning {
+  animation: spin 1s linear infinite;
 }
 
 .foot {
@@ -433,8 +448,7 @@
   .sheet,
   .say,
   .note,
-  .dot,
-  .listening {
+  .dot {
     animation: none;
   }
 }
