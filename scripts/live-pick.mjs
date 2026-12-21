@@ -3,14 +3,13 @@
 // 规则：
 //   1. AI 的代码、资料、写信模块都没变，上次又过了的题，不再问。
 //   2. 变了：上次没过的、从没过的必问；其余只抽最久没问的 3 题。要全问加 ALL=1。
-//   3. 点名的题照问。所有抽查脚本合起来一天最多 0.5 美元；确实要超，加 OVER=1（先问过 jimmy）。
+//   3. 点名的题照问。不设金额上限（老板 2026-12-21 取消），只记下当天花了多少。
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const DAY_CAP_USD = 0.5;
 export const SAMPLE = 3;
 const FILE = path.join(os.homedir(), '.config', 'fretgone', 'live-checks.json');
 const PARTS = ['lib/fretgone/brain', 'lib/fretgone/open', 'lib/fretgone/features', 'workers/gmail'];
@@ -28,10 +27,8 @@ const liveVersion = () => createHash('sha256').update(PARTS.map((p) => execFileS
 const keyOf = (name, c) => `${name}:${c.id}:${createHash('sha256').update(JSON.stringify(c, (_, v) => (v instanceof RegExp ? String(v) : v))).digest('hex').slice(0, 8)}`;
 
 /** @returns {{ run: any[], skipped: string[], done: (results: any[]) => void }} */
-export function livePick(name, cases, { named = new Set(), all = Boolean(process.env.ALL), over = Boolean(process.env.OVER), file = FILE, version = liveVersion(), log = console.log } = {}) {
+export function livePick(name, cases, { named = new Set(), all = Boolean(process.env.ALL), file = FILE, version = liveVersion(), log = console.log } = {}) {
   const book = load(file);
-  const spent = book.spent[today()] ?? 0;
-  if (spent >= DAY_CAP_USD && !over) throw new Error(`Live checks already cost $${spent.toFixed(2)} today (cap $${DAY_CAP_USD}). Nothing was asked.`);
   const was = (c) => book.cases[keyOf(name, c)];
   let run;
   if (named.size) run = cases.filter((c) => named.has(c.id));
@@ -55,7 +52,7 @@ export function livePick(name, cases, { named = new Set(), all = Boolean(process
       }
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify(now, null, 1));
-      log(`live checks today: $${(now.spent[today()] ?? 0).toFixed(3)} of $${DAY_CAP_USD}`);
+      log(`live checks today: $${(now.spent[today()] ?? 0).toFixed(3)}`);
     },
   };
 }
