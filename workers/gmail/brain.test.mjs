@@ -108,5 +108,9 @@ console.log('brain tests passed');
   const { noFalseEta } = await import('./brain.mjs');
   assert.equal(noFalseEta("I'm passing it on. They're already on the way. Shut the valve.", 'We texted: Harbor has not confirmed yet.'), "I'm passing it on. Shut the valve.");
   assert.equal(noFalseEta('They are on their way.', 'We texted: Harbor Plumbing confirmed.\n'), 'They are on their way.');
+  // 没有那句话时一个字都不动：分段、法条号、网址都留着（2026-12-21）
+  const laid = 'Under §5312.11 you may ask.\n\n1. See fretgone.com/letters first.';
+  assert.equal(noFalseEta(laid, ''), laid);
+  assert.equal(noFalseEta(`${laid} They are on the way.`, ''), laid);
   console.log('no false eta tests passed');
 }

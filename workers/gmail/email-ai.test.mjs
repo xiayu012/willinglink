@@ -11,6 +11,8 @@ const boxes = {
   old: mail('contact@fretgone.com', 'ana@x.com', 'Your plan', 'We got your plan.', { sent: true, at: 2 }),
   auto: mail('bot@x.com', 'contact@fretgone.com', 'Out of office', 'away', { headers: [{ name: 'Auto-Submitted', value: 'auto-replied' }] }),
   cc: mail('d@x.com', 'owner@x.com', 'Re: vote', 'ok'),
+  viaService: mail('Ana <ana@x.com>', 'contact@fretgone.com', 'Question', 'Is there a fee?', { headers: [{ name: 'List-Unsubscribe', value: '<mailto:u@x.com>' }] }),
+  promo: { ...mail('news@shop.com', 'contact@fretgone.com', 'Big sale', 'Hire now'), labelIds: ['CATEGORY_PROMOTIONS'] },
 };
 const run = async (ids, content, site = null, known = false) => {
   const sent = [], asked = [], logged = [], siteAsked = [], built = [];
@@ -43,6 +45,9 @@ const run = async (ids, content, site = null, known = false) => {
 assert.equal((await run(['in1'], '')).sent.length, 0);
 // 自动回复、只抄送我们的不问 AI
 assert.equal((await run(['auto', 'cc'], '', { text: 'x' })).siteAsked.length, 0);
+// 经群发服务发出的正常来信照样回；Gmail 归到推广的不回（2026-12-21）
+assert.equal((await run(['viaService'], '', { text: 'Yes, there is.' })).siteAsked.length, 1);
+assert.equal((await run(['promo'], '', { text: 'x' })).siteAsked.length, 0);
 // 和网站同一个 AI：往来递过去，写好的信附在回信下面，没有信文的功能给链接
 {
   const { sent, asked, siteAsked } = await run(['in1'], '', { text: 'Here is your letter.', drafts: [{ title: 'Get a repair done', href: '/#repair-preview', subject: 'Repair request', body: 'To the Board', cc: 'contact@fretgone.com' }, { title: 'Dispute an HOA fine', href: '/#fine-dispute-preview' }] });

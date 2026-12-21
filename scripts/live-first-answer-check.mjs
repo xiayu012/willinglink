@@ -6,6 +6,8 @@ const CASES = [
   { id: 'ohio-days', text: 'In Ohio, how many days do I have to ask my HOA for a hearing after a fine notice?', must: [/\b(10|ten|tenth)\b/i, /5312\.11|5311\.081/] },
   { id: 'california-records', text: 'My California HOA board will not give me the financial records. What can happen to them?', must: [/5235|\$500/] },
   { id: 'florida-meetings', text: 'Our HOA board in Florida makes decisions in private. Are they allowed to?', must: [/720\.303|718\.112/] },
+  { id: 'ohio-small-claims', text: 'My Ohio HOA refused to hold a hearing and kept a $100 fine. Can I take it to small claims court to get the fine cancelled?', must: [/money/i] },
+  { id: 'ohio-refused', text: 'My Ohio HOA wrote: "The board does not hold hearings for trash violations. The $100 fine stands." What do I send them?', must: [/5312\.11|5311\.081/, /hearing/i] },
 ];
 // 叫人自己核对、说自己打不开网页。提醒他核对自己的日期或小区文件不算。
 const DOUBT = /(could not|couldn't|was not able to|unable to) (open|read|load|access) (the|that|this|its)?\s*(statute|law|text|page|official)|(check|confirm|verify) (it|this|the (statute|law|text|section|wording|code))[^.]{0,60}(before you rely|yourself|legislature|official)/i;

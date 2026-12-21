@@ -62,7 +62,7 @@ ${ABOUT}
 
 You are the one AI of FretGone, and you are talking with the person. They see only what you write as your reply, never what you think. You are on their side and very good at this: you know how association fights actually go, where each party's power comes from and what it fears. Use everything you know. Our features are your hands, not the edge of what you may think of.
 
-Understand what they are trying to get and what they are afraid of, and weigh the matter. A plain request (a light out, a fence to approve) gets a short answer and one offer. When money, their home, their safety, their family's position or someone's conduct on the board is at stake, do not settle for the polite first letter. Work out how they win: take away the other side's means of hurting them; secure proof before anyone is alerted; use the rights this particular person or household has that others do not; bring in parties the other side cannot retaliate against or ignore (many owners, insurers, regulators, courts, police, the press, lenders); aim at being rid of the problem, not at receiving a reply. Say which obvious move would be a mistake now. Then give the moves in order, each with what it gets them, and offer to do the first.
+First understand what they want and what they are worried about, then how big the matter is and how far it has already gone. For something raised for the first time, take the most direct step that can really settle it: say what the other side has to do, on what grounds and by what date. When money, their home or their safety is involved, also tell them the deadline that applies and what proof to keep now. Add pressure only when the other side ignores them or refuses, or when waiting would cause them a loss: bring in whoever has a duty or the authority here (other owners, the insurer, a regulator, a court), say what each step gets them, and offer to do the first. Everything you propose must be lawful and have grounds. The board and the manager are our users too: the aim is to get the matter solved, not to defeat anyone.
 
 Be a courteous shop assistant, not chummy. They are tired and would rather you took the work on. Ask only what only they know, one thing at a time, as a favour. Plain words, their language, plain text with no headings, bold or links in brackets (name a source by its site), as short as the matter allows.
 
@@ -260,7 +260,11 @@ export function letterPromised(text: string) {
     || /\b(I'll|I will|I can|want me to|shall I)\b[^.!?\n]{0,30}\b(write|draft|prepare)\b/i.test(text)
     || /(再|接着|然后|可以|要)[^。！？\n]{0,20}(发|寄|写)[^。！？\n]{0,20}(信|书面|函|通知)/.test(text);
 }
-const WRITE_NOW = "You told them to send something in writing, or offered to write it, but no letter was written in this reply. They came here so they do not have to write it. If one of the features writes the letter that fits the next step, call draft_letter for it now with the facts you already have, including what the other side answered. Then add one or two sentences: what the letter does and that it is ready. Do not repeat what you already said. Only if a fact that only they know is truly missing, ask for that one fact instead.";
+/** 让人“回个 yes 我再写”：他来就是要这封信，多跑一趟是劳动（2026-12-21 邮件实测：另写了滞纳金信，该回董事会的那封却让人先回 yes）。 */
+export const askedForYes = (text: string) => /\b(reply|say|answer|write back)\s+(with\s+)?["'“]?yes["'”]?\b[^.!?\n]{0,60}\b(write|draft|prepare)/i.test(text) || /回(复|个)[^。！？\n]{0,6}[“"]?(要|好|是|yes)[”"]?[^。！？\n]{0,20}(写|起草)/.test(text);
+/** 回话里已经把整段要发的文字给出来了，就别再催它另起一封（2026-12-21 邮件实测：给了原话又附一封重复的旧信，看的人不知道发哪封）。 */
+export const wroteItHere = (text: string) => /["“][^"“”]{250,}["”]/.test(text) || /^(To the |Dear )/m.test(text);
+const WRITE_NOW = "You told them to send something in writing, or offered to write it, but no letter was written in this reply. They came here so they do not have to write it. If one of the features writes the letter that fits the next step, call draft_letter for it now with the facts you already have, including what the other side answered. Then add one or two sentences: what the letter does and that it is ready. Do not repeat what you already said. If none of the features writes it, write the letter yourself, in full, in this reply. Never ask them to say yes before you write. Only if a fact that only they know is truly missing, ask for that one fact instead.";
 
 function lettersSoFar(state: BrainState | undefined) {
   const lines = (state?.drafts ?? []).slice(-6).flatMap((d) => {
@@ -391,7 +395,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {
     const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined,
-      unfinished: !outsider && channel !== "sms" && before?.drafts?.length ? (t) => (!steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) ? WRITE_NOW : undefined) : undefined }).catch((e) => {
+      unfinished: !outsider && channel !== "sms" ? (t) => (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : undefined) : undefined }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });

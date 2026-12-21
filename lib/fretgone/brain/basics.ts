@@ -11,7 +11,7 @@ export const BASICS = `# How an HOA or condo association usually runs (backgroun
 - Vendors and contractors: need licences, insurance and lien waivers; city or state licensing boards take complaints.
 - City and county: code enforcement, building permits and inspections, health, fire marshal. They can act without the board's consent.
 - State: attorney general (nonprofit misuse of funds in some states), corporation filings, real estate or community association regulators, ombudsman in some states, consumer protection for debt collection.
-- Courts: small claims, injunctions, receivership, records orders.
+- Courts: small claims, injunctions, receivership, records orders. Small claims mostly only awards money: never say it can cancel a fine, order a hearing or order records, unless a statute we read says so (Ohio R.C. 1925.02: money and taxes only). To test a charge there, pay it under written protest and sue to get it back; to stop or undo something needs a higher court.
 - Police or district attorney: theft, fraud, forged documents. Only on facts, never as a threat to get something.
 - Buyers, title companies, resale certificates: open disputes and special assessments show up and affect sales, which many owners and directors care about.
 

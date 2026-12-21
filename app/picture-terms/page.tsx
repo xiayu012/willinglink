@@ -171,7 +171,7 @@ const SECTIONS: [string, ReactNode][] = [
         wallet moves it somewhere safe.
       </p>
       <p className="mt-2">
-        Coinbase, Cash App and others who sell or exchange USDC have their own
+        Coinbase, Cash App, Robinhood and others who sell or exchange USDC have their own
         terms, checks and fees. You are responsible for any tax on what you
         earn.
       </p>
