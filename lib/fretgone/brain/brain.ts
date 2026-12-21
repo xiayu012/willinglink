@@ -125,6 +125,19 @@ function readFeature(id: string, state: string) {
   return { id, title: f.title, what: f.what, when: f.pickNote, onlyIn: f.states, fits: CARDS[id], facts: describeFields(id), how: flowText(id, state), notes: NOTES[id] };
 }
 
+// 信是以本人名义写的：他没说过的联系方式不许写进去（2026-12-21 线上实测：他只说“没人应”，信里写成“打过电话、发过短信和邮件”）。
+// 只查三种能准确认出来的说法；他用别的语言讲的不查，免得把真话退回去。
+const CONTACTED: [string, RegExp, RegExp][] = [
+  ["phone calls", /\b(by|via|over the) (tele)?phone\b|\bphone(d| calls?)\b|\bcalled\b|\bcalls\b|\bvoice ?mails?\b/i, /phone|\bcall|voice ?mail|\brang\b|\bring\b|dial/i],
+  ["text messages", /\b(by|via) text\b|\btext(ed| messages?)\b|, text(,| and)|\bSMS\b/i, /\btext|\bsms\b|messag/i],
+  ["emails", /\be-?mail(s|ed)?\b/i, /e-?mail|\bsent\b|\bwrote\b|\bwritten\b|\bwriting\b/i],
+];
+/** 他没说过、却写进了栏位的联系方式。 */
+export function addedContacts(value: string, said: string) {
+  if (/[^\u0000-\u024f\u2000-\u206f]/.test(said)) return [];
+  return CONTACTED.filter(([, inLetter, inWords]) => inLetter.test(value) && !inWords.test(said)).map(([name]) => name);
+}
+
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
@@ -140,6 +153,14 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     if (f2.kind !== "string" || typeof x !== "string" || typeof got[f2.key] !== "string" || x.trim().length <= 160) continue;
     const t = x.replace(/\s+/g, " ").trim();
     got[f2.key] = t.length <= 900 ? t : t.slice(0, 900).replace(/(?<=[.!?。！？])[^.!?。！？]*$/, "").trim();
+  }
+  const added: Record<string, string[]> = {};
+  for (const f2 of form?.fields ?? []) {
+    const x = got[f2.key];
+    const extra = f2.kind === "string" && typeof x === "string" ? addedContacts(x, said) : [];
+    if (!extra.length) continue;
+    added[f2.key] = extra;
+    delete got[f2.key];
   }
   const values: Values = { ...old?.values, ...got };
   const m = manifestById(id);
@@ -178,6 +199,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const note = m && !gaps.includes("state") ? m.note?.(answers) : null;
   // 空着的栏位不算没收下：它常把不知道的填成空字符串，报回去只会让它再写一遍。
   const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { // 只报栏位名时它不知道为什么没收下（2026-12-21 实测：把两个月的 $180 加成 $360，信里就没了金额）。
+    if (added[k]) return `${k}: left out of the letter because it says ${added[k].join(" and ")}, and they never said that; send it again with only what they told you`;
     const f2 = form?.fields.find((x) => x.key === k); return f2?.options ? `${k}: use only ${f2.options.join(", ")}` : f2?.kind === "string" && !f2.free ? `${k}: left out of the letter because it is not in their words; send it again copied word for word from their message, with nothing added up or rephrased` : k; });
   // 2026-12-20 实跑：科罗拉多业主说太阳能申请 70 天没人理，信里写了“60 天不拒即视为批准”，AI 却只说“信好了”——最要紧的一句没告诉人。
   // 信里的法条行一并交给它，让它讲这对本人意味着什么。

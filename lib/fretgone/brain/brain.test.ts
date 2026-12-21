@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cleanBrainState, talk } from "./brain";
+import { cleanBrainState, talk, addedContacts } from "./brain";
 import { isEngineError } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
@@ -77,6 +77,12 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   sentToModel.length = 0;
   await talk(fine?.state, "They refused a hearing", { call: spy([{ content: "Next." }]) });
   assert.match(sentToModel[0], /Letters already written here[^|]*5312\.11/);
+  // 没说过的联系方式写不进信里；说过的、换了说法的照收
+  assert.deepEqual(addedContacts("No answer today, by phone, text and email.", "Unit 4C will not answer us"), ["phone calls", "text messages", "emails"]);
+  assert.deepEqual(addedContacts("I called twice and emailed on May 3", "I phoned twice, then sent a note on May 3"), []);
+  assert.deepEqual(addedContacts("I called twice", "我打了两次电话"), []);
+  const entry = await talk(undefined, "Water from unit 4C, they will not answer us", { call: script({ tool_calls: [call("draft_letter", { id: "entry-request", facts: { home: "4C", reason: "water", tried: "No answer by phone and email" } })] }, { content: "Ready." }) });
+  assert.doesNotMatch(entry?.drafts[0].body ?? "", /phone/);
   // 短信里看不了信：不给写信和按钮这两个动作
   let given: string[] = [];
   await talk(undefined, "hi", { channel: "sms", call: async ({ tools }) => { given = (tools as { function: { name: string } }[]).map((t) => t.function.name); return { usd: 0, message: { role: "assistant", content: "Hi." } }; } });

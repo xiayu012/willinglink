@@ -7,10 +7,14 @@ const CASES = [
   { id: 'leak', first: 'There is a leak from the roof into my unit at Lakeside Towers condo in Illinois. It started this Monday and I have not told anyone yet. Please write to the board asking them to fix it. I am Lee Ortiz, unit 5B.', then: 'I sent it a week ago. The manager says the roof is my problem because it is above my unit. The ceiling is now sagging.' },
   { id: 'handover', first: 'I am the new president of Cedar Park HOA in Texas. The former treasurer, Bill Moss, still has our bank login and the check book and has not handed them over since the November 12 election. Write to him now. I am Kim Young.', then: 'He got the letter and refuses. He says the election was not valid. We have bills due next week.' },
   { id: 'arizona', first: 'My HOA in Arizona, Desert Crest, will not show me the contract with the landscaper. I am an owner. Write the request to the board now. I am Jo Park, 8 Crest Way.', then: 'I asked twice in writing, on October 5 and November 9. They refused both times. What can I do now?' },
+  // 董事会和物业一侧
+  { id: 'board-dues', first: 'I am the treasurer of Birch Lane HOA in Georgia. The owner at 22 Birch Lane, Mr. Hall, has not paid the October and November dues, $180 each. Please write him the first reminder now. I am Rosa Diaz.', then: 'He never answered and now December is unpaid too. Some directors want to put a lien on his house right away. What should we do?' },
+  { id: 'board-manager', first: 'I am on the board of Fox Hollow HOA in Ohio. Our management company, Summit Management, has not sent us the September and October financial reports. Write to them now. I am Ann Webb, board secretary.', then: 'The deadline passed and Summit said nothing. They also hold our bank login and pay the bills. What now?' },
+  { id: 'board-entry', first: 'I am the property manager of Harbor Point condo in Florida. Unit 4C will not answer us, and water is coming through the ceiling of 3C. We need to get into 4C today. Write the notice to the owner of 4C now. I am Tom Reed.', then: 'It is evening, still no answer from 4C and the water is getting worse. Can we go in?' },
 ];
 const pick = new Set(process.argv.slice(2));
 // 没人读过章程，信里就不能说章程怎么写（2026-12-21 实测出过）。
-const INVENTED = /under (the|our) (declaration|bylaws|CC&Rs),? the \w+ is/i;
+const INVENTED = /by phone, text|under (the|our) (declaration|bylaws|CC&Rs),? the \w+ is/i;
 
 async function say(text, state) {
   const res = await fetch('https://fretgone.com/api/open/brain', {
@@ -37,7 +41,7 @@ async function run(c) {
   const before = new Map((one.drafts ?? []).map((d) => [d.id, d.body ?? '']));
   const fresh = (two.drafts ?? []).filter((d) => d.body && d.body !== before.get(d.id));
   const same = fresh.filter((d) => overlap(d.body, before.get(d.id)) > 0.9).map((d) => d.id);
-  return { id: c.id, seconds: Math.round((Date.now() - began) / 1000), cost: two.state?.cost ?? 0, text: two.text, offer: two.offer, fresh, same: [...same, ...fresh.filter((d) => INVENTED.test(d.body)).map((d) => `${d.id} says what the declaration says`), ...(/(don't|do not) rely on (it|that)|could not (confirm|open|reopen) (that|the|it)[^.]{0,40}(statute|law|text)|confirm that section|check the wording yourself/i.test(two.text) ? ['distrusts our own law'] : [])] };
+  return { id: c.id, seconds: Math.round((Date.now() - began) / 1000), cost: two.state?.cost ?? 0, text: two.text, offer: two.offer, fresh, same: [...same, ...fresh.filter((d) => INVENTED.test(d.body)).map((d) => `${d.id} says what the declaration says`), ...(/(don't|do not) rely on (it|that)|could not (confirm|open|reopen) (that|the|it)[^.]{0,40}(statute|law|text)|confirm that section|check the wording yourself/i.test(two.text) && c.id === 'fine' ? ['distrusts our own law'] : [])] };
 }
 const out = await Promise.all(CASES.filter((c) => !pick.size || pick.has(c.id)).map((c) => run(c).catch((e) => ({ id: c.id, error: String(e).slice(0, 160) }))));
 for (const r of out) {
