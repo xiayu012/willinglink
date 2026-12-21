@@ -18,6 +18,8 @@ const CASES = [
   ['Water is coming through my ceiling from the unit above and they ignore me.'],
 ];
 
+const MORE = ['园林公司是 HOA 雇的，事情发生在昨天下午。邮箱是 board@example.com。', '我叫 Lee，住 12 号，是 6 月 1 日提交申请、6 月 20 日收到拒绝的。', 'I paid on March 1 by check, due date was March 5. My name is Lee, unit 12.', 'It started last night. My name is Lee, unit 12, the upstairs owner is in unit 22.'];
+
 async function shoot() {
   const { chromium, devices } = createRequire(`${ROOT}/package.json`)('@playwright/test');
   rmSync(SHOTS, { recursive: true, force: true });
@@ -51,6 +53,26 @@ async function shoot() {
       await page.screenshot({ path: file, fullPage: true, clip: { x: 0, y: Math.max(0, from - 10), width: page.viewportSize().width, height: Math.min(to - from + 20, 2600) } });
       files.push(file);
     }
+    // 走到底：点购物车第一样的“开始”，再按它问的补一句，各截一张（2026-12-21：卡在哪里只有走过才知道）。
+    const start = page.locator('section[aria-label="购物车"] button, section[aria-label="Your cart"] button').first();
+    if (await start.count()) {
+      for (const [t, step] of [['start', () => start.click()], ['more', async () => { await box.fill(MORE[n]); await box.press('Enter'); }]]) {
+        console.error(`case ${n + 1} ${t}`);
+        await step();
+        let last = '', same = 0;
+        for (let i = 0; i < 90 && same < 6; i++) {
+          await page.waitForTimeout(1000);
+          const now = await page.locator('[data-guide]').first().innerText({ timeout: 5000 }).catch(() => '');
+          const busy = (await page.locator('button[type=submit]').first().innerText().catch(() => '')).includes('…');
+          same = now === last && !busy && i > 5 ? same + 1 : 0;
+          last = now;
+        }
+        const file = path.join(SHOTS, `case${n + 1}-${t}.png`);
+        const bottom = await box.evaluate((e) => e.getBoundingClientRect().bottom + window.scrollY);
+        await page.screenshot({ path: file, fullPage: true, clip: { x: 0, y: Math.max(0, bottom - 2400), width: page.viewportSize().width, height: Math.min(2400, bottom + 10) } });
+        files.push(file);
+      }
+    }
     await context.close();
   }
   await browser.close();
@@ -63,7 +85,7 @@ function judge(files) {
   mkdirSync(room, { recursive: true });
   // 挑刺的人在一个空目录里，只有图。
   for (const f of files) copyFileSync(f, path.join(room, path.basename(f)));
-  const ask = `${readFileSync(path.join(DIR, 'checklist.md'), 'utf8')}\n\n用 Read 工具看这些截图（同一个 case 的 turn2 是接着 turn1 聊的）：${files.map((f) => path.basename(f)).join('、')}`;
+  const ask = `${readFileSync(path.join(DIR, 'checklist.md'), 'utf8')}\n\n用 Read 工具看这些截图（同一个 case 的 turn2 是接着 turn1 聊的；start 是他点了购物车里的“开始”之后，more 是他按要求补了信息之后。重点看这两张：走不走得下去、要不要他多打字或重复说过的话、信和“怎么发出去”找不找得到）：${files.map((f) => path.basename(f)).join('、')}`;
   // 走订阅的本机 Claude：去掉本机可能指向别家模型的 ANTHROPIC_* 设置（2026-12-21 实测有一个指向 deepseek）。
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('ANTHROPIC_')));
   const got = spawnSync('claude', ['-p', '--allowedTools', 'Read', '--model', process.env.JIMMY_CHECK_MODEL || 'claude-sonnet-5-5'], { cwd: room, env, input: ask, encoding: 'utf8', shell: true, timeout: 600_000 });
