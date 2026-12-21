@@ -23,3 +23,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run fretgone:gmail-worker-test
       - run: npx tsx lib/fretgone/features/registry.test.ts
+      - run: npx tsx lib/fretgone/idr-letters.test.ts

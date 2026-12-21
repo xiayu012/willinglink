@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePrefill } from "./use-prefill";
 import { ArrowUpRight } from "lucide-react";
 import styles from "./home.module.css";
+import { disputeLetter } from "@/lib/fretgone/idr-letters";
 
 const idrLaws: Record<string, string> = {
   California: "California Civil Code §5910",
@@ -30,10 +31,6 @@ export function IdrIntakePreview({
   subject?: string;
 }) {
   const laws = mode === "idr" ? idrLaws : adrLaws;
-  const process =
-    mode === "idr"
-      ? "Internal Dispute Resolution (IDR)"
-      : "Alternative Dispute Resolution (ADR)";
   const [state, setState] = useState("");
   // 首页搜索框导购问到的州自动选好（见 use-prefill.ts）；法条表里没有的州不动。
   usePrefill(mode, (v) => {
@@ -49,14 +46,10 @@ export function IdrIntakePreview({
     return () => media.removeEventListener("change", update);
   }, []);
   const [drafts, setDrafts] = useState<Partial<Record<string, string>>>({});
-  const response =
-    mode === "idr" && state === "California"
-      ? "Please respond within 14 days and let me know the next steps. If I receive no response, I intend to pursue ADR under California Civil Code §5935, if applicable."
-      : "Please respond within 14 days and let me know the next steps.";
   const draft =
     drafts[state] ??
     (state
-      ? `Dear HOA,\n\nI'm formally requesting ${process} under ${laws[state]}.\n\nI've engaged WillingLink to handle communications regarding this dispute on my behalf. Please direct further correspondence to WillingLink and keep me copied.\n\nI also ask the board to authorize WillingLink to coordinate communications between us. Please confirm whether the board agrees and identify the board member or other authorized representative handling this ${mode.toUpperCase()} request.\n\n${response}\n\nThank you,`
+      ? disputeLetter(mode, state, laws[state])
       : "");
 
   return (
