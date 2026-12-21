@@ -88,7 +88,13 @@ const big = (op) =>
       /nonce|Gas/.test(k) && typeof v === "string" ? BigInt(v) : v,
     ])
   );
+// 测“送到了、回话丢了”：下一单照送，但假装没有回音
+let mute = false;
 const does = {
+  test_mute: () => {
+    mute = true;
+    return true;
+  },
   pimlico_getUserOperationGasPrice: () => ({
     fast: { maxFeePerGas: "0x0", maxPriorityFeePerGas: "0x0" },
   }),
@@ -108,15 +114,27 @@ const does = {
         gas: 6_000_000n,
       });
       const receipt = await chain.waitForTransactionReceipt({ hash: tx });
-      const [event] = parseEventLogs({
+      // 里面那笔付款也会留一条同名的记录，只认外面这层的
+      const event = parseEventLogs({
         abi: entryPoint07Abi,
         eventName: "UserOperationEvent",
         logs: receipt.logs,
-      });
+      }).find((e) => e.address.toLowerCase() === ENTRY.toLowerCase());
       if (!event) {
         throw new Error("operation refused");
       }
-      done.set(event.args.userOpHash, { success: event.args.success });
+      done.set(event.args.userOpHash, {
+        success: event.args.success,
+        logs: JSON.parse(
+          JSON.stringify(receipt.logs, (_, v) =>
+            typeof v === "bigint" ? toHex(v) : v
+          )
+        ),
+      });
+      if (mute) {
+        mute = false;
+        throw new Error("no reply");
+      }
       return event.args.userOpHash;
     });
     line = sent.catch(() => undefined);

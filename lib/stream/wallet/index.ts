@@ -10,7 +10,9 @@ import {
   type Hex,
   http,
   isAddress,
+  isAddressEqual,
   isHex,
+  parseEventLogs,
   size,
   toHex,
 } from "viem";
@@ -236,13 +238,16 @@ export const signed = (v: unknown): Signed | null => {
     : null;
 };
 
+/** 上了链，但这笔钱没付成 */
+class Refused extends Error {}
+
 /** 他签好的一单：先在链上空跑一遍，跑不通就抛错。通了返回“送出去”这个动作。 */
 async function check(
   on: On,
   sender: Address,
   callData: Hex,
   { nonce, signature }: Signed
-): Promise<() => Promise<Hex>> {
+): Promise<(seconds?: number) => Promise<Hex>> {
   // 签字对不对由下面那一步查；这里查的是钱够不够、额度够不够
   await on.chain.call({ account: ENTRY, to: sender, data: callData });
   const request = {
@@ -255,9 +260,36 @@ async function check(
     ],
   } as const;
   await on.chain.simulateContract({ ...request, account: on.relay });
-  return () =>
-    carry(on.chain, on.key, { to: ENTRY, data: encodeFunctionData(request) });
+  return async (seconds) => {
+    const hash = await carry(on.chain, on.key, {
+      to: ENTRY,
+      data: encodeFunctionData(request),
+    });
+    // 外面那层成了，不等于里面这笔付款成了：看里面自己的记录
+    const events = parseEventLogs({
+      abi: entryPoint06Abi,
+      eventName: "UserOperationEvent",
+      logs: await landed(hash, seconds),
+    });
+    if (events.some((e) => isAddressEqual(e.args.sender, sender) && !e.args.success)) {
+      throw new Refused("payment failed");
+    }
+    return hash;
+  };
 }
+
+/** 这一单是不是已经上过链了（每一单的号码只能用一次） */
+const used = async (on: On, sender: Address, nonce: Hex) => {
+  const n = operation(sender, "0x", nonce).nonce;
+  return (
+    (await on.chain.readContract({
+      address: ENTRY,
+      abi: entryPoint06Abi,
+      functionName: "getNonce",
+      args: [sender, n >> 64n],
+    })) > n
+  );
+};
 
 /** 正在送、还没上链 */
 export const SENDING = "sending";
@@ -284,10 +316,24 @@ export async function pay(
     payData(pocket.allow, payees(on.company, creator, part)),
     proof
   );
+  // 没付成的那一单号码也用掉了，再送只会被当成付过：记住，不再送
+  let refused: Refused | null = null;
   return async () => {
-    const hash = await go();
-    await landed(hash);
-    return hash;
+    if (refused) {
+      throw refused;
+    }
+    try {
+      return await go(18);
+    } catch (error) {
+      // 回话丢了、或者等太久，但其实送到了：问链上，别把付过的记成没付。
+      // 真没送到就抛错，外面再送一次；同一单的号码只能用一次，不会付两遍。
+      if (error instanceof Refused) {
+        refused = error;
+      } else if (await used(on, pocket.address, proof.nonce)) {
+        return "0x";
+      }
+      throw error;
+    }
   };
 }
 export const payees = (
@@ -455,8 +501,7 @@ export const collect = (
       moveData({ to: face.address, cents: amount }),
       proof
     );
-    const hash = await go();
-    await landed(hash);
+    await go();
     return { ok: true };
   });
 
@@ -487,6 +532,5 @@ export const sendOut = (
       proof
     );
     const hash = await go();
-    await landed(hash);
     return { ok: true, hash };
   });
