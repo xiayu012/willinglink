@@ -23,7 +23,7 @@ async function run(c) {
   const res = await fetch('https://fretgone.com/api/open/brain', {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: 'fg_team=1' },
-    body: JSON.stringify({ text: c.text, channel: process.env.CHANNEL || 'web' }),
+    body: JSON.stringify({ text: c.text, test: true, channel: process.env.CHANNEL || 'web' }),
     signal: AbortSignal.timeout(150_000),
   });
   const last = (await res.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l)).at(-1);

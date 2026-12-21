@@ -8,7 +8,7 @@ const ASKS = [
 ];
 async function ask(a) {
   const from = Date.now();
-  const res = await fetch('https://fretgone.com/api/open/brain', { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'fg_team=1' }, body: JSON.stringify({ text: a.text, channel: 'web' }), signal: AbortSignal.timeout(280_000) });
+  const res = await fetch('https://fretgone.com/api/open/brain', { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'fg_team=1' }, body: JSON.stringify({ text: a.text, test: true, channel: 'web' }), signal: AbortSignal.timeout(280_000) });
   const decoder = new TextDecoder();
   let rest = '';
   let first = 0;
