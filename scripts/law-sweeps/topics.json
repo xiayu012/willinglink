@@ -239,5 +239,26 @@
       "Northern Mariana Islands": "47-04.1-14 是北达科他法条号，不是北马里亚纳",
       "Mississippi": "摘到的是联邦挂旗法（4 U.S.C. §5 note），来源是维权网站，不是密西西比州法"
     }
+  },
+  "governing_docs": {
+    "key": "改声明书、章程和规则要多少业主同意、要不要通知和登记，新规则能否管以前的事，业主能否拿到管理文件",
+    "has": "(amend|amendment)[^.]{0,300}(percent|per cent|two-thirds|majority|vote|agreement|consent|approv)|(amend|amendment)[^.]{0,250}(record|recorded|recording|notice|effective|void|challenge)|(declaration|bylaws|covenants?|rules?)[^.]{0,250}(may not|shall not|cannot)[^.]{0,150}(retroactiv|prior|existing|before)|(copy|copies)[^.]{0,200}(declaration|bylaws|governing documents|rules)[^.]{0,200}(shall|must|within|request)",
+    "label": "governing documents",
+    "comment": "有：条文写明修改声明书/章程/规则的投票门槛、通知或登记要求、修改何时生效或多久内可以质疑，新规则不能溯及以前的情形，或协会必须提供管理文件副本；没有：本地和联网都没摘到。起因：5.5 万帖里“管理文件和修改”1731 帖，排第五（第零关串 12-21 给的名单）。",
+    "ask": "how an HOA or condominium association's declaration, bylaws or rules may be amended (the share of owners who must vote or agree, required notice, recording, when an amendment takes effect, a time limit for challenging it), limits on applying a new rule or amendment to things that existed before it (retroactivity or grandfathering), and the association's duty to give owners copies of its governing documents",
+    "exam": {
+      "yes": {
+        "Colorado": "38-33.3-217",
+        "West Virginia": "36B-2-117",
+        "Connecticut": "47-236"
+      },
+      "no": [
+        "Atlantis"
+      ],
+      "note": "三条都已在本地读原文（2026-12-21）：UCIOA 2-117 改声明书的投票门槛（科州过半数、上限 67%；西弗州至少 67%）。"
+    },
+    "misfire": {
+      "Northern Mariana Islands": "47-04.1-07 是北达科他法条号（govinfo 那份联邦法规 PDF 不是北马里亚纳法），不是北马里亚纳"
+    }
   }
 }
