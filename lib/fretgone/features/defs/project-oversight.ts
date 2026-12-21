@@ -7,6 +7,8 @@ export const projectOversight: FeatureManifest = {
   title: "The HOA is starting a big project and owners will pay",
   what: "A roof, a facade, a pipe replacement and a big bill coming: ask the board in writing for the contract and scope, the bids, the contractor's license and insurance, the engineer's report and the payment schedule, and for a meeting before work starts.",
   example: "The board of Stonegate Village HOA in Texas plans to replace the roofs on all 36 units this fall, and we were told each owner will be billed about $4,800. I want the contract, the bids, the contractor's license and insurance, the engineer's report and the payment schedule before any work starts, plus a meeting with owners. My name is Tom Kessler, 219 Stonegate Circle, Stonegate Village HOA.",
+  // 2026-12-21 线上实测：业主两次要屋顶合同没人理，AI 却用了这封，信里变成“协会正计划换屋顶”，两次没回的事也丢了。
+  pickNote: "Only for a big project that is still ahead, when they want its papers and a meeting. For one contract or other record, above all one they already asked for, use records.",
   audience: "owner",
   card: { group: "money", button: "Ask to see the project", text: "A roof, a facade, a pipe replacement and a big bill coming? Ask the board in writing for the contract and scope, the bids, the contractor's license and insurance, the engineer's report and the payment schedule, and for a meeting before the work starts. It cites no law." },
   steps: [
