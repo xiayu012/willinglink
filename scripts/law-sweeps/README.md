@@ -30,3 +30,11 @@ run_topic.sh 最后跑 selftest.py：每个出过的漏洞一条检查（对账�
 手动触发 Actions 里的 “Law sweep”（.github/workflows/law-sweep.yml）：topics 填主题（空格分隔）；states 填了就只对这几个辖区试摘句。
 法条库和上一轮结果加密存在分支 lawdb-data（lawdb.tar.gz.enc、out.tar.gz.enc，vault.py），跑完自动加密推回，连同重写后的 law-sweeps.mjs 和 run.log。仓库公开而库里有第三方网站整页，所以绝不放明文。
 密钥用仓库 Secrets 里的 AI_GATEWAY_API_KEY（解密私钥也由它推导）。云端会话要往库里加东西：python vault.py seal $(cat PUBKEY) 明文包 加密包，再推回分支；要读完整库就用项目资料库 lawdb-cloud/ 里的副本。把结果合进 main：从 lawdb-data 取 law-sweeps.mjs，开 PR。
+
+## 花钱规矩（2026-12-21，全部经 paid.mjs 走 scripts/paid-batch.mjs，开工自动执行）
+那天七个主题整批重跑，联网搜索 2722 次花光网关余额，网站 AI 跟着停摆。从这个现象定的通用规则（见仓库根 CLAUDE.md）：
+1. 先考后跑：摘句（Luna）、联网兜底搜索、对账（sonar）三批各有考题，题目在 topics.json 的 exam（yes = 读过原文确有、值是条号；no = 确无；Atlantis 是虚构辖区，当“必须答没有”的对照）。摘句另自动加一道反例：第一个“确有”辖区的摘录删掉命中本主题的句子，必须答没有。考题错就停，先改问法。
+2. 问过不再问：每个回答一到手就存进 out/paid（随 out 加密存回 lawdb-data）；问法和材料没变直接用旧答案，中途停了重跑只补没做的。没有“全部重来”的开关，要重问用 REDO=州名,州名 点名。
+3. 先估后花：按考题实价估全量。整次扫描最多 LAW_SWEEP_MAX_USD（默认 2 美元；超了要 jimmy 点头，workflow 的 max_usd）；余额低于 $5 或跑完会低于 $5 不跑；网关 401/402 全停。
+4. 主题依次跑，不并行（并行时每批都以为有整份上限）。
+5. 只跑部分辖区时结果并进原文件，不覆盖其他辖区。

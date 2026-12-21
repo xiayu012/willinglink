@@ -6,6 +6,7 @@
 //   §5610：紧急情况例外（法院命令、危及健康安全的费用、无法预见的费用——最后一种要先通过带书面理由的决议并随通知发给成员）。
 // 华盛顿、科罗拉多、罗得岛、犹他的业主可以直接否决预算：见首页“Reject your HOA's budget”，不在这里重复。
 // 别的州一律不写条文号（没读过）。信不留 [方括号]，没填的整句省掉。
+import { amountText } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { LAW_NOTES } from './law-notes.mjs';
 
@@ -32,7 +33,7 @@ export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', new
   const pct = kind === 'regular' ? increasePercent(oldAmount, newAmount) : null;
   const per = period ? ` per ${t(period)}` : '';
   const what = kind === 'special'
-    ? `the special assessment${num(special) ? ` of ${money(num(special))}` : ''}`
+    ? `the special assessment${num(special) ? ` of ${money(num(special))}` : amountText(special) ? ` of ${amountText(special)}` : ''}`
     : pct !== null
       ? `the increase in the regular assessment from ${money(num(oldAmount))} to ${money(num(newAmount))}${per}, which is ${pct}%`
       : 'the increase in the regular assessment';

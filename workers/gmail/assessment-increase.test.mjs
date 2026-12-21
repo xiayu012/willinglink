@@ -58,4 +58,5 @@ assert.match(assessmentIncreaseLetter({ state: 'Florida', today: '2026-12-18' })
   assert.match(l, /charged by the number of bedrooms\.\n[\s\S]*set the share of each home[\s\S]*not a refusal to pay/);
   assert.doesNotMatch(l, /§|the increase/);
 }
+assert.match(assessmentIncreaseLetter({ kind: 'special', special: '4,800 per unit', today: '2026-12-21' }), /of \$4,800 per unit/);
 console.log('assessment-increase tests passed');

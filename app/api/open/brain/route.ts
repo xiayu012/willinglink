@@ -52,6 +52,21 @@ async function saveFeedback(f: { message: string; contact?: string; page?: strin
   );
 }
 
+// 网站上的 AI 答不出话（多半是网关余额用完）：写信给 contact@，一小时最多一封。2026-12-21 两次都是碰巧测试才发现的。
+async function alertDown() {
+  const url = process.env.POSTGRES_URL?.trim();
+  if (!url) return;
+  const sql = postgres(url, { max: 1, idle_timeout: 5 });
+  try {
+    const sent = await sql`insert into fretgone.funnel_event (flow, step, detail) select 'brain', 'down_alert', '' where not exists (select 1 from fretgone.funnel_event where flow = 'brain' and step = 'down_alert' and created_at > now() - interval '1 hour') returning 1`;
+    if (sent.length) await sendGmailMessage({ to: ["contact@fretgone.com"], subject: "The website AI cannot answer", text: "The AI on fretgone.com just failed to answer a visitor. The usual cause is an empty AI Gateway balance. Check and top up here:\nhttps://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway\n\nThis alert is sent at most once an hour while it keeps failing." });
+  } catch (e) {
+    console.warn("brain down alert failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
+  } finally {
+    await sql.end().catch(() => {});
+  }
+}
+
 async function noteNotTriggered(text: string) {
   const url = process.env.POSTGRES_URL?.trim();
   if (!url) return;
@@ -89,10 +104,12 @@ export async function POST(request: Request) {
   if (!team && channel === "web" && isHappening(text)) after(() => noteNotTriggered(text));
   if (!team && channel === "web") after(() => logIntake({ channel: "web_chat", text: [text.slice(0, 2000), files.length ? `[attached: ${files.map((f) => String(f?.name ?? "file").slice(0, 60)).join(", ")}]` : ""].filter(Boolean).join("\n"), sender: vid ? `vid:${vid}` : null }));
   const encoder = new TextEncoder();
+  let down = false;
   let usd = 0;
   let note: (() => Promise<unknown>) | undefined;
   after(async () => {
     if (usd > 0) await recordPaid("brain", usd);
+    if (down) await alertDown();
     await note?.();
   });
   const stream = new ReadableStream({
@@ -121,6 +138,7 @@ export async function POST(request: Request) {
       const known = done ? "" : await recall(key, words, where, channel, !before, on);
       const reply = await talk(before, words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: channel === "web" || body.mayBuild === true, onText: (piece) => send({ t: "text", piece }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
+      down = !reply;
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
         const s = reply.state;

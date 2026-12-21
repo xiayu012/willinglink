@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { cleanBrainState, talk } from "./brain";
+import { isEngineError } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { ownerWords } from "./owner-words";
@@ -111,5 +112,8 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const bad = sane(tow, { home: "Florida", hoaName: "HOA", name: "my neighbor", amount: "$480" });
   assert.deepEqual([bad.home, bad.hoaName, bad.name, bad.amount], [undefined, undefined, undefined, "$480"]);
   assert.equal(sane(tow, { home: "12 Oak Lane" }).home, "12 Oak Lane");
+  // 引擎的报错不许当成回答给访客看；正常说到 AI 或错误的话不误伤。
+  assert.ok(isEngineError("API Error: 402 AI Gateway requires a positive credit balance for all requests."));
+  assert.ok(!isEngineError("The board made an error in your ledger. Here is the letter."));
   console.log("brain ok");
 })();

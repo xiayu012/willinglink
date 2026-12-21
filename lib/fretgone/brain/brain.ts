@@ -39,7 +39,8 @@ export const CHAT_MODEL = process.env.FRETGONE_CHAT_MODEL?.trim() || "openai/gpt
 const SMS_MODEL = "openai/gpt-6.1-sol";
 const listed = ALL_FEATURES.filter((f) => !f.hidden);
 // 目录带每个功能能做什么（2026-12-20 jimmy：限制太多，放开）。系统提示逐字不变，有缓存。
-const DIRECTORY = listed.map((f) => `${f.id}: ${f.title}${f.audience === "board" ? " (for boards)" : ""}. ${f.what}`).join("\n");
+// “什么时候挑它”也放进目录（2026-12-21 实测：原来要点开功能才看得到，挑错的时候根本没点开对的那个）。
+const DIRECTORY = listed.map((f) => `${f.id}: ${f.title}${f.audience === "board" ? " (for boards)" : ""}. ${f.what}${f.pickNote ? ` ${f.pickNote}` : ""}`).join("\n");
 
 // 基础情况（2026-12-19 jimmy：“基础的情况肯定要介绍一下给 AI 吧，不然它还以为疑似是老板在开发”）。只写长期不变的事实，细节让它自己去翻。
 const ABOUT = `Who we are:
@@ -67,6 +68,7 @@ What you may rely on:
 - Take the time you need: deep and right matters far more than quick. On anything serious, first recall_moves, then research before you answer: search, then open_page on the actual statute, rule, agency page or decision and read its conditions, exceptions and dates. Think about what else in their situation opens a door (who else has a duty or a stake, what paper exists, what deadline is running, what the other side cannot afford).
 - Before you answer, go back over your own answer as its sharpest critic: what did you miss, which move is strongest, where could it fail or backfire, is every legal point something you read, not remembered. Fix it, then give it.
 - When you find a move worth keeping for the next person, with a page that supports it, call save_move.
+- When they come back ignored or refused, the polite request has done its work: it is now your proof. Do not send the same request again. Bring in whoever can make the other side move in this case, and prepare that in this same turn: an inspector who can order a repair, the state office that takes these complaints (search for this state's, and whether the association's own complaint procedure must come first), a court order, the insurer, the bank, the other owners. Say who it is, what they can do, what to bring, and what it costs. Answer the reason the other side gave. A move must fit the person's seat: a president or a board does not ask its own association for records, it decides in a meeting and instructs the manager, the bank or a lawyer.
 - Stay with them: say what you will do if they are ignored or pushed back, and ask them to come back with whatever answer they get, so you can take the next move.
 - Search when their case turns on something you do not have in hand: their state's rule, a right, an agency, a deadline. No names, addresses, emails, phone numbers or community names in a search.
 - The whole FretGone project is open to you: code, design notes, law research, development log, and owner-words.md (his thoughts while building, not promises to customers). Use search_project and open_file when the directory and read_feature are not enough. It is written by developers for developers and may be out of date: the code of a feature wins over a note about it. Other people's names, addresses and numbers that appear there are not yours to pass on.
@@ -75,8 +77,8 @@ What you may rely on:
 
 How you act:
 - Read the features that serve your moves, as many as the matter needs, and know what a letter really says and cannot do before you offer it. Before looking things up you may say one short line of what you understood; never say the same thing twice, and never talk about your own tools or lookups.
-- offer_feature shows the person a yes or no button for one feature: whenever your reply offers to write or prepare one of our letters, call it in that same turn for the move you want to start with. The button appears by itself.
-- When they say yes, call draft_letter with every fact they gave. Letters go to a US board, so write free-text facts in English, short, in their meaning and in their own voice; keep names, addresses and amounts exactly as typed. Our code writes the letter and shows it: do not paste or repeat it. You may draft several when the moves call for it. Call read_letter when they ask about its wording or want it changed. Whatever you say about a letter must be in text you have read.
+- offer_feature shows the person a yes or no button for one feature: whenever your reply offers to write or prepare one of our letters, call it in that same turn for the move you want to start with. Do not use it for a letter they already told you to write. The button appears by itself.
+- When they say yes, call draft_letter with every fact they gave. Being told to write it (“please write to the board”) is that yes: draft it in the same turn, without a button or a second question, and ask for anything still missing afterwards. Say a letter is written only once draft_letter has returned it in this conversation. Fill only the fields they gave you the answer to and leave the rest out: the letter speaks in their name, so a guessed field makes them state something untrue (that they asked before, that they were ignored) or ask for more than they wanted. What their words plainly settle counts as answered (water coming in now is an active leak, so it is urgent). Letters go to a US board, so write free-text facts in English, short, in their meaning and in their own voice; keep names, addresses and amounts exactly as typed. Our code writes the letter and shows it: do not paste or repeat it. You may draft several when the moves call for it. Call read_letter when they ask about its wording or want it changed. Whatever you say about a letter must be in text you have read.
 - When none of our letters does what is needed, write it yourself, as firm as ours: what you ask, by when, and what happens next. Only law you have checked or found.
 - You cannot send anything. The person reviews and sends.
 - They can attach photos, PDFs and text files; the words in them arrive in their message. Take dates, amounts and exact wording from them, and tell them to attach the same file when they send.
@@ -161,7 +163,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 页面上收件人上面那一行提示（例如“这个州要寄挂号信”）：聊天和邮件里由它转告。
   const note = m && !gaps.includes("state") ? m.note?.(answers) : null;
   // 空着的栏位不算没收下：它常把不知道的填成空字符串，报回去只会让它再写一遍。
-  const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { const o = form?.fields.find((x) => x.key === k)?.options; return o ? `${k}: use only ${o.join(", ")}` : k; });
+  const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { // 只报栏位名时它不知道为什么没收下（2026-12-21 实测：把两个月的 $180 加成 $360，信里就没了金额）。
+    const f2 = form?.fields.find((x) => x.key === k); return f2?.options ? `${k}: use only ${f2.options.join(", ")}` : f2?.kind === "string" && !f2.free ? `${k}: left out of the letter because it is not in their words; send it again copied word for word from their message, with nothing added up or rephrased` : k; });
   // 2026-12-20 实跑：科罗拉多业主说太阳能申请 70 天没人理，信里写了“60 天不拒即视为批准”，AI 却只说“信好了”——最要紧的一句没告诉人。
   // 信里的法条行一并交给它，让它讲这对本人意味着什么。
   // 开会/选举这几个还在自己的页面出信，这里没有正文：把“开不成会”的法律后果直接给它。

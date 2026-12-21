@@ -3,6 +3,7 @@
 // 我这套房的地块在其范围内的依据、协会成立文件、征收费用的授权条款和算法、已存在的欠款的明细。
 // 不引任何法条（没读过），也不替业主下“不用交”的结论；只要求书面出示，并请求在出示前不记录留置权、不转催收。
 // 信不留 [方括号]，没填的整句省掉。
+import { amountText } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const AUTH_DAYS = 14;
@@ -13,7 +14,7 @@ const money = (x) => {
 
 export function authorityRequestLetter({ amount = '', noDeed = false, newlyFormed = false, leave = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, AUTH_DAYS);
-  const amt = money(amount);
+  const amt = money(amount) || amountText(amount);
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',

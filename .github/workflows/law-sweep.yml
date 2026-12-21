@@ -14,6 +14,14 @@ on:
         description: 试跑用：只摘这几个辖区（逗号分隔，填了就只摘句、不重写记录）
         required: false
         default: ''
+      check_only:
+        description: 只查网关余额，不跑
+        type: boolean
+        default: false
+      max_usd:
+        description: 这次扫描最多花多少美元（花钱规矩见 scripts/paid-batch.mjs）；超过 2 要 jimmy 点头才改
+        required: false
+        default: '2'
 permissions:
   contents: write
 concurrency:
@@ -28,6 +36,9 @@ jobs:
       CHROME_PATH: /usr/bin/google-chrome
       TOPICS: ${{ inputs.topics }}
       STATES: ${{ inputs.states }}
+      LAW_SWEEP_MAX_USD: ${{ inputs.max_usd || '2' }}
+      # 模型回答的缓存和账本放在 out 里：out 会加密存回 lawdb-data，下次跑问过的不再花钱。
+      PAID_BATCH_DIR: ${{ github.workspace }}/scripts/law-sweeps/out/paid
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -52,16 +63,24 @@ jobs:
           mkdir -p .lawdb scripts/law-sweeps/out
           tar xzf /tmp/lawdb.tar.gz -C .lawdb
           tar xzf /tmp/out.tar.gz -C scripts/law-sweeps/out
+      - name: Balance only
+        if: inputs.check_only && inputs.topics != 'pubkey'
+        run: |
+          curl -s -H "authorization: Bearer $AI_GATEWAY_API_KEY" https://ai-gateway.vercel.sh/v1/credits | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log("网关余额 $"+JSON.parse(s).balance))'
+          tail -5 scripts/law-sweeps/out/paid/ledger.jsonl 2>/dev/null || true
       - name: Smoke (only listed states)
-        if: inputs.states != '' && inputs.topics != 'pubkey'
+        if: inputs.states != '' && inputs.topics != 'pubkey' && !inputs.check_only
         run: |
           cd scripts/law-sweeps
-          for t in $TOPICS; do node extract.mjs "$t" "$STATES" --fallback; done
+          export LAW_SWEEP_RUN_AT=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+          for t in $TOPICS; do node extract.mjs "$t" "$STATES" --fallback && node audit.mjs "$t" || exit $?; done
       - name: Full run
-        if: inputs.states == '' && inputs.topics != 'pubkey'
-        run: sh scripts/law-sweeps/run_topic.sh $TOPICS 2>&1 | tee /tmp/run.log
+        if: inputs.states == '' && inputs.topics != 'pubkey' && !inputs.check_only
+        run: |
+          set -o pipefail
+          sh scripts/law-sweeps/run_topic.sh $TOPICS 2>&1 | tee /tmp/run.log
       - name: Save back to lawdb-data
-        if: always() && inputs.topics != 'pubkey'
+        if: always() && inputs.topics != 'pubkey' && !inputs.check_only
         run: |
           [ -d .lawdb ] || exit 0
           V=$PWD/scripts/law-sweeps/vault.py

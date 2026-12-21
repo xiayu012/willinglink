@@ -21,6 +21,9 @@ assert.match(f, /as of March 3/);
 assert.match(f, /by 2026-12-29/);
 assert.match(f, /give the bank the record of the change in directors/);
 assert.doesNotMatch(f, /management agreement|police/);
+for (const [when, want] of [['November 12 election', ' as of November 12, and'], ['March 3, 2026', ' as of March 3, 2026, and'], ['the last election', ' (the last election), and']])
+  assert.ok(boardManagerLetter({ kind: 'former', company: 'Bill Moss', endDate: when }).includes(`no longer hold office${want}`), when);
+assert.match(boardManagerLetter({ kind: 'former', company: 'Bill Moss' }), /^To Bill Moss\n/);
 console.log('board-manager tests passed');
 {
   const x = boardManagerLetter({ kind: 'nonrenew', company: 'Summit', endDate: 'March 1, 2027', hoaName: 'Oak Hollow', name: 'Ana Reyes' });

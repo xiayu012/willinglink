@@ -40,6 +40,9 @@ function binary() {
   return undefined;
 }
 
+// 引擎自己的报错也以“助手说的话”出现（2026-12-21 实测：网关余额用完，访客看到整段英文报错和后台充值网址）。认出来就当失败处理，一个字都不给人看。
+export const isEngineError = (text: string) => /^\s*API Error\b/i.test(text) || /AI Gateway requires|vercel\.com\/\S*ai-gateway/i.test(text);
+
 export async function runEngine({ system, note, history, message, tools, use, onText }: Args): Promise<{ text: string; usd: number }> {
   const { createSdkMcpServer, query, tool } = await import("@anthropic-ai/claude-agent-sdk");
   const server = createSdkMcpServer({
@@ -79,6 +82,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
       if (m.type === "assistant") {
         for (const b of m.message.content) {
           if (b.type !== "text" || !b.text.trim() || text.includes(b.text.trim())) continue;
+          if (isEngineError(b.text)) throw new Error(b.text.trim().slice(0, 200));
           const piece = `${text ? "\n\n" : ""}${b.text.trim()}`;
           text += piece;
           onText?.(piece);

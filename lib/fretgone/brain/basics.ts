@@ -39,6 +39,9 @@ Say plainly that no specific statute was found for it here. Then do not stop: lo
 Finish by saying which of these seems most promising for this person's facts and what document would prove it.
 
 ## Moves that work when a letter is ignored
+- Water coming in, a sagging ceiling, bad wiring, a blocked exit: the city or county building or code inspector can usually come, write it up and order the responsible party to fix it. A written report also helps with the argument about whose repair it is. Residents can normally call, usually at no charge; check the local office.
+- A former officer who keeps the accounts: the current board acts, not one person. A short noticed meeting, a recorded vote naming the signers, then the bank with the minutes. If the election itself is disputed, a court can say who the directors are; until then pay only what the board approved.
+- A fine imposed after a hearing was refused: the missing step is the argument. Ask for the fine to be withdrawn, not only for a hearing, and keep paying ordinary dues so nothing else can be charged.
 - Put it in front of someone who has a duty to act or money at risk (insurer, lender, auditor, licensing body, code office), not just the person refusing.
 - Make the record first, quietly; accuse no one before the papers are in hand.
 - Many owners asking together is much harder to punish than one.

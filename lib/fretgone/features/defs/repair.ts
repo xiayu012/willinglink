@@ -25,12 +25,12 @@ export const repair: FeatureManifest = {
   fields: [
     // 信本身不随州变，聊天里不问州；页面上先选州，是因为下一步（没回音怎么办）各州不一样，邮件标题里也带州。
     STATE_NOT_ASKED,
-    { key: "urgent", kind: "check", label: "It's urgent: sewage, no water, no heat, or an active leak. The board gets 2 days instead of 14.", about: "true if it is getting worse quickly or is unsafe, such as sewage or sewer gas, no water, no heat, no power, an active leak or a fire risk" },
+    { key: "urgent", kind: "check", label: "It's urgent: sewage, no water, no heat, or an active leak. The board gets 2 days instead of 14.", about: "decide this every time from what they described, they will not use the word: true if water is coming in or leaking now, or it is getting worse quickly or is unsafe, such as sewage or sewer gas, no water, no heat, no power or a fire risk. Leaving it out gives the board two weeks instead of two days" },
     { key: "problem", kind: "text", label: "What needs fixing (e.g. rain comes in at the balcony door)", about: "what needs repairing", required: true, ask: "What needs to be repaired, and where?" },
     { key: "where", kind: "text", label: "Where (e.g. Unit 3B balcony)", about: "where it is" },
     { key: "cannot", kind: "text", label: "What you can't do because of it (e.g. I can't use any water)", about: "what the person cannot do because of the problem, if said", when: (a) => a.urgent === true },
     { key: "tempFix", kind: "text", label: "Temporary fix you want to arrange (e.g. my plumber clearing the line)", about: "a temporary fix the person wants to arrange themselves, if said", when: (a) => a.urgent === true },
-    { key: "firstReported", kind: "text", label: "When you first reported it (e.g. March 2023)", about: "when the person first reported it to the HOA" },
+    { key: "firstReported", kind: "text", label: "When you first reported it (e.g. March 2023)", about: "only if they already told the HOA before this letter: when. Leave out for a first report, and never put here when the problem began" },
     { key: "others", kind: "text", more: true, label: "Other homes with the same problem (e.g. units 4 and 7)", about: "other homes or units with the same problem, if the person said" },
     { key: "history", kind: "text", long: true, label: "Requests since then, one per line (date and how)", about: "what the HOA said or did so far" },
     { key: "damage", kind: "text", label: "Damage so far (e.g. warped flooring)", about: "damage caused so far" },
