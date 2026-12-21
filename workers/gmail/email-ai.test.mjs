@@ -11,9 +11,9 @@ const boxes = {
   old: mail('contact@fretgone.com', 'ana@x.com', 'Your plan', 'We got your plan.', { sent: true, at: 2 }),
   auto: mail('bot@x.com', 'contact@fretgone.com', 'Out of office', 'away', { headers: [{ name: 'Auto-Submitted', value: 'auto-replied' }] }),
   cc: mail('d@x.com', 'owner@x.com', 'Re: vote', 'ok'),
-};
   viaService: mail('Ana <ana@x.com>', 'contact@fretgone.com', 'Question', 'Is there a fee?', { headers: [{ name: 'List-Unsubscribe', value: '<mailto:u@x.com>' }] }),
   promo: { ...mail('news@shop.com', 'contact@fretgone.com', 'Big sale', 'Hire now'), labelIds: ['CATEGORY_PROMOTIONS'] },
+};
 const run = async (ids, content, site = null, known = false) => {
   const sent = [], asked = [], logged = [], siteAsked = [], built = [];
   const sql = (strings, ...v) => {
