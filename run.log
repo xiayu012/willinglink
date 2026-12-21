@@ -6,30 +6,6 @@ chapters: 50/56 jurisdictions have all three acts locally
   missing Guam                       hoa, nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-special_assessments: 考题全过；还要问 52 条（0 条用旧答案），预计 $0.26，余额 $4.43
-law-extract-special_assessments: 问了 56 条，花 $0.120
-extract special_assessments: 52 with text (reused 0, asked 56, $0.120)
-law-search-special_assessments: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.04，余额 $4.30
-law-audit-special_assessments: 考题全过；还要问 26 条（0 条用旧答案），预计 $0.09，余额 $4.26
-law-audit-special_assessments: 问了 30 条，花 $0.099
-audit special_assessments: checked 26 (reused 0, asked 30, $0.099), disputed 17
-  disputed Alabama § 35-8A-303(c)., 35-8A-303
-  disputed Alaska 34.08.330(c), 34.08.010, 34.08.995
-  disputed Arkansas § 18-13-116(c)., 18-13-116
-  disputed Colorado § 38-33.3-303(4)., § 38-33.3-209.5(1)(b)(IX)., § 38-33.3-303(1)., 38-33.3-101
-  disputed District of Columbia § 42-1903.12(c), 42-1903.12.
-  disputed Kentucky 381.797(7), 381.797., 381.9169(3), 381.790(1), 381.9167
-  disputed Missouri § 448.3-103.3, 448.3-103), § 448.3-102.1(2), 448.3-102), § 448.3-115
-  disputed Nebraska § 76-861(c), § 76-861(c)., § 76-842(a)(10), 76-825, 76-894
-  disputed Nevada 116.31151(3), 116.3108(4), 116.31152(1)
-  disputed New Mexico § 47-7C-3(C).
-  disputed New York § 507(a), § 339-v(1)(b), § 339-mm, § 352-eeee.
-  disputed North Carolina § 47F-3-103(c)., § 47F-3-103:
-  disputed Oklahoma § 381.36
-  disputed Pennsylvania § 3303, § 3307(a)(5), § 5303, § 5107(a)(5), § 5544
-  disputed Rhode Island § 34-36.1-3.03(c):, 34-36.1, 34-36.1-3.03.htm, § 34-36.1-3.08(b):, 34-36.1-3.08.htm
-  disputed South Carolina § 27-30-140(1)
-  disputed West Virginia § 36B-3-102(c), § 36B-3-115(a), § 36B-3-115(b), § 36B-3-102(a)(2), § 36B-4-103(a)(5)(i)
   exam Florida: quoted 2, verbatim 2, rule 2, has 0, not 0, body 40612
 STOP: law-verify-special_assessments: 考题错 1 道，先改问法，不许全量：
   Florida（应为 YES）：{"quotes":[{"file":"www_flsenate_gov_Laws_Statutes_2026_718_112.txt","section":"
