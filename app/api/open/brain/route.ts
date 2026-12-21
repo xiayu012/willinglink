@@ -157,7 +157,7 @@ export async function POST(request: Request) {
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
       }
-      send(reply ? { t: "done", text: reply.text, offer: reply.offer, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined } : { t: "failed" });
+      send(reply ? { t: "done", text: reply.text, offer: reply.offer, offers: reply.offers, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined } : { t: "failed" });
       try {
         controller.close();
       } catch {}

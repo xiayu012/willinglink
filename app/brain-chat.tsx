@@ -12,7 +12,7 @@ import { readAloud, useMic } from "./use-mic";
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
 // 页面只管显示，说什么、推荐什么、问什么全由 AI 定（lib/fretgone/brain）。
 type Line = { who: "you" | "ai"; text: string };
-type Saved = { lines: Line[]; state?: BrainState; offer?: string; drafts: Draft[]; hotline?: string };
+type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string }[]; drafts: Draft[]; hotline?: string };
 const KEY = "fg-brain";
 // 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
 const DOING: Record<string, [string, string]> = {
@@ -155,7 +155,7 @@ export function BrainChat() {
           } else if (d.t === "done") {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
-            keep({ lines: [...lines, { who: "ai", text: d.text || spoken }], state: d.state, offer: d.offer, drafts: d.drafts, hotline: d.hotline ?? before.hotline });
+            keep({ lines: [...lines, { who: "ai", text: d.text || spoken }], state: d.state, offer: d.offer, cart: [...(before.cart ?? []).filter((x) => !(d.offers ?? []).some((y: { id: string }) => y.id === x.id)), ...(d.offers ?? [])], drafts: d.drafts, hotline: d.hotline ?? before.hotline });
           }
         }
         if (done) break;
@@ -267,12 +267,16 @@ export function BrainChat() {
           </div>
         )}
       </div>
-      {chat.offer && !busy && (
-        <div className={styles.askChips}>
-          <button type="button" onClick={() => say(zh ? "好，加上" : "Yes, please")}>{zh ? "好，加上" : "Yes, please"}</button>
-          <button type="button" onClick={() => say(zh ? "先不要" : "Not now")}>{zh ? "先不要" : "Not now"}</button>
+      {/* 购物车（2026-12-21 jimmy：“跟个导购一样，往购物车里添功能”）：这件事用得上的功能都列出来，写好的就从这里拿走。 */}
+      {!busy && (chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id)).map((x) => (
+        <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", margin: "0 0 8px", padding: "10px 14px", border: "1px solid #b6c5b7", borderRadius: 14, background: "#fff" }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <strong style={{ display: "block", fontSize: 15 }}>{x.title}</strong>
+            <span style={{ display: "block", fontSize: 13, opacity: 0.7 }}>{x.what}</span>
+          </div>
+          <button type="button" onClick={() => say(zh ? `好，加上：${x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", padding: "8px 14px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>
         </div>
-      )}
+      ))}
       {(files.length > 0 || fileNote) && (
         <div className={styles.askChips}>
           {files.map((f, i) => (

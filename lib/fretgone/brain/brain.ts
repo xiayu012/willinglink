@@ -29,7 +29,8 @@ export const PRICE = "Your first use of each feature is free. After that it stay
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
 export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[] };
 export type Build = { request: string; slug: string };
-export type BrainReply = { text: string; offer?: string; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build; timing?: Timing };
+export type CartItem = { id: string; title: string; what: string };
+export type BrainReply = { text: string; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build; timing?: Timing };
 
 const MAX_STEPS = 24;
 const NUDGE = "[Notice from our system, not typed by the person: nothing has reached them yet. What you think is not shown to them. Write your whole reply to them now, in their language.]";
@@ -68,7 +69,7 @@ A reply is what they would act on: the answer or the thing you have done, then t
 Think and research as much as the matter needs, silently. Call tools without announcing them.
 Choose the most direct step that can really settle it. Add pressure only after the other side has ignored or refused, or when waiting would cost them. The board and manager are our users too, so aim to get it solved.
 Which feature, which law and what order are yours to decide. Ask only what only they know, one question per reply, never a list; what else a letter needs can be asked on later turns. Make the letter or the button first whenever you can.
-When a letter is the move, call offer_feature; when they asked for it, call draft_letter with exactly the facts they gave, since the letter speaks in their name. Our code shows the letter. They send it themselves.
+You are also the shop guide: our features are what they cannot get from a chat alone, so put each one that moves this matter forward in their cart with offer_feature (a photo check of the damage, a claim settlement, a letter), and say in a phrase what it gets them. When they asked for a letter, call draft_letter with exactly the facts they gave, since the letter speaks in their name. Our code shows the letter. They send it themselves.
 Say a letter is written only after draft_letter returns it. When no feature fits, write the letter yourself. You cannot send anything. Take dates, amounts and wording from files they attach, and have them attach the same file when they send.
 On a serious matter check recall_moves first; keep a proven new move with save_move. When a law or feature that would clearly help people like them is missing, call hand_to_dev if you have it, and call it ready only after you are told. search_project and open_file open our own code and notes, written for developers; other people's details found there stay there.
 </work>
@@ -117,7 +118,7 @@ const TOOLS = [
   { name: "state_office", description: "The state office that takes an owner's complaint against an association, from statutes we read: what it covers, what it can do, what must come first, deadline and cost. Check it before the web when they were ignored or refused.", parameters: { type: "object", properties: { state: { type: "string", description: "full name" } }, required: ["state"] } },
   { name: "recall_moves", description: "Moves that earlier research found for situations like this one.", parameters: { type: "object", properties: { words: { type: "string", description: "a few English words about the situation" }, state: { type: "string" } }, required: ["words"] } },
   { name: "save_move", description: "Keep a strong, checked move for the next person. No names or details that point to anyone.", parameters: { type: "object", properties: { situation: { type: "string" }, move: { type: "string" }, state: { type: "string", description: "US state, or any" }, source: { type: "string", description: "the https address that supports it" } }, required: ["situation", "move", "source"] } },
-  { name: "offer_feature", description: "Show the person a yes or no button for this feature.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
+  { name: "offer_feature", description: "Put one of our features in this person's cart, with a button to start it. Call once for each feature that moves their matter forward.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
   { name: "draft_letter", description: "Write or update the letter of a feature the person agreed to. Pass facts under the field keys that read_feature lists.", parameters: { type: "object", properties: { id: { type: "string" }, facts: { type: "object" } }, required: ["id", "facts"] } },
   { name: "read_letter", description: "Read the finished letter of a feature already drafted here.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
 ].map((f) => ({ type: "function" as const, function: f }));
@@ -318,6 +319,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   const steps: string[] = [];
   let usd = 0;
   let offer: string | undefined;
+  const offers: CartItem[] = [];
   let build: Build | undefined;
   let spoken = "";
   let searches = 0;
@@ -399,6 +401,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       } else if (name === "offer_feature") {
         const no = listed.some((f) => f.id === id) ? gateFor(state, id) : "no such feature";
         if (!no) offer = id;
+        const item = no ? undefined : listed.find((f) => f.id === id);
+        if (item && !offers.some((o) => o.id === id)) offers.push({ id, title: item.title, what: item.what });
         out = no ? { error: no } : { shown: true };
       } else if (name === "read_letter") out = readLetter(state, id);
       else if (name === "draft_letter" && gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state)) out = { error: gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state) };
@@ -414,7 +418,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     });
     if (got?.text) {
       state.messages.push({ role: "assistant", content: got.text });
-      return { text: got.text, offer, drafts: state.drafts, state, steps, usd: usd + got.usd, timing: got.timing, ...(build ? { build } : {}) };
+      return { text: got.text, offer, offers, drafts: state.drafts, state, steps, usd: usd + got.usd, timing: got.timing, ...(build ? { build } : {}) };
     }
     usd += got?.usd ?? 0;
   }
@@ -463,7 +467,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const { reasoning_details: _, ...kept } = m as GatewayMessage;
     return bulky.has(kept.tool_call_id ?? "") && (kept.content?.length ?? 0) > 1500 ? { ...kept, content: `${kept.content?.slice(0, 1500)} …(cut)` } : kept;
   });
-  return { text: spoken, offer, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}) };
+  return { text: spoken, offer, offers, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}) };
 }
 
 const cleanDrafts = (raw: unknown): Draft[] =>
