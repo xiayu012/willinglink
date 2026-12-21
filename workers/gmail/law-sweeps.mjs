@@ -1132,7 +1132,7 @@ export const SWEEPS = [
       'Kansas': { none: true, url: 'https://www.hopb.co/kansas-apartment-ownership-act-chapter-58-article-31' },
       'Kentucky': { has: '381.870', url: 'https://www.hopb.co/kentucky-horizontal-property-law' },
       'Louisiana': { has: '9:1121.104', url: 'https://www.hopb.co/louisiana-condominium-act-title-9-section-1141' },
-      'Maine': { has: '1603-107', url: 'https://www.hopb.co/maine-condominium-act-title-33-chapter-31' },
+      'Maine': { has: '§ 1603-107', url: 'https://www.hopb.co/maine-condominium-act-title-33-chapter-31' },
       'Maryland': { has: '§ 11-108.1', url: 'https://www.hopb.co/maryland-condominium-act-title-11' },
       'Massachusetts': { has: 'maintenance', url: 'https://www.hopb.co/massachusetts-condominium-statute-part-ii-title-i-chapter-183a' },
       'Michigan': { has: '559.146', url: 'https://www.hopb.co/michigan-condominium-act-59-of-1978' },
@@ -1165,7 +1165,7 @@ export const SWEEPS = [
       'Virginia': { has: '55.1-1955', url: 'https://law.lis.virginia.gov/vacodefull/title55.1/chapter19/' },
       'Washington': { has: '64.34.328(1)', url: 'https://app.leg.wa.gov/RCW/default.aspx?cite=64.34&full=true' },
       'West Virginia': { has: '36B-3-107', url: 'https://www.hopb.co/west-virginia-uniform-common-interest-ownership-act-chapter-36b' },
-      'Wisconsin': { has: '703.18(2)(a)', url: 'https://docs.legis.wisconsin.gov/document/statutes/1997/703.pdf' },  // 存疑项由 verify.mjs 读点名条文确认
+      'Wisconsin': { has: '703.18(2)(a)', url: 'https://docs.legis.wisconsin.gov/document/statutes/1997/703.pdf' },
       'Wyoming': { none: true, url: 'https://wyoleg.gov/statutes/compress/title34.pdf' },
     },
   },

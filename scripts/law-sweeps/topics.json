@@ -1,173 +1,177 @@
 {
- "foreclosure": {
-  "key": "协会为欠费止赎前必须满足的条件（最低欠款或月数、董事会投票、固定通知期、仅罚款不得止赎、先取得判决等）",
-  "has": "(may not|shall not|only if|unless|at least)[^.]{0,200}(foreclos)|(foreclos)[^.]{0,200}(at least|months|\\$[0-9]|days|vote|solely)",
-  "label": "foreclosure",
-  "comment": "有：条文写明至少一条止赎前置条件；没有：只写“可像抵押一样止赎”和时效。摘句由 Luna 摘出，程序核对逐字存在于原文。",
-  "ask": "conditions an HOA or condominium association must meet before foreclosing its lien for unpaid assessments (minimum amount or months overdue, board vote, notice period, payment plan, no foreclosure for fines)",
-  "exam": {
-   "yes": {
-    "California": "5720",
-    "Colorado": "38-33.3-316.3",
-    "Florida": "718.116"
-   },
-   "no": [
-    "Kansas",
-    "Missouri",
-    "Atlantis"
-   ]
-  }
- },
- "receiver": {
-  "key": "法院为协会任命接管人（董事会凑不齐法定人数、协会瘫痪或失管，业主、抵押权人或主管部门可申请）",
-  "has": "(fails? to fill vacancies|distressed|(appoint\\w*|petition)[^.]{0,60}(receiver|custodian)[^.]{0,80}(association|condominium|corporation|unit owners|board)|custodian)",
-  "label": "receiver",
-  "comment": "有：条文写明法院可为协会任命接管人；没有：没摘到。止赎诉讼中为收租任命接管人是单位层面，不算。",
-  "ask": "a court appointing a receiver or custodian for an HOA, condominium association or nonprofit corporation, for example when the board cannot reach a quorum or the association is not functioning",
-  "exam": {
-   "yes": {
-    "Oregon": "100.418",
-    "Florida": "718.1124",
-    "Maryland": "11-109.3"
-   },
-   "no": [
-    "Atlantis"
-   ]
-  }
- },
- "records_penalty": {
-  "key": "协会逾期不给记录的期限和后果（天数、每天罚款、推定故意、赔偿、律师费）",
-  "has": "(\\$\\s?[0-9]+[^.]{0,30}(per|each|a) day|per day|rebuttable presumption|willful|within (ten|10|twenty|21|thirty|30|forty|45|sixty|60|five|5|fifteen|15)[^.]{0,30}days|attorney)",
-  "label": "records",
-  "comment": "有：写明答复期限或逾期后果；部分句子是非营利公司对会员的查阅，用到信里前要逐条读原文。",
-  "ask": "a deadline for an HOA or condominium association to provide records to an owner, or a penalty, damages or attorney fees when it does not",
-  "exam": {
-   "yes": {
-    "Florida": "718.111",
-    "Utah": "57-8a-227",
-    "Texas": "209.005"
-   },
-   "no": [
-    "Atlantis"
-   ],
-   "note": "Georgia 14-3-1604(c)（法院下令查阅时判付律师费）确有，但 12-21 对账问法答 NO：示范法州的这一条对账常漏，记“没有”前要读原文。"
-  }
- },
- "fine_hearing": {
-  "key": "罚款前的通知与听证程序",
-  "has": "(opportunity to be heard|hearing)",
-  "label": "fine",
-  "comment": "有：条文要求罚款前通知并给机会陈述或听证；没有：没摘到，不代表可以不经通知罚款。",
-  "ask": "notice and an opportunity to be heard before an HOA or condominium association may fine an owner",
-  "exam": {
-   "yes": {
-    "Florida": "718.303",
-    "Colorado": "38-33.3-209.5",
-    "Connecticut": "47-244"
-   },
-   "no": [
-    "Wisconsin",
-    "Atlantis"
-   ]
-  }
- },
- "deemed_approval": {
-  "key": "建筑、改造申请逾期未答复视为批准",
-  "has": "(deemed|considered|presumed|shall be) (to be )?(approved|granted)|failure (of the \\w+ )?to (respond|act|approve|disapprove)|is not (approved|disapproved|denied) within|shall be (approved|deemed)",
-  "label": "approval",
-  "comment": "有：写明逾期不答复视为批准；多数针对特定用途（电动车充电、防火材料、太阳能）。",
-  "ask": "an architectural or improvement application to an HOA or condominium association being deemed approved if the association does not answer within a time limit",
-  "exam": {
-   "yes": {
-    "California": "4765",
-    "Connecticut": "47-261g",
-    "New Jersey": "45:22A-48"
-   },
-   "no": [
-    "Wisconsin",
-    "Atlantis"
-   ]
-  }
- },
- "meeting_court": {
-  "key": "逾期不开年会时业主可要求法院下令开会或自行召集",
-  "has": "(court|circuit|district|superior)[^.]{0,300}(order|compel|call|direct)[^.]{0,200}meeting|meeting[^.]{0,200}(court|circuit|district|superior)|may call a (special )?meeting|petition",
-  "label": "meeting",
-  "comment": "有：条文写明协会不开会时，法院可下令开会，或会员可自行召集；没有：本地和联网都没摘到。",
-  "ask": "a court ordering a meeting of an HOA, condominium association or nonprofit corporation when the annual meeting is not held, or members being allowed to call it themselves",
-  "exam": {
-   "yes": {
-    "Arizona": "10-3703",
-    "Oregon": "65.207",
-    "Iowa": "504.703"
-   },
-   "no": [
-    "Atlantis"
-   ],
-   "note": "Ohio 曾当反例，但对账答 YES（1702.17 会员可自行召集会议），本主题 has 也算“may call a meeting”，所以 Ohio 不是确无，已拿掉。"
-  }
- },
- "directors_records": {
-  "key": "董事（理事）查阅公司账簿和记录的法定权利",
-  "ask": "the right of a director of a nonprofit corporation, HOA or condominium association to inspect and copy the corporation's books and records, as distinct from the right of ordinary members",
-  "has": "director",
-  "label": "director",
-  "comment": "有：条文明确写董事（理事）可查阅或复制公司账簿和记录；没有：本地和联网都没摘到专门针对董事的句子（不等于董事无权，他们可能靠普通法或会员身份）。",
-  "exam": {
-   "yes": {
-    "Michigan": "450.2487",
-    "Iowa": "504.1606",
-    "Maine": "715"
-   },
-   "no": [
-    "Atlantis"
-   ]
-  }
- },
- "state_complaint_office": {
-  "key": "州级受理业主对协会投诉的部门（监察员、委员会、房地产局等）：能做什么（调解、听证、命令、罚款或只登记转介）、是否须先走协会自己的投诉程序、期限和费用",
-  "has": "ombuds|(division|commission|department|office|agency|bureau)[^.]{0,200}(complaint|investigat|hearing|petition)|(complaint|petition)[^.]{0,200}(division|commission|department|office|agency|bureau)",
-  "label": "complaint office",
-  "comment": "有：条文写明州级部门受理或调查业主对协会的投诉；没有：两路都没查到，可能只有总检察长的一般消费者投诉，信里不写。用到信里前逐条读原文：部门的权力（能否下令、罚款）差别很大。",
-  "ask": "a state agency, ombudsman or commission that receives or investigates complaints by owners against an HOA or condominium association",
-  "exam": {
-   "yes": {
-    "Nevada": "116.625",
-    "Florida": "718.501",
-    "Arizona": "32-2199"
-   },
-   "no": [
-    "Kansas",
-    "Missouri",
-    "Atlantis"
-   ],
-   "note": "yes：NV 业主监察员 NRS 116.625、FL 公寓处 718.501、VA 共同利益社区监察员 54.1-2354.x、AZ 房地产局听证 32-2199。no：KS、MO 没有专管协会的州部门。 Virginia（54.1-2354.x 监察员）确有，但本地库只有条文里顺带提到条号的句子，摘句考题会答“没有”，所以不放进考题。"
+  "foreclosure": {
+    "key": "协会为欠费止赎前必须满足的条件（最低欠款或月数、董事会投票、固定通知期、仅罚款不得止赎、先取得判决等）",
+    "has": "(may not|shall not|only if|unless|at least)[^.]{0,200}(foreclos)|(foreclos)[^.]{0,200}(at least|months|\\$[0-9]|days|vote|solely)",
+    "label": "foreclosure",
+    "comment": "有：条文写明至少一条止赎前置条件；没有：只写“可像抵押一样止赎”和时效。摘句由 Luna 摘出，程序核对逐字存在于原文。",
+    "ask": "conditions an HOA or condominium association must meet before foreclosing its lien for unpaid assessments (minimum amount or months overdue, board vote, notice period, payment plan, no foreclosure for fines)",
+    "exam": {
+      "yes": {
+        "California": "5720",
+        "Colorado": "38-33.3-316.3",
+        "Florida": "718.116"
+      },
+      "no": [
+        "Kansas",
+        "Missouri",
+        "Atlantis"
+      ]
+    }
   },
-  "not": "discriminat|civil rights|fair housing|human rights|human relations",
-  "misfire": {
-   "Arkansas": "16-123-304 是公平住房（反歧视）委员会，不是受理协会纠纷的部门",
-   "Idaho": "摘到的条号 514B-61 是夏威夷法，不是爱达荷",
-   "Maine": "句子来自宾州统一规划社区法（5316），不是缅因",
-   "Pennsylvania": "5316 是协会费用留置权等条文，不是州部门受理投诉",
-   "Minnesota": "515B.3-102 是协会自身权力，不是州部门受理投诉"
+  "receiver": {
+    "key": "法院为协会任命接管人（董事会凑不齐法定人数、协会瘫痪或失管，业主、抵押权人或主管部门可申请）",
+    "has": "(fails? to fill vacancies|distressed|(appoint\\w*|petition)[^.]{0,60}(receiver|custodian)[^.]{0,80}(association|condominium|corporation|unit owners|board)|custodian)",
+    "label": "receiver",
+    "comment": "有：条文写明法院可为协会任命接管人；没有：没摘到。止赎诉讼中为收租任命接管人是单位层面，不算。",
+    "ask": "a court appointing a receiver or custodian for an HOA, condominium association or nonprofit corporation, for example when the board cannot reach a quorum or the association is not functioning",
+    "exam": {
+      "yes": {
+        "Oregon": "100.418",
+        "Florida": "718.1124",
+        "Maryland": "11-109.3"
+      },
+      "no": [
+        "Atlantis"
+      ]
+    }
+  },
+  "records_penalty": {
+    "key": "协会逾期不给记录的期限和后果（天数、每天罚款、推定故意、赔偿、律师费）",
+    "has": "(\\$\\s?[0-9]+[^.]{0,30}(per|each|a) day|per day|rebuttable presumption|willful|within (ten|10|twenty|21|thirty|30|forty|45|sixty|60|five|5|fifteen|15)[^.]{0,30}days|attorney)",
+    "label": "records",
+    "comment": "有：写明答复期限或逾期后果；部分句子是非营利公司对会员的查阅，用到信里前要逐条读原文。",
+    "ask": "a deadline for an HOA or condominium association to provide records to an owner, or a penalty, damages or attorney fees when it does not",
+    "exam": {
+      "yes": {
+        "Florida": "718.111",
+        "Utah": "57-8a-227",
+        "Texas": "209.005"
+      },
+      "no": [
+        "Atlantis"
+      ],
+      "note": "Georgia 14-3-1604(c)（法院下令查阅时判付律师费）确有，但 12-21 对账问法答 NO：示范法州的这一条对账常漏，记“没有”前要读原文。"
+    }
+  },
+  "fine_hearing": {
+    "key": "罚款前的通知与听证程序",
+    "has": "(opportunity to be heard|hearing)",
+    "label": "fine",
+    "comment": "有：条文要求罚款前通知并给机会陈述或听证；没有：没摘到，不代表可以不经通知罚款。",
+    "ask": "notice and an opportunity to be heard before an HOA or condominium association may fine an owner",
+    "exam": {
+      "yes": {
+        "Florida": "718.303",
+        "Colorado": "38-33.3-209.5",
+        "Connecticut": "47-244"
+      },
+      "no": [
+        "Wisconsin",
+        "Atlantis"
+      ]
+    }
+  },
+  "deemed_approval": {
+    "key": "建筑、改造申请逾期未答复视为批准",
+    "has": "(deemed|considered|presumed|shall be) (to be )?(approved|granted)|failure (of the \\w+ )?to (respond|act|approve|disapprove)|is not (approved|disapproved|denied) within|shall be (approved|deemed)",
+    "label": "approval",
+    "comment": "有：写明逾期不答复视为批准；多数针对特定用途（电动车充电、防火材料、太阳能）。",
+    "ask": "an architectural or improvement application to an HOA or condominium association being deemed approved if the association does not answer within a time limit",
+    "exam": {
+      "yes": {
+        "California": "4765",
+        "Connecticut": "47-261g",
+        "New Jersey": "45:22A-48"
+      },
+      "no": [
+        "Wisconsin",
+        "Atlantis"
+      ]
+    }
+  },
+  "meeting_court": {
+    "key": "逾期不开年会时业主可要求法院下令开会或自行召集",
+    "has": "(court|circuit|district|superior)[^.]{0,300}(order|compel|call|direct)[^.]{0,200}meeting|meeting[^.]{0,200}(court|circuit|district|superior)|may call a (special )?meeting|petition",
+    "label": "meeting",
+    "comment": "有：条文写明协会不开会时，法院可下令开会，或会员可自行召集；没有：本地和联网都没摘到。",
+    "ask": "a court ordering a meeting of an HOA, condominium association or nonprofit corporation when the annual meeting is not held, or members being allowed to call it themselves",
+    "exam": {
+      "yes": {
+        "Arizona": "10-3703",
+        "Oregon": "65.207",
+        "Iowa": "504.703"
+      },
+      "no": [
+        "Atlantis"
+      ],
+      "note": "Ohio 曾当反例，但对账答 YES（1702.17 会员可自行召集会议），本主题 has 也算“may call a meeting”，所以 Ohio 不是确无，已拿掉。"
+    }
+  },
+  "directors_records": {
+    "key": "董事（理事）查阅公司账簿和记录的法定权利",
+    "ask": "the right of a director of a nonprofit corporation, HOA or condominium association to inspect and copy the corporation's books and records, as distinct from the right of ordinary members",
+    "has": "director",
+    "label": "director",
+    "comment": "有：条文明确写董事（理事）可查阅或复制公司账簿和记录；没有：本地和联网都没摘到专门针对董事的句子（不等于董事无权，他们可能靠普通法或会员身份）。",
+    "exam": {
+      "yes": {
+        "Michigan": "450.2487",
+        "Iowa": "504.1606",
+        "Maine": "715"
+      },
+      "no": [
+        "Atlantis"
+      ]
+    }
+  },
+  "state_complaint_office": {
+    "key": "州级受理业主对协会投诉的部门（监察员、委员会、房地产局等）：能做什么（调解、听证、命令、罚款或只登记转介）、是否须先走协会自己的投诉程序、期限和费用",
+    "has": "ombuds|(division|commission|department|office|agency|bureau)[^.]{0,200}(complaint|investigat|hearing|petition)|(complaint|petition)[^.]{0,200}(division|commission|department|office|agency|bureau)",
+    "label": "complaint office",
+    "comment": "有：条文写明州级部门受理或调查业主对协会的投诉；没有：两路都没查到，可能只有总检察长的一般消费者投诉，信里不写。用到信里前逐条读原文：部门的权力（能否下令、罚款）差别很大。",
+    "ask": "a state agency, ombudsman or commission that receives or investigates complaints by owners against an HOA or condominium association",
+    "exam": {
+      "yes": {
+        "Nevada": "116.625",
+        "Florida": "718.501",
+        "Arizona": "32-2199"
+      },
+      "no": [
+        "Kansas",
+        "Missouri",
+        "Atlantis"
+      ],
+      "note": "yes：NV 业主监察员 NRS 116.625、FL 公寓处 718.501、VA 共同利益社区监察员 54.1-2354.x、AZ 房地产局听证 32-2199。no：KS、MO 没有专管协会的州部门。 Virginia（54.1-2354.x 监察员）确有，但本地库只有条文里顺带提到条号的句子，摘句考题会答“没有”，所以不放进考题。"
+    },
+    "not": "discriminat|civil rights|fair housing|human rights|human relations",
+    "misfire": {
+      "Arkansas": "16-123-304 是公平住房（反歧视）委员会，不是受理协会纠纷的部门",
+      "Idaho": "摘到的条号 514B-61 是夏威夷法，不是爱达荷",
+      "Maine": "句子来自宾州统一规划社区法（5316），不是缅因",
+      "Pennsylvania": "5316 是协会费用留置权等条文，不是州部门受理投诉",
+      "Minnesota": "515B.3-102 是协会自身权力，不是州部门受理投诉"
+    }
+  },
+  "maintenance_duty": {
+    "key": "公用部分和单元的维修责任归谁（含漏水造成的损坏由谁负责）",
+    "has": "(responsib\\w*|shall maintain|duty to maintain|obligat\\w* to maintain|liable)[^.]{0,200}(common element|common area|limited common|unit)|(maintenance|maintain|repair)[^.]{0,120}(replacement|replace)[^.]{0,150}(common element|common area|limited common|unit)|(damage|leak)[^.]{0,200}(common element|common area|unit)[^.]{0,200}(liable|responsib|repair|pay)",
+    "label": "maintenance",
+    "comment": "有：条文写明公用部分、限用公用部分或单元由协会还是业主维修、更换，或漏水等损坏由谁负责；没有：本地和联网都没摘到。起因：5.5 万帖里“漏水和谁负责修”3535 帖，最多（jimmy 2026-12-21 “动手”）。",
+    "ask": "who must maintain, repair and replace the common elements, limited common elements and units of a condominium or HOA (the association or the unit owner), and who is liable for damage such as water leaks coming from the common elements or another unit",
+    "exam": {
+      "yes": {
+        "Connecticut": "47-249",
+        "Colorado": "38-33.3-307",
+        "West Virginia": "36B-3-107"
+      },
+      "no": [
+        "Atlantis"
+      ],
+      "note": "三条都已读原文（2026-12-21）：UCIOA 3-107 “协会修公用部分，业主修本单元”。"
+    },
+    "misfire": {
+      "Idaho": "摘到的 514B-137 是夏威夷公寓法（爱达荷目录里存的 PDF 其实是夏威夷 514B），不是爱达荷",
+      "American Samoa": "摘到的 34.08.380 是阿拉斯加法（akleg.gov 页面误存进美属萨摩亚目录），不是美属萨摩亚"
+    }
   }
- },
- "maintenance_duty": {
-  "key": "公用部分和单元的维修责任归谁（含漏水造成的损坏由谁负责）",
-  "has": "(responsib\\w*|shall maintain|duty to maintain|obligat\\w* to maintain|liable)[^.]{0,200}(common element|common area|limited common|unit)|(maintenance|maintain|repair)[^.]{0,120}(replacement|replace)[^.]{0,150}(common element|common area|limited common|unit)|(damage|leak)[^.]{0,200}(common element|common area|unit)[^.]{0,200}(liable|responsib|repair|pay)",
-  "label": "maintenance",
-  "comment": "有：条文写明公用部分、限用公用部分或单元由协会还是业主维修、更换，或漏水等损坏由谁负责；没有：本地和联网都没摘到。起因：5.5 万帖里“漏水和谁负责修”3535 帖，最多（jimmy 2026-12-21 “动手”）。",
-  "ask": "who must maintain, repair and replace the common elements, limited common elements and units of a condominium or HOA (the association or the unit owner), and who is liable for damage such as water leaks coming from the common elements or another unit",
-  "exam": {
-   "yes": {
-    "Connecticut": "47-249",
-    "Colorado": "38-33.3-307",
-    "West Virginia": "36B-3-107"
-   },
-   "no": [
-    "Atlantis"
-   ],
-   "note": "三条都已读原文（2026-12-21）：UCIOA 3-107 “协会修公用部分，业主修本单元”。"
-  }
- }
 }
