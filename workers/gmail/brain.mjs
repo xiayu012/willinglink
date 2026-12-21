@@ -265,6 +265,16 @@ export async function reportToTeam(sql, { kind, title, detail }, from) {
 
 export const onlyCommand = (said) => COMMAND_ONLY.test(String(said).split('\n').filter((l) => l.trim()).slice(-1)[0] || '') && String(said).trim().length < 40;
 
+/** 短信有长度上限：在句子结尾处收住，不把一句话切成半截；一句就超长的，在词间断开。 */
+export function wholeSentences(text, max) {
+  const s = String(text || '').trim();
+  if (s.length <= max) return s;
+  const head = s.slice(0, max);
+  const ends = [...head.matchAll(/[.!?](?=\s)|[。！？]/g)].map((m) => m.index + 1);
+  if (ends.length) return head.slice(0, ends.at(-1)).trim();
+  return `${head.slice(0, max - 3).replace(/\s+\S*$/, '')}...`;
+}
+
 /** 不管哪个模型写的，发出去前都过这一道。 */
 export function guardReply(text, { said = '', history = '', line = '', outsider = false } = {}) {
   let reply = String(text || '').trim();

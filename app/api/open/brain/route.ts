@@ -96,11 +96,12 @@ export async function POST(request: Request) {
   const ready = signedBuild(body.ready) ? body.ready.id : 0;
   if (!text && !files.length && !ready) return Response.json({ error: "Bad request" }, { status: 400 });
   // 收信程序也走这里（workers/gmail/email-ai.mjs）：来信它自己已经进了总收件口，这里不重复记。
-  const channel = body.channel === "email" ? "email" : "web";
   const background = typeof body.background === "string" ? body.background : "";
   const vid = readVid(request.headers);
   // 我们自己的测试（team 标记）不进总收件口。
   const team = readTeam(request.headers);
+  // sms 只给我们自己抽查用（scripts/live-sms-check.mjs），只回文字，不发短信；真短信走 sms-ai.ts。
+  const channel = body.channel === "email" ? "email" : body.channel === "sms" && team && body.test === true ? "sms" : "web";
   // 测试脚本带 test：照常回答，但不许下开发单（2026-12-21 测速时真下了两张）。只有带 team 标记的才认。
   if (!team && channel === "web" && isHappening(text)) after(() => noteNotTriggered(text));
   if (!team && channel === "web") after(() => logIntake({ channel: "web_chat", text: [text.slice(0, 2000), files.length ? `[attached: ${files.map((f) => String(f?.name ?? "file").slice(0, 60)).join(", ")}]` : ""].filter(Boolean).join("\n"), sender: vid ? `vid:${vid}` : null }));
@@ -133,7 +134,7 @@ export async function POST(request: Request) {
       }
       // 这个人是谁：邮件带签名的寄件地址；网页用浏览器号。IP 只当线索。
       const who = typeof body.who === "string" ? body.who.toLowerCase().slice(0, 200) : "";
-      const key = channel === "email" ? (who && body.whoSig === signWho(who) ? `email:${who}` : "") : vid ? `web:${vid}` : "";
+      const key = channel === "email" ? (who && body.whoSig === signWho(who) ? `email:${who}` : "") : channel === "web" && vid ? `web:${vid}` : "";
       const where = channel === "web" ? hashIp(ip) : "";
       const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
       const known = done ? "" : await recall(key, words, where, channel, !before, on);
