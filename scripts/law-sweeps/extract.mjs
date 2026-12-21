@@ -55,7 +55,7 @@ async function one(name, topic, tok) {
   const ckey = path.join(OUT, 'cache', crypto.createHash('sha1').update(prompt).digest('hex') + '.json');
   let cached = null; try { cached = JSON.parse(fs.readFileSync(ckey, 'utf8')); } catch {}
   const r = cached ? null : await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', { signal: AbortSignal.timeout(90000), method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tok}` }, body: JSON.stringify({ model: 'openai/gpt-6-luna', messages: [{ role: 'user', content: prompt }], response_format: { type: 'json_object' } }) });
-  if (r && (r.status === 402 || r.status === 401)) { console.error('STOP: gateway refused (' + r.status + '): out of credit or bad token; nothing written'); process.exit(2); }
+  if (r && (r.status === 402 || r.status === 401)) { fs.writeFileSync(path.join(OUT, 'STOP_GATEWAY'), 'luna ' + r.status); console.error('STOP: gateway refused (' + r.status + '): out of credit or bad token; nothing written'); process.exit(2); }
   const j = cached ? { choices: [{ message: { content: cached.content } }], usage: { cached: true } } : await r.json(); const content = j?.choices?.[0]?.message?.content || '';
   if (!cached && content) fs.writeFileSync(ckey, JSON.stringify({ content }));
   let q = []; try { q = JSON.parse(content).quotes || []; } catch { return { name, files, quotes: [], note: 'bad json', usage: j?.usage } }
@@ -70,6 +70,7 @@ const LOG = path.join(LAW, 'web', '_log.jsonl');
 const BLOCKED_HOST = /justia\.com|paclii\.org|findlaw\.com|casetext\.com/; // 这些站对程序有人机验证，不去碰（findlaw 只能用内置浏览器，程序里跳过）
 async function ask(q, tok) {
   const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', { signal: AbortSignal.timeout(90000), method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tok}` }, body: JSON.stringify({ model: 'perplexity/sonar', max_tokens: 700, messages: [{ role: 'system', content: 'Find official or legal-publisher pages. List section numbers and the exact page URLs that contain the full statute text.' }, { role: 'user', content: q }] }) });
+  if (r.status === 402 || r.status === 401) { fs.writeFileSync(path.join(OUT, 'STOP_GATEWAY'), 'search ' + r.status); console.error('STOP: gateway refused (' + r.status + ') during web search'); process.exit(2); }
   const j = await r.json(); const text = j?.choices?.[0]?.message?.content || ''; const found = (text.match(/https?:\/\/[^\s\]\)>"'<,]+/g) || []).map((u) => u.replace(/\[\d*\]?$/, '').replace(/[.;:`*]+$/, '')); return { text, cites: [...new Set([...(j?.citations || []), ...found])], cost: j?.usage?.cost || 0 };
 }
 function strip(html) { return html.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n'); }
@@ -146,7 +147,13 @@ if (process.argv.includes('--fallback')) {
   console.log('fallback for', need.length, 'jurisdictions; cost $', Object.values(fbRes).reduce((a, x) => a + (x.cost || 0), 0).toFixed(3));
 }
 results.sort((a, b) => a.name.localeCompare(b.name));
-fs.writeFileSync(path.join(OUT, `${topicKey}.json`), JSON.stringify(results, null, 1));
+// 只跑了部分辖区（试跑、小样）时并进原有结果。2026-12-21 试跑一个州把整份结果覆盖成只剩那一个州，估价随之算错。
+const outFile = path.join(OUT, `${topicKey}.json`);
+let merged = results;
+if (names.length < Object.keys(ST).length && fs.existsSync(outFile)) {
+  try { const got = new Set(results.map((r) => r.name)); merged = [...JSON.parse(fs.readFileSync(outFile, 'utf8')).filter((r) => !got.has(r.name)), ...results].sort((a, b) => a.name.localeCompare(b.name)); } catch {}
+}
+fs.writeFileSync(outFile, JSON.stringify(merged, null, 1));
 const tokens = results.reduce((a, r) => a + (r.usage?.total_tokens || 0), 0);
 console.log(`done ${results.length} jurisdictions, tokens ${tokens}`);
 for (const r of results) console.log(r.name.padEnd(24), r.error ? 'ERR ' + r.error : `files ${r.files?.length ?? 0} kept ${r.kept?.length ?? 0} dropped ${r.dropped ?? 0} ${r.note || ''}`);
