@@ -10,6 +10,10 @@
   {
    "url": "https://www.scstatehouse.gov/code/t27c030.php",
    "act": "hoa 27-30"
+  },
+  {
+   "url": "https://www.scstatehouse.gov/code/t16c011.php",
+   "act": "towing"
   }
  ],
  "New York": [
@@ -54,6 +58,10 @@
     "ll",
     "mm"
    ]
+  },
+  {
+   "url": "https://www.nysenate.gov/legislation/laws/GBS/399-V",
+   "act": "towing"
   }
  ],
  "Rhode Island": [
@@ -62,6 +70,10 @@
    "act": "nonprofit 7-6",
    "from": 1,
    "to": 108
+  },
+  {
+   "url": "https://webserver.rilegislature.gov/Statutes/TITLE39/39-12.1/39-12.1-12.htm",
+   "act": "towing"
   }
  ],
  "Massachusetts": [
@@ -139,6 +151,94 @@
   {
    "url": "https://texas.public.law/statutes/tex._occ._code_section_2308.252",
    "act": "towing Occ. Code 2308.252"
+  }
+ ],
+ "Arizona": [
+  {
+   "url": "https://www.azleg.gov/ars/33/01818.htm",
+   "act": "towing"
+  }
+ ],
+ "Colorado": [
+  {
+   "url": "https://colorado.public.law/statutes/crs_40-10.1-405",
+   "act": "towing"
+  }
+ ],
+ "Illinois": [
+  {
+   "url": "https://www.ilga.gov/legislation/ilcs/fulltext.asp?DocName=062500050K4-203",
+   "act": "towing"
+  }
+ ],
+ "Maryland": [
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gtr&section=21-10A-02",
+   "act": "towing"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gtr&section=21-10A-04",
+   "act": "towing"
+  }
+ ],
+ "Minnesota": [
+  {
+   "url": "https://www.revisor.mn.gov/statutes/cite/168B.035",
+   "act": "towing"
+  },
+  {
+   "url": "https://www.revisor.mn.gov/statutes/cite/515B.3-107",
+   "act": "towing"
+  }
+ ],
+ "New Hampshire": [
+  {
+   "url": "https://gc.nh.gov/rsa/html/XXI/262/262-40-a.htm",
+   "act": "towing"
+  }
+ ],
+ "Ohio": [
+  {
+   "url": "https://codes.ohio.gov/ohio-revised-code/section-4513.60",
+   "act": "towing"
+  },
+  {
+   "url": "https://codes.ohio.gov/ohio-revised-code/section-4513.601",
+   "act": "towing"
+  }
+ ],
+ "Oregon": [
+  {
+   "url": "https://www.oregonlegislature.gov/bills_laws/ors/ors098.html",
+   "act": "towing"
+  }
+ ],
+ "Utah": [
+  {
+   "url": "https://le.utah.gov/xcode/Title72/Chapter9/72-9-S603.html",
+   "act": "towing"
+  }
+ ],
+ "Virginia": [
+  {
+   "url": "https://law.lis.virginia.gov/vacode/title46.2/chapter12/section46.2-1231/",
+   "act": "towing"
+  },
+  {
+   "url": "https://law.lis.virginia.gov/vacode/title46.2/chapter12/section46.2-1232/",
+   "act": "towing"
+  }
+ ],
+ "Washington": [
+  {
+   "url": "https://app.leg.wa.gov/RCW/default.aspx?cite=46.55.070",
+   "act": "towing"
+  }
+ ],
+ "Wisconsin": [
+  {
+   "url": "https://docs.legis.wisconsin.gov/statutes/statutes/349/13",
+   "act": "towing"
   }
  ]
 }
