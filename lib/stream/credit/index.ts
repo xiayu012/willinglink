@@ -6,6 +6,7 @@ import { db, type Sql } from "../person";
 import {
   EMPTY,
   faceOf,
+  needsAddress,
   pay,
   payeesOf,
   pocketOf,
@@ -108,6 +109,7 @@ export async function look(
       ...money,
       earned: earned.cents,
       face: Boolean(await faceOf(sql, visitor)),
+      needsAddress: await needsAddress(sql, visitor),
       costs: Object.fromEntries(found.map((w) => [w.id, costOf(w, visitor)])),
       makers: Object.fromEntries(
         found.flatMap((w) => {

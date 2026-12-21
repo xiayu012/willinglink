@@ -28,6 +28,7 @@ import { polygon } from "viem/chains";
 import { chargeScene, download, look, sceneCost, settleScene } from "../lib/stream/credit";
 import { db } from "../lib/stream/person";
 import {
+  canCarry,
   collect,
   makeReady,
   openFace,
@@ -301,6 +302,34 @@ const checks: [string, () => Promise<void>][] = [
     await assert.rejects(sendOut(me.visitor, out, 340, await signed(me.wallet, thief.face, move)));
     assert.equal((await sendOut(me.visitor, out, 340, await signed(me.wallet, me.face, move))).ok, true);
     assert.deepEqual([(await has(out)) - start, await has(me.wallet)], [340, 0]);
+  }],
+  ["换了手机：刷脸认回来，再答应一次额度，花的还是原来钱包里的钱", async () => {
+    const me = await person(300, 500);
+    const next = key();
+    const { address } = (await savePocket(me.visitor, next.publicKey)) as { address: Address };
+    assert.equal((await openFace(me.visitor))?.address, me.wallet);
+    assert.deepEqual([(await look(me.visitor, [], address)).left, (await look(me.visitor, [], address)).purse.ready], [300, 0]);
+    const told = { cents: 300, start: Math.floor(Date.now() / 1000) - 86_400, salt: toHex(randomBytes(32)) };
+    const allow: Allow = { account: me.wallet, spender: address, ...told };
+    const smart = await toCoinbaseSmartAccount({ client, address: me.wallet, owners: [me.face.signer, ALLOWANCES], version: "1.1" });
+    assert.deepEqual(await saveAllow(me.visitor, address, told, await smart.signTypedData(allowTypedData(allow))), { ok: true });
+    await makeReady(me.visitor, address);
+    const proof = await signed(address, next, payData(allow, [{ to: company, cents: 10 }]));
+    assert.equal((await download(me.visitor, await picture(), 10, address, proof)).state, "ok");
+    assert.equal(await has(me.wallet), 290);
+  }],
+  ["以前发布过图的创作者，知道要补地址；付网费的账户空了就不让充", async () => {
+    const maker = who();
+    assert.equal((await look(maker, [])).needsAddress, false);
+    await picture(maker);
+    assert.equal((await look(maker, [])).needsAddress, true);
+    await savePocket(maker, key().publicKey);
+    assert.equal((await look(maker, [])).needsAddress, false);
+    assert.equal(await canCarry(), true);
+    const set = (v: bigint) => chain.request({ method: "hardhat_setBalance" as never, params: [on.relay.account.address, toHex(v)] as never });
+    await set(10n ** 17n);
+    assert.equal(await canCarry(), false);
+    await set(10n ** 20n);
   }],
   ["抢不走别人的收款地址", async () => {
     const [maker, thief] = [who(), who()];

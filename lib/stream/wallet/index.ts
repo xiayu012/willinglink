@@ -88,6 +88,17 @@ export async function pocketOf(sql: Sql, visitor: string, address: string) {
   return row ?? null;
 }
 
+/** 发布过作品、还没有收款地址的创作者：让他的浏览器悄悄补一个。 */
+export async function needsAddress(sql: Sql, visitor: string) {
+  if (!setup()) {
+    return false;
+  }
+  const [row] = await sql<{ yes: boolean }[]>`
+    select exists (select 1 from stream.scene where visitor = ${visitor} and published_at is not null)
+      and not exists (select 1 from stream.wallet where visitor = ${visitor}) as yes`;
+  return row.yes;
+}
+
 /** 付给创作者时，钱到哪：刷脸钱包优先，没有就先到他手机里那把小钥匙的地址。 */
 export async function payeesOf(sql: Sql, makers: string[]) {
   if (makers.length === 0) {
@@ -98,6 +109,28 @@ export async function payeesOf(sql: Sql, makers: string[]) {
     where visitor = any(${makers})
     order by visitor, kind, created_at desc`;
   return new Map(rows.map((r) => [r.visitor, r.address]));
+}
+
+/** 付网费的账户至少要有这么多 POL，大约够付一百次 */
+const FEE_FLOOR = 10n ** 18n;
+/**
+ * 付网费的账户还有没有钱。没有就先不让人充值：钱进得来、花不出去，比充不了更糟。
+ * 问不到也当没有。
+ */
+export async function canCarry(): Promise<boolean> {
+  const on = setup();
+  if (!on) {
+    return false;
+  }
+  try {
+    const left = await on.chain.getBalance({ address: on.relay.account.address });
+    if (left < FEE_FLOOR) {
+      console.error("[stream/wallet] fee account is low", String(left));
+    }
+    return left >= FEE_FLOOR;
+  } catch {
+    return false;
+  }
 }
 
 const balance = async (on: On, address: Address) =>
@@ -414,6 +447,9 @@ export const collect = (
     return { ok: true };
   });
 
+/** 转出去最少这么多美分。再小就只是在耗我们的网费 */
+export const LEAST_OUT = 10;
+
 /** 他刷脸，把钱转到自己的别处（比如 Cash App）。 */
 export const sendOut = (
   visitor: string,
@@ -423,7 +459,11 @@ export const sendOut = (
 ) =>
   open(async (sql, on) => {
     const face = await faceOf(sql, visitor);
-    if (!face || amount < 1 || (await balance(on, face.address)) < amount) {
+    if (
+      !face ||
+      amount < LEAST_OUT ||
+      (await balance(on, face.address)) < amount
+    ) {
       return { ok: false };
     }
     await build(sql, on, face.address, faceOwners(face.public_key));

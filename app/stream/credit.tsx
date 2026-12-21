@@ -106,6 +106,12 @@ export function useCredit(
         return;
       }
       keepMoney(reply);
+      if (reply.needsAddress) {
+        // 以前发布过图的创作者：悄悄补一个收钱的地址
+        wallet()
+          .then((kit) => kit.ensurePocket(visitor()))
+          .catch(() => null);
+      }
       for (const [id, to] of Object.entries(reply.makers)) {
         makersRef.current.set(id, to);
       }

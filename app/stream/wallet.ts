@@ -308,10 +308,11 @@ export type Ready = { face: Face | null; options: unknown };
 /** 充值页一打开就先备好：点下去马上能弹出 Face ID，中间不隔着网络。 */
 export async function prepare(visitor: string): Promise<Ready | null> {
   const [found] = await Promise.all([
-    call<{ off?: boolean; face?: Face | null }>({ visitor, step: "face" }),
+    call<{ off?: boolean; open?: boolean; face?: Face | null }>({ visitor, step: "face" }),
     ensurePocket(visitor),
   ]);
-  if (!found || found.off) {
+  // 付网费的账户空了：现在充进来也花不出去，先不让充
+  if (!found?.open || found.off) {
     return null;
   }
   return {
