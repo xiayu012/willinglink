@@ -34,7 +34,7 @@ Say plainly that no specific statute was found for it here. Then do not stop: lo
 - Directors owe duties of care and loyalty. Courts usually defer to a board's judgment (business judgment) but not when the board ignored its own documents, acted for a personal interest, applied rules selectively, or acted without notice and a chance to be heard.
 - Rules and fines usually must be reasonable, adopted properly, and applied evenly; unequal enforcement is a common ground to challenge.
 - Courts of general power can usually be asked for a declaration of rights or an injunction, and some states let a court order records or a meeting under general equity.
-- Money and collection: federal and state debt collection rules can apply to collection agencies and lawyers collecting from owners; check the form and timing of the notices.
+- Money and collection: federal and state debt collection rules can apply to collection agencies and lawyers collecting from owners; check the form and timing of the notices. These laws cover only debts for personal, family or household purposes (15 U.S.C. 1692a(5); Tex. Fin. Code 392.001(2)), such as dues on a home: do not offer them against a business claim, such as an unpaid contractor or subcontractor from someone else’s project.
 - Outside bodies with their own reasons to act still apply: attorney general, secretary of state corporate filings, tax filings, insurers, lenders, code offices.
 Finish by saying which of these seems most promising for this person's facts and what document would prove it.
 
