@@ -30,11 +30,24 @@ for (const [state, cite, trigger, consequence] of [
   ['Texas', 'Tex. Bus. Orgs. Code §22.154', 'A required annual meeting is not called before the 61st day after a member demands it.', 'The member can compel the meeting by legal action against the board, and the ordinary and equity writs of the courts are available.'],
 ]) RULES.push([state, cite, trigger, consequence]);
 
+// 2026-12-21 云端重跑 meeting_court 后逐句读原文补的州（来源网址在 law-sweeps.mjs）。
+// 没收：AK、LA、RI、SD、北马里亚纳的同类条文只在营利公司法里（"shareholder"）；特拉华走非股份公司专条，和堪萨斯、俄克拉何马放在一起；PA 已在 court-step.mjs 走会员自行召集。
+for (const [state, cite, trigger, consequence] of [
+  ['Arizona', 'A.R.S. §10-3703', 'No annual meeting within fifteen months after the last one, or a required regular meeting is forty days late, or a valid member demand for a special meeting gets no notice within thirty days.', 'The court can summarily order the meeting, set its time, place and notice, and order the corporation to pay the member\'s costs, including reasonable attorney fees.'],
+  ['Minnesota', 'Minn. Stat. §317A.434', 'No meeting within the earlier of six months after the fiscal year ends or 15 months after the last one, or a valid member demand for a special meeting gets no notice within 30 days.', 'On application of 50 voting members or ten percent of them (whichever is less), the district court can order the meeting and set its time, place, notice and quorum.'],
+  ['Oregon', 'ORS 65.207', 'No annual meeting within the earlier of six months after the fiscal year ends or 15 months after the last annual meeting.', 'Any member entitled to take part can ask the circuit court to summarily order the meeting.'],
+  ['Utah', 'Utah Code §16-6a-703', 'A required annual meeting was not held within 15 months after the last one, or a valid call or demand for a special meeting gets no notice within 30 days.', 'The court can summarily order the meeting and set its time, place, notice and quorum.'],
+  ['Illinois', '805 ILCS 105/107.05', 'No annual meeting within the earlier of six months after the fiscal year ends or 15 months after the last one, and no notice of meeting within 60 days after a written request to the president.', 'Any voting member can ask the circuit court for an order that the meeting be held at a set time and place.'],
+  ['Guam', '18 GCA §2210', 'No one is authorized to call a meeting, or the officer who is refuses or neglects to call it.', 'The Superior Court can order a member to call the meeting with proper notice, and can name who presides.'],
+  ['Massachusetts', 'M.G.L. c. 180, §6A', 'Members holding at least ten percent of the smallest quorum applied in writing for a special meeting and no officer is able and willing to call it.', 'The Supreme Judicial or Superior Court can authorize those members to call the meeting themselves.'],
+  ['Virginia', 'Va. Code §55.1-1952(C)', 'A condominium has held no annual meeting because there was no quorum, after good-faith attempts in three successive years.', 'Any voting unit owner can ask the circuit court to order an annual meeting to elect the board; the court can set the quorum.'],
+]) RULES.push([state, cite, trigger, consequence]);
+
 // New Jersey 单独一条：期限写法不同（N.J.S.A. 15A:5-2）。
 RULES.push(['New Jersey', 'N.J.S.A. §15A:5-2', 'No meeting within 30 days after the date set for it, or, if no date is set, within 13 months after the last annual meeting (25 months where meetings are every two years).', 'The Superior Court can set the time and place, and the members present in person or by proxy are a quorum, whatever the bylaws say.']);
 
-// 堪萨斯、俄克拉何马没有单独的非营利法，一般公司法里有非股份公司专条（2026-12-20 原文）。
-for (const [state, cite] of [['Kansas', 'K.S.A. §17-6505(d)'], ['Oklahoma', '18 O.S. §1062(D)']]) {
+// 堪萨斯、俄克拉何马没有单独的非营利法，一般公司法里有非股份公司专条（2026-12-20 原文）；特拉华同理（2026-12-21 原文）。
+for (const [state, cite] of [['Kansas', 'K.S.A. §17-6505(d)'], ['Oklahoma', '18 O.S. §1062(D)'], ['Delaware', '8 Del. C. §215(d)']]) {
   RULES.push([state, cite, 'The election of the governing body of a nonstock corporation was not held within the time the bylaws set.', 'At a court-ordered election, the members present in person or by proxy are a quorum, whatever the governing documents say.']);
 }
 
