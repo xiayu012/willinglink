@@ -2,8 +2,8 @@
 
 // 个人页（老板 2026-12-20，版式照抖音的个人页）。现在只开了两格：场记板做过的、点赞过的。
 // 都记在这个浏览器里，只有他自己看得到。其余的按钮点了都说“正在做”。
-import { Grid3x3, Heart, Lock, Pencil, Plus, User } from "lucide-react";
-import { useState } from "react";
+import { Grid3x3, Heart, Lock, Menu, Pencil, Plus, User } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { Scene } from "./scene";
 import styles from "./profile.module.css";
 
@@ -73,6 +73,51 @@ function Tile({
   );
 }
 
+/** 右上角三条杠：条款和隐私收在里面，不摆在外面（老板 2026-12-21）。 */
+function More() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  return (
+    <div className={styles.more}>
+      <button
+        aria-expanded={open}
+        aria-label="Menu"
+        className={styles.icon}
+        onClick={() => setOpen((now) => !now)}
+        type="button"
+      >
+        <Menu aria-hidden size={24} />
+      </button>
+      {open ? (
+        <>
+          <button
+            aria-label="Close menu"
+            className={styles.behind}
+            onClick={() => setOpen(false)}
+            tabIndex={-1}
+            type="button"
+          />
+          <nav aria-label="More" className={styles.menu}>
+            <a href="/picture-terms">Terms</a>
+            <a href="/privacy">Privacy</a>
+          </nav>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export function Profile({
   visitor,
   scenes,
@@ -117,6 +162,7 @@ export function Profile({
         >
           <Pencil aria-hidden size={22} />
         </button>
+        <More />
       </header>
       <div className={styles.head}>
         <div className={styles.who}>
@@ -207,10 +253,6 @@ export function Profile({
               ))}
         </ul>
       )}
-      <p className={styles.legal}>
-        <a href="/picture-terms">Terms</a>
-        <a href="/privacy">Privacy</a>
-      </p>
     </section>
   );
 }
