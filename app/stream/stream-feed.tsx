@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { dollars, SCENE_FEE } from "@/lib/stream/credit/prices";
 import { type FeedItem, toFeedItem } from "@/lib/stream/feed-item";
 import type { Reason } from "@/lib/stream/moderate/reasons";
 import {
@@ -25,6 +26,8 @@ import {
   type Kept,
   whoAmI,
 } from "./keep";
+import { useCredit } from "./credit";
+import creditStyles from "./credit.module.css";
 import { Profile } from "./profile";
 import { ReportSheet } from "./report";
 import {
@@ -36,6 +39,7 @@ import {
   useScenes,
 } from "./scene";
 import styles from "./stream.module.css";
+import { TopUp } from "./topup";
 
 // 竖屏图片信息流：手机上整屏一张、上下滑切换；电脑上中间一列，按钮在右侧。
 // 点赞 / 收藏在浏览器本地记着（显示用），同时作为判断交给服务器。
@@ -127,6 +131,8 @@ type SlideProps = {
   onLike: (id: string) => void;
   onSave: (id: string) => void;
   onDownload: (item: FeedItem) => void;
+  /** 下载要多少美分。0 是不收，没有是还没问到 */
+  cost?: number;
   /** 自己做的那张没有 */
   onReport?: () => void;
 };
@@ -143,6 +149,7 @@ const Slide = memo(function Slide({
   onLike,
   onSave,
   onDownload,
+  cost,
   onReport,
 }: SlideProps) {
   return (
@@ -199,7 +206,7 @@ const Slide = memo(function Slide({
             <span className={styles.count}>{liked ? 1 : 0}</span>
           </button>
           <button
-            aria-label="Download"
+            aria-label={cost ? `Download for ${dollars(cost)}` : "Download"}
             className={styles.action}
             onClick={() => onDownload(item)}
             type="button"
@@ -207,7 +214,9 @@ const Slide = memo(function Slide({
             <span className={styles.actionIcon}>
               <Download aria-hidden size={28} />
             </span>
-            <span className={styles.count}>Save</span>
+            <span className={styles.count}>
+              {cost ? dollars(cost) : "Save"}
+            </span>
           </button>
           <button
             aria-label="Save and say what you'd like to see"
@@ -319,6 +328,19 @@ export function StreamFeed({
   /** 认出是老用户以后要做的事、要不要滑出那一条。在下面填上。 */
   const restoreRef = useRef<(found: Found) => void>(() => undefined);
   const askRef = useRef<(ask: KeepAsk) => void>(() => undefined);
+  // ---- 数字和付费下载（lib/stream/credit/README.md）----
+  const visitor = useCallback(() => visitorRef.current, []);
+  const {
+    left,
+    costs,
+    pay,
+    refresh: refreshCredit,
+    restart: restartCredit,
+  } = useCredit(visitor, items, index);
+  /** 不够了：要多少，充好以后接着做什么 */
+  const [short, setShort] = useState<{ need: number; then: () => void } | null>(
+    null
+  );
 
   const itemAt = useCallback((i: number) => items[i], [items]);
   /** 还在出图 / 下载中的张数：没好的图不进队列，刷到的永远是已经能看的图。 */
@@ -468,6 +490,9 @@ export function StreamFeed({
     const me = visitorId();
     visitorRef.current = me.id;
     whoAmI(me.id, me.fresh).then((reply) => {
+      if (!reply?.kept) {
+        restartCredit();
+      }
       if (reply?.kept) {
         restoreRef.current({ visitor: reply.visitor, kept: reply.kept });
       } else if (reply?.ask) {
@@ -509,7 +534,7 @@ export function StreamFeed({
       document.removeEventListener("visibilitychange", flush);
       document.removeEventListener("visibilitychange", resume);
     };
-  }, [fetchMore, finalizeJudgment]);
+  }, [fetchMore, finalizeJudgment, restartCredit]);
 
   useEffect(() => {
     setLikes(readSet(LIKES_KEY));
@@ -983,7 +1008,6 @@ export function StreamFeed({
     [toggle]
   );
   // ---- 场记板 ----
-  const visitor = useCallback(() => visitorRef.current, []);
   const {
     scenes,
     say,
@@ -996,6 +1020,33 @@ export function StreamFeed({
   const [sheet, setSheet] = useState<{ source: string; words: string } | null>(
     null
   );
+  // 画成了、没画成，剩的钱会变，再问一次。
+  const settled = scenes.map((s) => s.id + s.state).join();
+  useEffect(() => {
+    if (settled) {
+      refreshCredit();
+    }
+  }, [settled, refreshCredit]);
+  /** 说完了，去画。不够就弹充值，他写的话留着；充好了接着画。 */
+  const draw = async (words: string, source: string) => {
+    const tooLow = () =>
+      setShort({ need: SCENE_FEE, then: send });
+    const send = async () => {
+      setSheet(null);
+      askRef.current("pictures");
+      const recorded = await say(words, source);
+      refreshCredit();
+      if (!recorded) {
+        setSheet({ source, words });
+        tooLow();
+      }
+    };
+    if (left !== null && left < SCENE_FEE) {
+      tooLow();
+    } else {
+      await send();
+    }
+  };
   const save = useCallback(
     (id: string) => {
       toggle(SAVES_KEY, id, setSaves, true);
@@ -1034,9 +1085,10 @@ export function StreamFeed({
         return all;
       });
       bringScenes(kept.scenes);
+      restartCredit();
       setKeep(null);
     },
-    [bringScenes]
+    [bringScenes, restartCredit]
   );
   restoreRef.current = restore;
   askRef.current = async (ask) => {
@@ -1131,6 +1183,7 @@ export function StreamFeed({
   const [visitorShown, setVisitorShown] = useState("");
   const openProfile = useCallback(() => {
     setSheet(null);
+    setShort(null);
     setVisitorShown(visitorRef.current);
     setView("profile");
   }, []);
@@ -1208,6 +1261,7 @@ export function StreamFeed({
     if (currentId) {
       setReporting(null);
       setSheet(null);
+      setShort(null);
       // 接着刷就收起来，不催他。问老用户的那条多留几张，免得一滑就错过。
       backLeftRef.current -= 1;
       setKeep((open) =>
@@ -1226,17 +1280,40 @@ export function StreamFeed({
 
   // 下载图片：和截图一样算「想留下这张」的强信号。
   // 手机上优先弹系统分享面板（有「存储图像」，直接进相册）；电脑上直接下载文件。
+  // 扣钱和取图同时进行：iPhone 只在他点完的几秒里肯弹分享面板。
+  const payingRef = useRef(false);
   const download = useCallback(async (item: FeedItem) => {
+    if (payingRef.current) {
+      return;
+    }
+    payingRef.current = true;
     if (!item.local) {
       capturedRef.current.add(item.id);
     }
+    const picture = fetch(item.src)
+      .then((r) => (r.ok ? r.blob() : null))
+      .catch(() => null);
+    const paid = item.local ? null : await pay(item.id);
+    payingRef.current = false;
+    if (!item.local && paid?.state !== "ok") {
+      if (paid?.state === "short") {
+        setShort({ need: paid.cents, then: () => download(item) });
+      } else if (paid?.state === "price") {
+        toast(`This one is ${dollars(paid.cents)}. Tap again to download it.`);
+      } else {
+        toast(
+          paid
+            ? "This picture is no longer available."
+            : "Couldn't download this one. Try again."
+        );
+      }
+      return;
+    }
     try {
-      const blob = await fetch(item.src).then((r) => {
-        if (!r.ok) {
-          throw new Error(String(r.status));
-        }
-        return r.blob();
-      });
+      const blob = await picture;
+      if (!blob) {
+        throw new Error("no picture");
+      }
       const ext = blob.type.includes("svg")
         ? "svg"
         : blob.type.includes("png")
@@ -1266,9 +1343,9 @@ export function StreamFeed({
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch {
-      toast("Couldn't download this one. Try again.");
+      toast("Couldn't download this one. Tap again. You won't be charged twice.");
     }
-  }, []);
+  }, [pay]);
 
   return (
     <div className={`${styles.shell} ${sheet ? styles.writing : ""}`}>
@@ -1330,6 +1407,7 @@ export function StreamFeed({
               <Slide
                 active={position === index}
                 burst={burstId === item.id}
+                cost={costs.get(item.id)}
                 item={item}
                 key={position}
                 liked={likes.has(item.id)}
@@ -1401,9 +1479,7 @@ export function StreamFeed({
           key={`${sheet.source}${sheet.words}`}
           onClose={() => setSheet(null)}
           onSay={(words) => {
-            setSheet(null);
-            say(words, sheet.source);
-            askRef.current("pictures");
+            draw(words, sheet.source);
           }}
           onUnsave={() => {
             toggle(SAVES_KEY, sheet.source, setSaves, false);
@@ -1412,7 +1488,27 @@ export function StreamFeed({
         />
       ) : null}
 
-      {keep && keep !== "quiz" && !sheet && !reporting && view === "feed" ? (
+      {left === null ? null : (
+        <p
+          aria-label={`Balance ${dollars(left)}`}
+          className={`${creditStyles.left} ${view === "profile" ? creditStyles.aside : ""}`}
+        >
+          {dollars(left)}
+        </p>
+      )}
+      {short ? (
+        <TopUp
+          left={left ?? 0}
+          need={short.need}
+          onAdded={() => {
+            setShort(null);
+            refreshCredit();
+            short.then();
+          }}
+          onClose={() => setShort(null)}
+        />
+      ) : null}
+      {keep && keep !== "quiz" && !short && !sheet && !reporting && view === "feed" ? (
         <KeepBar
           ask={keep}
           onDone={closeKeep}

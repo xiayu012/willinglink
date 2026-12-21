@@ -7,6 +7,7 @@ import { COMFY_FACTORY, freshComfy } from "../comfy/genome";
 // 说的是脑子里另一张，就从零画。哪一种由模型判断（direct.ts）。
 // 画好的先是他自己的：一直摆在他右上角，只有他看得到。他点了“发布”，才进公共池给别人刷、拿去繁殖（老板 2026-12-17）。
 // 他的原话只记在 stream.scene，不放进作品描述：描述会跟着图发给所有人的浏览器。
+import { canDraw, chargeScene } from "../credit";
 import { freshSeed, LATENT_FACTORY } from "../latent/genome";
 import { isHidden, mayPublish } from "../moderate";
 import { enqueueBatch, roomFor } from "../queue";
@@ -54,7 +55,9 @@ const PER_VISITOR = 100;
 export type SceneReply =
   | { state: "drawing" }
   | { state: "declined"; say: string }
-  | { state: "full" };
+  | { state: "full" }
+  /** 剩的不够画一张（../credit） */
+  | { state: "short" };
 
 export async function makeScene(ask: {
   id: string;
@@ -63,12 +66,16 @@ export async function makeScene(ask: {
   words: string;
 }): Promise<SceneReply> {
   const { id, visitor, words } = ask;
-  const [mine, room] = await Promise.all([
+  const [mine, room, enough] = await Promise.all([
     scenesToday(visitor),
     roomFor(LATENT_FACTORY),
+    canDraw(visitor),
   ]);
   if (mine >= PER_VISITOR || room <= 0) {
     return { state: "full" };
+  }
+  if (!enough) {
+    return { state: "short" };
   }
   // 被举报撤下来的，不能拿来接着改。
   const found =
@@ -131,13 +138,16 @@ export async function makeScene(ask: {
     return { state: "full" };
   }
   // 先记成他自己的，再去画：中间出错也不会漏进信息流。
-  await recordScene({
+  const charged = await chargeScene({
     id,
     visitor,
     source: edited && front ? front.id : ask.source,
     words,
     about: edited ? "this" : "new",
   });
+  if (!charged) {
+    return { state: "short" };
+  }
   await enqueueBatch(visitor, factory, [
     {
       id,

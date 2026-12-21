@@ -1,0 +1,117 @@
+/* 还剩多少：一直在，但不抢图 */
+.left {
+  position: absolute;
+  top: calc(24px + env(safe-area-inset-top));
+  left: 16px;
+  z-index: 8;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-shadow:
+    0 0 2px rgba(0, 0, 0, 0.8),
+    0 1px 5px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+/* 个人页左上角有铅笔，手机上让到右边 */
+.aside {
+  left: auto;
+  right: 16px;
+}
+
+.topup {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--nav-h) + 8px);
+  z-index: 11;
+  padding: 28px 20px 20px;
+  border-radius: 24px;
+  background: rgba(20, 20, 22, 0.9);
+  backdrop-filter: blur(24px);
+  text-align: center;
+  animation: rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+.topup h2 {
+  margin: 0 32px 6px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.topup p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.topup .add {
+  width: 100%;
+  min-height: 50px;
+  margin: 18px 0 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #111;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.topup .add:disabled {
+  opacity: 0.5;
+}
+
+.topup .add + p {
+  margin-top: 12px;
+}
+
+.topup .close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+.topup button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (min-width: 768px) {
+  .left {
+    position: fixed;
+    top: auto;
+    bottom: 24px;
+    left: 28px;
+    right: auto;
+    font-size: 17px;
+  }
+
+  .topup {
+    position: fixed;
+    left: 50%;
+    right: auto;
+    bottom: 28px;
+    width: 400px;
+    margin-left: -112px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topup {
+    animation: none;
+  }
+}

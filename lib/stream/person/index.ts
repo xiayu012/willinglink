@@ -220,6 +220,10 @@ export async function merge(
       on conflict do nothing`;
     await tx`update stream.judgment set visitor = ${to} where visitor = ${from}`;
     await tx`update stream.scene set visitor = ${to} where visitor = ${from}`;
+    await tx`insert into stream.download (visitor, artifact_id, cents, creator_cents, paid, created_at)
+      select ${to}, artifact_id, cents, creator_cents, paid, created_at from stream.download where visitor = ${from}
+      on conflict do nothing`;
+    await tx`delete from stream.download where visitor = ${from}`;
     await tx`update stream.job set visitor = ${to} where visitor = ${from}`;
     await tx`update stream.artifact set owner = ${to} where owner = ${from}`;
     await tx`update stream.artifact set maker = ${to} where maker = ${from}`;

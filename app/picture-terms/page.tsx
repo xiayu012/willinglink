@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import {
+  CREATOR_FEE,
+  dollars,
+  GIFT,
+  LINK_FEE,
+  SCENE_FEE,
+} from "@/lib/stream/credit/prices";
 
 // 图片信息流自己的条款（老板 2026-12-20：直接上线）。HOA 和短信那一套在 /terms，是另一份，别合并。
 // 改限制时跟 lib/stream/produce/direct.ts 里的两条对上；说到的功能要真的有。
@@ -110,6 +117,31 @@ const SECTIONS: [string, ReactNode][] = [
     </p>,
   ],
   [
+    "Prices",
+    <>
+      <p>
+        Looking at pictures and liking them is free. Downloading a picture costs{" "}
+        {dollars(LINK_FEE)}, or {dollars(LINK_FEE + CREATOR_FEE)} if another
+        person made it with the clapperboard. Making a picture with the
+        clapperboard costs {dollars(SCENE_FEE)}. The price is on the button, and
+        your balance goes down as soon as you tap. Downloading the same picture
+        again, or a picture you made, is free while it is still available here.
+      </p>
+      <p className="mt-2">
+        Everyone starts with {dollars(GIFT)} from us. You can only spend it here.
+        It can't be exchanged for money, moved to someone else or paid out.
+        Creators earn nothing from downloads paid with it.
+      </p>
+      <p className="mt-2">
+        If a picture isn't drawn, we don't charge for it. If you were charged by
+        mistake, or a file is missing or broken, write to {mail} within 30 days
+        and we will give the amount back. Otherwise downloads are not
+        refundable, unless the law says so. You are paying for the file, not for
+        a copyright, and other people can download the same picture.
+      </p>
+    </>,
+  ],
+  [
     "Reporting and removal",
     <>
       <p>
@@ -166,7 +198,7 @@ export default function PictureTermsPage() {
       <h1 className="font-semibold text-2xl leading-tight">
         WillingLink picture terms
       </h1>
-      <p className="mt-1 text-sm opacity-70">Updated December 20, 2026</p>
+      <p className="mt-1 text-sm opacity-70">Updated December 21, 2026</p>
       {SECTIONS.map(([title, body], i) => (
         <section className="mt-7" key={title}>
           <h2 className="mb-1 font-semibold text-lg">

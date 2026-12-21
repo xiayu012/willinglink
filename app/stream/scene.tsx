@@ -5,6 +5,7 @@
 // 点开以后，一边看一边有三个按钮：下载、发布到公共池、关掉回到刚才那张（老板 2026-12-17）。
 import { ArrowUp, Check, Download, Globe, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { dollars, SCENE_FEE } from "@/lib/stream/credit/prices";
 import styles from "./scene.module.css";
 
 const KEY = "wl-stream-scenes";
@@ -122,8 +123,9 @@ export function useScenes(visitor: () => string) {
     );
   }, []);
 
+  /** 返回 false：剩的钱不够画，这次没记下来。 */
   const say = useCallback(
-    async (words: string, source: string | null) => {
+    async (words: string, source: string | null): Promise<boolean> => {
       const id = crypto.randomUUID();
       setScenes((all) => [
         ...all,
@@ -136,6 +138,10 @@ export function useScenes(visitor: () => string) {
           body: JSON.stringify({ visitor: visitor(), id, source, words }),
         });
         const reply = (await res.json()) as { state?: string; say?: string };
+        if (reply.state === "short") {
+          remove(id);
+          return false;
+        }
         if (reply.state === "declined") {
           update(id, { state: "declined", say: reply.say || DECLINED });
         } else if (reply.state === "full") {
@@ -146,8 +152,9 @@ export function useScenes(visitor: () => string) {
       } catch {
         update(id, { state: "declined", say: FAILED });
       }
+      return true;
     },
-    [visitor, update]
+    [visitor, update, remove]
   );
 
   // 有在画的才去问，画完就停。
@@ -585,8 +592,9 @@ export function SceneSheet({
             )}
           </button>
         ) : null}
+        <span className={styles.fee}>{dollars(SCENE_FEE)}</span>
         <button
-          aria-label="Make it"
+          aria-label={`Make it for ${dollars(SCENE_FEE)}`}
           className={`${styles.round} ${styles.send}`}
           disabled={!words.trim()}
           onClick={send}
