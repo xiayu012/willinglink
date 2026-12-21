@@ -1,5 +1,6 @@
 "use client";
 
+import { EARLY, takeEarly } from "./brain-early";
 import { ArrowRight, Mic, Paperclip, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
@@ -68,6 +69,9 @@ export function BrainChat() {
   const [live, setLive] = useState("");
   const [busy, setBusy] = useState(false);
   const [doing, setDoing] = useState("");
+  // 页面程序接手之前：发送键不能是灰的，按了要算数（见 brain-early.ts）。
+  const [ready, setReady] = useState(false);
+  const [sendNow, setSendNow] = useState("");
   const [failed, setFailed] = useState(false);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Picked[]>([]);
@@ -94,6 +98,10 @@ export function BrainChat() {
       const s = JSON.parse(sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? "null") as Saved | null;
       if (s?.lines) setChat(s);
     } catch {}
+    const early = takeEarly(input.current);
+    if (early.text) setText(early.text);
+    if (early.send) setSendNow(early.text);
+    setReady(true);
   }, []);
   const keep = (next: Saved) => {
     setChat(next);
@@ -169,6 +177,11 @@ export function BrainChat() {
   };
   // 有东西在开发：页面开着就每半分钟看一次，好了（或没成）让 AI 自己开口。
   const waiting = chat.state?.builds?.filter((b) => !b.told) ?? [];
+  useEffect(() => {
+    if (!sendNow || busy) return;
+    setSendNow("");
+    say(sendNow);
+  }, [sendNow, busy]);
   const pending = waiting.map((b) => b.id).join();
   const speak = useRef(say);
   speak.current = say;
@@ -240,6 +253,7 @@ export function BrainChat() {
         </div>
       )}
       <GuideLetters items={letters} onOpen={(id) => beacon("chat_letter", id)} />
+      <script dangerouslySetInnerHTML={{ __html: EARLY }} />
       <form
         className={styles.askSearchBox}
         data-guide=""
@@ -275,7 +289,7 @@ export function BrainChat() {
             {mic.listening ? <Square size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
           </button>
         )}
-        <button type="submit" disabled={(!text.trim() && !files.length) || busy}>
+        <button type="submit" disabled={(ready && !text.trim() && !files.length) || busy} style={ready ? undefined : { opacity: 0.6 }}>
           {busy ? "One moment…" : "Send"} <ArrowRight size={20} aria-hidden="true" />
         </button>
       </form>
