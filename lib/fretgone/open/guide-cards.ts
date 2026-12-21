@@ -66,7 +66,7 @@ export const CARDS: Record<string, Card> = {
   "director-record": {
     use: "When a meeting cannot happen, do not just ask for a date: say what a court can do in their state and that every owner pays. If owners do not show up or volunteer, send it to all owners (sendTo owners). When owners do not show up, draft that at once: every court sentence in the letter is conditional (if the meeting or election is not held, if the board has no quorum), so it is accurate without first asking which meeting it is or how many directors are seated; name and HOA name may stay blank. Also a director or officer whose fellow directors act without a vote, leave them out, withhold records, or will not hold a board meeting. Also a president whose board never meets and who needs a meeting on the calendar, for example so an owner can answer a violation.",
     avoid: "Owners use hold-meeting, petition or board-conduct instead.",
-    cannot: "Does not itself call the meeting or make a decision valid; who may call one, the notice and whether email votes count depend on the bylaws and the state.",
+    cannot: "Does not itself call the meeting or make a decision valid; who may call one, the notice and whether email votes count depend on the bylaws and the state. When a director asks for documents or the same access and gives the state, the letter adds the state statute that gives a director the right to inspect records, if one was found (18 states, written conditionally for an association that is a nonprofit corporation); for other states it says nothing about that right and never says a director has no right.",
   },
   "owner-request": {
     use: "The manager or management office is not answering calls or emails about one thing they asked for.",
