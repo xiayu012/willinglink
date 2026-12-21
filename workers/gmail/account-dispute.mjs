@@ -67,6 +67,26 @@ export function accountLawLines(state, kind = 'hoa') {
   return FACTS[state] || [];
 }
 
+// 2026-12-21 起诉或止赎时，信里加一句“该州法律在协会止赎前要求的前提条件”（条文原句来自本地法条库，见 law-sweeps.mjs“协会为欠费止赎前必须满足的条件”，56 个辖区查过）。
+// 只写读到原句的州；写成“如果协会要止赎，请书面确认……”，不说协会违法。没有前提条件的州什么都不加。
+const FORECLOSE = {
+  Arizona: { hoa: 'Ariz. Rev. Stat. §33-1807(A) allows foreclosure of the association\'s lien only if the owner has been and remains delinquent for a period of eighteen months or in the amount of $10,000 or more, whichever occurs first, and the board must first make reasonable efforts to offer a payment plan.', condo: 'Ariz. Rev. Stat. §33-1256(A) allows foreclosure of the association\'s lien only if the unit owner has been and remains delinquent for a period of one year or in the amount of $1,200 or more, whichever occurs first, and the board must first make reasonable efforts to offer a payment plan.' },
+  California: 'Cal. Civ. Code §5720(b) bars foreclosure, judicial or nonjudicial, to collect delinquent assessments of less than $1,800, not counting late charges, fees, collection costs, attorney\'s fees or interest, unless the assessments are more than 12 months delinquent (§5720(c)(1)).',
+  Connecticut: 'Conn. Gen. Stat. §47-258(m) bars an action to foreclose the lien unless the unit owner owes a sum equal to at least two months of common expense assessments.',
+  Delaware: '25 Del. C. §81-316(m) bars a foreclosure action unless the unit owner owes at least 3 months of common expense assessments and the executive board expressly votes to commence the action against that unit.',
+  Georgia: 'O.C.G.A. §44-3-109(c) and §44-3-232(c) bar a foreclosure action on an assessment lien unless the amount of the lien is at least $2,000.00.',
+  Maryland: 'Md. Code, Real Prop. §14-204(d)(2) allows a governing body to foreclose only if the damages secured by the lien consist of delinquent assessments and interest plus limited costs and fees, and do not include fines or the fees and costs of recovering fines.',
+  Vermont: '27A V.S.A. §3-116(m) bars a foreclosure action unless the unit owner owes at least three months of common expense assessments and the executive board votes to commence the action against that unit.',
+  Washington: 'RCW 64.90.485(22) bars a foreclosure action unless the owner owes at least the greater of three months of assessments or $2,000 of assessments, and the board approves the action specifically against that unit.',
+  'North Carolina': 'N.C. Gen. Stat. §47F-3-116(f) (and §47C-3-116(f) for condominiums) bars foreclosure unless the executive board votes to commence the proceeding against the specific lot or unit.',
+};
+/** 起诉或止赎时，该州法律要求协会先满足的条件（没读到原句的州返回空串）。 */
+export function foreclosureConditions(state, kind = 'hoa') {
+  const v = FORECLOSE[state];
+  const text = typeof v === 'string' ? v : v?.[kind === 'condo' ? 'condo' : 'hoa'];
+  return text ? `If the association is seeking to foreclose on its lien: ${text} Please confirm in writing that it has met that condition.` : '';
+}
+
 export const PROBLEMS = {
   misapplied: 'A payment was applied to the wrong charge',
   missing: 'I paid, but they say they did not get it (or autopay stopped)',
@@ -189,6 +209,7 @@ export function letterText(p) {
   // 要一张写明「付清这个数就结案」的书面结清单，每一笔律师费和成本都列出来。
   if (problems.includes('collection')) asks.push('Send me a written payoff statement: the total that closes my account, with every attorney fee and cost listed separately, and a written confirmation that paying it ends the collection.');
   if (problems.includes('lawsuit')) asks.push('A court case has been filed. Show how every payment I made was credited, and tell me in writing what you will file to end the case and to release any lien or lis pendens once the correct amount is paid.');
+  if (problems.includes('lawsuit') && foreclosureConditions(p.state, p.kind)) asks.push(foreclosureConditions(p.state, p.kind));
   // 2026-12-18 整堆读欠费被起诉 38 帖：很多人是想交而交不进去（网站封了、主席不收、律师不回电话）。
   if (problems.includes('nopay')) asks.push('I am ready to pay what I owe. Within 7 days, tell me in writing the exact payoff figure and how and to whom to pay it. If you will not accept a payment, say so in writing and give the reason.');
   // 2026-12-19 整篇读“过户前冒出争议款项”14 帖：卖家要按时过户又不想认账。把过户公司拉进来：争议款暂扣，不直接付给协会。

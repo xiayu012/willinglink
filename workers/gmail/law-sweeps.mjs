@@ -663,8 +663,8 @@ export const SWEEPS = [
     checked: '2026-12-20',
     // 有：条文写明了至少一条前置条件（金额、月数、董事会针对该单位投票、固定天数的通知、禁止仅因罚款或滞纳金止赎、先要求诉讼）。
     // 没有：该州公寓法或协会法的留置权条只写了“可以像抵押一样止赎”和时效，没有前置条件；只代表没有成文条件，不代表任何州止赎不受限制。
-    // 条文句子由 Luna 从本地法条库摘出，程序检验逐字存在于原文后我读过；全部来自 D:/tmp/hoa-cluster/lawdb。尚未接进任何信，所以 citations 为空。
-    citations: [],
+    // 条文句子由 Luna 从本地法条库摘出，程序检验逐字存在于原文后我读过；全部来自 D:/tmp/hoa-cluster/lawdb。已接进“账单争议”信（起诉或止赎时，9 个州有原句）。
+    citations: ['§33-1807', '§33-1256', '§5720(b)', '§5720(c)(1)', '§47-258(m)', '§81-316(m)', '§44-3-109(c)', '§44-3-232(c)', '§14-204(d)(2)', '§3-116(m)', '§47F-3-116(f)', '§47C-3-116(f)'],
     where: {
       'Alabama': { none: true, url: 'https://www.hopb.co/alabama-uniform-condominium-act-of-1991-chapter-8a' },
       'Alaska': { none: true, url: 'https://www.akleg.gov/basis/statutes.asp?media=print&secStart=34.08.470&secEnd=34.08.470' },
