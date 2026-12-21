@@ -8,6 +8,8 @@ const CASES = [
   { id: 'handover', first: 'I am the new president of Cedar Park HOA in Texas. The former treasurer, Bill Moss, still has our bank login and the check book and has not handed them over since the November 12 election. Write to him now. I am Kim Young.', then: 'He got the letter and refuses. He says the election was not valid. We have bills due next week.' },
 ];
 const pick = new Set(process.argv.slice(2));
+// 没人读过章程，信里就不能说章程怎么写（2026-12-21 实测出过）。
+const INVENTED = /under (the|our) (declaration|bylaws|CC&Rs),? the \w+ is/i;
 
 async function say(text, state) {
   const res = await fetch('https://fretgone.com/api/open/brain', {
@@ -23,7 +25,7 @@ async function say(text, state) {
 const words = (s) => new Set(String(s).toLowerCase().match(/[a-z]{4,}/g) ?? []);
 const overlap = (a, b) => {
   const [x, y] = [words(a), words(b)];
-  return x.size && y.size ? [...x].filter((w) => y.has(w)).length / Math.min(x.size, y.size) : 0;
+  return x.size && y.size ? [...x].filter((w) => y.has(w)).length / new Set([...x, ...y]).size : 0;
 };
 
 async function run(c) {
@@ -34,11 +36,11 @@ async function run(c) {
   const before = new Map((one.drafts ?? []).map((d) => [d.id, d.body ?? '']));
   const fresh = (two.drafts ?? []).filter((d) => d.body && d.body !== before.get(d.id));
   const same = fresh.filter((d) => overlap(d.body, before.get(d.id)) > 0.9).map((d) => d.id);
-  return { id: c.id, seconds: Math.round((Date.now() - began) / 1000), cost: two.state?.cost ?? 0, text: two.text, offer: two.offer, fresh, same };
+  return { id: c.id, seconds: Math.round((Date.now() - began) / 1000), cost: two.state?.cost ?? 0, text: two.text, offer: two.offer, fresh, same: [...same, ...fresh.filter((d) => INVENTED.test(d.body)).map((d) => `${d.id} says what the declaration says`)] };
 }
 const out = await Promise.all(CASES.filter((c) => !pick.size || pick.has(c.id)).map((c) => run(c).catch((e) => ({ id: c.id, error: String(e).slice(0, 160) }))));
 for (const r of out) {
-  console.log(`\n===== ${r.id} ${r.error ?? `${r.seconds}s offer=${r.offer ?? '-'} new letters=${r.fresh.map((d) => d.id).join(',') || '-'}${r.same.length ? ` LOOK nearly the same letter again: ${r.same}` : ''}`}`);
+  console.log(`\n===== ${r.id} ${r.error ?? `${r.seconds}s offer=${r.offer ?? '-'} new letters=${r.fresh.map((d) => d.id).join(',') || '-'}${r.same.length ? ` LOOK same letter again or invented: ${r.same}` : ''}`}`);
   if (r.error) continue;
   console.log(r.text);
   for (const d of r.fresh) console.log(`--- ${d.id} ${JSON.stringify(d.values)}\n${d.body ?? ''}`);

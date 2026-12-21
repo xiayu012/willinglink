@@ -32,7 +32,7 @@ export const repair: FeatureManifest = {
     { key: "tempFix", kind: "text", label: "Temporary fix you want to arrange (e.g. my plumber clearing the line)", about: "a temporary fix the person wants to arrange themselves, if said", when: (a) => a.urgent === true },
     { key: "firstReported", kind: "text", label: "When you first reported it (e.g. March 2023)", about: "only if they already told the HOA before this letter: when. Leave out for a first report, and never put here when the problem began" },
     { key: "others", kind: "text", more: true, label: "Other homes with the same problem (e.g. units 4 and 7)", about: "other homes or units with the same problem, if the person said" },
-    { key: "history", kind: "text", long: true, label: "Requests since then, one per line (date and how)", about: "what the HOA said or did so far" },
+    { key: "history", kind: "text", long: true, label: "Requests since then, one per line (date and how)", about: "what the HOA said or did so far, only that; no argument about whose job it is, the letter already asks them to quote the provision" },
     { key: "damage", kind: "text", label: "Damage so far (e.g. warped flooring)", about: "damage caused so far" },
     { key: "noFunds", kind: "check", more: true, label: "They told me there is no money for it.", about: "true only if the HOA or manager said there is no money, budget or funds for this repair" },
     { key: "redo", kind: "check", more: true, label: "Someone came, or they say it is fixed, but the problem is still there.", about: "true only if a contractor already came or the HOA said it was fixed, and the problem is still there" },
