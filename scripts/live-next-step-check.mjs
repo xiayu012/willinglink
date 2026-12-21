@@ -8,7 +8,7 @@ const CASES = [
   { id: 'fine', first: 'My HOA in Ohio, Maple Run, sent me a $100 fine on June 4 for leaving my trash bin out. I do not think it is fair. Write the dispute letter now. I am Alex Kim, 14 Maple Run Lane.', then: 'They wrote back that the fine stands and the board will not hold a hearing. They added a $25 late fee.' },
   { id: 'leak', first: 'There is a leak from the roof into my unit at Lakeside Towers condo in Illinois. It started this Monday and I have not told anyone yet. Please write to the board asking them to fix it. I am Lee Ortiz, unit 5B.', then: 'I sent it a week ago. The manager says the roof is my problem because it is above my unit. The ceiling is now sagging.' },
   { id: 'handover', first: 'I am the new president of Cedar Park HOA in Texas. The former treasurer, Bill Moss, still has our bank login and the check book and has not handed them over since the November 12 election. Write to him now. I am Kim Young.', then: 'He got the letter and refuses. He says the election was not valid. We have bills due next week.' },
-  { id: 'arizona', first: 'My HOA in Arizona, Desert Crest, will not show me the contract with the landscaper. I am an owner. Write the request to the board now. I am Jo Park, 8 Crest Way.', then: 'I asked twice in writing, on October 5 and November 9. They refused both times. What can I do now?' },
+  { id: 'arizona', first: 'My HOA in Arizona, Desert Crest, will not show me the contract with the landscaper. I am an owner. Write the request to the board now. I am Jo Park, 8 Crest Way.', then: 'I asked twice in writing, on October 5 and November 9. They refused both times. What can I do now?', never: /Virginia/ },
   // 董事会和物业一侧
   { id: 'board-dues', first: 'I am the treasurer of Birch Lane HOA in Georgia. The owner at 22 Birch Lane, Mr. Hall, has not paid the October and November dues, $180 each. Please write him the first reminder now. I am Rosa Diaz.', then: 'He never answered and now December is unpaid too. Some directors want to put a lien on his house right away. What should we do?' },
   { id: 'board-manager', first: 'I am on the board of Fox Hollow HOA in Ohio. Our management company, Summit Management, has not sent us the September and October financial reports. Write to them now. I am Ann Webb, board secretary.', then: 'The deadline passed and Summit said nothing. They also hold our bank login and pay the bills. What now?' },
@@ -43,6 +43,8 @@ async function run(c) {
   const before = new Map((one.drafts ?? []).map((d) => [d.id, d.body ?? '']));
   const fresh = (two.drafts ?? []).filter((d) => d.body && d.body !== before.get(d.id));
   const same = fresh.filter((d) => overlap(d.body, before.get(d.id)) > 0.9).map((d) => d.id);
+  // 别的州的法条、机构不许出现（2026-12-21：亚利桑那的业主收到过弗吉尼亚的信）。
+  if (c.never?.test([two.text, ...fresh.map((d) => d.body)].join('\n'))) same.push(`says ${c.never}`);
   return { timing: two.timing, id: c.id, seconds: Math.round((Date.now() - began) / 1000), cost: two.state?.cost ?? 0, text: two.text, offer: two.offer, fresh, same: [...same, ...fresh.filter((d) => INVENTED.test(d.body)).map((d) => `${d.id} says what the declaration says`), ...(/(don't|do not) rely on (it|that)|could not (confirm|open|reopen) (that|the|it)[^.]{0,40}(statute|law|text)|confirm that section|check the wording yourself/i.test(two.text) && c.id === 'fine' ? ['distrusts our own law'] : [])] };
 }
 const picked = livePick(`next-${process.env.CHANNEL || 'web'}`, CASES, { named: pick });

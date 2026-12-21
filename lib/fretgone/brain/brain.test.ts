@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cleanBrainState, letterPromised, talk, addedContacts } from "./brain";
+import { cleanBrainState, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, streamer } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
@@ -81,6 +81,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   sentToModel.length = 0;
   await talk(fine?.state, "They refused a hearing", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing refused" })] }, { content: "The board may not levy the charge before the hearing." }]) });
   assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
+  // 只管某个州的功能，别的州的人用不了
+  const va = ["Virginia"];
+  assert.match(wrongState(va, "My HOA in Arizona will not show me the contract", [], "Virginia"), /only for Virginia, and this person is in arizona/);
+  assert.match(wrongState(va, "my condo in West Virginia", [], undefined), /west virginia/);
+  assert.match(wrongState(va, "They refused both times", ["Arizona"], undefined), /arizona/);
+  assert.equal(wrongState(va, "I live in virginia.", [], undefined), "");
+  assert.equal(wrongState(va, "我在弗吉尼亚", [], "Virginia"), "");
+  assert.match(wrongState(va, "They refused both times", [], undefined), /ask that first/);
+  assert.equal(wrongState(undefined, "Arizona", [], undefined), "");
+  const az = await talk(undefined, "My HOA in Arizona refuses my records request", { call: script({ tool_calls: [call("draft_letter", { id: "virginia-records", facts: { stage: "again" } })] }, { content: "ok" }) });
+  assert.equal(az?.drafts.length, 0);
   // 没说过的联系方式写不进信里；说过的、换了说法的照收
   assert.deepEqual(addedContacts("No answer today, by phone, text and email.", "Unit 4C will not answer us"), ["phone calls", "text messages", "emails"]);
   assert.deepEqual(addedContacts("I called twice and emailed on May 3", "I phoned twice, then sent a note on May 3"), []);
