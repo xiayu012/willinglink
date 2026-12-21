@@ -97,7 +97,9 @@ jobs:
           python3 $V seal $PUB /tmp/lawdb.tar.gz /tmp/save/lawdb.tar.gz.enc
           python3 $V seal $PUB /tmp/out.tar.gz /tmp/save/out.tar.gz.enc
           echo $PUB > /tmp/save/PUBKEY
-          cp workers/gmail/law-sweeps.mjs /tmp/save/law-sweeps.mjs
+          # 只在整次运行成功时才带回 law-sweeps.mjs；失败的运行（如考题没过）保留上一次成功的那份，
+          # 免得用分支上的旧记录盖掉别的主题刚扫出的结果（12-21 management 考题没过，盖掉了 towing 第二遍的结果）
+          if [ "${{ job.status }}" = "success" ]; then cp workers/gmail/law-sweeps.mjs /tmp/save/law-sweeps.mjs; else git show origin/lawdb-data:law-sweeps.mjs > /tmp/save/law-sweeps.mjs; fi
           cp /tmp/run.log /tmp/save/run.log 2>/dev/null || true
           git config user.name "law-sweep bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
