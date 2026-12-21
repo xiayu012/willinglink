@@ -986,7 +986,7 @@ export const SWEEPS = [
     // 有：条文写明协会不开会时，法院可下令开会，或会员可自行召集；没有：本地和联网都没摘到。
     citations: ['§53-8-13', '§22.154'],
     where: {
-      'Alabama': { none: true, url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20' },
+      'Alabama': { blocked: '网站上的 AI 联网搜到 Ala. Code §10A-3A-7.03（非营利公司法，会员可请法院下令开会），但原文只在 Justia（人机验证）读到，官方 alaleg.gov 打开超时，我们没有读到原文，所以不写进信', url: 'https://alaleg.gov/code-of-alabama?section=10A-3A-7.03', tried: ['https://law.justia.com/codes/alabama/title-10a/chapter-3a/article-7/', 'https://alaleg.gov/code-of-alabama?section=35-8A-101', 'https://alaleg.gov/code-of-alabama?section=35-8-1'] },
       'Alaska': { none: true, url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07' },
       'American Samoa': { has: '43.1302', url: 'https://www.americansamoa.gov/_files/ugd/4bfff9_4b45ce5134d847d4b81b5f15e5f5c4cd.pdf' },
       'Arizona': { none: true, url: 'https://www.hopb.co/arizona-condominium-act-33-1201' },
