@@ -121,7 +121,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
       prompt: `From our system, not typed by the person: ${note}\n\n${past ? `What was said before (your record with this person):\n${past}\n\nWhat they just wrote:\n${message}` : `What they just wrote:\n${message}`}`,
       options: {
         model: ENGINE_MODEL, env, cwd: "/tmp", pathToClaudeCodeExecutable: binary(), abortController: stop, persistSession: false,
-        systemPrompt: `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
+        systemPrompt: system.includes(BASICS) ? system : `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
         mcpServers: { fg: server }, strictMcpConfig: true, settingSources: [],
         tools: ["TodoWrite"], allowedTools: ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
         // 收尾前看一眼：该做的没做完，就让它接着做一次（只一次，免得没完没了）。
