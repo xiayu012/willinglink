@@ -14,6 +14,14 @@ on:
         description: 试跑用：只摘这几个辖区（逗号分隔，填了就只摘句、不重写记录）
         required: false
         default: ''
+      check_only:
+        description: 只查余额和估价，不跑（scripts/law-sweeps/budget.mjs）
+        type: boolean
+        default: false
+      approved:
+        description: 预计超过 2 美元时，jimmy 已点头才勾
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -28,6 +36,7 @@ jobs:
       CHROME_PATH: /usr/bin/google-chrome
       TOPICS: ${{ inputs.topics }}
       STATES: ${{ inputs.states }}
+      LAW_SWEEP_APPROVED: ${{ inputs.approved && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -52,16 +61,22 @@ jobs:
           mkdir -p .lawdb scripts/law-sweeps/out
           tar xzf /tmp/lawdb.tar.gz -C .lawdb
           tar xzf /tmp/out.tar.gz -C scripts/law-sweeps/out
+      - name: Budget check only
+        if: inputs.check_only && inputs.topics != 'pubkey'
+        run: cd scripts/law-sweeps && node budget.mjs $TOPICS
       - name: Smoke (only listed states)
-        if: inputs.states != '' && inputs.topics != 'pubkey'
+        if: inputs.states != '' && inputs.topics != 'pubkey' && !inputs.check_only
         run: |
           cd scripts/law-sweeps
+          node budget.mjs $TOPICS
           for t in $TOPICS; do node extract.mjs "$t" "$STATES" --fallback; done
       - name: Full run
-        if: inputs.states == '' && inputs.topics != 'pubkey'
-        run: sh scripts/law-sweeps/run_topic.sh $TOPICS 2>&1 | tee /tmp/run.log
+        if: inputs.states == '' && inputs.topics != 'pubkey' && !inputs.check_only
+        run: |
+          set -o pipefail
+          sh scripts/law-sweeps/run_topic.sh $TOPICS 2>&1 | tee /tmp/run.log
       - name: Save back to lawdb-data
-        if: always() && inputs.topics != 'pubkey'
+        if: always() && inputs.topics != 'pubkey' && !inputs.check_only
         run: |
           [ -d .lawdb ] || exit 0
           V=$PWD/scripts/law-sweeps/vault.py
