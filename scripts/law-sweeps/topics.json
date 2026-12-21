@@ -123,5 +123,26 @@
     "Atlantis"
    ]
   }
+ },
+ "state_complaint_office": {
+  "key": "州级受理业主对协会投诉的部门（监察员、委员会、房地产局等）：能做什么（调解、听证、命令、罚款或只登记转介）、是否须先走协会自己的投诉程序、期限和费用",
+  "has": "ombuds|(division|commission|department|office|agency|bureau)[^.]{0,200}(complaint|investigat|hearing|petition)|(complaint|petition)[^.]{0,200}(division|commission|department|office|agency|bureau)",
+  "label": "complaint office",
+  "comment": "有：条文写明州级部门受理或调查业主对协会的投诉；没有：两路都没查到，可能只有总检察长的一般消费者投诉，信里不写。用到信里前逐条读原文：部门的权力（能否下令、罚款）差别很大。",
+  "ask": "a state agency, ombudsman or commission that receives or investigates complaints by owners against an HOA or condominium association",
+  "exam": {
+   "yes": {
+    "Nevada": "116.625",
+    "Florida": "718.501",
+    "Virginia": "54.1-2354",
+    "Arizona": "32-2199"
+   },
+   "no": [
+    "Kansas",
+    "Missouri",
+    "Atlantis"
+   ],
+   "note": "yes：NV 业主监察员 NRS 116.625、FL 公寓处 718.501、VA 共同利益社区监察员 54.1-2354.x、AZ 房地产局听证 32-2199。no：KS、MO 没有专管协会的州部门。"
+  }
  }
 }
