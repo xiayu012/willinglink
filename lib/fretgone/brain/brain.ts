@@ -420,7 +420,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   if (channel === "web" && !outsider) {
     const done = new Set((before?.drafts ?? []).map((d) => d.id));
     // 只看最近几句他说的话，后说的算数。
-    const picked = await pick(state.messages.filter((m) => m.role === "user").slice(-4).map((m) => String(m.content ?? "")).join("\n\nThen they said:\n"), listed);
+    const picked = await pick(state.messages.filter((m) => m.role === "user").slice(-4).map((m) => String(m.content ?? "")).join("\n\nThen they said:\n"), listed.filter((f) => f.id !== "letters"));
     whole = !!picked.ok;
     usd += picked.usd;
     for (const id of picked.ids) {
