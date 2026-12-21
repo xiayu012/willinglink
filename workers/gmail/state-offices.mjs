@@ -3,6 +3,14 @@
 // 自动摘句靠不住的例子：美属维尔京那条（28 V.I.C. 1116）只管分时度假，已去掉；伊利诺伊的摘要说“只给意见”，其实有完整的求助程序（但要双方同意才调解）。
 // 说法要守住：部门能做什么照条文写，不替它承诺结果；要钱、要先走内部程序、过期作废的，都写出来，免得业主白跑。
 export const OFFICES = {
+  // 2026-12-21 读原文（hopb.co 全文）：Corp. Code §8216(a)。只管非营利互益法人的开会、投票、记录几章；检察长是“可以”介入，不是必须。
+  California: {
+    office: 'California Attorney General',
+    cite: 'California Corporations Code §8216(a)',
+    covers: 'Associations incorporated as nonprofit mutual benefit corporations, as most are. A member can complain that the association is not following the corporation law on meetings and voting, elections and ballots, or financial reports and access to records. Not repairs, fines or rule disputes.',
+    can: 'The Attorney General may send the association notice of the complaint. If the answer is not satisfactory, or none comes within 30 days, the Attorney General may go to court, for example for an injunction. The law lets the office act but does not require it to.',
+    first: 'Nothing in this section requires a step with the association first, but a dated written request that was refused or ignored is the evidence.',
+  },
   Arizona: {
     office: 'Arizona Department of Real Estate (HOA petition), heard by an administrative law judge',
     cite: 'A.R.S. §§32-2199.01 and 32-2199.02',
@@ -86,7 +94,7 @@ export const OFFICES = {
 };
 
 // 夏威夷只管登记和记录，佛州不管普通维修：不相干的事不指过去，免得业主白跑。
-const NOT_FOR = { Hawaii: ['repair', 'account', 'fine'], Florida: ['repair'] };
+const NOT_FOR = { California: ['repair', 'account', 'fine'], Hawaii: ['repair', 'account', 'fine'], Florida: ['repair'] };
 /**
  * 到期没回音时，跟进邮件里“还能找谁”那一段（2026-12-21 逐封读跟进信：原来只教人再催一次）。
  * @param {string} state

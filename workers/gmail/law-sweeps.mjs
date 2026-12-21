@@ -1045,14 +1045,14 @@ export const SWEEPS = [
     topic: '州级受理业主对协会投诉的部门（监察员、委员会、房地产局等）：能做什么（调解、听证、命令、罚款或只登记转介）、是否须先走协会自己的投诉程序、期限和费用',
     checked: '2026-12-21',
     // 有：条文写明州级部门受理或调查业主对协会的投诉；没有：两路都没查到，可能只有总检察长的一般消费者投诉，信里不写。用到信里前逐条读原文：部门的权力（能否下令、罚款）差别很大。
-    citations: ['§514B-61', '§514B-65', '§514B-66', '§54.1-2354.4', '§2544', '§27-30-340', '§718.501', '§§13-79-103', '§§32-2199.01', '§§514B-103', '§§514B-61', '§§54.1-2354.3'],
+    citations: ['§8216', '§8216(a)', '§514B-61', '§514B-65', '§514B-66', '§54.1-2354.4', '§2544', '§27-30-340', '§718.501', '§§13-79-103', '§§32-2199.01', '§§514B-103', '§§514B-61', '§§54.1-2354.3'],
     where: {
       'Alabama': { none: true, url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20' },
       'Alaska': { none: true, url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07' },
       'American Samoa': { blocked: '没有任何可读的英文条文来源：paclii.org 人机验证，asbar.org 拒绝程序访问', url: 'https://paclii.org/as/legis/consol_act/cap318', tried: ['https://paclii.org/as/legis/consol_act/cap318', 'https://pacliirms.austlii.edu.au/as/legis/consol_act/cap318', 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/'] },
       'Arizona': { has: '§§ 32-2199.01, 32-2199.02', url: 'https://www.azleg.gov/ars/32/02199-01.htm', read: '2026-12-21 两人各读原文：业主可向州房地产局申请听证；对方 20 天不答复视为承认并缺席裁决；行政法官命令有约束力，可罚款；业主胜诉，立案费由对方付。' },
       'Arkansas': { none: true, url: 'https://www.hopb.co/arkansas-horizontal-property-act-title-18-subtitle-2-chapter-13' },
-      'California': { has: '8216(a)', url: 'https://www.hopb.co/california-nonprofit-mutual-benefit-corporation-law' },  // 存疑项由 verify.mjs 读点名条文确认
+      'California': { has: 'Cal. Corp. Code § 8216(a)', url: 'https://www.hopb.co/california-nonprofit-mutual-benefit-corporation-law', read: '2026-12-21 读原文：会员投诉协会不遵守开会、投票、记录几章时，检察长可以通知协会；30 天不答复或答复不满意，可以起诉。只管非营利互益法人，不管维修和罚款。' },
       'Colorado': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（§ 12-10-801(3)(c)(IV), § 12-10-801).），原文未读到，不能记没有', url: 'https://www.hopb.co/colorado-common-interest-ownership-act-article-33-3', tried: ['https://www.law.justia.com/codes/colorado/2024/title-7/corporations-continued/nonprofit-corporations/article-127/part-1/section-7-127-103/', 'https://colorado.public.law/statutes/crs_7-40-106', 'https://colorado.public.law/statutes/crs_7-63-104', 'https://colorado.public.law/statutes/crs_7-63-105', 'https://leg.colorado.gov/sites/default/files/images/olls/crs2024-title-38.pdf', 'https://colorado.public.law/statutes/crs_7-63-108'] },
       'Connecticut': { none: true, url: 'https://www.hopb.co/connecticut-common-interest-ownership-act-title-47-chapter-828' },
       'Delaware': { has: '29 Del. C. § 2544', url: 'https://delcode.delaware.gov/title29/c025/sc04/index.html', read: '2026-12-21 读原文：总检察长办公室下设共同利益社区监察员（§2542）；受理投诉前业主须先走完协会内部投诉程序并附最终决定（§2544(9)）；可调查、调解、传唤证人和记录、转交总检察长（§2544(7)(10)(11)(12)）。' },
@@ -1095,7 +1095,7 @@ export const SWEEPS = [
       'South Dakota': { none: true, url: 'https://sdlegislature.gov/api/Statutes/43-15A.html?all=true' },
       'Tennessee': { none: true, url: 'https://www.hopb.co/tennessee-condominium-act-of-2008-title-66-chapter-27-parts-2-to-5' },
       'Texas': { none: true, url: 'https://www.hopb.co/texas-condominium-act-title-7-chapter-81' },
-      'U.S. Virgin Islands': { has: '28 V.I.C. § 1116', url: 'https://usvipublicrecords.com/law/code/title-28' },
+      'U.S. Virgin Islands': { none: true, url: 'https://usvipublicrecords.com/law/code/title-28', read: '2026-12-21 读原文：28 V.I.C. § 1116 的部门只管分时度假（timeshare）一章，不受理业主对协会的投诉。' },
       'Utah': { has: '§§ 13-79-103, 13-79-104', url: 'https://le.utah.gov/xcode/Title13/Chapter79/C13-79-S104_2026050620260506.xml', read: '2026-12-21 读原文（2026-05-06 生效版）：监察员办公室出书面法律意见，$150，一年内、先走完内部程序；意见无约束力，但法院同判时可判律师费和最高 $5,000。' },
       'Vermont': { none: true, url: 'https://legislature.vermont.gov/statutes/fullchapter/27A/001' },
       'Virginia': { has: '§§ 54.1-2354.3, 54.1-2354.4', url: 'https://law.lis.virginia.gov/vacode/title54.1/chapter23.3/section54.1-2354.3/', read: '2026-12-21 读原文：先走协会书面投诉程序，最终决定后 30 天内向监察员提交，$25（困难可免）；监察员认定决定是否违反法律或条例。' },

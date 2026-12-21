@@ -1,10 +1,12 @@
 import postgres from "postgres";
+import { stateNamed } from "./states";
 
 // 每个人一盘（jimmy 2026-12-20：“餐具加一个食物，就是一个个人版的 AI……只要是他自己的聊天记录就给他放在他的盘子里”）。
 // 借用 fretgone.funnel_event（flow = 'plate'）：step 是这个人的键（web:<浏览器号>、email:<地址>、sms:<号码>），ref 是 IP 的散列，detail 是这一来一回。
 // 认人不写匹配规则：把事实给 AI（靠什么认出来的、网络和设备变没变），要不要随口核一句由它自己判断（jimmy 2026-12-20：
 // “抽查这个事情……我不是叫你一定要执行，只是告诉你身上有什么能力”）。只守一条：只是“可能是他”的记录，没把握前不能讲给眼前这个人。
-type Turn = { c: string; u: string; a: string; d?: string };
+// l：这一轮写的信（事后观察要看得到信写成了什么）；t：我们自己的浏览器；x：事后给这个人发过的更正（scripts/watch-chats.mjs 写入）。
+type Turn = { c: string; u: string; a: string; d?: string; l?: { id: string; body: string }[]; t?: 1; x?: string };
 
 /** 从浏览器自报的字符串里认出大概是什么设备。 */
 export const device = (ua: string | null) => (/iPhone|iPad|Android|Windows|Macintosh|Linux/.exec(ua ?? "")?.[0] ?? "");
@@ -23,10 +25,11 @@ async function withDb<T>(fallback: T, run: (sql: ReturnType<typeof postgres>) =>
   }
 }
 
-export const remember = (key: string, ip: string, channel: string, said: string, answered: string, on = "") =>
+export const remember = (key: string, ip: string, channel: string, said: string, answered: string, on = "", more: { letters?: { id: string; body?: string; values?: unknown }[]; team?: boolean } = {}) =>
   withDb(undefined, async (sql) => {
     if (!key || !said.trim()) return;
-    const turn: Turn = { c: channel, u: said.slice(0, 1500), a: answered.slice(0, 2000), ...(on ? { d: on } : {}) };
+    const l = (more.letters ?? []).slice(0, 4).map((x) => ({ id: x.id, body: (x.body ?? JSON.stringify(x.values ?? {})).slice(0, 5000) }));
+    const turn: Turn = { c: channel, u: said.slice(0, 3000), a: answered.slice(0, 6000), ...(on ? { d: on } : {}), ...(l.length ? { l } : {}), ...(more.team ? { t: 1 as const } : {}) };
     await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('plate', ${key}, ${ip || null}, ${JSON.stringify(turn)})`;
   });
 
@@ -41,11 +44,21 @@ const lines = (rows: { detail: string | null; created_at: Date }[]) =>
   rows.reverse().flatMap((r) => {
     try {
       const t = JSON.parse(r.detail ?? "") as Turn;
-      return [`${new Date(r.created_at).toISOString().slice(0, 10)} by ${t.c} — They: ${t.u}\n  You: ${t.a.slice(0, 700)}`];
+      return [`${new Date(r.created_at).toISOString().slice(0, 10)} by ${t.c} — They: ${t.u.slice(0, 1500)}\n  You: ${t.a.slice(0, 700)}${t.x ? `\n  You corrected this later: ${t.x.slice(0, 700)}` : ""}`];
     } catch {
       return [];
     }
   }).join("\n").slice(-9000);
+
+/**
+ * 只靠“同一个网络”找来的记录：公寓楼、办公室常常共用网络，很可能是别人的（2026-12-21 线上实测：亚利桑那的业主第二句话就被同网络另一段弗吉尼亚的对话带偏）。
+ * 只在对话刚开头、并且两边说的州不打架时才给 AI 看；聊起来以后，眼前这段对话自己就够了。
+ */
+export function sameNetworkFits(said: string, detail: string | null, fresh: boolean) {
+  if (!fresh) return false;
+  const [here, there] = [stateNamed(said), stateNamed(detail ?? "")];
+  return !here.length || !there.length || here.some((x) => there.includes(x));
+}
 
 /** channel 是这次从哪儿来；fresh 是这次会话里还没有记录（有就不重复给本渠道的）。 */
 export const recall = (key: string, said: string, ip: string, channel: string, fresh: boolean, on = "") =>
@@ -55,10 +68,10 @@ export const recall = (key: string, said: string, ip: string, channel: string, f
     const mine = lines(fresh ? [...own] : own.filter((r) => !String(r.detail).startsWith(`{"c":"${channel}"`)));
     const typed = mentioned(said).filter((k) => k !== key);
     const maybe = typed.length || (ip && !own.length)
-      ? await sql<{ detail: string | null; created_at: Date }[]>`select detail, created_at from fretgone.funnel_event where flow = 'plate' and step <> ${key || "-"}
+      ? await sql<{ step: string; detail: string | null; created_at: Date }[]>`select step, detail, created_at from fretgone.funnel_event where flow = 'plate' and step <> ${key || "-"}
           and (step in ${sql(typed.length ? typed : ["-"])} or (${!own.length} and ref = ${ip || "-"})) and created_at > now() - interval '180 days' order by created_at desc limit 6`
       : [];
-    const other = lines([...maybe]);
+    const other = lines(maybe.filter((r) => typed.includes(r.step) || sameNetworkFits(said, r.detail, fresh)));
     const how = key.startsWith("email:") ? "their own email address" : key.startsWith("sms:") ? "their own phone number" : "the same web browser as before";
     const last = own[0];
     let before = "";

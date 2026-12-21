@@ -111,7 +111,19 @@ export async function payeesOf(sql: Sql, makers: string[]) {
 }
 
 /** 网费有人垫，才让人充值：钱进得来、花不出去，比充不了更糟。 */
-export const canCarry = async () => setup() !== null && (await feesWork());
+export async function canCarry() {
+  const on = setup();
+  return on
+    ? await feesWork(on.chain, on.key, {
+        to: USDC,
+        data: encodeFunctionData({
+          abi: usdcAbi,
+          functionName: "balanceOf",
+          args: [on.company],
+        }),
+      })
+    : false;
+}
 
 const balance = async (on: On, address: Address) =>
   cents(
@@ -142,8 +154,16 @@ export type Purse = {
   ready: number;
   /** 小钥匙那边等着收进来的 */
   waiting: number;
+  /** 钱到了，额度还没登记：他切走时页面关了。浏览器看到就悄悄补上 */
+  unregistered: boolean;
 };
-export const EMPTY: Purse = { total: 0, inside: 0, ready: 0, waiting: 0 };
+export const EMPTY: Purse = {
+  total: 0,
+  inside: 0,
+  ready: 0,
+  waiting: 0,
+  unregistered: false,
+};
 
 /** 他的钱包里有多少。没有钱包就不去问链上。 */
 export async function purseOf(
@@ -166,18 +186,25 @@ export async function purseOf(
     pocket ? balance(on, pocket.address) : 0,
     usable && allow ? allowLeft(on, allow) : 0,
   ]);
-  // 排着队还没送出去的场记板，钱先留着
+  // 已经答应付、还没上链的：排着队的场记板、正在送的下载。先扣掉，数字才不会变小又跳回去
   const [held] = await sql<{ n: number }[]>`
-    select coalesce(sum(s.cents - s.gift_cents), 0)::int as n from stream.scene s
-    join stream.job j on j.artifact_id = s.id
-    where s.visitor = ${visitor} and s.pay is not null and s.tx is null
-      and j.status in ('queued', 'running')`;
+    select (
+      (select coalesce(sum(s.cents - s.gift_cents), 0) from stream.scene s
+        join stream.job j on j.artifact_id = s.id
+        where s.visitor = ${visitor} and s.pay is not null and s.tx is null
+          and j.status in ('queued', 'running'))
+      + (select coalesce(sum(cents - gift_cents), 0) from stream.download
+        where visitor = ${visitor} and tx = ${SENDING}
+          and created_at > now() - interval '2 minutes')
+    )::int as n`;
   const free = Math.max(0, inside - held.n);
+  const ready = Math.min(free, Math.max(0, limit - held.n));
   return {
     total: free + waiting,
     inside: free,
-    ready: Math.min(free, Math.max(0, limit - held.n)),
+    ready,
     waiting,
+    unregistered: ready > 0 && pocket?.ready === false,
   };
 }
 
@@ -209,13 +236,13 @@ export const signed = (v: unknown): Signed | null => {
     : null;
 };
 
-/** 把他签好的一单送出去。先在链上空跑一遍，跑不通就不送、不花网费。 */
-async function submit(
+/** 他签好的一单：先在链上空跑一遍，跑不通就抛错。通了返回“送出去”这个动作。 */
+async function check(
   on: On,
   sender: Address,
   callData: Hex,
   { nonce, signature }: Signed
-): Promise<Hex> {
+): Promise<() => Promise<Hex>> {
   // 签字对不对由下面那一步查；这里查的是钱够不够、额度够不够
   await on.chain.call({ account: ENTRY, to: sender, data: callData });
   const request = {
@@ -228,29 +255,40 @@ async function submit(
     ],
   } as const;
   await on.chain.simulateContract({ ...request, account: on.relay });
-  return carry(on.chain, on.key, {
-    to: ENTRY,
-    data: encodeFunctionData(request),
-  });
+  return () =>
+    carry(on.chain, on.key, { to: ENTRY, data: encodeFunctionData(request) });
 }
 
-/** 从他答应的额度里付：创作者一笔，公司一笔。 */
-export function pay(
+/** 正在送、还没上链 */
+export const SENDING = "sending";
+
+/**
+ * 从他答应的额度里付：创作者一笔，公司一笔。
+ * 通得过就返回“送出去”的动作，由外面在回答他之后再做：他不用干等，存图的框也来得及弹。
+ */
+export async function pay(
+  sql: Sql,
   pocket: Wallet,
   creator: Address | null,
   part: { theirs: number; ours: number },
   proof: Signed
-): Promise<Hex> {
+): Promise<() => Promise<Hex>> {
   const on = setup();
-  if (!(on && pocket.allow && pocket.ready)) {
+  if (!(on && pocket.allow)) {
     throw new Error("wallet is not ready");
   }
-  return submit(
+  await register(sql, on, pocket);
+  const go = await check(
     on,
     pocket.address,
     payData(pocket.allow, payees(on.company, creator, part)),
     proof
   );
+  return async () => {
+    const hash = await go();
+    await landed(hash);
+    return hash;
+  };
 }
 export const payees = (
   company: Address,
@@ -353,26 +391,46 @@ export const saveAllow = (
     return { ok: true };
   });
 
-/** 钱到了没有。到了就把额度登记到链上，以后点一下就能花。 */
+/** 把额度登记到链上，以后点一下就能花。同一把小钥匙一次只登记一回。 */
+async function register(sql: Sql, on: On, pocket: Wallet) {
+  const { allow, allow_signature: signature, address } = pocket;
+  if (pocket.ready || !(allow && signature)) {
+    return;
+  }
+  const lock = `stream-ready:${address}`;
+  await sql`select pg_advisory_lock(hashtextextended(${lock}, 0))`;
+  try {
+    const [now] = await sql`
+      select 1 from stream.wallet where address = ${address} and ready_at is not null`;
+    if (now) {
+      return;
+    }
+    await build(on, address, [pocket.public_key]);
+    await landed(
+      await carry(on.chain, on.key, {
+        to: ALLOWANCES,
+        data: encodeFunctionData({
+          abi: allowancesAbi,
+          functionName: "approveWithSignature",
+          args: [permission(allow), signature],
+        }),
+      })
+    );
+    await sql`update stream.wallet set ready_at = now() where address = ${address}`;
+  } finally {
+    await sql`select pg_advisory_unlock(hashtextextended(${lock}, 0))`;
+  }
+}
+
+/** 钱到了没有。到了就登记好额度。 */
 export const makeReady = (visitor: string, pocketAddress: string) =>
   open(async (sql, on) => {
     const pocket = await pocketOf(sql, visitor, pocketAddress);
-    const before = await purseOf(sql, visitor, pocketAddress);
-    if (pocket?.allow && pocket.allow_signature && !pocket.ready && before.ready > 0) {
-      await build(on, pocket.address, [pocket.public_key]);
-      await landed(
-        await carry(on.chain, on.key, {
-          to: ALLOWANCES,
-          data: encodeFunctionData({
-            abi: allowancesAbi,
-            functionName: "approveWithSignature",
-            args: [permission(pocket.allow), pocket.allow_signature],
-          }),
-        })
-      );
-      await sql`update stream.wallet set ready_at = now() where address = ${pocket.address}`;
+    const purse = await purseOf(sql, visitor, pocketAddress);
+    if (pocket && purse.ready > 0) {
+      await register(sql, on, pocket);
     }
-    return before;
+    return purse;
   });
 
 /** 把小钥匙那边等着的钱，收进他的刷脸钱包。 */
@@ -391,12 +449,13 @@ export const collect = (
       return { ok: false };
     }
     await build(on, pocket.address, [pocket.public_key]);
-    const hash = await submit(
+    const go = await check(
       on,
       pocket.address,
       moveData({ to: face.address, cents: amount }),
       proof
     );
+    const hash = await go();
     await landed(hash);
     return { ok: true };
   });
@@ -421,12 +480,13 @@ export const sendOut = (
       return { ok: false };
     }
     await build(on, face.address, faceOwners(face.public_key));
-    const hash = await submit(
+    const go = await check(
       on,
       face.address,
       moveData({ to, cents: amount }),
       proof
     );
+    const hash = await go();
     await landed(hash);
     return { ok: true, hash };
   });

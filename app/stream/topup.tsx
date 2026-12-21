@@ -74,8 +74,8 @@ export function TopUp({
     };
   }, [visitor]);
 
-  /** 钱到了没有。到了就准备好，接着做他刚才要做的事。 */
-  const check = useCallback(async () => {
+  const askingRef = useRef(false);
+  const arrived = useCallback(async () => {
     const kit = kitRef.current;
     const pocket = await kit?.myPocket();
     const now = pocket
@@ -87,6 +87,19 @@ export function TopUp({
       : null;
     return Boolean(now && now.ready > (enough ? 0 : purse.total));
   }, [visitor, purse.total, enough]);
+  /** 钱到了没有。到了就准备好，接着做他刚才要做的事。 */
+  const check = useCallback(async () => {
+    // 上一次还没问完就不再问：登记要好几秒
+    if (askingRef.current) {
+      return false;
+    }
+    askingRef.current = true;
+    try {
+      return await arrived();
+    } finally {
+      askingRef.current = false;
+    }
+  }, [arrived]);
 
   /** 刷脸：没有钱包就开一个，再答应这台设备能花多少。一次充值只做一回。 */
   const useFace = async (): Promise<string> => {
@@ -99,7 +112,7 @@ export function TopUp({
       throw new Error("no wallet");
     }
     // 钱包已经有了：下面要是没成，再点时直接从签字开始。
-    readyRef.current = { face, options: null };
+    readyRef.current = { ...ready, face, options: null };
     if (purse.waiting > 0) {
       await kit.collect(visitor(), face, purse.waiting);
     }
@@ -107,6 +120,7 @@ export function TopUp({
       !(await kit.allow(
         visitor(),
         face,
+        ready.pocket,
         purse.total + (enough ? 0 : TOP_UP)
       ))
     ) {
@@ -201,8 +215,12 @@ export function TopUp({
       {cash ? (
         <>
           <p>
-            In Cash App, send USDC on the Polygon network to this address. Money
-            sent on another network won't arrive.
+            1. Tap the address to copy it.
+            <br />
+            2. In Cash App, send USDC and paste it.
+            <br />
+            3. Choose the <strong>Polygon</strong> network. On any other network
+            the money is lost.
           </p>
           <button
             className={styles.address}
@@ -272,7 +290,7 @@ export function TopUp({
       )}
       {waiting ? (
         <p className={styles.fine} role="status">
-          Waiting for your money…
+          Waiting for your money. You can leave this page and come back.
         </p>
       ) : null}
       {say ? <p role="alert">{say}</p> : null}

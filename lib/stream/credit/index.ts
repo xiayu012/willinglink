@@ -12,6 +12,7 @@ import {
   pocketOf,
   type Purse,
   purseOf,
+  SENDING,
   type Signed,
 } from "../wallet";
 import { paying } from "./open";
@@ -136,17 +137,22 @@ export type Reply = Money & {
 /** 他的设备签好的付款 */
 export type Proof = { pocket: string; signed: Signed };
 
+/** 回答他以后再做的事 */
+type Later = (work: () => Promise<void>) => void;
+
 /** 他点了下载。shown 是按钮上写的价钱：真要的比这个多，就不扣，先告诉他。 */
 export async function download(
   visitor: string,
   id: string,
   shown: number,
   pocket: string | null = null,
-  proof: Signed | null = null
+  proof: Signed | null = null,
+  later: Later = (work) => void work()
 ): Promise<Reply> {
   const sql = db();
+  let send: (() => Promise<string>) | null = null;
   try {
-    return (await sql.begin(async (tx) => {
+    const reply = (await sql.begin(async (tx) => {
       const t = tx as unknown as Sql;
       await oneAtATime(t, visitor);
       const [work] = await works(t, visitor, [id]);
@@ -197,8 +203,8 @@ export async function download(
           throw new Error("no such wallet");
         }
         // 没送成就抛错，上面那一行跟着作废。
-        const hash = await pay(from, maker ?? null, part, proof);
-        await t`update stream.download set tx = ${hash}
+        send = await pay(t, from, maker ?? null, part, proof);
+        await t`update stream.download set tx = ${SENDING}
           where visitor = ${visitor} and artifact_id = ${id}`;
       }
       const spent = { gift: gift - part.free, purse: { ...money.purse } };
@@ -207,6 +213,34 @@ export async function download(
       spent.purse.ready -= part.paid;
       return reply("ok", { ...spent, left: money.left - cents, maker });
     })) as Reply;
+    if (send) {
+      const go = send;
+      later(() => finish(visitor, id, go));
+    }
+    return reply;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** 把付款送上链。两次都不成就记下来，不找他要：图他已经拿到了，创作者那份也没有假装付过。 */
+async function finish(
+  visitor: string,
+  id: string,
+  send: () => Promise<string>
+) {
+  let hash: string | null = null;
+  for (let turn = 0; turn < 2 && !hash; turn++) {
+    hash = await send().catch((error) => {
+      console.error("[stream/pay]", id, (error as Error).message);
+      return null;
+    });
+  }
+  const sql = db();
+  try {
+    await sql`update stream.download set tx = ${hash ?? "failed"},
+        creator_cents = case when ${hash !== null} then creator_cents else 0 end
+      where visitor = ${visitor} and artifact_id = ${id}`;
   } finally {
     await sql.end();
   }
@@ -302,13 +336,14 @@ export async function settleScene(id: string) {
       if (!from) {
         return;
       }
-      const hash = await pay(
+      const send = await pay(
+        t,
         from,
         null,
         { theirs: 0, ours: row.pay.paid },
         row.pay.signed
       );
-      await t`update stream.scene set tx = ${hash} where id = ${id}`;
+      await t`update stream.scene set tx = ${await send()} where id = ${id}`;
     });
   } finally {
     await sql.end();

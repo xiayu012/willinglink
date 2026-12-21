@@ -100,7 +100,7 @@ async function answerOne(row, deps) {
   const h = headersOf(msg);
   const email = addressOf(h.get('from'));
   if (!email || email === mailbox.toLowerCase() || NOT_A_PERSON.test(email) || (msg.labelIds || []).includes('SENT')) return 'not a person';
-  if ((h.get('auto-submitted') || 'no') !== 'no' || h.has('list-id') || /bulk|list|junk/i.test(h.get('precedence') || '')) return 'automated';
+  if ((h.get('auto-submitted') || 'no') !== 'no' || h.has('list-id') || h.has('list-unsubscribe') || /bulk|list|junk/i.test(h.get('precedence') || '')) return 'automated';
   if (!String(h.get('to') || '').toLowerCase().includes(mailbox.toLowerCase())) return 'not addressed to us';
   const [{ n }] = await sql`select count(*)::int as n from fretgone.funnel_event where flow = 'ai_email' and ref = ${email} and created_at > now() - interval '1 day'`;
   if (n >= DAILY_PER_PERSON) return 'daily limit';

@@ -62,28 +62,14 @@ async function ask<T>(method: string, params: unknown[]): Promise<T> {
 }
 
 type Prices = { fast: { maxFeePerGas: Hex; maxPriorityFeePerGas: Hex } };
-/** 垫网费的那边通不通。不通就先不让人充值。 */
-export async function feesWork(): Promise<boolean> {
-  try {
-    await ask<Prices>("pimlico_getUserOperationGasPrice", []);
-    return true;
-  } catch (error) {
-    console.error("[stream/fees]", (error as Error).message);
-    return false;
-  }
-}
-
 const random = () =>
   toHex(crypto.getRandomValues(new Uint8Array(20)), { size: 20 });
 let me: Address | undefined;
 let built = false;
 
-/** 送一笔出去，返回它的编号。不等链上确认。 */
-export async function carry(
-  chain: PublicClient,
-  key: Hex,
-  call: { to: Address; data: Hex }
-): Promise<Hex> {
+type Call = { to: Address; data: Hex };
+/** 写好一单，请 Pimlico 看过、答应垫网费。到这里还没送，也没花钱。 */
+async function sponsor(chain: PublicClient, key: Hex, call: Call) {
   const owner = privateKeyToAccount(key);
   me ??= await chain.readContract({
     address: FACTORY,
@@ -119,6 +105,16 @@ export async function carry(
     ...op,
     ...(await ask<Record<string, Hex>>("pm_sponsorUserOperation", [op, ENTRY])),
   };
+  return paid;
+}
+
+/** 送一笔出去，返回它的编号。不等链上确认。 */
+export async function carry(
+  chain: PublicClient,
+  key: Hex,
+  call: Call
+): Promise<Hex> {
+  const paid = await sponsor(chain, key, call);
   const amounts = Object.fromEntries(
     [
       "nonce",
@@ -140,8 +136,31 @@ export async function carry(
     entryPointVersion: "0.7",
     userOperation: { ...paid, ...amounts } as never,
   });
-  const signature = await owner.signMessage({ message: { raw: hash } });
+  const signature = await privateKeyToAccount(key).signMessage({ message: { raw: hash } });
   return await ask<Hex>("eth_sendUserOperation", [{ ...paid, signature }, ENTRY]);
+}
+
+let good = { at: 0, ok: false };
+/**
+ * 真的写一单请它垫，但不送出去：卡有没有绑好、额度够不够，这样才试得出来。
+ * 结果记一分钟，免得每个人打开充值页都问一遍。
+ */
+export async function feesWork(
+  chain: PublicClient,
+  key: Hex,
+  harmless: Call
+): Promise<boolean> {
+  if (Date.now() - good.at < 60_000 && good.ok) {
+    return true;
+  }
+  try {
+    await sponsor(chain, key, harmless);
+    good = { at: Date.now(), ok: true };
+  } catch (error) {
+    console.error("[stream/fees]", (error as Error).message);
+    good = { at: Date.now(), ok: false };
+  }
+  return good.ok;
 }
 
 /** 等它真的上链。没成就抛错。 */

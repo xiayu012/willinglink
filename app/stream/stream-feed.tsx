@@ -258,7 +258,13 @@ const BATCH = 10;
 
 /** 赚到的钱，上次告诉他时是多少 */
 const EARNED_KEY = "wl-stream-earned";
-const NO_PURSE = { total: 0, inside: 0, ready: 0, waiting: 0 };
+const NO_PURSE = {
+  total: 0,
+  inside: 0,
+  ready: 0,
+  waiting: 0,
+  unregistered: false,
+};
 
 /** 那一条问过了没有 */
 const KEEP_KEY = "wl-stream-keep";
@@ -1363,6 +1369,18 @@ export function StreamFeed({
           return;
         } catch (error) {
           if ((error as Error).name === "AbortError") {
+            return;
+          }
+          if ((error as Error).name === "NotAllowedError") {
+            // 等久了，iPhone 不再算他亲手点的：让他再点一下，直接弹存图的框
+            toast("Your picture is ready.", {
+              duration: 20_000,
+              action: {
+                label: "Save",
+                onClick: () =>
+                  navigator.share({ files: [file] }).catch(() => null),
+              },
+            });
             return;
           }
         }

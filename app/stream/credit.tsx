@@ -67,6 +67,7 @@ export function useCredit(
   const moneyRef = useRef<Money | null>(null);
   /** 还没对他开始收钱：没有数字、没有价钱，下载照旧免费 */
   const offRef = useRef(true);
+  const registeringRef = useRef(false);
   /** 这一轮问过了没有：没开始收钱的人问一次就够，不用一直问 */
   const askedRef = useRef(0);
   const keepMoney = useCallback((now: Partial<Money>) => {
@@ -106,6 +107,21 @@ export function useCredit(
         return;
       }
       keepMoney(reply);
+      if (reply.purse.unregistered && !registeringRef.current) {
+        // 钱到的时候他不在这一页：悄悄替他登记好，再问一次还剩多少
+        registeringRef.current = true;
+        wallet()
+          .then(async (kit) =>
+            kit.call({
+              visitor: visitor(),
+              step: "ready",
+              pocket: await pocketAddress(),
+            })
+          )
+          .finally(() => {
+            registeringRef.current = false;
+          });
+      }
       if (reply.needsAddress) {
         // 以前发布过图的创作者：悄悄补一个收钱的地址
         wallet()

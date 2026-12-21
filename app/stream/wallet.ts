@@ -304,18 +304,19 @@ const passkey = async (body: object) => {
   return await res.json();
 };
 
-export type Ready = { face: Face | null; options: unknown };
+export type Ready = { face: Face | null; options: unknown; pocket: Pocket };
 /** 充值页一打开就先备好：点下去马上能弹出 Face ID，中间不隔着网络。 */
 export async function prepare(visitor: string): Promise<Ready | null> {
-  const [found] = await Promise.all([
+  const [found, pocket] = await Promise.all([
     call<{ off?: boolean; open?: boolean; face?: Face | null }>({ visitor, step: "face" }),
     ensurePocket(visitor),
   ]);
   // 付网费的账户空了：现在充进来也花不出去，先不让充
-  if (!found?.open || found.off) {
+  if (!(found?.open && pocket) || found.off) {
     return null;
   }
   return {
+    pocket,
     face: found.face ?? null,
     options: found.face
       ? null
@@ -344,11 +345,13 @@ export async function openWallet(
 }
 
 /** 刷脸答应：这台设备最多花 cents，花完再问。 */
-export async function allow(visitor: string, face: Face, cents: number) {
-  const pocket = await ensurePocket(visitor);
-  if (!pocket) {
-    return false;
-  }
+export async function allow(
+  visitor: string,
+  face: Face,
+  // 早就备好的：从他点下去到弹出 Face ID，中间不能再隔着网络，不然 iPhone 不认
+  pocket: Pocket,
+  cents: number
+) {
   const told: Allow = {
     account: face.address,
     spender: pocket.address,

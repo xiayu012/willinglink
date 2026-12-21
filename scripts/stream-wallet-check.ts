@@ -214,6 +214,21 @@ async function picture(maker?: string) {
 }
 const company = on.company;
 
+/** 下载，并等付款真的上链 */
+async function buy(...ask: Parameters<typeof download> extends [...infer A, unknown?] ? A : never) {
+  const [visitor, id, shown, pocket, proof] = ask as Parameters<typeof download>;
+  const work: (() => Promise<void>)[] = [];
+  const reply = await download(visitor, id, shown, pocket, proof, (w) => work.push(w));
+  const during = work.length > 0 ? await look(visitor, [], pocket) : null;
+  await Promise.all(work.map((w) => w()));
+  // 送的途中和上链以后，数字都一样，不会变小又跳回去
+  if (during) {
+    assert.equal(during.left, reply.left);
+    assert.equal((await look(visitor, [], pocket)).left, reply.left);
+  }
+  return reply;
+}
+
 const checks: [string, () => Promise<void>][] = [
   ["创作者没刷过脸也先收到；两笔同时到，送的零头先用掉", async () => {
     const maker = who();
@@ -221,13 +236,13 @@ const checks: [string, () => Promise<void>][] = [
     const { address } = (await savePocket(maker, quiet.publicKey)) as { address: Address };
     const me = await person(500, 500, 10);
     const [id, before] = [await picture(maker), await has(company)];
-    const ask = await download(me.visitor, id, 20, me.pocket);
+    const ask = await buy(me.visitor, id, 20, me.pocket);
     assert.deepEqual([ask.state, ask.maker, ask.left], ["sign", address, 510]);
     // 送的 0.10 抵连接费，创作者那 0.10 从他钱包出
-    const got = await download(me.visitor, id, 20, me.pocket, await me.sign([{ to: address, cents: 10 }]));
+    const got = await buy(me.visitor, id, 20, me.pocket, await me.sign([{ to: address, cents: 10 }]));
     assert.deepEqual([got.state, got.left], ["ok", 490]);
     assert.deepEqual([await has(address), (await has(company)) - before, await has(me.wallet)], [10, 0, 490]);
-    const next = await download(me.visitor, await picture(maker), 20, me.pocket, await me.sign([{ to: address, cents: 10 }, { to: company, cents: 10 }]));
+    const next = await buy(me.visitor, await picture(maker), 20, me.pocket, await me.sign([{ to: address, cents: 10 }, { to: company, cents: 10 }]));
     assert.equal(next.state, "ok");
     assert.deepEqual([await has(address), (await has(company)) - before, await has(me.pocket)], [20, 10, 0]);
     assert.equal((await look(maker, [])).earned, 20);
@@ -242,19 +257,19 @@ const checks: [string, () => Promise<void>][] = [
       await other.sign([{ to: company, cents: 10 }]),
     ];
     for (const proof of bad) {
-      await assert.rejects(download(me.visitor, id, 10, me.pocket, proof));
+      await assert.rejects(buy(me.visitor, id, 10, me.pocket, proof));
     }
-    assert.equal((await download(me.visitor, id, 10, other.pocket, bad[2])).state, "short");
+    assert.equal((await buy(me.visitor, id, 10, other.pocket, bad[2])).state, "short");
     const good = await me.sign([{ to: company, cents: 10 }]);
-    assert.equal((await download(me.visitor, id, 10, me.pocket, good)).state, "ok");
-    await assert.rejects(download(me.visitor, await picture(), 10, me.pocket, good));
+    assert.equal((await buy(me.visitor, id, 10, me.pocket, good)).state, "ok");
+    await assert.rejects(buy(me.visitor, await picture(), 10, me.pocket, good));
     assert.deepEqual([await has(me.wallet), await has(other.wallet)], [mine - 10, theirs]);
     const [{ n }] = await sql`select count(*)::int as n from stream.download where visitor = ${me.visitor} and tx is not null`;
     assert.equal(n, 1);
   }],
   ["额度花完了就要再刷脸，钱包里还有钱也动不了", async () => {
     const me = await person(500, 15);
-    const pay = async () => download(me.visitor, await picture(), 10, me.pocket, await me.sign([{ to: company, cents: 10 }]));
+    const pay = async () => buy(me.visitor, await picture(), 10, me.pocket, await me.sign([{ to: company, cents: 10 }]));
     assert.equal((await pay()).state, "ok");
     const no = await pay();
     assert.deepEqual([no.state, no.purse.ready, no.purse.total], ["short", 5, 490]);
@@ -315,7 +330,7 @@ const checks: [string, () => Promise<void>][] = [
     assert.deepEqual(await saveAllow(me.visitor, address, told, await smart.signTypedData(allowTypedData(allow))), { ok: true });
     await makeReady(me.visitor, address);
     const proof = await signed(address, next, payData(allow, [{ to: company, cents: 10 }]));
-    assert.equal((await download(me.visitor, await picture(), 10, address, proof)).state, "ok");
+    assert.equal((await buy(me.visitor, await picture(), 10, address, proof)).state, "ok");
     assert.equal(await has(me.wallet), 290);
   }],
   ["以前发布过图的创作者，知道要补地址；垫网费的那边不通就不让充", async () => {
@@ -325,11 +340,24 @@ const checks: [string, () => Promise<void>][] = [
     assert.equal((await look(maker, [])).needsAddress, true);
     await savePocket(maker, key().publicKey);
     assert.equal((await look(maker, [])).needsAddress, false);
-    assert.equal(await canCarry(), true);
     const real = process.env.STREAM_BUNDLER;
     process.env.STREAM_BUNDLER = "http://127.0.0.1:1";
     assert.equal(await canCarry(), false);
     process.env.STREAM_BUNDLER = real;
+    assert.equal(await canCarry(), true);
+  }],
+  ["钱到的时候他不在页面上：回来能看出来，点下载时会先登记好", async () => {
+    const me = await person(0, 500);
+    await fund(me.wallet, 100);
+    assert.equal((await look(me.visitor, [], me.pocket)).purse.unregistered, true);
+    const proof = await me.sign([{ to: company, cents: 10 }]);
+    assert.equal((await buy(me.visitor, await picture(), 10, me.pocket, proof)).state, "ok");
+    assert.equal((await look(me.visitor, [], me.pocket)).purse.unregistered, false);
+    // 两个页面同时问，也只登记一次
+    const two = await person(0, 500);
+    await fund(two.wallet, 100);
+    await Promise.all([makeReady(two.visitor, two.pocket), makeReady(two.visitor, two.pocket)]);
+    assert.equal((await look(two.visitor, [], two.pocket)).purse.ready, 100);
   }],
   ["抢不走别人的收款地址", async () => {
     const [maker, thief] = [who(), who()];

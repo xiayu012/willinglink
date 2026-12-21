@@ -3,7 +3,7 @@
 //   POST { visitor, pocket?, id, shown, signed? }  下载这张，按钮上写着 shown 美分 → Reply
 // pocket 是这台设备小钥匙的地址，signed 是它签好的付款单。没对他开始收钱时一律回 { off: true }。
 // 规矩见 lib/stream/credit/README.md。
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { isAddress } from "viem";
 import { download, look } from "@/lib/stream/credit";
 import { paying } from "@/lib/stream/credit/open";
@@ -44,7 +44,8 @@ export async function POST(request: Request) {
           body.id,
           Number.isFinite(shown) ? shown : 0,
           pocket,
-          signed(body.signed)
+          signed(body.signed),
+          (work) => after(work)
         )
       );
     }
