@@ -1,15 +1,5 @@
-manual Minnesota towing: 1/1 pages
-manual Minnesota towing: 1/1 pages
-manual New Hampshire towing: 1/1 pages
-manual Ohio towing: 1/1 pages
-manual Ohio towing: 1/1 pages
-manual Oregon towing: 1/1 pages
-manual Utah towing: 1/1 pages
-manual Virginia towing: 1/1 pages
-manual Virginia towing: 1/1 pages
-manual Washington towing: 1/1 pages
-manual Wisconsin towing: 0/1 pages
-manual urls: 17 new files, 16 already saved, 1 failed earlier today
+manual Florida community association manager license 468.432: 1/1 pages
+manual urls: 1 new files, 33 already saved, 3 failed earlier today
 chapters: 50/56 jurisdictions have all three acts locally
   missing New York                   hoa, nonprofit
   missing Wyoming                    hoa
@@ -17,35 +7,10 @@ chapters: 50/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-towing: 考题全过；还要问 23 条（27 条用旧答案），预计 $0.05，余额 $2.93
-law-extract-towing: 问了 23 条，花 $0.034
-extract towing: 50 with text (reused 27, asked 23, $0.034)
-fallback for 0 jurisdictions, 0 got new pages
-law-audit-towing: 34 条都问过，没花钱
-audit towing: checked 34 (reused 34, asked 0, $0.000), disputed 8
-  disputed Arizona § 33-1818, § 33-1809
-  disputed Connecticut §§ 14-145, 14-145c, § 14-145, § 14-145c
-  disputed Illinois 4-203(f).
-  disputed Minnesota § 515B.3-107(f), 515B.3-107., § 168B.04, § 168B.035(5)
-  disputed New Jersey 56:13-13, 56:13-13.
-  disputed New York § 399-v
-  disputed Tennessee § 66-27-602
-  disputed Utah § 72-9-603(4), §§ 57-8-8.1, 57-8a-218, § 57-8-10., § 72-9-603:
-law-verify-towing: 考题全过；还要问 2 条（3 条用旧答案），预计 $0.00，余额 $2.90
-law-verify-towing: 问了 2 条，花 $0.004
-verify towing: 8 disputed (asked 2, reused 3, $0.004) → confirmed 1, refuted 3, unresolved 4
-   Arizona                  refuted § 33-1818, § 33-1809
-   Connecticut              confirmed 14-145
-   Illinois                 unresolved 4-203(f).
-   Minnesota                refuted § 515B.3-107(f), 515B.3-107., § 168B.04, § 168B.035(5)
-   New Jersey               unresolved 56:13-13, 56:13-13.
-   New York                 unresolved § 399-v
-   Tennessee                refuted § 66-27-602
-   Utah                     unresolved § 72-9-603(4), §§ 57-8-8.1, 57-8a-218, § 57-8-10., § 72-9-603:
-records written: ['towing']
-kept old has (not re-extracted this run; check by hand): towing Connecticut 14-145
-law sweeps ok: 24 swept, 401 citations still owed
-=== 自查清单 ===
-towing: 有 23 / 没有 24 / 读不到或存疑 9；对账反驳 8 个
-一直失败的来源（次数）: law.justia.com 179, www.nysenate.gov 47, www.hopb.co 33, webserver.rilegislature.gov 28, bvirtualogp.pr.gov 23, leginfo.legislature.ca.gov 22
-自检全过
+STOP: law-extract-management: 考题错 2 道，先改问法，不许全量：
+  Nevada（应为 YES）：{"quotes":[]}
+  California（应为 YES）：{"quotes":[]}
+STOP: law-extract-management: 考题错 2 道，先改问法，不许全量：
+  Nevada（应为 YES）：{"quotes":[]}
+  California（应为 YES）：{"quotes":[]}
+摘句 management 停下（退出码 3），后面不跑
