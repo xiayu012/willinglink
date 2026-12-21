@@ -14,6 +14,30 @@ export const DIRECTOR_ASKS = {
   access: 'Give me the same access as other directors',
   minutes: 'Record my objection in the minutes',
 };
+const DIRECTOR_RIGHT = {
+  'Washington': { cite: 'Wash. Rev. Code §24.03A.235', says: 'a director of a nonprofit corporation may inspect and copy the books, records, and documents of the corporation at any reasonable time to the extent reasonably related to the performance of the director\'s duties' },
+  'Iowa': { cite: 'Iowa Code §504.1606', says: 'a director is entitled to inspect and copy the books, records, and documents of the corporation at any reasonable time to the extent reasonably related to the performance of the director\'s duties' },
+  'Minnesota': { cite: 'Minn. Stat. §317A.461', says: 'a member or a director may inspect the corporation\'s documents for any proper purpose at any reasonable time, a proper purpose being one reasonably related to the person\'s interest as a member or director' },
+  'Nevada': { cite: 'Nev. Rev. Stat. §82.186', says: 'a director, on at least 5 days\' written demand, is entitled to inspect the corporation\'s books of account and all financial records during normal business hours and to make extracts' },
+  'Michigan': { cite: 'Mich. Comp. Laws §450.2487(4)', says: 'a director may examine any of the corporation\'s books and records for a purpose reasonably related to the director\'s position as a director' },
+  'Tennessee': { cite: 'Tenn. Code §48-66-108', says: 'a director is entitled to inspect and copy the books, records and documents of the corporation at any reasonable time, but not for any purpose or in any manner that would violate a duty to the corporation' },
+  'Virginia': { cite: 'Va. Code §13.1-935.1', says: 'a director is entitled to inspect and copy the books, records, and documents of the corporation at any reasonable time to the extent reasonably related to the performance of the director\'s duties' },
+  'Hawaii': { cite: 'Haw. Rev. Stat. §414D-306.5', says: 'a director is entitled to inspect and copy the books, records, and documents of the corporation at any reasonable time to the extent reasonably related to the performance of the director\'s duties' },
+  'Maine': { cite: '13-B M.R.S. §715', says: 'any director may inspect the corporation\'s books and records for any proper purpose at any reasonable time, on written notice at least 5 business days before the inspection' },
+  'Utah': { cite: 'Utah Code §16-6a-1602', says: 'a director or member is entitled to inspect and copy the nonprofit corporation\'s records during regular business hours, on written demand at least five business days before the date of inspection' },
+  'California': { cite: 'Cal. Corp. Code §8334', says: 'every director has the absolute right at any reasonable time to inspect and copy all books, records and documents of every kind' },
+  'West Virginia': { cite: 'W. Va. Code §31E-15-1505', says: 'a director is entitled to inspect and copy the books, records and documents of the corporation at any reasonable time to the extent reasonably related to the performance of the director\'s duties' },
+  'Connecticut': { cite: 'Conn. Gen. Stat. §33-1239', says: 'a director is entitled to inspect and copy the books, records and documents of the corporation at any reasonable time to the extent reasonably related to the performance of the director\'s duties' },
+  'North Dakota': { cite: 'N.D. Cent. Code §10-33-80', says: 'a member or a director may inspect the corporation\'s records for any proper purpose at any reasonable time, a proper purpose being one reasonably related to the person\'s interest as a member or director' },
+  'Pennsylvania': { cite: '15 Pa.C.S. §5512', says: 'to the extent reasonably related to the performance of the director\'s duties, a director of a nonprofit corporation is entitled to inspect and copy corporate books, records and documents at any reasonable time' },
+  'Ohio': { cite: 'Ohio Rev. Code §1702.15', says: 'a corporation\'s books and records may be examined by any member or director for any reasonable and proper purpose and at any reasonable time' },
+  'Oregon': { cite: 'Or. Rev. Stat. §65.771(6)', says: 'a director of the corporation has a right to inspect any records the corporation keeps under that section' },
+  'Texas': { cite: 'Tex. Bus. Orgs. Code §3.152', says: 'a director, as a governing person, may examine the entity\'s books and records for a purpose reasonably related to service as a director' },
+};
+// 董事自己有没有法定的查阅权（2026-12-20，查遍 56 个辖区，见 law-sweeps.mjs“董事查阅公司账簿和记录的法定权利”；条文原句都读过）。
+// 只在“要文件”或“要同等权限”时加一句；说的是“如果协会是非营利公司”，因为不是所有协会都注册成公司。没有成文条款的州不写，也不说“董事无权”。
+const directorRight = (state) => { const r = DIRECTOR_RIGHT[String(state ?? '').trim()]; return r ? `If the association is incorporated as a nonprofit corporation, ${r.cite} provides that ${r.says}.` : ''; };
+
 export const DIRECTOR_DAYS = 10;
 export const MEETING_DAYS = 5;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
@@ -39,6 +63,7 @@ export function directorRecordLetter({ issue = '', asks = [], documents = '', po
     '',
     `I ask the board, by ${due}, to:`,
     ...list.map((k, i) => `${i + 1}. ${lines[/** @type {keyof typeof lines} */ (k)]}`),
+    ...((list.includes('documents') || list.includes('access')) && directorRight(state) ? ['', directorRight(state)] : []),
     ...(list.includes('meeting') && courtStep(state).length ? [
       '',
       'What it costs if we do not:',

@@ -3,7 +3,7 @@ import { DIRECTOR_ASKS, directorRecordLetter } from "@/workers/gmail/director-re
 import { STATE } from "../common";
 import { choicesOf, lists, SIGN, type Answers, type FeatureManifest } from "../types";
 
-// 董事会这一侧：一位董事写给全体董事（2026-12-18，读董事没办成的帖子发现；车轮先碾后做）。业主投诉某位董事另有 board-conduct。不引法条。
+// 董事会这一侧：一位董事写给全体董事（2026-12-18，读董事没办成的帖子发现；车轮先碾后做）。业主投诉某位董事另有 board-conduct。要文件或要同等权限且填了州时，信里加一句该州赋予董事查阅权的条文（18 州有明文，见 law-sweeps.mjs，写成“如果协会是非营利公司”）。
 const meeting = (a: Answers) => Array.isArray(a.asks) && a.asks.includes("meeting");
 const toOwners = (a: Answers) => a.sendTo === "owners";
 

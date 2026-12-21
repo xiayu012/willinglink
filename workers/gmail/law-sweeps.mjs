@@ -597,8 +597,8 @@ export const SWEEPS = [
     checked: '2026-12-20',
     // 有：董事有明文权利（多数写“与履行董事职责合理相关”，被拒可向法院申请）。没有：该辖区非营利法的记录章只写了会员（或股东）可查，
     // 全文或章目录读过，没有董事条；这只表示“没有成文法条”，不代表董事无权（可能靠普通法），写信时不能说成“董事无权”。
-    // 全部来自 D:/tmp/hoa-cluster/lawdb 本地法条库（文件头记来源与日期）。尚未接进任何信，所以 citations 为空。
-    citations: [],
+    // 全部来自 D:/tmp/hoa-cluster/lawdb 本地法条库（文件头记来源与日期）。已接进 director-record 信（有明文的 18 个州）。
+    citations: ['§24.03A.235', '§504.1606', '§317A.461', '§82.186', '§450.2487(4)', '§48-66-108', '§13.1-935.1', '§414D-306.5', '§715', '§16-6a-1602', '§8334', '§31E-15-1505', '§33-1239', '§10-33-80', '§5512', '§1702.15', '§65.771(6)', '§3.152'],
     where: {
       'Alabama': { none: true, url: 'https://www.hopb.co/alabama-nonprofit-corporation-law-title-10a-chapter-3' },
       'Alaska': { none: true, url: 'https://www.akleg.gov/basis/statutes.asp?media=print&secStart=10.20.131&secEnd=10.20.131' },
