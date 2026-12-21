@@ -56,6 +56,7 @@ function prep(name, topic) {
 function promptFor(name, topic, body) {
   return `You are extracting statute text. Below are excerpts from ${name} statutes (from several files). Task: list every sentence that states ${topic.ask}\nRules: copy each sentence EXACTLY, character for character, from the excerpts; do not paraphrase, shorten or combine; also give the section number if it appears near the sentence. If nothing qualifies return an empty list.\nReturn JSON only: {"quotes":[{"file":"<file name>","section":"<section number or empty>","sentence":"<exact sentence>"}]}\n\n${body}`;
 }
+function squash(s) { return String(s).replace(/[\s§]+/g, ''); }
 const lunaBody = (p) => ({ model: 'openai/gpt-6-luna', messages: [{ role: 'user', content: p.prompt }], response_format: { type: 'json_object' } });
 function finish(p, content) {
   const files = p.files.map((f) => path.basename(f));
@@ -80,6 +81,8 @@ async function extractAll(names, topic) {
     .filter(([n]) => ST[n])
     .map(([n, want]) => [prep(n, topic), want])
     .filter(([p]) => p.prompt)
+    // “确有”的辖区，本地条文里得真有那一条（条号出现在本地文本里），不然摘句本来就摘不到，考的是本地库不是问法。
+    .filter(([p, want]) => want !== 'YES' || squash(Object.values(p.sources).join(' ')).includes(squash(ex.yes[p.name])))
     .map(([p, want]) => ({ item: p, want, ok: (text) => hits(finish(p, text)) === (want === 'YES') }));
   const base = exam.find((e) => e.want === 'YES')?.item;
   if (base && re) {
@@ -140,7 +143,6 @@ function queriesFor(name, topic, haveFiles) {
 }
 function auditOf(name) { try { return JSON.parse(fs.readFileSync(path.join(OUT, topicKey + '.audit.json'), 'utf8'))[name] || {}; } catch { return {}; } }
 const searchBody = (x) => ({ model: 'perplexity/sonar', max_tokens: 700, messages: [{ role: 'system', content: 'Find official or legal-publisher pages. List section numbers and the exact page URLs that contain the full statute text.' }, { role: 'user', content: x.q }] });
-const squash = (s) => String(s).replace(/[\s§]+/g, '');
 // 联网搜索的考题：已读过原文、确有条文的辖区，第一种问法的回答里必须出现那条的条号（topics.json exam.yes 的值）。
 // 搜索没有“确无”可考，所以考题都是正例，但每道期望的条号不同（满足 paid-batch“至少两种期望答案”）。
 async function searchAll(need, topic) {
