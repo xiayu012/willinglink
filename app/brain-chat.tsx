@@ -13,6 +13,16 @@ import { readAloud, useMic } from "./use-mic";
 type Line = { who: "you" | "ai"; text: string };
 type Saved = { lines: Line[]; state?: BrainState; offer?: string; drafts: Draft[]; hotline?: string };
 const KEY = "fg-brain";
+// 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
+const DOING: Record<string, [string, string]> = {
+  think: ["Thinking it through…", "正在想您这件事…"],
+  read_feature: ["Checking what we can do for this…", "正在看我们能怎么帮您…"],
+  recall_moves: ["Checking what we can do for this…", "正在看我们能怎么帮您…"],
+  state_office: ["Checking whether a state office can help…", "正在查州里有没有部门能管…"],
+  search_web: ["Looking up the law and the options…", "正在查法律和可行的办法…"],
+  open_page: ["Reading the source itself…", "正在读原文…"],
+  draft_letter: ["Writing your letter…", "正在写您的信…"],
+};
 const EMPTY: Saved = { lines: [], drafts: [] };
 const EXAMPLES = ["I got a fine I do not think is fair", "The HOA will not fix a leak", "Our dues went up a lot", "Nobody answers my emails"];
 
@@ -57,6 +67,7 @@ export function BrainChat() {
   const [chat, setChat] = useState<Saved>(EMPTY);
   const [live, setLive] = useState("");
   const [busy, setBusy] = useState(false);
+  const [doing, setDoing] = useState("");
   const [failed, setFailed] = useState(false);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Picked[]>([]);
@@ -109,6 +120,7 @@ export function BrainChat() {
       setFileNote("");
     }
     setLive("");
+    setDoing("");
     setChat({ ...before, lines, offer: undefined });
     try {
       const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending, ready }) });
@@ -129,6 +141,9 @@ export function BrainChat() {
           if (d.t === "text") {
             spoken += d.piece;
             setLive(spoken);
+            setDoing("");
+          } else if (d.t === "doing") {
+            setDoing(String(d.tool ?? ""));
           } else if (d.t === "done") {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
@@ -201,7 +216,10 @@ export function BrainChat() {
         {busy && (
           <div className={styles.askGuide}>
             <span className={styles.askGuideMark} data-busy="" aria-hidden="true">AI</span>
-            <p style={{ whiteSpace: "pre-line" }}>{live || "…"}</p>
+            <p style={{ whiteSpace: "pre-line" }}>
+              {live}
+              {(doing || !live) && <span role="status" style={{ display: "block", marginTop: live ? 10 : 0, opacity: 0.7 }}>{(DOING[doing] ?? DOING.think)[zh ? 1 : 0]}</span>}
+            </p>
           </div>
         )}
       </div>
