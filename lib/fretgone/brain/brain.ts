@@ -15,6 +15,7 @@ import { recallMoves, saveMove } from "./moves";
 import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { type BuildRef, signedBuild } from "./builds";
 
 // FretGone 唯一的 AI（2026-12-19 jimmy 定的架构：“我们的开发跟 AI 是分开的，有没有办法很彻底的给它一体化”）。
@@ -119,6 +120,25 @@ export type Feedback = { message: string; contact?: string };
 
 const describeFields = (id: string) =>
   formOf(id)?.fields.map((f) => `${f.key}${f.required ? " (required)" : ""}: ${f.about}${f.options ? ` [one of: ${f.options.join(", ")}]` : ""}`) ?? [];
+
+// 长的州名先认，免得把 West Virginia 认成 Virginia。
+const STATE_NAMES = new RegExp(`\\b(${[...MEETING_STATES].sort((a: string, b: string) => b.length - a.length).join("|").replace(/\./g, "\\.")})(?![a-z])`, "gi");
+const stateNamed = (text: string) => [...new Set([...text.matchAll(STATE_NAMES)].map((m) => m[1].toLowerCase()))];
+/**
+ * 只管某几个州的功能，别的州的人不许用（2026-12-21 线上实测：业主在亚利桑那，它却照弗吉尼亚的法条写了信，还叫人去找弗吉尼亚的监察员）。
+ * 州只认本人说过的、或已写的信里记下的；都没有时才认 AI 填的。返回的话是给 AI 看的；可以用就返回空。
+ */
+export function wrongState(only: readonly string[] | undefined, said: string, noted: unknown[], given: unknown): string {
+  if (!only?.length) return "";
+  const theirs = [...stateNamed(said), ...noted.flatMap((x) => (typeof x === "string" && x ? [x.toLowerCase()] : []))];
+  const ok = new Set(only.map((x) => x.toLowerCase()));
+  if (theirs.some((x) => ok.has(x))) return "";
+  if (theirs.length) return `This feature is only for ${only.join(", ")}, and this person is in ${[...new Set(theirs)].join(" or ")}. Do not use it, do not mention its law or its offices to them, and do not offer it. Use a feature that covers their state, and state_office for who takes complaints there.`;
+  if (typeof given === "string" && ok.has(given.trim().toLowerCase())) return "";
+  return `This feature is only for ${only.join(", ")}. They have not said which state the home is in: ask that first. If they already told you in another language, call again with state set.`;
+}
+const theirWords = (state: BrainState) => state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
+const gateFor = (state: BrainState, id: string, given?: unknown) => wrongState(listed.find((x) => x.id === id)?.states, theirWords(state), state.drafts.map((d) => d.values?.state), given);
 
 function readFeature(id: string, state: string) {
   const f = listed.find((x) => x.id === id);
@@ -292,7 +312,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       onStep?.(name);
       steps.push(`${name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);
       let out: unknown = { error: "unknown tool" };
-      if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => readFeature(String(x), String(args.state ?? "")));
+      if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => { const no = gateFor(state, String(x), args.state); return no ? { id: String(x), error: no } : readFeature(String(x), String(args.state ?? "")); });
       else if (name === "state_office") out = stateOffice(String(args.state ?? ""));
       // 这个案子的法条我们已经读过原文：它第一次要搜时先把原文递给它，不真的去搜；上面没有的，再搜一次就放行。
       // 2026-12-21 实测：它拿着原文还去搜，搜到打不开的网页，就叫业主“自己核对”。顺带省一次搜索的钱和几秒钟。
@@ -341,10 +361,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const typed = state.messages.some((m) => m.role === "user" && email && String(m.content).includes(email));
         out = message ? await saveFeedback({ message, contact: typed ? email : undefined }).then(() => ({ passedOn: true }), () => ({ error: "could not save it just now" })) : { error: "empty" };
       } else if (name === "offer_feature") {
-        const ok = listed.some((f) => f.id === id);
-        if (ok) offer = id;
-        out = ok ? { shown: true } : { error: "no such feature" };
+        const no = listed.some((f) => f.id === id) ? gateFor(state, id) : "no such feature";
+        if (!no) offer = id;
+        out = no ? { error: no } : { shown: true };
       } else if (name === "read_letter") out = readLetter(state, id);
+      else if (name === "draft_letter" && gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state)) out = { error: gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state) };
       else if (name === "draft_letter") out = draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel);
       return out;
   };
