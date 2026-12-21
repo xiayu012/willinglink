@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { lettersIn, sameNetworkFits } from "./plate";
 import { ourLaw } from "./our-law";
 import { askedForYes, wroteItHere, cleanBrainState, stateFromLetters, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
-import { isEngineError, streamer, alreadySaid } from "./engine";
+import { isEngineError, streamer, alreadySaid, unsaid } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { ownerWords } from "./owner-words";
@@ -99,6 +99,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.ok(alreadySaid(saidAll));
   assert.ok(!alreadySaid("Let me check that. Is it a condo?"));
   assert.ok(!alreadySaid("Board meetings must be open to all members. ".repeat(12)));
+  assert.ok(alreadySaid("I can draft a calm note to your neighbor now. It will ask them to stop the smoke reaching your unit. Which state is your home in?"));
   // 第一次提问，我们读过的法条先拿出来；公寓和独栋小区两条都给；不对题、没读过的不硬塞
   const ohio = ourLaw("Ohio", "how many days do I have to ask my HOA for a hearing after a fine notice");
   assert.match(ohio, /5312\.11/);
@@ -151,6 +152,9 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   // 漏水、谁修：带上扫描时读过的原文（2026-12-21）
   assert.match(ourLaw("Arizona", "water is leaking from the roof, who has to repair it?"), /33-1247[^|]*association is responsible/);
   assert.doesNotMatch(ourLaw("Arizona", "they fined me for my trash bin"), /33-1247/);
+  assert.equal(unsaid("I can write to the board.\n\nWhen did it start?", "I can write to the board."), "When did it start?");
+  assert.equal(unsaid("A new point.", "I can write to the board."), "A new point.");
+  assert.match(ourLaw("North Carolina", "they added a late fee, is that allowed?"), /twenty dollars/);
   for (const s of ["Reply yes and I will write the reply to the board.", "Just say \"yes\" and I'll draft it.", "回复“好”我就帮您写给董事会。"]) assert.ok(askedForYes(s), s);
   for (const s of ["I have written the letter; send it today.", "Say what you received and when.", "Did the board say yes to your request?"]) assert.ok(!askedForYes(s), s);
   for (const s of ["Stay out from under it and move belongings out of that room.", "In Ohio the board must give you written notice 7 days before a hearing.", "Keep the manager's reply as your proof."]) assert.ok(!letterPromised(s), s);

@@ -72,9 +72,12 @@ export function streamer(already: () => string, emit: (piece: string) => void) {
  * 话已经说完整、结尾也问了该问的，之后只是去亮一个按钮：回来再说的多半是把刚才的话重复一遍（2026-12-21 佛州那题实测，嘱咐过“每件事只说一次”仍会犯）。
  * 只有这种情况才收声；之后又去写信、查东西，照常说话。
  */
-export const alreadySaid = (text: string) => text.trim().length >= 400 && /[?？][^?？]{0,120}$/.test(text.trim());
+export const alreadySaid = (text: string) => text.trim().length >= 100 && /[?？][^?？]{0,120}$/.test(text.trim());
 
 export type Timing = { firstTextMs?: number; totalMs?: number; tools: string[]; cacheRead?: number; cacheWrite?: number; fresh?: number; out?: number };
+
+/** 去掉已经说过的整段（2026-12-21 线上：亮完按钮回来把上一段原样再写一遍，后面才接一个问题）。 */
+export const unsaid = (block: string, said: string) => block.trim().split(/\n{2,}/).filter((p) => !said.includes(p.trim())).join("\n\n");
 
 export async function runEngine({ system, note, history, message, tools, use, onText, unfinished }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
   const began = Date.now();
@@ -121,7 +124,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
       prompt: `From our system, not typed by the person: ${note}\n\n${past ? `What was said before (your record with this person):\n${past}\n\nWhat they just wrote:\n${message}` : `What they just wrote:\n${message}`}`,
       options: {
         model: ENGINE_MODEL, env, cwd: "/tmp", pathToClaudeCodeExecutable: binary(), abortController: stop, persistSession: false,
-        systemPrompt: `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
+        systemPrompt: system.includes(BASICS) ? system : `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
         mcpServers: { fg: server }, strictMcpConfig: true, settingSources: [],
         tools: ["TodoWrite"], allowedTools: ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
         // 收尾前看一眼：该做的没做完，就让它接着做一次（只一次，免得没完没了）。
@@ -140,8 +143,10 @@ export async function runEngine({ system, note, history, message, tools, use, on
         for (const b of m.message.content) {
           if (b.type !== "text" || !b.text.trim() || text.includes(b.text.trim())) continue;
           if (isEngineError(b.text)) throw new Error(b.text.trim().slice(0, 200));
-          if (quiet) continue;
-          const piece = `${text ? "\n\n" : ""}${b.text.trim()}`;
+          // 边写边送过的整段照旧；没送过的，只留新的段落。
+          const fresh = live.sent() ? b.text.trim() : unsaid(b.text, text);
+          if (quiet || !fresh) continue;
+          const piece = `${text ? "\n\n" : ""}${fresh}`;
           // 太短、没边写边送的整段在这里送；送过一半的只补剩下的。
           const rest = live.sent() ? b.text.trim().slice(live.sent()) : piece;
           text += piece;
