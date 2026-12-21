@@ -1,19 +1,18 @@
 manual urls: 0 new files, 13 already saved, 1 failed earlier today
-chapters: 49/56 jurisdictions have all three acts locally
+chapters: 50/56 jurisdictions have all three acts locally
   missing New York                   hoa, nonprofit
-  missing South Carolina             hoa
   missing Wyoming                    hoa
   missing Puerto Rico                nonprofit
   missing Guam                       hoa, nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-late_fees: 考题全过；还要问 51 条（0 条用旧答案），预计 $0.21，余额 $4.93
-law-extract-late_fees: 问了 55 条，花 $0.064
-extract late_fees: 51 with text (reused 0, asked 55, $0.064)
-law-search-late_fees: 考题全过；还要问 21 条（0 条用旧答案），预计 $0.06，余额 $4.87
-law-audit-late_fees: 考题全过；还要问 36 条（0 条用旧答案），预计 $0.15，余额 $4.79
-law-audit-late_fees: 问了 40 条，花 $0.128
-audit late_fees: checked 36 (reused 0, asked 40, $0.128), disputed 21
+law-extract-late_fees: 考题全过；还要问 34 条（17 条用旧答案），预计 $0.08，余额 $4.57
+law-extract-late_fees: 问了 36 条，花 $0.049
+extract late_fees: 51 with text (reused 17, asked 36, $0.049)
+fallback for 0 jurisdictions, 0 got new pages
+law-audit-late_fees: 考题全过；还要问 1 条（35 条用旧答案），预计 $0.00，余额 $4.51
+law-audit-late_fees: 问了 1 条，花 $0.003
+audit late_fees: checked 36 (reused 35, asked 1, $0.003), disputed 20
   disputed Alabama § 35-8A-315(b), 35-8A-315, § 35-8A-302(a)(11)
   disputed Alaska 34.08.460(b), 34.08.010, 34.08.995
   disputed Arkansas § 18-13-116(b)(4), 18-13-116
@@ -26,7 +25,6 @@ audit late_fees: checked 36 (reused 0, asked 40, $0.128), disputed 21
   disputed Nebraska § 76-873(b)., 76-873
   disputed Nevada 116.3115(3)
   disputed New Mexico § 47-7C-15(B)
-  disputed North Carolina § 47F-3-102(11), § 47F-3-115(b), § 47C-3-102(11), § 47C-3-115(b)
   disputed Northern Mariana Islands § 6314(b), § 6314
   disputed Oregon 100.405(4)(k):, 94.630(1)(n):, 94.704(5)(b), 94.630(8)(a)
   disputed Puerto Rico § 1293c, § 59
@@ -35,6 +33,32 @@ audit late_fees: checked 36 (reused 0, asked 40, $0.128), disputed 21
   disputed Tennessee § 66-27-414(b), 66-27-414
   disputed Texas § 209.0063(a), 209.0063(b)
   disputed West Virginia §36B-3-115(b), 36B-3-115
-  exam Arizona: quoted 6, verbatim 6, rule 6, has 0, not 0, body 29955
-STOP: law-verify-late_fees: 考题错 1 道，先改问法，不许全量：
-  Arizona（应为 YES）：{"quotes":[{"file":"arizona-planned-communities-act-ars-section-33-1801.txt","se
+law-verify-late_fees: 考题全过；还要问 18 条（0 条用旧答案），预计 $0.03，余额 $4.49
+law-verify-late_fees: 问了 19 条，花 $0.022
+verify late_fees: 20 disputed (asked 19, reused 0, $0.022) → confirmed 2, refuted 13, unresolved 5
+   Alabama                  refuted § 35-8A-315(b), 35-8A-315, § 35-8A-302(a)(11)
+   Alaska                   refuted 34.08.460(b), 34.08.010, 34.08.995
+   Arkansas                 refuted § 18-13-116(b)(4), 18-13-116
+   District of Columbia     unresolved § 42, 42-1903.12
+   Georgia                  refuted § 44-3-232(b)(1), § 44-3-232.
+   Hawaii                   confirmed § 514B-144(b)
+   Illinois                 refuted 18.4(j)(1)(A), 1-30(j)(1)(A)
+   Massachusetts            unresolved § 10(b)(5)
+   Missouri                 confirmed 448.3-115
+   Nebraska                 refuted § 76-873(b)., 76-873
+   Nevada                   refuted 116.3115(3)
+   New Mexico               refuted § 47-7C-15(B)
+   Northern Mariana Islands refuted § 6314(b), § 6314
+   Oregon                   refuted 100.405(4)(k):, 94.630(1)(n):, 94.704(5)(b), 94.630(8)(a)
+   Puerto Rico              unresolved § 1293c, § 59
+   Rhode Island             unresolved § 34-36.1-3.15(b)(1), 34-36.1, 34-36.1-3.15.htm
+   South Carolina           unresolved § 27-30-660(B), § 27-30
+   Tennessee                refuted § 66-27-414(b), 66-27-414
+   Texas                    refuted § 209.0063(a), 209.0063(b)
+   West Virginia            refuted §36B-3-115(b), 36B-3-115
+records written: ['late_fees']
+law sweeps ok: 19 swept, 401 citations still owed
+=== 自查清单 ===
+late_fees: 有 22 / 没有 14 / 读不到或存疑 20；对账反驳 20 个
+一直失败的来源（次数）: law.justia.com 164, www.nysenate.gov 34, www.hopb.co 33, webserver.rilegislature.gov 29, leginfo.legislature.ca.gov 22, gc.nh.gov 20
+自检全过
