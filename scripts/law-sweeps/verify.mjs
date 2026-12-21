@@ -109,7 +109,13 @@ for (const [name, sec] of Object.entries(examOf(SPEC).yes)) {
   if (!ST[name]) continue;
   const g = gather(name, [sec]); if (!g.body || !Object.values(g.found).some((f) => f.heading)) continue;
   const yes = { name, files: g.files, sources: g.sources, prompt: `The excerpts below are around ${name} section(s) ${sec}.\n` + promptFor(name, topic, g.body) };
-  exam.push({ item: yes, want: 'YES', ok: (t) => hits(yes, t).length > 0 });
+  exam.push({ item: yes, want: 'YES', ok: (t) => {
+    if (hits(yes, t).length) return true;
+    // 只打印计数（日志公开，不印条文）：摘了几句、几句逐字对得上、几句是讲规则的、几句命中 has
+    const f = finish(yes, t); const k = f.kept || [];
+    console.error(`  exam ${name}: quoted ${k.length + (f.dropped || 0)}, verbatim ${k.length}, rule ${k.filter((x) => rule(x.sentence)).length}, has ${k.filter((x) => hasRe && hasRe.test(x.sentence)).length}, not ${k.filter((x) => notRe && notRe.test(x.sentence)).length}, body ${g.body.length}`);
+    return false;
+  } });
   const body = g.body.split(/(?<=\.)\s+/).filter((x) => !good(x)).join(' ');
   const no = { name: name + ' (minus the answer)', files: [], sources: { control: norm(body) }, prompt: `The excerpts below are around ${name} section(s) ${sec}.\n` + promptFor(name, topic, body) };
   exam.push({ item: no, want: 'NO', ok: (t) => hits(no, t).length === 0 });
