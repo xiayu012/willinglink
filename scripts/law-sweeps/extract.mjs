@@ -85,10 +85,12 @@ async function download(name, answers) {
   await Promise.all([...urls].slice(0, 7).map(async (u) => {
     if (BLOCKED_HOST.test(u)) { tried.push({ u, r: 'skipped (captcha host)' }); return; }
     if (BILL.test(u)) { tried.push({ u, r: 'skipped (bill, not law)' }); return; }
+    // 下载过的网页不再下载、不覆盖（2026-12-21 jimmy 嫌花钱快：动态网页每次内容略变，摘句的提示词跟着变，缓存认不出，每跑一遍重问几十条）。
+    const fn = path.join(dir, u.replace(/^https?:\/\//, '').replace(/[^a-z0-9]+/gi, '_').slice(0, 90) + '.txt');
+    if (fs.existsSync(fn)) { tried.push({ u, r: 'saved earlier' }); return; }
     const p = await Promise.race([fetchPage(u), new Promise((r) => setTimeout(() => r({ err: 'timeout 45s' }), Math.max(1000, deadline - Date.now())))]);
     if (p.err) { tried.push({ u, r: String(p.err) }); return; }
     if (p.via) tried.push({ u, r: 'via archive ' + p.via });
-    const fn = path.join(dir, u.replace(/^https?:\/\//, '').replace(/[^a-z0-9]+/gi, '_').slice(0, 90) + '.txt');
     fs.writeFileSync(fn, `SOURCE: ${u}\nDOWNLOADED: ${new Date().toISOString().slice(0, 10)}\nFOUND-BY: ${(answers[0]?.q || '').slice(0, 120)}\n\n${p.text}`); saved.push(fn); tried.push({ u, r: 'saved ' + p.text.length });
   }));
   fs.appendFileSync(LOG, JSON.stringify({ at: new Date().toISOString(), name, topic: topicKey, queries: answers.map((a) => a.q), tried, leads: [...leads].slice(0, 12) }) + '\n');

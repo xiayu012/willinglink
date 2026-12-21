@@ -8,7 +8,9 @@ HERE=$(cd "$(dirname "$0")" && pwd); cd "$HERE" || exit 1; mkdir -p out
 [ $# -gt 0 ] || { echo "用法：sh run_topic.sh <主题...>"; exit 1; }
 LAW_SWEEP_RUN_AT=$(date -u +%Y-%m-%dT%H:%M:%S.000Z); export LAW_SWEEP_RUN_AT
 PY=$(command -v python3 || command -v python)
+# FROM_STEP=verify：摘句和对账的结果已在 out 里，只重跑核对存疑（改了 verify.mjs 时用，不重花摘句的钱）。
 for t in "$@"; do
+  if [ "$FROM_STEP" = verify ]; then node verify.mjs "$t" || exit $?; continue; fi
   node extract.mjs "$t" --fallback > "out/$t.extract.log" 2>&1; rc=$?
   head -4 "out/$t.extract.log"; grep -A12 '^STOP' "out/$t.extract.log"
   [ $rc -eq 0 ] || { echo "摘句 $t 停下（退出码 $rc），后面不跑"; exit $rc; }

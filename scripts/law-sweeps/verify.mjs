@@ -84,9 +84,11 @@ async function fetchUrls(name, urls) {
   await Promise.all(urls.slice(0, 4).map(async (u) => {
     if (BLOCKED_HOST.test(u)) { tried.push({ u, r: 'skipped (captcha host)' }); return; }
     if (BILL.test(u)) { tried.push({ u, r: 'skipped (bill, not law)' }); return; }
+    // 下载过的网页不再下载、不覆盖（2026-12-21 jimmy 嫌花钱快：动态网页每次内容略变，摘句的提示词跟着变，缓存认不出，每跑一遍重问几十条）。
+    const fn = path.join(dir, u.replace(/^https?:\/\//, '').replace(/[^a-z0-9]+/gi, '_').slice(0, 90) + '.txt');
+    if (fs.existsSync(fn)) { tried.push({ u, r: 'saved earlier' }); return; }
     const p = await Promise.race([fetchPage(u), new Promise((r) => setTimeout(() => r({ err: 'timeout 45s' }), 45000))]);
     if (p.err) { tried.push({ u, r: String(p.err) }); return; }
-    const fn = path.join(dir, u.replace(/^https?:\/\//, '').replace(/[^a-z0-9]+/gi, '_').slice(0, 90) + '.txt');
     fs.writeFileSync(fn, `SOURCE: ${u}\nDOWNLOADED: ${new Date().toISOString().slice(0, 10)}\nFOUND-BY: verify ${key}\n\n${p.text}`);
     tried.push({ u, r: aboutHere(name, fn) ? 'saved ' + p.text.length : 'saved but not about ' + name });
   }));
