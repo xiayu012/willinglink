@@ -1,6 +1,89 @@
-law-extract-receiver: 考题全过；还要问 21 条（34 条用旧答案），预计 $0.07，余额 $6.66
-law-extract-receiver: 问了 23 条，花 $0.039
-extract receiver: 55 with text (reused 34, asked 23, $0.039)
-STOP: law-search-receiver: 考题错 3 道，先改问法，不许全量：
-STOP: law-search-receiver: 考题错 3 道，先改问法，不许全量：
-摘句 receiver 停下（退出码 3），后面不跑
+law-extract-receiver: 55 条都问过，没花钱
+extract receiver: 55 with text (reused 55, asked 0, $0.000)
+law-search-receiver: 考题全过；还要问 4 条（0 条用旧答案），预计 $0.01，余额 $6.56
+law-search-receiver: 问了 7 条，花 $0.025
+law-audit-receiver: 41 条都问过，没花钱
+audit receiver: checked 41 (reused 41, asked 0, $0.000), disputed 27
+  disputed Alabama § 10A-3A-11.20(a)(2)(vi), § 10A-3A-11.21(c), § 10A-3A-11.22(a), § 10A-3A-11.20, 10A-3A-11.20)
+  disputed California § 6513(a)., § 564, § 6513
+  disputed Colorado §§ 7-134-301(2)(a), 7-134-303(1), §§ 7-134-301, 7-134-303, 207-121
+  disputed District of Columbia §§ 29-412.21(b), 29-412.22(a)., § 29-412.21, 29-412.21), § 29-412.22
+  disputed Hawaii § 414D-254(a)
+  disputed Idaho § 30-30-1432
+  disputed Iowa § 504.1433
+  disputed Kansas 17-6516(a)(2)
+  disputed Louisiana 12:258(A)(2).
+  disputed Maine § 1106
+  disputed Massachusetts § 14.32
+  disputed Minnesota § 317A.753
+  disputed Nebraska § 21-19
+  disputed New Jersey 15A:12-12
+  disputed New Mexico § 53-8-54, § 53-8-56
+  disputed Ohio § 1702.50(A)(8)
+  disputed Oklahoma § 1071, § 18-1071)., § 524(b)
+  disputed Pennsylvania § 5767(a), § 5981., § 5767, 00.057.067.000..HTM), § 5981
+  disputed Puerto Rico 129-2020.
+  disputed South Dakota 47-28-183, § 47-28-182
+  disputed Tennessee § 48-64-303(a)., § 48-64-302(c)
+  disputed Texas § 11.404(a)(5)
+  disputed Utah § 16-6a-1414(6)(b), § 16-6a-1416(2)(a), 16-6a-S1414.html, 16-6a-S1416.html
+  disputed Vermont § 14.32, § 14.01
+  disputed Washington 24.03A.940, 24.03A.900., 24.03A
+  disputed Wisconsin § 181.1432(1), § 181.1431(2)
+  disputed Wyoming § 17-19-1432
+law-verify-receiver: 考题全过；还要问 21 条（0 条用旧答案），预计 $0.07，余额 $6.50
+law-verify-receiver: 问了 27 条，花 $0.036
+verify receiver: 27 disputed (asked 27, reused 0, $0.036) → confirmed 11, refuted 5, unresolved 11
+   Alabama                  unresolved § 10A-3A-11.20(a)(2)(vi), § 10A-3A-11.21(c), § 10A-3A-11.22(a), § 10A-3A-11.20, 10A-3A-11.20)
+   California               unresolved § 6513(a)., § 564, § 6513
+   Colorado                 confirmed 7-134-303
+   District of Columbia     confirmed § 29–412.21
+   Hawaii                   confirmed 414D-254
+   Idaho                    unresolved § 30-30-1432
+   Iowa                     confirmed 504.1433
+   Kansas                   refuted 17-6516(a)(2)
+   Louisiana                confirmed 12:251
+   Maine                    refuted § 1106
+   Massachusetts            unresolved § 14.32
+   Minnesota                refuted § 317A.753
+   Nebraska                 refuted § 21-19
+   New Jersey               confirmed 15A:12-12
+   New Mexico               confirmed § 53-8-56
+   Ohio                     confirmed 1702.51
+   Oklahoma                 unresolved § 1071, § 18-1071)., § 524(b)
+   Pennsylvania             confirmed 5767(a)
+   Puerto Rico              unresolved 129-2020.
+   South Dakota             unresolved 47-28-183, § 47-28-182
+   Tennessee                confirmed § 48-64-302
+   Texas                    unresolved § 11.404(a)(5)
+   Utah                     unresolved § 16-6a-1414(6)(b), § 16-6a-1416(2)(a), 16-6a-S1414.html, 16-6a-S1416.html
+   Vermont                  refuted § 14.32, § 14.01
+   Washington               unresolved 24.03A.940, 24.03A.900., 24.03A
+   Wisconsin                unresolved § 181.1432(1), § 181.1431(2)
+   Wyoming                  confirmed 17-19-1432
+law-extract-records_penalty: 考题全过；还要问 26 条（29 条用旧答案），预计 $0.07，余额 $6.46
+law-extract-records_penalty: 问了 26 条，花 $0.037
+extract records_penalty: 55 with text (reused 29, asked 26, $0.037)
+law-search-records_penalty: 考题全过；还要问 3 条（0 条用旧答案），预计 $0.01，余额 $6.40
+law-audit-records_penalty: 考题全过；还要问 3 条（22 条用旧答案），预计 $0.01，余额 $6.35
+law-audit-records_penalty: 问了 3 条，花 $0.010
+audit records_penalty: checked 25 (reused 22, asked 3, $0.010), disputed 17
+  disputed Alabama § 35-20-13(a)
+  disputed Arizona § 33-1258(A), § 33-1805(A)
+  disputed Guam § 4202.
+  disputed Kentucky 273.233(4), 273.233.
+  disputed Massachusetts § 10(d)
+  disputed Mississippi § 79-11-289(3)., 79-11-289
+  disputed Missouri § 355.836(3), 355.836))
+  disputed Nebraska § 21-19
+  disputed New Hampshire 292:8-m(III)(b), 292:8-m:, 292-8-m.htm
+  disputed Ohio § 5311.09(A)(1)
+  disputed Oregon 100.480(11):, 94.670(11):, 65.781(1)
+  disputed South Carolina § 33-31-1604(c)
+  disputed Tennessee §§ 66-27-502(a), 66-27-505(a)(1)., § 48-66-104(c).
+  disputed Vermont § 4-117(a), § 3-118(b), § 16.04(c), § 4-117, § 3-118
+  disputed Virginia § 13.1-935(A), § 55.1-1945(A), 55.1-1945
+  disputed West Virginia §36B-3-118, §31E-15-1504(c), §36B-3-118:, 36B-3-118, §31E-15-1504:
+  disputed Wyoming § 17-19-1604(c)
+STOP: law-verify-records_penalty: 考题错 1 道，先改问法，不许全量：
+  Texas（应为 YES）：{"quotes":[{"file":"statutes_capitol_texas_gov_docviewer_docName_PR_209_htm.txt"
