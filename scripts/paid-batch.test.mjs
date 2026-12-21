@@ -70,10 +70,6 @@ const job = (w, dir, more = {}) =>
 {
   // 脚本不许绕过这道闸直接调网关。名单里是立规矩之前就有的和非批量的，只能减少。
   const OLD = new Set([
-    'scripts/law-sweeps/audit.mjs',
-    'scripts/law-sweeps/audit_legacy.mjs',
-    'scripts/law-sweeps/budget.mjs',
-    'scripts/law-sweeps/extract.mjs',
     'scripts/review-web-build.mjs',
     'scripts/stream-mj-corpus.py',
     'scripts/stream-places.py',
@@ -85,5 +81,12 @@ const job = (w, dir, more = {}) =>
     .filter((f) => /\.(mjs|js|ts|py|sh)$/.test(f) && !/\.test\./.test(f));
   const direct = files.filter((f) => !OLD.has(f) && fs.existsSync(path.join(root, f)) && fs.readFileSync(path.join(root, f), 'utf8').includes('ai-gateway.vercel.sh'));
   assert.deepEqual(direct, [], `批量调模型要走 scripts/paid-batch.mjs：${direct.join(', ')}`);
+}
+{
+  // 联网搜索的来源网址（citations）跟答案一起存下
+  const w = { request: async (url) => (String(url).endsWith('/credits') ? Response.json({ balance: '50' }) : Response.json({ choices: [{ message: { content: 'YES' } }], citations: ['https://example.gov/a'], usage: { cost: 0.01 } })) };
+  const lead = (item) => ({ item, want: item, ok: (t) => t.startsWith('YES') });
+  const r = await paidBatch({ name: 'c', items: ['x'], id: (x) => x, body: (x) => ({ model: 'm', messages: [{ role: 'user', content: x }] }), exam: [lead('a'), lead('b'), lead('c')], dir: fresh(), token: 'x', request: w.request, log: () => {} });
+  assert.match(r.answers.x, /^YES\n\nSOURCES:\nhttps:\/\/example\.gov\/a$/);
 }
 console.log('paid batch tests passed');
