@@ -21,11 +21,14 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const cc = watch ? [...new Set([ccIn, "contact@fretgone.com"].filter(Boolean))].join(",") : ccIn;
   const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
   const note = watch ? (
-    <p style={{ margin: "6px 0 0", fontSize: 13, textAlign: "right" }}>
+    <details style={{ margin: "6px 0 0", fontSize: 13 }}>
+      <summary style={{ cursor: "pointer", opacity: 0.7 }}>{zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
+      <p style={{ margin: "6px 0 0" }}>
       {watch === "group"
         ? zh ? "信会抄送 contact@fretgone.com。请邻居点“回复全部”，7 天后我们把回复数发给您。不想要就删掉抄送。" : "Your email copies contact@fretgone.com. Ask neighbors to Reply all and we email you the totals in 7 days. Remove the copy if you do not want that."
         : zh ? "信会抄送 contact@fretgone.com：14 天没人回，我们给您写好第二封。不想要就删掉抄送。" : "Your email copies contact@fretgone.com: if no one answers in 14 days we send you a second letter. Remove the copy if you do not want that."}
-    </p>
+      </p>
+    </details>
   ) : null;
   // 手机上 mailto 会打开自带邮件 App，最顺手，放第一个；电脑上先给网页版。
   const [mobile, setMobile] = useState(false);
