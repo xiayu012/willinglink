@@ -19,9 +19,9 @@ on:
         type: boolean
         default: false
       max_usd:
-        description: 这次扫描最多花多少美元（花钱规矩见 scripts/paid-batch.mjs）；超过 2 要 jimmy 点头才改
+        description: 这次扫描最多花多少美元；留空不限（2026-12-21 jimmy 去掉上限，网关没钱自动停）
         required: false
-        default: '2'
+        default: ''
       from_step:
         description: 从哪一步跑起：extract（默认，全流程）或 verify（只重跑核对存疑和后面的整理，不重新摘句、对账，省钱）
         required: false
@@ -40,7 +40,7 @@ jobs:
       CHROME_PATH: /usr/bin/google-chrome
       TOPICS: ${{ inputs.topics }}
       STATES: ${{ inputs.states }}
-      LAW_SWEEP_MAX_USD: ${{ inputs.max_usd || '2' }}
+      LAW_SWEEP_MAX_USD: ${{ inputs.max_usd }}
       FROM_STEP: ${{ inputs.from_step || 'extract' }}
       # 模型回答的缓存和账本放在 out 里：out 会加密存回 lawdb-data，下次跑问过的不再花钱。
       PAID_BATCH_DIR: ${{ github.workspace }}/scripts/law-sweeps/out/paid
