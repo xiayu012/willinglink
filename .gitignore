@@ -64,3 +64,6 @@ fit-check-result.json
 
 # 下载的法条原文缓存（不进仓库）
 /.lawdb/
+
+# 批量调模型的答案缓存和账本（scripts/paid-batch.mjs）
+.paid-batch/
