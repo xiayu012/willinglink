@@ -8,7 +8,7 @@ import { SWEEPS } from '../../workers/gmail/law-sweeps.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const LAW = process.env.LAW_DB || path.resolve(HERE, '../../.lawdb');
 // 要带原文的主题：键名、在主题标题里认它的词、正文里必须出现的词（用来排除认错的条号）。
-const TOPICS = [{ key: 'maintenance', topic: /维修责任归谁/, about: /repair|maintenan|maintain|upkeep|damage/i }, { key: 'lateFees', topic: /滞纳金和利息/, about: /late (fee|charge|payment)s?|late assessment|rate of interest|bears? interest|interest (at|rate|not)/i, deep: true }, { key: 'assessments', topic: /特别摊派和会费上涨/, about: /special assessment|assessment increase|increase[sd]? (in )?(the )?(regular |annual )?assessments?|reserve (study|fund|account)|approval of (a majority|the owners)|ratif/i, deep: true }];
+const TOPICS = [{ key: 'maintenance', topic: /维修责任归谁/, about: /repair|maintenan|maintain|upkeep|damage/i }, { key: 'lateFees', topic: /滞纳金和利息/, about: /late (fee|charge|payment)s?|late assessment|rate of interest|bears? interest|interest (at|rate|not)/i, deep: true }, { key: 'assessments', topic: /特别摊派和会费上涨/, about: /special assessment|assessment increase|increase[sd]? (in )?(the )?(regular |annual )?assessments?|reserve (study|fund|account)|approval of (a majority|the owners)|ratif/i, deep: true }, { key: 'architecture', topic: /建筑改造、围栏、景观审批/, about: /architectural|solar|\bflag|antenna|drought|xeriscap|landscap|design review|fence|exterior (change|alteration)|charging station/i, deep: true }];
 
 const files = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.txt')).map((f) => path.join(dir, f)) : []);
 const slugOf = (name) => name.toLowerCase().replace(/[. ]+/g, '-').replace('u-s-', '');
@@ -38,7 +38,7 @@ function sectionIn(raw, number, about, deep) {
     if (i < 0) return null;
     if (i > 1000) best.body = `${best.body.slice(0, 150)} … ${best.body.slice(i - 300, i + 1000)}`;
   }
-  return best && best.body.replace(/\s+/g, ' ').replace(/Effective: .{0,200}?Authenticated PDF\s*/, '').trim().slice(0, 1400);
+  return best && best.body.replace(/&#x?[0-9a-f]+;/gi, ' ').replace(/\s+/g, ' ').replace(/Effective: .{0,200}?Authenticated PDF\s*/, '').trim().slice(0, 1400);
 }
 
 const out = {};
@@ -49,6 +49,7 @@ for (const t of TOPICS) {
   for (const [state, w] of Object.entries(sweep.where)) {
     // 这几州摘到的是解读文章或别的条，不是这一条原文
     if (t.key === 'assessments' && ['Arkansas', 'Colorado', 'Massachusetts', 'Puerto Rico'].includes(state)) continue;
+    if (t.key === 'architecture' && ['Connecticut', 'Massachusetts'].includes(state)) continue;
 if (!w.has || !/\d/.test(w.has)) continue;
     let text = '';
     for (const f of textsFor(state, w.url)) if ((text = sectionIn(fs.readFileSync(f, 'utf8'), w.has, t.about, t.deep) || '')) break;
