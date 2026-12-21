@@ -12,6 +12,8 @@ const REPAIR = /\bleak|water damage|\brepair|\bmaintain|maintenance|\bmou?ld\b|\
 
 const LATE = /late (fee|charge|payment)|interest|past due|delinquen|滞纳金|罚息|逾期/i;
 
+const ASSESS = /special assessment|dues (went|increase|raised)|raised? (our |the )?(dues|assessment)|assessment increase|reserve|特别摊派|涨(会费|物业费)|储备金/i;
+
 const STOP = new Set("the a an and or of to in on for my our your is are was be can do does did how what when who which with have has had not no it its this that they them their i we you me hoa condo association board law statute code section state official text homeowners community owner owners after before from about ask".split(" "));
 const stems = (text: string) => new Set((text.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w)).map((w) => w.replace(/(ations?|ings?|ments?|ed|es|s)$/, "")));
 
@@ -42,6 +44,8 @@ export function ourLaw(state: string, question: string): string {
   if (fix) found.unshift(`Who repairs what, ${full} §${fix.section.replace(/^§\s*/, "")} as we read it (usually from the condominium act, so check it covers this kind of home; the declaration can change it): ${fix.text}`);
   const late = LATE.test(question) ? (SECTIONS.lateFees as Record<string, { section: string; text: string }>)[full] : undefined;
   if (late) found.unshift(`Late fees and interest, ${full} §${late.section.replace(/^§\s*/, "")} as we read it (check it covers this kind of home, condominium or HOA): ${late.text}`);
+  const money = ASSESS.test(question) ? (SECTIONS.assessments as Record<string, { section: string; text: string }>)[full] : undefined;
+  if (money) found.unshift(`Special assessments, dues increases and reserves, ${full} §${money.section.replace(/^§\s*/, "")} as we read it (check it covers this kind of home, condominium or HOA): ${money.text}`);
   if (/\b(complain|ombuds|agency|attorney general|state office|report (them|the))/i.test(question)) {
     const o = stateOffice(full) as { office?: string };
     if (o.office) found.push(`State office: ${JSON.stringify(o)}`);
