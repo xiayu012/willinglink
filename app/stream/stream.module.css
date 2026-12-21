@@ -110,7 +110,8 @@
 .sign {
   position: absolute;
   inset: 0;
-  background: url("./sign.svg") center / 100% 100% no-repeat;
+  /* 用普通图片，不用 SVG 花样：苹果的浏览器画不画得出来没把握 */
+  background: url("./sign.webp") center / cover no-repeat;
   -webkit-touch-callout: none;
 }
 
