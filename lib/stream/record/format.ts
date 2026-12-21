@@ -97,11 +97,7 @@ export type Maker = {
   /** 这份配方它做不做得了 */
   accepts: (genome: unknown) => boolean;
   /** 交出去就走，做好了对方回调 webhook。返回对方的任务号 */
-  submit?: (
-    genomes: unknown[],
-    webhook: string,
-    context?: { jobIds: string[]; attempt: number }
-  ) => Promise<string>;
+  submit?: (genomes: unknown[], webhook: string) => Promise<string>;
   /** 一次交几件 */
   batch?: () => number;
   /** 投出去多久没回音算丢了、放回重投；不写就是 6 分钟。开机慢的工厂要写长一点，免得同一件重复花钱 */
