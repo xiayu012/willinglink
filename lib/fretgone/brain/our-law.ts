@@ -18,6 +18,8 @@ const ARCH = /fence|architectur|\bflag|solar|antenna|satellite|landscap|drought|
 
 const AMEND = /amend|new rule|changed? (the |our )?(rules|bylaws|declaration|cc&?rs?)|grandfather|retroactiv|改(章程|规约|规则)|新规|溯及/i;
 
+const MEET = /meeting|election|\bvot(e|ing)\b|prox(y|ies)|ballot|recall|remove (a |the )?(director|president|board)|quorum|开会|选举|投票|罢免|代理票/i;
+
 const STOP = new Set("the a an and or of to in on for my our your is are was be can do does did how what when who which with have has had not no it its this that they them their i we you me hoa condo association board law statute code section state official text homeowners community owner owners after before from about ask".split(" "));
 const stems = (text: string) => new Set((text.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w)).map((w) => w.replace(/(ations?|ings?|ments?|ed|es|s)$/, "")));
 
@@ -54,6 +56,8 @@ export function ourLaw(state: string, question: string): string {
   if (home) found.unshift(`Changes to a home, ${full} §${home.section.replace(/^§\s*/, "")} as we read it (it may cover only one item such as flags, solar or charging, and only condominiums or only HOAs): ${home.text}`);
   const docs = AMEND.test(question) ? (SECTIONS.governing as Record<string, { section: string; text: string }>)[full] : undefined;
   if (docs) found.unshift(`Changing the governing documents, ${full} §${docs.section.replace(/^§\s*/, "")} as we read it (often the condominium act only; the documents may set their own vote): ${docs.text}`);
+  const meet = MEET.test(question) ? (SECTIONS.meetings as Record<string, { section: string; text: string }>)[full] : undefined;
+  if (meet) found.unshift(`Meetings, voting and removal, ${full} §${meet.section.replace(/^§\s*/, "")} as we read it (one section only, often the condominium act; other points may sit elsewhere): ${meet.text}`);
   if (/\b(complain|ombuds|agency|attorney general|state office|report (them|the))/i.test(question)) {
     const o = stateOffice(full) as { office?: string };
     if (o.office) found.push(`State office: ${JSON.stringify(o)}`);
