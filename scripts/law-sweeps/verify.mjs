@@ -2,7 +2,8 @@
 // 现在由程序自己读：按对账点名的条号在本地条文里找到那一条（本地没有就把对账给的网址下载下来），
 // 只把那一条附近的原文交给 Luna 摘原句，程序再核对句子逐字在原文里、命中本主题的 has。
 //   confirmed：读到了原句 → make_sweeps 记“有”（条号 + 来源网址）
-//   refuted：点名的每一条都在原文里找到了条文本身（行首的条号），读完没有这句 → 记“没有”
+//   refuted：点名的每一条都在原文里找到了条文本身（行首的条号），读完没摘到这句 → 仍记存疑（附上这个结论），不记“没有”：
+//            2026-12-21 实跑亚利桑那 33-1258 明明有“十个工作日”却被判 refuted，一次摘不到不能证明没有
 //   unresolved：条文没找到或读不全 → 照旧记存疑（blocked），不许猜
 // 用法：node verify.mjs <主题>   花钱走 paid.mjs → scripts/paid-batch.mjs（先考题、问过不重问、整次扫描上限、余额留底）。
 import fs from 'node:fs';
@@ -50,18 +51,19 @@ function locate(raw, c) {
   }
   return at;
 }
-/** 从本地文件里取出点名条文附近的原文。条文开头往后取 20000 字（一整条；德州 209.005 这类长条文罚则在后半段），别处的引用前后各取 1200 字。 */
+/** 从本地文件里取出点名条文附近的原文。条文开头往后取 12000 字（一整条），别处的引用前三处前后各取 1200 字。 */
 function gather(name, secs) {
   const files = allFiles(name); const sources = {}; const chunks = []; const found = {};
   for (const f of files) {
     const raw = fs.readFileSync(f, 'utf8'); const spans = [];
     for (const s of secs) {
       const c = core(s); if (c.length < 3) continue;
-      for (const a of locate(raw, c)) {
-        found[s] ||= { seen: true, heading: false, file: f };
-        if (a.heading) Object.assign(found[s], { heading: true, file: f });
-        spans.push(a.heading ? [a.i, a.i + 20000] : [Math.max(0, a.i - 1200), a.i + 1200]);
-      }
+      const at = locate(raw, c); if (!at.length) continue;
+      found[s] ||= { seen: true, heading: false, file: f };
+      // 条文本身取最后一次行首出现：前面的行首出现多是目录（2026-12-21 亚利桑那 33-1258 只读到目录，被误判“没有”）。
+      const h = at.filter((a) => a.heading).pop();
+      if (h) { Object.assign(found[s], { heading: true, file: f }); spans.push([h.i, h.i + 12000]); }
+      for (const a of at.filter((x) => !x.heading).slice(0, 3)) spans.push([Math.max(0, a.i - 1200), a.i + 1200]);
     }
     if (!spans.length) continue;
     spans.sort((x, y) => x[0] - y[0]); const merged = [];

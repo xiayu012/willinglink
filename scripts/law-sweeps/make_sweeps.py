@@ -103,13 +103,12 @@ def build(topic,key,label_has,comment):
         elif VER.get(j,{}).get('result')=='confirmed' and VER[j].get('url'):
             v=VER[j]; sec=(v.get('sec') or label_has).replace("'","").rstrip(':').strip()
             L.append(f"      '{j}': {{ has: '{sec[:40]}', url: '{v['url']}' }},  // 存疑项由 verify.mjs 读点名条文确认")
-        elif VER.get(j,{}).get('result')=='refuted' and VER[j].get('url'):
-            L.append(f"      '{j}': {{ none: true, url: '{VER[j]['url']}' }},  // 独立搜索点名的条文 verify.mjs 读完，没有这句")
         elif j in BLK:
             r,u,t=BLK[j]; L.append(f"      '{j}': {{ blocked: '{r}', url: '{u}', tried: {t!r} }},")
         elif files and first and AUD.get(j,{}).get('disputed'):
             a=AUD[j]; tu=tried_urls(j)+local_sources(files)
-            L.append(f"      '{j}': {{ blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（{', '.join(a['secs'])}），原文未读到，不能记没有', url: '{first}', tried: {list(dict.fromkeys(tu))[:6]!r} }},")
+            why='程序读了点名条文本身也没摘到这句，但一次没摘到不能证明没有' if VER.get(j,{}).get('result')=='refuted' else '原文未读到'
+            L.append(f"      '{j}': {{ blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（{', '.join(a['secs'])}），{why}，不能记没有', url: '{first}', tried: {list(dict.fromkeys(tu))[:6]!r} }},")
         elif files and first and ((j in AUD and not AUD[j].get('disputed') and not AUD[j].get('error')) if AUD else has_pages(j,topic)):  # 有对账：独立搜索也答 NO 才记没有；没有对账记录才退回“兜底存下过页面”
             L.append(f"      '{j}': {{ none: true, url: '{first}' }},")
         elif files and first:
