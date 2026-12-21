@@ -6,59 +6,30 @@ chapters: 50/56 jurisdictions have all three acts locally
   missing Guam                       hoa, nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-late_fees: 考题全过；还要问 34 条（17 条用旧答案），预计 $0.08，余额 $4.57
-law-extract-late_fees: 问了 36 条，花 $0.049
-extract late_fees: 51 with text (reused 17, asked 36, $0.049)
-fallback for 0 jurisdictions, 0 got new pages
-law-audit-late_fees: 考题全过；还要问 1 条（35 条用旧答案），预计 $0.00，余额 $4.51
-law-audit-late_fees: 问了 1 条，花 $0.003
-audit late_fees: checked 36 (reused 35, asked 1, $0.003), disputed 20
-  disputed Alabama § 35-8A-315(b), 35-8A-315, § 35-8A-302(a)(11)
-  disputed Alaska 34.08.460(b), 34.08.010, 34.08.995
-  disputed Arkansas § 18-13-116(b)(4), 18-13-116
-  disputed District of Columbia § 42, 42-1903.12
-  disputed Georgia § 44-3-232(b)(1), § 44-3-232.
-  disputed Hawaii § 514B-144(b)
-  disputed Illinois 18.4(j)(1)(A), 1-30(j)(1)(A)
-  disputed Massachusetts § 10(b)(5)
-  disputed Missouri § 448.3-115(2), 448.3-115
-  disputed Nebraska § 76-873(b)., 76-873
-  disputed Nevada 116.3115(3)
-  disputed New Mexico § 47-7C-15(B)
-  disputed Northern Mariana Islands § 6314(b), § 6314
-  disputed Oregon 100.405(4)(k):, 94.630(1)(n):, 94.704(5)(b), 94.630(8)(a)
-  disputed Puerto Rico § 1293c, § 59
-  disputed Rhode Island § 34-36.1-3.15(b)(1), 34-36.1, 34-36.1-3.15.htm
-  disputed South Carolina § 27-30-660(B), § 27-30
-  disputed Tennessee § 66-27-414(b), 66-27-414
-  disputed Texas § 209.0063(a), 209.0063(b)
-  disputed West Virginia §36B-3-115(b), 36B-3-115
-law-verify-late_fees: 考题全过；还要问 18 条（0 条用旧答案），预计 $0.03，余额 $4.49
-law-verify-late_fees: 问了 19 条，花 $0.022
-verify late_fees: 20 disputed (asked 19, reused 0, $0.022) → confirmed 2, refuted 13, unresolved 5
-   Alabama                  refuted § 35-8A-315(b), 35-8A-315, § 35-8A-302(a)(11)
-   Alaska                   refuted 34.08.460(b), 34.08.010, 34.08.995
-   Arkansas                 refuted § 18-13-116(b)(4), 18-13-116
-   District of Columbia     unresolved § 42, 42-1903.12
-   Georgia                  refuted § 44-3-232(b)(1), § 44-3-232.
-   Hawaii                   confirmed § 514B-144(b)
-   Illinois                 refuted 18.4(j)(1)(A), 1-30(j)(1)(A)
-   Massachusetts            unresolved § 10(b)(5)
-   Missouri                 confirmed 448.3-115
-   Nebraska                 refuted § 76-873(b)., 76-873
-   Nevada                   refuted 116.3115(3)
-   New Mexico               refuted § 47-7C-15(B)
-   Northern Mariana Islands refuted § 6314(b), § 6314
-   Oregon                   refuted 100.405(4)(k):, 94.630(1)(n):, 94.704(5)(b), 94.630(8)(a)
-   Puerto Rico              unresolved § 1293c, § 59
-   Rhode Island             unresolved § 34-36.1-3.15(b)(1), 34-36.1, 34-36.1-3.15.htm
-   South Carolina           unresolved § 27-30-660(B), § 27-30
-   Tennessee                refuted § 66-27-414(b), 66-27-414
-   Texas                    refuted § 209.0063(a), 209.0063(b)
-   West Virginia            refuted §36B-3-115(b), 36B-3-115
-records written: ['late_fees']
-law sweeps ok: 19 swept, 401 citations still owed
-=== 自查清单 ===
-late_fees: 有 22 / 没有 14 / 读不到或存疑 20；对账反驳 20 个
-一直失败的来源（次数）: law.justia.com 164, www.nysenate.gov 34, www.hopb.co 33, webserver.rilegislature.gov 29, leginfo.legislature.ca.gov 22, gc.nh.gov 20
-自检全过
+law-extract-special_assessments: 考题全过；还要问 52 条（0 条用旧答案），预计 $0.26，余额 $4.43
+law-extract-special_assessments: 问了 56 条，花 $0.120
+extract special_assessments: 52 with text (reused 0, asked 56, $0.120)
+law-search-special_assessments: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.04，余额 $4.30
+law-audit-special_assessments: 考题全过；还要问 26 条（0 条用旧答案），预计 $0.09，余额 $4.26
+law-audit-special_assessments: 问了 30 条，花 $0.099
+audit special_assessments: checked 26 (reused 0, asked 30, $0.099), disputed 17
+  disputed Alabama § 35-8A-303(c)., 35-8A-303
+  disputed Alaska 34.08.330(c), 34.08.010, 34.08.995
+  disputed Arkansas § 18-13-116(c)., 18-13-116
+  disputed Colorado § 38-33.3-303(4)., § 38-33.3-209.5(1)(b)(IX)., § 38-33.3-303(1)., 38-33.3-101
+  disputed District of Columbia § 42-1903.12(c), 42-1903.12.
+  disputed Kentucky 381.797(7), 381.797., 381.9169(3), 381.790(1), 381.9167
+  disputed Missouri § 448.3-103.3, 448.3-103), § 448.3-102.1(2), 448.3-102), § 448.3-115
+  disputed Nebraska § 76-861(c), § 76-861(c)., § 76-842(a)(10), 76-825, 76-894
+  disputed Nevada 116.31151(3), 116.3108(4), 116.31152(1)
+  disputed New Mexico § 47-7C-3(C).
+  disputed New York § 507(a), § 339-v(1)(b), § 339-mm, § 352-eeee.
+  disputed North Carolina § 47F-3-103(c)., § 47F-3-103:
+  disputed Oklahoma § 381.36
+  disputed Pennsylvania § 3303, § 3307(a)(5), § 5303, § 5107(a)(5), § 5544
+  disputed Rhode Island § 34-36.1-3.03(c):, 34-36.1, 34-36.1-3.03.htm, § 34-36.1-3.08(b):, 34-36.1-3.08.htm
+  disputed South Carolina § 27-30-140(1)
+  disputed West Virginia § 36B-3-102(c), § 36B-3-115(a), § 36B-3-115(b), § 36B-3-102(a)(2), § 36B-4-103(a)(5)(i)
+  exam Florida: quoted 2, verbatim 2, rule 2, has 0, not 0, body 40612
+STOP: law-verify-special_assessments: 考题错 1 道，先改问法，不许全量：
+  Florida（应为 YES）：{"quotes":[{"file":"www_flsenate_gov_Laws_Statutes_2026_718_112.txt","section":"
