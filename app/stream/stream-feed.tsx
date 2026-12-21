@@ -8,10 +8,7 @@ import {
   Flag,
   Heart,
   House,
-  MessageSquare,
-  Plus,
   Radio,
-  Share2,
   User,
   Users,
 } from "lucide-react";
@@ -120,7 +117,6 @@ type SlideProps = {
   burst: boolean;
   onLike: (id: string) => void;
   onSave: (id: string) => void;
-  onShare: (item: FeedItem) => void;
   onDownload: (item: FeedItem) => void;
   /** 自己做的那张没有 */
   onReport?: () => void;
@@ -137,7 +133,6 @@ const Slide = memo(function Slide({
   burst,
   onLike,
   onSave,
-  onShare,
   onDownload,
   onReport,
 }: SlideProps) {
@@ -169,9 +164,6 @@ const Slide = memo(function Slide({
           {burst && (
             <Heart aria-hidden className={styles.burst} fill="currentColor" />
           )}
-          <div className={styles.info}>
-            <p className={styles.author}>WillingLink</p>
-          </div>
         </div>
 
         <div className={styles.actions}>
@@ -217,17 +209,6 @@ const Slide = memo(function Slide({
               <Clapper shut={saved} />
             </span>
             <span className={styles.count}>{saved ? 1 : 0}</span>
-          </button>
-          <button
-            aria-label="Share"
-            className={styles.action}
-            onClick={() => onShare(item)}
-            type="button"
-          >
-            <span className={styles.actionIcon}>
-              <Share2 aria-hidden size={28} />
-            </span>
-            <span className={styles.count}>Share</span>
           </button>
           {onReport ? (
             <button
@@ -843,6 +824,8 @@ export function StreamFeed({
     if (!drag.moved) {
       // 只是点了一下：如果刚才打断了动画，就让它把剩下的走完。
       setOffset(-indexRef.current * height, true);
+      // 正在图上写字时，点一下图就是不写了。
+      setSheet(null);
       // 自己判断双击点赞：触摸屏上禁用了浏览器手势后，原生 dblclick 不可靠。
       const onButton = (event.target as HTMLElement).closest("button");
       const now = event.timeStamp;
@@ -1201,23 +1184,6 @@ export function StreamFeed({
     }
   }, []);
 
-  const share = useCallback(async (item: FeedItem) => {
-    // 单张图的永久链接等内容入库后再做，现在先分享首页。
-    const url = `${window.location.origin}/`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "WillingLink", url });
-        sharedRef.current.add(item.id);
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      sharedRef.current.add(item.id);
-      toast("Link copied");
-    } catch {
-      // 用户取消分享时不提示。
-    }
-  }, []);
-
   return (
     <div className={`${styles.shell} ${sheet ? styles.writing : ""}`}>
       <aside aria-label="Main navigation" className={styles.sidebar}>
@@ -1289,7 +1255,6 @@ export function StreamFeed({
                     : openReport
                 }
                 onSave={save}
-                onShare={share}
                 position={position}
                 saved={saves.has(item.id)}
               />
@@ -1386,22 +1351,6 @@ export function StreamFeed({
         >
           <House aria-hidden size={24} />
           <span>Home</span>
-        </button>
-        <button onClick={() => comingSoon("Explore")} type="button">
-          <Compass aria-hidden size={24} />
-          <span>Explore</span>
-        </button>
-        <button
-          aria-label="Create"
-          className={styles.create}
-          onClick={() => comingSoon("Create")}
-          type="button"
-        >
-          <Plus aria-hidden size={22} strokeWidth={3} />
-        </button>
-        <button onClick={() => comingSoon("Inbox")} type="button">
-          <MessageSquare aria-hidden size={24} />
-          <span>Inbox</span>
         </button>
         <button
           className={view === "profile" ? styles.bottomActive : undefined}

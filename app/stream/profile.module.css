@@ -5,13 +5,13 @@
   top: 0;
   left: 0;
   right: 0;
-  bottom: var(--nav-h);
+  bottom: 0;
   z-index: 7;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: #000;
   color: #fff;
-  padding-top: env(safe-area-inset-top);
+  padding: env(safe-area-inset-top) 0 calc(var(--nav-h) + 12px);
   animation: show 0.18s ease-out;
 }
 

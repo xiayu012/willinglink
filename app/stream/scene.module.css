@@ -151,7 +151,7 @@
   position: absolute;
   left: 10px;
   right: 68px;
-  bottom: calc(var(--nav-h) + 52px);
+  bottom: calc(var(--nav-h) + 12px);
   z-index: 4;
   display: flex;
   gap: 6px;
@@ -218,9 +218,9 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: max(var(--nav-h), var(--keyboard));
+  bottom: var(--keyboard);
   z-index: 6;
-  padding: 120px 20px 14px;
+  padding: 120px 20px calc(14px + env(safe-area-inset-bottom));
   pointer-events: none;
   animation: dim 0.25s ease-out;
 }
