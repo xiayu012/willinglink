@@ -434,7 +434,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const zh = /[\u4e00-\u9fff]/.test(text);
     // 2026-12-21 挑刺第一轮：它把卡片又念一遍、中文问话回英文、一次问两件。
     if (offers.length) cartNote = ` Their cart, shown under your reply, already holds: ${offers.map((o) => (zh && o.zh?.title) || o.title).join("; ")}. Each card says what it does and has a Start button, so do not list, describe or announce the cards, do not call offer_feature for them, and do not suggest they write these themselves.`;
-    cartNote += " Reply in the language of their latest message (a letter to their association stays in English). Ask one question at most.";
+    cartNote += " Reply in the language of their latest message (a letter to their association stays in English). Ask one question at most, and never say how many things are in the cart.";
   }
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {

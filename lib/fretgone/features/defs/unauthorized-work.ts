@@ -4,6 +4,7 @@ import { type FeatureManifest, SIGN, texts } from "../types";
 // 董事或董事会没经同意就派人在业主的地方动工、改了他的房子或院子。不引法条、不指控任何人，业主从自己的邮箱发。
 export const unauthorizedWork: FeatureManifest = {
   id: "unauthorized-work",
+  pickNote: "Only when the association or a director sent someone to work on their property or changed it without their consent; not for accidental damage when what they want is to be paid.",
   title: "Someone worked on your property without asking",
   what: "A director or the board had a contractor work on your property or changed your home or yard without permission: ask in writing to stop, to see the written authority, who did it and who pays for the damage.",
   example: "On Thursday, March 13, 2025, a contractor brought in by board member Ed Sorensen cut down two trees in my backyard and tore out part of my fence, saying the board had approved it. I was never asked, and the damage to the fence and trees is about $3,200 so far. I want to see the written authority for this work, know who arranged it, and have it stopped, with the cost of the damage covered. My name is Ana Bello, 77 Quail Run, Nevada, Sagebrush Meadows HOA.",

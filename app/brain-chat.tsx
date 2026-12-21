@@ -295,7 +295,7 @@ export function BrainChat() {
           {fileNote && <p className={styles.askSearchHint}>{fileNote}</p>}
         </div>
       )}
-      <GuideLetters items={letters} onOpen={(id) => beacon("chat_letter", id)} />
+      <GuideLetters zh={zh} items={letters} onOpen={(id) => beacon("chat_letter", id)} />
       <script dangerouslySetInnerHTML={{ __html: EARLY }} />
       <form
         className={styles.askSearchBox}
@@ -332,8 +332,8 @@ export function BrainChat() {
             {mic.listening ? <Square size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
           </button>
         )}
-        <button type="submit" disabled={(ready && !text.trim() && !files.length) || busy} style={ready ? undefined : { opacity: 0.6 }}>
-          {busy ? "One moment…" : "Send"} <ArrowRight size={20} aria-hidden="true" />
+        <button type="submit" disabled={(ready && !text.trim() && !files.length) || busy} style={{ flex: "none", whiteSpace: "nowrap", ...(ready ? {} : { opacity: 0.6 }) }}>
+          {busy ? "…" : "Send"} <ArrowRight size={20} aria-hidden="true" />
         </button>
       </form>
       {!chat.lines.length && !busy && (
