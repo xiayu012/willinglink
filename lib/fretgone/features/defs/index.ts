@@ -74,6 +74,7 @@ import { treeHazard } from "./tree-hazard";
 import { unauthorizedWork } from "./unauthorized-work";
 import { vehicleRule } from "./vehicle-rule";
 import { violationResponse } from "./violation-response";
+import { virginiaRecords } from "./virginia-records";
 import { waterStart } from "./water-start";
 import { writtenAnswer } from "./written-answer";
 
@@ -128,6 +129,7 @@ export const MANIFEST_BY_ID = {
   "unauthorized-work": unauthorizedWork,
   "vehicle-rule": vehicleRule,
   "violation-response": violationResponse,
+  "virginia-records": virginiaRecords,
   "written-answer": writtenAnswer,
 } satisfies Record<string, FeatureManifest>;
 
