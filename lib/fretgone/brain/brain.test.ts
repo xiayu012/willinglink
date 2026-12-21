@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cleanBrainState, letterPromised, talk, addedContacts, wrongState } from "./brain";
+import { cleanBrainState, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, streamer } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
@@ -92,6 +92,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(wrongState(undefined, "Arizona", [], undefined), "");
   const az = await talk(undefined, "My HOA in Arizona refuses my records request", { call: script({ tool_calls: [call("draft_letter", { id: "virginia-records", facts: { stage: "again" } })] }, { content: "ok" }) });
   assert.equal(az?.drafts.length, 0);
+  // 前一封信里的姓名、住址、小区、州，后面的信自动带上，也告诉它别再问；对方那户的地址不带
+  const who = { state: "Arizona", hoaName: "Desert Crest", name: "Jo Park", home: "8 Crest Way" };
+  assert.deepEqual(knownFacts([{ id: "records", values: who }]), who);
+  assert.equal(knownFacts([{ id: "entry-request", values: { home: "4C" } }]).home, undefined);
+  const first = await talk(undefined, "Records please. Desert Crest, Arizona. I am Jo Park, 8 Crest Way.", { call: script({ tool_calls: [call("draft_letter", { id: "records", facts: who })] }, { content: "ok" }) });
+  sentToModel.length = 0;
+  const next = await talk(first?.state, "They added a late fee", { call: spy([{ tool_calls: [call("draft_letter", { id: "account-dispute", facts: { problems: ["fees"] } })] }, { content: "ok" }]) });
+  assert.match(sentToModel[0], /never ask for these again[^"]*name = Jo Park/);
+  assert.match(next?.drafts.at(-1)?.body ?? "", /Jo Park/);
   // 没说过的联系方式写不进信里；说过的、换了说法的照收
   assert.deepEqual(addedContacts("No answer today, by phone, text and email.", "Unit 4C will not answer us"), ["phone calls", "text messages", "emails"]);
   assert.deepEqual(addedContacts("I called twice and emailed on May 3", "I phoned twice, then sent a note on May 3"), []);
