@@ -8,7 +8,7 @@ export const repair: FeatureManifest = {
   title: "Get a repair done",
   what: "Asked for months and still waiting? Send the board a written repair request with every date and a date to answer by.",
   example: "Water has been leaking through my bathroom ceiling since before Christmas, and the hallway drywall is now sagging and stained. I first reported it to the Oak Hollow HOA on January 10, 2025, and all they have said is that someone will look at it, so I can't use the shower and the damage keeps spreading. Please send a contractor, and if you can't send one by February 15, I will arrange a temporary plumber patch myself. My name is Denise Pruitt, 84 Magnolia Court, Birmingham, Alabama, Oak Hollow HOA.",
-  pickNote: "Only when the HOA or management has to repair or maintain something and has not done it; not for the owner's own upkeep, such as watering their lawn.",
+  pickNote: "Only when the HOA or management has to repair or maintain something and has not done it; not for the owner's own upkeep, such as watering their lawn, and not as a first step for water coming from a neighbor.",
   audience: "owner",
   card: { group: "repairs", button: "Get a repair done", text: "Asked for months and still waiting? Send the board a written repair request with every date you already asked and a date to answer by. If it stays silent, we send you the next step." },
   steps: (a) => {
