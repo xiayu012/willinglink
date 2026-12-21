@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { ourLaw } from "./our-law";
-import { sameNetworkFits } from "./plate";
-import { cleanBrainState, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
+import { lettersIn, sameNetworkFits } from "./plate";
+import { cleanBrainState, stateFromLetters, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, streamer, alreadySaid } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
@@ -83,6 +83,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   sentToModel.length = 0;
   await talk(fine?.state, "They refused a hearing", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing refused" })] }, { content: "The board may not levy the charge before the hearing." }]) });
   assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
+  // 邮件第二封：以前写过的信找得回来，法条和本人信息接得上；同一种信只留最近的；认不出的丢掉
+  const turnOf = (l: unknown[]) => ({ detail: JSON.stringify({ c: "email", u: "q", a: "a", l }) });
+  const mailed = lettersIn([turnOf([{ id: "fine-dispute", body: "", v: { state: "Ohio", name: "Alex Kim" } }]), { detail: "broken" }, turnOf([{ id: "fine-dispute", body: "", v: { state: "Texas" } }, { id: "nope", body: "", v: {} }])]);
+  assert.equal(mailed.length, 2);
+  const again = stateFromLetters(mailed);
+  assert.deepEqual(again?.drafts.map((d) => [d.id, d.values.state]), [["fine-dispute", "Ohio"]]);
+  assert.equal(stateFromLetters([]), undefined);
+  sentToModel.length = 0;
+  await talk(again, "They refused the hearing.", { channel: "email", call: spy([{ content: "ok" }]) });
+  assert.match(sentToModel[0], /5312\.11/);
+  assert.match(sentToModel[0], /name = Alex Kim/);
   // 说完整并且问过了，亮按钮之后不再重复；没说完的、短的照常说
   const saidAll = `${"Board meetings must be open to all members. ".repeat(12)}Is your community a condo or an HOA with houses?`;
   assert.ok(alreadySaid(saidAll));
