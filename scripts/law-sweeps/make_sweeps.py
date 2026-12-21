@@ -1,0 +1,132 @@
+import os as _os
+HERE=_os.path.dirname(_os.path.abspath(__file__))
+REPO=_os.path.abspath(_os.path.join(HERE,'..','..'))
+LAWDIR=_os.environ.get('LAW_DB') or _os.path.join(REPO,'.lawdb')
+_os.chdir(HERE)
+import json,re,os,sys,glob
+LAW=LAWDIR
+def src_of(fname):
+    for d in ['hopb','official','official2','.']+[os.path.relpath(p,LAW) for p in glob.glob(LAW+'/web/*')]:
+        p=os.path.join(LAW,d,fname)
+        if os.path.exists(p):
+            h=open(p,encoding='utf8',errors='ignore').read(400)
+            m=re.search(r'SOURCE:\s*(\S+)',h)
+            if m and m.group(1).startswith('https://'): return m.group(1).rstrip('[')
+    return None
+BLK={'American Samoa':('没有任何可读的英文条文来源：paclii.org 人机验证，asbar.org 拒绝程序访问','https://paclii.org/as/legis/consol_act/cap318',['https://paclii.org/as/legis/consol_act/cap318','https://pacliirms.austlii.edu.au/as/legis/consol_act/cap318','https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/']),
+'U.S. Virgin Islands':('只找到 Justia（人机验证），官方站没有可读条文','https://law.justia.com/codes/virgin-islands/title-28/chapter-33/',['https://law.justia.com/codes/virgin-islands/title-28/chapter-33/','https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-23/531/','https://codes.findlaw.com/vi/'])}
+def has_pages(name,topic=None):
+    # 该州在这个主题上联网兜底真的存下过页面（日志里有 saved），才信“没有”
+    p=LAW+'/web/_log.jsonl'
+    if os.path.exists(p):
+        for l in open(p,encoding='utf8'):
+            x=json.loads(l)
+            if x['name']==name and (topic is None or x['topic']==topic) and any(t['r'].startswith('saved') for t in x['tried']): return True
+    return False
+def local_sources(files):
+    out=[]
+    for f in files:
+        u=src_of(f)
+        if u and u not in out: out.append(u)
+    return out
+def leads_of(name):
+    out=[]
+    p=LAW+'/web/_log.jsonl'
+    if os.path.exists(p):
+        for l in open(p,encoding='utf8'):
+            x=json.loads(l)
+            if x['name']==name:
+                for t in x.get('leads',[]):
+                    if t not in out: out.append(t)
+    return out[:8]
+AUD={}
+def tried_urls(name):
+    u=[]
+    p=LAW+'/web/_log.jsonl'
+    if os.path.exists(p):
+        for l in open(p,encoding='utf8'):
+            x=json.loads(l)
+            if x['name']==name:
+                for t in x['tried']:
+                    w=t['u'].rstrip('[').split('[')[0]
+                    if w.startswith('https://') and w not in u: u.append(w)
+    return u
+def old_has(key):
+    # 已有记录里读过原文的“有”不许被自动流程降级（手工核过的比自动摘句更可靠）
+    import subprocess
+    out=subprocess.run(['node','-e',"import('./workers/gmail/law-sweeps.mjs').then(m=>console.log(JSON.stringify(m.SWEEPS)))"],cwd=REPO,capture_output=True,text=True,encoding='utf8').stdout
+    for s in json.loads(out):
+        if s['topic'].startswith(key[:12]): return {j:v for j,v in s['where'].items() if v.get('has')}
+    return {}
+def build(topic,key,label_has,comment):
+    OLD=old_has(key)
+    R={x['name']:x for x in json.load(open(f'out/{topic}.json',encoding='utf8'))}
+    C=json.load(open(f'out/{topic}.class.json',encoding='utf8'))
+    J=list(R.keys())
+    global AUD
+    AUD=json.load(open(f'out/{topic}.audit.json',encoding='utf8')) if os.path.exists(f'out/{topic}.audit.json') else {}
+    L=[]
+    for j in sorted(J):
+        x=R[j]; c=C[j]; files=x.get('files') or []
+        first=None
+        for f in files:
+            u=src_of(f)
+            if u: first=u; break
+        if j in OLD and not c['has']:
+            o=OLD[j]; L.append(f"      '{j}': {{ has: {o['has']!r}, url: {o['url']!r} }},")  # 保留手工核过的“有”
+        elif c['has']:
+            k=[k for k in x['kept'] if k['sentence'][:200]==c['ex'][:200] or True][0]
+            fl=None
+            for k in x['kept']:
+                if k['sentence'].startswith(c['ex'][:60]): fl=k.get('file'); break
+            u=src_of(fl) if fl else None
+            u=u or first
+            sec=c['sec'].strip().replace("'","") or label_has
+            L.append(f"      '{j}': {{ has: '{sec[:40]}', url: '{u}' }},")
+        elif j in BLK:
+            r,u,t=BLK[j]; L.append(f"      '{j}': {{ blocked: '{r}', url: '{u}', tried: {t!r} }},")
+        elif files and first and AUD.get(j,{}).get('disputed'):
+            a=AUD[j]; tu=tried_urls(j)+local_sources(files)
+            L.append(f"      '{j}': {{ blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（{', '.join(a['secs'])}），原文未读到，不能记没有', url: '{first}', tried: {list(dict.fromkeys(tu))[:6]!r} }},")
+        elif files and first and ((j in AUD and not AUD[j].get('disputed') and not AUD[j].get('error')) if AUD else has_pages(j,topic)):  # 有对账：独立搜索也答 NO 才记没有；没有对账记录才退回“兜底存下过页面”
+            L.append(f"      '{j}': {{ none: true, url: '{first}' }},")
+        elif files and first:
+            tu=tried_urls(j)+local_sources(files); ld=leads_of(j)
+            L.append(f"      '{j}': {{ blocked: '本地有该州文件但没摘到句子，联网兜底也没存下任何可读页面（官方站超时、人机验证或没有页面），不能记没有。搜索回答点名的条号线索：{', '.join(ld) or '无'}', url: '{first}', tried: {list(dict.fromkeys(tu))[:6]!r} }},")
+        else:
+            tu=tried_urls(j)
+            if len(tu)>=3: L.append(f"      '{j}': {{ blocked: '本地和自动联网搜索（三种问法、fetch、无头浏览器、网页档案馆）都没取到可读条文，见 lawdb/web/_log.jsonl', url: '{tu[0]}', tried: {tu[:6]!r} }},")
+            else: L.append(f"      '{j}': {{ blocked: 'TODO-自动流程没试够三个网址，需要再跑 extract.mjs --fallback', url: 'https://www.hopb.co/hoa-state-laws', tried: {tu!r} }},")
+    return f"""  {{
+    topic: '{key}',
+    checked: '2026-12-21',
+    // {comment}
+    citations: [],
+    where: {{
+{chr(10).join(L)}
+    }},
+  }},
+"""
+
+import sys
+cfg=json.load(open('topics.json',encoding='utf8'))
+names=sys.argv[1:] or list(cfg)
+WT=(REPO+'/workers/gmail/law-sweeps.mjs')
+s=open(WT,encoding='utf8').read().replace('\r\n','\n')
+for t in names:
+    c=cfg[t]
+    # 先分类
+    import subprocess
+    subprocess.run(['python','classify.py',t,c['has']],capture_output=True,env={**os.environ,'PYTHONIOENCODING':'utf8'})
+    rec=build(t,c['key'],c['label'],c['comment'])
+    k="topic: '"+c['key'][:12]
+    if k in s:
+        i=s.index(k); i=s.rfind('\n  {\n',0,i)+1; j=s.index('\n  },\n',i)+len('\n  },\n')
+        import re as _re
+        mm=_re.search(r"citations: \[[^\]]*\],",s[i:j])
+        if mm and mm.group(0)!='citations: [],': rec=rec.replace('citations: [],',mm.group(0),1)  # 保留已登记的法条引用
+        s=s[:i]+rec+s[j:]
+    else:
+        idx=s.rstrip().rfind('];'); s=s[:idx]+rec+s[idx:]
+open(WT,'w',encoding='utf8',newline='\n').write(s)
+print('records written:',names)
