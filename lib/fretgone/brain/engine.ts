@@ -20,7 +20,8 @@ const field = (p: Schema) =>
     : p.type === "array" ? z.array(z.any()) : p.type === "object" ? z.record(z.string(), z.any()) : z.string();
 
 /** 界面只显示纯文本：去掉加粗和标题记号（jimmy 2026-12-21 手机上看到满屏 **）。 */
-export const plain = (text: string) => text.replace(/\*/g, "").replace(/^#{1,6} /gm, "");
+// 它有时把按钮写成假链接 "[开始](offer_feature: damage)"：整个删掉，按钮由“补按钮”那一步真的放上。
+export const plain = (text: string) => text.replace(/\[[^\]\n]*\]\(\s*offer_feature[^)]*\)/g, "").replace(/\*/g, "").replace(/^#{1,6} /gm, "").replace(/\n{3,}/g, "\n\n");
 
 /** 自己以前的回话只留开头：模型会照着历史的长短写，一段旧的长回答能把后面每一轮带长
  * （2026-12-21 实测：新对话 123 字，接在长回答后面 411 字）。 */

@@ -165,6 +165,8 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(ourLaw("Texas", "a director has a conflict of interest"), /22\.230/);
   assert.equal(plain("1. **Ask** them."), "1. Ask them.");
   assert.ok(record([{ role: "assistant", content: "word ".repeat(300) }]).length < 260);
+  assert.equal(plain("A.\n\n[开始](offer_feature: damage)\n\nB."), "A.\n\nB.");
+  for (const s of ["我已经为你准备好了功能。你可以点下面的按钮开始。", "可以走\"损坏索赔\"流程。"]) assert.ok(offeredToWrite(s), s);
   for (const s of ["Reply yes and I will write the reply to the board.", "Just say \"yes\" and I'll draft it.", "回复“好”我就帮您写给董事会。"]) assert.ok(askedForYes(s), s);
   for (const s of ["I have written the letter; send it today.", "Say what you received and when.", "Did the board say yes to your request?"]) assert.ok(!askedForYes(s), s);
   for (const s of ["Stay out from under it and move belongings out of that room.", "In Ohio the board must give you written notice 7 days before a hearing.", "Keep the manager's reply as your proof."]) assert.ok(!letterPromised(s), s);
