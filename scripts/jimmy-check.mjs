@@ -49,7 +49,7 @@ async function shoot() {
         last = now;
       }
       // 这一轮从他那句话开始到输入框，一整段截下来。
-      const from = await page.getByText(text, { exact: true }).last().evaluate((e) => e.getBoundingClientRect().top + window.scrollY);
+      const from = await page.getByText(text.slice(0, 20)).last().evaluate((e) => e.getBoundingClientRect().top + window.scrollY, null, { timeout: 5000 }).catch(() => 0);
       const to = await box.evaluate((e) => e.getBoundingClientRect().bottom + window.scrollY);
       const file = path.join(SHOTS, `case${n + 1}-turn${t + 1}.png`);
       await page.screenshot({ path: file, fullPage: true, clip: { x: 0, y: Math.max(0, from - 10), width: page.viewportSize().width, height: Math.min(to - from + 20, 2600) } });
