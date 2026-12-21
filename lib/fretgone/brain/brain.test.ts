@@ -174,6 +174,12 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
     assert.deepEqual(got.ids, ["damage", "inspection"]);
     assert.deepEqual((await pickFeatures("x", [], { request: (async () => new Response("no", { status: 402 })) as never, key: "k" })).ids, []);
   }
+  {
+    // 每个能进购物车的功能都有中文短字，新功能漏写这里会报
+    const { ALL_FEATURES } = await import("@/lib/fretgone/features/registry");
+    const { cardText } = await import("./card-text");
+    assert.deepEqual(ALL_FEATURES.filter((f) => !f.hidden && f.id !== "letters" && !cardText(f.id, f.title, f.what).zh).map((f) => f.id), []);
+  }
   for (const s of ["Reply yes and I will write the reply to the board.", "Just say \"yes\" and I'll draft it.", "回复“好”我就帮您写给董事会。"]) assert.ok(askedForYes(s), s);
   for (const s of ["I have written the letter; send it today.", "Say what you received and when.", "Did the board say yes to your request?"]) assert.ok(!askedForYes(s), s);
   for (const s of ["Stay out from under it and move belongings out of that room.", "In Ohio the board must give you written notice 7 days before a hearing.", "Keep the manager's reply as your proof."]) assert.ok(!letterPromised(s), s);

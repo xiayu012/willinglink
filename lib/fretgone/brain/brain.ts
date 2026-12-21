@@ -1,4 +1,5 @@
 import { BASICS } from "./basics";
+import { cardText } from "./card-text";
 import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
@@ -30,7 +31,7 @@ export const PRICE = "Your first use of each feature is free. After that it stay
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
 export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[] };
 export type Build = { request: string; slug: string };
-export type CartItem = { id: string; title: string; what: string };
+export type CartItem = { id: string; title: string; what: string; zh?: { title: string; what: string } };
 export type BrainReply = { text: string; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build; timing?: Timing };
 
 const MAX_STEPS = 24;
@@ -407,7 +408,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const no = listed.some((f) => f.id === id) ? gateFor(state, id) : "no such feature";
         if (!no) offer = id;
         const item = no ? undefined : listed.find((f) => f.id === id);
-        if (item && !offers.some((o) => o.id === id)) offers.push({ id, title: item.title, what: item.what });
+        if (item && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, item.title, item.what) });
         out = no ? { error: no } : { shown: true };
       } else if (name === "read_letter") out = readLetter(state, id);
       else if (name === "draft_letter" && gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state)) out = { error: gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state) };
@@ -426,7 +427,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     for (const id of picked.ids) {
       const f = listed.find((x) => x.id === id);
       if (!f || done.has(id) || gateFor(state, id)) continue;
-      offers.push({ id, title: f.title, what: f.what });
+      offers.push({ id, ...cardText(id, f.title, f.what) });
     }
     offer = offers[0]?.id;
     if (picked.top) steps.push(`pick:${picked.top}`);
