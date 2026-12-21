@@ -34,10 +34,13 @@ const LAW = {
   },
 };
 const FLORIDA_CONDO = { order: 'Under Fla. Stat. §718.116(3), a payment is applied first to interest, then late fees, then costs and attorney fees, then the assessment. Please show that order in the statement.' };
+// 亚利桑那公寓（条文 2026-12-21 读过原文）：业主没另行指定时，付款先抵会费。
+const ARIZONA_CONDO = { order: 'Unless I direct otherwise, Ariz. Rev. Stat. §33-1256(K) applies my payments to unpaid assessments first, then late charges on them, collection costs and court-awarded attorney fees, and only then to other fees, fines or interest. Please show that order in the statement.' };
 
 export function accountLaw(state, kind = 'hoa') {
   if (!ACCOUNT_STATES.includes(state)) return null;
   if (state === 'Florida' && kind === 'condo') return FLORIDA_CONDO;
+  if (state === 'Arizona' && kind === 'condo') return ARIZONA_CONDO;
   return LAW[state] || {};
 }
 

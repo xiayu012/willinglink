@@ -1173,7 +1173,7 @@ export const SWEEPS = [
     topic: '会费逾期的滞纳金和利息有没有上限、宽限期和先抵扣什么',
     checked: '2026-12-21',
     // 有：条文对协会收会费滞纳金或逾期利息设了上限、宽限期、事先通知，或规定业主付款先抵哪一项；没有：本地和联网都没摘到。起因：5.5 万帖里“会费和滞纳金”1147 帖，按帖数排第二（jimmy 2026-12-21 13:03 “动手”）。
-    citations: [],
+    citations: ['§33-1256(K)'],
     where: {
       'Alabama': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（§ 35-8A-315(b), 35-8A-315, § 35-8A-302(a)(11)），程序读了点名条文本身也没摘到这句，但一次没摘到不能证明没有，不能记没有', url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20', tried: ['https://alaleg.gov/code-of-alabama?section=35-8-3', 'https://alaleg.gov/code-of-alabama?section=35-8A-102', 'https://alaleg.gov/code-of-alabama?section=35-20-10', 'https://alaleg.gov/code-of-alabama?section=35-20-1', 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20', 'https://alison.legislature.state.al.us/code-of-alabama?section=35-8-3'] },
       'Alaska': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（34.08.460(b), 34.08.010, 34.08.995），程序读了点名条文本身也没摘到这句，但一次没摘到不能证明没有，不能记没有', url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07', tried: ['https://www.akleg.gov/basis/statutes.asp?media=print&secStart=34.08.010&secEnd=34.08.995', 'https://www.hopb.co/alaska-uniform-common-interest-ownership-act-title-34-chapter-08', 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07', 'https://www.hopb.co/alaska-nonprofit-corporation-act-title-10-chapter-20', 'https://www.akleg.gov/basis/statutes.asp', 'https://www.muni.org/Departments/OCPD/development-services/codes-handouts/Policies/policyag09.pdf'] },
