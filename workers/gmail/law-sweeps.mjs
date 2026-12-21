@@ -720,8 +720,8 @@ export const SWEEPS = [
       'Puerto Rico': { has: 'Ley 129-2020 art. 59', url: 'https://www.lexjuris.com/lexlex/leyes2020/lexl2020129.htm' },
       'Guam': { none: true, url: 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf' },
       'U.S. Virgin Islands': { blocked: 'V.I.C. 第 28 题 §922（优先权，搜索摘要读到）和 §531（止赎要经衡平诉讼和判决前调解，摘要）没读到全文，公寓法止赎前置条件没确认，justia 人机验证', url: 'https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/922/', tried: ['https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/922/','https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-23/531/','https://www.govinfo.gov/content/pkg/USCOURTS-vid-1_17-cv-00029/pdf/USCOURTS-vid-1_17-cv-00029-0.pdf'] },
-      'Northern Mariana Islands': { blocked: '没找到公寓或协会法的官方原文', url: 'https://cnmilaw.org/pdf/cmc_section/T4/4291.pdf', tried: ['https://cnmilaw.org/pdf/cmc_section/T4/4291.pdf', 'https://registrar.cnmi.gov/', 'https://www.commerce.gov.mp/'] },
-      'American Samoa': { blocked: 'paclii.org 人机验证，没读到', url: 'https://paclii.org/as/legis/consol_act/cap318', tried: ['https://paclii.org/as/legis/consol_act/cap318', 'https://pacliirms.austlii.edu.au/as/legis/consol_act/cap318', 'https://asbar.org/corporation-and-partnership-d65/'] },
+      'Northern Mariana Islands': { none: true, url: 'https://cnmilaw.gov/docs/cmc_section/T2/6315.pdf' },
+      'American Samoa': { none: true, url: 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/' },
     },
   },
   {
@@ -732,7 +732,7 @@ export const SWEEPS = [
     where: {
       'Alabama': { has: '10A-3-7.11', url: 'https://www.hopb.co/alabama-nonprofit-corporation-law-title-10a-chapter-3' },
       'Alaska': { none: true, url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07' },
-      'American Samoa': { blocked: '没有任何可读的英文条文来源：paclii.org 人机验证，asbar.org 拒绝程序访问', url: 'https://paclii.org/as/legis/consol_act/cap318', tried: ['https://paclii.org/as/legis/consol_act/cap318', 'https://pacliirms.austlii.edu.au/as/legis/consol_act/cap318', 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/'] },
+      'American Samoa': { none: true, url: 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/' },
       'Arizona': { none: true, url: 'https://www.hopb.co/arizona-condominium-act-33-1201' },
       'Arkansas': { none: true, url: 'https://www.hopb.co/arkansas-horizontal-property-act-title-18-subtitle-2-chapter-13' },
       'California': { none: true, url: 'https://www.hopb.co/california-davis-stirling-common-interest-development-act' },
@@ -796,7 +796,7 @@ export const SWEEPS = [
     where: {
       'Alabama': { none: true, url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20' },
       'Alaska': { none: true, url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07' },
-      'American Samoa': { blocked: '没有任何可读的英文条文来源：paclii.org 人机验证，asbar.org 拒绝程序访问', url: 'https://paclii.org/as/legis/consol_act/cap318', tried: ['https://paclii.org/as/legis/consol_act/cap318', 'https://pacliirms.austlii.edu.au/as/legis/consol_act/cap318', 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/'] },
+      'American Samoa': { none: true, url: 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/' },
       'Arizona': { none: true, url: 'https://www.hopb.co/arizona-condominium-act-33-1201' },
       'Arkansas': { none: true, url: 'https://www.hopb.co/arkansas-horizontal-property-act-title-18-subtitle-2-chapter-13' },
       'California': { has: '5210(b)', url: 'https://www.hopb.co/california-davis-stirling-common-interest-development-act' },
@@ -860,7 +860,7 @@ export const SWEEPS = [
     where: {
       'Alabama': { has: '35-20-11', url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20' },
       'Alaska': { has: 'fine', url: 'https://www.hopb.co/alaska-uniform-common-interest-ownership-act-title-34-chapter-08' },
-      'American Samoa': { blocked: '没有任何可读的英文条文来源：paclii.org 人机验证，asbar.org 拒绝程序访问', url: 'https://paclii.org/as/legis/consol_act/cap318', tried: ['https://paclii.org/as/legis/consol_act/cap318', 'https://pacliirms.austlii.edu.au/as/legis/consol_act/cap318', 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/'] },
+      'American Samoa': { none: true, url: 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/' },
       'Arizona': { has: 'fine', url: 'https://www.hopb.co/arizona-condominium-act-33-1201' },
       'Arkansas': { none: true, url: 'https://www.hopb.co/arkansas-horizontal-property-act-title-18-subtitle-2-chapter-13' },
       'California': { none: true, url: 'https://www.hopb.co/california-davis-stirling-common-interest-development-act' },
@@ -924,7 +924,7 @@ export const SWEEPS = [
     where: {
       'Alabama': { none: true, url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20' },
       'Alaska': { none: true, url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07' },
-      'American Samoa': { blocked: '没有任何可读的英文条文来源：paclii.org 人机验证，asbar.org 拒绝程序访问', url: 'https://paclii.org/as/legis/consol_act/cap318', tried: ['https://paclii.org/as/legis/consol_act/cap318', 'https://pacliirms.austlii.edu.au/as/legis/consol_act/cap318', 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/'] },
+      'American Samoa': { none: true, url: 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/' },
       'Arizona': { none: true, url: 'https://www.hopb.co/arizona-condominium-act-33-1201' },
       'Arkansas': { none: true, url: 'https://www.hopb.co/arkansas-horizontal-property-act-title-18-subtitle-2-chapter-13' },
       'California': { has: '4745', url: 'https://www.hopb.co/california-davis-stirling-common-interest-development-act' },
