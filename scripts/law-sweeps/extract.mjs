@@ -49,8 +49,10 @@ function prep(name, topic) {
   for (const f of files) { const raw = fs.readFileSync(f, 'utf8'); sources[f] = norm(raw); const w = windows(raw, topic.kw); if (w) chunks.push(`### FILE ${path.basename(f)}\n${w}`); }
   const body = chunks.join('\n\n').slice(0, 60000);
   if (!body) return { name, files, note: 'no matching text' };
-  const prompt = `You are extracting statute text. Below are excerpts from ${name} statutes (from several files). Task: list every sentence that states ${topic.ask}\nRules: copy each sentence EXACTLY, character for character, from the excerpts; do not paraphrase, shorten or combine; also give the section number if it appears near the sentence. If nothing qualifies return an empty list.\nReturn JSON only: {"quotes":[{"file":"<file name>","section":"<section number or empty>","sentence":"<exact sentence>"}]}\n\n${body}`;
-  return { name, files, sources, prompt };
+  return { name, files, sources, prompt: promptFor(name, topic, body) };
+}
+function promptFor(name, topic, body) {
+  return `You are extracting statute text. Below are excerpts from ${name} statutes (from several files). Task: list every sentence that states ${topic.ask}\nRules: copy each sentence EXACTLY, character for character, from the excerpts; do not paraphrase, shorten or combine; also give the section number if it appears near the sentence. If nothing qualifies return an empty list.\nReturn JSON only: {"quotes":[{"file":"<file name>","section":"<section number or empty>","sentence":"<exact sentence>"}]}\n\n${body}`;
 }
 const lunaBody = (p) => ({ model: 'openai/gpt-6-luna', messages: [{ role: 'user', content: p.prompt }], response_format: { type: 'json_object' } });
 function finish(p, content) {
@@ -69,15 +71,20 @@ async function extractAll(names, topic) {
   const ps = names.map((n) => prep(n, topic));
   const ready = ps.filter((p) => p.prompt);
   const ex = examOf(SPEC);
-  // 只考本地有条文的辖区（摘句只读本地）。再自动加两道“本地确无”的反例：本地有整部法、全文没有一处命中本主题 has 的辖区——
-  // 摘出的句子必须逐字在原文里且命中 has，所以这些辖区的正确答案一定是“没有”。
+  // 只考本地有条文的辖区（摘句只读本地）。再加一道必有的反例：把第一个“确有”辖区的摘录里命中本主题 has 的句子全删掉，
+  // 剩下的上下文一模一样，正确答案一定是“没有”（摘出的句子必须逐字在这段里且命中 has）。考的是它不乱摘。
   const re = hasRe();
-  const localNo = re ? ready.filter((p) => !re.test(Object.values(p.sources).join(' '))).slice(0, 2).map((p) => p.name) : [];
-  const exam = [...Object.keys(ex.yes).map((n) => [n, 'YES']), ...[...new Set([...ex.no, ...localNo])].map((n) => [n, 'NO'])]
+  const exam = [...Object.keys(ex.yes).map((n) => [n, 'YES']), ...ex.no.map((n) => [n, 'NO'])]
     .filter(([n]) => ST[n])
     .map(([n, want]) => [prep(n, topic), want])
     .filter(([p]) => p.prompt)
     .map(([p, want]) => ({ item: p, want, ok: (text) => hits(finish(p, text)) === (want === 'YES') }));
+  const base = exam.find((e) => e.want === 'YES')?.item;
+  if (base && re) {
+    const body = base.prompt.slice(base.prompt.indexOf('\n\n### FILE') + 2).split(/(?<=\.)\s+/).filter((x) => !re.test(x)).join(' ');
+    const c = { name: base.name + ' (minus the answer)', files: [], sources: { control: norm(body) }, prompt: promptFor(base.name, topic, body) };
+    exam.push({ item: c, want: 'NO', ok: (text) => !hits(finish(c, text)) });
+  }
   const res = await batch({ name: 'law-extract-' + topicKey, items: ready, id: (p) => p.name, body: lunaBody, exam });
   console.log(`extract ${topicKey}: ${ready.length} with text (reused ${res.reused}, asked ${res.asked}, $${res.usd.toFixed(3)})`);
   return ps.map((p) => (p.prompt ? finish(p, res.answers[p.name]) : { name: p.name, files: (p.files || []).map((f) => path.basename(f)), quotes: [], note: p.note }));
