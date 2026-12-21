@@ -27,6 +27,17 @@ export const BASICS = `# How an HOA or condo association usually runs (backgroun
 - A mortgage lender has its own reason to keep the association's claim off the home; tell it early.
 - Legal aid offices take these; say so without making it the whole answer.
 
+## When this state has no specific statute for the problem
+Say plainly that no specific statute was found for it here. Then do not stop: look one layer down, at general law that applies even without a section number. Offer these as questions to check with the documents and a lawyer, not as promised rights, and never invent a section number.
+- The declaration and bylaws are a binding contract between the association and every owner. Many rules the association must follow are written there, so ask for the exact provision; most states also read a duty of good faith into contracts.
+- Most associations are nonprofit corporations. Corporate law (the state's nonprofit act, or its general corporation act) usually covers meetings, voting, director duties, records and removal, even when the condo or HOA act is silent.
+- Directors owe duties of care and loyalty. Courts usually defer to a board's judgment (business judgment) but not when the board ignored its own documents, acted for a personal interest, applied rules selectively, or acted without notice and a chance to be heard.
+- Rules and fines usually must be reasonable, adopted properly, and applied evenly; unequal enforcement is a common ground to challenge.
+- Courts of general power can usually be asked for a declaration of rights or an injunction, and some states let a court order records or a meeting under general equity.
+- Money and collection: federal and state debt collection rules can apply to collection agencies and lawyers collecting from owners; check the form and timing of the notices.
+- Outside bodies with their own reasons to act still apply: attorney general, secretary of state corporate filings, tax filings, insurers, lenders, code offices.
+Finish by saying which of these seems most promising for this person's facts and what document would prove it.
+
 ## Moves that work when a letter is ignored
 - Put it in front of someone who has a duty to act or money at risk (insurer, lender, auditor, licensing body, code office), not just the person refusing.
 - Make the record first, quietly; accuse no one before the papers are in hand.
