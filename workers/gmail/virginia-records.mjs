@@ -2,8 +2,10 @@
 // 按业主现在的处境出三封里的一封：书面申请（点名每一份记录、写明他自己说的用途、先问复印费）、第二封通知，
 // 以及按协会自己的投诉程序提的书面投诉——最后这封真正的目的，是把“没人回话”变成一份有日期、写明理由的书面决定，
 // 因为州里的共管社区监察办公室要先看到那份最终决定才受理。哪一封由代码按处境挑，不让业主自己挑文件。
-// 信里不写法条、不指控谁违法、不替业主承诺任何动作：逾期以后他打算怎么做，是他自己在页面上勾的，没勾就一句不写。
-// 回信日期只是“这封信请对方回信的那一天”，不是法律期限：有管理公司在管的按 5 个工作日，自管或不清楚的按 10 个工作日。
+// 法条（2026-12-21 逐条读自 law.lis.virginia.gov）：公寓 §55.1-1945(B)、普通协会 §55.1-1815(B) 的查阅权和 5 / 10 个工作日的书面通知；
+// §55.1-1915(A)、§55.1-1828(A) 可以起诉，胜的一方拿回律师费（业主输了也得付，所以写成“胜的一方”）；§54.1-2354.4 每个协会必须有投诉程序，最终决定后 30 天内可找州监察员。
+// 信里不指控谁违法、不替业主承诺任何动作：逾期以后他打算怎么做，是他自己在页面上勾的，没勾就一句不写。
+// 回信日期按条文的书面通知期来定：有管理公司在管的按 5 个工作日，自管或不清楚的按 10 个工作日。
 // 州办公室和法院那两步该带什么、风险是什么（输的一方可能要付对方律师费，两头都适用），写在功能文件的步骤里给业主看，不进信里。
 import { addBusinessDays } from './court-records.mjs';
 import { fineToday } from './fine-dispute.mjs';
@@ -36,6 +38,15 @@ const NEXT_SENTENCE = {
 };
 const DAYS = { company: 5, board: 10, unsure: 10 };
 
+/** 查阅权的条文：知道是不是公寓就只引一条，不知道就两条都写“以适用的为准”。 */
+const rightTo = (condo, runBy) => {
+  const law = condo === true ? 'Virginia Code §55.1-1945(B)' : condo === false ? 'Virginia Code §55.1-1815(B)' : 'Virginia Code §55.1-1945(B) for condominiums or §55.1-1815(B) for other associations';
+  const days = runBy === 'company' ? "five business days' written notice" : runBy === 'board' ? "ten business days' written notice" : "written notice of five business days if a common interest community manager runs the association, or ten if it runs itself";
+  return `Under ${law}, the association's books and records are open to an owner in good standing for examination and copying on ${days} that names the purpose and the records.`;
+};
+const feesLaw = (condo) => `In a court action over a failure to comply, the side that prevails is entitled to recover its reasonable attorney fees and costs (Virginia Code ${condo === true ? '§55.1-1915(A)' : condo === false ? '§55.1-1828(A)' : '§55.1-1915(A) for condominiums, §55.1-1828(A) for other associations'}).`;
+const complaintLaw = "Virginia Code §54.1-2354.4 requires each association to have a procedure for written complaints and to follow it. An owner may give the Common Interest Community Ombudsman notice of a final adverse decision within 30 days.";
+
 const t = (x) => String(x ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
 const ymd = (d) => d.toISOString().slice(0, 10);
 const numbered = (lines) => lines.map((line, i) => `${i + 1}. ${line}`);
@@ -60,7 +71,7 @@ const ASKS = [
 
 export function virginiaRecordsLetter({
   stage = '', records = '', purpose = '', runBy = '', asked = '', held = '',
-  current = false, noProcedure = false, nextStep = '',
+  condo = undefined, current = false, noProcedure = false, nextStep = '',
   hoaName = '', name = '', home = '', today = fineToday(),
 }) {
   const due = vaReplyBy(runBy, today);
@@ -81,12 +92,15 @@ export function virginiaRecordsLetter({
       head,
       '',
       `Please treat this letter as a written complaint under the association's complaint procedure.${standing}`,
+      complaintLaw,
       '',
       'What it is about: I asked the association in writing to examine and copy records, and I still do not have them.',
       ...(t(asked) ? [`When I asked: ${t(asked)}.`] : []),
       ...(t(held) ? [`What I received did not include ${t(held)}.`] : []),
       ...why,
       ...asksFor('The records this complaint is about:'),
+      '',
+      `${rightTo(condo, runBy)} ${feesLaw(condo)}`,
       '',
       'I am asking the board to:',
       ...numbered([
@@ -115,6 +129,8 @@ export function virginiaRecordsLetter({
       ...asksFor('The records I am still asking for:'),
       ...why,
       '',
+      `${rightTo(condo, runBy)} ${feesLaw(condo)}`,
+      '',
       'Please:',
       ...numbered(ASKS),
       '',
@@ -131,6 +147,8 @@ export function virginiaRecordsLetter({
     `I am an owner in the association, and this is my written request to examine and copy association records.${standing}`,
     ...asksFor('The records I am asking for:'),
     ...why,
+    '',
+    rightTo(condo, runBy),
     '',
     'Please:',
     ...numbered(ASKS),

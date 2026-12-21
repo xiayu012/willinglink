@@ -1045,7 +1045,7 @@ export const SWEEPS = [
     topic: '州级受理业主对协会投诉的部门（监察员、委员会、房地产局等）：能做什么（调解、听证、命令、罚款或只登记转介）、是否须先走协会自己的投诉程序、期限和费用',
     checked: '2026-12-21',
     // 有：条文写明州级部门受理或调查业主对协会的投诉；没有：两路都没查到，可能只有总检察长的一般消费者投诉，信里不写。用到信里前逐条读原文：部门的权力（能否下令、罚款）差别很大。
-    citations: ['§2544', '§27-30-340', '§718.501', '§§13-79-103', '§§32-2199.01', '§§514B-103', '§§514B-61', '§§54.1-2354.3'],
+    citations: ['§54.1-2354.4', '§2544', '§27-30-340', '§718.501', '§§13-79-103', '§§32-2199.01', '§§514B-103', '§§514B-61', '§§54.1-2354.3'],
     where: {
       'Alabama': { none: true, url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20' },
       'Alaska': { none: true, url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07' },

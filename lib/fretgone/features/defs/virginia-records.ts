@@ -4,7 +4,7 @@ import { type Answers, checks, choicesOf, type FeatureManifest, SIGN } from "../
 // 弗吉尼亚业主要记录被无视以后的下一步（2026-12-21，网站上一位公寓业主问“除了再发一封还能做什么”）。
 // 和 records 的分工：第一封“要记录”的信各州都能发，那个功能管；这个功能只管弗吉尼亚、只管已经发过以后的接力，
 // 并且把业主自己常漏掉的一步补上——先走协会自己的投诉程序拿到书面最终决定，州办公室才接得住。
-// 州办公室和法院那两步只写在页面步骤里（要带什么、费用、律师费两头都适用的风险），信里不写法、不写威胁。
+// 州办公室和法院那两步只写在页面步骤里（要带什么、费用、律师费两头都适用的风险），信里引读过原文的查阅权、投诉程序和律师费条文（2026-12-21 补），不写威胁。
 const stageOf = (a: Answers) => (typeof a.stage === "string" ? a.stage : "");
 
 export const virginiaRecords: FeatureManifest = {
@@ -74,6 +74,13 @@ export const virginiaRecords: FeatureManifest = {
       ask: "What do you want to use these records for?",
     },
     {
+      key: "condo",
+      kind: "choice",
+      label: "Is it a condominium?",
+      about: "yes if they say condo or condominium, no if they say it is houses, townhomes or a property owners' association; leave out if unclear. A different section of the law applies to each",
+      options: choicesOf({ yes: "Yes, a condominium", no: "No, houses, townhomes or another association" }),
+    },
+    {
       key: "runBy",
       kind: "choice",
       label: "Who runs the association day to day?",
@@ -130,5 +137,5 @@ export const virginiaRecords: FeatureManifest = {
       : stageOf(a) === "again"
         ? "Write down the date the board's written decision reaches you. The window to take it to the state office starts on that date and is short."
         : null,
-  letter: (a) => virginiaRecordsLetter({ ...a, ...checks(a, "current", "noProcedure") }),
+  letter: (a) => virginiaRecordsLetter({ ...a, condo: a.condo === "yes" ? true : a.condo === "no" ? false : undefined, ...checks(a, "current", "noProcedure") }),
 };
