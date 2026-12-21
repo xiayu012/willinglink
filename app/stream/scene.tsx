@@ -3,10 +3,11 @@
 // 场记板：点一下，图的下半截暗下来，话直接写在图上，打字或说话都行；说完收成右上角一个小圆圈，转着等图画好。
 // 画好的排进信息流；做过的都在个人页里，只有他自己看得到，想看随时点开。
 // 点开以后，一边看一边有三个按钮：下载、发布到公共池、关掉回到刚才那张（老板 2026-12-17）。
-import { ArrowUp, Check, Download, Globe, Mic, Square, X } from "lucide-react";
+import { ArrowUp, Check, Download, Globe, Mic, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dollars, SCENE_FEE } from "@/lib/stream/credit/prices";
 import styles from "./scene.module.css";
+import { canRecord, useVoice, VoiceRow } from "./voice";
 
 const KEY = "wl-stream-scenes";
 /** 最多记住这么多张 */
@@ -225,7 +226,9 @@ export function useScenes(
       try {
         if (on) {
           // 悄悄备好他收钱的地址，他什么都不用做；没备成也照样发布。
-          await import("./wallet").then((kit) => kit.ensurePocket(visitor())).catch(() => null);
+          await import("./wallet")
+            .then((kit) => kit.ensurePocket(visitor()))
+            .catch(() => null);
         }
         const res = await fetch("/api/stream/scene", {
           method: "POST",
@@ -420,39 +423,16 @@ function fly(from: DOMRect) {
   ).onfinish = () => el.remove();
 }
 
-type Recognition = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult:
-    | ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void)
-    | null;
-  onend: (() => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-};
-
-function recognizer(): (new () => Recognition) | undefined {
-  const w = window as unknown as Record<
-    string,
-    (new () => Recognition) | undefined
-  >;
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
-}
-
-/** 整个页面只建一个识别器，反复用：每次新建，手机浏览器就可能再问一次要不要开麦克风。 */
-let ears: Recognition | null = null;
-
 export function SceneSheet({
   initialWords,
   onSay,
   onClose,
   onUnsave,
   priced,
+  visitor,
 }: {
   initialWords: string;
+  visitor: () => string;
   /** 对他收钱时才写价钱 */
   priced: boolean;
   onSay: (words: string) => void;
@@ -460,16 +440,23 @@ export function SceneSheet({
   onUnsave: () => void;
 }) {
   const [words, setWords] = useState(initialWords);
-  const [listening, setListening] = useState(false);
   const [canListen, setCanListen] = useState(false);
   const [problem, setProblem] = useState("");
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
-  const heardRef = useRef<Recognition | null>(null);
+  const voice = useVoice({
+    visitor,
+    onProblem: setProblem,
+    onText: (text) =>
+      setWords((before) =>
+        `${before.trim() ? `${before.trim()} ` : ""}${text}`.slice(0, 600)
+      ),
+  });
+  const talking = voice.state !== "idle";
 
   useEffect(() => {
-    setCanListen(Boolean(recognizer()));
+    setCanListen(canRecord());
     // 电脑上直接就能打字；手机上不自动弹键盘，免得挡住图。
     if (window.matchMedia("(pointer: fine)").matches) {
       boxRef.current?.focus();
@@ -487,59 +474,14 @@ export function SceneSheet({
     return () => {
       view?.removeEventListener("resize", lift);
       view?.removeEventListener("scroll", lift);
-      heardRef.current?.abort();
     };
   }, []);
 
-  const listen = () => {
-    if (listening) {
-      heardRef.current?.stop();
-      return;
-    }
-    const Recognizer = recognizer();
-    if (!Recognizer) {
-      return;
-    }
-    ears ??= new Recognizer();
-    const r = ears;
-    const before = words.trim() ? `${words.trim()} ` : "";
-    r.lang = navigator.language || "en-US";
-    r.continuous = true;
-    r.interimResults = true;
-    r.onresult = (event) => {
-      setWords(
-        before +
-          Array.from(event.results)
-            .map((result) => result[0].transcript)
-            .join("")
-      );
-    };
-    r.onerror = (event) => {
-      if (event.error === "not-allowed") {
-        setProblem(
-          "The microphone is off for this site. You can type instead."
-        );
-      } else if (event.error !== "aborted" && event.error !== "no-speech") {
-        setProblem("Couldn't hear that. You can type instead.");
-      }
-    };
-    r.onend = () => setListening(false);
-    heardRef.current = r;
-    setProblem("");
-    try {
-      r.start();
-      setListening(true);
-    } catch {
-      setListening(false);
-    }
-  };
-
   const send = () => {
     const said = words.trim();
-    if (!said) {
+    if (!said || talking) {
       return;
     }
-    heardRef.current?.abort();
     if (sendRef.current) {
       fly(sendRef.current.getBoundingClientRect());
     }
@@ -571,58 +513,58 @@ export function SceneSheet({
           }
         }}
         placeholder={
-          listening
-            ? "Listening…"
-            : "Change this picture, or describe a new one"
+          talking ? "Listening…" : "Change this picture, or describe a new one"
         }
+        readOnly={talking}
         ref={boxRef}
         rows={2}
         value={words}
       />
-      <div className={styles.row}>
-        <p className={styles.kept} role="status">
-          {problem || (
-            <>
-              Saved
-              <button
-                aria-label="Remove from saved"
-                onClick={onUnsave}
-                type="button"
-              >
-                Remove
-              </button>
-            </>
-          )}
-        </p>
-        {canListen ? (
+      {talking ? (
+        <VoiceRow voice={voice} />
+      ) : (
+        <div className={styles.row}>
+          <p className={styles.kept} role="status">
+            {problem || (
+              <>
+                Saved
+                <button
+                  aria-label="Remove from saved"
+                  onClick={onUnsave}
+                  type="button"
+                >
+                  Remove
+                </button>
+              </>
+            )}
+          </p>
+          {canListen ? (
+            <button
+              aria-label="Speak"
+              className={styles.round}
+              onClick={voice.start}
+              type="button"
+            >
+              <Mic aria-hidden size={22} strokeWidth={1.75} />
+            </button>
+          ) : null}
+          {priced ? (
+            <span className={styles.fee}>{dollars(SCENE_FEE)}</span>
+          ) : null}
           <button
-            aria-label={listening ? "Stop listening" : "Speak"}
-            aria-pressed={listening}
-            className={`${styles.round} ${listening ? styles.listening : ""}`}
-            onClick={listen}
+            aria-label={
+              priced ? `Make it for ${dollars(SCENE_FEE)}` : "Make it"
+            }
+            className={`${styles.round} ${styles.send}`}
+            disabled={!words.trim()}
+            onClick={send}
+            ref={sendRef}
             type="button"
           >
-            {listening ? (
-              <Square aria-hidden fill="currentColor" size={15} />
-            ) : (
-              <Mic aria-hidden size={22} strokeWidth={1.75} />
-            )}
+            <ArrowUp aria-hidden size={22} strokeWidth={2.25} />
           </button>
-        ) : null}
-        {priced ? (
-          <span className={styles.fee}>{dollars(SCENE_FEE)}</span>
-        ) : null}
-        <button
-          aria-label={priced ? `Make it for ${dollars(SCENE_FEE)}` : "Make it"}
-          className={`${styles.round} ${styles.send}`}
-          disabled={!words.trim()}
-          onClick={send}
-          ref={sendRef}
-          type="button"
-        >
-          <ArrowUp aria-hidden size={22} strokeWidth={2.25} />
-        </button>
-      </div>
+        </div>
+      )}
     </section>
   );
 }

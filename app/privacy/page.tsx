@@ -47,6 +47,12 @@ export default function PrivacyPage() {
           words you type to make pictures
         </li>
         <li>
+          If you tap the microphone on the picture feed: the recording, which we
+          send through Vercel AI Gateway to OpenAI to turn into text. We
+          don&apos;t keep the recording; we keep only how long it was, to limit
+          use
+        </li>
+        <li>
           If you open a wallet on the picture feed: its address, its public keys
           and your payments. Payments are recorded on a public blockchain that
           anyone can read. If you add money through Coinbase, we send it your
