@@ -160,6 +160,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(ourLaw("California", "the board raised our dues 40% with no vote"), /5605/);
   assert.match(ourLaw("California", "my HOA says I cannot put up a flag"), /4710/);
   assert.match(ourLaw("California", "can they amend the declaration without my vote?"), /4270/);
+  assert.match(ourLaw("Arizona", "are board meetings open to owners?"), /33-1248/);
   for (const s of ["Reply yes and I will write the reply to the board.", "Just say \"yes\" and I'll draft it.", "回复“好”我就帮您写给董事会。"]) assert.ok(askedForYes(s), s);
   for (const s of ["I have written the letter; send it today.", "Say what you received and when.", "Did the board say yes to your request?"]) assert.ok(!askedForYes(s), s);
   for (const s of ["Stay out from under it and move belongings out of that room.", "In Ohio the board must give you written notice 7 days before a hearing.", "Keep the manager's reply as your proof."]) assert.ok(!letterPromised(s), s);
