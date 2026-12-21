@@ -28,5 +28,5 @@ run_topic.sh 最后跑 selftest.py：每个出过的漏洞一条检查（对账�
 
 ## 在 GitHub 上跑（2026-12-21，jimmy 电脑内存扛不住后搬到云端）
 手动触发 Actions 里的 “Law sweep”（.github/workflows/law-sweep.yml）：topics 填主题（空格分隔）；states 填了就只对这几个辖区试摘句。
-法条库和上一轮结果存在分支 lawdb-data（lawdb.tar.gz、out.tar.gz），跑完自动推回那里，连同重写后的 law-sweeps.mjs 和 run.log。
-密钥用仓库 Secrets 里的 AI_GATEWAY_API_KEY。把结果合进 main：从 lawdb-data 取 law-sweeps.mjs，开 PR。
+法条库和上一轮结果加密存在分支 lawdb-data（lawdb.tar.gz.enc、out.tar.gz.enc，vault.py），跑完自动加密推回，连同重写后的 law-sweeps.mjs 和 run.log。仓库公开而库里有第三方网站整页，所以绝不放明文。
+密钥用仓库 Secrets 里的 AI_GATEWAY_API_KEY（解密私钥也由它推导）。云端会话要往库里加东西：python vault.py seal $(cat PUBKEY) 明文包 加密包，再推回分支；要读完整库就用项目资料库 lawdb-cloud/ 里的副本。把结果合进 main：从 lawdb-data 取 law-sweeps.mjs，开 PR。
