@@ -20,6 +20,8 @@ const TOPICS = {
   deemed_approval: { kw: /(deemed|considered|presumed|shall be) (to be )?(approved|granted|consented)|failure (of the (board|committee|association) )?to (respond|act|approve|disapprove|deny)|within [a-z0-9() -]{1,25} days[^.]{0,200}(approv|disapprov|architectural)/gi, ask: 'an architectural or improvement application to the association being deemed approved or allowed to proceed if the association does not answer within a time limit, or a deadline by which the association must decide. Include a sentence only if it states a response deadline or a deemed-approval consequence.' },
   // 州级受理业主投诉的部门（2026-12-21 线上实测：业主被协会无视后，网站 AI 说不出州里哪个部门受理投诉，例：弗吉尼亚公寓业主要账目没人理）。
   state_complaint_office: { kw: /ombuds|(division|commission|department|office|agency|bureau)[^.]{0,120}(complaint|investigat|hearing|petition)|(complaint|petition)[^.]{0,120}(division|commission|department|office|agency|bureau)/gi, ask: 'a state agency, ombudsman, office, division or commission that receives or investigates complaints by owners about an HOA, planned community or condominium association: which office it is, what it can do (mediate, hold hearings, issue orders, impose fines, or only record or refer), whether the owner must first use the association\'s own complaint procedure, and any deadline or filing fee. Include a sentence only if it states such an office\'s role or powers, or such a requirement, deadline or fee.' },
+  // 维修责任（2026-12-21 jimmy “动手”：按帖子数从多到少查，“漏水和谁负责修”3535 帖排第一）。
+  maintenance_duty: { kw: /(maint|repair|upkeep|replac)[^.]{0,200}(common (element|area)|limited common|unit)|(leak|water damage)[^.]{0,200}(liab|responsib|repair)/gi, ask: 'who must maintain, repair and replace the common elements, limited common elements and units (the association or the unit owner), and who is liable for damage such as water leaks coming from the common elements or another unit. Include a sentence only if it assigns such a maintenance, repair or damage responsibility.' },
   foreclosure: { kw: /foreclos/gi, ask: 'conditions or limits on an HOA or condominium association foreclosing its assessment lien: a minimum amount owed, a minimum number of months or days overdue, a required board vote, required prior notices or waiting periods, a ban on foreclosing for fines or late fees only, or required court action. Include a sentence only if it states such a condition or limit.' },
 };
 const norm = (s) => s.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
@@ -46,7 +48,18 @@ function aboutHere(name, file) {
   const src = (head.match(/^SOURCE: (\S+)/m) || [])[1] || '';
   if (!src) return true; // 早年手工下载、没有来源头的文件照旧信任
   if (BILL.test(src)) return false; // 议案不是法律
-  return NAME_RE(name).test(head);
+  // 只看正文：文件头的 FOUND-BY 行是我们自己写的搜索问句，里面本来就有辖区名（2026-12-21 爱达荷目录里存的“T55CH32.pdf”其实是夏威夷 514B，
+  // 美属萨摩亚目录里存的是阿拉斯加 34.08，都因为文件头带着辖区名被当成本辖区的法）。
+  const body = head.replace(/^(SOURCE|DOWNLOADED|FOUND-BY):.*\n/gm, '');
+  // 网址本身是别州议会网站的（akleg.gov 是阿拉斯加、azleg.gov 是亚利桑那……），不论正文写什么都不是本辖区的法。
+  let host = ''; try { host = new URL(src).hostname.replace(/^www\./, ''); } catch {}
+  const code = (host.match(/^([a-z]{2})(?:leg|legis|legislature|revisor)/) || [])[1];
+  if (code && Object.values(ST).some((c) => c.toLowerCase() === code) && code !== ST[name].toLowerCase()) return false;
+  if (NAME_RE(name).test(body)) return true;
+  // 正文没写本辖区名的官方页很常见（北达科他、德州的条文页只写章号），照旧收；正文里写着别的辖区名、却没写本辖区的，才是存错了。
+  // 顺带提到别州一两次的正常（俄克拉何马、艾奥瓦的法典偶尔提到邻州），反复出现别州名才算存错。
+  const n = (o) => (body.match(new RegExp(NAME_RE(o).source, 'gi')) || []).length;
+  return !Object.keys(ST).some((o) => o !== name && !name.includes(o) && n(o) >= 3);
 }
 function windows(text, kw, pad = 700, max = 36000) {
   const t = text.replace(/\s+/g, ' '); const spans = [];
