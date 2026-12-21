@@ -9,7 +9,7 @@ const message = { id: 'source', threadId: 'thread', payload: { headers: [
   { name: 'Subject', value: 'Formal IDR Request' },
   { name: 'Message-ID', value: '<original@example.com>' },
 ] } };
-const reply = { ...buildIdrReply(message, 'contact@fretgone.com'), mailbox: 'contact@fretgone.com', displayName: 'Jack | FretGone' };
+const reply = { ...buildIdrReply(message, 'contact@fretgone.com'), to: ['owner@example.com', 'board@example.com'], mailbox: 'contact@fretgone.com', displayName: 'Jack | FretGone' };
 const mime = Buffer.from(composeIdrReplyMime(reply), 'base64url').toString();
 assert.match(mime, /^From: Jack \| FretGone <contact@fretgone\.com>\r?$/m);
 assert.match(mime, /^To: owner@example\.com,\r?\n board@example\.com\r?$/m);
