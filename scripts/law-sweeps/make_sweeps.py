@@ -51,12 +51,14 @@ def tried_urls(name):
                     w=t['u'].rstrip('[').split('[')[0]
                     if w.startswith('https://') and w not in u: u.append(w)
     return u
+BILL_RE=re.compile(r'/bills?/(?!(\\d{4}/)?mca\\b)|billtext|/bill_?status|billstatus|legiscan|\\bproposed\\b',re.I)
 def old_has(key):
     # 已有记录里读过原文的“有”不许被自动流程降级（手工核过的比自动摘句更可靠）
     import subprocess
     out=subprocess.run(['node','-e',"import('./workers/gmail/law-sweeps.mjs').then(m=>console.log(JSON.stringify(m.SWEEPS)))"],cwd=REPO,capture_output=True,text=True,encoding='utf8').stdout
     for s in json.loads(out):
-        if s['topic'].startswith(key[:12]): return {j:v for j,v in s['where'].items() if v.get('has')}
+        # 来源是议案（不是生效的法律）的旧“有”不保留：12-21 密西西比的止赎“有”来自 2011 年没通过的 HB1366
+        if s['topic'].startswith(key[:12]): return {j:v for j,v in s['where'].items() if v.get('has') and not BILL_RE.search(v.get('url',''))}
     return {}
 def read_lines(key):
     # 已有记录里带 read 字段的辖区（人读过原文、写明读到什么）原样保留，整行照抄
