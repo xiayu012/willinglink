@@ -103,7 +103,7 @@ const tier1: Partial<Record<(typeof STATES)[number], CourtRoute>> = {
   Illinois: {
     headline: "If your HOA doesn't respond in 30 days, that counts as a denial, and a court can make it pay your attorney's fees.",
     steps: [
-      writtenRequest("765 ILCS 160/1-30 (or 765 ILCS 605/19 for condominiums)", "No answer within 30 days counts as a denial."),
+      writtenRequest("765 ILCS 160/1-30 (or 765 ILCS 605/19 for condominiums)", "No answer within 30 days counts as a denial (for a condominium, 10 business days)."),
       { title: "File in court", text: "Ask the court to order the records produced. If you win, you can recover attorney's fees and costs." },
     ],
   },
