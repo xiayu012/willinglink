@@ -18,6 +18,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { stateNamed } from "./states";
+import { searchLaw } from "./law-search";
 import { ourLaw } from "./our-law";
 import { type BuildRef, signedBuild } from "./builds";
 
@@ -119,6 +120,7 @@ const TOOLS = [
   { name: "read_feature", description: "Read how features really work: steps, the letter with the law for the state, the facts each one needs, when it does not fit, internal notes.", parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, maxItems: 4 }, state: { type: "string", description: "US state of the home, full name, if known" } }, required: ["ids"] } },
   { name: "search_project", description: "Search the whole project (code, comments, docs, law research, development log) by a few words. Returns places to open. Comments are mostly in Chinese, letters and law in English.", parameters: { type: "object", properties: { words: { type: "string" } }, required: ["words"] } },
   { name: "open_file", description: "Read a project file found by search_project, from a given line.", parameters: { type: "object", properties: { file: { type: "string" }, from: { type: "integer" } }, required: ["file"] } },
+  { name: "read_law", description: "Read the passages of this state's own statutes that are closest to a question, from our library. Use it before answering any point of law that read_feature and state_office do not settle, and before the web.", parameters: { type: "object", properties: { state: { type: "string" }, question: { type: "string", description: "what they want to know, in plain English" }, legal_wording: { type: "string", description: "the same question in the words a statute would use, including what an exception might say" } }, required: ["state", "question", "legal_wording"] } },
   { name: "search_web", description: "Search the web for law, agency rules, court options or how a kind of dispute is handled. One focused question in English, with the state. No personal details.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
   { name: "open_page", description: "Read a web page or statute text from an address you found. Long pages: call again with from_char.", parameters: { type: "object", properties: { url: { type: "string" }, from_char: { type: "integer" } }, required: ["url"] } },
   { name: "state_office", description: "The state office that takes an owner's complaint against an association, from statutes we read: what it covers, what it can do, what must come first, deadline and cost. Check it before the web when they were ignored or refused.", parameters: { type: "object", properties: { state: { type: "string", description: "full name" } }, required: ["state"] } },
@@ -381,6 +383,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       }
       // 它总在“网页打不开”的那一刻否定自己信里的法条（2026-12-21 实测 3 次有 2 次）：提醒放在那一刻，不放在开头。
       if (soFar && !(out as { notSearchedYet?: boolean })?.notSearchedYet && (name === "search_web" || name === "open_page")) out = { result: out, remember: `A page that does not open, or a search that finds nothing, says nothing about the law and deadlines we already read. Do not correct, withdraw or ask them to confirm these. ${soFar}` };
+      else if (name === "read_law" && !outsider) {
+        const passages = await searchLaw(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? "")]).catch((e) => { console.warn("read_law failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; });
+        out = passages.length
+          ? { passages, how: "Passages from our copy of this state's law; some pages are summaries with commentary, so rely on the statute wording and give its section. Look for an exception or a different rule for the other kind of community, or for older ones, before you state the rule. If the passages do not settle it, search the web." }
+          : { passages: [], how: "Nothing found in our library for this state; search the web." };
+      }
       else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
       else if (name === "save_move" && !outsider) out = await saveMove(args, seen);
       else if (name === "search_project") out = await searchProject(String(args.words ?? ""));
