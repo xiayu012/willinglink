@@ -19,6 +19,8 @@ const TOPICS = {
   meeting_court: { kw: /(annual|regular|special) meeting[^.]{0,300}(court|circuit|district|superior)|(court|circuit|district|superior)[^.]{0,300}(order|compel|call)[^.]{0,100}meeting|fails? to (hold|call)[^.]{0,80}meeting/gi, ask: 'what an owner or member can do when the association fails to hold its annual or required meeting: a court ordering or compelling a meeting, a deadline after which owners may call a meeting themselves, or a court-ordered election. Include a sentence only if it states such a remedy or deadline.' },
   directors_records: { kw: /director[^.]{0,200}(inspect|examin|books|records)|(inspect|examin)[^.]{0,200}director/gi, ask: 'a director of a nonprofit corporation, HOA or condominium association having a right to inspect or copy the corporation\'s books and records, as distinct from the right of ordinary members. Include a sentence only if it speaks of directors (not only members).' },
   deemed_approval: { kw: /(deemed|considered|presumed|shall be) (to be )?(approved|granted|consented)|failure (of the (board|committee|association) )?to (respond|act|approve|disapprove|deny)|within [a-z0-9() -]{1,25} days[^.]{0,200}(approv|disapprov|architectural)/gi, ask: 'an architectural or improvement application to the association being deemed approved or allowed to proceed if the association does not answer within a time limit, or a deadline by which the association must decide. Include a sentence only if it states a response deadline or a deemed-approval consequence.' },
+  // 州级受理业主投诉的部门（2026-12-21 线上实测：业主被协会无视后，网站 AI 说不出州里哪个部门受理投诉，例：弗吉尼亚公寓业主要账目没人理）。
+  state_complaint_office: { kw: /ombuds|(division|commission|department|office|agency|bureau)[^.]{0,120}(complaint|investigat|hearing|petition)|(complaint|petition)[^.]{0,120}(division|commission|department|office|agency|bureau)/gi, ask: 'a state agency, ombudsman, office, division or commission that receives or investigates complaints by owners about an HOA, planned community or condominium association: which office it is, what it can do (mediate, hold hearings, issue orders, impose fines, or only record or refer), whether the owner must first use the association\'s own complaint procedure, and any deadline or filing fee. Include a sentence only if it states such an office\'s role or powers, or such a requirement, deadline or fee.' },
   foreclosure: { kw: /foreclos/gi, ask: 'conditions or limits on an HOA or condominium association foreclosing its assessment lien: a minimum amount owed, a minimum number of months or days overdue, a required board vote, required prior notices or waiting periods, a ban on foreclosing for fines or late fees only, or required court action. Include a sentence only if it states such a condition or limit.' },
 };
 const norm = (s) => s.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
@@ -34,8 +36,18 @@ function filesFor(name) {
       if (hit && !/director|nonprofit|np\b|hopb_|_nonprofit|nonstock|_np|^..\.txt$/i.test(f) || (hit && /condo|cic|hoa|poa|lien|planned|27|3315|5315|339|1123|3_16|3_21|34_35|34_08|14_204|21gc|ley129|43_15|57_8|209/i.test(f))) out.push(path.join(d, f));
     }
   }
-  const wd = path.join(LAW, 'web', slug); if (fs.existsSync(wd)) for (const f of fs.readdirSync(wd)) if (f.endsWith('.txt')) out.push(path.join(wd, f));
+  // 联网下载的页面只认讲本辖区的：搜索常拿别州的页面凑数（12-21 缅因目录里存的是宾州法、马萨诸塞摘到的是未通过的议案）。
+  const wd = path.join(LAW, 'web', slug); if (fs.existsSync(wd)) for (const f of fs.readdirSync(wd)) if (f.endsWith('.txt') && aboutHere(name, path.join(wd, f))) out.push(path.join(wd, f));
   return [...new Set(out)];
+}
+const NAME_RE = (name) => new RegExp(name === 'U.S. Virgin Islands' ? 'Virgin Islands' : name === 'District of Columbia' ? 'District of Columbia|D\\.C\\. Code' : name.replace(/ /g, '\\s+'), 'i');
+const BILL = /\/bills?\/(?!(\d{4}\/)?mca\b)|billtext|\/bill_?status|legiscan|\bproposed\b/i; // 蒙大拿法典本身放在 /bills/mca/ 下，不是议案
+function aboutHere(name, file) {
+  const head = fs.readFileSync(file, 'utf8').slice(0, 8000);
+  const src = (head.match(/^SOURCE: (\S+)/m) || [])[1] || '';
+  if (!src) return true; // 早年手工下载、没有来源头的文件照旧信任
+  if (BILL.test(src)) return false; // 议案不是法律
+  return NAME_RE(name).test(head);
 }
 function windows(text, kw, pad = 700, max = 36000) {
   const t = text.replace(/\s+/g, ' '); const spans = [];
@@ -54,6 +66,7 @@ function prep(name, topic) {
 function promptFor(name, topic, body) {
   return `You are extracting statute text. Below are excerpts from ${name} statutes (from several files). Task: list every sentence that states ${topic.ask}\nRules: copy each sentence EXACTLY, character for character, from the excerpts; do not paraphrase, shorten or combine; also give the section number if it appears near the sentence. If nothing qualifies return an empty list.\nReturn JSON only: {"quotes":[{"file":"<file name>","section":"<section number or empty>","sentence":"<exact sentence>"}]}\n\n${body}`;
 }
+function squash(s) { return String(s).replace(/[\s§]+/g, ''); }
 const lunaBody = (p) => ({ model: 'openai/gpt-6-luna', messages: [{ role: 'user', content: p.prompt }], response_format: { type: 'json_object' } });
 function finish(p, content) {
   const files = p.files.map((f) => path.basename(f));
@@ -78,6 +91,8 @@ async function extractAll(names, topic) {
     .filter(([n]) => ST[n])
     .map(([n, want]) => [prep(n, topic), want])
     .filter(([p]) => p.prompt)
+    // “确有”的辖区，本地条文里得真有那一条（条号出现在本地文本里），不然摘句本来就摘不到，考的是本地库不是问法。
+    .filter(([p, want]) => want !== 'YES' || squash(Object.values(p.sources).join(' ')).includes(squash(ex.yes[p.name])))
     .map(([p, want]) => ({ item: p, want, ok: (text) => hits(finish(p, text)) === (want === 'YES') }));
   const base = exam.find((e) => e.want === 'YES')?.item;
   if (base && re) {
@@ -138,7 +153,6 @@ function queriesFor(name, topic, haveFiles) {
 }
 function auditOf(name) { try { return JSON.parse(fs.readFileSync(path.join(OUT, topicKey + '.audit.json'), 'utf8'))[name] || {}; } catch { return {}; } }
 const searchBody = (x) => ({ model: 'perplexity/sonar', max_tokens: 700, messages: [{ role: 'system', content: 'Find official or legal-publisher pages. List section numbers and the exact page URLs that contain the full statute text.' }, { role: 'user', content: x.q }] });
-const squash = (s) => String(s).replace(/[\s§]+/g, '');
 // 联网搜索的考题：已读过原文、确有条文的辖区，第一种问法的回答里必须出现那条的条号（topics.json exam.yes 的值）。
 // 搜索没有“确无”可考，所以考题都是正例，但每道期望的条号不同（满足 paid-batch“至少两种期望答案”）。
 async function searchAll(need, topic) {
@@ -164,6 +178,7 @@ async function download(name, answers) {
   const deadline = Date.now() + 45000; // 每辖区总时限 45 秒：超时的网址记为 timeout，不拖整批
   await Promise.all([...urls].slice(0, 7).map(async (u) => {
     if (BLOCKED_HOST.test(u)) { tried.push({ u, r: 'skipped (captcha host)' }); return; }
+    if (BILL.test(u)) { tried.push({ u, r: 'skipped (bill, not law)' }); return; }
     const p = await Promise.race([fetchPage(u), new Promise((r) => setTimeout(() => r({ err: 'timeout 45s' }), Math.max(1000, deadline - Date.now())))]);
     if (p.err) { tried.push({ u, r: String(p.err) }); return; }
     if (p.via) tried.push({ u, r: 'via archive ' + p.via });

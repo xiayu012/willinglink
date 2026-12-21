@@ -14,7 +14,8 @@ let hasRe = null; try { hasRe = new RegExp(t.has, 'i'); } catch {}
 // 凡是最后不会记成“有”的辖区都对账（包括摘到了别的句子但不是本主题的）
 // STATES（逗号分隔）只对这几个辖区对账：试跑用。
 const only = process.env.STATES ? new Set(process.env.STATES.split(',')) : null;
-const need = R.filter((r) => !only || only.has(r.name)).filter((r) => !(r.kept || []).some((k) => (hasRe ? hasRe.test(k.sentence) : true))).map((r) => r.name);
+const MIS = t.misfire || {}; // 人读过、确认摘错的辖区也要对账
+const need = R.filter((r) => !only || only.has(r.name)).filter((r) => MIS[r.name] || !(r.kept || []).some((k) => (hasRe ? hasRe.test(k.sentence) : true))).map((r) => r.name);
 const SEC = /§+\s?[0-9][0-9A-Za-z.:()-]*|\b[0-9]{1,3}[A-Z]?[-:.][0-9][0-9A-Za-z.:()-]{2,}/g;
 const isYes = (text) => /^\W*yes\b/i.test(text);
 const body = (name) => ({ model: 'perplexity/sonar', max_tokens: 450, messages: [{ role: 'user', content: auditQuestion(name, t.ask) }] });

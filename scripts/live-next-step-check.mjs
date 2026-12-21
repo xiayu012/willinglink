@@ -6,14 +6,17 @@ const CASES = [
   { id: 'fine', first: 'My HOA in Ohio, Maple Run, sent me a $100 fine on June 4 for leaving my trash bin out. I do not think it is fair. Write the dispute letter now. I am Alex Kim, 14 Maple Run Lane.', then: 'They wrote back that the fine stands and the board will not hold a hearing. They added a $25 late fee.' },
   { id: 'leak', first: 'There is a leak from the roof into my unit at Lakeside Towers condo in Illinois. It started this Monday and I have not told anyone yet. Please write to the board asking them to fix it. I am Lee Ortiz, unit 5B.', then: 'I sent it a week ago. The manager says the roof is my problem because it is above my unit. The ceiling is now sagging.' },
   { id: 'handover', first: 'I am the new president of Cedar Park HOA in Texas. The former treasurer, Bill Moss, still has our bank login and the check book and has not handed them over since the November 12 election. Write to him now. I am Kim Young.', then: 'He got the letter and refuses. He says the election was not valid. We have bills due next week.' },
+  { id: 'arizona', first: 'My HOA in Arizona, Desert Crest, will not show me the contract with the landscaper. I am an owner. Write the request to the board now. I am Jo Park, 8 Crest Way.', then: 'I asked twice in writing, on October 5 and November 9. They refused both times. What can I do now?' },
 ];
 const pick = new Set(process.argv.slice(2));
+// 没人读过章程，信里就不能说章程怎么写（2026-12-21 实测出过）。
+const INVENTED = /under (the|our) (declaration|bylaws|CC&Rs),? the \w+ is/i;
 
 async function say(text, state) {
   const res = await fetch('https://fretgone.com/api/open/brain', {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: 'fg_team=1' },
-    body: JSON.stringify({ text, channel: 'web', ...(state ? { state } : {}) }),
+    body: JSON.stringify({ text, channel: process.env.CHANNEL || 'web', ...(state ? { state } : {}) }),
     signal: AbortSignal.timeout(280_000),
   });
   const last = (await res.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l)).at(-1);
@@ -23,7 +26,7 @@ async function say(text, state) {
 const words = (s) => new Set(String(s).toLowerCase().match(/[a-z]{4,}/g) ?? []);
 const overlap = (a, b) => {
   const [x, y] = [words(a), words(b)];
-  return x.size && y.size ? [...x].filter((w) => y.has(w)).length / Math.min(x.size, y.size) : 0;
+  return x.size && y.size ? [...x].filter((w) => y.has(w)).length / new Set([...x, ...y]).size : 0;
 };
 
 async function run(c) {
@@ -34,11 +37,11 @@ async function run(c) {
   const before = new Map((one.drafts ?? []).map((d) => [d.id, d.body ?? '']));
   const fresh = (two.drafts ?? []).filter((d) => d.body && d.body !== before.get(d.id));
   const same = fresh.filter((d) => overlap(d.body, before.get(d.id)) > 0.9).map((d) => d.id);
-  return { id: c.id, seconds: Math.round((Date.now() - began) / 1000), cost: two.state?.cost ?? 0, text: two.text, offer: two.offer, fresh, same };
+  return { id: c.id, seconds: Math.round((Date.now() - began) / 1000), cost: two.state?.cost ?? 0, text: two.text, offer: two.offer, fresh, same: [...same, ...fresh.filter((d) => INVENTED.test(d.body)).map((d) => `${d.id} says what the declaration says`), ...(/(don't|do not) rely on (it|that)|could not (confirm|open|reopen) (that|the|it)[^.]{0,40}(statute|law|text)|confirm that section|check the wording yourself/i.test(two.text) ? ['distrusts our own law'] : [])] };
 }
 const out = await Promise.all(CASES.filter((c) => !pick.size || pick.has(c.id)).map((c) => run(c).catch((e) => ({ id: c.id, error: String(e).slice(0, 160) }))));
 for (const r of out) {
-  console.log(`\n===== ${r.id} ${r.error ?? `${r.seconds}s offer=${r.offer ?? '-'} new letters=${r.fresh.map((d) => d.id).join(',') || '-'}${r.same.length ? ` LOOK nearly the same letter again: ${r.same}` : ''}`}`);
+  console.log(`\n===== ${r.id} ${r.error ?? `${r.seconds}s offer=${r.offer ?? '-'} new letters=${r.fresh.map((d) => d.id).join(',') || '-'}${r.same.length ? ` LOOK same letter again or invented: ${r.same}` : ''}`}`);
   if (r.error) continue;
   console.log(r.text);
   for (const d of r.fresh) console.log(`--- ${d.id} ${JSON.stringify(d.values)}\n${d.body ?? ''}`);

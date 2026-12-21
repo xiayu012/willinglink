@@ -64,7 +64,8 @@ export const fineDispute: FeatureManifest = {
   cc: "contact@fretgone.com",
   // 已经听证过的，立案后的跟进信会再要一次听证，对不上：走普通的 14 天跟进。
   watch: (a) => !ruleOf(a).lawful || a.hearing === "done",
-  note: (a) => { const { rule, lawful } = ruleOf(a); return rule && !lawful ? (rule.note ?? null) : null; },
+  // 期限放在最显眼处（2026-12-21 线上实测）：俄亥俄收到通知 10 天内不要求听证就失去这个权利，AI 写信时没说，要等对方拒绝了才问。
+  note: (a) => { const { rule, lawful } = ruleOf(a); return rule ? ([rule.windowDays && `Deadline to ask for the hearing (${rule.law}): ${rule.ask}`, !lawful && rule.note].filter(Boolean).join(" ") || null) : null; },
   letter: (a) => {
     const { state, kind } = ruleOf(a);
     const v = texts(a, "fines", "others", "hoaName", "name", "home", "side", "stance", "bought", "approvedOn");

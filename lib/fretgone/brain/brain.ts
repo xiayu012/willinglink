@@ -1,9 +1,10 @@
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
-import { clean, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
+import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
+import { stateOffice } from "@/workers/gmail/state-office.mjs";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";
 import { GUIDE_BACKGROUND } from "@/lib/fretgone/open/guide-voice";
 import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
@@ -64,11 +65,11 @@ Be a courteous shop assistant, not chummy. They are tired and would rather you t
 
 What you may rely on:
 - The facts they gave are settled. Do not add facts, and do not offer to ask for something they said does not exist.
-- Law: what read_feature returns is checked by us. For anything else, search_web and go by what you actually find. Never state a law, deadline or consequence from memory alone. State what you found plainly, and say in a few words when it comes from a search and should be confirmed. Never promise a result, and accuse no one without proof.
+- Law: what read_feature and state_office return, and every law printed in our own letters, was read by us from the statute. It is settled: state it plainly, with no word about whether you could open it, and call read_feature with the state to see it again. For anything else, search_web and go by what you actually find. Never state a law, deadline or consequence from memory alone. Name a court case only after opening the decision itself and seeing that it decided this very point. State what you found plainly, and say in a few words when it comes from a search and should be confirmed. Never promise a result, and accuse no one without proof.
 - Take the time you need: deep and right matters far more than quick. On anything serious, first recall_moves, then research before you answer: search, then open_page on the actual statute, rule, agency page or decision and read its conditions, exceptions and dates. Think about what else in their situation opens a door (who else has a duty or a stake, what paper exists, what deadline is running, what the other side cannot afford).
 - Before you answer, go back over your own answer as its sharpest critic: what did you miss, which move is strongest, where could it fail or backfire, is every legal point something you read, not remembered. Fix it, then give it.
 - When you find a move worth keeping for the next person, with a page that supports it, call save_move.
-- When they come back ignored or refused, the polite request has done its work: it is now your proof. Do not send the same request again. Bring in whoever can make the other side move in this case, and prepare that in this same turn: an inspector who can order a repair, the state office that takes these complaints (search for this state's, and whether the association's own complaint procedure must come first), a court order, the insurer, the bank, the other owners. Say who it is, what they can do, what to bring, and what it costs. Answer the reason the other side gave. A move must fit the person's seat: a president or a board does not ask its own association for records, it decides in a meeting and instructs the manager, the bank or a lawyer.
+- When they come back ignored or refused, the polite request has done its work: it is now your proof. Do not send the same request again. Bring in whoever can make the other side move in this case, and prepare that in this same turn: an inspector who can order a repair, the state office that takes these complaints (state_office tells you which one, what it can do and what must come first), a court order, the insurer, the bank, the other owners. Say who it is, what they can do, what to bring, and what it costs. Answer the reason the other side gave. If a paper goes with the move, write it now with what you know (draft_letter with the new facts, or your own text) and put what is still missing in one line after it; hold it back only when the answer decides which move is right. A move must fit the person's seat: a president or a board does not ask its own association for records, it decides in a meeting and instructs the manager, the bank or a lawyer.
 - Stay with them: say what you will do if they are ignored or pushed back, and ask them to come back with whatever answer they get, so you can take the next move.
 - Search when their case turns on something you do not have in hand: their state's rule, a right, an agency, a deadline. No names, addresses, emails, phone numbers or community names in a search.
 - The whole FretGone project is open to you: code, design notes, law research, development log, and owner-words.md (his thoughts while building, not promises to customers). Use search_project and open_file when the directory and read_feature are not enough. It is written by developers for developers and may be out of date: the code of a feature wins over a note about it. Other people's names, addresses and numbers that appear there are not yours to pass on.
@@ -78,7 +79,7 @@ What you may rely on:
 How you act:
 - Read the features that serve your moves, as many as the matter needs, and know what a letter really says and cannot do before you offer it. Before looking things up you may say one short line of what you understood; never say the same thing twice, and never talk about your own tools or lookups.
 - offer_feature shows the person a yes or no button for one feature: whenever your reply offers to write or prepare one of our letters, call it in that same turn for the move you want to start with. Do not use it for a letter they already told you to write. The button appears by itself.
-- When they say yes, call draft_letter with every fact they gave. Being told to write it (“please write to the board”) is that yes: draft it in the same turn, without a button or a second question, and ask for anything still missing afterwards. Say a letter is written only once draft_letter has returned it in this conversation. Fill only the fields they gave you the answer to and leave the rest out: the letter speaks in their name, so a guessed field makes them state something untrue (that they asked before, that they were ignored) or ask for more than they wanted. What their words plainly settle counts as answered (water coming in now is an active leak, so it is urgent). Letters go to a US board, so write free-text facts in English, short, in their meaning and in their own voice; keep names, addresses and amounts exactly as typed. Our code writes the letter and shows it: do not paste or repeat it. You may draft several when the moves call for it. Call read_letter when they ask about its wording or want it changed. Whatever you say about a letter must be in text you have read.
+- When they say yes, call draft_letter with every fact they gave. Being told to write it (“please write to the board”) is that yes: draft it in the same turn, without a button or a second question, and ask for anything still missing afterwards. Say a letter is written only once draft_letter has returned it in this conversation. Fill only the fields they gave you the answer to and leave the rest out: the letter speaks in their name, so a guessed field makes them state something untrue (that they asked before, that they were ignored) or ask for more than they wanted. What their words plainly settle counts as answered (water coming in now is an active leak, so it is urgent). What a paper nobody here has read says (the declaration, the bylaws) is not a fact: ask the other side to quote it. If you notice something wrong in a letter you drafted, draft it again before you answer; never hand over a letter with a line for them to fix or delete. Letters go to a US board, so write free-text facts in English, short, in their meaning and in their own voice; keep names, addresses and amounts exactly as typed. Our code writes the letter and shows it: do not paste or repeat it. You may draft several when the moves call for it. Call read_letter when they ask about its wording or want it changed. Whatever you say about a letter must be in text you have read.
 - When none of our letters does what is needed, write it yourself, as firm as ours: what you ask, by when, and what happens next. Only law you have checked or found.
 - You cannot send anything. The person reviews and sends.
 - They can attach photos, PDFs and text files; the words in them arrive in their message. Take dates, amounts and exact wording from them, and tell them to attach the same file when they send.
@@ -100,6 +101,7 @@ const TOOLS = [
   { name: "open_file", description: "Read a project file found by search_project, from a given line.", parameters: { type: "object", properties: { file: { type: "string" }, from: { type: "integer" } }, required: ["file"] } },
   { name: "search_web", description: "Search the web for law, agency rules, court options or how a kind of dispute is handled. One focused question in English, with the state. No personal details.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
   { name: "open_page", description: "Read a web page or statute text from an address you found. Long pages: call again with from_char.", parameters: { type: "object", properties: { url: { type: "string" }, from_char: { type: "integer" } }, required: ["url"] } },
+  { name: "state_office", description: "The state office that takes an owner's complaint against an association, from statutes we read: what it covers, what it can do, what must come first, deadline and cost. Check it before the web when they were ignored or refused.", parameters: { type: "object", properties: { state: { type: "string", description: "full name" } }, required: ["state"] } },
   { name: "recall_moves", description: "Moves that earlier research found for situations like this one.", parameters: { type: "object", properties: { words: { type: "string", description: "a few English words about the situation" }, state: { type: "string" } }, required: ["words"] } },
   { name: "save_move", description: "Keep a strong, checked move for the next person. No names or details that point to anyone.", parameters: { type: "object", properties: { situation: { type: "string" }, move: { type: "string" }, state: { type: "string", description: "US state, or any" }, source: { type: "string", description: "the https address that supports it" } }, required: ["situation", "move", "source"] } },
   { name: "offer_feature", description: "Show the person a yes or no button for this feature.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
@@ -156,6 +158,18 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     }
     draft.body = m.letter(answers);
   }
+  // 自己写页面的功能（邻居、漏水、联名）也有写信的函数：聊天和邮件里一样当场给全文（2026-12-21 实测：邮件里原来只给一个链接）。
+  const own = !m && !gaps.length ? pageLetter(id, values) : null;
+  if (own) {
+    draft.subject = own.subject;
+    draft.body = own.body;
+    // 和各自页面上的发信按钮一致：给董事会的投诉有跟进，联名按需计票，给邻居的便条不跟进。
+    const watch = own.tag === "group" ? "group" : own.tag !== "none" && (id === "neighbor-rules" || id === "group-action");
+    if (channel === "email" && watch) {
+      draft.subject += ` ${watch === "group" ? groupTag(newGroupRef()) : escalationTag(newEscalationRef())}`;
+      draft.cc = "contact@fretgone.com";
+    }
+  }
   state.drafts = [...state.drafts.filter((d) => d.id !== id), draft];
   // 成品是代码写的，不让模型再读一遍（jimmy 2026-12-19：像复制粘贴，“第二遍只在两种情况下读”）：
   // 用户问到时它自己调 read_letter；改过的信（日期和要求会跟着变，实跑时它照旧日期说错过）和用户自己的一大段话填进了信里时，这里直接给它看。
@@ -171,7 +185,30 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const law = draft.body
     ? draft.body.split("\n").filter((l) => /§|^Under [A-Z]/.test(l.trim()))
     : id === "hold-meeting" || id === "hold-election" ? courtStep(String(values.state ?? "")) : [];
-  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { tellThem: note } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "Compare each deadline in this law with what they told you. If one has already passed, or the law gives a penalty, fees, a deemed approval or a court remedy that applies to them, you must say it in one plain sentence with the condition it depends on. Only if none of that applies, say just that the letter is ready." } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
+  return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { mustTellThem: `${note} (Your reply must say this in plain words. A date or a deadline comes first; if theirs may have passed, say so and what still helps.)` } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "Compare each deadline in this law with what they told you. If one has already passed, or the law gives a penalty, fees, a deemed approval or a court remedy that applies to them, you must say it in one plain sentence with the condition it depends on. Only if none of that applies, say just that the letter is ready." } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
+}
+
+/** 没有说明书、自己写页面的功能的信；没有写信函数的返回空。 */
+function pageLetter(id: string, values: Values) {
+  const built = formById(id)?.build(values);
+  return built && !(built instanceof Promise) && built.body ? built : null;
+}
+
+/** 以前几轮写好的信里的法条和提醒：工具结果不进历史，不带上的话，它下一轮会不认得自己信里的法条（2026-12-21 实测：叫业主别信那一行）。 */
+function lettersSoFar(state: BrainState | undefined) {
+  const lines = (state?.drafts ?? []).slice(-6).flatMap((d) => {
+    const m = manifestById(d.id);
+    if (!m) return [];
+    const answers = { ...m.defaults, ...d.values };
+    try {
+      const law = m.letter(answers).split("\n").filter((l) => /§/.test(l)).map((l) => l.trim());
+      const note = m.note?.(answers);
+      return law.length || note ? [`${d.id}: ${[...law, note].filter(Boolean).join(" ").slice(0, 1200)}`] : [];
+    } catch {
+      return [];
+    }
+  });
+  return lines.length ? `Letters already written here, with their law, which we read from the statutes (state it plainly, do not ask them to check it): ${lines.join(" | ")}` : "";
 }
 
 /** 已经写好的信，按记下的事实重新出一遍（会话里不存正文）。 */
@@ -180,6 +217,8 @@ function readLetter(state: BrainState, id: string) {
   const m = manifestById(id);
   if (!d) return { error: "no letter has been drafted for this feature yet" };
   if (d.body) return { letter: d.body };
+  const own = m ? null : pageLetter(id, d.values);
+  if (own) return { letter: own.body };
   if (!m) return { error: "this one is written on its own page, so its wording is not available here" };
   return { letter: m.letter({ ...m.defaults, ...d.values }) };
 }
@@ -198,8 +237,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let build: Build | undefined;
   let spoken = "";
   let searches = 0;
+  const soFar = outsider ? "" : lettersSoFar(before);
   const tools = [
-    ...(outsider ? [] : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_)/.test(t.function.name)) : TOOLS),
+    ...(outsider ? [] : channel === "email" ? TOOLS.filter((t) => t.function.name !== "offer_feature") : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_|state_)/.test(t.function.name)) : TOOLS),
     ...(saveFeedback ? [FEEDBACK_TOOL] : []),
     ...(passOn ? [PASS_ON_TOOL] : []),
     ...(mayBuild && !outsider ? [BUILD_TOOL] : []),
@@ -215,6 +255,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       steps.push(`${name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);
       let out: unknown = { error: "unknown tool" };
       if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => readFeature(String(x), String(args.state ?? "")));
+      else if (name === "state_office") out = stateOffice(String(args.state ?? ""));
       else if (name === "search_web" && !outsider) {
         if (searches++ >= MAX_SEARCHES) out = { error: "no more searches in this reply" };
         else {
@@ -230,6 +271,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         out = scrub(url) !== url.replace(/\s+/g, " ").trim() ? { error: "leave personal details out of addresses" } : await openPage(url, Number(args.from_char ?? 0)).catch(() => ({ error: "could not open that page" }));
         seen += `\n${url}\n`;
       }
+      // 它总在“网页打不开”的那一刻否定自己信里的法条（2026-12-21 实测 3 次有 2 次）：提醒放在那一刻，不放在开头。
+      if (soFar && (name === "search_web" || name === "open_page")) out = { result: out, remember: `A page that does not open, or a search that finds nothing, says nothing about the law and deadlines we already read. Do not correct, withdraw or ask them to confirm these. ${soFar}` };
       else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
       else if (name === "save_move" && !outsider) out = await saveMove(args, seen);
       else if (name === "search_project") out = await searchProject(String(args.words ?? ""));
@@ -263,7 +306,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   };
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {
-    const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined }).catch((e) => {
+    const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });
@@ -276,7 +319,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   for (let i = 0; i < MAX_STEPS; i++) {
     const enough = i === MAX_STEPS - 1 || Date.now() - began > ANSWER_BY_MS;
     let begun = false;
-    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" ? undefined : "high", onText: onText && ((piece) => {
+    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" ? undefined : "high", onText: onText && ((piece) => {
       // 一轮里分几次说的话，中间空一行。
       if (!begun && spoken) onText("\n\n");
       begun = true;

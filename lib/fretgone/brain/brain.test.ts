@@ -58,6 +58,25 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(mail?.drafts[0].cc, "contact@fretgone.com");
   const site = await talk(undefined, "Ohio, roof leak", { call: write() });
   assert.equal(site?.drafts[0].cc, undefined);
+  // 自己写页面的功能，邮件里也给全文；给董事会的投诉带跟进编号，给邻居的便条不带
+  const noise = (id: string) => talk(undefined, "Florida, loud music after midnight", { channel: "email", call: script({ tool_calls: [call("draft_letter", { id, facts: { state: "Florida", problem: "noise", what: "loud music", when: "after midnight" } })] }, { content: "Below." }) });
+  const [toBoard, toNeighbor] = [(await noise("neighbor-rules"))?.drafts[0], (await noise("neighbor-letter"))?.drafts[0]];
+  assert.match(toBoard?.body ?? "", /loud music/);
+  assert.match(toBoard?.subject ?? "", /\[FG-ES-/);
+  assert.equal(toBoard?.cc, "contact@fretgone.com");
+  assert.ok(toNeighbor?.body);
+  assert.equal(toNeighbor?.cc, undefined);
+  let mailTools: string[] = [];
+  await talk(undefined, "hi", { channel: "email", call: async ({ tools }) => { mailTools = (tools as { function: { name: string } }[]).map((t) => t.function.name); return { usd: 0, message: { role: "assistant", content: "Hi." } }; } });
+  assert.ok(mailTools.includes("draft_letter") && !mailTools.includes("offer_feature"));
+  // 罚款信的听证期限必须交给它说；下一轮它看得到自己信里的法条
+  const sentToModel: string[] = [];
+  const spy = (steps: Parameters<typeof script>) => { const inner = script(...steps); return async (x: Parameters<typeof inner>[0]) => { sentToModel.push(JSON.stringify(x)); return inner(x); }; };
+  const fine = await talk(undefined, "Ohio HOA fined me $100 for a trash bin", { call: spy([{ tool_calls: [call("draft_letter", { id: "fine-dispute", facts: { state: "Ohio", fines: "$100, trash bin" } })] }, { content: "Ready." }]) });
+  assert.match(sentToModel.join(""), /mustTellThem[^}]*10 days/);
+  sentToModel.length = 0;
+  await talk(fine?.state, "They refused a hearing", { call: spy([{ content: "Next." }]) });
+  assert.match(sentToModel[0], /Letters already written here[^|]*5312\.11/);
   // 短信里看不了信：不给写信和按钮这两个动作
   let given: string[] = [];
   await talk(undefined, "hi", { channel: "sms", call: async ({ tools }) => { given = (tools as { function: { name: string } }[]).map((t) => t.function.name); return { usd: 0, message: { role: "assistant", content: "Hi." } }; } });
