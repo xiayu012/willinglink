@@ -5,7 +5,7 @@
 // 约定检修；不理就请董事会行使章程里的进入权。信是第一人称、业主自己发，中性、不指责，不留 [方括号]，没填的整句省掉。
 // 伊利诺伊公寓法 765 ILCS 605/18.4(j)（2026-12-16 读过 ilga.gov 原文）：董事会可进入各单元，为维修公共部分
 // 或为防止损坏公共部分或其他单元所必需的紧急维修。别的州没读过原文，不写进信里。
-import { greeting } from './dates.mjs';
+import { greeting, human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const NEIGHBOR_DAYS = 7;
@@ -25,7 +25,7 @@ export function neighborLeakLetter({ neighbor = '', unit = '', firstNoticed = ''
     ...(evidence ? [`I have kept: ${t(evidence)}.`] : []),
     '',
     'Could you please:',
-    `1. Reply in writing by ${due}.`,
+    `1. Reply in writing by ${human(due)}.`,
     `2. Let a plumber look at your side${access ? `. You can reach me ${t(access)}` : ''}.`,
     urgent ? '3. If water is still flowing, shut off the water to your unit until it is checked.' : '3. Stop the source if you already know what it is.',
     '4. Tell me the name of your insurance company, and the claim number if you have opened a claim. If you have not, please report it to your insurer now.',
@@ -47,7 +47,7 @@ export function neighborBoardLetter({ state = '', condo = false, unit = '', firs
     '',
     'Please:',
     '1. Contact the owner and ask for access to find the source.',
-    `2. Tell me in writing, by ${due}, whether the association will use its right to enter a unit if the owner will not allow it.${il ? ' Under the Illinois Condominium Property Act, 765 ILCS 605/18.4(j), the board may enter a unit as needed to maintain, repair or replace common elements, or to make emergency repairs necessary to prevent damage to the common elements or to other units.' : ''}`,
+    `2. Tell me in writing, by ${human(due)}, whether the association will use its right to enter a unit if the owner will not allow it.${il ? ' Under the Illinois Condominium Property Act, 765 ILCS 605/18.4(j), the board may enter a unit as needed to maintain, repair or replace common elements, or to make emergency repairs necessary to prevent damage to the common elements or to other units.' : ''}`,
     '3. Tell me whether the association has reported this to its insurance company. If it has, send me the claim number.',
     '',
     'I am keeping this in writing so there is a record of when the board was told.',
