@@ -115,7 +115,8 @@ export const scrub = (text) => String(text || '').replace(PERSONAL, ' ').replace
 // 没有任何一家确认过，就不许说"在路上了"（实跑时说过）。
 const ON_THE_WAY = /\b(on (the|their|its|his|her) way|is coming|are coming|en route)\b|在路上|马上就到/i;
 const CONFIRMED = /(?<!not )\bconfirmed( and is on it)?[.\n]|it's yours|I'll be there|已确认|已接单/i;
-export const noFalseEta = (reply, history) => (CONFIRMED.test(history) ? reply : reply.split(/(?<=[.!?。！？])\s*/).filter((s) => !ON_THE_WAY.test(s)).join(' ').trim());
+// 只在真出现“在路上”时才动正文，而且只摘掉那一句。原来每封都按句号切开再用空格拼，分段全没了，“5312.11”成了“5312. 11”，网址也断了（2026-12-21 真发邮件时看到）。
+export const noFalseEta = (reply, history) => (CONFIRMED.test(history) || !ON_THE_WAY.test(reply) ? reply : reply.split(/(?<=[。！？]|[.!?](?=\s))/).filter((s) => !ON_THE_WAY.test(s)).join('').trim());
 const COMMAND_ONLY = /^\s*(yes|no|y|n|done|approve[d]?|sent|take|hearing|confirm(ed)?|ok(ay)?|thanks?( you)?)\b[\s.!]*$/i;
 
 async function chatOnce(body, { apiKey, request, timeout }) {
