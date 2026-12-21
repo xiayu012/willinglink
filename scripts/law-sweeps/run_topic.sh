@@ -10,7 +10,7 @@ LAW_SWEEP_RUN_AT=$(date -u +%Y-%m-%dT%H:%M:%S.000Z); export LAW_SWEEP_RUN_AT
 PY=$(command -v python3 || command -v python)
 for t in "$@"; do
   node extract.mjs "$t" --fallback > "out/$t.extract.log" 2>&1; rc=$?
-  head -4 "out/$t.extract.log"; grep '^STOP' "out/$t.extract.log"
+  head -4 "out/$t.extract.log"; grep -A12 '^STOP' "out/$t.extract.log"
   [ $rc -eq 0 ] || { echo "摘句 $t 停下（退出码 $rc），后面不跑"; exit $rc; }
   node audit.mjs "$t" || exit $?
   node verify.mjs "$t" || exit $?

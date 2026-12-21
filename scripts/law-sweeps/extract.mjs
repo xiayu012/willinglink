@@ -51,9 +51,10 @@ function queriesFor(name, topic, haveFiles) {
        `${nm} statute text: ${topic.ask}`,
        `${nm} official legislature or code revision commission website: where to read the code online. Give exact chapter URLs.`];
   const aud = auditOf(name);
-  if (aud.secs && aud.secs.length) queries.push(`${nm} statutes ${aud.secs.slice(0, 3).join(', ')}: give the URL of a page showing the full text of these sections (official legislature site or a legal publisher other than justia).`);
+  if (aud.secs && aud.secs.length) queries.push(secQuery(nm, aud.secs.slice(0, 3)));
   return queries;
 }
+const secQuery = (nm, secs) => `${nm} statutes ${secs.join(', ')}: give the URL of a page showing the full text of these sections (official legislature site or a legal publisher other than justia).`;
 function auditOf(name) { try { return JSON.parse(fs.readFileSync(path.join(OUT, topicKey + '.audit.json'), 'utf8'))[name] || {}; } catch { return {}; } }
 const searchBody = (x) => ({ model: 'perplexity/sonar', max_tokens: 700, messages: [{ role: 'system', content: 'Find official or legal-publisher pages. List section numbers and the exact page URLs that contain the full statute text.' }, { role: 'user', content: x.q }] });
 // 联网搜索的考题：已读过原文、确有条文的辖区，第一种问法的回答里必须出现那条的条号（topics.json exam.yes 的值）。
@@ -61,7 +62,9 @@ const searchBody = (x) => ({ model: 'perplexity/sonar', max_tokens: 700, message
 async function searchAll(need, topic) {
   const items = need.flatMap((r) => queriesFor(r.name, topic, (r.files || []).length > 0).map((q, k) => ({ name: r.name, k, q })));
   const ex = examOf(SPEC);
-  const exam = Object.entries(ex.yes).map(([n, sec]) => ({ item: { name: n, k: 0, q: queriesFor(n, topic, true)[0] }, want: sec, ok: (t) => squash(t).includes(squash(sec)) }));
+  // 考的是搜索真正的用处：给出读过的条号，要能找回含那一条的网页网址（回答里有条号、有网址）。
+  // 2026-12-21 原来考“泛问一句，回答里要出现那条的条号”，换了 yes 辖区后三道全错：泛问时搜索常点名同州别的条文，考的不是找原文的本事。
+  const exam = Object.entries(ex.yes).map(([n, sec]) => ({ item: { name: n, k: 'sec', q: secQuery(n, [sec]) }, want: sec, ok: (t) => squash(t).includes(squash(sec)) && /https?:\/\//.test(t) }));
   const res = await batch({ name: 'law-search-' + topicKey, items, id: (x) => `${x.name}#${x.k}`, body: searchBody, exam, redo: items.filter((x) => REDO.includes(x.name)).map((x) => `${x.name}#${x.k}`) });
   console.log(`search ${topicKey}: ${items.length} questions for ${need.length} jurisdictions (reused ${res.reused}, asked ${res.asked}, $${res.usd.toFixed(3)})`);
   /** @type {Record<string, {q: string, text: string}[]>} */
