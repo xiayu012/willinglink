@@ -1,0 +1,15 @@
+import os as _os
+HERE=_os.path.dirname(_os.path.abspath(__file__))
+REPO=_os.path.abspath(_os.path.join(HERE,'..','..'))
+LAWDIR=_os.environ.get('LAW_DB') or _os.path.join(REPO,'.lawdb')
+_os.chdir(HERE)
+import json,re,sys
+t=sys.argv[1]; pat=re.compile(sys.argv[2],re.I)
+R=json.load(open(f'out/{t}.json',encoding='utf8'))
+out={}
+for x in R:
+    ks=[k for k in (x.get('kept') or []) if pat.search(k['sentence'])]
+    out[x['name']]={'has':bool(ks),'files':len(x.get('files') or []),'web':bool(x.get('fallback') and x['fallback'].get('saved')),'ex':(ks[0]['sentence'][:200] if ks else ''),'sec':(ks[0].get('section','') if ks else '')}
+json.dump(out,open(f'out/{t}.class.json','w',encoding='utf8'),ensure_ascii=False)
+for n,v in out.items():
+    print(f"{n:24} {'HAS ' if v['has'] else '--  '} f{v['files']}{' web' if v['web'] else ''} {v['sec'][:14]:14} {v['ex'][:150]}")
