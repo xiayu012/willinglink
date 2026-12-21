@@ -1,0 +1,102 @@
+// 州里哪个部门受理业主对协会的投诉（2026-12-21）。起因：线上实测“第二步”，业主被协会无视以后，AI 说不出还能去找谁。
+// 56 个辖区的查证记录在 law-sweeps.mjs（“州级受理业主对协会投诉的部门”）；这里只写逐字读过原文的 10 个辖区，条件、期限、费用都来自条文。
+// 自动摘句靠不住的例子：美属维尔京那条（28 V.I.C. 1116）只管分时度假，已去掉；伊利诺伊的摘要说“只给意见”，其实有完整的求助程序（但要双方同意才调解）。
+// 说法要守住：部门能做什么照条文写，不替它承诺结果；要钱、要先走内部程序、过期作废的，都写出来，免得业主白跑。
+import { SWEEPS } from './law-sweeps.mjs';
+
+const OFFICES = {
+  Arizona: {
+    office: 'Arizona Department of Real Estate (HOA petition), heard by an administrative law judge',
+    cite: 'A.R.S. §§32-2199.01 and 32-2199.02',
+    covers: 'Condominiums and planned communities. Disputes between an owner and the association about its documents or the condominium and planned community statutes. Not disputes between owners, and not claims against the developer.',
+    can: 'The association must answer within 20 days after the petition is mailed to it; not answering counts as admitting the claims, and a default decision follows. The judge can order the association to comply and can set a civil penalty for each violation. The order is binding.',
+    first: 'Nothing in these sections requires a complaint to the association first, but written requests are the evidence.',
+    cost: 'A filing fee set by the Department. If the owner wins, the judge must order the association to pay it back.',
+    feature: 'binding-order',
+  },
+  Nevada: {
+    office: 'Nevada Real Estate Division and its Ombudsman for Owners in Common-Interest Communities',
+    cite: 'NRS 116.625 and 116.760',
+    covers: 'Condominiums and other common-interest communities. Violations of the statute or the governing documents.',
+    can: 'The Ombudsman helps with mediation or arbitration claims and, when appropriate, investigates and helps resolve the dispute.',
+    first: 'Send the association written notice by certified mail, return receipt requested, saying what the violation is, any damages and what would correct it, and give it a reasonable chance to fix it. Then file the affidavit on the Division form with proof.',
+    deadline: 'Within 1 year after the owner discovered, or reasonably should have discovered, the violation.',
+    feature: 'binding-order',
+  },
+  Virginia: {
+    office: 'Virginia Common Interest Community Ombudsman',
+    cite: 'Va. Code §§54.1-2354.3 and 54.1-2354.4',
+    covers: 'Condominiums and other common interest communities. Whether the association decision conflicts with the laws or Board regulations on these communities, not a dispute that is only about the declaration.',
+    can: 'The Office decides whether the final decision conflicts with the law and tells the owner, the board and the manager. If the same violation comes back within 365 days it goes to the Common Interest Community Board.',
+    first: 'File a written complaint under the association complaint procedure, which every association must have, and get its final decision.',
+    deadline: 'Within 30 days of the final adverse decision, on the state form, with the related records.',
+    cost: '$25, which can be waived or refunded for undue financial hardship.',
+  },
+  Florida: {
+    office: 'Florida Division of Condominiums, Timeshares, and Mobile Homes',
+    cite: 'Fla. Stat. §718.501',
+    covers: 'Residential condominiums only, not homeowners associations. After the developer has turned over control: financial records and reporting, budgets, fines, elections and recall, access to records, how meetings are held, conflicts of interest, removal of directors, reserve studies and milestone inspections. An ordinary repair dispute is not on this list.',
+    can: 'It must acknowledge the complaint within 30 days and act on it within 90 days, though it may go on after that. It can investigate, order an association to stop, and seek civil penalties of up to $5,000 for an offense.',
+    first: 'Nothing in this section requires a complaint to the association first.',
+  },
+  Delaware: {
+    office: 'Delaware Common Interest Community Ombudsperson, in the Department of Justice',
+    cite: '29 Del. C. §2544',
+    covers: 'Condominiums, cooperatives and planned communities. Possible violations of the law, regulations or governing documents.',
+    can: 'It can investigate, offer meetings or mediation, subpoena witnesses and records, and refer real violations of Delaware law to the Attorney General. It does not act as the owner\'s lawyer.',
+    first: 'Finish the association\'s internal complaint procedure and attach its final determination.',
+  },
+  Illinois: {
+    office: 'Illinois Condominium and Common Interest Community Ombudsperson, in the Department of Financial and Professional Regulation',
+    cite: '765 ILCS 615/20, 615/35 and 615/40',
+    covers: 'Violations of the Condominium Property Act or the Common Interest Community Association Act. Not disputes with a management company, and not one already in court, arbitration or mediation.',
+    can: 'It confers with both sides and helps them reach an agreement, but only if both agree to take part. Its advice is not binding and it cannot order anything, so it is weak against a board that refuses.',
+    first: 'Make a written complaint under the association\'s complaint policy and get a decision marked "final". The owner must owe nothing to the association unless the debt is what the dispute is about.',
+    deadline: 'Within 30 days after the final decision. With no final answer, the owner may ask once at least 90 days have passed since the written complaint. The dispute must have begun within the past 2 years. One request per dispute.',
+  },
+  Utah: {
+    office: 'Utah Office of the Homeowners\' Association Ombudsman, in the Department of Commerce',
+    cite: 'Utah Code §§13-79-103 and 13-79-104',
+    covers: 'Condominiums and community associations. Only whether a state statute was violated; it does not interpret the governing documents.',
+    can: 'It issues a written advisory opinion with the facts and law and sends it to both sides. The opinion is not binding, but if the same issue goes to court and the court agrees, the court may award attorney fees from the date of the opinion and, for a knowing violation, a penalty of up to $5,000.',
+    first: 'Use any dispute procedure in the governing documents first, and ask before a lawsuit or binding arbitration begins.',
+    deadline: 'Within 1 year after the owner knew or should have known of the act.',
+    cost: '$150, not refundable; the office may have partial waivers for people who cannot pay.',
+  },
+  Hawaii: {
+    office: 'Hawaii Real Estate Commission',
+    cite: 'HRS §§514B-61, 514B-65 and 514B-66',
+    covers: 'Condominiums only, and only some duties of an association: registration and its records, including giving owners documents (§§514B-103, 514B-152 to 514B-154.5). Not repairs or ordinary fines.',
+    can: 'It can investigate, examine the records, hold a hearing, order the association to stop the violation, and go to court.',
+    first: 'Nothing in these sections requires a complaint to the association first.',
+  },
+  'Puerto Rico': {
+    office: 'Department of Consumer Affairs (DACO), Special Division for Adjudicating Condominium Complaints',
+    cite: 'Condominium Act, Act 129-2020, Sections 65, 66 and 69',
+    covers: 'Condominiums with at least one residential apartment. Complaints by owners against the council of owners, the board or the managing agent.',
+    can: 'It decides the complaint and can impose civil fines. The side that acted recklessly pays costs and attorney fees.',
+    first: 'The owner must show there is no debt to the council, unless the debt is what is disputed. To challenge an agreement made at a meeting, the owner must have voted against it, or have a justified absence.',
+    deadline: '30 days to challenge an agreement or determination (from the date if present, from the notice if not); 2 years when it violates the Act, the master deed or the bylaws.',
+  },
+  'South Carolina': {
+    office: 'South Carolina Department of Consumer Affairs',
+    cite: 'S.C. Code §27-30-340',
+    covers: 'Homeowners associations and condominiums.',
+    can: 'It records the complaint and sends it to the association in a way that proves delivery, so the board can answer. This section gives it no power to decide or order anything.',
+    first: 'Its form asks whether the owner already raised it with the association and used the remedies in the documents.',
+  },
+};
+
+const RECORD = SWEEPS.find((s) => s.topic.startsWith('州级受理业主对协会投诉的部门'));
+
+/** 给 AI 的答案：读过原文的给全部条件；查过没有的明说没有；没查实的叫它自己去查。 @param {string} state */
+export function stateOffice(state) {
+  const found = /** @type {Record<string, any>} */ (OFFICES)[state];
+  if (found) return { state, ...found, checked: 'We read this statute. Tell them what it can and cannot do, what must come first, the deadline and the cost, and to check the current form on the office\'s own site.' };
+  const w = /** @type {Record<string, any>} */ (RECORD?.where ?? {})[state];
+  if (!w) return { error: 'use the full name of a US state or territory' };
+  if (w.none) return { state, none: 'We searched this state\'s association statutes and found no state office set up for owners\' complaints against an association. Say so briefly and lean on another outside party: a city or county inspector, a court, an insurer, the other owners. A general consumer complaint to the attorney general may still be possible, but it is not an association office.' };
+  return { state, unsure: 'Not confirmed for this state. Search once for it, and say it needs confirming.' };
+}
+
+export const OFFICE_STATES = Object.keys(OFFICES);

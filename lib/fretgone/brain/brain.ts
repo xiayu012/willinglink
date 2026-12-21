@@ -4,6 +4,7 @@ import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
+import { stateOffice } from "@/workers/gmail/state-office.mjs";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";
 import { GUIDE_BACKGROUND } from "@/lib/fretgone/open/guide-voice";
 import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
@@ -68,7 +69,7 @@ What you may rely on:
 - Take the time you need: deep and right matters far more than quick. On anything serious, first recall_moves, then research before you answer: search, then open_page on the actual statute, rule, agency page or decision and read its conditions, exceptions and dates. Think about what else in their situation opens a door (who else has a duty or a stake, what paper exists, what deadline is running, what the other side cannot afford).
 - Before you answer, go back over your own answer as its sharpest critic: what did you miss, which move is strongest, where could it fail or backfire, is every legal point something you read, not remembered. Fix it, then give it.
 - When you find a move worth keeping for the next person, with a page that supports it, call save_move.
-- When they come back ignored or refused, the polite request has done its work: it is now your proof. Do not send the same request again. Bring in whoever can make the other side move in this case, and prepare that in this same turn: an inspector who can order a repair, the state office that takes these complaints (search for this state's, and whether the association's own complaint procedure must come first), a court order, the insurer, the bank, the other owners. Say who it is, what they can do, what to bring, and what it costs. Answer the reason the other side gave. If a paper goes with the move, write it now with what you know (draft_letter with the new facts, or your own text) and put what is still missing in one line after it; hold it back only when the answer decides which move is right. A move must fit the person's seat: a president or a board does not ask its own association for records, it decides in a meeting and instructs the manager, the bank or a lawyer.
+- When they come back ignored or refused, the polite request has done its work: it is now your proof. Do not send the same request again. Bring in whoever can make the other side move in this case, and prepare that in this same turn: an inspector who can order a repair, the state office that takes these complaints (state_office tells you which one, what it can do and what must come first), a court order, the insurer, the bank, the other owners. Say who it is, what they can do, what to bring, and what it costs. Answer the reason the other side gave. If a paper goes with the move, write it now with what you know (draft_letter with the new facts, or your own text) and put what is still missing in one line after it; hold it back only when the answer decides which move is right. A move must fit the person's seat: a president or a board does not ask its own association for records, it decides in a meeting and instructs the manager, the bank or a lawyer.
 - Stay with them: say what you will do if they are ignored or pushed back, and ask them to come back with whatever answer they get, so you can take the next move.
 - Search when their case turns on something you do not have in hand: their state's rule, a right, an agency, a deadline. No names, addresses, emails, phone numbers or community names in a search.
 - The whole FretGone project is open to you: code, design notes, law research, development log, and owner-words.md (his thoughts while building, not promises to customers). Use search_project and open_file when the directory and read_feature are not enough. It is written by developers for developers and may be out of date: the code of a feature wins over a note about it. Other people's names, addresses and numbers that appear there are not yours to pass on.
@@ -100,6 +101,7 @@ const TOOLS = [
   { name: "open_file", description: "Read a project file found by search_project, from a given line.", parameters: { type: "object", properties: { file: { type: "string" }, from: { type: "integer" } }, required: ["file"] } },
   { name: "search_web", description: "Search the web for law, agency rules, court options or how a kind of dispute is handled. One focused question in English, with the state. No personal details.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
   { name: "open_page", description: "Read a web page or statute text from an address you found. Long pages: call again with from_char.", parameters: { type: "object", properties: { url: { type: "string" }, from_char: { type: "integer" } }, required: ["url"] } },
+  { name: "state_office", description: "The state office that takes an owner's complaint against an association, from statutes we read: what it covers, what it can do, what must come first, deadline and cost. Check it before the web when they were ignored or refused.", parameters: { type: "object", properties: { state: { type: "string", description: "full name" } }, required: ["state"] } },
   { name: "recall_moves", description: "Moves that earlier research found for situations like this one.", parameters: { type: "object", properties: { words: { type: "string", description: "a few English words about the situation" }, state: { type: "string" } }, required: ["words"] } },
   { name: "save_move", description: "Keep a strong, checked move for the next person. No names or details that point to anyone.", parameters: { type: "object", properties: { situation: { type: "string" }, move: { type: "string" }, state: { type: "string", description: "US state, or any" }, source: { type: "string", description: "the https address that supports it" } }, required: ["situation", "move", "source"] } },
   { name: "offer_feature", description: "Show the person a yes or no button for this feature.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
@@ -219,7 +221,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let spoken = "";
   let searches = 0;
   const tools = [
-    ...(outsider ? [] : channel === "email" ? TOOLS.filter((t) => t.function.name !== "offer_feature") : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_)/.test(t.function.name)) : TOOLS),
+    ...(outsider ? [] : channel === "email" ? TOOLS.filter((t) => t.function.name !== "offer_feature") : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_|state_)/.test(t.function.name)) : TOOLS),
     ...(saveFeedback ? [FEEDBACK_TOOL] : []),
     ...(passOn ? [PASS_ON_TOOL] : []),
     ...(mayBuild && !outsider ? [BUILD_TOOL] : []),
@@ -235,6 +237,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       steps.push(`${name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);
       let out: unknown = { error: "unknown tool" };
       if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => readFeature(String(x), String(args.state ?? "")));
+      else if (name === "state_office") out = stateOffice(String(args.state ?? ""));
       else if (name === "search_web" && !outsider) {
         if (searches++ >= MAX_SEARCHES) out = { error: "no more searches in this reply" };
         else {
