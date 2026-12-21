@@ -20,6 +20,14 @@ const RULES = [
   ['West Virginia', 'W. Va. Code §31E-7-703', 'No annual meeting within the earlier of six months after the fiscal year ends or 15 months after the last one, or a valid member demand for a special meeting gets no notice within 30 days.', 'The court can set the time and place, fix the quorum or count whoever is represented as a quorum.'],
   ['Wyoming', 'Wyo. Stat. §17-19-703', 'No annual meeting within 15 months after the last one, or a required regular meeting is 40 days late, or a valid member demand for a special meeting gets no notice within 30 days.', 'The court can set the time and place, fix the quorum or count whoever is represented as a quorum. It can also order the association to pay the applying member\'s costs, including reasonable attorney fees.'],
 ];
+// 2026-12-21 一键流程（meeting_court）读到原句后补的州；触发条件只写原句里有的期限。
+for (const [state, cite, trigger, consequence] of [
+  ['Washington', 'RCW 24.03A.400', 'No annual meeting within eighteen months after the last annual meeting.', 'The court can decide who may vote at the meeting, appoint a person to hold it, and order that notice be given (RCW 24.03A.964).'],
+  ['Michigan', 'MCL 450.2402', 'The annual meeting is not held for 90 days after the date set for it, or, if no date is set, for 15 months after the corporation was formed or after its last annual meeting.', 'The court can order the corporation to hold the meeting or the election, or both.'],
+  ['New Mexico', 'NMSA §53-8-13', 'No annual meeting within any thirteen-month period.', 'The court can order the meeting to be held.'],
+  ['Texas', 'Tex. Bus. Orgs. Code §22.154', 'A required annual meeting is not called before the 61st day after a member demands it.', 'The member can compel the meeting by legal action against the board, and the ordinary and equity writs of the courts are available.'],
+]) RULES.push([state, cite, trigger, consequence]);
+
 // New Jersey 单独一条：期限写法不同（N.J.S.A. 15A:5-2）。
 RULES.push(['New Jersey', 'N.J.S.A. §15A:5-2', 'No meeting within 30 days after the date set for it, or, if no date is set, within 13 months after the last annual meeting (25 months where meetings are every two years).', 'The Superior Court can set the time and place, and the members present in person or by proxy are a quorum, whatever the bylaws say.']);
 
