@@ -449,15 +449,23 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   return { text: spoken, offer, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}) };
 }
 
+const cleanDrafts = (raw: unknown): Draft[] =>
+  (Array.isArray(raw) ? raw : []).flatMap((d) => {
+    const f = listed.find((x) => x.id === d?.id);
+    const form = f && formOf(f.id);
+    return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
+  });
+/** 只有以前写过的信、没有对话原文的一段（邮件第二封来时用）。 */
+export const stateFromLetters = (letters: unknown): BrainState | undefined => {
+  const drafts = cleanDrafts(letters);
+  return drafts.length ? { messages: [], drafts } : undefined;
+};
+
 /** 会话暂时由浏览器每轮带上来，不可信：只留认得的角色和功能，太长的不要。 */
 export function cleanBrainState(raw: unknown): BrainState | undefined {
   const r = raw as Partial<BrainState> | null;
   if (!r || !Array.isArray(r.messages) || !r.messages.length || r.messages.length > 80 || JSON.stringify(r.messages).length > 160_000) return undefined;
   if (r.messages[0]?.role !== "user" || r.messages.some((m) => !["user", "assistant", "tool"].includes(m?.role) || (m.content != null && typeof m.content !== "string"))) return undefined;
-  const drafts = (Array.isArray(r.drafts) ? r.drafts : []).flatMap((d) => {
-    const f = listed.find((x) => x.id === d?.id);
-    const form = f && formOf(f.id);
-    return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
-  });
+  const drafts = cleanDrafts(r.drafts);
   return { messages: r.messages, builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, cost: Number(r.cost) || 0 };
 }
