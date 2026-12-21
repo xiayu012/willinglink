@@ -80,7 +80,11 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   // 没说过的联系方式写不进信里；说过的、换了说法的照收
   assert.deepEqual(addedContacts("No answer today, by phone, text and email.", "Unit 4C will not answer us"), ["phone calls", "text messages", "emails"]);
   assert.deepEqual(addedContacts("I called twice and emailed on May 3", "I phoned twice, then sent a note on May 3"), []);
-  assert.deepEqual(addedContacts("I called twice", "我打了两次电话"), []);
+  // 别的语言：说过的放行，没说过的拦下，认不准的文字不查
+  for (const s of ["我打了两次电话", "두 번 전화했어요", "Llamé dos veces y nadie contesta", "Liguei duas vezes", "J'ai appelé deux fois", "Tumawag ako nang dalawang beses", "Я звонил два раза", "Tôi đã gọi hai lần"]) assert.deepEqual(addedContacts("I called twice", s), [], s);
+  for (const s of ["物业一直不理我", "관리사무소가 답을 안 해요", "La administración no me responde", "A administração não responde", "Le syndic ne répond pas"]) assert.deepEqual(addedContacts("I called twice and sent text messages", s), ["phone calls", "text messages"], s);
+  for (const s of ["我五月三号写了邮件", "Les escribí el 3 de mayo", "5월 3일에 이메일을 보냈어요"]) assert.deepEqual(addedContacts("I emailed on May 3", s), [], s);
+  assert.deepEqual(addedContacts("I emailed them", "楼上漏水，物业不管 😡"), ["emails"]);
   const entry = await talk(undefined, "Water from unit 4C, they will not answer us", { call: script({ tool_calls: [call("draft_letter", { id: "entry-request", facts: { home: "4C", reason: "water", tried: "No answer by phone and email" } })] }, { content: "Ready." }) });
   assert.doesNotMatch(entry?.drafts[0].body ?? "", /phone/);
   // 边写边送：正常的话逐段送出且不丢字；报错和重复的段落不送
