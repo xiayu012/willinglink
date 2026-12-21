@@ -6,29 +6,33 @@ chapters: 50/56 jurisdictions have all three acts locally
   missing Guam                       hoa, nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-verify-special_assessments: 考题全过；还要问 16 条（0 条用旧答案），预计 $0.03，余额 $4.14
-law-verify-special_assessments: 问了 18 条，花 $0.031
-verify special_assessments: 17 disputed (asked 18, reused 0, $0.031) → confirmed 5, refuted 8, unresolved 4
-   Alabama                  refuted § 35-8A-303(c)., 35-8A-303
-   Alaska                   refuted 34.08.330(c), 34.08.010, 34.08.995
-   Arkansas                 confirmed 18-13-116
-   Colorado                 confirmed 38-33.3-209.5(1)(b)(IX)
-   District of Columbia     unresolved § 42-1903.12(c), 42-1903.12.
-   Kentucky                 confirmed 381.797(2)
-   Missouri                 unresolved § 448.3-103.3, 448.3-103), § 448.3-102.1(2), 448.3-102), § 448.3-115
-   Nebraska                 refuted § 76-861(c), § 76-861(c)., § 76-842(a)(10), 76-825, 76-894
-   Nevada                   confirmed 116.3115
-   New Mexico               refuted § 47-7C-3(C).
-   New York                 confirmed 339-mm
-   North Carolina           refuted § 47F-3-103(c)., § 47F-3-103:
-   Oklahoma                 unresolved § 381.36
-   Pennsylvania             refuted § 3303, § 3307(a)(5), § 5303, § 5107(a)(5), § 5544
-   Rhode Island             unresolved § 34-36.1-3.03(c):, 34-36.1, 34-36.1-3.03.htm, § 34-36.1-3.08(b):, 34-36.1-3.08.htm
-   South Carolina           refuted § 27-30-140(1)
-   West Virginia            refuted § 36B-3-102(c), § 36B-3-115(a), § 36B-3-115(b), § 36B-3-102(a)(2), § 36B-4-103(a)(5)(i)
-records written: ['special_assessments']
-law sweeps ok: 20 swept, 401 citations still owed
+law-extract-architectural: 考题全过；还要问 56 条（0 条用旧答案），预计 $0.23，余额 $4.11
+law-extract-architectural: 问了 60 条，花 $0.129
+extract architectural: 56 with text (reused 0, asked 60, $0.129)
+law-search-architectural: 考题全过；还要问 9 条（0 条用旧答案），预计 $0.02，余额 $3.97
+law-audit-architectural: 考题全过；还要问 18 条（0 条用旧答案），预计 $0.08，余额 $3.93
+law-audit-architectural: 问了 21 条，花 $0.067，1 条没答上
+audit architectural: checked 18 (reused 0, asked 21, $0.067), disputed 7
+  disputed Georgia § 44-5-60(d)(4)
+  disputed Kentucky 381.800
+  disputed Missouri § 442.404, 442.404.
+  disputed Montana § 70-1-522
+  disputed Ohio § 5301.072, § 5312.16, §§ 5311.191
+  disputed U.S. Virgin Islands § 918
+  disputed West Virginia § 36-4-19, § 36-4-19:, 36-4-19
+law-verify-architectural: 考题全过；还要问 7 条（0 条用旧答案），预计 $0.02，余额 $3.87
+law-verify-architectural: 问了 11 条，花 $0.018
+verify architectural: 7 disputed (asked 11, reused 0, $0.018) → confirmed 1, refuted 2, unresolved 4
+   Georgia                  unresolved § 44-5-60(d)(4)
+   Kentucky                 confirmed 381.800
+   Missouri                 refuted § 442.404, 442.404.
+   Montana                  unresolved § 70-1-522
+   Ohio                     unresolved § 5301.072, § 5312.16, §§ 5311.191
+   U.S. Virgin Islands      unresolved § 918
+   West Virginia            refuted § 36-4-19, § 36-4-19:, 36-4-19
+records written: ['architectural']
+law sweeps ok: 21 swept, 401 citations still owed
 === 自查清单 ===
-special_assessments: 有 35 / 没有 7 / 读不到或存疑 14；对账反驳 17 个
-一直失败的来源（次数）: law.justia.com 166, www.nysenate.gov 40, www.hopb.co 33, webserver.rilegislature.gov 29, leginfo.legislature.ca.gov 22, gc.nh.gov 20
+architectural: 有 39 / 没有 9 / 读不到或存疑 8；对账反驳 7 个
+一直失败的来源（次数）: law.justia.com 167, www.nysenate.gov 40, www.hopb.co 33, webserver.rilegislature.gov 29, leginfo.legislature.ca.gov 22, gc.nh.gov 20
 自检全过
