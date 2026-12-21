@@ -1475,7 +1475,7 @@ export function StreamFeed({
       {view === "profile" ? (
         <Profile
           comingSoon={comingSoon}
-          onWallet={() => setWalletOpen(true)}
+          onWallet={money ? () => setWalletOpen(true) : null}
           likes={[...likes]}
           onOpenLiked={(id) => {
             setView("feed");
@@ -1509,6 +1509,7 @@ export function StreamFeed({
       ) : null}
       {sheet && !reporting ? (
         <SceneSheet
+          priced={money !== null}
           initialWords={sheet.words}
           key={`${sheet.source}${sheet.words}`}
           onClose={() => setSheet(null)}

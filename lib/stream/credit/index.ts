@@ -13,6 +13,7 @@ import {
   purseOf,
   type Signed,
 } from "../wallet";
+import { paying } from "./open";
 import { CREATOR_FEE, GIFT, LINK_FEE, SCENE_FEE, split } from "./prices";
 
 /** 同一个人的扣钱一件一件来：连点两下、开两个窗口，也不会扣两次或扣成负的。用在事务里。 */
@@ -40,6 +41,8 @@ type Work = {
   /** 用场记板做它的人 */
   maker: string | null;
   published: boolean;
+  /** 他有收钱的地址。没有就只收连接费 */
+  payable: boolean;
   had: boolean;
 };
 
@@ -47,6 +50,7 @@ type Work = {
 const works = (sql: Sql, visitor: string, ids: string[]) =>
   sql<Work[]>`
     select a.id::text, s.visitor as maker, s.published_at is not null as published,
+      exists (select 1 from stream.wallet w where w.visitor = s.visitor) as payable,
       exists (select 1 from stream.download d
         where d.visitor = ${visitor} and d.artifact_id = a.id) as had
     from stream.artifact a
@@ -60,7 +64,7 @@ function costOf(work: Work, visitor: string): number {
   if (work.had || work.maker === visitor) {
     return 0;
   }
-  return LINK_FEE + (work.maker ? CREATOR_FEE : 0);
+  return LINK_FEE + (work.maker && work.payable ? CREATOR_FEE : 0);
 }
 
 export type Money = {
@@ -212,6 +216,9 @@ export async function sceneCost(
   pocket: string | null,
   proof: Signed | null
 ): Promise<"ok" | "short" | "sign"> {
+  if (!paying(visitor)) {
+    return "ok";
+  }
   const sql = db();
   try {
     const gift = await giftOf(sql, visitor);
@@ -244,6 +251,11 @@ export async function chargeScene(
 ): Promise<boolean> {
   const sql = db();
   try {
+    if (!paying(scene.visitor)) {
+      await sql`insert into stream.scene ${sql(scene, "id", "visitor", "source", "words", "about")}
+        on conflict (id) do nothing`;
+      return true;
+    }
     return await sql.begin(async (tx) => {
       const t = tx as unknown as Sql;
       await oneAtATime(t, scene.visitor);

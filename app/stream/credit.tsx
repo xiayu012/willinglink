@@ -65,6 +65,10 @@ export function useCredit(
   const costsRef = useRef(costs);
   const makersRef = useRef(new Map<string, `0x${string}`>());
   const moneyRef = useRef<Money | null>(null);
+  /** 还没对他开始收钱：没有数字、没有价钱，下载照旧免费 */
+  const offRef = useRef(true);
+  /** 这一轮问过了没有：没开始收钱的人问一次就够，不用一直问 */
+  const askedRef = useRef(0);
   const keepMoney = useCallback((now: Partial<Money>) => {
     const { left, gift, purse, earned, face } = {
       ...moneyRef.current,
@@ -89,12 +93,16 @@ export function useCredit(
   const ask = useCallback(
     async (ids: string[]) => {
       const now = roundRef.current;
-      const reply = await post<Look>({
+      const reply = await post<Look & { off?: boolean }>({
         visitor: visitor(),
         pocket: await pocketAddress(),
         ids,
       });
       if (!reply || now !== roundRef.current) {
+        return;
+      }
+      offRef.current = Boolean(reply.off);
+      if (reply.off) {
         return;
       }
       keepMoney(reply);
@@ -113,7 +121,7 @@ export function useCredit(
   );
   /** 只再问一次还剩多少 */
   const refresh = useCallback(async () => {
-    if (roundRef.current > 0) {
+    if (roundRef.current > 0 && !offRef.current) {
       await ask([]);
     }
   }, [ask]);
@@ -128,7 +136,8 @@ export function useCredit(
         .slice(Math.max(0, index - 5), index + 40)
         .filter((i) => !i.local && !costsRef.current.has(i.id))
         .map((i) => i.id);
-      if (ids.length > 0) {
+      if (ids.length > 0 && !(offRef.current && askedRef.current === round)) {
+        askedRef.current = round;
         ask([...new Set(ids)]);
       }
     }, 200);
@@ -137,7 +146,10 @@ export function useCredit(
 
   /** 点了下载。没问成是 null，没扣钱。钱包里出的那部分，小钥匙当场签好一起交上去。 */
   const pay = useCallback(
-    async (id: string): Promise<Reply | null> => {
+    async (id: string): Promise<Pick<Reply, "state" | "cents"> | null> => {
+      if (offRef.current) {
+        return { state: "ok", cents: 0 };
+      }
       const shown = costsRef.current.get(id) ?? 0;
       let gift = moneyRef.current?.gift ?? 0;
       let maker = makersRef.current.get(id);
@@ -197,6 +209,9 @@ export function useCredit(
 
   /** 场记板画一张：送的不够时，小钥匙签一张单子，画成了才送出去。 */
   const signScene = useCallback(async () => {
+    if (offRef.current) {
+      return {};
+    }
     const { paid } = split(SCENE_FEE, moneyRef.current?.gift ?? 0, false);
     const pocket = await pocketAddress();
     return {

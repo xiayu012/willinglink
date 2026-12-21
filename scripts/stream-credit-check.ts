@@ -10,6 +10,7 @@ if (!["127.0.0.1", "localhost"].includes(host)) {
   throw new Error("只能连本机的临时库");
 }
 
+process.env.STREAM_PAY = "everyone";
 const sql = db();
 const who = () => `claude-${randomUUID().slice(0, 12)}`;
 
@@ -20,6 +21,8 @@ async function picture(maker?: string, published = true) {
     values (${id}, 'latent-v1', '{}'::jsonb, ${maker ?? "claude-stock"}, 'control')`;
   await sql`insert into stream.image (artifact_id, bytes, mime) values (${id}, ''::bytea, 'image/webp')`;
   if (maker) {
+    await sql`insert into stream.wallet (address, visitor, kind, public_key)
+      values (${randomUUID()}, ${maker}, 'pocket', '0x')`;
     await sql`insert into stream.scene (id, visitor, words, about, published_at)
       values (${id}, ${maker}, 'x', 'new', ${published ? new Date() : null})`;
   }
@@ -53,6 +56,19 @@ const checks: [string, () => Promise<void>][] = [
     const [row] = await sql`select creator_cents, gift_cents from stream.download where artifact_id = ${made}`;
     assert.deepEqual({ ...row }, { creator_cents: 0, gift_cents: 20 });
     assert.equal(await left(maker), 100);
+  }],
+  ["没对他开始收钱：场记板照旧，不扣也不记价", async () => {
+    process.env.STREAM_PAY = "somebody-else";
+    const me = who();
+    await draw(me, "done");
+    process.env.STREAM_PAY = "everyone";
+    assert.equal(await left(me), 100);
+  }],
+  ["创作者没有收钱的地址，只收连接费", async () => {
+    const maker = who();
+    const made = await picture(maker);
+    await sql`delete from stream.wallet where visitor = ${maker}`;
+    assert.equal((await download(who(), made, 10)).left, 90);
   }],
   ["按钮上写少了不扣，先告诉他", async () => {
     const me = who();

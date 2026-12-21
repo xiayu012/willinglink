@@ -450,8 +450,11 @@ export function SceneSheet({
   onSay,
   onClose,
   onUnsave,
+  priced,
 }: {
   initialWords: string;
+  /** 对他收钱时才写价钱 */
+  priced: boolean;
   onSay: (words: string) => void;
   onClose: () => void;
   onUnsave: () => void;
@@ -606,9 +609,11 @@ export function SceneSheet({
             )}
           </button>
         ) : null}
-        <span className={styles.fee}>{dollars(SCENE_FEE)}</span>
+        {priced ? (
+          <span className={styles.fee}>{dollars(SCENE_FEE)}</span>
+        ) : null}
         <button
-          aria-label={`Make it for ${dollars(SCENE_FEE)}`}
+          aria-label={priced ? `Make it for ${dollars(SCENE_FEE)}` : "Make it"}
           className={`${styles.round} ${styles.send}`}
           disabled={!words.trim()}
           onClick={send}

@@ -74,7 +74,7 @@ function Tile({
 }
 
 /** 右上角三条杠：条款和隐私收在里面，不摆在外面（老板 2026-12-21）。 */
-function More({ onWallet }: { onWallet: () => void }) {
+function More({ onWallet }: { onWallet: (() => void) | null }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) {
@@ -109,15 +109,17 @@ function More({ onWallet }: { onWallet: () => void }) {
             type="button"
           />
           <nav aria-label="More" className={styles.menu}>
-            <button
-              onClick={() => {
-                setOpen(false);
-                onWallet();
-              }}
-              type="button"
-            >
-              Wallet
-            </button>
+            {onWallet ? (
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  onWallet();
+                }}
+                type="button"
+              >
+                Wallet
+              </button>
+            ) : null}
             <a href="/picture-terms">Terms</a>
             <a href="/privacy">Privacy</a>
           </nav>
@@ -141,7 +143,8 @@ export function Profile({
   likes: string[];
   onOpenScene: (scene: Scene) => void;
   onOpenLiked: (id: string) => void;
-  onWallet: () => void;
+  /** 还没对他开始收钱就没有 */
+  onWallet: (() => void) | null;
   comingSoon: (label: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>("made");

@@ -53,6 +53,7 @@ for (const url of [process.env.POSTGRES_URL, process.env.STREAM_POLYGON_RPC]) {
     throw new Error("只能连本机的临时库和假链");
   }
 }
+process.env.STREAM_PAY = "everyone";
 const sql = db();
 const on = setup();
 assert(on);

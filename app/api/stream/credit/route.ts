@@ -1,10 +1,12 @@
 // 数字和付费下载：
 //   POST { visitor, pocket?, ids }                 还剩多少，这几张各要多少
 //   POST { visitor, pocket?, id, shown, signed? }  下载这张，按钮上写着 shown 美分 → Reply
-// pocket 是这台设备小钥匙的地址，signed 是它签好的付款单。规矩见 lib/stream/credit/README.md。
+// pocket 是这台设备小钥匙的地址，signed 是它签好的付款单。没对他开始收钱时一律回 { off: true }。
+// 规矩见 lib/stream/credit/README.md。
 import { NextResponse } from "next/server";
 import { isAddress } from "viem";
 import { download, look } from "@/lib/stream/credit";
+import { paying } from "@/lib/stream/credit/open";
 import { VISITOR } from "@/lib/stream/person";
 import { signed } from "@/lib/stream/wallet";
 
@@ -25,6 +27,9 @@ export async function POST(request: Request) {
   const visitor = typeof body?.visitor === "string" ? body.visitor : "";
   if (!VISITOR.test(visitor)) {
     return NextResponse.json({ error: "bad input" }, { status: 400 });
+  }
+  if (!paying(visitor)) {
+    return NextResponse.json({ off: true });
   }
   const pocket =
     typeof body?.pocket === "string" && isAddress(body.pocket)

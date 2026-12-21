@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { payingEveryone } from "@/lib/stream/credit/open";
 import {
   CREATOR_FEE,
   dollars,
@@ -227,14 +228,22 @@ const SECTIONS: [string, ReactNode][] = [
   ],
 ];
 
+/** 对所有人开始收钱以后才写上 */
+const PAID = ["Prices", "Your wallet"];
+// 看的是现在的设置，不能提前做好一份放着
+export const dynamic = "force-dynamic";
+
 export default function PictureTermsPage() {
+  const sections = payingEveryone()
+    ? SECTIONS
+    : SECTIONS.filter(([title]) => !PAID.includes(title));
   return (
     <main className="mx-auto max-w-2xl px-5 py-10 text-base leading-7">
       <h1 className="font-semibold text-2xl leading-tight">
         WillingLink picture terms
       </h1>
       <p className="mt-1 text-sm opacity-70">Updated December 21, 2026</p>
-      {SECTIONS.map(([title, body], i) => (
+      {sections.map(([title, body], i) => (
         <section className="mt-7" key={title}>
           <h2 className="mb-1 font-semibold text-lg">
             {i + 1}. {title}

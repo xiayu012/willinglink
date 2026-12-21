@@ -1,6 +1,7 @@
 // 用户自己的钱包。POST { visitor, step, … }，每一步见下面。规矩见 lib/stream/wallet/README.md。
 import { NextResponse } from "next/server";
 import { type Address, getAddress, type Hex, isAddress, isHex, size } from "viem";
+import { paying } from "@/lib/stream/credit/open";
 import { VISITOR } from "@/lib/stream/person";
 import {
   collect,
@@ -34,7 +35,8 @@ async function answer(
   request: Request
 ) {
   const on = setup();
-  if (!on) {
+  // 对别人还没开始收钱时，也不悄悄给他们备地址
+  if (!(on && paying(visitor))) {
     return { off: true };
   }
   const pocket = address(body.pocket);
