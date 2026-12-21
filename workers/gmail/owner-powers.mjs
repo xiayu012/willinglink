@@ -34,6 +34,14 @@ export const FIELD_LABELS = {
   enforcement: "If the board won't",
   consequence: 'What you get',
 };
+/** 找州部门的功能：动作是业主自己做的，不是协会（2026-12-21 看页面时发现标反了）。 */
+export const AGENCY_LABELS = {
+  trigger: 'What it covers',
+  action: 'What you do',
+  deadline: 'Time limits',
+  enforcement: 'What the office can do',
+  consequence: 'What else can follow',
+};
 
 import { NONPROFIT_MEETING } from './court-meeting.mjs';
 
