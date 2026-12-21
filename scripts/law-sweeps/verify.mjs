@@ -20,7 +20,7 @@ const AUD = fs.existsSync(auditFile) ? JSON.parse(fs.readFileSync(auditFile, 'ut
 let hasRe = null; try { hasRe = new RegExp(SPEC.has, 'i'); } catch {}
 const notRe = SPEC.not ? new RegExp(SPEC.not, 'i') : null;
 // 只认讲规则的句子：目录行（“§ 414D-254 Receivership or custodianship § 414D-255 …”）和下载时写的文件头不算读到。
-const rule = (s) => /\b(may|shall|must|is|are|will|has|have)\b/i.test(s) && !/\b(SOURCE|DOWNLOADED|FOUND-BY):/.test(s);
+const rule = (s) => /\b(may|shall|must|is|are|was|be|will|has|have|entitled|required|liable|owes?|within)\b/i.test(s) && !/\b(SOURCE|DOWNLOADED|FOUND-BY):/.test(s);
 const good = (s) => rule(s) && (hasRe ? hasRe.test(s) : true) && !(notRe && notRe.test(s));
 const slugOf = (name) => name.toLowerCase().replace(/[. ]+/g, '-').replace('u-s-', '');
 
@@ -55,23 +55,28 @@ function locate(raw, c) {
 function gather(name, secs) {
   const files = allFiles(name); const sources = {}; const chunks = []; const found = {};
   for (const f of files) {
-    const raw = fs.readFileSync(f, 'utf8'); const spans = [];
+    const raw = fs.readFileSync(f, 'utf8'); const spans = []; let head = false;
     for (const s of secs) {
       const c = core(s); if (c.length < 3) continue;
       const at = locate(raw, c); if (!at.length) continue;
       found[s] ||= { seen: true, heading: false, file: f };
-      // 条文本身取最后一次行首出现：前面的行首出现多是目录（2026-12-21 亚利桑那 33-1258 只读到目录，被误判“没有”）。
-      const h = at.filter((a) => a.heading).pop();
-      if (h) { Object.assign(found[s], { heading: true, file: f }); spans.push([h.i, h.i + 12000]); }
+      // 行首出现可能是目录、历史注释或条文本身（2026-12-21 亚利桑那 33-1258 只读到目录；康州 47-244 读到的是修订注释）。
+      // 取往后 12000 字里本主题关键词最多的那一处，一样多取最后一处。
+      const score = (a) => (raw.slice(a.i, a.i + 12000).match(topic.kw) || []).length;
+      const h = at.filter((a) => a.heading).reduce((best, a) => (!best || score(a) >= score(best) ? a : best), null);
+      if (h) { Object.assign(found[s], { heading: true, file: f }); spans.push([h.i, h.i + 12000]); head = true; }
       for (const a of at.filter((x) => !x.heading).slice(0, 3)) spans.push([Math.max(0, a.i - 1200), a.i + 1200]);
     }
     if (!spans.length) continue;
     spans.sort((x, y) => x[0] - y[0]); const merged = [];
     for (const sp of spans) { const l = merged[merged.length - 1]; if (l && sp[0] <= l[1]) l[1] = Math.max(l[1], sp[1]); else merged.push([...sp]); }
     sources[f] = norm(raw);
-    chunks.push(`### FILE ${path.basename(f)}\n` + merged.map(([a, b]) => raw.slice(a, b).replace(/\s+/g, ' ')).join(' … '));
+    chunks.push({ head, text: `### FILE ${path.basename(f)}\n` + merged.map(([a, b]) => raw.slice(a, b).replace(/\s+/g, ' ')).join(' … ') });
   }
-  return { files: Object.keys(sources), sources, body: chunks.join('\n\n').slice(0, 60000), found };
+  // 有条文本身的文件排前面；读到了条文本身，只提到条号的别的文件就不要了（2026-12-21 康州 47-244 被一堆引用挤出 6 万字上限）。
+  const any = chunks.some((c) => c.head);
+  const body = chunks.filter((c) => c.head || !any).sort((a, b) => Number(b.head) - Number(a.head)).map((c) => c.text).join('\n\n').slice(0, 60000);
+  return { files: Object.keys(sources), sources, body, found };
 }
 /** 本地没有点名的条文：把对账给的网址下载下来（不花钱），存进 web/<辖区>/，写日志。 */
 async function fetchUrls(name, urls) {
