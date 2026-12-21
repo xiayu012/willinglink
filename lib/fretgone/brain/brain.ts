@@ -449,7 +449,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const zh = /[\u4e00-\u9fff]/.test(text);
     // 2026-12-21 挑刺第一轮：它把卡片又念一遍、中文问话回英文、一次问两件。
     if (offers.length) cartNote = ` Their cart, shown under your reply, already holds: ${offers.map((o) => (zh && o.zh?.title) || o.title).join("; ")}. Each card says what it does and has a Start button, so do not list, describe or announce the cards, do not call offer_feature for them, and do not suggest they write these themselves.`;
-    cartNote += " Reply in the language of their latest message (a letter to their association stays in English). Ask one question at most: a single fact, never two joined by and or or. Do not open by restating their situation. Never say how many things are in the cart, and do not repeat what a letter on screen or your earlier reply already says.";
+    cartNote += " Reply in the language of their latest message (a letter to their association stays in English). Ask one question at most: a single fact, never two joined by and or or. Do not open by restating their situation. Never say how many things are in the cart, and do not repeat what a letter on screen or your earlier reply already says. Advice you already gave in this conversation (such as taking photos) is not given again. A question they left unanswered is not asked a second time: say what you can do without it and move on.";
   }
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {
