@@ -1,0 +1,38 @@
+manual Puerto Rico corporations Ley 164-2009: 0/1 pages
+manual Kansas nonprofit (general corporation code) 17-60: 14/14 pages
+manual Kansas nonprofit (general corporation code) 17-63: 5/5 pages
+manual Kansas nonprofit (general corporation code) 17-65: 23/23 pages
+manual urls: 3 new files, 10 already saved, 0 failed earlier today
+chapters: 49/56 jurisdictions have all three acts locally
+  missing New York                   hoa, nonprofit
+  missing South Carolina             hoa
+  missing Wyoming                    hoa
+  missing Puerto Rico                nonprofit
+  missing Guam                       hoa, nonprofit
+  missing Northern Mariana Islands   nonprofit
+  missing American Samoa             condo, hoa, nonprofit
+law-extract-maintenance_duty: 考题全过；还要问 5 条（50 条用旧答案），预计 $0.02，余额 $5.18
+law-extract-maintenance_duty: 问了 5 条，花 $0.011
+extract maintenance_duty: 55 with text (reused 50, asked 5, $0.011)
+law-search-maintenance_duty: 考题全过；还要问 3 条（0 条用旧答案），预计 $0.01，余额 $5.17
+law-audit-maintenance_duty: 考题全过；还要问 1 条（12 条用旧答案），预计 $0.00，余额 $5.16
+law-audit-maintenance_duty: 问了 1 条，花 $0.003
+audit maintenance_duty: checked 13 (reused 12, asked 1, $0.003), disputed 5
+  disputed Indiana 32-25-4-3(g), 32-25-8-2(a)(6):, 32-25.5
+  disputed Montana § 70-23-504(1), § 70-23-308
+  disputed Puerto Rico § 1291m(d), § 1293b, § 1921q, § 1923d, § 1291m(d):
+  disputed South Carolina § 27-31-160(c), § 27-31-190, § 27-31-250(A)
+  disputed Wisconsin § 703.18(1), § 703.17(1), § 703.18, § 703.17
+law-verify-maintenance_duty: 4 条都问过，没花钱
+verify maintenance_duty: 5 disputed (asked 0, reused 4, $0.000) → confirmed 1, refuted 3, unresolved 1
+   Indiana                  refuted 32-25-4-3(g), 32-25-8-2(a)(6):, 32-25.5
+   Montana                  refuted § 70-23-504(1), § 70-23-308
+   Puerto Rico              unresolved § 1291m(d), § 1293b, § 1921q, § 1923d, § 1291m(d):
+   South Carolina           refuted § 27-31-160(c), § 27-31-190, § 27-31-250(A)
+   Wisconsin                confirmed 703.18(2)(a)
+records written: ['maintenance_duty']
+law sweeps ok: 18 swept, 401 citations still owed
+=== 自查清单 ===
+maintenance_duty: 有 45 / 没有 6 / 读不到或存疑 5；对账反驳 5 个
+一直失败的来源（次数）: law.justia.com 158, www.hopb.co 33, webserver.rilegislature.gov 29, www.nysenate.gov 28, leginfo.legislature.ca.gov 22, gc.nh.gov 20
+自检全过
