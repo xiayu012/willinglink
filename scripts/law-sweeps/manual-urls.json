@@ -1,0 +1,9 @@
+{
+  "_说明": "人工（讨论串亲自上网）找到的整章原文网址。fetch_manual.mjs 每次扫描前先下载这张表里还没存过的网址，存进 lawdb/web/<辖区>/。range 会展开成逐条网址：{from,to} 是数字，{letters:[...]} 是字母后缀。来源：2026-12-21「精简自动开发为第零关」串亲自搜到。",
+  "Wyoming": [{ "url": "https://www.wyoleg.gov/statutes/compress/title34.pdf", "act": "condo 34-20" }],
+  "South Carolina": [{ "url": "https://www.scstatehouse.gov/code/t27c030.php", "act": "hoa 27-30" }],
+  "New York": [{ "url": "https://newyork.public.law/laws/n.y._real_property_law_section_339-{x}", "act": "condo RPL 9-B", "letters": ["d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","aa","bb","cc","dd","ee","ff","gg","hh","ii","jj","kk","ll","mm"] }],
+  "Rhode Island": [{ "url": "https://webserver.rilegislature.gov/Statutes/TITLE7/7-6/7-6-{x}.htm", "act": "nonprofit 7-6", "from": 1, "to": 108 }],
+  "Massachusetts": [{ "url": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleXXII/Chapter180/Section{x}", "act": "nonprofit c.180", "from": 1, "to": 30 }],
+  "Puerto Rico": [{ "url": "https://bvirtualogp.pr.gov/ogp/Bvirtual/leyesreferencia/PDF/Corporaciones%20Privadas/164-2009/164-2009.pdf", "act": "corporations Ley 164-2009" }]
+}
