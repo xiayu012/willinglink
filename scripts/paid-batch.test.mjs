@@ -46,11 +46,8 @@ const job = (w, dir, more = {}) =>
   await assert.rejects(job(w, fresh(), { exam: exam.slice(0, 2) }), /考题至少 3 道/);
 }
 {
-  // 余额低于底线、跑完会低于底线、超过上限、报不出价钱：都不开工
-  const low = world({ balance: 4 });
-  await assert.rejects(job(low, fresh()), /低于留给网站/);
-  assert.equal(low.calls, 0);
-  await assert.rejects(job(world({ balance: 5.1 }), fresh()), /跑完余额会低于/);
+  // 余额不留底：低于 5 美元也照跑；超过上限、报不出价钱：不开工
+  assert.equal((await job(world({ balance: 0.5 }), fresh())).asked, 23);
   const dear = world({ cost: 0.2 });
   await assert.rejects(job(dear, fresh()), /先问老板/);
   assert.equal(dear.calls, 3);

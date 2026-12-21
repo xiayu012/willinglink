@@ -8,7 +8,6 @@ import { isDanger } from './emergency-intake.mjs';
 const GATEWAY = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 export const BRAIN_MODEL = 'openai/gpt-4.1-mini';
 const SEARCH_MODEL = 'perplexity/sonar';
-export const DAILY_CAP_USD = 5; // jimmy 2026-12-15 嫌贵，换便宜模型，上限放回 5
 const PRICE = { in: 0.4 / 1e6, out: 1.6 / 1e6 };
 const SEARCH_USD = 0.01;
 const REPO = 'xiayu012/willinglink';
@@ -138,7 +137,6 @@ async function chatOnce(body, { apiKey, request, timeout }) {
 export async function think({ sql, apiKey = process.env.AI_GATEWAY_API_KEY?.trim(), system, user, answer, required = [], tools = [], extra = {}, seen = [], purpose, maxSteps = 6, timeout = 20_000, budgetMs = 45_000, request = fetch }) {
   if (!apiKey || !sql) return null;
   try {
-    if (await spentToday(sql) >= DAILY_CAP_USD) return null;
     const offered = [...tools.map(t => TOOLS[t]), ...Object.entries(extra).map(([name, t]) => fn(name, t.description, t.properties, t.required || [])), fn('answer', 'Give your final answer. Call this exactly once, last.', answer, required)];
     const notes = await productNotes(sql);
     const messages = [{ role: 'system', content: `${BRAIN_RULES}${notes ? `\n\nHow the product works today (your own notes from reading the code):\n${notes}` : ''}\n\n${system}` }, { role: 'user', content: user }];
