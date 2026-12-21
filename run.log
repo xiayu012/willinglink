@@ -7,26 +7,8 @@ chapters: 49/56 jurisdictions have all three acts locally
   missing Guam                       hoa, nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-foreclosure: 考题全过；还要问 17 条（39 条用旧答案），预计 $0.07，余额 $5.13
-law-extract-foreclosure: 问了 19 条，花 $0.033
-extract foreclosure: 56 with text (reused 39, asked 19, $0.033)
-fallback for 0 jurisdictions, 0 got new pages
-law-audit-foreclosure: 考题全过；还要问 2 条（31 条用旧答案），预计 $0.01，余额 $5.09
-law-audit-foreclosure: 问了 2 条，花 $0.006
-audit foreclosure: checked 33 (reused 31, asked 2, $0.006), disputed 10
-  disputed Alabama § 35-8A-316(a), § 35-20-12(d), § 35-8A-316:, § 35-20-12, 35-20-12
-  disputed Illinois 1-45(j)(1), 1-45(j)(1):
-  disputed Indiana 32-28-14-8(a), 32-25-6-3
-  disputed Louisiana 9:1123.115(A)(3):, 9:1146:
-  disputed Maryland § 11-110(e)(3), § 11B-117, § 11-110, 11-110)
-  disputed Minnesota § 515B.3-116(h), 515B.3-116(h), 515B.3-1151(k), 515B.3-116, 515B.3-1151
-  disputed Oklahoma § 852(C), § 524(b)
-  disputed Oregon 100.450(4), 94.709(4), 100.450), 94.709).
-  disputed Rhode Island § 34-36.1-3.16(b)(4), § 34-36.1-3.21(a)(2), § 34-36.1-3.16:, 34-36.1, 34-36.1-3.16.htm
-  disputed South Carolina § 27-30-150(C), § 27-30-150(D), § 27-30-150:, 27-30-150
-law-verify-foreclosure: 考题全过；还要问 1 条（9 条用旧答案），预计 $0.00，余额 $5.09
-law-verify-foreclosure: 问了 1 条，花 $0.001
-verify foreclosure: 10 disputed (asked 1, reused 9, $0.001) → confirmed 1, refuted 3, unresolved 6
+law-verify-foreclosure: 10 条都问过，没花钱
+verify foreclosure: 10 disputed (asked 0, reused 10, $0.000) → confirmed 1, refuted 3, unresolved 6
    Alabama                  refuted § 35-8A-316(a), § 35-20-12(d), § 35-8A-316:, § 35-20-12, 35-20-12
    Illinois                 refuted 1-45(j)(1), 1-45(j)(1):
    Indiana                  unresolved 32-28-14-8(a), 32-25-6-3
@@ -37,42 +19,8 @@ verify foreclosure: 10 disputed (asked 1, reused 9, $0.001) → confirmed 1, ref
    Oregon                   unresolved 100.450(4), 94.709(4), 100.450), 94.709).
    Rhode Island             unresolved § 34-36.1-3.16(b)(4), § 34-36.1-3.21(a)(2), § 34-36.1-3.16:, 34-36.1, 34-36.1-3.16.htm
    South Carolina           refuted § 27-30-150(C), § 27-30-150(D), § 27-30-150:, 27-30-150
-law-extract-receiver: 考题全过；还要问 9 条（46 条用旧答案），预计 $0.02，余额 $5.09
-law-extract-receiver: 问了 9 条，花 $0.008
-extract receiver: 55 with text (reused 46, asked 9, $0.008)
-fallback for 0 jurisdictions, 0 got new pages
-law-audit-receiver: 41 条都问过，没花钱
-audit receiver: checked 41 (reused 41, asked 0, $0.000), disputed 27
-  disputed Alabama § 10A-3A-11.20(a)(2)(vi), § 10A-3A-11.21(c), § 10A-3A-11.22(a), § 10A-3A-11.20, 10A-3A-11.20)
-  disputed California § 6513(a)., § 564, § 6513
-  disputed Colorado §§ 7-134-301(2)(a), 7-134-303(1), §§ 7-134-301, 7-134-303, 207-121
-  disputed District of Columbia §§ 29-412.21(b), 29-412.22(a)., § 29-412.21, 29-412.21), § 29-412.22
-  disputed Hawaii § 414D-254(a)
-  disputed Idaho § 30-30-1432
-  disputed Iowa § 504.1433
-  disputed Kansas 17-6516(a)(2)
-  disputed Louisiana 12:258(A)(2).
-  disputed Maine § 1106
-  disputed Massachusetts § 14.32
-  disputed Minnesota § 317A.753
-  disputed Nebraska § 21-19
-  disputed New Jersey 15A:12-12
-  disputed New Mexico § 53-8-54, § 53-8-56
-  disputed Ohio § 1702.50(A)(8)
-  disputed Oklahoma § 1071, § 18-1071)., § 524(b)
-  disputed Pennsylvania § 5767(a), § 5981., § 5767, 00.057.067.000..HTM), § 5981
-  disputed Puerto Rico 129-2020.
-  disputed South Dakota 47-28-183, § 47-28-182
-  disputed Tennessee § 48-64-303(a)., § 48-64-302(c)
-  disputed Texas § 11.404(a)(5)
-  disputed Utah § 16-6a-1414(6)(b), § 16-6a-1416(2)(a), 16-6a-S1414.html, 16-6a-S1416.html
-  disputed Vermont § 14.32, § 14.01
-  disputed Washington 24.03A.940, 24.03A.900., 24.03A
-  disputed Wisconsin § 181.1432(1), § 181.1431(2)
-  disputed Wyoming § 17-19-1432
-law-verify-receiver: 考题全过；还要问 1 条（20 条用旧答案），预计 $0.00，余额 $5.08
-law-verify-receiver: 问了 1 条，花 $0.001
-verify receiver: 27 disputed (asked 1, reused 20, $0.001) → confirmed 11, refuted 6, unresolved 10
+law-verify-receiver: 21 条都问过，没花钱
+verify receiver: 27 disputed (asked 0, reused 21, $0.000) → confirmed 11, refuted 6, unresolved 10
    Alabama                  unresolved § 10A-3A-11.20(a)(2)(vi), § 10A-3A-11.21(c), § 10A-3A-11.22(a), § 10A-3A-11.20, 10A-3A-11.20)
    California               unresolved § 6513(a)., § 564, § 6513
    Colorado                 confirmed § 7-134-303
@@ -100,33 +48,8 @@ verify receiver: 27 disputed (asked 1, reused 20, $0.001) → confirmed 11, refu
    Washington               confirmed 24.03A.940
    Wisconsin                unresolved § 181.1432(1), § 181.1431(2)
    Wyoming                  confirmed 17-19-1432
-law-extract-records_penalty: 考题全过；还要问 6 条（48 条用旧答案），预计 $0.02，余额 $5.08
-law-extract-records_penalty: 问了 6 条，花 $0.007
-extract records_penalty: 54 with text (reused 48, asked 6, $0.007)
-fallback for 0 jurisdictions, 0 got new pages
-law-audit-records_penalty: 考题全过；还要问 1 条（24 条用旧答案），预计 $0.00，余额 $5.07
-law-audit-records_penalty: 问了 1 条，花 $0.003
-audit records_penalty: checked 25 (reused 24, asked 1, $0.003), disputed 17
-  disputed Alabama § 35-20-13(a)
-  disputed Arizona § 33-1258(A), § 33-1805(A)
-  disputed Guam § 4202.
-  disputed Kansas 58-4616(b), 58-4616.
-  disputed Kentucky 273.233(4), 273.233.
-  disputed Massachusetts § 10(d)
-  disputed Missouri § 355.836(3), 355.836))
-  disputed Nebraska § 21-19
-  disputed New Hampshire 292:8-m(III)(b), 292:8-m:, 292-8-m.htm
-  disputed Ohio § 5311.09(A)(1)
-  disputed Oregon 100.480(11):, 94.670(11):, 65.781(1)
-  disputed South Carolina § 33-31-1604(c)
-  disputed Tennessee §§ 66-27-502(a), 66-27-505(a)(1)., § 48-66-104(c).
-  disputed Vermont § 4-117(a), § 3-118(b), § 16.04(c), § 4-117, § 3-118
-  disputed Virginia § 13.1-935(A), § 55.1-1945(A), 55.1-1945
-  disputed West Virginia §36B-3-118, §31E-15-1504(c), §36B-3-118:, 36B-3-118, §31E-15-1504:
-  disputed Wyoming § 17-19-1604(c)
-law-verify-records_penalty: 考题全过；还要问 2 条（14 条用旧答案），预计 $0.00，余额 $5.07
-law-verify-records_penalty: 问了 2 条，花 $0.002
-verify records_penalty: 17 disputed (asked 2, reused 14, $0.002) → confirmed 4, refuted 9, unresolved 4
+law-verify-records_penalty: 16 条都问过，没花钱
+verify records_penalty: 17 disputed (asked 0, reused 16, $0.000) → confirmed 4, refuted 9, unresolved 4
    Alabama                  refuted § 35-20-13(a)
    Arizona                  refuted § 33-1258(A), § 33-1805(A)
    Guam                     refuted § 4202.
@@ -144,55 +67,16 @@ verify records_penalty: 17 disputed (asked 2, reused 14, $0.002) → confirmed 4
    Virginia                 unresolved § 13.1-935(A), § 55.1-1945(A), 55.1-1945
    West Virginia            refuted §36B-3-118, §31E-15-1504(c), §36B-3-118:, 36B-3-118, §31E-15-1504:
    Wyoming                  refuted § 17-19-1604(c)
-law-extract-fine_hearing: 考题全过；还要问 6 条（47 条用旧答案），预计 $0.03，余额 $5.07
-law-extract-fine_hearing: 问了 6 条，花 $0.005
-extract fine_hearing: 53 with text (reused 47, asked 6, $0.005)
-fallback for 0 jurisdictions, 0 got new pages
-law-audit-fine_hearing: 考题全过；还要问 1 条（22 条用旧答案），预计 $0.00，余额 $5.06
-law-audit-fine_hearing: 问了 1 条，花 $0.003
-audit fine_hearing: checked 23 (reused 22, asked 1, $0.003), disputed 4
-  disputed Idaho § 55-3206(1)
-  disputed New Jersey 46:8B-15(f), 46:8B-14(k).
-  disputed Northern Mariana Islands § 6302(11)
-  disputed Ohio § 5311.081(C), § 5311.081, § 5312.11(C), § 5312.11
 law-verify-fine_hearing: 4 条都问过，没花钱
 verify fine_hearing: 4 disputed (asked 0, reused 4, $0.000) → confirmed 1, refuted 3, unresolved 0
    Idaho                    refuted § 55-3206(1)
    New Jersey               refuted 46:8B-15(f), 46:8B-14(k).
    Northern Mariana Islands refuted § 6302(11)
    Ohio                     confirmed 5311.081
-law-extract-deemed_approval: 考题全过；还要问 7 条（47 条用旧答案），预计 $0.01，余额 $5.06
-law-extract-deemed_approval: 问了 7 条，花 $0.003
-extract deemed_approval: 54 with text (reused 47, asked 7, $0.003)
-fallback for 0 jurisdictions, 0 got new pages
-law-audit-deemed_approval: 37 条都问过，没花钱
-audit deemed_approval: checked 37 (reused 37, asked 0, $0.000), disputed 2
-  disputed Michigan § 559.147(3)
-  disputed New Mexico § 47-7E-6(B)
 law-verify-deemed_approval: 1 条都问过，没花钱
 verify deemed_approval: 2 disputed (asked 0, reused 1, $0.000) → confirmed 0, refuted 1, unresolved 1
    Michigan                 refuted § 559.147(3)
    New Mexico               unresolved § 47-7E-6(B)
-law-extract-meeting_court: 考题全过；还要问 2 条（51 条用旧答案），预计 $0.00，余额 $5.05
-law-extract-meeting_court: 问了 2 条，花 $0.002
-extract meeting_court: 53 with text (reused 51, asked 2, $0.002)
-fallback for 0 jurisdictions, 0 got new pages
-law-audit-meeting_court: 16 条都问过，没花钱
-audit meeting_court: checked 16 (reused 16, asked 0, $0.000), disputed 14
-  disputed Alabama § 10A-3A-7.03(a)(1), 10A-3A-7.03, 10A-3A-7.03).
-  disputed American Samoa § 450.2402, 450.2403
-  disputed California § 7510(c), § 7511(c)
-  disputed Florida § 617.0701(4)
-  disputed Georgia § 44-3-230(b), § 14-3-703(a)(1), § 44-3-230, 44-3-230, § 14-3-703
-  disputed Idaho § 30-30-503(1)(a), 30-503
-  disputed Kentucky 273.193(2), 381.792(1), 272.430
-  disputed Maine § 602(2), § 1603-108
-  disputed Nevada 116.3108(1), 82A.200, 82A.210
-  disputed New Hampshire § 356-B:37(II).
-  disputed New York § 603(c)
-  disputed Ohio § 1702.16, § 1702.17
-  disputed Puerto Rico 129-2020, § 6623
-  disputed Tennessee § 48-57-103(a)(1), § 66-27-408
 law-verify-meeting_court: 12 条都问过，没花钱
 verify meeting_court: 14 disputed (asked 0, reused 12, $0.000) → confirmed 4, refuted 4, unresolved 6
    Alabama                  unresolved § 10A-3A-7.03(a)(1), 10A-3A-7.03, 10A-3A-7.03).
@@ -209,30 +93,8 @@ verify meeting_court: 14 disputed (asked 0, reused 12, $0.000) → confirmed 4, 
    Ohio                     refuted § 1702.16, § 1702.17
    Puerto Rico              unresolved 129-2020, § 6623
    Tennessee                confirmed § 48-57-103
-law-extract-directors_records: 考题全过；还要问 4 条（46 条用旧答案），预计 $0.00，余额 $5.05
-law-extract-directors_records: 问了 4 条，花 $0.004
-extract directors_records: 50 with text (reused 46, asked 4, $0.004)
-fallback for 0 jurisdictions, 0 got new pages
-law-audit-directors_records: 31 条都问过，没花钱
-audit directors_records: checked 31 (reused 31, asked 0, $0.000), disputed 15
-  disputed Arizona § 10-830, § 10-11602
-  disputed California § 8334
-  disputed Colorado § 7-136-103, 207-121, 207-137.pdf
-  disputed Florida § 617.16051, § 720.303, § 718.111, 617.16051:
-  disputed Georgia § 14-3-1606(a)
-  disputed Kansas 17-6510(d)
-  disputed Kentucky 273.193(1)
-  disputed Nebraska § 21-2
-  disputed New Jersey 15A:6-15, 46:8B-14(g), 15A:5-24
-  disputed New York § 720-a, § 621.
-  disputed Puerto Rico § 3650(d)
-  disputed Texas § 3.151(b)
-  disputed Utah § 16-6a-1602, 16-6a-S1602.html
-  disputed Wisconsin § 181.1603(1), § 181.1603, § 703.20, § 181.1603.
-  disputed Wyoming § 17-16-1605(a)
-law-verify-directors_records: 考题全过；还要问 1 条（11 条用旧答案），预计 $0.00，余额 $5.05
-law-verify-directors_records: 问了 1 条，花 $0.002
-verify directors_records: 15 disputed (asked 1, reused 11, $0.002) → confirmed 3, refuted 4, unresolved 8
+law-verify-directors_records: 12 条都问过，没花钱
+verify directors_records: 15 disputed (asked 0, reused 12, $0.000) → confirmed 3, refuted 4, unresolved 8
    Arizona                  unresolved § 10-830, § 10-11602
    California               confirmed 8334
    Colorado                 unresolved § 7-136-103, 207-121, 207-137.pdf
@@ -248,22 +110,9 @@ verify directors_records: 15 disputed (asked 1, reused 11, $0.002) → confirmed
    Utah                     unresolved § 16-6a-1602, 16-6a-S1602.html
    Wisconsin                refuted § 181.1603(1), § 181.1603, § 703.20, § 181.1603.
    Wyoming                  unresolved § 17-16-1605(a)
-law-extract-state_complaint_office: 考题全过；还要问 9 条（47 条用旧答案），预计 $0.04，余额 $5.04
-law-extract-state_complaint_office: 问了 10 条，花 $0.008
-extract state_complaint_office: 56 with text (reused 47, asked 10, $0.008)
-fallback for 0 jurisdictions, 0 got new pages
-law-audit-state_complaint_office: 44 条都问过，没花钱
-audit state_complaint_office: checked 44 (reused 44, asked 0, $0.000), disputed 8
-  disputed California § 8216
-  disputed Colorado § 12-10-801(3)(c)(IV), § 12-10-801).
-  disputed Georgia § 43-17A-5
-  disputed Indiana § 32-25.5-5-2, § 32-25.5-5-3
-  disputed Maryland §§ 11B-112, 11B-115(c).
-  disputed Michigan 559.245
-  disputed Minnesota § 45.0137, 45.0137
-  disputed Pennsylvania § 3322., § 5322.
-law-verify-state_complaint_office: 6 条都问过，没花钱
-verify state_complaint_office: 8 disputed (asked 0, reused 6, $0.000) → confirmed 1, refuted 3, unresolved 4
+law-verify-state_complaint_office: 考题全过；还要问 1 条（6 条用旧答案），预计 $0.00，余额 $4.93
+law-verify-state_complaint_office: 问了 1 条，花 $0.000
+verify state_complaint_office: 8 disputed (asked 1, reused 6, $0.000) → confirmed 1, refuted 3, unresolved 4
    California               confirmed 8216(a)
    Colorado                 unresolved § 12-10-801(3)(c)(IV), § 12-10-801).
    Georgia                  unresolved § 43-17A-5
@@ -273,14 +122,14 @@ verify state_complaint_office: 8 disputed (asked 0, reused 6, $0.000) → confir
    Minnesota                unresolved § 45.0137, 45.0137
    Pennsylvania             refuted § 3322., § 5322.
 records written: ['foreclosure', 'receiver', 'records_penalty', 'fine_hearing', 'deemed_approval', 'meeting_court', 'directors_records', 'state_complaint_office']
-kept old has (not re-extracted this run; check by hand): foreclosure Louisiana R.S. 9:1123.115(A)(3); foreclosure Maryland Real Prop. §14-204(d)(2); foreclosure Minnesota 515B.3-116; foreclosure Mississippi 3-116; foreclosure New Jersey 46:8B-21(a); foreclosure Ohio R.C. 5311.18; foreclosure Oklahoma 60 O.S. 852; foreclosure Oregon ORS 100.450; foreclosure Puerto Rico Ley 129-2020 art. 59; foreclosure Rhode Island § 34-36.1-3.21; foreclosure South Carolina 27-30-270; receiver Alabama 10A-3-7.11; receiver Colorado § 7-134-303; receiver District of Columbia § 29–412.21; receiver Hawaii 414D-254; receiver Iowa 504.1433; receiver Louisiana 12:258(A)(2).; receiver Nebraska 21-19,142; receiver New Jersey 15A:12-12; receiver Pennsylvania 5767; receiver Tennessee § 48-64-302(c); receiver Washington 24.03A.940; receiver Wyoming 17-19-1432; records_penalty Kansas 58-4616; records_penalty Massachusetts 10(c)(4)(vi); records_penalty Oregon 100.480; records_penalty South Carolina 27-30-170; records_penalty Tennessee § 66-27-502; records_penalty Vermont 4-117; fine_hearing American Samoa fine; fine_hearing Mississippi fine; fine_hearing New Jersey 514B-87; fine_hearing New York fine; fine_hearing Ohio 5311.081; fine_hearing Oklahoma fine; fine_hearing South Carolina fine; deemed_approval Alaska approval; deemed_approval Mississippi approval; deemed_approval New Mexico approval; meeting_court American Samoa 43.1302; meeting_court California 7510(c); meeting_court Georgia § 14-3-703; meeting_court Idaho 30-30-503; meeting_court Tennessee 48-51-601; directors_records California §8334; directors_records Georgia OCGA 14-3-1606; directors_records Kansas KSA 17-6510(d); directors_records Texas Bus. Orgs. Code 3.152; directors_records Utah §16-6a-1602
+kept old has (not re-extracted this run; check by hand): foreclosure Louisiana R.S. 9:1123.115(A)(3); foreclosure Maryland Real Prop. §14-204(d)(2); foreclosure Minnesota 515B.3-116; foreclosure New Jersey 46:8B-21(a); foreclosure Ohio R.C. 5311.18; foreclosure Oklahoma 60 O.S. 852; foreclosure Oregon ORS 100.450; foreclosure Puerto Rico Ley 129-2020 art. 59; foreclosure Rhode Island § 34-36.1-3.21; receiver Alabama 10A-3-7.11; receiver Colorado § 7-134-303; receiver District of Columbia § 29–412.21; receiver Hawaii 414D-254; receiver Iowa 504.1433; receiver Louisiana 12:258(A)(2).; receiver Nebraska 21-19,142; receiver New Jersey 15A:12-12; receiver Pennsylvania 5767; receiver Tennessee § 48-64-302(c); receiver Washington 24.03A.940; receiver Wyoming 17-19-1432; records_penalty Kansas 58-4616; records_penalty Oregon 100.480; records_penalty Tennessee § 66-27-502; records_penalty Vermont 4-117; fine_hearing American Samoa fine; fine_hearing New York fine; fine_hearing Ohio 5311.081; fine_hearing Oklahoma fine; deemed_approval Alaska approval; meeting_court American Samoa 43.1302; meeting_court California 7510(c); meeting_court Georgia § 14-3-703; meeting_court Idaho 30-30-503; meeting_court Tennessee 48-51-601; directors_records California §8334; directors_records Georgia OCGA 14-3-1606; directors_records Kansas KSA 17-6510(d); directors_records Texas Bus. Orgs. Code 3.152; directors_records Utah §16-6a-1602
 law sweeps ok: 18 swept, 401 citations still owed
 === 自查清单 ===
-foreclosure: 有 34 / 没有 17 / 读不到或存疑 5；对账反驳 10 个
+foreclosure: 有 32 / 没有 18 / 读不到或存疑 6；对账反驳 10 个
 receiver: 有 27 / 没有 12 / 读不到或存疑 17；对账反驳 27 个
-records_penalty: 有 38 / 没有 7 / 读不到或存疑 11；对账反驳 17 个
-fine_hearing: 有 40 / 没有 13 / 读不到或存疑 3；对账反驳 4 个
-deemed_approval: 有 22 / 没有 32 / 读不到或存疑 2；对账反驳 2 个
+records_penalty: 有 36 / 没有 7 / 读不到或存疑 13；对账反驳 17 个
+fine_hearing: 有 37 / 没有 15 / 读不到或存疑 4；对账反驳 4 个
+deemed_approval: 有 20 / 没有 33 / 读不到或存疑 3；对账反驳 2 个
 meeting_court: 有 45 / 没有 1 / 读不到或存疑 10；对账反驳 14 个
 directors_records: 有 30 / 没有 14 / 读不到或存疑 12；对账反驳 15 个
 state_complaint_office: 有 11 / 没有 36 / 读不到或存疑 9；对账反驳 8 个
