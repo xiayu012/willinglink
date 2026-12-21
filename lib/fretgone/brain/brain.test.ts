@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { ourLaw } from "./our-law";
 import { sameNetworkFits } from "./plate";
 import { cleanBrainState, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, streamer } from "./engine";
@@ -81,6 +82,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   // 读过法条的案子，第一次搜索先递回我们读过的原文，不联网
   sentToModel.length = 0;
   await talk(fine?.state, "They refused a hearing", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing refused" })] }, { content: "The board may not levy the charge before the hearing." }]) });
+  assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
+  // 第一次提问，我们读过的法条先拿出来；公寓和独栋小区两条都给；不对题、没读过的不硬塞
+  const ohio = ourLaw("Ohio", "how many days do I have to ask my HOA for a hearing after a fine notice");
+  assert.match(ohio, /5312\.11/);
+  assert.match(ohio, /5311\.081/);
+  assert.match(ohio, /10 days/);
+  assert.equal(ourLaw("Ohio", "can my neighbor park a boat in his driveway"), "");
+  assert.match(ourLaw("Virginia", "where can I complain about the board"), /Ombudsman/);
+  sentToModel.length = 0;
+  await talk(undefined, "In Ohio, how many days do I have to ask for a hearing after a fine notice?", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing request deadline days" })] }, { content: "Ten days." }]) });
   assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
   // 同一个网络上的别人：对话开了头就不看；州对不上也不看
   const neighbour = JSON.stringify({ c: "web", u: "I live in a condo in Virginia", a: "The Virginia ombudsman" });
