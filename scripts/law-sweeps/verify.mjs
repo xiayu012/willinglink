@@ -19,7 +19,7 @@ const AUD = fs.existsSync(auditFile) ? JSON.parse(fs.readFileSync(auditFile, 'ut
 let hasRe = null; try { hasRe = new RegExp(SPEC.has, 'i'); } catch {}
 const notRe = SPEC.not ? new RegExp(SPEC.not, 'i') : null;
 // 只认讲规则的句子：目录行（“§ 414D-254 Receivership or custodianship § 414D-255 …”）和下载时写的文件头不算读到。
-const rule = (s) => /\b(may|shall|must|is|are|will|has|have)\b/i.test(s) && !/\b(SOURCE|DOWNLOADED|FOUND-BY):/.test(s) && (s.match(/§/g) || []).length < 3;
+const rule = (s) => /\b(may|shall|must|is|are|will|has|have)\b/i.test(s) && !/\b(SOURCE|DOWNLOADED|FOUND-BY):/.test(s);
 const good = (s) => rule(s) && (hasRe ? hasRe.test(s) : true) && !(notRe && notRe.test(s));
 const slugOf = (name) => name.toLowerCase().replace(/[. ]+/g, '-').replace('u-s-', '');
 
@@ -50,7 +50,7 @@ function locate(raw, c) {
   }
   return at;
 }
-/** 从本地文件里取出点名条文附近的原文。条文开头往后取 8000 字（一整条），别处的引用前后各取 1200 字。 */
+/** 从本地文件里取出点名条文附近的原文。条文开头往后取 20000 字（一整条；德州 209.005 这类长条文罚则在后半段），别处的引用前后各取 1200 字。 */
 function gather(name, secs) {
   const files = allFiles(name); const sources = {}; const chunks = []; const found = {};
   for (const f of files) {
@@ -60,7 +60,7 @@ function gather(name, secs) {
       for (const a of locate(raw, c)) {
         found[s] ||= { seen: true, heading: false, file: f };
         if (a.heading) Object.assign(found[s], { heading: true, file: f });
-        spans.push(a.heading ? [a.i, a.i + 8000] : [Math.max(0, a.i - 1200), a.i + 1200]);
+        spans.push(a.heading ? [a.i, a.i + 20000] : [Math.max(0, a.i - 1200), a.i + 1200]);
       }
     }
     if (!spans.length) continue;
