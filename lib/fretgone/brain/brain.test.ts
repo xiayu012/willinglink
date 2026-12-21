@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { ourLaw } from "./our-law";
 import { lettersIn, sameNetworkFits } from "./plate";
+import { ourLaw } from "./our-law";
 import { askedForYes, wroteItHere, cleanBrainState, stateFromLetters, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, streamer, alreadySaid } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
@@ -148,6 +148,9 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   for (const s of ["3. Send the board one more written demand, separate from the first one.", "So ask the manager in writing to quote the provision.", "Once you tell me, I'll write the code-office complaint text.", "接下来可以再给董事会发一封书面通知。"]) assert.ok(letterPromised(s), s);
   assert.ok(wroteItHere(`Here is text you can send: "I received your reply. ${"Please name the written rule. ".repeat(10)}Alex Kim"`));
   assert.ok(!wroteItHere("Send the board one more written demand, and quote their words \"the fine stands\"."));
+  // 漏水、谁修：带上扫描时读过的原文（2026-12-21）
+  assert.match(ourLaw("Arizona", "water is leaking from the roof, who has to repair it?"), /33-1247[^|]*association is responsible/);
+  assert.doesNotMatch(ourLaw("Arizona", "they fined me for my trash bin"), /33-1247/);
   for (const s of ["Reply yes and I will write the reply to the board.", "Just say \"yes\" and I'll draft it.", "回复“好”我就帮您写给董事会。"]) assert.ok(askedForYes(s), s);
   for (const s of ["I have written the letter; send it today.", "Say what you received and when.", "Did the board say yes to your request?"]) assert.ok(!askedForYes(s), s);
   for (const s of ["Stay out from under it and move belongings out of that room.", "In Ohio the board must give you written notice 7 days before a hearing.", "Keep the manager's reply as your proof."]) assert.ok(!letterPromised(s), s);

@@ -5,6 +5,11 @@ import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 // 我们自己读过原文的法条，按州和问题翻出来（2026-12-21 观察真实页面时发现：第一次提问就问“俄亥俄几天内要申请听证”，
 // 我们的罚款信里明明写着，它却去联网搜，再叫人自己核对）。这些句子都来自各功能的信和提醒，信里的法条必须读过原文才许写。
 // 不调模型、不联网，几十毫秒。
+// 全美扫描里读过、摘下原文的条文（scripts/law-sweeps/section-text.mjs 生成）。多是公寓法，独栋小区未必适用。
+import SECTIONS from "./section-text.json";
+
+const REPAIR = /\bleak|water damage|\brepair|\bmaintain|maintenance|\bmou?ld\b|\broof|\bpipe|漏水|渗水|维修|发霉|屋顶|水管/i;
+
 const STOP = new Set("the a an and or of to in on for my our your is are was be can do does did how what when who which with have has had not no it its this that they them their i we you me hoa condo association board law statute code section state official text homeowners community owner owners after before from about ask".split(" "));
 const stems = (text: string) => new Set((text.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w)).map((w) => w.replace(/(ations?|ings?|ments?|ed|es|s)$/, "")));
 
@@ -31,6 +36,8 @@ export function ourLaw(state: string, question: string): string {
     const score = [...asked].reduce((n, w) => n + (topic.has(w) ? 3 : body.has(w) ? 1 : 0), 0);
     return score >= 4 ? [{ score, text: `${m.title}: ${[...lines].join(" ")}`.slice(0, 1600) }] : [];
   }).sort((a, b) => b.score - a.score).slice(0, 2).map((x) => x.text);
+  const fix = REPAIR.test(question) ? (SECTIONS.maintenance as Record<string, { section: string; url: string; text: string }>)[full] : undefined;
+  if (fix) found.unshift(`Who repairs what, ${full} §${fix.section.replace(/^§\s*/, "")} as we read it (usually from the condominium act, so check it covers this kind of home; the declaration can change it): ${fix.text}`);
   if (/\b(complain|ombuds|agency|attorney general|state office|report (them|the))/i.test(question)) {
     const o = stateOffice(full) as { office?: string };
     if (o.office) found.push(`State office: ${JSON.stringify(o)}`);
