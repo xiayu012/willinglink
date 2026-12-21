@@ -197,5 +197,23 @@
       ],
       "note": "三条都已在本地读原文（2026-12-21）：佛州 718.116(3) 滞纳金上限 $25 或 5% 取大、付款先抵利息；加州 5650(b) 滞纳金上限 10% 或 $10、利息年 12%；亚利桑那 33-1803(A) 逾期 15 天起、滞纳金上限 $15 或 10%。"
     }
+  },
+  "special_assessments": {
+    "key": "特别摊派和会费上涨要不要业主投票、有没有上限，储备金和储备金研究是不是必须做",
+    "has": "(special assessment|assessment)[^.]{0,250}(exceed|greater than|more than|percent|per cent|approv|vote|ratif|notice)|(reserve (fund|account)s?|reserve study|reserves? for (capital|replacement|deferred))[^.]{0,250}(shall|must|required|at least|every|annual|budget|fund)|(shall|must|required to)[^.]{0,200}(reserve (fund|account)s?|reserve study|reserves? for (capital|replacement|deferred))|(notice|vote|approv)[^.]{0,250}(special assessment|reserves?\\b)|(special assessment|reserves?\\b)[^.]{0,250}(must|shall|vote|approv|waive)|reserve study",
+    "label": "special assessments",
+    "comment": "有：条文对特别摊派或会费上涨设了上限、要求业主投票或批准、要求事先通知，或要求协会设储备金、做储备金研究；没有：本地和联网都没摘到。起因：5.5 万帖里“特别摊派和储备金”1111 帖，按帖数排第三（jimmy 2026-12-21 13:03 “动手”）。",
+    "ask": "limits on special assessments or assessment increases by an HOA or condominium association (a percentage cap, a required owner vote or approval, a required notice or a right of owners to reject the budget), and requirements that the association keep reserve funds or do a reserve study",
+    "exam": {
+      "yes": {
+        "California": "5605",
+        "Florida": "718.112",
+        "Arizona": "33-1803"
+      },
+      "no": [
+        "Atlantis"
+      ],
+      "note": "三条都已在本地读原文（2026-12-21）：加州 5605(b) 特别摊派合计超过预算 5% 要业主投票；佛州 718.112(2)(f) 预算必须含储备金；亚利桑那 33-1803(A) 年度会费涨超 20% 要过半数业主批准。"
+    }
   }
 }
