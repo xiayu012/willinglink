@@ -142,6 +142,7 @@
     "tailwindcss-animate": "^1.0.7",
     "use-stick-to-bottom": "^1.1.1",
     "usehooks-ts": "^3.1.0",
+    "viem": "2.58.14",
     "voyageai": "^0.2.1",
     "xlsx": "^0.18.5",
     "zod": "^3.25.76"

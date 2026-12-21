@@ -251,16 +251,20 @@
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
 }
 
-.menu a {
+.menu a,
+.page .menu button {
   display: block;
+  width: 100%;
   padding: 12px 14px;
+  text-align: left;
   border-radius: 10px;
   color: #fff;
   font-size: 16px;
   text-decoration: none;
 }
 
-.menu a:hover {
+.menu a:hover,
+.page .menu button:hover {
   background: rgba(255, 255, 255, 0.08);
 }
 

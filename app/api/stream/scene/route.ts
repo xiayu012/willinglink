@@ -1,9 +1,10 @@
 // 场记板的接口：
-//   POST { visitor, id, source, words }  说一句话，排一张图（id 由浏览器起，刷新页面也认得回来）
+//   POST { visitor, id, source, words, pocket?, signed? }  说一句话，排一张图（id 由浏览器起，刷新页面也认得回来）
 //   POST { visitor, open: id }           点开右上角画好的那张，从此算给他看过
 //   POST { visitor, publish: id, on }    发布到公共池（on: false 是收回来）
 //   GET  ?visitor=&ids=a,b               那几张画到哪了
 import { after, NextResponse } from "next/server";
+import { isAddress } from "viem";
 import {
   makeScene,
   publishScene,
@@ -12,6 +13,7 @@ import {
 import { dispatch } from "@/lib/stream/queue";
 import { hostedUrl } from "@/lib/stream/recipe/image-host";
 import { markServed } from "@/lib/stream/recipe/store";
+import { signed } from "@/lib/stream/wallet";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -55,11 +57,18 @@ export async function POST(request: Request) {
     if (!id || !words) {
       return NextResponse.json({ error: "bad input" }, { status: 400 });
     }
+    const pocket =
+      typeof body?.pocket === "string" && isAddress(body.pocket)
+        ? body.pocket
+        : null;
+    const proof = signed(body?.signed);
     const reply = await makeScene({
       id,
       visitor,
       source: uuid(body?.source),
       words,
+      pocket,
+      proof: pocket && proof ? { pocket, signed: proof } : null,
     });
     if (reply.state === "drawing") {
       after(() =>

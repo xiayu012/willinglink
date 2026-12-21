@@ -42,8 +42,16 @@ export default function PrivacyPage() {
           identifier in your browser so we can tell returning visitors apart
         </li>
         <li>
-          On the WillingLink picture feed: the pictures you look at, like, make
-          and publish, and the words you type to make them
+          On the WillingLink picture feed: the pictures you look at, like, make,
+          publish and download, what each download or drawing cost, and the
+          words you type to make pictures
+        </li>
+        <li>
+          If you open a wallet on the picture feed: its address, its public keys
+          and your payments. Payments are recorded on a public blockchain that
+          anyone can read. If you add money through Coinbase, we send it your
+          wallet address, the amount and your IP address; it asks you for the
+          rest and we don't receive it
         </li>
         <li>
           If you choose Face ID, fingerprint or another device unlock: a public

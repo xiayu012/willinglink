@@ -6,6 +6,7 @@ import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
 import postgres from "postgres";
+import { settleScene } from "./credit";
 import { freshLatent, LATENT_FACTORY } from "./latent/genome";
 import { lookLater } from "./moderate/look";
 import { imagesToday, SOURCE_SINCE, saveImage } from "./recipe/store";
@@ -366,6 +367,10 @@ async function keep(
   await finish(job.id, saved, job.attempts);
   if (saved) {
     lookLater(job.artifact_id, made.bytes);
+    // 场记板从他钱包出的那几分钱，画成了才收（credit/README.md）
+    await settleScene(job.artifact_id).catch((error) =>
+      console.error("[stream/settle]", job.artifact_id, (error as Error).name)
+    );
   }
 }
 

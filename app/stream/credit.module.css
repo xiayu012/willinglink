@@ -1,0 +1,213 @@
+/* 还剩多少：一直在，但不抢图 */
+.left {
+  position: absolute;
+  top: calc(20px + env(safe-area-inset-top));
+  left: 16px;
+  z-index: 8;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-shadow:
+    0 0 2px rgba(0, 0, 0, 0.8),
+    0 1px 5px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+/* 个人页左上角有铅笔、右上角有三条杠，手机上放在三条杠左边 */
+.aside {
+  left: auto;
+  right: 60px;
+}
+
+.topup {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--nav-h) + 8px);
+  z-index: 11;
+  padding: 28px 20px 20px;
+  border-radius: 24px;
+  background: rgba(20, 20, 22, 0.9);
+  backdrop-filter: blur(24px);
+  text-align: center;
+  animation: rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+.topup h2 {
+  margin: 0 32px 6px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.topup p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.topup .add {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 50px;
+  margin: 18px 0 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #111;
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.topup .add:disabled {
+  opacity: 0.5;
+}
+
+.topup .add + p {
+  margin-top: 12px;
+}
+
+.topup .close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+/* 几种付款方式，一样大 */
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 18px 0 0;
+}
+
+.topup .ways button,
+.topup .address {
+  min-height: 50px;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: #fff;
+  color: #111;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.ways button:disabled {
+  opacity: 0.5;
+}
+
+.address {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin: 14px 0 0;
+}
+
+.address span {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  text-align: left;
+}
+
+.address svg {
+  flex: none;
+}
+
+.topup .fine {
+  margin-top: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+}
+
+.sums {
+  margin: 12px 0 0;
+}
+
+.sums div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 2px;
+  font-size: 16px;
+}
+
+.sums dt {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.sums dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.out {
+  margin-top: 20px;
+  text-align: left;
+}
+
+.out label {
+  display: block;
+  margin: 0 2px 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.out input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 14px;
+  background: transparent;
+  color: #fff;
+  font-size: 16px;
+}
+
+.topup button:focus-visible,
+.out input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (min-width: 768px) {
+  .left {
+    position: fixed;
+    top: auto;
+    bottom: 24px;
+    left: 28px;
+    right: auto;
+    font-size: 17px;
+  }
+
+  .topup {
+    position: fixed;
+    left: 50%;
+    right: auto;
+    bottom: 28px;
+    width: 400px;
+    margin-left: -112px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topup {
+    animation: none;
+  }
+}

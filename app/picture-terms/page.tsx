@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { payingEveryone } from "@/lib/stream/credit/open";
+import {
+  CREATOR_FEE,
+  dollars,
+  GIFT,
+  LINK_FEE,
+  SCENE_FEE,
+} from "@/lib/stream/credit/prices";
 
 // 图片信息流自己的条款（老板 2026-12-20：直接上线）。HOA 和短信那一套在 /terms，是另一份，别合并。
 // 改限制时跟 lib/stream/produce/direct.ts 里的两条对上；说到的功能要真的有。
@@ -110,6 +118,66 @@ const SECTIONS: [string, ReactNode][] = [
     </p>,
   ],
   [
+    "Prices",
+    <>
+      <p>
+        Looking at pictures and liking them is free. Downloading a picture costs{" "}
+        {dollars(LINK_FEE)}, or {dollars(LINK_FEE + CREATOR_FEE)} if another
+        person made it with the clapperboard. Making a picture with the
+        clapperboard costs {dollars(SCENE_FEE)}. The price is on the button, and
+        your balance goes down as soon as you tap. Downloading the same picture
+        again, or a picture you made, is free while it is still available here.
+      </p>
+      <p className="mt-2">
+        Everyone starts with {dollars(GIFT)} from us. You can only spend it here.
+        It can't be exchanged for money, moved to someone else or paid out.
+        Creators earn nothing from downloads paid with it.
+      </p>
+      <p className="mt-2">
+        When it runs out, you pay from your own wallet. If the picture was made
+        by another person with the clapperboard, {dollars(CREATOR_FEE)} goes
+        from your wallet straight to theirs and {dollars(LINK_FEE)} comes to us.
+        We never hold the creator's part.
+      </p>
+      <p className="mt-2">
+        If a picture isn't drawn, we don't charge for it. If you were charged by
+        mistake, or a file is missing or broken, write to {mail} within 30 days
+        and we will give the amount back. Otherwise downloads are not
+        refundable, unless the law says so. You are paying for the file, not for
+        a copyright, and other people can download the same picture.
+      </p>
+    </>,
+  ],
+  [
+    "Your wallet",
+    <>
+      <p>
+        Your wallet belongs to you. It holds USDC, a digital dollar issued by
+        Circle, not by us. It opens with your device's face, fingerprint or
+        screen lock. We don't have your key, so we can't take money out, freeze
+        it or get it back for you. If you lose every device and account that
+        holds your key, the money is lost.
+      </p>
+      <p className="mt-2">
+        When you add money, you allow this site to spend up to that amount for
+        the things you tap on. You will be asked again after that. A payment
+        can't be undone once it is sent. Money sent to a wrong address or on
+        another network can't be recovered.
+      </p>
+      <p className="mt-2">
+        If your picture earns money before you have opened a wallet, it waits
+        under a key kept in your browser. Clearing your browser, or staying away
+        for some time, can delete that key and the money with it. Opening your
+        wallet moves it somewhere safe.
+      </p>
+      <p className="mt-2">
+        Coinbase, Cash App and others who sell or exchange USDC have their own
+        terms, checks and fees. You are responsible for any tax on what you
+        earn.
+      </p>
+    </>,
+  ],
+  [
     "Reporting and removal",
     <>
       <p>
@@ -160,14 +228,22 @@ const SECTIONS: [string, ReactNode][] = [
   ],
 ];
 
+/** 对所有人开始收钱以后才写上 */
+const PAID = ["Prices", "Your wallet"];
+// 看的是现在的设置，不能提前做好一份放着
+export const dynamic = "force-dynamic";
+
 export default function PictureTermsPage() {
+  const sections = payingEveryone()
+    ? SECTIONS
+    : SECTIONS.filter(([title]) => !PAID.includes(title));
   return (
     <main className="mx-auto max-w-2xl px-5 py-10 text-base leading-7">
       <h1 className="font-semibold text-2xl leading-tight">
         WillingLink picture terms
       </h1>
-      <p className="mt-1 text-sm opacity-70">Updated December 20, 2026</p>
-      {SECTIONS.map(([title, body], i) => (
+      <p className="mt-1 text-sm opacity-70">Updated December 21, 2026</p>
+      {sections.map(([title, body], i) => (
         <section className="mt-7" key={title}>
           <h2 className="mb-1 font-semibold text-lg">
             {i + 1}. {title}

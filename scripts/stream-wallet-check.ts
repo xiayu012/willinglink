@@ -1,0 +1,327 @@
+// 钱包的检查（lib/stream/wallet）。只许连本机的临时库和本机的假链，会写假数据。
+// 假链：一条空的本机链，把 Polygon 上那几份公开合约的代码抄进去（见 lib/stream/wallet/README.md）。
+//   npx tsx --conditions=react-server scripts/stream-wallet-check.ts
+import assert from "node:assert/strict";
+import {
+  createHash,
+  generateKeyPairSync,
+  type KeyObject,
+  randomBytes,
+  randomUUID,
+  sign as signWith,
+} from "node:crypto";
+import {
+  type Address,
+  createClient,
+  createPublicClient,
+  custom,
+  encodeAbiParameters,
+  type Hex,
+  hexToBytes,
+  http,
+  keccak256,
+  pad,
+  toHex,
+} from "viem";
+import { toCoinbaseSmartAccount, toWebAuthnAccount } from "viem/account-abstraction";
+import { polygon } from "viem/chains";
+import { chargeScene, download, look, sceneCost, settleScene } from "../lib/stream/credit";
+import { db } from "../lib/stream/person";
+import {
+  collect,
+  makeReady,
+  openFace,
+  saveAllow,
+  savePocket,
+  sendOut,
+  setup,
+} from "../lib/stream/wallet";
+import {
+  ALLOWANCES,
+  type Allow,
+  allowTypedData,
+  moveData,
+  operation,
+  type Payee,
+  payData,
+  USDC,
+  usdcAbi,
+} from "../lib/stream/wallet/shared";
+
+for (const url of [process.env.POSTGRES_URL, process.env.STREAM_POLYGON_RPC]) {
+  if (!["127.0.0.1", "localhost"].includes(new URL(url ?? "x://none").hostname)) {
+    throw new Error("只能连本机的临时库和假链");
+  }
+}
+process.env.STREAM_PAY = "everyone";
+const sql = db();
+const on = setup();
+assert(on);
+const chain = createPublicClient({
+  chain: polygon,
+  transport: http(process.env.STREAM_POLYGON_RPC),
+});
+const who = () => `claude-${randomUUID().slice(0, 12)}`;
+const has = async (a: Address) =>
+  Number(
+    await chain.readContract({
+      address: USDC,
+      abi: usdcAbi,
+      functionName: "balanceOf",
+      args: [a],
+    })
+  ) / 10_000;
+const fund = (a: Address, cents: number) =>
+  chain.request({
+    method: "hardhat_setStorageAt" as never,
+    params: [
+      USDC,
+      keccak256(
+        encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [a, 9n])
+      ),
+      pad(toHex(BigInt(cents) * 10_000n), { size: 32 }),
+    ] as never,
+  });
+
+const sha = (b: Uint8Array) => createHash("sha256").update(b).digest();
+const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+/** 一把 P-256 钥匙，按手机签字的格式签 */
+function key() {
+  const { privateKey, publicKey } = generateKeyPairSync("ec", {
+    namedCurve: "P-256",
+  });
+  const jwk = publicKey.export({ format: "jwk" });
+  const xy = Buffer.concat([
+    Buffer.from(jwk.x as string, "base64url"),
+    Buffer.from(jwk.y as string, "base64url"),
+  ]);
+  const account = toWebAuthnAccount({
+    credential: { id: "0", publicKey: toHex(xy) },
+  });
+  return {
+    publicKey: toHex(xy),
+    cose: Buffer.concat([
+      Buffer.from("a5010203262001215820", "hex"),
+      xy.subarray(0, 32),
+      Buffer.from("225820", "hex"),
+      xy.subarray(32),
+    ]),
+    signer: {
+      ...account,
+      sign: async ({ hash }: { hash: Hex }) => answer(privateKey, hash),
+    } as typeof account,
+  };
+}
+function answer(privateKey: KeyObject, hash: Hex) {
+  const clientDataJSON = JSON.stringify({
+    type: "webauthn.get",
+    challenge: Buffer.from(hexToBytes(hash)).toString("base64url"),
+    origin: "https://willinglink.com",
+  });
+  const auth = Buffer.concat([
+    sha(Buffer.from("willinglink.com")),
+    Buffer.from([5, 0, 0, 0, 0]),
+  ]);
+  const rs = signWith(
+    "sha256",
+    Buffer.concat([auth, sha(Buffer.from(clientDataJSON))]),
+    { key: privateKey, dsaEncoding: "ieee-p1363" }
+  );
+  const s = BigInt(toHex(rs.subarray(32)));
+  const low = s > N / 2n ? N - s : s;
+  return {
+    signature: `${toHex(rs.subarray(0, 32))}${low.toString(16).padStart(64, "0")}` as Hex,
+    webauthn: {
+      authenticatorData: toHex(auth),
+      clientDataJSON,
+      challengeIndex: clientDataJSON.indexOf('"challenge"'),
+      typeIndex: clientDataJSON.indexOf('"type"'),
+      userVerificationRequired: false,
+    },
+    raw: {} as never,
+  };
+}
+type Key = ReturnType<typeof key>;
+const client = createClient({
+  chain: polygon,
+  transport: custom({ request: async () => "0x" }),
+});
+async function signed(address: Address, k: Key, data: Hex) {
+  const nonce = toHex(randomBytes(16));
+  const wallet = await toCoinbaseSmartAccount({
+    client,
+    address,
+    owners: [k.signer],
+    version: "1.1",
+  });
+  const signature = await wallet.signUserOperation(
+    operation(address, data, nonce) as never
+  );
+  return { nonce, signature };
+}
+
+/** 一个人：刷过脸、开好钱包、充了 cents、答应花 limit。gift 是送的还剩多少。 */
+async function person(cents: number, limit: number, gift = 0) {
+  const visitor = who();
+  const [face, pocket] = [key(), key()];
+  await sql`insert into stream.passkey (id, visitor, public_key) values (${visitor}, ${visitor}, ${face.cose})`;
+  const { address } = (await savePocket(visitor, pocket.publicKey)) as {
+    address: Address;
+  };
+  const wallet = await openFace(visitor);
+  assert(wallet);
+  if (gift < 100) {
+    await sql`insert into stream.download (visitor, artifact_id, cents, gift_cents)
+      values (${visitor}, ${randomUUID()}, ${100 - gift}, ${100 - gift})`;
+  }
+  const told = { cents: limit, start: Math.floor(Date.now() / 1000) - 86_400, salt: toHex(randomBytes(32)) };
+  const allow: Allow = { account: wallet.address, spender: address, ...told };
+  const smart = await toCoinbaseSmartAccount({
+    client,
+    address: wallet.address,
+    owners: [face.signer, ALLOWANCES],
+    version: "1.1",
+  });
+  const agreed = await smart.signTypedData(allowTypedData(allow));
+  assert.deepEqual(await saveAllow(visitor, address, told, agreed), { ok: true });
+  if (cents > 0) {
+    await fund(wallet.address, cents);
+    await makeReady(visitor, address);
+  }
+  return {
+    visitor,
+    face,
+    wallet: wallet.address,
+    pocket: address,
+    allow,
+    told,
+    agreed,
+    sign: (payees: Payee[]) => signed(address, pocket, payData(allow, payees)),
+    signMove: (p: Payee) => signed(address, pocket, moveData(p)),
+  };
+}
+async function picture(maker?: string) {
+  const id = randomUUID();
+  await sql`insert into stream.artifact (id, factory, genome, owner, arm)
+    values (${id}, 'latent-v1', '{}'::jsonb, ${maker ?? "claude-stock"}, 'control')`;
+  await sql`insert into stream.image (artifact_id, bytes, mime) values (${id}, ''::bytea, 'image/webp')`;
+  if (maker) {
+    await sql`insert into stream.scene (id, visitor, words, about, published_at)
+      values (${id}, ${maker}, 'x', 'new', now())`;
+  }
+  return id;
+}
+const company = on.company;
+
+const checks: [string, () => Promise<void>][] = [
+  ["创作者没刷过脸也先收到；两笔同时到，送的零头先用掉", async () => {
+    const maker = who();
+    const quiet = key();
+    const { address } = (await savePocket(maker, quiet.publicKey)) as { address: Address };
+    const me = await person(500, 500, 10);
+    const [id, before] = [await picture(maker), await has(company)];
+    const ask = await download(me.visitor, id, 20, me.pocket);
+    assert.deepEqual([ask.state, ask.maker, ask.left], ["sign", address, 510]);
+    // 送的 0.10 抵连接费，创作者那 0.10 从他钱包出
+    const got = await download(me.visitor, id, 20, me.pocket, await me.sign([{ to: address, cents: 10 }]));
+    assert.deepEqual([got.state, got.left], ["ok", 490]);
+    assert.deepEqual([await has(address), (await has(company)) - before, await has(me.wallet)], [10, 0, 490]);
+    const next = await download(me.visitor, await picture(maker), 20, me.pocket, await me.sign([{ to: address, cents: 10 }, { to: company, cents: 10 }]));
+    assert.equal(next.state, "ok");
+    assert.deepEqual([await has(address), (await has(company)) - before, await has(me.pocket)], [20, 10, 0]);
+    assert.equal((await look(maker, [])).earned, 20);
+  }],
+  ["改了金额、改了收款人、拿别人的签字、重放，都不送也不记", async () => {
+    const [me, other] = [await person(500, 500), await person(500, 500)];
+    const id = await picture();
+    const [mine, theirs] = [await has(me.wallet), await has(other.wallet)];
+    const bad = [
+      await me.sign([{ to: company, cents: 1 }]),
+      await me.sign([{ to: other.wallet, cents: 10 }]),
+      await other.sign([{ to: company, cents: 10 }]),
+    ];
+    for (const proof of bad) {
+      await assert.rejects(download(me.visitor, id, 10, me.pocket, proof));
+    }
+    assert.equal((await download(me.visitor, id, 10, other.pocket, bad[2])).state, "short");
+    const good = await me.sign([{ to: company, cents: 10 }]);
+    assert.equal((await download(me.visitor, id, 10, me.pocket, good)).state, "ok");
+    await assert.rejects(download(me.visitor, await picture(), 10, me.pocket, good));
+    assert.deepEqual([await has(me.wallet), await has(other.wallet)], [mine - 10, theirs]);
+    const [{ n }] = await sql`select count(*)::int as n from stream.download where visitor = ${me.visitor} and tx is not null`;
+    assert.equal(n, 1);
+  }],
+  ["额度花完了就要再刷脸，钱包里还有钱也动不了", async () => {
+    const me = await person(500, 15);
+    const pay = async () => download(me.visitor, await picture(), 10, me.pocket, await me.sign([{ to: company, cents: 10 }]));
+    assert.equal((await pay()).state, "ok");
+    const no = await pay();
+    assert.deepEqual([no.state, no.purse.ready, no.purse.total], ["short", 5, 490]);
+  }],
+  ["钱没到不登记；签字不对的额度不收", async () => {
+    const me = await person(0, 500);
+    assert.equal((await makeReady(me.visitor, me.pocket)).ready, 0);
+    const [row] = await sql`select ready_at from stream.wallet where address = ${me.pocket}`;
+    assert.equal(row.ready_at, null);
+    await assert.rejects(saveAllow(me.visitor, me.pocket, { ...me.told, cents: 5000 }, me.agreed));
+  }],
+  ["场记板：画成才收，没画成不收，正在画的先占着", async () => {
+    const me = await person(20, 500);
+    const start = await has(company);
+    const draw = async () => {
+      const id = randomUUID();
+      const proof = { pocket: me.pocket, signed: await me.sign([{ to: company, cents: 8 }]) };
+      const ok = await chargeScene({ id, visitor: me.visitor, source: null, words: "x", about: "new" }, proof);
+      if (ok) {
+        await sql`insert into stream.artifact (id, factory, genome, owner, arm) values (${id}, 'latent-v1', '{}'::jsonb, ${me.visitor}, 'mine')`;
+        await sql`insert into stream.job (artifact_id, visitor, status) values (${id}, ${me.visitor}, 'running')`;
+      }
+      return { id, ok };
+    };
+    const end = (id: string, status: string) => sql`update stream.job set status = ${status} where artifact_id = ${id}`;
+    assert.equal(await sceneCost(me.visitor, me.pocket, null), "sign");
+    const [a, b, c] = [await draw(), await draw(), await draw()];
+    assert.deepEqual([a.ok, b.ok, c.ok], [true, true, false]);
+    assert.equal((await look(me.visitor, [], me.pocket)).left, 4);
+    await end(a.id, "failed");
+    assert.equal((await look(me.visitor, [], me.pocket)).left, 12);
+    await end(b.id, "done");
+    await settleScene(b.id);
+    await settleScene(b.id);
+    assert.deepEqual([(await has(company)) - start, await has(me.wallet)], [8, 12]);
+  }],
+  ["刷脸以后把先收着的钱收进来；转出去要刷脸，别人转不走", async () => {
+    const [me, thief] = [await person(300, 500), await person(0, 500)];
+    await fund(me.pocket, 40);
+    assert.deepEqual(await collect(me.visitor, me.pocket, 40, await me.signMove({ to: me.wallet, cents: 40 })), { ok: true });
+    assert.deepEqual([await has(me.wallet), await has(me.pocket)], [340, 0]);
+    const out: Address = "0x000000000000000000000000000000000000dEaD";
+    const start = await has(out);
+    const move = moveData({ to: out, cents: 340 });
+    await assert.rejects(sendOut(me.visitor, out, 340, await signed(me.wallet, thief.face, move)));
+    assert.equal((await sendOut(me.visitor, out, 340, await signed(me.wallet, me.face, move))).ok, true);
+    assert.deepEqual([(await has(out)) - start, await has(me.wallet)], [340, 0]);
+  }],
+  ["抢不走别人的收款地址", async () => {
+    const [maker, thief] = [who(), who()];
+    const k = key();
+    await savePocket(maker, k.publicKey);
+    assert.deepEqual(await savePocket(thief, k.publicKey), { taken: true });
+  }],
+];
+
+async function main() {
+  let bad = 0;
+  for (const [name, run] of checks) {
+    try {
+      await run();
+      console.log("✓", name);
+    } catch (error) {
+      bad += 1;
+      console.log("✗", name, "\n", String((error as Error).stack).slice(0, 900));
+    }
+  }
+  await sql.end();
+  process.exit(bad ? 1 : 0);
+}
+main();
