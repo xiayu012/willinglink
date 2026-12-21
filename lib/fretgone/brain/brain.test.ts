@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { ourLaw } from "./our-law";
 import { lettersIn, sameNetworkFits } from "./plate";
-import { cleanBrainState, stateFromLetters, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
+import { askedForYes, cleanBrainState, stateFromLetters, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, streamer, alreadySaid } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
@@ -146,6 +146,8 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.doesNotMatch(entry?.drafts[0].body ?? "", /phone/);
   // 叫人发信却没写：认得出；单纯讲法律、讲怎么保安全的不算
   for (const s of ["3. Send the board one more written demand, separate from the first one.", "So ask the manager in writing to quote the provision.", "Once you tell me, I'll write the code-office complaint text.", "接下来可以再给董事会发一封书面通知。"]) assert.ok(letterPromised(s), s);
+  for (const s of ["Reply yes and I will write the reply to the board.", "Just say \"yes\" and I'll draft it.", "回复“好”我就帮您写给董事会。"]) assert.ok(askedForYes(s), s);
+  for (const s of ["I have written the letter; send it today.", "Say what you received and when.", "Did the board say yes to your request?"]) assert.ok(!askedForYes(s), s);
   for (const s of ["Stay out from under it and move belongings out of that room.", "In Ohio the board must give you written notice 7 days before a hearing.", "Keep the manager's reply as your proof."]) assert.ok(!letterPromised(s), s);
   // 边写边送：正常的话逐段送出且不丢字；报错和重复的段落不送
   const flow = (already: string, pieces: string[]) => { let shown = ""; const s = streamer(() => already, (p) => { shown += p; }); s.start(); for (const p of pieces) s.push(p); return { shown, sent: s.sent() }; };
