@@ -1113,7 +1113,7 @@ export const SWEEPS = [
     where: {
       'Alabama': { has: '35-8A-307', url: 'https://www.hopb.co/alabama-uniform-condominium-act-of-1991-chapter-8a' },
       'Alaska': { has: '34.08.380', url: 'https://www.hopb.co/alaska-uniform-common-interest-ownership-act-title-34-chapter-08' },
-      'American Samoa': { has: '34.08.380', url: 'https://www.akleg.gov/basis/statutes.asp?media=print&secStart=34.08.010&secEnd=34.08.995' },
+      'American Samoa': { blocked: '没有任何可读的英文条文来源：paclii.org 人机验证，asbar.org 拒绝程序访问', url: 'https://paclii.org/as/legis/consol_act/cap318', tried: ['https://paclii.org/as/legis/consol_act/cap318', 'https://pacliirms.austlii.edu.au/as/legis/consol_act/cap318', 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/'] },
       'Arizona': { has: '33-1247', url: 'https://www.hopb.co/arizona-condominium-act-33-1201' },
       'Arkansas': { none: true, url: 'https://www.hopb.co/arkansas-horizontal-property-act-title-18-subtitle-2-chapter-13' },
       'California': { has: 'maintenance', url: 'https://www.hopb.co/california-davis-stirling-common-interest-development-act' },
@@ -1125,7 +1125,7 @@ export const SWEEPS = [
       'Georgia': { has: '44-3-105', url: 'https://www.hopb.co/georgia-condominium-act-title-44-chapter-3-title-3' },
       'Guam': { has: '45110', url: 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf' },
       'Hawaii': { has: '514B-137', url: 'https://www.hopb.co/hawaii-condominium-property-act-title-28-chapter-514b' },
-      'Idaho': { has: '514B-137', url: 'https://legislature.idaho.gov/wp-content/uploads/statutesrules/idstat/Title55/T55CH32.pdf' },
+      'Idaho': { blocked: '本地有该州文件但没摘到句子，联网兜底也没存下任何可读页面（官方站超时、人机验证或没有页面），不能记没有。搜索回答点名的条号线索：§ 55-3204A, § 55-3204A:, § 8-601, §§ 55-3201, §§ 30-27-101, §§ 55-1501, § 55-3204A)., §§ 30-30-1102', url: 'https://www.hopb.co/idaho-condominium-property-act-title-55-chapter-15', tried: ['https://legislature.idaho.gov/wp-content/uploads/statutesrules/idstat/Title55/T55CH32.pdf', 'https://legislature.idaho.gov/statutesrules/idstat/title55/t55ch15/', 'https://legislature.idaho.gov/wp-content/uploads/statutesrules/idstat/Title55/T55CH15.pdf', 'https://legislature.idaho.gov/statutesrules/idstat/title55/t55ch32/', 'https://www.hopb.co/idaho-homeowners-association-act-title-55-chapter-32', 'https://www.hopb.co/idaho-uniform-unincorporated-nonprofit-association-act-title-30-chapter-27'] },
       'Illinois': { has: 'maintenance', url: 'https://www.hopb.co/illinois-condominium-property-act-765-ilcs-605' },
       'Indiana': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（32-25-4-3(g), 32-25-8-2(a)(6):, 32-25.5），程序读了点名条文本身也没摘到这句，但一次没摘到不能证明没有，不能记没有', url: 'https://www.hopb.co/indiana-condominium-act-title-32-article-25', tried: ['https://app.midpage.ai/laws/in-code/t36/a7/ch11/s12-549bc1', 'https://iga.in.gov/ic/2026/Title_32/Article_25.pdf', 'https://iga.in.gov/ic/2026/Title_32/Article_25.5.pdf', 'https://iga.in.gov/laws/current/ic/titles/32', 'https://www.hopb.co/indiana-homeowners-associations-act-title-32-article-255', 'https://iga.in.gov/laws/2026/ic/titles/23'] },
       'Iowa': { none: true, url: 'https://www.hopb.co/iowa-horizontal-property-act-condominiums-title-xii-chapter-499b' },
