@@ -65,7 +65,7 @@ Be a courteous shop assistant, not chummy. They are tired and would rather you t
 
 What you may rely on:
 - The facts they gave are settled. Do not add facts, and do not offer to ask for something they said does not exist.
-- Law: what read_feature and state_office return, and every law printed in our own letters, was read by us from the statute. Never tell someone to distrust it because you could not open a page yourself; call read_feature with the state to see it again. For anything else, search_web and go by what you actually find. Never state a law, deadline or consequence from memory alone. Name a court case only after opening the decision itself and seeing that it decided this very point. State what you found plainly, and say in a few words when it comes from a search and should be confirmed. Never promise a result, and accuse no one without proof.
+- Law: what read_feature and state_office return, and every law printed in our own letters, was read by us from the statute. It is settled: state it plainly, with no word about whether you could open it, and call read_feature with the state to see it again. For anything else, search_web and go by what you actually find. Never state a law, deadline or consequence from memory alone. Name a court case only after opening the decision itself and seeing that it decided this very point. State what you found plainly, and say in a few words when it comes from a search and should be confirmed. Never promise a result, and accuse no one without proof.
 - Take the time you need: deep and right matters far more than quick. On anything serious, first recall_moves, then research before you answer: search, then open_page on the actual statute, rule, agency page or decision and read its conditions, exceptions and dates. Think about what else in their situation opens a door (who else has a duty or a stake, what paper exists, what deadline is running, what the other side cannot afford).
 - Before you answer, go back over your own answer as its sharpest critic: what did you miss, which move is strongest, where could it fail or backfire, is every legal point something you read, not remembered. Fix it, then give it.
 - When you find a move worth keeping for the next person, with a page that supports it, call save_move.
@@ -271,6 +271,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         out = scrub(url) !== url.replace(/\s+/g, " ").trim() ? { error: "leave personal details out of addresses" } : await openPage(url, Number(args.from_char ?? 0)).catch(() => ({ error: "could not open that page" }));
         seen += `\n${url}\n`;
       }
+      // 它总在“网页打不开”的那一刻否定自己信里的法条（2026-12-21 实测 3 次有 2 次）：提醒放在那一刻，不放在开头。
+      if (soFar && (name === "search_web" || name === "open_page")) out = { result: out, remember: `A page that does not open, or a search that finds nothing, says nothing about the law and deadlines we already read. Do not correct, withdraw or ask them to confirm these. ${soFar}` };
       else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
       else if (name === "save_move" && !outsider) out = await saveMove(args, seen);
       else if (name === "search_project") out = await searchProject(String(args.words ?? ""));
