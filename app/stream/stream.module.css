@@ -28,7 +28,7 @@
   top: 0;
   left: 0;
   right: 0;
-  bottom: var(--nav-h);
+  bottom: 0;
   overflow: hidden;
   /* 手势全部自己处理，浏览器不要滚动、缩放或等双击判断。 */
   touch-action: none;
@@ -136,38 +136,12 @@
   }
 }
 
-.info {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 60px 84px 16px 14px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-}
-
-.author {
-  margin: 0 0 6px;
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.caption {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.4;
-}
-
-.tag {
-  font-weight: 600;
-}
-
 /* ---------- 右侧按钮列 ---------- */
 
 .actions {
   position: absolute;
   right: 8px;
-  bottom: 20px;
+  bottom: calc(var(--nav-h) + 12px);
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -199,7 +173,8 @@
 .actionIcon {
   display: grid;
   place-items: center;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+  /* 图可能很亮：靠影子衬出来，不用底色 */
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)) drop-shadow(0 1px 4px rgba(0, 0, 0, 0.55));
   transition: transform 0.12s ease;
 }
 
@@ -210,7 +185,9 @@
 .count {
   font-size: 12px;
   font-weight: 600;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  text-shadow:
+    0 0 2px rgba(0, 0, 0, 0.8),
+    0 1px 5px rgba(0, 0, 0, 0.6);
 }
 
 .liked {
@@ -263,12 +240,12 @@
 }
 
 /* 正在图上写字时，图上别的东西让开 */
-.info,
+.bottomNav,
 .actions {
   transition: opacity 0.2s ease;
 }
 
-.writing .info,
+.writing .bottomNav,
 .writing .actions {
   opacity: 0;
   pointer-events: none;
@@ -276,47 +253,52 @@
 
 /* ---------- 底部导航（手机） ---------- */
 
+/* 没有底色，两个按钮直接浮在图上（老板 2026-12-20）。按钮之间的空处照样能滑。 */
 .bottomNav {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 3;
+  z-index: 8;
   height: var(--nav-h);
-  padding-bottom: env(safe-area-inset-bottom);
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  padding: 0 12px env(safe-area-inset-bottom);
+  display: flex;
   align-items: center;
-  background: #000;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  justify-content: space-between;
+  pointer-events: none;
 }
 
 .bottomNav > button {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 2px;
+  min-width: 56px;
+  min-height: 48px;
+  color: rgba(255, 255, 255, 0.85);
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.7);
+  font-weight: 600;
+  text-shadow:
+    0 0 2px rgba(0, 0, 0, 0.8),
+    0 1px 5px rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+}
+
+.bottomNav svg {
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)) drop-shadow(0 1px 4px rgba(0, 0, 0, 0.55));
 }
 
 .bottomNav > .bottomActive {
   color: #fff;
-  font-weight: 600;
 }
 
-.bottomNav > .create {
-  justify-self: center;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 30px;
-  border-radius: 9px;
-  background: #fff;
-  color: #000;
-  box-shadow:
-    -3px 0 0 #4facfe,
-    3px 0 0 var(--accent);
+.bottomNav > .bottomActive svg {
+  fill: rgba(255, 255, 255, 0.35);
+}
+
+.writing .bottomNav > button {
+  pointer-events: none;
 }
 
 /* 电脑专用的元素，手机上隐藏。 */
@@ -404,10 +386,6 @@
     height: 100%;
     aspect-ratio: 9 / 16;
     border-radius: 16px;
-  }
-
-  .info {
-    padding-right: 16px;
   }
 
   .writing .actions {
