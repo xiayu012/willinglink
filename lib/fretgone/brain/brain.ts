@@ -127,15 +127,16 @@ function readFeature(id: string, state: string) {
 }
 
 // 信是以本人名义写的：他没说过的联系方式不许写进去（2026-12-21 线上实测：他只说“没人应”，信里写成“打过电话、发过短信和邮件”）。
-// 只查三种能准确认出来的说法；他用别的语言讲的不查，免得把真话退回去。
+// 只查三种能准确认出来的说法。他用中文、日文、韩文、西班牙文、葡萄牙文、法文、他加禄文讲的，也认得出打电话、发短信、写邮件的说法；
+// 其它文字（俄文、越南文、阿拉伯文等）认不准，不查，免得把真话退回去。
 const CONTACTED: [string, RegExp, RegExp][] = [
-  ["phone calls", /\b(by|via|over the) (tele)?phone\b|\bphone(d| calls?)\b|\bcalled\b|\bcalls\b|\bvoice ?mails?\b/i, /phone|\bcall|voice ?mail|\brang\b|\bring\b|dial/i],
-  ["text messages", /\b(by|via) text\b|\btext(ed| messages?)\b|, text(,| and)|\bSMS\b/i, /\btext|\bsms\b|messag/i],
-  ["emails", /\be-?mail(s|ed)?\b/i, /e-?mail|\bsent\b|\bwrote\b|\bwritten\b|\bwriting\b/i],
+  ["phone calls", /\b(by|via|over the) (tele)?phone\b|\bphone(d| calls?)\b|\bcalled\b|\bcalls\b|\bvoice ?mails?\b/i, /phone|\bcall|voice ?mail|\brang\b|\bring\b|dial|电话|電話|打给|打給|致电|致電|留言|전화|통화|llam|tel[eéè]f|\bfon|lig(uei|ou|ar|amos|ação)|appel|\btawag|tumawag|tinawag/i],
+  ["text messages", /\b(by|via) text\b|\btext(ed| messages?)\b|, text(,| and)|\bSMS\b/i, /\btext|\bsms\b|messag|短信|简讯|簡訊|微信|信息|訊息|消息|メッセージ|メール|문자|메시지|mensaj|mensag|torpedo|whats ?app|nag-?text/i],
+  ["emails", /\be-?mail(s|ed)?\b/i, /e-?mail|\bsent\b|\bwrote\b|\bwritten\b|\bwriting\b|邮|郵|信件|写信|寫信|写了|寫了|发了|發了|发过|發過|书面|書面|メール|送っ|이메일|메일|보냈|correo|escrib|escrit|escrev|\benvi|\bmand[eéóaá]|carta|courriel|[ée]cri[tv]|envoy|sulat|nagpadala/i],
 ];
 /** 他没说过、却写进了栏位的联系方式。 */
 export function addedContacts(value: string, said: string) {
-  if (/[^\u0000-\u024f\u2000-\u206f]/.test(said)) return [];
+  if (/[^\u0000-\u024f\u2000-\u206f\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef\p{Extended_Pictographic}\ufe0f]/u.test(said)) return [];
   return CONTACTED.filter(([, inLetter, inWords]) => inLetter.test(value) && !inWords.test(said)).map(([name]) => name);
 }
 
