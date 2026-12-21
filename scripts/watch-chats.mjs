@@ -8,7 +8,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import postgres from 'postgres';
 
 /** 更正的把关：说清楚哪句错、对的是什么；短；不许是占位字。返回哪里不行，行就返回空。 */
 export function badCorrection(text) {
@@ -35,7 +34,8 @@ export function show(rows) {
   ].join('\n\n')).join('\n\n');
 }
 
-function db() {
+async function db() {
+  const { default: postgres } = await import('postgres');
   const root = process.env.WILLINGLINK_ROOT || 'D:\\WillingLink';
   const line = process.env.POSTGRES_URL ? `POSTGRES_URL=${process.env.POSTGRES_URL}` : readFileSync(path.join(root, '.env.local'), 'utf8').split(/\r?\n/).find((l) => l.startsWith('POSTGRES_URL='));
   if (!line) throw new Error('POSTGRES_URL is not in .env.local');
@@ -49,7 +49,7 @@ const markSeen = async (sql, ids) => {
 };
 
 async function main([cmd, ...rest]) {
-  const sql = db();
+  const sql = await db();
   try {
     if (cmd === 'seen') {
       const ids = rest.map(Number).filter(Number.isInteger);
