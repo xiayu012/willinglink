@@ -51,12 +51,14 @@ def tried_urls(name):
                     w=t['u'].rstrip('[').split('[')[0]
                     if w.startswith('https://') and w not in u: u.append(w)
     return u
+BILL_RE=re.compile(r'/bills?/(?!(\d{4}/)?mca\b)|billtext|/bill_?status|billstatus|legiscan|\bproposed\b',re.I)
 def old_has(key):
     # 已有记录里读过原文的“有”不许被自动流程降级（手工核过的比自动摘句更可靠）
     import subprocess
     out=subprocess.run(['node','-e',"import('./workers/gmail/law-sweeps.mjs').then(m=>console.log(JSON.stringify(m.SWEEPS)))"],cwd=REPO,capture_output=True,text=True,encoding='utf8').stdout
     for s in json.loads(out):
-        if s['topic'].startswith(key[:12]): return {j:v for j,v in s['where'].items() if v.get('has')}
+        # 来源是议案（不是生效的法律）的旧“有”不保留：12-21 密西西比的止赎“有”来自 2011 年没通过的 HB1366
+        if s['topic'].startswith(key[:12]): return {j:v for j,v in s['where'].items() if v.get('has') and not BILL_RE.search(v.get('url',''))}
     return {}
 def read_lines(key):
     # 已有记录里带 read 字段的辖区（人读过原文、写明读到什么）原样保留，整行照抄
@@ -70,6 +72,7 @@ def read_lines(key):
         m=_r.match(r"\s+'([^']+)': \{.*\bread: '",line)
         if m: out[m.group(1)]=line
     return out
+STICKY=[]
 def build(topic,key,label_has,comment):
     OLD=old_has(key); global READ; READ=read_lines(key)
     MISF=cfg.get(topic,{}).get('misfire',{})
@@ -91,6 +94,7 @@ def build(topic,key,label_has,comment):
             L.append(READ[j])  # 人读过原文的记录（带 read 字段），自动流程不改
         elif j in OLD and not c['has'] and j not in MISF:  # misfire 名单上的旧“有”是摘错的，不保留
             o=OLD[j]; L.append(f"      '{j}': {{ has: {o['has']!r}, url: {o['url']!r} }},")  # 保留手工核过的“有”
+            STICKY.append(f"{topic} {j} {o['has']}")  # 这次没摘到、只靠旧记录撑着的“有”：打印出来给人看（12-21 爱达荷/萨摩亚的别州条号就是这样残留的）
         elif c['has']:
             k=[k for k in x['kept'] if k['sentence'][:200]==c['ex'][:200] or True][0]
             fl=None
@@ -151,3 +155,4 @@ for t in names:
         idx=s.rstrip().rfind('];'); s=s[:idx]+rec+s[idx:]
 open(WT,'w',encoding='utf8',newline='\n').write(s)
 print('records written:',names)
+if STICKY: print('kept old has (not re-extracted this run; check by hand):', '; '.join(STICKY))

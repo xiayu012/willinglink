@@ -16,6 +16,9 @@
         "Missouri",
         "Atlantis"
       ]
+    },
+    "misfire": {
+      "Mississippi": "3-116 来自 2011 年议案 HB1366（未成为法律），密西西比公寓法 89-9 没有这条"
     }
   },
   "receiver": {
@@ -69,6 +72,9 @@
         "Wisconsin",
         "Atlantis"
       ]
+    },
+    "misfire": {
+      "New Jersey": "514B-87 是夏威夷公寓法条号，不是新泽西"
     }
   },
   "deemed_approval": {
