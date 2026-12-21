@@ -170,7 +170,7 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
 
   // 静态服务首页与现有公开介绍/法律页无需建立访客账号。
   if (
-    ["/", "/stream", "/verify", "/about", "/privacy", "/terms"].includes(
+    ["/", "/stream", "/verify", "/picture-terms", "/about", "/privacy", "/terms"].includes(
       pathname
     ) ||
     // 联名请愿的邻居签名页：靠链接里的随机编号，不用账号。
