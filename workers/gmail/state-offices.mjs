@@ -84,3 +84,24 @@ export const OFFICES = {
     first: 'Its form asks whether the owner already raised it with the association and used the remedies in the documents.',
   },
 };
+
+// 夏威夷只管登记和记录，佛州不管普通维修：不相干的事不指过去，免得业主白跑。
+const NOT_FOR = { Hawaii: ['repair', 'account', 'fine'], Florida: ['repair'] };
+/**
+ * 到期没回音时，跟进邮件里“还能找谁”那一段（2026-12-21 逐封读跟进信：原来只教人再催一次）。
+ * @param {string} state
+ * @param {'repair' | 'account' | 'fine'} about
+ */
+export function whereElse(state, about) {
+  const o = /** @type {Record<string, any>} */ (OFFICES)[state];
+  const ours = !o || /** @type {Record<string, string[]>} */ (NOT_FOR)[state]?.includes(about) ? [] : [
+    `If they still do not answer, there is a state office for this: the ${o.office} (${o.cite}).`,
+    `- What it covers: ${o.covers}`,
+    `- What it can do: ${o.can}`,
+    `- Before you file: ${o.first}`,
+    ...(o.deadline ? [`- Deadline: ${o.deadline}`] : []),
+    ...(o.cost ? [`- Cost: ${o.cost}`] : []),
+    '',
+  ];
+  return [...ours, 'When you hear back, or if you hear nothing, tell our AI assistant at https://fretgone.com what happened. It prepares the next step with you.'];
+}
