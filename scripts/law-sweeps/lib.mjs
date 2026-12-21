@@ -48,7 +48,18 @@ function aboutHere(name, file) {
   const src = (head.match(/^SOURCE: (\S+)/m) || [])[1] || '';
   if (!src) return true; // 早年手工下载、没有来源头的文件照旧信任
   if (BILL.test(src)) return false; // 议案不是法律
-  return NAME_RE(name).test(head);
+  // 只看正文：文件头的 FOUND-BY 行是我们自己写的搜索问句，里面本来就有辖区名（2026-12-21 爱达荷目录里存的“T55CH32.pdf”其实是夏威夷 514B，
+  // 美属萨摩亚目录里存的是阿拉斯加 34.08，都因为文件头带着辖区名被当成本辖区的法）。
+  const body = head.replace(/^(SOURCE|DOWNLOADED|FOUND-BY):.*\n/gm, '');
+  // 网址本身是别州议会网站的（akleg.gov 是阿拉斯加、azleg.gov 是亚利桑那……），不论正文写什么都不是本辖区的法。
+  let host = ''; try { host = new URL(src).hostname.replace(/^www\./, ''); } catch {}
+  const code = (host.match(/^([a-z]{2})(?:leg|legis|legislature|revisor)/) || [])[1];
+  if (code && Object.values(ST).some((c) => c.toLowerCase() === code) && code !== ST[name].toLowerCase()) return false;
+  if (NAME_RE(name).test(body)) return true;
+  // 正文没写本辖区名的官方页很常见（北达科他、德州的条文页只写章号），照旧收；正文里写着别的辖区名、却没写本辖区的，才是存错了。
+  // 顺带提到别州一两次的正常（俄克拉何马、艾奥瓦的法典偶尔提到邻州），反复出现别州名才算存错。
+  const n = (o) => (body.match(new RegExp(NAME_RE(o).source, 'gi')) || []).length;
+  return !Object.keys(ST).some((o) => o !== name && !name.includes(o) && n(o) >= 3);
 }
 function windows(text, kw, pad = 700, max = 36000) {
   const t = text.replace(/\s+/g, ' '); const spans = [];

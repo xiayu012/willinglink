@@ -7,7 +7,7 @@ import { HERE, LAW, LOG, fetchPage, aboutHere } from './lib.mjs';
 
 const T = JSON.parse(fs.readFileSync(path.join(HERE, 'manual-urls.json'), 'utf8'));
 const slugOf = (name) => name.toLowerCase().replace(/[. ]+/g, '-').replace('u-s-', '');
-const expand = (e) => e.letters ? e.letters.map((x) => e.url.replace('{x}', x)) : e.from ? Array.from({ length: e.to - e.from + 1 }, (_, i) => e.url.replace('{x}', String(e.from + i))) : [e.url];
+const expand = (e) => e.letters ? e.letters.map((x) => e.url.replace('{x}', x)) : e.from ? Array.from({ length: e.to - e.from + 1 }, (_, i) => e.url.replace('{x}', String(e.from + i).padStart(e.pad || 0, '0'))) : [e.url];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let got = 0, had = 0;
 for (const [name, list] of Object.entries(T)) {
