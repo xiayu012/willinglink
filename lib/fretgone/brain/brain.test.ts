@@ -169,7 +169,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(plain("A.\n\n[开始](offer_feature: damage)\n\nB."), "A.\n\nB.");
   for (const s of ["我已经为你准备好了功能。你可以点下面的按钮开始。", "可以走\"损坏索赔\"流程。"]) assert.ok(offeredToWrite(s), s);
   {
-    const reply = (async () => new Response(JSON.stringify({ answers: { damage: { noul: 0.9 }, idr: { noul: 0.2 }, inspection: { noul: 0.7 } } }))) as never;
+    const reply = (async () => new Response(JSON.stringify({ answers: [{ name: "idr", probability: 0.2 }, { name: "inspection", probability: 0.75 }, { name: "damage", probability: 0.9 }] }))) as never;
     const got = await pickFeatures("my window broke", [{ id: "damage", title: "d", what: "w" }], { request: reply, key: "k" });
     assert.deepEqual(got.ids, ["damage", "inspection"]);
     assert.deepEqual((await pickFeatures("x", [], { request: (async () => new Response("no", { status: 402 })) as never, key: "k" })).ids, []);
