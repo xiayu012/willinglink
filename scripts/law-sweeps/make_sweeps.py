@@ -51,7 +51,7 @@ def tried_urls(name):
                     w=t['u'].rstrip('[').split('[')[0]
                     if w.startswith('https://') and w not in u: u.append(w)
     return u
-BILL_RE=re.compile(r'/bills?/(?!(\\d{4}/)?mca\\b)|billtext|/bill_?status|billstatus|legiscan|\\bproposed\\b',re.I)
+BILL_RE=re.compile(r'/bills?/(?!(\d{4}/)?mca\b)|billtext|/bill_?status|billstatus|legiscan|\bproposed\b',re.I)
 def old_has(key):
     # 已有记录里读过原文的“有”不许被自动流程降级（手工核过的比自动摘句更可靠）
     import subprocess
