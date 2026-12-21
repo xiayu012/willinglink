@@ -95,6 +95,9 @@ def build(topic,key,label_has,comment):
         elif j in OLD and not c['has'] and j not in MISF:  # misfire 名单上的旧“有”是摘错的，不保留
             o=OLD[j]; L.append(f"      '{j}': {{ has: {o['has']!r}, url: {o['url']!r} }},")  # 保留手工核过的“有”
             STICKY.append(f"{topic} {j} {o['has']}")  # 这次没摘到、只靠旧记录撑着的“有”：打印出来给人看（12-21 爱达荷/萨摩亚的别州条号就是这样残留的）
+        elif j in MISF:  # 人读过、确认摘错的（别州条号、联邦法、议案）：这次自动摘到也不算“有”，记存疑并写明原因（12-21 艾奥瓦/路易斯安那摘到夏威夷 514B-129）
+            tu=list(dict.fromkeys(tried_urls(j)+local_sources(files)+([first] if first else [])))
+            L.append(f"      '{j}': {{ blocked: '存疑：自动摘到的句子经人核对不对（{MISF[j].replace(chr(39),'')}），本辖区原文还没读到这条，不能记有也不能记没有', url: '{first or tu[0]}', tried: {tu[:6]!r} }},")
         elif c['has']:
             k=[k for k in x['kept'] if k['sentence'][:200]==c['ex'][:200] or True][0]
             fl=None
