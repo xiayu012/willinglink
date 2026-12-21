@@ -215,5 +215,23 @@
       ],
       "note": "三条都已在本地读原文（2026-12-21）：加州 5605(b) 特别摊派合计超过预算 5% 要业主投票；佛州 718.112(2)(f) 预算必须含储备金；亚利桑那 33-1803(A) 年度会费涨超 20% 要过半数业主批准。"
     }
+  },
+  "architectural": {
+    "key": "建筑改造、围栏、景观审批：有没有明文标准、拒绝要不要书面说明理由和能否申诉，哪些东西协会不许禁止",
+    "has": "(shall not|must not|may not|cannot|no association)[^.]{0,250}(prohibit|restrict|unreasonabl|deny)[^.]{0,250}(flag|solar|renewable|antenna|satellite|sign|xeriscap|drought|landscap|electric vehicle|charging|clothesline|rain barrel|accessory dwelling|wheelchair|ramp)|(approv|disapprov|denial|deny|decision)[^.]{0,250}(in writing|written|explanation|reason|reconsider|appeal|deemed approved|standards?)|(architectural|design review|architectural review|architectural control)[^.]{0,250}(shall|must|may not|standard|procedure|arbitrar|reasonabl)|(approv|disapprov)[^.]{0,200}(proposed change|alteration|improvement|modification)[^.]{0,200}(shall|must)",
+    "label": "architectural",
+    "comment": "有：条文对协会审批业主改造（建筑、围栏、景观）设了程序或标准（书面决定、说明理由、复议或申诉、逾期视为批准、标准须写进文件），或规定协会不得禁止旗帜、太阳能、卫星天线、耐旱植物、政治标语、充电桩等；没有：本地和联网都没摘到。起因：5.5 万帖里“建筑改造/围栏/景观审批”2207 帖，排第四（第零关串 12-21 给的名单）。",
+    "ask": "rules for how an HOA or condominium association reviews an owner's request to change, build or landscape (written standards, a written decision with reasons, a right to reconsideration or appeal, approval deemed given if the association does not answer in time, decisions not arbitrary), and things the association may not prohibit or unreasonably restrict, such as flags, solar panels or other renewable energy devices, satellite dishes or antennas, political or other signs, drought-tolerant landscaping or xeriscaping, electric vehicle charging stations, clotheslines or accessibility ramps",
+    "exam": {
+      "yes": {
+        "California": "4765",
+        "Colorado": "38-33.3-106.5",
+        "Nevada": "116.330"
+      },
+      "no": [
+        "Atlantis"
+      ],
+      "note": "三条都已在本地读原文（2026-12-21）：加州 4765 审批须公平合理、书面决定、拒绝说明理由和复议；科州 38-33.3-106.5 协会不得禁止旗帜、太阳能、耐旱景观等；内州 116.330 不得禁止耐旱景观。"
+    }
   }
 }
