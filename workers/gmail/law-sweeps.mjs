@@ -984,7 +984,7 @@ export const SWEEPS = [
     topic: '逾期不开年会时业主可要求法院下令开会或自行召集',
     checked: '2026-12-21',
     // 有：条文写明协会不开会时，法院可下令开会，或会员可自行召集；没有：本地和联网都没摘到。
-    citations: [],
+    citations: ['§53-8-13', '§22.154'],
     where: {
       'Alabama': { none: true, url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20' },
       'Alaska': { none: true, url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07' },
