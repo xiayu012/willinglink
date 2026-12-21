@@ -1,5 +1,6 @@
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { stateOffice } from "@/workers/gmail/state-office.mjs";
+import { SWEEPS } from "@/workers/gmail/law-sweeps.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 
 // 我们自己读过原文的法条，按州和问题翻出来（2026-12-21 观察真实页面时发现：第一次提问就问“俄亥俄几天内要申请听证”，
@@ -19,6 +20,9 @@ const ARCH = /fence|architectur|\bflag|solar|antenna|satellite|landscap|drought|
 const AMEND = /amend|new rule|changed? (the |our )?(rules|bylaws|declaration|cc&?rs?)|grandfather|retroactiv|改(章程|规约|规则)|新规|溯及/i;
 
 const MEET = /meeting|election|\bvot(e|ing)\b|prox(y|ies)|ballot|recall|remove (a |the )?(director|president|board)|quorum|开会|选举|投票|罢免|代理票/i;
+
+// 拖车多在各州车辆法里，本地没有原文：只给条号和网址，让它打开读了再说。
+const TOW = /\btow(ed|ing)?\b|拖车|拖走/i;
 
 const STOP = new Set("the a an and or of to in on for my our your is are was be can do does did how what when who which with have has had not no it its this that they them their i we you me hoa condo association board law statute code section state official text homeowners community owner owners after before from about ask".split(" "));
 const stems = (text: string) => new Set((text.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w)).map((w) => w.replace(/(ations?|ings?|ments?|ed|es|s)$/, "")));
@@ -58,6 +62,8 @@ export function ourLaw(state: string, question: string): string {
   if (docs) found.unshift(`Changing the governing documents, ${full} §${docs.section.replace(/^§\s*/, "")} as we read it (often the condominium act only; the documents may set their own vote): ${docs.text}`);
   const meet = MEET.test(question) ? (SECTIONS.meetings as Record<string, { section: string; text: string }>)[full] : undefined;
   if (meet) found.unshift(`Meetings, voting and removal, ${full} §${meet.section.replace(/^§\s*/, "")} as we read it (one section only, often the condominium act; other points may sit elsewhere): ${meet.text}`);
+  const tow = TOW.test(question) ? SWEEPS.find((s) => s.topic.includes("拖车"))?.where[full] : undefined;
+  if (tow?.has) found.unshift(`Towing, ${full}: the section that covers it is ${tow.has} at ${tow.url} . Open it with open_page before saying what it requires.`);
   if (/\b(complain|ombuds|agency|attorney general|state office|report (them|the))/i.test(question)) {
     const o = stateOffice(full) as { office?: string };
     if (o.office) found.push(`State office: ${JSON.stringify(o)}`);
