@@ -17,4 +17,5 @@ assert.match(full, /You can reach us at treasurer@oak\.org\./);
 assert.match(full, /\n\nAna Ruiz, Treasurer$/);
 assert.doesNotMatch(full, /\.\./);
 assert.match(boardDuesNoticeLetter({ unit: 'Unit 5', today: '2026-12-17' }), /^To the owner of Unit 5,/);
+assert.match(boardDuesNoticeLetter({ owner: 'the Changs', amount: '$180 each', period: 'October and November', today: '2026-12-21' }), /^To the Changs,[\s\S]*unpaid assessments for October and November: \$180 each\./);
 console.log('board-dues-notice tests passed');

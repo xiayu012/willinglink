@@ -7,6 +7,8 @@
 // - 不引法条（各州对新业主告知的要求不同，没读过），也不代替转售文件或州法要求的正式披露。
 // - 协会通用的内容（会费、规矩、日常联系人、怎么找董事会）每次都一样，收在前面；新业主的名字、门牌、入住日期放在后面，每次只改这几项。
 // - 发信人从自己的邮箱发，发前在页面上能看、能改。
+import { greeting } from './dates.mjs';
+
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 const money = (x) => {
   const s = String(x ?? '').replace(/[$,\s]/g, '');
@@ -36,7 +38,7 @@ export function boardWelcomeLetter({
   hoaName = '', name = '', role = '',
 }) {
   const hoa = t(hoaName);
-  const to = owner ? `Dear ${t(owner)},` : 'Dear new neighbor,';
+  const to = owner ? greeting(t(owner)) : 'Dear new neighbor,';
   const from = [name, role].filter(Boolean).join(', ');
   const freq = DUES_FREQUENCY[duesFrequency] || '';
   const amt = duesAmount ? money(duesAmount) : '';

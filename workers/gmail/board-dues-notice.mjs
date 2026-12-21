@@ -3,7 +3,7 @@
 // 不引法条（各州对催缴通知的形式、留置权前的通知期限不同，没读过）、不威胁、不提律师和留置权：
 // 只说“在采取治理文件规定的进一步步骤之前，我们更愿意先解决”。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
-import { human } from './dates.mjs';
+import { amountText, greeting, human } from './dates.mjs';
 
 export const DUES_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -15,12 +15,14 @@ const money = (x) => {
 export function boardDuesNoticeLetter({ owner = '', unit = '', amount = '', period = '', howToPay = '', hoaName = '', name = '', role = '', contact = '', today = fineToday() }) {
   const due = addDays(today, DUES_DAYS);
   const amt = money(amount);
-  const to = owner ? `Dear ${t(owner)},` : unit ? `To the owner of ${t(unit)},` : 'Dear owner,';
+  const to = owner ? greeting(t(owner)) : unit ? `To the owner of ${t(unit)},` : 'Dear owner,';
+  // 不是一个总数（“每月 $180”）时照原话写在后面。
+  const each = amt ? '' : amountText(amount);
   const from = [name, role].filter(Boolean).join(', ');
   return [
     to,
     '',
-    `This is a courteous reminder from ${hoaName ? `the board of ${t(hoaName)}` : 'the board'}. Our records show ${amt ? `${amt} in ` : ''}unpaid assessments${period ? ` for ${t(period)}` : ''}.`,
+    `This is a courteous reminder from ${hoaName ? `the board of ${t(hoaName)}` : 'the board'}. Our records show ${amt ? `${amt} in ` : ''}unpaid assessments${period ? ` for ${t(period)}` : ''}${each ? `: ${each}` : ''}.`,
     '',
     `Please pay by ${human(due)}${howToPay ? `: ${t(howToPay)}` : ''}, or write to us by then to talk about a payment plan.`,
     'If you think our records are wrong, please send us your proof of payment so we can correct them.',

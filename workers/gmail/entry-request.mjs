@@ -8,24 +8,27 @@ import { human } from './dates.mjs';
 export const ENTRY_DAYS = 7;
 const t = (x) => String(x || '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
 
-export function entryRequestLetter({ home = '', reason = '', times = '', who = '', rule = '', tried = '', affects = '', hoaName = '', name = '', role = '', today = fineToday() }) {
-  const due = human(addDays(today, ENTRY_DAYS));
+export function entryRequestLetter({ home = '', reason = '', times = '', who = '', rule = '', tried = '', affects = '', hoaName = '', name = '', role = '', urgent = false, today = fineToday() }) {
+  // 2026-12-21 线上抽查：水正往楼下漏、今天就要进门，信却给了七天。正在造成损害时改成今天回话。
+  // 能不能紧急进门仍看小区文件和州法（没读过），所以只写“在它们允许的情况下”。
+  const due = human(urgent ? today : addDays(today, ENTRY_DAYS));
   return [
     t(home) ? `To the owner of ${t(home)}` : 'To the owner',
     '',
-    `The association needs access to your home.${t(reason) ? ` Reason: ${t(reason)}.` : ''}`,
+    `${urgent ? 'URGENT: the' : 'The'} association needs access to your home${urgent ? ' today' : ''}.${t(reason) ? ` Reason: ${t(reason)}.` : ''}`,
     ...(t(affects) ? [`This affects more than your home: ${t(affects)}.`] : []),
     ...(t(tried) ? [`What we have tried so far: ${t(tried)}.`] : []),
     ...(t(rule) ? [`The provision of our governing documents that provides for access: ${t(rule)}.`] : []),
     '',
-    `Please reply by ${due}:`,
-    t(times) ? `1. Choose a time: ${t(times)}, or give us two other times within the following week.` : '1. Give us two times within the following week when we can come.',
+    urgent ? `Please call or reply today, ${due}:` : `Please reply by ${due}:`,
+    urgent ? `1. Tell us when today we can come${t(times) ? `. We propose ${t(times)}` : ''}.` : t(times) ? `1. Choose a time: ${t(times)}, or give us two other times within the following week.` : '1. Give us two times within the following week when we can come.',
     '2. Tell us who will let us in, or how we get the key.',
     '3. Tell us of anything we should know: pets, a disability or health need, or a tenant who lives there.',
     '',
-    `${t(who) ? `${t(who)} will come.` : 'We will tell you who is coming before the visit.'} Apart from a real emergency, we will enter only at an agreed time, with you or someone you name present if you wish.`,
+    ...(urgent ? ['If you can stop the source yourself, for example by turning off the water, please do it now and tell us.', ''] : []),
+    `${t(who) ? `${t(who)} will come.` : 'We will tell you who is coming before the visit.'} ${urgent ? 'You or someone you name may be present.' : 'Apart from a real emergency, we will enter only at an agreed time, with you or someone you name present if you wish.'}`,
     '',
-    `If we have no reply by ${due}, the board will use the access rights our governing documents and state law give the association, which may include asking a court for an order. Where the documents allow, the added cost of the delay, including damage to other homes and legal fees, may be charged to your account.`,
+    `If we ${urgent ? 'cannot reach you today' : `have no reply by ${due}`}, the board will use the access rights our governing documents and state law give the association, which may include ${urgent ? 'emergency entry where they allow it, or ' : ''}asking a court for an order. Where the documents allow, the added cost of the delay, including damage to other homes and legal fees, may be charged to your account.`,
     '',
     'Please reply to this email.',
     '',

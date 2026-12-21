@@ -10,12 +10,15 @@ const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' ');
 const t = (x) => String(x ?? '').trim().replace(/[.\s]+$/, '');
 
 // 新董事会对卸任但不交接的前董事（2026-12-19，读帖：前主席和司库清掉邮箱、不交银行账户和公司卡；旧董事会拖着不交接）。不引法条。
-function formerDirectorsLetter({ problems, endDate, hoaName, name, role, due }) {
+function formerDirectorsLetter({ company, problems, endDate, hoaName, name, role, due }) {
   const sign = [name, role, hoaName].filter(Boolean);
+  // “November 12 election”接在 as of 后面不通（2026-12-21 线上抽查）：只取日期；没有日期就放进括号。
+  const left = t(endDate).replace(/^(?:since|as of|on|after) (?:the )?/i, '');
+  const day = left.match(/^(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}(?:, \d{4})?/)?.[0];
   return [
-    'To the former directors and officers',
+    t(company) ? `To ${t(company)}` : 'To the former directors and officers',
     '',
-    `I am writing on behalf of the current Board of Directors${hoaName ? ` of ${hoaName}` : ''}. You no longer hold office${t(endDate) ? ` as of ${t(endDate)}` : ''}, and the association's property, records and accounts belong to the association.`,
+    `I am writing on behalf of the current Board of Directors${hoaName ? ` of ${hoaName}` : ''}. You no longer hold office${day || /^[\d-]+$/.test(left) ? ` as of ${day || left}` : left ? ` (${left})` : ''}, and the association's property, records and accounts belong to the association.`,
     ...(sentence(problems) ? ['', `So far: ${sentence(problems)}`] : []),
     '',
     `Please hand over to the current board by ${due}:`,
@@ -35,7 +38,7 @@ function formerDirectorsLetter({ problems, endDate, hoaName, name, role, due }) 
 
 export function boardManagerLetter({ kind = '', company = '', problems = '', endDate = '', clause = '', successor = '', hoaName = '', name = '', role = '', today = fineToday() }) {
   const due = addDays(today, MANAGER_DAYS);
-  if (kind === 'former') return formerDirectorsLetter({ problems, endDate, hoaName, name, role, due });
+  if (kind === 'former') return formerDirectorsLetter({ company, problems, endDate, hoaName, name, role, due });
   const who = hoaName ? `the Board of Directors of ${hoaName}` : 'the Board of Directors';
   const sign = [name, role, hoaName].filter(Boolean);
   // 2026-12-20 读帖：合同自动续约（1bz9mm7、17j44wb、18ml8fk、1evtsr1、1l3k3ya、1xyddt0）。过了通知期就又锁一年，
