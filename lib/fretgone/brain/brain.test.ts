@@ -3,6 +3,7 @@ import { lettersIn, sameNetworkFits } from "./plate";
 import { ourLaw } from "./our-law";
 import { pickFeatures } from "./picker";
 import { guardReply, sameQuestion } from "./brain";
+import { legalBasis } from "./law-search";
 import { offeredToWrite, askedForYes, wroteItHere, cleanBrainState, stateFromLetters, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, streamer, alreadySaid, unsaid, plain, record } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
@@ -190,6 +191,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
     assert.ok(guardReply("Okay. Which date did your payment leave your bank account?", { ...none, earlier: ["Which date did the payment leave your bank account?"] }), "同一问题不重问");
     assert.equal(guardReply("What is the name of your association?", { ...none, earlier: ["Which date did the payment leave your bank?"] }), undefined);
     assert.ok(sameQuestion("通知上写的日期是哪天？", "通知上的日期是哪天？"));
+  }
+  {
+    // 补法律依据：引文必须逐字在条文里
+    const found = (async () => [{ url: "u", text: "Sec. 5. The association shall make records available within ten business days of a written request by a member." }]) as never;
+    const good = await legalBasis("Ohio", "records", async () => '{"cite":"Sec. 5","quote":"The association shall make records available within ten business days of a written request by a member."}', found);
+    assert.match(String(good), /Sec\. 5.*ten business days/);
+    const made = await legalBasis("Ohio", "records", async () => '{"cite":"Sec. 9","quote":"The association must answer every owner within five days and pay a penalty of one hundred dollars."}', found);
+    assert.equal(made, null);
   }
   for (const s of ["Reply yes and I will write the reply to the board.", "Just say \"yes\" and I'll draft it.", "回复“好”我就帮您写给董事会。"]) assert.ok(askedForYes(s), s);
   for (const s of ["I have written the letter; send it today.", "Say what you received and when.", "Did the board say yes to your request?"]) assert.ok(!askedForYes(s), s);

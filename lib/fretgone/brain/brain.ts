@@ -18,7 +18,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { stateNamed } from "./states";
-import { searchLaw } from "./law-search";
+import { legalBasis, searchLaw } from "./law-search";
 import { ourLaw } from "./our-law";
 import { type BuildRef, signedBuild } from "./builds";
 
@@ -29,7 +29,7 @@ import { type BuildRef, signedBuild } from "./builds";
 /** 价格只有这一个出处（jimmy 定）：收信程序写产品笔记时也从这一行读（workers/gmail/brain.mjs），改名或换行会让它读不到。 */
 export const PRICE = "Your first use of each feature is free. After that it stays free while your HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We don't take individual payments, it has to be your HOA; “Recommend to my HOA” on the home page drafts that email to your board.";
 
-export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
+export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 信里原本没有法条时，现查本州条文补的一句（引文逐字核过）。 */ lawNote?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
 export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[] };
 export type Build = { request: string; slug: string };
 export type CartItem = { id: string; title: string; what: string; zh?: { title: string; what: string } };
@@ -189,6 +189,21 @@ export function knownFacts(drafts: { id: string; values: Values }[]): Record<str
   const known: Record<string, string> = {};
   for (const d of drafts) for (const k of ownKeys(d.id)) if (typeof d.values?.[k] === "string" && d.values[k]) known[k] = String(d.values[k]);
   return known;
+}
+
+// 信里没有法条行的功能（手查过的主题以外），web 渠道现查本州条文补一句法律依据，放进 draft.lawNote，页面把它接在信后面。
+async function withLawNote<T extends { error?: string }>(out: T, state: BrainState, id: string, channel: Channel, call: typeof gateway): Promise<T> {
+  const draft = state.drafts.find((d) => d.id === id);
+  if (out.error || !draft || channel !== "web" || draft.lawNote || draft.missing.length) return out;
+  const st = String(draft.values.state ?? "");
+  const m = manifestById(id);
+  if (!st || !m) return out;
+  const body = m.letter({ ...m.defaults, ...draft.values });
+  if (/§/.test(body)) return out;
+  const f = listed.find((x) => x.id === id);
+  const note = await legalBasis(st, `${f?.title ?? id}: ${f?.what ?? ""}`, async (system, user) => String((await call({ system, note: "", messages: [{ role: "user", content: user }], tools: [], timeout: 25_000, maxTokens: 500 }))?.message.content ?? ""));
+  if (note) draft.lawNote = note;
+  return out;
 }
 
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel) {
@@ -450,7 +465,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         out = no ? { error: no } : { shown: true };
       } else if (name === "read_letter") out = readLetter(state, id);
       else if (name === "draft_letter" && gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state)) out = { error: gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state) };
-      else if (name === "draft_letter") out = draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel);
+      else if (name === "draft_letter") out = await withLawNote(draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel), state, id, channel, call);
       return out;
   };
   // 网页上先由 Jev 挑功能放进购物车，再让聊天的 AI 照着车里的讲（2026-12-21 jimmy）。
