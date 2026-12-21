@@ -135,7 +135,8 @@ export async function POST(request: Request) {
       // 这个人是谁：邮件带签名的寄件地址；网页用浏览器号。IP 只当线索。
       const who = typeof body.who === "string" ? body.who.toLowerCase().slice(0, 200) : "";
       const key = channel === "email" ? (who && body.whoSig === signWho(who) ? `email:${who}` : "") : channel === "web" && vid ? `web:${vid}` : "";
-      const where = channel === "web" ? hashIp(ip) : "";
+      // 我们自己的抽查不按网络找记录：同一台电脑上问过的别的案子会混进来。
+      const where = channel === "web" && !(team && body.test === true) ? hashIp(ip) : "";
       const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
       const known = done ? "" : await recall(key, words, where, channel, !before, on);
       const reply = await talk(before, words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, outsider: channel === "email" && body.outsider === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);

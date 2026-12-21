@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { stateNamed } from "./states";
 
 // 每个人一盘（jimmy 2026-12-20：“餐具加一个食物，就是一个个人版的 AI……只要是他自己的聊天记录就给他放在他的盘子里”）。
 // 借用 fretgone.funnel_event（flow = 'plate'）：step 是这个人的键（web:<浏览器号>、email:<地址>、sms:<号码>），ref 是 IP 的散列，detail 是这一来一回。
@@ -47,6 +48,16 @@ const lines = (rows: { detail: string | null; created_at: Date }[]) =>
     }
   }).join("\n").slice(-9000);
 
+/**
+ * 只靠“同一个网络”找来的记录：公寓楼、办公室常常共用网络，很可能是别人的（2026-12-21 线上实测：亚利桑那的业主第二句话就被同网络另一段弗吉尼亚的对话带偏）。
+ * 只在对话刚开头、并且两边说的州不打架时才给 AI 看；聊起来以后，眼前这段对话自己就够了。
+ */
+export function sameNetworkFits(said: string, detail: string | null, fresh: boolean) {
+  if (!fresh) return false;
+  const [here, there] = [stateNamed(said), stateNamed(detail ?? "")];
+  return !here.length || !there.length || here.some((x) => there.includes(x));
+}
+
 /** channel 是这次从哪儿来；fresh 是这次会话里还没有记录（有就不重复给本渠道的）。 */
 export const recall = (key: string, said: string, ip: string, channel: string, fresh: boolean, on = "") =>
   withDb("", async (sql) => {
@@ -55,10 +66,10 @@ export const recall = (key: string, said: string, ip: string, channel: string, f
     const mine = lines(fresh ? [...own] : own.filter((r) => !String(r.detail).startsWith(`{"c":"${channel}"`)));
     const typed = mentioned(said).filter((k) => k !== key);
     const maybe = typed.length || (ip && !own.length)
-      ? await sql<{ detail: string | null; created_at: Date }[]>`select detail, created_at from fretgone.funnel_event where flow = 'plate' and step <> ${key || "-"}
+      ? await sql<{ step: string; detail: string | null; created_at: Date }[]>`select step, detail, created_at from fretgone.funnel_event where flow = 'plate' and step <> ${key || "-"}
           and (step in ${sql(typed.length ? typed : ["-"])} or (${!own.length} and ref = ${ip || "-"})) and created_at > now() - interval '180 days' order by created_at desc limit 6`
       : [];
-    const other = lines([...maybe]);
+    const other = lines(maybe.filter((r) => typed.includes(r.step) || sameNetworkFits(said, r.detail, fresh)));
     const how = key.startsWith("email:") ? "their own email address" : key.startsWith("sms:") ? "their own phone number" : "the same web browser as before";
     const last = own[0];
     let before = "";
