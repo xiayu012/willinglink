@@ -1,5 +1,5 @@
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
-import { clean, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
+import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
@@ -156,6 +156,18 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     }
     draft.body = m.letter(answers);
   }
+  // 自己写页面的功能（邻居、漏水、联名）也有写信的函数：聊天和邮件里一样当场给全文（2026-12-21 实测：邮件里原来只给一个链接）。
+  const own = !m && !gaps.length ? pageLetter(id, values) : null;
+  if (own) {
+    draft.subject = own.subject;
+    draft.body = own.body;
+    // 和各自页面上的发信按钮一致：给董事会的投诉有跟进，联名按需计票，给邻居的便条不跟进。
+    const watch = own.tag === "group" ? "group" : own.tag !== "none" && (id === "neighbor-rules" || id === "group-action");
+    if (channel === "email" && watch) {
+      draft.subject += ` ${watch === "group" ? groupTag(newGroupRef()) : escalationTag(newEscalationRef())}`;
+      draft.cc = "contact@fretgone.com";
+    }
+  }
   state.drafts = [...state.drafts.filter((d) => d.id !== id), draft];
   // 成品是代码写的，不让模型再读一遍（jimmy 2026-12-19：像复制粘贴，“第二遍只在两种情况下读”）：
   // 用户问到时它自己调 read_letter；改过的信（日期和要求会跟着变，实跑时它照旧日期说错过）和用户自己的一大段话填进了信里时，这里直接给它看。
@@ -174,12 +186,20 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   return { missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { tellThem: note } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "Compare each deadline in this law with what they told you. If one has already passed, or the law gives a penalty, fees, a deemed approval or a court remedy that applies to them, you must say it in one plain sentence with the condition it depends on. Only if none of that applies, say just that the letter is ready." } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
 }
 
+/** 没有说明书、自己写页面的功能的信；没有写信函数的返回空。 */
+function pageLetter(id: string, values: Values) {
+  const built = formById(id)?.build(values);
+  return built && !(built instanceof Promise) && built.body ? built : null;
+}
+
 /** 已经写好的信，按记下的事实重新出一遍（会话里不存正文）。 */
 function readLetter(state: BrainState, id: string) {
   const d = state.drafts.find((x) => x.id === id);
   const m = manifestById(id);
   if (!d) return { error: "no letter has been drafted for this feature yet" };
   if (d.body) return { letter: d.body };
+  const own = m ? null : pageLetter(id, d.values);
+  if (own) return { letter: own.body };
   if (!m) return { error: "this one is written on its own page, so its wording is not available here" };
   return { letter: m.letter({ ...m.defaults, ...d.values }) };
 }
@@ -199,7 +219,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let spoken = "";
   let searches = 0;
   const tools = [
-    ...(outsider ? [] : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_)/.test(t.function.name)) : TOOLS),
+    ...(outsider ? [] : channel === "email" ? TOOLS.filter((t) => t.function.name !== "offer_feature") : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_)/.test(t.function.name)) : TOOLS),
     ...(saveFeedback ? [FEEDBACK_TOOL] : []),
     ...(passOn ? [PASS_ON_TOOL] : []),
     ...(mayBuild && !outsider ? [BUILD_TOOL] : []),
