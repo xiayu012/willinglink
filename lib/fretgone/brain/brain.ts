@@ -39,7 +39,8 @@ export const CHAT_MODEL = process.env.FRETGONE_CHAT_MODEL?.trim() || "openai/gpt
 const SMS_MODEL = "openai/gpt-6.1-sol";
 const listed = ALL_FEATURES.filter((f) => !f.hidden);
 // 目录带每个功能能做什么（2026-12-20 jimmy：限制太多，放开）。系统提示逐字不变，有缓存。
-const DIRECTORY = listed.map((f) => `${f.id}: ${f.title}${f.audience === "board" ? " (for boards)" : ""}. ${f.what}`).join("\n");
+// “什么时候挑它”也放进目录（2026-12-21 实测：原来要点开功能才看得到，挑错的时候根本没点开对的那个）。
+const DIRECTORY = listed.map((f) => `${f.id}: ${f.title}${f.audience === "board" ? " (for boards)" : ""}. ${f.what}${f.pickNote ? ` ${f.pickNote}` : ""}`).join("\n");
 
 // 基础情况（2026-12-19 jimmy：“基础的情况肯定要介绍一下给 AI 吧，不然它还以为疑似是老板在开发”）。只写长期不变的事实，细节让它自己去翻。
 const ABOUT = `Who we are:
