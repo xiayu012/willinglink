@@ -6,6 +6,7 @@ import { DraftLinks } from "./webmail-links";
 import { FillIn, type Field } from "./fill-in";
 import {
   ARIZONA_PETITION,
+  AGENCY_LABELS,
   FIELD_LABELS,
   POWERS,
   POWER_STATES,
@@ -136,7 +137,7 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
               <dl style={{ display: "grid", gap: 8, margin: 0, textAlign: "left", width: "100%" }}>
                 {(Object.keys(FIELD_LABELS) as (keyof typeof FIELD_LABELS)[]).map((k) => (
                   <div key={k}>
-                    <dt style={{ fontWeight: 600 }}>{FIELD_LABELS[k]}</dt>
+                    <dt style={{ fontWeight: 600 }}>{(agency ? AGENCY_LABELS : FIELD_LABELS)[k]}</dt>
                     <dd style={{ margin: 0 }}>{plan.mechanism?.[k]}</dd>
                   </div>
                 ))}
@@ -152,7 +153,7 @@ export function OwnerPowerPreview({ id }: { id: PowerId }) {
             </>
           ) : (
             <p className={styles.recordsNote}>
-              {plan.intro} We have checked the law in {checked.join(" and ")}.
+              {plan.intro} We have checked the law in {new Intl.ListFormat("en").format(checked)}.
             </p>
           )}
           {!agency && asks.length > 0 && (
