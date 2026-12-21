@@ -273,6 +273,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let build: Build | undefined;
   let spoken = "";
   let searches = 0;
+  let ownLawShown = false;
   const soFar = outsider ? "" : lettersSoFar(before);
   const tools = [
     ...(outsider ? [] : channel === "email" ? TOOLS.filter((t) => t.function.name !== "offer_feature") : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_|state_)/.test(t.function.name)) : TOOLS),
@@ -293,6 +294,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       let out: unknown = { error: "unknown tool" };
       if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => readFeature(String(x), String(args.state ?? "")));
       else if (name === "state_office") out = stateOffice(String(args.state ?? ""));
+      // 这个案子的法条我们已经读过原文：它第一次要搜时先把原文递给它，不真的去搜；上面没有的，再搜一次就放行。
+      // 2026-12-21 实测：它拿着原文还去搜，搜到打不开的网页，就叫业主“自己核对”。顺带省一次搜索的钱和几秒钟。
+      else if (name === "search_web" && !outsider && soFar.includes("§") && !ownLawShown) {
+        ownLawShown = true;
+        out = { notSearchedYet: true, alreadyRead: soFar, say: "This is the law of this case, read from the statute itself, not from a web search. Answer from it and state it plainly, with its deadline. Do not say that it needs checking. If your question is about something it does not cover, call search_web again and it will run." };
+      }
       else if (name === "search_web" && !outsider) {
         if (searches++ >= MAX_SEARCHES) out = { error: "no more searches in this reply" };
         else {
@@ -309,7 +316,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         seen += `\n${url}\n`;
       }
       // 它总在“网页打不开”的那一刻否定自己信里的法条（2026-12-21 实测 3 次有 2 次）：提醒放在那一刻，不放在开头。
-      if (soFar && (name === "search_web" || name === "open_page")) out = { result: out, remember: `A page that does not open, or a search that finds nothing, says nothing about the law and deadlines we already read. Do not correct, withdraw or ask them to confirm these. ${soFar}` };
+      if (soFar && !(out as { notSearchedYet?: boolean })?.notSearchedYet && (name === "search_web" || name === "open_page")) out = { result: out, remember: `A page that does not open, or a search that finds nothing, says nothing about the law and deadlines we already read. Do not correct, withdraw or ask them to confirm these. ${soFar}` };
       else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
       else if (name === "save_move" && !outsider) out = await saveMove(args, seen);
       else if (name === "search_project") out = await searchProject(String(args.words ?? ""));
