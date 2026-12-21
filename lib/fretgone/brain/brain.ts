@@ -287,6 +287,29 @@ export const askedForYes = (text: string) => /\b(reply|say|answer|write back)\s+
 export const wroteItHere = (text: string) => /["“][^"“”]{250,}["”]/.test(text) || /^(To the |Dear )/m.test(text);
 /** 嘴上说“我可以帮你写”却没亮按钮（2026-12-21 线上：涨会费、要账目两题都只有话没有按钮，人没处点）。 */
 export const offeredToWrite = (text: string) => /\bI (can|could|will|'ll) (also )?(draft|write|prepare|send (this|it|that|them) as)\b|\bthe letter (would|will)\b|我(可以|能)(帮您?你?)?(起草|写)|按钮|\bbutton\b|(功能|流程)[^。\n]{0,12}(帮你|帮您|会)|(走|启动|开始)[^。\n]{0,12}(功能|流程)/i.test(text);
+// 死代码闸（2026-12-21 jimmy：别只靠提示词劝）：检测到下面三种毛病就打回让它重写一次。
+export const CITES_LAW = /§\s?\d|\b\d{1,3}\.\d{2,4}\b[^.\n]{0,20}(Fla|Stat)|Fla\. Stat|O\.C\.G\.A|\bRCW\b|\bNRS\b|\bA\.R\.S\b|Civil Code|Civ\. Code|Prop(erty|\.) Code|\bC\.G\.S\b|\bN\.J\.S\.A\b|\bORS\s?\d/;
+const ASK_STATE = "You cited a statute, but they have not said which state they are in, so that citation may be the wrong state's law. Rewrite the reply without any citation, and ask which state as your one question.";
+const SHORT_AFTER_LETTER = "A letter is on their screen. Rewrite the reply in at most two short sentences: that it is ready, and only what changes what they do. Do not describe, list or restate what the letter says, and do not say the same thing twice.";
+const ASKED_ALREADY = "You asked this question earlier in the conversation and it is still unanswered. Do not ask it again: say what you can do without the answer and move on, or ask the one thing you have not asked yet.";
+const words = (s: string) => {
+  const out = new Set<string>();
+  for (const w of s.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff ]/g, " ").split(/\s+/)) {
+    if (/[\u4e00-\u9fff]/.test(w)) for (let k = 0; k < w.length - 1; k++) out.add(w.slice(k, k + 2)); // 中文按相邻两字
+    else if (w.length > 2) out.add(w);
+  }
+  return out;
+};
+export const lastQuestion = (t: string) => (t.trim().match(/[^.!?。！？\n]*[?？]\s*$/) ?? [""])[0].trim();
+export const sameQuestion = (a: string, b: string) => { const x = words(a), y = words(b); if (x.size < 3 || y.size < 3) return false; let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.min(x.size, y.size) >= 0.7; };
+export function guardReply(t: string, o: { stateKnown: boolean; letterThisTurn: boolean; earlier: string[] }): string | undefined {
+  if (!o.stateKnown && CITES_LAW.test(t)) return ASK_STATE;
+  if (o.letterThisTurn && t.trim().length > (/[\u4e00-\u9fff]/.test(t) ? 200 : 380)) return SHORT_AFTER_LETTER;
+  const q = lastQuestion(t);
+  if (q && o.earlier.some((e) => sameQuestion(q, lastQuestion(e)))) return ASKED_ALREADY;
+  return undefined;
+}
+
 const SHOW_BUTTON = "You pointed them to a letter, a feature or a button, but their cart is empty, so they have nothing to press. Call offer_feature now, once for each feature you meant, and write nothing more: your reply is already on their screen.";
 const WRITE_NOW = "You told them to send something in writing, or offered to write it, but no letter was written in this reply. They came here so they do not have to write it. If one of the features writes the letter that fits the next step, call draft_letter for it now with the facts you already have, including what the other side answered. Then add one or two sentences: what the letter does and that it is ready. Do not repeat what you already said. If none of the features writes it, write the letter yourself, in full, in this reply. Never ask them to say yes before you write. Only if a fact that only they know is truly missing, ask for that one fact instead.";
 
@@ -454,7 +477,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {
     const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined,
-      unfinished: !outsider && channel !== "sms" ? (t) => (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined) : undefined }).catch((e) => {
+      unfinished: !outsider && channel !== "sms" ? (t) => (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: steps.some((s) => s.startsWith("draft_letter:")), earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)) : undefined }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });
