@@ -133,11 +133,46 @@ const SECTIONS: [string, ReactNode][] = [
         Creators earn nothing from downloads paid with it.
       </p>
       <p className="mt-2">
+        When it runs out, you pay from your own wallet. If the picture was made
+        by another person with the clapperboard, {dollars(CREATOR_FEE)} goes
+        from your wallet straight to theirs and {dollars(LINK_FEE)} comes to us.
+        We never hold the creator's part.
+      </p>
+      <p className="mt-2">
         If a picture isn't drawn, we don't charge for it. If you were charged by
         mistake, or a file is missing or broken, write to {mail} within 30 days
         and we will give the amount back. Otherwise downloads are not
         refundable, unless the law says so. You are paying for the file, not for
         a copyright, and other people can download the same picture.
+      </p>
+    </>,
+  ],
+  [
+    "Your wallet",
+    <>
+      <p>
+        Your wallet belongs to you. It holds USDC, a digital dollar issued by
+        Circle, not by us. It opens with your device's face, fingerprint or
+        screen lock. We don't have your key, so we can't take money out, freeze
+        it or get it back for you. If you lose every device and account that
+        holds your key, the money is lost.
+      </p>
+      <p className="mt-2">
+        When you add money, you allow this site to spend up to that amount for
+        the things you tap on. You will be asked again after that. A payment
+        can't be undone once it is sent. Money sent to a wrong address or on
+        another network can't be recovered.
+      </p>
+      <p className="mt-2">
+        If your picture earns money before you have opened a wallet, it waits
+        under a key kept in your browser. Clearing your browser, or staying away
+        for some time, can delete that key and the money with it. Opening your
+        wallet moves it somewhere safe.
+      </p>
+      <p className="mt-2">
+        Coinbase, Cash App and others who sell or exchange USDC have their own
+        terms, checks and fees. You are responsible for any tax on what you
+        earn.
       </p>
     </>,
   ],

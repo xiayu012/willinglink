@@ -7,6 +7,7 @@ import { isAddress } from "viem";
 import { dollars } from "@/lib/stream/credit/prices";
 import { type Money, wallet } from "./credit";
 import styles from "./credit.module.css";
+import { faceName } from "./keep";
 
 export function WalletSheet({
   money,
@@ -151,7 +152,7 @@ export function EarnedBar({
         <X aria-hidden size={22} />
       </button>
       <h2>You earned {amount}</h2>
-      <p>Someone downloaded your picture. Use Face ID to keep the money.</p>
+      <p>Someone downloaded your picture. Use {faceName()} to keep the money.</p>
       <button
         className={styles.add}
         disabled={busy}

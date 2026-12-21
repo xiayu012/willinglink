@@ -2,7 +2,6 @@ import "server-only";
 
 // 用户自己的钱包，服务器这边：算地址、查余额、把他签好的单子送到链上、付网费。
 // 我们没有他的钥匙，动不了他的钱。规矩见 README.md。
-import { decodeCredentialPublicKey } from "@simplewebauthn/server/helpers";
 import {
   type Address,
   createPublicClient,
@@ -19,6 +18,7 @@ import { entryPoint06Abi } from "viem/account-abstraction";
 import { privateKeyToAccount } from "viem/accounts";
 import { polygon } from "viem/chains";
 import { db, type Sql } from "../person";
+import { pointOf } from "../person/passkey";
 import {
   ALLOWANCES,
   type Allow,
@@ -274,18 +274,6 @@ export const payees = (
   ...(part.ours > 0 ? [{ to: company, cents: part.ours }] : []),
 ];
 
-const uncompressed = (cose: Uint8Array): Hex => {
-  const key = decodeCredentialPublicKey(new Uint8Array(cose)) as unknown as Map<
-    number,
-    Uint8Array
-  >;
-  const [x, y] = [key.get(-2), key.get(-3)];
-  if (!(x && y && x.length === 32 && y.length === 32)) {
-    throw new Error("this kind of key can't open a wallet");
-  }
-  return toHex(new Uint8Array([...x, ...y]));
-};
-
 async function open<T>(work: (sql: Sql, on: On) => Promise<T>): Promise<T> {
   const on = setup();
   if (!on) {
@@ -329,13 +317,15 @@ export const openFace = (visitor: string) =>
         publicKey: had.public_key,
       };
     }
-    const [key] = await sql<{ id: string; public_key: Uint8Array }[]>`
+    const keys = await sql<{ id: string; public_key: Uint8Array }[]>`
       select id, public_key from stream.passkey where visitor = ${visitor}
-      order by created_at desc limit 1`;
-    if (!key) {
+      order by created_at desc`;
+    const key = keys.find((k) => pointOf(k.public_key));
+    const point = key && pointOf(key.public_key);
+    if (!(key && point)) {
       return null;
     }
-    const publicKey = uncompressed(key.public_key);
+    const publicKey = toHex(point);
     const address = await addressFor(on, faceOwners(publicKey));
     await sql`insert into stream.wallet (address, visitor, kind, public_key, credential)
       values (${address}, ${visitor}, 'face', ${publicKey}, ${key.id})

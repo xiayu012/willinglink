@@ -12,5 +12,4 @@
 **没有单独的账本**：还剩多少，从 `stream.download` 和 `stream.scene` 里现算（`leftOf`）。换了设备认出来，记录并到一起，送的也只算一份，扣到 0 为止。
 **价钱以服务器为准**：浏览器把按钮上写的价钱一起交上来，真要的更多就不扣，先改按钮。
 
-还没接的：充值和他自己的钱包（`app/stream/topup.tsx` 里的 `startTopUp`）。接上以前别上线：送的花完就没法再花了。
-接的时候：`stream.download.paid` 记 `wallet`，`creator_cents` 记给创作者的；场记板也要分清是哪边的钱。
+送的花完以后用他自己钱包里的钱，见 `../wallet/README.md`。`stream.download.gift_cents` 是从送的里出的，其余是真钱；`creator_cents` 是真钱里给创作者的。
