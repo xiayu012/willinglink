@@ -24,6 +24,9 @@ const MEET = /meeting|election|\bvot(e|ing)\b|prox(y|ies)|ballot|recall|remove (
 // 拖车多在各州车辆法里，本地没有原文：只给条号和网址，让它打开读了再说。
 const TOW = /\btow(ed|ing)?\b|拖车|拖走/i;
 
+const MANAGER = /management (company|contract)|property manager|managing agent|community manager|物业(管理)?公司|物业经理/i;
+const CONFLICT = /conflict of interest|fiduciar|self[- ]dealing|kickback|(his|her|their) own (company|business|relative)|利益冲突|受托责任|回扣|自己的公司/i;
+
 const STOP = new Set("the a an and or of to in on for my our your is are was be can do does did how what when who which with have has had not no it its this that they them their i we you me hoa condo association board law statute code section state official text homeowners community owner owners after before from about ask".split(" "));
 const stems = (text: string) => new Set((text.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w)).map((w) => w.replace(/(ations?|ings?|ments?|ed|es|s)$/, "")));
 
@@ -64,6 +67,11 @@ export function ourLaw(state: string, question: string): string {
   if (meet) found.unshift(`Meetings, voting and removal, ${full} §${meet.section.replace(/^§\s*/, "")} as we read it (one section only, often the condominium act; other points may sit elsewhere): ${meet.text}`);
   const tow = TOW.test(question) ? SWEEPS.find((s) => s.topic.includes("拖车"))?.where[full] : undefined;
   if (tow?.has) found.unshift(`Towing, ${full}: the section that covers it is ${tow.has} at ${tow.url} . Open it with open_page before saying what it requires.`);
+  type One = Record<string, { section: string; text: string }>;
+  const manager = MANAGER.test(question) ? (SECTIONS.manager as One)[full] : undefined;
+  if (manager) found.unshift(`Management contracts and managers, ${full} §${manager.section.replace(/^§\s*/, "")} as we read it (often only about contracts the developer signed; say which it is): ${manager.text}`);
+  const conflict = CONFLICT.test(question) ? (SECTIONS.conflict as One)[full] : undefined;
+  if (conflict) found.unshift(`Director duties and conflicts, ${full} §${conflict.section.replace(/^§\s*/, "")} as we read it (check which kind of association it covers): ${conflict.text}`);
   if (/\b(complain|ombuds|agency|attorney general|state office|report (them|the))/i.test(question)) {
     const o = stateOffice(full) as { office?: string };
     if (o.office) found.push(`State office: ${JSON.stringify(o)}`);
