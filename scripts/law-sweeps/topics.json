@@ -261,6 +261,24 @@
       "Northern Mariana Islands": "47-04.1-07 是北达科他法条号（govinfo 那份联邦法规 PDF 不是北马里亚纳法），不是北马里亚纳"
     }
   },
+  "board_elections": {
+    "key": "董事会会议要不要公开、提前多久通知，代理投票和邮寄投票，罢免董事的门槛，选举程序",
+    "has": "(meeting)[^.]{0,250}(open to|may attend|shall be open|notice|days? (before|in advance|prior))|(notice)[^.]{0,250}(meeting)[^.]{0,200}(days?|hours?)|(proxy|proxies|absentee ballot|mail(ed)? ballot|secret ballot|electronic voting|vote by mail)[^.]{0,250}(may|shall|must|valid|count)|(remov)[^.]{0,200}(director|board member|member of the (executive )?board)[^.]{0,250}(vote|majority|two-thirds|percent|petition)|(election)[^.]{0,250}(shall|must|inspector|ballot|candidate|nominat)|(attend|speak)[^.]{0,200}meeting",
+    "label": "board meetings and elections",
+    "comment": "有：条文写明董事会或业主会议须对业主公开、提前多少天通知、业主能发言，代理投票、邮寄或秘密投票的规则，罢免董事要多少票，或选举程序（提名、选票、计票）；没有：本地和联网都没摘到。起因：5.5 万帖里“董事会会议、选举、投票”1579 帖，排第六（第零关串 12-21 给的名单）。与“逾期不开会法院下令开会”“董事查账”两个旧主题不重复。",
+    "ask": "rules on HOA or condominium association meetings and elections: whether board and owner meetings must be open to owners and how many days' notice they need, owners' right to attend or speak, proxy voting, mail, absentee, electronic or secret ballots, the vote needed to remove a director, and election procedures (nominations, ballots, counting, inspectors)",
+    "exam": {
+      "yes": {
+        "Colorado": "38-33.3-308",
+        "California": "4920",
+        "Nevada": "116.31085"
+      },
+      "no": [
+        "Atlantis"
+      ],
+      "note": "三条都已在本地读原文（2026-12-21）：科州 38-33.3-308 业主会议提前 10–50 天通知；加州 4920 董事会会议提前 4 天通知；内州 116.31085 业主可出席董事会会议并发言。"
+    }
+  },
   "towing": {
     "key": "协会能不能拖车、拖之前要不要通知或立牌、公共街道上的车管不管得着",
     "has": "(tow|towed|towing|remov(e|al) of (a |any )?vehicles?)[^.]{0,300}(sign|notice|posted|hours?|days?|may|shall|must|not)|(sign|notice)[^.]{0,250}(tow|towed|towing|tow-away)|(public (street|road|roadway)|thoroughfare)[^.]{0,250}(park|vehicle|tow)|(may|shall|must)[^.]{0,150}(tow|remov[a-z]*)[^.]{0,150}vehicle|vehicles?[^.]{0,150}(will|may|shall) be (towed|removed)",
