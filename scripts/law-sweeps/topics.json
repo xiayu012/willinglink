@@ -335,5 +335,23 @@
       ],
       "note": "三条都已在本地读原文（2026-12-21）：内州 116.31084 董事会成员能从议题得利须披露并回避表决；加州 5350(b) 董事不得就本人受罚、本人欠费付款计划等事项投票；科州 38-33.3-303(2) 开发商指派的董事须尽受托人注意义务，业主选出的董事只对故意或肆意行为负责。"
     }
+  },
+  "disputes": {
+    "key": "告 HOA 或被 HOA 告：起诉前是否必须先调解或走内部争议解决、胜诉方律师费、时效、能否上小额法庭",
+    "has": "(mediat|arbitrat|alternative dispute resolution|dispute resolution|internal dispute)[^.]{0,300}(before|prior to|may not (file|commence|bring)|shall|must|required|condition)|(may not|shall not) (file|commence|bring)[^.]{0,250}(action|suit|lawsuit)|(prevailing party)[^.]{0,250}(attorney|fees|costs)|(attorney'?s?’?s? fees)[^.]{0,250}(prevailing|award|shall be|may be)|(small claims)[^.]{0,250}(court|action)|(action|claim|proceeding)[^.]{0,200}(must be|shall be) (commenced|brought)[^.]{0,120}(within|years?)|(civil action|bring an action|sue)[^.]{0,250}(owner|association|declarant)|(may|shall) bring (a|an) (civil )?action",
+    "label": "lawsuits between owners and the HOA",
+    "comment": "有：条文写明起诉协会（或协会起诉业主）前须先调解/仲裁/内部争议解决、胜诉方可拿回律师费、诉讼时效、小额法庭可用，或业主/协会可提起民事诉讼；没有：本地和联网都没摘到。起因：5.5 万帖里“告 HOA 或被 HOA 告”808 帖，排第十（第零关串 12-21 给的名单）。与“逾期不开会法院下令开会”“记录罚则”不重复。",
+    "ask": "rules on lawsuits between owners and an HOA or condominium association: whether mediation, arbitration or internal dispute resolution is required before filing suit, whether the prevailing party recovers attorney's fees and costs, limitation periods for such actions, whether small claims court may be used, and owners' or the association's right to bring a civil action to enforce the statute or governing documents",
+    "exam": {
+      "yes": {
+        "California": "5930",
+        "Colorado": "38-33.3-123",
+        "Nevada": "116.4117"
+      },
+      "no": [
+        "Atlantis"
+      ],
+      "note": "三条都已在本地读原文（2026-12-21）：加州 5930 协会或业主须先尝试替代性争议解决才能向高等法院提起执行之诉，(c) 不适用于小额诉讼；科州 38-33.3-123 欠费收费及律师费上限，并有执行之诉胜诉方律师费；内州 116.4117 违反本章或章程受实际损失者可提起民事诉讼，含律师费。"
+    }
   }
 }
