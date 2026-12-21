@@ -276,7 +276,7 @@ export const askedForYes = (text: string) => /\b(reply|say|answer|write back)\s+
 export const wroteItHere = (text: string) => /["“][^"“”]{250,}["”]/.test(text) || /^(To the |Dear )/m.test(text);
 /** 嘴上说“我可以帮你写”却没亮按钮（2026-12-21 线上：涨会费、要账目两题都只有话没有按钮，人没处点）。 */
 export const offeredToWrite = (text: string) => /\bI (can|could|will|'ll) (also )?(draft|write|prepare|send (this|it|that|them) as)\b|\bthe letter (would|will)\b|我(可以|能)(帮您?你?)?(起草|写)/i.test(text);
-const SHOW_BUTTON = "You offered to write a letter but showed no button, so they have nothing to press. Call offer_feature for that letter now and write nothing more.";
+const SHOW_BUTTON = "You offered to write a letter but showed no button, so they have nothing to press. Call offer_feature for that letter now and write nothing more: your reply is already on their screen.";
 const WRITE_NOW = "You told them to send something in writing, or offered to write it, but no letter was written in this reply. They came here so they do not have to write it. If one of the features writes the letter that fits the next step, call draft_letter for it now with the facts you already have, including what the other side answered. Then add one or two sentences: what the letter does and that it is ready. Do not repeat what you already said. If none of the features writes it, write the letter yourself, in full, in this reply. Never ask them to say yes before you write. Only if a fact that only they know is truly missing, ask for that one fact instead.";
 
 function lettersSoFar(state: BrainState | undefined) {
