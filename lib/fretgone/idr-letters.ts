@@ -32,8 +32,8 @@ export function disputeLetter(mode: "idr" | "adr", state: string, law: string): 
     "Dear HOA,",
     `I'm formally requesting ${name} under ${law}.`,
     `What this is about: ${DISPUTE_BLANK}`,
-    "I've engaged WillingLink to handle communications regarding this dispute on my behalf. Please direct further correspondence to WillingLink and keep me copied.",
-    `I also ask the board to authorize WillingLink to coordinate communications between us. Please confirm whether the board agrees and identify the board member or other authorized representative handling this ${mode.toUpperCase()} request.`,
+    // jimmy 2026-12-21：“委托代理这个词的确不太应该。过去的写法反而是错的。”业主自己跟董事会往来，抄送我们只是留底。
+    `Please reply to me, using Reply All, because the copied address keeps my record of this. Tell me which board member or other authorized representative is handling this ${mode.toUpperCase()} request.`,
     ASKS[mode][state] ?? "Please respond within 14 days and let me know the next steps.",
     "Thank you,\n[your name and address]",
   ].join("\n\n");
