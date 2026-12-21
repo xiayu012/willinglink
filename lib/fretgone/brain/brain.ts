@@ -317,8 +317,8 @@ const words = (s: string) => {
 };
 export const lastQuestion = (t: string) => (t.trim().match(/[^.!?。！？\n]*[?？]\s*$/) ?? [""])[0].trim();
 export const sameQuestion = (a: string, b: string) => { const x = words(a), y = words(b); if (x.size < 3 || y.size < 3) return false; let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.min(x.size, y.size) >= 0.7; };
-export function guardReply(t: string, o: { stateKnown: boolean; letterThisTurn: boolean; earlier: string[] }): string | undefined {
-  if (!o.stateKnown && CITES_LAW.test(t)) return ASK_STATE;
+export function guardReply(t: string, o: { stateKnown: boolean; letterThisTurn: boolean; earlier: string[]; namesState?: boolean }): string | undefined {
+  if (!o.stateKnown && (CITES_LAW.test(t) || o.namesState)) return ASK_STATE;
   if (o.letterThisTurn && t.trim().length > (/[\u4e00-\u9fff]/.test(t) ? 200 : 380)) return SHORT_AFTER_LETTER;
   const q = lastQuestion(t);
   if (q && o.earlier.some((e) => sameQuestion(q, lastQuestion(e)))) return ASKED_ALREADY;
@@ -506,7 +506,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {
     const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined,
-      unfinished: !outsider && channel !== "sms" ? (t) => (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: steps.some((s) => s.startsWith("draft_letter:")), earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)) : undefined }).catch((e) => {
+      unfinished: !outsider && channel !== "sms" ? (t) => (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: steps.some((s) => s.startsWith("draft_letter:")), namesState: stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)) : undefined }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });
