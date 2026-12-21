@@ -219,6 +219,18 @@ function pageLetter(id: string, values: Values) {
 }
 
 /** 以前几轮写好的信里的法条和提醒：工具结果不进历史，不带上的话，它下一轮会不认得自己信里的法条（2026-12-21 实测：叫业主别信那一行）。 */
+/**
+ * 案子已经走到第二步，它叫人“再给董事会发一封书面要求”，自己却没写（2026-12-21 漏水那题实测，嘱咐过仍会犯）：
+ * 收尾前由代码认出来，让它当场写。只管已经写过信的对话：第一次开口时事实往往还不够，说“我可以帮您写”是对的。
+ */
+export function letterPromised(text: string) {
+  return /\b(send|write|email|give|mail)\b[^.!?\n]{0,60}\b(board|manager|management|association|HOA|owner|neighbou?r|insurer|company)\b[^.!?\n]{0,80}\b(written|letter|demand|notice|request|complaint|in writing)\b/i.test(text)
+    || /\b(ask|tell)\b[^.!?\n]{0,40}\b(board|manager|association|HOA)\b[^.!?\n]{0,30}\bin writing\b/i.test(text)
+    || /\b(I'll|I will|I can|want me to|shall I)\b[^.!?\n]{0,30}\b(write|draft|prepare)\b/i.test(text)
+    || /(再|接着|然后|可以|要)[^。！？\n]{0,20}(发|寄|写)[^。！？\n]{0,20}(信|书面|函|通知)/.test(text);
+}
+const WRITE_NOW = "You told them to send something in writing, or offered to write it, but no letter was written in this reply. They came here so they do not have to write it. If one of the features writes the letter that fits the next step, call draft_letter for it now with the facts you already have, including what the other side answered. Then add one or two sentences: what the letter does and that it is ready. Do not repeat what you already said. Only if a fact that only they know is truly missing, ask for that one fact instead.";
+
 function lettersSoFar(state: BrainState | undefined) {
   const lines = (state?.drafts ?? []).slice(-6).flatMap((d) => {
     const m = manifestById(d.id);
@@ -331,7 +343,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   };
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {
-    const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined }).catch((e) => {
+    const got = await engine({ system: outsider ? OUTSIDER : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" ? onText : undefined,
+      unfinished: !outsider && channel !== "sms" && before?.drafts?.length ? (t) => (!steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) ? WRITE_NOW : undefined) : undefined }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });
