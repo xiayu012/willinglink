@@ -73,15 +73,22 @@ jobs:
         run: |
           curl -s -H "authorization: Bearer $AI_GATEWAY_API_KEY" https://ai-gateway.vercel.sh/v1/credits | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log("网关余额 $"+JSON.parse(s).balance))'
           tail -5 scripts/law-sweeps/out/paid/ledger.jsonl 2>/dev/null || true
+      # 补库：topics 填 fill，只下载 manual-urls.json 里还没存过的整章原文并列出各辖区还缺哪部法，不摘句、不调模型、不花网关的钱。
+      - name: Fill library
+        if: inputs.topics == 'fill' && !inputs.check_only
+        run: |
+          mkdir -p /tmp && cd scripts/law-sweeps
+          timeout 1500 node fetch_manual.mjs 2>&1 | tee /tmp/run.log | tail -40
+          node chapters.mjs 2>&1 | tee -a /tmp/run.log
       - name: Smoke (only listed states)
-        if: inputs.states != '' && inputs.topics != 'pubkey' && !inputs.check_only
+        if: inputs.states != '' && inputs.topics != 'pubkey' && inputs.topics != 'fill' && !inputs.check_only
         run: |
           cd scripts/law-sweeps
           export LAW_SWEEP_RUN_AT=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
           node fetch_manual.mjs | tail -12; node chapters.mjs
           for t in $TOPICS; do node extract.mjs "$t" "$STATES" --fallback && node audit.mjs "$t" && STATES="$STATES" node verify.mjs "$t" || exit $?; done
       - name: Full run
-        if: inputs.states == '' && inputs.topics != 'pubkey' && !inputs.check_only
+        if: inputs.states == '' && inputs.topics != 'pubkey' && inputs.topics != 'fill' && !inputs.check_only
         run: |
           set -o pipefail
           sh scripts/law-sweeps/run_topic.sh $TOPICS 2>&1 | tee /tmp/run.log
@@ -99,7 +106,7 @@ jobs:
           echo $PUB > /tmp/save/PUBKEY
           # 只在整次运行成功时才带回 law-sweeps.mjs；失败的运行（如考题没过）保留上一次成功的那份，
           # 免得用分支上的旧记录盖掉别的主题刚扫出的结果（12-21 management 考题没过，盖掉了 towing 第二遍的结果）
-          if [ "${{ job.status }}" = "success" ]; then cp workers/gmail/law-sweeps.mjs /tmp/save/law-sweeps.mjs; else git show origin/lawdb-data:law-sweeps.mjs > /tmp/save/law-sweeps.mjs; fi
+          if [ "${{ job.status }}" = "success" ] && [ "${{ inputs.topics }}" != "fill" ]; then cp workers/gmail/law-sweeps.mjs /tmp/save/law-sweeps.mjs; else git show origin/lawdb-data:law-sweeps.mjs > /tmp/save/law-sweeps.mjs; fi
           cp /tmp/run.log /tmp/save/run.log 2>/dev/null || true
           git config user.name "law-sweep bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
