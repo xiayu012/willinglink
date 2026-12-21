@@ -42,3 +42,20 @@ console.log('records request tests passed');
   assert.match(w({ state: 'Guam' }), /§45121/);
   assert.match(w({ state: 'Puerto Rico' }), /Ley 129-2020/);
 }
+{
+  // 公寓只引公寓法；没说是哪类就两条都写明各管谁；只管业主协会的罚则不写进公寓的信。
+  const { recordsRequestLetter: w, CONDO_RECORDS_LAWS, RECORDS_LAWS: base } = await import('./records-request.mjs');
+  for (const [state, law] of Object.entries(CONDO_RECORDS_LAWS)) {
+    assert.ok(base[state], state);
+    const condo = w({ state, condo: true });
+    assert.ok(condo.includes(`under ${law.citation}, as applicable`), state);
+    assert.ok(!condo.includes(base[state].citation), `${state} 公寓信引了 HOA 的法`);
+    assert.ok(w({ state }).includes(`${base[state].citation} (homeowners associations) or ${law.citation} (condominiums)`), state);
+  }
+  assert.doesNotMatch(w({ state: 'Texas', condo: true }), /209\.005/);
+  assert.match(w({ state: 'Texas' }), /Forward copies of these records/);
+  assert.doesNotMatch(w({ state: 'New Mexico', condo: true }), /\$50/);
+  assert.match(w({ state: 'Nevada', condo: true }), /116\.31175/);
+  assert.match(w({ state: 'Virginia', condo: true, purpose: 'to see what the dues increase pays for.' }), /Why I am asking: to see what the dues increase pays for\.\n/);
+  assert.doesNotMatch(w({ state: 'Virginia', condo: true }), /Why I am asking/);
+}

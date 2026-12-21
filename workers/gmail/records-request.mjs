@@ -70,23 +70,13 @@ export const RECORDS_LAWS = {
     citation: "Kan. Stat. Ann. §58-4616",
     note: "The cited provision applies to communities covered by the Kansas Uniform Common Interest Owners Bill of Rights Act.",
   },
-  Kentucky: {
-    citation: "KRS §273.233",
-    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
-  },
-  Louisiana: {
-    citation: "La. R.S. §12:223",
-    note: "The cited provision applies to voting members of corporations.",
-  },
+  Kentucky: { citation: "KRS §381.795", note: "Planned communities; the association's own rules can set the time, the place and a copying fee." },
+  Louisiana: { citation: "La. R.S. §9:1141.36", note: "Homeowners associations; ask for specific records." },
   Maine: {
     citation: "33 M.R.S. §1603-118",
     note: "Condominiums; the law calls for 10 days’ written notice.",
   },
-  // 公寓另有公寓法：业主协会法条不能套给公寓业主（2026-12-20，弗吉尼亚同类）。条号等 56 辖区扫完再加。
-  Maryland: {
-    citation: "Md. Code, Real Prop. §11B-112 (homeowners associations) or the Maryland Condominium Act (condominiums)",
-    note: "A condominium is covered by the Maryland Condominium Act; homeowners associations by §11B-112.",
-  },
+  Maryland: { citation: "Md. Code, Real Prop. §11B-112" },
   Massachusetts: {
     citation: "Mass. Gen. Laws ch. 183A, §10(c)",
     note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
@@ -120,14 +110,8 @@ export const RECORDS_LAWS = {
     citation: "N.J. Stat. §15A:5-24",
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
-  "New Mexico": {
-    citation: "N.M. Stat. §53-8-51",
-    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
-  },
-  "New York": {
-    citation: "N.Y. Not-for-Profit Corp. Law §621 (incorporated associations) or the New York Condominium Act (condominiums)",
-    note: "The nonprofit-corporation provision applies when the HOA is a not-for-profit corporation and the homeowner is a member; a condominium is covered by the New York Condominium Act.",
-  },
+  "New Mexico": { citation: "NMSA §47-16-5" },
+  "New York": { citation: "N.Y. Not-for-Profit Corp. Law §621", note: "The nonprofit-corporation provision applies when the HOA is a not-for-profit corporation and the homeowner is a member." },
   Nevada: { citation: "NRS §§116.31175 and 116.3118" },
   "North Carolina": {
     citation: "N.C. Gen. Stat. §§47F-3-118 and 47C-3-118",
@@ -162,27 +146,17 @@ export const RECORDS_LAWS = {
     note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
   },
   Texas: {
-    citation: "Texas Property Code §209.005 (property owners' associations) or the Texas Uniform Condominium Act (condominiums)",
-    note: "For a property owners' association under §209.005, Texas requires a records request by certified mail to the HOA address in its management certificate; this email alone does not meet that delivery requirement. A condominium is covered by the Texas Uniform Condominium Act.",
+    citation: "Texas Property Code §209.005",
+    note: "Texas requires a records request by certified mail to the association address in its management certificate; this email alone does not meet that delivery requirement.",
   },
   Utah: { citation: "Utah Code §§57-8a-227 and 57-8-17" },
-  Vermont: {
-    citation: "11B V.S.A. §16.02",
-    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
-  },
-  // 公寓归《弗吉尼亚公寓法》，业主协会归 §55.1-1815：以前公寓业主拿到的信引错了法（2026-12-20）。公寓法的具体条号等查遍各州时一起加。
-  Virginia: {
-    citation: "Virginia Code §55.1-1815 (property owners' associations) or the Virginia Condominium Act (condominiums)",
-    note: "A condominium is covered by the Virginia Condominium Act; other owners' associations by §55.1-1815.",
-  },
+  Vermont: { citation: "27A V.S.A. §3-118", note: "Common-interest communities; the law calls for five days' notice naming the records." },
+  Virginia: { citation: "Virginia Code §55.1-1815", note: "Virginia asks the owner to name the records and the reason for wanting them." },
   Washington: {
     citation: "RCW 64.38.045 or RCW 64.90.495",
     note: "Which statute applies depends on when the community was formed or whether it opted into the newer law.",
   },
-  "West Virginia": {
-    citation: "W. Va. Code §31E-15-1502",
-    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
-  },
+  "West Virginia": { citation: "W. Va. Code §36B-3-118", note: "Common-interest communities." },
   Wisconsin: {
     citation: "Wis. Stat. §181.1602",
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
@@ -192,6 +166,46 @@ export const RECORDS_LAWS = {
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
 };
+
+// 公寓（condominium）归公寓法管，和上面的不是一条的州（2026-12-21 逐州读原文；起因：网站上一位弗吉尼亚公寓业主拿到的信引的是业主协会法）。
+// 上面的表是普通 HOA 或两类都管的条文；用户说是公寓就只引这里的，没说就两条都写明各管谁，不替他猜。
+// 没列的州：同一条管两类（CA CO CT DE MN NV 等）、上面已并列两条（AZ FL IL NC OH OR PA UT），或公寓法里没找到查阅条文（GA ID MS MT ND SD WY）。
+/** @type {Record<string, { citation: string; note?: string }>} */
+export const CONDO_RECORDS_LAWS = {
+  Arkansas: { citation: "Ark. Code §18-13-110", note: "The condominium law opens the book of receipts and expenses and its vouchers to every owner." },
+  Hawaii: { citation: "Haw. Rev. Stat. §514B-154.5" },
+  Indiana: { citation: "Ind. Code §32-25-8-8", note: "The condominium law opens the expense records and the vouchers behind the payments." },
+  Iowa: { citation: "Iowa Code §499B.15" },
+  Kentucky: { citation: "KRS §381.9197" },
+  Louisiana: { citation: "La. R.S. §9:1123.108" },
+  Maryland: { citation: "Md. Code, Real Prop. §11-116" },
+  Missouri: { citation: "Mo. Rev. Stat. §448.3-118" },
+  Nebraska: { citation: "Neb. Rev. Stat. §76-876" },
+  "New Jersey": { citation: "N.J. Stat. §46:8B-14(g)", note: "The condominium law opens the accounting records, with an account for each unit." },
+  "New Mexico": { citation: "NMSA §47-7C-18" },
+  "New York": { citation: "N.Y. Real Prop. Law §339-w", note: "The condominium law opens the records of receipts and expenses and the vouchers behind the payments." },
+  Oklahoma: { citation: "Okla. Stat. tit. 60, §521", note: "The condominium law opens the book of receipts and expenses and its vouchers." },
+  "South Carolina": { citation: "S.C. Code §27-31-180", note: "The condominium law opens the book of receipts and expenses and its vouchers." },
+  Texas: {
+    citation: "Texas Property Code §82.1141",
+    note: "Texas requires a condominium records request by certified mail to the association address in its management certificate; this email alone does not meet that delivery requirement.",
+  },
+  Virginia: { citation: "Virginia Code §55.1-1945", note: "Virginia asks the owner to name the records and the reason for wanting them." },
+  Wisconsin: { citation: "Wis. Stat. §703.20" },
+};
+
+/** 信里引的条文：公寓只引公寓法；没说是哪类就两条都写，各注明管谁。 */
+export function recordsLaw(state = '', condo = false) {
+  const own = RECORDS_LAWS[state]?.citation;
+  const unit = CONDO_RECORDS_LAWS[state]?.citation;
+  if (!unit) return own;
+  return condo ? unit : `${own} (homeowners associations) or ${unit} (condominiums)`;
+}
+/** 页面和 AI 看到的提醒。 */
+export function recordsNote(state = '', condo = false) {
+  const unit = CONDO_RECORDS_LAWS[state];
+  return condo && unit ? unit.note : RECORDS_LAWS[state]?.note;
+}
 
 // 拖着不给记录要赔多少（2026-12-19 查遍 56 辖区，见 law-sweeps.mjs；条文原句读自 leginfo/hopb.co 全文）。
 // CO、FL(HOA) 的罚款认挂号信；邮件本身不够，所以句子里写明。
@@ -217,6 +231,9 @@ export const RECORDS_PENALTY = {
   Wisconsin: "If the association is a nonprofit corporation and refuses, a court that orders the inspection must also order it to pay my costs, including reasonable attorney's fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (Wis. Stat. §181.1604(3)).",
   'District of Columbia': "If the association is a nonprofit corporation and refuses, a court that orders the inspection must also order it to pay my costs, including reasonable attorney's fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (D.C. Code §29-413.04).",
 };
+
+// 这两条罚则只管业主协会，不管公寓。
+const HOA_ONLY_PENALTY = new Set(['Texas', 'New Mexico']);
 
 export const RECORDS = {
   financial: 'Budget, yearly financial statements and financial records',
@@ -272,11 +289,11 @@ const MANAGER = {
   openitems: 'On behalf of the board: we want nothing to get lost when staff change. Could you send us one list of every open issue and project, with these for each?\n- what it is\n- who has it now\n- the last step and its date\n- the next step and when it is due\n\nPlease update it before each board meeting.',
 };
 
-export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', court = false, hoaName = '', name = '', home = '' }) {
+export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', condo = false, purpose = '', court = false, hoaName = '', name = '', home = '' }) {
   const sign = [name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [];
   const toManager = need.filter((k) => k in MANAGER);
   if (toManager.length) return ['Hi,', '', ...toManager.map((k) => MANAGER[/** @type {keyof typeof MANAGER} */ (k)]).join('\n\n').split('\n'), '', 'Please reply to all. Thank you.', ...sign].join('\n');
-  const law = RECORDS_LAWS[state]?.citation;
+  const law = recordsLaw(state, condo);
   const all = ASKS(state === 'California');
   const picked = need.filter((k) => k in all);
   const lines = (picked.length || which ? picked : ['financial']).flatMap((k) => all[/** @type {keyof typeof all} */ (k)]);
@@ -287,14 +304,17 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     `I am an owner, and I ask to see these records${law ? `, which are open to owners under ${law}, as applicable` : ''}:`,
     ...(which ? [`- ${t(which)}`] : []),
     ...lines.map((x) => `- ${x}`),
+    // 弗吉尼亚和示范非营利法都要业主说明用途；只写用户自己说的理由，不替他编。
+    ...(t(purpose) ? ['', `Why I am asking: ${t(purpose)}.`] : []),
     ...(before || ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] ? ['', [before ? `I have asked before: ${before}.` : '', ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] || ''].filter(Boolean).join(' ')] : []),
     '',
     'Please:',
-    '1. Send electronic copies, or give me a date and place to inspect them, within the time the law allows.',
+    // 德州要求申请里写明是先看还是直接要副本（§82.1141(d)）。
+    state === 'Texas' ? '1. Forward copies of these records to me, electronically if you can, within the time the law allows.' : '1. Send electronic copies, or give me a date and place to inspect them, within the time the law allows.',
     '2. If you hold anything back, send the rest and list what was held back and why.',
     '3. If there is a copying charge, tell me the amount first.',
     ...(need.includes('evidence') ? ['4. Keep any video of the incident and do not delete it while this is open.'] : []),
-    ...(RECORDS_PENALTY[state] ? ['', RECORDS_PENALTY[state]] : []),
+    ...(RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) ? ['', RECORDS_PENALTY[state]] : []),
     // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。
     ...(court ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
     '',
