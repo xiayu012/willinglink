@@ -41,13 +41,14 @@ function allFiles(name) {
 /** 条号的主体：去掉 §、括号里的款项、末尾标点。“§ 718.111(12)(c)” → “718.111”。 */
 const core = (sec) => String(sec).replace(/^[§\s]+|^(sec(tion)?\.?\s*)/i, '').replace(/\(.*$/, '').replace(/[.:,;-]+$/, '').trim();
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** 在一份原文里找条号：返回出现位置，heading=是否像条文本身的开头（行首，前面最多有 §/Sec.）。 */
+/** 在一份原文里找条号：返回出现位置，heading=是否像条文本身的开头（行首，前面最多有 §/Sec./法典缩写如 NRS）。
+ * 12-21 内州 116.31084 行首是 “NRS  116.31084”，原先不算条文开头，只读到目录，考题挂了。 */
 function locate(raw, c) {
   const re = new RegExp(`(?<![0-9A-Za-z.-])${esc(c)}(?![0-9A-Za-z])`, 'g'); const at = [];
   for (const m of raw.matchAll(re)) {
     const lineStart = raw.lastIndexOf('\n', m.index) + 1;
     const before = raw.slice(lineStart, m.index);
-    at.push({ i: m.index, heading: /^\s*(§+\s*|sec(tion)?\.?\s*|[0-9]+\s*v\.?\s*i\.?\s*c\.?\s*§?\s*|[a-z.]+\s+§\s*)?$/i.test(before) });
+    at.push({ i: m.index, heading: /^\s*(§+\s*|sec(tion)?\.?\s*|[0-9]+\s*v\.?\s*i\.?\s*c\.?\s*§?\s*|[a-z.]+\s+§\s*|(NRS|ORS|RCW|KRS|HRS|MCL|A\.?R\.?S\.?|C\.?R\.?S\.?|G\.?S\.?|N\.?R\.?S\.?)\s*§?\s*)?$/i.test(before) });
   }
   return at;
 }

@@ -317,5 +317,23 @@
     "misfire": {
       "Idaho": "514B-135 是夏威夷公寓法条号，爱达荷 55-32 章没有这条"
     }
+  },
+  "director_conflicts": {
+    "key": "董事利益冲突和失职：冲突要不要披露并回避表决、董事的受托责任和注意义务、罢免以外怎么追究董事",
+    "has": "(director|board member|member of (the|an) (executive )?board|officer)[^.]{0,300}(disclos|abstain|recuse|shall not vote|may not vote|personal (profit|interest|benefit|gain)|conflict of interest|fiduciar|good faith|duty of (care|loyalty)|business[- ]judgment|liable|wanton|willful)|(conflict of interest|interested director|self-dealing)[^.]{0,250}(shall|must|disclos|void|voidable)|(compensat|remunerat)[^.]{0,150}(director|board member)",
+    "label": "director conflicts of interest and duties",
+    "comment": "有：条文写明董事有利益冲突时要披露、回避表决（或此类合同可撤销），董事是受托人、要尽注意义务/忠实义务，适用商业判断规则或只对故意重大过失负责，董事不得领报酬，或罢免以外追究董事的途径；没有：本地和联网都没摘到。起因：5.5 万帖里“董事利益冲突和失职”786 帖，排第九（第零关串 12-21 给的名单）。与“董事会会议和选举”（罢免门槛）、“董事查账”两主题不重复。",
+    "ask": "rules on HOA or condominium board members' conflicts of interest and duties: whether a director with a personal interest must disclose it and abstain from voting, whether interested-director contracts are void or voidable, directors' fiduciary duty, duty of care or loyalty, the business-judgment rule or liability standard, bans on director compensation, and ways owners can hold directors accountable other than removal",
+    "exam": {
+      "yes": {
+        "Nevada": "116.31084",
+        "California": "5350",
+        "Colorado": "38-33.3-303"
+      },
+      "no": [
+        "Atlantis"
+      ],
+      "note": "三条都已在本地读原文（2026-12-21）：内州 116.31084 董事会成员能从议题得利须披露并回避表决；加州 5350(b) 董事不得就本人受罚、本人欠费付款计划等事项投票；科州 38-33.3-303(2) 开发商指派的董事须尽受托人注意义务，业主选出的董事只对故意或肆意行为负责。"
+    }
   }
 }
