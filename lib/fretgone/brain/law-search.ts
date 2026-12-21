@@ -28,3 +28,23 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
   }
   return [...found.values()];
 }
+
+const norm = (s: string) => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
+
+/** 信里没有法律依据时，现查本州条文补一句：引的原句必须逐字在条文里，对不上就不放（2026-12-21 jimmy：现查要进功能流程）。 */
+export async function legalBasis(state: string, about: string, ask: (system: string, user: string) => Promise<string>, search: typeof searchLaw = searchLaw): Promise<string | null> {
+  const passages = await search(state, [about, `${about}. What the statute requires of the association or gives the owner, any deadline, and exceptions.`]).catch(() => []);
+  if (!passages.length) return null;
+  const raw = await ask(
+    'From the statute passages, pick the one sentence or clause that most directly gives this owner a right, or puts a duty or deadline on the association, for the matter described. Answer only JSON: {"cite":"the section number as written in the passage","quote":"that sentence copied exactly, at most 300 characters"}. If no passage says so plainly, answer {"cite":"","quote":""}. Skip passages that are summaries or commentary.',
+    `${passages.map((p) => p.text).join("\n---\n")}\n\nState: ${state}\nMatter: ${about}`,
+  ).catch(() => "");
+  const j = raw.match(/\{[\s\S]*\}/)?.[0];
+  if (!j) return null;
+  let o: { cite?: string; quote?: string };
+  try { o = JSON.parse(j); } catch { return null; }
+  const quote = String(o.quote ?? "").trim().slice(0, 320);
+  const cite = String(o.cite ?? "").trim().slice(0, 60);
+  if (quote.length < 30 || !cite) return null;
+  return passages.some((p) => norm(p.text).includes(norm(quote))) ? `The statute I am relying on (${cite}): "${quote}"` : null;
+}

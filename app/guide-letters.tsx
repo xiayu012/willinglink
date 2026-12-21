@@ -60,7 +60,7 @@ function InlinePage({ slug, title, values }: { slug: string; title: string; valu
 
 // 聊天里直接出信（2026-12-19 jimmy：开发和 AI 要一体，“无非就是连一种连接的动作”）。信就是各功能说明书里现成的纯函数，
 // 这里拿导购问到的答案去调它：功能改了、新增了，这里自动跟着有，不用另外做页面。
-export function GuideLetters({ items, onOpen, zh = false }: { zh?: boolean; items: { id: string; title: string; href: string; values: Answers }[]; onOpen: (id: string) => void }) {
+export function GuideLetters({ items, onOpen, zh = false }: { zh?: boolean; items: { id: string; title: string; href: string; values: Answers; lawNote?: string }[]; onOpen: (id: string) => void }) {
   const [edits, setEdits] = useState<Record<string, { from: string; text: string }>>({});
   const [to, setTo] = useState<Record<string, string>>({});
   const [ref] = useState(() => Math.random().toString(36).slice(2, 10));
@@ -71,7 +71,7 @@ export function GuideLetters({ items, onOpen, zh = false }: { zh?: boolean; item
     // 信随州变的功能：还没问到州就先不出信。
     const gate = m.fields.find((f) => f.kind === "state" && (f.required || f.gate));
     if (gate && !answers[gate.key]) return [];
-    const body = m.letter(answers);
+    const body = m.letter(answers) + (item.lawNote ? `\n\n${item.lawNote}` : "");
     return body ? [{ m, item, answers, body }] : [];
   });
   const pages = items.filter((i) => !MANIFESTS.some((x) => x.id === i.id) && PAGES[slugOf(i.href)]);

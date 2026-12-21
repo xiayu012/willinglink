@@ -243,7 +243,7 @@ export function BrainChat() {
   }, [talked, busy]);
   const mic = useMic(setText, (words) => say(words, true));
   const zh = /[\u4e00-\u9fff]/.test(chat.lines.filter((l) => l.who === "you").map((l) => l.text).join(""));
-  const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values }));
+  const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values, lawNote: d.lawNote }));
   return (
     <div className={styles.askSearch}>
       <div role="log" aria-label="Conversation">
