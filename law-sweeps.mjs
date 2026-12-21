@@ -1404,7 +1404,7 @@ export const SWEEPS = [
       'New York': { has: '339-U', url: 'https://newyork.public.law/laws/n.y._real_property_law_section_339-d' },
       'North Carolina': { has: 'governing documents', url: 'https://www.hopb.co/north-carolina-hoa-laws-condominium-act-chapter-47c' },
       'North Dakota': { has: '47-04.1-07', url: 'https://ndlegis.gov/cencode/t47c04-1.pdf' },
-      'Northern Mariana Islands': { has: '47-04.1-07', url: 'https://www.govinfo.gov/content/pkg/STATUTE-90/pdf/STATUTE-90-Pg263.pdf' },
+      'Northern Mariana Islands': { blocked: '存疑：自动摘到的句子经人核对不对（47-04.1-07 是北达科他法条号（govinfo 那份联邦法规 PDF 不是北马里亚纳法），不是北马里亚纳），本辖区原文还没读到这条，不能记有也不能记没有', url: 'https://cnmilaw.gov/commonwealth-code', tried: ['https://cnmilaw.gov/commonwealth-code/8364', 'https://cnmilaw.gov/commonwealth-code/8366', 'https://cnmilaw.gov/commonwealth-code/8367', 'https://uscode.house.gov/us/usc/t48/s1801/', 'https://uscode.house.gov/us/usc/t48/chapter17.html', 'https://cnmilaw.gov/covenant'] },
       'Ohio': { has: '5311.032', url: 'https://codes.ohio.gov/ohio-revised-code/chapter-5311' },
       'Oklahoma': { none: true, url: 'https://www.hopb.co/oklahoma-real-estate-development-act' },
       'Oregon': { has: '100.102', url: 'https://www.oregonlegislature.gov/bills_laws/ors/ors100.html' },
