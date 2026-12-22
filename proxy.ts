@@ -139,7 +139,9 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     pathname === "/api/fretgone/event" ||
     pathname === "/api/fretgone/visit" ||
     // 自动开发流水线的回调：靠 x-pipeline-secret 认人，没有会话 cookie（2026-12-12 首次真跑：被重定向到访客登录）。
-    pathname === "/api/fretgone/feature-request"
+    pathname === "/api/fretgone/feature-request" ||
+    // 章程样本入库，同样靠 x-pipeline-secret 认人。
+    pathname === "/api/fretgone/sample-index"
   ) {
     return NextResponse.next();
   }
