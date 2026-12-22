@@ -248,6 +248,13 @@ async function withLawNote<T extends { error?: string }>(out: T, state: BrainSta
   return out;
 }
 
+/** 用户自己打了引号的话里，有没有这一句：有才算对方原话。 */
+export function quotedBy(said: string, words: string): boolean {
+  const flat = (t: string) => t.replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{N}' ]+/gu, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  const want = flat(words);
+  return Boolean(want) && [...said.matchAll(/["\u201c\u300c]([^"\u201c\u201d\u300c\u300d]+)["\u201d\u300d]/g)].some((m) => flat(m[1]).includes(want));
+}
+
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
@@ -272,6 +279,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     added[f2.key] = extra;
     delete got[f2.key];
   }
+  for (const f2 of manifestById(id)?.fields ?? []) if (f2.quoted && got[f2.key] && !quotedBy(said, String(got[f2.key]))) delete got[f2.key];
   const known = knownFacts(state.drafts);
   const values: Values = { ...Object.fromEntries(ownKeys(id).filter((k) => known[k]).map((k) => [k, known[k]])), ...old?.values, ...got };
   const m = manifestById(id);
