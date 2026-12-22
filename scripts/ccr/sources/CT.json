@@ -12,5 +12,26 @@
   "type": "condominium declaration",
   "url": "https://nebula.wsimg.com/481102ecedb14921b4bb4d1844e42768?AccessKeyId=BE4101BAB4BD25F695F0&disposition=0&alloworigin=1",
   "source": "association website"
+ },
+ {
+  "state": "CT",
+  "community": "Avalon Farms (Middlebury)",
+  "type": "declaration (1999)",
+  "url": "https://www.avalonfarms.org/documents/DECLARATION_OF_AVALON_FARMS.pdf",
+  "source": "Community association website"
+ },
+ {
+  "state": "CT",
+  "community": "Lake Waubeeka (Danbury)",
+  "type": "bylaws (2015)",
+  "url": "https://lakewaubeeka.org/wp-content/uploads/2019/10/2014-NEW-APPROVED-BYLAWS_Final.pdf",
+  "source": "Community association website"
+ },
+ {
+  "state": "CT",
+  "community": "Lake Waubeeka (Danbury)",
+  "type": "rules (2020)",
+  "url": "https://lakewaubeeka.org/wp-content/uploads/LWA_Rules_Effective_2020_04_28.pdf",
+  "source": "Community association website"
  }
 ]

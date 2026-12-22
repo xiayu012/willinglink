@@ -5,5 +5,34 @@
   "type": "declaration",
   "url": "https://static1.squarespace.com/static/576801aa8419c293abefc61a/t/57d9e78cb3db2bce9901b9e5/1473898415913/VC+Master+Bylaws.pdf",
   "source": "community website"
+ },
+ {
+  "state": "TN",
+  "community": "Pine Ridge Townhomes (Franklin County)",
+  "type": "declaration (2025 draft)",
+  "url": "https://tpucdockets.tn.gov/archive/filings/2025/2500084b.pdf",
+  "source": "Tennessee Public Utility Commission filing"
+ },
+ {
+  "state": "TN",
+  "community": "Cobblestone Village (Spring Hill)",
+  "type": "declaration (2006, unsigned)",
+  "url": "https://springhilltn.org/DocumentCenter/View/13050/Ordinance-08-38-rezoning-property",
+  "source": "City of Spring Hill ordinance file",
+  "scanned": true
+ },
+ {
+  "state": "TN",
+  "community": "Westwind Reserve (Rutherford County)",
+  "type": "bylaws (2021)",
+  "url": "https://psmtllc.com/wp-content/uploads/2025/10/Bylaws.pdf",
+  "source": "Association manager website"
+ },
+ {
+  "state": "TN",
+  "community": "Oakleigh (Rutherford County)",
+  "type": "declaration (1998, amended through 2002)",
+  "url": "https://psmtllc.com/wp-content/uploads/2025/07/OHA-Covenants.pdf",
+  "source": "Association manager website"
  }
 ]

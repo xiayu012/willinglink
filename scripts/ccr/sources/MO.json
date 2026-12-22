@@ -8,16 +8,24 @@
  },
  {
   "state": "MO",
-  "community": "Hook Farms / The Retreat at Hook Farms",
-  "type": "declaration (2021 draft)",
-  "url": "https://devservices.cityofls.net/Planning/GetFile/604439",
-  "source": "City of Lee's Summit development services (planning file)"
+  "community": "Chelsea Rose Estates (Camden County)",
+  "type": "declaration (1990)",
+  "url": "https://efis.psc.mo.gov/Document/Display/334498",
+  "source": "Missouri Public Service Commission filing",
+  "scanned": true
  },
  {
   "state": "MO",
-  "community": "Tailor Made Landing",
-  "type": "declaration (2023 draft)",
-  "url": "https://devservices.cityofls.net/Planning/GetFile/838092",
-  "source": "City of Lee's Summit development services (planning file)"
+  "community": "Liberty Hills and Country Club Estates (Clay County)",
+  "type": "declaration (amended 2024, web page)",
+  "url": "https://sites.google.com/view/liberty-hills-hoa/restrictions-and-bylaws",
+  "source": "Community association website"
+ },
+ {
+  "state": "MO",
+  "community": "Olia Village (Creve Coeur)",
+  "type": "declaration (2024 draft)",
+  "url": "https://crevecoeurmo.gov/DocumentCenter/View/12354/Declaration-of-Covenants---Olia-Village-City-Council-2-22-24?bidId=",
+  "source": "City of Creve Coeur"
  }
 ]
