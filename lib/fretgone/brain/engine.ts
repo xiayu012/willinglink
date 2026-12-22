@@ -138,6 +138,8 @@ export async function runEngine({ system, note, history, message, tools, use, on
         // 收尾前看一眼：该做的没做完，就让它接着做一次（只一次，免得没完没了）。
         ...(unfinished ? { hooks: { Stop: [{ hooks: [async (h) => {
           const reason = h.hook_event_name === "Stop" && !h.stop_hook_active ? await unfinished(text || (h.last_assistant_message ?? "")) : undefined;
+          // 复核要求重写时：之前那版作废，只留重写后的，不叠在一起发给人。
+          if (reason?.startsWith("Reviewer:")) text = "";
           return reason ? { decision: "block" as const, reason } : {};
         }] }] } } : {}),
       },
