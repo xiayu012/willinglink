@@ -1,3 +1,4 @@
+存在别的辖区名下的同一份原文，删掉重下： 5 american-samoa/www_akleg_gov_basis_statutes_asp_media_print_secStart_34_08_010_secEnd_34_08_995.txt idaho/legislature_idaho_gov_wp_content_uploads_statutesrules_idstat_Title55_T55CH32_pdf.txt iowa/www_legis_iowa_gov_docs_code_2026_504_622_pdf.txt louisiana/legis_la_gov_legis_ViewDocument_aspx_d_1362251.txt iowa/www_legis_iowa_gov_docs_code_2027_686_pdf.txt
 manual urls: 0 new files, 37 already saved, 3 failed earlier today
 chapters: 51/56 jurisdictions have all three acts locally
   missing New York                   hoa, nonprofit
@@ -5,9 +6,9 @@ chapters: 51/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-director_removal: 考题全过；还要问 53 条（0 条用旧答案），预计 $0.11，余额 $5.51
-law-extract-director_removal: 问了 56 条，花 $0.115
-extract director_removal: 53 with text (reused 0, asked 56, $0.115)
-law-search-director_removal: 考题全过；还要问 6 条（0 条用旧答案），预计 $0.02，余额 $5.39
+law-extract-director_removal: 考题全过；还要问 3 条（50 条用旧答案），预计 $0.01，余额 $5.36
+law-extract-director_removal: 问了 3 条，花 $0.008
+extract director_removal: 53 with text (reused 50, asked 3, $0.008)
+fallback for 0 jurisdictions, 0 got new pages
 STOP: law-audit-director_removal: 考题错 1 道，先改问法，不许全量：
-  Texas（应为 YES）：NO. Texas’s condominium statute says the board may not determine board members’ 
+  Nevada（应为 YES）：NO. Nevada’s statutes include owner/member voting provisions for removal and boa
