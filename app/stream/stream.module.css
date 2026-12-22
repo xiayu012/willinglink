@@ -215,6 +215,18 @@
   color: var(--accent);
 }
 
+.clean {
+  margin-top: -3px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  opacity: 0.9;
+  text-shadow:
+    0 0 2px rgba(0, 0, 0, 0.8),
+    0 1px 5px rgba(0, 0, 0, 0.6);
+}
+
 .saved {
   color: #ffc53d;
 }

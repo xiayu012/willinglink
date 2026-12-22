@@ -207,7 +207,11 @@ const Slide = memo(function Slide({
             <span className={styles.count}>{liked ? 1 : 0}</span>
           </button>
           <button
-            aria-label={cost ? `Download for ${dollars(cost)}` : "Download"}
+            aria-label={
+              cost
+                ? `Download without watermark for ${dollars(cost)}`
+                : "Download without watermark"
+            }
             className={styles.action}
             onClick={() => onDownload(item)}
             type="button"
@@ -218,6 +222,8 @@ const Slide = memo(function Slide({
             <span className={styles.count}>
               {cost ? dollars(cost) : "Save"}
             </span>
+            {/* 刷图时盖着的那层 willinglink 只在网页上，下载到手的没有（老板 2026-12-22：写出来） */}
+            <span className={styles.clean}>No watermark</span>
           </button>
           <button
             aria-label="Save and say what you'd like to see"
@@ -1042,8 +1048,7 @@ export function StreamFeed({
   }, [settled, refreshCredit]);
   /** 说完了，去画。不够就弹充值，他写的话留着；充好了接着画。 */
   const draw = async (words: string, source: string) => {
-    const tooLow = () =>
-      setShort({ need: SCENE_FEE, then: send });
+    const tooLow = () => setShort({ need: SCENE_FEE, then: send });
     const send = async () => {
       setSheet(null);
       askRef.current("pictures");
@@ -1321,82 +1326,89 @@ export function StreamFeed({
   // 手机上优先弹系统分享面板（有「存储图像」，直接进相册）；电脑上直接下载文件。
   // 扣钱和取图同时进行：iPhone 只在他点完的几秒里肯弹分享面板。
   const payingRef = useRef(false);
-  const download = useCallback(async (item: FeedItem) => {
-    if (payingRef.current) {
-      return;
-    }
-    payingRef.current = true;
-    if (!item.local) {
-      capturedRef.current.add(item.id);
-    }
-    const picture = fetch(item.src)
-      .then((r) => (r.ok ? r.blob() : null))
-      .catch(() => null);
-    const paid = item.local ? null : await pay(item.id);
-    payingRef.current = false;
-    if (!item.local && paid?.state !== "ok") {
-      if (paid?.state === "short") {
-        setShort({ need: paid.cents, then: () => download(item) });
-      } else if (paid?.state === "price") {
-        toast(`This one is ${dollars(paid.cents)}. Tap again to download it.`);
-      } else {
-        toast(
-          paid
-            ? "This picture is no longer available."
-            : "Couldn't download this one. Try again."
-        );
+  const download = useCallback(
+    async (item: FeedItem) => {
+      if (payingRef.current) {
+        return;
       }
-      return;
-    }
-    try {
-      const blob = await picture;
-      if (!blob) {
-        throw new Error("no picture");
+      payingRef.current = true;
+      if (!item.local) {
+        capturedRef.current.add(item.id);
       }
-      const ext = blob.type.includes("svg")
-        ? "svg"
-        : blob.type.includes("png")
-          ? "png"
-          : blob.type.includes("jpeg")
-            ? "jpg"
-            : "webp";
-      const name = `willinglink-${item.id.slice(0, 8)}.${ext}`;
-      const file = new File([blob], name, { type: blob.type });
-      const touch = window.matchMedia("(pointer: coarse)").matches;
-      if (touch && navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file] });
-          return;
-        } catch (error) {
-          if ((error as Error).name === "AbortError") {
+      const picture = fetch(item.src)
+        .then((r) => (r.ok ? r.blob() : null))
+        .catch(() => null);
+      const paid = item.local ? null : await pay(item.id);
+      payingRef.current = false;
+      if (!item.local && paid?.state !== "ok") {
+        if (paid?.state === "short") {
+          setShort({ need: paid.cents, then: () => download(item) });
+        } else if (paid?.state === "price") {
+          toast(
+            `This one is ${dollars(paid.cents)}. Tap again to download it.`
+          );
+        } else {
+          toast(
+            paid
+              ? "This picture is no longer available."
+              : "Couldn't download this one. Try again."
+          );
+        }
+        return;
+      }
+      try {
+        const blob = await picture;
+        if (!blob) {
+          throw new Error("no picture");
+        }
+        const ext = blob.type.includes("svg")
+          ? "svg"
+          : blob.type.includes("png")
+            ? "png"
+            : blob.type.includes("jpeg")
+              ? "jpg"
+              : "webp";
+        const name = `willinglink-${item.id.slice(0, 8)}.${ext}`;
+        const file = new File([blob], name, { type: blob.type });
+        const touch = window.matchMedia("(pointer: coarse)").matches;
+        if (touch && navigator.canShare?.({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file] });
             return;
-          }
-          if ((error as Error).name === "NotAllowedError") {
-            // 等久了，iPhone 不再算他亲手点的：让他再点一下，直接弹存图的框
-            toast("Your picture is ready.", {
-              duration: 20_000,
-              action: {
-                label: "Save",
-                onClick: () =>
-                  navigator.share({ files: [file] }).catch(() => null),
-              },
-            });
-            return;
+          } catch (error) {
+            if ((error as Error).name === "AbortError") {
+              return;
+            }
+            if ((error as Error).name === "NotAllowedError") {
+              // 等久了，iPhone 不再算他亲手点的：让他再点一下，直接弹存图的框
+              toast("Your picture is ready.", {
+                duration: 20_000,
+                action: {
+                  label: "Save",
+                  onClick: () =>
+                    navigator.share({ files: [file] }).catch(() => null),
+                },
+              });
+              return;
+            }
           }
         }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      } catch {
+        toast(
+          "Couldn't download this one. Tap again. You won't be charged twice."
+        );
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = name;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch {
-      toast("Couldn't download this one. Tap again. You won't be charged twice.");
-    }
-  }, [pay]);
+    },
+    [pay]
+  );
 
   return (
     <div className={`${styles.shell} ${sheet ? styles.writing : ""}`}>
@@ -1587,7 +1599,14 @@ export function StreamFeed({
           visitor={visitor}
         />
       ) : null}
-      {keep && keep !== "quiz" && !claim && !walletOpen && !short && !sheet && !reporting && view === "feed" ? (
+      {keep &&
+      keep !== "quiz" &&
+      !claim &&
+      !walletOpen &&
+      !short &&
+      !sheet &&
+      !reporting &&
+      view === "feed" ? (
         <KeepBar
           ask={keep}
           onDone={closeKeep}
