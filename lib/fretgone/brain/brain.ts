@@ -30,7 +30,7 @@ import { type BuildRef, signedBuild } from "./builds";
 export const PRICE = "Your first use of each feature is free. After that it stays free while your HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We don't take individual payments, it has to be your HOA; “Recommend to my HOA” on the home page drafts that email to your board.";
 
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 信里原本没有法条时，现查本州条文补的一句（引文逐字核过）。 */ lawNote?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
-export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[] };
+export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** 案卷：只给精简版用，AI 自己边聊边写的笔记（已知事实、对方做了什么、试过什么、下一步）。 */ file?: string };
 export type Build = { request: string; slug: string };
 export type CartItem = { id: string; title: string; what: string; zh?: { title: string; what: string } };
 export type BrainReply = { text: string; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build; timing?: Timing };
@@ -150,6 +150,7 @@ const TOOLS = [
   { name: "open_page", description: "Read a web page or statute text from an address you found. Long pages: call again with from_char.", parameters: { type: "object", properties: { url: { type: "string" }, from_char: { type: "integer" } }, required: ["url"] } },
   { name: "state_office", description: "The state office that takes an owner's complaint against an association, from statutes we read: what it covers, what it can do, what must come first, deadline and cost. Check it before the web when they were ignored or refused.", parameters: { type: "object", properties: { state: { type: "string", description: "full name" } }, required: ["state"] } },
   { name: "recall_moves", description: "Moves that earlier research found for situations like this one.", parameters: { type: "object", properties: { words: { type: "string", description: "a few English words about the situation" }, state: { type: "string" } }, required: ["words"] } },
+  { name: "update_case_file", description: "Rewrite your private notes on this person's matter, kept for later turns. Use it whenever a fact, what the other side did, what has been tried or the next step changes.", parameters: { type: "object", properties: { file: { type: "string", description: "all of the notes, under 300 words: what is known (facts they gave, not guesses), what each person on the other side did and in what role, what was tried and what came of it, what is still unknown, the next step" } }, required: ["file"] } },
   { name: "save_move", description: "Keep a strong, checked move for the next person. No names or details that point to anyone.", parameters: { type: "object", properties: { situation: { type: "string" }, move: { type: "string" }, state: { type: "string", description: "US state, or any" }, source: { type: "string", description: "the https address that supports it" } }, required: ["situation", "move", "source"] } },
   { name: "offer_feature", description: "Put one of our features in this person's cart, with a button to start it. Call once for each feature that moves their matter forward.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
   { name: "draft_letter", description: "Write or update the letter of a feature the person agreed to. Pass facts under the field keys that read_feature lists.", parameters: { type: "object", properties: { id: { type: "string" }, facts: { type: "object" } }, required: ["id", "facts"] } },
@@ -404,12 +405,13 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   const soFar = outsider ? "" : lettersSoFar(before);
   const told = outsider ? [] : Object.entries(knownFacts(before?.drafts ?? []));
   const alreadyTold = told.length ? ` They already told us, so never ask for these again: ${told.map(([k, v]) => `${k === "hoaName" ? "association" : k} = ${v}`).join("; ")}.` : "";
+  const caseNote = lite && !outsider ? ` Your case file for this person (your own private notes from earlier turns, not shown to them): ${before?.file?.trim() || "(empty, this is the first turn)"}. Read it first, use what it says, and after you answer update it with update_case_file when something changed (keep it under 300 words, facts as facts and guesses marked as guesses).` : "";
   const tools = [
     ...(outsider ? [] : channel === "email" ? TOOLS.filter((t) => t.function.name !== "offer_feature") : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_|state_)/.test(t.function.name)) : TOOLS),
     ...(saveFeedback ? [FEEDBACK_TOOL] : []),
     ...(passOn ? [PASS_ON_TOOL] : []),
     ...(mayBuild && !outsider ? [BUILD_TOOL] : []),
-  ];
+  ].filter((t) => lite || t.function.name !== "update_case_file");
   const began = Date.now();
   /** 网页、原文、项目文件这类长内容：会话里只留开头，不然聊两轮就超过会话上限被整段丢掉。 */
   const bulky = new Set<string>();
@@ -462,6 +464,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
           : { passages, how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
       }
       else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
+      else if (name === "update_case_file" && lite && !outsider) { state.file = String(args.file ?? "").slice(0, 2500); out = { ok: true }; }
       else if (name === "save_move" && !outsider) out = await saveMove(args, seen);
       else if (name === "search_project") out = await searchProject(String(args.words ?? ""));
       else if (name === "open_file") out = await openFile(String(args.file ?? ""), Number(args.from ?? 1));
@@ -532,7 +535,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   }
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {
-    const got = await engine({ model: testModel, system: outsider ? OUTSIDER : lite ? SYSTEM_LITE : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" && !lite ? onText : undefined,
+    const got = await engine({ model: testModel, system: outsider ? OUTSIDER : lite ? SYSTEM_LITE : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" && !lite ? onText : undefined,
       unfinished: !outsider && channel !== "sms" ? async (t) => { const base = (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: steps.some((s) => s.startsWith("draft_letter:")), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } } : undefined }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
@@ -609,5 +612,5 @@ export function cleanBrainState(raw: unknown): BrainState | undefined {
   if (!r || !Array.isArray(r.messages) || !r.messages.length || r.messages.length > 80 || JSON.stringify(r.messages).length > 160_000) return undefined;
   if (r.messages[0]?.role !== "user" || r.messages.some((m) => !["user", "assistant", "tool"].includes(m?.role) || (m.content != null && typeof m.content !== "string"))) return undefined;
   const drafts = cleanDrafts(r.drafts);
-  return { messages: r.messages, builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, cost: Number(r.cost) || 0 };
+  return { messages: r.messages, builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, ...(typeof r.file === "string" && r.file ? { file: r.file.slice(0, 2500) } : {}), cost: Number(r.cost) || 0 };
 }
