@@ -33,7 +33,7 @@ import {
   factoryAbi,
   moveData,
   operation,
-  payData,
+  spendData,
   permission,
   type Payee,
   USDC,
@@ -49,7 +49,9 @@ export function setup() {
   const rpc = process.env.STREAM_POLYGON_RPC?.trim();
   const company = process.env.STREAM_COMPANY_WALLET?.trim();
   const key = process.env.STREAM_RELAY_KEY?.trim();
-  if (!(rpc && company && isAddress(company) && key && isHex(key) && cardReady())) {
+  if (
+    !(rpc && company && isAddress(company) && key && isHex(key) && cardReady())
+  ) {
     return null;
   }
   const transport = http(rpc, { batch: true, timeout: 10_000 });
@@ -199,6 +201,17 @@ export async function purseOf(
         where visitor = ${visitor} and tx = ${SENDING}
           and created_at > now() - interval '2 minutes')
     )::int as n`;
+  // 简易钱包（没有手机解锁）：钱就在小钥匙那边，直接花
+  if (!face && pocket) {
+    const free = Math.max(0, waiting - held.n);
+    return {
+      total: free,
+      inside: 0,
+      ready: free,
+      waiting,
+      unregistered: false,
+    };
+  }
   const free = Math.max(0, inside - held.n);
   const ready = Math.min(free, Math.max(0, limit - held.n));
   return {
@@ -254,10 +267,7 @@ async function check(
     address: ENTRY,
     abi: entryPoint06Abi,
     functionName: "handleOps",
-    args: [
-      [{ ...operation(sender, callData, nonce), signature }],
-      on.relay,
-    ],
+    args: [[{ ...operation(sender, callData, nonce), signature }], on.relay],
   } as const;
   await on.chain.simulateContract({ ...request, account: on.relay });
   return async (seconds) => {
@@ -271,7 +281,11 @@ async function check(
       eventName: "UserOperationEvent",
       logs: await landed(hash, seconds),
     });
-    if (events.some((e) => isAddressEqual(e.args.sender, sender) && !e.args.success)) {
+    if (
+      events.some(
+        (e) => isAddressEqual(e.args.sender, sender) && !e.args.success
+      )
+    ) {
       throw new Refused("payment failed");
     }
     return hash;
@@ -306,14 +320,25 @@ export async function pay(
   proof: Signed
 ): Promise<() => Promise<Hex>> {
   const on = setup();
-  if (!(on && pocket.allow)) {
+  if (!on) {
     throw new Error("wallet is not ready");
   }
-  await register(sql, on, pocket);
+  if (pocket.allow) {
+    await register(sql, on, pocket);
+  } else {
+    // 简易钱包：只有没开刷脸钱包的人才这么付
+    const [face] = await sql`
+      select 1 from stream.wallet f join stream.wallet p on p.visitor = f.visitor
+      where p.address = ${pocket.address} and f.kind = 'face'`;
+    if (face) {
+      throw new Error("wallet is not ready");
+    }
+    await build(on, pocket.address, [pocket.public_key]);
+  }
   const go = await check(
     on,
     pocket.address,
-    payData(pocket.allow, payees(on.company, creator, part)),
+    spendData(pocket.allow, payees(on.company, creator, part)),
     proof
   );
   // 没付成的那一单号码也用掉了，再送只会被当成付过：记住，不再送
@@ -373,7 +398,9 @@ export const savePocket = (visitor: string, publicKey: Hex) =>
       values (${address}, ${visitor}, 'pocket', ${publicKey})
       on conflict (address) do nothing`;
     // 已经是别人的就不给：公钥上链以后谁都看得到，不能靠报公钥把别人的收款地址抢过来
-    return (await pocketOf(sql, visitor, address)) ? { address } : { taken: true };
+    return (await pocketOf(sql, visitor, address))
+      ? { address }
+      : { taken: true };
   });
 
 export type Face = { address: Address; credential: string; publicKey: Hex };
@@ -491,7 +518,11 @@ export const collect = (
       await faceOf(sql, visitor),
       await pocketOf(sql, visitor, pocketAddress),
     ];
-    if (!(face && pocket) || amount < 1 || (await balance(on, pocket.address)) < amount) {
+    if (
+      !(face && pocket) ||
+      amount < 1 ||
+      (await balance(on, pocket.address)) < amount
+    ) {
       return { ok: false };
     }
     await build(on, pocket.address, [pocket.public_key]);

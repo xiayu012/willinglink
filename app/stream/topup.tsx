@@ -57,6 +57,10 @@ export function TopUp({
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [say, setSay] = useState("");
+  /** 简易钱包：这台设备没有手机解锁，或者他不想用。钱就放在这个浏览器里 */
+  const [simple, setSimple] = useState(false);
+  /** 手机解锁没弹出来：给他换简易钱包的路 */
+  const [noUnlock, setNoUnlock] = useState(false);
   /** 钱本来就够，只是答应的额度用完了，或者换了设备：再刷一次脸就行 */
   const enough = need > 0 && left >= need && purse.total > 0;
 
@@ -68,6 +72,8 @@ export function TopUp({
       if (live) {
         kitRef.current = kit;
         readyRef.current = ready;
+        // 有刷脸钱包的照旧；没有、这台设备又解不了锁的，直接用简易钱包
+        setSimple(Boolean(ready && !ready.face && !ready.unlock));
         setState(ready ? "open" : "off");
       }
     })().catch(() => live && setState("off"));
@@ -109,7 +115,14 @@ export function TopUp({
     if (address || !(kit && ready)) {
       return address;
     }
-    const face = await kit.openWallet(visitor(), ready);
+    if (simple) {
+      setAddress(ready.pocket.address);
+      return ready.pocket.address;
+    }
+    const face = await kit.openWallet(visitor(), ready).catch((error) => {
+      setNoUnlock(true);
+      throw error;
+    });
     if (!face) {
       throw new Error("no wallet");
     }
@@ -287,7 +300,23 @@ export function TopUp({
           </div>
           <p className={styles.fine}>
             You add {dollars(TOP_UP)}. The payment company may keep a small fee.
+            {simple
+              ? " Your money stays in this browser. If you clear it, the money is gone."
+              : null}
           </p>
+          {noUnlock && !simple ? (
+            <button
+              className={styles.plain}
+              onClick={() => {
+                setSimple(true);
+                setNoUnlock(false);
+                setSay("");
+              }}
+              type="button"
+            >
+              No phone lock? Keep the money in this browser instead
+            </button>
+          ) : null}
         </>
       )}
       {waiting ? (

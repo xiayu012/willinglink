@@ -154,8 +154,15 @@ export const payData = (a: Allow, payees: Payee[]) =>
     },
     ...payees.map(send),
   ]);
-/** 从钱包自己手里转出去 */
-export const moveData = (payee: Payee) => batch([send(payee)]);
+/** 从钱包自己手里转出去，可以一次分给好几个人 */
+export const giveData = (payees: Payee[]) => batch(payees.map(send));
+export const moveData = (payee: Payee) => giveData([payee]);
+/**
+ * 一次下载付的钱：有刷脸钱包的从额度里拿；
+ * 没有手机解锁的（简易钱包，老板 2026-12-22）直接从这台浏览器的小钥匙钱包里付。
+ */
+export const spendData = (a: Allow | null, payees: Payee[]) =>
+  a ? payData(a, payees) : giveData(payees);
 
 /** 一单。网费写 0：由我们送出去的那个账户付，用户不用管。 */
 export const operation = (sender: Address, callData: Hex, nonce: Hex) => ({
