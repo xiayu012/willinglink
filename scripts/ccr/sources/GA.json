@@ -33,5 +33,20 @@
   "type": "declaration",
   "url": "https://www.wopha.com/uploads/1/2/6/0/126062562/final_declaration_of_covenants.pdf",
   "source": "community website"
+ },
+ {
+  "state": "GA",
+  "community": "Ashley Glen Subdivision",
+  "type": "declaration (2005)",
+  "url": "https://cityofwilliamsonga.org/sites/default/files/uploads/city-ordinances/ashley-glen-covenants-copy-jul-2015.pdf",
+  "source": "City of Williamson, GA website"
+ },
+ {
+  "state": "GA",
+  "community": "The Barnett, A Condominium",
+  "type": "bylaws (2001)",
+  "url": "https://uploads-ssl.webflow.com/5a555c9300557900015be363/5ece75e5a40a6cbedf505eee_TheBarnett_ByLaws.pdf",
+  "source": "Webflow site-builder file host (publishing website not confirmed)",
+  "scanned": true
  }
 ]

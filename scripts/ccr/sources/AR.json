@@ -40,5 +40,42 @@
   "type": "declaration",
   "url": "https://cityofhorseshoebendar.gov/wp-content/uploads/2025/07/BOA-Paradise-Acres.pdf",
   "source": "City of Horseshoe Bend"
+ },
+ {
+  "state": "AR",
+  "community": "Cherokee Village (Pahvanto Addition)",
+  "type": "declaration (1971)",
+  "url": "https://cherokeevillage.org/cherokee-village-arkansas-bills-of-assurance-2_10_570647425.pdf",
+  "source": "Cherokee Village, Arkansas website (cherokeevillage.org)",
+  "scanned": true
+ },
+ {
+  "state": "AR",
+  "community": "Hot Springs Village",
+  "type": "rules (2025)",
+  "url": "https://www.explorethevillage.com/images/Governing%20Documents/Residential_Rules_and_Regulations_BOD_APPROVED_06-18-2025.pdf",
+  "source": "Hot Springs Village POA website"
+ },
+ {
+  "state": "AR",
+  "community": "Holley Mountain",
+  "type": "bylaws (2018)",
+  "url": "https://s3.amazonaws.com/bwpaperclip-production/item_documents/assets/000/117/891/original/By-Laws-FINAL-website.pdf",
+  "source": "Public file host (bwpaperclip S3 bucket) found by web search",
+  "scanned": true
+ },
+ {
+  "state": "AR",
+  "community": "Elm Estates",
+  "type": "declaration (2026 draft)",
+  "url": "https://www.bryantar.gov/grab/agendas/uploads/agenda_570/1024-boa-01.pdf",
+  "source": "City of Bryant agenda attachment"
+ },
+ {
+  "state": "AR",
+  "community": "Stone Luxury Living Duplex PRD",
+  "type": "declaration (draft)",
+  "url": "https://www.bryantar.gov/grab/agendas/uploads/agenda_126/0571-boa-01.pdf",
+  "source": "City of Bryant agenda attachment"
  }
 ]

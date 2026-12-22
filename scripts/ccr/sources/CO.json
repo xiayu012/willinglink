@@ -47,5 +47,34 @@
   "type": "declaration",
   "url": "https://villasmetro.specialdistrict.org/files/28a4a5eae/doc-1547669+%281%29.pdf",
   "source": "Colorado metropolitan district website"
+ },
+ {
+  "state": "CO",
+  "community": "Genesee",
+  "type": "declaration (1975)",
+  "url": "https://geneseefoundation.org/wp-content/uploads/2023/04/Declaration-of-CCR.pdf",
+  "source": "Genesee Foundation community website"
+ },
+ {
+  "state": "CO",
+  "community": "Chambers Avenue Condominiums",
+  "type": "condominium declaration (2020 draft)",
+  "url": "https://www.townofeagle.org/DocumentCenter/View/16371/DECLARATION-Condominium--Lot-C",
+  "source": "Town of Eagle website"
+ },
+ {
+  "state": "CO",
+  "community": "Camber Townhomes",
+  "type": "bylaws (draft)",
+  "url": "https://keystone.colorado.gov/sites/keystone/files/documents/TOK25-015-Camber-Townhomes-Bylaws.pdf",
+  "source": "Town of Keystone website (planning file)"
+ },
+ {
+  "state": "CO",
+  "community": "Altair Vail Inn",
+  "type": "condominium declaration and bylaws (2002)",
+  "url": "https://vail.gov/home/showpublisheddocument/4402/638555357244200000",
+  "source": "Town of Vail website",
+  "scanned": true
  }
 ]
