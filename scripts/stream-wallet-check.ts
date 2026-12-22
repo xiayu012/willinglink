@@ -36,6 +36,8 @@ import {
   settleScene,
 } from "../lib/stream/credit";
 import { db } from "../lib/stream/person";
+import { promoAddress } from "../lib/stream/wallet/promo";
+import { CASH_OUT_FEE } from "../lib/stream/credit/prices";
 import {
   canCarry,
   collect,
@@ -50,6 +52,7 @@ import {
   ALLOWANCES,
   type Allow,
   allowTypedData,
+  cashOutData,
   moveData,
   operation,
   type Payee,
@@ -432,7 +435,7 @@ const checks: [string, () => Promise<void>][] = [
       assert.deepEqual([await has(me.wallet), await has(me.pocket)], [340, 0]);
       const out: Address = "0x000000000000000000000000000000000000dEaD";
       const start = await has(out);
-      const move = moveData({ to: out, cents: 340 });
+      const move = cashOutData(out, 340, company, CASH_OUT_FEE);
       await assert.rejects(
         sendOut(me.visitor, out, 340, await signed(me.wallet, thief.face, move))
       );
@@ -447,9 +450,10 @@ const checks: [string, () => Promise<void>][] = [
         ).ok,
         true
       );
+      // 网费 2 分给公司，其余到他填的地址
       assert.deepEqual(
         [(await has(out)) - start, await has(me.wallet)],
-        [340, 0]
+        [340 - CASH_OUT_FEE, 0]
       );
     },
   ],
@@ -647,7 +651,7 @@ const checks: [string, () => Promise<void>][] = [
       await fund(address, 60);
       const out: Address = "0x000000000000000000000000000000000000bEEF";
       const start = await has(out);
-      const move = moveData({ to: out, cents: 60 });
+      const move = cashOutData(out, 60, company, CASH_OUT_FEE);
       // 别人的钥匙签的：转不走
       await assert.rejects(
         sendOut(me, out, 60, await signed(address, key(), move), address)
@@ -687,7 +691,55 @@ const checks: [string, () => Promise<void>][] = [
         ).ok,
         true
       );
-      assert.deepEqual([(await has(out)) - start, await has(address)], [60, 0]);
+      assert.deepEqual(
+        [(await has(out)) - start, await has(address)],
+        [60 - CASH_OUT_FEE, 0]
+      );
+    },
+  ],
+  [
+    "用送的钱下载：公司替他付作者那 $0.10；没推给过他的、跟作者同一个网络的、超了上限的都不付",
+    async () => {
+      const promo = await promoAddress();
+      assert(promo);
+      await fund(promo, 1000);
+      const maker = who();
+      await savePocket(maker, key().publicKey);
+      const [{ address: theirs }] = await sql<{ address: Address }[]>`
+        select address from stream.wallet where visitor = ${maker}`;
+      const net = (n: string, v: string) =>
+        sql`insert into stream.trace (visitor, net) values (${v}, ${n})
+          on conflict (visitor) do update set net = excluded.net`;
+      await net("home-of-maker", maker);
+      const fan = async (where: string, served = true) => {
+        const v = who();
+        await net(where, v);
+        const id = await picture(maker);
+        if (served) {
+          await sql`insert into stream.served (visitor, artifact_id, arm) values (${v}, ${id}, 'control')`;
+        }
+        assert.equal((await buy(v, id, 20)).state, "ok");
+        return v;
+      };
+      const start = await has(theirs);
+      await fan("cafe-1");
+      assert.equal((await has(theirs)) - start, 10);
+      assert.equal((await look(maker, [])).earned, 10);
+      // 没在信息流里推给过他：直接拿编号调接口的
+      await fan("cafe-2", false);
+      // 跟作者同一个网络：自己换身份下自己的
+      await fan("home-of-maker");
+      assert.equal((await has(theirs)) - start, 10);
+      // 同一个网络上第三个身份：不付
+      await fan("school");
+      await fan("school");
+      await fan("school");
+      assert.equal((await has(theirs)) - start, 30);
+      // 一天的上限：已经拿满 $1 就不再付
+      await sql`insert into stream.promo (visitor, artifact_id, maker, address, cents, tx)
+        values (${who()}, ${randomUUID()}, ${maker}, ${theirs}, 70, 'earlier')`;
+      await fan("cafe-3");
+      assert.equal((await has(theirs)) - start, 30);
     },
   ],
   [

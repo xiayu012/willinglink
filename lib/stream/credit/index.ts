@@ -15,6 +15,7 @@ import {
   SENDING,
   type Signed,
 } from "../wallet";
+import { notePromo, payPromo } from "../wallet/promo";
 import { paying } from "./open";
 import { CREATOR_FEE, GIFT, LINK_FEE, SCENE_FEE, split } from "./prices";
 
@@ -103,9 +104,13 @@ export async function look(
       ...new Set(found.flatMap((w) => (w.maker ? [w.maker] : []))),
     ]);
     const [earned] = await sql<{ cents: number }[]>`
-      select coalesce(sum(d.creator_cents), 0)::int as cents
-      from stream.scene s join stream.download d on d.artifact_id = s.id
-      where s.visitor = ${visitor} and d.creator_cents > 0`;
+      select (
+        (select coalesce(sum(d.creator_cents), 0) from stream.scene s
+          join stream.download d on d.artifact_id = s.id
+          where s.visitor = ${visitor} and d.creator_cents > 0)
+        + (select coalesce(sum(cents), 0) from stream.promo
+          where maker = ${visitor} and tx is distinct from 'failed')
+      )::int as cents`;
     return {
       ...money,
       earned: earned.cents,
@@ -151,6 +156,7 @@ export async function download(
 ): Promise<Reply> {
   const sql = db();
   let send: (() => Promise<string>) | null = null;
+  let promo = 0;
   try {
     const reply = (await sql.begin(async (tx) => {
       const t = tx as unknown as Sql;
@@ -172,10 +178,7 @@ export async function download(
       // 别人没发布的不给；收回去了、但他下载过的，还给。
       if (
         !work ||
-        (work.maker &&
-          work.maker !== visitor &&
-          !work.published &&
-          !work.had)
+        (work.maker && work.maker !== visitor && !work.published && !work.had)
       ) {
         return reply("gone");
       }
@@ -197,6 +200,16 @@ export async function download(
       }
       await t`insert into stream.download (visitor, artifact_id, cents, gift_cents, creator_cents)
         values (${visitor}, ${id}, ${cents}, ${part.free}, ${part.theirs})`;
+      // 作者那份有一部分是用送的钱付的：公司替他补上（老板 2026-12-22，当推广）
+      if (work.maker && maker && part.theirs < CREATOR_FEE) {
+        promo = await notePromo(t, {
+          visitor,
+          id,
+          maker: work.maker,
+          address: maker,
+          cents: CREATOR_FEE - part.theirs,
+        });
+      }
       if (part.paid > 0 && proof && pocket) {
         const from = await pocketOf(t, visitor, pocket);
         if (!from) {
@@ -216,6 +229,9 @@ export async function download(
     if (send) {
       const go = send;
       later(() => finish(visitor, id, go));
+    }
+    if (promo > 0) {
+      later(() => payPromo(visitor, id));
     }
     return reply;
   } finally {
@@ -303,8 +319,7 @@ export async function chargeScene(
       if (
         paid > 0 &&
         !(
-          proof &&
-          (await purseOf(t, scene.visitor, proof.pocket)).ready >= paid
+          proof && (await purseOf(t, scene.visitor, proof.pocket)).ready >= paid
         )
       ) {
         return false;

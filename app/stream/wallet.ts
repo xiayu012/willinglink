@@ -25,6 +25,7 @@ import {
   type Allow,
   allowTypedData,
   bridgeData,
+  cashOutData,
   createCode,
   OTHERS,
   moveData,
@@ -33,6 +34,7 @@ import {
   type Payee,
   spendData,
 } from "@/lib/stream/wallet/shared";
+import { CASH_OUT_FEE } from "@/lib/stream/credit/prices";
 
 const b64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -484,7 +486,7 @@ export async function sendOutPocket(
   const { nonce, signature } = await signOperation(
     pocket.address,
     [pocketSigner(pocket)],
-    moveData({ to, cents })
+    cashOutData(to, cents, pocket.company, CASH_OUT_FEE)
   );
   const reply = await call<{ ok: boolean }>({
     visitor,
@@ -504,14 +506,19 @@ export async function sendOut(
   to: Address,
   cents: number
 ) {
+  const pocket = await myPocket();
+  if (!pocket) {
+    return false;
+  }
   const { nonce, signature } = await signOperation(
     face.address,
     [faceSigner(face), ALLOWANCES],
-    moveData({ to, cents })
+    cashOutData(to, cents, pocket.company, CASH_OUT_FEE)
   );
   const reply = await call<{ ok: boolean }>({
     visitor,
     step: "send",
+    pocket: pocket.address,
     to,
     cents,
     signed: { nonce, signature },

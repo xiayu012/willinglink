@@ -31,6 +31,7 @@ import {
   FACTORY,
   faceOwners,
   factoryAbi,
+  cashOutData,
   moveData,
   operation,
   spendData,
@@ -39,6 +40,7 @@ import {
   USDC,
   usdcAbi,
 } from "./shared";
+import { CASH_OUT_FEE } from "../credit/prices";
 
 /**
  * STREAM_COMPANY_WALLET：公司收连接费的地址。
@@ -536,9 +538,6 @@ export const collect = (
     return { ok: true };
   });
 
-/** 转出去最少这么多美分。再小就只是在耗我们的网费 */
-export const LEAST_OUT = 10;
-
 /**
  * 把钱转到他自己的别处（Cash App、Coinbase、Robinhood……），换成美元在那边办。
  * 有刷脸钱包的刷脸；没有的（简易钱包，老板 2026-12-22 要能提）用这台浏览器的小钥匙签。
@@ -563,7 +562,7 @@ export const sendOut = (
         : null;
     if (
       !from ||
-      amount < LEAST_OUT ||
+      amount <= CASH_OUT_FEE ||
       (await balance(on, from.address)) < amount
     ) {
       return { ok: false };
@@ -572,7 +571,7 @@ export const sendOut = (
     const go = await check(
       on,
       from.address,
-      moveData({ to, cents: amount }),
+      cashOutData(to, amount, on.company, CASH_OUT_FEE),
       proof
     );
     const hash = await go();

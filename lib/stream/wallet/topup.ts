@@ -14,7 +14,7 @@ const b64 = (v: string | Uint8Array) =>
   );
 
 /** STREAM_CDP_KEY_ID、STREAM_CDP_KEY_SECRET：Coinbase 开发者账户里建的钥匙（Ed25519）。 */
-function token(path = PATH): string {
+function token(path = PATH, method = "POST", host = HOST): string {
   const id = process.env.STREAM_CDP_KEY_ID?.trim();
   const secret = process.env.STREAM_CDP_KEY_SECRET?.trim();
   if (!(id && secret)) {
@@ -46,7 +46,7 @@ function token(path = PATH): string {
       aud: ["cdp_service"],
       nbf: now,
       exp: now + 120,
-      uris: [`POST ${HOST}${path}`],
+      uris: [`${method} ${host}${path}`],
     })
   );
   return `${head}.${claims}.${b64(sign(null, Buffer.from(`${head}.${claims}`), key))}`;
@@ -161,4 +161,90 @@ export async function topUpUrl(
   const window = new URL(url);
   window.searchParams.set("defaultPaymentMethod", NAMES[method]);
   return { url: window.href, embed: false };
+}
+
+// ---- 提现：Coinbase 帮他卖成美元（Offramp，老板 2026-12-22：点一下跳过去，别让他复制粘贴） ----
+// 他在 Coinbase 的窗口里登录、选卖多少、选进银行卡还是 PayPal；身份也是 Coinbase 认证。
+// 点完回到我们页面（redirectUrl 要在 Coinbase 开发者后台登记），我们问 Coinbase 要“往哪个地址送多少”，
+// 再由他自己的钱包签字送过去（刷脸，或者这台浏览器的小钥匙）。钱不经过我们。
+const OLD = "api.developer.coinbase.com";
+
+/** 卖币窗口的网址。地址是他自己的钱包 */
+export async function cashOutUrl(
+  visitor: string,
+  back: string,
+  pocketAddress: string | null = null
+): Promise<{ url: string }> {
+  const sql = db();
+  const [face, pocket] = await Promise.all([
+    faceOf(sql, visitor),
+    pocketAddress ? pocketOf(sql, visitor, pocketAddress) : null,
+  ]).finally(() => sql.end());
+  const from = face?.address ?? pocket?.address;
+  if (!from) {
+    throw new Error("no wallet yet");
+  }
+  const path = "/onramp/v1/token";
+  const res = await fetch(`https://${OLD}${path}`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token(path, "POST", OLD)}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      addresses: [{ address: from, blockchains: ["polygon"] }],
+      assets: ["USDC"],
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || typeof data?.token !== "string") {
+    throw new Error(
+      `coinbase sell token ${res.status} ${String(data?.message ?? "").slice(0, 200)}`
+    );
+  }
+  const url = new URL("https://pay.coinbase.com/v3/sell/input");
+  url.searchParams.set("sessionToken", data.token);
+  url.searchParams.set("partnerUserRef", visitor);
+  url.searchParams.set("redirectUrl", back);
+  url.searchParams.set("defaultAsset", "USDC");
+  url.searchParams.set("defaultNetwork", "polygon");
+  return { url: url.href };
+}
+
+export type Sell = {
+  to: string;
+  cents: number;
+  network: string;
+  asset: string;
+};
+/** 他在 Coinbase 点了“卖”以后：往哪个地址送、送多少。没有就是 null */
+export async function cashOutOrder(visitor: string): Promise<Sell | null> {
+  const path = `/onramp/v1/sell/user/${encodeURIComponent(visitor)}/transactions`;
+  const res = await fetch(`https://${OLD}${path}?page_size=1`, {
+    headers: { authorization: `Bearer ${token(path, "GET", OLD)}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
+  const data = await res.json().catch(() => null);
+  const t = data?.transactions?.[0];
+  const amount = Number(t?.sell_amount?.value ?? t?.sell_amount);
+  const to = t?.to_address ?? t?.toAddress;
+  if (
+    !res.ok ||
+    t?.status !== "TRANSACTION_STATUS_STARTED" ||
+    !/usdc/i.test(String(t?.asset ?? "")) ||
+    !/polygon/i.test(String(t?.network ?? "")) ||
+    typeof to !== "string" ||
+    !Number.isFinite(amount)
+  ) {
+    return null;
+  }
+  return {
+    to,
+    cents: Math.round(amount * 100),
+    network: String(t.network ?? ""),
+    asset: String(t.asset ?? ""),
+  };
 }

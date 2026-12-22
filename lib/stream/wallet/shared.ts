@@ -158,6 +158,17 @@ export const payData = (a: Allow, payees: Payee[]) =>
 /** 从钱包自己手里转出去，可以一次分给好几个人 */
 export const giveData = (payees: Payee[]) => batch(payees.map(send));
 export const moveData = (payee: Payee) => giveData([payee]);
+/** 提现：cents 是从他钱包出去的全部，网费 fee 给公司，其余到他填的地址 */
+export const cashOutData = (
+  to: Address,
+  cents: number,
+  company: Address,
+  fee: number
+) =>
+  giveData([
+    { to, cents: cents - fee },
+    ...(fee > 0 ? [{ to: company, cents: fee }] : []),
+  ]);
 /**
  * 一次下载付的钱：有刷脸钱包的从额度里拿；
  * 没有手机解锁的（简易钱包，老板 2026-12-22）直接从这台浏览器的小钥匙钱包里付。

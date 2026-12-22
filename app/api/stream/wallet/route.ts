@@ -8,7 +8,9 @@ import {
   isHex,
   size,
 } from "viem";
+import { look } from "@/lib/stream/credit";
 import { paying } from "@/lib/stream/credit/open";
+import { CASH_OUT_MIN } from "@/lib/stream/credit/prices";
 import { VISITOR } from "@/lib/stream/person";
 import {
   canCarry,
@@ -23,7 +25,12 @@ import {
 } from "@/lib/stream/wallet";
 import { feesStuck, tellOwner } from "@/lib/stream/wallet/alert";
 import { elsewhere, finish, moveHome } from "@/lib/stream/wallet/bridge";
-import { isMethod, topUpUrl } from "@/lib/stream/wallet/topup";
+import {
+  cashOutOrder,
+  cashOutUrl,
+  isMethod,
+  topUpUrl,
+} from "@/lib/stream/wallet/topup";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -81,6 +88,16 @@ async function answer(
       return cents && isMethod(body.method)
         ? await topUpUrl(visitor, cents, body.method, request, pocket)
         : null;
+    // 提现：开 Coinbase 卖币窗口
+    case "sell":
+      return await cashOutUrl(
+        visitor,
+        `${new URL(request.url).origin}/stream?cashout=coinbase`,
+        pocket
+      );
+    // 提现：他在 Coinbase 点了卖，问往哪送多少
+    case "sold":
+      return { order: await cashOutOrder(visitor) };
     // 钱到了没有；到了就准备好，以后点一下就能花
     case "ready":
       if (!pocket) {
@@ -113,9 +130,14 @@ async function answer(
     // 转到他自己别处的钱包
     case "send": {
       const to = address(body.to);
-      return to && cents && proof
+      if (!(to && cents && proof)) {
+        return null;
+      }
+      // 钱包里的加上送的满 $1 才能提（老板 2026-12-22）；送的本身不在钱包里，提不走
+      const money = await look(visitor, [], pocket);
+      return money.purse.total + money.gift >= CASH_OUT_MIN
         ? await sendOut(visitor, to, cents, proof, pocket)
-        : null;
+        : { ok: false };
     }
     default:
       return null;

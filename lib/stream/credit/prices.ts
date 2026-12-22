@@ -18,4 +18,9 @@ export function split(cost: number, gift: number, creator: boolean) {
   return { free, paid, theirs, ours: paid - theirs };
 }
 
+/** 提现（老板 2026-12-22）：钱包里的加上送的满 $1 才能提；送的本身不能提。 */
+export const CASH_OUT_MIN = 100;
+/** 提现时付网费：从提的钱里扣，交给公司（Pimlico 垫的网费是公司付的） */
+export const CASH_OUT_FEE = 2;
+
 export const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;

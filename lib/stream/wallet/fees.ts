@@ -169,6 +169,17 @@ export async function carry(
   );
 }
 
+/** 递单子的那个小账户的地址：公司出推广钱也从这里（promo.ts） */
+export async function relayAccount(chain: PublicClient, key: Hex) {
+  me ??= await chain.readContract({
+    address: FACTORY,
+    abi: factoryAbi,
+    functionName: "getAddress",
+    args: [privateKeyToAccount(key).address, 0n],
+  });
+  return me;
+}
+
 let good = { at: 0, ok: false };
 /**
  * 真的写一单请它垫，但不送出去：卡有没有绑好、额度够不够，这样才试得出来。
