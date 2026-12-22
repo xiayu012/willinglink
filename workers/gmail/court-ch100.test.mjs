@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { californiaForms, pagesOf, peopleOf } from './court-ch100.mjs';
+import { CA_COURTS, filingStep } from './court-filing-ca.mjs';
 import { getDocument, GlobalWorkerOptions } from '../../public/vendor/pdfjs/pdf.min.mjs';
 
 GlobalWorkerOptions.workerSrc = new URL('../../public/vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
@@ -36,4 +37,9 @@ const bare = californiaForms({ name: 'Dana Holt', incidents: 'He threatened me o
 for (const k of Object.keys(bare)) assert.doesNotMatch(k, /Weapon|Harm\[|Police|Prior|YesNo9abc|TRO|NoFee|Stayaway|SigDate|Venue|OtherCase/, k);
 assert.equal(pagesOf('word '.repeat(2000)).join(' ').trim().split(/\s+/).length, 2000);
 assert.deepEqual(peopleOf('Sam Holt, 9, my son'), [{ name: 'Sam Holt', age: '9', relation: 'my son' }]);
+assert.equal(Object.keys(CA_COURTS).length, 58);
+for (const c of Object.values(CA_COURTS)) assert.match(c.efile || c.home, /^https:\/\//);
+assert.match(filingStep('Fresno County', '2026-12-31').text, /only on paper/);
+assert.doesNotMatch(filingStep('Fresno', '2027-01-01').text, /only on paper/);
+assert.equal(filingStep('', '2027-01-01'), null);
 console.log('court CH-100 tests passed');

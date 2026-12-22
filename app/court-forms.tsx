@@ -30,7 +30,7 @@ async function fill(lib: PdfJs, f: CourtForm) {
   }
 }
 
-export function CourtForms({ forms, blanks, zh = false, onFill }: { forms: CourtForm[]; blanks: string[]; zh?: boolean; onFill?: () => void }) {
+export function CourtForms({ forms, blanks, filing, zh = false, onFill }: { forms: CourtForm[]; blanks: string[]; filing?: { href: string; title: string; text: string } | null; zh?: boolean; onFill?: () => void }) {
   const key = JSON.stringify(forms);
   const [made, setMade] = useState<{ key: string; urls: string[] } | null>(null);
   const [state, setState] = useState<"" | "busy" | "failed">("");
@@ -80,6 +80,12 @@ export function CourtForms({ forms, blanks, zh = false, onFill }: { forms: Court
         <button type="button" className={styles.idrOpenMail} style={{ minHeight: 44 }} disabled={state === "busy"} onClick={run}>
           {state === "busy" ? (zh ? "正在填表" : "Filling in the forms") : zh ? "替我填好法院表格" : "Fill in the court forms"}
         </button>
+      )}
+      {ready && filing && (
+        <div>
+          <a href={filing.href} target="_blank" rel="noreferrer" className={styles.idrOpenMail} style={{ minHeight: 44 }}>{filing.title}</a>
+          <p>{filing.text}</p>
+        </div>
       )}
       {state === "failed" && <p role="alert">{zh ? "表格没填成，请再点一次。" : "The forms could not be filled in. Please try again."}</p>}
       <details>

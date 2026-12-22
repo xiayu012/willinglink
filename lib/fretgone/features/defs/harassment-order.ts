@@ -1,5 +1,6 @@
 import { ASKS, harassmentStatement, orderFor } from "@/workers/gmail/harassment-order.mjs";
 import { californiaForms } from "@/workers/gmail/court-ch100.mjs";
+import { CA_COURTS, filingStep } from "@/workers/gmail/court-filing-ca.mjs";
 import { STATE } from "../common";
 import { checks, choicesOf, lists, texts, type Answers, type CourtForm, type FeatureManifest } from "../types";
 
@@ -28,7 +29,7 @@ export const harassmentOrder: FeatureManifest = {
         : { title: "Ask the court clerk which order fits", text: a.state ? `We could not confirm an order in ${a.state} that is open to people who are not family or partners. Ask the court clerk or the police what applies to a neighbor, and bring this statement.` : "Pick your state and we name the order." },
       ...(CA(a) ? [
         { title: "We fill in the court's forms, you check and sign", text: "Press the button below and we fill in the official California forms with what you told us. You sign CH-100 under penalty of perjury, so correct anything that is not exactly right. The other person gets a copy of everything except CLETS-001, so use a different mailing address if your home address should stay private." },
-        { title: "File them, then have someone else hand over the papers", text: "File in the superior court of the county you picked. If you ask for protection right away, the court decides within 24 hours. A sheriff or any adult who is not protected by the order must then hand the papers to the other person at least five days before the hearing, unless the court sets a different time, and fill in CH-200 for you to file." },
+        { title: "File them, then have someone else hand over the papers", text: "Pick your county and we give you that court's filing page, under the forms. If you ask for protection right away, the court decides within 24 hours. A sheriff or any adult who is not protected by the order must then hand the papers to the other person at least five days before the hearing, unless the court sets a different time, and fill in CH-200 for you to file." },
       ] : [{ title: "Copy the statement into the court's form", text: "Use the court's own form and put this where it asks what happened. You usually sign it under oath, so correct anything that is not exactly right. If you want your address kept private, ask the clerk before you file." }]),
       { title: "Bring proof to the hearing", text: "Bring messages, video, photos and anyone who saw it. The other person will have a chance to answer. If the court gives you an order and they break it, call the police." },
     ];
@@ -51,7 +52,7 @@ export const harassmentOrder: FeatureManifest = {
     { key: "before", kind: "choice", court: true, when: CA, options: YN, label: "Did it happen at other times too?", about: "yes if they described more than one incident, no only if they said it happened once" },
     { key: "violent", kind: "check", when: CA, label: "They used or threatened violence, stalked me, or made me reasonably fear violence (then filing and sheriff service are free)", about: "true only if the person described violence, a threat of violence, stalking or fear of violence" },
     { key: "now", kind: "check", when: CA, label: "I want protection right away, until the hearing", about: "true if they want a temporary order before the hearing" },
-    { key: "county", kind: "text", exact: true, court: true, when: CA, label: "County where you will file", about: "California county to file in" },
+    { key: "county", kind: "choice", court: true, when: CA, label: "County where you will file", about: "California county to file in: where it happened or where they live, only if they said it", options: Object.keys(CA_COURTS).map((c) => ({ id: c, label: c })) },
     { key: "venue", kind: "choice", court: true, when: CA, label: "Why that county?", about: "why this county", options: [{ id: "happened", label: "It happened there" }, { id: "live", label: "I live there" }] },
     { key: "street", kind: "text", exact: true, court: true, when: CA, label: "Mailing address for the court papers (the other person will see it)", about: "street of the mailing address for court papers, only if given for that purpose" },
     { key: "city", kind: "text", exact: true, court: true, when: CA, label: "City", about: "city of the mailing address" },
@@ -78,6 +79,7 @@ export const harassmentOrder: FeatureManifest = {
   ],
   // 加州表格另外要的（2026-12-22）：每一项都对应 CH-100 上的一格；没说过就在表上留空，不替他勾“否”。
   forms: (a) => (CA(a) ? (californiaForms({ ...texts(a, "name", "other", "relation", "incidents", "latest", "fear", "told", "police", "witnesses", "proof", "county", "venue", "street", "city", "zip", "phone", "email", "age", "otherAddress", "otherAge", "otherRace", "otherGender", "latestWhen", "before", "weapon", "weaponHow", "harm", "harmHow", "cameOut", "others", "othersWhy", "yards", "guns", "gunsWhat", "warned", "warnedWhy"), ...checks(a, "now", "violent"), ...lists(a, "asks") }) as CourtForm[]) : []),
+  filing: (a, today) => (CA(a) && typeof a.county === "string" ? filingStep(a.county, today) : null),
   defaults: { asks: ["contact", "away"] },
   subject: "My statement for the court",
   watch: false,
