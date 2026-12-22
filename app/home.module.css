@@ -143,7 +143,7 @@
 }
 .heroNote {
   margin-top: 12px !important;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .heroArt {
@@ -163,7 +163,7 @@
   padding: 55px 0 65px;
 }
 .eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 1.8px;
   font-weight: 600;
   margin-bottom: 16px !important;
@@ -193,7 +193,7 @@
   letter-spacing: 0.7px;
 }
 .freeLabel {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
   padding: 2px 12px;
@@ -289,7 +289,7 @@
 }
 .ongoingPrice > span {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   margin: 8px 0 15px;
 }
@@ -323,7 +323,7 @@
 }
 .footer > div > span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .footer nav {
   display: flex;
@@ -398,7 +398,7 @@
   .headerCta {
     margin-left: auto;
     padding: 8px 12px;
-    font-size: 11px;
+    font-size: 12px;
     gap: 10px;
   }
   .header nav {
@@ -407,7 +407,7 @@
     justify-content: space-between;
     margin: 0;
     gap: 14px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .hero {
     grid-template-columns: 1fr;
@@ -418,7 +418,7 @@
     padding: 20px 0 10px;
   }
   .freeTag {
-    font-size: 11px;
+    font-size: 12px;
   }
   .site h1 {
     font-size: clamp(60px, 16vw, 88px);
@@ -435,7 +435,7 @@
     margin: 15px 0 23px !important;
   }
   .heroNote {
-    font-size: 10px;
+    font-size: 12px;
   }
   .heroArt {
     min-height: 360px;
@@ -518,7 +518,7 @@
   .footer nav {
     justify-content: space-between;
     gap: 16px;
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -757,7 +757,7 @@
 
 .freeUseNote {
   margin-top: 10px !important;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -963,18 +963,18 @@
 }
 .processNote strong {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   margin-bottom: 5px;
 }
 .processNote p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--muted);
 }
 .processSources {
   margin-top: 13px !important;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.7;
 }
@@ -1002,7 +1002,7 @@
 }
 .processMore summary {
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .processMore .processNote {
@@ -1025,7 +1025,7 @@
 .legalProcedure {
   padding-left: 18px;
   margin: 12px 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.7;
 }
@@ -1039,7 +1039,7 @@
 }
 .processMore > .processContext {
   margin-top: 12px !important;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .idrPreview {
@@ -1674,4 +1674,35 @@ a.brand {
 }
 .idrDraftWrap {
   padding: 0 2px;
+}
+
+/* 对话里写好的信：像能点开的卡片，右边有箭头（2026-12-22 手机挑刺：折叠后只剩一行普通字，看不出能点）。 */
+.letterCard {
+  margin: 0 0 10px;
+  padding: 0 12px;
+  border: 1px solid #cfdcd8;
+  border-radius: 12px;
+  background: #fff;
+}
+.letterCard > summary {
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  line-height: 1.4;
+}
+.letterCard textarea {
+  font-family: inherit;
+}
+.letterCard > summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-right: 2px solid var(--teal);
+  border-bottom: 2px solid var(--teal);
+  transform: rotate(45deg);
+}
+.letterCard[open] > summary::after {
+  transform: rotate(225deg);
 }

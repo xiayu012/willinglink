@@ -42,7 +42,7 @@ function InlinePage({ slug, title, values }: { slug: string; title: string; valu
   const [open, setOpen] = useState(false);
   return (
     <details
-      className={styles.idrDraftWrap}
+      className={`${styles.idrDraftWrap} ${styles.letterCard}`}
       onToggle={(e) => {
         if (!e.currentTarget.open || open) return;
         // 先把答案存下，页面组件一挂上就读到。
@@ -80,13 +80,13 @@ export function GuideLetters({ items, onOpen, zh = false }: { zh?: boolean; item
   if (!letters.length && !pages.length && !away.length) return null;
   return (
     <section aria-label="Your letters">
-      {letters.map(({ m, item, answers, body }) => {
+      {letters.map(({ m, item, answers, body }, n) => {
         // 用户改过的字保留；答案变了、信重新生成时以新信为准。
         const edit = edits[item.id];
         const text = edit && edit.from === body ? edit.text : body;
         return (
-          <details key={item.id} className={styles.idrDraftWrap} open={letters.length === 1}>
-            <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{zh ? `给对方的信：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Letter ready: ${item.title}`}</summary>
+          <details key={item.id} className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={n === letters.length - 1}>
+            <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{zh ? `写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Ready: ${item.title}`}</summary>
             <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : m.recipient} aria-label={m.recipient} value={to[item.id] ?? ""} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
             <DraftLinks zh={zh} watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to[item.id] ?? ""} subject={typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />

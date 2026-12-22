@@ -242,7 +242,8 @@ export function BrainChat() {
     };
   }, [talked, busy]);
   const mic = useMic(setText, (words) => say(words, true));
-  const zh = /[\u4e00-\u9fff]/.test(chat.lines.filter((l) => l.who === "you").map((l) => l.text).join(""));
+  // 界面跟着用户最近一句话的语言走（以前整段里夹过一个中文字，标题就一直是中文）。
+  const zh = /[\u4e00-\u9fff]/.test(chat.lines.filter((l) => l.who === "you").at(-1)?.text ?? "");
   // 信出来后自动滚到信的开头：手机上信在输入框下面，不滚就看不到“打开邮件发送”（2026-12-22 手机挑刺：信和发送按钮要手动往下找）。
   const lettersBox = useRef<HTMLDivElement>(null);
   const seenLetters = useRef(chat.drafts.length);
@@ -284,7 +285,7 @@ export function BrainChat() {
               <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 14px", borderTop: i ? "1px solid #e3e9e3" : 0 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <strong style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{(zh && x.zh?.title) || x.title}</strong>
-                  <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 13, lineHeight: 1.45, opacity: 0.7 }}>{(zh && x.zh?.what) || x.what}</span>
+                  <span style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 13, lineHeight: 1.45, opacity: 0.7 }}>{(zh && x.zh?.what) || x.what}</span>
                 </div>
                 <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", padding: "8px 14px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>
               </div>
