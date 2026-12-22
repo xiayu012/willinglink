@@ -1,27 +1,6 @@
 [
  {
   "state": "WV",
-  "community": "Glade Springs Village (Raleigh County)",
-  "type": "declaration (2001)",
-  "url": "https://www.gladespringspoa.com/wp-content/uploads/sites/9170/2023/08/GladePOA-DeclarationofCovenants.pdf",
-  "source": "Community association website"
- },
- {
-  "state": "WV",
-  "community": "Glade Springs Village (Raleigh County)",
-  "type": "bylaws (2026)",
-  "url": "https://www.gladespringspoa.com/wp-content/uploads/sites/9170/2026/02/GSVPOA-By-Laws-2026-Steve-Changes-Final.pdf",
-  "source": "Community association website"
- },
- {
-  "state": "WV",
-  "community": "Glade Springs Village (Raleigh County)",
-  "type": "architectural rules (2025)",
-  "url": "https://www.gladespringspoa.com/wp-content/uploads/sites/9170/2026/03/ACC-2025-Rules-and-Regulation-September-2025-Approved-2.pdf",
-  "source": "Community association website"
- },
- {
-  "state": "WV",
   "community": "Overlook at Greenbrier",
   "type": "bylaws (2011)",
   "url": "https://overlookatgreenbrier.org/owners/forum/Amended%20and%20Restated%20By-Laws%20-%20Overlook%20at%20Greenbrier%20-%20Current%20as%20of%2010-16-11.pdf",
@@ -29,9 +8,45 @@
  },
  {
   "state": "WV",
-  "community": "Ridges at South Branch (Hampshire County)",
-  "type": "declaration (2005)",
-  "url": "https://www.landandfarm.com/api/documents/2746025529/DuncanPDFRestriction.pdf",
-  "source": "Public land listing attachment"
+  "community": "Spring Mills (Berkeley County)",
+  "type": "declaration and bylaws (1989)",
+  "url": "https://www.springmills.org/files/Covenants-and-Bylaws-SMS.pdf",
+  "source": "Community association website",
+  "scanned": true
+ },
+ {
+  "state": "WV",
+  "community": "Cloverdale Heights (Jefferson County)",
+  "type": "declaration (1988, amended through 1999)",
+  "url": "https://cloverdaleheights.org/wp-content/uploads/2011/09/DCCR_transcription.pdf",
+  "source": "Community association website"
+ },
+ {
+  "state": "WV",
+  "community": "North Hills at Cress Creek (Jefferson County)",
+  "type": "declaration (2007, first amendment 2008)",
+  "url": "https://www.northhillsatcresscreek.org/wp-content/uploads/2026/08/Exhibit-1-Searchable-Declaration-of-Covenants-Conditions-and-Restrictions.pdf",
+  "source": "Community association website"
+ },
+ {
+  "state": "WV",
+  "community": "Potomac Overlook Estates (Berkeley County)",
+  "type": "declaration (2025, ninth amended)",
+  "url": "https://potomacoverlookestates.com/img/Potomac_Overlook_HOA_Association_Incorporation_master.pdf",
+  "source": "Community association website"
+ },
+ {
+  "state": "WV",
+  "community": "River Ridge (Morgan County)",
+  "type": "declaration (2002, restated)",
+  "url": "https://riverridgewv.org/wp-content/uploads/2022/01/River-Ridge-Covenants.pdf",
+  "source": "Community association website"
+ },
+ {
+  "state": "WV",
+  "community": "Lost River Valley (Hardy County)",
+  "type": "declaration (1979, web page)",
+  "url": "https://www.lrvpoa.org/covenants.html",
+  "source": "Community association website"
  }
 ]

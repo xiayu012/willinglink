@@ -15,16 +15,37 @@
  },
  {
   "state": "NJ",
-  "community": "Lake Mohawk Country Club (Sparta)",
-  "type": "bylaws (2024)",
-  "url": "https://www.lakemohawkcc.com/files/ByLaws2024.pdf",
+  "community": "Shongum Lake Property Owners' Association",
+  "type": "rules (2023)",
+  "url": "https://slpoa14.wildapricot.org/resources/Documents/SLPOA%20Rules%20and%20Regulations%20-%202023.pdf",
   "source": "Community association website"
  },
  {
   "state": "NJ",
-  "community": "Upper Greenwood Lake Property Owners Association (West Milford)",
-  "type": "rules (2026)",
-  "url": "https://uglpoa.org/wp-content/uploads/2026/05/UGLPOARulesandRegulations0526.pdf",
+  "community": "Mt. Kemble Lake (Harding Township)",
+  "type": "bylaws (2016)",
+  "url": "https://mountkemblelake.org/blog/newfiles/mkla_governance_docs/mkla_bylaws_2016.pdf",
   "source": "Community association website"
+ },
+ {
+  "state": "NJ",
+  "community": "Lake Musconetcong (Stanhope)",
+  "type": "bylaws (2018, web page)",
+  "url": "https://www.lmcanj.org/by-laws",
+  "source": "Community association website"
+ },
+ {
+  "state": "NJ",
+  "community": "Greenbriar at Whittingham (Monroe Township)",
+  "type": "declaration (1994)",
+  "url": "https://irp.cdn-website.com/8cf44bff/files/uploaded/Greenbriar%20Whittingham%20-%2012%20-%20Greenbriar%20Declarations.2.pdf",
+  "source": "Community site-builder file host"
+ },
+ {
+  "state": "NJ",
+  "community": "Whittingham Condominium, Section Two (Monroe Township)",
+  "type": "master deed (1987, unsigned)",
+  "url": "https://irp-cdn.multiscreensite.com/8cf44bff/files/uploaded/Whittingham%20Condo%202%20-%2010%20-%20Master%20Deed.pdf",
+  "source": "Community site-builder file host"
  }
 ]
