@@ -47,6 +47,12 @@ export default function PrivacyPage() {
           words you type to make pictures
         </li>
         <li>
+          If you write to Help on the picture feed: what you write or say,
+          which we send through Vercel AI Gateway to OpenAI to answer you. We
+          keep feedback word for word so we can read it and fix things; for
+          other messages we keep only that you sent one, to limit use
+        </li>
+        <li>
           If you tap the microphone on the picture feed: the recording, which we
           send through Vercel AI Gateway to OpenAI to turn into text. We
           don&apos;t keep the recording; we keep only how long it was, to limit

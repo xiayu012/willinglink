@@ -188,6 +188,8 @@ export async function feesWork(
   } catch (error) {
     console.error("[stream/fees]", (error as Error).message);
     good = { at: Date.now(), ok: false };
+    // 有人要充值时就先发现了：早一步告诉老板
+    await import("./alert").then((m) => m.tellOwner(error)).catch(() => null);
   }
   return good.ok;
 }

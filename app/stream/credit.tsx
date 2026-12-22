@@ -15,6 +15,10 @@ type Payee = { to: `0x${string}`; cents: number };
 /** 钱包那部分代码用到才加载 */
 export const wallet = () => import("./wallet");
 
+/** 最近一次服务器说“付款暂停”的时间 */
+let pausedAt = 0;
+const paused = () => Date.now() - pausedAt < 5000;
+
 async function post<T>(body: object): Promise<T | null> {
   try {
     const res = await fetch("/api/stream/credit", {
@@ -22,6 +26,13 @@ async function post<T>(body: object): Promise<T | null> {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
+    if (res.status === 503) {
+      // 垫网费的那边停了：别再重试，告诉他钱没动
+      const said = await res.json().catch(() => null);
+      if (said?.error === "paused") {
+        pausedAt = Date.now();
+      }
+    }
     return res.ok ? await res.json() : null;
   } catch {
     return null;
@@ -213,7 +224,11 @@ export function useCredit(
 
   /** 点了下载。没问成是 null，没扣钱。钱包里出的那部分，小钥匙当场签好一起交上去。 */
   const pay = useCallback(
-    async (id: string): Promise<Pick<Reply, "state" | "cents"> | null> => {
+    async (
+      id: string
+    ): Promise<
+      Pick<Reply, "state" | "cents"> | { state: "paused"; cents: number } | null
+    > => {
       if (offRef.current) {
         return { state: "ok", cents: 0 };
       }
@@ -240,6 +255,9 @@ export function useCredit(
           pocket,
           signed: proof ?? undefined,
         });
+        if (!reply && paused()) {
+          return { state: "paused", cents: 0 };
+        }
         if (!reply && proof) {
           // 我们这边记的剩多少可能旧了，签的数对不上：先问清楚再签一次。
           const now = await post<Look>({
