@@ -169,7 +169,7 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
       ? (fines.length ? ['I dispute these violation notices:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the violation notice I received.'])
       : fines.length ? ['I dispute these fines on my account:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the fines on my account.']),
     ...(say.length ? ['', say.join(' ')] : []),
-    ...(hearing === 'refused' ? ['', said ? `You have refused to hold a hearing. Your words were: "${said}"` : 'You have told me that no hearing will be held.'] : []),
+    ...(hearing === 'refused' ? ['', said ? `You have refused to hold a hearing. Your words were: "${said}"` : 'I have not been given a hearing.'] : []),
     // 有的州只有公寓有这条法：没有法可引时整句省掉。
     ...(rule.basis && !rule.none ? ['', rule.basis] : []),
     ...(others ? ['', `Other homes in the community have the same issue and have not been cited: ${String(others).trim().replace(/[.\s]+$/, '')}.`] : []),
