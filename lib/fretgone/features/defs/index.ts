@@ -63,7 +63,6 @@ import { projectOversight } from "./project-oversight";
 import { receiverNotice } from "./receiver-notice";
 import { records } from "./records";
 import { rejectBudget } from "./reject-budget";
-import { removedDirector } from "./removed-director";
 import { rentalRequest } from "./rental-request";
 import { repair } from "./repair";
 import { resaleDocs } from "./resale-docs";
@@ -123,7 +122,6 @@ export const MANIFEST_BY_ID = {
   "project-oversight": projectOversight,
   "receiver-notice": receiverNotice,
   "records": records,
-  "removed-director": removedDirector,
   "rental-request": rentalRequest,
   "repair": repair,
   "resale-docs": resaleDocs,

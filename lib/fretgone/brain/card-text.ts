@@ -39,7 +39,6 @@ const ZH: Record<string, [string, string]> = {
   "access-cutoff": ["门卡或停车证被停", "书面要求恢复，并列明依据。"],
   "assessment-increase": ["会费大涨或特别摊派", "书面要预算、通知、会议纪要和依据。"],
   "authority-request": ["这个协会管得着我吗", "要求对方出示登记过的授权文件。"],
-  "removed-director": ["当选董事被同事赶走", "请董事会拿出业主投票，否则恢复席位并更正说法。"],
   "board-conduct": ["董事或经理针对你", "写给全体董事，问是否经董事会授权。"],
   "board-dues-notice": ["董事：催缴会费", "客气的首次提醒。"],
   "board-election": ["选举不公", "书面要选举规则、候选人名单和查票。"],
