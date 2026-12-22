@@ -186,5 +186,5 @@ console.log('fine follow-up tests passed');
   assert.match(t, /You have refused to hold a hearing\. Your words were: "No hearings for trash\."\n/);
   assert.match(t, /Withdraw this\. If you will not, set a hearing/);
   assert.doesNotMatch(t, /notice of a hearing where I can respond/);
-  assert.match(r({ state: 'Ohio', kind: 'hoa', hearing: 'refused' }), /You have told me that no hearing will be held\./);
+  assert.match(r({ state: 'Ohio', kind: 'hoa', hearing: 'refused' }), /I have not been given a hearing\./);
 }
