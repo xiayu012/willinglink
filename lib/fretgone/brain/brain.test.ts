@@ -279,5 +279,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(quotedBy('They wrote \u201cNo hearings for trash.\u201d and left', "No hearings for trash"), true);
   assert.equal(quotedBy('They wrote "no hearings" to me', "we never hold hearings"), false);
 }
+// 州的缩写：明显的才认（2026-12-22）。
+{
+  const { stateNamed } = await import("./states");
+  assert.deepEqual(stateNamed("[MD] [Condo] President decides alone"), ["maryland"]);
+  assert.deepEqual(stateNamed("I'm in CA, the cost can go much higher"), ["california"]);
+  assert.deepEqual(stateNamed("We live in Austin, TX 78701"), ["texas"]);
+  assert.deepEqual(stateNamed("[IN] [SFH] utility bills"), ["indiana"]);
+  assert.deepEqual(stateNamed("Is it in OR out? OK, tell ME. HOA board in LA. in PM hours, hi"), []);
+  assert.deepEqual(stateNamed("in Ohio, [OH]"), ["ohio"]);
+}
 console.log("brain ok");
 })();
