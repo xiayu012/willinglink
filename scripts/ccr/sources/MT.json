@@ -8,9 +8,18 @@
  },
  {
   "state": "MT",
-  "community": "Model HOA covenants (sample template)",
-  "type": "model",
-  "url": "https://bozeman.net/home/showpublisheddocument/13684/638465209203900000",
-  "source": "City of Bozeman website"
+  "community": "Meadow Village (Big Sky)",
+  "type": "declaration (2008)",
+  "url": "https://www.mygreencondo.net/cloud_attachment/aG9hXzE3OTRfYWNjb3VudA==/condo_folders/34591718962605_clean_copy_-_meadow_village_subdivision_covenants.pdf",
+  "source": "Community site-builder file host",
+  "scanned": true
+ },
+ {
+  "state": "MT",
+  "community": "Aspen Groves (Gallatin County)",
+  "type": "declaration (1997)",
+  "url": "https://www.mygreencondo.net/cloud_attachment/aG9hXzE3OTRfYWNjb3VudA==/condo_folders/20801718962607_aspen_groves_covenants.pdf",
+  "source": "Community site-builder file host",
+  "scanned": true
  }
 ]
