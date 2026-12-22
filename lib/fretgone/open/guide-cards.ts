@@ -68,6 +68,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for an owner who received a notice (violation-response, fine-dispute) and not for unpaid dues (board-dues-notice). Do not invent a rule section, a date, a cure period or a fine amount the sender did not give; leave the adopted box unticked unless the sender said the board adopted the rule and notified owners.",
     cannot: "It is a first notice only: it decides no fine and gives no fine amount unless the board's adopted schedule has one. It cites only the state law we have recorded for notice and a hearing before a fine, in conditional wording; it does not say the rule is valid or the evidence is enough, and it does not replace the hearing, the committee or the board's written decision where required.",
   },
+  "harassment-order": {
+    use: "Someone in the community (neighbor, director, owner, tenant) threatens, follows, films, pounds on the door of or keeps harassing a person. Names the state's civil order open to people who are not family or partners, and writes the dated statement of facts for the court's form. Works for a director harassed by an owner too.",
+    avoid: "Immediate danger: 911 first. Not for fines, rude emails about HOA business, criticism, or ordinary noise. Do not add incidents, dates, words or fear the person did not state: it is signed under oath. Never tell them the facts are enough.",
+    cannot: "It is not filed for them and does not decide whether the facts meet the state's test. In some states we could not confirm an order for neighbors; then it says so and sends them to the clerk. It does not remove a director or make the board act.",
+  },
   "entry-request": {
     use: "A director or manager who cannot get into an owner's home, or get the key, for a leak, pests or a required repair or inspection, because the owner refuses or does not answer.",
     avoid: "An owner whose association wants to enter: entry-notice. Something happening this minute: emergency services and the documents' emergency entry clause first.",
