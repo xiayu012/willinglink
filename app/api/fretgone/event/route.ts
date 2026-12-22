@@ -49,7 +49,7 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   ...Object.fromEntries(
     ["reverse_rule", "hold_meeting", "hold_election", "reject_budget", "hoa_audit", "binding_order"].map((f) => [f, { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ }]),
   ),  // 说明书功能（lib/fretgone/features/defs）：每个自动有“选了州、点开了邮件”两步，加功能不用来这里登记。
-  ...Object.fromEntries(MANIFESTS.map((m) => [flowOf(m), { steps: new Set(["state_chosen", "draft_click", "mail_self", "mail_us"]), ref: /^[a-z0-9]{6,12}$/ }])),
+  ...Object.fromEntries(MANIFESTS.map((m) => [flowOf(m), { steps: new Set(["state_chosen", "draft_click", "mail_self", "mail_us", "forms_filled"]), ref: /^[a-z0-9]{6,12}$/ }])),
 };
 
 export async function POST(request: Request) {

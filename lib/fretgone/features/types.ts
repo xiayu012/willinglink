@@ -21,6 +21,8 @@ type Base = {
   labelFor?: (a: Answers) => string;
   /** 只在某些情况下才出现在页面上（例如只有某个州才问“是不是公寓”）。不写就一直出现。 */
   when?: (a: Answers) => boolean;
+  /** 法院表格上要的一项：没说过就在表上留空，并告诉用户。 */
+  court?: boolean;
   /** 少数人才用得上的栏位：页面上收进一个折叠的“更多”，AI 照常能填，填了就自动展开。栏位多起来时用它，别让人一进来就看到一墙空格（2026-12-19 报修有二十栏）。 */
   more?: boolean;
 };
@@ -40,6 +42,9 @@ export type FeatureField =
 export type CardGroup = "money" | "repairs" | "board" | "approvals";
 
 export type Step = { title: string; text: string };
+
+/** 一张要替用户填好的法院官方表格：file 在 public/forms 里，values 是“格子名 → 内容”，true 是打勾。 */
+export type CourtForm = { file: string; name: string; title: string; values: Record<string, string | boolean> };
 
 export type FeatureManifest = {
   /** 稳定编号：链接、埋点、导购都用它。小写字母和连字符。 */
@@ -77,6 +82,8 @@ export type FeatureManifest = {
   note?: (a: Answers) => string | null;
   /** 这封信必须寄纸质件：页面给“自己寄”和“我们代寄”两个选项。 */
   paper?: boolean | ((a: Answers) => boolean);
+  /** 能替用户直接填好的法院表格；这个州没有就返回空列表。 */
+  forms?: (a: Answers) => CourtForm[];
   /** 由填好的内容生成信。没填的内容整句省掉，信里不留方括号。 */
   letter: (a: Answers) => string;
 };
@@ -91,6 +98,9 @@ export const SIGN: FeatureField[] = [
   { key: "name", kind: "text", exact: true, label: "Your name", about: "the sender's name" },
   { key: "home", kind: "text", exact: true, label: "Your address or unit", about: "the sender's street address or unit" },
 ];
+
+/** 填法院表格时，用户还没说过的项（留空并告诉他）。 */
+export const blanksOf = (m: FeatureManifest, a: Answers) => m.fields.filter((f) => f.court && (!f.when || f.when(a)) && (a[f.key] === undefined || a[f.key] === "" || a[f.key] === false)).map((f) => f.labelFor?.(a) ?? f.label);
 
 /** 写信函数常用：取出多选答案（没选就是空列表）。 */
 export const lists = (a: Answers, ...keys: string[]) => Object.fromEntries(keys.map((k) => [k, Array.isArray(a[k]) ? (a[k] as string[]) : []])) as Record<string, string[]>;
