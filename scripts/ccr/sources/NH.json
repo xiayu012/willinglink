@@ -5,5 +5,41 @@
   "type": "condominium declaration",
   "url": "https://www.barrington.nh.gov/sites/g/files/vyhlif2766/f/uploads/2020_barrington_office.storagecondodeclara0110.pdf",
   "source": "Town of Barrington planning attachment"
+ },
+ {
+  "state": "NH",
+  "community": "Pine Harbor Condominium",
+  "type": "condominium declaration and bylaws (1983)",
+  "url": "https://res.cloudinary.com/phca-docs/image/upload/v1755729217/declarationAndBylaws_p24wo1.pdf",
+  "source": "Cloudinary file host (folder phca-docs, apparently the association's own)",
+  "scanned": true
+ },
+ {
+  "state": "NH",
+  "community": "The Crossings Condominium",
+  "type": "condominium declaration (2021 draft)",
+  "url": "https://www.ci.durham.nh.us/sites/default/files/fileattachments/planning_board/page/59621/declaration_of_condo_document_7-8-21.pdf",
+  "source": "Town of Durham planning board filing"
+ },
+ {
+  "state": "NH",
+  "community": "Mooers Road Subdivision",
+  "type": "declaration (2022 draft)",
+  "url": "https://www.nottingham-nh.gov/sites/g/files/vyhlif3611/f/pages/case_22-011-sub_mooers_road_-_declaration_of_covenants_12-07-22.pdf",
+  "source": "Town of Nottingham planning board case file"
+ },
+ {
+  "state": "NH",
+  "community": "Crosby Townhouse Condominium",
+  "type": "condominium declaration and bylaws (2021 draft)",
+  "url": "https://www.milford.nh.gov/sites/g/files/vyhlif4701/f/agendas/sd2021-15_crosby_townhomes_condominium_major_subdivision_packet_0.pdf",
+  "source": "Town of Milford planning board packet"
+ },
+ {
+  "state": "NH",
+  "community": "17-19 Townhouse Road Condominium",
+  "type": "condominium declaration and bylaws (2021 draft)",
+  "url": "https://www.allenstownnh.gov/sites/g/files/vyhlif241/f/agendas/17-19_townhouse_road_condo_docs.pdf",
+  "source": "Town of Allenstown meeting agenda attachment"
  }
 ]

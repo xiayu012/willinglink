@@ -40,5 +40,21 @@
   "type": "declaration",
   "url": "https://unoviprod.muniweb.com/media/ytrpymkr/wmha1977ccrs.pdf",
   "source": "City of Novi"
+ },
+ {
+  "state": "MI",
+  "community": "Forest House Midtown",
+  "type": "condominium declaration and bylaws (2020)",
+  "url": "https://irp.cdn-website.com/caee3679/files/uploaded/FHMA+Master+Deed+%28Full%29.pdf",
+  "source": "cdn-website.com site-builder file host, apparently the community association's site (owner not verified)",
+  "scanned": true
+ },
+ {
+  "state": "MI",
+  "community": "Whispering Meadows",
+  "type": "declaration (1977)",
+  "url": "https://unovidev.muniweb.com/media/ytrpymkr/wmha1977ccrs.pdf",
+  "source": "muniweb.com file host (dev subdomain), apparently the City of Novi website system (not verified)",
+  "scanned": true
  }
 ]

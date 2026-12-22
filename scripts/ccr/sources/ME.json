@@ -26,5 +26,26 @@
   "type": "declaration",
   "url": "https://www11.maine.gov/dacf/lupc/projects/site_law_certification/slc19a/Revised_Declaration.pdf",
   "source": "Maine Land Use Planning Commission"
+ },
+ {
+  "state": "ME",
+  "community": "Settlors Ridge Road Subdivision",
+  "type": "declaration and bylaws (2022 draft)",
+  "url": "https://www.raymondmaine.org/sites/default/files/webfm/boards_committees/planning%20board/2022%20Applications/Settlers%20Ridge%20Road%20SD%20Draft%20HOA%20Documents.pdf",
+  "source": "Town of Raymond, Maine planning board application packet"
+ },
+ {
+  "state": "ME",
+  "community": "Village Green",
+  "type": "bylaws",
+  "url": "https://villagegreenhoa.wildapricot.org/resources/Documents/Governing%20Docs/Bylaws%20of%20Village%20Green%20Cumberland%20Homeowners%20Association.pdf",
+  "source": "Village Green HOA website (Wild Apricot host)"
+ },
+ {
+  "state": "ME",
+  "community": "19 Ocean Avenue Condominium",
+  "type": "condominium declaration (2018)",
+  "url": "https://parcelsfolder.portlandmaine.gov/Files/129/129%20%20G001/Planning/Ocean%20Ave.%20-%2023%20%232016-150%20(129-G-1)%20Mixed%20Use/7.%20Post-Approval/condo%20docs/19%20Ocean%20Declaration%20%20%20Final%208.8.18.pdf",
+  "source": "City of Portland, Maine planning parcel files"
  }
 ]
