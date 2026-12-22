@@ -22,9 +22,10 @@ export const boardConduct: FeatureManifest = {
     { key: "what", kind: "text", long: true, label: "What happened, in one or two sentences", about: "what that person did, facts only, in the person's own words", required: true, ask: "What did they do?" },
     { key: "when", kind: "text", label: "When (e.g. since September, or on March 3)", about: "when it happened or since when, if said" },
     { key: "director", kind: "check", label: "I am a member of the board myself.", about: "true if the person writing is a director or board member themselves" },
+    { key: "notCondo", kind: "check", label: "My home is not a condominium (townhouse, single-family or other HOA).", about: "true only if the person said their home is a townhouse, single-family home or another non-condominium community; leave out when unknown or a condominium" },
     { key: "state", kind: "state", label: "State (optional)", about: "US state of the home, full name", states: Object.keys(RETALIATION_LAWS) },
     ...SIGN,
   ],
   subject: "To the whole board: the conduct of a board member",
-  letter: (a) => boardConductLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "director") }),
+  letter: (a) => boardConductLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "director", "notCondo") }),
 };
