@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { blanksOf, type Answers } from "@/lib/fretgone/features/types";
 import { CourtForms } from "./court-forms";
+import { CourtTrip } from "./court-trip";
 import styles from "./home.module.css";
 import { BoardSeatsPreview } from "./board-seats-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
@@ -92,6 +93,7 @@ export function GuideLetters({ items, onOpen, zh = false }: { zh?: boolean; item
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
             <DraftLinks zh={zh} watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to[item.id] ?? ""} subject={typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />
             {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} />}
+            {m.courtTrip && typeof answers.state === "string" && <CourtTrip zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : ""} statement={m.forms?.(answers).length ? "" : text} />}
           </details>
         );
       })}

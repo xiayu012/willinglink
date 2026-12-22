@@ -12,7 +12,7 @@ type PdfDoc = { numPages: number; getPage: (n: number) => Promise<{ getAnnotatio
 type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (o: object) => { promise: Promise<PdfDoc>; destroy: () => Promise<void> } };
 
 // idrOpenMail 本来钉在信框右下角；这里要排在文字中间，不然会盖住别的内容（2026-12-22 上线后截图发现）。
-const INFLOW: React.CSSProperties = { position: "static", minHeight: 44, width: "100%", justifyContent: "center", border: 0 };
+export const INFLOW: React.CSSProperties = { position: "static", minHeight: 44, width: "100%", justifyContent: "center", border: 0 };
 
 async function fill(lib: PdfJs, f: CourtForm) {
   const res = await fetch(`/forms/ca/${f.file}`);
