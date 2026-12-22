@@ -5,5 +5,21 @@
   "type": "declaration",
   "url": "https://irp.cdn-website.com/5c977ef2/files/uploaded/CC-R-s-c3156cd4.pdf",
   "source": "community's own website"
+ },
+ {
+  "state": "NV",
+  "community": "Summerlin South Community Association (Las Vegas)",
+  "type": "bylaws",
+  "url": "https://summerlink.com/wp-content/uploads/2025/01/Bylaws_Revised.pdf",
+  "source": "Summerlin community website",
+  "scanned": true
+ },
+ {
+  "state": "NV",
+  "community": "Symphony Park (Las Vegas)",
+  "type": "declaration (2012 community charter)",
+  "url": "https://files.lasvegasnevada.gov/eud/Symphony%20Park/Community%20Charter.pdf",
+  "source": "City of Las Vegas",
+  "scanned": true
  }
 ]

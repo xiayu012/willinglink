@@ -2,9 +2,24 @@
  {
   "state": "VI",
   "community": "Coakley Bay Condominium (St. Croix)",
-  "type": "bylaws (2011)",
-  "url": "https://www.coakleybay.org/pdf/2011-01-29-Coakley-By-Laws.pdf",
-  "source": "Coakley Bay Condominium Association website",
+  "type": "rules (2026)",
+  "url": "https://coakleybay.org/pdf/Coakley_Bay_Rules_and_Regulations_20260413.pdf",
+  "source": "Coakley Bay Condominium Association website"
+ },
+ {
+  "state": "VI",
+  "community": "Judith's Fancy (St. Croix)",
+  "type": "declaration (2016)",
+  "url": "https://www.judithsfancy.org/wp-content/uploads/2023/01/JUDITHS-FANCY-COVENANTS-2016-Public-Site-amended-2-25-16-recorded-2-25-20.pdf",
+  "source": "Judith's Fancy owners association website",
+  "scanned": true
+ },
+ {
+  "state": "VI",
+  "community": "Judith's Fancy (St. Croix)",
+  "type": "bylaws (2019)",
+  "url": "https://www.judithsfancy.org/wp-content/uploads/2023/01/JUDITHS-FANCY-BYLAWS-2019-Public-Site-amended-2-27-19_recorded-2-25-20.pdf",
+  "source": "Judith's Fancy owners association website",
   "scanned": true
  }
 ]

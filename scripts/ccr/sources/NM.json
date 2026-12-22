@@ -1,9 +1,17 @@
 [
  {
   "state": "NM",
-  "community": "Northern Meadows",
-  "type": "rules (2018)",
-  "url": "https://docuserv.hoamco.com/DATA/Docs/362e019f-1418-4a09-b5cf-8579361ddf94_D-Amended%20&%20Reinstated%20Guidelines%2010.16.18.pdf",
-  "source": "HOAMCO (management company) open document server"
+  "community": "La Luz (Albuquerque)",
+  "type": "declaration (1998)",
+  "url": "https://www.laluzliving.org/wp-content/uploads/2022/07/03-First-Amended-Restated-1998.pdf",
+  "source": "La Luz Landowners Association website",
+  "scanned": true
+ },
+ {
+  "state": "NM",
+  "community": "La Luz (Albuquerque)",
+  "type": "rules (2023)",
+  "url": "https://www.laluzliving.org/wp-content/uploads/2023/10/Policies-Procedures-Regulations.pdf",
+  "source": "La Luz Landowners Association website"
  }
 ]

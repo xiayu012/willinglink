@@ -12,5 +12,27 @@
   "type": "declaration",
   "url": "https://www.harrisonburghousingtoday.com/files_content/documents/64/20110119101732__preston-lake--hoa-document-package---october-.pdf",
   "source": "Harrisonburg housing site"
+ },
+ {
+  "state": "VA",
+  "community": "Colonial Village I (Arlington)",
+  "type": "condominium bylaws",
+  "url": "https://colonialvillagei.com/documents/CVIbylaws.pdf",
+  "source": "Condominium association website",
+  "scanned": true
+ },
+ {
+  "state": "VA",
+  "community": "Wintergreen Property Owners Association",
+  "type": "bylaws (2023)",
+  "url": "https://www.wtgpoa.org/s/WPOA-By-laws-August-3-2023.pdf",
+  "source": "Property owners association website"
+ },
+ {
+  "state": "VA",
+  "community": "Wintergreen Property Owners Association",
+  "type": "declaration (2008)",
+  "url": "https://www.wtgpoa.org/covenants/2019/11/11/covenants-2008-amended",
+  "source": "Property owners association website (web page)"
  }
 ]
