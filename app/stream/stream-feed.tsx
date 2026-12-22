@@ -58,6 +58,8 @@ import { EarnedBar, type Sold, WalletSheet } from "./wallet-sheet";
 
 const LIKES_KEY = "wl-stream-likes";
 const SAVES_KEY = "wl-stream-saves";
+/** 他下载过的图：对他不再盖水印 */
+const OWNED = "wl-stream-owned";
 
 /** 场记板：没收藏时上面的小板翘着，收藏的一下转下来砸在大板上。 */
 function Clapper({ shut }: { shut: boolean }) {
@@ -139,6 +141,8 @@ type SlideProps = {
   onReport?: () => void;
   /** 右下角的客服机器人 */
   onHelp?: () => void;
+  /** 他已经拥有这张（下载过、自己做的）：不盖水印 */
+  clean?: boolean;
 };
 
 // 单张卡片。用 memo 包起来：翻页时只有新进入窗口的那张会渲染，其余几张不动，
@@ -156,6 +160,7 @@ const Slide = memo(function Slide({
   cost,
   onReport,
   onHelp,
+  clean,
 }: SlideProps) {
   return (
     <section
@@ -182,7 +187,8 @@ const Slide = memo(function Slide({
             }}
             src={item.src}
           />
-          <div aria-hidden className={styles.sign} data-sign />
+          {/* 他下载过的、自己做的：对他永远不盖水印（老板 2026-12-22，额外给的好处） */}
+          {clean ? null : <div aria-hidden className={styles.sign} data-sign />}
           <span className={styles.madeBy}>AI-generated</span>
           {burst && (
             <Heart aria-hidden className={styles.burst} fill="currentColor" />
@@ -1372,6 +1378,32 @@ export function StreamFeed({
   // 手机上优先弹系统分享面板（有「存储图像」，直接进相册）；电脑上直接下载文件。
   // 扣钱和取图同时进行：iPhone 只在他点完的几秒里肯弹分享面板。
   const payingRef = useRef(false);
+  // 他下载过的图：记在这台浏览器里，以后刷到都不盖水印。换设备时服务器那边也知道（价钱是 0）
+  const [owned, setOwned] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(OWNED) ?? "[]");
+      if (Array.isArray(saved)) {
+        setOwned(new Set(saved.filter((v) => typeof v === "string")));
+      }
+    } catch {
+      // 读不出来就当没有
+    }
+  }, []);
+  const own = useCallback((id: string) => {
+    setOwned((before) => {
+      if (before.has(id)) {
+        return before;
+      }
+      const next = new Set(before).add(id);
+      try {
+        localStorage.setItem(OWNED, JSON.stringify([...next].slice(-2000)));
+      } catch {
+        // 存不下也不要紧
+      }
+      return next;
+    });
+  }, []);
   const download = useCallback(
     async (item: FeedItem) => {
       if (payingRef.current) {
@@ -1405,6 +1437,9 @@ export function StreamFeed({
           );
         }
         return;
+      }
+      if (!item.local) {
+        own(item.id);
       }
       try {
         const blob = await picture;
@@ -1457,7 +1492,7 @@ export function StreamFeed({
         );
       }
     },
-    [pay]
+    [pay, own]
   );
 
   return (
@@ -1520,6 +1555,12 @@ export function StreamFeed({
               <Slide
                 active={position === index}
                 burst={burstId === item.id}
+                clean={
+                  item.local ||
+                  owned.has(item.id) ||
+                  costs.get(item.id) === 0 ||
+                  scenes.some((s) => s.id === item.id)
+                }
                 cost={costs.get(item.id)}
                 item={item}
                 key={position}
