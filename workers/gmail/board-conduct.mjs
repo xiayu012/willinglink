@@ -33,7 +33,7 @@ export const RETALIATION_LAWS = {
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 const t = (x) => String(x ?? '').trim().replace(/[.\s]+$/, '');
 
-export function boardConductLetter({ kind = '', who = '', what = '', when = '', director = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardConductLetter({ kind = '', who = '', what = '', when = '', director = false, notCondo = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, CONDUCT_DAYS);
   // 实测 2026-12-20：物业公司说“主席不经董事会表决就指挥我们的员工”，原来没有信可写。物业也是服务对象。
   // 不引法条：指示权限来自管理合同和董事会决议。
@@ -62,7 +62,7 @@ export function boardConductLetter({ kind = '', who = '', what = '', when = '', 
   // 实跑（2026-12-20）：威胁常常来自“董事会”或物业公司本身，不是某一位董事：信不能写成“董事会里的某人有没有董事会授权”。
   const threat = kind === 'threat';
   const whole = threat && (!t(who) || /\b(the board|board of directors|management|manager|hoa|association|company|attorney|lawyer)\b/i.test(who) && !/president|treasurer|secretary|director /i.test(who));
-  const law = kind === 'threat' || kind === 'singled' ? RETALIATION_LAWS[/** @type {keyof typeof RETALIATION_LAWS} */ (state)] : '';
+  const law = !notCondo && (kind === 'threat' || kind === 'singled') ? RETALIATION_LAWS[/** @type {keyof typeof RETALIATION_LAWS} */ (state)] : '';
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',

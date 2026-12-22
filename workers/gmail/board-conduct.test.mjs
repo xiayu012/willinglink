@@ -35,3 +35,11 @@ console.log('board-conduct tests passed');
   assert.match(l, /who may give us instructions/);
   assert.doesNotMatch(l, /I am writing to the whole board/);
 }
+
+// 2026-12-22：说了不是公寓（联排、独栋）就不带公寓专属的法条段
+{
+  const base = { kind: 'singled', who: 'a director', what: 'He singled us out.', state: 'Florida' };
+  const assert2 = (await import('node:assert/strict')).default;
+  assert2.match(boardConductLetter(base), /If this is a condominium/);
+  assert2.doesNotMatch(boardConductLetter({ ...base, notCondo: true }), /If this is a condominium/);
+}
