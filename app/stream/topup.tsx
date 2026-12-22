@@ -21,7 +21,11 @@ function ways(): Way[] {
     { name: "Debit card", method: "card" },
     { name: "Cash App", method: "app" },
     { name: "Robinhood", method: "app" },
-    { name: "Bank", method: "bank" },
+    { name: "Coinbase", method: "app" },
+    // 写 ACH：美国人从工资单、账单上认得（老板 2026-12-22）
+    { name: "Bank (ACH)", method: "bank" },
+    // 别的能转出 USDC 的 App 或钱包（Kraken、MetaMask 之类）：给地址就行
+    { name: "Other app", method: "app" },
   ];
 }
 /**
@@ -32,6 +36,7 @@ function ways(): Way[] {
 const OPEN: Record<string, string> = {
   "Cash App": "https://cash.app/launch",
   Robinhood: "https://robinhood.com/",
+  Coinbase: "https://www.coinbase.com/",
 };
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 /** 每隔几秒看一次钱到了没有 */
@@ -218,7 +223,9 @@ export function TopUp({
 
   const app = picked?.method === "app" ? picked.name : null;
   const title = app
-    ? `Send from ${app}`
+    ? app === "Other app"
+      ? "Send from your app"
+      : `Send from ${app}`
     : enough
       ? "Confirm it's you to keep going"
       : "Add money to keep going";
@@ -243,19 +250,32 @@ export function TopUp({
           <p className={styles.network}>
             USDC · <strong>Polygon</strong>
           </p>
-          <a
-            className={styles.add}
-            href={OPEN[app]}
-            onClick={() => {
-              // 先复制，App 打开以后他直接粘贴
-              navigator.clipboard.writeText(address).catch(() => null);
-              setCopied(true);
-            }}
-            rel="noopener"
-            target="_blank"
-          >
-            Copy address and open {app}
-          </a>
+          {OPEN[app] ? (
+            <a
+              className={styles.add}
+              href={OPEN[app]}
+              onClick={() => {
+                // 先复制，App 打开以后他直接粘贴
+                navigator.clipboard.writeText(address).catch(() => null);
+                setCopied(true);
+              }}
+              rel="noopener"
+              target="_blank"
+            >
+              Copy address and open {app}
+            </a>
+          ) : (
+            <button
+              className={styles.add}
+              onClick={() => {
+                navigator.clipboard.writeText(address).catch(() => null);
+                setCopied(true);
+              }}
+              type="button"
+            >
+              {copied ? "Copied" : "Copy address"}
+            </button>
+          )}
           <button
             aria-label={`Copy address ${address}`}
             className={styles.short}
