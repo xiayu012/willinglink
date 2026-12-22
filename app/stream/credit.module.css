@@ -211,3 +211,15 @@
     animation: none;
   }
 }
+
+.topup .plain {
+  display: block;
+  min-height: 44px;
+  margin: 4px 0 0;
+  padding: 0;
+  background: none;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+}

@@ -28,7 +28,7 @@ import {
   operation,
   operationHash,
   type Payee,
-  payData,
+  spendData,
 } from "@/lib/stream/wallet/shared";
 
 const b64url = (bytes: Uint8Array) =>
@@ -68,12 +68,13 @@ function shelf<T>(
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const opening = indexedDB.open("wl-wallet", 1);
-    opening.onupgradeneeded = () =>
-      opening.result.createObjectStore("pocket");
+    opening.onupgradeneeded = () => opening.result.createObjectStore("pocket");
     opening.onerror = () => reject(opening.error);
     opening.onsuccess = () => {
       const base = opening.result;
-      const asked = work(base.transaction("pocket", mode).objectStore("pocket"));
+      const asked = work(
+        base.transaction("pocket", mode).objectStore("pocket")
+      );
       asked.onsuccess = () => {
         base.close();
         resolve(asked.result);
@@ -114,9 +115,9 @@ export function ensurePocket(visitor: string): Promise<Pocket | null> {
       ));
     // 浏览器给的公钥前面多一个字节，去掉
     const publicKey = bytesToHex(
-      new Uint8Array(await crypto.subtle.exportKey("raw", keys.publicKey)).slice(
-        1
-      )
+      new Uint8Array(
+        await crypto.subtle.exportKey("raw", keys.publicKey)
+      ).slice(1)
     );
     const saved = await call<{ address?: Address; company?: Address }>({
       visitor,
@@ -156,7 +157,11 @@ function lowS(rs: Uint8Array) {
     : rs;
 }
 
-type Answer = { authenticatorData: Uint8Array; clientData: string; rs: Uint8Array };
+type Answer = {
+  authenticatorData: Uint8Array;
+  clientData: string;
+  rs: Uint8Array;
+};
 /** 签字的人：小钥匙或脸。合约认的都是同一种格式。 */
 function signer(
   publicKey: Hex,
@@ -166,7 +171,9 @@ function signer(
   return {
     ...account,
     sign: async ({ hash }) => {
-      const { authenticatorData, clientData, rs } = await sign(hexToBytes(hash));
+      const { authenticatorData, clientData, rs } = await sign(
+        hexToBytes(hash)
+      );
       return {
         signature: bytesToHex(lowS(rs)),
         webauthn: {
@@ -281,13 +288,13 @@ async function signOperation(
 /** 用小钥匙签一笔付款。不刷脸，他感觉不到。 */
 export async function signPayment(payees: Payee[]) {
   const pocket = await myPocket();
-  if (!pocket?.allow) {
+  if (!pocket) {
     return null;
   }
   const { nonce, signature } = await signOperation(
     pocket.address,
     [pocketSigner(pocket)],
-    payData(pocket.allow, payees)
+    spendData(pocket.allow, payees)
   );
   return { nonce, signature };
 }
@@ -304,12 +311,24 @@ const passkey = async (body: object) => {
   return await res.json();
 };
 
-export type Ready = { face: Face | null; options: unknown; pocket: Pocket };
+export type Ready = {
+  face: Face | null;
+  options: unknown;
+  pocket: Pocket;
+  /** 这台设备能不能用手机解锁（Face ID、指纹、锁屏密码）。不能就用简易钱包 */
+  unlock: boolean;
+};
 /** 充值页一打开就先备好：点下去马上能弹出 Face ID，中间不隔着网络。 */
 export async function prepare(visitor: string): Promise<Ready | null> {
-  const [found, pocket] = await Promise.all([
-    call<{ off?: boolean; open?: boolean; face?: Face | null }>({ visitor, step: "face" }),
+  const [found, pocket, unlock] = await Promise.all([
+    call<{ off?: boolean; open?: boolean; face?: Face | null }>({
+      visitor,
+      step: "face",
+    }),
     ensurePocket(visitor),
+    PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(
+      () => false
+    ) ?? false,
   ]);
   // 付网费的账户空了：现在充进来也花不出去，先不让充
   if (!(found?.open && pocket) || found.off) {
@@ -317,6 +336,7 @@ export async function prepare(visitor: string): Promise<Ready | null> {
   }
   return {
     pocket,
+    unlock: Boolean(unlock),
     face: found.face ?? null,
     options: found.face
       ? null

@@ -4,12 +4,14 @@ import "server-only";
 // 买到的 USDC 直接进他自己的钱包，不经过我们。
 import { createPrivateKey, randomBytes, sign } from "node:crypto";
 import { db } from "../person";
-import { faceOf, type Method } from ".";
+import { faceOf, type Method, pocketOf } from ".";
 
 const HOST = "api.cdp.coinbase.com";
 const PATH = "/platform/v2/onramp/sessions";
 const b64 = (v: string | Uint8Array) =>
-  (typeof v === "string" ? Buffer.from(v) : Buffer.from(v)).toString("base64url");
+  (typeof v === "string" ? Buffer.from(v) : Buffer.from(v)).toString(
+    "base64url"
+  );
 
 /** STREAM_CDP_KEY_ID、STREAM_CDP_KEY_SECRET：Coinbase 开发者账户里建的钥匙（Ed25519）。 */
 function token(): string {
@@ -63,11 +65,17 @@ export async function topUpUrl(
   visitor: string,
   cents: number,
   method: Method,
-  request: Request
+  request: Request,
+  /** 没有刷脸钱包的（简易钱包）：钱打到这台浏览器的小钥匙钱包 */
+  pocketAddress: string | null = null
 ): Promise<string> {
   const sql = db();
-  const face = await faceOf(sql, visitor).finally(() => sql.end());
-  if (!face) {
+  const [face, pocket] = await Promise.all([
+    faceOf(sql, visitor),
+    pocketAddress ? pocketOf(sql, visitor, pocketAddress) : null,
+  ]).finally(() => sql.end());
+  const to = face?.address ?? pocket?.address;
+  if (!to) {
     throw new Error("no wallet yet");
   }
   const ip = request.headers.get("x-real-ip");
@@ -78,7 +86,7 @@ export async function topUpUrl(
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      destinationAddress: face.address,
+      destinationAddress: to,
       destinationNetwork: "polygon",
       purchaseCurrency: "USDC",
       paymentCurrency: "USD",

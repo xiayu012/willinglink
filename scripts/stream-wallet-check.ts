@@ -45,6 +45,7 @@ import {
   operation,
   type Payee,
   payData,
+  spendData,
   USDC,
   usdcAbi,
 } from "../lib/stream/wallet/shared";
@@ -387,6 +388,30 @@ const checks: [string, () => Promise<void>][] = [
     await work[0]();
     assert.deepEqual([(await row(next)).tx, (await row(next)).creator_cents], ["failed", 0]);
     assert.equal(await has(theirs), 10);
+  }],
+  ["没有手机解锁：钱放在浏览器的小钥匙钱包里，直接花；开了刷脸钱包以后就不能再这么花", async () => {
+    const me = who();
+    const pocket = key();
+    const { address } = (await savePocket(me, pocket.publicKey)) as { address: Address };
+    await sql`insert into stream.download (visitor, artifact_id, cents, gift_cents)
+      values (${me}, ${randomUUID()}, 100, 100)`;
+    await fund(address, 100);
+    const before = await look(me, [], address);
+    assert.deepEqual([before.left, before.purse.ready], [100, 100]);
+    const maker = who();
+    await savePocket(maker, key().publicKey);
+    const [{ address: theirs }] = await sql<{ address: Address }[]>`
+      select address from stream.wallet where visitor = ${maker}`;
+    const to = [{ to: theirs, cents: 10 }, { to: company, cents: 10 }];
+    const id = await picture(maker);
+    const proof = await signed(address, pocket, spendData(null, to));
+    assert.equal((await buy(me, id, 20, address, proof)).state, "ok");
+    assert.deepEqual([await has(address), await has(theirs)], [80, 10]);
+    assert.equal((await look(me, [], address)).left, 80);
+    // 改了收款人：不送
+    const bad = await signed(address, pocket, spendData(null, [{ to: company, cents: 20 }]));
+    await assert.rejects(buy(me, await picture(maker), 20, address, bad));
+    assert.equal(await has(address), 80);
   }],
   ["抢不走别人的收款地址", async () => {
     const [maker, thief] = [who(), who()];
