@@ -24,7 +24,7 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
   for (const d of data) {
     const v = d.embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
     const vq = `[${v.map((x) => (x / n).toFixed(4)).join(",")}]`;
-    const byVec = await db`select id, url, body from fretgone.law_passage where state = ${code} order by v <=> ${vq}::halfvec limit 12`;
+    const byVec = await db`select id, url, body from fretgone.law_passage where state = ${code} order by v <=> ${vq}::halfvec limit 20`;
     // 词面一路：问题里的英文词（法条腔那种问法）用 OR 查全文；语义抓意思，词面抓条文里的原话。
     // 2026-12-22 用 200 道“已核对原句的条号能不能找回”的题测：每问取语义前 6 段 56%，前 12 段 71%，前 20 段 80%，前 30 段 84%；再补 3 段词面几乎不加分（73%）。所以取 12 段加 3 段词面，三个问法合并后更多；多取比换排序更有用。
     const words = [...new Set(asked[data.indexOf(d)].toLowerCase().match(/[a-z]{4,}/g) ?? [])].slice(0, 24);
