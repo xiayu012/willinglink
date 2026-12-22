@@ -1,0 +1,31 @@
+# 章程样本建索引（2026-12-22 jimmy：照法条那样给网站 AI 接上）：解开 ccr-data 分支的加密包，切段、编码，经网站接口写进数据库。
+# 手动触发；已入库的文件跳过。日志不打印文件内容。
+name: CCR index
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: ccr-index
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      LAWDB_SECRET: ${{ secrets.AI_GATEWAY_API_KEY }}
+      AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+      FEATURE_PIPELINE_SECRET: ${{ secrets.FEATURE_PIPELINE_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Open data
+        run: |
+          python3 -c 'import cryptography' 2>/dev/null || pip install -q cryptography
+          mkdir -p .ccr
+          git fetch --depth=1 origin ccr-data
+          git show origin/ccr-data:ccr.tar.gz.enc > /tmp/ccr.enc
+          python3 scripts/law-sweeps/vault.py open /tmp/ccr.enc /tmp/ccr.tar.gz
+          tar xzf /tmp/ccr.tar.gz -C .ccr
+      - name: Index
+        run: node scripts/ccr/index.mjs

@@ -18,7 +18,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { stateNamed } from "./states";
-import { legalBasis, searchLaw } from "./law-search";
+import { legalBasis, searchLaw, searchSamples } from "./law-search";
 import { ourLaw } from "./our-law";
 import { type BuildRef, signedBuild } from "./builds";
 import { type ShelfRef, cleanShelf, shelfSearch } from "./shelf";
@@ -151,11 +151,16 @@ export type Channel = "web" | "email" | "sms";
 
 const LAW_READER = `You read statute passages for one question about a homeowners or condominium association. Using only the passages, answer in English. First line: the direct answer to the question exactly as asked (yes, no, or it depends on which fact); it must not contradict what follows. Then: the rule and its section; every condition that must be met, saying whether all or any one of them; every exception; who the act applies to (opted in, date, type of community), and which rule applies when nothing shows they are in a special act. When the answer depends on a fact we do not know, give the outcome for each case, including the case where they lose. Some passages are summaries with commentary: trust only statute wording. If the passages do not settle it, say so. Be compact.`;
 
+export type Samples = "" | "raw" | "reader" | "law";
+const SAMPLE_READER = `You read passages from the governing documents of several other communities for one question. Using only the passages, answer in English: what these documents say on it, how many of them say each version, the exact words of the clearest one in quotes with the community and state it comes from, and what differs. Leave out passages that are not about the question. If none answers it, say so. Be compact.`;
+const SAMPLES_HOW = "Other communities' documents, for how such documents usually put it. Never call any of it this person's document, and keep it out of letters.";
+
 const TOOLS = [
   { name: "read_feature", description: "Read how features really work: steps, the letter with the law for the state, the facts each one needs, when it does not fit, internal notes.", parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, maxItems: 4 }, state: { type: "string", description: "US state of the home, full name, if known" } }, required: ["ids"] } },
   { name: "search_project", description: "Search the whole project (code, comments, docs, law research, development log) by a few words. Returns places to open. Comments are mostly in Chinese, letters and law in English.", parameters: { type: "object", properties: { words: { type: "string" } }, required: ["words"] } },
   { name: "open_file", description: "Read a project file found by search_project, from a given line.", parameters: { type: "object", properties: { file: { type: "string" }, from: { type: "integer" } }, required: ["file"] } },
   { name: "read_law", description: "Read the passages of this state's own statutes that are closest to a question, from our library. Use it before answering any point of law that read_feature and state_office do not settle, and before the web. Whenever you have no rule for their state yet, call this before you say it depends on their documents or ask anything back.", parameters: { type: "object", properties: { state: { type: "string" }, question: { type: "string", description: "what they want to know, in plain English" }, legal_wording: { type: "string", description: "the same question in the words a statute would use, including what an exception might say" } }, required: ["state", "question", "legal_wording"] } },
+  { name: "read_sample_documents", description: "Read passages from other communities' declarations, CC&Rs, bylaws and rules in our library that are closest to a question, from their state first and then elsewhere: how such documents usually put it. They belong to other communities, never to this person's.", parameters: { type: "object", properties: { state: { type: "string", description: "US state, if known" }, question: { type: "string", description: "what you want to know, in plain English" }, document_wording: { type: "string", description: "the same question worded the way a declaration or bylaws would put it" } }, required: ["question", "document_wording"] } },
   { name: "search_web", description: "Search the web for law, agency rules, court options or how a kind of dispute is handled. One focused question in English, with the state. No personal details.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
   { name: "open_page", description: "Read a web page or statute text from an address you found. Long pages: call again with from_char.", parameters: { type: "object", properties: { url: { type: "string" }, from_char: { type: "integer" } }, required: ["url"] } },
   { name: "state_office", description: "The state office that takes an owner's complaint against an association, from statutes we read: what it covers, what it can do, what must come first, deadline and cost. Check it before the web when they were ignored or refused.", parameters: { type: "object", properties: { state: { type: "string", description: "full name" } }, required: ["state"] } },
@@ -396,7 +401,7 @@ function readLetter(state: BrainState, id: string) {
 // 仓库和构建日志是公开的：交过去的是一段去掉个人信息的需求，不是原话。
 const BUILD_TOOL = { type: "function" as const, function: { name: "hand_to_dev", description: "Hand a new feature to the people who build FretGone. Use it in two cases: this person really wants us to do something we do not do (a passing question, a stock phrase or a test line is not a request); or, while helping them, you found a law or a move that clearly helps cases like theirs and none of our features carries it (put the law and its source link in the request, and go on helping them now). First check the features, and the project if unsure, that we do not already do it. Write the request in English as the builder's whole brief: what should happen, for whom, when, and the situation behind it. It goes into a public code repository, so no names, addresses, emails, phone numbers, community names or amounts that point to a person.", parameters: { type: "object", properties: { request: { type: "string" }, slug: { type: "string", description: "two to four lowercase words naming the feature" } }, required: ["request", "slug"] } } };
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, lite = false, shelf, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, pick = pickFeatures, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "" }: { /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 只给测试：用精简版说明。 */ lite?: boolean; /** 这一轮刚放上架子的文件之后的新凭条。 */ shelf?: ShelfRef; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, lite = false, samples = "", shelf, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, pick = pickFeatures, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "" }: { /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 只给测试：用精简版说明。 */ lite?: boolean; /** 章程样本的接法：raw 原文直接给它看；reader 先让小模型读完再给；law 查法条时顺手带上；空的就是不接。 */ samples?: Samples; /** 这一轮刚放上架子的文件之后的新凭条。 */ shelf?: ShelfRef; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const wrote = [text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])], ...(shelf ? { shelf } : {}) };
   const steps: string[] = [];
@@ -407,6 +412,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let spoken = "";
   let searches = 0;
   let ownLawShown = false;
+  const sampled = (args: Record<string, unknown>) => searchSamples(String(args.state ?? ""), [String(args.question ?? ""), String(args.document_wording ?? args.legal_wording ?? "")]).catch((e) => { console.warn("sample documents failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return [] as Awaited<ReturnType<typeof searchSamples>>; });
   // 已写的信带着法条就用那封的；第一次提问还没有信，按他说的州去翻我们读过的。
   const ownLaw = (query: string) => {
     if (soFar.includes("§")) return soFar;
@@ -423,7 +429,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     ...(saveFeedback ? [FEEDBACK_TOOL] : []),
     ...(passOn ? [PASS_ON_TOOL] : []),
     ...(mayBuild && !outsider ? [BUILD_TOOL] : []),
-  ].filter((t) => lite || !/^(update_case_file|read_my_documents)$/.test(t.function.name));
+  ].filter((t) => lite || !/^(update_case_file|read_my_documents)$/.test(t.function.name)).filter((t) => samples === "raw" || samples === "reader" || t.function.name !== "read_sample_documents");
   const began = Date.now();
   /** 网页、原文、项目文件这类长内容：会话里只留开头，不然聊两轮就超过会话上限被整段丢掉。 */
   const bulky = new Set<string>();
@@ -474,6 +480,14 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         out = !passages.length ? { passages: [], how: "Nothing found in our library for this state; search the web." }
           : reading ? { reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages from our own library for this question. State it plainly: do not call it a web summary or say you could not open the text. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
           : { passages, how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
+        if (samples === "law") out = { ...(out as object), other_communities: await sampled(args).then((p) => p.slice(0, 5)), about_other_communities: SAMPLES_HOW };
+      }
+      else if (name === "read_sample_documents" && !outsider) {
+        const passages = await sampled(args);
+        const read = samples === "reader" && passages.length ? await call({ system: SAMPLE_READER, note: "", messages: [{ role: "user", content: `${passages.map((p) => `[${p.name}, ${p.state}, ${p.kind}]\n${p.text}`).join("\n---\n")}\n\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: 25_000, maxTokens: 900 }) : null;
+        usd += read?.usd ?? 0;
+        const reading = String(read?.message.content ?? "").trim();
+        out = !passages.length ? { passages: [], how: "Nothing close in our library." } : reading ? { reading, how: SAMPLES_HOW } : { passages, how: SAMPLES_HOW };
       }
       else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
       else if (name === "read_my_documents" && lite && !outsider) {

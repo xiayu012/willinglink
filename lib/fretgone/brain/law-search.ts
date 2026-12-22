@@ -39,6 +39,33 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
   return [...found.values()];
 }
 
+/** 别的小区的章程样本（2026-12-22 jimmy：“就跟那些法律法条一样”接上）。同州几段、外州几段，一份文件最多一段，免得一家的写法占满。 */
+export async function searchSamples(state: string, questions: string[]): Promise<{ name: string; state: string; kind: string; url: string; text: string }[]> {
+  const asked = questions.map((q) => q.trim().slice(0, 800)).filter(Boolean).slice(0, 2);
+  const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
+  const url = process.env.POSTGRES_URL?.trim();
+  if (!asked.length || !key || !url) return [];
+  const res = await fetch("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: asked }), signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`sample embed ${res.status}`);
+  const { data } = (await res.json()) as { data: { embedding: number[] }[] };
+  db ??= postgres(url, { max: 1, idle_timeout: 5, prepare: false });
+  const code = stateCode(state);
+  const best = new Map<string, { d: number; row: { name: string; state: string; kind: string; url: string; text: string } }>();
+  for (const x of data) {
+    const v = x.embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
+    const vq = `[${v.map((y) => (y / n).toFixed(4)).join(",")}]`;
+    const rows = await db`select doc, name, state, kind, url, body, (v <=> ${vq}::halfvec)::float8 as d from (
+      (select * from fretgone.sample_passage where state = ${code} order by v <=> ${vq}::halfvec limit 30)
+      union all (select * from fretgone.sample_passage where state <> ${code} order by v <=> ${vq}::halfvec limit 40)) t order by d`;
+    for (const r of rows) {
+      const had = best.get(r.doc as string);
+      if (!had || (r.d as number) < had.d) best.set(r.doc as string, { d: r.d as number, row: { name: r.name as string, state: r.state as string, kind: r.kind as string, url: r.url as string, text: (r.body as string).slice(0, 1600) } });
+    }
+  }
+  const all = [...best.values()].sort((a, b) => a.d - b.d).map((x) => x.row);
+  return [...all.filter((r) => r.state === code).slice(0, 5), ...all.filter((r) => r.state !== code).slice(0, 5)];
+}
+
 const norm = (s: string) => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
 
 /** 信里没有法律依据时，现查本州条文补一句：引的原句必须逐字在条文里，对不上就不放（2026-12-21 jimmy：现查要进功能流程）。 */
