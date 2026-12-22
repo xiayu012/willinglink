@@ -243,6 +243,13 @@ export function BrainChat() {
   }, [talked, busy]);
   const mic = useMic(setText, (words) => say(words, true));
   const zh = /[\u4e00-\u9fff]/.test(chat.lines.filter((l) => l.who === "you").map((l) => l.text).join(""));
+  // 信出来后自动滚到信的开头：手机上信在输入框下面，不滚就看不到“打开邮件发送”（2026-12-22 手机挑刺：信和发送按钮要手动往下找）。
+  const lettersBox = useRef<HTMLDivElement>(null);
+  const seenLetters = useRef(chat.drafts.length);
+  useEffect(() => {
+    if (chat.drafts.length > seenLetters.current && !busy) lettersBox.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    seenLetters.current = chat.drafts.length;
+  }, [chat.drafts.length, busy]);
   const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values, lawNote: d.lawNote }));
   return (
     <div className={styles.askSearch}>
@@ -295,7 +302,7 @@ export function BrainChat() {
           {fileNote && <p className={styles.askSearchHint}>{fileNote}</p>}
         </div>
       )}
-      <GuideLetters zh={zh} items={letters} onOpen={(id) => beacon("chat_letter", id)} />
+      <div ref={lettersBox}><GuideLetters zh={zh} items={letters} onOpen={(id) => beacon("chat_letter", id)} /></div>
       <script dangerouslySetInnerHTML={{ __html: EARLY }} />
       <form
         className={styles.askSearchBox}

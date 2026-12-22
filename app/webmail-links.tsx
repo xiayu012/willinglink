@@ -22,7 +22,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
   const note = watch ? (
     <details style={{ margin: "6px 0 0", fontSize: 13 }}>
-      <summary style={{ cursor: "pointer", opacity: 0.7 }}>{zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
+      <summary style={{ cursor: "pointer", opacity: 0.85, minHeight: 44, display: "flex", alignItems: "center", fontSize: 14 }}>{zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
       <p style={{ margin: "6px 0 0" }}>
       {watch === "group"
         ? zh ? "信会抄送 contact@fretgone.com。请邻居点“回复全部”，7 天后我们把回复数发给您。不想要就删掉抄送。" : "Your email copies contact@fretgone.com. Ask neighbors to Reply all and we email you the totals in 7 days. Remove the copy if you do not want that."
@@ -73,12 +73,12 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
           aria-disabled={disabled} onClick={() => !disabled && onOpen?.()}>
           {main.label} <ArrowUpRight size={16} aria-hidden="true" />
         </a>
-        <p style={{ margin: 0, textAlign: "center", fontSize: 14 }}>
+        <p style={{ margin: 0, textAlign: "center", fontSize: 15, display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 4 }}>
           {rest.map((l, i) => {
             const href = appHref(l.label.includes("Gmail") ? "gmail" : "outlook", l.href);
             return (
               <span key={l.label}>{i ? " · " : zh ? "或 " : "Or "}
-                <a href={disabled ? undefined : href} style={{ textDecoration: "underline" }} onClick={openApp(href, l.href)}>{l.label.replace("Open in ", "")}</a>
+                <a href={disabled ? undefined : href} style={{ textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 10px" }} onClick={openApp(href, l.href)}>{l.label.replace("Open in ", "")}</a>
               </span>
             );
           })}
