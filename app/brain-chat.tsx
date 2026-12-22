@@ -252,6 +252,15 @@ export function BrainChat() {
     seenLetters.current = chat.drafts.length;
   }, [chat.drafts.length, busy]);
   const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values, lawNote: d.lawNote }));
+  // 这一轮信没变（只是在追问）就把信收成一行，新问题才看得见；信新写好或改了就展开。
+  const lettersKey = JSON.stringify(letters);
+  const [fresh, setFresh] = useState(true);
+  const last = useRef({ key: lettersKey, lines: chat.lines.length });
+  useEffect(() => {
+    if (busy || chat.lines.length === last.current.lines) return;
+    setFresh(lettersKey !== last.current.key);
+    last.current = { key: lettersKey, lines: chat.lines.length };
+  }, [busy, chat.lines.length, lettersKey]);
   return (
     <div className={styles.askSearch}>
       <div role="log" aria-label="Conversation">
@@ -285,9 +294,9 @@ export function BrainChat() {
               <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 14px", borderTop: i ? "1px solid #e3e9e3" : 0 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <strong style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{(zh && x.zh?.title) || x.title}</strong>
-                  <span style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 13, lineHeight: 1.45, opacity: 0.7 }}>{(zh && x.zh?.what) || x.what}</span>
+                  <span style={{ display: "block", fontSize: 13, lineHeight: 1.45, opacity: 0.7 }}>{(zh && x.zh?.what) || x.what}</span>
                 </div>
-                <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", padding: "8px 14px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>
+                <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", minHeight: 44, padding: "8px 16px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>
               </div>
             ))}
           </section>
@@ -303,7 +312,7 @@ export function BrainChat() {
           {fileNote && <p className={styles.askSearchHint}>{fileNote}</p>}
         </div>
       )}
-      <div ref={lettersBox}><GuideLetters zh={zh} items={letters} onOpen={(id) => beacon("chat_letter", id)} /></div>
+      <div ref={lettersBox}><GuideLetters zh={zh} fresh={fresh} items={letters} onOpen={(id) => beacon("chat_letter", id)} /></div>
       <script dangerouslySetInnerHTML={{ __html: EARLY }} />
       <form
         className={styles.askSearchBox}
@@ -330,7 +339,7 @@ export function BrainChat() {
               say(text);
             }
           }}
-          placeholder={mic.listening ? "Listening…" : chat.lines.length ? "Message" : "What is going on with your HOA?"}
+          placeholder={mic.listening ? (zh ? "正在听…" : "Listening…") : chat.lines.length ? (zh ? "写消息" : "Message") : "What is going on with your HOA?"}
           data-brain-input=""
           aria-label="Talk to our AI assistant"
           style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", font: "inherit", fontSize: 16, padding: "12px 14px", resize: "none", outline: "none", fieldSizing: "content", maxHeight: 180 } as React.CSSProperties}
@@ -341,7 +350,7 @@ export function BrainChat() {
           </button>
         )}
         <button type="submit" aria-label="Send" disabled={(ready && !text.trim() && !files.length) || busy} style={{ flex: "none", whiteSpace: "nowrap", ...(ready ? {} : { opacity: 0.6 }) }}>
-          {busy ? "…" : <span className={styles.sendText}>Send</span>} <ArrowRight size={20} aria-hidden="true" />
+          {busy ? "…" : <span className={styles.sendText}>{zh ? "发送" : "Send"}</span>} <ArrowRight size={20} aria-hidden="true" />
         </button>
       </form>
       {!chat.lines.length && !busy && (

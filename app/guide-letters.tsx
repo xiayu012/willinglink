@@ -40,7 +40,7 @@ const PAGES: Record<string, () => React.ReactNode> = {
 };
 const slugOf = (href: string) => /^\/(?:#)?([\w-]+?)(?:-preview)?$/.exec(href)?.[1] ?? "";
 
-function InlinePage({ slug, title, values }: { slug: string; title: string; values: Answers }) {
+function InlinePage({ slug, title, values, zh }: { slug: string; title: string; values: Answers; zh: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <details
@@ -54,7 +54,7 @@ function InlinePage({ slug, title, values }: { slug: string; title: string; valu
         setOpen(true);
       }}
     >
-      <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>Ready to use: {title}</summary>
+      <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{zh ? "可以用了：" : "Ready to use: "}{title}</summary>
       {open && <div className={styles.idrPanel}>{PAGES[slug]()}</div>}
     </details>
   );
@@ -62,7 +62,7 @@ function InlinePage({ slug, title, values }: { slug: string; title: string; valu
 
 // 聊天里直接出信（2026-12-19 jimmy：开发和 AI 要一体，“无非就是连一种连接的动作”）。信就是各功能说明书里现成的纯函数，
 // 这里拿导购问到的答案去调它：功能改了、新增了，这里自动跟着有，不用另外做页面。
-export function GuideLetters({ items, onOpen, zh = false }: { zh?: boolean; items: { id: string; title: string; href: string; values: Answers; lawNote?: string }[]; onOpen: (id: string) => void }) {
+export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?: boolean; /** 信是这一轮刚写好或改过的：展开；只是接着问话时收成一行，别把新问题顶出屏幕。 */ fresh?: boolean; items: { id: string; title: string; href: string; values: Answers; lawNote?: string }[]; onOpen: (id: string) => void }) {
   const [edits, setEdits] = useState<Record<string, { from: string; text: string }>>({});
   const [to, setTo] = useState<Record<string, string>>({});
   const [ref] = useState(() => Math.random().toString(36).slice(2, 10));
@@ -87,7 +87,7 @@ export function GuideLetters({ items, onOpen, zh = false }: { zh?: boolean; item
         const edit = edits[item.id];
         const text = edit && edit.from === body ? edit.text : body;
         return (
-          <details key={item.id} className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={n === letters.length - 1}>
+          <details key={item.id} className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={fresh && n === letters.length - 1}>
             <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{zh ? `写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Ready: ${item.title}`}</summary>
             <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : m.recipient} aria-label={m.recipient} value={to[item.id] ?? ""} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
@@ -98,13 +98,13 @@ export function GuideLetters({ items, onOpen, zh = false }: { zh?: boolean; item
         );
       })}
       {pages.map((i) => (
-        <InlinePage key={i.id} slug={slugOf(i.href)} title={i.title} values={i.values} />
+        <InlinePage key={i.id} slug={slugOf(i.href)} title={(zh && cardText(i.id, i.title, "").zh?.title) || i.title} values={i.values} zh={zh} />
       ))}
       {away.map((i) => (
         <a
           key={i.id}
-          className={styles.idrDraftWrap}
-          style={{ minHeight: 44, display: "flex", alignItems: "center", fontWeight: 600 }}
+          className={`${styles.idrDraftWrap} ${styles.letterCard}`}
+          style={{ minHeight: 48, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontWeight: 600, textDecoration: "none" }}
           href={i.href}
           onClick={() => {
             onOpen(i.id);
@@ -113,7 +113,8 @@ export function GuideLetters({ items, onOpen, zh = false }: { zh?: boolean; item
             } catch {}
           }}
         >
-          Open: {i.title}
+          <span>{zh ? "打开：" : "Open: "}{(zh && cardText(i.id, i.title, "").zh?.title) || i.title}</span>
+          <span aria-hidden="true">→</span>
         </a>
       ))}
     </section>
