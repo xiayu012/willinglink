@@ -1,0 +1,30 @@
+[
+ {
+  "state": "AK",
+  "community": "Juneau HOA (ARF20220001)",
+  "type": "condominium declaration",
+  "url": "https://juneau.org/wp-content/uploads/2022/11/ARF20220001_7_E-HOA_Declaration.pdf",
+  "source": "City and Borough of Juneau"
+ },
+ {
+  "state": "AK",
+  "community": "Eaglewood Association (Eagle River)",
+  "type": "declaration",
+  "url": "https://irp.cdn-website.com/c12b28b6/files/uploaded/PCRs+06+08+2026.pdf",
+  "source": "community association website"
+ },
+ {
+  "state": "AK",
+  "community": "Eaglewood Association (Eagle River)",
+  "type": "bylaws",
+  "url": "https://irp.cdn-website.com/c12b28b6/files/uploaded/Eaglewood+Bylaws+06+08+2026.pdf",
+  "source": "community association website"
+ },
+ {
+  "state": "AK",
+  "community": "Sample Declaration of Protective Covenants (Municipal Land Management Handbook ch. 8)",
+  "type": "model",
+  "url": "https://www.commerce.alaska.gov/web/Portals/4/pub/Planning/AKMuniLandManagementHandbook/Chapter%208.pdf",
+  "source": "Alaska Dept of Commerce"
+ }
+]

@@ -5,5 +5,47 @@
   "type": "townhome covenants",
   "url": "https://keystone.colorado.gov/sites/keystone/files/documents/TOK24-009-Alcove-Townhomes-Covenants.pdf",
   "source": "Town of Keystone CO planning record"
+ },
+ {
+  "state": "CO",
+  "community": "The Patios (Windsor Highlands)",
+  "type": "declaration",
+  "url": "https://windsorhighlandsmetrodistrict.specialdistrict.org/files/6063845d8/WHMD+Covenants+for+the+Patios+Recorded+3-16-04.pdf",
+  "source": "Colorado metropolitan district website"
+ },
+ {
+  "state": "CO",
+  "community": "Parkdale (Boulder County)",
+  "type": "declaration",
+  "url": "https://parkdalemetro.specialdistrict.org/files/dd68ca559/dec.pdf",
+  "source": "Colorado metropolitan district website"
+ },
+ {
+  "state": "CO",
+  "community": "City Center West",
+  "type": "declaration",
+  "url": "https://citycenterwestmd.specialdistrict.org/files/4545e5b09/CCW%2B-%2BCCR.pdf",
+  "source": "Colorado metropolitan district website"
+ },
+ {
+  "state": "CO",
+  "community": "JVMR covenants",
+  "type": "declaration",
+  "url": "https://jwmd2.specialdistrict.org/files/94c85b72b/JVMR+-+Covenants+%281%29.pdf",
+  "source": "Colorado metropolitan district website"
+ },
+ {
+  "state": "CO",
+  "community": "EFCR metro district community",
+  "type": "declaration",
+  "url": "https://efcrmd.specialdistrict.org/files/827a23b1c/Declaration+of+Covenants%2C+Conditions+and+Restrictions+-+Recorded.pdf",
+  "source": "Colorado metropolitan district website"
+ },
+ {
+  "state": "CO",
+  "community": "Villas metro district community",
+  "type": "declaration",
+  "url": "https://villasmetro.specialdistrict.org/files/28a4a5eae/doc-1547669+%281%29.pdf",
+  "source": "Colorado metropolitan district website"
  }
 ]
