@@ -369,5 +369,38 @@
         "Atlantis"
       ]
     }
+  },
+  "owner_speech": {
+    "key": "业主之间议论协会事务、集会、串联的权利：协会能不能禁止",
+    "label": "owner right to assemble and discuss association matters",
+    "has": "(assembl|discuss|speak|speech|canvass|petition|meet)[^.]{0,200}(owner|member|resident|association)|(owner|member|resident)[^.]{0,200}(assembl|discuss|speak|canvass)",
+    "ask": "that owners or residents have a right to assemble, meet or discuss association matters with each other, which the association may not prohibit",
+    "comment": "有：条文写明业主或住户集会、串联、议论协会事务的权利，或协会不得禁止；只写董事会会议业主可旁听发言的不算。没有：没摘到。起因：1tf7kcv，董事会说跟邻居说话可能被踢出协会。",
+    "exam": {
+      "yes": {
+        "California": "4515",
+        "Texas": "202.013",
+        "Florida": "718.123"
+      },
+      "no": [
+        "Atlantis"
+      ]
+    }
+  },
+  "owner_membership": {
+    "key": "每位房主依房屋所有权当然是协会会员（董事会能不能把业主踢出协会）",
+    "label": "membership runs with ownership",
+    "has": "(membership|member)[^.]{0,200}(appurtenant|owners? of (a |the )?(unit|lot)|exclusively of)|(owners?)[^.]{0,80}(is|are|shall be)[^.]{0,20}members?",
+    "ask": "that every unit owner or lot owner is a member of the condominium or homeowners association by virtue of owning the unit or lot",
+    "comment": "有：条文写明协会会员由全体房主组成或会籍随房屋所有权；没有：没摘到。非营利公司法里开除会员的程序另说，不算。起因：1tf7kcv。",
+    "exam": {
+      "yes": {
+        "Colorado": "38-33.3-301",
+        "Washington": "64.34.300"
+      },
+      "no": [
+        "Atlantis"
+      ]
+    }
   }
 }
