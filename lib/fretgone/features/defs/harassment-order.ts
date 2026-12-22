@@ -31,6 +31,7 @@ export const harassmentOrder: FeatureManifest = {
         { title: "We fill in the court's forms, you check and sign", text: "Press the button below and we fill in the official California forms with what you told us. You sign CH-100 under penalty of perjury, so correct anything that is not exactly right. The other person gets a copy of everything except CLETS-001, so use a different mailing address if your home address should stay private." },
         { title: "File them, then have someone else hand over the papers", text: "Pick your county and we give you that court's filing page, under the forms. If you ask for protection right away, the court decides within 24 hours. A sheriff or any adult who is not protected by the order must then hand the papers to the other person at least five days before the hearing, unless the court sets a different time, and fill in CH-200 for you to file." },
       ] : [{ title: "Copy the statement into the court's form", text: "Use the court's own form and put this where it asks what happened. You usually sign it under oath, so correct anything that is not exactly right. If you want your address kept private, ask the clerk before you file." }]),
+      { title: "Look up your court before you go", text: "Type your county below. We read the court's own pages and give you one list to print: where to go first, which window, by when, what to bring and what to ask. In some places another office, such as the district attorney, starts the request." },
       { title: "Bring proof to the hearing", text: "Bring messages, video, photos and anyone who saw it. The other person will have a chance to answer. If the court gives you an order and they break it, call the police." },
     ];
   },
@@ -79,6 +80,7 @@ export const harassmentOrder: FeatureManifest = {
   ],
   // 加州表格另外要的（2026-12-22）：每一项都对应 CH-100 上的一格；没说过就在表上留空，不替他勾“否”。
   forms: (a) => (CA(a) ? (californiaForms({ ...texts(a, "name", "other", "relation", "incidents", "latest", "fear", "told", "police", "witnesses", "proof", "county", "venue", "street", "city", "zip", "phone", "email", "age", "otherAddress", "otherAge", "otherRace", "otherGender", "latestWhen", "before", "weapon", "weaponHow", "harm", "harmHow", "cameOut", "others", "othersWhy", "yards", "guns", "gunsWhat", "warned", "warnedWhy"), ...checks(a, "now", "violent"), ...lists(a, "asks") }) as CourtForm[]) : []),
+  courtTrip: true,
   filing: (a, today) => (CA(a) && typeof a.county === "string" ? filingStep(a.county, today) : null),
   defaults: { asks: ["contact", "away"] },
   subject: "My statement for the court",

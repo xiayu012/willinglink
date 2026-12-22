@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { blanksOf, type Answers, type FeatureField } from "@/lib/fretgone/features/types";
 import { CourtForms } from "./court-forms";
+import { CourtTrip } from "./court-trip";
 import { FillIn, type Field } from "./fill-in";
 import { MailOptions } from "./mail-options";
 import styles from "./home.module.css";
@@ -136,6 +137,7 @@ export function ManifestTool({ id }: { id: string }) {
         <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />
       </div>
       {m.forms && <CourtForms forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} onFill={() => beacon(flow, "forms_filled", reference, stateOf)} />}
+      {m.courtTrip && stateOf && <CourtTrip state={stateOf} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : ""} statement={m.forms?.(answers).length ? "" : draft} />}
       {(typeof m.paper === "function" ? m.paper(answers) : m.paper) && draft && <MailOptions letter={draft} onPick={(step) => beacon(flow, step, reference, stateOf)} />}
     </div>
   );
