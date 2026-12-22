@@ -24,6 +24,16 @@ function ways(): Way[] {
     { name: "Bank", method: "bank" },
   ];
 }
+/**
+ * 点一下就打开那个 App（老板 2026-12-22：别让人读字、别让人自己去找 App）。
+ * 两家都没有公开能直接填好地址去发 USDC 的链接，所以先把地址放进剪贴板，再打开 App，他粘贴就行。
+ * 用的是网址：装了 App 就打开 App，没装就打开它们的网站，不会报错。
+ */
+const OPEN: Record<string, string> = {
+  "Cash App": "https://cash.app/launch",
+  Robinhood: "https://robinhood.com/",
+};
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 /** 每隔几秒看一次钱到了没有 */
 const LOOK_MS = 4000;
 const OFF = "Adding money isn't available right now.";
@@ -57,6 +67,7 @@ export function TopUp({
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [say, setSay] = useState("");
+  const [copied, setCopied] = useState(false);
   /** 简易钱包：这台设备没有手机解锁，或者他不想用。钱就放在这个浏览器里 */
   const [simple, setSimple] = useState(false);
   /** 手机解锁没弹出来：给他换简易钱包的路 */
@@ -207,7 +218,7 @@ export function TopUp({
 
   const app = picked?.method === "app" ? picked.name : null;
   const title = app
-    ? `Send it from ${app}`
+    ? `Send from ${app}`
     : enough
       ? "Confirm it's you to keep going"
       : "Add money to keep going";
@@ -229,24 +240,33 @@ export function TopUp({
       <h2>{title}</h2>
       {app ? (
         <>
-          <p>
-            1. Tap the address to copy it.
-            <br />
-            2. In {app}, send USDC and paste it.
-            <br />
-            3. Choose the <strong>Polygon</strong> network. On any other network
-            the money is lost.
+          <p className={styles.network}>
+            USDC · <strong>Polygon</strong>
           </p>
+          <a
+            className={styles.add}
+            href={OPEN[app]}
+            onClick={() => {
+              // 先复制，App 打开以后他直接粘贴
+              navigator.clipboard.writeText(address).catch(() => null);
+              setCopied(true);
+            }}
+            rel="noopener"
+            target="_blank"
+          >
+            Copy address and open {app}
+          </a>
           <button
-            className={styles.address}
-            onClick={async () => {
-              await navigator.clipboard.writeText(address).catch(() => null);
-              setSay("Copied");
+            aria-label={`Copy address ${address}`}
+            className={styles.short}
+            onClick={() => {
+              navigator.clipboard.writeText(address).catch(() => null);
+              setCopied(true);
             }}
             type="button"
           >
-            <span>{address}</span>
-            <Copy aria-hidden size={18} />
+            {copied ? "Copied" : short(address)}
+            <Copy aria-hidden size={14} />
           </button>
         </>
       ) : (
@@ -321,7 +341,7 @@ export function TopUp({
       )}
       {waiting ? (
         <p className={styles.fine} role="status">
-          Waiting for your money. You can leave this page and come back.
+          Waiting for your money…
         </p>
       ) : null}
       {say ? <p role="alert">{say}</p> : null}
