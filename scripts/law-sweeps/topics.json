@@ -341,7 +341,7 @@
     "has": "(remov|vacan|vacat|terms? of office|qualificat)[^.]{0,400}(director|board|trustee)|(director|board|trustee)[^.]{0,400}(remov|vacan|vacat|terms? of office|qualificat)",
     "label": "who may remove an elected director",
     "comment": "有：条文写明业主（会员）可投票罢免，或董事会不得决定董事的资格和任期，或董事会何时可宣布席位空缺；没有：没摘到。起因：1tf7kcv、1e1hw0v、um33gh、zsv85z，当选董事被同事自己赶走。",
-    "ask": "who may remove a director or executive board member who was elected by the owners or members of an HOA, condominium association or nonprofit corporation: removal by vote of the owners or members, limits saying the board may not determine the qualifications or terms of office of its members, and the cases in which the board itself may remove a director or declare the seat vacant (missed meetings, unpaid assessments, lost eligibility, conviction)",
+    "ask": "that the owners or members of a condominium association, HOA or nonprofit corporation may vote to remove a member of its board of directors or executive board",
     "exam": {
       "yes": {
         "California": "7221",
@@ -358,7 +358,7 @@
     "has": "(validity|determin|review|contest|challeng)[^.]{0,300}(election|removal|appointment|office|director)",
     "label": "court decides who holds a board seat",
     "comment": "有：条文写明法院（或州仲裁机构）可裁定选举、任命、罢免是否有效或谁有权任职；只写法院可以罢免失职董事的不算。没有：没摘到，仍可能有普通的确认之诉。",
-    "ask": "an action in which a court or state agency determines the validity of an election, appointment, removal or resignation of a director or officer of an HOA, condominium association, nonprofit corporation or corporation, or who is entitled to hold the office, including who may bring it and the time limit. Do not include provisions that only let a court remove a director for misconduct",
+    "ask": "that a court (or a state agency or arbitrator) may decide whether an election or removal of a director of a corporation, nonprofit corporation, HOA or condominium association was valid, or who is entitled to the office",
     "exam": {
       "yes": {
         "California": "7616",
