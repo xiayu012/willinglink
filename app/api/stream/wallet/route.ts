@@ -78,7 +78,7 @@ async function answer(
         return { off: true };
       }
       return cents && isMethod(body.method)
-        ? { url: await topUpUrl(visitor, cents, body.method, request, pocket) }
+        ? await topUpUrl(visitor, cents, body.method, request, pocket)
         : null;
     // 钱到了没有；到了就准备好，以后点一下就能花
     case "ready":

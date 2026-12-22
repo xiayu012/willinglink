@@ -14,7 +14,7 @@ const b64 = (v: string | Uint8Array) =>
   );
 
 /** STREAM_CDP_KEY_ID、STREAM_CDP_KEY_SECRET：Coinbase 开发者账户里建的钥匙（Ed25519）。 */
-function token(): string {
+function token(path = PATH): string {
   const id = process.env.STREAM_CDP_KEY_ID?.trim();
   const secret = process.env.STREAM_CDP_KEY_SECRET?.trim();
   if (!(id && secret)) {
@@ -46,7 +46,7 @@ function token(): string {
       aud: ["cdp_service"],
       nbf: now,
       exp: now + 120,
-      uris: [`POST ${HOST}${PATH}`],
+      uris: [`POST ${HOST}${path}`],
     })
   );
   return `${head}.${claims}.${b64(sign(null, Buffer.from(`${head}.${claims}`), key))}`;
@@ -61,6 +61,56 @@ const NAMES: Record<Method, string> = {
 export const isMethod = (v: unknown): v is Method =>
   typeof v === "string" && Object.hasOwn(NAMES, v);
 
+/**
+ * Apple Pay 不注册 Coinbase 也能付（老板 2026-12-22）：Coinbase 的“内嵌订单”。
+ * 我们在页面里放一个 Coinbase 的小窗口，手机号、邮箱、验证码、Apple Pay 都在它里面，我们碰不到。
+ * STREAM_ONRAMP_ORDERS：sandbox = 测试（从不扣钱，只能在 localhost 上显示），live = 正式（要 Coinbase 批准、登记域名），
+ * 没设 = 还用原来那种要登录 Coinbase 的付款窗口。
+ */
+const ORDERS = "/platform/v2/onramp/orders";
+export const ordersMode = () => {
+  const mode = process.env.STREAM_ONRAMP_ORDERS?.trim();
+  return mode === "sandbox" || mode === "live" ? mode : null;
+};
+async function applePayOrder(
+  visitor: string,
+  cents: number,
+  to: string,
+  request: Request
+): Promise<string> {
+  const mode = ordersMode();
+  const ip = request.headers.get("x-real-ip");
+  const res = await fetch(`https://${HOST}${ORDERS}`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token(ORDERS)}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      paymentAmount: (cents / 100).toFixed(2),
+      paymentCurrency: "USD",
+      purchaseCurrency: "USDC",
+      paymentMethod: "GUEST_CHECKOUT_APPLE_PAY",
+      destinationAddress: to,
+      destinationNetwork: "polygon",
+      // 测试单：前面加 sandbox-，Coinbase 就不真扣钱
+      partnerUserRef: `${mode === "sandbox" ? "sandbox-" : ""}${visitor}`,
+      domain: mode === "sandbox" ? "localhost" : new URL(request.url).hostname,
+      ...(ip ? { clientIp: ip } : {}),
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
+  const data = await res.json().catch(() => null);
+  const url = data?.paymentLink?.url;
+  if (!res.ok || typeof url !== "string") {
+    throw new Error(
+      `coinbase order ${res.status} ${String(data?.errorMessage ?? data?.errorType ?? "").slice(0, 200)}`
+    );
+  }
+  return mode === "sandbox" ? `${url}&useApplePaySandbox=true` : url;
+}
+
 export async function topUpUrl(
   visitor: string,
   cents: number,
@@ -68,7 +118,7 @@ export async function topUpUrl(
   request: Request,
   /** 没有刷脸钱包的（简易钱包）：钱打到这台浏览器的小钥匙钱包 */
   pocketAddress: string | null = null
-): Promise<string> {
+): Promise<{ url: string; embed: boolean }> {
   const sql = db();
   const [face, pocket] = await Promise.all([
     faceOf(sql, visitor),
@@ -77,6 +127,12 @@ export async function topUpUrl(
   const to = face?.address ?? pocket?.address;
   if (!to) {
     throw new Error("no wallet yet");
+  }
+  if (method === "apple" && ordersMode()) {
+    return {
+      url: await applePayOrder(visitor, cents, to, request),
+      embed: true,
+    };
   }
   const ip = request.headers.get("x-real-ip");
   const res = await fetch(`https://${HOST}${PATH}`, {
@@ -103,5 +159,5 @@ export async function topUpUrl(
   }
   const window = new URL(url);
   window.searchParams.set("defaultPaymentMethod", NAMES[method]);
-  return window.href;
+  return { url: window.href, embed: false };
 }
