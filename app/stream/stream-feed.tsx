@@ -41,7 +41,7 @@ import {
 } from "./scene";
 import styles from "./stream.module.css";
 import { TopUp } from "./topup";
-import { EarnedBar, WalletSheet } from "./wallet-sheet";
+import { EarnedBar, type Sold, WalletSheet } from "./wallet-sheet";
 
 // 竖屏图片信息流：手机上整屏一张、上下滑切换；电脑上中间一列，按钮在右侧。
 // 点赞 / 收藏在浏览器本地记着（显示用），同时作为判断交给服务器。
@@ -1238,6 +1238,33 @@ export function StreamFeed({
   }, [finalizeJudgment, resetZoom, setOffset]);
   // ---- 赚到钱 ----
   const [walletOpen, setWalletOpen] = useState(false);
+  const [sold, setSold] = useState<Sold | null>(null);
+  // 从 Coinbase 卖完跳回来（?cashout=coinbase）：问清往哪送多少，打开钱包，点一下就送
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("cashout") !== "coinbase") {
+      return;
+    }
+    url.searchParams.delete("cashout");
+    window.history.replaceState(null, "", url.href);
+    import("./wallet")
+      .then((kit) =>
+        kit.myPocket().then((pocket) =>
+          kit.call<{ order?: Sold | null }>({
+            visitor: visitor(),
+            step: "sold",
+            pocket: pocket?.address,
+          })
+        )
+      )
+      .then((reply) => {
+        if (reply?.order) {
+          setSold(reply.order);
+          setWalletOpen(true);
+        }
+      })
+      .catch(() => null);
+  }, [visitor]);
   /** 还没刷过脸、又有钱等着收 */
   const [claim, setClaim] = useState(false);
   const earned = money?.earned ?? 0;
@@ -1615,7 +1642,11 @@ export function StreamFeed({
             setShort({ need: 0, then: () => undefined });
           }}
           onChanged={refreshCredit}
-          onClose={() => setWalletOpen(false)}
+          onClose={() => {
+            setWalletOpen(false);
+            setSold(null);
+          }}
+          sold={sold}
           visitor={visitor}
         />
       ) : null}

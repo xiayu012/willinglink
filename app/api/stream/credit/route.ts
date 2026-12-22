@@ -7,7 +7,7 @@ import { after, NextResponse } from "next/server";
 import { isAddress } from "viem";
 import { download, look } from "@/lib/stream/credit";
 import { paying } from "@/lib/stream/credit/open";
-import { VISITOR } from "@/lib/stream/person";
+import { lookOf, VISITOR } from "@/lib/stream/person";
 import { signed } from "@/lib/stream/wallet";
 import { feesStuck, tellOwner } from "@/lib/stream/wallet/alert";
 
@@ -46,7 +46,8 @@ export async function POST(request: Request) {
           Number.isFinite(shown) ? shown : 0,
           pocket,
           signed(body.signed),
-          (work) => after(work)
+          (work) => after(work),
+          lookOf(request, null).net
         )
       );
     }
