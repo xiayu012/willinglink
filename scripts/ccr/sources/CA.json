@@ -61,5 +61,12 @@
   "type": "declaration",
   "url": "https://media.api.sf.gov/documents/HOA_CCRs.pdf",
   "source": "City/County of San Francisco"
+ },
+ {
+  "state": "CA",
+  "community": "Campus View Condominiums (Malibu)",
+  "type": "bylaws (2006)",
+  "url": "https://www.pepperdine.edu/reo/content/cvc_bylaws.pdf",
+  "source": "Pepperdine University real estate office website"
  }
 ]
