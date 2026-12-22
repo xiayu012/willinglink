@@ -407,7 +407,7 @@
   "dispute_channel": {
     "key": "业主能启动、协会必须参加的纠纷解决程序（面谈协商、听证、调解、仲裁、协会内部投诉流程）",
     "label": "dispute procedure the owner can start",
-    "has": "(meet and confer|dispute resolution|complaint procedure|mediation|arbitration|hearing)[^.]{0,300}(owner|member|association)|(owner|member)[^.]{0,200}(request|demand|invoke|initiate)[^.]{0,200}(hearing|meeting|mediation|arbitration|dispute)",
+    "has": "meet and confer|dispute|complaint|mediat|arbitrat|hearing",
     "ask": "a procedure that a unit owner or lot owner can start to resolve a dispute with the association and that the association must provide or may not refuse, such as meet and confer, a hearing on the owner's request, an association complaint procedure, or mediation or arbitration on demand",
     "comment": "有：条文写明业主可启动、协会必须设立或不得拒绝的解决程序；只是“当事人可以自愿调解”的不算。没有：没摘到。起因：jimmy 2026-12-22：董事会一般都必须跟业主沟通，全部州查一遍。",
     "exam": {
@@ -424,7 +424,7 @@
   "owner_inquiry": {
     "key": "业主书面提问或投诉，董事会必须在限期内书面答复",
     "label": "board must answer an owner's written inquiry or complaint",
-    "has": "(inquir|complaint|question)[^.]{0,300}(respond|answer|reply|acknowledg|place)[^.]{0,200}(days|writing|agenda|meeting)",
+    "has": "(inquir|complaint|question|grievance)",
     "ask": "that an association or its board must respond to or act on an owner's written inquiry or complaint within a stated time",
     "comment": "有：条文写明董事会收到业主书面提问或投诉后必须限期答复或上会；只管查账索要记录的不算。没有：没摘到。起因：同上。",
     "exam": {
