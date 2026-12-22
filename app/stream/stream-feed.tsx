@@ -1606,10 +1606,18 @@ export function StreamFeed({
           </p>
         ) : null}
         {items.length === 0 ? (
-          // 第一张还在出：别留一块纯黑，让人知道在画。
-          <p className={styles.painting} role="status">
-            Painting your first images…
-          </p>
+          // 不再自动画图（老板 2026-12-22）：信息流空的时候，只能他自己用场记板说一句开始。
+          <div className={styles.painting} role="status">
+            <p>No pictures yet.</p>
+            <button
+              className={styles.startScene}
+              onClick={() => setSheet({ source: "", words: "" })}
+              type="button"
+            >
+              <Clapper shut={false} />
+              Make one
+            </button>
+          </div>
         ) : null}
         <div className={styles.track} ref={trackRef}>
           {windowIndices.map((position) => {
