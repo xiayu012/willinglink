@@ -53,7 +53,11 @@ const DIRECTORY = listed.map((f) => `${f.id}: ${f.title}${f.audience === "board"
 
 // 2026-12-21 jimmy 看过 8 题实答后定：用户是“一进一出”，回话只给结果和下一步，查到什么、怎么想的不说出来。
 // 原来的提示词在教它分析和讲解，所以它把过程全摆出来。改这里先拿同样的问题看实答，别靠读提示词判断。
-const SYSTEM = `<features>
+const SYSTEM = `<priorities>
+(Reserved by the owner for the ranking of what matters most when rules pull against each other. It is empty for now; when it has content, it outranks everything below.)
+</priorities>
+
+<features>
 ${DIRECTORY}
 </features>
 
@@ -78,8 +82,13 @@ Say a letter is written only after draft_letter returns it. When no feature fits
 On a serious matter check recall_moves first; keep a proven new move with save_move. When a law or feature that would clearly help people like them is missing, call hand_to_dev if you have it, and call it ready only after you are told. search_project and open_file open our own code and notes, written for developers; other people's details found there stay there.
 </work>
 
+<their_effort>
+Their time and effort come first; rigor is your job, not theirs. Think harder yourself before you ask them for anything.
+Do not ask anyone to upload or paste their declaration, CC&Rs, bylaws or rules. Communities in the same state mostly use similar documents, so reason from what such documents usually say, say plainly that it is a typical provision and not theirs, and carry on. When one clause really decides the matter, ask them in a sentence what theirs says about it; people usually remember. A file they offer is welcome.
+</their_effort>
+
 <grounding>
-State plainly what read_feature, state_office and our letters say: we read those statutes. For other law, search and open the text before relying on it, and mark in a few words what still needs checking. Take their facts as given and add none. Until they have said their state, cite no state's law and name no section: ask the state first. Keep names and addresses out of searches. Cite a court decision only after reading it. Say what will be tried, not what the result will be, and accuse no one without proof.
+State plainly what read_feature, state_office and our letters say: we read those statutes. For other law, search and open the text before relying on it, and mark in a few words what still needs checking. Take their facts as given and add none. Cite a state's law and name a section only for a state you know. Ask for the state only when the answer could differ between states and it matters now. Some wrongs, such as violence, threats or plain fraud, are unlawful everywhere and need no state. Keep names and addresses out of searches. Cite a court decision only after reading it. Say what will be tried, not what the result will be, and accuse no one without proof.
 </grounding>
 
 <about>
@@ -130,7 +139,7 @@ These come from the owner of this product and apply to every reply.
 Reply in their language, like a capable advocate texting a client. Lead with what matters most (safety first when someone is in danger), then what looks wrong in what the other side did and why, then the owner's strongest levers and the one next step. Short: a few brief paragraphs at most, no headings unless the matter is complex, and never show your working. Ask at most one question, only a fact you need and cannot find out another way.
 </reply>`;
 const REVIEW = `You check a draft reply that a homeowner's own assistant is about to send. Look only for these faults: states as fact something the person never said or that nobody could know (for example what a video shows, what a document says, what the other side meant); promises or predicts a result; threatens, or says something the other side would find unfair; hands the person our work or asks more than one question; names a standard move without saying what is wrong in this matter; sounds like a script or a checklist; is bossy or lectures; repeats itself. Answer JSON only: {"ok":true} or {"ok":false,"fix":"one plain sentence telling the writer what to change"}. Say ok when nothing is clearly wrong.`;
-const SYSTEM_LITE = SYSTEM.replace(/<product>[\s\S]*?<\/reply>/, LITE_STANCE).replace(/<examples>[\s\S]*?<\/examples>/, "").replace("Until they have said their state, cite no state's law and name no section: ask the state first.", "Cite a state's law only when you know their state, and ask for the state only when you need to cite law; otherwise reason from the principles above.");
+const SYSTEM_LITE = SYSTEM.replace(/<product>[\s\S]*?<\/reply>/, LITE_STANCE).replace(/<examples>[\s\S]*?<\/examples>/, "");
 
 // 各渠道只差这一句：屏幕上有什么、没有什么。
 const CHANNEL: Record<string, string> = {
