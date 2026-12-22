@@ -1,10 +1,13 @@
-manual Florida nonprofit corporation act ch.617 meetings of members: 15/15 pages
-manual Wisconsin nonprofit corporation act ch.181 subch VII members: 12/14 pages
-manual Nevada nonprofit corporations ch.82: 1/1 pages
-manual urls: 3 new files, 34 already saved, 3 failed earlier today
+manual urls: 0 new files, 37 already saved, 3 failed earlier today
 chapters: 51/56 jurisdictions have all three acts locally
   missing New York                   hoa, nonprofit
   missing Puerto Rico                nonprofit
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
+law-extract-director_removal: 考题全过；还要问 53 条（0 条用旧答案），预计 $0.11，余额 $5.51
+law-extract-director_removal: 问了 56 条，花 $0.115
+extract director_removal: 53 with text (reused 0, asked 56, $0.115)
+law-search-director_removal: 考题全过；还要问 6 条（0 条用旧答案），预计 $0.02，余额 $5.39
+STOP: law-audit-director_removal: 考题错 1 道，先改问法，不许全量：
+  Texas（应为 YES）：NO. Texas’s condominium statute says the board may not determine board members’ 
