@@ -61,4 +61,9 @@ assert.match(managementCompanyLetter({ state: 'Florida', condo: true, problems: 
   const { managementCompanyLetter } = await import('./management-company.mjs');
   assert.match(managementCompanyLetter({}), /collect signatures to put the management agreement/);
 }
+// 经过和诉求（2026-12-22）：放进开头和要求里，顶掉勾选的套话；没写就和以前一样
+const told = managementCompanyLetter({ state: 'Florida', condo: true, problems: ['fees'], story: 'The renewal runs five years and the fee rises 15% a year', asks: 'strike the automatic renewal; remove the indemnity for the manager\'s own negligence.', today: '2026-12-22' });
+assert.match(told, /I am writing about the management company\. The renewal runs five years and the fee rises 15% a year\.\n/);
+assert.doesNotMatch(told, /extra fees are being charged|I understand that is/);
+assert.match(told, /6\. Strike the automatic renewal\.\n7\. Remove the indemnity for the manager's own negligence\.\n/);
 console.log('management-company tests passed');

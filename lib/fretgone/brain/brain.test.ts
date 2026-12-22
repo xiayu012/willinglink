@@ -289,5 +289,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(stateNamed("Is it in OR out? OK, tell ME. HOA board in LA. in PM hours, hi"), []);
   assert.deepEqual(stateNamed("in Ohio, [OH]"), ["ohio"]);
 }
+// AI 写经过、代码写法条的信（2026-12-22）：填之前看得到整封信，写完直接给它读，空格子不进信
+{
+  const { letterShape } = await import("./brain");
+  assert.match(String(letterShape("management-company", "Florida").letterShape), /«story»[\s\S]*I understand that is «renewal»/);
+  assert.deepEqual(letterShape("repair", "Ohio"), {});
+  const { spy, seen } = (() => { const seen: string[] = []; const s = script({ tool_calls: [call("draft_letter", { id: "management-company", facts: { state: "Florida", condo: true, renewal: "[date current contract expires]", story: "The renewal is for five years." } })] }, { content: "Ready." }); return { seen, spy: (async (o: Parameters<typeof s>[0]) => { seen.push(JSON.stringify(o.messages)); return s(o); }) as typeof s }; })();
+  const r = await talk(undefined, "Florida condo, the manager's contract renewal is for five years", { call: spy });
+  assert.doesNotMatch(String(r?.drafts[0]?.body), /\[|I understand/);
+  assert.match(String(r?.drafts[0]?.body), /The renewal is for five years\./);
+  assert.ok(seen.at(-1)?.includes("readItThrough") && seen.at(-1)?.includes("holds a blank"));
+}
 console.log("brain ok");
 })();

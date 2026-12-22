@@ -20,13 +20,16 @@ export const managementCompany: FeatureManifest = {
       { title: "Still nothing?", text: "Call a special meeting or remove directors with the tools already on this page." },
     ];
   },
+  ownWords: true,
   recipient: "Board emails",
   fields: [
     STATE,
     { key: "problems", kind: "choices", label: "What is wrong (tick all that apply)", about: "what is wrong with the management company", options: choicesOf(MGMT_PROBLEMS as Record<string, string>) },
     { key: "condo", kind: "check", label: "My home is in a condominium (not a townhome HOA).", labelFor: (a) => (a.state === "Texas" ? "My home is in a condominium (not a property owners' association)." : "My home is in a condominium (not a townhome HOA)."), about: "true if the home is a condominium", when: (a) => ["Florida", "Illinois", "Massachusetts", "Texas"].includes(String(a.state)) },
     { key: "company", kind: "text", exact: true, label: "Management company name", about: "management company name" },
-    { key: "renewal", kind: "text", label: "When its contract ends or renews, if you know (e.g. June 30)", about: "when its contract ends or renews" },
+    { key: "renewal", kind: "text", label: "When its contract ends or renews, if you know (e.g. June 30)", about: "only the date the contract ends or renews (June 30); leave it out if they did not give a date" },
+    { key: "story", kind: "text", long: true, label: "What happened and what worries you", about: "what happened and what worries them about the manager or its contract, as the paragraph that opens the letter: first person, full sentences, every fact and figure they gave that matters to the board, nothing they did not say. It replaces the ticked reasons in the letter" },
+    { key: "asks", kind: "text", long: true, label: "Anything else you ask the board to do (separate with semicolons)", about: "what else they want from the board beyond what the letter already asks (for example which contract terms to strike or renegotiate), each one starting with a verb, separated by semicolons" },
     ...SIGN,
   ],
   subject: "Request: the management agreement and fees",
