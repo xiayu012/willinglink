@@ -396,7 +396,8 @@
     "exam": {
       "yes": {
         "Colorado": "38-33.3-301",
-        "Washington": "64.34.300"
+        "Washington": "64.34.300",
+        "Pennsylvania": "3301"
       },
       "no": [
         "Atlantis"
