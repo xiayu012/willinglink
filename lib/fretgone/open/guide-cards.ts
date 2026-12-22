@@ -63,6 +63,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for an owner whose snow was never cleared (repair), not a welcome letter (board-welcome-letter) and nothing about money (board-dues-notice). Do not tick the same area as both the association's and the owners' to clear, and do not invent a contractor, a depth or a time the sender did not give.",
     cannot: "Cites no law and does not say who is responsible for walks or ice under state rules or the governing documents (none were read, including Ohio). It promises nothing: where a depth or a time is given it adds that a long storm can push it back, and it does not say a missed area will be re-plowed.",
   },
+  "board-violation-notice": {
+    use: "A board member or manager wants to put one owner on written notice of a rule violation (trash, parking, landscaping, noise): the rule and the section it is written in, what was observed and on what date, a cure period, and where the state's recorded law requires notice and a hearing before any fine, the offer of that hearing. Neutral and fair to the owner; the manager is copied.",
+    avoid: "Not for an owner who received a notice (violation-response, fine-dispute) and not for unpaid dues (board-dues-notice). Do not invent a rule section, a date, a cure period or a fine amount the sender did not give; leave the adopted box unticked unless the sender said the board adopted the rule and notified owners.",
+    cannot: "It is a first notice only: it decides no fine and gives no fine amount unless the board's adopted schedule has one. It cites only the state law we have recorded for notice and a hearing before a fine, in conditional wording; it does not say the rule is valid or the evidence is enough, and it does not replace the hearing, the committee or the board's written decision where required.",
+  },
   "entry-request": {
     use: "A director or manager who cannot get into an owner's home, or get the key, for a leak, pests or a required repair or inspection, because the owner refuses or does not answer.",
     avoid: "An owner whose association wants to enter: entry-notice. Something happening this minute: emergency services and the documents' emergency entry clause first.",
