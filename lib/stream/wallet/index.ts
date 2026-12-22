@@ -112,7 +112,7 @@ export async function payeesOf(sql: Sql, makers: string[]) {
   const rows = await sql<{ visitor: string; address: Address }[]>`
     select distinct on (visitor) visitor, address from stream.wallet
     where visitor = any(${makers})
-    order by visitor, kind, created_at desc`;
+    order by visitor, kind, created_at`;
   return new Map(rows.map((r) => [r.visitor, r.address]));
 }
 
@@ -311,6 +311,19 @@ const used = async (on: On, sender: Address, nonce: Hex) => {
 export const SENDING = "sending";
 
 /**
+ * 一张签好的单子只能用一次（2026-12-22 审查：同一张签字在上链前能连着买好几张图）。
+ * 跟要付的那一笔放在同一个数据库事务里：事务没成，号码也不算用过。
+ */
+export async function spend(sql: Sql, sender: Address, nonce: Hex) {
+  const done = await sql`insert into stream.spent (sender, nonce)
+    values (${sender.toLowerCase()}, ${nonce.toLowerCase()})
+    on conflict do nothing returning 1`;
+  if (done.length === 0) {
+    throw new Error("this payment was already used");
+  }
+}
+
+/**
  * 从他答应的额度里付：创作者一笔，公司一笔。
  * 通得过就返回“送出去”的动作，由外面在回答他之后再做：他不用干等，存图的框也来得及弹。
  */
@@ -427,10 +440,13 @@ export const openFace = (visitor: string) =>
     }
     const publicKey = toHex(point);
     const address = await addressFor(on, faceOwners(publicKey));
+    // 已经是别人的就不给：公钥在链上谁都看得到，不能靠报公钥把别人的钱包抢过来
     await sql`insert into stream.wallet (address, visitor, kind, public_key, credential)
       values (${address}, ${visitor}, 'face', ${publicKey}, ${key.id})
-      on conflict (address) do update set visitor = excluded.visitor`;
-    return { address, credential: key.id, publicKey };
+      on conflict (address) do nothing`;
+    const [mine] = await sql`select 1 from stream.wallet
+      where address = ${address} and visitor = ${visitor}`;
+    return mine ? { address, credential: key.id, publicKey } : null;
   });
 
 /** 他刷脸答应了额度：先验签字，再记下来。钱到了才登记到链上（ready），免得白花网费。 */
@@ -520,13 +536,15 @@ export const collect = (
       await faceOf(sql, visitor),
       await pocketOf(sql, visitor, pocketAddress),
     ];
+    // 一次收全部，至少 10 美分：每收一次都是我们垫网费，不能拿一分一分来耗
     if (
       !(face && pocket) ||
-      amount < 1 ||
-      (await balance(on, pocket.address)) < amount
+      amount < LEAST_COLLECT ||
+      (await balance(on, pocket.address)) !== amount
     ) {
       return { ok: false };
     }
+    await spend(sql, pocket.address, proof.nonce);
     await build(on, pocket.address, [pocket.public_key]);
     const go = await check(
       on,
@@ -534,9 +552,29 @@ export const collect = (
       moveData({ to: face.address, cents: amount }),
       proof
     );
-    await go();
+    await landedOrUsed(on, go, pocket.address, proof.nonce);
     return { ok: true };
   });
+
+/** 收进刷脸钱包，至少这么多美分 */
+export const LEAST_COLLECT = 10;
+
+/** 送出去；等太久或回话丢了，问链上这一单用掉没有：用掉了就是送到了，别让他以为没动、再提一次 */
+async function landedOrUsed(
+  on: On,
+  go: (seconds?: number) => Promise<Hex>,
+  sender: Address,
+  nonce: Hex
+): Promise<Hex> {
+  try {
+    return await go();
+  } catch (error) {
+    if (!(error instanceof Refused) && (await used(on, sender, nonce))) {
+      return "0x";
+    }
+    throw error;
+  }
+}
 
 /**
  * 把钱转到他自己的别处（Cash App、Coinbase、Robinhood……），换成美元在那边办。
@@ -560,13 +598,13 @@ export const sendOut = (
       : pocket
         ? { address: pocket.address, owners: [pocket.public_key] }
         : null;
-    if (
-      !from ||
-      amount <= CASH_OUT_FEE ||
-      (await balance(on, from.address)) < amount
-    ) {
+    // 正在付、还没上链的下载和场记板先扣掉：不能把要付给别人的钱先提走（2026-12-22 审查）
+    const purse = await purseOf(sql, visitor, pocketAddress);
+    const free = face ? purse.inside : purse.total;
+    if (!from || amount <= CASH_OUT_FEE || free < amount) {
       return { ok: false };
     }
+    await spend(sql, from.address, proof.nonce);
     await build(on, from.address, from.owners);
     const go = await check(
       on,
@@ -574,6 +612,6 @@ export const sendOut = (
       cashOutData(to, amount, on.company, CASH_OUT_FEE),
       proof
     );
-    const hash = await go();
+    const hash = await landedOrUsed(on, go, from.address, proof.nonce);
     return { ok: true, hash };
   });

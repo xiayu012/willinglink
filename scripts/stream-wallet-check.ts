@@ -711,17 +711,31 @@ const checks: [string, () => Promise<void>][] = [
         sql`insert into stream.trace (visitor, net) values (${v}, ${n})
           on conflict (visitor) do update set net = excluded.net`;
       await net("home-of-maker", maker);
+      // 看不出网络的：不付
       const fan = async (where: string, served = true) => {
         const v = who();
         await net(where, v);
         const id = await picture(maker);
-        if (served) {
-          await sql`insert into stream.served (visitor, artifact_id, arm) values (${v}, ${id}, 'control')`;
-        }
-        assert.equal((await buy(v, id, 20)).state, "ok");
+        // 只有信息流真推过的（fed）才算；点赞补记的那种不算
+        await sql`insert into stream.served (visitor, artifact_id, arm, fed)
+          values (${v}, ${id}, 'control', ${served})`;
+        const work: (() => Promise<void>)[] = [];
+        const reply = await download(
+          v,
+          id,
+          20,
+          null,
+          null,
+          (w) => work.push(w),
+          where
+        );
+        await Promise.all(work.map((w) => w()));
+        assert.equal(reply.state, "ok");
         return v;
       };
       const start = await has(theirs);
+      await fan("");
+      assert.equal((await has(theirs)) - start, 0);
       await fan("cafe-1");
       assert.equal((await has(theirs)) - start, 10);
       assert.equal((await look(maker, [])).earned, 10);
@@ -740,6 +754,24 @@ const checks: [string, () => Promise<void>][] = [
         values (${who()}, ${randomUUID()}, ${maker}, ${theirs}, 70, 'earlier')`;
       await fan("cafe-3");
       assert.equal((await has(theirs)) - start, 30);
+    },
+  ],
+  [
+    "一张签字只能买一张：拿同一张签字连着下好几张，第二张起都不给",
+    async () => {
+      const me = await person(300, 500);
+      const [a, b] = [await picture(), await picture()];
+      const proof = await me.sign([{ to: company, cents: 10 }]);
+      const work: (() => Promise<void>)[] = [];
+      const first = await download(me.visitor, a, 10, me.pocket, proof, (w) =>
+        work.push(w)
+      );
+      assert.equal(first.state, "ok");
+      await assert.rejects(
+        download(me.visitor, b, 10, me.pocket, proof, (w) => work.push(w))
+      );
+      await Promise.all(work.map((w) => w()));
+      assert.equal(await has(me.wallet), 290);
     },
   ],
   [

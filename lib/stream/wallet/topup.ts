@@ -2,7 +2,7 @@ import "server-only";
 
 // 充值：向 Coinbase 要一个付款窗口的地址。手机、邮箱、银行卡都在它的窗口里填，我们碰不到。
 // 买到的 USDC 直接进他自己的钱包，不经过我们。
-import { createPrivateKey, randomBytes, sign } from "node:crypto";
+import { createHmac, createPrivateKey, randomBytes, sign } from "node:crypto";
 import { db } from "../person";
 import { faceOf, type Method, pocketOf } from ".";
 
@@ -169,6 +169,13 @@ export async function topUpUrl(
 // 再由他自己的钱包签字送过去（刷脸，或者这台浏览器的小钥匙）。钱不经过我们。
 const OLD = "api.developer.coinbase.com";
 
+/** 给 Coinbase 的“这是谁”：不直接给我们的访客编号（那是他在本站的唯一凭证），给一个打乱过的 */
+const refOf = (visitor: string) =>
+  createHmac("sha256", process.env.STREAM_CDP_KEY_ID?.trim() || "stream")
+    .update(`sell:${visitor}`)
+    .digest("hex")
+    .slice(0, 32);
+
 /** 卖币窗口的网址。地址是他自己的钱包 */
 export async function cashOutUrl(
   visitor: string,
@@ -206,7 +213,7 @@ export async function cashOutUrl(
   }
   const url = new URL("https://pay.coinbase.com/v3/sell/input");
   url.searchParams.set("sessionToken", data.token);
-  url.searchParams.set("partnerUserRef", visitor);
+  url.searchParams.set("partnerUserRef", refOf(visitor));
   url.searchParams.set("redirectUrl", back);
   url.searchParams.set("defaultAsset", "USDC");
   url.searchParams.set("defaultNetwork", "polygon");
@@ -219,9 +226,24 @@ export type Sell = {
   network: string;
   asset: string;
 };
-/** 他在 Coinbase 点了“卖”以后：往哪个地址送、送多少。没有就是 null */
-export async function cashOutOrder(visitor: string): Promise<Sell | null> {
-  const path = `/onramp/v1/sell/user/${encodeURIComponent(visitor)}/transactions`;
+/**
+ * 他在 Coinbase 点了“卖”以后：往哪个地址送、送多少。没有就是 null。
+ * 只认一小时内、从他自己钱包卖的、整分钱的 USDC（Polygon）单子。
+ */
+export async function cashOutOrder(
+  visitor: string,
+  pocketAddress: string | null = null
+): Promise<Sell | null> {
+  const sql = db();
+  const [face, pocket] = await Promise.all([
+    faceOf(sql, visitor),
+    pocketAddress ? pocketOf(sql, visitor, pocketAddress) : null,
+  ]).finally(() => sql.end());
+  const mine = (face?.address ?? pocket?.address ?? "").toLowerCase();
+  if (!mine) {
+    return null;
+  }
+  const path = `/onramp/v1/sell/user/${refOf(visitor)}/transactions`;
   const res = await fetch(`https://${OLD}${path}?page_size=1`, {
     headers: { authorization: `Bearer ${token(path, "GET", OLD)}` },
     cache: "no-store",
@@ -231,8 +253,13 @@ export async function cashOutOrder(visitor: string): Promise<Sell | null> {
   const t = data?.transactions?.[0];
   const amount = Number(t?.sell_amount?.value ?? t?.sell_amount);
   const to = t?.to_address ?? t?.toAddress;
+  const from = String(t?.from_address ?? t?.fromAddress ?? "").toLowerCase();
+  const at = Date.parse(String(t?.created_at ?? t?.createdAt ?? ""));
   if (
     !res.ok ||
+    from !== mine ||
+    !(Date.now() - at < 3_600_000) ||
+    Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6 ||
     t?.status !== "TRANSACTION_STATUS_STARTED" ||
     !/usdc/i.test(String(t?.asset ?? "")) ||
     !/polygon/i.test(String(t?.network ?? "")) ||

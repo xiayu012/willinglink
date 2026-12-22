@@ -10,7 +10,7 @@ import { db } from "../person";
  * 那些照旧按“没成，再试一次”处理。（2026-12-21 真碰到过的原话：Insufficient Pimlico balance）
  */
 export const feesStuck = (error: unknown) =>
-  /pimlico balance|api key|unauthori[sz]ed|forbidden/i.test(
+  /pimlico balance|invalid api key|api key is (invalid|missing)/i.test(
     String((error as Error)?.message ?? error)
   );
 

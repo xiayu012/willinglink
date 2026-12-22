@@ -97,7 +97,7 @@ async function answer(
       );
     // 提现：他在 Coinbase 点了卖，问往哪送多少
     case "sold":
-      return { order: await cashOutOrder(visitor) };
+      return { order: await cashOutOrder(visitor, pocket) };
     // 钱到了没有；到了就准备好，以后点一下就能花
     case "ready":
       if (!pocket) {

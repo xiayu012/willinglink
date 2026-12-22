@@ -60,9 +60,8 @@ export function WalletSheet({
   const can = purse.total > CASH_OUT_FEE && purse.total + gift >= CASH_OUT_MIN;
   const remembered = app && app !== "Coinbase" ? saved(app) : null;
   const target = sold?.to ?? (editing ? to.trim() : (remembered ?? to.trim()));
-  const amount = sold
-    ? Math.min(sold.cents + CASH_OUT_FEE, purse.total)
-    : purse.total;
+  // Coinbase 要的是整整那么多：钱不够就不送，免得钱卡在 Coinbase
+  const amount = sold ? sold.cents + CASH_OUT_FEE : purse.total;
 
   const send = async () => {
     setBusy(true);
@@ -206,7 +205,7 @@ export function WalletSheet({
           )}
           <button
             className={styles.add}
-            disabled={busy || !ready}
+            disabled={busy || !ready || amount > purse.total}
             type="submit"
           >
             {busy

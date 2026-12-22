@@ -1249,7 +1249,13 @@ export function StreamFeed({
     window.history.replaceState(null, "", url.href);
     import("./wallet")
       .then((kit) =>
-        kit.call<{ order?: Sold | null }>({ visitor: visitor(), step: "sold" })
+        kit.myPocket().then((pocket) =>
+          kit.call<{ order?: Sold | null }>({
+            visitor: visitor(),
+            step: "sold",
+            pocket: pocket?.address,
+          })
+        )
       )
       .then((reply) => {
         if (reply?.order) {

@@ -14,6 +14,7 @@ import {
   purseOf,
   SENDING,
   type Signed,
+  spend,
 } from "../wallet";
 import { notePromo, payPromo } from "../wallet/promo";
 import { paying } from "./open";
@@ -152,7 +153,9 @@ export async function download(
   shown: number,
   pocket: string | null = null,
   proof: Signed | null = null,
-  later: Later = (work) => void work()
+  later: Later = (work) => void work(),
+  /** 这次请求的网络（打乱过的 IP 前半段），公司替付作者时防薅用 */
+  net: string | null = null
 ): Promise<Reply> {
   const sql = db();
   let send: (() => Promise<string>) | null = null;
@@ -198,6 +201,16 @@ export async function download(
       if (part.paid > 0 && !(proof && pocket)) {
         return reply("sign", { maker });
       }
+      // 图拿到了、钱却一再没付成（比如签完马上把钱转走）：先不再给（2026-12-22 审查）
+      if (part.paid > 0) {
+        const [failed] = await t<{ n: number }[]>`
+          select count(*)::int as n from stream.download
+          where visitor = ${visitor} and tx = 'failed' and cents > gift_cents
+            and created_at > now() - interval '1 day'`;
+        if (failed.n >= 2) {
+          throw new Error("earlier payments failed");
+        }
+      }
       await t`insert into stream.download (visitor, artifact_id, cents, gift_cents, creator_cents)
         values (${visitor}, ${id}, ${cents}, ${part.free}, ${part.theirs})`;
       // 作者那份有一部分是用送的钱付的：公司替他补上（老板 2026-12-22，当推广）
@@ -208,6 +221,7 @@ export async function download(
           maker: work.maker,
           address: maker,
           cents: CREATOR_FEE - part.theirs,
+          net,
         });
       }
       if (part.paid > 0 && proof && pocket) {
@@ -215,6 +229,8 @@ export async function download(
         if (!from) {
           throw new Error("no such wallet");
         }
+        // 一张签字只能买一次（2026-12-22 审查）
+        await spend(t, from.address, proof.nonce);
         // 没送成就抛错，上面那一行跟着作废。
         send = await pay(t, from, maker ?? null, part, proof);
         await t`update stream.download set tx = ${SENDING}
@@ -323,6 +339,19 @@ export async function chargeScene(
         )
       ) {
         return false;
+      }
+      if (paid > 0 && proof) {
+        // 先空跑一遍：签字是真的、钱够，才开始画（2026-12-22 审查：以前随便一串都收）
+        const from = await pocketOf(t, scene.visitor, proof.pocket);
+        if (!from) {
+          return false;
+        }
+        try {
+          await spend(t, from.address, proof.signed.nonce);
+          await pay(t, from, null, { theirs: 0, ours: paid }, proof.signed);
+        } catch {
+          return false;
+        }
       }
       const row = { ...scene, cents: SCENE_FEE, gift_cents: free };
       await t`insert into stream.scene ${t(row, "id", "visitor", "source", "words", "about", "cents", "gift_cents")}

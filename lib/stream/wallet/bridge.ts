@@ -30,6 +30,9 @@ import {
 
 /** 再少就不值得搬：两头网费比钱还多 */
 const LEAST = units(50);
+/** 以太坊上的网费贵得多（建钱包、烧币都在主网上，要好几美元）：少于这个不替他搬 */
+const LEAST_ETHEREUM = units(2000);
+const least = (chainId: number) => (chainId === 1 ? LEAST_ETHEREUM : LEAST);
 const IRIS = "https://iris-api.circle.com";
 const transmitterAbi = parseAbi([
   "function receiveMessage(bytes message, bytes attestation) returns (bool)",
@@ -85,7 +88,7 @@ export async function elsewhere(
           args: [pocket.address],
         })
         .catch(() => 0n);
-      if (have < LEAST) {
+      if (have < least(other.id)) {
         return null;
       }
       const code = await chain.getCode({ address: pocket.address });
@@ -139,8 +142,19 @@ export async function moveHome(
     chain.getCode({ address: pocket.address }),
     homeOf(visitor, pocket.address),
   ]);
-  if (amount < LEAST || amount > have) {
+  if (amount < least(other.id) || amount > have) {
     return { ok: false };
+  }
+  // 一个人十分钟只搬一次：每次都是我们垫网费
+  const sql0 = db();
+  try {
+    const [recent] = await sql0`select 1 from stream.bridge
+      where visitor = ${visitor} and created_at > now() - interval '10 minutes'`;
+    if (recent) {
+      return { ok: false };
+    }
+  } finally {
+    await sql0.end();
   }
   const op = {
     ...operation(
@@ -165,16 +179,18 @@ export async function moveHome(
     { to: ENTRY, data: encodeFunctionData(request) },
     other.id
   );
-  const logs = await landed(hash, 50, other.id);
-  const tx = logs[0]?.transactionHash;
-  if (!tx) {
-    throw new Error("no transaction");
-  }
+  // 先记下来再等：等超时、回话丢了，烧掉的钱也还找得回来（finish 会再问一次）
   const sql2 = db();
   try {
-    await sql2`insert into stream.bridge (tx, visitor, address, chain_id, units)
-      values (${tx}, ${visitor}, ${home}, ${other.id}, ${amount.toString()})
+    await sql2`insert into stream.bridge (tx, visitor, address, chain_id, units, state)
+      values (${hash}, ${visitor}, ${home}, ${other.id}, ${amount.toString()}, 'sending')
       on conflict do nothing`;
+    const logs = await landed(hash, 50, other.id);
+    const tx = logs[0]?.transactionHash;
+    if (!tx) {
+      throw new Error("no transaction");
+    }
+    await sql2`update stream.bridge set tx = ${tx}, state = 'burned' where tx = ${hash}`;
   } finally {
     await sql2.end();
   }
@@ -192,12 +208,24 @@ export async function finish(visitor: string) {
   }
   const sql = db();
   try {
-    const rows = await sql<{ tx: Hex; chain_id: number }[]>`
-      select tx, chain_id from stream.bridge where visitor = ${visitor} and state = 'burned'`;
+    const rows = await sql<{ tx: Hex; chain_id: number; state: string }[]>`
+      select tx, chain_id, state from stream.bridge
+      where visitor = ${visitor} and state in ('burned', 'sending')`;
     for (const row of rows) {
       const other = OTHERS.find((o) => o.id === row.chain_id);
       if (!other) {
         continue;
+      }
+      if (row.state === "sending") {
+        // 记下的是单子的号码：问它上链了没有，上了就换成交易号
+        const logs = await landed(row.tx, 3, other.id).catch(() => null);
+        const tx = logs?.[0]?.transactionHash;
+        if (tx) {
+          await sql`update stream.bridge set tx = ${tx}, state = 'burned' where tx = ${row.tx}`;
+          row.tx = tx;
+        } else {
+          continue;
+        }
       }
       const res = await fetch(
         `${IRIS}/v2/messages/${other.domain}?transactionHash=${row.tx}`,
@@ -206,30 +234,38 @@ export async function finish(visitor: string) {
       const found = (await res?.json().catch(() => null)) as {
         messages?: { status?: string; message?: Hex; attestation?: Hex }[];
       } | null;
-      const done = found?.messages?.find(
-        (m) => m.status === "complete" && m.message && m.attestation
-      );
-      if (!(done?.message && done.attestation)) {
+      // 一笔交易里可能有好几个人的烧币（Pimlico 会打包）：全都收，谁的都到谁那里，不会挑错
+      const messages = found?.messages ?? [];
+      if (
+        messages.length === 0 ||
+        messages.some(
+          (m) => !(m.status === "complete" && m.message && m.attestation)
+        )
+      ) {
         continue;
       }
-      try {
-        await landed(
-          await carry(on.chain, on.key, {
-            to: TRANSMITTER,
-            data: encodeFunctionData({
-              abi: transmitterAbi,
-              functionName: "receiveMessage",
-              args: [done.message, done.attestation],
+      for (const done of messages) {
+        try {
+          await landed(
+            await carry(on.chain, on.key, {
+              to: TRANSMITTER,
+              data: encodeFunctionData({
+                abi: transmitterAbi,
+                functionName: "receiveMessage",
+                args: [done.message as Hex, done.attestation as Hex],
+              }),
             }),
-          }),
-          40
-        );
-      } catch (error) {
-        // 别人（或者 Circle 自己）先收了也算收到：证明只能用一次
-        if (
-          !/already received|Nonce already used/i.test((error as Error).message)
-        ) {
-          throw error;
+            40
+          );
+        } catch (error) {
+          // 别人（或者 Circle 自己）先收了也算收到：证明只能用一次
+          if (
+            !/already received|Nonce already used/i.test(
+              (error as Error).message
+            )
+          ) {
+            throw error;
+          }
         }
       }
       await sql`update stream.bridge set state = 'done' where tx = ${row.tx}`;

@@ -393,11 +393,12 @@ export async function markServed(
   try {
     const served = rows.map((r) => ({ artifact_id: r.artifactId, arm: r.arm }));
     await sql`
-      insert into stream.served (visitor, artifact_id, arm, ranker)
-      select ${visitor}, x.artifact_id, x.arm, ${ranker}
+      insert into stream.served (visitor, artifact_id, arm, ranker, fed)
+      select ${visitor}, x.artifact_id, x.arm, ${ranker}, true
       from jsonb_to_recordset(${sql.json(served as unknown as postgres.JSONValue)})
         as x(artifact_id uuid, arm text)
-      on conflict (visitor, artifact_id) do update set created_at = now(), arm = excluded.arm, ranker = excluded.ranker`;
+      on conflict (visitor, artifact_id) do update set created_at = now(), arm = excluded.arm,
+        ranker = excluded.ranker, fed = true`;
   } finally {
     await sql.end();
   }
