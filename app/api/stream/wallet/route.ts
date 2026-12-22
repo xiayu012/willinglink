@@ -113,7 +113,7 @@ async function answer(
     case "send": {
       const to = address(body.to);
       return to && cents && proof
-        ? await sendOut(visitor, to, cents, proof)
+        ? await sendOut(visitor, to, cents, proof, pocket)
         : null;
     }
     default:

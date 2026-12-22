@@ -54,3 +54,11 @@
 钱落到哪条链，浏览器里的小钥匙签一单（`bridge.ts`）：在那条链上用 Circle 的 CCTP 烧掉，Circle 签证明，我们拿证明在 Polygon 上把同样多的钱发进他的钱包（开了刷脸钱包的进刷脸钱包）。
 两头网费 Pimlico 垫；Circle 收万分之一点几。少于 $0.50 不搬。没收完的记在 `stream.bridge`，下次他来页面接着收。
 没用 Circle 的代收服务：它每次收约 5.6 美分，$1 的钱太贵。Solana 地址完全不同，没做。
+
+
+## 提现（老板 2026-12-22）
+
+换成美元交给别家按美国法律办，身份认证也是他们做。我们只把 Polygon 上的 USDC 转过去：Wallet → Cash out → Cash App / Coinbase / Robinhood / Other wallet，
+打开那个 App 复制它的 USDC（Polygon）收款地址，贴回来，点 Cash out。Cash App 收到直接变美元；Coinbase、Robinhood 要他在那边卖。
+有刷脸钱包的刷脸转；简易钱包（没手机解锁）用这台浏览器的小钥匙签，`sendOut` 多收一个小钥匙地址。
+Coinbase 自己的 Offramp（不用贴地址、直接卖成美元进银行）要在开发者后台登记回跳网址，还没接。
