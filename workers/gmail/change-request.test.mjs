@@ -150,3 +150,13 @@ console.log('urgent approval tests passed');
   assert.match(w({ change: 'solar', state: 'Wisconsin' }), /§236\.292\(2\)/);
   assert.doesNotMatch(w({ change: 'fence', state: 'Wisconsin' }), /236\.292/);
 }
+{
+  // 2026-12-22 帖子 1cak352：残障住户收不回垃圾桶，被罚款，还要为代收付钱。
+  const { changeRequestLetter: w } = await import('./change-request.mjs');
+  const l = w({ change: 'service', details: 'have maintenance bring my trash bins in on collection day', fee: 'a weekly charge', fined: true, state: 'Texas', today: '2026-12-22' });
+  assert.match(l, /3604\(f\)\(3\)[\s\S]*question 11[\s\S]*no charge[\s\S]*Hold the fines[\s\S]*question 15[\s\S]*3610/);
+  assert.match(l, /What I need: have maintenance/);
+  assert.doesNotMatch(l, /change to my home|209\.005|\.\./);
+  assert.doesNotMatch(w({ change: 'service', state: 'California' }), /4765/);
+  assert.doesNotMatch(w({ change: 'fence', fee: '$20', fined: true }), /question 11|Hold the fines/);
+}

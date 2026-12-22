@@ -27,6 +27,8 @@ export const CHANGES = {
   roof: 'a roof repair or replacement',
   exterior: 'an exterior change (paint, windows, doors or landscaping)',
   animal: 'an exception to the pet rules for an assistance animal',
+  // 残疾住户要的是规矩通融或一项服务，不是改房子（2026-12-22，帖子 1cak352 收垃圾桶、fos6q1 术后临时通融）。
+  service: 'an exception to a rule, or a change in a service, that I need because of a disability',
   other: 'a change to my home',
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -75,17 +77,18 @@ export const SOLAR_LIMITS = {
   Hawaii: 'Under Haw. Rev. Stat. §196-7, no covenant may prevent solar on a single-family home or townhouse you own, rules may not cut efficiency by more than 25% or add more than 15% to the cost, and no fee may be charged for placing it.',
 };
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, records = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, records = false, fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
-  const disability = disabilityIn || change === 'animal';
+  const disability = disabilityIn || change === 'animal' || change === 'service';
+  const rule = change === 'animal' || change === 'service';
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
     `I am asking the board to ${denied ? 'reconsider its denial of my request for' : 'approve'} ${CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
-    ...(details ? [`${built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
+    ...(details ? [`${change === 'service' ? 'What I need' : built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
     ...(urgent ? [`This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
     ...(applied ? [`I applied on ${t(applied)}.`] : []),
     ...(approval ? [`The association approved this in writing on ${t(approval)}.`] : []),
@@ -104,6 +107,8 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     // justice.gov/sites/default/files/crt/legacy/2010/12/14/joint_statement_ra.pdf。可以要“可靠的残疾与需要证明”，通常不必病历或病情细节；
     // 残疾和需要都明显或已知时不能再要。给它要得起的那份，不是一口回绝。
     ...(disability && records ? ['', 'I have been asked for my medical records or diagnosis. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, questions 17 and 18) says a housing provider may ask for reliable information that shows the disability and the need for this request, but in most cases medical records or details about the nature of the disability are not necessary, and that nothing more may be asked when both are obvious or already known. I will give the reliable confirmation. Please tell me in writing exactly what you still need and why, keep it confidential, and do not treat my request as withdrawn while we do this.'] : []),
+    // 联合声明第 11 问（不得为合理便利加收费用或押金）、第 15 问（须及时答复，不当拖延可视为拒绝）；2026-12-22 读过原文，同一份 PDF。
+    ...(disability && t(fee) ? ['', `I was told this would come with a charge: ${t(fee)}. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, question 11) says a housing provider may not require a person with a disability to pay an extra fee or deposit as a condition of receiving a reasonable accommodation.`] : []),
     '',
     'Please:',
     ...[
@@ -112,6 +117,9 @@ export function changeRequestLetter({ change = 'other', details = '', disability
         t(answer) ? 'Tell me whether my answer above settles the concern. If not, tell me what change to my plan would.' : 'Tell me what change to my plan would make it approvable.',
         'Put my request for reconsideration on the agenda of the next open board meeting, and let me speak to it.',
       ] : []),
+      ...(disability && t(fee) ? ['Confirm in writing that there is no charge for this accommodation.'] : []),
+      ...(disability && fined ? ['Hold the fines on this matter while you decide, add no new ones, and reverse those that came from the disability-related need described above.'] : []),
+      ...(change === 'service' ? ['If you believe you cannot do exactly this, tell me what other arrangement would meet the same need, so we can discuss it. The joint statement (question 15) says an undue delay in responding may be treated as a refusal.'] : []),
       `Tell me in writing, by ${due}, whether the board ${approval ? 'confirms its approval' : denied ? 'now approves' : 'approves'}.`,
       ...(silent && !denied && !approval ? ['If the governing documents treat a request as approved when no decision is made within the time they allow, confirm in writing that my request is approved.'] : []),
       // 读帖 2026-12-19（12mie30 地板、15wk1kv 温室要拿到年会投票、164pd6i 种花、15m1j6u）：业主翻过文件，没找到禁止的条文。
@@ -148,26 +156,26 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       SOLAR_FL,
     ] : []),
     // 佛州：对房屋外部的改动（不含助理动物，那不是“建筑或改良”）引 §720.3035。
-    ...(state === 'Texas' && change !== 'animal' ? [
+    ...(state === 'Texas' && !rule ? [
       '',
       MODIFICATION_TX,
     ] : []),
     // 2026-12-18：被拒了不只请求复议，直接要听证——董事会收到要求后必须在 30 天内开（§209.00505(e)）。
-    ...(denied && state === 'Texas' && change !== 'animal' ? ['I request that hearing now, under §209.00505. Please send me its date, time and place.'] : []),
-    ...(state === 'Florida' && change !== 'animal' ? [
+    ...(denied && state === 'Texas' && !rule ? ['I request that hearing now, under §209.00505. Please send me its date, time and place.'] : []),
+    ...(state === 'Florida' && !rule ? [
       '',
       MODIFICATION_FL,
     ] : []),
     ...(change === 'solar' && SOLAR_LIMITS[state] ? ['', SOLAR_LIMITS[state]] : []),
     ...(change === 'solar' && SOLAR_DEADLINE[state] ? ['', SOLAR_DEADLINE[state]] : []),
-    ...(ca ? [
+    ...(ca && change !== 'service' ? [
       '',
       MODIFICATION_CA,
       ...(change === 'solar' ? [SOLAR_CA, SOLAR_CA_DECIDE] : []),
       ...(disability ? ['Under §4760(a)(2), the association may not deny approval of a modification for a person with a disability without good cause.'] : []),
     ] : []),
     // 残疾便利：写明后果（42 U.S.C. §3610(a)(1)(A)(i)、§3617，2026-12-19 读过条文）。
-    ...(disability || change === 'animal' ? [
+    ...(disability ? [
       '',
       `If this request is refused or left unanswered, I may file a fair housing complaint with the U.S. Department of Housing and Urban Development, which must be filed within one year (42 U.S.C. §3610). The law also forbids interfering with or retaliating against a person for using these rights (§3617).`,
     ] : []),
