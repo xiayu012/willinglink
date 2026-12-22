@@ -437,5 +437,22 @@
         "Atlantis"
       ]
     }
+  },
+  "existing_pets": {
+    "key": "已经养着的宠物可以留下（新的或改过的宠物限制不管原有宠物；不得一律禁养；宠物限制要特别多数票）",
+    "label": "owner may keep an existing pet",
+    "has": "\\b(pets?|dogs?|animals?)\\b",
+    "ask": "that an owner in a condominium or homeowners association may keep a pet the owner already has when the association adopts or changes a pet restriction, that an association may not forbid owners from keeping a pet, or that a pet restriction needs a special owner vote",
+    "comment": "有：条文写明原有宠物不受新限制影响、协会不得一律禁养，或改宠物限制要特别多数票；只讲服务动物、房东押金、动物管理、披露清单的不算。没有：没摘到。起因：r/HOA jzzbwp，多年没人管的一户一宠突然严查（2026-12-22 jimmy：第三点直接动工）。",
+    "exam": {
+      "yes": {
+        "California": "4715",
+        "Nevada": "116.318",
+        "Hawaii": "514B-156"
+      },
+      "no": [
+        "Atlantis"
+      ]
+    }
   }
 }
