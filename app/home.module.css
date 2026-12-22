@@ -1613,3 +1613,37 @@
   font-weight: 600;
   text-decoration: none;
 }
+
+/* 手机上点按和看清（2026-12-22 挑刺循环量出来的）：小目标放大到约 44px，页脚字放大，窄屏发送按钮只留箭头让输入框有地方写字。 */
+.stepsTrigger {
+  min-height: 44px;
+}
+.footer nav a,
+.footer > div > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 14px;
+}
+.footer > div > span {
+  font-size: 13px;
+}
+.footer nav {
+  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+@media (max-width: 520px) {
+  .sendText {
+    display: none;
+  }
+  .askSearchBox {
+    gap: 4px;
+    padding-left: 12px;
+  }
+  .footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
