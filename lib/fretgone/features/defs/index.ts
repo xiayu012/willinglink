@@ -53,6 +53,7 @@ import { neighborLeak } from "./neighbor-leak";
 import { neighborLetter } from "./neighbor-letter";
 import { neighborRules } from "./neighbor-rules";
 import { newOwner } from "./new-owner";
+import { noBoardMeeting } from "./no-board-meeting";
 import { openMeetings } from "./open-meetings";
 import { ownerRequest } from "./owner-request";
 import { parkingSpace } from "./parking-space";
@@ -113,6 +114,7 @@ export const MANIFEST_BY_ID = {
   "insurance-request": insuranceRequest,
   "management-company": managementCompany,
   "new-owner": newOwner,
+  "no-board-meeting": noBoardMeeting,
   "open-meetings": openMeetings,
   "owner-request": ownerRequest,
   "parking-space": parkingSpace,

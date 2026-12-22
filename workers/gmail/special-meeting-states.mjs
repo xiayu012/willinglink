@@ -175,7 +175,7 @@ export const REMOVAL_FACTS = {
       action: 'Call and hold a special meeting. A majority of those voting removes the director.',
       deadline: 'Within 30 days after the board receives the petition.',
       enforcement: 'If the board does not call and hold it in time, the board members are deemed removed at midnight on day 31.',
-      consequence: 'Directors can be removed with or without cause.',
+      consequence: 'Directors can be removed with or without cause, and a removed director cannot serve again until that term ends. If a majority is removed, owners elect replacements within 30 days.',
     },
     tip: 'You get one petition per director per term. Developer-appointed directors cannot be removed this way.',
   },

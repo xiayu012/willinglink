@@ -48,6 +48,7 @@ const ZH: Record<string, [string, string]> = {
   "board-violation-notice": ["董事：给业主发违规通知", "规则出处、事实、整改期限，需要时给听证。"],
   "board-welcome-letter": ["董事：欢迎新业主", "会费、缴费方式、联系人写在一封信里。"],
   "harassment-order": ["被威胁、骚扰：申请法院禁止令", "指明本州的命令，写好事实陈述。"],
+  "no-board-meeting": ["董事全走光：自己召集选举", "六个州任何一位业主都能召集，写好会议通知。"],
   "conflict-notice": ["董事或经理可能从合同获利", "要求披露关系并给出所有报价。"],
   "developer-turnover": ["开发商迟迟不移交", "书面索要移交时间、预算和文件。"],
   "director-record": ["董事会开不起来", "写明法院能怎么办、大家要花多少钱。"],
