@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import postgres from "postgres";
-import { cleanBrainState, talk, stateFromLetters, type Samples } from "@/lib/fretgone/brain/brain";
+import { cleanBrainState, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
 import { buildNote, buildStatuses, signedBuild, startBuild } from "@/lib/fretgone/brain/builds";
@@ -84,7 +84,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; samples?: unknown; model?: unknown; files?: unknown; attached?: unknown; ready?: unknown; who?: unknown; whoSig?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; files?: unknown; attached?: unknown; ready?: unknown; who?: unknown; whoSig?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -154,7 +154,7 @@ export async function POST(request: Request) {
       const where = channel === "web" && !(team && body.test === true) ? hashIp(ip) : "";
       const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
       const known = done ? "" : await recall(key, words, where, channel, !before, on);
-      const reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, lite, samples: team && body.test === true && typeof body.samples === "string" && /^(raw|reader|law|given)$/.test(body.samples) ? (body.samples as Samples) : "", ...(shelf ? { shelf } : {}), testModel: team && body.test === true && typeof body.model === "string" && /^(anthropic\/claude-(sonnet|opus)-5(\.\d)?|openai\/gpt-6(\.\d)?-(sol|terra|luna))$/.test(body.model) ? body.model : undefined, outsider: channel === "email" && body.outsider === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
+      const reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, lite, ...(shelf ? { shelf } : {}), testModel: team && body.test === true && typeof body.model === "string" && /^(anthropic\/claude-(sonnet|opus)-5(\.\d)?|openai\/gpt-6(\.\d)?-(sol|terra|luna))$/.test(body.model) ? body.model : undefined, outsider: channel === "email" && body.outsider === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd;
       down = !reply;
       if (reply) {

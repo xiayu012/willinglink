@@ -218,7 +218,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   // 短信里看不了信：不给写信和按钮这两个动作
   let given: string[] = [];
   await talk(undefined, "hi", { channel: "sms", call: async ({ tools }) => { given = (tools as { function: { name: string } }[]).map((t) => t.function.name); return { usd: 0, message: { role: "assistant", content: "Hi." } }; } });
-  assert.deepEqual(given, ["read_feature", "search_project", "open_file", "read_law", "search_web"]);
+  assert.deepEqual(given, ["read_feature", "search_project", "open_file", "read_law", "read_sample_documents", "search_web"]);
 
   // 修理公司：看不到产品资料和我们的名字，只能把话带给另一方
   let seen = { system: "", tools: [] as string[] };
