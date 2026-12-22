@@ -1,0 +1,200 @@
+// 禁止令开庭：一直跟到办完（2026-12-22 jimmy：“最好还能有一种持续给他 handle 的生态位”）。目前只有加州。
+// 业主把开庭日期发给 contact@（主题带 [FG-CD-xxxxxx]），我们按日子提醒：送达、没送到怎么办、带什么、结果怎样、快到期续期。
+// 只存日期和进度。来信入库前先裁到只剩指令那一行（storedBody），受害经过不留在我们这里。提醒里也不写对方是谁、出了什么事。
+// 依据（读过原文 2026-12-22）：加州 Code of Civil Procedure 527.6：(m) 送达至少在开庭前五天，尽力仍送不到法院可以改用别的办法；
+// (p) 有正当理由可以改期，书面或当庭提出都行；(j) 命令最长五年，到期前三个月内可以申请续，不用证明又被骚扰，表上没写到期日就是三年。
+// 表格 CH-115（改期）、CH-200（送达证明）、CH-700（续期）都在 courts.ca.gov。
+import { addDays, fineToday } from './fine-dispute.mjs';
+import { human } from './dates.mjs';
+
+const TAG = /\[FG-CD-([a-z0-9]{6,12})\]/i;
+export const courtDateReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
+const tag = (ref) => `[FG-CD-${ref}]`;
+const form = (n) => `https://www.courts.ca.gov/documents/${n}.pdf`;
+
+/** 认日期：January 20, 2027 / 1/20/2027 / 2027-01-20。没写年份的不猜。 */
+export function parseDate(text) {
+  const s = String(text || '');
+  let y, m, d;
+  let x = s.match(/\b(20\d\d)-(\d{1,2})-(\d{1,2})\b/);
+  if (x) [, y, m, d] = x;
+  else if ((x = s.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d\d)\b/))) [, m, d, y] = x;
+  else if ((x = s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d\d)\b/i))) {
+    [, m, d, y] = x;
+    m = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m.toLowerCase()) / 3 + 1;
+  } else return null;
+  const out = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const back = new Date(`${out}T12:00:00Z`);
+  return !Number.isNaN(back.getTime()) && back.toISOString().slice(0, 10) === out ? out : null;
+}
+
+/** 来信里的一句指令。只看自己写的第一行非空文字，引用的旧邮件不看。 */
+export function command(body) {
+  const line = String(body || '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('>')) || '';
+  const kind = /^date\b/i.test(line) ? 'date' : /^(papers )?served\b/i.test(line) ? 'served' : /^(no order|denied)\b/i.test(line) ? 'denied' : /^order\b/i.test(line) ? 'order' : /^(done|stop)\b/i.test(line) ? 'done' : 'other';
+  return { kind, date: kind === 'date' || kind === 'order' ? parseDate(line) : null };
+}
+
+/** 入库的正文只留指令和日期，别的一个字不留。 */
+export const storedBody = (body) => {
+  const c = command(body);
+  return c.kind === 'other' ? '(not kept)' : [c.kind.toUpperCase(), c.date].filter(Boolean).join(' ');
+};
+
+const STEPS = [['serve', -8], ['unserved', -4], ['ready', -2], ['after', 1]];
+/** 下一次提醒是哪一步、哪一天；已经过去的不补发，只有“结果怎样”总会问。 */
+export function nextStep({ hearing, served = false, after = '' }, today) {
+  const from = after ? STEPS.findIndex(([s]) => s === after) + 1 : 0;
+  for (const [step, offset] of STEPS.slice(from)) {
+    if (served && (step === 'serve' || step === 'unserved')) continue;
+    const on = addDays(hearing, offset);
+    if (on > today) return { step, on };
+    if (step === 'after') return { step, on: addDays(today, 1) };
+  }
+  return null;
+}
+
+const keep = 'Please do not write what happened to you or who it was. We only need the dates.';
+const stop = 'Reply DONE at any time and we stop.';
+const mail = (ref, subject, lines) => ({ subject: `${subject} ${tag(ref)}`, body: lines.filter((x) => x !== null).join('\n') });
+
+export function dateAck(ref, hearing, served, today) {
+  const serveBy = addDays(hearing, -5);
+  return mail(ref, `Your court date, ${human(hearing)}`, [
+    `We have your court date: ${human(hearing)}. We will write to you before each thing that has a deadline.`,
+    '',
+    served ? null : serveBy >= today
+      ? `First deadline: ${human(serveBy)}. By then someone must have handed the court papers to the other person, unless the court gave you a different time. It cannot be you or anyone the order protects. A sheriff can do it.`
+      : 'The papers normally have to be handed over at least five days before the hearing, and that day has passed. If they were not, still go to court on your date and ask for a new one.',
+    served ? null : '',
+    served ? null : 'When the papers have been handed over, reply SERVED.',
+    'If the court changes the date, reply DATE and the new date, such as DATE January 20, 2027.',
+    stop,
+    '',
+    keep,
+  ]);
+}
+
+export function stepMail(ref, step, hearing) {
+  if (step === 'serve') return mail(ref, `Have the papers been handed over? Deadline ${human(addDays(hearing, -5))}`, [
+    `Your court date is ${human(hearing)}. The other person must get the papers by ${human(addDays(hearing, -5))}, unless the court gave you a different time.`,
+    '',
+    '1. Ask the sheriff in the county where that person lives or works, or any adult the order does not protect. You cannot do it yourself.',
+    '2. Give them a copy of everything you filed, plus the hearing notice and the temporary order if the judge signed one. Leave out CLETS-001, which is confidential.',
+    `3. Whoever hands them over fills in CH-200, and you file it with the court before the hearing: ${form('ch200')}`,
+    '',
+    'Done? Reply SERVED.',
+    stop,
+  ]);
+  if (step === 'unserved') return mail(ref, 'If the papers could not be handed over', [
+    `Your court date is ${human(hearing)} and you have not told us the papers were handed over. If they were, reply SERVED.`,
+    '',
+    'If they were not, do not skip court. You can ask for a new date:',
+    `1. Fill in CH-115 and check that you need more time to have the other person served: ${form('ch115')}. You can file it before the hearing or ask the judge at the hearing.`,
+    '2. Ask that the temporary order stay in effect until the new date.',
+    '3. Bring a list of every attempt: the day, the time, the place and who tried. If the judge finds that you tried hard and the person is avoiding it or cannot be found, the judge can allow another way to deliver the papers.',
+    '',
+    'When you get a new date, reply DATE and the new date.',
+    stop,
+  ]);
+  if (step === 'ready') return mail(ref, `Court on ${human(hearing)}: what to bring`, [
+    `Your court date is ${human(hearing)}. You have to be there, or the order can end.`,
+    '',
+    '1. Your copy of everything you filed, and the filed CH-200.',
+    '2. Your proof in date order: messages, photos, video, police or medical reports. Print what you can, with extra copies for the judge and the other side.',
+    '3. Anyone who saw it. The judge may not let them speak, so also bring what they saw in writing, signed under oath (form MC-030).',
+    '4. If you need an interpreter, call the clerk today.',
+    '',
+    'Someone can sit with you, but only you or your lawyer can speak for you. If you are afraid to see the other person, tell the court officer when you arrive.',
+    stop,
+  ]);
+  if (step === 'after') return mail(ref, 'What did the court decide?', [
+    `Your court date was ${human(hearing)}. Reply with one line:`,
+    '',
+    'ORDER and the date it ends, such as ORDER January 20, 2030, if you got the order. If the order shows no end date, reply ORDER only.',
+    'DATE and the new date, if the hearing was moved.',
+    'NO ORDER, if the judge said no.',
+    'DONE, if you want us to stop.',
+    '',
+    keep,
+  ]);
+  return mail(ref, `Your order ends on ${human(hearing)}`, [
+    `Your order ends on ${human(hearing)}. If you still want it, you can ask the court to renew it now.`,
+    '',
+    `Fill in CH-700 and file it before that date: ${form('ch700')}. The law lets the court renew the order for up to five more years without proof of new harassment.`,
+    '',
+    'If you renewed it, reply ORDER and the new end date. Reply DONE and we stop.',
+  ]);
+}
+
+const orderAck = (ref, ends, stated) => mail(ref, 'You have your order: do these now', [
+  '1. Read it before you leave the court or as soon as you get it, and check the names and the end date.',
+  '2. If the other person was not at the hearing, ask the clerk how the order must be delivered to them.',
+  '3. Ask the clerk whether the court sends it to the police, or whether you must take a copy to them.',
+  '4. Keep a copy with you, and a photo of it on your phone.',
+  '5. If the person breaks it, call the police and show them the order. Breaking it on purpose is a crime. Write down the day, the time and what happened.',
+  '',
+  stated ? `It ends on ${human(ends)}. We will write to you when the time to renew it opens, about three months before.`
+    : `You gave no end date. An order that shows none lasts three years from the day it was issued, so we will write to you about three months before ${human(ends)}. If yours shows another date, reply ORDER and that date.`,
+  stop,
+]);
+
+/** 三个月内才能申请续：提前 89 天提醒，已经在三个月内就明天提醒。 */
+const renewOn = (ends, today) => { const on = addDays(ends, -89); return on > today ? on : addDays(today, 1); };
+
+/** 带标签的来信：记日期、改进度、回一封。返回 true 表示归我们处理。 */
+export async function handleCourtDateMail({ db, send, subject, body, sender, mailbox = 'contact@fretgone.com', today = fineToday() }) {
+  const ref = courtDateReference(subject);
+  if (!ref || !sender || sender === mailbox) return false;
+  const [c] = await db`select reference, owner_email, stage, served, to_char(hearing_on,'YYYY-MM-DD') as hearing from fretgone.court_date_case where reference=${ref}`;
+  if (c && c.owner_email !== sender) return true; // 只认本人
+  const { kind, date } = command(body);
+  const reply = (m) => send(sender, m).catch((e) => console.error('Court date mail failed:', ref, e.message));
+  if (!c || kind === 'date') {
+    if (kind !== 'date' && kind !== 'other') return true;
+    if (!date || date < today) {
+      await reply(mail(ref, 'Which day is your court date?', ['We could not read a coming date with a year. Reply with one line, such as:', '', 'DATE January 20, 2027', '', keep]));
+      return true;
+    }
+    const served = c?.stage === 'open' ? c.served : false;
+    const n = nextStep({ hearing: date, served }, today);
+    await db`insert into fretgone.court_date_case (reference, owner_email, hearing_on, served, stage, next_step, next_on)
+      values (${ref}, ${sender}, ${date}, ${served}, 'open', ${n.step}, ${n.on})
+      on conflict (reference) do update set hearing_on=excluded.hearing_on, served=excluded.served, stage='open', next_step=excluded.next_step, next_on=excluded.next_on, updated_at=now()`;
+    await reply(dateAck(ref, date, served, today));
+    await db`insert into fretgone.funnel_event (flow, step, ref) values ('court_date', 'date_set', ${ref})`.catch(() => {});
+    return true;
+  }
+  if (kind === 'served' && c.stage === 'open') {
+    const n = nextStep({ hearing: c.hearing, served: true }, today);
+    await db`update fretgone.court_date_case set served=true, next_step=${n.step}, next_on=${n.on}, updated_at=now() where reference=${ref}`;
+    await reply(mail(ref, 'Good. File the proof', [`Now file CH-200, filled in by the person who handed over the papers, with the court before ${human(c.hearing)}: ${form('ch200')}`, '', n.step === 'ready' ? 'We will write to you two days before court with what to bring.' : 'Good luck in court.', stop]));
+  } else if (kind === 'order') {
+    const ends = date && date > today ? date : addDays(c.hearing, 3 * 365);
+    await db`update fretgone.court_date_case set stage='ordered', hearing_on=${ends}, next_step='renew', next_on=${renewOn(ends, today)}, updated_at=now() where reference=${ref}`;
+    await reply(orderAck(ref, ends, ends === date));
+  } else if (kind === 'denied') {
+    await db`update fretgone.court_date_case set stage='closed', next_step=null, next_on=null, updated_at=now() where reference=${ref}`;
+    await reply(mail(ref, 'If the judge said no', ['We are sorry. If something new happens, call the police if you are in danger, write it down with the date, and you can ask the court again based on what is new.', '', 'To ask whether this decision can be challenged, see a lawyer soon, because there are deadlines. The court\'s self-help center can point you to free help.', '', 'We have stopped the reminders.']));
+  } else if (kind === 'done') {
+    await db`update fretgone.court_date_case set stage='closed', next_step=null, next_on=null, updated_at=now() where reference=${ref}`;
+    await reply(mail(ref, 'Stopped', ['We will not write to you about this again.']));
+  } else if (kind === 'other' && c.stage !== 'closed') {
+    await reply(mail(ref, 'Please answer with one line', ['We only read one-line answers here: SERVED, DATE and the date, ORDER and the end date, NO ORDER, or DONE.', '', 'If you are in danger, call 911.', '', keep]));
+  }
+  return true;
+}
+
+/** 到期的提醒：先排好下一次再发，绝不重复发。 */
+export async function courtDateClock({ db, send, today = fineToday() }) {
+  const due = await db`select reference, owner_email, served, stage, next_step, to_char(hearing_on,'YYYY-MM-DD') as hearing from fretgone.court_date_case where next_on <= ${today} and stage <> 'closed'`;
+  for (const c of due) {
+    const n = c.stage === 'open' ? nextStep({ hearing: c.hearing, served: c.served, after: c.next_step }, today) : null;
+    const [mine] = await db`update fretgone.court_date_case set next_step=${n?.step ?? null}, next_on=${n?.on ?? null}, updated_at=now()
+      where reference=${c.reference} and next_step=${c.next_step} returning reference`;
+    if (!mine) continue;
+    await send(c.owner_email, stepMail(c.reference, c.next_step, c.hearing)).catch((e) => console.error('Court date reminder failed:', c.reference, e.message));
+    await db`insert into fretgone.funnel_event (flow, step, ref) values ('court_date', ${c.next_step}, ${c.reference})`.catch(() => {});
+  }
+  return due.length;
+}

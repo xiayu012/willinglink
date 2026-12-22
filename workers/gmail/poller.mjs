@@ -15,6 +15,7 @@ import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
 import { dropoffClock } from './dropoff.mjs';
 import { alertUrgent, collectEmail, dailyReview } from './intake.mjs';
 import { featureRequestClock, featureRequestReference } from './feature-pipeline.mjs';
+import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
 import { escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
@@ -405,6 +406,7 @@ let lastEscalationClock = 0;
 async function escalationClockTick() {
   if (Date.now() - lastEscalationClock < 600_000) return;
   lastEscalationClock = Date.now();
+  await courtDateClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Court date clock failed:', e.message));
   await escalationClock({ db: sql, send: sendPlain, today: fineToday() });
   await groupClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Group clock failed:', e.message));
 }
@@ -484,8 +486,16 @@ async function saveMessage(db, id, enableReply = false) {
   const h = headerMap(m);
   const body = await bodyOf(m.payload, id);
   const to = h.get('to') || null, cc = h.get('cc') || null;
+  // 禁止令开庭提醒 [FG-CD]：入库前就把正文裁到只剩日期，受害经过不进数据库。
+  const cdRef = courtDateReference(h.get('subject'));
+  const kept = cdRef ? storedBody(body) : body;
   const inserted = await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
-    values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${body},false,${to},${cc}) on conflict (gmail_message_id) do nothing returning gmail_message_id`;
+    values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${kept},false,${to},${cc}) on conflict (gmail_message_id) do nothing returning gmail_message_id`;
+  if (cdRef) {
+    if (!enableReply || !inserted.length) return null;
+    await handleCourtDateMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, today: fineToday() }).catch(e => console.error('Court date mail failed:', e.message));
+    return null;
+  }
   // 加州"靠法院要记录"：首页浮层发来的 [FG-CR-…] 邮件，回一份材料包。
   // 只在这封信第一次入库时回（重放、全量同步都不重复发）；其它州只入库，等人工处理。
   const crRef = courtRecordsReference(h.get('subject'));
