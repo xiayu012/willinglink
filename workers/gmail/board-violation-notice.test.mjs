@@ -36,8 +36,8 @@ assert.match(boardViolationNoticeLetter({ ...base, state: 'Florida', adopted: tr
 assert.equal(cureDaysFor(null, ''), 14);
 assert.equal(cureDaysFor(null, '30 days'), 30);
 assert.equal(cureDaysFor(null, '9999'), 14);
-assert.equal(cureDaysFor(recordedFineLaw('Arizona'), ''), 21);
-assert.match(boardViolationNoticeLetter({ ...base, state: 'Arizona' }), /\(21 days/);
+assert.equal(cureDaysFor(recordedFineLaw('Arizona'), ''), 14);
+assert.match(boardViolationNoticeLetter({ ...base, state: 'Arizona' }), /\(14 days/);
 
 // 每个有记录的州：条文必须在 law-sweeps 里有“罚款前…”记录（has），不是 none 或读不到。
 const sweeps = SWEEPS.filter((s) => s.topic.startsWith('罚款前'));

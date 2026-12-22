@@ -25,7 +25,8 @@ export function recordedFineLaw(state, condo = false) {
 export function cureDaysFor(rule, given) {
   const n = Number.parseInt(String(given ?? '').match(/\d+/)?.[0] ?? '', 10);
   if (n >= 1 && n <= 180) return n;
-  return rule?.windowDays ?? DEFAULT_CURE_DAYS;
+  // 州记录里的 windowDays 是业主申辩期，不是整改期，不能拿来当整改天数。
+  return DEFAULT_CURE_DAYS;
 }
 
 /** @param {{ state?: string, condo?: boolean, owner?: string, unit?: string, rule?: string, section?: string, observed?: string, observedOn?: string, cureDays?: string, adopted?: boolean, fineAmount?: string, hoaName?: string, name?: string, role?: string, manager?: string, contact?: string, today?: string }} p */
@@ -51,7 +52,7 @@ export function boardViolationNoticeLetter({ state = '', condo = false, owner = 
     '',
     `What was observed${when ? `, on ${when}` : ''}: ${sentence(observed) || 'the condition described to us.'}`,
     '',
-    `Please correct this by ${due} (${days} days from the date of this notice). If it is corrected by then, we will close the matter and take no further step.`,
+    `Please correct this by ${due} (${days} days from the date of this notice). If it is corrected by then, we will close the matter and take no further step.${law ? ' If it is not, the board may take the next step that the governing documents and the law allow, which can include a hearing and, where the adopted schedule provides, a fine.' : ' If it is not, the board may take the next step that the governing documents allow, which can include a fine where the adopted schedule provides.'}`,
     'If you believe we have this wrong, if the condition is not yours, or if you need more time or have a reason it cannot be corrected, please tell us in writing before that date and we will consider it. You may also ask to meet with the board.',
     ...(law ? [
       '',
