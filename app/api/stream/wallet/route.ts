@@ -1,5 +1,5 @@
 // 用户自己的钱包。POST { visitor, step, … }，每一步见下面。规矩见 lib/stream/wallet/README.md。
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import {
   type Address,
   getAddress,
@@ -21,6 +21,7 @@ import {
   setup,
   signed,
 } from "@/lib/stream/wallet";
+import { feesStuck, tellOwner } from "@/lib/stream/wallet/alert";
 import { elsewhere, finish, moveHome } from "@/lib/stream/wallet/bridge";
 import { isMethod, topUpUrl } from "@/lib/stream/wallet/topup";
 
@@ -145,6 +146,10 @@ export async function POST(request: Request) {
       (error as { shortMessage?: string }).shortMessage ??
         (error as Error).message
     );
+    if (feesStuck(error)) {
+      after(() => tellOwner(error));
+      return NextResponse.json({ error: "paused" }, { status: 503 });
+    }
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
 }

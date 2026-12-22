@@ -9,6 +9,7 @@ import { download, look } from "@/lib/stream/credit";
 import { paying } from "@/lib/stream/credit/open";
 import { VISITOR } from "@/lib/stream/person";
 import { signed } from "@/lib/stream/wallet";
+import { feesStuck, tellOwner } from "@/lib/stream/wallet/alert";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -56,6 +57,10 @@ export async function POST(request: Request) {
       "[stream/credit]",
       (error as { shortMessage?: string }).shortMessage ?? error
     );
+    if (feesStuck(error)) {
+      after(() => tellOwner(error));
+      return NextResponse.json({ error: "paused" }, { status: 503 });
+    }
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
 }

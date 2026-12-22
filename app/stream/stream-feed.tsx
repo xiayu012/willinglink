@@ -1362,6 +1362,10 @@ export function StreamFeed({
       if (!item.local && paid?.state !== "ok") {
         if (paid?.state === "short") {
           setShort({ need: paid.cents, then: () => download(item) });
+        } else if (paid?.state === "paused") {
+          toast(
+            "Payments are paused for a little while. Your money hasn't moved."
+          );
         } else if (paid?.state === "price") {
           toast(
             `This one is ${dollars(paid.cents)}. Tap again to download it.`
