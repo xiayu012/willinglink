@@ -141,6 +141,10 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   // 没说过的联系方式写不进信里；说过的、换了说法的照收
   assert.deepEqual(addedContacts("No answer today, by phone, text and email.", "Unit 4C will not answer us"), ["phone calls", "text messages", "emails"]);
   assert.deepEqual(addedContacts("I called twice and emailed on May 3", "I phoned twice, then sent a note on May 3"), []);
+  // 2026-12-22：写“他骂我孩子 called them a slur”不是打电话；用户说“报警”再写“called the police”也不是编造
+  assert.deepEqual(addedContacts("Recently he called my children a slur and threatened me.", "他叫我的孩子们杂种，还拿斧头威胁我"), []);
+  assert.deepEqual(addedContacts("I called the police many times.", "我多次报警，警察一直没来"), []);
+  assert.deepEqual(addedContacts("I called the board twice.", "Unit 4C will not answer us"), ["phone calls"]);
   // 别的语言：说过的放行，没说过的拦下，认不准的文字不查
   for (const s of ["我打了两次电话", "두 번 전화했어요", "Llamé dos veces y nadie contesta", "Liguei duas vezes", "J'ai appelé deux fois", "Tumawag ako nang dalawang beses", "Я звонил два раза", "Tôi đã gọi hai lần"]) assert.deepEqual(addedContacts("I called twice", s), [], s);
   for (const s of ["物业一直不理我", "관리사무소가 답을 안 해요", "La administración no me responde", "A administração não responde", "Le syndic ne répond pas"]) assert.deepEqual(addedContacts("I called twice and sent text messages", s), ["phone calls", "text messages"], s);
