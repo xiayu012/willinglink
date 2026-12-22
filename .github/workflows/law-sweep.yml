@@ -22,6 +22,10 @@ on:
         description: 这次扫描最多花多少美元；留空就是不限（花钱规矩见 scripts/paid-batch.mjs）
         required: false
         default: ''
+      export_pubkey:
+        description: 填一个公钥（十六进制）：这次也把整个法条库另存一份只有对应私钥能解的包 export.tar.gz.enc（给本地同步查询索引用）
+        required: false
+        default: ''
       from_step:
         description: 从哪一步跑起：extract（默认，全流程）或 verify（只重跑核对存疑和后面的整理，不重新摘句、对账，省钱）
         required: false
@@ -104,6 +108,7 @@ jobs:
           python3 $V seal $PUB /tmp/lawdb.tar.gz /tmp/save/lawdb.tar.gz.enc
           python3 $V seal $PUB /tmp/out.tar.gz /tmp/save/out.tar.gz.enc
           echo $PUB > /tmp/save/PUBKEY
+          if [ -n "${{ inputs.export_pubkey }}" ]; then python3 $V seal "${{ inputs.export_pubkey }}" /tmp/lawdb.tar.gz /tmp/save/export.tar.gz.enc; fi
           # 只在整次运行成功时才带回 law-sweeps.mjs；失败的运行（如考题没过）保留上一次成功的那份，
           # 免得用分支上的旧记录盖掉别的主题刚扫出的结果（12-21 management 考题没过，盖掉了 towing 第二遍的结果）
           if [ "${{ job.status }}" = "success" ] && [ "${{ inputs.topics }}" != "fill" ]; then cp workers/gmail/law-sweeps.mjs /tmp/save/law-sweeps.mjs; else git show origin/lawdb-data:law-sweeps.mjs > /tmp/save/law-sweeps.mjs; fi
