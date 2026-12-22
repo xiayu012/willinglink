@@ -24,6 +24,7 @@ import {
   signed,
 } from "@/lib/stream/wallet";
 import { feesStuck, tellOwner } from "@/lib/stream/wallet/alert";
+import { promoAddress } from "@/lib/stream/wallet/promo";
 import { elsewhere, finish, moveHome } from "@/lib/stream/wallet/bridge";
 import {
   cashOutOrder,
@@ -88,6 +89,9 @@ async function answer(
       return cents && isMethod(body.method)
         ? await topUpUrl(visitor, cents, body.method, request, pocket)
         : null;
+    // 公司替付作者的钱从哪个地址出：老板往这里充 USDC（Polygon）。地址本来就公开，不是秘密
+    case "promo":
+      return { address: await promoAddress() };
     // 提现：开 Coinbase 卖币窗口
     case "sell":
       return await cashOutUrl(
