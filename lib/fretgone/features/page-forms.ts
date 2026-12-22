@@ -126,7 +126,7 @@ export function sane(form: Form, v: Values): Values {
     if (f.key === "home" && (!/\d/.test(t) || t.length > 90)) delete out[f.key];
     else if (f.key === "name" && (/\d/.test(t) || t.length > 60 || t.split(/\s+/).length > 5 || /^(i|me|my|we|the|owner|homeowner|hoa|board)\b/i.test(t))) delete out[f.key];
     else if (f.key === "hoaName" && (t.length > 80 || /^(the |my |our )?(hoa|condo|coa|poa|association|board|community|homeowners? association|condo(minium)? association)$/i.test(t))) delete out[f.key];
-    else if (f.key !== "situation" && t.length > 240) {
+    else if (f.key !== "situation" && !f.long && t.length > 240) {
       // 太长多半是照抄故事：只留开头的一两句。
       const cut = t.slice(0, 240).replace(/[^.!?。！？]*$/, "").trim();
       out[f.key] = cut.length >= 40 ? cut : `${t.slice(0, 200).replace(/\s+\S*$/, "")}…`;

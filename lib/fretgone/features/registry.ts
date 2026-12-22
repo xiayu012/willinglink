@@ -26,7 +26,7 @@ export const catalog = () => ALL_FEATURES.map((f) => ({ id: f.id, title: f.title
 export function toForm(m: FeatureManifest): Form {
   const fields: Field[] = m.fields.map((f) => {
     const base = { key: f.key, about: f.about, required: f.required, ask: f.ask };
-    if (f.kind === "text") return { ...base, kind: "string", free: !f.exact };
+    if (f.kind === "text") return { ...base, kind: "string", free: !f.exact, ...(f.long ? { long: true } : {}) };
     if (f.kind === "choice") return { ...base, kind: "enum", options: f.options.map((o) => o.id) };
     if (f.kind === "choices") return { ...base, kind: "list", options: f.options.map((o) => o.id) };
     if (f.kind === "check") return { ...base, kind: "boolean" };
