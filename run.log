@@ -41,13 +41,12 @@ verify dispute_channel: 14 disputed (asked 0, reused 13, $0.000) → confirmed 4
    Puerto Rico              unresolved § 1293f(a)
    Washington               unresolved 64.90.405(1)(w), 61.24.156(5)(b), 64.90.405:, 64.90.405, 61.24.156:
    Wisconsin                refuted § 703.245(4)
-law-extract-owner_inquiry: 考题全过；还要问 34 条（3 条用旧答案），预计 $0.10，余额 $4.25
-law-extract-owner_inquiry: 问了 35 条，花 $0.013
-extract owner_inquiry: 37 with text (reused 3, asked 35, $0.013)
-law-search-owner_inquiry: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.05，余额 $4.24
-law-audit-owner_inquiry: 考题全过；还要问 51 条（0 条用旧答案），预计 $0.15，余额 $4.18
-law-audit-owner_inquiry: 问了 55 条，花 $0.169
-audit owner_inquiry: checked 51 (reused 0, asked 55, $0.169), disputed 19
+law-extract-owner_inquiry: 37 条都问过，没花钱
+extract owner_inquiry: 37 with text (reused 37, asked 0, $0.000)
+fallback for 0 jurisdictions, 0 got new pages
+done 56 jurisdictions
+law-audit-owner_inquiry: 51 条都问过，没花钱
+audit owner_inquiry: checked 51 (reused 51, asked 0, $0.000), disputed 19
   disputed Arizona § 33-1242(B), § 33-1803(C)
   disputed California § 5935(c)
   disputed Colorado § 38-33.3-316(8)
@@ -67,9 +66,8 @@ audit owner_inquiry: checked 51 (reused 0, asked 55, $0.169), disputed 19
   disputed Utah §§ 57-8-17(4), 57-8a-227, § 57-8-17:, § 57-8a-227:
   disputed Virginia § 55.1-1815, 1-1815, § 55.1-1949, 1-1949
   disputed Wisconsin § 710.18(7)(b).
-law-verify-owner_inquiry: 考题全过；还要问 16 条（0 条用旧答案），预计 $0.03，余额 $4.01
-law-verify-owner_inquiry: 问了 22 条，花 $0.031
-verify owner_inquiry: 19 disputed (asked 22, reused 0, $0.031) → confirmed 0, refuted 13, unresolved 6
+law-verify-owner_inquiry: 16 条都问过，没花钱
+verify owner_inquiry: 19 disputed (asked 0, reused 16, $0.000) → confirmed 0, refuted 13, unresolved 6
    Arizona                  refuted § 33-1242(B), § 33-1803(C)
    California               refuted § 5935(c)
    Colorado                 refuted § 38-33.3-316(8)
@@ -90,30 +88,9 @@ verify owner_inquiry: 19 disputed (asked 22, reused 0, $0.031) → confirmed 0, 
    Virginia                 unresolved § 55.1-1815, 1-1815, § 55.1-1949, 1-1949
    Wisconsin                unresolved § 710.18(7)(b).
 records written: ['dispute_channel', 'owner_inquiry']
-file:///home/runner/work/willinglink/willinglink/workers/gmail/law-sweeps.mjs:2146
-      'Delaware': { has: 'board must answer an owner's written inq', url: 'https://legis.delaware.gov/SessionLaws/Chapter?id=16397' },
-                                                     ^
-
-SyntaxError: Unexpected identifier 's'
-    at compileSourceTextModule (node:internal/modules/esm/utils:346:16)
-    at ModuleLoader.moduleStrategy (node:internal/modules/esm/translators:110:18)
-    at #translate (node:internal/modules/esm/loader:559:20)
-    at afterLoad (node:internal/modules/esm/loader:612:29)
-    at ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:617:12)
-    at #createModuleJob (node:internal/modules/esm/loader:640:36)
-    at #getJobFromResolveResult (node:internal/modules/esm/loader:353:34)
-    at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:321:41)
-
-Node.js v22.24.0
-Traceback (most recent call last):
-  File "/home/runner/work/willinglink/willinglink/scripts/law-sweeps/selftest.py", line 14, in <module>
-    S=json.loads(out)
-  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
-    return _default_decoder.decode(s)
-           ~~~~~~~~~~~~~~~~~~~~~~~^^^
-  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
-    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
-               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
-    raise JSONDecodeError("Expecting value", s, err.value) from None
-json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+law sweeps ok: 34 swept, 401 citations still owed
+=== 自查清单 ===
+dispute_channel: 有 18 / 没有 26 / 读不到或存疑 12；对账反驳 14 个
+owner_inquiry: 有 5 / 没有 30 / 读不到或存疑 21；对账反驳 19 个
+一直失败的来源（次数）: law.justia.com 202, www.nysenate.gov 75, www.hopb.co 33, bvirtualogp.pr.gov 31, webserver.rilegislature.gov 28, asbar.org 25
+自检全过
