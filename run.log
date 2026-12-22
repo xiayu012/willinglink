@@ -5,92 +5,17 @@ chapters: 51/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-dispute_channel: 43 条都问过，没花钱
-extract dispute_channel: 43 with text (reused 43, asked 0, $0.000)
-fallback for 0 jurisdictions, 0 got new pages
-done 56 jurisdictions
-law-audit-dispute_channel: 42 条都问过，没花钱
-audit dispute_channel: checked 42 (reused 42, asked 0, $0.000), disputed 14
-  disputed Arizona § 32-2199.01(A)
-  disputed Connecticut § 47-278(d), § 47-278
-  disputed District of Columbia § 42-1903.08(a)(11), § 42-1903.08, 42-1903.08
-  disputed Indiana 32-25-8.5-11, 32-25-8.5-14
-  disputed Kentucky 381.9167(1)(k), 381.797(2), 381.9167, 381.797
-  disputed Louisiana 9:1141.20(A)(1)(c).
-  disputed Maine § 1603-102(a)(11)
-  disputed Michigan 559.154(8), 559-154
-  disputed Nevada 116.3108(5)
-  disputed North Carolina 7A-38.3F, 38.3F.html
-  disputed Pennsylvania § 3321(b)(1), § 5321(b)(1)
-  disputed Puerto Rico § 1293f(a)
-  disputed Washington 64.90.405(1)(w), 61.24.156(5)(b), 64.90.405:, 64.90.405, 61.24.156:
-  disputed Wisconsin § 703.245(4)
-law-verify-dispute_channel: 13 条都问过，没花钱
-verify dispute_channel: 14 disputed (asked 0, reused 13, $0.000) → confirmed 4, refuted 5, unresolved 5
-   Arizona                  confirmed 33-1242
-   Connecticut              confirmed 47-278(d)(1)
-   District of Columbia     unresolved § 42-1903.08(a)(11), § 42-1903.08, 42-1903.08
-   Indiana                  confirmed 32-25-8.5-13
-   Kentucky                 refuted 381.9167(1)(k), 381.797(2), 381.9167, 381.797
-   Louisiana                refuted 9:1141.20(A)(1)(c).
-   Maine                    refuted § 1603-102(a)(11)
-   Michigan                 unresolved 559.154(8), 559-154
-   Nevada                   refuted 116.3108(5)
-   North Carolina           unresolved 7A-38.3F, 38.3F.html
-   Pennsylvania             confirmed § 5321(b)(1)
-   Puerto Rico              unresolved § 1293f(a)
-   Washington               unresolved 64.90.405(1)(w), 61.24.156(5)(b), 64.90.405:, 64.90.405, 61.24.156:
-   Wisconsin                refuted § 703.245(4)
-law-extract-owner_inquiry: 37 条都问过，没花钱
-extract owner_inquiry: 37 with text (reused 37, asked 0, $0.000)
-fallback for 0 jurisdictions, 0 got new pages
-done 56 jurisdictions
-law-audit-owner_inquiry: 51 条都问过，没花钱
-audit owner_inquiry: checked 51 (reused 51, asked 0, $0.000), disputed 19
-  disputed Arizona § 33-1242(B), § 33-1803(C)
-  disputed California § 5935(c)
-  disputed Colorado § 38-33.3-316(8)
-  disputed Connecticut § 47-278(d)(2)
-  disputed Hawaii § 514B-154.5(a)(14)., § 514B-154.5(c)., § 514B-154.5(a)(14), § 514B-154
-  disputed Idaho § 55-1528, § 55-3205
-  disputed Louisiana § 9:1141.20(A)(1)(c)
-  disputed Maryland § 11-109.2(b)(2), 11-109.2), § 11B-112(a)(1)(iii), 11B-112)
-  disputed Massachusetts § 6(d)
-  disputed Minnesota § 515B.3-102(i), § 515B.3-102, 515B.3-102.
-  disputed Nebraska § 76-874(g), 76-874, § 76-884(b), 76-801, 76-894
-  disputed Oregon 94.670(8)(a), 94.670(11)
-  disputed Puerto Rico § 1293f(a)(2)(A)
-  disputed Rhode Island § 34-36.2-7
-  disputed Tennessee § 66-27-502(a):, 66-27-502, § 66-27-503, § 48-66-102(a):, 48-66-102
-  disputed Texas § 82.1141(e), § 209.005(e), § 209.007(c), § 82.1141, § 209.005
-  disputed Utah §§ 57-8-17(4), 57-8a-227, § 57-8-17:, § 57-8a-227:
-  disputed Virginia § 55.1-1815, 1-1815, § 55.1-1949, 1-1949
-  disputed Wisconsin § 710.18(7)(b).
-law-verify-owner_inquiry: 16 条都问过，没花钱
-verify owner_inquiry: 19 disputed (asked 0, reused 16, $0.000) → confirmed 0, refuted 13, unresolved 6
-   Arizona                  refuted § 33-1242(B), § 33-1803(C)
-   California               refuted § 5935(c)
-   Colorado                 refuted § 38-33.3-316(8)
-   Connecticut              refuted § 47-278(d)(2)
-   Hawaii                   refuted § 514B-154.5(a)(14)., § 514B-154.5(c)., § 514B-154.5(a)(14), § 514B-154
-   Idaho                    refuted § 55-1528, § 55-3205
-   Louisiana                refuted § 9:1141.20(A)(1)(c)
-   Maryland                 unresolved § 11-109.2(b)(2), 11-109.2), § 11B-112(a)(1)(iii), 11B-112)
-   Massachusetts            unresolved § 6(d)
-   Minnesota                refuted § 515B.3-102(i), § 515B.3-102, 515B.3-102.
-   Nebraska                 refuted § 76-874(g), 76-874, § 76-884(b), 76-801, 76-894
-   Oregon                   refuted 94.670(8)(a), 94.670(11)
-   Puerto Rico              unresolved § 1293f(a)(2)(A)
-   Rhode Island             unresolved § 34-36.2-7
-   Tennessee                refuted § 66-27-502(a):, 66-27-502, § 66-27-503, § 48-66-102(a):, 48-66-102
-   Texas                    refuted § 82.1141(e), § 209.005(e), § 209.007(c), § 82.1141, § 209.005
-   Utah                     refuted §§ 57-8-17(4), 57-8a-227, § 57-8-17:, § 57-8a-227:
-   Virginia                 unresolved § 55.1-1815, 1-1815, § 55.1-1949, 1-1949
-   Wisconsin                unresolved § 710.18(7)(b).
-records written: ['dispute_channel', 'owner_inquiry']
-law sweeps ok: 34 swept, 401 citations still owed
+law-extract-existing_pets: 考题全过；还要问 28 条（0 条用旧答案），预计 $0.05，余额 $3.61
+law-extract-existing_pets: 问了 32 条，花 $0.011
+extract existing_pets: 28 with text (reused 0, asked 32, $0.011)
+law-search-existing_pets: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.05，余额 $3.60
+law-audit-existing_pets: 考题全过；还要问 52 条（0 条用旧答案），预计 $0.19，余额 $3.54
+law-audit-existing_pets: 问了 56 条，花 $0.173
+audit existing_pets: checked 52 (reused 0, asked 56, $0.173), disputed 0
+verify existing_pets: 0 disputed (asked 0, reused 0, $0.000) → confirmed 0, refuted 0, unresolved 0
+records written: ['existing_pets']
+law sweeps ok: 35 swept, 401 citations still owed
 === 自查清单 ===
-dispute_channel: 有 18 / 没有 26 / 读不到或存疑 12；对账反驳 14 个
-owner_inquiry: 有 5 / 没有 30 / 读不到或存疑 21；对账反驳 19 个
-一直失败的来源（次数）: law.justia.com 202, www.nysenate.gov 75, www.hopb.co 33, bvirtualogp.pr.gov 31, webserver.rilegislature.gov 28, asbar.org 25
+existing_pets: 有 4 / 没有 50 / 读不到或存疑 2；对账反驳 0 个
+一直失败的来源（次数）: law.justia.com 206, www.nysenate.gov 79, bvirtualogp.pr.gov 34, www.hopb.co 33, webserver.rilegislature.gov 28, asbar.org 26
 自检全过
