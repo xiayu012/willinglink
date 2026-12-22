@@ -18,6 +18,10 @@ function same(a: string, b: string) {
 }
 
 export async function POST(request: Request) {
+  // 小模型的出图服务不再用（老板 2026-12-22）：这个后台工具也关掉
+  if (process.env.STREAM_GPU_TOOLS !== "1") {
+    return NextResponse.json({ error: "gone" }, { status: 410 });
+  }
   const token = process.env.STREAM_ADMIN_TOKEN?.trim() ?? "";
   if (!same(request.headers.get("x-admin-token") ?? "", token)) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });

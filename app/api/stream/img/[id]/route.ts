@@ -69,6 +69,10 @@ export async function GET(
     ) {
       return unavailable(404);
     }
+    // 不再按需画图（老板 2026-12-22：FLUX 以后什么都不用它生成）。下面那段留着不走。
+    if (process.env.STREAM_RENDER_ON_DEMAND !== "1") {
+      return unavailable(404);
+    }
     // 硬上限：超过当天额度（再留 20 张余量）就不再出图，免得超出免费档。
     const { rendered } = await imagesToday(promptFactory.id);
     if (rendered >= dailyImageCap() + 20) {

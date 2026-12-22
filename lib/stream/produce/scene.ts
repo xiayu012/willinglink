@@ -8,7 +8,6 @@ import { COMFY_FACTORY, freshComfy } from "../comfy/genome";
 // 画好的先是他自己的：一直摆在他右上角，只有他看得到。他点了“发布”，才进公共池给别人刷、拿去繁殖（老板 2026-12-17）。
 // 他的原话只记在 stream.scene，不放进作品描述：描述会跟着图发给所有人的浏览器。
 import { chargeScene, type Proof, sceneCost } from "../credit";
-import { freshSeed, LATENT_FACTORY } from "../latent/genome";
 import { isHidden, mayPublish } from "../moderate";
 import { enqueueBatch, roomFor } from "../queue";
 import { fetchHosted } from "../recipe/image-host";
@@ -17,22 +16,16 @@ import {
   recordScene,
   sceneStates,
   sceneStory,
-  sceneThread,
   scenesToday,
+  sceneThread,
   setPublished,
 } from "../recipe/store";
-import {
-  allWordsOfWork,
-  editsOfWork,
-  tweakWork,
-  wordsOfWork,
-} from "../record";
+import { allWordsOfWork, editsOfWork, tweakWork, wordsOfWork } from "../record";
 import { direct } from "./direct";
 
-const sceneFactory = () =>
-  process.env.STREAM_SCENE_FACTORY?.trim() === COMFY_FACTORY
-    ? COMFY_FACTORY
-    : LATENT_FACTORY;
+// 出图一律走老板的 ComfyUI 工作流（老板 2026-12-22：小模型 FLUX.2 Klein 以后什么都不用它画）。
+// 今天的额度用完就不画，告诉他明天再来，不再退回小模型。
+const sceneFactory = () => COMFY_FACTORY;
 
 /** 给听话的模型看的图：缩小就够看清了，也便宜。拿不到就算了，还有描述。 */
 async function look(id: string): Promise<Uint8Array | null> {
@@ -73,7 +66,7 @@ export async function makeScene(ask: {
   const { id, visitor, words } = ask;
   const [mine, room, cost] = await Promise.all([
     scenesToday(visitor),
-    roomFor(LATENT_FACTORY),
+    roomFor(COMFY_FACTORY),
     sceneCost(
       visitor,
       ask.proof?.pocket ?? ask.pocket ?? null,
@@ -122,13 +115,13 @@ export async function makeScene(ask: {
   const earlier = told.from > 0 ? versions[told.from] : null;
   const front = earlier && !(await isHidden(earlier.id)) ? earlier : here;
   // 怎么改由那件作品自己的工厂决定（record/workflows.ts）。改不了的（很早的旧作品）就照写好的话从零画。
+  // 小模型画的旧作品不再往下改（不再用它画）：照写好的话用工作流从零画。
   const [edited] =
-    front && told.kind === "this"
+    front && told.kind === "this" && front.factory === COMFY_FACTORY
       ? tweakWork(front, {
           type: "language",
           // 只是换一张、只拧旋钮、只改一小块：话一个字都不动
-          words:
-            told.again || !told.prompt ? wordsOfWork(front) : told.prompt,
+          words: told.again || !told.prompt ? wordsOfWork(front) : told.prompt,
           again: told.again,
           dials: told.dials,
           spot: told.spot,
@@ -136,24 +129,21 @@ export async function makeScene(ask: {
           style: told.style,
         })
       : [];
-  // 新画的交给哪个工厂：STREAM_SCENE_FACTORY 可以设成老板的 ComfyUI 工作流（comfy-lonecat-v26），
-  // 今天的额度用完、或没配好，就照旧用自己的小模型。
-  const fresh =
-    !edited && (await roomFor(sceneFactory())) > 0
-      ? sceneFactory()
-      : LATENT_FACTORY;
-  const factory = (edited && front?.factory) || fresh;
-  if (factory !== LATENT_FACTORY && (await roomFor(factory)) <= 0) {
+  const factory = sceneFactory();
+  if ((await roomFor(factory)) <= 0) {
     return { state: "full" };
   }
   // 先记成他自己的，再去画：中间出错也不会漏进信息流。
-  const charged = await chargeScene({
-    id,
-    visitor,
-    source: edited && front ? front.id : ask.source,
-    words,
-    about: edited ? "this" : "new",
-  }, ask.proof);
+  const charged = await chargeScene(
+    {
+      id,
+      visitor,
+      source: edited && front ? front.id : ask.source,
+      words,
+      about: edited ? "this" : "new",
+    },
+    ask.proof
+  );
   if (!charged) {
     return { state: "short" };
   }
@@ -161,13 +151,7 @@ export async function makeScene(ask: {
     {
       id,
       ...(edited ?? {
-        genome:
-          factory === COMFY_FACTORY
-            ? freshComfy(told.prompt, Math.random, told.style)
-            : {
-                noise: [{ seed: freshSeed(Math.random), w: 1 }],
-                text: [{ prompt: told.prompt.slice(0, 590), w: 1 }],
-              },
+        genome: freshComfy(told.prompt, Math.random, told.style),
         parents: [],
       }),
       arm: "mine",
