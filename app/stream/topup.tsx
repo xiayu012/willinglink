@@ -70,6 +70,8 @@ export function TopUp({
   const [picked, setPicked] = useState<Way | null>(null);
   /** 付款窗口的地址 */
   const [url, setUrl] = useState("");
+  /** Coinbase 的小窗口直接放在这一页里（Apple Pay 不用注册 Coinbase） */
+  const [embed, setEmbed] = useState("");
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [say, setSay] = useState("");
@@ -203,7 +205,10 @@ export function TopUp({
     run(async () => {
       await useFace();
       if (way.method !== "app") {
-        const reply = await kitRef.current?.call<{ url?: string }>({
+        const reply = await kitRef.current?.call<{
+          url?: string;
+          embed?: boolean;
+        }>({
           visitor: visitor(),
           step: "topup",
           cents: TOP_UP,
@@ -212,12 +217,53 @@ export function TopUp({
         if (!reply?.url) {
           throw new Error("no window");
         }
-        setUrl(reply.url);
+        if (reply.embed) {
+          setEmbed(reply.url);
+          setWaiting(true);
+        } else {
+          setUrl(reply.url);
+        }
       } else {
         setWaiting(true);
       }
       setPicked(way);
     });
+
+  // Coinbase 小窗口里的事：付成了就接着等钱到；取消或出错就回到选付款方式
+  useEffect(() => {
+    if (!embed) {
+      return;
+    }
+    const hear = (event: MessageEvent) => {
+      if (!/(^|\.)coinbase\.com$/.test(new URL(event.origin).hostname)) {
+        return;
+      }
+      const said = (() => {
+        try {
+          return typeof event.data === "string"
+            ? JSON.parse(event.data)
+            : event.data;
+        } catch {
+          return null;
+        }
+      })() as { eventName?: string; data?: { errorMessage?: string } } | null;
+      const name = said?.eventName ?? "";
+      if (
+        /cancel|commit_error|session_error|load_error|validate_merchant_error/.test(
+          name
+        )
+      ) {
+        setEmbed("");
+        setPicked(null);
+        setWaiting(false);
+        if (!/cancel/.test(name)) {
+          setSay(said?.data?.errorMessage || "That didn't work. Try again.");
+        }
+      }
+    };
+    window.addEventListener("message", hear);
+    return () => window.removeEventListener("message", hear);
+  }, [embed]);
 
   useEffect(() => {
     if (!waiting) {
@@ -327,6 +373,15 @@ export function TopUp({
         >
           {busy ? "One moment…" : "Continue"}
         </button>
+      ) : picked && embed ? (
+        <iframe
+          allow="payment"
+          className={styles.coinbase}
+          referrerPolicy="no-referrer"
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+          src={embed}
+          title="Coinbase"
+        />
       ) : picked ? (
         url && !app ? (
           <a
