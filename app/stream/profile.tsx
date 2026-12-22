@@ -157,7 +157,7 @@ export function Profile({
     ["Posts", <Grid3x3 aria-hidden key="p" size={24} />, null],
     ["Private", <Lock aria-hidden key="l" size={24} />, null],
     ["Made with the clapperboard", <Clapper key="c" />, "made"],
-    ["Liked", <Heart aria-hidden key="h" size={24} />, "liked"],
+    ["Remembered", <Heart aria-hidden key="h" size={24} />, "liked"],
   ];
   const empty =
     tab === "made"
@@ -194,7 +194,7 @@ export function Profile({
               <dd>{made.length}</dd>
             </div>
             <div>
-              <dt>Liked</dt>
+              <dt>Remembered</dt>
               <dd>{liked.length}</dd>
             </div>
             <div>

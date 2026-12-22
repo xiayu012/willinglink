@@ -215,7 +215,7 @@ const Slide = memo(function Slide({
             W
           </div>
           <button
-            aria-label={liked ? "Unlike" : "Like"}
+            aria-label={liked ? "Forget this one" : "Remember this one"}
             aria-pressed={liked}
             className={styles.action}
             onClick={() => onLike(item.id)}
@@ -229,7 +229,10 @@ const Slide = memo(function Slide({
                 size={30}
               />
             </span>
-            <span className={styles.count}>{liked ? 1 : 0}</span>
+            {/* 爱心不是“点赞”，是让它记住这张是怎么画的（老板 2026-12-22） */}
+            <span className={styles.count}>
+              {liked ? "Remembered" : "Remember"}
+            </span>
           </button>
           <button
             aria-label={
