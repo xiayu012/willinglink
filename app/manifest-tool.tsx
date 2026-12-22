@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
-import type { Answers, FeatureField } from "@/lib/fretgone/features/types";
+import { blanksOf, type Answers, type FeatureField } from "@/lib/fretgone/features/types";
+import { CourtForms } from "./court-forms";
 import { FillIn, type Field } from "./fill-in";
 import { MailOptions } from "./mail-options";
 import styles from "./home.module.css";
@@ -134,6 +135,7 @@ export function ManifestTool({ id }: { id: string }) {
         <textarea className={styles.idrDraft} aria-label={`Editable letter: ${m.title}`} rows={16} value={draft} onChange={(e) => setDraft(e.target.value)} />
         <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />
       </div>
+      {m.forms && <CourtForms forms={m.forms(answers)} blanks={blanksOf(m, answers)} onFill={() => beacon(flow, "forms_filled", reference, stateOf)} />}
       {(typeof m.paper === "function" ? m.paper(answers) : m.paper) && draft && <MailOptions letter={draft} onPick={(step) => beacon(flow, step, reference, stateOf)} />}
     </div>
   );

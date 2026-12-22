@@ -1,9 +1,13 @@
 import { ASKS, harassmentStatement, orderFor } from "@/workers/gmail/harassment-order.mjs";
+import { californiaForms } from "@/workers/gmail/court-ch100.mjs";
 import { STATE } from "../common";
-import { choicesOf, lists, texts, type Answers, type FeatureManifest } from "../types";
+import { checks, choicesOf, lists, texts, type Answers, type CourtForm, type FeatureManifest } from "../types";
 
 type Order = { order: string; law: string; court: string; covers: string; fee?: string };
 const orderOf = (a: Answers) => orderFor(typeof a.state === "string" ? a.state : "") as Order | null;
+
+const CA = (a: Answers) => a.state === "California";
+const YN = [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }];
 
 // 被邻居、董事或住户威胁、跟踪、反复骚扰：向法院申请禁止令（2026-12-22，亲自读帖找到的缺口）。
 // 产出的是法院表格里“发生了什么”那一栏的事实陈述，不寄给对方，也不寄给 HOA。各州凭什么申请见 harassment-order-states.mjs。
@@ -22,7 +26,10 @@ export const harassmentOrder: FeatureManifest = {
       o
         ? { title: `Ask for ${o.order}`, text: `It covers ${o.covers}. File at ${o.court || "your local courthouse; the clerk will tell you which court takes it"}.${o.law ? ` The law is ${o.law}.` : ""} ${o.fee || "Ask the clerk whether there is a fee and how to have it waived."} You do not need the HOA's permission.` }
         : { title: "Ask the court clerk which order fits", text: a.state ? `We could not confirm an order in ${a.state} that is open to people who are not family or partners. Ask the court clerk or the police what applies to a neighbor, and bring this statement.` : "Pick your state and we name the order." },
-      { title: "Copy the statement into the court's form", text: "Use the court's own form and put this where it asks what happened. You usually sign it under oath, so correct anything that is not exactly right. If you want your address kept private, ask the clerk before you file." },
+      ...(CA(a) ? [
+        { title: "We fill in the court's forms, you check and sign", text: "Press the button below and we fill in the official California forms with what you told us. You sign CH-100 under penalty of perjury, so correct anything that is not exactly right. The other person gets a copy of everything except CLETS-001, so use a different mailing address if your home address should stay private." },
+        { title: "File them, then have someone else hand over the papers", text: "File in the superior court of the county you picked. If you ask for protection right away, the court decides within 24 hours. A sheriff or any adult who is not protected by the order must then hand the papers to the other person at least five days before the hearing, unless the court sets a different time, and fill in CH-200 for you to file." },
+      ] : [{ title: "Copy the statement into the court's form", text: "Use the court's own form and put this where it asks what happened. You usually sign it under oath, so correct anything that is not exactly right. If you want your address kept private, ask the clerk before you file." }]),
       { title: "Bring proof to the hearing", text: "Bring messages, video, photos and anyone who saw it. The other person will have a chance to answer. If the court gives you an order and they break it, call the police." },
     ];
   },
@@ -40,7 +47,37 @@ export const harassmentOrder: FeatureManifest = {
     { key: "proof", kind: "text", more: true, label: "What you can show (video, messages, photos)", about: "evidence they have" },
     { key: "told", kind: "text", more: true, label: "What you did to make it stop (e.g. I told him in writing not to contact me)", about: "what they already did to make it stop, written as I" },
     { key: "name", kind: "text", exact: true, label: "Your name", about: "the sender's name" },
+    { key: "latestWhen", kind: "text", court: true, when: CA, label: "Date of the most recent time", about: "date of the most recent incident" },
+    { key: "before", kind: "choice", court: true, when: CA, options: YN, label: "Did it happen at other times too?", about: "yes if they described more than one incident, no only if they said it happened once" },
+    { key: "violent", kind: "check", when: CA, label: "They used or threatened violence, stalked me, or made me reasonably fear violence (then filing and sheriff service are free)", about: "true only if the person described violence, a threat of violence, stalking or fear of violence" },
+    { key: "now", kind: "check", when: CA, label: "I want protection right away, until the hearing", about: "true if they want a temporary order before the hearing" },
+    { key: "county", kind: "text", exact: true, court: true, when: CA, label: "County where you will file", about: "California county to file in" },
+    { key: "venue", kind: "choice", court: true, when: CA, label: "Why that county?", about: "why this county", options: [{ id: "happened", label: "It happened there" }, { id: "live", label: "I live there" }] },
+    { key: "street", kind: "text", exact: true, court: true, when: CA, label: "Mailing address for the court papers (the other person will see it)", about: "street of the mailing address for court papers, only if given for that purpose" },
+    { key: "city", kind: "text", exact: true, court: true, when: CA, label: "City", about: "city of the mailing address" },
+    { key: "zip", kind: "text", exact: true, court: true, when: CA, label: "ZIP", about: "ZIP of the mailing address" },
+    { key: "weapon", kind: "choice", court: true, when: CA, options: YN, label: "Did they use a weapon or threaten to?", about: "yes or no, only if said" },
+    { key: "weaponHow", kind: "text", court: true, when: (a) => CA(a) && a.weapon === "yes", label: "What weapon, and what they did with it", about: "the weapon and how it was used or threatened, written as I" },
+    { key: "harm", kind: "choice", court: true, when: CA, options: YN, label: "Were you hurt?", about: "yes or no, only if said" },
+    { key: "harmHow", kind: "text", court: true, when: (a) => CA(a) && a.harm === "yes", label: "How you were hurt", about: "the injury or harm, written as I" },
+    { key: "cameOut", kind: "choice", court: true, when: CA, options: YN, label: "Did the police come the last time?", about: "yes or no, only if said" },
+    { key: "guns", kind: "choice", court: true, when: CA, label: "Do they have guns?", about: "whether the person has firearms, only if said", options: [{ id: "unknown", label: "I don't know" }, ...YN] },
+    { key: "gunsWhat", kind: "text", court: true, when: (a) => CA(a) && a.guns === "yes", label: "What guns, as far as you know", about: "the firearms, as described" },
+    { key: "yards", kind: "text", court: true, when: (a) => CA(a) && Array.isArray(a.asks) && (a.asks.includes("away") || a.asks.includes("family")), label: "How many yards away should they stay?", about: "distance in yards, digits only, only if said" },
+    { key: "others", kind: "text", long: true, exact: true, more: true, when: CA, label: "Family or household who need protection too (one per line: name, age, how related)", about: "other people to protect, one per line: full name, age, relation" },
+    { key: "othersWhy", kind: "text", more: true, when: CA, label: "Why they need protection", about: "why those people need protection, written as I" },
+    { key: "warned", kind: "choice", court: true, when: (a) => CA(a) && a.now === true, options: YN, label: "Have you told them you are going to court?", about: "yes or no, only if said" },
+    { key: "warnedWhy", kind: "text", court: true, when: (a) => CA(a) && a.now === true && a.warned === "no", label: "Why you did not tell them", about: "why they did not tell the person, written as I" },
+    { key: "otherAge", kind: "text", court: true, when: CA, label: "Their age (a guess is fine; the police database needs it)", about: "the other person's age in digits, only if said" },
+    { key: "otherRace", kind: "text", court: true, when: CA, label: "Their race (the police database needs it)", about: "the other person's race, only if the user said it; never infer it" },
+    { key: "otherGender", kind: "choice", court: true, when: CA, label: "Their gender (the police database needs it)", about: "the other person's gender, only if the user said it", options: [{ id: "male", label: "Male" }, { id: "female", label: "Female" }, { id: "nonbinary", label: "Nonbinary" }] },
+    { key: "otherAddress", kind: "text", exact: true, more: true, when: CA, label: "Their address, if you know it", about: "the other person's street address" },
+    { key: "age", kind: "text", more: true, when: CA, label: "Your age", about: "age in digits, only if said" },
+    { key: "phone", kind: "text", exact: true, more: true, when: CA, label: "Your phone (optional; the other person will see it)", about: "phone, only if given for the court papers" },
+    { key: "email", kind: "text", exact: true, more: true, when: CA, label: "Your email (optional; the other person will see it)", about: "email, only if given for the court papers" },
   ],
+  // 加州表格另外要的（2026-12-22）：每一项都对应 CH-100 上的一格；没说过就在表上留空，不替他勾“否”。
+  forms: (a) => (CA(a) ? (californiaForms({ ...texts(a, "name", "other", "relation", "incidents", "latest", "fear", "told", "police", "witnesses", "proof", "county", "venue", "street", "city", "zip", "phone", "email", "age", "otherAddress", "otherAge", "otherRace", "otherGender", "latestWhen", "before", "weapon", "weaponHow", "harm", "harmHow", "cameOut", "others", "othersWhy", "yards", "guns", "gunsWhat", "warned", "warnedWhy"), ...checks(a, "now", "violent"), ...lists(a, "asks") }) as CourtForm[]) : []),
   defaults: { asks: ["contact", "away"] },
   subject: "My statement for the court",
   watch: false,

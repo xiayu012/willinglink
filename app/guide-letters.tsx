@@ -3,7 +3,8 @@
 import { cardText } from "@/lib/fretgone/brain/card-text";
 import { useEffect, useRef, useState } from "react";
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
-import type { Answers } from "@/lib/fretgone/features/types";
+import { blanksOf, type Answers } from "@/lib/fretgone/features/types";
+import { CourtForms } from "./court-forms";
 import styles from "./home.module.css";
 import { BoardSeatsPreview } from "./board-seats-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
@@ -90,6 +91,7 @@ export function GuideLetters({ items, onOpen, zh = false }: { zh?: boolean; item
             <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : m.recipient} aria-label={m.recipient} value={to[item.id] ?? ""} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
             <DraftLinks zh={zh} watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to[item.id] ?? ""} subject={typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />
+            {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} />}
           </details>
         );
       })}
