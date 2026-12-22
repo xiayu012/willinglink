@@ -28,6 +28,7 @@ import {
 } from "./keep";
 import { useCredit } from "./credit";
 import creditStyles from "./credit.module.css";
+import { HelperIcon, HelperSheet } from "./helper";
 import { Profile } from "./profile";
 import { ReportSheet } from "./report";
 import {
@@ -136,6 +137,8 @@ type SlideProps = {
   cost?: number;
   /** 自己做的那张没有 */
   onReport?: () => void;
+  /** 右下角的客服机器人 */
+  onHelp?: () => void;
 };
 
 // 单张卡片。用 memo 包起来：翻页时只有新进入窗口的那张会渲染，其余几张不动，
@@ -152,6 +155,7 @@ const Slide = memo(function Slide({
   onDownload,
   cost,
   onReport,
+  onHelp,
 }: SlideProps) {
   return (
     <section
@@ -248,6 +252,19 @@ const Slide = memo(function Slide({
                 <Flag aria-hidden size={24} />
               </span>
               <span className={styles.count}>Report</span>
+            </button>
+          ) : null}
+          {onHelp ? (
+            <button
+              aria-label="Help"
+              className={styles.action}
+              onClick={onHelp}
+              type="button"
+            >
+              <span className={styles.actionIcon}>
+                <HelperIcon size={30} />
+              </span>
+              <span className={styles.count}>Help</span>
             </button>
           ) : null}
         </div>
@@ -1294,6 +1311,8 @@ export function StreamFeed({
   );
   // 翻页就收起小框。
   const currentId = items[index]?.id;
+  const [helping, setHelping] = useState(false);
+  const openHelp = useCallback(() => setHelping(true), []);
   const mine = scenes.find((s) => s.id === currentId && s.state === "ready");
   // 刷到了自己刚画好的那张，就算看过了，圆圈收起来。
   useEffect(() => {
@@ -1481,6 +1500,7 @@ export function StreamFeed({
                     ? undefined
                     : openReport
                 }
+                onHelp={openHelp}
                 onSave={save}
                 position={position}
                 saved={saves.has(item.id)}
@@ -1535,6 +1555,13 @@ export function StreamFeed({
           dmcaEmail={dmcaEmail}
           onClose={() => setReporting(null)}
           onReport={(reason) => report(reporting, reason)}
+        />
+      ) : null}
+      {helping ? (
+        <HelperSheet
+          onClose={() => setHelping(false)}
+          onScreen={currentId && !items[index]?.local ? currentId : null}
+          visitor={visitor}
         />
       ) : null}
       {sheet && !reporting ? (
