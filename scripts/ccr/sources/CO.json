@@ -1,13 +1,6 @@
 [
  {
   "state": "CO",
-  "community": "Alcove Townhomes (Keystone)",
-  "type": "townhome covenants",
-  "url": "https://keystone.colorado.gov/sites/keystone/files/documents/TOK24-009-Alcove-Townhomes-Covenants.pdf",
-  "source": "Town of Keystone CO planning record"
- },
- {
-  "state": "CO",
   "community": "The Patios (Windsor Highlands)",
   "type": "declaration",
   "url": "https://windsorhighlandsmetrodistrict.specialdistrict.org/files/6063845d8/WHMD+Covenants+for+the+Patios+Recorded+3-16-04.pdf",
@@ -47,13 +40,6 @@
   "type": "declaration",
   "url": "https://villasmetro.specialdistrict.org/files/28a4a5eae/doc-1547669+%281%29.pdf",
   "source": "Colorado metropolitan district website"
- },
- {
-  "state": "CO",
-  "community": "Genesee",
-  "type": "declaration (1975)",
-  "url": "https://geneseefoundation.org/wp-content/uploads/2023/04/Declaration-of-CCR.pdf",
-  "source": "Genesee Foundation community website"
  },
  {
   "state": "CO",

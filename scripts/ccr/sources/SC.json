@@ -8,27 +8,6 @@
  },
  {
   "state": "SC",
-  "community": "Kiawah Island Community Association",
-  "type": "bylaws (2023 draft)",
-  "url": "https://kica.us/wp-content/uploads/2023/04/V12-By-laws-FINAL-Clean.pdf",
-  "source": "Community association website"
- },
- {
-  "state": "SC",
-  "community": "Kiawah Island Community Association",
-  "type": "declaration (2024 redline)",
-  "url": "https://kica.us/wp-content/uploads/2024/06/KICA-Covenants-Redline-with-4-Proposed-Amendments-6-26-2024.pdf",
-  "source": "Community association website"
- },
- {
-  "state": "SC",
-  "community": "Indigo Run (Hilton Head Island)",
-  "type": "declaration (2002, unfilled copy)",
-  "url": "https://www.mygreencondo.net/cloud_attachment/Y29uZG9fMjI2Ml9hY2NvdW50/condo_folders/88271754397062_IRCOAConvenants.pdf",
-  "source": "Community site-builder file host"
- },
- {
-  "state": "SC",
   "community": "Dataw Island",
   "type": "rules (2026)",
   "url": "https://www.dataw.com/wp-content/uploads/2026/07/2026-March-24-DIC-Rules-and-Reg-Revised.pdf",
@@ -36,10 +15,16 @@
  },
  {
   "state": "SC",
-  "community": "Fripp Island Property Owners Association",
-  "type": "rules (2026)",
-  "url": "https://www.mygreencondo.net/cloud_attachment/Y29uZG9fMjM2Ml9hY2NvdW50/condo_folders/1780327179426_980839341_1780327174_1FIPOARulesRegulationsapprovedonMay282026.pdf",
-  "source": "Community site-builder file host",
-  "scanned": true
+  "community": "Crosswinds (Greenville County)",
+  "type": "declaration (2018, unsigned)",
+  "url": "https://s3.amazonaws.com/buildercloud/516b9a8c6bfbb35617c66fad561ccff8/Covenants%20and%20Restrictions%20-%20Crosswinds.pdf",
+  "source": "Home builder file host"
+ },
+ {
+  "state": "SC",
+  "community": "Half Mile Lake (Greenville County)",
+  "type": "declaration (1988)",
+  "url": "https://irp.cdn-website.com/f042292b/files/uploaded/HML%20Declaration%20of%20Covenants,%20Conditions%20and%20Restrictions%20(1).pdf",
+  "source": "Community site-builder file host"
  }
 ]

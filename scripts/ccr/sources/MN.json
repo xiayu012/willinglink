@@ -12,5 +12,28 @@
   "type": "condominium declaration",
   "url": "https://coca.mn.org/images/Declaration.pdf",
   "source": "community association website"
+ },
+ {
+  "state": "MN",
+  "community": "The Preserve (Eden Prairie)",
+  "type": "declaration (1972, with eighth supplement)",
+  "url": "https://preserveassociation.com/wp-content/uploads/2010/11/Restrictive-Covenants1.pdf",
+  "source": "Community association website"
+ },
+ {
+  "state": "MN",
+  "community": "Pavilion Estates (Rochester)",
+  "type": "declaration",
+  "url": "https://cribflyer-pdf.s3.us-west-1.amazonaws.com/62932/documents/73246.pdf",
+  "source": "Linked from the community website",
+  "scanned": true
+ },
+ {
+  "state": "MN",
+  "community": "Pavilion Estates (Rochester)",
+  "type": "bylaws",
+  "url": "https://cribflyer-pdf.s3.us-west-1.amazonaws.com/62932/documents/73244.pdf",
+  "source": "Linked from the community website",
+  "scanned": true
  }
 ]
