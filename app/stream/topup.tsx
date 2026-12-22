@@ -2,7 +2,7 @@
 
 // 不够了，当场弹出来的充值（老板 2026-12-21：“等到要花钱的时候，就瞬间弹出来充值的页面”）。
 // 按钮用他认得的付款方式起名，一样大，越多人用的越靠前；背后走哪家他不用管。规矩见 lib/stream/wallet/README.md。
-import { Copy, X } from "lucide-react";
+import { Copy, X } from "@/app/stream/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dollars, TOP_UP } from "@/lib/stream/credit/prices";
 import type { Method, Purse } from "@/lib/stream/wallet";

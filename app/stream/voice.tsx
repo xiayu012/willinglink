@@ -2,7 +2,7 @@
 
 // 说话变成字，照 ChatGPT 的样子：点麦克风，声波跟着声音动；✓ 说完，✕ 不要了。
 // 说完才转成字，放进输入框，人还能改。
-import { Check, LoaderCircle, X } from "lucide-react";
+import { Check, LoaderCircle, X } from "@/app/stream/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./scene.module.css";
 
