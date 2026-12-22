@@ -26,5 +26,40 @@
   "type": "CC&Rs",
   "url": "https://www.pepperdine.edu/reo/content/cvc_ccrs.pdf",
   "source": "Pepperdine University real estate office"
+ },
+ {
+  "state": "CA",
+  "community": "388 Fulton (San Francisco)",
+  "type": "condominium declaration",
+  "url": "https://www.sf.gov/sites/default/files/2024-05/388%20Fulton%20-%20CC%26Rs.pdf",
+  "source": "City/County of San Francisco"
+ },
+ {
+  "state": "CA",
+  "community": "301 Bryant (San Francisco)",
+  "type": "condominium declaration",
+  "url": "https://www.sf.gov/sites/default/files/2023-10/301%20Bryant%20CC&R.pdf",
+  "source": "City/County of San Francisco"
+ },
+ {
+  "state": "CA",
+  "community": "The Oak (San Francisco)",
+  "type": "declaration",
+  "url": "https://sfmohcd.org/sites/default/files/Documents/MOH/Housing%20Listing%20Photos/CC&Rs%20-%20The%20Oak%20(06-07-2021).pdf",
+  "source": "City/County of San Francisco"
+ },
+ {
+  "state": "CA",
+  "community": "400 Grove St (San Francisco)",
+  "type": "condominium declaration",
+  "url": "https://media.api.sf.gov/documents/CCRs_-_400_Grove_St_305.pdf",
+  "source": "City/County of San Francisco"
+ },
+ {
+  "state": "CA",
+  "community": "SF HOA CC&Rs sample",
+  "type": "declaration",
+  "url": "https://media.api.sf.gov/documents/HOA_CCRs.pdf",
+  "source": "City/County of San Francisco"
  }
 ]
