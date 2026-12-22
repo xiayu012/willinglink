@@ -12,6 +12,7 @@ import { recordPaid } from "@/lib/fretgone/brain/spend";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 import { MAX_FILES, readFiles } from "@/workers/gmail/read-files.mjs";
+import { fileText, shelfAdd } from "@/lib/fretgone/brain/shelf";
 
 // 唯一的 AI（lib/fretgone/brain）在网页上的入口。逐行 JSON 流回：{t:"text"} 一小段话，最后 {t:"done"} 带按钮、信和会话。
 // 会话还在浏览器里。防滥用：同一 IP 每小时 80 轮；每日花费上限和其它付费调用共用。
@@ -121,9 +122,23 @@ export async function POST(request: Request) {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
         } catch {}
       };
-      const read = channel === "web" && files.length ? await readFiles(files).catch(() => null) : null;
-      const attached = read?.attached ?? (channel === "email" && typeof body.attached === "string" ? body.attached : "");
       const before = cleanBrainState(body.state);
+      // 精简版（只给测试请求）：图片照旧读成文字，文本和 PDF 放上这个人自己的资料架，让 AI 之后查它（shelf.ts）。
+      const lite = team && body.test === true && body.lite === true;
+      const onShelf = lite && channel === "web" ? files.filter((f) => /^text\/|^application\/pdf/i.test(String(f?.type ?? ""))) : [];
+      let shelf = before?.shelf;
+      let shelfUsd = 0;
+      const shelfNotes: string[] = [];
+      for (const f of onShelf.slice(0, 2)) {
+        const got = await fileText(f).catch(() => ({ text: "", usd: 0 }));
+        shelfUsd += got.usd;
+        const next = got.text ? await shelfAdd(shelf, String(f.name ?? "document"), got.text) : shelf;
+        shelfNotes.push(next && next !== shelf ? `Attached file "${String(f.name ?? "document").slice(0, 80)}" is now on their shelf of documents; read it with read_my_documents when a rule in their community matters.` : `Attached file "${String(f.name ?? "document").slice(0, 80)}" could not be put on their shelf (${got.text ? "storage unavailable" : "no readable text"}). Tell them, and ask for a clearer copy.`);
+        shelf = next;
+      }
+      const rest = onShelf.length ? files.filter((f) => !onShelf.includes(f)) : files;
+      const read = channel === "web" && rest.length ? await readFiles(rest).catch(() => null) : null;
+      const attached = [read?.attached, ...shelfNotes].filter(Boolean).join("\n\n") || (channel === "email" && typeof body.attached === "string" ? body.attached : "");
       const statuses = before?.builds?.length ? await buildStatuses(before.builds) : [];
       const done = ready ? statuses.find((x) => x.id === ready && x.status !== "writing") : undefined;
       const words = done ? `[Notice from our system, not typed by the person. ${buildNote(before?.builds ?? [], [done])} Tell them now, in the language they have been using: if it is ready, read it, say what it does for their case and offer it; if it did not work out, say so plainly and what we can still do today.]` : text;
@@ -139,8 +154,8 @@ export async function POST(request: Request) {
       const where = channel === "web" && !(team && body.test === true) ? hashIp(ip) : "";
       const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
       const known = done ? "" : await recall(key, words, where, channel, !before, on);
-      const reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, lite: team && body.test === true && body.lite === true, testModel: team && body.test === true && typeof body.model === "string" && /^anthropic\/claude-(sonnet|opus)-5(\.\d)?$/.test(body.model) ? body.model : undefined, outsider: channel === "email" && body.outsider === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
-      usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
+      const reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, lite, ...(shelf ? { shelf } : {}), testModel: team && body.test === true && typeof body.model === "string" && /^anthropic\/claude-(sonnet|opus)-5(\.\d)?$/.test(body.model) ? body.model : undefined, outsider: channel === "email" && body.outsider === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
+      usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd;
       down = !reply;
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
