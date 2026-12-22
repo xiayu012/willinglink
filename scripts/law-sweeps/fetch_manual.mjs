@@ -3,7 +3,8 @@
 // 2026-12-21 第零关串建议：以后不用再传话。下载过的不重下；每个网址间隔半秒（对方网站不封）。
 import fs from 'node:fs';
 import path from 'node:path';
-import { HERE, LAW, LOG, fetchPage, aboutHere } from './lib.mjs';
+import { HERE, LAW, LOG, fetchPage, aboutHere, dropMisfiled } from './lib.mjs';
+const misfiled = dropMisfiled(); if (misfiled.length) console.log('存在别的辖区名下的同一份原文，删掉重下：', misfiled.length, misfiled.join(' '));
 
 const T = JSON.parse(fs.readFileSync(path.join(HERE, 'manual-urls.json'), 'utf8'));
 const slugOf = (name) => name.toLowerCase().replace(/[. ]+/g, '-').replace('u-s-', '');
