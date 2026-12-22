@@ -153,6 +153,9 @@ export function stating(form: Form, got: Values, said: string): Values {
     const x = out[f.key];
     if (typeof x !== "string") continue;
     const probe = x.toLowerCase().replace(/[$,]/g, "");
+    // 用户用中文等非英文讲的故事，AI 写进信里的是英文转述，逐字比对必然失败，整段事实会被删（2026-12-22 真站点实测，斧头案例）。
+    // 所以对非英文话：整句的叙述（八个词以上、不含金额和邮箱）放行；名字、地址、金额这些短的字段照旧要在原话里出现过。
+    if (/[\u3400-\u9fff\u0400-\u04ff\u0600-\u06ff]/.test(said) && x.trim().split(/\s+/).length >= 8 && !/[$@]/.test(x)) continue;
     if (!hay.replace(/[$,]/g, "").includes(probe)) delete out[f.key];
   }
   return out;
