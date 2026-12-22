@@ -2,7 +2,7 @@
 
 // 个人页（老板 2026-12-20，版式照抖音的个人页）。现在只开了两格：场记板做过的、点赞过的。
 // 都记在这个浏览器里，只有他自己看得到。其余的按钮点了都说“正在做”。
-import { Grid3x3, Heart, Lock, Menu, Pencil, Plus, User } from "lucide-react";
+import { Grid3x3, Heart, Lock, Menu, Pencil, Plus, User } from "@/app/stream/icons";
 import { useEffect, useState } from "react";
 import type { Scene } from "./scene";
 import styles from "./profile.module.css";

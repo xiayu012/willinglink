@@ -1,7 +1,7 @@
 "use client";
 
 // 格子是一次次创作；点开后上下滑，看它一步步怎么改的，图下面是他当时说的话。
-import { X } from "lucide-react";
+import { X } from "@/app/stream/icons";
 import { useEffect, useState } from "react";
 import type { Shot, Work } from "@/lib/stream/album";
 

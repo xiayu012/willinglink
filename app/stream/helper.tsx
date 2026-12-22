@@ -2,7 +2,7 @@
 
 // 右下角的客服机器人（老板 2026-12-22）：图标是戴着耳机麦克风的机器人头；点开能打字、能说话，什么事都接。
 // 界面几乎不放字：说的、答的，就这两样。
-import { ArrowUp, Mic, X } from "lucide-react";
+import { ArrowUp, Mic, X } from "@/app/stream/icons";
 import { useEffect, useRef, useState } from "react";
 import styles from "./helper.module.css";
 import { canRecord, useVoice, VoiceRow } from "./voice";

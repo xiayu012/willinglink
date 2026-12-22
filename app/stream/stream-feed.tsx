@@ -11,7 +11,7 @@ import {
   Radio,
   User,
   Users,
-} from "lucide-react";
+} from "@/app/stream/icons";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { dollars, SCENE_FEE } from "@/lib/stream/credit/prices";

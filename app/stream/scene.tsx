@@ -3,7 +3,7 @@
 // 场记板：点一下，图的下半截暗下来，话直接写在图上，打字或说话都行；说完收成右上角一个小圆圈，转着等图画好。
 // 画好的排进信息流；做过的都在个人页里，只有他自己看得到，想看随时点开。
 // 点开以后，一边看一边有三个按钮：下载、发布到公共池、关掉回到刚才那张（老板 2026-12-17）。
-import { ArrowUp, Check, Download, Globe, Mic, X } from "lucide-react";
+import { ArrowUp, Check, Download, Globe, Mic, X } from "@/app/stream/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dollars, SCENE_FEE } from "@/lib/stream/credit/prices";
 import styles from "./scene.module.css";

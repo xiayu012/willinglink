@@ -1,7 +1,7 @@
 "use client";
 
 // 三条杠里的 Wallet：还剩多少、赚了多少、充值、把钱转到自己别处的钱包。
-import { X } from "lucide-react";
+import { X } from "@/app/stream/icons";
 import { useState } from "react";
 import { isAddress } from "viem";
 import {
