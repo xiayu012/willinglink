@@ -137,10 +137,7 @@ const klein: Workflow = {
       }
     ),
   words: (stages) => wordsOf(klein.restore(stages) as LatentGenome),
-  make: {
-    lane: "image",
-    maker: async () => (await import("../latent/render")).latentMaker,
-  },
+  // 不再用它画（老板 2026-12-22）：没有 make，队列不会再派单给 stream-gpu。代码留着只为读懂旧记录。
 };
 
 /**
