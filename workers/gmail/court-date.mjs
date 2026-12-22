@@ -2,7 +2,7 @@
 // 业主把开庭日期发给 contact@（主题带 [FG-CD-xxxxxx]），我们按日子提醒：送达、没送到怎么办、带什么、结果怎样、快到期续期。
 // 只存日期和进度。来信入库前先裁到只剩指令那一行（storedBody），受害经过不留在我们这里。提醒里也不写对方是谁、出了什么事。
 // 依据（读过原文 2026-12-22）：加州 Code of Civil Procedure 527.6：(m) 送达至少在开庭前五天，尽力仍送不到法院可以改用别的办法；
-// (p) 有正当理由可以改期，书面或当庭提出都行；(j) 命令最长五年，到期前三个月内可以申请续，不用证明又被骚扰，表上没写到期日就是三年。
+// (i)(2) 2027-01-01 起可以远程出庭，法院不得收费；(p) 有正当理由可以改期，书面或当庭提出都行；(j) 命令最长五年，到期前三个月内可以申请续，不用证明又被骚扰，表上没写到期日就是三年。
 // 表格 CH-115（改期）、CH-200（送达证明）、CH-700（续期）都在 courts.ca.gov。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
@@ -98,12 +98,13 @@ export function stepMail(ref, step, hearing) {
     stop,
   ]);
   if (step === 'ready') return mail(ref, `Court on ${human(hearing)}: what to bring`, [
-    `Your court date is ${human(hearing)}. You have to be there, or the order can end.`,
+    `Your court date is ${human(hearing)}. You have to take part, or the order can end.`,
     '',
     '1. Your copy of everything you filed, and the filed CH-200.',
     '2. Your proof in date order: messages, photos, video, police or medical reports. Print what you can, with extra copies for the judge and the other side.',
     '3. Anyone who saw it. The judge may not let them speak, so also bring what they saw in writing, signed under oath (form MC-030).',
     '4. If you need an interpreter, call the clerk today.',
+    ...(hearing >= '2027-01-01' ? ['5. If you do not want to be in the same room, you and your witnesses can appear remotely, and the court cannot charge you for it. The rules are on the court\'s website; check today how to set it up.'] : []),
     '',
     'Someone can sit with you, but only you or your lawyer can speak for you. If you are afraid to see the other person, tell the court officer when you arrive.',
     stop,
