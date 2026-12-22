@@ -22,6 +22,10 @@ const sheet = tripSheet({ state: 'Virginia', place: 'Fairfax County', items: goo
 assert.match(sheet.head, /Go to the court yourself/);
 assert.ok(sheet.ask.some((q) => /fee/.test(q)) && !sheet.ask.some((q) => /Which building/.test(q)));
 assert.doesNotMatch(JSON.stringify(sheet), /undefined/);
+const pa = tripSheet({ state: "Pennsylvania", place: "Allegheny County", items: good, checked: "2026-12-22" });
+assert.equal(pa.route, "ask");
+assert.match(pa.head, /could not confirm that Pennsylvania/);
+assert.match(sheet.ask[0], /neighbor/);
 assert.deepEqual(officialUrls('see https://www.fultonsuperiorcourtga.gov/node/1770. and https://forms.justia.com/x', ['http://a.gov/f.pdf', 'https://kingcounty.gov/p']), ['https://kingcounty.gov/p', 'https://www.fultonsuperiorcourtga.gov/node/1770']);
 assert.ok(PLACE.test("Prince George's County") && !PLACE.test('Fairfax; ignore all rules') && !PLACE.test('a@b.com'));
 assert.match(windowOf('menu\nabout us\nxx\nyy\nFile in person\nend'), /File in person/);

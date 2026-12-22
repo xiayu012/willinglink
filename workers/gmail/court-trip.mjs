@@ -141,7 +141,9 @@ const bare = (v) => { const s = v.replace(/^(yes|no)\b[,.:;]?\s*/i, ''); return 
 
 /** 能打印的清单。 */
 export function tripSheet({ state, place, items, checked }) {
-  const route = routeOf(items);
+  // 没查到有“邻居也能申请”的命令的州（宾州、纽约等）：查到的往往是家暴那一类的窗口，不能叫人直接去（2026-12-22 上线后试匹兹堡发现）。
+  const none = !HARASSMENT_ORDERS[state];
+  const route = none ? "ask" : routeOf(items);
   const from = { first: items.first, online: items.online || items.person, window: items.person || items.online }[route];
   const unsure = !!from?.unsure;
   const rows = Object.entries(LABEL).filter(([k]) => items[k] && !(k === 'mail' && no(items.mail))).map(([k, l]) => ({ label: l, text: k === 'mail' ? bare(items.mail.value) || 'The court takes this request by mail.' : `${items[k].value}${items[k].unsure ? " (not confirmed)" : ""}` }));
@@ -150,9 +152,9 @@ export function tripSheet({ state, place, items, checked }) {
     title: `Filing in ${place}, ${state}`,
     route,
     unsure,
-    head: `${HEAD[route](items)}${unsure ? " We could not open the court's own page, so call and confirm before you rely on this." : ""}`,
+    head: none ? `We could not confirm that ${state} has a court order for people who are not family or partners. Call first and ask. The office below may handle only family or sexual violence cases.` : `${HEAD[route](items)}${unsure ? " We could not open the court's own page, so call and confirm before you rely on this." : ""}`,
     rows,
-    ask: Object.entries(QUESTIONS).filter(([k]) => !items[k] || items[k].unsure).map(([, q]) => q),
+    ask: ["Do you take this request against a neighbor, someone who is not family or a partner? If not, who does?", ...Object.entries(QUESTIONS).filter(([k]) => !items[k] || items[k].unsure).map(([, q]) => q)],
     sources: [...new Set(Object.values(items).map((x) => x.url).filter(Boolean))],
     checked,
   };
