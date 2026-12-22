@@ -272,5 +272,12 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   // 引擎的报错不许当成回答给访客看；正常说到 AI 或错误的话不误伤。
   assert.ok(isEngineError("API Error: 402 AI Gateway requires a positive credit balance for all requests."));
   assert.ok(!isEngineError("The board made an error in your ledger. Here is the letter."));
-  console.log("brain ok");
+  // 转述不当原话；打了引号的才算（2026-12-22）。
+{
+  const { quotedBy } = await import("./brain");
+  assert.equal(quotedBy("Their letter says the CC&Rs let them fine immediately.", "Their letter says the CC&Rs let them fine immediately."), false);
+  assert.equal(quotedBy('They wrote \u201cNo hearings for trash.\u201d and left', "No hearings for trash"), true);
+  assert.equal(quotedBy('They wrote "no hearings" to me', "we never hold hearings"), false);
+}
+console.log("brain ok");
 })();
