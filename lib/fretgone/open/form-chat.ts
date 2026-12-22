@@ -18,6 +18,8 @@ export type Field = {
   kind: "string" | "boolean" | "enum" | "list";
   /** 描述性文字（发生了什么、什么规则）：模型可以转述，不要求原样出现在用户的话里；名字、金额、地址、邮箱仍要求原样 */
   free?: boolean;
+  /** 要写成一整段的叙述（“发生了什么”）：不按一两句截断（2026-12-22 斧头案例里信的叙述被截在句子中间）。 */
+  long?: boolean;
   options?: readonly string[];
   required?: boolean;
   /** 必填缺失时，代码问的那一句 */
@@ -137,7 +139,7 @@ export function clean(form: Form, raw: Record<string, unknown>): Values {
       const items = (Array.isArray(x) ? x : []).filter((i): i is string => typeof i === "string" && !!f.options?.includes(i));
       if (items.length) out[f.key] = [...new Set(items)];
     } else if (typeof x === "string") {
-      const s = x.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, f.key === "situation" ? 3000 : 160);
+      const s = x.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, f.key === "situation" ? 3000 : f.long ? 1200 : 160);
       if (s) out[f.key] = s;
     }
   }
