@@ -1076,6 +1076,48 @@ export function StreamFeed({
     seen: seenScene,
     bring: bringScenes,
   } = useScenes(visitor, signScene);
+  // 网站上的图删掉以后（老板 2026-12-22 全删过一次），这台浏览器里还记着的那些，个人页里就不再列出来。
+  // 打开页面时问一次服务器还剩哪些；正在画的不动。
+  const latestRef = useRef({ likes, scenes });
+  latestRef.current = { likes, scenes };
+  useEffect(() => {
+    // 两样都从这台浏览器里读出来以后再问：等一下下
+    const timer = window.setTimeout(() => {
+      const { likes: now, scenes: all } = latestRef.current;
+      const mine = all.filter((s) => s.state !== "drawing").map((s) => s.id);
+      const ids = [...new Set([...now, ...mine])];
+      if (ids.length === 0) {
+        return;
+      }
+      fetch("/api/stream/exists", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ids }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((reply: { have?: string[] } | null) => {
+          if (!reply?.have) {
+            return;
+          }
+          const have = new Set(reply.have);
+          for (const id of mine) {
+            if (!have.has(id)) {
+              removeScene(id);
+            }
+          }
+          setLikes((before) => {
+            const kept = new Set([...before].filter((id) => have.has(id)));
+            if (kept.size === before.size) {
+              return before;
+            }
+            writeSet(LIKES_KEY, kept);
+            return kept;
+          });
+        })
+        .catch(() => null);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [removeScene]);
   /** 打开着的小框：对着哪一张说、先填好的话 */
   const [sheet, setSheet] = useState<{ source: string; words: string } | null>(
     null
