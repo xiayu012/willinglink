@@ -1657,3 +1657,21 @@ a.brand {
   align-items: center;
   min-height: 44px;
 }
+
+.idrTo {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid #b6c5b7;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 16px;
+}
+.idrTo::placeholder {
+  color: #5d6b60;
+}
+.idrDraftWrap {
+  padding: 0 2px;
+}

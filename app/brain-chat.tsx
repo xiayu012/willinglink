@@ -261,7 +261,7 @@ export function BrainChat() {
               <p style={{ whiteSpace: "pre-line" }}>{l.text}</p>
             </div>
           ) : (
-            <p key={i} style={{ whiteSpace: "pre-line", margin: "0 0 12px auto", width: "fit-content", maxWidth: "85%", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
+            <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
           ),
         )}
         {busy && (
