@@ -1,0 +1,37 @@
+[
+ {
+  "state": "FL",
+  "community": "UF/IFAS model CCRs",
+  "type": "model declaration",
+  "url": "https://ffl.ifas.ufl.edu/media/fflifasufledu/docs/Model-CCRs-2010-2026.pdf",
+  "source": "University of Florida extension publication (model, not legal advice)"
+ },
+ {
+  "state": "FL",
+  "community": "Lake Douglas Preserve",
+  "type": "declaration (2015 draft)",
+  "url": "https://c.lakecountyfl.gov/FTP/MPO/TMS/TrafficStudies/UnderReview/Groveland/Lake%20Douglas%20Preserve/Lake%20Douglas%20Preserve%20Final%20Plat_R3/0448-HOA%20Documents%2009-22-15.pdf",
+  "source": "Lake County FL government plat review folder"
+ },
+ {
+  "state": "FL",
+  "community": "Gordy Creek HOA",
+  "type": "declaration (2025 filing)",
+  "url": "https://public.destinyhosted.com/fortpdocs/2025/CCREG/20251201_4244/27467_Gordy_Creek_HOA_Docs.pdf",
+  "source": "St. Lucie County FL records host"
+ },
+ {
+  "state": "FL",
+  "community": "Southgate at Lake County (KB Home)",
+  "type": "declaration",
+  "url": "https://c.lakecountyfl.gov/FTP/MPO/TMS/TrafficStudies/UnderReview/Groveland/Southgate%20Final%20Plat/KB%20HOME%20-%20Southgate%20at%20Lake%20County%20-%20Declaration%20of%20Covenants%20and%20Restri....pdf",
+  "source": "Lake County FL government plat review folder"
+ },
+ {
+  "state": "FL",
+  "community": "Eden at Bayside Lakes (Palm Bay)",
+  "type": "draft declaration",
+  "url": "https://www.palmbayfl.gov/home/showpublisheddocument/28255/638925968012570000",
+  "source": "City of Palm Bay FL"
+ }
+]

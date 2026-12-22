@@ -1,0 +1,37 @@
+[
+ {
+  "state": "PA",
+  "community": "Weatherstone",
+  "type": "declaration",
+  "url": "https://yorkhgproperties.com/wp-content/uploads/2026/02/Weatherstone-Declaration.pdf",
+  "source": "community/developer site"
+ },
+ {
+  "state": "PA",
+  "community": "Woodgate",
+  "type": "declaration",
+  "url": "https://www.woodgatepaoli.org/wp-content/uploads/2019/05/WHOA_Declaration_second_amd_dec_1041811_82011-.pdf",
+  "source": "association website"
+ },
+ {
+  "state": "PA",
+  "community": "Newtown Grant",
+  "type": "bylaws",
+  "url": "https://newtowngrant.org/_files/ugd/f52f49_1bdd1777b8bb48029beb236b3a8ef9d2.pdf",
+  "source": "association website"
+ },
+ {
+  "state": "PA",
+  "community": "Pike County community (CCRs-pikepa)",
+  "type": "declaration",
+  "url": "https://cdn.carrot.com/uploads/sites/41654/2025/08/CCRs-pikepa.pdf",
+  "source": "community website"
+ },
+ {
+  "state": "PA",
+  "community": "PA DEP sample instrument",
+  "type": "model",
+  "url": "https://files.dep.state.pa.us/water/BWEW/NCEC/InstrumentDeclarationRestrictionsCovenants.pdf",
+  "source": "PA Dept of Environmental Protection"
+ }
+]

@@ -1,0 +1,44 @@
+[
+ {
+  "state": "NC",
+  "community": "Cedar Lakes (Rolesville)",
+  "type": "covenants",
+  "url": "https://rolesvillenc.gov/sites/default/files/uploads/projects/documents/cedar-lakes-covenants.pdf",
+  "source": "Town of Rolesville NC planning record"
+ },
+ {
+  "state": "NC",
+  "community": "Wallbrook Village TH (Rolesville)",
+  "type": "draft CC&Rs",
+  "url": "https://rolesvillenc.gov/sites/default/files/uploads/projects/documents/v2_fsp-24-16_draft-ccr-s-wallbrook-village-th_.pdf",
+  "source": "Town of Rolesville NC planning record"
+ },
+ {
+  "state": "NC",
+  "community": "PR-21-02 (Rolesville)",
+  "type": "covenants (2021)",
+  "url": "https://www.rolesvillenc.gov/sites/default/files/uploads/projects/2021-07-12_pr-21-02_covenants.pdf",
+  "source": "Town of Rolesville NC planning record"
+ },
+ {
+  "state": "NC",
+  "community": "Meadows at Jones Dairy",
+  "type": "declaration",
+  "url": "https://www.rolesvillenc.gov/sites/default/files/uploads/projects/v3_fp22-17_meadowsjd_ccr_declaration_un-recorded.pdf",
+  "source": "Town of Rolesville NC planning"
+ },
+ {
+  "state": "NC",
+  "community": "Parker Ridge",
+  "type": "declaration",
+  "url": "https://rolesvillenc.gov/sites/default/files/uploads/projects/documents/v1_fsp-24-24_hoa-declaration-ccr-s.pdf",
+  "source": "Town of Rolesville NC planning"
+ },
+ {
+  "state": "NC",
+  "community": "Chalcombe Court",
+  "type": "condominium declaration",
+  "url": "http://chalcombecourt.com/cc.pdf",
+  "source": "association website"
+ }
+]

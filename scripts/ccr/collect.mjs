@@ -10,7 +10,8 @@ const OUT = process.env.CCR_DIR || ".ccr";
 fs.mkdirSync(path.join(OUT, "text"), { recursive: true });
 const manifestPath = path.join(OUT, "manifest.jsonl");
 const have = new Map(fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, "utf8").split("\n").filter(Boolean).map((l) => { const o = JSON.parse(l); return [o.url, o]; }) : []);
-const sources = JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "sources.json"), "utf8"));
+const dir = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "sources");
+const sources = fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort().flatMap((f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); } catch { console.log(`bad source file ${f}`); return []; } });
 
 /** 电话、邮箱、社保号、银行账号这类个人信息一律抹掉；条文里的人名多是开发商和公司，不处理。 */
 export const scrub = (t) => t
