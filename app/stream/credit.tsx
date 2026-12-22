@@ -6,6 +6,7 @@ import type { look, Reply } from "@/lib/stream/credit";
 import { SCENE_FEE, split } from "@/lib/stream/credit/prices";
 import type { FeedItem } from "@/lib/stream/feed-item";
 import type { Signed } from "@/lib/stream/wallet";
+import type { Away, Face } from "./wallet";
 
 type Look = Awaited<ReturnType<typeof look>>;
 export type Money = Pick<Look, "left" | "gift" | "purse" | "earned" | "face">;
@@ -68,6 +69,11 @@ export function useCredit(
   /** 还没对他开始收钱：没有数字、没有价钱，下载照旧免费 */
   const offRef = useRef(true);
   const registeringRef = useRef(false);
+  const gatheringRef = useRef(false);
+  /** 收完钱再问一次还剩多少（ask 自己里面用） */
+  const askRef = useRef<(ids: string[]) => Promise<void>>(async () => {});
+  /** 这台设备的小钥匙钱包，在别的链上看过没有 */
+  const gatheredRef = useRef("");
   /** 这一轮问过了没有：没开始收钱的人问一次就够，不用一直问 */
   const askedRef = useRef(0);
   const keepMoney = useCallback((now: Partial<Money>) => {
@@ -122,6 +128,44 @@ export function useCredit(
             registeringRef.current = false;
           });
       }
+      const pocket = await pocketAddress();
+      if (
+        pocket &&
+        !gatheringRef.current &&
+        (reply.purse.waiting > 0 || gatheredRef.current !== pocket)
+      ) {
+        // 他转钱时不在这一页：别的链上来的先搬回 Polygon，到了小钥匙钱包的收进刷脸钱包。不用他点。
+        // 别的链每次打开页面看一回就够；小钥匙钱包里有钱就收
+        gatheringRef.current = true;
+        gatheredRef.current = pocket;
+        wallet()
+          .then(async (kit) => {
+            const away = await kit.call<{ away?: Away[] }>({
+              visitor: visitor(),
+              step: "away",
+              pocket,
+            });
+            for (const one of away?.away ?? []) {
+              await kit.moveHome(visitor(), one).catch(() => false);
+            }
+            if (reply.face && reply.purse.waiting > 0) {
+              const found = await kit.call<{ face?: Face | null }>({
+                visitor: visitor(),
+                step: "face",
+              });
+              if (found?.face) {
+                await kit.collect(visitor(), found.face, reply.purse.waiting);
+              }
+            }
+            if (away?.away?.length || reply.purse.waiting > 0) {
+              await askRef.current([]);
+            }
+          })
+          .catch(() => null)
+          .finally(() => {
+            gatheringRef.current = false;
+          });
+      }
       if (reply.needsAddress) {
         // 以前发布过图的创作者：悄悄补一个收钱的地址
         wallet()
@@ -141,6 +185,7 @@ export function useCredit(
     },
     [visitor, keepMoney]
   );
+  askRef.current = ask;
   /** 只再问一次还剩多少 */
   const refresh = useCallback(async () => {
     if (roundRef.current > 0 && !offRef.current) {
@@ -197,7 +242,11 @@ export function useCredit(
         });
         if (!reply && proof) {
           // 我们这边记的剩多少可能旧了，签的数对不上：先问清楚再签一次。
-          const now = await post<Look>({ visitor: visitor(), pocket, ids: [id] });
+          const now = await post<Look>({
+            visitor: visitor(),
+            pocket,
+            ids: [id],
+          });
           gift = now?.gift ?? gift;
           maker = now?.makers[id] ?? undefined;
           continue;
@@ -217,7 +266,8 @@ export function useCredit(
         keepMoney({
           gift: reply.gift,
           left:
-            reply.gift + (purse ?? moneyRef.current?.purse ?? reply.purse).total,
+            reply.gift +
+            (purse ?? moneyRef.current?.purse ?? reply.purse).total,
           ...(purse ? { purse } : {}),
         });
         if (reply.state !== "gone") {

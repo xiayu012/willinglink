@@ -29,19 +29,24 @@ const accountAbi = parseAbi([
 /** 样子对就行的假签名，只用来估价 */
 const DUMMY: Hex = `0x${"f".repeat(31)}${"0".repeat(31)}${"0".repeat(2)}7${"a".repeat(63)}1c`;
 
-const url = () => {
+const url = (at: number) => {
   // 本机测试时换成假的
-  const fake = process.env.NODE_ENV !== "production" && process.env.STREAM_BUNDLER;
+  const fake =
+    process.env.NODE_ENV !== "production" && process.env.STREAM_BUNDLER;
   const key = process.env.STREAM_PIMLICO_KEY?.trim();
   return (
-    fake ||
-    (key ? `https://api.pimlico.io/v2/${CHAIN_ID}/rpc?apikey=${key}` : null)
+    fake || (key ? `https://api.pimlico.io/v2/${at}/rpc?apikey=${key}` : null)
   );
 };
-export const cardReady = () => url() !== null;
+export const cardReady = () => url(CHAIN_ID) !== null;
 
-async function ask<T>(method: string, params: unknown[]): Promise<T> {
-  const to = url();
+async function ask<T>(
+  method: string,
+  params: unknown[],
+  /** 哪条链：默认 Polygon，从别的链搬钱回来时才换 */
+  at = CHAIN_ID
+): Promise<T> {
+  const to = url(at);
   if (!to) {
     throw new Error("network fees are not set up");
   }
@@ -65,12 +70,18 @@ async function ask<T>(method: string, params: unknown[]): Promise<T> {
 type Prices = { fast: { maxFeePerGas: Hex; maxPriorityFeePerGas: Hex } };
 const random = () =>
   toHex(crypto.getRandomValues(new Uint8Array(20)), { size: 20 });
+/** 递单子的账户在每条链上地址一样，各链分别建 */
 let me: Address | undefined;
-let built = false;
+const built = new Set<number>();
 
 type Call = { to: Address; data: Hex };
 /** 写好一单，请 Pimlico 看过、答应垫网费。到这里还没送，也没花钱。 */
-async function sponsor(chain: PublicClient, key: Hex, call: Call) {
+async function sponsor(
+  chain: PublicClient,
+  key: Hex,
+  call: Call,
+  at = CHAIN_ID
+) {
   const owner = privateKeyToAccount(key);
   me ??= await chain.readContract({
     address: FACTORY,
@@ -78,13 +89,19 @@ async function sponsor(chain: PublicClient, key: Hex, call: Call) {
     functionName: "getAddress",
     args: [owner.address, 0n],
   });
-  built ||= Boolean(await chain.getCode({ address: me }));
-  const { fast } = await ask<Prices>("pimlico_getUserOperationGasPrice", []);
+  if (await chain.getCode({ address: me })) {
+    built.add(at);
+  }
+  const { fast } = await ask<Prices>(
+    "pimlico_getUserOperationGasPrice",
+    [],
+    at
+  );
   const op = {
     sender: me,
     // 每单一个随机的号：很多人同时付钱也不用排队
     nonce: toHex(BigInt(random()) << 64n),
-    ...(built
+    ...(built.has(at)
       ? {}
       : {
           factory: FACTORY,
@@ -104,7 +121,11 @@ async function sponsor(chain: PublicClient, key: Hex, call: Call) {
   };
   const paid = {
     ...op,
-    ...(await ask<Record<string, Hex>>("pm_sponsorUserOperation", [op, ENTRY])),
+    ...(await ask<Record<string, Hex>>(
+      "pm_sponsorUserOperation",
+      [op, ENTRY],
+      at
+    )),
   };
   return paid;
 }
@@ -113,9 +134,10 @@ async function sponsor(chain: PublicClient, key: Hex, call: Call) {
 export async function carry(
   chain: PublicClient,
   key: Hex,
-  call: Call
+  call: Call,
+  at = CHAIN_ID
 ): Promise<Hex> {
-  const paid = await sponsor(chain, key, call);
+  const paid = await sponsor(chain, key, call, at);
   const amounts = Object.fromEntries(
     [
       "nonce",
@@ -132,13 +154,19 @@ export async function carry(
     })
   );
   const hash = getUserOperationHash({
-    chainId: CHAIN_ID,
+    chainId: at,
     entryPointAddress: ENTRY,
     entryPointVersion: "0.7",
     userOperation: { ...paid, ...amounts } as never,
   });
-  const signature = await privateKeyToAccount(key).signMessage({ message: { raw: hash } });
-  return await ask<Hex>("eth_sendUserOperation", [{ ...paid, signature }, ENTRY]);
+  const signature = await privateKeyToAccount(key).signMessage({
+    message: { raw: hash },
+  });
+  return await ask<Hex>(
+    "eth_sendUserOperation",
+    [{ ...paid, signature }, ENTRY],
+    at
+  );
 }
 
 let good = { at: 0, ok: false };
@@ -165,13 +193,18 @@ export async function feesWork(
 }
 
 /** 等它真的上链，返回链上留下的记录。没成、或者等太久，都抛错。 */
-export async function landed(hash: Hex, seconds = 40): Promise<Log[]> {
+export async function landed(
+  hash: Hex,
+  seconds = 40,
+  at = CHAIN_ID
+): Promise<Log[]> {
   const until = Date.now() + seconds * 1000;
   while (Date.now() < until) {
     // 问一次没问到不算什么，接着问
     const receipt = await ask<{ success: boolean; logs?: Log[] } | null>(
       "eth_getUserOperationReceipt",
-      [hash]
+      [hash],
+      at
     ).catch(() => null);
     if (receipt) {
       if (!receipt.success) {

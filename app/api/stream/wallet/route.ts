@@ -1,6 +1,13 @@
 // 用户自己的钱包。POST { visitor, step, … }，每一步见下面。规矩见 lib/stream/wallet/README.md。
 import { NextResponse } from "next/server";
-import { type Address, getAddress, type Hex, isAddress, isHex, size } from "viem";
+import {
+  type Address,
+  getAddress,
+  type Hex,
+  isAddress,
+  isHex,
+  size,
+} from "viem";
 import { paying } from "@/lib/stream/credit/open";
 import { VISITOR } from "@/lib/stream/person";
 import {
@@ -14,6 +21,7 @@ import {
   setup,
   signed,
 } from "@/lib/stream/wallet";
+import { elsewhere, finish, moveHome } from "@/lib/stream/wallet/bridge";
 import { isMethod, topUpUrl } from "@/lib/stream/wallet/topup";
 
 export const dynamic = "force-dynamic";
@@ -74,7 +82,28 @@ async function answer(
         : null;
     // 钱到了没有；到了就准备好，以后点一下就能花
     case "ready":
-      return pocket ? await makeReady(visitor, pocket) : null;
+      if (!pocket) {
+        return null;
+      }
+      // 从别的链搬过来、还没收的，顺手收
+      await finish(visitor).catch((error) =>
+        console.error("[stream/bridge]", (error as Error).message)
+      );
+      return await makeReady(visitor, pocket);
+    // 别的链上有没有他的钱
+    case "away":
+      return pocket ? { away: await elsewhere(visitor, pocket) } : null;
+    // 他签好了：搬回 Polygon
+    case "home": {
+      const chain = Number(body.chain);
+      const units =
+        typeof body.units === "string" && /^[0-9]{1,15}$/.test(body.units)
+          ? BigInt(body.units)
+          : 0n;
+      return pocket && proof && units > 0n
+        ? await moveHome(visitor, pocket, chain, units, proof)
+        : null;
+    }
     // 把先收在小钥匙那边的钱收进刷脸钱包
     case "collect":
       return pocket && cents && proof

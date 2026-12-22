@@ -19,11 +19,14 @@ import {
   toWebAuthnAccount,
   type WebAuthnAccount,
 } from "viem/account-abstraction";
-import { polygon } from "viem/chains";
+import { arbitrum, base, mainnet, optimism, polygon } from "viem/chains";
 import {
   ALLOWANCES,
   type Allow,
   allowTypedData,
+  bridgeData,
+  createCode,
+  OTHERS,
   moveData,
   operation,
   operationHash,
@@ -240,7 +243,7 @@ function fromDer(der: Uint8Array) {
   return new Uint8Array([...r, ...s]);
 }
 
-type Face = { address: Address; credential: string; publicKey: Hex };
+export type Face = { address: Address; credential: string; publicKey: Hex };
 /** 弹出 Face ID，让他签字 */
 const faceSigner = (face: Face) =>
   signer(face.publicKey, async (challenge) => {
@@ -273,16 +276,65 @@ const account = (address: Address, owners: (WebAuthnAccount | Address)[]) =>
 async function signOperation(
   address: Address,
   owners: (WebAuthnAccount | Address)[],
-  callData: Hex
+  callData: Hex,
+  /** 别的链上：哪条链，钱包还没建时怎么建 */
+  on?: { chainId: number; initCode: Hex }
 ) {
   const nonce = random(16);
-  const op = operation(address, callData, nonce);
-  const wallet = await account(address, owners);
+  const op = operation(address, callData, nonce, on?.initCode);
+  const wallet = await toCoinbaseSmartAccount({
+    client: on ? clientOn(on.chainId) : client,
+    address,
+    owners,
+    version: "1.1",
+  });
   const signature = await wallet.signUserOperation({
     ...op,
     signature: undefined,
   } as never);
   return { nonce, signature, hash: operationHash(op) };
+}
+
+const CHAINS = [base, arbitrum, mainnet, optimism];
+const clientOn = (chainId: number) =>
+  createClient({
+    chain: CHAINS.find((c) => c.id === chainId) ?? polygon,
+    transport: custom({ request: async () => "0x" }),
+  });
+
+export type Away = {
+  chain: number;
+  name: string;
+  units: string;
+  build: boolean;
+  home: Address;
+};
+/** 别的链上来的钱：小钥匙签一单，搬回 Polygon。不刷脸，他感觉不到。 */
+export async function moveHome(visitor: string, away: Away) {
+  const pocket = await myPocket();
+  const other = OTHERS.find((o) => o.id === away.chain);
+  if (!(pocket && other)) {
+    return false;
+  }
+  const units = BigInt(away.units);
+  const { nonce, signature } = await signOperation(
+    pocket.address,
+    [pocketSigner(pocket)],
+    bridgeData(other, away.home, units),
+    {
+      chainId: other.id,
+      initCode: away.build ? createCode([pocket.publicKey]) : "0x",
+    }
+  );
+  const reply = await call<{ ok: boolean }>({
+    visitor,
+    step: "home",
+    pocket: pocket.address,
+    chain: other.id,
+    units: away.units,
+    signed: { nonce, signature },
+  });
+  return Boolean(reply?.ok);
 }
 
 /** 用小钥匙签一笔付款。不刷脸，他感觉不到。 */

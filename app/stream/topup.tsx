@@ -6,6 +6,7 @@ import { Copy, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dollars, TOP_UP } from "@/lib/stream/credit/prices";
 import type { Method, Purse } from "@/lib/stream/wallet";
+import type { Away } from "./wallet";
 import { wallet } from "./credit";
 import styles from "./credit.module.css";
 
@@ -102,13 +103,31 @@ export function TopUp({
   const arrived = useCallback(async () => {
     const kit = kitRef.current;
     const pocket = await kit?.myPocket();
-    const now = pocket
-      ? await kit?.call<Purse>({
-          visitor: visitor(),
-          step: "ready",
-          pocket: pocket.address,
-        })
-      : null;
+    if (!(kit && pocket)) {
+      return false;
+    }
+    const ask = () =>
+      kit.call<Purse>({
+        visitor: visitor(),
+        step: "ready",
+        pocket: pocket.address,
+      });
+    // 别的链上来的钱，先搬回 Polygon（他不用选链，也不用再点什么）
+    const away = await kit.call<{ away?: Away[] }>({
+      visitor: visitor(),
+      step: "away",
+      pocket: pocket.address,
+    });
+    for (const one of away?.away ?? []) {
+      await kit.moveHome(visitor(), one).catch(() => false);
+    }
+    let now = await ask();
+    // 从 App 转来的钱先到这台设备的小钥匙钱包；开了刷脸钱包的，收进去才能花
+    const face = readyRef.current?.face;
+    if (now && face && now.waiting > 0) {
+      await kit.collect(visitor(), face, now.waiting).catch(() => false);
+      now = await ask();
+    }
     return Boolean(now && now.ready > (enough ? 0 : purse.total));
   }, [visitor, purse.total, enough]);
   /** 钱到了没有。到了就准备好，接着做他刚才要做的事。 */
@@ -157,8 +176,9 @@ export function TopUp({
     ) {
       throw new Error("not allowed");
     }
-    setAddress(face.address);
-    return face.address;
+    // 从 App 转钱用小钥匙钱包的地址：哪条链来的钱，它都能自己签字搬回来、收进刷脸钱包
+    setAddress(ready.pocket.address);
+    return ready.pocket.address;
   };
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
