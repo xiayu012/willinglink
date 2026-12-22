@@ -5,10 +5,28 @@ chapters: 51/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-STOP: law-extract-dispute_channel: 考题错 2 道，先改问法，不许全量：
-  Virginia（应为 YES）：{"quotes":[{"file":"law_lis_virginia_gov_vacode_title54_1_chapter23_3_section54_
-  Florida（应为 YES）：{"quotes":[{"file":"florida-condominium-act-chapter-718.txt","section":"718.1255
-STOP: law-extract-dispute_channel: 考题错 2 道，先改问法，不许全量：
-  Virginia（应为 YES）：{"quotes":[{"file":"law_lis_virginia_gov_vacode_title54_1_chapter23_3_section54_
-  Florida（应为 YES）：{"quotes":[{"file":"florida-condominium-act-chapter-718.txt","section":"718.1255
-摘句 dispute_channel 停下（退出码 3），后面不跑
+law-extract-dispute_channel: 考题全过；还要问 40 条（3 条用旧答案），预计 $0.12，余额 $4.51
+law-extract-dispute_channel: 问了 41 条，花 $0.038
+extract dispute_channel: 43 with text (reused 3, asked 41, $0.038)
+law-search-dispute_channel: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.05，余额 $4.47
+law-audit-dispute_channel: 考题全过；还要问 43 条（0 条用旧答案），预计 $0.16，余额 $4.42
+law-audit-dispute_channel: 问了 47 条，花 $0.135
+audit dispute_channel: checked 43 (reused 0, asked 47, $0.135), disputed 15
+  disputed Arizona § 32-2199.01(A)
+  disputed Connecticut § 47-278(d), § 47-278
+  disputed Delaware § 2545(a)(7)
+  disputed District of Columbia § 42-1903.08(a)(11), § 42-1903.08, 42-1903.08
+  disputed Indiana 32-25-8.5-11, 32-25-8.5-14
+  disputed Kentucky 381.9167(1)(k), 381.797(2), 381.9167, 381.797
+  disputed Louisiana 9:1141.20(A)(1)(c).
+  disputed Maine § 1603-102(a)(11)
+  disputed Michigan 559.154(8), 559-154
+  disputed Nevada 116.3108(5)
+  disputed North Carolina 7A-38.3F, 38.3F.html
+  disputed Pennsylvania § 3321(b)(1), § 5321(b)(1)
+  disputed Puerto Rico § 1293f(a)
+  disputed Washington 64.90.405(1)(w), 61.24.156(5)(b), 64.90.405:, 64.90.405, 61.24.156:
+  disputed Wisconsin § 703.245(4)
+  exam Florida: quoted 0, verbatim 0, rule 0, has 0, not 0, body 2687
+STOP: law-verify-dispute_channel: 考题错 1 道，先改问法，不许全量：
+  Florida（应为 YES）：{"quotes":[]}
