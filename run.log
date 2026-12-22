@@ -5,78 +5,10 @@ chapters: 51/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-owner_speech: 27 条都问过，没花钱
-extract owner_speech: 27 with text (reused 27, asked 0, $0.000)
-fallback for 0 jurisdictions, 0 got new pages
-done 56 jurisdictions
-law-audit-owner_speech: 48 条都问过，没花钱
-audit owner_speech: checked 48 (reused 48, asked 0, $0.000), disputed 6
-  disputed Hawaii § 421J-16(a)
-  disputed Louisiana 9:1141.26(A)(5), 9:1141.24(i)
-  disputed Maryland § 11-108(c)(2), § 11B-111.4(b)
-  disputed Oregon 100.025, 94.778
-  disputed Virginia § 55.1-1815(G), 1-1815
-  disputed West Virginia §36B-3-120(e), 36B-3-120
-law-verify-owner_speech: 6 条都问过，没花钱
-verify owner_speech: 6 disputed (asked 0, reused 6, $0.000) → confirmed 0, refuted 3, unresolved 3
-   Hawaii                   refuted § 421J-16(a)
-   Louisiana                refuted 9:1141.26(A)(5), 9:1141.24(i)
-   Maryland                 unresolved § 11-108(c)(2), § 11B-111.4(b)
-   Oregon                   refuted 100.025, 94.778
-   Virginia                 unresolved § 55.1-1815(G), 1-1815
-   West Virginia            unresolved §36B-3-120(e), 36B-3-120
-law-extract-owner_membership: 43 条都问过，没花钱
-extract owner_membership: 43 with text (reused 43, asked 0, $0.000)
-law-search-owner_membership: 考题全过；还要问 12 条（0 条用旧答案），预计 $0.05，余额 $4.69
-law-search-owner_membership: 问了 15 条，花 $0.051
-law-audit-owner_membership: 考题全过；还要问 30 条（0 条用旧答案），预计 $0.09，余额 $4.64
-law-audit-owner_membership: 问了 34 条，花 $0.097
-audit owner_membership: checked 30 (reused 0, asked 34, $0.097), disputed 19
-  disputed Arkansas § 24-11-811(a)
-  disputed California § 4160, § 4160:
-  disputed District of Columbia § 42-1903.01(a), 42-1903.01
-  disputed Idaho § 55-3203(8)
-  disputed Kansas 17-1303
-  disputed Kentucky 381.9165, 381.787(2), 381.9165:, 381.787:
-  disputed Maryland § 11-109(a)., § 11-109, 11-109).
-  disputed Montana § 70-23-102(1)
-  disputed Northern Mariana Islands § 6301.
-  disputed Oklahoma § 854
-  disputed Oregon 100.405(2)
-  disputed Puerto Rico § 48., 129-2020, § 48
-  disputed Rhode Island § 34-36.1-3.01.
-  disputed South Carolina § 27-30-140(A)
-  disputed Texas § 82.101, § 204.004(a)
-  disputed U.S. Virgin Islands § 901(d)
-  disputed Utah § 57-8-3(2), § 57-8a-102(2)(a), § 57-8a-102(17)
-  disputed Virginia § 55.1-1800, 55.1-1800, § 13.1-814.1(A), 13.1-814.1
-  disputed Wyoming § 34-20-102(b)(2)
-law-verify-owner_membership: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.03，余额 $4.54
-law-verify-owner_membership: 问了 19 条，花 $0.020
-verify owner_membership: 19 disputed (asked 19, reused 0, $0.020) → confirmed 0, refuted 10, unresolved 9
-   Arkansas                 unresolved § 24-11-811(a)
-   California               refuted § 4160, § 4160:
-   District of Columbia     refuted § 42-1903.01(a), 42-1903.01
-   Idaho                    refuted § 55-3203(8)
-   Kansas                   unresolved 17-1303
-   Kentucky                 unresolved 381.9165, 381.787(2), 381.9165:, 381.787:
-   Maryland                 unresolved § 11-109(a)., § 11-109, 11-109).
-   Montana                  refuted § 70-23-102(1)
-   Northern Mariana Islands refuted § 6301.
-   Oklahoma                 unresolved § 854
-   Oregon                   refuted 100.405(2)
-   Puerto Rico              unresolved § 48., 129-2020, § 48
-   Rhode Island             unresolved § 34-36.1-3.01.
-   South Carolina           refuted § 27-30-140(A)
-   Texas                    refuted § 82.101, § 204.004(a)
-   U.S. Virgin Islands      unresolved § 901(d)
-   Utah                     refuted § 57-8-3(2), § 57-8a-102(2)(a), § 57-8a-102(17)
-   Virginia                 unresolved § 55.1-1800, 55.1-1800, § 13.1-814.1(A), 13.1-814.1
-   Wyoming                  refuted § 34-20-102(b)(2)
-records written: ['owner_speech', 'owner_membership']
-law sweeps ok: 32 swept, 401 citations still owed
-=== 自查清单 ===
-owner_speech: 有 8 / 没有 40 / 读不到或存疑 8；对账反驳 6 个
-owner_membership: 有 26 / 没有 10 / 读不到或存疑 20；对账反驳 19 个
-一直失败的来源（次数）: law.justia.com 190, www.nysenate.gov 68, www.hopb.co 33, bvirtualogp.pr.gov 28, webserver.rilegislature.gov 28, leginfo.legislature.ca.gov 24
-自检全过
+STOP: law-extract-dispute_channel: 考题错 2 道，先改问法，不许全量：
+  Virginia（应为 YES）：{"quotes":[{"file":"law_lis_virginia_gov_vacode_title54_1_chapter23_3_section54_
+  Florida（应为 YES）：{"quotes":[{"file":"florida-condominium-act-chapter-718.txt","section":"718.1255
+STOP: law-extract-dispute_channel: 考题错 2 道，先改问法，不许全量：
+  Virginia（应为 YES）：{"quotes":[{"file":"law_lis_virginia_gov_vacode_title54_1_chapter23_3_section54_
+  Florida（应为 YES）：{"quotes":[{"file":"florida-condominium-act-chapter-718.txt","section":"718.1255
+摘句 dispute_channel 停下（退出码 3），后面不跑
