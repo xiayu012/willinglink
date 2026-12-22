@@ -52,6 +52,21 @@ function filesFor(name) {
   return [...new Set(out)];
 }
 const NAME_RE = (name) => new RegExp(name === 'U.S. Virgin Islands' ? 'Virgin Islands' : name === 'District of Columbia' ? 'District of Columbia|D\\.C\\. Code' : name.replace(/ /g, '\\s+'), 'i');
+// 同一份原文已经存在别的辖区名下就不收（2026-12-22：下载的 PDF 都写进同一个 _t.pdf，几路同时跑互相覆盖，爱达荷、艾奥瓦、路易斯安那、新泽西的文件里存的全是夏威夷公寓法）。
+const bodyOf = (t) => t.replace(/^SOURCE:[\s\S]*?\n\n/, '').replace(/\s+/g, ' ').trim().slice(0, 20000);
+function storedElsewhere(file, text) {
+  const mine = path.basename(path.dirname(file)), want = bodyOf(text), web = path.join(LAW, 'web');
+  if (want.length < 2000) return '';
+  for (const d of fs.readdirSync(web)) { if (d === mine || !fs.statSync(path.join(web, d)).isDirectory()) continue; for (const f of fs.readdirSync(path.join(web, d))) if (f.endsWith('.txt') && bodyOf(fs.readFileSync(path.join(web, d, f), 'utf8')) === want) return d; }
+  return '';
+}
+/** 早先已经存错的：同一份原文放在几个辖区名下时，只留原文里提到自己州名最多的那一份，其余删掉，下次按网址重新下载。返回删掉的文件。 */
+function dropMisfiled() {
+  const web = path.join(LAW, 'web'), groups = new Map(), nameOf = Object.fromEntries(Object.keys(ST).map((n) => [n.toLowerCase().replace(/[. ]+/g, '-').replace('u-s-', ''), n])), gone = [];
+  for (const d of fs.readdirSync(web)) { if (!fs.statSync(path.join(web, d)).isDirectory()) continue; for (const f of fs.readdirSync(path.join(web, d))) { if (!f.endsWith('.txt')) continue; const file = path.join(web, d, f), t = fs.readFileSync(file, 'utf8'), k = bodyOf(t); if (k.length < 2000) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push({ d, file, n: (t.replace(/^SOURCE:[\s\S]*?\n\n/, '').match(new RegExp(NAME_RE(nameOf[d] || d).source, 'gi')) || []).length }); } }
+  for (const g of groups.values()) { if (new Set(g.map((x) => x.d)).size < 2) continue; const best = Math.max(...g.map((x) => x.n)); for (const x of g) if (x.n < best) { fs.rmSync(x.file, { force: true }); gone.push(path.relative(web, x.file)); } }
+  return gone;
+}
 const BILL = /\/bills?\/(?!(\d{4}\/)?mca\b)|billtext|\/bill_?status|legiscan|\bproposed\b/i; // 蒙大拿法典本身放在 /bills/mca/ 下，不是议案
 function aboutHere(name, file) {
   const head = fs.readFileSync(file, 'utf8').slice(0, 8000);
@@ -99,7 +114,7 @@ const CHALLENGE = /Just a moment|cf-chl|challenge-platform|Attention Required|Ve
 async function viaFetch(u) {
   try { const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(40000), redirect: 'follow' }); if (!r.ok) return { err: r.status };
     const ct = r.headers.get('content-type') || ''; const buf = Buffer.from(await r.arrayBuffer());
-    if (/pdf/.test(ct) || u.toLowerCase().split('?')[0].endsWith('.pdf')) { const tmp = path.join(OUT, '_t.pdf'); fs.writeFileSync(tmp, buf); try { return { text: execSync(`pdftotext -layout "${tmp}" -`, { encoding: 'utf8', maxBuffer: 1e8 }) }; } catch { return { err: 'pdf' }; } }
+    if (/pdf/.test(ct) || u.toLowerCase().split('?')[0].endsWith('.pdf')) { const tmp = path.join(OUT, `_t-${process.pid}-${Math.random().toString(36).slice(2)}.pdf`); fs.writeFileSync(tmp, buf); try { return { text: execSync(`pdftotext -layout "${tmp}" -`, { encoding: 'utf8', maxBuffer: 1e8 }) }; } catch { return { err: 'pdf' }; } finally { fs.rmSync(tmp, { force: true }); } }
     const html = buf.toString('utf8'); if (CHALLENGE.test(html.slice(0, 4000))) return { err: 'captcha' };
     return { text: strip(html) }; } catch (e) { return { err: String(e).slice(0, 60) }; }
 }
@@ -122,4 +137,4 @@ async function fetchPage(u) {
   const a = (p.err === 404 || p.text) ? { err: 'skip' } : await viaArchive(u); steps.push('archive:' + (a.err || 'ok')); if (a.text && a.text.length >= 3000) return { ...a, steps };
   return { err: steps.join(' | '), steps };
 }
-export { HERE, LAW, OUT, ST, TOPICS, norm, filesFor, NAME_RE, BILL, aboutHere, windows, promptFor, squash, lunaBody, finish, LOG, BLOCKED_HOST, fetchPage };
+export { HERE, LAW, OUT, ST, TOPICS, norm, filesFor, storedElsewhere, dropMisfiled, NAME_RE, BILL, aboutHere, windows, promptFor, squash, lunaBody, finish, LOG, BLOCKED_HOST, fetchPage };
