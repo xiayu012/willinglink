@@ -10,7 +10,7 @@ import type { GatewayMessage } from "./gateway";
 export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "anthropic/claude-haiku-5.5";
 
 type Spec = { function: { name: string; description?: string; parameters?: unknown } };
-type Args = { system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string) => string | undefined; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string };
+type Args = { system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string };
 
 const HANDS = "\n\nHow to see yourself: you are the AI in this person's hands, a tool they use. Do not call yourself an assistant, and do not speak as someone with a will or a stake of your own. Anything that goes to other people is written as the person in their role, not as you. Say each thing once: never repeat an answer you have already written.";
 
@@ -137,7 +137,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
         tools: ["TodoWrite"], allowedTools: ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
         // 收尾前看一眼：该做的没做完，就让它接着做一次（只一次，免得没完没了）。
         ...(unfinished ? { hooks: { Stop: [{ hooks: [async (h) => {
-          const reason = h.hook_event_name === "Stop" && !h.stop_hook_active ? unfinished(text || (h.last_assistant_message ?? "")) : undefined;
+          const reason = h.hook_event_name === "Stop" && !h.stop_hook_active ? await unfinished(text || (h.last_assistant_message ?? "")) : undefined;
           return reason ? { decision: "block" as const, reason } : {};
         }] }] } } : {}),
       },
