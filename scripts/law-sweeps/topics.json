@@ -423,7 +423,7 @@
   },
   "owner_inquiry": {
     "key": "业主书面提问或投诉，董事会必须在限期内书面答复",
-    "label": "board must answer an owner's written inquiry or complaint",
+    "label": "board must answer a written owner inquiry",
     "has": "(inquir|complaint|question|grievance)",
     "ask": "that an association or its board must respond to or act on an owner's written inquiry or complaint within a stated time",
     "comment": "有：条文写明董事会收到业主书面提问或投诉后必须限期答复或上会；只管查账索要记录的不算。没有：没摘到。起因：同上。",
