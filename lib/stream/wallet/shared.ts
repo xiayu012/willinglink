@@ -2,6 +2,7 @@
 // 两边各自算出同一单，浏览器签字，服务器照着自己算的那一单送出去：对不上就通不过，谁也改不了金额和收款人。
 import {
   type Address,
+  concat,
   encodeFunctionData,
   type Hex,
   maxUint48,
@@ -164,24 +165,129 @@ export const moveData = (payee: Payee) => giveData([payee]);
 export const spendData = (a: Allow | null, payees: Payee[]) =>
   a ? payData(a, payees) : giveData(payees);
 
-/** 一单。网费写 0：由我们送出去的那个账户付，用户不用管。 */
-export const operation = (sender: Address, callData: Hex, nonce: Hex) => ({
+/** 一单。网费写 0：由我们送出去的那个账户付，用户不用管。initCode：钱包在这条链上还没建时，顺手建 */
+export const operation = (
+  sender: Address,
+  callData: Hex,
+  nonce: Hex,
+  initCode: Hex = "0x"
+) => ({
   sender,
   // 每单一个随机的号，不用先问链上轮到第几号，连着点也不会撞
   nonce: BigInt(nonce) << 64n,
-  initCode: "0x" as Hex,
+  initCode,
   callData,
   callGasLimit: 700_000n,
-  verificationGasLimit: 700_000n,
+  // 顺手建钱包时验得多：没有快速验签的链（Ethereum）上更费
+  verificationGasLimit: initCode === "0x" ? 700_000n : 1_500_000n,
   preVerificationGas: 0n,
   maxFeePerGas: 0n,
   maxPriorityFeePerGas: 0n,
   paymasterAndData: "0x" as Hex,
 });
-export const operationHash = (op: ReturnType<typeof operation>) =>
+export const operationHash = (
+  op: ReturnType<typeof operation>,
+  chainId = CHAIN_ID
+) =>
   getUserOperationHash({
-    chainId: CHAIN_ID,
+    chainId,
     entryPointAddress: ENTRY,
     entryPointVersion: "0.6",
     userOperation: { ...op, signature: "0x" },
   });
+
+// ---- 别的链上来的钱，搬回 Polygon（老板 2026-12-22：除了 Solana，什么链都收）----
+// 同一个地址在这几条链上都通用。钱到了哪条，就在那条链上烧掉，Circle 的 CCTP 在 Polygon 上发出同样多的 USDC，
+// 收的还是这个地址。只有他自己的小钥匙能签，我们碰不到钱。
+
+/** Circle 给 Polygon 的编号 */
+export const POLYGON_DOMAIN = 7;
+export const MESSENGER: Address = "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d";
+export const TRANSMITTER: Address =
+  "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64";
+export type Other = {
+  id: number;
+  name: string;
+  usdc: Address;
+  /** Circle 给这条链的编号 */
+  domain: number;
+  rpc: string;
+};
+export const OTHERS: Other[] = [
+  {
+    id: 8453,
+    name: "Base",
+    usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    domain: 6,
+    rpc: "https://base-rpc.publicnode.com",
+  },
+  {
+    id: 42161,
+    name: "Arbitrum",
+    usdc: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    domain: 3,
+    rpc: "https://arbitrum-one-rpc.publicnode.com",
+  },
+  {
+    id: 1,
+    name: "Ethereum",
+    usdc: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+    domain: 0,
+    rpc: "https://ethereum-rpc.publicnode.com",
+  },
+  {
+    id: 10,
+    name: "Optimism",
+    usdc: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
+    domain: 2,
+    rpc: "https://optimism-rpc.publicnode.com",
+  },
+];
+const messengerAbi = parseAbi([
+  "function depositForBurn(uint256 amount, uint32 destinationDomain, bytes32 mintRecipient, address burnToken, bytes32 destinationCaller, uint256 maxFee, uint32 minFinalityThreshold)",
+]);
+const approveAbi = parseAbi([
+  "function approve(address spender, uint256 value) returns (bool)",
+]);
+/** 快速到账（几秒），Circle 收万分之一点几；给到万分之二，不够就自动变成慢的（十几分钟），不会失败 */
+export const bridgeFee = (amount: bigint) => (amount * 2n) / 10_000n + 1n;
+/** 把这条链上的 amount（USDC 最小单位）全搬到 Polygon 上同一个地址 */
+export const bridgeData = (from: Other, holder: Address, amount: bigint) =>
+  batch([
+    {
+      target: from.usdc,
+      value: 0n,
+      data: encodeFunctionData({
+        abi: approveAbi,
+        functionName: "approve",
+        args: [MESSENGER, amount],
+      }),
+    },
+    {
+      target: MESSENGER,
+      value: 0n,
+      data: encodeFunctionData({
+        abi: messengerAbi,
+        functionName: "depositForBurn",
+        args: [
+          amount,
+          POLYGON_DOMAIN,
+          pad(holder),
+          from.usdc,
+          pad("0x"),
+          bridgeFee(amount),
+          1000,
+        ],
+      }),
+    },
+  ]);
+/** 钱包在别的链上还没建时，跟 Polygon 上一样的建法，所以地址一样 */
+export const createCode = (owners: Hex[]) =>
+  concat([
+    FACTORY,
+    encodeFunctionData({
+      abi: factoryAbi,
+      functionName: "createAccount",
+      args: [owners, 0n],
+    }),
+  ]);
