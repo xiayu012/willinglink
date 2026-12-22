@@ -429,7 +429,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         // 实测同一道题：干净上下文 6 次两种情况全讲清；网站里直接读常漏掉第二个条件。
         const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 30).map((p) => p.text).join("\n---\n")}\n\nState: ${String(args.state ?? "")}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: 25_000, maxTokens: 1200 }) : null;
         usd += read?.usd ?? 0;
-        const reading = String(read?.message.content ?? "").trim();
+        let reading = String(read?.message.content ?? "").trim();
+        // 死代码闸（2026-12-22 端到端 24 题里 5 题出现库里没有的条号）：读法里引了不在这几段条文里的条号，整句划掉并注明，不让它当法条讲。
+        const held = passages.map((p) => p.text).join("\n");
+        const unverified = [...new Set((reading.match(/§+\s?\d[\w.\-:]*/g) ?? []).map((x) => x.replace(/^§+\s?/, "").replace(/[.\-:]+$/, "")))].filter((n) => n.length >= 3 && !held.includes(n));
+        if (unverified.length) reading = reading.split("\n").map((l) => (unverified.some((n) => l.includes(n)) ? `[not in the text we hold, do not state: ${l.slice(0, 60)}...]` : l)).join("\n");
         out = !passages.length ? { passages: [], how: "Nothing found in our library for this state; search the web." }
           : reading ? { reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages from our own library for this question. State it plainly: do not call it a web summary or say you could not open the text. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
           : { passages, how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
