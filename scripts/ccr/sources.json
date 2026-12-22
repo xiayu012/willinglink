@@ -1,0 +1,8 @@
+[
+  { "state": "TX", "community": "2611 Hondo Ave HOA", "type": "declaration", "url": "https://hoa.texas.gov/sites/default/files/certificates/144501/15347-29416/mc/2611%20Hondo%20Ave%20HOA%20Declaration3.pdf", "source": "Texas state portal hoa.texas.gov (filed by the association)" },
+  { "state": "TX", "community": "Park Place West HOA", "type": "certificate packet", "url": "https://www.hoa.texas.gov/sites/default/files/certificates/155223/9161-12266/mc/Park%20Place%20West%20HOA.pdf", "source": "Texas state portal hoa.texas.gov (filed by the association)" },
+  { "state": "TX", "community": "recorded bylaws packet C3167180-2", "type": "bylaws", "url": "https://www.hoa.texas.gov/sites/default/files/certificates/151076/12856-21121/mc/RECORDED%20Bylaws%20and%20Management%20Certificate%20Packet%20%28C3167180-2%29.pdf", "source": "Texas state portal hoa.texas.gov (filed by the association)" },
+  { "state": "FL", "community": "UF/IFAS model CCRs", "type": "model declaration", "url": "https://ffl.ifas.ufl.edu/media/fflifasufledu/docs/Model-CCRs-2010-2026.pdf", "source": "University of Florida extension publication (model, not legal advice)" },
+  { "state": "FL", "community": "Lake Douglas Preserve", "type": "declaration (2015 draft)", "url": "https://c.lakecountyfl.gov/FTP/MPO/TMS/TrafficStudies/UnderReview/Groveland/Lake%20Douglas%20Preserve/Lake%20Douglas%20Preserve%20Final%20Plat_R3/0448-HOA%20Documents%2009-22-15.pdf", "source": "Lake County FL government plat review folder" },
+  { "state": "FL", "community": "Gordy Creek HOA", "type": "declaration (2025 filing)", "url": "https://public.destinyhosted.com/fortpdocs/2025/CCREG/20251201_4244/27467_Gordy_Creek_HOA_Docs.pdf", "source": "St. Lucie County FL records host" }
+]
