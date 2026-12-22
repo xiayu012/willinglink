@@ -1,0 +1,30 @@
+[
+ {
+  "state": "KS",
+  "community": "Lee Mill Village",
+  "type": "declaration",
+  "url": "https://www.manhattanks.gov/DocumentCenter/View/49864/2-Second-Restatement-Amendment-to-the-Declaration-2-21-18-City",
+  "source": "City of Manhattan document center"
+ },
+ {
+  "state": "KS",
+  "community": "Homestead Woods",
+  "type": "bylaws",
+  "url": "https://eneighbors.com/!h_121801571/public-document/1214441759",
+  "source": "association public document page"
+ },
+ {
+  "state": "KS",
+  "community": "Leisure Living Ventures First Addition",
+  "type": "declaration",
+  "url": "https://online.wichita.gov/lfwebdocs/home/GetMAPDDoc/152121",
+  "source": "City of Wichita plat records (file includes declaration)"
+ },
+ {
+  "state": "KS",
+  "community": "Plumthicket",
+  "type": "declaration",
+  "url": "https://online.wichita.gov/LFWebDocs/Home/GetMAPDDoc/152343",
+  "source": "City of Wichita plat records (file includes declaration)"
+ }
+]
