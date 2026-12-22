@@ -95,7 +95,8 @@ async function applePayOrder(
       destinationNetwork: "polygon",
       // 测试单：前面加 sandbox-，Coinbase 就不真扣钱
       partnerUserRef: `${mode === "sandbox" ? "sandbox-" : ""}${visitor}`,
-      domain: mode === "sandbox" ? "localhost" : new URL(request.url).hostname,
+      // 正式的要写我们登记过的域名；测试单 Coinbase 只许在 localhost 上显示，不用写
+      ...(mode === "live" ? { domain: new URL(request.url).hostname } : {}),
       ...(ip ? { clientIp: ip } : {}),
     }),
     cache: "no-store",
