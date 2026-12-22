@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { batch, examOf, REDO } from './paid.mjs';
-import { HERE, LAW, OUT, ST, TOPICS, norm, filesFor, BILL, windows, promptFor, squash, lunaBody, finish, LOG, BLOCKED_HOST, fetchPage } from './lib.mjs';
+import { HERE, LAW, OUT, ST, TOPICS, norm, filesFor, BILL, windows, promptFor, squash, lunaBody, finish, LOG, BLOCKED_HOST, fetchPage, storedElsewhere } from './lib.mjs';
 // 每个辖区一次 Luna：prep 读本地条文拼提示词（不花钱），finish 核对模型摘的句子逐字存在于原文。花钱只在 extractAll 里经 paid.mjs 走 paid-batch。
 function prep(name, topic) {
   const files = filesFor(name); if (!files.length) return { name, files: [], note: 'no local files' };
@@ -92,6 +92,7 @@ async function download(name, answers) {
     const p = await Promise.race([fetchPage(u), new Promise((r) => setTimeout(() => r({ err: 'timeout 45s' }), Math.max(1000, deadline - Date.now())))]);
     if (p.err) { tried.push({ u, r: String(p.err) }); return; }
     if (p.via) tried.push({ u, r: 'via archive ' + p.via });
+    if (storedElsewhere(fn, p.text)) { tried.push({ u, r: 'same text already stored for another state' }); return; }
     fs.writeFileSync(fn, `SOURCE: ${u}\nDOWNLOADED: ${new Date().toISOString().slice(0, 10)}\nFOUND-BY: ${(answers[0]?.q || '').slice(0, 120)}\n\n${p.text}`); saved.push(fn); tried.push({ u, r: 'saved ' + p.text.length });
   }));
   fs.appendFileSync(LOG, JSON.stringify({ at: new Date().toISOString(), name, topic: topicKey, queries: answers.map((a) => a.q), tried, leads: [...leads].slice(0, 12) }) + '\n');

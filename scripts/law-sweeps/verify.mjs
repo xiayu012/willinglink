@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { batch, examOf } from './paid.mjs';
-import { HERE, LAW, OUT, ST, TOPICS, norm, BILL, aboutHere, promptFor, squash, lunaBody, finish, LOG, BLOCKED_HOST, fetchPage } from './lib.mjs';
+import { HERE, LAW, OUT, ST, TOPICS, norm, BILL, aboutHere, promptFor, squash, lunaBody, finish, LOG, BLOCKED_HOST, fetchPage, storedElsewhere } from './lib.mjs';
 
 const key = process.argv[2];
 const topic = TOPICS[key];
@@ -90,6 +90,7 @@ async function fetchUrls(name, urls) {
     if (fs.existsSync(fn)) { tried.push({ u, r: 'saved earlier' }); return; }
     const p = await Promise.race([fetchPage(u), new Promise((r) => setTimeout(() => r({ err: 'timeout 45s' }), 45000))]);
     if (p.err) { tried.push({ u, r: String(p.err) }); return; }
+    if (storedElsewhere(fn, p.text)) { tried.push({ u, r: 'same text already stored for another state' }); return; }
     fs.writeFileSync(fn, `SOURCE: ${u}\nDOWNLOADED: ${new Date().toISOString().slice(0, 10)}\nFOUND-BY: verify ${key}\n\n${p.text}`);
     tried.push({ u, r: aboutHere(name, fn) ? 'saved ' + p.text.length : 'saved but not about ' + name });
   }));
