@@ -1,8 +1,184 @@
 [
-  { "state": "TX", "community": "2611 Hondo Ave HOA", "type": "declaration", "url": "https://hoa.texas.gov/sites/default/files/certificates/144501/15347-29416/mc/2611%20Hondo%20Ave%20HOA%20Declaration3.pdf", "source": "Texas state portal hoa.texas.gov (filed by the association)" },
-  { "state": "TX", "community": "Park Place West HOA", "type": "certificate packet", "url": "https://www.hoa.texas.gov/sites/default/files/certificates/155223/9161-12266/mc/Park%20Place%20West%20HOA.pdf", "source": "Texas state portal hoa.texas.gov (filed by the association)" },
-  { "state": "TX", "community": "recorded bylaws packet C3167180-2", "type": "bylaws", "url": "https://www.hoa.texas.gov/sites/default/files/certificates/151076/12856-21121/mc/RECORDED%20Bylaws%20and%20Management%20Certificate%20Packet%20%28C3167180-2%29.pdf", "source": "Texas state portal hoa.texas.gov (filed by the association)" },
-  { "state": "FL", "community": "UF/IFAS model CCRs", "type": "model declaration", "url": "https://ffl.ifas.ufl.edu/media/fflifasufledu/docs/Model-CCRs-2010-2026.pdf", "source": "University of Florida extension publication (model, not legal advice)" },
-  { "state": "FL", "community": "Lake Douglas Preserve", "type": "declaration (2015 draft)", "url": "https://c.lakecountyfl.gov/FTP/MPO/TMS/TrafficStudies/UnderReview/Groveland/Lake%20Douglas%20Preserve/Lake%20Douglas%20Preserve%20Final%20Plat_R3/0448-HOA%20Documents%2009-22-15.pdf", "source": "Lake County FL government plat review folder" },
-  { "state": "FL", "community": "Gordy Creek HOA", "type": "declaration (2025 filing)", "url": "https://public.destinyhosted.com/fortpdocs/2025/CCREG/20251201_4244/27467_Gordy_Creek_HOA_Docs.pdf", "source": "St. Lucie County FL records host" }
+ {
+  "state": "TX",
+  "community": "2611 Hondo Ave HOA",
+  "type": "declaration",
+  "url": "https://hoa.texas.gov/sites/default/files/certificates/144501/15347-29416/mc/2611%20Hondo%20Ave%20HOA%20Declaration3.pdf",
+  "source": "Texas state portal hoa.texas.gov (filed by the association)"
+ },
+ {
+  "state": "TX",
+  "community": "Park Place West HOA",
+  "type": "certificate packet",
+  "url": "https://www.hoa.texas.gov/sites/default/files/certificates/155223/9161-12266/mc/Park%20Place%20West%20HOA.pdf",
+  "source": "Texas state portal hoa.texas.gov (filed by the association)"
+ },
+ {
+  "state": "TX",
+  "community": "recorded bylaws packet C3167180-2",
+  "type": "bylaws",
+  "url": "https://www.hoa.texas.gov/sites/default/files/certificates/151076/12856-21121/mc/RECORDED%20Bylaws%20and%20Management%20Certificate%20Packet%20%28C3167180-2%29.pdf",
+  "source": "Texas state portal hoa.texas.gov (filed by the association)"
+ },
+ {
+  "state": "FL",
+  "community": "UF/IFAS model CCRs",
+  "type": "model declaration",
+  "url": "https://ffl.ifas.ufl.edu/media/fflifasufledu/docs/Model-CCRs-2010-2026.pdf",
+  "source": "University of Florida extension publication (model, not legal advice)"
+ },
+ {
+  "state": "FL",
+  "community": "Lake Douglas Preserve",
+  "type": "declaration (2015 draft)",
+  "url": "https://c.lakecountyfl.gov/FTP/MPO/TMS/TrafficStudies/UnderReview/Groveland/Lake%20Douglas%20Preserve/Lake%20Douglas%20Preserve%20Final%20Plat_R3/0448-HOA%20Documents%2009-22-15.pdf",
+  "source": "Lake County FL government plat review folder"
+ },
+ {
+  "state": "FL",
+  "community": "Gordy Creek HOA",
+  "type": "declaration (2025 filing)",
+  "url": "https://public.destinyhosted.com/fortpdocs/2025/CCREG/20251201_4244/27467_Gordy_Creek_HOA_Docs.pdf",
+  "source": "St. Lucie County FL records host"
+ },
+ {
+  "state": "CA",
+  "community": "647 N Santa Cruz Ave (Los Gatos)",
+  "type": "draft CC&Rs",
+  "url": "https://www.losgatosca.gov/DocumentCenter/View/41393/Draft-CCNandRs---647-N-Santa-Cruz-Ave-PDF",
+  "source": "Town of Los Gatos CA planning record"
+ },
+ {
+  "state": "CA",
+  "community": "Cottonwood (Placerville)",
+  "type": "CC&Rs",
+  "url": "https://www.cityofplacerville.org/media/Planning%20Commission/2022%20Planning%20Commission/2022%2010%2004/Item_12_01/Item_12_01-Cottonwood-CCRs-Att_1.pdf",
+  "source": "City of Placerville CA planning commission attachment"
+ },
+ {
+  "state": "CA",
+  "community": "Lofton (San Francisco MOHCD)",
+  "type": "draft CC&Rs (2019)",
+  "url": "https://sfmohcd.org/sites/default/files/Documents/MOH/Housing%20Listing%20Photos/Lofton_CC&Rs_DRAFT_10.01.19.pdf",
+  "source": "San Francisco Mayor's Office of Housing"
+ },
+ {
+  "state": "CA",
+  "community": "Pepperdine community CC&Rs",
+  "type": "CC&Rs",
+  "url": "https://www.pepperdine.edu/reo/content/cvc_ccrs.pdf",
+  "source": "Pepperdine University real estate office"
+ },
+ {
+  "state": "AZ",
+  "community": "Navajo Lofts (Sedona)",
+  "type": "condominium declaration (2024)",
+  "url": "https://sedonaaz.gov/home/showpublisheddocument/51393/638566567968900000",
+  "source": "City of Sedona AZ"
+ },
+ {
+  "state": "AZ",
+  "community": "Sedona condominium document",
+  "type": "condominium declaration",
+  "url": "https://www.sedonaaz.gov/home/showpublisheddocument/53281/638719464441400000",
+  "source": "City of Sedona AZ"
+ },
+ {
+  "state": "AZ",
+  "community": "Scottsdale Ranch",
+  "type": "ninth amended and restated declaration (2024)",
+  "url": "https://www.scottsdaleranch.org/wp-content/uploads/2024/06/Ninth-Amended-and-Restated-Declaration-20240292308.pdf",
+  "source": "published by the association on its own website"
+ },
+ {
+  "state": "AZ",
+  "community": "Pebble Creek HOA",
+  "type": "CC&Rs",
+  "url": "https://www.pebblecreekhoa.org/documents/31450/107157/CC&Rs.pdf/f35e4cdc-986f-4173-b30d-90a0398b5275",
+  "source": "published by the association on its own website"
+ },
+ {
+  "state": "CO",
+  "community": "Alcove Townhomes (Keystone)",
+  "type": "townhome covenants",
+  "url": "https://keystone.colorado.gov/sites/keystone/files/documents/TOK24-009-Alcove-Townhomes-Covenants.pdf",
+  "source": "Town of Keystone CO planning record"
+ },
+ {
+  "state": "NC",
+  "community": "Cedar Lakes (Rolesville)",
+  "type": "covenants",
+  "url": "https://rolesvillenc.gov/sites/default/files/uploads/projects/documents/cedar-lakes-covenants.pdf",
+  "source": "Town of Rolesville NC planning record"
+ },
+ {
+  "state": "NC",
+  "community": "Wallbrook Village TH (Rolesville)",
+  "type": "draft CC&Rs",
+  "url": "https://rolesvillenc.gov/sites/default/files/uploads/projects/documents/v2_fsp-24-16_draft-ccr-s-wallbrook-village-th_.pdf",
+  "source": "Town of Rolesville NC planning record"
+ },
+ {
+  "state": "NC",
+  "community": "PR-21-02 (Rolesville)",
+  "type": "covenants (2021)",
+  "url": "https://www.rolesvillenc.gov/sites/default/files/uploads/projects/2021-07-12_pr-21-02_covenants.pdf",
+  "source": "Town of Rolesville NC planning record"
+ },
+ {
+  "state": "WA",
+  "community": "Wallace Ranch (Kittitas County)",
+  "type": "declaration (2025)",
+  "url": "https://www.co.kittitas.wa.us/uploads/cds/land-use/Active/Long%20Plats%20-%20Post%202018%20-%20Final/LPF-25-00005%20Wallace%20Ranch/2025-10-22%20Wallace%20Ranch%20CCRs%20%202362-002.pdf",
+  "source": "Kittitas County WA land use file"
+ },
+ {
+  "state": "UT",
+  "community": "Utah public notice file 954551",
+  "type": "declaration",
+  "url": "https://www.utah.gov/pmn/files/954551.pdf",
+  "source": "State of Utah public notice site"
+ },
+ {
+  "state": "UT",
+  "community": "Utah public notice file 909907",
+  "type": "declaration",
+  "url": "https://www.utah.gov/pmn/files/909907.pdf",
+  "source": "State of Utah public notice site"
+ },
+ {
+  "state": "UT",
+  "community": "Utah public notice file 1347625",
+  "type": "declaration",
+  "url": "https://www.utah.gov/pmn/files/1347625.pdf",
+  "source": "State of Utah public notice site"
+ },
+ {
+  "state": "OR",
+  "community": "Stayton draft CCRs",
+  "type": "draft CC&Rs",
+  "url": "https://www.staytonoregon.gov/page/open/6399/0/Stayton%20Draft%20CCRs",
+  "source": "City of Stayton OR planning record"
+ },
+ {
+  "state": "FL",
+  "community": "Southgate at Lake County (KB Home)",
+  "type": "declaration",
+  "url": "https://c.lakecountyfl.gov/FTP/MPO/TMS/TrafficStudies/UnderReview/Groveland/Southgate%20Final%20Plat/KB%20HOME%20-%20Southgate%20at%20Lake%20County%20-%20Declaration%20of%20Covenants%20and%20Restri....pdf",
+  "source": "Lake County FL government plat review folder"
+ },
+ {
+  "state": "FL",
+  "community": "Eden at Bayside Lakes (Palm Bay)",
+  "type": "draft declaration",
+  "url": "https://www.palmbayfl.gov/home/showpublisheddocument/28255/638925968012570000",
+  "source": "City of Palm Bay FL"
+ },
+ {
+  "state": "MD",
+  "community": "Maryland AG condominium guide",
+  "type": "guide, not a governing document",
+  "url": "https://www.marylandattorneygeneral.gov/CPD%20Documents/Tips-Publications/CondoLivingweb.pdf",
+  "source": "Maryland Attorney General"
+ }
 ]
