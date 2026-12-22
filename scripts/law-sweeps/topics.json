@@ -379,7 +379,6 @@
     "exam": {
       "yes": {
         "California": "4515",
-        "Texas": "202.013",
         "Florida": "718.123"
       },
       "no": [
