@@ -40,7 +40,7 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
 }
 
 /** 别的小区的章程样本（2026-12-22 jimmy：“就跟那些法律法条一样”接上）。同州几段、外州几段，一份文件最多一段，免得一家的写法占满。 */
-export async function searchSamples(state: string, questions: string[]): Promise<{ name: string; state: string; kind: string; url: string; text: string }[]> {
+export async function searchSamples(state: string, questions: string[]): Promise<{ name: string; state: string; kind: string; url: string; text: string; d: number }[]> {
   const asked = questions.map((q) => q.trim().slice(0, 800)).filter(Boolean).slice(0, 2);
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   const url = process.env.POSTGRES_URL?.trim();
@@ -62,7 +62,7 @@ export async function searchSamples(state: string, questions: string[]): Promise
       if (!had || (r.d as number) < had.d) best.set(r.doc as string, { d: r.d as number, row: { name: r.name as string, state: r.state as string, kind: r.kind as string, url: r.url as string, text: (r.body as string).slice(0, 1600) } });
     }
   }
-  const all = [...best.values()].sort((a, b) => a.d - b.d).map((x) => x.row);
+  const all = [...best.values()].sort((a, b) => a.d - b.d).map((x) => ({ ...x.row, d: x.d }));
   return [...all.filter((r) => r.state === code).slice(0, 5), ...all.filter((r) => r.state !== code).slice(0, 5)];
 }
 
