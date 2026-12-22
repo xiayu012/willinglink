@@ -5,8 +5,7 @@
 // - 生产（lib/stream/produce）在响应发出去之后，按他刚留下的图往池子里加少量变体。
 // want = 0 时只存判断（页面关闭时用 sendBeacon 发的最后一批）。
 
-import { after, NextResponse } from "next/server";
-import { produceFrom } from "@/lib/stream/produce";
+import { NextResponse } from "next/server";
 import { backlogOf } from "@/lib/stream/queue";
 import { producedToday, recordJudgments } from "@/lib/stream/recipe/store";
 import type { Judgment } from "@/lib/stream/recipe/value";
@@ -67,16 +66,8 @@ export async function POST(request: Request) {
   const want = Math.max(0, Math.min(20, Number(body.want ?? 10) || 0));
   try {
     await recordJudgments(visitor, judgments);
-    if (judgments.length > 0) {
-      const kept = judgments
-        .filter((j) => j.liked || j.saved || j.captured || j.shared)
-        .map((j) => j.artifactId);
-      after(() =>
-        produceFrom(visitor, [...new Set(kept)]).catch((e) =>
-          console.error("[stream/produce]", e)
-        )
-      );
-    }
+    // 不再自动画图（老板 2026-12-22：“再也不要生成了，我是认真的”）。
+    // 以前点了 Remember 就从那一张往下造几张变体、没图时叫一声开画；都停了。只有他自己在场记板说话才画。
     if (want === 0) {
       return NextResponse.json({ items: [] });
     }
@@ -89,14 +80,6 @@ export async function POST(request: Request) {
       recommend(visitor, n),
       backlogOf(visitor),
     ]);
-    if (items.length === 0 && judgments.length === 0) {
-      // 没有图可发，他也就没有判断可交：由这里叫一声，不然没人开始画。
-      after(() =>
-        produceFrom(visitor, []).catch((e) =>
-          console.error("[stream/produce]", e)
-        )
-      );
-    }
     return NextResponse.json({ items, pending });
   } catch (error) {
     console.error("[stream/next]", error);

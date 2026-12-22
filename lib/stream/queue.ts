@@ -203,7 +203,7 @@ function publicBase(): string {
 
 /** 每条道各投各的：一条道出问题，不耽误别的道。 */
 export async function dispatch(): Promise<number> {
-  await topUpStock().catch((error) => console.error("[stream/stock]", error));
+  // 公共库存不再自动补（老板 2026-12-22：再也不要生成了）。topUpStock 留着不调用。
   const sent = await Promise.all(
     (await lanes())
       .filter(({ maker }) => maker.ready())
