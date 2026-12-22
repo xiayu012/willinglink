@@ -4,6 +4,11 @@
 name: CCR collect
 on:
   workflow_dispatch:
+    inputs:
+      ocr_probe:
+        description: 只试识别：填一个 PDF 网址，打印前三页识别出多少字（不存、不打印内容）
+        required: false
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -21,17 +26,23 @@ jobs:
           node-version: 22
       - name: Tools
         run: |
-          sudo apt-get install -y poppler-utils >/dev/null
+          sudo apt-get install -y poppler-utils tesseract-ocr >/dev/null
           python3 -c 'import cryptography' 2>/dev/null || pip install -q cryptography
+      - name: OCR probe
+        if: inputs.ocr_probe != ''
+        run: node scripts/ccr/collect.mjs --ocr-probe "${{ inputs.ocr_probe }}"
       - name: Open previous data
+        if: inputs.ocr_probe == ''
         run: |
           mkdir -p .ccr
           if git fetch --depth=1 origin ccr-data 2>/dev/null; then
             git show origin/ccr-data:ccr.tar.gz.enc > /tmp/ccr.enc && python3 scripts/law-sweeps/vault.py open /tmp/ccr.enc /tmp/ccr.tar.gz && tar xzf /tmp/ccr.tar.gz -C .ccr
           fi
       - name: Collect
+        if: inputs.ocr_probe == ''
         run: node scripts/ccr/collect.mjs 2>&1 | tee /tmp/run.log
       - name: Save to ccr-data
+        if: inputs.ocr_probe == ''
         run: |
           V=$PWD/scripts/law-sweeps/vault.py
           PUB=$(python3 $V pubkey)
