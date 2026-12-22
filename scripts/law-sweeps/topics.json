@@ -335,5 +335,39 @@
       ],
       "note": "三条都已在本地读原文（2026-12-21）：内州 116.31084 董事会成员能从议题得利须披露并回避表决；加州 5350(b) 董事不得就本人受罚、本人欠费付款计划等事项投票；科州 38-33.3-303(2) 开发商指派的董事须尽受托人注意义务，业主选出的董事只对故意或肆意行为负责。"
     }
+  },
+  "director_removal": {
+    "key": "谁能罢免业主选出的董事：业主投票，还是其他董事自己决定；董事会在什么情况下可以宣布席位空缺（缺席、欠费、不合资格、犯罪）",
+    "has": "(remov|vacan|vacat|terms? of office|qualificat)[^.]{0,400}(director|board|trustee)|(director|board|trustee)[^.]{0,400}(remov|vacan|vacat|terms? of office|qualificat)",
+    "label": "who may remove an elected director",
+    "comment": "有：条文写明业主（会员）可投票罢免，或董事会不得决定董事的资格和任期，或董事会何时可宣布席位空缺；没有：没摘到。起因：1tf7kcv、1e1hw0v、um33gh、zsv85z，当选董事被同事自己赶走。",
+    "ask": "who may remove a director or executive board member who was elected by the owners or members of an HOA, condominium association or nonprofit corporation: removal by vote of the owners or members, limits saying the board may not determine the qualifications or terms of office of its members, and the cases in which the board itself may remove a director or declare the seat vacant (missed meetings, unpaid assessments, lost eligibility, conviction)",
+    "exam": {
+      "yes": {
+        "California": "7221",
+        "Colorado": "38-33.3-303",
+        "Texas": "22.211"
+      },
+      "no": [
+        "Atlantis"
+      ]
+    }
+  },
+  "office_court": {
+    "key": "谁有权坐董事这个位子有争议时（选举、任命、罢免是否有效），能不能请法院或州机构裁定，谁能提、多久内提",
+    "has": "(validity|determin|review|contest|challeng)[^.]{0,300}(election|removal|appointment|office|director)",
+    "label": "court decides who holds a board seat",
+    "comment": "有：条文写明法院（或州仲裁机构）可裁定选举、任命、罢免是否有效或谁有权任职；只写法院可以罢免失职董事的不算。没有：没摘到，仍可能有普通的确认之诉。",
+    "ask": "an action in which a court or state agency determines the validity of an election, appointment, removal or resignation of a director or officer of an HOA, condominium association, nonprofit corporation or corporation, or who is entitled to hold the office, including who may bring it and the time limit. Do not include provisions that only let a court remove a director for misconduct",
+    "exam": {
+      "yes": {
+        "California": "7616",
+        "Kansas": "17-6515",
+        "Connecticut": "33-1089"
+      },
+      "no": [
+        "Atlantis"
+      ]
+    }
   }
 }
