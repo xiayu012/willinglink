@@ -268,7 +268,7 @@ export function TopUp({
       {app ? (
         <>
           <p className={styles.network}>
-            USDC · <strong>Polygon</strong>
+            USDC · any network except <strong>Solana</strong>
           </p>
           {OPEN[app] ? (
             <a
