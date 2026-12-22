@@ -151,8 +151,9 @@ export type Channel = "web" | "email" | "sms";
 
 const LAW_READER = `You read statute passages for one question about a homeowners or condominium association. Using only the passages, answer in English. First line: the direct answer to the question exactly as asked (yes, no, or it depends on which fact); it must not contradict what follows. Then: the rule and its section; every condition that must be met, saying whether all or any one of them; every exception; who the act applies to (opted in, date, type of community), and which rule applies when nothing shows they are in a special act. When the answer depends on a fact we do not know, give the outcome for each case, including the case where they lose. Some passages are summaries with commentary: trust only statute wording. If the passages do not settle it, say so. Be compact.`;
 
-// 章程样本的接法（2026-12-22 试过四种，15 个问题逐条读回答）：先让小模型读一遍它从不去翻；查法条时顺带给，更慢；一开口就摆几段，答得差不多好，但每句话都塞；最后选照法条那样，给它一个“自己去翻”的本事。
-// 由章程说了算的事（鸡、篮球架、家里开托儿所）它会去翻；法条说了算的它不翻，也不会把别人家的条文带进不相干的对话和信里。
+// 章程样本的接法（2026-12-22 试过四种，15 个问题，每题每种只问一次，差别不大）：照法条那样给它一个“自己去翻”的本事；查法条时顺带给；一开口就摆几段；先让小模型读一遍。
+// 选第一种：最简单，由章程说了算的事（鸡、篮球架、家里开托儿所）它会去翻，不相干的对话里不塞别人家的条文。速度和第二种差不多。
+// 没比清楚的：小模型那种只在法条题上试过；特别摊款、短租、改章程要几票这几题，它该翻却没翻。
 const SAMPLES_HOW = "Other communities' documents, for how such documents usually put it. Never call any of it this person's document, and keep it out of letters.";
 
 const TOOLS = [
