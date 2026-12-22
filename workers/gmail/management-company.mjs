@@ -25,7 +25,7 @@ export const MGMT_PROBLEMS = {
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]), company = '', renewal = '', state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]), company = '', renewal = '', story = '', asks: more = '', state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, MGMT_DAYS);
   const ca = state === 'California';
   const flCondo = state === 'Florida' && condo;
@@ -42,6 +42,9 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
     has('fees') && 'extra fees are being charged',
     has('money') && 'I do not know how the money is handled',
   ].filter(Boolean);
+  // 他自己的经过和诉求由 AI 用他说过的事实写（2026-12-22：原来没有地方放，AI 只好塞进“合同何时到期”那一格）。
+  const own = String(story || '').trim();
+  const extra = String(more || '').split(/\s*;\s*/).map(t).filter(Boolean).map((x) => `${x[0].toUpperCase()}${x.slice(1)}.`);
   const asks = [
     `A copy of the management agreement with ${co}, including its duties, fees, term and how it can be ended.`,
     'A list of every fee the association paid the manager in the last 12 months, including extra charges, and what each was for.',
@@ -50,11 +53,12 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
     ...(ca ? [`The written disclosure that ${co} gave the board before signing, covering its owners, licenses, related businesses and any referral fee it receives.`] : []),
     `The date the agreement ends or renews${renewal ? `. I understand that is ${t(renewal)}` : ''}, and who on the board supervises the manager.`,
     has('replace') ? 'To put the performance of the manager and whether to renew or replace it on the agenda of the next board meeting, and tell me the date.' : 'To put the performance of the manager on the agenda of the next board meeting, and tell me the date.',
+    ...extra,
   ];
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    raised.length ? `I am writing about ${co}. ${raised[0][0].toUpperCase() + raised[0].slice(1)}${raised.length > 1 ? `, and ${raised.slice(1).join(', and ')}` : ''}.` : `I am writing about ${co}.`,
+    own ? `I am writing about ${co}. ${own}${/[.!?]$/.test(own) ? '' : '.'}` : raised.length ? `I am writing about ${co}. ${raised[0][0].toUpperCase() + raised[0].slice(1)}${raised.length > 1 ? `, and ${raised.slice(1).join(', and ')}` : ''}.` : `I am writing about ${co}.`,
     ...(ca ? [
       '',
       RECORDS_CA,

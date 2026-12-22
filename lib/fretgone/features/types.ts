@@ -68,6 +68,8 @@ export type FeatureManifest = {
   card: { group: CardGroup; button: string; text?: string };
   /** 功能页顶上的两三步说明；各州说法不一样时写成函数。 */
   steps: Step[] | ((a: Answers) => Step[]);
+  /** 经过和诉求由 AI 写、法条和期限由代码写的信（2026-12-22 jimmy：AI 和死代码没配合好）：填之前给 AI 看整封信的样子，写完让它通读，不通顺自己改。先在一封信上试。 */
+  ownWords?: boolean;
   /** 信寄给谁：功能页上收件人邮箱那一栏的提示文字 */
   recipient: string;
   fields: FeatureField[];

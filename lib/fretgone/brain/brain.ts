@@ -201,10 +201,18 @@ export function wrongState(only: readonly string[] | undefined, said: string, no
 const theirWords = (state: BrainState) => state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
 const gateFor = (state: BrainState, id: string, given?: unknown) => wrongState(listed.find((x) => x.id === id)?.states, theirWords(state), state.drafts.map((d) => d.values?.state), given);
 
+/** 整封信的样子，每个文字栏位用 «key» 占着：AI 填之前看得到自己的话会落在哪一句里。 */
+export function letterShape(id: string, state: string) {
+  const m = manifestById(id);
+  if (!m?.ownWords) return {};
+  const slots = Object.fromEntries(m.fields.filter((f) => f.kind === "text").map((f) => [f.key, `«${f.key}»`]));
+  return { letterShape: m.letter({ ...m.defaults, ...slots, ...(state ? { state } : {}) }), aboutShape: "The letter as our code writes it. Each «key» is where your text for that key lands, inside that sentence. A key you leave out takes its own words out of the letter, so leave out what they have not told you and never put a bracketed blank in." };
+}
+
 function readFeature(id: string, state: string) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { id, error: "no such feature" };
-  return { id, title: f.title, what: f.what, when: f.pickNote, onlyIn: f.states, fits: CARDS[id], facts: describeFields(id), how: flowText(id, state), notes: NOTES[id] };
+  return { id, title: f.title, ...letterShape(id, state), what: f.what, when: f.pickNote, onlyIn: f.states, fits: CARDS[id], facts: describeFields(id), how: flowText(id, state), notes: NOTES[id] };
 }
 
 // 信是以本人名义写的：他没说过的联系方式不许写进去（2026-12-21 线上实测：他只说“没人应”，信里写成“打过电话、发过短信和邮件”）。
@@ -271,6 +279,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     const t = x.replace(/\s+/g, " ").trim();
     got[f2.key] = t.length <= 900 ? t : t.slice(0, 900).replace(/(?<=[.!?。！？])[^.!?。！？]*$/, "").trim();
   }
+  const blanks: string[] = [];
+  if (manifestById(id)?.ownWords) for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /\[[^\]]+\]|«|»/.test(x)) { blanks.push(k); delete got[k]; }
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];
@@ -318,6 +328,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const note = m && !gaps.includes("state") ? m.note?.(answers) : null;
   // 空着的栏位不算没收下：它常把不知道的填成空字符串，报回去只会让它再写一遍。
   const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { // 只报栏位名时它不知道为什么没收下（2026-12-21 实测：把两个月的 $180 加成 $360，信里就没了金额）。
+    if (blanks.includes(k)) return `${k}: left out because it holds a blank to fill in; the letter reads fine without it`;
     if (added[k]) return `${k}: left out of the letter because it says ${added[k].join(" and ")}, and they never said that; send it again with only what they told you`;
     const f2 = form?.fields.find((x) => x.key === k); return f2?.options ? `${k}: use only ${f2.options.join(", ")}` : f2?.kind === "string" && !f2.free ? `${k}: left out of the letter because it is not in their words; send it again copied word for word from their message, with nothing added up or rephrased` : k; });
   // 2026-12-20 实跑：科罗拉多业主说太阳能申请 70 天没人理，信里写了“60 天不拒即视为批准”，AI 却只说“信好了”——最要紧的一句没告诉人。
@@ -326,7 +337,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const law = draft.body
     ? draft.body.split("\n").filter((l) => /§|^Under [A-Z]/.test(l.trim()))
     : id === "hold-meeting" || id === "hold-election" ? courtStep(String(values.state ?? "")) : [];
-  return { ...(draft.body && channel === "web" ? { replyNow: "The letter is on their screen, where they can read it. Say only what they need in order to act: that it is ready, and anything that changes what they do, such as a date they could miss or a fact you still need. Before keeping a sentence, ask whether dropping it would cost them anything; what the letter says they can read there, so do not list or summarize its contents, and never say the same thing in two languages. Two short sentences are usually enough. Lay it out so it reads easily. You cannot send or email it; they send it themselves." } : {}), missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { mustTellThem: `${note} (Your reply must say this in plain words. A date or a deadline comes first; if theirs may have passed, say so and what still helps.)` } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "Compare each deadline in this law with what they told you. If one has already passed, or the law gives a penalty, fees, a deemed approval or a court remedy that applies to them, you must say it in one plain sentence with the condition it depends on. Only if none of that applies, say just that the letter is ready." } : {}), letter: draft.body ? (old || ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
+  return { ...(draft.body && channel === "web" ? { replyNow: "The letter is on their screen, where they can read it. Say only what they need in order to act: that it is ready, and anything that changes what they do, such as a date they could miss or a fact you still need. Before keeping a sentence, ask whether dropping it would cost them anything; what the letter says they can read there, so do not list or summarize its contents, and never say the same thing in two languages. Two short sentences are usually enough. Lay it out so it reads easily. You cannot send or email it; they send it themselves." } : {}), ...(m?.ownWords && draft.body ? { readItThrough: "Read the letter below as the board member who receives it. If a sentence is broken, repeats another, says something they did not say, or leaves out what matters most to them, fix it now by calling draft_letter again with better facts (an empty string clears a key). Never ask them to delete or repair anything in it. If it reads well, answer them." } : {}), missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { mustTellThem: `${note} (Your reply must say this in plain words. A date or a deadline comes first; if theirs may have passed, say so and what still helps.)` } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "Compare each deadline in this law with what they told you. If one has already passed, or the law gives a penalty, fees, a deemed approval or a court remedy that applies to them, you must say it in one plain sentence with the condition it depends on. Only if none of that applies, say just that the letter is ready." } : {}), letter: draft.body ? (old || ownWords || m?.ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
 }
 
 /** 没有说明书、自己写页面的功能的信；没有写信函数的返回空。 */
