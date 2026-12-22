@@ -1647,3 +1647,13 @@
     align-items: flex-start;
   }
 }
+
+.askGuideLinks button {
+  min-height: 44px;
+  padding: 0 4px;
+}
+a.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
