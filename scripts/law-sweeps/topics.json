@@ -379,11 +379,11 @@
     "exam": {
       "yes": {
         "California": "4515",
-        "Florida": "718.123"
+        "Florida": "718.123",
+        "Arizona": "33-1261"
       },
       "no": [
-        "Atlantis",
-        "Narnia"
+        "Atlantis"
       ]
     }
   },
