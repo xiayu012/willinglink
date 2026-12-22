@@ -79,6 +79,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     return NextResponse.next();
   }
 
+  // 法院官方空白表格和填表用的 pdf.js（app/court-forms.tsx）：公开静态文件，不建访客账号。
+  if (pathname.startsWith("/forms/") || pathname.startsWith("/vendor/pdfjs/")) {
+    return NextResponse.next();
+  }
+
   if (pathname.startsWith("/ping")) {
     return new Response("pong", { status: 200 });
   }
