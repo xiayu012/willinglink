@@ -322,7 +322,7 @@ export function BrainChat() {
               say(text);
             }
           }}
-          placeholder={mic.listening ? "Listening…" : chat.lines.length ? "Type here" : "What is going on with your HOA?"}
+          placeholder={mic.listening ? "Listening…" : chat.lines.length ? "Message" : "What is going on with your HOA?"}
           data-brain-input=""
           aria-label="Talk to our AI assistant"
           style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", font: "inherit", fontSize: 16, padding: "12px 14px", resize: "none", outline: "none", fieldSizing: "content", maxHeight: 180 } as React.CSSProperties}
@@ -332,8 +332,8 @@ export function BrainChat() {
             {mic.listening ? <Square size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
           </button>
         )}
-        <button type="submit" disabled={(ready && !text.trim() && !files.length) || busy} style={{ flex: "none", whiteSpace: "nowrap", ...(ready ? {} : { opacity: 0.6 }) }}>
-          {busy ? "…" : "Send"} <ArrowRight size={20} aria-hidden="true" />
+        <button type="submit" aria-label="Send" disabled={(ready && !text.trim() && !files.length) || busy} style={{ flex: "none", whiteSpace: "nowrap", ...(ready ? {} : { opacity: 0.6 }) }}>
+          {busy ? "…" : <span className={styles.sendText}>Send</span>} <ArrowRight size={20} aria-hidden="true" />
         </button>
       </form>
       {!chat.lines.length && !busy && (
