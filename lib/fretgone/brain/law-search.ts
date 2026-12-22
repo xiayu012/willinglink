@@ -25,17 +25,15 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
     const v = d.embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
     const vq = `[${v.map((x) => (x / n).toFixed(4)).join(",")}]`;
     const byVec = await db`select id, url, body from fretgone.law_passage where state = ${code} order by v <=> ${vq}::halfvec limit 12`;
-    // 词面一路：问题里的英文词（法条腔那种问法）用 OR 查全文；语义抓意思，词面抓条文里的原话，两路用 RRF 合并取前 6。
-    // 2026-12-22 实测：逾期年会这类自然问法，纯语义只找回 2/5，合并后 5/5，刁钻题不降。
+    // 词面一路：问题里的英文词（法条腔那种问法）用 OR 查全文；语义抓意思，词面抓条文里的原话。
+    // 2026-12-22 用 200 道“已核对原句的条号能不能找回”的题测：每问取语义前 6 段 56%，前 12 段 71%，前 20 段 80%，前 30 段 84%；再补 3 段词面几乎不加分（73%）。所以取 12 段加 3 段词面，三个问法合并后更多；多取比换排序更有用。
     const words = [...new Set(asked[data.indexOf(d)].toLowerCase().match(/[a-z]{4,}/g) ?? [])].slice(0, 24);
     let byWord: typeof byVec = [] as never;
     if (words.length >= 3) {
       const tq = words.join(" | ");
       byWord = await db`select id, url, body from fretgone.law_passage where state = ${code} and to_tsvector('english', body) @@ to_tsquery('english', ${tq}) order by ts_rank_cd(to_tsvector('english', body), to_tsquery('english', ${tq})) desc limit 12`.catch(() => [] as never);
     }
-    const score = new Map<string, { r: (typeof byVec)[number]; s: number }>();
-    for (const list of [byVec, byWord]) list.forEach((r, i) => { const o = score.get(r.id as string) ?? { r, s: 0 }; o.s += 1 / (60 + i); score.set(r.id as string, o); });
-    const rows = [...score.values()].sort((x, y) => y.s - x.s).slice(0, 6).map((o) => o.r);
+    const rows = [...byVec, ...byWord.slice(0, 3)];
     for (const r of rows) found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800) });
   }
   return [...found.values()];
