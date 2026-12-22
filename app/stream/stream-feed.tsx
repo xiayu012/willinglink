@@ -28,6 +28,7 @@ import {
 } from "./keep";
 import { useCredit } from "./credit";
 import creditStyles from "./credit.module.css";
+import { FullScreenButton, FullView, isWide } from "./full-view";
 import { HelperIcon, HelperSheet } from "./helper";
 import { Profile } from "./profile";
 import { ReportSheet } from "./report";
@@ -143,6 +144,8 @@ type SlideProps = {
   onHelp?: () => void;
   /** 他已经拥有这张（下载过、自己做的）：不盖水印 */
   clean?: boolean;
+  /** 横图：点 Full screen 全屏横着看 */
+  onFull?: (item: FeedItem) => void;
 };
 
 // 单张卡片。用 memo 包起来：翻页时只有新进入窗口的那张会渲染，其余几张不动，
@@ -161,7 +164,9 @@ const Slide = memo(function Slide({
   onReport,
   onHelp,
   clean,
+  onFull,
 }: SlideProps) {
+  const [wide, setWide] = useState(false);
   return (
     <section
       aria-hidden={!active}
@@ -178,6 +183,13 @@ const Slide = memo(function Slide({
             decoding="async"
             draggable={false}
             key={item.id}
+            onLoad={(event) => setWide(isWide(event.currentTarget))}
+            // 图在页面接手之前就加载完了，onLoad 不会再来：挂上时自己量一次
+            ref={(img) => {
+              if (img?.complete && img.naturalWidth > 0) {
+                setWide(isWide(img));
+              }
+            }}
             onError={(event) => {
               // 还没搬到文件托管的旧图：改从我们自己的地址拿。
               const own = `/api/stream/img/${item.id}`;
@@ -190,6 +202,9 @@ const Slide = memo(function Slide({
           {/* 他下载过的、自己做的：对他永远不盖水印（老板 2026-12-22，额外给的好处） */}
           {clean ? null : <div aria-hidden className={styles.sign} data-sign />}
           <span className={styles.madeBy}>AI-generated</span>
+          {wide && onFull ? (
+            <FullScreenButton onClick={() => onFull(item)} />
+          ) : null}
           {burst && (
             <Heart aria-hidden className={styles.burst} fill="currentColor" />
           )}
@@ -1345,6 +1360,9 @@ export function StreamFeed({
   // 翻页就收起小框。
   const currentId = items[index]?.id;
   const [helping, setHelping] = useState(false);
+  // 横图全屏看
+  const [full, setFull] = useState<FeedItem | null>(null);
+  const closeFull = useCallback(() => setFull(null), []);
   const openHelp = useCallback(() => setHelping(true), []);
   const mine = scenes.find((s) => s.id === currentId && s.state === "ready");
   // 刷到了自己刚画好的那张，就算看过了，圆圈收起来。
@@ -1572,6 +1590,7 @@ export function StreamFeed({
                     ? undefined
                     : openReport
                 }
+                onFull={setFull}
                 onHelp={openHelp}
                 onSave={save}
                 position={position}
@@ -1627,6 +1646,18 @@ export function StreamFeed({
           dmcaEmail={dmcaEmail}
           onClose={() => setReporting(null)}
           onReport={(reason) => report(reporting, reason)}
+        />
+      ) : null}
+      {full ? (
+        <FullView
+          clean={
+            Boolean(full.local) ||
+            owned.has(full.id) ||
+            costs.get(full.id) === 0 ||
+            scenes.some((s) => s.id === full.id)
+          }
+          onClose={closeFull}
+          src={full.src}
         />
       ) : null}
       {helping ? (
