@@ -1,0 +1,51 @@
+# 章程资料库收集（2026-12-22）：下载 scripts/ccr/sources.json 里公开记录的章程、CC&R、规则，抽文字、去个人信息，
+# 加密后存在分支 ccr-data（和法条库 lawdb-data 同一套加密，见 scripts/law-sweeps/vault.py）。不占 jimmy 电脑。
+# 日志里不打印文件内容。手动触发。
+name: CCR collect
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ccr-collect
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      LAWDB_SECRET: ${{ secrets.AI_GATEWAY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tools
+        run: |
+          sudo apt-get install -y poppler-utils >/dev/null
+          python3 -c 'import cryptography' 2>/dev/null || pip install -q cryptography
+      - name: Open previous data
+        run: |
+          mkdir -p .ccr
+          if git fetch --depth=1 origin ccr-data 2>/dev/null; then
+            git show origin/ccr-data:ccr.tar.gz.enc > /tmp/ccr.enc && python3 scripts/law-sweeps/vault.py open /tmp/ccr.enc /tmp/ccr.tar.gz && tar xzf /tmp/ccr.tar.gz -C .ccr
+          fi
+      - name: Collect
+        run: node scripts/ccr/collect.mjs 2>&1 | tee /tmp/run.log
+      - name: Save to ccr-data
+        run: |
+          V=$PWD/scripts/law-sweeps/vault.py
+          PUB=$(python3 $V pubkey)
+          mkdir -p /tmp/save
+          tar czf /tmp/ccr.tar.gz -C .ccr .
+          python3 $V seal $PUB /tmp/ccr.tar.gz /tmp/save/ccr.tar.gz.enc
+          cp /tmp/run.log /tmp/save/run.log
+          echo '章程资料库：ccr.tar.gz.enc 是加密包（scripts/law-sweeps/vault.py），只有 GitHub Actions 能解开。' > /tmp/save/README.txt
+          git config user.name "ccr bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -f --orphan ccr-data-new
+          git rm -rq --cached . >/dev/null
+          git clean -fdxq
+          cp /tmp/save/* .
+          git add -A
+          git commit -qm "ccr collect"
+          git push -f origin ccr-data-new:ccr-data
