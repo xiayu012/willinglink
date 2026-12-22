@@ -10,6 +10,8 @@ import { courtStep } from "@/workers/gmail/court-step.mjs";
 import { stateOffice } from "@/workers/gmail/state-office.mjs";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";
 import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
+import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmail/financial-obligations.mjs";
+import type { Answers } from "@/lib/fretgone/features/types";
 import { gateway, type GatewayMessage } from "./gateway";
 import { openFile, searchProject } from "./project";
 import { searchWeb } from "./web";
@@ -206,7 +208,7 @@ export function letterShape(id: string, state: string) {
   const m = manifestById(id);
   if (!m?.ownWords) return {};
   const slots = Object.fromEntries(m.fields.filter((f) => f.kind === "text").map((f) => [f.key, `«${f.key}»`]));
-  return { letterShape: m.letter({ ...m.defaults, ...slots, ...(state ? { state } : {}) }), aboutShape: "The letter as our code writes it. Each «key» is where your text for that key lands, inside that sentence. A key you leave out takes its own words out of the letter, so leave out what they have not told you and never put a bracketed blank in." };
+  return { letterShape: m.letter({ ...m.defaults, ...(typeof m.ownWords === "object" ? m.ownWords : {}), ...slots, ...(state ? { state } : {}) }), aboutShape: "The letter as our code writes it. Each «key» is where your text for that key lands, inside that sentence. A key you leave out takes its own words out of the letter, so leave out what they have not told you and never put a bracketed blank in." };
 }
 
 function readFeature(id: string, state: string) {
@@ -247,7 +249,7 @@ async function withLawNote<T extends { error?: string }>(out: T, state: BrainSta
   if (out.error || !draft || channel !== "web" || draft.lawNote || draft.missing.length) return out;
   const st = String(draft.values.state ?? "");
   const m = manifestById(id);
-  if (!st || !m) return out;
+  if (!st || !m || m.lawSwept) return out;
   const body = m.letter({ ...m.defaults, ...draft.values });
   if (/§/.test(body)) return out;
   const f = listed.find((x) => x.id === id);
@@ -337,7 +339,16 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const law = draft.body
     ? draft.body.split("\n").filter((l) => /§|^Under [A-Z]/.test(l.trim()))
     : id === "hold-meeting" || id === "hold-election" ? courtStep(String(values.state ?? "")) : [];
-  return { ...(draft.body && channel === "web" ? { replyNow: "The letter is on their screen, where they can read it. Say only what they need in order to act: that it is ready, and anything that changes what they do, such as a date they could miss or a fact you still need. Before keeping a sentence, ask whether dropping it would cost them anything; what the letter says they can read there, so do not list or summarize its contents, and never say the same thing in two languages. Two short sentences are usually enough. Lay it out so it reads easily. You cannot send or email it; they send it themselves." } : {}), ...(m?.ownWords && draft.body ? { readItThrough: "Read the letter below as the board member who receives it. If a sentence is broken, repeats another, says something they did not say, or leaves out what matters most to them, fix it now by calling draft_letter again with better facts (an empty string clears a key). Never ask them to delete or repair anything in it. If it reads well, answer them." } : {}), missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { mustTellThem: `${note} (Your reply must say this in plain words. A date or a deadline comes first; if theirs may have passed, say so and what still helps.)` } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "Compare each deadline in this law with what they told you. If one has already passed, or the law gives a penalty, fees, a deemed approval or a court remedy that applies to them, you must say it in one plain sentence with the condition it depends on. Only if none of that applies, say just that the letter is ready." } : {}), letter: draft.body ? (old || ownWords || m?.ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
+  return { ...(draft.body && channel === "web" ? { replyNow: "The letter is on their screen, where they can read it. Say only what they need in order to act: that it is ready, and anything that changes what they do, such as a date they could miss or a fact you still need. Before keeping a sentence, ask whether dropping it would cost them anything; what the letter says they can read there, so do not list or summarize its contents, and never say the same thing in two languages. Two short sentences are usually enough. Lay it out so it reads easily. You cannot send or email it; they send it themselves." } : {}), ...(m?.ownWords && draft.body ? { readItThrough: "Read the letter below as the board member who receives it. If a sentence is broken, repeats another, says something they did not say, or leaves out what matters most to them, fix it now by calling draft_letter again with better facts (an empty string clears a key). Never ask them to delete or repair anything in it. If it reads well, answer them." } : {}), ...jointFor(m, answers, channel, draft), missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { mustTellThem: `${note} (Your reply must say this in plain words. A date or a deadline comes first; if theirs may have passed, say so and what still helps.)` } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "Compare each deadline in this law with what they told you. If one has already passed, or the law gives a penalty, fees, a deemed approval or a court remedy that applies to them, you must say it in one plain sentence with the condition it depends on. Only if none of that applies, say just that the letter is ready." } : {}), letter: draft.body ? (old || ownWords || m?.ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
+}
+
+/** 能请邻居联署的信：网页上信的下面有按钮（app/joint-letter.tsx）；邮件里没有按钮，把要发的那封给它。 */
+function jointFor(m: ReturnType<typeof manifestById>, a: Answers, channel: Channel, draft: Draft) {
+  const items = draft.body ? m?.joint?.(a) ?? [] : [];
+  if (!items.length) return {};
+  if (channel === "web") return { neighborsCanSign: "Under this letter is a button that lets neighbors sign the same request: we give them a signing link, count one signature per home and deliver the joint letter. If other homes are affected, tell them about it in a few words. Do not open another feature for that." };
+  if (channel !== "email" || typeof a.state !== "string" || !a.state) return {};
+  return { neighborsCanSign: { how: "If other homes are affected, tell them neighbors can sign the same request: they send this as a new email, and we answer with a signing link to forward.", to: "contact@fretgone.com", subject: obligationsLetterSubject(a.state, crypto.randomUUID().replace(/-/g, "").slice(0, 8)), body: obligationsLetterDraft({ community: String(a.hoaName ?? ""), items, name: String(a.name ?? ""), home: String(a.home ?? "") }) } };
 }
 
 /** 没有说明书、自己写页面的功能的信；没有写信函数的返回空。 */

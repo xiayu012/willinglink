@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { displayLetter, petRuleLetter, treeHazardLetter, vehicleRuleLetter } from './home-rules.mjs';
+import { displayLetter, petJointItems, petRuleLetter, treeHazardLetter, vehicleRuleLetter } from './home-rules.mjs';
 
 for (const blank of [petRuleLetter({ today: '2026-12-18' }), displayLetter({ today: '2026-12-18' }), treeHazardLetter({ today: '2026-12-18' })]) {
   assert.doesNotMatch(blank, /\[|\.\.|§/);
@@ -11,6 +11,41 @@ assert.match(p, /demand that I remove my pet\.\nMy pet: Biscuit, a 70 pound Labr
 assert.match(p, /2\. The complaint and the evidence/);
 assert.match(p, /What I propose: I will keep him leashed in all common areas\./);
 assert.match(petRuleLetter({ issue: 'limit' }), /2\. How the rule has been applied to other households/);
+
+// 让原有宠物留下（2026-12-22，r/HOA jzzbwp）：正式申请，不是只问规矩
+{
+  const d = { issue: 'stay', today: '2026-12-22' };
+  const blank = petRuleLetter(d);
+  assert.doesNotMatch(blank, /\[|\.\.|§|undefined|waive|abandon/i);
+  assert.match(blank, /stay for the rest of their lives, as a written exception[\s\S]*1\. Confirm in writing[\s\S]*the limit applies to any new pet[\s\S]*by 2027-01-05/);
+  const own = petRuleLetter({ ...d, pet: 'three small dogs', since: '2019', story: 'No one objected until a letter came last week', offer: 'keep them leashed; pick up after them.', state: 'Nevada', ruleWhen: 'newer' });
+  assert.match(own, /My pets: three small dogs, living here since 2019\.\n\nNo one objected until a letter came last week\./);
+  assert.match(own, /What I will do:\n- Keep them leashed\.\n- Pick up after them\.\n/);
+  assert.match(own, /The limit was adopted or changed after the pets came to live here\. Nevada Revised Statutes §116\.318\(3\)/);
+  // 规定本来就有、只是没管的：法条用不上，一条都不写；不知道的，写成“如果”
+  assert.doesNotMatch(petRuleLetter({ ...d, state: 'Nevada', ruleWhen: 'older' }), /§/);
+  assert.match(petRuleLetter({ ...d, state: 'California' }), /If the limit was adopted or changed after the pets came to live here, please note this: California Civil Code §4715\(c\)/);
+  assert.match(petRuleLetter({ ...d, state: 'Oregon', ruleWhen: 'newer' }), /If our association is a condominium, please note this: Oregon/);
+  assert.doesNotMatch(petRuleLetter({ ...d, state: 'Ohio', ruleWhen: 'newer' }), /§/);
+  // 纽约市和新泽西老年住宅：和规定何时立的无关，但要本人符合才写
+  assert.match(petRuleLetter({ ...d, state: 'New York', nyc: true, ruleWhen: 'older' }), /§27-2009\.1\(b\)[\s\S]*courts have disagreed on whether it covers condominiums/);
+  assert.doesNotMatch(petRuleLetter({ ...d, state: 'New York' }), /§/);
+  assert.match(petRuleLetter({ ...d, state: 'New Jersey', senior: true, ruleWhen: 'older' }), /§2A:42-104[\s\S]*this letter is my written notice/);
+  assert.doesNotMatch(petRuleLetter({ ...d, state: 'New Jersey', senior: true, whose: 'all' }), /I am 62/);
+  assert.doesNotMatch(petRuleLetter({ ...d, state: 'New Jersey' }), /§/);
+  // 夏威夷的公寓业主还可以再养，信里不替他让掉
+  assert.doesNotMatch(petRuleLetter({ ...d, state: 'Hawaii', condo: true }), /any new pet/);
+  const all = petRuleLetter({ ...d, whose: 'all' });
+  assert.match(all, /every pet that already lives in our community[\s\S]*living in the community on December 22, 2026[\s\S]*Let each household register/);
+  assert.doesNotMatch(all, /my pets|my home/i);
+  assert.match(petRuleLetter({ issue: 'limit', state: 'California' }), /§4715\(c\)/);
+  // 联名信：每条收信程序都读得回来（不超过 300 字、不带冒号）
+  const items = petJointItems(d);
+  const { obligationsLetterDraft } = await import('./financial-obligations.mjs');
+  const { parseSpecialMeetingBody } = await import('./special-meeting.mjs');
+  assert.deepEqual(parseSpecialMeetingBody(obligationsLetterDraft({ community: 'Oak HOA', items, name: 'Ana', home: '12 Elm St' })), { ...parseSpecialMeetingBody(''), community: 'Oak HOA', items, name: 'Ana', home: '12 Elm St' });
+  assert.deepEqual(petJointItems({ issue: 'fee' }), []);
+}
 
 const f = displayLetter({ item: 'usflag', where: 'on my front porch', told: 'the manager said flags need approval', today: '2026-12-18' });
 assert.match(f, /about the flag of the United States on my front porch\.\nWhat I was told: the manager said flags need approval\./);
