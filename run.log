@@ -7,6 +7,29 @@ chapters: 51/56 jurisdictions have all three acts locally
   missing American Samoa             condo, hoa, nonprofit
 law-extract-owner_speech: 26 条都问过，没花钱
 extract owner_speech: 26 with text (reused 26, asked 0, $0.000)
-STOP: law-search-owner_speech: 考题至少 3 道，并且正例反例都要有
-STOP: law-search-owner_speech: 考题至少 3 道，并且正例反例都要有
-摘句 owner_speech 停下（退出码 3），后面不跑
+law-search-owner_speech: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.04，余额 $4.94
+law-search-owner_speech: 问了 18 条，花 $0.064
+law-audit-owner_speech: 考题全过；还要问 48 条（0 条用旧答案），预计 $0.17，余额 $4.88
+law-audit-owner_speech: 问了 52 条，花 $0.154
+audit owner_speech: checked 48 (reused 0, asked 52, $0.154), disputed 6
+  disputed Hawaii § 421J-16(a)
+  disputed Louisiana 9:1141.26(A)(5), 9:1141.24(i)
+  disputed Maryland § 11-108(c)(2), § 11B-111.4(b)
+  disputed Oregon 100.025, 94.778
+  disputed Virginia § 55.1-1815(G), 1-1815
+  disputed West Virginia §36B-3-120(e), 36B-3-120
+law-verify-owner_speech: 考题全过；还要问 6 条（0 条用旧答案），预计 $0.01，余额 $4.73
+law-verify-owner_speech: 问了 12 条，花 $0.010
+verify owner_speech: 6 disputed (asked 12, reused 0, $0.010) → confirmed 0, refuted 3, unresolved 3
+   Hawaii                   refuted § 421J-16(a)
+   Louisiana                refuted 9:1141.26(A)(5), 9:1141.24(i)
+   Maryland                 unresolved § 11-108(c)(2), § 11B-111.4(b)
+   Oregon                   refuted 100.025, 94.778
+   Virginia                 unresolved § 55.1-1815(G), 1-1815
+   West Virginia            unresolved §36B-3-120(e), 36B-3-120
+law-extract-owner_membership: 考题全过；还要问 43 条（0 条用旧答案），预计 $0.03，余额 $4.72
+law-extract-owner_membership: 问了 46 条，花 $0.029
+extract owner_membership: 43 with text (reused 0, asked 46, $0.029)
+STOP: law-search-owner_membership: 考题至少 3 道，并且正例反例都要有
+STOP: law-search-owner_membership: 考题至少 3 道，并且正例反例都要有
+摘句 owner_membership 停下（退出码 3），后面不跑
