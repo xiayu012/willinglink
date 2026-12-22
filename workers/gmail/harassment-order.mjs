@@ -1,0 +1,38 @@
+// 向法院申请禁止令用的事实陈述（2026-12-22，亲自读 300 个帖子：17gomwv 董事威胁撞死孩子、1f7fhk9 业主上门砸门骂走主席、1kttuij、r7vkio、1hiyucd、199wh16、1p3cnfb）。
+// 以前遇到威胁只能给 HOA 写信，HOA 管不了人身安全。这里写的是法院表格里“发生了什么”那一栏能直接用的陈述，不是给对方的信。
+// 只写用户说过的事，不加形容、不替他断言够不够格；宣誓和签名在法院自己的表格上。
+import { HARASSMENT_ORDERS } from './harassment-order-states.mjs';
+
+export const orderFor = (state) => HARASSMENT_ORDERS[state] || null;
+export const ASKS = {
+  contact: 'Not contact me in any way, including through other people, by phone, message or social media.',
+  away: 'Stay away from me and my home.',
+  property: 'Not come onto my property or damage anything on it.',
+  family: 'Not contact or come near the people who live with me.',
+};
+const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+const para = (x) => { const s = String(x || '').trim(); return /[.!?]["'”]?$/.test(s) ? s : `${s}.`; };
+
+export function harassmentStatement({ state = '', other = '', relation = '', incidents = '', latest = '', fear = '', proof = '', witnesses = '', police = '', told = '', asks = [], name = '' }) {
+  const o = orderFor(state);
+  const who = t(other) || 'this person';
+  const want = (asks.length ? asks : ['contact', 'away']).filter((k) => ASKS[k]).map((k) => ASKS[k]);
+  return [
+    `Statement of facts for ${o ? o.order : 'a court order to stop threats or harassment'}`,
+    ...(name ? [`Person asking for the order: ${t(name)}`] : []),
+    `Person the order is against: ${t(other) || 'I do not know the name.'}`,
+    '',
+    ...(relation ? [`How I know ${who}: ${para(relation)}`, ''] : []),
+    'What happened:',
+    para(incidents),
+    ...(latest ? ['', `The most recent time: ${para(latest)}`] : []),
+    ...(fear ? ['', `How this has affected me: ${para(fear)}`] : []),
+    ...(told ? ['', `What I did to make it stop: ${para(told)}`] : []),
+    ...(police ? ['', `Police: ${para(police)}`] : []),
+    ...(witnesses ? ['', `People who saw or heard it: ${para(witnesses)}`] : []),
+    ...(proof ? ['', `What I can show the court: ${para(proof)}`] : []),
+    '',
+    `I ask the court to order ${who} to:`,
+    ...want.map((x, i) => `${i + 1}. ${x}`),
+  ].join('\n');
+}
