@@ -162,6 +162,44 @@
   text-align: left;
 }
 
+.cashOut {
+  margin: 22px 2px 0;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.how {
+  margin: 6px 2px 14px;
+  font-size: 14px;
+  line-height: 1.4;
+  opacity: 0.8;
+}
+
+.paste {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0 12px;
+}
+
+.topup .paste button {
+  flex: none;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-weight: 600;
+}
+
+.topup .back {
+  display: block;
+  margin: 10px auto 0;
+  padding: 8px 12px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 15px;
+}
+
 .out label {
   display: block;
   margin: 0 2px 8px;
@@ -254,4 +292,9 @@
   border: 0;
   border-radius: 16px;
   background: #fff;
+}
+
+.paste input {
+  flex: 1;
+  min-width: 0;
 }

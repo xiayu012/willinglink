@@ -539,26 +539,39 @@ export const collect = (
 /** 转出去最少这么多美分。再小就只是在耗我们的网费 */
 export const LEAST_OUT = 10;
 
-/** 他刷脸，把钱转到自己的别处（比如 Cash App）。 */
+/**
+ * 把钱转到他自己的别处（Cash App、Coinbase、Robinhood……），换成美元在那边办。
+ * 有刷脸钱包的刷脸；没有的（简易钱包，老板 2026-12-22 要能提）用这台浏览器的小钥匙签。
+ */
 export const sendOut = (
   visitor: string,
   to: Address,
   amount: number,
-  proof: Signed
+  proof: Signed,
+  pocketAddress: string | null = null
 ) =>
   open(async (sql, on) => {
     const face = await faceOf(sql, visitor);
+    const pocket =
+      !face && pocketAddress
+        ? await pocketOf(sql, visitor, pocketAddress)
+        : null;
+    const from = face
+      ? { address: face.address, owners: faceOwners(face.public_key) }
+      : pocket
+        ? { address: pocket.address, owners: [pocket.public_key] }
+        : null;
     if (
-      !face ||
+      !from ||
       amount < LEAST_OUT ||
-      (await balance(on, face.address)) < amount
+      (await balance(on, from.address)) < amount
     ) {
       return { ok: false };
     }
-    await build(on, face.address, faceOwners(face.public_key));
+    await build(on, from.address, from.owners);
     const go = await check(
       on,
-      face.address,
+      from.address,
       moveData({ to, cents: amount }),
       proof
     );

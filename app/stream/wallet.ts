@@ -471,6 +471,32 @@ export async function collect(visitor: string, face: Face, cents: number) {
   return Boolean(reply?.ok);
 }
 
+/** 简易钱包（没有刷脸）：用这台浏览器的小钥匙，把钱转到他自己别处的钱包。 */
+export async function sendOutPocket(
+  visitor: string,
+  to: Address,
+  cents: number
+) {
+  const pocket = await myPocket();
+  if (!pocket) {
+    return false;
+  }
+  const { nonce, signature } = await signOperation(
+    pocket.address,
+    [pocketSigner(pocket)],
+    moveData({ to, cents })
+  );
+  const reply = await call<{ ok: boolean }>({
+    visitor,
+    step: "send",
+    pocket: pocket.address,
+    to,
+    cents,
+    signed: { nonce, signature },
+  });
+  return Boolean(reply?.ok);
+}
+
 /** 刷脸，把钱转到他自己别处的钱包。 */
 export async function sendOut(
   visitor: string,
