@@ -5,10 +5,10 @@ chapters: 51/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-dispute_channel: 考题全过；还要问 1 条（42 条用旧答案），预计 $0.00，余额 $4.28
-law-extract-dispute_channel: 问了 1 条，花 $0.002
-extract dispute_channel: 43 with text (reused 42, asked 1, $0.002)
+law-extract-dispute_channel: 43 条都问过，没花钱
+extract dispute_channel: 43 with text (reused 43, asked 0, $0.000)
 fallback for 0 jurisdictions, 0 got new pages
+done 56 jurisdictions
 law-audit-dispute_channel: 42 条都问过，没花钱
 audit dispute_channel: checked 42 (reused 42, asked 0, $0.000), disputed 14
   disputed Arizona § 32-2199.01(A)
@@ -25,9 +25,8 @@ audit dispute_channel: checked 42 (reused 42, asked 0, $0.000), disputed 14
   disputed Puerto Rico § 1293f(a)
   disputed Washington 64.90.405(1)(w), 61.24.156(5)(b), 64.90.405:, 64.90.405, 61.24.156:
   disputed Wisconsin § 703.245(4)
-law-verify-dispute_channel: 考题全过；还要问 13 条（0 条用旧答案），预计 $0.02，余额 $4.28
-law-verify-dispute_channel: 问了 15 条，花 $0.020
-verify dispute_channel: 14 disputed (asked 15, reused 0, $0.020) → confirmed 4, refuted 5, unresolved 5
+law-verify-dispute_channel: 13 条都问过，没花钱
+verify dispute_channel: 14 disputed (asked 0, reused 13, $0.000) → confirmed 4, refuted 5, unresolved 5
    Arizona                  confirmed 33-1242
    Connecticut              confirmed 47-278(d)(1)
    District of Columbia     unresolved § 42-1903.08(a)(11), § 42-1903.08, 42-1903.08
@@ -42,8 +41,79 @@ verify dispute_channel: 14 disputed (asked 15, reused 0, $0.020) → confirmed 4
    Puerto Rico              unresolved § 1293f(a)
    Washington               unresolved 64.90.405(1)(w), 61.24.156(5)(b), 64.90.405:, 64.90.405, 61.24.156:
    Wisconsin                refuted § 703.245(4)
-STOP: law-extract-owner_inquiry: 考题错 1 道，先改问法，不许全量：
-  Virginia（应为 YES）：{"quotes":[]}
-STOP: law-extract-owner_inquiry: 考题错 1 道，先改问法，不许全量：
-  Virginia（应为 YES）：{"quotes":[]}
-摘句 owner_inquiry 停下（退出码 3），后面不跑
+law-extract-owner_inquiry: 考题全过；还要问 34 条（3 条用旧答案），预计 $0.10，余额 $4.25
+law-extract-owner_inquiry: 问了 35 条，花 $0.013
+extract owner_inquiry: 37 with text (reused 3, asked 35, $0.013)
+law-search-owner_inquiry: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.05，余额 $4.24
+law-audit-owner_inquiry: 考题全过；还要问 51 条（0 条用旧答案），预计 $0.15，余额 $4.18
+law-audit-owner_inquiry: 问了 55 条，花 $0.169
+audit owner_inquiry: checked 51 (reused 0, asked 55, $0.169), disputed 19
+  disputed Arizona § 33-1242(B), § 33-1803(C)
+  disputed California § 5935(c)
+  disputed Colorado § 38-33.3-316(8)
+  disputed Connecticut § 47-278(d)(2)
+  disputed Hawaii § 514B-154.5(a)(14)., § 514B-154.5(c)., § 514B-154.5(a)(14), § 514B-154
+  disputed Idaho § 55-1528, § 55-3205
+  disputed Louisiana § 9:1141.20(A)(1)(c)
+  disputed Maryland § 11-109.2(b)(2), 11-109.2), § 11B-112(a)(1)(iii), 11B-112)
+  disputed Massachusetts § 6(d)
+  disputed Minnesota § 515B.3-102(i), § 515B.3-102, 515B.3-102.
+  disputed Nebraska § 76-874(g), 76-874, § 76-884(b), 76-801, 76-894
+  disputed Oregon 94.670(8)(a), 94.670(11)
+  disputed Puerto Rico § 1293f(a)(2)(A)
+  disputed Rhode Island § 34-36.2-7
+  disputed Tennessee § 66-27-502(a):, 66-27-502, § 66-27-503, § 48-66-102(a):, 48-66-102
+  disputed Texas § 82.1141(e), § 209.005(e), § 209.007(c), § 82.1141, § 209.005
+  disputed Utah §§ 57-8-17(4), 57-8a-227, § 57-8-17:, § 57-8a-227:
+  disputed Virginia § 55.1-1815, 1-1815, § 55.1-1949, 1-1949
+  disputed Wisconsin § 710.18(7)(b).
+law-verify-owner_inquiry: 考题全过；还要问 16 条（0 条用旧答案），预计 $0.03，余额 $4.01
+law-verify-owner_inquiry: 问了 22 条，花 $0.031
+verify owner_inquiry: 19 disputed (asked 22, reused 0, $0.031) → confirmed 0, refuted 13, unresolved 6
+   Arizona                  refuted § 33-1242(B), § 33-1803(C)
+   California               refuted § 5935(c)
+   Colorado                 refuted § 38-33.3-316(8)
+   Connecticut              refuted § 47-278(d)(2)
+   Hawaii                   refuted § 514B-154.5(a)(14)., § 514B-154.5(c)., § 514B-154.5(a)(14), § 514B-154
+   Idaho                    refuted § 55-1528, § 55-3205
+   Louisiana                refuted § 9:1141.20(A)(1)(c)
+   Maryland                 unresolved § 11-109.2(b)(2), 11-109.2), § 11B-112(a)(1)(iii), 11B-112)
+   Massachusetts            unresolved § 6(d)
+   Minnesota                refuted § 515B.3-102(i), § 515B.3-102, 515B.3-102.
+   Nebraska                 refuted § 76-874(g), 76-874, § 76-884(b), 76-801, 76-894
+   Oregon                   refuted 94.670(8)(a), 94.670(11)
+   Puerto Rico              unresolved § 1293f(a)(2)(A)
+   Rhode Island             unresolved § 34-36.2-7
+   Tennessee                refuted § 66-27-502(a):, 66-27-502, § 66-27-503, § 48-66-102(a):, 48-66-102
+   Texas                    refuted § 82.1141(e), § 209.005(e), § 209.007(c), § 82.1141, § 209.005
+   Utah                     refuted §§ 57-8-17(4), 57-8a-227, § 57-8-17:, § 57-8a-227:
+   Virginia                 unresolved § 55.1-1815, 1-1815, § 55.1-1949, 1-1949
+   Wisconsin                unresolved § 710.18(7)(b).
+records written: ['dispute_channel', 'owner_inquiry']
+file:///home/runner/work/willinglink/willinglink/workers/gmail/law-sweeps.mjs:2146
+      'Delaware': { has: 'board must answer an owner's written inq', url: 'https://legis.delaware.gov/SessionLaws/Chapter?id=16397' },
+                                                     ^
+
+SyntaxError: Unexpected identifier 's'
+    at compileSourceTextModule (node:internal/modules/esm/utils:346:16)
+    at ModuleLoader.moduleStrategy (node:internal/modules/esm/translators:110:18)
+    at #translate (node:internal/modules/esm/loader:559:20)
+    at afterLoad (node:internal/modules/esm/loader:612:29)
+    at ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:617:12)
+    at #createModuleJob (node:internal/modules/esm/loader:640:36)
+    at #getJobFromResolveResult (node:internal/modules/esm/loader:353:34)
+    at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:321:41)
+
+Node.js v22.24.0
+Traceback (most recent call last):
+  File "/home/runner/work/willinglink/willinglink/scripts/law-sweeps/selftest.py", line 14, in <module>
+    S=json.loads(out)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
