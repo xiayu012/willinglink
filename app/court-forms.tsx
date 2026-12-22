@@ -11,6 +11,9 @@ type Annotation = { subtype?: string; fieldName?: string; id: string };
 type PdfDoc = { numPages: number; getPage: (n: number) => Promise<{ getAnnotations: () => Promise<Annotation[]> }>; annotationStorage: { setValue: (id: string, v: { value: string | boolean }) => void }; saveDocument: () => Promise<Uint8Array<ArrayBuffer>> };
 type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (o: object) => { promise: Promise<PdfDoc>; destroy: () => Promise<void> } };
 
+// idrOpenMail 本来钉在信框右下角；这里要排在文字中间，不然会盖住别的内容（2026-12-22 上线后截图发现）。
+const INFLOW: React.CSSProperties = { position: "static", minHeight: 44, width: "100%", justifyContent: "center", border: 0 };
+
 async function fill(lib: PdfJs, f: CourtForm) {
   const res = await fetch(`/forms/ca/${f.file}`);
   if (!res.ok) throw new Error(`Form not available: ${f.file}`);
@@ -77,13 +80,13 @@ export function CourtForms({ forms, blanks, filing, zh = false, onFill }: { form
           ))}
         </ul>
       ) : (
-        <button type="button" className={styles.idrOpenMail} style={{ minHeight: 44 }} disabled={state === "busy"} onClick={run}>
+        <button type="button" className={styles.idrOpenMail} style={INFLOW} disabled={state === "busy"} onClick={run}>
           {state === "busy" ? (zh ? "正在填表" : "Filling in the forms") : zh ? "替我填好法院表格" : "Fill in the court forms"}
         </button>
       )}
       {ready && filing && (
         <div>
-          <a href={filing.href} target="_blank" rel="noreferrer" className={styles.idrOpenMail} style={{ minHeight: 44 }}>{filing.title}</a>
+          <a href={filing.href} target="_blank" rel="noreferrer" className={styles.idrOpenMail} style={INFLOW}>{filing.title}</a>
           <p>{filing.text}</p>
         </div>
       )}
