@@ -55,6 +55,16 @@ for (const s of sources) {
     if (!res.ok) throw new Error(`http ${res.status}`);
     const buf = Buffer.from(await res.arrayBuffer());
     const id = createHash("sha1").update(s.url).digest("hex").slice(0, 12);
+    // 网页版章程（HTML）：去掉脚本、样式和标签，留正文。
+    if (/text\/html/i.test(res.headers.get("content-type") || "")) {
+      const html = buf.toString("utf8").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<nav[\s\S]*?<\/nav>|<footer[\s\S]*?<\/footer>/gi, " ").replace(/<\/(p|div|li|h\d|tr|br)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&rsquo;/g, "'").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n\n");
+      const text = scrub(html);
+      if (text.trim().length < 3000) { console.log(`skip (web page too short, ${text.trim().length} chars): ${s.community}`); failed++; continue; }
+      fs.writeFileSync(path.join(OUT, "text", `${s.state}-${id}.txt`), text);
+      fs.appendFileSync(manifestPath, JSON.stringify({ id, ...s, chars: text.length, collected: new Date().toISOString().slice(0, 10), format: "html", note: "reference sample from another community; never present as the user's own document" }) + "\n");
+      added++; console.log(`ok ${s.state} ${s.community} (web page): ${text.length} chars`);
+      continue;
+    }
     const pdf = path.join(OUT, `${id}.pdf`);
     fs.writeFileSync(pdf, buf);
     let text = "";
