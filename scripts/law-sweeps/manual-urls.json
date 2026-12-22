@@ -149,6 +149,27 @@
   {
    "url": "https://www.flsenate.gov/Laws/Statutes/2026/468.432",
    "act": "community association manager license 468.432"
+  },
+  {
+   "url": "http://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0600-0699/0617/Sections/0617.{x}.html",
+   "act": "nonprofit corporation act ch.617 meetings of members",
+   "letters": [
+    "0701",
+    "0702",
+    "0703",
+    "0704",
+    "0705",
+    "0706",
+    "0707",
+    "0721",
+    "0722",
+    "0723",
+    "0725",
+    "0727",
+    "0728",
+    "0801",
+    "0802"
+   ]
   }
  ],
  "Texas": [
@@ -243,6 +264,32 @@
   {
    "url": "https://docs.legis.wisconsin.gov/statutes/statutes/349/13",
    "act": "towing"
+  },
+  {
+   "url": "https://docs.legis.wisconsin.gov/statutes/statutes/181/vii/{x}",
+   "act": "nonprofit corporation act ch.181 subch VII members",
+   "letters": [
+    "0701",
+    "0702",
+    "0703",
+    "0704",
+    "0705",
+    "0706",
+    "0707",
+    "0720",
+    "0721",
+    "0722",
+    "0725",
+    "0727",
+    "0728",
+    "0730"
+   ]
+  }
+ ],
+ "Nevada": [
+  {
+   "url": "https://www.leg.state.nv.us/nrs/nrs-082.html",
+   "act": "nonprofit corporations ch.82"
   }
  ]
 }
