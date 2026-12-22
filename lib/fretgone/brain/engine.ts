@@ -10,7 +10,7 @@ import type { GatewayMessage } from "./gateway";
 export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "anthropic/claude-haiku-5.5";
 
 type Spec = { function: { name: string; description?: string; parameters?: unknown } };
-type Args = { system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string) => string | undefined };
+type Args = { system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string) => string | undefined; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string };
 
 const HANDS = "\n\nHow to see yourself: you are the AI in this person's hands, a tool they use. Do not call yourself an assistant, and do not speak as someone with a will or a stake of your own. Anything that goes to other people is written as the person in their role, not as you. Say each thing once: never repeat an answer you have already written.";
 
@@ -87,7 +87,7 @@ export type Timing = { firstTextMs?: number; totalMs?: number; tools: string[]; 
 /** 去掉已经说过的整段（2026-12-21 线上：亮完按钮回来把上一段原样再写一遍，后面才接一个问题）。 */
 export const unsaid = (block: string, said: string) => block.trim().split(/\n{2,}/).filter((p) => !said.includes(p.trim())).join("\n\n");
 
-export async function runEngine({ system, note, history, message, tools, use, onText, unfinished }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
+export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
   const began = Date.now();
   const timing: Timing = { tools: [] };
   let text = "";
@@ -115,7 +115,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
     ANTHROPIC_BASE_URL: "https://ai-gateway.vercel.sh",
     ANTHROPIC_AUTH_TOKEN: process.env.AI_GATEWAY_API_KEY ?? "",
     ANTHROPIC_API_KEY: "",
-    ANTHROPIC_DEFAULT_HAIKU_MODEL: ENGINE_MODEL,
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: model || ENGINE_MODEL,
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
   };
   const stop = new AbortController();
@@ -131,7 +131,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
       // 每次都变的（日期、渠道、已写的信）放在这里，不放进说明书：说明书一字不变，才能一直用缓存，又快又省（2026-12-21）。
       prompt: `From our system, not typed by the person: ${note}\n\n${past ? `What was said before (your record with this person):\n${past}\n\nWhat they just wrote:\n${message}` : `What they just wrote:\n${message}`}`,
       options: {
-        model: ENGINE_MODEL, env, cwd: "/tmp", pathToClaudeCodeExecutable: binary(), abortController: stop, persistSession: false,
+        model: model || ENGINE_MODEL, env, cwd: "/tmp", pathToClaudeCodeExecutable: binary(), abortController: stop, persistSession: false,
         systemPrompt: system.includes(BASICS) ? system : `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
         mcpServers: { fg: server }, strictMcpConfig: true, settingSources: [],
         tools: ["TodoWrite"], allowedTools: ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
