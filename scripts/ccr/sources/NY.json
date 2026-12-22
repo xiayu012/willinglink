@@ -1,0 +1,23 @@
+[
+ {
+  "state": "NY",
+  "community": "Radisson",
+  "type": "declaration",
+  "url": "https://esd.ny.gov/sites/default/files/media/document/RadissonDeclarationAmendment49.pdf",
+  "source": "NY Empire State Development"
+ },
+ {
+  "state": "NY",
+  "community": "Soft Maple Flow",
+  "type": "declaration",
+  "url": "https://lewiscountyny.gov/wp-content/uploads/2026/06/Soft-Maple-_-APA-Restrictions.pdf",
+  "source": "Lewis County NY government"
+ },
+ {
+  "state": "NY",
+  "community": "Capital Hill Condominium",
+  "type": "condominium declaration",
+  "url": "https://chcondo.com/wp-content/uploads/2021/03/CHC-Declaration-less-Floor-Plans.pdf",
+  "source": "association website"
+ }
+]

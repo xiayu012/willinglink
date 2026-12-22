@@ -1,0 +1,30 @@
+[
+ {
+  "state": "CA",
+  "community": "647 N Santa Cruz Ave (Los Gatos)",
+  "type": "draft CC&Rs",
+  "url": "https://www.losgatosca.gov/DocumentCenter/View/41393/Draft-CCNandRs---647-N-Santa-Cruz-Ave-PDF",
+  "source": "Town of Los Gatos CA planning record"
+ },
+ {
+  "state": "CA",
+  "community": "Cottonwood (Placerville)",
+  "type": "CC&Rs",
+  "url": "https://www.cityofplacerville.org/media/Planning%20Commission/2022%20Planning%20Commission/2022%2010%2004/Item_12_01/Item_12_01-Cottonwood-CCRs-Att_1.pdf",
+  "source": "City of Placerville CA planning commission attachment"
+ },
+ {
+  "state": "CA",
+  "community": "Lofton (San Francisco MOHCD)",
+  "type": "draft CC&Rs (2019)",
+  "url": "https://sfmohcd.org/sites/default/files/Documents/MOH/Housing%20Listing%20Photos/Lofton_CC&Rs_DRAFT_10.01.19.pdf",
+  "source": "San Francisco Mayor's Office of Housing"
+ },
+ {
+  "state": "CA",
+  "community": "Pepperdine community CC&Rs",
+  "type": "CC&Rs",
+  "url": "https://www.pepperdine.edu/reo/content/cvc_ccrs.pdf",
+  "source": "Pepperdine University real estate office"
+ }
+]
