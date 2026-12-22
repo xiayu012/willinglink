@@ -51,6 +51,8 @@ jobs:
           python3 $V seal $PUB /tmp/ccr.tar.gz /tmp/save/ccr.tar.gz.enc
           cp /tmp/run.log /tmp/save/run.log
           echo '章程资料库：ccr.tar.gz.enc 是加密包（scripts/law-sweeps/vault.py），只有 GitHub Actions 能解开。' > /tmp/save/README.txt
+          # 数据分支不是网站：不让 Vercel 去构建它（每次都会报一条失败的部署）。
+          echo '{"git":{"deploymentEnabled":false}}' > /tmp/save/vercel.json
           git config user.name "ccr bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -f --orphan ccr-data-new
