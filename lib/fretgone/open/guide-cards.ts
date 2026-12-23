@@ -233,6 +233,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for changing the recorded documents (amendment). For one repair at their own home, use repair.",
     cannot: "Does not make the board adopt anything; they should not start on common property before written approval.",
   },
+  "conflict-notice": {
+    use: "A director, a relative or the manager's sister company may profit from a contract: asks for disclosure, the contract and every bid, and cites the law in Florida, Illinois and Arizona. Also when a director openly offers to be paid to manage the association in place of the management company: a friendly letter, before the vote, asking for other quotes for the same duties, a written agreement, someone to take over if that person leaves, a second owner approving payments, and a six month trial. Neighbors can sign that one with the button under the letter.",
+    avoid: "Not for firing or not renewing a management company (management-company). Not proof that anyone did wrong.",
+    cannot: "Does not say whether a paid manager needs a license in their state; the letter asks the board to find out.",
+  },
   "vehicle-rule": {
     use: "The association objects to a work truck, company car, pickup, police or fire vehicle, RV, boat, trailer or a car that does not run at their own home. Ask the state and what the vehicle is: in Florida HOAs, Utah and (from January 1, 2027) Minnesota an ordinary work vehicle in the driveway is protected, and several states protect police, fire, ambulance or utility vehicles; the letter then cites the law and asks the board to withdraw, for neighbors with the same notice too.",
     avoid: "Not for a ban on a public street, a tow, or an assigned space. If a fine is already charged, use fine-dispute; it cites the same law.",

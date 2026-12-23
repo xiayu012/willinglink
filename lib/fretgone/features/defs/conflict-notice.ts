@@ -1,15 +1,15 @@
-import { conflictNoticeLetter } from "@/workers/gmail/conflict-notice.mjs";
+import { conflictJointItems, conflictNoticeLetter } from "@/workers/gmail/conflict-notice.mjs";
 import { STATE_NOT_ASKED } from "../common";
 import { checks, SIGN, type FeatureManifest } from "../types";
 
-// 董事或管理公司和承包商有利益关系（2026-12-16，覆盖地图缺口六）。没有后台流程：业主从自己的邮箱发给董事会和物业。佛州公寓多一段读过原文的 §718.3027；其他州不写条文。
+// 董事或管理公司和承包商有利益关系（2026-12-16，覆盖地图缺口六）。没有后台流程：业主从自己的邮箱发给董事会和物业。2026-12-23 加“董事自己收钱来管”（evmgzz）：表决前先谈好比价、合同、接替的人、两人签字；邻居能一起签。佛州公寓多一段读过原文的 §718.3027；其他州不写条文。
 export const conflictNotice: FeatureManifest = {
   id: "conflict-notice",
   title: "A director or manager may profit from a contract",
-  what: "A director's company, a relative or the manager's sister company doing the work: ask the board to disclose any interest and send the contract and every bid.",
+  what: "A director's company, a relative or the manager's sister company doing the work: ask the board to disclose any interest and send the contract and every bid. Or a director wants to be paid to manage the association instead of the management company: ask for other quotes, a written agreement, a backup person and a second signer before the vote.",
   example: "In Illinois, our director Gary Stoltz's brother-in-law runs Northwind Roofing, which was awarded a $64,500 roof replacement contract at our condominium on August 18. I want the board to disclose any interest it has in that contract and send us the contract and every bid. I'm Angela Ruiz at 301 Lakeview Terrace Unit 4, Brookfield Condominium Association.",
   audience: "owner",
-  card: { group: "board", button: "Ask about a conflict of interest", text: "A director's company, a relative, or the manager's sister company doing the work? Ask the board in writing to disclose any interest and to send the contract and every bid. In a Florida condominium, the law also sets a vote and lets owners cancel the contract." },
+  card: { group: "board", button: "Ask about a conflict of interest", text: "A director's company, a relative, or the manager's sister company doing the work, or a director who wants to be paid to run the building? Ask the board in writing to disclose any interest and to send the contract and every bid. In a Florida condominium, the law also sets a vote and lets owners cancel the contract." },
   steps: (a) => {
     const state = a.state;
     return [
@@ -21,12 +21,14 @@ export const conflictNotice: FeatureManifest = {
   fields: [
     STATE_NOT_ASKED,
     { key: "condo", kind: "check", label: "My home is in a condominium (not a townhome HOA).", about: "true if the home is a condominium", when: (a) => a.state === "Florida" || a.state === "Illinois" || a.state === "Arizona" },
+    { key: "self", kind: "check", label: "A board member wants to be paid to manage the association.", about: "true if a director openly offers to do the management work for pay, or already does; false if a company or relative is involved" },
     { key: "work", kind: "text", label: "What the work or contract is (e.g. the roof replacement)", about: "the work or contract" },
     { key: "vendor", kind: "text", exact: true, label: "The company (e.g. Top Roofing LLC)", about: "the vendor's name" },
     { key: "amount", kind: "text", exact: true, label: "Amount, if you know it (e.g. $120,000)", about: "the contract amount, a plain number" },
     { key: "connection", kind: "text", label: "The connection you have heard of (e.g. the owner of the company is the president's brother)", about: "how the director or manager is connected to the vendor, in the person's words", required: true, ask: "Who is connected to the contractor or vendor, and how?" },
     ...SIGN,
   ],
-  subject: "Request: any connection between the board or manager and this vendor",
-  letter: (a) => conflictNoticeLetter({ ...a, ...checks(a, "condo") }),
+  subject: (a) => (a.self === true ? "Before we vote: a board member as paid manager" : "Request: any connection between the board or manager and this vendor"),
+  joint: (a) => conflictJointItems(checks(a, "self")),
+  letter: (a) => conflictNoticeLetter({ ...a, ...checks(a, "condo", "self") }),
 };
