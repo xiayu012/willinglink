@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { roofBoardLetter, roofNeighborLetter, sharedRoof } from './shared-roof.mjs';
+
+const p = { found: 'Most of the roof is original, and old and new shingles meet at a seam over the shared wall.', planned: 'spring 2027', said: 'No', tried: 'the previous owner refused', name: 'Ana Reyes', home: '12 Elm Street', today: '2026-12-23' };
+const n = roofNeighborLetter({ ...p, estate: true, theirs: '14 Elm Street' });
+assert.match(n, /^To the trustee, executor or whoever is handling 14 Elm Street\n/);
+assert.match(n, /who has authority to sign for the property/);
+assert.match(n, /around spring 2027\./);
+assert.match(n, /by January 6, 2027/);
+assert.match(n, /not have work done on your side without your written permission/);
+const m = roofNeighborLetter({});
+assert.match(m, /^Hello,/);
+assert.doesNotMatch(m, /loss|What was found|undefined/);
+const b = roofBoardLetter(p);
+assert.match(b, /I was told: "No\." Please confirm that in writing/);
+assert.match(b, /attach them to the minutes/);
+assert.match(roofBoardLetter({}), /If the board believes it has no such power, please say so in writing/);
+assert.doesNotMatch(n + m + b, /FretGone|undefined|\[/);
+assert.equal(sharedRoof('We live in a duplex and the neighbor refused to replace the roof on their half.'), true);
+assert.equal(sharedRoof('Our townhouse roof leaks and the HOA will not fix it.'), false);
+assert.equal(sharedRoof('My neighbor in the duplex refuses to turn the music down.'), false);
+console.log('shared roof ok');
