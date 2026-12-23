@@ -5,7 +5,7 @@ import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 import { endLines, returnLines } from './manager-law.mjs';
 
-export const MANAGER_KINDS = { considering: 'We are thinking about switching companies', notice: 'The manager is not doing the job', nonrenew: 'Stop the contract from renewing, or end it', handover: 'The contract is ending: get everything back', builder: 'The builder still owes us money, papers or a bond', former: 'Former directors will not hand over' };
+export const MANAGER_KINDS = { considering: 'We are thinking about switching companies', notice: 'The manager is not doing the job', nonrenew: 'Stop the contract from renewing, or end it', handover: 'The contract is ending: get everything back', builder: 'The builder still owes us money, papers or a bond', former: 'Former directors will not hand over', bank: 'The bank answers only to the manager, not to the board' };
 export const MANAGER_DAYS = 10;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 const t = (x) => String(x ?? '').trim().replace(/[.\s]+$/, '');
@@ -78,10 +78,34 @@ const BUILDER = [
   'Contracts you or your appointed directors signed for the association that are still running, with end dates, and whether the other company is connected to you.',
   'A list of anything on this letter that you do not have.',
 ];
+// 银行只认物业、不认董事会（2026-12-23，r/HOA 1xg38il，纽约合作公寓：银行把改签字人的表给了物业，叫董事会去找物业）。
+// 会开了、决议有了，还差这一封：请银行说清账户在谁名下、谁有权下指令、缺什么纸。银行谨慎有它的道理，账户也可能真是物业开的，所以先问户名和开户协议，不指责。
+// 第二封给物业：请它照董事会的决定书面告诉银行。日常付款照旧，别因为争权限断了电费保险。
+// 退路是董事会自己能做的事：用协会自己的名字另开账户。不引法条，各家银行要什么纸由银行自己定。
+function bankLetter({ bank, company, problems, us, sign, due }) {
+  const mgr = t(company) ? `our management company, ${t(company)}` : 'our management company';
+  return [
+    bank ? `To ${t(bank)}` : 'To our bank', '',
+    `I am writing on behalf of the elected Board of Directors of ${us}. The money in these accounts belongs to ${us}, and the board decides who may act on them. ${mgr[0].toUpperCase() + mgr.slice(1)}${t(company) ? ',' : ''} is a company the board hired.`,
+    ...(sentence(problems) ? ['', `So far: ${sentence(problems)}`] : []), '',
+    'The board has voted on who may sign on these accounts and who may view them. The resolution, the minutes and the secretary\'s certificate are attached.', '',
+    `Please answer the board directly, in writing, by ${due}:`,
+    ...numbered([
+      `For every account that holds money of ${us}: the exact name on the account, the last four digits, and the customer named in the account agreement.`,
+      'Who can sign, move money or give instructions on each account today, and the paper that gave them that authority.',
+      'Every form and document you need to put the attached resolution into effect. Please send the forms to the board. If you sent them to the manager, send us the same set.',
+      'View-only online access and monthly statements for the directors named in the resolution. If this can start before the signers change, please start it now.',
+      'The name and direct contact of the person who will handle this. If your answer to any item is no, the reason and the section of the account agreement it rests on.',
+    ]), '',
+    'Please do not stop regular payments while you work on this. We will come in person with identification, or meet any other step you use to confirm who we are.', '',
+    'If the accounts cannot be put under the board\'s direction, the board will consider opening accounts in the association\'s own name at another bank and moving the money there.',
+    '', 'Please reply to this email.', ...(sign.length ? ['', ...sign] : []),
+  ].join('\n');
+}
 const numbered = (/** @type {string[]} */ xs) => xs.map((x, i) => `${i + 1}. ${x}`);
 
 /** 第二封。thinking：给每家想请的公司同一份问题；要结束或在交接：告诉每一户钱往哪交；开发商：问收着保证金的政府部门。 */
-export function managerSecond({ kind = '', company = '', successor = '', endDate = '', payFrom = '', homes = '', alone = false, hoaName = '', name = '', role = '' } = {}) {
+export function managerSecond({ kind = '', company = '', bank = '', successor = '', endDate = '', payFrom = '', homes = '', alone = false, hoaName = '', name = '', role = '' } = {}) {
   const sign = [name, role, hoaName].filter(Boolean);
   const end = sign.length ? ['', ...sign] : [];
   const us = hoaName ? t(hoaName) : 'our association';
@@ -124,6 +148,25 @@ export function managerSecond({ kind = '', company = '', successor = '', endDate
       ...end,
     ].join('\n'),
   };
+  if (kind === 'bank') return {
+    title: 'To the management company: tell the bank to follow the board',
+    recipient: 'Your management company',
+    subject: 'From the board: our bank accounts',
+    watch: true,
+    body: [
+      company ? `To ${t(company)}` : 'To our management company', '',
+      `The board has voted on who may sign on and view the association's accounts${bank ? ` at ${t(bank)}` : ''}. The bank has told us to go through you, so please do this by ${human(addDays(fineToday(), MANAGER_DAYS))}:`, '',
+      ...numbered([
+        'Write to the bank, with a copy to every director, that you act for the association at the board\'s direction and that it should follow the attached resolution.',
+        'Send the board every form the bank gave you for this.',
+        'Send a list of every account that holds the association\'s money: the bank, the exact name on the account, the last four digits, the balance, and who can sign or log in.',
+        'If any of our money is in an account under your name or together with another community\'s money, tell us which and how it is kept apart.',
+      ]), '',
+      'Please keep paying the regular bills as you do now. This is about the board being able to see and direct its own accounts, whoever manages the building. It is not a complaint about your work.', '',
+      'If something in our agreement stands in the way, send us that section.',
+      ...end,
+    ].join('\n'),
+  };
   if (kind !== 'nonrenew' && kind !== 'handover') return null;
   const [who, next, last, from] = [t(company), t(successor), t(endDate), t(payFrom)];
   return {
@@ -150,9 +193,10 @@ export function managerSecond({ kind = '', company = '', successor = '', endDate
 /** 他真的说过董事会决定不续约、要解约，才写解约通知；只是在想换哪家，不发。 */
 export const endingDecided = (/** @type {string} */ said) => /\b(?:board|we|directors)\b[^.!?\n]{0,40}\b(?:voted|decided|agreed|resolved|approved)\b|\b(?:want|need|going|plan(?:ning)?|trying|ready|like) to (?:end|terminate|cancel|fire|drop|leave|get out of|not renew|stop|give notice)\b|\bnon-?renew|\b(?:not|never|won['’]t|don['’]t) (?:want to |going to )?renew|\b(?:stop|prevent|avoid|before)\b[^.!?\n]{0,40}\brenew|\b(?:renews? (?:itself|automatically)|auto(?:matically)?[- ]renew)|\bgiv(?:e|ing) (?:them )?notice|\bfir(?:ed|ing) (?:them|our|the)\b|决定|投票|不续约|解约/i.test(said);
 
-export function boardManagerLetter({ kind = '', company = '', problems = '', endDate = '', clause = '', successor = '', state = '', condo = false, builderSigned = false, alone = false, hoaName = '', name = '', role = '', today = fineToday() }) {
+export function boardManagerLetter({ kind = '', company = '', bank = '', problems = '', endDate = '', clause = '', successor = '', state = '', condo = false, builderSigned = false, alone = false, hoaName = '', name = '', role = '', today = fineToday() }) {
   const due = addDays(today, MANAGER_DAYS);
   if (kind === 'former') return formerDirectorsLetter({ company, problems, endDate, hoaName, name, role, due });
+  if (kind === 'bank') return bankLetter({ bank, company, problems, us: hoaName ? t(hoaName) : 'our association', sign: [name, role, hoaName].filter(Boolean), due: human(due) });
   if (alone && (kind === 'notice' || !kind)) return oneDirectorLetter({ company, problems, hoaName, name, role, due });
   const who = hoaName ? `the Board of Directors of ${hoaName}` : 'the Board of Directors';
   const sign = [name, role, hoaName].filter(Boolean);
