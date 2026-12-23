@@ -1,3 +1,4 @@
+import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
 import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
@@ -498,6 +499,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 别户交多少被当成“以前交多少”，信里就凭空涨了价（2026-12-23，zljky4）。拿掉；他也没说涨到多少的，改成请对方把账讲清楚。
   if (id === "assessment-increase" && othersPay(said, got.oldAmount)) { delete got.oldAmount; if (got.kind !== "special" && got.kind !== "share") got.kind = "explain"; }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && saysUnknown(x)) delete got[k];
+  // 会费的几档只留他说过的金额，不替董事会定价（2026-12-23，1pec54b）。
+  if (id === "set-monthly-dues" && typeof got.amounts === "string") { const x = saidAmounts(got.amounts, said); if (x) got.amounts = x; else delete got.amounts; }
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
   // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。
   if (id === "unauthorized-work" && !got.utility && !old?.values.utility && lineOwner(said)) got.utility = lineOwner(said);

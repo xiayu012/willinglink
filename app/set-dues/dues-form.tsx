@@ -1,9 +1,11 @@
 "use client";
 
 import { type FormEvent, useEffect, useState } from "react";
+import { duesPrefill } from "@/workers/gmail/dues-prefill.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { inDays } from "../owner-survey/content-fields";
 import { type DuesContent, DuesFields, duesPayload } from "../owner-survey/dues-fields";
+import { usePrefill } from "../use-prefill";
 import styles from "../violation/[key]/violation.module.css";
 
 const EMPTY: DuesContent = { background: "", tiers: [1, 2, 3].map((id) => ({ id, cost: "", does: "", leaves: "" })), day: "" };
@@ -15,6 +17,19 @@ export function DuesForm() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => setContent((c) => (c.day ? c : { ...c, day: inDays(14) })), []);
+
+  const [said, setSaid] = useState({ now: "", name: "", hoaName: "", state: "", kind: "hoa" });
+  // 聊天里说过的先填好（2026-12-23）；他没说的那几档留空。名单和邮箱只有他自己有，不填。
+  usePrefill("set-dues", (v) => {
+    const x = duesPrefill(v);
+    setSaid((s) => ({ now: x.now || s.now, name: v.name || s.name, hoaName: v.hoaName || s.hoaName, state: v.state || s.state, kind: v.kind === "condo" || v.kind === "hoa" ? v.kind : s.kind }));
+    setContent((c) => ({
+      ...c, background: v.background || c.background,
+      tiers: x.tiers.length ? Array.from({ length: Math.max(2, x.tiers.length) }, (_, i) => ({ id: i + 1, ...(x.tiers[i] ?? { cost: "", does: "", leaves: "" }) })) : c.tiers,
+    }));
+    if (v.by === "owner" || v.by === "board") setBy(v.by);
+  });
+  const put = (key: keyof typeof said) => ({ value: said[key], onChange: (e: { target: { value: string } }) => setSaid({ ...said, [key]: e.target.value }) });
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -37,7 +52,7 @@ export function DuesForm() {
     <form className={styles.form} onSubmit={submit}>
       <section className={styles.card}>
         <h2>The amounts</h2>
-        <label>Dues today, per home each month<input name="now" inputMode="decimal" required maxLength={20} placeholder="90" /></label>
+        <label>Dues today, per home each month<input name="now" {...put("now")} inputMode="decimal" required maxLength={20} placeholder="90" /></label>
         <DuesFields value={content} onChange={setContent} />
       </section>
       <section className={styles.card}>
@@ -48,11 +63,11 @@ export function DuesForm() {
       <section className={styles.card}>
         <h2>You</h2>
         <label>I am<select value={by} onChange={(e) => setBy(e.target.value)}><option value="owner">An owner</option><option value="board">On the board</option></select></label>
-        <label>Your name<input name="name" required maxLength={100} autoComplete="name" /></label>
+        <label>Your name<input name="name" {...put("name")} required maxLength={100} autoComplete="name" /></label>
         <label>Your email<input name="email" type="email" required maxLength={254} autoComplete="email" /></label>
-        <label>Association’s name<input name="hoaName" required maxLength={200} autoComplete="organization" /></label>
-        <label>State<select name="state" required defaultValue=""><option value="" disabled>Choose</option>{MEETING_STATES.map((s) => <option key={s}>{s}</option>)}</select></label>
-        <label>It is<select name="kind" defaultValue="hoa"><option value="hoa">A homeowners association</option><option value="condo">A condominium</option></select></label>
+        <label>Association’s name<input name="hoaName" {...put("hoaName")} required maxLength={200} autoComplete="organization" /></label>
+        <label>State<select name="state" required {...put("state")}><option value="" disabled>Choose</option>{MEETING_STATES.map((s) => <option key={s}>{s}</option>)}</select></label>
+        <label>It is<select name="kind" {...put("kind")}><option value="hoa">A homeowners association</option><option value="condo">A condominium</option></select></label>
         <label>{by === "owner" ? "Directors’ emails (optional, you can add them later)" : "The other directors’ emails (optional)"}<textarea name="directors" rows={2} inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="luis@example.com" /></label>
         <p className={styles.muted}>They hear about it when you send it to the owners, and get the result.</p>
       </section>
