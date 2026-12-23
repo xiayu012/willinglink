@@ -35,7 +35,7 @@ export function ourLaw(state: string, question: string): string {
   if (!full) return "";
   const asked = stems(question.replace(new RegExp(full, "gi"), " "));
   const found = MANIFESTS.flatMap((m) => {
-    if (!m.fields.some((f) => f.kind === "state")) return [];
+    if (m.hidden || !m.fields.some((f) => f.kind === "state")) return [];
     const lines = new Set<string>();
     // 独栋小区和公寓常常是两条不同的法：两种都翻。
     for (const home of [{}, { condo: true, kind: "condo" }]) {

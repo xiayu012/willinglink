@@ -129,7 +129,7 @@ assert.deepEqual(coverage, [], `tools not connected to the AI:\n${coverage.join(
   const { CARDS } = require("../open/guide-cards") as typeof import("../open/guide-cards");
   const OLD = ["adr", "authority-request", "bank-access", "binding-order", "board-dues-notice", "board-manager", "board-seats", "conflict-notice", "court-records", "damage", "developer-turnover", "display-rule", "emergency", "encroachment", "entry-notice", "exception-request", "expense-discussion", "financial-obligations", "hoa-audit", "hold-election", "home-business", "idr", "injunctive-relief", "inspection", "letters", "neighbor-leak", "neighbor-letter", "new-owner", "parking-space", "project-oversight", "receiver-notice", "reject-budget", "rental-request", "reserve-study", "shared-bill", "short-term-rental", "street-parking", "tree-hazard", "unauthorized-work", "vehicle-rule", "water-start"];
   for (const f of ALL_FEATURES) {
-    assert(CARDS[f.id] || OLD.includes(f.id), `${f.id}: add an insider note (use, avoid, cannot) in lib/fretgone/open/guide-cards.ts so the search guide knows when to offer it`);
+    assert(f.hidden || CARDS[f.id] || OLD.includes(f.id), `${f.id}: add an insider note (use, avoid, cannot) in lib/fretgone/open/guide-cards.ts so the search guide knows when to offer it`);
     assert(!(CARDS[f.id] && OLD.includes(f.id)), `${f.id}: it has a note now, remove it from the OLD list here`);
   }
 }

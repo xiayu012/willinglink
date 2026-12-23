@@ -13,7 +13,7 @@ export const subjectOf = (m: FeatureManifest, a: Answers, ref = "") => (typeof m
 /** 全部功能，按 order 排（没写 order 的说明书功能排在后面，彼此按编号）。 */
 export const ALL_FEATURES: { id: string; title: string; what: string; href: string; pickNote?: string; example?: string; states?: readonly string[]; hidden?: boolean; audience: "owner" | "board" | "both" }[] = [
   ...LISTED.map((f) => ({ ...f })),
-  ...MANIFESTS.map((m) => ({ id: m.id, title: m.title, what: m.what, href: hrefOf(m), pickNote: m.pickNote, example: m.example, states: m.states, audience: m.audience, order: m.order ?? 1e6 })),
+  ...MANIFESTS.map((m) => ({ id: m.id, title: m.title, what: m.what, href: hrefOf(m), pickNote: m.pickNote, example: m.example, states: m.states, hidden: m.hidden, audience: m.audience, order: m.order ?? 1e6 })),
 ]
   .sort((a, b) => a.order - b.order)
   .map(({ order: _order, ...f }) => f);

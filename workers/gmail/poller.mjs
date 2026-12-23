@@ -20,6 +20,7 @@ import { handleLienMail, lienClock, lienReference } from './contest-lien.mjs';
 import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
 import { escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
+import { assessmentClock, assessmentReference, handleAssessmentMail } from './special-assessment.mjs';
 import { handleViolationMail, violationClock, violationReference } from './violation-case.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
@@ -414,6 +415,7 @@ async function escalationClockTick() {
   await escalationClock({ db: sql, send: sendPlain, today: fineToday() });
   await groupClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Group clock failed:', e.message));
   await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
+  await assessmentClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Special assessment clock failed:', e.message));
 }
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
@@ -620,6 +622,12 @@ async function saveMessage(db, id, enableReply = false) {
   if (violationReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     await handleViolationMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }).catch(e => console.error('Violation mail failed:', e.message));
+    return null;
+  }
+  // 特别摊派 [FG-SA]：业主直接回信 → 记下来，转给董事；邮件里说同意不算票，告诉他去哪投。
+  if (assessmentReference(h.get('subject'))) {
+    if (!enableReply || !inserted.length) return null;
+    await handleAssessmentMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }).catch(e => console.error('Special assessment mail failed:', e.message));
     return null;
   }
   // 大家一起 [FG-GA]：业主给邻居的邀请抄送我们 → 记个案；邻居回复全部 → 记答案；7 天后把统计发给发起人。

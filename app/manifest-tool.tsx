@@ -12,6 +12,7 @@ import { LienDeadline } from "./lien-deadline";
 import { MailOptions } from "./mail-options";
 import styles from "./home.module.css";
 import { usePrefill } from "./use-prefill";
+import { AssessmentStart } from "./assessment-start";
 import { ViolationStart } from "./violation-start";
 import { DraftLinks } from "./webmail-links";
 
@@ -141,6 +142,7 @@ export function ManifestTool({ id }: { id: string }) {
         <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />
       </div>
       {id === "urgent-stop" && <EvidenceStart answers={answers} />}
+      {id === "special-assessment-vote" && <AssessmentStart answers={answers} />}
       {id === "board-violation-notice" && <ViolationStart answers={answers} />}
       {m.joint && draft && <JointLetter items={m.joint(answers)} answers={answers} onOpen={() => beacon("special_meeting", "draft_click", reference, `${id} ${stateOf ?? ""}`.trim())} />}
       {m.forms && <CourtForms forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} onFill={() => beacon(flow, "forms_filled", reference, stateOf)} />}

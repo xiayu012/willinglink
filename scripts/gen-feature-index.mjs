@@ -50,6 +50,7 @@ const comments = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").
 export const notesFile = path.join(root, "lib", "fretgone", "open", "guide-notes.ts");
 export function generateNotes() {
   const rows = fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "index.ts").sort().flatMap((file) => {
+    if (/^  hidden: true\b/m.test(fs.readFileSync(path.join(dir, file), "utf8"))) return []; // 还没给网站 AI 看的功能，注释也不收
     const id = file.slice(0, -3);
     const text = [...comments(path.join(dir, file)), ...comments(path.join(root, "workers", "gmail", `${id}.mjs`))].join(" ").slice(0, 1200);
     return text ? [`  "${id}": ${JSON.stringify(text)},`] : [];

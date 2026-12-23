@@ -60,6 +60,8 @@ export type FeatureManifest = {
   states?: readonly string[];
   /** 只给 AI 看的一句：什么时候该挑这个功能、什么时候别挑（容易和别的功能混的才写）。不显示给用户。 */
   pickNote?: string;
+  /** 先不让网站 AI 看见（它的说明文字还没经 jimmy 点头）；首页卡片和功能页照常。 */
+  hidden?: boolean;
   /** 在给 AI 看的目录里的先后（小的在前）。不写就排在写了的后面。 */
   order?: number;
   /** 给谁用 */

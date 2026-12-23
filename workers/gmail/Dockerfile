@@ -26,6 +26,10 @@ COPY group-tally.mjs ./
 COPY violation-case.mjs ./
 COPY violation-link.mjs ./
 COPY violation-rules.mjs ./
+COPY special-assessment.mjs ./
+COPY special-assessment-letter.mjs ./
+COPY special-assessment-link.mjs ./
+COPY special-assessment-rules.mjs ./
 COPY board-violation-notice.mjs ./
 COPY matter-link.mjs ./
 COPY thread-tags.mjs ./

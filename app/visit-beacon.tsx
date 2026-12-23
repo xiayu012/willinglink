@@ -6,7 +6,7 @@ import { useEffect } from "react";
 // 离开时报停留秒数、点过什么、打开过哪些页面。不收输入框里的字。
 export function VisitBeacon() {
   useEffect(() => {
-    if (!/(^|\.)fretgone\.com$/.test(location.hostname) || location.pathname.startsWith("/people/") || location.pathname.startsWith("/violation/")) return; // 违规案的网址就是钥匙，不记
+    if (!/(^|\.)fretgone\.com$/.test(location.hostname) || location.pathname.startsWith("/people/") || location.pathname.startsWith("/violation/") || location.pathname.startsWith("/assessment/")) return; // 违规案的网址就是钥匙，不记
     let vid = document.cookie.match(/(?:^|;\s*)fg_vid=([a-z0-9-]{8,40})/)?.[1] ?? "";
     try {
       vid = vid || localStorage.getItem("fg_vid") || "";

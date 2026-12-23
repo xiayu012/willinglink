@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import { addMonths, assessmentNoticeLetter, ballotText, countText, homeAccount, homesOf, rowsOf, schedule, split, tally, thresholdLines, voteHomes } from './special-assessment-letter.mjs';
+import { assessmentUrl, newPersonId, personFromKey } from './special-assessment-link.mjs';
+import { assessmentPlan, homesNeeded, planNotes } from './special-assessment-rules.mjs';
+import { approvalsNeeded, assessmentClock, assessmentReference, assessmentTag, handleAssessmentMail, ownerLetter } from './special-assessment.mjs';
+import { MEETING_STATES } from './special-meeting-states.mjs';
+
+process.env.FRETGONE_MATTER_SECRET = 'test-only';
+
+// 链接：改一个字就不认；违规案那边的链接不能拿来用。
+const id = newPersonId();
+const key = assessmentUrl(id).split('/').pop();
+assert.equal(personFromKey(key), id);
+assert.equal(personFromKey(`${id}.${'0'.repeat(32)}`), null);
+assert.equal(personFromKey(''), null);
+
+// 帖主的情形：伊州 8 户公寓、9000 美元、章程写全体的 67%。
+const ask = { state: 'Illinois', kind: 'condo', total: 9000, budget: 0, homes: 8, docs: 'vote', docsPct: 67, docsBase: 'all' };
+const il = assessmentPlan(ask);
+assert.deepEqual([il.mode, il.base, il.pct, il.fromDocs, homesNeeded(8, il.pct)], ['approve', 'all', 67, true, 6]);
+assert.equal(il.emergency.law, '765 ILCS 605/18(a)(8)');
+assert.match(planNotes(ask, il).join(' '), /ask a lawyer whether the vote/);
+const eight = Array.from({ length: 8 }, (_, i) => ({ home: `u${i}`, unit: `Unit ${i + 1}`, weight: 1 }));
+const vote = (yes, no) => [...Array.from({ length: yes }, (_, i) => ({ home: `u${i}`, yes: true })), ...Array.from({ length: no }, (_, i) => ({ home: `u${7 - i}`, yes: false }))];
+assert.equal(tally(il, eight, vote(5, 0)).outcome, 'open');
+assert.equal(tally(il, eight, vote(5, 0), true).outcome, 'failed', '到场的全同意，但全体不到 67%');
+assert.equal(tally(il, eight, vote(6, 0)).outcome, 'passed');
+assert.equal(tally(il, eight, vote(0, 3)).outcome, 'failed', '3 户反对，已经不可能了');
+// 同样 5 比 0，按投票的算就过了。
+const voting = assessmentPlan({ ...ask, docsBase: 'voting' });
+assert.equal(tally(voting, eight, vote(5, 0)).outcome, 'open', '没结束不提前宣布');
+assert.equal(tally(voting, eight, vote(5, 0), true).outcome, 'passed');
+assert.equal(tally(voting, eight, [], true).outcome, 'failed');
+assert.match(countText(eight, tally(il, eight, vote(5, 1))), /^5 for, 1 against, 2 not voting, out of 8 homes$/);
+// 刚好一半不算过半数；不在名单上的户不算。
+assert.equal(homesNeeded(8, 50), 5);
+assert.equal(tally(il, eight, [{ home: 'nobody', yes: true }]).cast, 0);
+// 法定人数。
+assert.equal(tally(assessmentPlan({ ...ask, docsPct: 50, docsBase: 'voting', quorumPct: 50 }), eight, vote(4, 0), true).outcome, 'failed');
+
+// 否决制：没人来就生效；过半数全体反对才倒。
+const ct = assessmentPlan({ state: 'Connecticut', kind: 'condo', total: 9000, budget: 20000, homes: 8, docs: 'silent' });
+assert.equal(ct.mode, 'reject');
+assert.equal(tally(ct, eight, [], true).outcome, 'passed');
+assert.equal(tally(ct, eight, vote(0, 4), true).outcome, 'passed');
+assert.equal(tally(ct, eight, vote(0, 5)).outcome, 'failed');
+assert.equal(assessmentPlan({ state: 'Connecticut', kind: 'condo', total: 1000, budget: 20000, homes: 8, docs: 'silent' }).mode, 'board');
+// 加州：5% 以内董事会定；超过就秘密票，且压过文件。没填预算当超过。
+const ca = assessmentPlan({ state: 'California', kind: 'hoa', total: 9000, budget: 0, homes: 8, docs: 'vote', docsPct: 80, docsBase: 'all' });
+assert.deepEqual([ca.mode, ca.base, ca.pct, ca.quorumPct, ca.secret, ca.fromDocs, ca.noticeMin], ['approve', 'voting', 50, 50, true, false, 30]);
+assert.equal(assessmentPlan({ state: 'California', kind: 'hoa', total: 900, budget: 100000, homes: 8, docs: 'silent' }).mode, 'board');
+assert.equal(assessmentPlan({ state: 'Kentucky', kind: 'hoa', total: 900, homes: 8, docs: 'vote', docsPct: 67, docsBase: 'all' }).mode, 'reject');
+// 没读到规定的州：不编一条法出来。
+const oh = assessmentPlan({ state: 'Ohio', kind: 'hoa', total: 900, homes: 8, docs: 'silent' });
+assert.deepEqual([oh.mode, oh.law], ['board', '']);
+assert.match(planNotes({ state: 'Ohio', docs: 'silent' }, oh).join(' '), /found no state law/);
+
+// 钱：分文不差，月底不跳月，付的钱先抵最早一期。
+assert.deepEqual(split(100, [1, 1, 1]), [33.34, 33.33, 33.33]);
+for (const [sum, w] of [[9000, [12.5, 12.5, 30, 45]], [1234.57, [1, 1, 1, 1, 1, 1, 1]]]) assert.equal(Math.round(split(sum, w).reduce((a, b) => a + b, 0) * 100), Math.round(sum * 100));
+assert.equal(addMonths('2027-01-31', 1), '2027-02-28');
+assert.deepEqual(schedule(1000, 3, '2027-01-31').map((r) => [r.due, r.amount]), [['2027-01-31', 333.34], ['2027-02-28', 333.33], ['2027-03-31', 333.33]]);
+const acc = homeAccount(schedule(1125, 3, '2027-02-01'), 400, '2027-03-05');
+assert.deepEqual([acc.balance, acc.overdue, acc.lateSince, acc.next.due], [725, 350, '2027-03-01', '2027-04-01']);
+assert.equal(homeAccount(schedule(1125, 3, '2027-02-01'), 1125, '2028-01-01').overdue, 0);
+
+// 同一户两位业主：一票、一份钱。
+const two = homesOf([{ home: 'a', unit: 'A', weight: 1 }, { home: 'a', unit: 'A', weight: 1 }, { home: 'b', unit: 'B', weight: 1 }]);
+assert.equal(two.length, 2);
+
+// 点头：真正要钱的信要过半数董事。
+assert.deepEqual([approvalsNeeded('notice', 5), approvalsNeeded('levy', 5), approvalsNeeded('levy', 1), approvalsNeeded('emergency', 5, 'two-thirds'), approvalsNeeded('emergency', 3, 'two-thirds'), approvalsNeeded('emergency', 3, 'all')], [1, 3, 1, 4, 2, 3]);
+
+// 每个州、每种房、每种情形的每封信都写得出来，没有空格子。
+const meeting = { at: '2027-02-10T01:00:00Z', tz: 'America/Chicago', when: 'Tuesday, February 9, 2027, 7:00 PM CST', url: 'https://meet.example/x' };
+const person = { id, name: 'Sam Lee', unit: 'Unit 1', home: 'u0', email: 'sam@example.com' };
+const BAD = /undefined|NaN|null|\[object|\[(?!FG-SA| {2}\])|Infinity|—/;
+for (const state of MEETING_STATES) for (const kind of ['condo', 'hoa']) for (const extra of [{}, { docs: 'vote', docsPct: 67 }, { improvement: true, budget: 1000000 }, { byShare: true, reserves: 2000, installments: 3 }]) {
+  const data = { project: 'tuck-pointing the brick walls', reason: 'water is getting in', ifNot: 'the walls keep breaking down', total: 9000, reserves: 0, other: 0, budget: 0, installments: 1, dueOn: '2027-04-01', docs: 'silent', docsBase: 'all', emergencyWhy: 'bricks are falling', meeting, result: { passed: true, on: '2027-02-10', text: '6 for' }, name: 'Pat Doe', role: 'President', ...extra };
+  const c = { ref: 'abcdefghij', state, kind, hoa_name: 'Oak Condo', stage: 'draft', data };
+  const plan = assessmentPlan({ ...data, state, kind, homes: 8 });
+  assert.ok(plan.noticeMin <= plan.noticeMax, state);
+  for (const k of ['notice', 'levy', 'emergency', 'failed', 'withdrawn', 'final']) {
+    if (k === 'emergency' && !plan.emergency) continue;
+    const m = ownerLetter(k, c, plan, eight, person, rowsOf(c, eight, 'u0'), k === 'final' ? { spent: 8500, left: 500 } : {});
+    assert.doesNotMatch(m.subject + m.body, BAD, `${state} ${kind} ${k}`);
+    assert.equal(assessmentReference(`Re: ${m.subject}`), 'abcdefghij');
+  }
+  assert.doesNotMatch([...planNotes({ ...data, state }, plan), ...thresholdLines(plan, voteHomes(c, eight)), assessmentNoticeLetter({ ...data, state, homes: 8 }, plan), ballotText(c, plan, person, 1125)].join('\n'), BAD, `${state} ${kind}`);
+}
+
+// 收信和时钟：假数据库，只认这几句查询。
+const day = (n) => new Date(Date.parse('2027-02-09T18:00:00Z') + n * 864e5);
+function fake(over = {}) {
+  const s = { marks: new Set(), events: [], cases: [{ ref: 'abcdefghij', state: 'Illinois', kind: 'condo', hoa_name: 'Oak Condo', stage: 'voting', data: { project: 'tuck-pointing', total: 9000, installments: 1, dueOn: '2027-04-01', docs: 'vote', docsPct: 67, docsBase: 'all', online: true, noticedOn: '2027-01-20', leviedOn: '2027-02-12', meeting, ...over.data }, ...over.case }], votes: over.votes ?? [], money: over.money ?? [] };
+  const people = [{ id: 'b'.repeat(20), role: 'board', name: 'Pat', email: 'pat@example.com', unit: null, home: null, weight: 1 }, ...eight.map((h, i) => ({ id: `${i}`.repeat(20), role: 'owner', name: `Owner ${i}`, email: i === 7 ? null : `o${i}@example.com`, unit: h.unit, home: h.home, weight: 1 }))];
+  const db = async (q, ...v) => {
+    const text = q.join('?');
+    if (/array_append\(marks/.test(text)) { if (s.marks.has(v[0])) return []; s.marks.add(v[0]); return [{ ref: v[1] }]; }
+    if (/special_assessment_event/.test(text)) { s.events.push(v); return []; }
+    if (/special_assessment_mail/.test(text)) return [];
+    if (/special_assessment_person/.test(text)) return people;
+    if (/special_assessment_letter/.test(text)) return [];
+    if (/special_assessment_vote/.test(text)) return s.votes;
+    if (/special_assessment_money/.test(text)) return s.money;
+    if (/from fretgone\.special_assessment where/.test(text)) return s.cases;
+    throw new Error(`unexpected query: ${text}`);
+  };
+  const sent = [];
+  return { db, sent, s, send: async (to, m) => { sent.push([to, m.subject, m.body]); } };
+}
+{
+  // 会前四天：没投票、有邮箱的各提醒一次，投过的不打扰，董事收一份名单；再跑不重发。
+  const f = fake({ votes: [{ home: 'u0', yes: true, counted: true }, { home: 'u1', yes: true, counted: false }] });
+  const run = () => assessmentClock({ db: f.db, send: f.send, today: '2027-02-06', now: day(-4) });
+  await run();
+  const to = f.sent.map((x) => x[0]);
+  assert.ok(!to.includes('o0@example.com') && to.includes('o1@example.com') && to.includes('pat@example.com'), '只是打算的也要提醒');
+  assert.equal(f.sent.length, 7);
+  assert.match(f.sent[0][2], /6 of 8.*not voting has the same effect as voting no/s);
+  await run();
+  assert.equal(f.sent.length, 7, '不重发');
+}
+{
+  // 缴款：到期前 7 天提醒；过期 3 天才催；谈了付款计划的不催。
+  const f = fake({ case: { stage: 'levied' }, data: { plans: { u2: { until: '2027-12-01', text: '$100 a month' } } }, money: [{ home: 'u0', amount: 1125 }] });
+  await assessmentClock({ db: f.db, send: f.send, today: '2027-03-27', now: day(46) });
+  assert.deepEqual(f.sent.map((x) => x[0]), ['o1', 'o3', 'o4', 'o5', 'o6'].map((x) => `${x}@example.com`));
+  f.sent.length = 0;
+  await assessmentClock({ db: f.db, send: f.send, today: '2027-04-02', now: day(52) });
+  assert.equal(f.sent.length, 0);
+  await assessmentClock({ db: f.db, send: f.send, today: '2027-04-05', now: day(55) });
+  assert.equal(f.sent.filter((x) => /^Past due: \$1,125/.test(x[1])).length, 5);
+  const list = f.sent.find((x) => x[0] === 'pat@example.com');
+  assert.match(list[1], /homes are past due/);
+  assert.match(list[2], /Unit 8/, '没有邮箱的那户也在董事的名单里');
+}
+{
+  // 业主回信：转给董事，告诉他回信不算票；陌生人不收回信；还是草稿的案子不理。
+  const f = fake();
+  const subject = `Re: Proposed special assessment ${assessmentTag('abcdefghij')}`;
+  const got = await handleAssessmentMail({ db: f.db, send: f.send, subject, body: 'I vote yes\n\nOn Mon, Pat wrote:\n> hi', sender: 'O1@example.com', mailbox: 'contact@example.com' });
+  assert.equal(got, 'owner');
+  assert.deepEqual(f.sent.map((x) => x[0]), ['pat@example.com', 'o1@example.com']);
+  assert.ok(!/> hi/.test(f.sent[0][2]) && /not counted as a vote/.test(f.sent[1][2]));
+  f.sent.length = 0;
+  assert.equal(await handleAssessmentMail({ db: f.db, send: f.send, subject, body: 'hello', sender: 'x@example.com', mailbox: 'contact@example.com' }), 'stranger');
+  assert.deepEqual(f.sent.map((x) => x[0]), ['pat@example.com']);
+  assert.equal(await handleAssessmentMail({ db: f.db, send: f.send, subject: 'hello', body: 'x', sender: 'x@example.com', mailbox: 'c@example.com' }), null);
+}
+console.log('special assessment ok');

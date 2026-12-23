@@ -151,6 +151,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     return NextResponse.next();
   }
 
+  // 特别摊派：董事和业主各靠自己的链接（编号加签名）进来，不登录（2026-12-23）。
+  if (pathname.startsWith("/assessment/") || pathname.startsWith("/api/fretgone/assessment/")) {
+    return NextResponse.next();
+  }
+
   // Public camera-first visual inspection and its unauthenticated API endpoints.
   // These limit themselves server-side; they do not use a session cookie.
   if (
