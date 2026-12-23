@@ -326,4 +326,31 @@ console.log('urgent approval tests passed');
   if (!/on this condition[\s\S]*maker's drawing[\s\S]*41 owners signed/.test(w)) throw new Error(w);
   if (!/stay until it next needs replacing/.test(c({ change: 'exterior', denied: 'yes', built: true })) || /not a precedent/.test(c({ change: 'exterior', built: true }))) throw new Error('stay');
 }
+// 声明书里准许（dvgmsu）、装的跟批的不一样（gwopma）、又来要样品（fck1ca）
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  const x = c({ change: 'fence', denied: 'yes', applied: '60 days ago', allows: 'section 5.3 allows three-board fences', wants: 'a cut sample' });
+  if (!/I applied 60 days ago\.[\s\S]*section 5\.3[\s\S]*which document controls[\s\S]*list all of it in one reply/.test(x)) throw new Error(x);
+  const y = c({ change: 'exterior', approval: 'May 3', denied: 'June 9', differs: 'Austin stone, because the approved stone was sold out' });
+  if (!/differs from what was approved: Austin stone[\s\S]*Change the approval to cover/.test(y)) throw new Error(y);
+}
+// 等了多少天（i0q4lh），和批准那句的接法
+{
+  const { waitedDays } = await import('./change-request.mjs');
+  assert.equal(waitedDays('October 27', '15 days', '2026-12-23'), 57);
+  assert.equal(waitedDays('December 15', '15 days', '2026-12-23'), 0);
+  assert.equal(waitedDays('last month', '15 days', '2026-12-23'), 0);
+  assert.equal(waitedDays('October 27, 2025', '15 days', '2026-12-23'), 0);
+  assert.equal(waitedDays('October 27', '', '2026-12-23'), 0);
+}
 console.log('approval taken back tests passed');
+
+// 师傅已经在等（2026-12-23，1kjbds8）：另写一封给他，不让他先开工，不许诺日期。
+{
+  const { waitingContractorLetter } = await import('./change-request.mjs');
+  assert.equal(waitingContractorLetter({ details: 'a water softener' }), null);
+  const l = waitingContractorLetter({ waitingFor: 'The plumber has bought the softener.', details: 'a water softener beside the house', name: 'Lee' });
+  assert.match(l, /Please do not start yet[\s\S]*The plumber has bought the softener\.\n[\s\S]*written price stays the same[\s\S]*one page I can give the board/);
+  assert.doesNotMatch(l, /undefined|FretGone|\.\./);
+  assert.match(waitingContractorLetter({ waitingFor: 'x', denied: 'yes' }), /has not approved it/);
+}

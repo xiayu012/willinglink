@@ -8,6 +8,10 @@ export const TERMS = {
   cost: "Owners who agree to share something on the line split its cost and upkeep equally, unless they agree otherwise in writing.",
   gap: "An owner who builds next to something already on the line keeps up the strip of land left between the two.",
   survey: "Before building near a property line, the owner has the line marked by a licensed surveyor.",
+  // 2026-12-23（r/fuckHOA dvflua，联排小区想改掉“主层不许有露台”，怕写得不好邻居反而骂）：联排共墙，邻居怕的是样子乱、漏水和以后没人管。
+  same: "The size limit, materials and colors are written into this text, and a plan that meets them is approved.",
+  upkeep: "The owner pays for its permits, insurance, upkeep and any damage it causes to shared walls, roofs or neighboring homes. The next owner takes this over.",
+  privacy: "Before building, the owner shows the plan to the homes next door. A side facing a neighbor's windows or deck has a screen if that neighbor asks for one.",
 } as const;
 export type Term = keyof typeof TERMS;
 

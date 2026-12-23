@@ -1,7 +1,7 @@
-import { CHANGES, changeRequestJointItems, changeRequestLetter, deemedNo } from "@/workers/gmail/change-request.mjs";
+import { CHANGES, changeRequestJointItems, changeRequestLetter, deemedNo, waitingContractorLetter } from "@/workers/gmail/change-request.mjs";
 import { askNeighborNote } from "@/workers/gmail/shared-spot.mjs";
 import { STATE } from "../common";
-import { checks, choicesOf, SIGN, texts, type FeatureManifest } from "../types";
+import { checks, choicesOf, SIGN, texts, type Answers, type FeatureManifest } from "../types";
 
 // 申请批准修改自己的单元（2026-12-16，覆盖地图缺口四：空调、太阳能、烘干机排气、网线、安全纱窗）。没有后台流程：业主从自己的邮箱发给董事会和物业。残疾相关的需要多一段联邦公平住房法；加州多一段 §4765（读过原文）。
 // 页面上给人看的选项文字（信里的写法在 change-request.mjs 的 CHANGES，编号相同）。
@@ -22,6 +22,12 @@ const LABELS: Record<string, string> = {
   animal: "Assistance animal (exception to the pet rules)",
   service: "A rule or service adjusted because of a disability (trash bins, a parking space, more time)",
   other: "Something else",
+};
+
+// 师傅或供货商已经在等的（2026-12-23，1kjbds8：水管工把软水机买好了，协会一周没回音）。
+const waitingNote = (a: Answers) => {
+  const body = a.built === true ? null : waitingContractorLetter(texts(a, "waitingFor", "details", "denied", "name", "home"));
+  return body ? { title: "To the contractor who is waiting", recipient: "Your contractor or supplier", subject: "The approval is not here yet: can you hold this?", body, watch: false } : null;
 };
 
 export const changeRequest: FeatureManifest = {
@@ -83,6 +89,9 @@ export const changeRequest: FeatureManifest = {
     { key: "copyHome", kind: "text", label: "Optional: a home here whose look you would copy (e.g. the paint at 14 Elm Street)", about: "a home in the community whose color, material or design the person is willing to copy exactly, with the address or description; only what they said", when: (a) => !a.approval },
     { key: "willMatch", kind: "check", label: "It will look the same as what is there now, but it is made to order, so I have no photo.", about: "true if the replacement (windows, a door, siding) is meant to match the existing one and the board doubts it or wants a photo that does not exist yet", when: (a) => !a.approval && a.built !== true },
     { key: "support", kind: "text", label: "Optional: owners who support it (e.g. 41 owners signed)", about: "how many other owners signed or said they support this request, if said", when: (a) => !a.approval },
+    { key: "allows", kind: "text", long: true, label: "Optional: what your documents say that allows it (e.g. section 5.3 allows three-board fences)", about: "a provision in the declaration, bylaws or rules that the person says allows what they want, with the section if given and their wording; only what they said", when: (a) => !a.approval },
+    { key: "differs", kind: "text", label: "If what was built differs from what they approved: how, and why (e.g. Austin stone, because the approved stone was sold out)", about: "how the finished work differs from what the association approved and why, in one clause; leave out if it matches", when: (a) => Boolean(a.approval) || a.built === true },
+    { key: "wants", kind: "text", label: "Optional: what they now ask you to send (e.g. a cut sample of the underlayment)", about: "a further document or sample the association now asks for before it decides, in a few words", when: (a) => !a.approval },
     { key: "onList", kind: "check", label: "What I chose is on their current written list (colors, materials, styles).", about: "true if the color, material or style they asked for is on the association's current approved list", when: (a) => !a.approval },
     { key: "alternatives", kind: "text", label: "Optional: other choices you would be happy with (e.g. two navy blues that go with the approved grays)", about: "other colors, materials or designs the person would accept instead, with names; only what they said", when: (a) => !a.approval },
     { key: "noStandards", kind: "check", more: true, label: "They will not tell me what the standards are.", about: "true only if the owner could not get the written standards, sizes, colors or specifications, or was told to just apply and see" },
@@ -92,6 +101,7 @@ export const changeRequest: FeatureManifest = {
     { key: "toldTime", kind: "text", label: "Optional: what they told you about the time (e.g. the board has 60 days)", about: "what the association or manager said about how long the decision takes, in a few words (the board has 60 days); leave out if they said nothing", when: (a) => !a.denied && !a.approval },
     { key: "permit", kind: "check", label: "The city or county needs the association's approval letter before it gives me a permit.", about: "true if a permit office will not issue the permit without a letter or approval from the association" },
     { key: "developer", kind: "check", label: "The developer or builder still controls the association, or the neighborhood is not finished.", about: "true if homes are still being built or the documents say the Declarant or developer approves plans" },
+    { key: "waitingFor", kind: "text", label: "Is a contractor or supplier already waiting? What have they done so far? (e.g. the plumber has bought the unit)", about: "only if a contractor or supplier is already hired or waiting for the approval: what they have done or bought so far, one short sentence", when: (a) => a.built !== true },
     { key: "interim", kind: "text", label: "Optional: what you want to do until they decide (e.g. keep my window unit in my bedroom)", about: "what the owner wants to do until the board decides, if said: a short phrase that completes 'whether I may ...', starting with a verb (use a portable unit in the bedroom)" },
     ...SIGN,
   ],
@@ -106,5 +116,5 @@ export const changeRequest: FeatureManifest = {
   letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built", "records", "fined", "common", "permit", "developer", "forNeighbor", "theirRoof", "started", "onList", "asking", "noticed", "willMatch") }),
   second: (a) => a.forNeighbor === true && (a.disability === true || a.change === "animal" || a.change === "service")
     ? { title: "Send this first: a note asking your neighbor", recipient: "Your neighbor (or print it and hand it over)", subject: "A letter I could send for you", body: askNeighborNote(texts(a, "details", "name", "home")), watch: false }
-    : null,
+    : waitingNote(a),
 };
