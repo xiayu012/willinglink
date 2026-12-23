@@ -69,11 +69,14 @@ const law = (/** @type {Rule} */ x, /** @type {string} */ state) => {
 export function oldDuesAsks({ state = '', condo = false, today = fineToday() } = {}) {
   const rule = oldDuesRule(state, condo, today);
   return [
+    'Send me the recorded declaration or other document that makes my home a member and lets the association charge these dues, with the date it was recorded.',
     'For each year you are asking for, send me the budget, the vote that set the dues for that year, the date they became due, and how owners were told. If no dues were set for a year, take that year off.',
-    'Send me each bill or notice for these amounts, with the date and the address it was sent to. Where none was sent, please remove the late fees, interest and legal costs for that time, and let me pay the dues themselves in installments.',
+    'Send me each bill or notice for these amounts, with the date and the address it was sent to. Where none was sent, please remove the late fees, interest and legal costs for that time.',
     'Tell me whether other homes were also not billed for those years, and whether they are being asked for the same years on the same terms.',
     'Send me any statement the association or the seller gave for my purchase about dues, and explain any balance you showed me since then that does not match what you ask for now.',
     `${rule ? `${law(rule, state)} Apply that to each amount and take out what is too old.` : 'Some of these amounts may be too old to collect.'} Have the association's attorney tell us in writing how far back it can still go${rule && !rule.debt ? ', for the lien and for the debt itself' : ''}, and why.`,
+    // 不许信里先认账：加州这类地方，书面承认或答应付，会让过了时效的旧账重新起算（读帖 1x09lib：小区没寄过账单，要补十二年）。
+    'If any of these old dues turn out to be owed, I will ask to pay them in installments. This letter does not admit that they are owed or promise to pay them.',
   ];
 }
 
