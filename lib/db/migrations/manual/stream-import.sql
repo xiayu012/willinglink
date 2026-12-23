@@ -29,3 +29,5 @@ alter table stream.job add column if not exists delay_ms int;
 alter table stream.job add column if not exists gpu text;
 -- 没做成的原因（人话），批量出图网页按它归类
 alter table stream.job add column if not exists error text;
+-- 2026-12-23 老板叫去掉“每一批”：检查结果只按指纹记，不再挂在批次上。import_batch 表留着不删，代码不再读写。
+alter table stream.import_item alter column batch_id drop not null;

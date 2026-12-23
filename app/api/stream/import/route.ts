@@ -8,9 +8,7 @@ import {
 } from "@/lib/stream/produce/batch-plan";
 import {
   applyGpu,
-  batchAction,
   checkRows,
-  createBatch,
   gpuSetting,
   gpuTable,
   isImportToken,
@@ -22,15 +20,9 @@ import {
 
 export const maxDuration = 300;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 type Body = {
   token?: string;
   action?: string;
-  batch?: string;
-  file?: string;
-  first?: number;
-  last?: number;
   rows?: Row[];
   gpu?: string;
   workers?: number;
@@ -43,7 +35,6 @@ export async function POST(request: Request) {
   if (!body || !(await isImportToken(String(body.token ?? "")))) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
-  const batch = UUID.test(body.batch ?? "") ? (body.batch as string) : null;
   const rows = Array.isArray(body.rows) ? body.rows : [];
   switch (body.action) {
     case "status": {
@@ -67,17 +58,8 @@ export async function POST(request: Request) {
         choose(body.goal ?? "auto", Math.max(1, Number(body.count) || 1), gpus)
       );
     }
-    case "create": {
-      const first = Math.max(1, Math.floor(Number(body.first) || 1));
-      const last = Math.max(first, Math.floor(Number(body.last) || first));
-      const id = await createBatch(String(body.file ?? "file"), first, last);
-      return NextResponse.json({ batch: id });
-    }
     case "check":
-      if (!batch) {
-        break;
-      }
-      return NextResponse.json(await checkRows(batch, rows));
+      return NextResponse.json(await checkRows(rows));
     case "gpu": {
       const result = await applyGpu({
         gpu: String(body.gpu ?? ""),
@@ -86,19 +68,9 @@ export async function POST(request: Request) {
       return NextResponse.json(result);
     }
     case "start":
-      if (!batch) {
-        break;
-      }
-      return NextResponse.json({ queued: await startRows(batch, rows) });
-    case "pause":
-    case "resume":
-    case "cancel":
-    case "takedown":
-      if (!batch) {
-        break;
-      }
-      await batchAction(batch, body.action);
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ queued: await startRows(rows) });
+    default:
+      break;
   }
   return NextResponse.json({ error: "bad request" }, { status: 400 });
 }

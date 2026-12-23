@@ -45,11 +45,6 @@
   margin: 0 0 8px;
   font-size: 16px;
 }
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 .file {
   display: block;
   padding: 16px;
@@ -91,8 +86,7 @@
 }
 .goals,
 .manual,
-.go,
-.actions {
+.go {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -159,58 +153,4 @@
 }
 .bad {
   color: #b42318;
-}
-.batch {
-  padding: 12px 0;
-  border-top: 1px solid #ecece8;
-}
-.steps,
-.reasons {
-  margin: 8px 0;
-  padding: 0;
-  list-style: none;
-}
-.steps li {
-  display: flex;
-  justify-content: space-between;
-  padding: 4px 8px;
-  border-radius: 6px;
-}
-.steps li.good {
-  background: #eaf6ee;
-}
-.steps li.busy {
-  background: #eef2ff;
-}
-.steps li.wait {
-  background: #f4f4f1;
-}
-.steps li.bad {
-  background: #fdecea;
-  color: #b42318;
-}
-.steps li.info {
-  color: #6b6b6b;
-}
-.reasons li {
-  color: #b42318;
-  font-size: 13px;
-}
-.good {
-  margin: 6px 0;
-  color: #1d6b3a;
-  font-weight: 600;
-}
-.thumbs {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 4px 0;
-}
-.thumbs img {
-  width: 56px;
-  height: 80px;
-  object-fit: cover;
-  border-radius: 6px;
-  background: #e6e6e1;
 }

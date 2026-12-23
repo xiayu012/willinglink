@@ -2,7 +2,7 @@
 
 // 批量出图网页（只给老板用，中文，手机优先）。
 // 文件在浏览器里读，一小批一小批把提示词发给后台；页面上从不显示提示词原文，只显示数字。
-// 先“检查”（服务器逐条筛查），再“开始”（只排筛查通过的）。每一批按卡在哪一步列出条数和原因。
+// 先“检查”（服务器逐条筛查），再“开始”（只排筛查通过的）。没有“每一批”那块（老板 2026-12-23 叫去掉），进度只看最上面那行数字。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   choose,
@@ -12,35 +12,6 @@ import {
 } from "@/lib/stream/produce/batch-plan";
 import styles from "./desk.module.css";
 
-type Batch = {
-  id: string;
-  file: string;
-  first_row: number;
-  last_row: number;
-  created_at: string;
-  paused: boolean;
-  passed: number;
-  skipped: number;
-  not_started: number;
-  queued: number;
-  paused_jobs: number;
-  drawing: number;
-  stuck: number;
-  in_feed: number;
-  locked: number;
-  taken_down: number;
-  failed: number;
-  dropped: number;
-  retried: number;
-  avg_exec_ms: number | null;
-  avg_delay_ms: number | null;
-  first_done: string | null;
-  last_done: string | null;
-  reasons: { why: string; n: number }[];
-  thumbs: string[] | null;
-  gpus: string[] | null;
-};
-
 type Status = {
   dailyUsd: number;
   spentUsd: number;
@@ -49,10 +20,8 @@ type Status = {
   cap: number;
   running: number;
   queued: number;
-  paused: number;
   failedToday: number;
   refusal: { status: number; at: string } | null;
-  batches: Batch[];
   gpus: Gpu[];
   setting: { gpu: string; workers: number };
   endpoint: { gpuTypeIds: string[]; workersMax: number } | null;
@@ -65,8 +34,16 @@ type Tally = {
   error: number;
   empty: number;
   duplicate: number;
+  drawn: number;
 };
-const zero: Tally = { draw: 0, skip: 0, error: 0, empty: 0, duplicate: 0 };
+const zero: Tally = {
+  draw: 0,
+  skip: 0,
+  error: 0,
+  empty: 0,
+  duplicate: 0,
+  drawn: 0,
+};
 
 type Row = { positive?: unknown; negative?: unknown };
 
@@ -131,37 +108,21 @@ function parse(text: string): { rows: Row[]; bad: number; keys: string[] } {
   return { rows, bad, keys: [...keys] };
 }
 
-/** 一批现在卡在哪：按步骤排好的人话 + 条数（0 条的不显示） */
-function steps(b: Batch) {
-  return [
-    { label: "已进公共信息流", n: b.in_feed, tone: "good" },
-    { label: "正在画", n: b.drawing, tone: "busy" },
-    { label: "排队等画", n: b.queued, tone: "busy" },
-    { label: "暂停着", n: b.paused_jobs, tone: "wait" },
-    { label: "检查通过、还没排单", n: b.not_started, tone: "wait" },
-    { label: "派出去 20 分钟没回音", n: b.stuck, tone: "bad" },
-    { label: "画失败（重试过也没成）", n: b.failed, tone: "bad" },
-    { label: "画完看图时被锁住", n: b.locked, tone: "info" },
-    { label: "你整批撤下的", n: b.taken_down, tone: "info" },
-    { label: "撤掉没画的", n: b.dropped, tone: "info" },
-    { label: "检查没过、没画", n: b.skipped, tone: "info" },
-  ].filter((s) => s.n > 0);
-}
-
-function summary(b: Batch) {
-  const lines = [
-    `批次 ${b.file} 第 ${b.first_row}-${b.last_row} 条（${when(b.created_at)}，id ${b.id}）`,
-    `检查通过 ${b.passed}，没过 ${b.skipped}`,
-    ...steps(b).map((s) => `${s.label}：${s.n}`),
-    ...b.reasons.map((r) => `失败原因：${r.why} × ${r.n}`),
-    b.retried ? `重试过的：${b.retried}` : "",
-    b.avg_exec_ms ? `平均画一张 ${Math.round(b.avg_exec_ms / 1000)} 秒` : "",
-    b.avg_delay_ms
-      ? `平均排队加开机 ${Math.round(b.avg_delay_ms / 1000)} 秒`
-      : "",
-    b.gpus?.length ? `显卡：${b.gpus.join("、")}` : "",
-  ];
-  return lines.filter(Boolean).join("\n");
+/** 文件里一模一样的两条只留一条（服务器也只会画一次）；空的不动，留给服务器数 */
+function unique(rows: Row[]) {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    const positive = typeof r.positive === "string" ? r.positive.trim() : "";
+    if (!positive) {
+      return true;
+    }
+    const key = `${positive}\n${typeof r.negative === "string" ? r.negative.trim() : ""}`;
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
 }
 
 export function ImportDesk({ token }: { token: string }) {
@@ -178,14 +139,12 @@ export function ImportDesk({ token }: { token: string }) {
   const [goal, setGoal] = useState<Goal | "manual">("auto");
   const [gpu, setGpu] = useState("4090");
   const [workers, setWorkers] = useState(1);
-  const [batch, setBatch] = useState<string | null>(null);
   const [phase, setPhase] = useState<
     "idle" | "checking" | "checked" | "starting" | "started"
   >("idle");
   const [done, setDone] = useState(0);
   const [tally, setTally] = useState<Tally>(zero);
   const [note, setNote] = useState("");
-  const [copied, setCopied] = useState("");
   const stopRef = useRef(false);
 
   const call = useCallback(
@@ -260,7 +219,6 @@ export function ImportDesk({ token }: { token: string }) {
     setLast(Math.min(200, parsed.rows.length));
     setPhase("idle");
     setTally(zero);
-    setBatch(null);
     setNote("");
   }
 
@@ -274,18 +232,10 @@ export function ImportDesk({ token }: { token: string }) {
     setTally(zero);
     setDone(0);
     try {
-      const id =
-        batch ??
-        (
-          await call<{ batch: string }>("create", {
-            file: file.name,
-            first: from,
-            last: to,
-          })
-        ).batch;
-      setBatch(id);
-      const rows = file.rows.slice(from - 1, to);
-      let sum = { ...zero };
+      const all = file.rows.slice(from - 1, to);
+      const rows = unique(all);
+      let sum = { ...zero, duplicate: all.length - rows.length };
+      setTally(sum);
       for (let i = 0; i < rows.length; i += 20) {
         if (stopRef.current) {
           setNote(
@@ -294,7 +244,6 @@ export function ImportDesk({ token }: { token: string }) {
           break;
         }
         const part = await call<Tally>("check", {
-          batch: id,
           rows: rows.slice(i, i + 20),
         });
         sum = {
@@ -303,9 +252,10 @@ export function ImportDesk({ token }: { token: string }) {
           error: sum.error + part.error,
           empty: sum.empty + part.empty,
           duplicate: sum.duplicate + part.duplicate,
+          drawn: sum.drawn + part.drawn,
         };
         setTally(sum);
-        setDone(Math.min(rows.length, i + 20));
+        setDone(Math.min(all.length, all.length - rows.length + i + 20));
       }
       setPhase("checked");
     } catch (error) {
@@ -317,7 +267,7 @@ export function ImportDesk({ token }: { token: string }) {
   }
 
   async function start() {
-    if (!file || !batch) {
+    if (!file) {
       return;
     }
     setPhase("starting");
@@ -334,11 +284,10 @@ export function ImportDesk({ token }: { token: string }) {
           setNote(`卡型没换成：${applied.why}。台数已改，这一批用原来的卡画。`);
         }
       }
-      const rows = file.rows.slice(from - 1, to);
+      const rows = unique(file.rows.slice(from - 1, to));
       let queued = 0;
       for (let i = 0; i < rows.length; i += 50) {
         const part = await call<{ queued: number }>("start", {
-          batch,
           rows: rows.slice(i, i + 50),
         });
         queued += part.queued;
@@ -346,7 +295,7 @@ export function ImportDesk({ token }: { token: string }) {
       setPhase("started");
       setNote(
         queued > 0
-          ? `排进去 ${queued} 张。下面这一批的进度每 15 秒更新一次，可以关掉页面，画图在网站上自己跑。`
+          ? `排进去 ${queued} 张。可以关掉页面，画图在网站上自己跑；最上面的“正在画”“排队中”每 15 秒更新一次。`
           : "没有新的可排：通过检查的都已经排过了。"
       );
       refresh();
@@ -357,22 +306,6 @@ export function ImportDesk({ token }: { token: string }) {
       setPhase("checked");
     }
   }
-
-  async function act(id: string, action: string, ask?: string) {
-    if (ask && !window.confirm(ask)) {
-      return;
-    }
-    await call("" + action, { batch: id }).catch(() => null);
-    refresh();
-  }
-
-  async function copy(text: string, id: string) {
-    await navigator.clipboard.writeText(text).catch(() => null);
-    setCopied(id);
-    window.setTimeout(() => setCopied(""), 2000);
-  }
-
-  const allSummary = status?.batches.map(summary).join("\n\n") ?? "";
 
   return (
     <main className={styles.page}>
@@ -394,10 +327,8 @@ export function ImportDesk({ token }: { token: string }) {
             <span>正在画</span>
           </div>
           <div>
-            <b>{status.queued + status.paused}</b>
-            <span>
-              排队中{status.paused ? `（${status.paused} 张暂停）` : ""}
-            </span>
+            <b>{status.queued}</b>
+            <span>排队中</span>
           </div>
         </section>
       ) : (
@@ -446,7 +377,6 @@ export function ImportDesk({ token }: { token: string }) {
                 onChange={(e) => {
                   setFirst(Number(e.target.value) || 1);
                   setPhase("idle");
-                  setBatch(null);
                 }}
                 type="number"
                 value={first}
@@ -461,7 +391,6 @@ export function ImportDesk({ token }: { token: string }) {
                 onChange={(e) => {
                   setLast(Number(e.target.value) || 1);
                   setPhase("idle");
-                  setBatch(null);
                 }}
                 type="number"
                 value={last}
@@ -609,7 +538,8 @@ export function ImportDesk({ token }: { token: string }) {
           {phase !== "idle" ? (
             <p className={styles.tally}>
               能画 <b>{tally.draw}</b>，没过 {tally.skip}
-              {tally.duplicate ? `，以前查过的 ${tally.duplicate}` : ""}
+              {tally.drawn ? `，已经排过的 ${tally.drawn}` : ""}
+              {tally.duplicate ? `，文件里重复的 ${tally.duplicate}` : ""}
               {tally.empty ? `，空的 ${tally.empty}` : ""}
               {tally.error ? (
                 <>
@@ -623,127 +553,6 @@ export function ImportDesk({ token }: { token: string }) {
         </section>
       ) : null}
 
-      <section className={styles.card}>
-        <div className={styles.head}>
-          <h2>每一批</h2>
-          {allSummary ? (
-            <button
-              className={styles.ghost}
-              onClick={() => copy(allSummary, "all")}
-              type="button"
-            >
-              {copied === "all" ? "已复制" : "复制全部摘要"}
-            </button>
-          ) : null}
-        </div>
-        {status?.batches.length ? null : (
-          <p className={styles.muted}>还没有。</p>
-        )}
-        {status?.batches.map((b) => {
-          const open =
-            b.queued + b.drawing + b.paused_jobs + b.not_started + b.stuck;
-          const finished = open === 0 && b.in_feed > 0;
-          return (
-            <article className={styles.batch} key={b.id}>
-              <header>
-                <b>{b.file}</b> 第 {b.first_row}-{b.last_row} 条
-                <span className={styles.muted}> · {when(b.created_at)}</span>
-              </header>
-              {finished ? <p className={styles.good}>这一批画完了。</p> : null}
-              <ul className={styles.steps}>
-                {steps(b).map((s) => (
-                  <li className={styles[s.tone]} key={s.label}>
-                    {s.label}
-                    <b>{s.n}</b>
-                  </li>
-                ))}
-              </ul>
-              {b.reasons.length ? (
-                <ul className={styles.reasons}>
-                  {b.reasons.map((r) => (
-                    <li key={r.why}>
-                      {r.why} × {r.n}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {b.avg_exec_ms ? (
-                <p className={styles.muted}>
-                  平均画一张 {Math.round(b.avg_exec_ms / 1000)} 秒
-                  {b.avg_delay_ms
-                    ? `，排队加开机 ${Math.round(b.avg_delay_ms / 1000)} 秒`
-                    : ""}
-                </p>
-              ) : null}
-              {b.thumbs?.length ? (
-                <div className={styles.thumbs}>
-                  {b.thumbs.map((id) => (
-                    <a
-                      href={`/api/stream/img/${id}`}
-                      key={id}
-                      rel="noreferrer"
-                      target="_blank"
-                    >
-                      {/* biome-ignore lint/performance/noImgElement: 直接指向已有原图，不另存缩略图 */}
-                      <img
-                        alt=""
-                        loading="lazy"
-                        src={`/api/stream/img/${id}`}
-                      />
-                    </a>
-                  ))}
-                </div>
-              ) : null}
-              <div className={styles.actions}>
-                {b.paused ? (
-                  <button onClick={() => act(b.id, "resume")} type="button">
-                    继续
-                  </button>
-                ) : open > 0 ? (
-                  <button onClick={() => act(b.id, "pause")} type="button">
-                    暂停
-                  </button>
-                ) : null}
-                {b.queued + b.paused_jobs > 0 ? (
-                  <button
-                    onClick={() =>
-                      act(
-                        b.id,
-                        "cancel",
-                        "撤掉这一批还没画的？撤掉的不花钱，也不能恢复。"
-                      )
-                    }
-                    type="button"
-                  >
-                    撤掉没画的
-                  </button>
-                ) : null}
-                {b.in_feed > 0 ? (
-                  <button
-                    onClick={() =>
-                      act(
-                        b.id,
-                        "takedown",
-                        "把这一批已经画好的全部从信息流撤下？图还留着，审核页能放回。"
-                      )
-                    }
-                    type="button"
-                  >
-                    整批撤下
-                  </button>
-                ) : null}
-                <button
-                  className={styles.ghost}
-                  onClick={() => copy(summary(b), b.id)}
-                  type="button"
-                >
-                  {copied === b.id ? "已复制" : "复制摘要"}
-                </button>
-              </div>
-            </article>
-          );
-        })}
-      </section>
     </main>
   );
 }
