@@ -75,6 +75,8 @@ export function drainageLetter({ from = '', what = '', since = '', damage = '', 
     `3. Tell me what will be done and when${from === 'neighbor' ? ', including whether the association will require the owner to correct it' : ''}.`,
     '4. Keep this letter in the association\'s records as notice of the problem.',
     ...(t(passedTo) ? [BLAME_ASK(t(passedTo))(5)] : []),
+    // 水是不是洒水造成的，谁也没量过：关两周就知道，对两边都公平（2026-12-23 霉菌帖，协会说是她自己洗澡潮）。
+    ...(from !== 'neighbor' && /sprinkler|irrigat/i.test(`${what} ${damage}`) ? [`${t(passedTo) ? 6 : 5}. If the association believes the irrigation is not the cause, turn it off in that area for 14 days, so we can both see whether anything changes.`] : []),
     '',
     '',
     `If water or damage keeps coming after today, I will send this letter and my photos to my home insurer and claim the cost from whoever is responsible. Without a written answer by ${human(due)}, I will send it to the other owners and ask for it on the agenda of the next meeting.`,
