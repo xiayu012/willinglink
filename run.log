@@ -1,21 +1,15 @@
-manual urls: 0 new files, 37 already saved, 3 failed earlier today
+manual New York towing: 0/1 pages
+manual Puerto Rico corporations Ley 164-2009: 0/1 pages
+manual Wisconsin towing: 0/1 pages
+manual urls: 0 new files, 37 already saved, 0 failed earlier today
 chapters: 51/56 jurisdictions have all three acts locally
   missing New York                   hoa, nonprofit
   missing Puerto Rico                nonprofit
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-existing_pets: 考题全过；还要问 28 条（0 条用旧答案），预计 $0.05，余额 $3.61
-law-extract-existing_pets: 问了 32 条，花 $0.011
-extract existing_pets: 28 with text (reused 0, asked 32, $0.011)
-law-search-existing_pets: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.05，余额 $3.60
-law-audit-existing_pets: 考题全过；还要问 52 条（0 条用旧答案），预计 $0.19，余额 $3.54
-law-audit-existing_pets: 问了 56 条，花 $0.173
-audit existing_pets: checked 52 (reused 0, asked 56, $0.173), disputed 0
-verify existing_pets: 0 disputed (asked 0, reused 0, $0.000) → confirmed 0, refuted 0, unresolved 0
-records written: ['existing_pets']
-law sweeps ok: 35 swept, 401 citations still owed
-=== 自查清单 ===
-existing_pets: 有 4 / 没有 50 / 读不到或存疑 2；对账反驳 0 个
-一直失败的来源（次数）: law.justia.com 206, www.nysenate.gov 79, bvirtualogp.pr.gov 34, www.hopb.co 33, webserver.rilegislature.gov 28, asbar.org 26
-自检全过
+STOP: law-extract-agenda_limit: 考题错 1 道，先改问法，不许全量：
+  Florida（应为 YES）：{"quotes":[{"file":"florida-condominium-act-chapter-718.txt","section":"718.112(
+STOP: law-extract-agenda_limit: 考题错 1 道，先改问法，不许全量：
+  Florida（应为 YES）：{"quotes":[{"file":"florida-condominium-act-chapter-718.txt","section":"718.112(
+摘句 agenda_limit 停下（退出码 3），后面不跑
