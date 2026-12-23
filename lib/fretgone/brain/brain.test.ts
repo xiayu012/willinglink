@@ -384,7 +384,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   // 问用户的话不许进寄给别人的信
   assert.deepEqual(keepAsks(["What is the HOA's name, so the letter can be finished?", "Confirm in writing who receives and answers owner records requests"], ctx), ["Confirm in writing who receives and answers owner records requests."]);
   const made = await talk(undefined, "Ohio HOA. My roof leaks and the board ignores me", { call: script({ tool_calls: [call("draft_letter", { id: "repair", facts: { state: "Ohio", problem: "roof leak" }, alsoAsk: ["Tell me whether the roof is a common element under the declaration", "Or I will sue you"] })] }, { content: "Ready." }) });
-  const d = made.drafts.find((x) => x.id === "repair");
+  const d = made?.drafts.find((x) => x.id === "repair");
   assert.deepEqual(d?.alsoAsk, ["Tell me whether the roof is a common element under the declaration."]);
   assert.match(d?.body ?? "", /\d\. Tell me whether the roof is a common element under the declaration\./);
   assert.doesNotMatch(d?.body ?? "", /sue you/);
