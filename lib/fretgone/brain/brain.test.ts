@@ -209,6 +209,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
     assert.deepEqual(ALL_FEATURES.filter((f) => !f.hidden && f.id !== "letters" && !cardText(f.id, f.title, f.what).zh).map((f) => f.id), []);
   }
   {
+    // 信里逐项要了规则和证据，它再要一遍的不收；请对方留住录像的照收（2026-12-23，1fw6dvl）
+    const { keepAsks } = await import("./also-ask");
+    const { manifestById } = await import("@/lib/fretgone/features/registry");
+    const m = manifestById("violation-response");
+    const a = { about: "my dog not being controlled", heard: true };
+    const kept = keepAsks(["Identify the exact rule or section the board says the dog violated and the date it was adopted.", "Provide the written complaint from the other neighbor and all evidence the board has, including any video requested or received.", "Confirm in writing that no fine or further action will be taken until Joe has written notice of a hearing with its date and topic, and a chance to respond.", "Please keep the evidence and any video from that week."], { said: "", read: "", body: m?.letter(a) ?? "", covered: m?.covers?.(a) });
+    assert.deepEqual(kept, ["Please keep the evidence and any video from that week."]);
+  }
+  {
     const none = { stateKnown: false, letterThisTurn: false, earlier: [] as string[] };
     // 调过写信但缺州、没有正文的，不算写成：不能把它自己写的那封换成“信在屏幕上了”（2026-12-23 读帖 107ta7y）
     const { letterDone } = await import("./brain");

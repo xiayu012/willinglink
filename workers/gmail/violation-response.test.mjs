@@ -45,3 +45,12 @@ assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to ma
   assert.match(out, /I attach a copy, in case it is not in your files\. If it covers what the notice describes, please withdraw/);
   assert.doesNotMatch(violationResponseLetter({ stance: 'disagree', side: 'The tank was always there' }), /I attach a copy/);
 }
+
+// 1fw6dvl：听证到场才知道说的是另一件事；说得出以后怎么防的，请董事会据此结案。
+{
+  const x = violationResponseLetter({ about: 'my dog not being controlled', heard: true, plan: 'Only an adult will walk the dog, on a short leash', name: 'Joe', today: '2026-12-23' });
+  assert.match(x, /without being told beforehand which incident[\s\S]*does not come up again: only an adult will walk[\s\S]*5\. The one incident now under review[\s\S]*6\. A copy of any video[\s\S]*7\. How the hearing works[\s\S]*8\. Whether the steps above settle/);
+  assert.doesNotMatch(x, /\[|\.\.|undefined|§/);
+  assert.doesNotMatch(violationResponseLetter({ about: 'weeds' }), /hearing without|come up again|incident/);
+  assert.match(violationResponseLetter({ stance: 'fixed', plan: 'I will keep the gate shut' }), /4\. Whether the steps above settle/);
+}
