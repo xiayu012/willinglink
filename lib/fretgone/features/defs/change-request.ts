@@ -23,6 +23,7 @@ export const changeRequest: FeatureManifest = {
   title: "Get a change to your home approved",
   what: "Ask the board to approve (or to reconsider a denial of, or to answer a request it has ignored for) a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens or an assistance animal, including when something is broken and cannot wait. Also when a disability means a rule must bend or a service must change (trash bins, a parking space, more time), or the HOA fines or charges for that.",
   example: "I'd like approval to install a 2-ton ductless mini-split condenser on the back wall of my home at 55 Sunset Ridge in Fairhope, Alabama. I applied on March 3 and haven't received a decision yet. Until the board decides, I'd like to use a window unit in the back bedroom, which I can remove within 24 hours if needed. My name is Patrice Greene, 55 Sunset Ridge, Sunset Ridge Homeowners Association.",
+  pickNote: "Only for a change they want to make now or a request now pending or just denied; a long history of past refusals or uneven treatment with nothing pending is records (the written standards) or equal-enforcement, not this.",
   audience: "owner",
   order: 210,
   card: { group: "approvals", button: "Get a change approved", text: "A fence, an air conditioner, solar panels, a dryer vent, an assistance animal? Ask the board in writing, and ask for a decision with reasons by a date. If you need it because of a disability, we add the accommodation request the Fair Housing Act covers." },
