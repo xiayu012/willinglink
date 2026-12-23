@@ -4,6 +4,7 @@
 //   （Pub. L. 109-243，4 U.S.C. §5 note，2026-12-18 读自 govinfo.gov）：公寓、合作公寓、住宅不动产管理协会不得制定或执行
 //   限制或阻止成员在自己拥有或专用的住宅物业上悬挂美国国旗的政策；但不排除为保护协会重大利益所必需的、关于时间地点方式的合理限制（§4）。
 //   只在选了“美国国旗”时带上，而且把 §4 的限制一起写出，不替业主下结论。宠物那封另引几个州和纽约市保护原有宠物的法条（见 PET_LAW）。其余不引法条。信不留 [方括号]，没填的整句省掉。
+import { vehicleLawFor } from './work-vehicle.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 
@@ -193,7 +194,7 @@ export function treeHazardLetter({ where = '', what = '', damage = '', hoaName =
 }
 
 // 车辆规则（2026-12-18，车轮先碾后做，露娜碾 600 帖：办成 72 / 其中 50 个原来没人管）：工作卡车、商用车、房车、船、拖车、不能开的车停在自己家。
-// 公共街道上的停车禁令另有“街边停车”功能，被拖走另有“拖车”功能。不引法条。
+// 公共街道上的停车禁令另有“街边停车”功能，被拖走另有“拖车”功能。
 export const VEHICLE_KINDS = {
   work: 'A work truck or commercial vehicle',
   rv: 'An RV or camper',
@@ -202,22 +203,36 @@ export const VEHICLE_KINDS = {
   other: 'Another vehicle',
 };
 const VEH = { work: 'my work vehicle', rv: 'my RV', boat: 'my boat or trailer', inoperable: 'a vehicle of mine that the association calls inoperable', other: 'my vehicle' };
-export function vehicleRuleLetter({ kind = '', vehicle = '', where = '', why = '', offer = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+// 2026-12-23（r/fuckHOA zmpdss）：有的州不许协会禁普通工作车或警车一类（work-vehicle.mjs）。用得上时先请对方撤销，
+// 并请它一起告诉收到同样通知的邻居；规则怎么定义、怎么对别人执行，只在它不撤销时才要。
+export function vehicleRuleLetter({ kind = '', vehicle = '', where = '', why = '', offer = '', state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, HOME_RULES_DAYS);
+  const place = t(where) ? `parked ${/^(in|on|at|by|next|behind|beside)\b/i.test(t(where)) ? '' : 'at '}${t(where)}` : '';
+  const law = vehicleLawFor({ state, condo, kind, said: [t(vehicle), place, t(why)].join('. ') });
   return [
     head(hoaName), '',
-    `I am writing about the association's objection to ${VEH[/** @type {keyof typeof VEH} */ (kind)] ?? VEH.other}${t(where) ? `, parked ${/^(in|on|at|by|next|behind|beside)\b/i.test(t(where)) ? '' : 'at '}${t(where)}` : ''}.`,
+    `I am writing about the association's objection to ${VEH[/** @type {keyof typeof VEH} */ (kind)] ?? VEH.other}${place ? `, ${place}` : ''}.`,
     ...(t(vehicle) ? [`The vehicle: ${t(vehicle)}.`] : []),
     ...(sentence(why) ? [`Why I park it here: ${sentence(why)}`] : []),
+    ...(law ? ['', law.law] : []),
     '',
-    `Please send me, by ${due}:`,
-    '1. The exact vehicle rule the association relies on: the document, the section, its wording, and the date it was adopted.',
-    '2. How the rule defines this type of vehicle (weight, length, signage, registration or other test), and which part my vehicle is said to meet.',
-    '3. How the rule has been applied to similar vehicles at other homes in the last 12 months.',
-    '4. Whether the rule allows screening, a time limit, a permit or another way for the vehicle to stay.',
+    ...(law ? [
+      `Please, by ${due}:`,
+      '1. Confirm in writing that the association withdraws its objection to this vehicle.',
+      '2. Tell every other owner who was sent the same kind of notice, so that all of us are treated the same way.',
+      '3. If the board does not agree, tell me which part of that law my vehicle falls outside, and send me the exact vehicle rule it relies on: the document, the section, its wording and the date it was adopted.',
+    ] : [
+      `Please send me, by ${due}:`,
+      '1. The exact vehicle rule the association relies on: the document, the section, its wording, and the date it was adopted.',
+      '2. How the rule defines this type of vehicle (weight, length, signage, registration or other test), and which part my vehicle is said to meet.',
+      '3. How the rule has been applied to similar vehicles at other homes in the last 12 months.',
+      '4. Whether the rule allows screening, a time limit, a permit or another way for the vehicle to stay.',
+    ]),
     ...(sentence(offer) ? ['', `What I propose: ${sentence(offer)}`] : []),
     '',
-    `If I do not have the rule in writing by ${human(due)}, I will tell the other owners that the association could not show me the rule it relies on, and raise it at the next meeting.`,
+    law
+      ? `If I do not have an answer by ${human(due)}, I will share this letter with the other owners who park work vehicles at home and raise it at the next meeting.`
+      : `If I do not have the rule in writing by ${human(due)}, I will tell the other owners that the association could not show me the rule it relies on, and raise it at the next meeting.`,
     '',
     'Until I have this, please do not fine me or have the vehicle towed. Please reply to this email.',
     ...sign(name, home),
