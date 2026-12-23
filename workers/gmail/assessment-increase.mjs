@@ -5,10 +5,13 @@
 //   也不得收合计超过年度预算总支出 5% 的特别摊派；§5605(a)：年度涨价要先按 §5300(b) 发了预算报告，否则也要成员批准；
 //   §5610：紧急情况例外（法院命令、危及健康安全的费用、无法预见的费用——最后一种要先通过带书面理由的决议并随通知发给成员）。
 // 华盛顿、科罗拉多、罗得岛、犹他的业主可以直接否决预算：见首页“Reject your HOA's budget”，不在这里重复。
-// 别的州一律不写条文号（没读过）。信不留 [方括号]，没填的整句省掉。
+// 其余的州用 dues-rules.mjs 和 special-assessment-rules.mjs 里已经读过原文的规定（2026-12-23 读帖 duwpuv：德州董事会没开会就涨会费，
+// 信里一个法条都没有，可那两张表里早有第 209.0051 条：涨会费只能在事先通知业主的公开会上表决）。两张表也没有的州不写条文号。信不留 [方括号]，没填的整句省掉。
 import { amountText } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { LAW_NOTES } from './law-notes.mjs';
+import { DUES } from './dues-rules.mjs';
+import { specialRule } from './special-assessment-rules.mjs';
 
 export const INCREASE_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -27,7 +30,30 @@ export function increasePercent(oldAmount, newAmount) {
   return Math.round(((b - a) / a) * 1000) / 10;
 }
 
-export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', newAmount = '', period = '', special = '', share = '', needsVote = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+/** 本州走这一步的规定，写成信里的一两段；说不清是公寓还是独栋、两种又不一样时，各写一段（home-kind.ts 认得这两个开头）。 */
+function stepLaw(state, kind, pct, homeKind) {
+  const special = kind === 'special';
+  // 户数、预算、文件怎么写都不知道：按条文写全的那一档来，句子里自己带着条件。
+  const ruleOf = (k) => {
+    const rule = special
+      ? specialRule(state, { kind: k, total: 1, other: 0, budget: 0, homes: Infinity, improvement: false, docs: false })
+      : DUES[state]?.rule({ kind: k, up: pct ?? Infinity, homes: Infinity, docs: false });
+    // 条文只说预算、没点名特别摊派的（named: false），和只说董事会可以收、没有规定哪一步的，都压不住这一笔，不写。
+    if (!rule || (special && (rule.named === false || (rule.mode === 'board' && !/notice|\btell\b|\btold\b/.test(rule.says))))) return null;
+    return { ...rule, text: `under ${rule.law}, ${rule.says.replace(/\byour\b/g, 'our')}.` };
+  };
+  const condo = homeKind === 'hoa' ? null : ruleOf('condo');
+  const hoa = homeKind === 'condo' ? null : ruleOf('hoa');
+  const one = homeKind || condo?.text === hoa?.text ? condo ?? hoa : null;
+  const laws = one ? [one.text[0].toUpperCase() + one.text.slice(1)]
+    : [hoa && `If this is a homeowners association, ${hoa.text}`, condo && `If this is a condominium, ${condo.text}`].filter(Boolean);
+  if (!laws.length) return [];
+  // 对方可能真的走过这一步，所以先请它拿出来。没走过：要业主表决、或只能在公开会上定的，请它先别收；只是没寄通知的，请它补上。
+  const binding = [condo, hoa].some((r) => r && (r.mode !== 'board' || /only in an open meeting/.test(r.says)));
+  return [...laws, `If this law applies here, please show me when that step was taken. If it was not, please ${binding ? `do not collect ${special ? 'this assessment' : 'the increase'} until it is` : 'tell me how the board will put that right'}.`];
+}
+
+export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', newAmount = '', period = '', special = '', share = '', needsVote = false, state = '', homeKind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, INCREASE_DAYS);
   const ca = state === 'California';
   const note = /** @type {Record<string, string>} */ (LAW_NOTES.assessment_increase)[state];
@@ -65,7 +91,7 @@ export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', new
     '',
     `I am writing about ${what}.`,
     // 只引读过原文的条文：加州 Civil Code §5605、§5615 等；佛州 Fla. Stat. §720.303(2)(c)2（2026-12-18 读自 leg.state.fl.us，HOA；公寓适用 chapter 718，没读，不引）。
-    ...(note ? ['', note] : []),
+    ...(note ? ['', note] : stepLaw(state, kind, pct, homeKind).flatMap((x) => ['', x])),
     '',
     'Please send me, by ' + due + ':',
     '1. The budget report or budget behind it, and an explanation of each line that went up.',

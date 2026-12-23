@@ -119,6 +119,8 @@ const STATES = {
 };
 
 export const budgetQuestion = (state) => STATES[state]?.budget ?? '';
+/** 本州对这笔特别摊派的规定；金额、预算不知道时按要多走一步的算。没读到返回 null。 */
+export const specialRule = (state, x) => STATES[state]?.rule(x) ?? null;
 export const hasStateRule = (state) => Boolean(STATES[state]);
 
 /** x 占 base 的比例够不够 pct；50 的意思是“过半数”，刚好一半不算。 */

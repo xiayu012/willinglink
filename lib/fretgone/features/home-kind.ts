@@ -3,7 +3,7 @@ export type HomeKind = "hoa" | "condo" | "";
 
 export function homeKind(said: string): HomeKind {
   const condo = /\bcondo(s|minium)?\b|公寓/i.test(said);
-  const house = /single[- ]family|\bSFH\b|town ?ho(me|use)|独栋|联排/i.test(said);
+  const house = /single[- ]family|\bSFH\b|town ?ho(me|use)|planned communit(y|ies)|独栋|联排/i.test(said);
   return condo === house ? "" : condo ? "condo" : "hoa";
 }
 
