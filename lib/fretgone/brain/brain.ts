@@ -1,4 +1,5 @@
 import { BASICS } from "./basics";
+import { changeSaid } from "@/workers/gmail/change-request.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
 import { keepAsks, withAlsoAsk } from "./also-ask";
 import { cardText } from "./card-text";
@@ -407,6 +408,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     else { blanks.push(k); delete got[k]; }
   }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = dropInventedDates(x, said); if (y) got[k] = y; else delete got[k]; }
+  // 要改什么他早说了，它却没填或填了不认得的词：从原话里认（2026-12-23，107ta7y 换屋顶）。
+  if (id === "change-request" && !got.change && !old?.values.change && changeSaid(said)) got.change = changeSaid(said);
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
   // 规矩管的是在哪里遛狗，它却当成“对我家狗的投诉”，信里就没有要回人行道（2026-12-23，16skwok）。
   if (id === "pet-rule" && !["stay", "remove", "walk"].includes(String(got.issue ?? old?.values.issue ?? "")) && aboutDogWalking(said)) got.issue = "walk";
@@ -552,6 +555,9 @@ const words = (s: string) => {
 };
 export const lastQuestion = (t: string) => (t.trim().match(/[^.!?。！？\n]*[?？]\s*$/) ?? [""])[0].trim();
 export const sameQuestion = (a: string, b: string) => { const x = words(a), y = words(b); if (x.size < 3 || y.size < 3) return false; let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.min(x.size, y.size) >= 0.7; };
+/** 这一轮真的写成了一封信：调过写信、而且不缺东西。只调过、因为缺州没出信的不算
+ *  （2026-12-23 读帖 107ta7y：信没出来，它自己写了一封完整的，却被“回复要短”换成一句“信在屏幕上了”，屏幕上是空的）。 */
+export const letterDone = (steps: string[], drafts: Pick<Draft, "id" | "body" | "missing">[]) => drafts.some((d) => steps.includes(`draft_letter:${d.id}`) && (Boolean(d.body) || !d.missing.length));
 export function guardReply(t: string, o: { stateKnown: boolean; letterThisTurn: boolean; earlier: string[]; namesState?: boolean }): string | undefined {
   if (!o.stateKnown && (CITES_LAW.test(t) || o.namesState)) return ASK_STATE;
   if (o.letterThisTurn && t.trim().length > (/[\u4e00-\u9fff]/.test(t) ? 200 : 380)) return SHORT_AFTER_LETTER;
@@ -804,7 +810,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const near = (await close).filter((x) => x.d < NEAR).slice(0, 5);
     const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
     const got = await engine({ model: testModel, system: outsider ? OUTSIDER : lite ? SYSTEM_LITE : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" && !lite ? onText : undefined,
-      unfinished: !outsider && channel !== "sms" ? async (t) => { const base = (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: steps.some((s) => s.startsWith("draft_letter:")), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } } : undefined }).catch((e) => {
+      unfinished: !outsider && channel !== "sms" ? async (t) => { const base = (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } } : undefined }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });

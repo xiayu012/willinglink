@@ -154,7 +154,8 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       // 读帖 2026-12-19（10ly4fm：规格要批准后才给，申请又要先写规格；10wzejt：标准没写下来，批不批看心情；1mmz9um）。
       ...(noStandards && approved ? ['Send me the written standards the rules refer to (sizes, colors, materials, placement, who may do the work), or tell me there are none in writing. I cannot choose materials without them. Once I have them, I will send you the final materials before work starts.'] : noStandards ? ['Send me the written standards you use for this kind of change (sizes, colors, materials, placement, who may do the work). If there are none in writing, say so and tell me what would be approved.'] : []),
       // 读帖 2026-12-19（1vha429 冬天没暖气、同样的机子别家有；10wzejt、1okifk9、11yinaz）：不指责谁偏心，只请说明差别在哪。
-      ...(similar && !(approved && /\bapprov\w*/i.test(similar)) ? [`Similar changes are already in place here: ${t(similar)}. If mine is treated differently, tell me what the difference is.`] : []),
+      // 2026-12-23（107ta7y）：以前的批准不一定约束现在的董事会，标准也可能改过。所以先问那几家是怎么批的，再问差别。
+      ...(similar && !(approved && /\bapprov\w*/i.test(similar)) ? [`Similar changes are already in place here: ${t(similar)}. Please tell me whether those were approved, when, and under which standard or variance. If mine is treated differently, tell me what the difference is.`] : []),
       ...(urgent && !denied && !approval ? [
         'If anything is missing from my application (a permit, a certificate of insurance, a bid, a drawing), list all of it in one reply, so I can send everything at once.',
         'If this would wait for the next meeting, tell me who can decide sooner, or whether the board can decide between meetings.',
@@ -212,3 +213,22 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
 }
+
+/** 标准没写下来、或别家已经有同样的东西时，是每一户的事：请邻居一起要一份看得见的标准（2026-12-23，r/HOA 107ta7y：近百户迟早都要换屋顶，没人知道什么颜色能批）。
+ *  只写大家共有的，不替这一家要批准。残疾和助理动物的申请是私事，不出联名。 */
+export function changeRequestJointItems({ change = 'other', noStandards = false, similar = '', disability = false }) {
+  if (disability || change === 'animal' || change === 'service' || !(noStandards || t(similar))) return [];
+  return [
+    `Give all owners the written standards for exterior changes${change === 'roof' ? ', including the roof colors and materials that will be approved' : ' (colors, materials, sizes), with examples of what will be approved'}`,
+    'Tell owners how long a decision takes and who makes it',
+    'When a request is denied, name the standard it does not meet and say what would be approved',
+    'Put these standards on the agenda of the next open board meeting so owners can comment before they are set',
+  ];
+}
+
+/** 他说了要改什么，AI 却没填这一栏时，从原话里认：只有一种对得上才算（107ta7y：说了换屋顶，信里却没有）。 */
+const SAID = [
+  ['solar', /\bsolar\b/i], ['fence', /\b(build|install|put up|add|replace)\b[^.!?\n]{0,30}\bfence\b/i], ['roof', /\b(replac\w*|repair\w*|new|redo|re-?roof\w*)\b[^.!?\n]{0,30}\broof\b|\broof replacement\b/i],
+  ['ac', /\b(install|replac\w*|add|new)\b[^.!?\n]{0,30}\b(air condition\w*|mini-?split|a\/?c unit|heat pump)\b/i], ['exterior', /\b(re)?paint(ing)?\b[^.!?\n]{0,30}\b(house|home|door|exterior|trim|shutters)\b/i],
+];
+export const changeSaid = (/** @type {string} */ said) => { const hit = SAID.filter(([, re]) => /** @type {RegExp} */ (re).test(said)); return hit.length === 1 ? String(hit[0][0]) : ''; };

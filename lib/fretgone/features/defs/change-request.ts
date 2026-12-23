@@ -1,6 +1,6 @@
-import { CHANGES, changeRequestLetter } from "@/workers/gmail/change-request.mjs";
+import { CHANGES, changeRequestJointItems, changeRequestLetter } from "@/workers/gmail/change-request.mjs";
 import { STATE } from "../common";
-import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
+import { checks, choicesOf, SIGN, texts, type FeatureManifest } from "../types";
 
 // 申请批准修改自己的单元（2026-12-16，覆盖地图缺口四：空调、太阳能、烘干机排气、网线、安全纱窗）。没有后台流程：业主从自己的邮箱发给董事会和物业。残疾相关的需要多一段联邦公平住房法；加州多一段 §4765（读过原文）。
 // 页面上给人看的选项文字（信里的写法在 change-request.mjs 的 CHANGES，编号相同）。
@@ -40,7 +40,8 @@ export const changeRequest: FeatureManifest = {
   ],
   recipient: "Board and manager emails",
   fields: [
-    STATE,
+    // 没说州也照样出信，只是不带州法：读帖 2026-12-23（107ta7y）网站为了等州，信没写出来，却说“信在屏幕上了”。
+    { ...STATE, required: false, ask: undefined },
     { key: "change", kind: "choice", label: "What do you want to change?", about: "what the owner wants to change; animal only when asking to be allowed to keep the animal itself, service when a disability means a rule must bend or a service must change (bins brought in, a reserved parking space, more time after surgery); other for building work a disability or the animal needs, such as a ramp", options: choicesOf(Object.fromEntries(Object.keys(CHANGES as Record<string, unknown>).map((k) => [k, LABELS[k] ?? k]))), required: true, ask: "What do you want to change: a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens, an assistance animal, or something else?" },
     { key: "disability", kind: "check", label: "I need this because of a disability or medical condition. Add a reasonable accommodation request.", about: "true if the owner says it is needed because of a disability" },
     { key: "details", kind: "text", label: "What you plan to do (e.g. a ductless mini-split on the back wall)", about: "only the work itself, short (a 6 by 8 foot greenhouse behind the house); what the rules say and what the board answered belong in the other fields" },
@@ -63,6 +64,12 @@ export const changeRequest: FeatureManifest = {
     ...SIGN,
   ],
   subject: "Request to approve a change to my home",
+  // 先开工的，拆掉重做比等更贵；几个州的法要知道州才写得进信。
+  note: (a) => {
+    const said = [a.denied && !a.built && !a.approval ? "Do not let a contractor start until the board approves in writing." : "", a.state ? "" : "California, Florida and Texas have laws on how these requests are decided: choose your state and the letter adds what applies."].filter(Boolean);
+    return said.length ? said.join(" ") : null;
+  },
+  joint: (a) => changeRequestJointItems({ ...texts(a, "change", "similar"), ...checks(a, "noStandards", "disability") }),
   // 不设默认选项：原来默认“空调”，用户没说要改什么时，网站 AI 会替他向董事会申请空调（2026-12-23 实测）。没选就写“我家的一处改动”。
   letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built", "records", "fined") }),
 };

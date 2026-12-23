@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CHANGES, changeRequestLetter } from './change-request.mjs';
+import { CHANGES, changeRequestJointItems, changeRequestLetter, changeSaid } from './change-request.mjs';
 
 const blank = changeRequestLetter({ today: '2026-12-16' });
 assert.doesNotMatch(blank, /\[/);
@@ -99,7 +99,7 @@ console.log('urgent approval tests passed');
   const { changeRequestLetter: w } = await import('./change-request.mjs');
   const x = w({ change: 'screens', noStandards: true, similar: 'the same screens at units 4 and 9.' });
   assert.match(x, /written standards you use/);
-  assert.match(x, /already in place here: the same screens at units 4 and 9\. If mine is treated differently/);
+  assert.match(x, /already in place here: the same screens at units 4 and 9\. Please tell me whether those were approved, when, and under which standard or variance\. If mine is treated differently/);
   assert.doesNotMatch(w({ change: 'screens' }), /standards you use|already in place/);
 }
 {
@@ -183,4 +183,19 @@ console.log('urgent approval tests passed');
   const x = changeRequestLetter({ details: 'a shed on my lot', built: true, silent: true });
   assert.match(x, /I asked for approval and have not received a decision, so I am asking for one now\./);
   assert.doesNotMatch(x, /did not have the board's approval first|\nI have not received a decision\./);
+}
+// 107ta7y：近百户、三家已经是炭灰色、没有颜色清单。没说州也出信，不带州法；一起要标准的联名不提这一家。
+{
+  const x = changeRequestLetter({ change: 'roof', details: 'replace the roof in charcoal', denied: 'yes', noStandards: true, similar: 'at least three homes have the same charcoal roof', today: '2026-12-23' });
+  assert.match(x, /reconsider its denial of my request for a roof repair or replacement\.[\s\S]*written standards[\s\S]*whether those were approved, when/);
+  assert.doesNotMatch(x, /§|\[|\.\./);
+  const together = changeRequestJointItems({ change: 'roof', noStandards: true });
+  assert.equal(together.length, 4);
+  assert.match(together[0], /roof colors/);
+  assert.doesNotMatch(together.join(' '), /charcoal|\bmy\b/);
+  assert.deepEqual(changeRequestJointItems({ change: 'roof' }), []);
+  for (const a of [{ change: 'animal', noStandards: true }, { change: 'fence', noStandards: true, disability: true }]) assert.deepEqual(changeRequestJointItems(a), [], '残疾相关的不出联名');
+  assert.equal(changeSaid('We got a fence approved before. We want to replace the roof with charcoal shingles.'), 'roof');
+  assert.equal(changeSaid('I want to replace the roof and install solar panels'), '', '两件事不替他选');
+  assert.equal(changeSaid('The roof leaks and nobody answers'), '');
 }
