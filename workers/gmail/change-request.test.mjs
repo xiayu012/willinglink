@@ -305,4 +305,25 @@ console.log('urgent approval tests passed');
   if (!/review mine by the same one/.test(x) || /whether those were approved/.test(x)) throw new Error(x);
   if (!/looks or sounds/.test(c({ change: 'ac', denied: 'yes' }))) throw new Error('ac');
 }
+// 先问再花钱（9m76dd）；协会自己催的活、照某一户做（5buvpd）
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  const a = c({ change: 'exterior', asking: true, details: 'replace my front door and frame', urgent: 'the frame has come away from the wall', ruleText: 'the front door must be the original one' });
+  if (!/^To the Board[\s\S]*Before I apply or pay[\s\S]*master association[\s\S]*keep the home safe/.test(a) || /asking the board to approve/.test(a)) throw new Error(a);
+  if (/Before I apply/.test(c({ change: 'exterior', asking: true, applied: 'May 3' }))) throw new Error('applied');
+  const b = c({ change: 'exterior', noticed: true, copyHome: 'the paint at 14 Elm Street' });
+  if (!/own notice asks me[\s\S]*14 Elm Street[\s\S]*on hold while you decide[\s\S]*names and codes/.test(b)) throw new Error(b);
+}
+// 过了期限才拒（bitu5x）、定做的窗（djpnds）、窗框留到下次换（cdr8mc）、邻居支持（d8upuw）
+{
+  const { changeRequestLetter: c, overDays: o } = await import('./change-request.mjs');
+  const limit = 'if not approved or disapproved in writing within thirty days it is automatically approved';
+  if (o('February 28', 'April 4', limit) !== 35 || o('February 28', 'March 30', limit) || o('Sept 16', 'Oct 15', 'twenty (20) business days') || o('last week', 'April 4', limit) || o('December 1', 'January 20', limit)) throw new Error('days');
+  const x = c({ change: 'fence', applied: 'February 28', denied: 'April 4', limit });
+  if (!/is 35 days[\s\S]*approved when that time ran out/.test(x)) throw new Error(x);
+  if (/ran out/.test(c({ change: 'fence', applied: 'February 28', denied: 'April 4', limit: '30 days' }))) throw new Error('silence');
+  const w = c({ change: 'exterior', denied: 'October 15', willMatch: true, support: '41 owners signed' });
+  if (!/on this condition[\s\S]*maker's drawing[\s\S]*41 owners signed/.test(w)) throw new Error(w);
+  if (!/stay until it next needs replacing/.test(c({ change: 'exterior', denied: 'yes', built: true })) || /not a precedent/.test(c({ change: 'exterior', built: true }))) throw new Error('stay');
+}
 console.log('approval taken back tests passed');

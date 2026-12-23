@@ -515,6 +515,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(pastedIn("The rules: 3.8.1 Patio furniture that is well-maintained, in good condition", "Patio furniture that is well-maintained"), true);
   assert.equal(pastedIn("Patio tables are fine if maintained", "Patio furniture that is well-maintained"), false);
 }
+// 大门烂了，还没申请，先问什么样的能批（2026-12-23，9m76dd）；过了期限才拒（bitu5x）
+{
+  const said = "My front door and frame in Mississippi are falling apart. The HOA has a rule that every front door must be the original one. We have not started this process and want to know what they would approve before we pay for an estimate.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "change-request", facts: { change: "exterior", details: "replace my front door and frame", ruleText: "every front door must be the original one", asking: true } })] }, { content: "The letter is on your screen." }) });
+  assert.match(made?.drafts[0].body ?? "", /Before I apply or pay[\s\S]*a new one that looks the same/);
+  const late = "I submitted my fence application on February 28. The covenants say if it is not approved or disapproved in writing within thirty days it is automatically approved. They denied it on April 4.";
+  const two = await talk(undefined, late, { call: script({ tool_calls: [call("draft_letter", { id: "change-request", facts: { change: "fence", applied: "February 28", denied: "April 4", limit: "not approved or disapproved in writing within thirty days, it is automatically approved" } })] }, { content: "The letter is on your screen." }) });
+  assert.match(two?.drafts[0].body ?? "", /is 35 days/);
+}
 // 新房围栏没人答：市里要的信、开发商、去掉“____”（2026-12-23，1ezdxww）
 {
   const said = "New construction, the neighborhood isn't finished yet. I want a fence and concrete pads. The city needs a letter from the HOA before it gives a permit. I applied June 27. The CC&Rs say if the Declarant doesn't approve or disapprove within 30 days they are deemed disapproved.";
