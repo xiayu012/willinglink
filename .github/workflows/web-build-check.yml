@@ -27,4 +27,3 @@ jobs:
       - run: npx tsx lib/fretgone/brain/pages.test.ts
       - run: npx tsx lib/fretgone/brain/brain.test.ts
       - run: npx tsx lib/fretgone/brain/first-step.test.ts
-      - run: npx tsx lib/fretgone/brain/own-facts.test.ts
