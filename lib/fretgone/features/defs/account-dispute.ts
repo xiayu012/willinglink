@@ -1,4 +1,4 @@
-import { ACCOUNT_STATES, KIND_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, escrowNote, letterText, newOwnersNote } from "@/workers/gmail/account-dispute.mjs";
+import { ACCOUNT_STATES, KIND_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, summonsWarning, escrowNote, letterText, newOwnersNote } from "@/workers/gmail/account-dispute.mjs";
 import { fineDebt, foundLetter } from "@/workers/gmail/fine-debt.mjs";
 import { oldDuesStep } from "@/workers/gmail/old-dues.mjs";
 import { collectorPaidLetter } from "@/workers/gmail/account-cleared.mjs";
@@ -59,7 +59,7 @@ export const accountDispute: FeatureManifest = {
   cc: "contact@fretgone.com",
   watch: (a) => toCollector(a) || !!foundOf(a),
   // 收到法院文书时，最要紧的是答辩期限，不是这封信。
-  note: (a) => (has(a, "lawsuit") && typeof a.state === "string" ? (courtWarning(a.state) as string[]).join(" ") : has(a, "sold") ? "Stop the automatic payment today and attach the closing page that shows the sale date. A bank dispute is meant for payments you did not authorize, and you set this one up, so ask for the refund first." : has(a, "closing") ? "Send this one to the title or closing agent too." : has(a, "prior") ? "Tell the title or closing company that handled your purchase now too. They worked from the association's payoff statement, and they may have to deal with this." : null),
+  note: (a) => (has(a, "lawsuit") && typeof a.state === "string" ? (courtWarning(a.state) as string[]).join(" ") : typeof a.state === "string" && summonsWarning(a.state, texts(a, "details").details) ? summonsWarning(a.state, texts(a, "details").details) : has(a, "sold") ? "Stop the automatic payment today and attach the closing page that shows the sale date. A bank dispute is meant for payments you did not authorize, and you set this one up, so ask for the refund first." : has(a, "closing") ? "Send this one to the title or closing agent too." : has(a, "prior") ? "Tell the title or closing company that handled your purchase now too. They worked from the association's payoff statement, and they may have to deal with this." : null),
   // 律所或催收公司已经来信：真正在收钱的是它，30 天内书面异议它就得先停手（2026-12-23 康州帖：网站只给了董事会那封，最要紧的一封没出）。
   second: (a) => {
     if (cleared(a)) return { title: "To the collection agency: confirm it is paid and closed", recipient: "The collection agency", subject: "Please confirm this account is paid in full", body: collectorPaidLetter(texts(a, "hoaName", "home", "name")), watch: false };
