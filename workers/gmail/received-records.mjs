@@ -378,20 +378,20 @@ export function everyHomeDraft(c, files, today) {
   const read = files.filter((f) => f.reading);
   const rows = compare(c.items, files);
   const list = (rs, line) => rs.slice(0, 12).map((r) => `- ${line(r)}`);
-  const item = (r) => clip(r.text, 160);
+  const item = (r) => clip(r.text.replace(/^(?:please\s+)?(?:send|give|provide|email|share with)\s+(?:me\s+)?/i, ''), 160);
   const names = (r) => [...new Set(r.sources.map((s) => s.filename))].join(', ');
   // 邻居会照着这段投意见：只来了一部分的写明缺哪样，看不出来的也列出来，不能写成“到了”或悄悄漏掉。
   const here = rows.filter((r) => r.sources.length);
   const out = rows.filter((r) => !r.sources.length && r.status === 'missing');
   const unsure = rows.filter((r) => !r.sources.length && r.status !== 'missing');
   const got = (r) => `${item(r)} (${names(r)}${r.status === 'part' ? `; only part of it, ${partNote(r, 'I')}` : ''})`;
-  const vote = ownersVote(c.letter);
+  const vote = ownersVote([c.letter, ...rows.map((r) => r.text)].join('\n'));
   const [name = '', home = ''] = signature(c.letter).map((x) => (/^_+$/.test(x) ? '' : x));
   let background;
   let question;
   let choices;
   if (!files.length) {
-    background = [`On ${human(c.sent)} I asked in writing for these records:`, ...list(rows, item), '', `As of ${human(today)} I have not had an answer.`];
+    background = [`On ${human(c.sent)} I asked in writing for these records:`, ...list(rows, item), '', `As of ${human(today)} I have not received them.`];
     question = vote ? 'Would you like to see these records before you vote?' : 'Should these records go to every owner?';
     choices = ['Yes, send them to every owner', 'Yes, show them to any owner who asks', 'No, there is no need'];
   } else {
@@ -400,7 +400,7 @@ export function everyHomeDraft(c, files, today) {
       ...(here.length ? ['', 'What came:', ...list(here, got)] : read.length ? ['', `What came: ${read.map((f) => f.filename).join(', ')}`] : ['', `Files came that could not be read: ${files.map((f) => f.filename).slice(0, 6).join(', ')}`]),
       ...(out.length ? ['', 'Not found in what came:', ...list(out, item)] : []),
       ...(unsure.length ? ['', 'Could not tell from the files whether these came:', ...list(unsure, item)] : [])];
-    const end = ['', 'An AI assistant did a first read and matched files by name and heading, so check the page before you rely on it. To see the files themselves, reply to the email with your page and I will send them.'];
+    const end = ['', 'An AI assistant did a first read and matched files by name and heading, so check the page before you rely on it. If you want a file that is not on your page, reply to the email with your page and I will send it.'];
     // 背景最多四千字：先保住清单和结尾，要点放得下几条放几条。
     const notes = [];
     for (const x of notesOf(files)) {
@@ -443,7 +443,7 @@ export function readingMail(c, files, fresh) {
       ...(missed.length ? ['', 'WHAT WE COULD NOT READ WELL', ...missed.map((x) => `- ${x}`)] : []),
       '', 'This is a first read, not an audit or legal advice. We match files by their names and headings, so open a page before you rely on it.',
       ...(letter ? ['', 'YOUR NEXT LETTER', 'It asks only for what is missing. You send it yourself.', `Open it ready to send: ${mailtoHref({ to: (c.to_emails || []).filter((x) => x !== c.owner_email), subject: chaseSubject(c), body: letter })}`, '', '---', letter, '---'] : []),
-      ...(every ? ['', 'SEND IT TO EVERY HOME', 'If this concerns the other owners too, this page is filled in with what you asked for, what came and the lines above. You choose the question, every home answers on its own page, and you can bring the board in to see the count. With no owner list you get one link to pass on. Nothing goes out until you send it.', every] : []),
+      ...(every ? ['', 'SEND IT TO EVERY HOME', 'If this concerns the other owners too, this page is filled in with what you asked for, what came and the lines above. You choose the question, every home answers on its own page, you pick which files they can open, and you can bring the board in to see the count. With no owner list you get one link to pass on. Nothing goes out until you send it.', every] : []),
       ...(TAGS[kind] ? ['', all ? `If that is everything, reply ${TAGS[kind]} and we stop the reminders.` : `When you have everything, reply ${TAGS[kind]}.`] : []),
       ...(kind === 'PR' && !all ? ['If they will not send the rest, reply REFUSED and their reason, and we write the next step.'] : []),
       '', 'FretGone',

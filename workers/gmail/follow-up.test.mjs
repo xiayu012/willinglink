@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  callResultEmail, followUpCallResultClock, followUpClock, followUpOpening, followUpReference, followUpState, followUpSystem, handleFollowUpMail,
+  callResultEmail, followUpCallResultClock, followUpClock, followUpLetter, followUpOpening, followUpReference, followUpState, followUpSystem, handleFollowUpMail,
   isBusinessHours, isCallableLine, isFollowUpOpening, managerEmail, nextBusinessDay, parseFollowUpBody, twoBusinessDaysAfter,
 } from './follow-up.mjs';
 
@@ -28,6 +28,20 @@ assert.doesNotMatch(followUpOpening(c) + followUpSystem(c) + managerEmail('ab12c
 assert.match(managerEmail('ab12cd34', c).body, /Dana Ortiz \(Unit 12\) asks:\n\nthe budget\n\nPlease reply to this email/);
 assert.match(callResultEmail('ab12cd34', c, [{ who: 'assistant', text: 'x' }], 'no answer').body, /No answer\. It tries once more next business day\./);
 assert.match(callResultEmail('ab12cd34', c, [{ who: 'them', text: 'We will send it Friday.' }], 'answered').body, /They said:\n\n- We will send it Friday\./);
+
+// 问的是文件、一直没给：给“问问每一户”的链接；问别的事、还要再打一次、电话里已经答了话的不给
+{
+  const link = /owner-survey\?key=FU-ab12cd34\./;
+  const last = { ...c, calls_made: 2 };
+  assert.doesNotMatch(followUpLetter('ab12cd34', c).body, link, '没有密钥就不写这一步');
+  process.env.FRETGONE_MATTER_SECRET = 'test';
+  assert.match(followUpLetter('ab12cd34', c).body, link);
+  assert.match(callResultEmail('ab12cd34', last, [], 'no answer').body, link);
+  assert.doesNotMatch(callResultEmail('ab12cd34', c, [], 'no answer').body, link);
+  assert.doesNotMatch(callResultEmail('ab12cd34', last, [{ who: 'them', text: 'Friday.' }], 'answered').body, link);
+  assert.doesNotMatch(followUpLetter('ab12cd34', { ...c, need: 'when the parking lot will be finished' }).body, link);
+  delete process.env.FRETGONE_MATTER_SECRET;
+}
 
 // 线路类型：只打座机一类
 process.env.TWILIO_ACCOUNT_SID = 'ACx'; process.env.TWILIO_AUTH_TOKEN = 'y';

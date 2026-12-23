@@ -11,13 +11,14 @@ import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { homeKey } from "@/workers/gmail/special-meeting.mjs";
 import { newCaseRef, newPersonId, personFromKey } from "@/workers/gmail/violation-link.mjs";
 import { isDirector, startDuesVote } from "./dues";
-import { boardOf } from "./from-records";
+import { pickFiles } from "./files";
+import { boardOf, recordsCase } from "./from-records";
 import { type NewPicture, readPicture, savePictures } from "./pictures";
 
 // 征求业主意见每一步的动作（2026-12-23）。流程和规矩见 workers/gmail/owner-survey.mjs 开头。
 export type Option = { text: string; cost: number | null; per: string; does?: string; leaves?: string; pic?: string };
-/** 普通征询：业主发起时记着是谁；many 是一户可以选多个；link 是靠邻居转链接凑的户；board 是查账信当初寄给了谁。 */
-export type Asker = { by?: "owner"; name?: string; many?: boolean; link?: boolean; board?: string[] };
+/** 普通征询：业主发起时记着是谁；many 是一户可以选多个；link 是靠邻居转链接凑的户；board 是查账信当初寄给了谁，records 是哪次索取，files 是给大家看的原件。 */
+export type Asker = { by?: "owner"; name?: string; many?: boolean; link?: boolean; board?: string[]; records?: string; files?: string[] };
 /** 每月会费那一种（2026-12-23）：谁发起、哪州、现在多少、各户份额、后来走法定那一步的案子编号。 */
 export type Dues = { by: "owner" | "board"; name: string; state: string; kind: "hoa" | "condo"; now: number; weights?: Record<string, number>; vote?: string };
 export type Survey = { ref: string; hoa_name: string; question: string; background: string; options: Option[]; stage: "draft" | "open" | "closed" | "cancelled"; close_at: Date; close_text: string; tz: string; sent_at: Date | null; closed_at: Date | null; shared_at: Date | null; share_note: string | null; dues?: Dues | null; asker?: Asker | null };
@@ -115,14 +116,16 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
   const ref = newCaseRef();
   const first = { id: newPersonId(), name, email: mine };
   await withDb(async (sql) => {
-    const asked = by === "owner" && !setsDues ? await boardOf(sql, text(b.from, 120)) : [];
+    const from = by === "owner" && !setsDues ? text(b.from, 120) : "";
+    const asked = from ? await boardOf(sql, from) : [];
+    const records = recordsCase(from);
     if (await overLimit(sql, `survey-ip:${ip}`, team ? 50 : 5) || await overLimit(sql, `survey-from:${mine}`, team ? 50 : 5)) throw new Refused("Please try again tomorrow.");
     await sql.begin(async (tx) => {
       const db = tx as unknown as Sql;
       await db`insert into fretgone.owner_survey (ref, hoa_name, question, background, options, close_at, close_text, tz, test)
         values (${ref}, ${hoa}, ${c.question}, ${c.background}, ${db.json(c.options)}, ${close.at}, ${close.said}, ${close.tz}, ${team || b.test === true})`;
       const many = b.many === true;
-      const extra: Dues | Asker | null = dues ?? (by === "owner" || many ? { ...(by === "owner" ? { by, name } : {}), ...(many ? { many } : {}), ...(link ? { link } : {}), ...(asked.length ? { board: asked } : {}) } : null);
+      const extra: Dues | Asker | null = dues ?? (by === "owner" || many ? { ...(by === "owner" ? { by, name } : {}), ...(many ? { many } : {}), ...(link ? { link } : {}), ...(asked.length ? { board: asked } : {}), ...(records ? { records } : {}) } : null);
       if (extra) await db`insert into fretgone.owner_dues (ref, data) values (${ref}, ${db.json(extra)})`;
       await savePictures(db, ref, c);
       await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, starter) values (${first.id}, ${ref}, 'board', ${name}, ${mine}, true)`;
@@ -304,6 +307,14 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
         });
         await recordStep(s.dues ? "owner_dues" : "owner_survey", "board_invited", ref, String(add.length));
         return done("They are on the page now, and the email is on its way.");
+      }
+      case "files": {
+        // 要来的原件给不给大家看，只有发起人能定，随时能加能收回（见 files.ts）。
+        if (!me.starter || !s.asker?.records || s.stage === "cancelled") throw new Refused("Only the owner who asked can do that.");
+        const files = await pickFiles(sql, s, people, (Array.isArray(b.files) ? b.files : []).map((f) => text(f, 20)));
+        await sql`update fretgone.owner_dues set data = data || ${sql.json({ files })} where ref=${ref}`;
+        await recordStep("owner_survey", "files", ref, String(files.length));
+        return done(files.length ? `Saved. Every home can open ${files.length === 1 ? "that file" : `those ${files.length} files`} on its page.` : "Saved. Only you can open the files.");
       }
       case "adopt": {
         if (!s.dues || !isDirector(s, me)) throw new Refused("Only a director can start this step.");

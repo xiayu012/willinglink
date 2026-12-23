@@ -21,6 +21,7 @@ export default async function Page({ params }: { params: Promise<{ key: string }
         {v.background && <p className={styles.pre}>{v.background}</p>}
         <h3>The choices</h3>
         <ul>{v.choices.map((c) => <li key={c.text}>{c.text}{c.cost && <span className={styles.muted}> {c.cost}</span>}</li>)}</ul>
+        {v.files > 0 && <p className={styles.muted}>{v.files === 1 ? "One file opens" : `${v.files} files open`} from your own page. Add your home below to get it.</p>}
         {v.pictures && <p className={styles.muted}>There are pictures on your own page.</p>}
       </section>
       {v.open && (
