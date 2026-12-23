@@ -593,6 +593,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(made?.drafts[0].body ?? "", /what really has to be clear[\s\S]*one locked place/);
   assert.equal(made?.drafts[0].values.rents, true);
 }
+// 搬走的人留着泳池钥匙（2026-12-23，1lnss16）：写给管泳池的董事会，换锁的报价不能写成门禁卡的
+{
+  const said = "I'm a director in Kansas. We share a pool with the HOA next door. A family that moved away kept their key and others who don't pay use it. They say rekeying costs $5,600. I want fobs.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-proposal", facts: { proposal: "electronic fobs" } })] }, { tool_calls: [call("draft_letter", { id: "pool-keys", facts: { place: "the pool", left: "a family that moved away kept its key", quote: "$5,600 to rekey the gate", idea: "fobs", shared: true } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["pool-keys"]);
+  assert.match(made?.drafts[0].body ?? "", /same kind of key: the written quote \(the figure I was given: \$5,600 to rekey the gate\)/);
+}
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
