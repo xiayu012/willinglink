@@ -27,6 +27,14 @@ assert.deepEqual(citations("See 765 ILCS 160/1-30 and RSA 356-B:40.").map((r) =>
 assert.equal(sentences(florida).join(""), florida);
 assert.equal(sentences(florida).length, 3);
 
+// 泳池种族歧视题（2026-12-23）：公平住房的话和一年期限要留下。
+const hud = "This may be race discrimination under the federal Fair Housing Act (42 U.S.C. § 3604(b)). File with HUD within one year of the incident.";
+assert.equal(onlyRead(hud, ""), hud);
+// 只有出处或“多久之内”没读到时，摘掉它，意思留着。
+assert.equal(onlyRead("Locking out only some owners may be unfair treatment (Fla. Stat. § 720.999). Keep a log.", ""), `Locking out only some owners may be unfair treatment. ${UNREAD} Keep a log.`);
+assert.equal(onlyRead("Write to the board and ask for a hearing within 10 days of the notice.", ""), `Write to the board and ask for a hearing. ${UNREAD}`);
+assert.equal(onlyRead("Under Fla. Stat. 83.53, your landlord must give 12 hours' notice.", ""), UNREAD);
+
 // 边写边给人看的那一路：过不了的那句一个字都不放出去。
 let shown = "";
 const gate = readGate((p) => { shown += p; }, () => "");
