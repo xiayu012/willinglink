@@ -491,6 +491,27 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(all?.offers?.some((o) => o.id === "petition"), false);
   assert.equal((await run(said))?.drafts.length, 0);
 }
+// 得州水压帖（2026-12-23）：活在别人院子里，不写停工信；报修信要量水压、查阀门；“Unknown” 不进信；换了说法的重复请求不收；不相干的条文不附。
+{
+  const said = "Texas house. The HOA had some guys digging in someone's yard. Now my water pressure is very low and upstairs is just a trickle.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "unauthorized-work", facts: { state: "Texas", what: "digging" } }), call("draft_letter", { id: "repair", facts: { state: "Texas", problem: "very low water pressure", history: "Unknown; they said they were fixing it" } })] }, { content: "Ready." }) });
+  assert.equal(made?.drafts.some((x) => x.id === "unauthorized-work"), false);
+  const body = made?.drafts.find((x) => x.id === "repair")?.body ?? "";
+  assert.match(body, /This is urgent\./);
+  assert.match(body, /measure the pressure at an outside tap/);
+  assert.doesNotMatch(body, /Unknown/);
+  const { saysUnknown } = await import("./brain");
+  assert.equal(saysUnknown("Unknown; the association said so"), true);
+  assert.equal(saysUnknown("Unknown men entered my unit"), false);
+  const { keepAsks } = await import("./also-ask");
+  const letter = "Please:\n1. Tell me whether the board decided on this, at which meeting.\n2. Name one person I should deal with.\n3. The written authority for this work.\n4. Who will pay to repair the damage.";
+  assert.deepEqual(keepAsks(["Did the board vote or approve the statement about my home?", "Who is the one written contact the board will use with me?", "Who authorized the people who dug in the yard?", "Who will pay for restoring the yard and the lost water?", "Did the board get a permit from the city for the digging?"], { said, read: "", body: letter }), ["Did the board get a permit from the city for the digging?"]);
+  const { offTopic } = await import("./law-search");
+  const fines = 'The statute I am relying on (209.0051): "The board may not, unless done in an open meeting, consider or vote on: (1) fines;"';
+  assert.equal(offTopic(fines, "They threatened me by email. My house is fine."), true);
+  assert.equal(offTopic(fines, "They fined me $50"), false);
+  assert.equal(offTopic('x: "The board shall answer within ten days."', "They ignore me"), false);
+}
 {
   const { billedForOtherUnit } = await import("./brain");
   assert.equal(billedForOtherUnit("The HOA is repairing the downstairs unit and will bill me for my heater's share"), true);

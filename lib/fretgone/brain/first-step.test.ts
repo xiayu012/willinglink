@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { MANIFEST_BY_ID } from "@/lib/fretgone/features/defs";
-import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, petitionMode } from "./first-step";
+import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, petitionMode, lostPressure, needsPressureRepair, workWasElsewhere } from "./first-step";
 
 const yes = [
   "I'm in Florida and our HOA keeps denying my patio cover. I want to sue them.",
@@ -66,4 +66,18 @@ assert.equal(petitionMode("She got over 50% of owners to sign a petition for the
 assert.equal(petitionMode("We want to call a special meeting about the budget"), "meeting");
 assert.equal(petitionMode("The board cancelled the vote on the budget"), null);
 assert.equal(petitionMode("They want me to remove my fence before the board meeting. I signed nothing"), null);
+{
+  // 起因帖 1du70tr：协会叫人挖了管子，之后水压只剩一点
+  const TX = "Outside, some guys were digging in someone's yard and said it would be restored shortly. I emailed the HOA. Now my water pressure is very low. Upstairs is just a trickle.";
+  assert.equal(needsPressureRepair(TX), true);
+  assert.equal(workWasElsewhere(TX), true);
+  // 是别人嫌水压低；和水无关；没有协会
+  assert.equal(lostPressure("The HOA said somebody complained about low water pressure so they were fixing it."), false);
+  assert.equal(needsPressureRepair("The HOA says I must pressure wash my driveway"), false);
+  assert.equal(needsPressureRepair("My water pressure is low"), false);
+  // 动了自己家的，或共用地方，停工信照写
+  assert.equal(workWasElsewhere("They were digging in someone's yard and then dug up my front yard too"), false);
+  assert.equal(workWasElsewhere("The board had a contractor working on my property"), false);
+  assert.equal(workWasElsewhere("Crews are digging in the common area and in a neighbor's yard"), false);
+}
 console.log("first step ok");

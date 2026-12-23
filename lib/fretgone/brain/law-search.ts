@@ -70,6 +70,16 @@ export async function searchSamples(state: string, questions: string[]): Promise
 const norm = (s: string) => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
 
 /** 信里没有法律依据时，现查本州条文补一句：引的原句必须逐字在条文里，对不上就不放（2026-12-21 jimmy：现查要进功能流程）。 */
+// 条文讲的是一件信里和他的话里都没有的事（投诉董事威胁的信，后面接了一条讲罚款要开会表决的法），就不附（2026-12-23 得州水压帖）。
+const TOPICS = [/\bfin(es?|ed|ing)\b/i, /\bforeclos\w*|\bliens?\b/i, /\b(elect\w*|recall\w*|ballots?|prox(y|ies))\b/i, /\bsolar\b/i, /\bflags?\b/i, /\b(pools?|swimming)\b/i, /\b(rent\w*|leas(e|es|ed|ing)|tenants?)\b/i, /\bassessments?\b/i, /\binsur\w*/i];
+export function offTopic(note: string, about: string): boolean {
+  const quote = note.match(/"([\s\S]*)"/)?.[1] ?? note;
+  const hit = TOPICS.filter((re) => re.test(quote));
+  // “fine” 在日常话里多半是“还好”，只认罚款的用法。
+  const words = about.replace(/\b(is|are|was|were|it'?s|be|been|seems?|looks?|works?|totally|perfectly|just) fine\b/gi, "");
+  return hit.length > 0 && !hit.some((re) => re.test(words));
+}
+
 export async function legalBasis(state: string, about: string, ask: (system: string, user: string) => Promise<string>, search: typeof searchLaw = searchLaw, kind?: unknown): Promise<string | null> {
   const passages = (await search(state, [about, `${about}. What the statute requires of the association or gives the owner, any deadline, and exceptions.`]).catch(() => [])).filter((p) => lawFits(p.url, kind));
   if (!passages.length) return null;
