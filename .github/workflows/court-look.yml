@@ -1,0 +1,30 @@
+# 看“去法院那一趟”在几个县各拿到了什么（scripts/court-trip-look.mjs）。日志里只有法院公开网页的内容。
+name: Court lookup check
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        default: urgent-stop
+      places:
+        description: One "State:Place" per line, separated by |
+        default: California:Los Angeles County|California:Alameda County
+  push:
+    branches: [claude/urgent-court-lookup]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+      KIND: ${{ inputs.kind || 'urgent-stop' }}
+      PLACES: ${{ inputs.places || 'California:Los Angeles County|California:Alameda County|Texas:Harris County|Florida:Miami-Dade County|Washington:King County|Colorado:Denver|North Carolina:Wake County|Arizona:Maricopa County' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          IFS='|' read -ra P <<< "$PLACES"
+          node scripts/court-trip-look.mjs "$KIND" "${P[@]}"
