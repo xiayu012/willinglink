@@ -93,6 +93,10 @@ assert.match(violationResponseLetter({ stance: 'notme', state: 'Arizona' }), /Th
   assert.equal(leftByLetter({ about: 'x' }), null);
   assert.match(v({ stance: 'unclear', about: 'string lights in planters', loose: true, today: '2026-12-23' }), /attached to nothing/);
 }
+{
+  const { violationResponseLetter: v } = await import('./violation-response.mjs');
+  assert.match(v({ stance: 'time', about: 'roof shingles', defer: 'The next roof replacement or the sale of the home', today: '2026-12-23' }), /may stay until the next roof replacement/);
+}
 console.log('violation-response tests passed');
 assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to maintain[\s\S]*5\. The provision of the governing documents that makes this my responsibility/);
 

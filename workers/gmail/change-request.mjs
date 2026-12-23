@@ -115,6 +115,8 @@ const SCHEDULE = /\b(contractor|crew|dates?|schedul\w*|permit|quote|price|deposi
 export const SCHEDULE_CHANGE_DAYS = 7;
 
 const DEEMED_YES = /\b(?:deemed|considered|treated as|automatic(?:ally)?|presumed)\b[^.;]{0,30}\b(?:approved|approval|granted)\b/i;
+/** 章程写了逾期就算批准、或者不用再批（phrq8c：“三十天没答复，就不再需要批准”）。 */
+const NO_LONGER = /\b(?:approval|permission)\b[^.;]{0,25}\b(?:is |are )?(?:no longer|not) (?:be )?(?:needed|required|necessary)\b/i;
 const NUMS = { ten: 10, fifteen: 15, twenty: 20, thirty: 30, 'forty-five': 45, sixty: 60, ninety: 90 };
 /** 从交上去到拒绝一共几天（2026-12-23，r/HOA bitu5x：二月二十八日交、四月四日拒，章程写三十天不答复就算批准）。
  *  只在两个日期都看得懂、写的不是工作日、也确实超过时才返回天数；差一天的不算，留给他们自己对收到的日子。 */
@@ -152,15 +154,17 @@ export function waitedDays(/** @type {string} */ applied, /** @type {string} */ 
 export const cityWantsLetter = (/** @type {string} */ said) => /\b(?:city|county|town|township|village|permit(?:ting)?(?: office)?|building department)\b[^.!?\n]{0,60}\b(?:needs?|wants?|requires?|asks? for|without)\b[^.!?\n]{0,40}\b(?:letter|approval)\b[^.!?\n]{0,30}\b(?:hoa|association|board)\b|\b(?:hoa|association)(?:['’]s)? (?:approval )?letter\b[^.!?\n]{0,40}\b(?:permit|city|county|town)\b/i.test(said);
 export const developerDecides = (/** @type {string} */ said) => /\b(?:declarant|developer|builder)\b[^.!?\n]{0,60}\b(?:approv\w*|controls?|decides?|runs?|still (?:owns?|has)|in charge)\b|\b(?:neighborhood|community|subdivision|development)\b[^.!?\n]{0,30}\b(?:is not|isn['’]?t|not) (?:yet )?(?:finished|complete|completed|built out)\b|\bstill (?:being built|under construction)\b/i.test(said);
 
-export function changeRequestLetter({ forNeighbor = false, theirHome = '', change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, theirRoof = false, started = false, ruleText = '', onList = false, asking = false, noticed = false, copyHome = '', support = '', willMatch = false, allows = '', wants = '', differs = '', alternatives = '', toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ forNeighbor = false, theirHome = '', change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, theirRoof = false, started = false, ruleText = '', onList = false, asking = false, noticed = false, copyHome = '', support = '', willMatch = false, allows = '', wants = '', differs = '', noBoard = false, permitFirst = false, codeBars = '', pending = '', decider = '', privatePart = '', reviewCost = false, sameAgain = false, appFee = '', closingOn = '', alternatives = '', toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const waiting = Boolean(urgent) && (started || SCHEDULE.test(urgent)) && !BROKEN.test(urgent);
   const due = human(addDays(today, waiting ? SCHEDULE_CHANGE_DAYS : urgent && !asking ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const no = deemedNo(limit) && !denied && !approval;
   const days = daysIn(t(limit));
   const over = denied && !approval ? overDays(applied, denied, limit) : 0;
-  const yes = Boolean(over) && DEEMED_YES.test(limit);
+  const yes = Boolean(over) && (DEEMED_YES.test(limit) || NO_LONGER.test(limit));
+  // 过了日子、没人答、章程又写了逾期算批准（2026-12-23，r/HOA phrq8c：章程三十天，协会自己来信也写了那一天，过后才说有位董事在度假；家里有狗，两个月后孩子出生）。
+  const lapsed = silent && !denied && !approval && !built && !urgent && (DEEMED_YES.test(limit) || NO_LONGER.test(limit)) && waitedDays(applied, limit, today) > 0;
   // 小区还在开发商手里时，批不批是开发商定的，只写给董事会等于没写给能定的人。
-  const board = developer ? 'To the Declarant (developer), the Board of Directors and the manager' : 'To the Board of Directors and the manager';
+  const board = noBoard ? 'To the builder or developer in charge of the association' : developer ? 'To the Declarant (developer), the Board of Directors and the manager' : 'To the Board of Directors and the manager';
   // 围栏之外还有水泥地：开头那句不能只要围栏。
   const more = change === 'fence' && /\b(concrete|pads?|patio|driveway|walkway|deck|shed|pergola)\b/i.test(t(details));
   const ca = state === 'California';
@@ -227,6 +231,8 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
       '',
       `Please tell me by ${due}:`,
       ...[
+        // 2026-12-23（lmgc6f：独栋里拆一面不承重的墙；ky9s2u：小塑料棚算不算例外）：很多事根本不用批，先问这一句，免得白等四十五天。
+        'Whether this needs approval at all. If it does not, please say so in writing, so that I can keep it with my records. If it does, name the section.',
         'What you would approve: materials, sizes, colors and style. If something old cannot be saved, whether a new one that looks the same is allowed.',
         'What the application must include, who decides, how long it takes, and the date of the next meeting. If a master association must approve it too, whom to write to there, and whether one application can serve both.',
         'Whether I may choose my own licensed contractor, or what you require of one.',
@@ -249,24 +255,26 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
     return [
       hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
       '',
-      `The association approved ${change === 'other' ? 'a change' : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}${shared ? ' on the common area' : ''}, and I did the work relying on that approval. I understand the board may now want me to undo it.`,
+      `The association approved ${change === 'other' ? 'a change' : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}${shared ? ' on the common area' : ''}, and I ${started && !built ? 'paid for materials and started the work' : 'did the work'} relying on that approval. I understand the board may now want ${started && !built ? 'something different' : 'me to undo it'}.`,
       ...(details ? [`What was approved: ${t(details)}.`] : []),
       isDate(approval) ? `When it was approved: ${t(approval)}.` : `${t(approval)}.`,
       `What I am told the board now wants: ${want}.`,
       '',
       shared
         ? 'I do not dispute that the board looks after the common area. I ask that the approval stand, and that I not be asked to undo, or pay to undo, work the association approved.'
-        : 'I ask that the approval stand. A change of directors is not, by itself, a reason to undo work the association approved.',
+        : started && !built ? 'I ask that the approval stand. One member not liking how it looks is not, by itself, a reason to change what the association approved.' : 'I ask that the approval stand. A change of directors is not, by itself, a reason to undo work the association approved.',
       '',
       `Please, by ${due}:`,
       ...[
         'Confirm in writing that the approval stands.',
         'Send me the minutes, emails and forms that record it, and keep them in the association\'s records.',
+        // 2026-12-23（jpwrbt：批了露台，开工第二天一位董事嫌不好看，改图、停工、要县里的信、要承包商执照，一天一样）：要一次说全，并且说清照哪一版做。
+        ...(started && !built ? ['Tell me which design I should finish: the one approved, or the one I was asked to change to. One answer from the board, not from one member.', 'If you need anything else before work goes on, list all of it in one reply, with the section that asks for it, and tell me the day I may continue. I have paid for materials and labor, and each day of waiting costs money.'] : []),
         'If the board believes it can take the approval back, tell me the provision it relies on, and what is wrong with the work as approved.',
         'If the board wants to decide this, put it on the agenda of a board meeting that owners are told about, and let me and other owners speak before the vote.',
         ...(shared ? ['If the board votes to change the area, confirm that the association will do that work at its own cost, and tell me the cost before the vote.'] : []),
         ...(interim ? [/^(please|let|tell|whether|can|could|may|i|we|the|my)\b/i.test(t(interim)) ? `Until then, I would also like an answer on this: ${t(interim)}.` : `Until then, tell me whether I may ${t(interim)}.`] : []),
-        'Until this is settled, please leave the work in place and charge no fine for it.',
+        started && !built ? 'Until this is settled, charge no fine for the unfinished work, and tell me what I may do now to leave the site safe.' : 'Until this is settled, please leave the work in place and charge no fine for it.',
       ].map((a, i) => `${i + 1}. ${a}`),
       ...(vote ? ['', vote] : []),
       '',
@@ -280,10 +288,10 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
     hoaName ? `${board}, ${hoaName}` : board,
     '',
     // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
-    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : who && change === 'service' ? CHANGES.service.replace('I need', `${who} needs`) : CHANGES[change] || CHANGES.other}${more ? ' and the other work described below' : ''}${helps ? (theirHome ? ` (${t(theirHome)})` : '') : home ? (change === 'service' ? ` (${t(home)})` : ` at ${t(home)}`) : ''}.`,
+    `I am asking ${noBoard ? 'you' : 'the board'} to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : who && change === 'service' ? CHANGES.service.replace('I need', `${who} needs`) : CHANGES[change] || CHANGES.other}${more ? ' and the other work described below' : ''}${helps ? (theirHome ? ` (${t(theirHome)})` : '') : home ? (change === 'service' ? ` (${t(home)})` : ` at ${t(home)}`) : ''}.`,
     ...(helps ? ['I am writing for my neighbor, with their permission.'] : []),
     ...(details ? [`${change === 'service' ? (helps ? 'What is needed' : 'What I need') : built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
-    ...(interior && t(sound) ? [`Sound: ${t(sound)}. I can send the test report.`] : []),
+    ...(interior && t(sound) ? [`Sound: ${t(sound)}. I can send ${built ? 'the product details and photos' : 'the test report'}.`] : []),
     ...(urgent ? [waiting ? `${t(urgent)[0].toUpperCase()}${t(urgent).slice(1)}.` : `This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
     ...(applied ? [`I applied ${/\bago$|^(?:on|in|last|early|late|about|this|yesterday)\b/i.test(t(applied)) ? t(applied) : `on ${t(applied)}`}.`] : []),
     ...(approval ? [/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? `The association approved this in writing on ${t(approval)}.` : /^(?:last|this|in|on|about|early|late)\b/i.test(t(approval)) && !/approv/i.test(approval) ? `The association approved this ${t(approval)}.` : `The association approved this${inWriting(approval) ? ' in writing' : ''}. ${t(approval)}.`] : []),
@@ -293,6 +301,7 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
     ...(denied ? [/^(yes|true|denied)$/i.test(t(denied)) ? 'My request was denied.' : `The request was denied on ${t(denied)}.`] : []),
     ...(over ? [`From ${t(applied).replace(/^on /i, '')} to ${t(denied).replace(/^on /i, '')} is ${over} days. The documents, as I read them, say: ${t(limit)}.`] : []),
     ...(silent && !denied && !approval && !built ? [`I have not received a decision.${waitedDays(applied, limit, today) ? ` That is ${waitedDays(applied, limit, today)} days as of today.` : ''}`] : []),
+    ...(lapsed ? [`The documents, as I read them, say: ${t(limit)}. I would still like us to agree on this before the work starts.`] : []),
     ...(no && days ? [`As I read the governing documents, they give ${days} to decide.`] : []),
     ...(t(toldTime) && !approval && !denied ? [`What I have been told about the time: ${t(toldTime)}.`] : []),
     ...(permit && !approved && !built ? ['The permit office will not issue a permit until it has the association\'s written approval, so I cannot start before you decide.'] : []),
@@ -325,6 +334,20 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
     // 2026-12-23（gwopma：批的是一种石头，工人说没货，换成小区里常见的另一种，已经砌死）：如实说哪里不一样、为什么，请它改批准，不是从头再批。
     ...(t(differs) ? [`What was built differs from what was approved: ${t(differs)}. I should have asked before the change was made.`] : []),
     ...(t(wants) ? [`You have now asked for this: ${t(wants)}.`] : []),
+    // 2026-12-23（k2pq7x：二十六户的新小区，协会要等半年后才成立，院子围栏太矮，小狗钻得出去）：现在能点头的只有开发商。口头说“应该没事”不算，
+    // 请它写下来，并且交接给以后的董事会；它不肯写，也请它说清谁能批，别等半年后被人告。
+    ...(noBoard && !approval ? ['The association\'s board has not been set up yet, so I am asking you, as the one in charge until then.'] : []),
+    // 2026-12-23（kv9vy7，内华达：加建一间房，协会要先看市里的许可；章程只说开工时要有）：先花钱办了许可，协会再说不，图纸和许可都得重来。
+    ...(permitFirst && !approval ? ['I was told to get the city or county permit before you decide. If you then ask for a change, I would have to redo the drawings and pay for the permit twice. No work will start before I have the permit.'] : []),
+    // 2026-12-23（j7d0zx，加州六户小楼：会长说只准铝窗，可是铝窗已经过不了节能规范；董事会从不开会）：旧标准没人做得到，不是业主挑剔。请它定一个批得下来的。
+    ...(t(codeBars) && !approval ? [`The product the association names can no longer be used or bought: ${t(codeBars)}.`] : []),
+    // 2026-12-23（ixu1t4：交了好几份申请、也交了费，有的拒、有的没回音）：一份一份催会散，列在一张表里一次答清。
+    ...(t(pending) && !approval ? [`My requests so far: ${t(pending)}.`] : []),
+    ...(t(closingOn) && !approval ? [`I am buying this home. We close ${/^(on|in|by|at|the|next)\b/i.test(t(closingOn)) ? t(closingOn) : `on ${t(closingOn)}`}.`] : []),
+    ...(t(decider) && !approval ? [`Who decided, as I understand it: ${t(decider)}.`] : []),
+    ...(sameAgain && !approval ? ['I am not changing how it looks. I only want to put back what was there.'] : []),
+    // 2026-12-23（mltlkr，北卡：协会只准装在屋后，他指出别家装在侧面，协会才说：安装公司的报告要是显示屋后不够，可以例外）：早点把这份报告摆出来。
+    ...(change === 'solar' && !approval && /\b(back|rear|side|front|location|visible|street)\b/i.test(`${why} ${answer} ${told} ${ruleText}`) ? ['My installer can give you a report that compares what each side of the roof would produce. If it shows that the side you prefer does not work, please make an exception for my home.'] : []),
     ...(noRule ? ['I read our governing documents and did not find a rule against this.'] : []),
     ...(disability ? ['', `${who ? `This is needed because of a disability of ${who}.` : 'I need this because of a disability.'} I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). ${needLines({ aid, helps, who })}`] : []),
     // 读帖 2026-12-19（1acqcq7、1ayjjrv：不交病历就法律行动）。HUD 与司法部 2004-05 联合声明第 17、18 问，当天读过原文：
@@ -369,6 +392,23 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
       ...(t(differs) ? ['Change the approval to cover what is there now. If you will not, tell me what about it does not fit, whether a smaller correction would do, and whether it may stay until it next needs replacing.'] : []),
       // 2026-12-23（fck1ca：楼上公寓铺砖，交了六十天，又来要一块隔音垫的样品）：一次要一样，永远交不齐。
       ...(t(wants) ? ['Tell me where to send it, and whether anything else is missing. Please list all of it in one reply, with the date you will decide once you have it.'] : []),
+      ...(noBoard && !approval ? ['If you approve, put it in writing with your name and title, and hand it to the first board with the association\'s records, so that nobody asks me to take it down later.', 'If you cannot approve it, tell me who can until the board is set up, and the date you expect that.'] : []),
+      ...(permitFirst && !approval ? ['Decide on the enclosed drawings now, on the condition that I give you a copy of the permit before work starts. Look at it again only if the city or county changes something you can see from outside.', 'If you will not decide before the permit, send me the provision that says the permit comes first.'] : []),
+      ...(t(codeBars) && !approval ? ['Approve a product that can be bought and permitted today and looks as close as possible to what is there in color, pattern and size. Please make it the written standard for every home, so that the next owner does not have to ask.', 'If the board wants to compare options first, set the date by which it will choose, and let owners whose product has failed go ahead with this one meanwhile.', ...(common ? ['If these belong to the association under the documents, tell me who replaces them, who pays, and by when.'] : [])] : []),
+      // 2026-12-23（pwt3jk：拆了烟囱，屋顶开着洞四个月，定制的瓦全国找不到；一位董事说他有门路，承包商早就问过那家）：不争谁对，请他把货、价钱、日子写下来，到期没有就批替代的。
+      ...(t(codeBars) && !approval ? [`If anyone on the board knows a supplier that has it, send me the name, the price and the delivery date by ${due}. If it cannot be delivered in reasonable time, please approve the alternative.`] : []),
+      // 2026-12-23（ndf879：孩子的秋千被拒，理由是邻居不想看见，而那位邻居就是会长）：不说他存心，请没有切身利害的人来定；他当邻居的意见照样可以听。
+      ...(t(decider) && !approval ? ['Have the members with no personal stake decide this. The neighbor\'s concern can be heard like any other owner\'s, and I am glad to hear it.', 'If the concern is the view, tell me whether another spot in the yard, a color or some shrubs would settle it. I can meet you there to look.'] : []),
+      // 2026-12-23（np3tkj：设计已经批了，又要全套施工图和许可；施工图里有卧室位置、结构，花了不少钱画的）：对方要核对的是外面和许可，给它这两样就够。
+      ...(t(privatePart) ? [`Confirm that you can check this from the outside drawings, the site plan and a copy of the permit. I would rather not hand over this part: ${t(privatePart)}. If you need something from it, tell me which question it would answer and the provision that asks for it.`, 'Tell me who will see the drawings and how they are kept, and do not post or pass them on.'] : []),
+      // 2026-12-23（pod6mi：公寓顶楼要装采光管，董事会说要请建筑师看图，按小时收费，所以拒了）：它怕花别人的钱，那就由我出，先说好数。
+      ...(reviewCost && !approval ? ['If you need a roofer, architect or attorney to look at this, tell me the price first. I will pay a reasonable one-time review cost that we agree on in writing, so that it costs the other owners nothing. The installer can answer their questions directly.'] : []),
+      // 2026-12-23（pbmn1d，加州：车库门被涂鸦，只想照原色刷回去，物业要申请、要交五十美元）：刷回原样不是改动；墙可能再被涂，所以一次说好以后也算。
+      ...(sameAgain && !approval ? ['Confirm that putting back what was there, in the same color and material, needs no application, and that the same answer covers the next time.', 'Send me the paint or product name and code that the association has on file, so that it matches.'] : []),
+      ...(t(appFee) && !approval ? [`Tell me the provision that sets the charge I was told about (${t(appFee)}), who receives it, and whether it is waived here.`] : []),
+      // 2026-12-23（qbtbue，得州：买家坐轮椅，门口要一条四十七英尺的坡道，过户以后才许交申请，再等三十个工作日）：审图不用等过户，批准可以写明过户那天生效。
+      ...(t(closingOn) && !approval ? ['Accept and review my plans now, and make the approval take effect on the day I become the owner. If the present owner has to send the form, tell me, and I will ask them to sign it.', ...(disability ? ['Whatever is still open on that day, let me use a temporary ramp or other removable access from the first day.'] : [])] : []),
+      ...(t(pending) && !approval ? ['Answer each request in one reply: approved, denied with the section and reason, or the one thing still missing. If a fee was paid for a request nobody reviewed, review it now without a new fee.', 'Tell me which work counts as ordinary repair, the same material and color as before, and needs no application.'] : []),
       ...(noticed && !approval ? ['Put the notice and any daily fine on hold while you decide, and count the time to finish from the day you approve.'] : []),
       ...(t(copyHome) && !approval ? ['Send me the brand, names and codes approved for that home, and confirm that the same is approved for mine, so that no test patch or second application is needed.'] : []),
       ...(onList && !approval ? ['If the board decided to take my choice off the list, send me the minutes with that decision and its date. If it did not, please approve it as listed.', 'Correct the written list so that it matches what is approved today, and send it to every owner, so that the next person does not run into this.'] : []),
@@ -377,11 +417,11 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
       ...(disability && fined ? ['Hold the fines on this matter while you decide, add no new ones, and reverse those that came from the disability-related need described above.'] : []),
       ...(change === 'service' ? ['If you believe you cannot do exactly this, tell me what other arrangement would meet the same need, so we can discuss it. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, question 15) says an undue delay in responding may be treated as a refusal.'] : []),
       ...(aid && !approval ? SPOT_ASKS : []),
-      `Tell me in writing, by ${due}, whether the board ${approval ? 'confirms its approval' : denied ? 'now approves, with the reasons if it does not' : 'approves'}.`,
+      ...(lapsed ? [] : [`Tell me in writing, by ${due}, whether ${noBoard ? 'you' : 'the board'} ${approval ? 'confirms its approval' : denied ? 'now approves, with the reasons if it does not' : noBoard ? 'approve' : 'approves'}.`]),
       ...(permit ? ['With the approval, send me a signed letter on the association\'s letterhead that I can give to the permit office. It should name my address and the work approved.'] : []),
       ...(permit && !built ? ['Count my start and finish dates from the day I have both the approval and the permit, not from the dates on my form.'] : []),
       ...(no ? ['If your file shows this as anything other than open, treat this letter as my request to reconsider on the same plans, tell me the reasons, and do not make me start a new application.'] : []),
-      ...(silent && !denied && !approval && !no ? ['If the governing documents treat a request as approved when no decision is made within the time they allow, confirm in writing that my request is approved.'] : []),
+      ...(lapsed ? [`Confirm in writing, by ${due}, that the time to decide has ended and that I may go ahead with the plan you have. If one point in the drawing worries you, name it in the same reply, and I will try to work it in.`, 'If you count the time differently, tell me the date you count from and the provision for a longer time.'] : silent && !denied && !approval && !no ? ['If the governing documents treat a request as approved when no decision is made within the time they allow, confirm in writing that my request is approved.'] : []),
       // 读帖 2026-12-19（12mie30 地板、15wk1kv 温室要拿到年会投票、164pd6i 种花、15m1j6u）：业主翻过文件，没找到禁止的条文。
       // 只说“我没找到”，请对方指出来；不说“所以我有权做”，很多章程笼统写着外观改动都要批。被拒的信里已经问了依据哪条。
       ...(noRule && !denied ? ['If a rule limits this, or requires approval or a vote for it, tell me the document and the section.'] : []),
@@ -406,12 +446,12 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
       // 读帖 2026-12-19（12xmisf 写明一周、13oq6qa 60 天、13wa8br 30 天又用一个图上早写清的问题重新计时）：
       // 业主自己查到了期限就直接引，请对方说从哪天算起；不替他断言“已经算批准”，各家章程写法不同。
       ...(!limit && t(toldTime) && !approval && !denied ? ['Tell me the section that sets that time, and the date you count from.'] : []),
-      ...(limit ? [
+      ...(lapsed ? [] : limit ? [
         no ? 'Tell me the date you received my plans, and the section that sets any longer time to decide.' : `The time the board has to decide, as I read it: ${t(limit)}. Tell me the date you count from and the date it ends.`,
         ...(no ? [] : ['If you say a later question restarted that time, tell me what was missing from my application.']),
         'Send me the procedure for deciding requests like this.',
       ] : approved ? [] : ['Send me the procedure and the time limit for deciding requests like this under the governing documents.']),
-      ...(denied || approved ? [] : ['If you disapprove, give me the reasons in writing and tell me how to ask the board to reconsider.']),
+      ...(denied || approved || lapsed ? [] : ['If you disapprove, give me the reasons in writing and tell me how to ask the board to reconsider.']),
       ...(built && !approval ? ['Review it as you would have before the work. If something does not meet the standard, tell me what to change so that it can stay, and allow reasonable time.', 'Please hold any fine while you review this.',
         // 2026-12-23（r/HOA cdr8mc：窗框颜色跟十户一样，委员会说当年批错了，不想再错下去；刷漆会让保修失效，塑料框也挂不住漆）。
         // 它要守标准是正当的。给它一个守得住的办法：这一批留到寿命到头，下次换照标准来，写进记录，谁也不能再拿它当先例。
@@ -465,7 +505,13 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
 
 /** 标准没写下来、或别家已经有同样的东西时，是每一户的事：请邻居一起要一份看得见的标准（2026-12-23，r/HOA 107ta7y：近百户迟早都要换屋顶，没人知道什么颜色能批）。
  *  只写大家共有的，不替这一家要批准。残疾和助理动物的申请是私事，不出联名。 */
-export function changeRequestJointItems({ change = 'other', noStandards = false, similar = '', disability = false, denied = false }) {
+export function changeRequestJointItems({ change = 'other', noStandards = false, similar = '', disability = false, denied = false, codeBars = '' }) {
+  if (t(codeBars)) return [
+    `Replace the old standard, because the product it names can no longer be used or bought: ${t(codeBars)}`,
+    'Choose one product that meets today\'s code and looks as close as possible to what is there, and write it down for every home',
+    'Set the date by which the board will choose, and let homes whose product has failed go ahead meanwhile',
+    'Tell us who owns these parts under the documents, who replaces them and who pays',
+  ];
   if (disability || change === 'animal' || change === 'service' || !(noStandards || t(similar))) return [];
   return [
     `Give all owners the written standards for exterior changes${change === 'roof' ? ', including the roof colors and materials that will be approved' : ' (colors, materials, sizes), with examples of what will be approved'}`,

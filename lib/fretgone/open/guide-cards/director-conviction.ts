@@ -1,0 +1,7 @@
+import type { Card } from "../guide-card";
+
+export const card: Card = {
+  use: "An owner learns that a director or candidate was convicted of a crime, most often theft, and asks whether that person may serve. The letter goes to the board alone and asks three things: eligibility under law and bylaws, the insurance agent's written answer on whether the theft policy covers this person, and two other directors on every payment meanwhile. Insurance is the question that works in every state. A state rule was found in seven places: Florida (a felony bars the seat unless civil rights were restored at least 5 years ago), Texas property owners' associations (written evidence from a law enforcement record removes the member; condominiums are outside that rule), California, Pennsylvania, Washington and D.C. (the board or the election rules may act), Utah (the association may adopt the bar). Also the director whose own record comes out (who: me), even when they call it blackmail: telling a true public record without a demand is usually not blackmail; say so plainly, and draft their own letter to the other directors.",
+  avoid: "Not for an arrest, a rumor, or a resident who is not on the board. Payments that already look private: missing-money (director) or records (owner). For the vote itself: petition.",
+  cannot: "Does not look up anyone's record, does not tell the whole community, and does not remove a director. Never suggest using association money for a director's own dispute.",
+};

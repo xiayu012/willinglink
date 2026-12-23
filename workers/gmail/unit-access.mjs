@@ -22,7 +22,7 @@ const RULES = {
   'Connecticut': own('Conn. Gen. Stat. §47-249', 'https://www.cga.ct.gov/current/pub/chap_828.htm'),
   'Delaware': own('25 Del. C. §81-307', 'https://delcode.delaware.gov/title25/c081/sc03/'),
   'District of Columbia': own('D.C. Code §42-1903.07(a)', 'https://code.dccouncil.gov/us/dc/council/code/titles/42/chapters/19'),
-  'Florida': assoc('Fla. Stat. §718.111(5)(a)', 'https://www.flsenate.gov/Laws/Statutes/2024/718.111'),
+  'Florida': assoc('Fla. Stat. §718.111(5)(a)', 'https://www.flsenate.gov/Laws/Statutes/2024/718.111', 'Fla. Stat. §718.113(1)'),
   'Georgia': own('O.C.G.A. §44-3-105', 'https://www.hopb.co/georgia-condominium-act-title-44-chapter-3-title-3'),
   'Guam': assoc('21 GCA §45106(f)', 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf'),
   // 夏威夷写的是协会负责“物业的运营”，没有直说公用部分的维修。
