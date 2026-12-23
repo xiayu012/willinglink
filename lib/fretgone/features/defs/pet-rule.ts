@@ -1,28 +1,48 @@
-import { PET_ISSUES, petRuleLetter } from "@/workers/gmail/home-rules.mjs";
-import { choicesOf, SIGN, type FeatureManifest } from "../types";
+import { PET_ISSUES, PET_LAW_CONDO, PET_RULE_WHEN, PET_WHOSE, petJointItems, petRuleLetter } from "@/workers/gmail/home-rules.mjs";
+import { STATE } from "../common";
+import { checks, choicesOf, SIGN, texts, type Answers, type FeatureManifest } from "../types";
 
-// 宠物规则纠纷（2026-12-18，车轮先碾后做）。助理动物/情感支持动物走“让改动获批”里的合理便利。没有后台流程，不引法条。
+// 宠物规则纠纷（2026-12-18，车轮先碾后做）。助理动物/情感支持动物走“让改动获批”里的合理便利。没有后台流程。
+// 2026-12-22 加“让原有宠物留下”（r/HOA jzzbwp：章程写一户一宠，多年没人管，新物业来了突然要罚；jimmy：“第三点你说的东西我很同意，你直接动工施工”）：
+// 原来的信只是问规矩，没有正式申请。现在选 stay 就出一封申请，请董事会书面同意原有宠物养到终老。经过和承诺由 AI 用本人说的话写，法条和期限由代码写。
+// 可以只为自己家申请（own），也可以替全小区原有的宠物申请（all）。邻居联署用现成的联名信流程，不另做。
+// 法条：加州、内华达、夏威夷公寓、俄勒冈公寓，只管后来才立或改的限制；纽约市的楼（养满三个月没去法院）和新泽西老年住宅（62 岁以上）不看规定何时立。
+// 别的州没有这样的条文，信里不写法条，也不说“多年不管就算放弃”。
+const letterOf = (a: Answers) => petRuleLetter({ ...texts(a, "issue", "whose", "ruleWhen", "pet", "since", "story", "others", "offer", "state", "hoaName", "name", "home"), ...checks(a, "condo", "nyc", "senior") });
+
 export const petRule: FeatureManifest = {
   id: "pet-rule",
   title: "A problem with the HOA's pet rules",
-  what: "A breed, size or number limit, a barking, leash or waste complaint against you, an order to remove your pet, or a pet fee: ask in writing for the exact pet rule and when it was adopted, the complaint and evidence, whether pets already there may stay, and say what you propose so your pet can stay.",
+  what: "Pets that already lived here when a limit is suddenly enforced: a formal request that the board let them stay for the rest of their lives, for one home or for every pet already in the community, which neighbors can sign too. Also a breed, size or number limit, a barking, leash or waste complaint, an order to remove a pet, or a pet fee: ask in writing for the exact rule, when it was adopted and the evidence.",
   example: "Our HOA says my dog Biscuit, a 70 pound Labrador, is over the 50 pound weight limit and must go, but he has lived here since 2019 and I think the limit was added later. I will keep him leashed in all common areas. I'm Ana Reyes, 12 Elm Street, Oak Hollow HOA.",
   pickNote: "For an ordinary pet under the association's pet rules. When the animal is an assistance or emotional support animal needed because of a disability, use the approval tool with its accommodation option instead. A neighbor's pet bothering the person goes to the neighbor rules tool.",
   audience: "owner",
-  card: { group: "approvals", button: "Answer about your pet", text: "A breed or size limit, a barking complaint, or told to remove your pet? Ask for the exact rule, when it was adopted, the evidence, and whether pets already there may stay." },
+  card: { group: "approvals", button: "Answer about your pet", text: "Told your pet breaks a limit nobody enforced for years? Ask the board to let the pets already here stay for life, and let neighbors sign too. Or ask for the exact rule, when it was adopted and the evidence behind a complaint." },
   steps: [
-    { title: "Ask when the rule was adopted", text: "Many pet limits came after the pet did. The letter asks for the rule, its date, and whether pets already living there may stay." },
-    { title: "Ask for the complaint and evidence", text: "For a complaint or a removal demand, it asks what was reported, when, and by whom in general terms." },
-    { title: "Offer something", text: "Say what you will do: leash, training, cleanup, registration. The letter asks for no fine or removal until they answer. It cites no law." },
+    { title: "Ask that they stay", text: "If your pets were already here, the letter asks the board for a written exception for the rest of their lives, decided at its next meeting. Otherwise it asks for the rule, its date and the evidence." },
+    { title: "Say what you will do", text: "Leash, cleanup, registration: your own promises go in the letter. It asks for no fine or removal until the board decides." },
+    { title: "Let neighbors sign", text: "Other homes in the same spot? The button under the letter lets them sign the same request, one per home." },
   ],
+  ownWords: { issue: "stay" },
+  lawSwept: true,
+  joint: (a) => petJointItems(texts(a, "issue", "state")),
   recipient: "Board and manager emails",
   fields: [
-    { key: "issue", kind: "choice", label: "What is the problem?", about: "limit if a breed, size or number limit; complaint if a barking, leash or waste complaint against the person; remove if told to remove the pet; fee if a pet fee or registration demand", options: choicesOf(PET_ISSUES as Record<string, string>) },
-    { key: "pet", kind: "text", label: "Your pet (e.g. Biscuit, a 70 pound Labrador)", about: "the person's pet: name, kind, size, short", required: true, ask: "Tell me about your pet: what kind and how big?" },
-    { key: "since", kind: "text", label: "Living here since (optional, e.g. 2019)", about: "since when the pet has lived there, if said" },
-    { key: "offer", kind: "text", label: "What you propose (optional)", about: "what the person offers to do so the pet can stay, if said" },
+    { key: "issue", kind: "choice", label: "What do you need?", about: "stay if the pets already lived there and the person wants them to be allowed to stay (a formal request to the board; also when an old limit that nobody enforced is suddenly enforced, or they want existing pets grandfathered); limit if they only want to question a breed, size or number limit; complaint if a barking, leash or waste complaint against the person; remove if told to remove the pet and they first want the evidence; fee if a pet fee or registration demand", options: choicesOf(PET_ISSUES as Record<string, string>) },
+    { key: "whose", kind: "choice", label: "Whose pets?", about: "own if the person asks for the pets in their own home; all if they ask for the pets of neighbors or of everyone in the community, for example when their own pet is within the limit", options: choicesOf(PET_WHOSE as Record<string, string>), when: (a) => a.issue === "stay" },
+    { key: "ruleWhen", kind: "choice", label: "When was the limit made?", about: "newer if the limit was adopted or changed after the pets came; older if it was already in the documents and was just not enforced; leave it out if they did not say", options: choicesOf(PET_RULE_WHEN as Record<string, string>), when: (a) => ["stay", "limit", "remove"].includes(String(a.issue)) },
+    { ...STATE, required: false, ask: undefined, about: "US state of the home, full name. A few states protect pets that came before a new limit, so ask for it when the limit was made or changed after the pets came, or when they do not know" },
+    { key: "condo", kind: "check", label: "My home is in a condominium.", about: "true if the home is in a condominium", when: (a) => PET_LAW_CONDO.includes(String(a.state)) },
+    { key: "nyc", kind: "check", label: "My home is in New York City, in a building with three or more homes.", about: "true if the home is in New York City (Manhattan, Bronx, Brooklyn, Queens, Staten Island) in a building with three or more homes: a city law can help when the pet was kept openly for three months. If they are in New York State, find out whether it is the city", when: (a) => a.state === "New York" },
+    { key: "senior", kind: "check", label: "I am 62 or older and live in housing for seniors.", about: "true only if the person said they are 62 or older and live in a community or building for seniors: New Jersey law then lets them keep a pet", when: (a) => a.state === "New Jersey" },
+    { key: "pet", kind: "text", label: "The pets (e.g. Biscuit, a 70 pound Labrador, and two cats)", about: "the person's own pets: how many, name, kind, size, short. When the request is for everyone's pets, leave it out" },
+    { key: "since", kind: "text", label: "Living here since (optional, e.g. 2019)", about: "since when the person's own pets have lived there, if said" },
+    { key: "story", kind: "text", long: true, label: "What happened", about: "what happened, as a paragraph for the board: first person, full sentences, with the facts they gave that help the board say yes, such as how long the pets have lived there, that no one objected before, and what notice came now. Do not repeat the pets or the date from the other fields, nothing they did not say, no legal conclusion such as waiver, and no accusation against a director or the manager" },
+    { key: "others", kind: "text", long: true, label: "How the limit was applied to others until now", about: "how the limit was applied to other homes until now, in one or two full sentences starting with something like As far as I know. Never name a neighbor, a unit, or a household that could be recognized: this letter must not report anyone" },
+    { key: "offer", kind: "text", long: true, label: "What you will do (separate with semicolons)", about: "what the person said they will do so the pets can stay (leash, cleanup, registration, vaccination records), each one starting with a verb, separated by semicolons. Only what they said or agreed to; if they said nothing, leave it out and ask what they are willing to do" },
     ...SIGN,
   ],
-  subject: "Request: the pet rule applied to my household",
-  letter: (a) => petRuleLetter({ ...a, issue: typeof a.issue === "string" ? a.issue : "" }),
+  note: (a) => (a.issue === "stay" && !a.state ? "Choose your state: a few states have a law on pets that were already there, and then the letter says so." : null),
+  subject: (a) => (a.issue === "stay" ? "Request: let the pets already living here stay" : "Request: the pet rule applied to my household"),
+  letter: letterOf,
 };

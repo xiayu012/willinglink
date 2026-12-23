@@ -16,6 +16,7 @@ import { IdrIntakePreview } from "./idr-intake-preview";
 import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
+import { JointLetter } from "./joint-letter";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -92,6 +93,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
             <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : m.recipient} aria-label={m.recipient} value={to[item.id] ?? ""} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
             <DraftLinks zh={zh} watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to[item.id] ?? ""} subject={typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />
+            {m.joint && <JointLetter zh={zh} items={m.joint(answers)} answers={answers} onOpen={() => onOpen(item.id)} />}
             {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} />}
             {m.courtTrip && typeof answers.state === "string" && <CourtTrip zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : ""} statement={m.forms?.(answers).length ? "" : text} />}
           </details>

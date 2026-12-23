@@ -3,6 +3,11 @@
 export type Card = { use: string; avoid: string; cannot: string };
 
 export const CARDS: Record<string, Card> = {
+  "pet-rule": {
+    use: "An old pet limit nobody enforced is suddenly enforced, or a new one catches pets that already live there: a formal request that they stay for the rest of their lives, for one home or for every pet already in the community (then the sender's own pet does not matter). Neighbors sign the same request with the button under the letter. In California, Nevada, and condominiums in Hawaii and Oregon it adds the state's rule for pets that came before a new or changed limit; in New York City buildings the city's three-month rule; in New Jersey senior housing the right of residents 62 or older. Also asks for the exact rule and evidence in a complaint, removal or pet fee matter.",
+    avoid: "Not for an assistance animal (approval tool). To raise the limit for good, also offer amendment. Do not use the letter to report neighbors who keep more pets.",
+    cannot: "Outside New York City we found no statute that makes an association lose a pet limit because it was not enforced for years; courts decide that case by case, so the letter states the facts and asks the board to weigh them.",
+  },
   "rules-vote": {
     use: "A rule or an amendment changed and the owner does not know how it was adopted, or doubts the vote. It asks for the text, date, meeting or ballot, notice, vote count, number needed and the recorded copy, and to hold enforcement until shown. Usually the first step for a disputed change.",
     avoid: "Do not use it just to get something repealed.",

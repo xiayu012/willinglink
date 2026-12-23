@@ -3,7 +3,7 @@
 // 都是业主写给董事会和物业。只引一条读过原文的联邦法：Freedom to Display the American Flag Act of 2005
 //   （Pub. L. 109-243，4 U.S.C. §5 note，2026-12-18 读自 govinfo.gov）：公寓、合作公寓、住宅不动产管理协会不得制定或执行
 //   限制或阻止成员在自己拥有或专用的住宅物业上悬挂美国国旗的政策；但不排除为保护协会重大利益所必需的、关于时间地点方式的合理限制（§4）。
-//   只在选了“美国国旗”时带上，而且把 §4 的限制一起写出，不替业主下结论。其余不引法条。信不留 [方括号]，没填的整句省掉。
+//   只在选了“美国国旗”时带上，而且把 §4 的限制一起写出，不替业主下结论。宠物那封另引几个州和纽约市保护原有宠物的法条（见 PET_LAW）。其余不引法条。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 
@@ -14,6 +14,7 @@ const head = (hoaName) => (hoaName ? `To the Board of Directors and the manager,
 const sign = (name, home) => ([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []);
 
 export const PET_ISSUES = {
+  stay: 'Let the pets already here stay',
   limit: 'A breed, size or number limit',
   complaint: 'A complaint about my pet (barking, leash, waste)',
   remove: 'I was told to remove my pet',
@@ -25,12 +26,102 @@ const PET_OPEN = {
   remove: "I am writing about the association's demand that I remove my pet.",
   fee: "I am writing about the pet fee or registration the association is asking of me.",
 };
-export function petRuleLetter({ issue = '', pet = '', since = '', offer = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export const PET_WHOSE = { own: 'The pets in my own home', all: 'Every pet already living in the community' };
+export const PET_RULE_WHEN = {
+  newer: 'After the pets came',
+  older: 'Before, but not enforced',
+};
+// 原有宠物的法条（2026-12-22 查遍 56 辖区，记录在 law-sweeps.mjs“已经养着的宠物可以留下”；下面每条都读过）。
+// 一、只管后来才立或改的限制（规定本来就有、只是多年没管的用不上，选了 older 就不写）：加州、内华达不得让业主交出原来合规养着的宠物；
+//   夏威夷公寓章程改成禁养时，原来养着的可以留；俄勒冈公寓改宠物限制的章程修正案要至少 75% 业主同意。
+// 二、和规定什么时候立的无关（always）：纽约市三户以上的楼，公开养满三个月、楼方知情又没去法院，禁养条款视为放弃——这是唯一一条“不管就算放弃”的成文法，
+//   但上诉法院对公寓（condo）说法相反：第二庭 Lamontanero 说管，第一庭 Quiles（234 A.D.2d 130，1996-12-17）说不管，两份都读过，所以信里照实写有分歧。
+//   新泽西 62 岁以上、住老年住宅的人，书面通知后可以养；“老年住宅”含公寓、合作公寓和业主协会，这封信本身就是通知。洛克兰县的县法写明不管公寓和合作公寓，不引。
+// 其它州没有这样的条文，“多年不管算不算放弃”由法院按个案判，信里只摆事实、请董事会考虑，不下结论。
+const PET_LAW = {
+  California: { text: 'California Civil Code §4715(c) says that when an association implements a rule restricting the number of pets an owner may keep, the new rule does not stop an owner from continuing to keep a pet the owner already keeps, if the pet otherwise conforms with the earlier pet rules' },
+  Nevada: { text: 'Nevada Revised Statutes §116.318(3) says that when an association adopts or amends a provision to restrict the number of pets, the provision must not prohibit an owner from continuing to keep his or her pet in the part of the community the owner uses exclusively, if the pet otherwise conformed to the earlier governing documents' },
+  Hawaii: { condo: true, text: 'Hawaii Revised Statutes §514B-156(b) says that a condominium owner who is keeping a pet when an amendment to the bylaws prohibiting pets takes effect, under bylaws that until then allowed pets or did not forbid them, is not subject to the prohibition and may keep the pet' },
+  Oregon: { condo: true, text: 'Oregon Revised Statutes §100.410(5)(b) says that in a residential condominium an amendment to the bylaws on pet restrictions is not effective unless at least 75 percent of the owners, or any greater percentage in the bylaws, approved it' },
+};
+const PET_LAW_NYC = 'New York City Administrative Code §27-2009.1(b) says that in a building with three or more homes, a no-pet provision in a lease is deemed waived when a pet was kept openly for three months or more, the owner of the building or its agent knew, and no court case to enforce the provision was started within that time. It does not apply to a pet that causes damage or a nuisance. Appellate courts have disagreed on whether it covers condominiums. Please tell me when the association first knew of these pets, and whether it started a case within three months';
+const PET_LAW_NJ = 'New Jersey law, N.J.S.A. §2A:42-104 and §2A:42-105, lets a resident aged 62 or older in senior citizen housing, including a condominium, cooperative or homeowners association, keep a pet after giving written notice, and does not allow the governing board to require its removal except for the reasons listed in the statute, such as failing to control the pet or clean up after it';
+export const PET_LAW_CONDO = Object.keys(PET_LAW).filter((k) => PET_LAW[/** @type {keyof typeof PET_LAW} */ (k)].condo);
+/** 这个州保护原有宠物的那一句；不适用就返回空。 */
+export function petLaw({ state = '', condo = false, ruleWhen = '', nyc = false, senior = false, own = true }) {
+  const end = '. If the association reads this differently, please tell me why in writing.';
+  if (state === 'New York') return nyc ? `${PET_LAW_NYC}.` : '';
+  if (state === 'New Jersey') return senior ? `${PET_LAW_NJ}.${own ? ' I am 62 or older and live in such housing, and this letter is my written notice.' : ''}` : '';
+  const law = PET_LAW[/** @type {keyof typeof PET_LAW} */ (state)];
+  if (!law || ruleWhen === 'older') return '';
+  const ifs = [...(ruleWhen === 'newer' ? [] : ['the limit was adopted or changed after the pets came to live here']), ...(law.condo && !condo ? ['our association is a condominium'] : [])];
+  return `${ruleWhen === 'newer' ? 'The limit was adopted or changed after the pets came to live here. ' : ''}${ifs.length ? `If ${ifs.join(' and ')}, please note this: ` : ''}${law.text}${end}`;
+}
+const bulletsOf = (x) => String(x ?? '').split(/\s*[;\n]\s*/).map(t).filter(Boolean).map((x1) => `- ${x1[0].toUpperCase()}${x1.slice(1)}.`);
+// 夏威夷公寓业主的宠物死后还可以再养（同一条的 a 款），所以那里不写“只到这一只为止”，免得替业主把权利让掉。
+const petEnds = (state) => state !== 'Hawaii';
+
+/** 请董事会让原有宠物养到终老的正式申请（2026-12-22，r/HOA jzzbwp：章程写一户一宠，多年没人管，新物业来了突然要罚）。 */
+function petStayLetter({ whose = '', ruleWhen = '', pet = '', since = '', story = '', others = '', offer = '', state = '', condo = false, nyc = false, senior = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, HOME_RULES_DAYS);
+  const all = whose === 'all';
+  const law = petLaw({ state, condo, ruleWhen, nyc, senior, own: !all });
+  const asks = [
+    all
+      ? `Adopt a written exception to the pet limit for every pet that was living in the community on ${human(today)}, so that each may stay for the rest of its life.${petEnds(state) ? ' The exception ends when that pet is gone, and the limit applies to any new pet.' : ''}`
+      : `Confirm in writing that my pets may stay for the rest of their lives, as an exception to the pet limit.${petEnds(state) ? ' The exception is for these pets only. It ends when they are gone, and the limit applies to any new pet.' : ''}`,
+    all ? 'Let each household register the pets it already has, so that the association has a complete list and can tell them from new ones.' : 'Give the same exception to every household whose pets already lived here, so that all owners are treated alike.',
+    `Put this request on the agenda of the next board meeting, tell me its date by ${due}, and let me speak before the board decides.`,
+    'If the answer is no, give me the reasons in writing. If the board believes it cannot grant this itself, tell me which provision prevents it and what vote of the owners would allow it.',
+    'Send me the pet limit the association relies on: the document, the section, its wording, and the date it was adopted.',
+  ];
+  return [
+    head(hoaName), '',
+    all
+      ? "I ask the board to let every pet that already lives in our community stay for the rest of its life, as a written exception to the association's pet limit."
+      : "I ask the board to let the pets that already live in my home stay for the rest of their lives, as a written exception to the association's pet limit.",
+    ...(t(pet) ? [`${all ? 'The pets' : 'My pets'}: ${t(pet)}${t(since) ? `, living here since ${t(since)}` : ''}.`] : t(since) ? [`${all ? 'Pets have' : 'My pets have'} lived here since ${t(since)}.`] : []),
+    ...(sentence(story) ? ['', sentence(story)] : []),
+    ...(sentence(others) ? ['', sentence(others)] : []),
+    '',
+    `Please weigh how long ${all ? 'these pets' : 'my pets'} have lived here and how the limit was applied until now. I am not asking the board to drop the limit.`,
+    ...(law ? ['', law] : []),
+    ...(bulletsOf(offer).length ? ['', all ? 'What owners with these pets would do:' : 'What I will do:', ...bulletsOf(offer)] : []),
+    '',
+    'I ask the board to:',
+    ...asks.map((x, n) => `${n + 1}. ${x}`),
+    '',
+    `Until the board has decided, please do not fine ${all ? 'these households' : 'me'} or require any of these pets to be removed.`,
+    '',
+    `If I have no written answer by ${due}, I will ask other owners to sign the same request and to put a change of the pet limit to a vote of the owners.`,
+    '',
+    'Please reply to this email.',
+    ...sign(name, home),
+  ].join('\n');
+}
+
+/** 同一件事请邻居联署：走现成的联名信流程 [FG-SM]（special-meeting.mjs），这里只出要求清单。每项不超过 300 字，不带冒号（收信程序会当成标签）。 */
+export function petJointItems({ issue = '', state = '', today = fineToday() }) {
+  if (issue !== 'stay') return [];
+  return [
+    `Let every pet that was living in the community on ${human(today)} stay for the rest of its life, as a written exception to the pet limit${petEnds(state) ? ', with the limit applying to any new pet' : ''}`,
+    'Send no fine and require no removal for those pets until the board has decided',
+    'Decide this at the next board meeting, tell the owners its date, and let them speak first',
+  ];
+}
+
+export function petRuleLetter(/** @type {{ issue?: string, whose?: string, ruleWhen?: string, pet?: string, since?: string, story?: string, others?: string, offer?: string, state?: string, condo?: boolean, nyc?: boolean, senior?: boolean, hoaName?: string, name?: string, home?: string, today?: string }} */ a) {
+  const { issue = '', ruleWhen = '', pet = '', since = '', story = '', others = '', offer = '', state = '', condo = false, nyc = false, senior = false, hoaName = '', name = '', home = '', today = fineToday() } = a;
+  if (issue === 'stay') return petStayLetter({ ...a, today });
+  const due = addDays(today, HOME_RULES_DAYS);
+  const law = issue === 'limit' || issue === 'remove' ? petLaw({ state, condo, ruleWhen, nyc, senior }) : '';
   return [
     head(hoaName), '',
     PET_OPEN[/** @type {keyof typeof PET_OPEN} */ (issue)] ?? 'I am writing about the association\'s pet rules as they are being applied to me.',
     ...(t(pet) ? [`My pet: ${t(pet)}${t(since) ? `, living here since ${t(since)}` : ''}.`] : t(since) ? [`My pet has lived here since ${t(since)}.`] : []),
+    ...(sentence(story) ? ['', sentence(story)] : []),
+    ...(sentence(others) ? ['', sentence(others)] : []),
+    ...(law ? ['', law] : []),
     '',
     `Please send me, by ${due}:`,
     '1. The exact pet rule the association relies on: the document, the section, its wording, and the date it was adopted.',

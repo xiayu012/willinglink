@@ -300,5 +300,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(String(r?.drafts[0]?.body), /The renewal is for five years\./);
   assert.ok(seen.at(-1)?.includes("readItThrough") && seen.at(-1)?.includes("holds a blank"));
 }
+// 让原有宠物留下（2026-12-22）：给它看的是申请那一种信；写完告诉它下面有邻居联署的按钮；查遍全美的信不再临时补别的法条
+{
+  const { letterShape } = await import("./brain");
+  assert.match(String(letterShape("pet-rule", "").letterShape), /rest of their lives[\s\S]*«story»[\s\S]*«others»[\s\S]*- «offer»/);
+  const seen: string[] = [];
+  const s = script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { issue: "stay", state: "Ohio", ruleWhen: "older", pet: "three small dogs", story: "Nobody objected to them for years." } })] }, { content: "Ready." });
+  const r = await talk(undefined, "Ohio HOA, one pet limit never enforced, we have three small dogs and now got a letter", { call: (async (o: Parameters<typeof s>[0]) => { seen.push(JSON.stringify(o.messages)); return s(o); }) as typeof s });
+  assert.match(String(r?.drafts[0]?.body), /three small dogs[\s\S]*Nobody objected to them for years\./);
+  assert.equal(r?.drafts[0]?.lawNote, undefined);
+  assert.ok(seen.at(-1)?.includes("neighborsCanSign"));
+}
 console.log("brain ok");
 })();

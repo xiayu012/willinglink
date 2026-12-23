@@ -68,8 +68,13 @@ export type FeatureManifest = {
   card: { group: CardGroup; button: string; text?: string };
   /** 功能页顶上的两三步说明；各州说法不一样时写成函数。 */
   steps: Step[] | ((a: Answers) => Step[]);
-  /** 经过和诉求由 AI 写、法条和期限由代码写的信（2026-12-22 jimmy：AI 和死代码没配合好）：填之前给 AI 看整封信的样子，写完让它通读，不通顺自己改。先在一封信上试。 */
-  ownWords?: boolean;
+  /** 经过和诉求由 AI 写、法条和期限由代码写的信（2026-12-22 jimmy：AI 和死代码没配合好）：填之前给 AI 看整封信的样子，写完让它通读，不通顺自己改。先在一封信上试。
+   *  一份说明书写好几种信的，给出要看哪一种的选项（例如 { issue: "stay" }）。 */
+  ownWords?: boolean | Answers;
+  /** 这封信的法条已经查遍 56 个辖区（law-sweeps.mjs），没写就是没有：不再临时现查一句别的补上去。 */
+  lawSwept?: boolean;
+  /** 同一件事可以请邻居联署：返回联名信要向董事会提的几条，页面和聊天里信的下面就出一个按钮，走现成的联名信流程 [FG-SM]。空列表就不出。 */
+  joint?: (a: Answers) => string[];
   /** 信寄给谁：功能页上收件人邮箱那一栏的提示文字 */
   recipient: string;
   fields: FeatureField[];
