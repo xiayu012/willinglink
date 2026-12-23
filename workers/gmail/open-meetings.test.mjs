@@ -10,6 +10,8 @@ assert.match(blank, /Please send me, by December 31, 2026:/);
 assert.match(blank, /1\. The date, time and place of the next board meeting, with its agenda/);
 assert.doesNotMatch(blank, /5\. /);
 
+// 2026-12-23 加州公寓帖：网上开会一直被静音，信里要有后果
+assert.match(openMeetingsLetter({ problems: ['removed'], state: 'California', today: '2026-12-17' }), /§4955, a member may sue within one year[\s\S]*\$500 for each violation/);
 const ca = openMeetingsLetter({ problems: ['none', 'closed', 'outside'], since: 'March 2024', state: 'California', hoaName: 'Oak HOA', name: 'Ana', home: 'Unit 3', today: '2026-12-17' });
 assert.match(ca, /: I do not know of any board meeting held recently; owners are not allowed to attend or speak; decisions seem to be made without a meeting\./);
 assert.match(ca, /§4920\(a\) and \(d\)/);
