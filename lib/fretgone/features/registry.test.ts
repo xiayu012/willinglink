@@ -124,7 +124,7 @@ assert.deepEqual(coverage, [], `tools not connected to the AI:\n${coverage.join(
   assert.deepEqual([...(ALL_FEATURES.find((f) => f.id === "idr")?.states ?? [])].sort(), keys("idrLaws"), "idr states differ from the page");
   assert.deepEqual([...(ALL_FEATURES.find((f) => f.id === "adr")?.states ?? [])].sort(), keys("adrLaws"), "adr states differ from the page");
 }
-// 导购的内行卡（2026-12-19 jimmy：新功能要自动装上下文给搜索框 AI）。新功能必须在 lib/fretgone/open/guide-cards.ts 写一张；
+// 导购的内行卡（2026-12-19 jimmy：新功能要自动装上下文给搜索框 AI）。新功能必须在 lib/fretgone/open/guide-cards/<功能编号>.ts 写一张；
 // 下面是写卡之前就有的旧功能，名单只能缩短，不能加。开发注释由生成器自动收进 guide-notes.ts。
 {
   const { CARDS } = require("../open/guide-cards") as typeof import("../open/guide-cards");
@@ -134,7 +134,7 @@ assert.deepEqual(coverage, [], `tools not connected to the AI:\n${coverage.join(
   for (const [id, file] of Object.entries(BY_CODE)) assert(!CARDS[id] && fs.existsSync(path.join(__dirname, "../../..", file)), `${id}: it has a note now, or ${file} is gone; fix BY_CODE`);
   for (const f of ALL_FEATURES) {
     if (BY_CODE[f.id] || f.hidden) continue; // hidden：说明文字还没批，网站 AI 看不见它，不用卡
-    assert(CARDS[f.id] || OLD.includes(f.id), `${f.id}: add an insider note (use, avoid, cannot) in lib/fretgone/open/guide-cards.ts so the search guide knows when to offer it`);
+    assert(CARDS[f.id] || OLD.includes(f.id), `${f.id}: add an insider note (use, avoid, cannot) in lib/fretgone/open/guide-cards/${f.id}.ts so the search guide knows when to offer it`);
     assert(!(CARDS[f.id] && OLD.includes(f.id)), `${f.id}: it has a note now, remove it from the OLD list here`);
   }
 }

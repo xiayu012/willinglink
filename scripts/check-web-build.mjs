@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' });
 const base = process.argv[2] || 'origin/main';
-const ALLOWED = [/^lib\/fretgone\/features\/defs\/[a-z0-9-]+\.ts$/, /^workers\/gmail\/[a-z0-9-]+\.mjs$/, /^lib\/fretgone\/open\/guide-(cards|flows)\.ts$/, /^lib\/fretgone\/features\/(index|all)[a-z.-]*\.ts$/];
+const ALLOWED = [/^lib\/fretgone\/features\/defs\/[a-z0-9-]+\.ts$/, /^workers\/gmail\/[a-z0-9-]+\.mjs$/, /^lib\/fretgone\/open\/guide-(cards\/[a-z0-9-]+|flows)\.ts$/, /^lib\/fretgone\/features\/(index|all)[a-z.-]*\.ts$/];
 // 收发邮件短信、对话、开发流程本身和法条清单都不许动。
 const PROTECTED = /^workers\/gmail\/(poller|brain|intake|email-ai|feature-pipeline|self-serve|law-sweeps|law-notes|read-files|sms|voice|ai-call|emergency)/;
 const FORBIDDEN = /process\.|\bfetch\s*\(|XMLHttpRequest|WebSocket|\beval\s*\(|new Function|child_process|\brequire\s*\(|\bimport\s*\(|['"]node:|globalThis|Deno\.|Bun\.|§/;
