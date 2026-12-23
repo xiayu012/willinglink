@@ -255,7 +255,11 @@ export function factsOfLetter(letter) {
     else if (items.length) items[items.length - 1] += ` ${l}`;
   }
   const at = lines.findLastIndex((l) => /^sincerely,?$/i.test(l));
-  const [name = '', home = '', phone = ''] = at >= 0 ? lines.slice(at + 1).filter((l) => l && !/^_+$/.test(l)).slice(0, 3) : [];
+  /* 落款只到第一个空行或签名档分隔线（--）为止：邮箱自动加的签名档不是地址电话（2026-12-23 真邮件测出来的）。 */
+  const from = at >= 0 ? lines.findIndex((l, i) => i > at && l) : -1;
+  const after = from >= 0 ? lines.slice(from) : [];
+  const end = after.findIndex((l) => !l || /^--+$/.test(l));
+  const [name = '', home = '', phone = ''] = (end < 0 ? after : after.slice(0, end)).filter((l) => !/^_+$/.test(l)).slice(0, 3);
   return { office: line(mailField(letter, 'To')), property: line(mailField(letter, 'Property')), items: items.slice(0, 12).map((x) => x.slice(0, 500)), name: name.slice(0, 120), home: home.slice(0, 200), phone: phone.slice(0, 40) };
 }
 
