@@ -118,9 +118,14 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for a buyer deciding whether to buy.",
     cannot: "Does not get the building off a lender's list; the association has to fix the cause and answer the lender. Whether the board had to tell owners depends on the state, so do not say it did.",
   },
+  petition: {
+    use: "Owners acting together. Remove directors, make the board call a meeting, send a joint letter, or win a board election. Pick the election choice when the same people always stay on the board, a meeting failed because too few owners came, or the owner wants to run: neighbors say on one page whether they will come, sign a proxy or mail a ballot, we count homes against the number needed, chase the ones who only promised, give each candidate a sign-up form, and carry on when the date moves.",
+    avoid: "To complain about how an election was run, use board-election; the two go together after a failed or rushed election. Seats not put to a vote for years: hold-election.",
+    cannot: "A yes by email is not a proxy: only a signed form counts. Proxies cannot elect directors in Arizona, California, Nevada, Florida condos or Illinois common interest communities, so there it chases ballots; in Minnesota, North Dakota and Ohio they need the bylaws' permission. The bylaws' own turnout number usually wins over the state default. Does not decide whether a board counted correctly.",
+  },
   "board-election": {
     use: "A board election with little notice, no way to run, doubtful ballots or no records. Also a recall vote that is already scheduled when the manager or board will not say who runs it, how ballots are handled, or what happens if too few owners come.",
-    avoid: "To ask for a recall meeting in the first place, use petition. No election for years: hold-election.",
+    avoid: "To ask for a recall meeting in the first place, use petition. No election for years: hold-election. The election failed for lack of owners, or they want to run and win the next one: petition (win a board election).",
     cannot: "Does not overturn a result or make a vote run by owners valid; the bylaws and the state decide that.",
   },
   "fine-dispute": {

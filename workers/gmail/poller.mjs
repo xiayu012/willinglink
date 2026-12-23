@@ -5,6 +5,7 @@ import postgres from 'postgres';
 import { storeSettlementMail } from './settlement.mjs';
 import { addDays as fineAddDays, badDateReply, buildFineDisputeEmail, directSentAck as fineDirectSentAck, parseDirectFineLetter, parseDirectFineSubject, doneReply as fineDoneReply, fineDisputeReference, fineToday, followUpEmail, hearingAck, hearingReminder, parseFineDisputeBody, parseFineDisputeSubject, parseFineReply, sentAck as fineSentAck } from './fine-dispute.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
+import { loadSignedForms } from './signed-forms.mjs';
 import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference } from './special-meeting.mjs';
 import { handleInjunctiveMail, injunctiveReference } from './injunctive-relief.mjs';
 import { bindingReference, handleBindingMail } from './binding-order.mjs';
@@ -651,7 +652,11 @@ async function saveMessage(db, id, enableReply = false) {
     const recipients = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
     const mail = { subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients };
     const deps = { db, sendPlain, replyText, mailbox };
-    if (smRef) await handleSpecialMeetingMail({ ...mail, ref: smRef }, deps);
+    if (smRef) await handleSpecialMeetingMail({ ...mail, ref: smRef }, {
+      ...deps,
+      // 邻居回信附的签字委托票（照片或扫描件）：只有选举凑票用得到，用到才下载。
+      signedFiles: () => loadSignedForms(collectAttachmentParts(m.payload), async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data),
+    });
     else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, deps);
     else if (epRef) await handleEmergencyPlanMail({ ...mail, ref: epRef }, deps);
     else {

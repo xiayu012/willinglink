@@ -35,4 +35,16 @@ assert.match(rc, /set for April 19\.[\s\S]*Civil Code §5100\)[\s\S]*1\. Who wil
 assert.doesNotMatch(rc, /§5115|\[|6\./);
 assert.doesNotMatch(boardElectionLetter({ problems: ['recall'], state: 'Ohio' }), /§/);
 assert.match(boardElectionLetter({ problems: ['recall'], when: 'The recall meeting is in two weeks' }), /removing directors\. Owners/);
+// 2026-12-23：说了是 HOA 就不印公寓法条，反过来也一样；通知来得晚不写成“几乎没通知”。
+const flHoa = boardElectionLetter({ state: 'Florida', kind: 'hoa', problems: ['late'], today: '2026-12-23' });
+assert.match(flHoa, /720\.306/);
+assert.doesNotMatch(flHoa, /718|condominium|little or no notice/);
+assert.match(flHoa, /notice of the election came so late that owners had little real chance/);
+const flCondo = boardElectionLetter({ state: 'Florida', kind: 'condo', today: '2026-12-23' });
+assert.match(flCondo, /\n\nIf this is a condominium[\s\S]*§718\.112/);
+assert.doesNotMatch(flCondo, /720\.306|If instead/);
+assert.doesNotMatch(boardElectionLetter({ state: 'Ohio', kind: 'hoa' }), /condominium/);
+assert.doesNotMatch(boardElectionLetter({ state: 'Ohio', kind: 'condo' }), /5312/);
+assert.match(boardElectionLetter({ state: 'Texas', kind: 'condo' }), /209\.00593/);
+assert.doesNotMatch(boardElectionLetter({ problems: ['notice', 'late'] }), /little or no notice/);
 console.log('board-election tests passed');
