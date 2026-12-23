@@ -87,3 +87,20 @@ assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to ma
   assert.deepEqual(Object.keys(sweep.where).filter((k) => sweep.where[k].has).sort(), [...CURED_STATES].sort());
   assert.deepEqual(curedLines('Iowa'), []);
 }
+
+// 1k5o19i：八片瓦坏了，协会要整个屋顶换新、走保险，说不出损坏日期；好几家都一样。
+{
+  const { opinionLetter, biggerJointItems } = await import('./violation-response.mjs');
+  const base = { stance: 'bigger', about: 'replacing my whole roof over 8 damaged shingles', others: 'several townhouses in our row', home: '12 Elm St' };
+  const x = violationResponseLetter({ ...base, claim: true, state: 'North Carolina', side: 'The roof has never leaked', today: '2026-12-23' });
+  assert.match(x, /association's request about replacing my whole roof[\s\S]*willing to repair what is actually damaged/);
+  assert.match(x, /\n5\. The inspection report[\s\S]*\n6\. Whether the board accepts a repair[\s\S]*\n7\. The date and the cause[\s\S]*\n8\. A meeting with the inspector/);
+  assert.doesNotMatch(x, /violation notice I|this notice|fraud|\[|\.\.|undefined/);
+  assert.doesNotMatch(violationResponseLetter({ ...base, others: '' }), /date and the cause|meeting with the inspector/);
+  const y = opinionLetter(base) ?? '';
+  assert.match(y, /If you cannot tell, please say so\.[\s\S]*several townhouses in our row/);
+  assert.doesNotMatch(y, /FretGone|\[|\.\.|§/);
+  assert.equal(opinionLetter({ stance: 'disagree', about: 'weeds' }), null);
+  assert.equal(biggerJointItems(base).length, 4);
+  assert.deepEqual(biggerJointItems({ ...base, others: '' }), []);
+}
