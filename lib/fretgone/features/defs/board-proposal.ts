@@ -1,4 +1,4 @@
-import { PROPOSAL_KINDS, boardProposalLetter } from "@/workers/gmail/board-proposal.mjs";
+import { PROPOSAL_KINDS, boardProposalLetter, proposalJointItems } from "@/workers/gmail/board-proposal.mjs";
 import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
 
 // 把提议排上董事会的议程（2026-12-18，车轮找到的缺口）：想让董事会采纳、修改、取消一条规则或对一件事做决定。
@@ -19,6 +19,7 @@ export const boardProposal: FeatureManifest = {
     { title: "Write the proposal as you want it adopted", text: "One or two sentences the board could vote on as written. Add why, and who else supports it." },
     { title: "Ask for the agenda and a vote", text: "The letter asks the board to put it on the next open meeting's agenda, vote, and record the vote in the minutes." },
     { title: "Ask for the result", text: "It asks for the decision in writing and, if it is a no, the reason and what change would make it acceptable. It cites no law." },
+    { title: "Let neighbors sign the same request", text: "The button under the letter gives you a signing link to forward. One signature per home, with no comment box, so people sign only the request itself. We deliver the joint letter to the board." },
   ],
   recipient: "Board email",
   fields: [
@@ -32,5 +33,6 @@ export const boardProposal: FeatureManifest = {
     ...SIGN,
   ],
   subject: (a) => (a.kind === "draft" ? "Changes to the draft rule before the board votes" : "Proposal for the board's next meeting agenda"),
+  joint: (a) => proposalJointItems({ kind: typeof a.kind === "string" ? a.kind : "", proposal: typeof a.proposal === "string" ? a.proposal : "", ...checks(a, "director") }),
   letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director") }),
 };

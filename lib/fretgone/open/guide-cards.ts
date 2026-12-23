@@ -194,7 +194,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Does not cancel the increase.",
   },
   "management-company": {
-    use: "The management company performs badly or overcharges and owners want the board to see the contract, fees and bank statements and put the manager on the agenda.",
+    use: "The management company performs badly or overcharges and owners want the board to see the contract, fees and bank statements and put the manager on the agenda. Neighbors can sign a joint request (end date and notice day, an open recorded vote, two other bids) with the button under the letter; signers put their name to the request only, with no accusations and no comments.",
     avoid: "Not for one unanswered email (owner-request).",
     cannot: "Owners cannot fire the manager; only the board can.",
   },
@@ -209,7 +209,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Does not say the enforcement is unlawful (states differ and were not read).",
   },
   "board-proposal": {
-    use: "They want the board to adopt, change, drop or decide something: a written proposal for the next agenda, a recorded vote and a written answer. Also when the board has sent out a draft rule and has not voted: it asks for changes, for the provision that lets the board make the rule itself, and for the revised text before the vote. Also when neighbors offer to clean up or improve a shared area themselves: it lets the board set the conditions (plan, insurance, buried lines, upkeep).",
+    use: "They want the board to adopt, change, drop or decide something: a written proposal for the next agenda, a recorded vote and a written answer. Also when the board has sent out a draft rule and has not voted: it asks for changes, for the provision that lets the board make the rule itself, and for the revised text before the vote. Also when neighbors offer to clean up or improve a shared area themselves: it lets the board set the conditions (plan, insurance, buried lines, upkeep). For a neighborhood petition to the board, the button under the letter gives a signing link, one signature per home and no comments.",
     avoid: "Not for changing the recorded documents (amendment). For one repair at their own home, use repair.",
     cannot: "Does not make the board adopt anything; they should not start on common property before written approval.",
   },

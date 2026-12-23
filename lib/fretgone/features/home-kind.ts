@@ -2,8 +2,12 @@
 export type HomeKind = "hoa" | "condo" | "";
 
 export function homeKind(said: string): HomeKind {
-  const condo = /\bcondo(s|minium)?\b|公寓/i.test(said);
-  const house = /single[- ]family|\bSFH\b|town ?ho(me|use)|planned communit(y|ies)|独栋|联排/i.test(said);
+  // “houses, not condos”：否定的那一种不算提到（2026-12-23 俄勒冈实测，独栋被记成公寓）。
+  const not = /\b(not|isn'?t|aren'?t|no) (in )?(an? )?(condo(minium)?s?|town ?ho(me|use)s?|single[- ]family)\b|(不是|非)(公寓|独栋|联排)/gi;
+  const denied = said.match(not)?.join(" ") ?? "";
+  said = said.replace(not, " ");
+  const condo = /\bcondo(s|minium|miniums)?\b|公寓/i.test(said);
+  const house = (!condo && /condo|公寓/i.test(denied) && /\bhouses?\b/i.test(said)) || /single[- ]family|\bSFH\b|town ?ho(me|use)|planned communit(y|ies)|独栋|联排/i.test(said);
   return condo === house ? "" : condo ? "condo" : "hoa";
 }
 

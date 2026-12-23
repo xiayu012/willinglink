@@ -1,6 +1,6 @@
-import { managementCompanyLetter, MGMT_PROBLEMS } from "@/workers/gmail/management-company.mjs";
+import { managementCompanyLetter, managementJointItems, MGMT_PROBLEMS } from "@/workers/gmail/management-company.mjs";
 import { STATE } from "../common";
-import { checks, choicesOf, lists, SIGN, type FeatureManifest } from "../types";
+import { checks, choicesOf, lists, SIGN, texts, type FeatureManifest } from "../types";
 
 // 管理公司不作为或想换掉（2026-12-16）。业主不能直接炒管理公司，那是董事会的权力；业主的杠杆是看合同、看钱、把续约或更换排上议程，再往上是首页已有的召开特别会议和罢免董事。
 export const managementCompany: FeatureManifest = {
@@ -17,6 +17,7 @@ export const managementCompany: FeatureManifest = {
     return [
       { title: "The board directs the manager", text: "You cannot fire a manager yourself, but the board can, and the board answers to the owners. So we write to the board, not the manager." },
       { title: "See the contract and the money", text: state === "Florida" && !condo ? "Print the letter and send it by certified mail, return receipt requested. In Florida that is what starts the clock: no access within 10 business days means the failure is presumed willful, worth $50 a day for up to 10 days. We cite the statute." : state === "Texas" && !condo ? "Texas requires this request to go by certified mail to the address on the association's management certificate. Print the letter and send it that way. We cite the statute." : state === "California" ? "California owners can inspect executed contracts, bank statements, the check register and credit card statements, and the manager must have disclosed its owners and related businesses to the board. We cite it." : "We ask for the contract, the fees paid and the date it renews, and for the manager's performance to go on the next board agenda." },
+      { title: "Let neighbors sign the same request", text: "The board is more likely to act when many homes ask. The button under the letter gives you a signing link to forward. One signature per home, with no comment box, so people sign only the request itself." },
       { title: "Still nothing?", text: "Call a special meeting or remove directors with the tools already on this page." },
     ];
   },
@@ -33,5 +34,6 @@ export const managementCompany: FeatureManifest = {
     ...SIGN,
   ],
   subject: "Request: the management agreement and fees",
+  joint: (a) => managementJointItems(texts(a, "company", "renewal")),
   letter: (a) => managementCompanyLetter({ ...a, ...lists(a, "problems"), ...checks(a, "condo") }),
 };
