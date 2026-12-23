@@ -34,6 +34,7 @@ import { recallMoves, saveMove } from "./moves";
 import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
+import { reminderIgnored } from "@/workers/gmail/board-dues-notice.mjs";
 import { ownCompany } from "@/workers/gmail/home-choice.mjs";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
@@ -494,6 +495,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 主席自己要收钱当物业：关系明摆着，不再问“有没有利益关系”，改写表决前要谈好的几件事（2026-12-23，evmgzz）。
   if (id === "conflict-notice" && got.self === undefined && old?.values.self === undefined && directorAsManager(said)) got.self = true;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
+  // 董事说提醒过了、对方不回：出第二封正式通知，不再写一遍客气的提醒（2026-12-23 波士顿三户公寓帖，14shrmz）。
+  if (id === "board-dues-notice" && !got.stage && !old?.values.stage && reminderIgnored(said)) got.stage = "second";
   if (id === "account-dispute" && paidAfterSale(said)) got.problems = [...new Set([...((Array.isArray(got.problems) ? got.problems : Array.isArray(old?.values.problems) ? old?.values.problems : []) as string[]).filter((x) => !["closing", "nopay", "misapplied", "missing", "owed"].includes(x)), "sold"])];
   // 自己花钱请的公司被要求退掉：没有“怎么通过的规则”可问，改问哪一条管得到业主自己家（2026-12-23 俄亥俄公寓帖，1atib6i）。
   if (id === "rules-vote" && got.service === undefined && old?.values.service === undefined && ownCompany(said)) got.service = true;
