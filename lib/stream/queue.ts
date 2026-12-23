@@ -41,8 +41,14 @@ export async function roomFor(factory: string): Promise<number> {
 export const PER_VISITOR_QUEUE = 16;
 /** 库存一次能排多少：他快的时候一分钟刷四十张，20 秒补一次，得跟得上。 */
 const STOCK_QUEUE = 40;
+/** 老板批量导入的提示词排单用这个身份：一张不丢，每天按出图额度慢慢画（../produce/import.ts） */
+export const IMPORT_OWNER = "__import";
 const queueLimit = (visitor: string) =>
-  visitor === STOCK_OWNER ? STOCK_QUEUE : PER_VISITOR_QUEUE;
+  visitor === IMPORT_OWNER
+    ? Number.POSITIVE_INFINITY
+    : visitor === STOCK_OWNER
+      ? STOCK_QUEUE
+      : PER_VISITOR_QUEUE;
 
 export async function backlogOf(visitor: string): Promise<number> {
   const sql = db();
@@ -127,14 +133,16 @@ export async function enqueueBatch(
           case when coalesce(x.asked, false) then 4 when coalesce(x.urgent, false) then 3 when x.arm = 'mine' then 2 else 0 end
         from jsonb_to_recordset(${tx.json(items as unknown as postgres.JSONValue)})
           as x(id uuid, arm text, urgent boolean, asked boolean)`;
-      // 超出上限：他自己最旧、还没开始的单子让位。
-      await tx`
-        update stream.job set status = 'dropped', finished_at = now()
-        where id in (
-          select id from stream.job
-          where visitor = ${visitor} and status = 'queued'
-          order by priority desc, created_at desc
-          offset ${queueLimit(visitor)})`;
+      // 超出上限：他自己最旧、还没开始的单子让位。导入的单子不设上限，一张不丢。
+      if (Number.isFinite(queueLimit(visitor))) {
+        await tx`
+          update stream.job set status = 'dropped', finished_at = now()
+          where id in (
+            select id from stream.job
+            where visitor = ${visitor} and status = 'queued'
+            order by priority desc, created_at desc
+            offset ${queueLimit(visitor)})`;
+      }
     });
   } finally {
     await sql.end();
@@ -215,9 +223,14 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
           attempts = attempts + 1, started_at = null, remote_id = null
       where kind = ${lane} and status = 'running'
         and started_at < now() - make_interval(secs => ${maker.lostSeconds?.() ?? LOST_SECONDS})`;
-    const [running] = await sql<{ n: number }[]>`
-      select count(*)::int n from stream.job where kind = ${lane} and status = 'running'`;
-    const room = maker.inflight() - (running?.n ?? 0);
+    const [running] = await sql<{ n: number; today: number }[]>`
+      select count(*) filter (where status = 'running')::int n,
+        count(*) filter (where status = 'done' and finished_at > now() - interval '1 day')::int today
+      from stream.job where kind = ${lane}`;
+    // 每天的出图额度在这里真的卡住（以前只在场记板下单时看）：画过的加上正在画的，到顶就不再投，
+    // 排着的等明天（每小时的定时任务会来接着投，没人刷也照样跑）。
+    const budget = maker.dailyCap() - (running?.today ?? 0) - (running?.n ?? 0);
+    const room = Math.min(maker.inflight() - (running?.n ?? 0), budget);
     if (room <= 0) {
       return 0;
     }

@@ -193,7 +193,9 @@ export async function imagesToday(factory: string): Promise<{
         ((select count(*)::int from stream.image i join stream.artifact a on a.id = i.artifact_id
            where a.factory = ${factory} and i.created_at > now() - interval '1 day')
          + (select count(*)::int from stream.job j join stream.artifact a on a.id = j.artifact_id
-           where a.factory = ${factory} and j.status in ('queued', 'running'))) as planned`;
+           where a.factory = ${factory} and j.status in ('queued', 'running')
+             -- 批量导入排着的不占用户的名额：它们只用当天剩下的额度慢慢画
+             and not (j.visitor = '__import' and j.status = 'queued'))) as planned`;
     return row ?? { rendered: 0, planned: 0 };
   } finally {
     await sql.end();
