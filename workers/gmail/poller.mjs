@@ -19,6 +19,7 @@ import { featureRequestClock, featureRequestReference } from './feature-pipeline
 import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
 import { escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
+import { handleViolationMail, violationClock, violationReference } from './violation-case.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
@@ -410,6 +411,7 @@ async function escalationClockTick() {
   await courtDateClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Court date clock failed:', e.message));
   await escalationClock({ db: sql, send: sendPlain, today: fineToday() });
   await groupClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Group clock failed:', e.message));
+  await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
 }
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
@@ -604,6 +606,12 @@ async function saveMessage(db, id, enableReply = false) {
   if (evRef) {
     if (!enableReply || !inserted.length) return null;
     await handleEvMail({ ref: evRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')) }, { db, sendPlain, replyText, mailbox }).catch(e => console.error('EV charger mail failed:', e.message));
+    return null;
+  }
+  // 违规案 [FG-VC]：业主、董事、邻居直接回信 → 记进案子，告诉董事。
+  if (violationReference(h.get('subject'))) {
+    if (!enableReply || !inserted.length) return null;
+    await handleViolationMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }).catch(e => console.error('Violation mail failed:', e.message));
     return null;
   }
   // 大家一起 [FG-GA]：业主给邻居的邀请抄送我们 → 记个案；邻居回复全部 → 记答案；7 天后把统计发给发起人。

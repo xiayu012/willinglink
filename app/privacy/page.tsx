@@ -148,6 +148,16 @@ export default function PrivacyPage() {
         FretGone is not endorsed by the Painting Contractors Association (PCA).
       </p>
 
+      <p>
+        Photos sent through a link in a community violation matter are different:
+        we store the original photo, the time, who sent it, and a cryptographic
+        hash, because they are part of that matter&apos;s record. The board can
+        see them. The owner can see their own photos and the ones the board
+        chooses to show them, without the name of the neighbor who took them. We
+        also send each photo to Google Gemini on the same free tier described
+        above, to describe what is visible in it.
+      </p>
+
       <h2 className="mt-4 font-semibold text-lg">4. SMS Communication</h2>
       <p>
         If you opt in to text messages from WillingLink, we may send{" "}

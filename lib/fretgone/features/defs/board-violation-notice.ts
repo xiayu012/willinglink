@@ -9,12 +9,12 @@ const lawOf = (a: Answers) => (typeof a.state === "string" && a.state ? recorded
 // 设计见 D:/tmp/hoa-cluster/expt2-design.txt 的“违规案卷”与听证一步，这里只做最小一片：第一封通知，有州法记录就按记录的原话（条件句）写出并提出听证。
 export const boardViolationNotice: FeatureManifest = {
   id: "board-violation-notice",
-  title: "You are on the board: send an owner a first violation notice",
-  what: "A first written violation notice from a board member or manager to one owner (trash, parking, landscaping, noise): the rule and its section, what was observed and when, a cure period, and, where the state's recorded law requires notice and a hearing before a fine, the offer of that hearing. Neutral, no fine amount unless the board gave one.",
+  title: "You are on the board: handle an owner who breaks a rule, to the end",
+  what: "A first written violation notice from a board member or manager to one owner (trash, parking, landscaping, noise): the rule and its section, what was observed and when, a cure period, and, where the state's recorded law requires notice and a hearing before a fine, the offer of that hearing. Neutral, no fine amount unless the board gave one. The board can also have the whole matter run from this page: each letter goes out when a director approves it, the owner answers on their own page, the owner and neighbors send photos with a camera link, then an online hearing with votes, a written decision, a fine account both sides see, a settlement offer, a final request, and the small claims papers or a full record for a lawyer.",
   example: "I'm Dana Whitfield, president of Cedar Pointe HOA in Florida. On December 3 our manager saw the trash bins at 14 Maple Crossing left at the curb all week, which breaks section 4.2 of our rules (bins must be stored out of sight except on collection day). The board adopted that rule in 2022 and sent it to all owners. Please write the first notice to the owner, Mr. Lee, with 14 days to fix it.",
   pickNote: "Only for a board member or manager who wants to put one owner on written notice of a rule violation. An owner who received a notice uses the answer or dispute tools; an owner behind on dues uses the dues reminder.",
   audience: "board",
-  card: { group: "board", button: "Write the violation notice", text: "A first written notice to one owner: the rule and its section, what was seen and when, a cure period and, where your state's recorded law requires it, the hearing before any fine." },
+  card: { group: "board", button: "Handle a rule violation", text: "Write the notice, then let us run it: dates, photos, the owner's answer, an online hearing, the decision, the fine account and the court papers. You approve each letter." },
   steps: (a) => {
     const law = lawOf(a);
     return [
@@ -23,7 +23,7 @@ export const boardViolationNotice: FeatureManifest = {
         ? { title: "Notice and hearing before any fine", text: `${law.law}: ${String(law.hearing).replace(/^Yes\.\s*/, "")} The letter offers the hearing. Who decides: ${law.who}` }
         : { title: "State law", text: "We have no recorded state law on notice and a hearing before a fine for this choice, so the letter says nothing about law. Check your governing documents and your state's rules before any fine." },
       { title: "Cure period", text: `The letter gives ${cureDaysFor(law, a.cureDays)} days to fix it. If it is fixed, close the case in writing. If not, the next step is the hearing (where required), then the board's decision in writing.` },
-      { title: "Keep a record", text: "Send it from your own email with the manager copied, and keep the photo, the date and who saw it." },
+      { title: "Send it, or let us run it", text: "Send it from your own email and keep the photo and the date. Or use the form under the letter: we send it when you approve, follow every date, and carry it through the hearing, the decision, the account and the court papers." },
     ];
   },
   recipient: "Owner email (copy the manager)",

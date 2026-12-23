@@ -1,0 +1,59 @@
+import "server-only";
+
+import { imageSha256, isAllowedImageMime, readImageDimensions } from "@/lib/fretgone/inspection/image";
+import { INSPECTION_LIMITS } from "@/lib/fretgone/inspection/limits";
+import { boardMail } from "@/workers/gmail/violation-case.mjs";
+import { Refused } from "./actions";
+import { type PhotoReading, readingText, readPhoto } from "./photo-check";
+import { type Case, mail, maySee, newId, note, overLimit, patchCase, people, type Person, personOf, today, withDb } from "./store";
+
+// 案子里的照片（2026-12-23）：点开链接就是取景框，按一下就交。原件、指纹、时间、谁交的都存下，谁能看由 maySee 定。
+export async function savePhoto(key: string, base64: string, mime: string, words: string) {
+  if (!isAllowedImageMime(mime) || !base64 || base64.length > INSPECTION_LIMITS.maxImageBytes * 1.4) throw new Refused("That photo is too large. Take it again.");
+  const bytes = Buffer.from(base64, "base64");
+  const size = readImageDimensions(bytes, mime);
+  if (!size || bytes.length > INSPECTION_LIMITS.maxImageBytes || Math.max(size.width, size.height) > INSPECTION_LIMITS.maxDimension) throw new Refused("That photo could not be read. Take it again.");
+  return withDb(async (sql) => {
+    const who = await personOf(sql, key);
+    if (!who) throw new Refused("This link is not valid.");
+    const { me, c } = who;
+    if (c.stage === "closed") throw new Refused("This matter is closed.");
+    if (await overLimit(sql, `photo:${me.id}`, 30)) throw new Refused("Please try again tomorrow.");
+    const purpose = me.role === "owner" ? "fixed" : c.stage === "draft" || me.role === "neighbor" ? "evidence" : "review";
+    const id = newId();
+    await sql`insert into fretgone.violation_photo (id, ref, person_id, role, purpose, bytes, mime, sha256, width, height, note)
+      values (${id}, ${c.ref}, ${me.id}, ${me.role}, ${purpose}, ${bytes}, ${mime}, ${imageSha256(bytes)}, ${size.width}, ${size.height}, ${words || null})`;
+    if (me.role === "owner") await patchCase(sql, c.ref, { fixedPhoto: id, fixedPhotoOn: today() });
+    await note(sql, c.ref, "photo", me.role === "owner" ? "Sent a photo of the repair" : me.role === "neighbor" ? "A neighbor sent a photo" : "Added a photo", me.role === "owner", me.id);
+    return { id, me, c, bytes, mime };
+  });
+}
+
+/** 交完以后在后台做：看照片，告诉董事。交的人不用等。 */
+export async function afterPhoto(p: { id: string; me: Person; c: Case; bytes: Buffer; mime: string }) {
+  const before = p.me.role !== "owner" ? null : await withDb(async (sql) => {
+    const [b] = await sql<{ bytes: Buffer; mime: string }[]>`select bytes, mime from fretgone.violation_photo where ref=${p.c.ref} and role <> 'owner' and id <> ${p.id} order by shared desc, at desc limit 1`;
+    return b ?? null;
+  }).catch(() => null);
+  const reading: PhotoReading | null = await readPhoto({ rule: p.c.data.rule, observed: p.c.data.observed, photo: p, before, personId: p.me.id });
+  await withDb(async (sql) => {
+    if (reading) await sql`update fretgone.violation_photo set reading=${sql.json(reading as never)} where id=${p.id}`;
+    if (p.me.role === "board") return;
+    // 一个人连拍几张只告诉董事一次（半小时内）。
+    const [first] = await sql<{ n: number }[]>`select count(*)::int as n from fretgone.violation_photo where person_id=${p.me.id} and id <> ${p.id} and at > now() - interval '30 minutes'`;
+    if (first.n > 0) return;
+    const owner = p.me.role === "owner";
+    for (const d of await people(sql, p.c.ref, "board")) {
+      if (d.email) await mail(d.email, boardMail(p.c, d.id, owner ? "The owner says it is fixed" : "A neighbor sent a photo", [owner ? "They sent a photo from their page." : "It is on your page. Only the board can see who sent it.", "", readingText(reading), ...(owner ? ["", "Look at it, then close the matter or tell them what is still missing."] : [])]));
+    }
+  });
+}
+
+export async function openPhoto(key: string, id: string) {
+  return withDb(async (sql) => {
+    const who = await personOf(sql, key);
+    if (!who) return null;
+    const [p] = await sql<{ bytes: Buffer; mime: string; person_id: string; role: string; shared: boolean }[]>`select bytes, mime, person_id, role, shared from fretgone.violation_photo where id=${id} and ref=${who.c.ref}`;
+    return p && maySee(who.me, p) ? p : null;
+  });
+}
