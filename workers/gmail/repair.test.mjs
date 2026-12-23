@@ -143,3 +143,20 @@ assert.match(repairLetter({ problem: 'x', admitted: 'the manager\'s email of May
 assert.match(repairLetter({ problem: 'x', where: 'Facing the cul-de-sac' }), /: x, facing the cul-de-sac\./);
 assert.match(repairLetter({ problem: 'x', unseen: true }), /5\. I was told that no one else could notice it[\s\S]*right specialist/);
 assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my bathroom' }), /for a repair at my bathroom\. The problem: It smells\. I get headaches\./);
+
+// 读帖 1spuocm：AI 把名词栏填成整句也读得通；有损坏又不是头一处的，问协会事先知道什么；邻居可以联署。
+{
+  const { repairJointItems } = await import('./repair.mjs');
+  const c = { problem: 'The rotted balcony beside my storage room has fallen apart underneath and left an open hole; a raccoon got in through it', where: 'The basement storage room', others: 'Many balconies in the building are rotting', doneAt: 'Other buildings in the community had balconies replaced last year', damage: 'ruined drywall', urgent: true, today: '2026-12-23' };
+  const l = repairLetter(c);
+  assert.match(l, /for a repair: the rotted balcony[\s\S]*got in through it\.\nWhere: the basement storage room\./);
+  assert.match(l, /not only my home: many balconies in the building are rotting\./);
+  assert.match(l, /already been done elsewhere: other buildings in the community had/);
+  assert.match(l, /4\. If anyone[^\n]*earlier reports from owners[^\n]*who pays[\s\S]*dated photos before anything is covered/);
+  assert.doesNotMatch(repairLetter({ problem: 'x', damage: 'y' }), /earlier reports/);
+  assert.doesNotMatch(repairLetter({ problem: 'x', others: 'unit 4' }), /earlier reports|dated photos/);
+  const items = repairJointItems(c);
+  assert.equal(items.length, 4);
+  assert.ok(items.every((x) => !/\.$|drywall/.test(x)));
+  assert.deepEqual(repairJointItems({ problem: 'x' }), []);
+}

@@ -40,7 +40,7 @@ const REDO_ASK = (n) => `${n}. Someone has already come, and the problem is stil
 export const BLAME_ASK = (others) => (n) => `${n}. I have been sent from one party to another, and each says this is not theirs to fix: ${others}. Please set up one visit at the site with everyone who may be responsible, and bring the plat, the drainage or road plans and any maintenance agreement that shows who maintains this. Then tell me in writing who is responsible. If the association believes it is someone else, please send that party a written request and copy me.`;
 // 读帖 2026-12-19（1hht1xy、1s1gjyf、1smz0y7：董事住的那几栋先修好了，别的楼没动静）：不说谁偏心，那说不准；问排序的依据，
 // 有依据董事会一句话就能答，没有依据它也会想到要有。
-const ORDER_ASK = (done) => (n) => `${n}. The same kind of work has already been done at ${done}. There may be a good reason for the order. Please tell me how the association decides which repairs come first, and where mine stands on the list.`;
+const ORDER_ASK = (done) => (n) => `${n}. The same kind of work has already been done ${SENTENCE.test(done) ? `elsewhere: ${low(done)}` : `at ${done}`}. There may be a good reason for the order. Please tell me how the association decides which repairs come first, and where mine stands on the list.`;
 // 读帖 2026-12-19（1cm3sa9 屋顶的摊派交了、自己那栋没修，1dscw0q 门廊，1xhyfqp 两年没修完还因此贷不了款）：钱收了，活没干。
 // 不说挪用：只请对账和剩下的日期，改了计划也请说清钱怎么办。
 const PAID_ASK = (paid) => (n) => `${n}. Owners have already paid for this work (${paid}). Please tell me how much was collected for it, how much has been spent and on what, how much is left, and the dates for the work still to do. If the plan has changed, tell me what will happen to the money.`;
@@ -55,7 +55,16 @@ const ADMITTED_ASK = (said) => (n) => `${n}. The association told me earlier tha
 const UNSEEN_ASK = (n) => `${n}. I was told that no one else could notice it. It comes and goes. Please send the right specialist (for example a plumber, an electrician or a ventilation contractor) to test the shared systems near my home, at a time when it usually happens, and send me the findings. I can write down the dates and times it happens.`;
 // 读帖 2026-12-19（hscibi 半个家没电六天，到会才发现物业根本没告诉董事会，主席第二天就来了；1tec7lj、1vzgfv5、1cdc4v7 也一直只跟物业打交道）：
 // 所以第 3 条固定请对方转给每一位董事。
-const INSURER_ASK = (n) => `${n}. Tell me whether the association has reported this loss to its insurance company. If it has, send me the claim number. If it has not, I ask that it do so now.`;
+// 读帖 2026-12-23（1spuocm 新泽西：邻居阳台底烂穿，浣熊钻进来死在业主墙里；别的楼去年换过阳台）：家里的损坏谁出钱，常看协会事先知不知道、来不来得及防。
+// 知不知道的证据全在协会手里（检查报告、更换计划、别人的报修），所以有损坏、又看得出这不是头一处时，直接请它拿出来。不替业主断定“你们有过失”。
+const KNEW_ASK = ' Send me also earlier reports from owners about the same thing and any repair or replacement plan with its dates. Whether this could have been prevented matters to who pays for the damage in my home, so please tell me whether the association will pay for it.';
+// 洞一封、墙一补，证据就没了；但不能为了留证据拖着不修，所以只要求先拍照、留样。
+const KEEP_ASK = ' Do not wait to make it safe, but take dated photos before anything is covered or thrown away, and send them to me.';
+const INSURER_ASK = (n) => `${n}. Tell me whether the association has reported this loss to its insurance company. If it has, send me the claim number. If it has not, I ask that it do so now.${KEEP_ASK}`;
+
+// 栏位要的是一个名词，AI 常填成整句（“Other buildings had balconies replaced last year”），硬接就成了 “done at Other buildings … had”（2026-12-23 实跑）。
+const SENTENCE = /\b(is|are|was|were|has|have|had|got|get|gets|keep|keeps|leak|leaks|leaked)\b/i;
+const low = (/** @type {string} */ x) => x.replace(/^(The|My|Our|Their|A|An|Other|Another|Many|Most|Some|Several|All|Both|Every|Each|One|Two|Three|Four|Five|At|In|On)\b/, (m) => m.toLowerCase());
 
 // 地点原话可能自带介词或大写（"By my driveway"、"The hallway"），直接接 at 会变成 "at By my driveway"（2026-12-19 实跑两次）。
 const place = (w) => {
@@ -76,11 +85,11 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
     // 说了好几句的，地点不能接在最后一句后面。
-    problem && /[.!?]\s/.test(t(problem)) ? `I am asking in writing for a repair${where ? ` ${place(t(where))}` : ''}. The problem: ${t(problem)}.` : problem ? `I am asking in writing for a repair: ${t(problem)}${where ? `, ${place(t(where))}` : ''}.` : `I am asking in writing for a repair${where ? ` ${place(t(where))}` : ''}.`,
+    problem && /[.!?]\s/.test(t(problem)) ? `I am asking in writing for a repair${where ? ` ${place(t(where))}` : ''}. The problem: ${t(problem)}.` : problem && where && t(problem).length > 90 ? `I am asking in writing for a repair: ${low(t(problem))}.\nWhere: ${low(t(where))}.` : problem ? `I am asking in writing for a repair: ${low(t(problem))}${where ? `, ${place(t(where))}` : ''}.` : `I am asking in writing for a repair${where ? ` ${place(t(where))}` : ''}.`,
     ...(firstReported ? [`First reported: ${t(firstReported)}.`] : []),
     ...(timeline.length ? ['', 'Since then:', ...timeline.map(t => `- ${t}`)] : []),
     ...(damage ? ['', `It is already causing damage: ${t(damage)}.`] : []),
-    ...(others ? ['', `This is not only my home. Also affected: ${t(others)}.`] : []),
+    ...(others ? ['', SENTENCE.test(t(others)) ? `This is not only my home: ${low(t(others))}.` : `This is not only my home. Also affected: ${t(others)}.`] : []),
     ...(urgent ? ['', `This is urgent.${cannot ? ` Because of it, ${canNot(t(cannot))}.` : ''}`] : []),
     '',
     'Please:',
@@ -89,14 +98,14 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
           `1. Tell me by ${due} the date work will start and who will do it.`,
           `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
           '3. Send this request to every board member, and keep it in the association\'s records.',
-          REPORT_ASK(4),
+          REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
           ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
         ]
       : [
           `1. Tell me in writing, by ${due}, when the repair will be done.`,
           '2. Tell me who will do it.',
           '3. Send this request to every board member, and keep it in the association\'s records.',
-          REPORT_ASK(4),
+          REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
           ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
         ]),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
@@ -112,6 +121,18 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
     'Please reply to this email.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
+}
+
+/** 不止一家有这个问题时，请邻居联署的几条（走现成的联名信 [FG-SM]）；没说有别家就不出按钮。只写大家共有的，不带这一家的损失。 */
+export function repairJointItems({ problem = '', others = '', doneAt = '' }) {
+  const t = (/** @type {string} */ x) => String(x || '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+  if (!t(others) || !t(problem)) return [];
+  return [
+    `Inspect every home with this problem and send the owners the report: ${low(t(problem))}`,
+    'Give the owners a written repair schedule with dates for each home or building, and make anything unsafe safe now',
+    ...(t(doneAt) ? ['Explain how the association decided which buildings were done first and where the others stand'] : []),
+    'Put this on the agenda of the next board meeting and tell the owners the date',
+  ];
 }
 
 const TAG = /\[FG-RP-([a-z0-9]{6,12})\]/i;
