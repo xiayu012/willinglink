@@ -91,7 +91,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ...(details ? [`${change === 'service' ? 'What I need' : built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
     ...(urgent ? [`This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
     ...(applied ? [`I applied on ${t(applied)}.`] : []),
-    ...(approval ? [`The association approved this in writing on ${t(approval)}.`] : []),
+    ...(approval ? [/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? `The association approved this in writing on ${t(approval)}.` : `The association approved this in writing. ${t(approval)}.`] : []),
     ...(denied ? [/^(yes|true|denied)$/i.test(t(denied)) ? 'My request was denied.' : `The request was denied on ${t(denied)}.`] : []),
     ...(silent && !denied && !approval ? ['I have not received a decision.'] : []),
     // 读帖 2026-12-19：拒批时给了理由，业主要对着理由说（12laitn 一楼的地板说声音往上传；127cckf 说外墙不许打孔，其实装在后院看不见；12i0nu3、107ta7y、13mqy1u）。
