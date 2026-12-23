@@ -476,6 +476,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const made = await talk(undefined, "My HOA in Pennsylvania fined me for parking on a public street", { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: {} }), call("draft_letter", { id: "street-parking", facts: { state: "Pennsylvania", vehicle: "my truck" } })] }, { content: "Ready." }) });
   assert.deepEqual(made?.drafts.map((x) => x.id), ["street-parking"]);
 }
+// 只收到通知、已经写了回复：不再写一封罚款异议说同一件事；真罚了款照写（2026-12-23，17t465i）
+{
+  const reply = call("draft_letter", { id: "violation-response", facts: { state: "Michigan", about: "a sports flag" } });
+  const twice = await talk(undefined, "My Michigan condo sent a warning letter about my sports flag", { call: script({ tool_calls: [reply, call("draft_letter", { id: "fine-dispute", facts: { state: "Michigan", noticeOnly: true } })] }, { content: "Ready." }) });
+  assert.deepEqual(twice?.drafts.map((x) => x.id), ["violation-response"]);
+  const fined = await talk(undefined, "My Michigan condo sent a warning letter about my sports flag and then fined me $50", { call: script({ tool_calls: [reply, call("draft_letter", { id: "fine-dispute", facts: { state: "Michigan", fines: "$50, sports flag" } })] }, { content: "Ready." }) });
+  assert.equal(fined?.drafts.length, 2);
+}
 // 租客（2026-12-23 内华达帖）：不给业主那封“我的房子归不归协会”；罚款信按租客写。
 {
   const made = await talk(undefined, "We are renting a house in an HOA in Nevada and got fined for a dying bush", { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: {} }), call("draft_letter", { id: "fine-dispute", facts: { state: "Nevada", fines: "a dying bush" } })] }, { content: "Ready." }) });
@@ -682,6 +690,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(withAlsoAsk("Please:\n1. Send me the rule.", ["Whether the street is public."]), /2\. Tell me whether the street is public\./);
   assert.match(withAlsoAsk("Please:\n1. Take a vote on it.", ["The last day of the current contract.", "A copy of the contract."]), /2\. Tell me the last day of the current contract\.\n3\. Send me a copy of the contract\./);
   assert.match(withAlsoAsk("Please send me:\n1. The rule.", ["Whether the street is public."]), /2\. Whether the street is public\./);
+}
+// 二十来年没有年会的老小区，没说州（2026-12-23，s4nbwy）：信照样写出来，说过的毛病都在，AI 一项没勾也补上。
+{
+  const said = "In all my years here there has never been an annual meeting or an election that I know of. The CC&Rs say nothing about fines or any penalty for violations, but neighbors got liens.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "open-meetings", facts: {} })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "open-meetings");
+  assert.deepEqual(d?.missing, []);
+  assert.match(d?.body ?? "", /date of the next annual owners' meeting[\s\S]*The provision, with its wording/);
 }
 console.log("brain ok");
 })();
