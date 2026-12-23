@@ -2,7 +2,7 @@
 // 协会、物业或它请的承包商要进单元、阳台、院子，或者没通知就进来过。业主写给董事会和物业：
 // 请出示允许进入的条款；每次进入前书面通知日期、时间段和目的；约在双方同意、业主在场的时间；谁进来、谁对损坏负责。紧急情况除外。
 // 不引任何法条，不说“你们无权进入”；信不留 [方括号]，没填的整句省掉。
-import { onWhen } from './dates.mjs';
+import { human, onWhen } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const ENTRY_DAYS = 7;
@@ -35,6 +35,9 @@ export function entryNoticeLetter({ kind = '', where = '', purpose = '', when = 
     '4. Who is responsible for any damage, and the insurance of any contractor who comes in.',
     ...(sentence(times) ? ['', `Times that work for me: ${sentence(times)}`] : []),
     ...(kind === 'refused' ? ['', 'Until we have agreed a time, please do not fine me or enter without me.'] : []),
+    '',
+    // 2026-12-22 jimmy：寄信要带后果。
+    `If I have no answer by ${human(due)}, I will send this letter to the other owners and ask that it be put on the agenda of the next board meeting, and I will claim from the association any loss caused by an entry made without the notice the governing documents require.`,
     '',
     'Please reply to this email.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),

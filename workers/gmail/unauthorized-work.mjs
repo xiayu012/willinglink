@@ -59,6 +59,8 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
     ...(damage ? ['4. Who will pay to repair the damage, and by what date it will be repaired.'] : []),
     ...(damage ? [`5. The certificate of liability insurance of ${contractor ? t(contractor) : 'the contractor'}, and confirmation that all work orders, photos and records of this visit are being kept.`] : []),
     '',
+    // 2026-12-22 jimmy：光提要求不够。索赔通知会到协会的保险公司那里。
+    ...(damage ? ['Please treat this letter as notice of my claim for the loss, and report it to the association\'s insurer now. Tell me in writing the insurer\'s name and the date you reported it.', ''] : []),
     'I ask that this letter be added to the agenda and the records of the next board meeting.',
     '',
     ...(ongoing ? [court, ''] : []),
