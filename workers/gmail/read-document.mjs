@@ -1,6 +1,6 @@
 /* 把收回来的一份材料一页一页读成文字（2026-12-23）。jimmy：“初步阅读……把自己自认为阅读的不到位的地方，就继续告诉这个用户”。
 所以每一页都记下是怎么读到的、哪些页没读到、为什么；报告照实说，不装作全读了。
-有文字的 PDF 直接取字；扫描页画成图，和用户自己传照片走同一个抄写（read-files.mjs，同一个便宜模型，提示词一字没动），一页一次，所以页码是代码给的。
+有文字的 PDF 直接取字；扫描页画成图，和用户自己传照片走同一个抄写（read-files.mjs，提示词一字没动，模型用更强的那个），一页一次，所以页码是代码给的。
 注释不用 // 开头：// 会收给网站 AI 读。 */
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,8 @@ import { extractFinancialAttachment, zipExpansionAllowed } from './financial-rec
 import { copyFile } from './read-files.mjs';
 import { READING } from './received-records.mjs';
 
+/* 扫描件和照片用更强的看图模型（jimmy 2026-12-23“都按建议”）。 */
+const READ_MODEL = () => process.env.FRETGONE_READ_MODEL?.trim() || 'openai/gpt-6.1-sol';
 const asset = (dir) => fileURLToPath(new URL(`${dir}/`, new URL('../../', import.meta.resolve('pdfjs-dist/legacy/build/pdf.mjs'))));
 const PDF_ASSETS = { wasmUrl: asset('wasm'), standardFontDataUrl: asset('standard_fonts'), cMapUrl: asset('cmaps'), cMapPacked: true, iccUrl: asset('iccs') };
 /** 少于这么多字的页当扫描页：扫描件上常只有一行传真抬头或页码是真文字。 */
@@ -138,7 +140,7 @@ export async function readDocument({ filename = '', mimeType = '', bytes, apiKey
   const kind = kindOf(name, mime, bytes);
   const copy = async (file) => {
     if (!apiKey) throw new Error('missing_ai_gateway_key');
-    return copyFile(file, { apiKey, request });
+    return copyFile(file, { apiKey, request, model: READ_MODEL() });
   };
   const read = async () => {
     if (!bytes.length) return none('failed', 'empty');
