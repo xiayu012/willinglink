@@ -177,3 +177,16 @@ assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my ba
   assert.match(repairLetter({ ...a, putOff: '' }), /when the repair will be done[\s\S]*willing to have it done myself/);
   assert.doesNotMatch(repairLetter({ ...a, selfDo: false }), /permits the owner/);
 }
+// 整栋楼的外墙漏水（2026-12-23，1kgdzqx）：不问哪天修好，要临时封住、谁来看整面墙、一份带钱的计划；只漏一家的照旧。
+{
+  const { hasLawyer } = await import('./shell-leak.mjs');
+  const { repairJointItems } = await import('./repair.mjs');
+  const a = { problem: 'Rain comes through the building\'s facade into my walls and ceilings', where: 'my unit', others: 'five to eight other units', damage: 'water marks', condo: true, state: 'Massachusetts', today: '2026-12-23' };
+  const l = repairLetter(a);
+  assert.match(l, /repair: rain comes through[\s\S]*1\. By January 6, 2027, have the places[\s\S]*2\. By the same date, tell me which engineer[\s\S]*5\. By February 21, 2027, give all owners one written plan[\s\S]*6\. Tell me which repairs inside[\s\S]*7\. Tell the owner of every affected home[\s\S]*8\. If this damage has not been reported/);
+  assert.doesNotMatch(l, /when the repair will be done|undefined/);
+  assert.match(repairLetter({ ...a, others: '' }), /when the repair will be done/);
+  assert.match(repairLetter({ ...a, problem: 'the brick wall by the gate is leaning' }), /when the repair will be done/);
+  assert.equal(repairJointItems(a).length, 4);
+  assert.ok(hasLawyer('My lawyer asked for records') && hasLawyer('I hired a lawyer') && !hasLawyer('the association\'s lawyer wrote to me'));
+}
