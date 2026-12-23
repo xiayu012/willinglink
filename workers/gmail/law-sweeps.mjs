@@ -2069,7 +2069,7 @@ export const SWEEPS = [
     topic: '业主能启动、协会必须参加的纠纷解决程序（面谈协商、听证、调解、仲裁、协会内部投诉流程）',
     checked: '2026-12-21',
     // 有：条文写明业主可启动、协会必须设立或不得拒绝的解决程序；只是“当事人可以自愿调解”的不算。没有：没摘到。起因：jimmy 2026-12-22：董事会一般都必须跟业主沟通，全部州查一遍。
-    citations: [],
+    citations: ['§ 46:8B-14(k)', ],
     where: {
       'Alabama': { none: true, url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20' },
       'Alaska': { none: true, url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07' },

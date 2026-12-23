@@ -41,6 +41,7 @@ export function accountLaw(state, kind = 'hoa') {
   if (!ACCOUNT_STATES.includes(state)) return null;
   if (state === 'Florida' && kind === 'condo') return FLORIDA_CONDO;
   if (state === 'Arizona' && kind === 'condo') return ARIZONA_CONDO;
+  if (state === 'New Jersey' && kind === 'condo') return { ...LAW[state], order: 'Under N.J.S.A. § 46:8B-14(k), the association must provide a fair and efficient procedure, readily available as an alternative to litigation, for resolving housing-related disputes with unit owners. I ask to use it for this dispute: please tell me how to start it.' };
   return LAW[state] || {};
 }
 
