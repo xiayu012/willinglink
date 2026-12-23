@@ -48,7 +48,9 @@ function locate(raw, c) {
   for (const m of raw.matchAll(re)) {
     const lineStart = raw.lastIndexOf('\n', m.index) + 1;
     const before = raw.slice(lineStart, m.index);
-    at.push({ i: m.index, heading: /^\s*(§+\s*|sec(tion)?\.?\s*|[0-9]+\s*v\.?\s*i\.?\s*c\.?\s*§?\s*|[a-z.]+\s+§\s*|(NRS|ORS|RCW|KRS|HRS|MCL|A\.?R\.?S\.?|C\.?R\.?S\.?|G\.?S\.?|N\.?R\.?S\.?)\s*§?\s*)?$/i.test(before) });
+    // 佛州官网整章是一整行：“720.311&#x2003; Dispute resolution. &#x2014; (1)…”，行首认不出来，只读到目录（2026-12-23）。条号后面是标题加破折号的，也是条文本身。
+    const titled = /^(?:&#x?[0-9a-f]+;|\s)+[A-Z][^.]{3,160}\.\s*(?:&#x2014;|—)/i.test(raw.slice(m.index + c.length, m.index + c.length + 240));
+    at.push({ i: m.index, heading: titled || /^\s*(§+\s*|sec(tion)?\.?\s*|[0-9]+\s*v\.?\s*i\.?\s*c\.?\s*§?\s*|[a-z.]+\s+§\s*|(NRS|ORS|RCW|KRS|HRS|MCL|A\.?R\.?S\.?|C\.?R\.?S\.?|G\.?S\.?|N\.?R\.?S\.?)\s*§?\s*)?$/i.test(before) });
   }
   return at;
 }

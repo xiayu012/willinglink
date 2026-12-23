@@ -491,5 +491,24 @@
         "Hawaii": "514B-146"
       }
     }
+  },
+  "presuit_offer": {
+    "key": "起诉协会或业主之前，必须先书面提出调解、协商或仲裁并等对方答复（法定的起诉前要约）",
+    "label": "written offer or notice required before a lawsuit",
+    "has": "(presuit mediation|request for resolution|shall offer to use any dispute resolution program|notice of (the )?claim|may not (begin|initiate|commence|file|be commenced)[^.]{0,300}(mediat|arbitrat|dispute resolution|complied|complies|procedures)|no civil action[^.]{0,400}(mediat|arbitrat)|shall first be submitted to mediation|mandatory upon written request)",
+    "ask": "that before a homeowners, planned community or condominium association and an owner may sue each other over the governing documents, the party who wants to sue must first send the other side a written offer, demand, notice of claim or request to mediate, arbitrate or negotiate (or first file the claim with a state agency for mediation), and must wait for the answer or a stated time. If a rule is split into numbered parts, list every part. Do not include construction defect claims against a developer or builder, notices before collecting assessments, fining or foreclosing, a rule that only lets the association adopt its own dispute procedure, or mediation the parties may choose but need not try",
+    "comment": "有：条文写明起诉前必须先向对方书面提出调解、协商或仲裁（或先向州机构递交），等到答复或期限过了才能起诉。只是协会可以自己定这种规矩、当事人可以自愿调解、施工缺陷告开发商、催会费或罚款前的通知都不算。没有：没摘到。起因：r/fuckHOA 1fdd1dm，佛州业主被建筑委员会刁难多年，没人告诉他有一份法定要约书。",
+    "exam": {
+      "yes": {
+        "Florida": "720.311",
+        "California": "5930",
+        "Oregon": "94.630",
+        "Indiana": "32-25.5-5-9"
+      },
+      "no": [
+        "Wyoming",
+        "Atlantis"
+      ]
+    }
   }
 }

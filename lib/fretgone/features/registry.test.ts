@@ -128,7 +128,11 @@ assert.deepEqual(coverage, [], `tools not connected to the AI:\n${coverage.join(
 {
   const { CARDS } = require("../open/guide-cards") as typeof import("../open/guide-cards");
   const OLD = ["adr", "authority-request", "bank-access", "binding-order", "board-dues-notice", "board-manager", "board-seats", "conflict-notice", "court-records", "damage", "developer-turnover", "display-rule", "emergency", "encroachment", "entry-notice", "exception-request", "expense-discussion", "financial-obligations", "hoa-audit", "hold-election", "home-business", "idr", "injunctive-relief", "inspection", "letters", "neighbor-leak", "neighbor-letter", "new-owner", "parking-space", "project-oversight", "receiver-notice", "reject-budget", "rental-request", "reserve-study", "shared-bill", "short-term-rental", "street-parking", "tree-hazard", "unauthorized-work", "vehicle-rule", "water-start"];
+  // 卡片是给模型读的文字，jimmy 2026-12-22 起要他点头才新增（见 CLAUDE.md）。没批准之前，由代码决定什么时候带出它，写明是哪段代码。
+  const BY_CODE: Record<string, string> = { "presuit-offer": "lib/fretgone/brain/first-step.ts" };
+  for (const [id, file] of Object.entries(BY_CODE)) assert(!CARDS[id] && fs.existsSync(path.join(__dirname, "../../..", file)), `${id}: it has a note now, or ${file} is gone; fix BY_CODE`);
   for (const f of ALL_FEATURES) {
+    if (BY_CODE[f.id]) continue;
     assert(CARDS[f.id] || OLD.includes(f.id), `${f.id}: add an insider note (use, avoid, cannot) in lib/fretgone/open/guide-cards.ts so the search guide knows when to offer it`);
     assert(!(CARDS[f.id] && OLD.includes(f.id)), `${f.id}: it has a note now, remove it from the OLD list here`);
   }
