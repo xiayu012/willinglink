@@ -306,7 +306,7 @@ export function letterText(p) {
   // 2026-12-11 晚 佐治亚 1yhduq8：年费 $350 晚交，交给律师后付了 $1,025、又付 $4,500，还在追加 $2,500，业主问"什么时候是个头"。
   // 要一张写明「付清这个数就结案」的书面结清单，每一笔律师费和成本都列出来。
   if (problems.includes('collection')) asks.push('Send me a written payoff statement: the total that closes my account, with every attorney fee and cost listed separately, and a written confirmation that paying it ends the collection.');
-  if (problems.includes('lawsuit')) asks.push('A court case has been filed. Show how every payment I made was credited, and tell me in writing what you will file to end the case and to release any lien or lis pendens once the correct amount is paid.');
+  if (problems.includes('lawsuit')) asks.push('A court case has been filed. Show how every payment I made was credited, and tell me in writing what you will file to end the case and to release any lien or lis pendens once the correct amount is paid.', 'If your lawyer agrees, please give me in writing more time to answer the court papers while the account is checked. Unless the court allows more time, I will answer by the date on them.');
   if (problems.includes('lawsuit') && foreclosureConditions(p.state, p.kind)) asks.push(foreclosureConditions(p.state, p.kind));
   // 2026-12-18 整堆读欠费被起诉 38 帖：很多人是想交而交不进去（网站封了、主席不收、律师不回电话）。
   if (problems.includes('nopay')) asks.push('I am ready to pay what I owe. Within 7 days, tell me in writing the exact payoff figure and how and to whom to pay it. If you will not accept a payment, say so in writing and give the reason.');
@@ -336,7 +336,7 @@ export function letterText(p) {
     ...(problems.every((x) => x === 'owed' || x === 'notmember') ? [] : [
       'Until this is resolved, please treat the amounts I dispute as disputed:',
       '- No new late fees or interest on them.',
-      '- No collection and no lien.',
+      problems.includes('lawsuit') ? '- No further collection steps while you check the account.' : '- No collection and no lien.',
       '- List them as disputed on any resale or payoff statement.',
     ]),
     ...((law.dispute || law.collection) && !problems.every((x) => x === 'notmember') ? ['', `${law.dispute || ''}${law.dispute && law.collection ? ' ' : ''}${law.collection || ''}`] : []),

@@ -85,12 +85,39 @@ export const SOLAR_LIMITS = {
 const NO_RECORD = /no (record|evidence|approval)|can(not|'t|’t) find|never approved|not approved|no such approval|official (copy|version|minutes)|没有(记录|批准)|查不到/i;
 
 export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, fee = '', fined = false, why = '', answer = '', told = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+}
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+}
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, records = false, person = '', fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
   const disability = disabilityIn || change === 'animal' || change === 'service';
   const interior = change === 'interior';
   const rule = change === 'animal' || change === 'service';
+  const who = /^my [a-z][a-z -]{1,30}$/i.test(t(person)) ? t(person).toLowerCase() : '';
+  const whose = who ? `${who}'s` : 'my';
+  // 没有要申请什么，只是协会伸手要病历（2026-12-23，1jlftp9：儿子有脑外伤，协会要他的病历）：单写这一件，不假装在申请改房子。
+  if (records && disability && !t(details) && (change === 'service' || change === 'other')) {
+    return [
+      hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+      '',
+      `I am writing about the association's request for ${whose} medical records.`,
+      '',
+      'The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, questions 17 and 18) says that when someone asks for an accommodation, a housing provider may ask for reliable information that shows the disability and the need for it. In most cases medical records or details about the nature of the disability are not necessary, and what is given must be kept confidential.',
+      '',
+      'Please:',
+      `1. Tell me in writing, by ${due}, what decision you need this for and exactly what you need to know.`,
+      '2. Withdraw the request for medical records. If a decision does need confirmation, I will give you a letter from a health care provider or another reliable source that confirms the disability and the need, without the records.',
+      '3. Keep anything you already have about this confidential, and tell me who has seen it.',
+      `4. If any notice or fine concerns something connected with ${who ? 'this' : 'my'} disability, tell me which one, and talk with me about a reasonable accommodation before taking it further.`,
+      '',
+      'The Fair Housing Act forbids interfering with or retaliating against a person for using these rights (42 U.S.C. §3617). A complaint to the U.S. Department of Housing and Urban Development must be filed within one year (42 U.S.C. §3610). I would rather settle this with you.',
+      '',
+      'Please reply to this email.',
+      ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+    ].join('\n');
+  }
   // 有书面批准、现在这届说“没有记录”：最小的一封信——交上批准，请归档并书面确认。不假定对方故意（2026-12-23 jimmy：最小必要）。
   if (t(approval) && NO_RECORD.test([why, denied, details, answer].join(' '))) {
     return [
@@ -115,6 +142,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     '',
     // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
     `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
+    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : 'approve'} ${who && change === 'service' ? CHANGES.service.replace('I need', `${who} needs`) : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
     ...(details ? [`${change === 'service' ? 'What I need' : built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
     ...(interior && t(sound) ? [`Sound: ${t(sound)}. I can send the test report.`] : []),
     ...(urgent ? [`This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
@@ -137,11 +165,11 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     // 2026-12-23（idqdnt）：先问过、没人回才搭的棚子，信里却只写“没先拿到批准”，对自己不公道。问过就说问过。
     ...(built && !approval ? [silent && !denied ? 'The work is already done. I asked for approval and have not received a decision, so I am asking for one now.' : 'The work is already done. I did not have the board\'s approval first, and I am asking for it now.'] : []),
     ...(noRule ? ['I read our governing documents and did not find a rule against this.'] : []),
-    ...(disability ? ['', 'I need this because of a disability. I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). I can give you a letter from my health care provider that confirms the need.'] : []),
+    ...(disability ? ['', `${who ? `This is needed because of a disability of ${who}.` : 'I need this because of a disability.'} I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). I can give you a letter from ${who ? 'a' : 'my'} health care provider that confirms the need.`] : []),
     // 读帖 2026-12-19（1acqcq7、1ayjjrv：不交病历就法律行动）。HUD 与司法部 2004-05 联合声明第 17、18 问，当天读过原文：
     // justice.gov/sites/default/files/crt/legacy/2010/12/14/joint_statement_ra.pdf。可以要“可靠的残疾与需要证明”，通常不必病历或病情细节；
     // 残疾和需要都明显或已知时不能再要。给它要得起的那份，不是一口回绝。
-    ...(disability && records ? ['', 'I have been asked for my medical records or diagnosis. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, questions 17 and 18) says a housing provider may ask for reliable information that shows the disability and the need for this request, but in most cases medical records or details about the nature of the disability are not necessary, and that nothing more may be asked when both are obvious or already known. I will give the reliable confirmation. Please tell me in writing exactly what you still need and why, keep it confidential, and do not treat my request as withdrawn while we do this.'] : []),
+    ...(disability && records ? ['', `I have been asked for ${whose} medical records or diagnosis. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, questions 17 and 18) says a housing provider may ask for reliable information that shows the disability and the need for this request, but in most cases medical records or details about the nature of the disability are not necessary, and that nothing more may be asked when both are obvious or already known. I will give the reliable confirmation. Please tell me in writing exactly what you still need and why, keep it confidential, and do not treat my request as withdrawn while we do this.`] : []),
     // 联合声明第 11 问（不得为合理便利加收费用或押金）、第 15 问（须及时答复，不当拖延可视为拒绝）；2026-12-22 读过原文，同一份 PDF。
     ...(disability && t(fee) ? ['', `I was told this would come with a charge: ${t(fee)}. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, question 11) says a housing provider may not require a person with a disability to pay an extra fee or deposit as a condition of receiving a reasonable accommodation.`] : []),
     '',

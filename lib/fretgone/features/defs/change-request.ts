@@ -48,6 +48,7 @@ export const changeRequest: FeatureManifest = {
     { ...STATE, required: false, ask: undefined },
     { key: "change", kind: "choice", label: "What do you want to change?", about: "what the owner wants to change; animal only when asking to be allowed to keep the animal itself, service when a disability means a rule must bend or a service must change (bins brought in, a reserved parking space, more time after surgery); other for building work a disability or the animal needs, such as a ramp", options: choicesOf(Object.fromEntries(Object.keys(CHANGES as Record<string, unknown>).map((k) => [k, LABELS[k] ?? k]))), required: true, ask: "What do you want to change: a fence, a shed, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens, an assistance animal, or something else?" },
     { key: "disability", kind: "check", label: "I need this because of a disability or medical condition. Add a reasonable accommodation request.", about: "true if the owner says it is needed because of a disability" },
+    { key: "person", kind: "text", label: "Optional: who has the disability, if not you (e.g. my son)", about: "the household member with the disability, as my son or my mother; leave out if it is the sender", when: (a) => a.disability === true || a.change === "animal" || a.change === "service" },
     { key: "details", kind: "text", label: "What you plan to do (e.g. a ductless mini-split on the back wall)", about: "only the work itself, short (a 6 by 8 foot greenhouse behind the house); what the rules say and what the board answered belong in the other fields" },
     { key: "sound", kind: "text", label: "For a hard floor: what its sound test shows (e.g. IIC 60 with the underlay)", about: "For a hard floor: what its sound test shows (e.g. IIC 60 with the underlay)", when: (a) => a.change === "interior" },
     { key: "applied", kind: "text", label: "Optional: when you applied (e.g. October 2)", about: "when the owner applied, if said" },
@@ -76,6 +77,8 @@ export const changeRequest: FeatureManifest = {
     return said.length ? said.join(" ") : null;
   },
   joint: (a) => changeRequestJointItems({ ...texts(a, "change", "similar"), ...checks(a, "noStandards", "disability"), denied: Boolean(a.denied) }),
+  joint: (a) => changeRequestJointItems({ ...texts(a, "change", "similar"), ...checks(a, "noStandards", "disability") }),
+  subject: (a) => a.records === true && !a.details && (a.change === "service" || !a.change || a.change === "other") ? "Your request for medical records" : "Request to approve a change to my home",
   // 不设默认选项：原来默认“空调”，用户没说要改什么时，网站 AI 会替他向董事会申请空调（2026-12-23 实测）。没选就写“我家的一处改动”。
   letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built", "records", "fined") }),
 };

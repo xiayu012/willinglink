@@ -94,6 +94,18 @@ assert.doesNotMatch(changeRequestLetter({ change: 'fence', state: 'Ohio', today:
   assert.doesNotMatch(w({ change: 'roof' }), /cannot wait|one reply/);
 }
 assert.doesNotMatch((await import('./change-request.mjs')).changeRequestLetter({ interim: 'Please let me know whether work may begin' }), /I may Please/);
+// 只是被要病历、没申请什么（2026-12-23，1jlftp9）
+{
+  const w = (x) => changeRequestLetter({ state: 'Oklahoma', today: '2026-12-23', ...x });
+  const son = w({ change: 'service', disability: true, records: true, person: 'my son' });
+  assert.match(son, /request for my son's medical records[\s\S]*questions 17 and 18[\s\S]*January 6, 2027[\s\S]*Withdraw the request for medical records/);
+  assert.doesNotMatch(son, /a change to my home|I need this|PTSD|undefined/);
+  const ramp = w({ change: 'other', details: 'a ramp at the front step', disability: true, person: 'My mother' });
+  assert.match(ramp, /because of a disability of my mother\. I ask/);
+  assert.match(ramp, /from a health care provider/);
+  assert.match(w({ change: 'service', details: 'bins brought in', disability: true, person: 'my wife' }), /that my wife needs because of a disability/);
+  assert.match(w({ change: 'ac', disability: true, person: '<b>x' }), /I need this because of a disability\. I ask/);
+}
 console.log('urgent approval tests passed');
 {
   const { changeRequestLetter: w } = await import('./change-request.mjs');
