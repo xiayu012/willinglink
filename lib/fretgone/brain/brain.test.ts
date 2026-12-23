@@ -360,9 +360,9 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
 {
   const { keepAsks, withAlsoAsk } = await import("./also-ask");
   const ctx = { said: "They charged me $1,000 in late fees and I never got a notice", read: "765 ILCS 605/18(a)(8) ... Section 18.4 of the Act", body: "To the Board\n\nPlease:\n1. Send me an itemized statement.\n2. Reverse the late fees.\n\nPlease reply in writing." };
-  const kept = keepAsks(["Show how and when the notice of the new amount was sent to me", "Pay me $5,000 or I will sue", "Explain this under Section 99.123 of the Code", "Fill in [date] here", "Reverse the $1,000 in late fees while this is open", "Send me an itemized statement.", "One", "Confirm compliance with Section 18.4", "A fifth request that is fine to add here"], ctx);
-  assert.deepEqual(kept, ["Show how and when the notice of the new amount was sent to me.", "Reverse the $1,000 in late fees while this is open.", "Confirm compliance with Section 18.4."]);
-  assert.match(withAlsoAsk(ctx.body, kept), /2\. Reverse the late fees\.\n3\. Show how and when[^\n]+\n4\. Reverse the \$1,000[^\n]+\n5\. Confirm[^\n]+\n\nPlease reply in writing\./);
+  const kept = keepAsks(["Show how and when the notice of the new amount was sent to me", "Pay me $5,000 or I will sue", "Explain this under Section 99.123 of the Code", "Fill in [date] here", "Hold collection on the $1,000 until the board answers", "Send me an itemized statement.", "One", "Confirm compliance with Section 18.4", "A fifth request that is fine to add here"], ctx);
+  assert.deepEqual(kept, ["Show how and when the notice of the new amount was sent to me.", "Hold collection on the $1,000 until the board answers.", "Confirm compliance with Section 18.4."]);
+  assert.match(withAlsoAsk(ctx.body, kept), /2\. Reverse the late fees\.\n3\. Show how and when[^\n]+\n4\. Hold collection on the \$1,000[^\n]+\n5\. Confirm[^\n]+\n\nPlease reply in writing\./);
   assert.match(withAlsoAsk("Dear neighbor,\n\nThe music is loud.\n\nThank you.", ["Could we agree on quiet after 10 pm?"]), /loud\.\n\nI also ask:\n- Could we agree on quiet after 10 pm\?\n\nThank you\./);
   assert.equal(withAlsoAsk("x", []), "x");
   const made = await talk(undefined, "Ohio HOA. My roof leaks and the board ignores me", { call: script({ tool_calls: [call("draft_letter", { id: "repair", facts: { state: "Ohio", problem: "roof leak" }, alsoAsk: ["Tell me whether the roof is a common element under the declaration", "Or I will sue you"] })] }, { content: "Ready." }) });
@@ -370,6 +370,11 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(d?.alsoAsk, ["Tell me whether the roof is a common element under the declaration."]);
   assert.match(d?.body ?? "", /\d\. Tell me whether the roof is a common element under the declaration\./);
   assert.doesNotMatch(d?.body ?? "", /sue you/);
+}
+{
+  const { keepAsks } = await import("./also-ask");
+  const body = "Please:\n1. Send me an itemized statement for the last 24 months. Show every charge, every payment, and how each payment was applied.\n2. Reverse the late fees.";
+  assert.deepEqual(keepAsks(["Provide an itemized statement of every late fee charged, its date and the amount of the payment it was based on.", "Identify the document that governs the auto-draft system and the bank recurring payment."], { said: "", read: "", body }), ["Identify the document that governs the auto-draft system and the bank recurring payment."]);
 }
 console.log("brain ok");
 })();
