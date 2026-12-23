@@ -282,7 +282,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     got[f2.key] = t.length <= 900 ? t : t.slice(0, 900).replace(/(?<=[.!?。！？])[^.!?。！？]*$/, "").trim();
   }
   const blanks: string[] = [];
-  if (manifestById(id)?.ownWords) for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /\[[^\]]+\]|«|»/.test(x)) { blanks.push(k); delete got[k]; }
+  // 方括号空格子对所有信都不收（2026-12-22 打果树帖：停工信里印出 [exact date]）。
+  for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /\[[^\]]+\]|«|»/.test(x)) { blanks.push(k); delete got[k]; }
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];
