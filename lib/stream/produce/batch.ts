@@ -206,6 +206,8 @@ const clean = (row: Row) => ({
 /** 检查一小批：筛过的、重复的、空的分别算数。报错的再试一次，还错就算报错，不记。 */
 export async function checkRows(batchId: string, rows: Row[]) {
   const tally = { draw: 0, skip: 0, error: 0, empty: 0, duplicate: 0 };
+  // 没过的是这一小批里的第几条（从 0 数）。只回位置，原文在老板自己的浏览器里，页面照着位置把它们列出来给他看
+  const skipped: number[] = [];
   const items = rows.slice(0, 20).map(clean);
   const sql = db();
   try {
@@ -226,7 +228,12 @@ export async function checkRows(batchId: string, rows: Row[]) {
       ).map((r) => [r.fingerprint, r])
     );
     const seen = new Set<string>();
-    const fresh: { print: string; positive: string; negative: string }[] = [];
+    const fresh: {
+      print: string;
+      positive: string;
+      negative: string;
+      at: number;
+    }[] = [];
     const moved: string[] = [];
     items.forEach((item, i) => {
       const had = known.get(prints[i]);
@@ -243,12 +250,15 @@ export async function checkRows(batchId: string, rows: Row[]) {
         // 通过的挪到这一批名下，点“开始”就能画（2026-12-23 修：以前别的批查过的会被算成重复、画不了）
         seen.add(prints[i]);
         tally[had.verdict === "draw" ? "draw" : "skip"] += 1;
+        if (had.verdict !== "draw") {
+          skipped.push(i);
+        }
         if (!had.mine && had.verdict === "draw") {
           moved.push(prints[i]);
         }
       } else {
         seen.add(prints[i]);
-        fresh.push({ print: prints[i], ...item });
+        fresh.push({ print: prints[i], ...item, at: i });
       }
     });
     if (moved.length > 0) {
@@ -266,6 +276,9 @@ export async function checkRows(batchId: string, rows: Row[]) {
     );
     for (const [i, verdict] of verdicts.entries()) {
       tally[verdict] += 1;
+      if (verdict === "skip") {
+        skipped.push(fresh[i].at);
+      }
       if (verdict !== "error") {
         await sql`
           insert into stream.import_item (fingerprint, batch_id, verdict)
@@ -273,7 +286,7 @@ export async function checkRows(batchId: string, rows: Row[]) {
           on conflict (fingerprint) do nothing`;
       }
     }
-    return tally;
+    return { ...tally, skipped };
   } finally {
     await sql.end();
   }
