@@ -1,5 +1,6 @@
 import { boardCallNotice, callersNeeded } from "@/workers/gmail/board-call.mjs";
 import { ownersTurnoutLetter } from "@/workers/gmail/court-step.mjs";
+import { dissentNote } from "@/workers/gmail/director-duty.mjs";
 import { DIRECTOR_ASKS, directorRecordLetter } from "@/workers/gmail/director-record.mjs";
 import { residentFamilyLetter, residentNoticeMemo } from "@/workers/gmail/resident-notice.mjs";
 import { STATE } from "../common";
@@ -10,6 +11,8 @@ const meeting = (a: Answers) => Array.isArray(a.asks) && a.asks.includes("meetin
 // 要开会或要表决时，才问日期、议题和几位董事：够资格的，自己就能发会议通知（board-call.mjs）。
 const voting = (a: Answers) => meeting(a) || (Array.isArray(a.asks) && a.asks.includes("vote"));
 const mayCall = (a: Answers) => !toOwners(a) && voting(a) && callersNeeded(texts(a, "state", "role", "seats", "joined")) === 0;
+// 表决没通过时交的书面异议（director-duty.mjs，2026-12-23，1psig51）：要记异议、要表决或要查数字的才出；能自己发会议通知、日期也有了的，先出通知。
+const dissents = (a: Answers) => Array.isArray(a.asks) && ["minutes", "figures"].some((k) => (a.asks as string[]).includes(k));
 const toOwners = (a: Answers) => a.sendTo === "owners";
 // 替另一户说话：请全体董事对这一户定一次，家人另有自己的一封（resident-notice.mjs，2026-12-23，1swwc65）。
 const another = (a: Answers) => !toOwners(a) && a.resident === true;
@@ -30,7 +33,8 @@ export const directorRecord: FeatureManifest = {
   ] : [
     { title: "Write to all of them at once", text: "A memo to every director is harder to ignore than a hallway conversation, and it shows you raised the matter and when." },
     { title: "Ask the board to act as a board", text: "A recorded vote at a meeting, the documents every director needs, and the same access the others have, or the bylaw under which it is withheld." },
-    { title: "Get it into the minutes", text: "The memo asks that your objection and your vote be recorded. It cites no law and accuses no one." },
+    { title: "Get it into the minutes", text: "The memo asks that your objection and your vote be recorded. It accuses no one." },
+    ...(dissents(a) ? [{ title: "If the vote goes against you", text: "Say so before the meeting ends and hand in the page below the memo. A director who sits through a vote and leaves no objection can be treated as having agreed." }, { title: "Then the owners decide", text: "Owners elect the board, and they can ask for a vote or for bids together. Your memo and the vote by name show them who decided what." }] : []),
   ],
   recipient: "Every director's email",
   fields: [
@@ -41,7 +45,7 @@ export const directorRecord: FeatureManifest = {
     { key: "person", kind: "text", label: "What the family member who writes calls the owner (e.g. my mother)", about: "how the family member who will send their own letter calls the owner: my mother, my father; leave out if the owner writes", when: (a) => another(a) && a.frail === true },
     { ...STATE, required: false, ask: undefined, label: "Your state (we add what a court can do if nobody meets)", about: "US state of the home, full name; ask for it whenever a meeting that cannot be held is the problem, because the letter then states what a court can do" },
     { key: "issue", kind: "text", long: true, label: "What is happening, in a sentence or two", about: "what the president, an officer or the board majority is doing, short, in the person's words; when resident is true: what the notice says is missing, what is there now and what the rule says, without the owner's health or age", required: true, ask: "What is the board, or one of its members, doing?" },
-    { key: "asks", kind: "choices", label: "What you ask for (tick all that apply)", about: "always fill this in from what the person wants: meeting if the person wants a board meeting held or the board never meets; vote if the person wants the matter decided by a board vote; documents if they want documents; access if they are kept from records, accounts, the manager or the attorney; closed if they were made to leave a closed or executive session; minutes if they want their objection recorded", options: choicesOf(DIRECTOR_ASKS as Record<string, string>), when: (a) => !toOwners(a) },
+    { key: "asks", kind: "choices", label: "What you ask for (tick all that apply)", about: "always fill this in from what the person wants: meeting if the person wants a board meeting held or the board never meets; vote if the person wants the matter decided by a board vote; documents if they want documents; access if they are kept from records, accounts, the manager or the attorney; closed if they were made to leave a closed or executive session; minutes if they want their objection recorded or the minutes do not say what they raised; figures if a number from the manager is in doubt, such as a budget line that changed after the board agreed it", options: choicesOf(DIRECTOR_ASKS as Record<string, string>), when: (a) => !toOwners(a) },
     { key: "documents", kind: "text", label: "Which documents (optional)", about: "the documents the director wants to see, if said", when: (a) => Array.isArray(a.asks) && a.asks.includes("documents") },
     { key: "when", kind: "text", label: "The date and time you propose (optional)", about: "the meeting date and time the person proposes, only if they gave one; never work one out yourself", when: (a) => toOwners(a) || voting(a) },
     { key: "place", kind: "text", label: "Where, or the online link (optional)", about: "where the board meeting will be held, only if they said", when: mayCall },
@@ -59,7 +63,8 @@ export const directorRecord: FeatureManifest = {
   second: (a) => {
     if (another(a)) return a.frail === true ? residentFamilyLetter({ ...texts(a, "person", "state", "hoaName"), helper: a.helper === true }) : null;
     const body = mayCall(a) ? boardCallNotice(texts(a, "state", "role", "seats", "joined", "when", "place", "agenda", "hoaName", "name")) : "";
-    return body ? { title: "If the board sets no date: your own notice of the meeting", recipient: "Every director and the manager", subject: "Notice of a special meeting of the board", body, watch: false } : null;
+    return body ? { title: "If the board sets no date: your own notice of the meeting", recipient: "Every director and the manager", subject: "Notice of a special meeting of the board", body, watch: false }
+      : !toOwners(a) && dissents(a) ? { title: "If the vote goes against you: hand this in before the meeting ends", recipient: "The presiding officer and the secretary", subject: "My dissent, for the minutes", body: dissentNote(texts(a, "state", "agenda", "position", "hoaName", "name", "role")), watch: false } : null;
   },
   letter: (a) => (toOwners(a) ? ownersTurnoutLetter(a) : another(a) ? residentNoticeMemo({ ...a, helper: a.helper === true }) : directorRecordLetter({ ...a, ...lists(a, "asks") })),
 };

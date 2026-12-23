@@ -6,6 +6,7 @@
 // 2026-12-19 jimmy：光请大家定日期太弱。要开会的备忘录写明开不成的法律后果（court-step.mjs），过期就发给全体业主。
 import { callersNeeded, callStep } from './board-call.mjs';
 import { courtStep } from './court-step.mjs';
+import { assentLaw, relyLaw } from './director-duty.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const DIRECTOR_ASKS = {
@@ -14,6 +15,7 @@ export const DIRECTOR_ASKS = {
   documents: 'Send me the documents',
   access: 'Give me the same access as other directors',
   minutes: 'Record my objection in the minutes',
+  figures: 'Check the manager\'s figures before we rely on them',
   closed: 'Explain the closed session I was kept out of',
 };
 const DIRECTOR_RIGHT = {
@@ -40,6 +42,10 @@ const DIRECTOR_RIGHT = {
 // 只在“要文件”或“要同等权限”时加一句；说的是“如果协会是非营利公司”，因为不是所有协会都注册成公司。没有成文条款的州不写，也不说“董事无权”。
 const directorRight = (state) => { const r = DIRECTOR_RIGHT[String(state ?? '').trim()]; return r ? `If the association is incorporated as a nonprofit corporation, ${r.cite} provides that ${r.says}.` : ''; };
 
+// 法院下令开会、派接管人那几条管的是年会、选举、董事会凑不齐人。只是多数董事不肯为某件事开会时，那段话对不上（2026-12-23 实测：
+// 科罗拉多那位要董事会谈物业合同，信里却写“年会没按时开，法院可以介入”）。没说是什么事的，照旧写，条文本身带着条件。
+export const membersMeetingStalled = (x) => !String(x ?? '').trim() || /\b(annual|elections?|elected|quorum|vacan\w+|nobody serves|no one serves|(?:owners?'?|members?'?|membership|homeowners?'?) meetings?|never (?:met|meets?|holds?|held|had)|(?:has|have|had)(?: not|n'?t) (?:met|held)|no (?:board )?meetings?|stopped (?:meeting|holding)|not held (?:a|any))\b/i.test(String(x));
+
 export const DIRECTOR_DAYS = 10;
 export const MEETING_DAYS = 5;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
@@ -56,7 +62,9 @@ export function directorRecordLetter({ issue = '', asks = [], documents = '', po
     access: 'Give me the same access as the other directors to the association\'s records, accounts, the manager and the association\'s attorney, or state in writing the provision of the bylaws under which it is withheld.',
     // 被请出闭门会（2026-12-23，18df650）：谈的是他本人，回避可能有道理，所以不说违规；只要主题、谁决定的、有没有表决。谈话细节不要，别让别的董事为难。
     closed: 'About the closed session I was asked to leave: tell me the general subject, who decided that I should leave and under which rule, and whether the board voted on anything about me. Note the general subject in the minutes of the next open meeting. I will step out when the board discusses its legal position toward me, and I ask to be heard before it decides anything about me.',
-    minutes: 'Record in the minutes of the next meeting that I raised this in writing on this date, and record my vote and my objection if the board proceeds.',
+    figures: 'Before anyone relies on the manager\'s figure, have the manager send every director the paper behind it (for insurance, the insurer\'s or broker\'s written quote), the version we agreed and the version we have now, and who changed it, when and why. If the paper supports the new figure, we vote on it as a change.',
+    // “某某提出了关切”等于没记（2026-12-23，1psig51）：把备忘录附进会议记录，读记录的人就知道提的是什么。
+    minutes: 'Attach this memo to the minutes of the next meeting, so that they show what I raised and not only that I raised something. Record how each director voted, and my objection if the board proceeds.',
   };
   const sign = [name, role ? role : 'Director', hoaName].filter(Boolean);
   return [
@@ -68,8 +76,10 @@ export function directorRecordLetter({ issue = '', asks = [], documents = '', po
     `I ask the board, by ${due}, to:`,
     ...list.map((k, i) => `${i + 1}. ${lines[/** @type {keyof typeof lines} */ (k)]}`),
     ...((list.includes('documents') || list.includes('access')) && directorRight(state) ? ['', directorRight(state)] : []),
+    ...(list.includes('figures') && relyLaw(state) ? ['', relyLaw(state)] : []),
+    ...(list.includes('minutes') && assentLaw(state) ? ['', `Why the record matters to each of us: ${assentLaw(state).replace(/^(If|Under)/, (x) => x.toLowerCase())}`] : []),
     ...((list.includes('meeting') || list.includes('vote')) && callersNeeded({ state, role, seats, joined }) !== undefined ? ['', ...callStep({ state, role, seats, joined }, due)] : []),
-    ...(list.includes('meeting') && courtStep(state).length ? [
+    ...(list.includes('meeting') && membersMeetingStalled(`${issue} ${agenda}`) && courtStep(state).length ? [
       '',
       'What it costs if we do not:',
       ...courtStep(state),

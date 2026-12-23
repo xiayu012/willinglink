@@ -36,9 +36,30 @@ function formerDirectorsLetter({ company, problems, endDate, hoaName, name, role
   ].join('\n');
 }
 
-export function boardManagerLetter({ kind = '', company = '', problems = '', endDate = '', clause = '', successor = '', hoaName = '', name = '', role = '', today = fineToday() }) {
+// 董事一个人写的（2026-12-23，r/HOA 1psig51）：董事会没表决过，多数还向着物业。写成“代表董事会”、说董事会会考虑解约，都不是事实，
+// 对方一转发就伤到他自己。只以董事身份要那几张纸，并说明会带到董事会。
+function oneDirectorLetter({ company, problems, hoaName, name, role, due }) {
+  const sign = [name, role || 'Director', hoaName].filter(Boolean);
+  return [
+    company ? `To ${t(company)}` : 'To our management company', '',
+    `I am a director${hoaName ? ` of ${hoaName}` : ''} and I am writing in that role only. The board has not voted on this, and I am not giving you an instruction on its behalf.`,
+    ...(sentence(problems) ? ['', `What I am asking about: ${sentence(problems)}`] : []),
+    '',
+    `Please send every director, by ${due}:`,
+    '1. The paper behind each figure or charge above: the invoice, the statement, or for insurance the insurer\'s or broker\'s written quote.',
+    '2. The version the board agreed to and the version you have now, with who changed it, when and why.',
+    '3. For any service above: what was done, on what dates, and the section of the management agreement that covers it.',
+    '',
+    'There may be a good reason, and if so these papers will show it. I am asking the board to take this up at a meeting, and it will be easier for all of us to decide from the same papers.',
+    'Please reply to all directors.',
+    '', ...sign,
+  ].join('\n');
+}
+
+export function boardManagerLetter({ kind = '', alone = false, company = '', problems = '', endDate = '', clause = '', successor = '', hoaName = '', name = '', role = '', today = fineToday() }) {
   const due = addDays(today, MANAGER_DAYS);
   if (kind === 'former') return formerDirectorsLetter({ company, problems, endDate, hoaName, name, role, due });
+  if (alone && kind !== 'nonrenew' && kind !== 'handover') return oneDirectorLetter({ company, problems, hoaName, name, role, due });
   const who = hoaName ? `the Board of Directors of ${hoaName}` : 'the Board of Directors';
   const sign = [name, role, hoaName].filter(Boolean);
   // 2026-12-20 读帖：合同自动续约（1bz9mm7、17j44wb、18ml8fk、1evtsr1、1l3k3ya、1xyddt0）。过了通知期就又锁一年，

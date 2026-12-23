@@ -30,3 +30,10 @@ console.log('board-manager tests passed');
   assert.match(x, /will not renew[\s\S]*March 1, 2027[\s\S]*confirm in writing/);
   assert.doesNotMatch(x, /\[|undefined/);
 }
+// 一位董事自己写给物业：不冒充董事会，不威胁解约（2026-12-23，1psig51）
+{
+  const a = boardManagerLetter({ kind: 'notice', alone: true, problems: 'The insurance line went up $25,000 after the board agreed the budget', hoaName: 'Pine Condo', name: 'Ana Reyes', today: '2026-12-23' });
+  assert.match(a, /I am writing in that role only\. The board has not voted on this[\s\S]*What I am asking about: The insurance line[\s\S]*by 2027-01-02:[\s\S]*broker's written quote[\s\S]*Ana Reyes\nDirector\nPine Condo$/);
+  assert.doesNotMatch(a, /on behalf of the Board|ending it|remedies|undefined/);
+  assert.match(boardManagerLetter({ kind: 'nonrenew', alone: true }), /gives written notice that it will not renew/);
+}

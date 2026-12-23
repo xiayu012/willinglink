@@ -36,6 +36,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { reminderIgnored } from "@/workers/gmail/board-dues-notice.mjs";
+import { figureInDoubt, outvotedDirector } from "@/workers/gmail/director-duty.mjs";
 import { ownCompany } from "@/workers/gmail/home-choice.mjs";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
@@ -526,6 +527,9 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   }
   // 被请出闭门会的董事：备忘录里要问清主题和谁决定的（2026-12-23，18df650）。
   if (id === "director-record" && got.sendTo !== "owners" && leftClosedSession(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), "closed"])];
+  // 一位董事，别的董事不理他：给物业的信不能写“代表董事会”；数字对不上就要那张纸，异议要留记录（2026-12-23 科罗拉多公寓帖，1psig51）。
+  if (id === "board-manager" && got.alone === undefined && old?.values.alone === undefined && outvotedDirector(said)) got.alone = true;
+  if (id === "director-record" && got.sendTo !== "owners" && (got.resident ?? old?.values.resident) !== true && outvotedDirector(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), ...(figureInDoubt(said) ? ["figures"] : []), "minutes"])];
   // 批准过又要他拆，它常常只填了批准、没填对方要什么：信就成了重新申请。看本人原话补上。
   if (id === "change-request" && !got.takeBack && !old?.values.takeBack && (got.approval || old?.values.approval) && approvalTakenBack(said)) got.takeBack = approvalTakenBack(said);
   const added: Record<string, string[]> = {};

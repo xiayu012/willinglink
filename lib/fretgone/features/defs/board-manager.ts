@@ -28,6 +28,12 @@ export const boardManager: FeatureManifest = {
         { title: "A final accounting", text: "The letter asks for an accounting through the last day of service and for no payments without the board's written approval meanwhile." },
         { title: "The contract still governs", text: "It gives ten days or any earlier date the agreement sets. Read the agreement's termination section before sending. It cites no law." },
       ]
+    : a.alone === true
+    ? [
+        { title: "Ask as one director", text: "The letter says the board has not voted and gives no instruction for it. It asks for the papers behind the figures, sent to every director." },
+        { title: "Take the answer to the board", text: "Put it on the agenda with the memo to your fellow directors, so that the board decides from the same papers." },
+        { title: "Collect bids yourself", text: "You can ask other companies what they would charge without a vote. Only the board can sign. Bring two or three prices to the meeting." },
+      ]
     : [
         { title: "List what has not been done", text: "Each failure with its date. Specifics are what a management company answers to." },
         { title: "Ask for a plan, not an apology", text: "A written correction plan with dates, the invoices and credits for wrong charges, the contract section for each service, and one named contact." },
@@ -36,6 +42,7 @@ export const boardManager: FeatureManifest = {
   recipient: "Management company or former directors' email",
   fields: [
     { key: "kind", kind: "choice", label: "Which is it?", about: "nonrenew if the board wants to stop the management contract renewing or to terminate it; former if former directors or officers have not handed over accounts and records to the new board; handover if the management contract is ending, was terminated or the manager quit and things must be turned over; notice if the company is still the manager but is not doing the job", options: choicesOf(MANAGER_KINDS as Record<string, string>), required: true, ask: "Is the company still your manager, or is the contract ending?" },
+    { key: "alone", kind: "check", label: "I am writing for myself; the board has not voted on this.", about: "true if the person is one director and the other directors disagree, defer to the manager or do not answer; the letter then does not speak for the board", when: (a) => a.kind === "notice" },
     { key: "company", kind: "text", exact: true, label: "Who it goes to (the management company, or the former director)", about: "the management company's name, or for former the name of the former director or officer, if said" },
     { key: "problems", kind: "text", long: true, label: "What has not been done, with dates if you have them", about: "what the management company or the former director has failed to do, in full sentences that name who and what (The September report has not been sent.)", when: (a) => a.kind !== "handover" && a.kind !== "nonrenew" },
     { key: "endDate", kind: "text", label: "When the contract ends or renews, or when they left office (optional)", about: "the date the management agreement ends or ended, or the date the former directors left office, if said", when: (a) => a.kind === "handover" || a.kind === "former" || a.kind === "nonrenew" },
@@ -44,6 +51,6 @@ export const boardManager: FeatureManifest = {
     ...SIGN.filter((f) => f.key !== "home"),
     { key: "role", kind: "text", label: "Your role (e.g. President)", about: "the sender's role on the board such as President or Treasurer, if said" },
   ],
-  subject: (a) => (a.kind === "former" ? "From the board: hand over the association's accounts and records" : "From the board: our management agreement"),
-  letter: (a) => boardManagerLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "" }),
+  subject: (a) => (a.kind === "former" ? "From the board: hand over the association's accounts and records" : a.alone === true && a.kind === "notice" ? "A director's question: the papers behind these figures" : "From the board: our management agreement"),
+  letter: (a) => boardManagerLetter({ ...a, alone: a.alone === true, kind: typeof a.kind === "string" ? a.kind : "" }),
 };
