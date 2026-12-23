@@ -5,7 +5,7 @@
 // 约定检修；不理就请董事会行使章程里的进入权。信是第一人称、业主自己发，中性、不指责，不留 [方括号]，没填的整句省掉。
 // 伊利诺伊公寓法 765 ILCS 605/18.4(j)（2026-12-16 读过 ilga.gov 原文）：董事会可进入各单元，为维修公共部分
 // 或为防止损坏公共部分或其他单元所必需的紧急维修。别的州没读过原文，不写进信里。
-import { greeting, human } from './dates.mjs';
+import { greeting, human, humanDates } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const NEIGHBOR_DAYS = 7;
@@ -15,10 +15,11 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 export function neighborLeakLetter({ neighbor = '', unit = '', firstNoticed = '', symptoms = '', damage = '', evidence = '', access = '', ownInsurer = false, copyBoard = false, hoaName = '', name = '', home = '', urgent = false, today = fineToday() }) {
   const due = addDays(today, urgent ? NEIGHBOR_URGENT_DAYS : NEIGHBOR_DAYS);
   const to = neighbor ? greeting(t(neighbor)) : unit ? `To the owner of ${t(unit)},` : 'To my neighbor,';
-  return [
+  // 2026-12-23 读帖（1pcf8kk，水从隔壁浴室的墙里来）：原来写死 “from the unit above”，隔壁的人收到就对不上。改成不分楼上隔壁都成立的说法。
+  return humanDates([
     to,
     '',
-    `I am writing about water coming into my home from the unit above${unit && neighbor ? ` (${t(unit)})` : ''}. I do not know yet where it starts, and I would like us to find the source together.`,
+    `I am writing about water coming into my home from the direction of your unit${unit && neighbor ? ` (${t(unit)})` : ''}. I do not know yet where it starts, and I would like us to find the source together.`,
     ...(firstNoticed ? [`I first noticed it on ${t(firstNoticed)}.`] : []),
     ...(symptoms ? [`What I see: ${t(symptoms)}.`] : []),
     ...(damage ? [`Damage so far: ${t(damage)}.`] : []),
@@ -34,16 +35,17 @@ export function neighborLeakLetter({ neighbor = '', unit = '', firstNoticed = ''
     ...(copyBoard ? [`I am sending a copy to the board${hoaName ? ` of ${t(hoaName)}` : ''} so there is a record. I am not asking them to take sides.`] : []),
     'Thank you. I would much rather settle this between us.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
-  ].join('\n');
+  ].join('\n'));
 }
 
-export function neighborBoardLetter({ state = '', condo = false, unit = '', firstWritten = '', symptoms = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function neighborBoardLetter({ state = '', condo = false, unit = '', firstWritten = '', symptoms = '', hoaName = '', name = '', home = '', urgent = false, today = fineToday() }) {
   const due = addDays(today, NEIGHBOR_DAYS);
   const il = state === 'Illinois' && condo;
-  return [
+  // 水还在不在流，只在业主自己勾了“还在进水”时才写；旧的漏水写成“仍在进水”就是假话。
+  return humanDates([
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    `On ${firstWritten ? t(firstWritten) : 'an earlier date'} I wrote to the owner of ${unit ? t(unit) : 'the unit above mine'} about water coming into my home. I have not had an answer, and the water is still entering my unit${symptoms ? `: ${t(symptoms)}` : ''}.`,
+    `On ${firstWritten ? t(firstWritten) : 'an earlier date'} I wrote to the owner of ${unit ? t(unit) : 'the unit the water seems to come from'} about water coming into my home. I have not had an answer${urgent ? ', and the water is still entering my unit' : ''}.${symptoms ? ` What I see: ${t(symptoms)}.` : ''}`,
     '',
     'Please:',
     '1. Contact the owner and ask for access to find the source.',
@@ -52,5 +54,5 @@ export function neighborBoardLetter({ state = '', condo = false, unit = '', firs
     '',
     'I am keeping this in writing so there is a record of when the board was told.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
-  ].join('\n');
+  ].join('\n'));
 }

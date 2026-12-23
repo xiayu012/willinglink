@@ -52,7 +52,7 @@ export function NeighborLeakPreview() {
   useEffect(() => {
     if (!state) return;
     setDraft(neighborLeakLetter({ ...values, urgent, ownInsurer, copyBoard }));
-    setBoardDraft(neighborBoardLetter({ ...values, state, condo, firstWritten: values.firstWritten }));
+    setBoardDraft(neighborBoardLetter({ ...values, state, condo, urgent, firstWritten: values.firstWritten }));
   }, [state, values, urgent, ownInsurer, copyBoard, condo]);
   return (
     <div className={styles.idrFields}>
@@ -126,7 +126,7 @@ export function NeighborLeakPreview() {
           </div>
           <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable letter to your board" rows={12} value={boardDraft} onChange={(event) => setBoardDraft(event.target.value)} />
-            <DraftLinks className={styles.idrOpenMail} to={boardEmail} subject="Water coming into my unit: please help us reach the owner above" body={boardDraft} onOpen={() => send("draft_click", reference, `${state} board`)} />
+            <DraftLinks className={styles.idrOpenMail} to={boardEmail} subject="Water coming into my unit: please help us reach the other owner" body={boardDraft} onOpen={() => send("draft_click", reference, `${state} board`)} />
           </div>
         </>
       )}
