@@ -5,8 +5,10 @@
 //   贷款公司要协会的保险证明，协会不给，贷款公司就自己买一份让业主付（12ugf6l 找了两个月、15d4qv7 说文件不清楚、17f1td7 保单已经过期没人说）；
 //   业主自己的保险有“摊派损失”这一项，理赔缺协会的文件（18ayrnt 信里写“老化磨损”被拒、11ra8fw 损失日期写成买房前）。
 //   第二种只要协会把日期、原因、决议如实写清楚，不请它改原因：那是对保险公司不实陈述。
+// 读帖 2026-12-23（1hq3vh6 及同堆断保的帖子），再多两种：断过保没人说、只赔折旧价贷款公司不收。这两种引各州法律（insurance-lapse.mjs），快要断保的也引，别的仍不引。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
+import { coverAsks, coverLaw } from './insurance-lapse.mjs';
 
 export const INSURANCE_DAYS = 14;
 export const PROOF_DAYS = 7;
@@ -16,12 +18,14 @@ export const INSURANCE_WORRIES = {
   inside: 'I cannot tell whether the policy covers the inside of my unit',
   claim: 'A claim was denied or blamed on my unit',
   lapse: 'I heard the policy may lapse, be cancelled or not be renewed',
+  lapsed: 'It already lapsed, was cancelled or was cut back, and owners were not told',
+  cashvalue: 'It pays only actual cash value (a depreciated amount), or a lender says it is not enough',
   lender: 'My mortgage company needs proof of the association\'s insurance (master or flood policy)',
   ownclaim: 'My own insurer needs papers from the association for a loss assessment claim',
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function insuranceRequestLetter({ worries = /** @type {string[]} */ ([]), renewal = '', premium = '', needBy = '', lender = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function insuranceRequestLetter({ worries = /** @type {string[]} */ ([]), renewal = '', premium = '', needBy = '', lender = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, INSURANCE_DAYS);
   const has = (k) => worries.includes(k);
   const proof = [
@@ -54,14 +58,23 @@ export function insuranceRequestLetter({ worries = /** @type {string[]} */ ([]),
     has('inside') && 'I cannot tell from the governing documents what the association\'s policy covers inside my unit',
     has('claim') && 'a claim was denied or attributed to my unit',
     has('lapse') && 'I understand the policy may lapse, be cancelled or not be renewed',
+    has('lapsed') && 'I understand the policy lapsed, was cancelled or was reduced, and I was not told',
+    has('cashvalue') && 'I understand the policy pays only actual cash value, which some lenders will not accept',
     has('lender') && 'my mortgage company has asked me for proof of it',
     has('ownclaim') && 'my own insurer needs papers for a loss assessment claim',
   ].filter(Boolean);
+  const gap = has('lapsed') || has('cashvalue');
+  // 只问断保、折旧价时，不搭上自负额和单元内部那两条。
+  const terms = !gap || worries.some((k) => k !== 'lapsed' && k !== 'cashvalue' && k !== 'lapse');
+  const law = coverLaw(state, { gone: has('lapsed') || has('lapse'), reduced: has('cashvalue') });
   const asks = [
+    ...coverAsks({ gone: has('lapsed'), reduced: has('cashvalue') }),
     'A copy of the declarations page of the association\'s master property policy and of its general liability policy, showing the insurer, the policy period, the coverage limits and the deductibles.',
     'A current certificate of insurance for each policy.',
-    'How the deductible is applied and who pays it: whether it is per occurrence, whether the association pays it or charges it to the owner whose unit is affected, and the section of the governing documents that says so.',
-    'In plain words, whether the master policy covers the interior of the units (fixtures, walls, flooring, cabinets) or only the building as originally built, and the limit of any loss assessment coverage.',
+    ...(terms ? [
+      'How the deductible is applied and who pays it: whether it is per occurrence, whether the association pays it or charges it to the owner whose unit is affected, and the section of the governing documents that says so.',
+      'In plain words, whether the master policy covers the interior of the units (fixtures, walls, flooring, cabinets) or only the building as originally built, and the limit of any loss assessment coverage.',
+    ] : []),
     `The renewal date${renewal ? ` (I understand it is ${t(renewal)})` : ''}, the premium before and after renewal${premium ? ` (I understand it is now about ${t(premium)})` : ''}, and any notice of cancellation, non-renewal or premium increase the association has received.`,
     ...(has('claim') ? ['The claims the association has made in the last three years, and the status of any claim that affects my unit.'] : []),
     ...proof,
@@ -71,6 +84,7 @@ export function insuranceRequestLetter({ worries = /** @type {string[]} */ ([]),
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     `I am asking the board to share the association's insurance coverage with owners${why.length ? `, because ${why.join('; ')}` : ''}. Owners need it to decide what insurance to carry on their own units.`,
+    ...law,
     '',
     `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
