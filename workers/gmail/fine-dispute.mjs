@@ -11,6 +11,7 @@ import { ruleFilingLines } from './rules-recorded.mjs';
 import { cameraLines } from './security-camera.mjs';
 import { vehicleLawLines } from './work-vehicle.mjs';
 import { streetLines } from './street-authority.mjs';
+import { tooLateLines } from './too-late.mjs';
 
 const TAG = /\[FG-FN-([a-z0-9]{6,12})\]/i;
 
@@ -157,7 +158,7 @@ export const CA_NEXT = 'If this is not resolved, I will pay the disputed amounts
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 
-/** @param {{ state: string, kind: string, fines?: string[], hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean, say?: string[], asks?: string[], hearing?: string, heardOn?: string, refusal?: string, taken?: boolean, renter?: boolean }} p */
+/** @param {{ state: string, kind: string, fines?: string[], hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean, say?: string[], asks?: string[], hearing?: string, heardOn?: string, refusal?: string, taken?: boolean, renter?: boolean, since?: string }} p */
 // hearing（读帖 2026-12-19）：missed = 通知来晚了或没收到，没能到场（15gnw32 信在听证后才到，500 美元直接从自动扣款里扣了）；
 //   done = 到场说过了，还是罚，或者一直没给答复（15struu 照片里不是他的车，照罚 1000；15kqdjf；1wja5jj；1fmriw2）。这时再要“给我听证”就不对了。
 // renter（读帖 2026-12-23，内华达四个室友租房，草木和停车连罚三笔）：写信的是租客，不是协会成员。照实说明，问清罚的是谁、业主收到通知没有；
@@ -165,7 +166,7 @@ const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 // say / asks：业主自己的说法和这种说法该多问的事（2026-12-19：以前这封信没有地方写“不是我”“你们批过”“买房时就这样”）。
 // others：别的住户也有同样的情况却没被罚（2026-12-16，jimmy 提出的“选择性执法”）。不引任何判例，只要求协会书面说明这条规则的执法记录。
 // noticeOnly：只收到违规通知、还没被罚（覆盖地图第二张：违规通知约 600 帖）。信里换成“我对通知有异议”，只要依据、证据、听证，并要求在这之前不罚、不收滞纳金。
-export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]), hearing = '', heardOn = '', refusal = '', taken = false, renter = false, today = fineToday() }) {
+export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]), hearing = '', heardOn = '', refusal = '', taken = false, renter = false, since = '', today = fineToday() }) {
   const rule = fineRule(state, kind);
   const perDay = Boolean(rule.daily) && !noticeOnly && /\b(per|a|each|every) day\b|\bdaily\b|\/ ?day\b/i.test([...fines, ...say].join(' '));
   const day = /\d/.test(heardOn) && heardOn.trim().length <= 40 ? heardOn.trim().replace(/^on /i, '').replace(/[.\s]+$/, '') : '';
@@ -195,6 +196,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...vehicleLawLines({ state, condo: kind === 'condo', said: [...fines, ...say].join('. ') }),
     // 罚的是公共街道上停车：有的州协会根本管不着（street-authority.mjs，2026-12-23）。
     ...streetLines(state, kind === 'condo', [...fines, ...say].join('\n')),
+    // 早就在那里、已经过了起诉期限的：引该州那一条（too-late.mjs）。
+    ...tooLateLines({ state, since, about: [...fines, ...say].join('. '), today }),
     // 别家也收到信的，不能写成“没被罚”，那等于自己拆台（2026-12-23，17t465i：两户收到同样的信，信里却说他们没被通知）。
     ...(others ? ['', `${/\b(received|got|getting|were (sent|cited|fined|warned|given)|sent)\b[^.;]*\b(letters?|notices?|warnings?|fines?|cited)\b|\bwere (cited|fined|warned)\b/i.test(others) ? 'About other homes in the community' : 'Other homes in the community have the same issue and have not been cited'}: ${String(others).trim().replace(/[.\s]+$/, '')}.`] : []),
     '',
