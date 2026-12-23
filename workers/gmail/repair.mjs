@@ -13,6 +13,7 @@ import { lossKind, lossLawLines, masterPolicyAsk, ownInsurerLetter } from './ins
 import { isMissingPart, missingPartLetter } from './missing-part.mjs';
 import { isDryerVent, throughAsks, throughNotice } from './through-home.mjs';
 import { utilityLawLines, utilityStartAsk } from './utility-restore.mjs';
+import { whoseJointItems, whoseLines } from './unit-line.mjs';
 import { isShellLeak, shellAsks, shellFirst, shellJointItems } from './shell-leak.mjs';
 import { fireAccessLines, harmKind, isRoad, onRoad, roadAsks, roadConsequence, roadDueLines, roadJointItems } from './road-repair.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
@@ -132,7 +133,7 @@ function letMeRepair({ due, problem, where, firstReported, timeline, damage, put
   ].join('\n');
 }
 
-export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', putOff = '', crew = '', plat = '', earlier = '', today = fineToday() }) {
+export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', putOff = '', crew = '', plat = '', earlier = '', theirWords = '', readIt = '', ourWords = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -183,7 +184,7 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
     ...(loss ? lossLawLines(state, loss) : []),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',
-    'If the association says this is my responsibility, please quote the provision of the governing documents or the map that assigns it, in writing. Without it, I will treat the repair as the association\'s.',
+    ...(whoseLines({ state, condo, theirWords, readIt, ourWords, problem, where, due }) ?? ['If the association says this is my responsibility, please quote the provision of the governing documents or the map that assigns it, in writing. Without it, I will treat the repair as the association\'s.']),
     ...(access ? ['', /^(on|any|every|each|week|after|before|from|between|in|at|during|by|when|today|tomorrow|mon|tue|wed|thu|fri|sat|sun|\d)/i.test(t(access)) ? `You can reach the area ${t(access)}.` : `About access: ${t(access)}.`] : []),
     // 2026-12-18 jimmy：信里写明后果和手段。只在有损害或紧急时写，免得为一个坏掉的小物件搬出查验员和保险。
     ...(vent
@@ -193,6 +194,8 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
       : damage || urgent || pest
       ? ['', `If I have no date by ${due}, I will ask ${pest ? 'the city or county health department' : 'city or county code enforcement'} to inspect${loss ? '. My own insurer may also seek recovery from the association' : damage && !hurt ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : pest || hurt ? '' : '. If my home is damaged, I will also report it to my own home insurer'}.`]
       // 读帖 2026-12-19：蟑螂、大门坏、井盖异响这类没写“损害”的，以前信里没有任何后果。
+      : t(theirWords)
+      ? ['', `If I have no answer by ${due}, I will ask the other owners who have the same part to join this question, and ask that it be put on the agenda of the next board meeting.`]
       : ['', `If I have no date by ${due}, I will send this request to the other owners and ask that it be put on the agenda of the next board meeting.`]),
     '',
     'Please reply to this email.',
@@ -202,9 +205,10 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
 }
 
 /** 不止一家有这个问题时，请邻居联署的几条（走现成的联名信 [FG-SM]）；没说有别家就不出按钮。只写大家共有的，不带这一家的损失。 */
-export function repairJointItems({ problem = '', others = '', doneAt = '', where = '', paidFor = '' }) {
+export function repairJointItems({ problem = '', others = '', doneAt = '', where = '', paidFor = '', theirWords = '' }) {
   if (isRoad(problem, where)) return roadJointItems({ problem, paidFor });
   const t = (/** @type {string} */ x) => String(x || '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+  if (t(theirWords)) return whoseJointItems();
   if (!t(others) || !t(problem)) return [];
   if (isShellLeak({ problem, where, others })) return shellJointItems();
   return [

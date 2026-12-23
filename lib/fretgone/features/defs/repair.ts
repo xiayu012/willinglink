@@ -1,6 +1,7 @@
 import { repairInsurerLetter, repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
 import { isMissingPart, MISSING_STEPS } from "@/workers/gmail/missing-part.mjs";
 import { hasLawyer, isShellLeak, LAWYER_NOTE, SHELL_STEPS } from "@/workers/gmail/shell-leak.mjs";
+import { WHOSE_STEPS } from "@/workers/gmail/unit-line.mjs";
 import { isRoad, ROAD_STEPS, townshipLetter } from "@/workers/gmail/road-repair.mjs";
 import { STATE_NOT_ASKED } from "../common";
 import { type Answers, checks, SIGN, texts, type FeatureManifest } from "../types";
@@ -26,6 +27,7 @@ export const repair: FeatureManifest = {
   steps: (a) => {
     if (road(a)) return ROAD_STEPS;
     if (a.urgent !== true && isShellLeak(texts(a, "problem", "where", "others"))) return SHELL_STEPS;
+    if (a.theirWords) return WHOSE_STEPS;
     const state = a.state;
     const urgent = a.urgent === true;
     if (!urgent && !a.through && missing(a) && !(a.selfDo === true && a.putOff)) return MISSING_STEPS;
@@ -56,6 +58,10 @@ export const repair: FeatureManifest = {
     { key: "tempFix", kind: "text", label: "Temporary fix you want to arrange (e.g. my plumber clearing the line)", about: "a temporary fix the person wants to arrange themselves, if said", when: (a) => a.urgent === true },
     { key: "firstReported", kind: "text", label: "When you first reported it (e.g. March 2023)", about: "only if they already told the HOA before this letter: when. Leave out for a first report, and never put here when the problem began" },
     { key: "others", kind: "text", more: true, label: "Other homes with the same problem (e.g. units 4 and 7)", about: "other homes or units with the same problem, if the person said" },
+    // 双方争的是同一句话怎么读（2026-12-23，1klj7rx 储物间的墙）：见 unit-line.mjs。
+    { key: "theirWords", kind: "text", long: true, more: true, label: "The words in your documents they use to say it is yours (copy them exactly)", about: "only if the HOA or manager says the repair is the owner's because of certain words in the documents: those words exactly as the person gave them, nothing added" },
+    { key: "readIt", kind: "text", more: true, label: "How you read those words (e.g. my part ends at the studs, so the outer boards are not mine)", about: "how the owner reads those same words, one short sentence, if said", when: (a) => !!a.theirWords },
+    { key: "ourWords", kind: "text", long: true, more: true, label: "Words in your documents that say the association takes care of this part", about: "the words, or a close summary the person gave, of a provision that makes this part a common element or the association's to maintain, such as: the foundation is part of the common elements" },
     { key: "history", kind: "text", long: true, label: "Requests since then, one per line (date and how)", about: "what the HOA said or did so far, only that; no argument about whose job it is, the letter already asks them to quote the provision" },
     { key: "damage", kind: "text", label: "Damage so far (e.g. warped flooring)", about: "damage caused so far" },
     { key: "noFunds", kind: "check", more: true, label: "They told me there is no money for it.", about: "true only if the HOA or manager said there is no money, budget or funds for this repair" },
@@ -84,7 +90,7 @@ export const repair: FeatureManifest = {
   cc: "contact@fretgone.com",
   watch: false,
   // 别家也有同样问题的，信下面出“请邻居一起签”（2026-12-23）：一栋楼的阳台、水管，一家催不动，几家一起要的是同一张排期表。
-  joint: (a) => repairJointItems(texts(a, "problem", "others", "doneAt", "where", "paidFor")),
+  joint: (a) => repairJointItems(texts(a, "problem", "others", "doneAt", "where", "paidFor", "theirWords")),
   note: (a) => (hasLawyer(a.history) ? LAWYER_NOTE : null),
   letter: (a) => repairLetter(facts(a)),
   // 业主自己的保险常在等协会的日期（2026-12-23 bx25n1）：同一天把这份也发给它。
