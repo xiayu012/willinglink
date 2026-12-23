@@ -8,6 +8,7 @@
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { everyHomeUrl } from './every-home-link.mjs';
 import { matterLine } from './matter-link.mjs';
+import { countNode } from './path-node.mjs';
 import { asksForRecords } from './received-records.mjs';
 import { cleanSubject, mailtoHref, parseSentLetter, stripQuoted } from './sent-letter.mjs';
 export { cleanSubject, mailtoHref, parseSentLetter };
@@ -171,6 +172,7 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
     if (existing.stage !== 'closed' && isDone(body)) {
       await db`update fretgone.escalation_case set stage='closed', updated_at=now() where reference=${ref}`;
       await send(sender, doneAck(ref)).catch((e) => console.error('Escalation close ack failed:', e.message));
+      await countNode(db, existing.stage === 'reminded' ? 'letter/second' : 'letter/first', 'closed', ref);
     } else if (existing.stage === 'closed' && isReopen(body)) {
       await db`update fretgone.escalation_case set stage='waiting', follow_due=${addDays(today, ESCALATION_DAYS)}, updated_at=now() where reference=${ref}`;
       await send(sender, reopenAck(ref, addDays(today, ESCALATION_DAYS))).catch((e) => console.error('Escalation reopen ack failed:', e.message));
@@ -185,6 +187,7 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
   if (created.length) {
     await send(sender, sentAck(ref, { sentOn: today, due, hasRecipients: sent.to.length > 0 })).catch((e) => console.error('Escalation ack failed:', e.message));
     await db`insert into fretgone.funnel_event (flow, step, ref) values ('escalation', 'letter_seen', ${ref})`.catch(() => {});
+    await countNode(db, 'letter/first', 'reached', ref);
   }
   return true;
 }
@@ -197,6 +200,10 @@ export async function escalationClock({ db, send, today = fineToday() }) {
   for (const c of due) {
     await send(c.owner_email, reminderEmail(c.reference, { ...c, to: c.recipients || [], today })).catch((e) => console.error('Escalation reminder failed:', c.reference, e.message));
     await db`insert into fretgone.funnel_event (flow, step, ref) values ('escalation', 'reminded', ${c.reference})`.catch(() => {});
+    // 业主没回 DONE，也可能是对方回了、他还没说：有别人回过信的，不算不理。
+    const [answered] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${c.reference} limit 1`.catch(() => [true]);
+    if (!answered) await countNode(db, 'letter/first', 'ignored', c.reference);
+    await countNode(db, 'letter/second', 'reached', c.reference);
   }
   return due.length;
 }
