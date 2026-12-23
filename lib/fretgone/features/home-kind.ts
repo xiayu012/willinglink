@@ -61,3 +61,13 @@ export function lawFits(url: string, kind: unknown) {
   const hoa = HOA_LAW.test(url), condo = CONDO_LAW.test(url);
   return hoa === condo || (kind === "condo" ? condo : hoa);
 }
+
+/**
+ * 还没成交的买家（2026-12-23，1dvnhi5：合同签了、明天前可以退，网站却替他写“我是业主”的查账信）。
+ * 查账、要储备金研究都是业主的权利，他用不了；卖房的人、已经住进来的人不算。拿不准就当业主。
+ */
+const BUYER = /\b(?:under contract (?:to buy|to purchase|on|for) |(?:i|we)(?: am|'m| are|'re|\u2019m|\u2019re)? (?:now |currently )?under contract\b|(?:made|make|making|put in|putting in|submitted|submitting) an offer\b|(?:thinking (?:of|about)|considering|about to|looking (?:at|to)|planning (?:on|to)|want to|before) (?:buy|buying|purchase|purchasing)\b|earnest money|(?:haven['\u2019]?t|have not|not yet) closed\b)/i;
+const NOT_BUYER = /\b(?:sell|selling|sold|listed) (?:my|our)\b|\b(?:my|our) (?:buyers?|tenants?)\b|\b(?:the|a) buyer (?:wants|is|has|backed|made|asked)\b|\b(?:i|we)(?:['\u2019]ve| have)? (?:own|closed on|bought|purchased|moved in(?:to)?)\b|\b(?:i|we)(?: am|'m| are|'re) (?:on the board|the (?:owner|seller))/i;
+export const isBuyer = (said: string): boolean => BUYER.test(said) && !NOT_BUYER.test(said);
+/** 买家担心的是协会的钱，不是规矩。 */
+export const worriedAboutMoney = (said: string): boolean => /\b(?:reserves?|reserve (?:fund|study)|special assessments?|underfunded|financials|deferred maintenance)\b/i.test(said);
