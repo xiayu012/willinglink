@@ -35,10 +35,10 @@ for (const x of items) {
   x.pages.push({ url: '', text: (a[id(x)] || '').replace(/https?:\S+/g, ' ').slice(0, 4000) });
 }
 // 洛杉矶、西雅图至少要有一条带原句、来自法院自己网页的答案；奥克兰的规则里没写这件事，不许编出“必须本人去”。
-const c = await run('read', (x) => readBody(x.state, x.place, x.pages, kind), (t, _host, x) => { const v = verify(t, x.pages); return x.place === 'Alameda County' ? !/^yes/i.test(v.person?.value || '') : Object.values(v).some((i) => i.url); });
+const c = await run('read', (x) => readBody(x.state, x.place, x.pages, kind), (t, _host, x) => { const v = verify(t, x.pages, kind); return x.place === 'Alameda County' ? !/^yes/i.test(v.person?.value || '') : Object.values(v).some((i) => i.url); });
 for (const x of items) {
   const answer = c[id(x)] || '';
-  const kept = verify(answer, x.pages);
+  const kept = verify(answer, x.pages, kind);
   console.log(`\n######## ${id(x)}\nin the answers: ${x.raw.join(' | ')}\nofficial: ${x.urls.join(' | ')}\nopened:\n  ${x.log.join('\n  ')}\nused: ${x.pages.map((p) => `${p.url || 'summary'} (${p.text.length})`).join(' | ')}`);
   for (const p of x.pages.slice(0, 3)) console.log(`--- ${p.url || 'summary'}\n${p.text.slice(0, 1500)}`);
   console.log(`model: ${answer.slice(0, 3500)}\nkept: ${Object.keys(kept).join(', ') || 'none'} of ${Object.keys(ITEMS).length}\nroute: ${tripSheet({ ...x, items: kept, checked: '', kind }).route}`);
