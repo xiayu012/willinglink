@@ -284,7 +284,12 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   }
   const blanks: string[] = [];
   // 方括号空格子对所有信都不收（2026-12-22 打果树帖：停工信里印出 [exact date]）。
-  for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /\[[^\]]+\]|«|»/.test(x)) { blanks.push(k); delete got[k]; }
+  // 短栏位（日期、名字）带空格子就整栏不收；一整段经过里只抠掉空格子，别把经过丢了（2026-12-22：便条因此只剩空壳）。
+  for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /\[[^\]]+\]|«|»/.test(x)) {
+    const rest = x.replace(/[ (]*(\b(on|dated|at|around|since) )?(\[[^\]]*\]|«[^»]*»)\)?:?/gi, "").replace(/\s+([.,;])/g, "$1").replace(/^[\s,;:.-]+/, "").replace(/\s{2,}/g, " ").trim().replace(/(^|[.!?] )([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase());
+    if (x.length > 80 && rest.length > 60) got[k] = rest;
+    else { blanks.push(k); delete got[k]; }
+  }
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];
@@ -334,7 +339,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const note = m && !gaps.includes("state") ? m.note?.(answers) : null;
   // 空着的栏位不算没收下：它常把不知道的填成空字符串，报回去只会让它再写一遍。
   const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { // 只报栏位名时它不知道为什么没收下（2026-12-21 实测：把两个月的 $180 加成 $360，信里就没了金额）。
-    if (blanks.includes(k)) return `${k}: left out because it holds a blank to fill in; the letter reads fine without it`;
+    if (blanks.includes(k)) return `${k}: left out because it holds a blank to fill in; if the rest of it matters, send it again with no bracketed blank`;
     if (added[k]) return `${k}: left out of the letter because it says ${added[k].join(" and ")}, and they never said that; send it again with only what they told you`;
     const f2 = form?.fields.find((x) => x.key === k); return f2?.options ? `${k}: use only ${f2.options.join(", ")}` : f2?.kind === "string" && !f2.free ? `${k}: left out of the letter because it is not in their words; send it again copied word for word from their message, with nothing added up or rephrased` : k; });
   // 2026-12-20 实跑：科罗拉多业主说太阳能申请 70 天没人理，信里写了“60 天不拒即视为批准”，AI 却只说“信好了”——最要紧的一句没告诉人。
