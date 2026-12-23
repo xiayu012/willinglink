@@ -14,6 +14,8 @@ export type Role = "board" | "owner" | "neighbor" | "decider" | "asker" | "witne
 export type Decision = { found: boolean; on: string; amount: number; per: string; startOn: string; endOn?: string; payDue: string; totalMax?: number | null; maxDays?: number | null };
 export type CaseData = {
   evidence?: boolean;
+  /** 证据册为哪种申请收集；不写就是请法院叫停工程。 */
+  evidenceFor?: "harassment";
   rule: string; section: string; observed: string; observedOn: string; unit: string; name: string; role: string; cureDays?: string; adopted?: boolean; fineAmount?: string; manager?: string; contact?: string;
   recordedCounty?: string; recordedOn?: string; recordedNo?: string; boughtOn?: string; challenged?: boolean;
   noticedOn?: string; fixedPhoto?: string; fixedPhotoOn?: string; fixedOn?: string; askedTime?: string; askedHearing?: string;
@@ -87,9 +89,9 @@ export const lettersOf = (sql: Sql, ref: string) => sql<Letter[]>`select * from 
 export const eventsOf = (sql: Sql, ref: string) => sql<Event[]>`select kind, text, shared, at, person_id from fretgone.violation_event where ref=${ref} order by at, id`;
 export const photosOf = (sql: Sql, ref: string) => sql<Photo[]>`select id, person_id, role, purpose, sha256, note, shared, reading, at from fretgone.violation_photo where ref=${ref} order by at`;
 
-/** 谁能看哪张照片：董事全看；委员看要用在听证上的和业主的；请法院叫停的业主看自己案子里全部；业主看自己的和董事会要用的；邻居只看自己的。 */
+/** 谁能看哪张照片：董事全看；委员看要用在听证上的和业主的；请法院叫停的业主看自己案子里全部；业主看自己的和董事会要用的；邻居只看自己的；证据册里的邻居还能看申请人点名给他们看的（例如冒用他名字的纸条）。 */
 export const maySee = (me: Person, p: { person_id: string; role: string; shared: boolean }) =>
-  me.role === "board" || me.role === "asker" || p.person_id === me.id || (me.role === "owner" && p.shared) || (me.role === "decider" && (p.shared || p.role === "owner"));
+  me.role === "board" || me.role === "asker" || p.person_id === me.id || ((me.role === "owner" || me.role === "witness") && p.shared) || (me.role === "decider" && (p.shared || p.role === "owner"));
 
 /** 发信；unsure = 不知道对方服务器收没收，不能重发。 */
 export async function mail(to: string, m: { subject: string; body: string }): Promise<"sent" | "unsure" | "failed"> {

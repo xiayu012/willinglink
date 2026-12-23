@@ -1683,9 +1683,9 @@ export const SWEEPS = [
   },
   {
     topic: '没有家庭关系的人（邻居、董事、住户）威胁、跟踪、骚扰时，受害人能向法院申请的民事禁止令',
-    checked: '2026-12-22',
+    checked: '2026-12-23',
     // 只有转述页（womenslaw.org）的辖区，信和页面不写条号。none = 该辖区的保护令只给家庭、恋爱关系、性侵或未成年人。
-    citations: ['§11-37.2-2', '§12-1809', '§13-14-104.5', '§16-5-94', '§18-7907', '§18.65.850', '§19.2-152.10', '§200.591', '§22-19A-8', '§2903.214', '§2C:14-14', '§3', '§3-1503', '§30.866', '§34-26-5-2', '§36-3-602', '§40-13-2', '§40-15-102', '§455.020', '§4653', '§46:2173', '§46b-16a', '§50C-2', '§5133', '§527.6', '§53-8-4', '§60-31a04', '§600.2950a', '§604-10.5', '§609.748', '§633:3-a', '§7-3-507', '§7.105.100', '§784.0485', '§78B-7-701', '§7B.001', '§813.125'],
+    citations: ['§16-1062', '§26-104', '§14-07.7-02', '§11-37.2-2', '§12-1809', '§13-14-104.5', '§16-5-94', '§18-7907', '§18.65.850', '§19.2-152.10', '§200.591', '§22-19A-8', '§2903.214', '§2C:14-14', '§3', '§3-1503', '§30.866', '§34-26-5-2', '§36-3-602', '§40-13-2', '§40-15-102', '§455.020', '§4653', '§46:2173', '§46b-16a', '§50C-2', '§5133', '§527.6', '§53-8-4', '§60-31a04', '§600.2950a', '§604-10.5', '§609.748', '§633:3-a', '§7-3-507', '§7.105.100', '§784.0485', '§78B-7-701', '§7B.001', '§813.125'],
     where: {
       'Alaska': { has: '§18.65.850', url: 'https://law.onecle.com/alaska/title-18/18.65.850.html' },
       'Arizona': { has: '§12-1809', url: 'https://www.azleg.gov/ars/12/01809.htm' },
@@ -1739,9 +1739,9 @@ export const SWEEPS = [
       'New York': { none: true, url: 'https://www.womenslaw.org/laws/ny/restraining-orders' },
       'Pennsylvania': { none: true, url: 'https://codes.findlaw.com/pa/title-42-pacsa-judiciary-and-judicial-procedure/pa-csa-sect-42-62a03/' },
       'Northern Mariana Islands': { none: true, url: 'https://www.cnmilaw.org/pdf/cmc_section/T8/1911.pdf' },
-      'District of Columbia': { blocked: '16-1003 列了可申请的情形，没读到普通邻居的跟踪算不算在内', url: 'https://code.dccouncil.gov/us/dc/council/code/sections/16-1003', tried: ['https://code.dccouncil.gov/us/dc/council/code/sections/16-1003', 'https://code.dccouncil.gov/us/dc/council/code/sections/16-1001', 'https://www.womenslaw.org/laws/dc/restraining-orders'] },
-      'Nebraska': { blocked: '旧的骚扰保护令条文 2025-09-03 废止，新条文没读到', url: 'https://codes.findlaw.com/ne/chapter-28-crimes-and-punishments/ne-rev-st-sect-28-311-09.html', tried: ['https://codes.findlaw.com/ne/chapter-28-crimes-and-punishments/ne-rev-st-sect-28-311-09.html', 'https://nebraskalegislature.gov/laws/statutes.php?statute=28-311.09', 'https://nebraskajudicial.gov/self-help/protection-abuse'] },
-      'North Dakota': { blocked: '旧的扰乱行为禁止令已被 2025 年的法案废止，新条文没读到', url: 'https://ndlegis.gov/cencode/t12-1c31-2.pdf', tried: ['https://ndlegis.gov/cencode/t12-1c31-2.pdf', 'https://codes.findlaw.com/nd/title-14-domestic-relations-and-persons/nd-cent-code-sect-14-07-1-02/', 'https://www.ndcourts.gov/legal-self-help/restraining-orders'] },
+      'District of Columbia': { has: '§16-1062', url: 'https://code.dccouncil.gov/us/dc/council/code/titles/16/chapters/10A/index.full.html' },
+      'Nebraska': { has: '§26-104', url: 'https://nebraskalegislature.gov/laws/laws-index/chap26-full.html' },
+      'North Dakota': { has: '§14-07.7-02', url: 'https://ndlegis.gov/cencode/t14c07-7.pdf' },
       'American Samoa': { blocked: '没读到能申请的条文', url: 'https://asbar.org/code-annotated/47-0201-petition/', tried: ['https://asbar.org/code-annotated/47-0201-petition/', 'https://www.womenslaw.org/laws/as/restraining-orders', 'https://asbar.org/code-annotated/title-47-domestic-violence/'] },
     },
   },

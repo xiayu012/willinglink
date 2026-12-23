@@ -10,9 +10,10 @@ export function EvidenceBook({ k, v }: { k: string; v: EvidenceView }) {
   return (
     <main className={styles.page}>
       <h1>Evidence book</h1>
-      <p className={styles.muted}>Collected by {v.asker} about {v.hoa}, {v.state}. Printed {human(v.today)}. Times are Pacific and show when each item reached us.</p>
+      <p className={styles.muted}>Collected by {v.asker}{v.harass ? "" : ` about ${v.hoa}`}, {v.state}. Printed {human(v.today)}. Times are Pacific and show when each item reached us.</p>
       <PrintButton />
       <section className={styles.card}><h2>What it is about</h2><p>{v.about}</p></section>
+      {v.harass && <section className={styles.card}><h2>List of exhibits</h2><ol>{v.statements.map((s) => <li key={s.who + s.on}>Statement of {s.who}, {s.on}</li>)}{v.photos.map((p) => <li key={p.id}>Photo from {p.by}, {p.on}{p.note ? `: ${p.note}` : ""}</li>)}</ol></section>}
       {v.statements.map((s, i) => (
         <section className={styles.card} key={s.who + s.on}>
           <h2>Exhibit {i + 1}: statement of {s.who}</h2>
@@ -21,7 +22,7 @@ export function EvidenceBook({ k, v }: { k: string; v: EvidenceView }) {
           <p>I declare under penalty of perjury that what I wrote above is true and correct.</p>
           <p>Date: {LINE}</p>
           <p>Signature: {LINE}</p>
-          <p className={styles.muted}>Not signed yet. Some courts want a notary, so ask the lawyer before anyone signs.</p>
+          <p className={styles.muted}>Not signed yet. Some courts want a notary, so ask the {v.harass ? "court clerk" : "lawyer"} before anyone signs.</p>
         </section>
       ))}
       {v.photos.map((p, i) => (
@@ -29,8 +30,8 @@ export function EvidenceBook({ k, v }: { k: string; v: EvidenceView }) {
           <h2>Exhibit {v.statements.length + i + 1}: photo from {p.by}</h2>
           <figure>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/fretgone/violation/photo?key=${encodeURIComponent(k)}&id=${p.id}`} alt={`From ${p.by}, ${p.on}`} className={styles.photo} />
-            <figcaption>Received {p.on}<br /><small className={styles.hash}>File fingerprint (SHA-256): {p.sha256}</small></figcaption>
+            <img src={`/api/fretgone/violation/photo?key=${encodeURIComponent(k)}&id=${p.id}`} alt={p.note || `From ${p.by}, ${p.on}`} className={styles.photo} />
+            <figcaption>{p.note && <>{p.by} says: {p.note}<br /></>}Received {p.on}<br /><small className={styles.hash}>File fingerprint (SHA-256): {p.sha256}</small></figcaption>
           </figure>
         </section>
       ))}

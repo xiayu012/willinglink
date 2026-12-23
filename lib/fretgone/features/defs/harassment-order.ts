@@ -1,4 +1,5 @@
 import { ASKS, harassmentStatement, orderFor } from "@/workers/gmail/harassment-order.mjs";
+import { formFor } from "@/workers/gmail/harassment-forms.mjs";
 import { californiaForms } from "@/workers/gmail/court-ch100.mjs";
 import { CA_COURTS, filingStep } from "@/workers/gmail/court-filing-ca.mjs";
 import { STATE } from "../common";
@@ -7,11 +8,15 @@ import { checks, choicesOf, lists, texts, type Answers, type CourtForm, type Fea
 type Order = { order: string; law: string; court: string; covers: string; fee?: string };
 const orderOf = (a: Answers) => orderFor(typeof a.state === "string" ? a.state : "") as Order | null;
 
+type Form = { form: string; url: string; sign: string; note?: string; fee?: string };
+const formOf = (a: Answers) => formFor(typeof a.state === "string" ? a.state : "") as Form | null;
+
 const CA = (a: Answers) => a.state === "California";
 const YN = [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }];
 
 // 被邻居、董事或住户威胁、跟踪、反复骚扰：向法院申请禁止令（2026-12-22，亲自读帖找到的缺口）。
-// 产出的是法院表格里“发生了什么”那一栏的事实陈述，不寄给对方，也不寄给 HOA。各州凭什么申请见 harassment-order-states.mjs。
+// 产出的是法院表格里“发生了什么”那一栏的事实陈述，不寄给对方，也不寄给 HOA。各州凭什么申请见 harassment-order-states.mjs，官方表格和每一栏抄哪一段见 harassment-forms.mjs。
+// 纸条、照片、邻居证明收进证据册（2026-12-23）：和请法院叫停共用同一套链接，换成不点名对方的措辞，也不联系对方和对方家人。
 export const harassmentOrder: FeatureManifest = {
   id: "harassment-order",
   title: "Someone threatens or harasses you: ask a court to order them to stop",
@@ -22,15 +27,19 @@ export const harassmentOrder: FeatureManifest = {
   card: { group: "board", button: "Ask for a court order", text: "Threatened, followed or harassed by someone in your community? We name the court order your state has for this and write the statement of what happened." },
   steps: (a) => {
     const o = orderOf(a);
+    const f = CA(a) ? null : formOf(a);
     return [
       { title: "In danger now? Call 911", text: "Report threats, break-ins and damage to the police too, even if they did not act the first time. Write down the report number: the court will want it." },
       o
-        ? { title: `Ask for ${o.order}`, text: `It covers ${o.covers}. File at ${o.court || "your local courthouse; the clerk will tell you which court takes it"}.${o.law ? ` The law is ${o.law}.` : ""} ${o.fee || "Ask the clerk whether there is a fee and how to have it waived."} You do not need the HOA's permission.` }
+        ? { title: `Ask for ${o.order}`, text: `It covers ${o.covers}. File at ${o.court || "your local courthouse; the clerk will tell you which court takes it"}.${o.law ? ` The law is ${o.law}.` : ""} ${o.fee || formOf(a)?.fee || "Ask the clerk whether there is a fee and how to have it waived."} You do not need the HOA's permission.` }
         : { title: "Ask the court clerk which order fits", text: a.state ? `We could not confirm an order in ${a.state} that is open to people who are not family or partners. Ask the court clerk or the police what applies to a neighbor, and bring this statement.` : "Pick your state and we name the order." },
       ...(CA(a) ? [
         { title: "We fill in the court's forms, you check and sign", text: "Press the button below and we fill in the official California forms with what you told us. You sign CH-100 under penalty of perjury, so correct anything that is not exactly right. The other person gets a copy of everything except CLETS-001, so use a different mailing address if your home address should stay private." },
         { title: "File them, then have someone else hand over the papers", text: "Pick your county and we give you that court's filing page, under the forms. If you ask for protection right away, the court decides within 24 hours. A sheriff or any adult who is not protected by the order must then hand the papers to the other person at least five days before the hearing, unless the court sets a different time, and fill in CH-200 for you to file." },
+      ] : f ? [
+        { title: `Fill in the court's form: ${f.form}`, ...(f.url ? { href: f.url } : {}), text: `${f.url ? "" : "Ask the court clerk for it; we did not find a copy online. "}The last page of the statement says which answer goes in which box.${f.note ? ` ${f.note}` : ""} ${f.sign} If you want your address kept private, ask the clerk before you file.` },
       ] : [{ title: "Copy the statement into the court's form", text: "Use the court's own form and put this where it asks what happened. You usually sign it under oath, so correct anything that is not exactly right. If you want your address kept private, ask the clerk before you file." }]),
+      { title: "Put the notes, photos and neighbors in one evidence book", text: "Under the statement, enter your email. Photograph each note where you find it and add when and where. Neighbors get their own link to write what they saw, or that a note with their name on it is not theirs. It prints as numbered exhibits for the court." },
       { title: "Look up your court before you go", text: "Type your county below. We read the court's own pages and give you one list to print: where to go first, which window, by when, what to bring and what to ask. In some places another office, such as the district attorney, starts the request." },
       { title: "Bring proof to the hearing", text: "Bring messages, video, photos and anyone who saw it. The other person will have a chance to answer. If the court gives you an order and they break it, call the police." },
     ];

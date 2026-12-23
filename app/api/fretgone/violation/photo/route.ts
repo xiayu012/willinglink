@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const body = (await readBoundedJson(request, INSPECTION_LIMITS.maxRequestBodyBytes)).value as { key?: unknown; image?: unknown; mime?: unknown; note?: unknown } | undefined;
     const saved = await savePhoto(String(body?.key || ""), String(body?.image || ""), String(body?.mime || ""), typeof body?.note === "string" ? body.note.trim().slice(0, 500) : "");
     after(() => afterPhoto(saved).catch((e) => console.error("Violation photo follow-up failed:", e instanceof Error ? e.message : "error")));
-    return Response.json({ ok: true }, { status: 201, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ ok: true, id: saved.id }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof Refused) return Response.json({ error: error.message }, { status: 400 });
     console.error("Violation photo failed:", error instanceof Error ? error.message : "error");

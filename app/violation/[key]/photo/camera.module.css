@@ -108,10 +108,30 @@
   gap: 10px;
   margin-top: 10px;
 }
+.note {
+  display: grid;
+  width: min(400px, 100%);
+  gap: 8px;
+  text-align: left;
+}
+.note textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  border: 1px solid #8e9c92;
+  border-radius: 8px;
+  background: #fff;
+  padding: 10px 11px;
+  color: #293d33;
+  font: inherit;
+  font-size: 16px;
+}
+.note button,
 .row button,
 .row a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
   border: 1px solid #385144;
   border-radius: 8px;
@@ -146,7 +166,7 @@
 .camera :is(button, input):focus-visible,
 .big:focus-within,
 .file:focus-within,
-.done :is(button, a):focus-visible {
+.done :is(button, a, textarea):focus-visible {
   outline: 3px solid #9fd0b0;
   outline-offset: 3px;
 }
