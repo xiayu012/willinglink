@@ -17,7 +17,8 @@ const WHAT = {
   threat: 'has threatened or penalized me after I spoke up or complained',
   rude: 'has been hostile or intimidating toward me',
   singled: 'has singled me out or retaliated against me',
-  alone: 'has acted on the association\'s behalf without a decision of the board',
+  // 2026-12-23：信里正问董事会有没有授权，就不能先断定没有。
+  alone: 'has acted on the association\'s behalf, as far as I know without a decision of the board',
   private: 'has shared or misused my private information',
 };
 // 2026-12-20：约 5 帖业主因发帖、差评、发言被威胁告诽谤或被发停止函（y1j5qm、18h0ye7、1bmqjj8、v4vami、1b7alyg）。

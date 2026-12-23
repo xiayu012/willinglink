@@ -203,6 +203,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for changing the recorded documents (amendment). For one repair at their own home, use repair.",
     cannot: "Does not make the board adopt anything; they should not start on common property before written approval.",
   },
+  "vehicle-rule": {
+    use: "The association objects to a work truck, company car, pickup, police or fire vehicle, RV, boat, trailer or a car that does not run at their own home. Ask the state and what the vehicle is: in Florida HOAs, Utah and (from January 1, 2027) Minnesota an ordinary work vehicle in the driveway is protected, and several states protect police, fire, ambulance or utility vehicles; the letter then cites the law and asks the board to withdraw, for neighbors with the same notice too.",
+    avoid: "Not for a ban on a public street, a tow, or an assigned space. If a fine is already charged, use fine-dispute; it cites the same law.",
+    cannot: "Does not decide whether their vehicle is over the weight limit; in states without such a law it only asks for the rule and how it is applied.",
+  },
   "violation-response": {
     use: "A violation letter or warning in any state: ask for the exact rule, the evidence, what to fix and by when, and give their side. Also when the notice has the wrong person or home (the letter asks how it was connected to them and to keep the video; do not name a neighbor as the one who did it). Also when they are cited for something the association should maintain or its contractor broke, that was already there when they bought the home, or that the association approved earlier. In Texas and Utah a notice about the owner's own security or doorbell camera gets the state's camera law.",
     avoid: "If a fine is already charged and their state has a hearing law, fine-dispute fits better.",

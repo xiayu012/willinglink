@@ -7,6 +7,7 @@ import { fineRule } from './fine-dispute-states.mjs';
 import { feeLines } from './fee-before-hearing.mjs';
 import { ruleFilingLines } from './rules-recorded.mjs';
 import { cameraLines } from './security-camera.mjs';
+import { vehicleLawLines } from './work-vehicle.mjs';
 
 const TAG = /\[FG-FN-([a-z0-9]{6,12})\]/i;
 
@@ -184,6 +185,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...ruleFilingLines(state, kind === 'condo', noticeOnly ? 'the rule the notice relies on' : 'the rule each fine is based on'),
     ...cameraLines(state, kind === 'condo', ...fines),
     ...(hearing === 'done' ? [] : feeLines(state, kind === 'condo')),
+    // 罚的是工作用车、警车一类：有的州不许协会禁（work-vehicle.mjs）。
+    ...vehicleLawLines({ state, condo: kind === 'condo', said: [...fines, ...say].join('. ') }),
     ...(others ? ['', `Other homes in the community have the same issue and have not been cited: ${String(others).trim().replace(/[.\s]+$/, '')}.`] : []),
     '',
     'Until this is resolved, please:',

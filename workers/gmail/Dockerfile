@@ -65,6 +65,7 @@ COPY buyer-assessment.mjs ./
 COPY rules-recorded.mjs ./
 COPY fee-before-hearing.mjs ./
 COPY security-camera.mjs ./
+COPY work-vehicle.mjs ./
 COPY emergency-repair.mjs ./
 COPY emergency-intake.mjs ./
 COPY brain.mjs ./
