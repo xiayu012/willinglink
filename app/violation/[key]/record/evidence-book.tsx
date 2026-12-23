@@ -1,4 +1,5 @@
 import type { EvidenceView } from "@/lib/fretgone/violation/evidence";
+import { human } from "@/workers/gmail/dates.mjs";
 import { PrintButton } from "./print-button";
 import styles from "../violation.module.css";
 
@@ -9,7 +10,7 @@ export function EvidenceBook({ k, v }: { k: string; v: EvidenceView }) {
   return (
     <main className={styles.page}>
       <h1>Evidence book</h1>
-      <p className={styles.muted}>Collected by {v.asker} about {v.hoa}, {v.state}. Printed {v.today}. Times are Pacific and show when each item reached us.</p>
+      <p className={styles.muted}>Collected by {v.asker} about {v.hoa}, {v.state}. Printed {human(v.today)}. Times are Pacific and show when each item reached us.</p>
       <PrintButton />
       <section className={styles.card}><h2>What it is about</h2><p>{v.about}</p></section>
       {v.statements.map((s, i) => (

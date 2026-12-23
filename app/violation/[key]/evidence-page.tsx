@@ -83,7 +83,13 @@ export function EvidencePage({ k, v }: { k: string; v: EvidenceView }) {
         </section>
       )}
       {asker && (v.photos.length > 0 || v.statements.length > 0) && <section className={styles.card}><a className={styles.primary} href={`/violation/${encodeURIComponent(k)}/record`}>Print the evidence book</a><p className={styles.muted}>Everything numbered as exhibits, with a signature line for each neighbor.</p></section>}
-      {asker && !v.closed && <form onSubmit={send("close", "Closed.")}><button type="submit" className={styles.secondary} disabled={busy}>Close this matter</button></form>}
+      {asker && !v.closed && (
+        <details>
+          <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer" }}>Finished with this?</summary>
+          <p className={styles.muted}>Closing stops new photos and statements. You can still open and print everything.</p>
+          <form onSubmit={send("close", "Closed.")}><button type="submit" className={styles.secondary} disabled={busy}>Close this matter</button></form>
+        </details>
+      )}
       <p className={styles.muted}>Times are Pacific. This link is yours alone, so do not forward it. This is a tool for keeping evidence, not legal advice.</p>
     </main>
   );
