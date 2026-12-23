@@ -47,9 +47,9 @@ in `fretgone.gmail_inbound_email`, `fretgone.gmail_case_assessment`, and
   the daily renewed watch are the recovery mechanism.
 - If Gmail says the stored history ID is too old, the listener sets a new
   baseline and deliberately does not import the old inbox as new receipts.
-- Financial attachments are processed only when the worker's
-  `FRETGONE_FINANCIAL_ANALYSIS_ENABLED=1` feature flag is set, the additive
-  financial-records migration is applied, and the worker has `AI_GATEWAY_API_KEY`.
-  The flag defaults off. See `docs/FINANCIAL_RECORDS_ANALYSIS.md` for supported
-  files, limits, privacy, and report behavior.
+- Attachments that answer a records request are read when the
+  `fretgone-received-records.sql` migration is applied and the worker has
+  `AI_GATEWAY_API_KEY`. See `docs/RECEIVED_RECORDS_READING.md`.
+  `FRETGONE_FINANCIAL_ANALYSIS_ENABLED=1` now only controls the board's
+  monthly review of its own bank records.
 - Google may require OAuth consent-screen verification for wider deployment.
