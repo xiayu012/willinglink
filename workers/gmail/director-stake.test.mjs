@@ -20,4 +20,9 @@ assert.equal(stakeJoint(p).length, 4);
 const has = Object.entries(sweep.where).filter(([, w]) => w.has);
 assert.deepEqual(Object.keys(STAKE_LAW).sort(), has.map(([s]) => s).sort());
 for (const [s, w] of has) assert.ok(w.quote, s);
+// 不是地的争议，不写查地契、别卖别围；有受伤或索赔就提醒告诉保险。
+const bite = stakeResolution({ who: 'one director', matter: 'a dog bite in the park and a threat to sue', money: false });
+assert.doesNotMatch(bite, /title search|survey|build on|fence|will not lien/);
+assert.match(bite, /insurer in writing/);
+assert.doesNotMatch(paper, /insurer in writing/);
 console.log('director stake ok');
