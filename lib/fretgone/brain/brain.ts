@@ -1,3 +1,4 @@
+import { oneOwnersIdea } from "@/workers/gmail/owner-idea.mjs";
 import { isRoad, takeoverSaid } from "@/workers/gmail/road-repair.mjs";
 import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
 import { outsidersUse } from "@/workers/gmail/pool-keys.mjs";
@@ -25,6 +26,7 @@ import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
+import { earlierWorkSaid, isMissingPart } from "@/workers/gmail/missing-part.mjs";
 import { throughSaid } from "@/workers/gmail/through-home.mjs";
 import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsDuesPlan, DUES_ALL_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
@@ -36,6 +38,7 @@ import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { leftClosedSession } from "./first-step";
+import { boardAfterNoQuorum } from "@/workers/gmail/no-quorum.mjs";
 import { notInMyPapers } from "@/workers/gmail/bought-papers.mjs";
 import { hoaStartedLater, nobodyVoted, notInRegister, onlyRestrictions, paidDues, saidNeverSetUp } from "@/workers/gmail/authority-request.mjs";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
@@ -617,9 +620,13 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "set-monthly-dues" && typeof got.amounts === "string") { const x = saidAmounts(got.amounts, said); if (x) got.amounts = x; else delete got.amounts; }
   // 候选人已经报上名了，信就不能说“来不及报名”（2026-12-23，si745k）。
   if (id === "board-election" && Array.isArray(got.problems) && got.problems.includes("late") && candidatesIn(said)) got.problems = [...new Set(got.problems.filter((x) => x !== "nomination").map((x) => (x === "late" ? "squeezed" : x)))];
+  // 只是一位业主的主意，信里不能写“董事会正在计划”（2026-12-23，ucmb7z）。
+  if (id === "expense-discussion" && got.idea === undefined && old?.values.idea === undefined && oneOwnersIdea(said)) got.idea = true;
   // 镇里不接管小区的路：他说过的那一句直接进给镇里的信（2026-12-23，u2sr8w）。
   if (id === "repair" && !got.takeover && !old?.values.takeover && isRoad(String(got.problem ?? old?.values.problem ?? ""), String(got.where ?? old?.values.where ?? "")) && takeoverSaid(said)) got.takeover = takeoverSaid(said);
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
+  // 少了保温棉这类：协会以前在那里动过工，是最要紧的线索，模型没填就由代码补（2026-12-23，1lb0uqh）。
+  if (id === "repair" && !got.earlier && !old?.values.earlier && isMissingPart(String(got.problem ?? old?.values.problem ?? "")) && earlierWorkSaid(said)) got.earlier = earlierWorkSaid(said);
   // 活只能从楼上、隔壁屋里干，协会却叫他自己去问：信请协会去约那一户（2026-12-23，1l88w3y）。
   if (id === "repair" && !got.through && !old?.values.through && throughSaid(said)) got.through = throughSaid(said);
   // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。
@@ -644,6 +651,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 自己花钱请的公司被要求退掉：没有“怎么通过的规则”可问，改问哪一条管得到业主自己家（2026-12-23 俄亥俄公寓帖，1atib6i）。
   // 买房时给的文件里没有这条规矩（2026-12-23，wrjehy）：宠物的另有一封。
   if (id === "rules-vote" && notInMyPapers(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "papers"])];
+  // 业主会人数不够，董事会说自己可以定（2026-12-23，x4kyaz）：不再问“怎么通过的”，改问归谁定，并补开一次会。
+  if (id === "rules-vote" && boardAfterNoQuorum(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "noquorum"])];
   if (id === "rules-vote" && got.service === undefined && old?.values.service === undefined && ownCompany(said)) got.service = true;
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];

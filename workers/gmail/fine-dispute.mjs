@@ -235,6 +235,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
       ...(lien ? fineLienAsks({ state, condo: kind === 'condo', notice, fixed }) : []),
       ...(hearing === 'later'
         ? ['Take the fine off my account until the hearing has been held and the board has decided. If the next meeting is weeks away, that is no reason to charge it first.', 'Tell me the date of the hearing, and send me the fine schedule and the written procedure for fines and appeals.']
+        : hearing === 'couldnotgo'
+          ? [`Set a new hearing, or decide this again after reading this letter. I could not attend the ${day ? `one on ${day}` : 'last one'}. Send me ${lien ? '' : 'the notice of it, the written decision, and '}the schedule of fines the amount comes from.`]
         : hearing === 'missed'
         ? [`Set a new hearing and send me the notice early enough to attend.${day ? ` The one on ${day} took place without me because I did not get the notice in time.` : ' The last one took place without me because I did not get the notice in time.'} Send me proof of when and how that notice was sent.`]
         : hearing === 'done'

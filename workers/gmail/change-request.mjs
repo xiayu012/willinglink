@@ -485,3 +485,26 @@ const SAID = [
   ['ac', /\b(install|replac\w*|add|new)\b[^.!?\n]{0,30}\b(air condition\w*|mini-?split|a\/?c unit|heat pump)\b/i], ['exterior', /\b(re)?paint(ing)?\b[^.!?\n]{0,30}\b(house|home|door|exterior|trim|shutters)\b/i],
 ];
 export const changeSaid = (/** @type {string} */ said) => { const hit = SAID.filter(([, re]) => /** @type {RegExp} */ (re).test(said)); return hit.length === 1 ? String(hit[0][0]) : ''; };
+
+/**
+ * 给已经在等的师傅或供货商（2026-12-23，r/HOA 1kjbds8：佛州新房主订了软水机，装的当天师傅才问协会要埋地还是放在垫砖上；协会一周没回音，供货商催着提货）。
+ * 没先问协会不是师傅的错，信里就这么说。只求三样：先替他留着或先送到家、价钱照书面报价、给一份董事会看得懂的安装说明（这份常能让审批快起来）。
+ * 不许诺哪天批下来，也不让他先开工。师傅是小区以外的人，不提 FretGone。
+ */
+export function waitingContractorLetter({ waitingFor = '', details = '', denied = '', name = '', home = '' }) {
+  const t = (/** @type {unknown} */ x) => String(x ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+  if (!t(waitingFor)) return null;
+  return [
+    'Hello,', '',
+    `This is about the work at ${t(home) || 'my home'}${t(details) ? `: ${t(details)}` : ''}.`,
+    t(denied) ? 'My homeowners association has not approved it, and I am asking it to look again. Please do not start yet.' : 'My homeowners association has to approve it first, and I am still waiting for its answer. Please do not start yet. I have asked it for a written answer.',
+    'I should have checked this with the association earlier, and I am sorry for the trouble it causes you.',
+    '', `Where things stand on your side, as I understand it: ${t(waitingFor)}.`,
+    '', 'Can you please tell me:',
+    '1. How long you or your supplier can hold it. If that is a problem, whether you can deliver it to my home now so that it is out of your way.',
+    '2. Whether the written price stays the same if the date moves. If anything is added, please tell me the amount and the reason before I agree to it.',
+    '3. Which way of installing it you recommend, with one page I can give the board: the size, where it goes, a photo or drawing, and your license number.',
+    '', 'I will write to you as soon as the board answers, so that we can set a date.',
+    ...([name, home].map(t).filter(Boolean).length ? ['', ...[name, home].map(t).filter(Boolean)] : []),
+  ].join('\n');
+}

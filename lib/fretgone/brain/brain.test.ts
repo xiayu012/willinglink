@@ -886,6 +886,14 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   assert.equal(alsoReady("Your letter is ready.", four.slice(0, 1)), "");
   assert.equal(alsoReady("They are all on your screen.", four), "");
 }
+// 2026-12-23 读帖 x4kyaz：业主会人数不够，董事会说自己可以定，问归谁定，另给全体业主一封凑人数
+{
+  const said = "I'm in a condo in Washington state. At our annual meeting there was no quorum. The board says they can just pass the new rules and the budget on their own.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "rules-vote", facts: { state: "Washington", condo: true, problems: ["novote"], rule: "the new rules and the budget" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "rules-vote");
+  assert.match(d?.body ?? "", /who decides it: the owners or the board/);
+  assert.match((await import("../features/registry")).manifestById("rules-vote")?.second?.(d?.values as never)?.body ?? "", /Too few of us came/);
+}
 // 2026-12-23 读帖 k6a5z2、1qzue6i：信里已经要“哪一条，没有就书面确认”，补问又来一遍
 {
   const { keepAsks } = await import("./also-ask");
@@ -1002,6 +1010,14 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   assert.match(d?.body ?? "", /I am not asking who complained[\s\S]*sets a deadline to dispute[\s\S]*taken inside my fence[\s\S]*58-4608\(c\)/);
   const { manifestById } = await import("../features/registry");
   assert.match(manifestById("violation-response")?.second?.({ ...d?.values } as never)?.body ?? "", /do not come onto my property again/);
+}
+// 一位业主想装大门，董事会还没决定（2026-12-23，ucmb7z）：信不能写成董事会在计划
+{
+  const said = "We are an 18-unit condo in Ohio and share a driveway with three apartment complexes. An HOA member is now saying he wants us to become a gated community. He says it will add $30,000 to each condo. I want facts for the meeting.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "expense-discussion", facts: { state: "Ohio", expense: "a gate at the driveway" } })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "expense-discussion");
+  assert.match(d?.body ?? "", /An owner has proposed this[\s\S]*right to use the driveway/);
+  assert.doesNotMatch(d?.body ?? "", /The board is planning/);
 }
 console.log("brain ok");
 })();
