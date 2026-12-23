@@ -77,12 +77,32 @@ export const SOLAR_LIMITS = {
   Hawaii: 'Under Haw. Rev. Stat. §196-7, no covenant may prevent solar on a single-family home or townhouse you own, rules may not cut efficiency by more than 25% or add more than 15% to the cost, and no fee may be charged for placing it.',
 };
 
+const NO_RECORD = /no (record|evidence|approval)|can(not|'t|’t) find|never approved|not approved|no such approval|official (copy|version|minutes)|没有(记录|批准)|查不到/i;
+
 export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, records = false, fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
   const disability = disabilityIn || change === 'animal' || change === 'service';
   const rule = change === 'animal' || change === 'service';
+  // 有书面批准、现在这届说“没有记录”：最小的一封信——交上批准，请归档并书面确认。不假定对方故意（2026-12-23 jimmy：最小必要）。
+  if (t(approval) && NO_RECORD.test([why, denied, details, answer].join(' '))) {
+    return [
+      hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+      '',
+      `The association has already approved ${CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''} in writing. I understand the current board has no record of that approval; the files may not have been passed on to you.`,
+      ...(/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? [`It was approved on ${t(approval)}.`] : [`${t(approval)}.`]),
+      'I attach the written approval, and any minutes I have that record it.',
+      '',
+      'Please:',
+      '1. Add these to the association\'s records.',
+      `2. Confirm in writing, by ${due}, that the approval stands.`,
+      '3. If you believe it does not, tell me the provision you rely on and why.',
+      '',
+      'Please reply to this email.',
+      ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+    ].join('\n');
+  }
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
