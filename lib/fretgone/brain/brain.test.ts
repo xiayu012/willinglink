@@ -617,6 +617,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["pool-keys"]);
   assert.match(made?.drafts[0].body ?? "", /same kind of key: the written quote \(the figure I was given: \$5,600 to rekey the gate\)/);
 }
+// 会费包的草坪养护被邻居叫停（2026-12-23，153dcfd）：不写成报修；认了要冲洗外墙的那封也不再要证据和听证
+{
+  const said = "I got a notice that my siding is dirty. I'll wash it. But our dues pay for full lawn care and my lawn is nothing but clover, because a neighbor with an allergy told the crew to stop.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "repair", facts: { state: "Maryland", problem: "the lawn is not getting its fertilizer" } }), call("draft_letter", { id: "violation-response", facts: { state: "Maryland", about: "the dirty siding", stance: "time", side: "I agree it needs washing and I will do it." } })] }, { tool_calls: [call("draft_letter", { id: "paid-service", facts: { service: "full lawn care", stopped: "a neighbor with an allergy told the crew to stop", health: true } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id).sort(), ["paid-service", "violation-response"]);
+  const notice = made?.drafts.find((x) => x.id === "violation-response")?.body ?? "";
+  assert(!/evidence|depository/.test(notice) && /no fine if it is done by then/.test(notice), notice);
+}
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
@@ -702,6 +710,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(d?.body ?? "", /did not find it[\s\S]*good neighbors/);
   assert.doesNotMatch(d?.body ?? "", /ever set up/);
   assert.equal(made?.drafts.some((x) => x.id === "records"), false);
+}
+// 几户邻居后来自己成立的协会：不写“请改车辆规矩”，通知在“凭什么管我”那封里争，另有一封给每一户（2026-12-23，wh8w0q）
+{
+  const said = "I have owned my house for 25 years and there was never any HOA here. In 2019 a few neighbors set one up as a nonprofit. Nobody voted for the board. They want $700 from every home and threaten fines over my boat, which has been in my driveway for 13 years.";
+  const cart = async () => ({ ok: true, ids: ["vehicle-rule"], usd: 0, top: "vehicle-rule" });
+  const plain = await talk(undefined, said, { pick: cart as never, engine: (async () => ({ text: "Ask first.", usd: 0 })) as never });
+  assert.deepEqual(plain?.offers?.map((o) => o.id), ["authority-request"]);
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "vehicle-rule", facts: { kind: "boat", vehicle: "boat" } }), call("draft_letter", { id: "authority-request", facts: { amount: "$700", rule: "a boat in my driveway", since: "13 years" } })] }, { content: "Ready." }) });
+  assert.equal(made?.drafts.some((x) => x.id === "vehicle-rule"), false);
+  assert.match(made?.drafts.find((x) => x.id === "authority-request")?.body ?? "", /notice about a boat in my driveway[\s\S]*elected them/);
+  assert.match((await import("../features/registry")).manifestById("authority-request")?.second?.(made?.drafts.find((x) => x.id === "authority-request")?.values as never)?.body ?? "", /To the other owners in our neighborhood/);
 }
 // 还没成交的买家担心储备金：不写“我是业主”的查账信，改问协会，另请经纪人延期（2026-12-23，1dvnhi5）
 {
@@ -858,6 +877,38 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const d = made?.drafts.find((x) => x.id === "board-manager");
   assert.match(d?.body ?? "", /signed management agreement with every amendment/);
   assert.doesNotMatch(d?.body ?? "", /will not renew/);
+}
+// 会长说董事会想做节水绿化（2026-12-23，1fa1eca）：不是“请董事会考虑”，是给董事一封、给全体业主一封，带上花费。
+{
+  const said = "I'm president of our HOA in Colorado, 270 homes. Water for irrigating turf is 1/3 of our budget, almost $100K a year. The board wants to xeriscape two pocket parks and the medians.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-proposal", facts: { kind: "adopt", proposal: "Xeriscape the two pocket parks and the medians. Keep irrigation for the trees." } })] }, { content: "The letters are on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "board-proposal");
+  assert.match(d?.body ?? "", /To the directors[\s\S]*\$100K a year/);
+  const all = made?.drafts.find((x) => x.id !== "board-proposal" || x !== d)?.body ?? JSON.stringify(made?.drafts);
+  assert.match(all, /\$100K/);
+  assert.doesNotMatch(JSON.stringify(made?.drafts), /leak or damage/);
+}
+// 佛州公寓，董事会从不回信，会长动了手（2026-12-23，1q6wn3x）
+{
+  const said = "I own a unit in a 55+ condo in Florida. The board never answers my emails. They towed my late mother's car while it was in probate. Rules are enforced for some people only. The president grabbed me and told me to watch my back. I filed a police report.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [
+    call("draft_letter", { id: "board-conduct", facts: { kind: "threat", who: "the board president", what: "The president grabbed me and told me to watch my back.", state: "Florida" } }),
+    call("draft_letter", { id: "equal-enforcement", facts: { cited: "a rule I was cited for" } }),
+    call("draft_letter", { id: "tow-notice", facts: { state: "Florida" } }),
+    call("draft_letter", { id: "written-answer", facts: { question: "Why are rules enforced for some people only?", state: "Florida" } }),
+  ] }, { content: "The letters are on your screen." }) });
+  const of = (id: string) => made?.drafts.find((x) => x.id === id)?.body ?? "";
+  assert.match(of("board-conduct"), /put hands on me[\s\S]*Police: I filed a police report\.[\s\S]*718\.112/);
+  assert.doesNotMatch(of("equal-enforcement"), /I received a notice|cited for/);
+  assert.match(of("tow-notice"), /My late mother's car was towed/);
+  assert.match(of("written-answer"), /have not had an answer[\s\S]*30 days/);
+  const { handsOn, policeSaid } = await import("./brain");
+  assert.equal(handsOn("The board hit me with a fine"), false);
+  assert.equal(policeSaid("Should I call the police?"), "");
+  const { needsInquiry } = await import("./first-step");
+  assert.equal(needsInquiry(said), true);
+  assert.equal(needsInquiry("I live in an HOA of single-family homes in Florida and the board never answers my emails"), false);
+  assert.equal(needsInquiry("Our HOA in Washington ignores my letters"), true);
 }
 console.log("brain ok");
 })();

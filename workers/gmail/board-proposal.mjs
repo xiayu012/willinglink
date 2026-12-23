@@ -191,7 +191,8 @@ export function ownersNotice({ kind = '', work = '', why = '', meeting = '', ass
       m ? `We are holding an information meeting for all owners: ${m}. You can ask anything there. Nothing is voted on at this meeting.` : 'We will hold an information meeting for all owners and send you the date. You can ask anything there. Nothing is voted on at this meeting.', '',
       'Until then, please:',
       '- Reply with your questions, and we will answer them for everyone at the meeting.',
-      '- Tell us about any leak or damage at your home that may be part of this, with a photo and the date you first saw it.',
+      // 只有修房子的活才请业主报漏水和损坏，改绿化这类事不问。
+      ...(/\b(?:roof|wall|plumb|pipe|siding|balcon|deck|elevator|window|foundation|concrete|repair|masonry)/i.test(`${w} ${y}`) || !w ? ['- Tell us about any leak or damage at your home that may be part of this, with a photo and the date you first saw it.'] : []),
       '- If you are selling your home, give this message to your agent and the buyer.',
       '- If you bought recently and this is news to you, write to us. We will go through it with you.', '',
       ...(name ? [name] : []), 'For the board',

@@ -55,9 +55,37 @@ export const notInRegister = (/** @type {string} */ said) => /\b(?:can['’]?t|c
 export const onlyRestrictions = (/** @type {string} */ said) => /\b(?:all (?:that )?it (?:has|says|covers)|only (?:has|contains|covers|lists)|just (?:has|contains|lists))\b[^.!?\n]{0,30}\b(?:building )?restrictions\b|\b(?:recorded|document|declaration|deed)\b[^.!?\n]{0,60}\b(?:says nothing|no mention|does ?n['’]?o?t (?:mention|say anything))\b[^.!?\n]{0,30}\b(?:dues|association|hoa)\b/i.test(said);
 export const paidDues = (/** @type {string} */ said) => /\b(?:I|we)(?: did| have| had|['’]ve)?(?: to)? (?:already )?(?:paid|pay|write|wrote|sent)\b[^.!?\n]{0,30}\b(?:dues|check|\$\s?\d+)/i.test(said);
 
+// 读帖 2026-12-23（r/fuckHOA wh8w0q）：住了二十五年从没有协会，2019 年几户邻居自己成立一个，寄来一份谁都没签过的 1991 年限制，没选举，
+// 拆了门口的墙要每户七百，又要罚停了十三年的船。网站除了问凭什么收钱，另写一封“请把我的船这条规矩改一改”：等于先认了它管得着。
+// 登记过的旧限制，没签过也可能管得着这块地；所以真正要问的是：旧文件登没登记、有没有点名一个协会、这个新成立的协会怎么接到那些权力、谁选的董事。
+// 这件事什么时候算完：每一户都看到登记件（或看到没有），该撤的通知撤了；真有权的，业主自己选一次董事。所以另有一封给每一户。
+/** 他住进来时没有协会，后来几户邻居自己成立了一个。开发商还没交房的新小区不算。 */
+export const hoaStartedLater = (/** @type {string} */ said) => {
+  const formed = /\b(?:neighbou?rs?|residents?|homeowners|owners|people|families|group|couple|they|someone)\b[^.!?\n]{0,60}\b(?:formed|set|started|created|incorporated|established|revived|reactivated|resurrected)\b[^.!?\n]{0,40}\b(?:hoa|association|one up|non-?profit)\b|\b(?:hoa|association)\b[^.!?\n]{0,30}\b(?:was|got|were) (?:just |only |recently |suddenly )?(?:formed|set up|started|created|incorporated|established|revived|reactivated|resurrected)\b/i;
+  const none = /\b(?:never|no|wasn['’]?t|was not|without)\b[^.!?\n]{0,25}\b(?:hoa|homeowners['’]? association|association)\b|\b(?:hoa|association)\b[^.!?\n]{0,20}\b(?:never existed|did ?n['’]?o?t exist)\b/i;
+  return formed.test(said) && none.test(said) && !/\b(?:developer|builder) (?:is )?(?:still|building|selling|controls)\b/i.test(said);
+};
+/** 董事没人选过。 */
+export const nobodyVoted = (/** @type {string} */ said) => /\bself[- ]appointed\b|\bappointed (?:themselves|himself|herself)\b|\b(?:nobody|no one|none of us|we never|never) (?:ever )?(?:voted|elected)\b|\b(?:no|never (?:had|held|have had) an?|without an?|(?:did ?n['’]?o?t|did not) (?:hold|have) an?y?) elections?\b|\b(?:were|was) (?:never|not) elected\b/i.test(said);
+
 /** 给其他业主的一封：不指责谁，问手里有什么纸、想怎么办，答案再发给每一户（包括管事的两位）。 */
-export function neighborsLetter({ amount = '', hoaName = '', name = '', home = '' }) {
+export function neighborsLetter({ newGroup = false, rule = '', forWhat = '', amount = '', hoaName = '', name = '', home = '' }) {
   const amt = money(amount) || amountText(amount).replace(/(?:\s+in)?\s+(?:dues|fees?|assessments?)$/i, '');
+  if (newGroup) {
+    const asks = [...(amt ? [`asks every home for ${amt}${clean(forWhat) ? ` for ${clean(forWhat)}` : ''}`] : []), ...(clean(rule) ? [`has written to me about ${clean(rule)}`] : [])];
+    return [
+      'To the other owners in our neighborhood', '',
+      `Some owners have set up an association for our homes${clean(hoaName) ? `, ${clean(hoaName)}` : ''}.${asks.length ? ` It ${asks.join(' and ')}.` : ''} I have asked it in writing for the recorded document that gives it power over our homes. The answer matters to all of us, so I would like us to look at it together.`, '',
+      'Please tell me:',
+      '1. Do your deed, title insurance or closing papers list a declaration of covenants or name an association? If so, please send me that page or its recording number.',
+      `2. Were you ever invited to vote for its directors${amt ? `, or asked before the ${amt} was decided` : ''}?`,
+      '3. Have you paid, or received a notice, a fine or a lien warning?',
+      '4. What would you like from here: a voluntary group, a properly set up association with directors we all elect, or no association?', '',
+      'I am not accusing anyone. Shared places need someone to look after them, and I would like all of us to decide how that is done and who pays.', '',
+      'I will send every owner, including those who set it up, the papers I receive and how people answered question 4. Please reply even if you have no papers.',
+      ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+    ].join('\n');
+  }
   return [
     hoaName ? `To the owners in ${clean(hoaName)}` : 'To the other owners in our neighborhood', '',
     'I would like to understand how our association was set up and what it can do. I am asking every owner, because one of you may have the papers.', '',
@@ -71,10 +99,12 @@ export function neighborsLetter({ amount = '', hoaName = '', name = '', home = '
   ].join('\n');
 }
 
-export function authorityRequestLetter({ unregistered = false, noDues = false, paid = false, amount = '', informal = false, developerHolds = false, plan = '', noDeed = false, newlyFormed = false, leave = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function authorityRequestLetter({ selfAppointed = false, rule = '', since = '', forWhat = '', unregistered = false, noDues = false, paid = false, amount = '', informal = false, developerHolds = false, plan = '', noDeed = false, newlyFormed = false, leave = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   // “$100 a year dues”接在“the … it has asked for”后面不通，去掉尾巴上的 dues。
   const amt = money(amount) || amountText(amount).replace(/(?:\s+in)?\s+(?:dues|fees?|assessments?)$/i, '');
   const what = noun(plan);
+  const cited = clean(rule);
+  const long = clean(since).replace(/^(?:for|since) (?=\d|about|over|more|almost|nearly)/i, '');
   const items = [
     noDues
       ? 'Any recorded document that requires owners to belong or to pay, with its recording number, date and county. The one I have found recorded sets building restrictions and says nothing about an association or dues.'
@@ -83,12 +113,15 @@ export function authorityRequestLetter({ unregistered = false, noDues = false, p
     unregistered
       ? 'How the association was set up: its articles or other founding document and its state filing number, or a plain statement that it was never registered. I looked in the state\'s business register and did not find it.'
       : "The association's articles of incorporation or other formation document, and proof that it is in good standing.",
+    ...(newlyFormed && !unregistered && !informal ? ['The provision of the recorded declaration that names this association, or the recorded document that handed it the powers in the declaration, with its date.'] : []),
+    ...(selfAppointed ? ["The names of the directors, the date of the owners' meeting that elected them, and the notice and vote count of that meeting. If there was no election, the date by which all owners will be able to hold one."] : []),
     'The provision that authorizes the association to charge assessments to my home, and how the current amount was set.',
     ...(unregistered && paid ? ['What the dues have paid for in the last three years, what is left, and who can sign on the account. A short list is enough.'] : []),
-    ...(amt && !(unregistered && paid) ? [`An itemized statement showing how the ${amt} was calculated.`] : []),
+    ...(amt && !(unregistered && paid) ? [clean(forWhat) ? `How the ${amt} for ${clean(forWhat)} was decided: who approved it and when, who owns the property it was spent on, and the contract and paid invoices.` : `An itemized statement showing how the ${amt} was calculated.`] : []),
     // 自己都说没成立过协会的，最省事的答复就是承认交钱自愿；不替业主下“不用交”的结论。
     ...(informal || unregistered || noDues ? [`If there is no such document or provision, a plain statement that joining and paying${amt ? ` the ${amt}` : ''} are voluntary.`] : []),
     ...(developerHolds ? ["The recorded document, if there is one, by which the developer handed its rights under the declaration to the association. If there is none yet, please tell every owner in writing before accepting those rights, so that owners can be heard first."] : []),
+    ...(cited ? [`The recorded provision that does not allow ${cited}, the provision that lets the association fine an owner or record a lien over it, and the date the association began to hold those powers.`] : []),
     ...(what ? [`The provision, if any, that requires the association's approval for ${what} on my lot, and the date the association began to hold that power.`] : []),
     // 车轮 2026-12-18：“进了 HOA 还能退出吗 / 把我的地块移出去”这类帖子导购以前答“没有功能”。只问条款和所需票数，不说能不能退。
     ...(leave ? ['The provision, if any, that allows a lot to be withdrawn from the association or the association to be terminated, and the vote or consent it requires.'] : []),
@@ -102,11 +135,12 @@ export function authorityRequestLetter({ unregistered = false, noDues = false, p
     ...(paid ? [`I have paid${amt ? ` the ${amt}` : ' the dues'}. Please do not read that as my agreement that my lot must belong or pay.`] : []),
     ...(informal ? ['As I understand it, no association was ever set up for this neighborhood.'] : []),
     ...(developerHolds ? ['As I understand it, the developer still holds the rights under the recorded declaration.'] : []),
+    ...(cited ? [`I have also received a notice about ${cited}.${long ? ` It has been like that for ${long}.` : ''} I dispute that notice until the association shows that it has the power to send it.`] : []),
     '',
     `Please send me, by ${addDays(today, AUTH_DAYS)}:`,
     ...items.map((x, n) => `${n + 1}. ${x}`),
     '',
-    paid && unregistered ? 'I am not accusing anyone, and I would like us to stay good neighbors. If the answer to some of these is that there is no such paper, please just say so.' : 'Until I have these, please do not record a lien or send my account to collection, and please treat any amount demanded as disputed.',
+    paid && unregistered ? 'I am not accusing anyone, and I would like us to stay good neighbors. If the answer to some of these is that there is no such paper, please just say so.' : `Until I have these, please do not ${cited ? 'fine me, ' : ''}record a lien or send my account to collection, and please treat any amount demanded as disputed.${newlyFormed && selfAppointed ? ' I am asking the other owners the same questions, and I will share your answer with them.' : ''}`,
     '',
     'Please reply to this email.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),

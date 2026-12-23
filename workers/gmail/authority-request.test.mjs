@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { authorityHolderLetter, authorityRequestLetter, neighborsLetter, notInRegister, onlyRestrictions, paidDues, saidNeverSetUp } from './authority-request.mjs';
+import { authorityHolderLetter, authorityRequestLetter, hoaStartedLater, neighborsLetter, nobodyVoted, notInRegister, onlyRestrictions, paidDues, saidNeverSetUp } from './authority-request.mjs';
 
 const blank = authorityRequestLetter({ today: '2026-12-17' });
 assert.doesNotMatch(blank, /\[/);
@@ -13,7 +13,7 @@ assert.doesNotMatch(blank, /5\. |My deed|formed or began/);
 
 const full = authorityRequestLetter({ amount: '$1,250.50', noDeed: true, newlyFormed: true, hoaName: 'Oak HOA', name: 'Ana', home: '12 Elm St', today: '2026-12-17' });
 assert.match(full, /pay the \$1,250\.5 it has asked for\./);
-assert.match(full, /5\. An itemized statement showing how the \$1,250\.5 was calculated\./);
+assert.match(full, /6\. An itemized statement showing how the \$1,250\.5 was calculated\./);
 assert.match(full, /My deed and the documents I received at closing do not mention the association\./);
 assert.match(full, /formed or began collecting after I bought my home\./);
 assert.match(full, /do not record a lien/);
@@ -46,4 +46,16 @@ assert.doesNotMatch(mi, /ever set up|record a lien|itemized|\.\./);
 const nb = neighborsLetter({ amount: '$50' });
 assert.match(nb, /Do you pay the \$50/);
 assert.doesNotMatch(nb, /undefined|\[|§|\.\./);
+// r/fuckHOA wh8w0q：二十五年没有协会，几户邻居后来自己成立一个，没选举，要钱又要罚船
+const later = 'I have owned my house for 25 years and there was never any HOA here. In 2019 a few neighbors set one up as a nonprofit. Nobody voted for the board, they appointed themselves.';
+assert.ok(hoaStartedLater(later) && nobodyVoted(later) && !saidNeverSetUp(later));
+for (const x of ['The HOA was formed in 1998 by the developer.', 'There was no HOA president elected this year.', 'My neighbors formed a committee to talk to the HOA board.']) assert.ok(!hoaStartedLater(x), x);
+const grp = { amount: '700', newlyFormed: true, selfAppointed: true, rule: 'a boat in my driveway', since: 'for 13 years', forWhat: 'a new entrance wall' };
+const g1 = authorityRequestLetter({ ...grp, today: '2026-12-23' });
+assert.match(g1, /notice about a boat in my driveway\. It has been like that for 13 years\. I dispute/);
+assert.match(g1, /names this association[\s\S]*elected them[\s\S]*\$700 for a new entrance wall was decided[\s\S]*does not allow a boat[\s\S]*do not fine me, record a lien/);
+assert.doesNotMatch(g1, /undefined|\[|§|itemized|\.\./);
+const g2 = neighborsLetter({ ...grp, newGroup: true });
+assert.match(g2, /asks every home for \$700 for a new entrance wall and has written to me about a boat/);
+assert.doesNotMatch(neighborsLetter({ newGroup: true }), /undefined|\[|§| It {2}|\$/);
 console.log('authority-request tests passed');
