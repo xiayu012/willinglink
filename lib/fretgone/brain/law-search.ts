@@ -17,7 +17,7 @@ export const isBill = (url: string) => new RegExp(BILL, "i").test(url) && !new R
 
 /** 法适用于哪些小区的原句，语义检索常常只捞到其中一半（2026-12-23，1clx7hz：堪萨斯只读到 58-4605 的“生效后设立”，
  *  回答说老小区大多不适用；58-4606(a) 其实把 2011 年前设立的也管进来了）。原文逐字摘录，固定放在最前面。 */
-const SCOPE: Record<string, { url: string; text: string }> = {
+const SCOPE: Record<string, { url: string; text: string; when?: RegExp }> = {
   KS: {
     url: "https://www.hopb.co/kansas-uniform-common-interest-owners-bill-of-rights-act-chapter-58-article-46",
     text: "K.S.A. 58-4605(a): This act, and amendments thereto, apply to all common interest communities that contain 12 or more units that may be used for residential purposes and are created within this state after the effective date of this act. K.S.A. 58-4606(a): This act, and amendments thereto, apply to all common interest communities that contain 12 or more units that may be used for residential purposes created in this state before the effective date of this act; but this act, and amendments thereto, do not apply with respect to actions or decisions of an association or its board of directors concerning events and circumstances occurring before the effective date of this act. K.S.A. 58-4605(b): This section shall take effect on and after January 1, 2011.",
@@ -27,9 +27,19 @@ const SCOPE: Record<string, { url: string; text: string }> = {
     url: "https://www.hopb.co/north-carolina-hoa-laws-planned-community-act-chapter-47f",
     text: "N.C.G.S. 47F-1-102(a): This Chapter applies to all planned communities created within this State on or after January 1, 1999, except as otherwise provided in this section. 47F-1-102(c): Notwithstanding subsection (a) of this section, G.S. 47F-1-104 (Variation), G.S. 47F-2-103 (Construction and validity of declaration and bylaws), G.S. 47F-2-117 (Amendment of declaration), G.S. 47F-3-102(1) through (6) and (11) through (17) (Powers of owners' association), G.S. 47F-3-103(f) (Executive board members and officers), G.S. 47F-3-104 (Transfer of special declarant rights), G.S. 47F-3-107(a), (b), and (c) (Upkeep of planned community; responsibility and assessments for damages), G.S. 47F-3-107.1 (Procedures for fines and suspension of planned community privileges or services), G.S. 47F-3-108 (Meetings), G.S. 47F-3-115 (Assessments for common expenses), G.S. 47F-3-116 (Lien for sums due the association; enforcement), G.S. 47F-3-118 (Association records), and G.S. 47F-3-121 (American and State flags and political sign displays) apply to all planned communities created in this State before January 1, 1999, unless the articles of incorporation or the declaration expressly provides to the contrary",
   },
+  // 新罕布什尔公寓：董事领报酬要每年三分之二通过。“officer” 的定义含全体董事，转述页常把 II-a 里的 “or board member” 丢掉
+  // （1w4r49x：回答说不兼任干事的董事也许按附则一次表决就行）。只在捞到 356-B:40 时补原文。
+  NH: {
+    url: "https://www.gc.nh.gov/rsa/html/XXXI/356-B/356-B-mrg.htm",
+    when: /356-B:40(?![-\d])|officer shall not directly receive/i,
+    text: "RSA 356-B:3, XXIII: “Officer” means any member of the board of directors or official of the unit owners' association. RSA 356-B:40, II-a: An officer shall not directly receive any salary or compensation from the association for the performance of duties as an officer or board member and shall not in any other way benefit financially from service to the association. II-b: If annually approved by a 2/3 majority of the voting interests present at a properly called meeting of the association, the association may waive the requirements of paragraph II-a.",
+  },
 };
 
-export const withScope = (code: string, found: { url: string; text: string }[]) => (found.length && SCOPE[code] ? [SCOPE[code], ...found] : found);
+export const withScope = (code: string, found: { url: string; text: string }[]) => {
+  const s = SCOPE[code];
+  return s && found.length && (!s.when || found.some((f) => s.when!.test(f.text))) ? [{ url: s.url, text: s.text }, ...found] : found;
+};
 
 let db: ReturnType<typeof postgres> | undefined;
 
