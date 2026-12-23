@@ -76,7 +76,6 @@ export const changeRequest: FeatureManifest = {
     return said.length ? said.join(" ") : null;
   },
   joint: (a) => changeRequestJointItems({ ...texts(a, "change", "similar"), ...checks(a, "noStandards", "disability"), denied: Boolean(a.denied) }),
-  joint: (a) => changeRequestJointItems({ ...texts(a, "change", "similar"), ...checks(a, "noStandards", "disability") }),
   subject: (a) => a.records === true && !a.details && (a.change === "service" || !a.change || a.change === "other") ? "Your request for medical records" : "Request to approve a change to my home",
   // 不设默认选项：原来默认“空调”，用户没说要改什么时，网站 AI 会替他向董事会申请空调（2026-12-23 实测）。没选就写“我家的一处改动”。
   letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built", "records", "fined") }),
