@@ -37,6 +37,26 @@ function formerDirectorsLetter({ company, problems, endDate, hoaName, name, role
   ].join('\n');
 }
 
+// 董事一个人写的（2026-12-23，r/HOA 1psig51）：董事会没表决过，多数还向着物业。写成“代表董事会”、说董事会会考虑解约，都不是事实，
+// 对方一转发就伤到他自己。只以董事身份要那几张纸，并说明会带到董事会。
+function oneDirectorLetter({ company, problems, hoaName, name, role, due }) {
+  const sign = [name, role || 'Director', hoaName].filter(Boolean);
+  return [
+    company ? `To ${t(company)}` : 'To our management company', '',
+    `I am a director${hoaName ? ` of ${hoaName}` : ''} and I am writing in that role only. The board has not voted on this, and I am not giving you an instruction on its behalf.`,
+    ...(sentence(problems) ? ['', `What I am asking about: ${sentence(problems)}`] : []),
+    '',
+    `Please send every director, by ${due}:`,
+    '1. The paper behind each figure or charge above: the invoice, the statement, or for insurance the insurer\'s or broker\'s written quote.',
+    '2. The version the board agreed to and the version you have now, with who changed it, when and why.',
+    '3. For any service above: what was done, on what dates, and the section of the management agreement that covers it.',
+    '',
+    'There may be a good reason, and if so these papers will show it. I am asking the board to take this up at a meeting, and it will be easier for all of us to decide from the same papers.',
+    'Please reply to all directors.',
+    '', ...sign,
+  ].join('\n');
+}
+
 // 只是想换，还没决定（2026-12-23，r/HOA 1kgy1yi）：先不发解约通知。先把合同、账、记录和账号清单要到手，新公司才报得了价，旧公司走了也不怕缺东西。
 // 信里不说要换：这些东西董事会本来就该有。
 const FIRST = [
@@ -61,7 +81,7 @@ const BUILDER = [
 const numbered = (/** @type {string[]} */ xs) => xs.map((x, i) => `${i + 1}. ${x}`);
 
 /** 第二封。thinking：给每家想请的公司同一份问题；要结束或在交接：告诉每一户钱往哪交；开发商：问收着保证金的政府部门。 */
-export function managerSecond({ kind = '', company = '', successor = '', endDate = '', payFrom = '', homes = '', hoaName = '', name = '', role = '' } = {}) {
+export function managerSecond({ kind = '', company = '', successor = '', endDate = '', payFrom = '', homes = '', alone = false, hoaName = '', name = '', role = '' } = {}) {
   const sign = [name, role, hoaName].filter(Boolean);
   const end = sign.length ? ['', ...sign] : [];
   const us = hoaName ? t(hoaName) : 'our association';
@@ -71,7 +91,7 @@ export function managerSecond({ kind = '', company = '', successor = '', endDate
     subject: 'Management proposal: please answer these questions',
     watch: false,
     body: [
-      `${hoaName ? `${us} is` : 'We are an owners\' association'} looking at management companies.${homes ? ` We have ${t(homes)} homes.` : ''} We send every company the same questions, so please answer each one in writing.`, '',
+      `${alone ? `I am a director of ${hoaName ? us : 'an owners\' association'} and I am collecting proposals for our board to look at. The board has not decided to change companies.` : `${hoaName ? `${us} is` : 'We are an owners\' association'} looking at management companies.`}${homes ? ` We have ${t(homes)} homes.` : ''} We send every company the same questions, so please answer each one in writing.`, '',
       ...numbered([
         'Every fee: monthly, set-up, extra meetings, letters, collections, resale papers, projects, and leaving. Which of them do owners pay, and which does the association pay?',
         'Who would be our manager, how many communities that person has now, and who covers when they are away.',
@@ -130,19 +150,20 @@ export function managerSecond({ kind = '', company = '', successor = '', endDate
 /** 他真的说过董事会决定不续约、要解约，才写解约通知；只是在想换哪家，不发。 */
 export const endingDecided = (/** @type {string} */ said) => /\b(?:board|we|directors)\b[^.!?\n]{0,40}\b(?:voted|decided|agreed|resolved|approved)\b|\b(?:want|need|going|plan(?:ning)?|trying|ready|like) to (?:end|terminate|cancel|fire|drop|leave|get out of|not renew|stop|give notice)\b|\bnon-?renew|\b(?:not|never|won['’]t|don['’]t) (?:want to |going to )?renew|\b(?:stop|prevent|avoid|before)\b[^.!?\n]{0,40}\brenew|\b(?:renews? (?:itself|automatically)|auto(?:matically)?[- ]renew)|\bgiv(?:e|ing) (?:them )?notice|\bfir(?:ed|ing) (?:them|our|the)\b|决定|投票|不续约|解约/i.test(said);
 
-export function boardManagerLetter({ kind = '', company = '', problems = '', endDate = '', clause = '', successor = '', state = '', condo = false, builderSigned = false, hoaName = '', name = '', role = '', today = fineToday() }) {
+export function boardManagerLetter({ kind = '', company = '', problems = '', endDate = '', clause = '', successor = '', state = '', condo = false, builderSigned = false, alone = false, hoaName = '', name = '', role = '', today = fineToday() }) {
   const due = addDays(today, MANAGER_DAYS);
   if (kind === 'former') return formerDirectorsLetter({ company, problems, endDate, hoaName, name, role, due });
+  if (alone && (kind === 'notice' || !kind)) return oneDirectorLetter({ company, problems, hoaName, name, role, due });
   const who = hoaName ? `the Board of Directors of ${hoaName}` : 'the Board of Directors';
   const sign = [name, role, hoaName].filter(Boolean);
   // 2026-12-20 读帖：合同自动续约（1bz9mm7、17j44wb、18ml8fk、1evtsr1、1l3k3ya、1xyddt0）。过了通知期就又锁一年，
   // 所以信里要对方书面确认“不续约”和最后服务日，并先把交接清单列上。合同条款以合同为准，不引法条。
   const body = kind === 'considering'
     ? [
-        `I am writing on behalf of ${who}. The board needs its own complete file of the association's contracts, money and records.`, '',
-        `Please send the board, by ${human(due)}:`,
+        alone ? `I am a director${hoaName ? ` of ${hoaName}` : ''} and I am writing in that role only. To do that job, every director needs a complete file of the association's contracts, money and records.` : `I am writing on behalf of ${who}. The board needs its own complete file of the association's contracts, money and records.`, '',
+        `Please send ${alone ? 'every director' : 'the board'}, by ${human(due)}:`,
         ...numbered(FIRST), '',
-        'These are the association\'s own records. If something is missing or is held by someone else, please say so and tell us who has it. The board will go through this list, item by item, at its next meeting and write what is still missing into the minutes.',
+        'These are the association\'s own records. If something is missing or is held by someone else, please say so and tell us who has it. ' + (alone ? 'Please reply to all directors. I will bring what is still missing to our next board meeting.' : 'The board will go through this list, item by item, at its next meeting and write what is still missing into the minutes.'),
       ]
     : kind === 'builder'
     ? [

@@ -21,7 +21,7 @@ assert.equal(tooLateStep(shed).length, 1);
 // 刚过没过说不准、不是建起来的东西、没有期限记录的州：都不引。
 assert.deepEqual(tooLateLines({ ...shed, since: 'about two years' }), []);
 assert.deepEqual(tooLateLines({ ...shed, about: 'my trash cans' }), []);
-assert.deepEqual(tooLateLines({ ...shed, state: 'Ohio' }), []);
+for (const state of ['Ohio', 'California', 'Massachusetts', 'Missouri']) assert.deepEqual(tooLateLines({ ...shed, state }), []);
 assert.deepEqual(tooLateLines({ ...shed, state: 'Texas', since: '2023' }), []);
 
 const letter = violationResponseLetter({ state: 'Colorado', about: 'the deck behind my house', since: '2014', today });

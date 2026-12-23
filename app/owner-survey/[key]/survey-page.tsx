@@ -7,6 +7,7 @@ import styles from "../../violation/[key]/violation.module.css";
 import { closeAt, type Content, ContentFields, dayOf, payload } from "../content-fields";
 import { DuesFields, duesPayload, type DuesContent } from "../dues-fields";
 import { Adopt, BringBoard, Slips } from "./dues-cards";
+import { FileList, PickFiles } from "./files";
 import { PassOn } from "./pass-on";
 import { Results } from "./results";
 
@@ -64,7 +65,7 @@ function boardLine(v: BoardView) {
 }
 
 function Question({ v }: { v: View }) {
-  return <><h2>{v.question}</h2>{v.dues && <p>Today: ${v.dues.now.toLocaleString("en-US")} a month</p>}{v.background && <p className={styles.pre}>{v.background}</p>}</>;
+  return <><h2>{v.question}</h2>{v.dues && <p>Today: ${v.dues.now.toLocaleString("en-US")} a month</p>}{v.background && <p className={styles.pre}>{v.background}</p>}<FileList files={v.files} /></>;
 }
 const Pic = ({ c }: { c: Pick[number] }) => (c.pic ? <img src={c.pic} alt={`Picture of “${c.text}”`} loading="lazy" className={styles.surveyPic} /> : null);
 function Radios({ choices, start = [], dues, many }: { choices: Pick; start?: number[]; dues?: boolean; many: boolean }) {
@@ -126,6 +127,7 @@ function Board({ k, v, send }: { k: string; v: BoardView; send: Send }) {
         {v.bad.length > 0 && <p className={styles.error}>We could not confirm delivery to {v.bad.join(", ")}. Check the address below, or ask them in person.</p>}
         {!open && v.stage === "closed" && <a className={styles.primary} href={`/owner-survey/${encodeURIComponent(k)}/record`}>Print it for the meeting</a>}
       </section>
+      <PickFiles v={v} send={send} />
       {v.pass && <PassOn pass={v.pass} />}
       {v.adopt && v.director && <Adopt v={v} a={v.adopt} send={send} />}
       {v.byOwner && !v.director && !v.adopt?.started && <BringBoard v={v} send={send} />}
@@ -182,6 +184,7 @@ function Draft({ v, send }: { v: BoardView; send: Send }) {
           <button type="button" className={styles.secondary} onClick={() => setEditing(true)}>Change the survey</button>
         </div>
       </section>
+      <PickFiles v={v} send={send} />
       <section className={styles.card}>
         <Contact v={v} send={send} />
         <details><summary>Stop this</summary><p>Nothing has been sent, and nothing will be.</p><button type="button" className={styles.secondary} onClick={() => send("cancel")}>Stop it</button></details>

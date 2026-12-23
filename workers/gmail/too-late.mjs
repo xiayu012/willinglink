@@ -1,25 +1,23 @@
 // 协会要求拆掉或改掉早就在那里的东西（棚子、围栏、露台、窗），多久之内必须起诉（2026-12-23 读帖时的全美查法；用词粗数约六百帖说到“这么多年都没人管”）。
-// 有的州给协会的时间很短：科罗拉多一年，纽约、路易斯安那、佐治亚、密苏里两年。过了期限，协会还能写信，但很难靠法院逼人拆，这是业主本来就有的底气。
+// 有的州给协会的时间很短：科罗拉多一年，纽约、路易斯安那、佐治亚两年。过了期限，协会还能写信，但很难靠法院逼人拆，这是业主本来就有的底气。
 // 站在协会一边看：规矩要对大家一样，新董事会也可能真的刚看到。所以信里不说“你们管不着”，只问哪天知道的、凭什么还来得及；来不及就结案，等下次更换时再按现在的规矩办。
 //
 // 56 个辖区的记录在 law-sweeps/too-late-to-sue.mjs。只收两种：条文自己写明管土地限制的；上诉法院明说拿哪一条来管的（佛州、得州、北卡、阿拉巴马）。
-//   没收的：爱达荷、俄克拉何马的法院说请求拆除是衡平诉讼、不受合同期限管；密苏里另有十年的判例（516.010），只引两年那条，它只管建筑的大小、高度、造价、位置；印第安纳十年、蒙大拿八年是一般合同期限，太长，用处不大。
-//   起算点各州不同：佐治亚、密苏里从建成算，康涅狄格、加州、科罗拉多从知道或应当知道算，路易斯安那从看得出来算。佛州、得州、北卡、阿拉巴马的起算点有争议，信里只写年数。
+//   加州五年、密苏里两年、马萨诸塞六年：条文整句没有读到，只读到片段和转述，先不引；读到原文再加（记录里写明试过哪些网页）。
+//   没收的：爱达荷、俄克拉何马的法院说请求拆除是衡平诉讼、不受合同期限管；印第安纳十年、蒙大拿八年是一般合同期限，太长，用处不大。
+//   起算点各州不同：佐治亚从建成算，康涅狄格、科罗拉多从知道或应当知道算，路易斯安那从看得出来算。佛州、得州、北卡、阿拉巴马的起算点有争议，信里只写年数。
 // 只管起诉，不管罚款、会费和以后新做的东西；页面步骤里照实说。
 import { fineToday } from './fine-dispute.mjs';
 
 /** @type {Record<string, { years: number, law: string }>} */
 const LIMITS = {
   Alabama: { years: 6, law: 'Alabama courts apply the six-year limit in Ala. Code §6-2-34(6) to lawsuits that enforce restrictive covenants (Bekken v. Greystone Residential Association, 2016).' },
-  California: { years: 5, law: 'Under California Code of Civil Procedure §336(b), a lawsuit over the violation of a recorded restriction must be filed within five years after the association discovered the violation, or should have discovered it with reasonable diligence.' },
   Colorado: { years: 1, law: 'Under C.R.S. §38-33.3-123(2), a lawsuit to enforce a building restriction, or to compel the removal of a building or improvement because of one, must be filed within one year from the date the association knew, or with reasonable diligence should have known, of the violation.' },
   Connecticut: { years: 3, law: 'Under Conn. Gen. Stat. §52-575a, a lawsuit to enforce a recorded private restriction on the use of land must be filed within three years of when the association had actual or constructive knowledge of the violation.' },
   Florida: { years: 5, law: 'Florida courts apply the five-year limit in §95.11(2)(b), Florida Statutes, to lawsuits that enforce restrictive covenants, including a request to remove what was built (Fox v. Madsen, Fla. 4th DCA 2009).' },
   Georgia: { years: 2, law: 'Under O.C.G.A. §9-3-29, a lawsuit for breach of a covenant restricting land to certain uses must be filed within two years after the right of action accrues, and for a permanent fixture that is when it was put up.' },
   Louisiana: { years: 2, law: 'Under Louisiana Civil Code article 781, no action for an injunction or damages over the violation of a building restriction may be brought after two years from the start of a noticeable violation, and after that the property is freed of the restriction that was violated.' },
-  Massachusetts: { years: 6, law: 'Under Massachusetts General Laws chapter 184, §23A, a lawsuit over a private restriction on setbacks, on the size or type of a structure, on an added porch, garage or similar addition, or on building materials must be started within six years after the work was completed.' },
-  Missouri: { years: 2, law: 'Under Missouri Revised Statutes §516.095, a lawsuit over a covenant on the size, height, cost or location of buildings, including one to compel removal, must be started within two years after the building or visible improvement was completed.' },
-  'New York': { years: 2, law: 'Under New York RPAPL §2001, a lawsuit to enforce a covenant about a structure, such as its location, size, height or purpose, must be started within two years after the structure was completed, even if the association did not know about it.' },
+  'New York': { years: 2, law: 'Under New York RPAPL §2001, a lawsuit to enforce a covenant about a structure, such as its setback, location, height or general purpose, must be started within two years after the structure was completed.' },
   'North Carolina': { years: 6, law: 'North Carolina courts apply the six-year limit in N.C. Gen. Stat. §1-50(a)(3) to lawsuits that enforce restrictive covenants (Karner v. Roy White Flowers, 1999).' },
   Texas: { years: 4, law: 'Texas courts apply the four-year limit in Tex. Civ. Prac. & Rem. Code §16.051 to lawsuits that enforce restrictive covenants (Malmgren v. Inverness Forest Residents Civic Club, 1998).' },
 };
