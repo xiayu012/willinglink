@@ -37,6 +37,8 @@ export function ManifestTool({ id }: { id: string }) {
   const [to, setTo] = useState("");
   const [answers, setAnswers] = useState<Answers>(() => ({ ...m?.defaults }));
   const [draft, setDraft] = useState("");
+  const [secondDraft, setSecondDraft] = useState("");
+  const [secondTo, setSecondTo] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const flow = id.replace(/-/g, "_");
   const set = (key: string, value: string | boolean | string[]) => setAnswers((a) => ({ ...a, [key]: value }));
@@ -50,7 +52,10 @@ export function ManifestTool({ id }: { id: string }) {
   useEffect(() => {
     if (!m) return;
     const g = m.fields.find((f) => f.kind === "state" && (f.required || f.gate));
-    if (!g || answers[g.key]) setDraft(m.letter(answers));
+    if (!g || answers[g.key]) {
+      setDraft(m.letter(answers));
+      setSecondDraft((m.secondOnPage && m.second?.(answers)?.body) || "");
+    }
   }, [m, answers]);
 
   // 必须先选州的功能（各州的信不一样）：没选州之前只显示选州这一栏，信也不生成。
@@ -63,6 +68,7 @@ export function ManifestTool({ id }: { id: string }) {
   const texts = Object.fromEntries(Object.entries(answers).filter(([, v]) => typeof v === "string")) as Record<string, string>;
   const subject = typeof m.subject === "string" ? m.subject : m.subject(answers, reference);
   const note = m.note?.(answers);
+  const second = m.secondOnPage ? m.second?.(answers) : null;
   // 收件人和能不能发邮件由功能自己定的（例如举报给哪个部门）。
   const sendTo = to || (m.sendTo?.(answers) ?? "");
   const mailable = m.mailable?.(answers) ?? true;
@@ -148,6 +154,14 @@ export function ManifestTool({ id }: { id: string }) {
         <textarea className={styles.idrDraft} aria-label={`Editable letter: ${m.title}`} rows={16} value={draft} onChange={(e) => setDraft(e.target.value)} />
         {mailable && <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />}
       </div>}
+      {second && secondDraft && (
+        <div className={styles.idrDraftWrap}>
+          <h3>{second.title}</h3>
+          <input type="email" className={styles.idrTo} placeholder={second.recipient} aria-label={second.recipient} value={secondTo} onChange={(e) => setSecondTo(e.target.value)} />
+          <textarea className={styles.idrDraft} aria-label={second.title} rows={14} value={secondDraft} onChange={(e) => setSecondDraft(e.target.value)} />
+          <DraftLinks watch={second.watch !== false} className={styles.idrOpenMail} to={secondTo} subject={second.subject} body={secondDraft} onOpen={() => beacon(flow, "second_draft_click", reference, stateOf)} />
+        </div>
+      )}
       {id === "urgent-stop" && <EvidenceStart answers={answers} />}
       {id === "special-assessment-vote" && <AssessmentStart answers={answers} />}
       {id === "harassment-order" && <EvidenceStart kind="harassment" answers={answers} />}

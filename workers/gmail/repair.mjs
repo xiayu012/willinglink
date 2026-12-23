@@ -9,6 +9,7 @@ import { whereElse } from './state-offices.mjs';
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { groupTag, newGroupRef } from './thread-tags.mjs';
+import { lossKind, lossLawLines, masterPolicyAsk, ownInsurerLetter } from './insured-loss.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
 const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
 
@@ -66,11 +67,20 @@ const place = (w) => {
 // 栏位问的是“你做不了什么”，常只填动词（“Use the kitchen”），直接接上去不通（2026-12-21 线上抽查）。
 const canNot = (x) => (/^(use|sleep|cook|live|stay|work|shower|bathe|wash|get|go|enter|open|close|turn|run|flush|drink|heat|cool|park|leave|access|reach|walk|sit|stand|keep|store|have|do|let)\b/i.test(x) ? `I can't ${x[0].toLowerCase()}${x.slice(1)}` : x);
 
-export function repairLetter({ problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', today = fineToday() }) {
+// 公寓、已经有损坏、又是漏水火灾风暴：协会必须投保的部分由协会修（法条和各州差别在 insured-loss.mjs）。别的情形照旧只问一句报没报案。
+export const insuredLoss = ({ condo = false, problem = '', damage = '', history = '' }) => (condo && damage ? lossKind(problem, damage, history) : '');
+
+/** 同一件事给业主自己保险公司的一份；不是公寓的漏水火灾就没有。 */
+export const repairInsurerLetter = (/** @type {any} */ a) => (insuredLoss(a) ? ownInsurerLetter({ ...a, cannot: a.urgent && a.cannot ? canNot(t0(a.cannot)) : '', loss: insuredLoss(a) }) : null);
+const t0 = (/** @type {string} */ x) => String(x || '').trim().replace(/[.\s]+$/, '');
+
+export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
   const pest = PEST.test(String(problem));
+  const loss = insuredLoss({ condo, problem, damage, history });
+  const insurerAsks = loss ? masterPolicyAsk(state, loss) : damage && INSURER_ASK;
   const timeline = String(history || '').split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
@@ -90,22 +100,23 @@ export function repairLetter({ problem = '', where = '', firstReported = '', his
           `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4),
-          ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
+          ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]
       : [
           `1. Tell me in writing, by ${due}, when the repair will be done.`,
           '2. Tell me who will do it.',
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4),
-          ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, damage && INSURER_ASK].filter(Boolean).map((ask, i) => ask(5 + i)),
+          ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]),
+    ...(loss ? lossLawLines(state, loss) : []),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',
     'If the association says this is my responsibility, please quote the provision of the governing documents or the map that assigns it, in writing. Without it, I will treat the repair as the association\'s.',
     ...(access ? ['', /^(on|any|every|each|week|after|before|from|between|in|at|during|by|when|today|tomorrow|mon|tue|wed|thu|fri|sat|sun|\d)/i.test(t(access)) ? `You can reach the area ${t(access)}.` : `About access: ${t(access)}.`] : []),
     // 2026-12-18 jimmy：信里写明后果和手段。只在有损害或紧急时写，免得为一个坏掉的小物件搬出查验员和保险。
     ...(damage || urgent || pest
-      ? ['', `If I have no date by ${due}, I will ask ${pest ? 'the city or county health department' : 'city or county code enforcement'} to inspect${damage ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : pest ? '' : '. If my home is damaged, I will also report it to my own home insurer'}.`]
+      ? ['', `If I have no date by ${due}, I will ask ${pest ? 'the city or county health department' : 'city or county code enforcement'} to inspect${loss ? '. My own insurer may also seek recovery from the association' : damage ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : pest ? '' : '. If my home is damaged, I will also report it to my own home insurer'}.`]
       // 读帖 2026-12-19：蟑螂、大门坏、井盖异响这类没写“损害”的，以前信里没有任何后果。
       : ['', `If I have no date by ${due}, I will send this request to the other owners and ask that it be put on the agenda of the next board meeting.`]),
     '',

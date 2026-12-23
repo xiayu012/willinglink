@@ -98,7 +98,9 @@ export type FeatureManifest = {
   /** 收件人上面的一行提示，随答案算出来（例如“涨了 30%”）；没有就返回 null。 */
   note?: (a: Answers) => string | null;
   /** 同一件事还要寄给另一方的第二封信（例：欠费被转给律所，除了给董事会，还要在 30 天内要律所核实）。聊天里紧跟在第一封后面出。 */
-  second?: (a: Answers) => { title: string; recipient: string; subject: string; body: string } | null;
+  second?: (a: Answers) => { title: string; recipient: string; subject: string; body: string; /** 不要“14 天没回音我们跟进”那一项时写 false（跟进信是写给协会的口气）。 */ watch?: boolean } | null;
+  /** 第二封在功能自己的页面上也出（原来只在聊天里出）。 */
+  secondOnPage?: boolean;
   /** 这封信必须寄纸质件：页面给“自己寄”和“我们代寄”两个选项。 */
   paper?: boolean | ((a: Answers) => boolean);
   /** 挂号信以外还要怎么寄的一句话（例如法条要求加寄一份平信）；没有就返回 null。 */
