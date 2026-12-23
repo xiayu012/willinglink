@@ -91,6 +91,8 @@ function without(sentence: string, said: string): string {
       .replace(new RegExp(`(?:\\bat least\\s+)?${x}\\s+(before|in advance)\\b`, "gi"), "$1")
       .replace(new RegExp(`在?${x}(?:之)?(?:以)?内`, "g"), "")
       .replace(new RegExp(`(提前)(?:至少)?\\s*${x}`, "g"), "$1")
+      // “usually at least 12 hours”这种补一句的说法整个拿走。
+      .replace(new RegExp(`,\\s*(?:usually|typically|generally|normally)\\s+(?:at least\\s+)?${x}`, "gi"), "")
       .replace(new RegExp(`(?:\\bat least\\s+)?${x}`, "gi"), zh ? "一定时间" : "a set time");
   } else {
     out = out
@@ -105,7 +107,7 @@ function without(sentence: string, said: string): string {
 // 固定的话只在回话末尾说一次，说清是哪一样没读到。
 export const footer = (zh: boolean, section: boolean, time: boolean) => zh
   ? `（${[section ? "具体条号" : "", time ? "具体期限" : ""].filter(Boolean).join("和")}我没读到原文，上面就没写。您让我查，我读到再告诉您。）`
-  : `I left out ${[section ? "the exact section number" : "", time ? "the exact time limit" : ""].filter(Boolean).join(" and ")} because I have not read the text for it. Ask me to look it up and I will.`;
+  : `I left out ${[section ? "the exact section number" : "", time ? "the exact time limit" : ""].filter(Boolean).join(" and ")} because I have not read the text for ${section && time ? "them" : "it"}. Ask me to look it up and I will.`;
 
 /** 只把没读到的条号和天数拿掉，意思留着（2026-12-23：整句换掉时，连“这可能是种族歧视”也一起没了，比多引一个条号害处大）。 */
 export function onlyRead(text: string, read: string): string {
