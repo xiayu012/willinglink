@@ -377,6 +377,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(keepAsks(["Provide an itemized statement of every late fee charged, its date and the amount of the payment it was based on.", "Identify the document that governs the auto-draft system and the bank recurring payment."], { said: "", read: "", body }), ["Identify the document that governs the auto-draft system and the bank recurring payment."]);
 }
 {
+  const { billedForOtherUnit } = await import("./brain");
+  assert.equal(billedForOtherUnit("The HOA is repairing the downstairs unit and will bill me for my heater's share"), true);
+  assert.equal(billedForOtherUnit("The HOA charged me $400 for a gate my car hit"), false);
+  assert.equal(billedForOtherUnit("Water from my unit reached the unit below"), false);
+}
+
+{
   const { collectorWrote } = await import("./brain");
   assert.equal(collectorWrote("The association attorney just sent me a demand letter saying I owe $2,130"), true);
   assert.equal(collectorWrote("I got a collection letter from a law firm"), true);

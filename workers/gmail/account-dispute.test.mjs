@@ -99,6 +99,29 @@ assert.match(f.body, /45 days/);
   assert.match(build('ab12cd34', { ...tx, problems: ['chargeback'] }).body, /take your own photos and measurements/);
 }
 
+// 读帖 ux6m5l：协会要楼上付楼下屋里的修理费
+{
+  const { letterText: lt, handleAccountDisputeMail: handle, followUpEmail: later } = await import('./account-dispute.mjs');
+  const p = { state: 'California', kind: 'condo', problems: ['chargeback', 'otherunit'], details: 'My water heater leaked and the HOA says it will bill me for repairs in the unit below.', hoaName: 'Lake Towers' };
+  const t = lt(p);
+  assert.match(t, /^1\. Show me the provision .* inside another owner's unit\./m);
+  assert.match(t, /who that provision says pays for it/);
+  assert.match(t, /tell me when my insurance company can inspect/);
+  assert.match(t, /^5\. If any part of the charge is for common area, list that part separately\. Under Civil Code §5855/m);
+  assert.doesNotMatch(t, /itemized statement|my household caused|camera recordings/);
+  assert.match(lt({ ...p, problems: ['otherunit', 'fees'] }), /itemized statement/);
+  assert.match(lt({ ...p, problems: ['chargeback'] }), /itemized statement/);
+  assert.doesNotMatch(lt({ ...p, state: 'Ohio' }), /§/);
+  let saved;
+  const db = (strings, ...v) => { if (strings.join('').includes('account_dispute_case')) { saved = v; return Promise.resolve([{ reference: v[0] }]); } return Promise.resolve([]); };
+  db.array = (x) => x;
+  await handle({ ref: 'ab12cd34', subject: 'Account dispute — California condo [FG-AC-ab12cd34]', body: t, sender: 'owner@example.com' }, { db, sendPlain: async () => {}, replyText: (b) => b, mailbox: 'contact@fretgone.com' });
+  assert.ok(saved.some((v) => Array.isArray(v) && v.includes('otherunit')));
+  const f2 = later('ab12cd34', { state: 'California', kind: 'condo', problems: ['otherunit'], letter_sent_on: '2026-12-23' }).body;
+  assert.match(f2, /asked which provision lets the association charge me/);
+  assert.doesNotMatch(f2, /itemized statement/);
+}
+
 console.log('account-dispute tests passed');
 
 // 直接发给董事会和物业的新版：收到抄送即记成已寄出，只回业主一句
