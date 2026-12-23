@@ -12,6 +12,7 @@ const LABELS: Record<string, string> = {
   screens: "Security screens or doors",
   fence: "Fence",
   roof: "Roof repair or replacement",
+  interior: "Inside my home (floors, paint, kitchen, bath)",
   exterior: "Exterior change (paint, windows, doors, landscaping)",
   animal: "Assistance animal (exception to the pet rules)",
   service: "A rule or service adjusted because of a disability (trash bins, a parking space, more time)",
@@ -21,14 +22,14 @@ const LABELS: Record<string, string> = {
 export const changeRequest: FeatureManifest = {
   id: "change-request",
   title: "Get a change to your home approved",
-  what: "Ask the board to approve (or to reconsider a denial of, or to answer a request it has ignored for) a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens or an assistance animal, including when something is broken and cannot wait. Also when a disability means a rule must bend or a service must change (trash bins, a parking space, more time), or the HOA fines or charges for that.",
+  what: "Ask the board to approve (or to reconsider a denial of, or to answer a request it has ignored for) a fence, an exterior change, floors or other work inside the home, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens or an assistance animal, including when something is broken and cannot wait. Also when a disability means a rule must bend or a service must change (trash bins, a parking space, more time), or the HOA fines or charges for that.",
   example: "I'd like approval to install a 2-ton ductless mini-split condenser on the back wall of my home at 55 Sunset Ridge in Fairhope, Alabama. I applied on March 3 and haven't received a decision yet. Until the board decides, I'd like to use a window unit in the back bedroom, which I can remove within 24 hours if needed. My name is Patrice Greene, 55 Sunset Ridge, Sunset Ridge Homeowners Association.",
   pickNote: "Only for a change they want to make now or a request now pending or just denied; a long history of past refusals or uneven treatment with nothing pending is records (the written standards) or equal-enforcement, not this.",
   audience: "owner",
   order: 210,
   card: { group: "approvals", button: "Get a change approved", text: "A fence, an air conditioner, solar panels, a dryer vent, an assistance animal? Ask the board in writing, and ask for a decision with reasons by a date. If you need it because of a disability, we add the accommodation request the Fair Housing Act covers." },
   steps: (a) => {
-    const state = a.state;
+    const state = a.change === "interior" ? "" : a.state;
     return [
       { title: "Ask in writing", text: "Describe the change, ask for a written decision by a date, and ask how the board reviews requests like this." },
       { title: state === "California" ? "A written decision, with reasons" : state === "Florida" ? "Florida: a denial must name the rule" : state === "Texas" ? "Texas: a denial can be appealed to the board" : "If it says no", text: state === "Texas" ? "For a property owners' association of more than 40 lots (Property Code chapter 209): a denial must come in writing with its basis in reasonable detail, you can ask for a hearing within 30 days, and the board must hold it within 30 days of your request. We cite it." : state === "Florida" ? "For a homeowners' association (chapter 720): the committee can only review what the declaration or published guidelines let it review, must apply the standards equally, and a denial must say in writing which rule it relied on and which part of your plan does not conform. We cite it. Condominiums fall under a different chapter that we have not cited." : state === "California" ? "California requires the board to decide in good faith, in writing, with reasons, and to reconsider at an open meeting if you ask." : "Ask for the reasons in writing and how to ask the board to reconsider." },
@@ -45,6 +46,7 @@ export const changeRequest: FeatureManifest = {
     { key: "change", kind: "choice", label: "What do you want to change?", about: "what the owner wants to change; animal only when asking to be allowed to keep the animal itself, service when a disability means a rule must bend or a service must change (bins brought in, a reserved parking space, more time after surgery); other for building work a disability or the animal needs, such as a ramp", options: choicesOf(Object.fromEntries(Object.keys(CHANGES as Record<string, unknown>).map((k) => [k, LABELS[k] ?? k]))), required: true, ask: "What do you want to change: a fence, an exterior change, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens, an assistance animal, or something else?" },
     { key: "disability", kind: "check", label: "I need this because of a disability or medical condition. Add a reasonable accommodation request.", about: "true if the owner says it is needed because of a disability" },
     { key: "details", kind: "text", label: "What you plan to do (e.g. a ductless mini-split on the back wall)", about: "only the work itself, short (a 6 by 8 foot greenhouse behind the house); what the rules say and what the board answered belong in the other fields" },
+    { key: "sound", kind: "text", label: "For a hard floor: what its sound test shows (e.g. IIC 60 with the underlay)", about: "For a hard floor: what its sound test shows (e.g. IIC 60 with the underlay)", when: (a) => a.change === "interior" },
     { key: "applied", kind: "text", label: "Optional: when you applied (e.g. October 2)", about: "when the owner applied, if said" },
     { key: "approval", kind: "text", label: "Optional: when they approved it in writing, if they did (e.g. October 20)", about: "when the association approved it in writing, if it did" },
     { key: "silent", kind: "check", label: "I applied and have had no decision.", about: "true if the owner applied and the board or committee has not answered" },

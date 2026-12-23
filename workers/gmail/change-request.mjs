@@ -11,6 +11,7 @@
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { MODIFICATION_CA, MODIFICATION_FL, MODIFICATION_TX, SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
+import { insideLines } from './inside-unit.mjs';
 import { cameraLines } from './security-camera.mjs';
 
 export const CHANGE_DAYS = 14;
@@ -26,6 +27,7 @@ export const CHANGES = {
   screens: 'security screens or doors',
   fence: 'a fence',
   roof: 'a roof repair or replacement',
+  interior: 'a change inside my home',
   exterior: 'an exterior change (paint, windows, doors or landscaping)',
   animal: 'an exception to the pet rules for an assistance animal',
   // 残疾住户要的是规矩通融或一项服务，不是改房子（2026-12-22，帖子 1cak352 收垃圾桶、fos6q1 术后临时通融）。
@@ -80,11 +82,12 @@ export const SOLAR_LIMITS = {
 
 const NO_RECORD = /no (record|evidence|approval)|can(not|'t|’t) find|never approved|not approved|no such approval|official (copy|version|minutes)|没有(记录|批准)|查不到/i;
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, records = false, fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
   const disability = disabilityIn || change === 'animal' || change === 'service';
+  const interior = change === 'interior';
   const rule = change === 'animal' || change === 'service';
   // 有书面批准、现在这届说“没有记录”：最小的一封信——交上批准，请归档并书面确认。不假定对方故意（2026-12-23 jimmy：最小必要）。
   if (t(approval) && NO_RECORD.test([why, denied, details, answer].join(' '))) {
@@ -111,6 +114,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
     `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
     ...(details ? [`${change === 'service' ? 'What I need' : built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
+    ...(interior && t(sound) ? [`Sound: ${t(sound)}. I can send the test report.`] : []),
     ...(urgent ? [`This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
     ...(applied ? [`I applied on ${t(applied)}.`] : []),
     ...(approval ? [/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? `The association approved this in writing on ${t(approval)}.` : `The association approved this in writing. ${t(approval)}.`] : []),
@@ -152,6 +156,9 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       // 只说“我没找到”，请对方指出来；不说“所以我有权做”，很多章程笼统写着外观改动都要批。被拒的信里已经问了依据哪条。
       ...(noRule && !denied ? ['If a rule limits this, or requires approval or a vote for it, tell me the document and the section.'] : []),
       // 读帖 2026-12-19（10ly4fm：规格要批准后才给，申请又要先写规格；10wzejt：标准没写下来，批不批看心情；1mmz9um）。
+      // 室内的事很多小区根本不用批（读帖 2026-12-23，bx3856）：先请对方说清要不要批，地板再问清隔音标准。
+      ...(interior && !denied && !approval ? ['If this needs no approval, say so in writing. If it does, name the section that requires it.'] : []),
+      ...(interior && t(sound) ? ['If you require a sound rating for hard floors, tell me the number and where it is written.'] : []),
       ...(noStandards && approved ? ['Send me the written standards the rules refer to (sizes, colors, materials, placement, who may do the work), or tell me there are none in writing. I cannot choose materials without them. Once I have them, I will send you the final materials before work starts.'] : noStandards ? ['Send me the written standards you use for this kind of change (sizes, colors, materials, placement, who may do the work). If there are none in writing, say so and tell me what would be approved.'] : []),
       // 读帖 2026-12-19（1vha429 冬天没暖气、同样的机子别家有；10wzejt、1okifk9、11yinaz）：不指责谁偏心，只请说明差别在哪。
       // 2026-12-23（107ta7y）：以前的批准不一定约束现在的董事会，标准也可能改过。所以先问那几家是怎么批的，再问差别。
@@ -185,13 +192,14 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       SOLAR_FL,
     ] : []),
     // 佛州：对房屋外部的改动（不含助理动物，那不是“建筑或改良”）引 §720.3035。
-    ...(state === 'Texas' && !rule ? [
+    ...(interior && insideLines(state).length ? ['', ...insideLines(state, { notice: true })] : []),
+    ...(state === 'Texas' && !rule && !interior ? [
       '',
       MODIFICATION_TX,
     ] : []),
     // 2026-12-18：被拒了不只请求复议，直接要听证——董事会收到要求后必须在 30 天内开（§209.00505(e)）。
-    ...(denied && state === 'Texas' && !rule ? ['I request that hearing now, under §209.00505. Please send me its date, time and place.'] : []),
-    ...(state === 'Florida' && !rule ? [
+    ...(denied && state === 'Texas' && !rule && !interior ? ['I request that hearing now, under §209.00505. Please send me its date, time and place.'] : []),
+    ...(state === 'Florida' && !rule && !interior ? [
       '',
       MODIFICATION_FL,
     ] : []),
