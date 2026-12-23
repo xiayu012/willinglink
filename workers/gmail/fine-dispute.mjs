@@ -10,6 +10,7 @@ import { feeLines } from './fee-before-hearing.mjs';
 import { ruleFilingLines } from './rules-recorded.mjs';
 import { cameraLines } from './security-camera.mjs';
 import { vehicleLawLines } from './work-vehicle.mjs';
+import { finingPowerLaw } from './fining-power.mjs';
 import { streetLines } from './street-authority.mjs';
 import { tooLateLines } from './too-late.mjs';
 
@@ -188,6 +189,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...(renter ? renterFineLines(state, kind === 'condo', noticeOnly) : []),
     // 罚得超过本州上限：写明数字，要他们说清或改掉（fine-cap.mjs）。按天累计的已经有上面那段。
     ...(perDay ? ['', rule.daily] : capLines({ state, condo: kind === 'condo', fines, today })),
+    // 法律写明罚款的权力要先写在小区自己文件里的州：请它指出那一条（fining-power.mjs）。
+    ...(finingPowerLaw(state, kind === 'condo') ? ['', `${finingPowerLaw(state, kind === 'condo')} Please send me the section that gives this association the power to fine.`] : []),
     // 规则要先登记或先发给业主才算数的州：多问一句日期和登记号（2026-12-23）。
     ...ruleFilingLines(state, kind === 'condo', noticeOnly ? 'the rule the notice relies on' : 'the rule each fine is based on'),
     ...cameraLines(state, kind === 'condo', ...fines),
