@@ -98,11 +98,6 @@
   gap: 8px;
   margin: 8px 0;
 }
-.page button.on {
-  border-color: #1a1a1a;
-  background: #1a1a1a;
-  color: #fff;
-}
 .page button.primary {
   border-color: #1d6b3a;
   background: #1d6b3a;

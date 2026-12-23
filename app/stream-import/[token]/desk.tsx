@@ -1,15 +1,14 @@
 "use client";
 
 // 批量出图网页（只给老板用，中文，手机优先）。
-// 文件在浏览器里读，一小批一小批把提示词发给后台。提示词原文只在一处显示：检查没过的那些条，
-// 收在最下面一栏里，老板点开才看得到（老板 2026-12-23 要的）；原文来自他浏览器里的文件，库里不存。
-// 先“检查”（服务器逐条筛查），再“开始”（只排筛查通过的）。老板 2026-12-23 去掉了“每一批”那一栏和复制摘要。
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// 文件在浏览器里读，一小批一小批把提示词发给后台。一个按钮（老板 2026-12-23）：服务器逐条检查，过了的
+// 当场排单。提示词原文只在一处显示：没画的那些条，收在最下面一栏里，老板点开才看得到；原文来自他浏览器里的文件。
+// 服务器不记哪条画过，这里在他手机上记一行“上次排到第几条”。
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  choose,
   estimate,
-  type Goal,
   type Gpu,
+  MAX_WORKERS,
 } from "@/lib/stream/produce/batch-plan";
 import styles from "./desk.module.css";
 
@@ -21,23 +20,15 @@ type Status = {
   cap: number;
   running: number;
   queued: number;
-  paused: number;
   failedToday: number;
   refusal: { status: number; at: string } | null;
   gpus: Gpu[];
   setting: { gpu: string; workers: number };
-  endpoint: { gpuTypeIds: string[]; workersMax: number } | null;
-  maxWorkers: number;
 };
 
-type Tally = {
-  draw: number;
-  skip: number;
-  error: number;
-  empty: number;
-  duplicate: number;
-};
-const zero: Tally = { draw: 0, skip: 0, error: 0, empty: 0, duplicate: 0 };
+type Part = { queued: number; skipped: number[]; errored: number[] };
+type Missed = { row: number; text: string; why: string };
+const LAST = "stream-import-last";
 
 type Row = { positive?: unknown; negative?: unknown };
 
@@ -113,17 +104,15 @@ export function ImportDesk({ token }: { token: string }) {
   } | null>(null);
   const [first, setFirst] = useState(1);
   const [last, setLast] = useState(200);
-  const [goal, setGoal] = useState<Goal | "manual">("auto");
-  const [gpu, setGpu] = useState("4090");
-  const [workers, setWorkers] = useState(1);
-  const [batch, setBatch] = useState<string | null>(null);
-  const [phase, setPhase] = useState<
-    "idle" | "checking" | "checked" | "starting" | "started"
-  >("idle");
+  const [workers, setWorkerCount] = useState<number | null>(null);
+  const [running, setRunning] = useState(false);
   const [done, setDone] = useState(0);
-  const [tally, setTally] = useState<Tally>(zero);
-  // 检查没过的：文件里第几条 + 原文
-  const [failed, setFailed] = useState<{ row: number; text: string }[]>([]);
+  const [result, setResult] = useState<{ queued: number } | null>(null);
+  // 没画的：文件里第几条 + 原文 + 为什么
+  const [missed, setMissed] = useState<Missed[]>([]);
+  const [previous, setPrevious] = useState<{ file: string; row: number } | null>(
+    null
+  );
   const [note, setNote] = useState("");
   const stopRef = useRef(false);
 
@@ -159,35 +148,32 @@ export function ImportDesk({ token }: { token: string }) {
     return () => window.clearInterval(timer);
   }, [refresh]);
 
+  useEffect(() => {
+    try {
+      setPrevious(JSON.parse(window.localStorage.getItem(LAST) ?? "null"));
+    } catch {
+      setPrevious(null);
+    }
+  }, []);
+
   const total = file?.rows.length ?? 0;
   const from = Math.max(1, Math.min(first, total || 1));
   const to = Math.max(from, Math.min(last, total || from));
   const picked = file ? to - from + 1 : 0;
-  // 检查前按选了几条估，检查后按通过的估
-  const count = phase === "idle" ? picked : tally.draw;
+  const machines = workers ?? status?.setting.workers ?? 1;
+  const chosen =
+    status?.gpus.find((g) => g.key === status.setting.gpu) ?? status?.gpus[0];
+  const plan =
+    status && chosen && picked > 0
+      ? estimate(picked, chosen, machines, status.leftToday || status.cap)
+      : null;
 
-  // 自动 / 省钱 / 最快：按目的算出卡和台数
-  useEffect(() => {
-    if (!status || goal === "manual" || count <= 0) {
-      return;
-    }
-    // 换不了卡型时只在现在这张卡上挑台数
-    const gpus = status.endpoint
-      ? status.gpus
-      : status.gpus.filter((g) => g.key === status.setting.gpu);
-    const pick = choose(goal, count, gpus.length ? gpus : status.gpus);
-    setGpu(pick.gpu);
-    setWorkers(pick.workers);
-  }, [goal, count, status]);
-
-  const chosen = status?.gpus.find((g) => g.key === gpu) ?? status?.gpus[0];
-  const plan = useMemo(
-    () =>
-      status && chosen && count > 0
-        ? estimate(count, chosen, workers, status.leftToday || status.cap)
-        : null,
-    [status, chosen, workers, count]
-  );
+  function reset() {
+    setResult(null);
+    setMissed([]);
+    setDone(0);
+    setNote("");
+  }
 
   async function pickFile(f: File | undefined) {
     if (!f) {
@@ -197,115 +183,64 @@ export function ImportDesk({ token }: { token: string }) {
     setFile({ name: f.name, ...parsed });
     setFirst(1);
     setLast(Math.min(200, parsed.rows.length));
-    setPhase("idle");
-    setTally(zero);
-    setBatch(null);
-    setFailed([]);
-    setNote("");
+    reset();
   }
 
-  async function check() {
+  function changeWorkers(next: number) {
+    const value = Math.min(MAX_WORKERS, Math.max(1, next));
+    setWorkerCount(value);
+    call("workers", { workers: value }).catch(() =>
+      setNote("台数没存上，再按一次。")
+    );
+  }
+
+  async function run() {
     if (!file) {
       return;
     }
     stopRef.current = false;
-    setPhase("checking");
-    setNote("");
-    setTally(zero);
-    setFailed([]);
-    setDone(0);
+    reset();
+    setRunning(true);
+    const rows = file.rows.slice(from - 1, to);
+    const out: Missed[] = [];
+    let queued = 0;
+    let reached = from - 1;
     try {
-      const id =
-        batch ??
-        (
-          await call<{ batch: string }>("create", {
-            file: file.name,
-            first: from,
-            last: to,
-          })
-        ).batch;
-      setBatch(id);
-      const rows = file.rows.slice(from - 1, to);
-      let sum = { ...zero };
-      const out: { row: number; text: string }[] = [];
       for (let i = 0; i < rows.length; i += 20) {
         if (stopRef.current) {
-          setNote(
-            "检查停在一半。再点“检查”会接着把剩下的查完，查过的不会重复花钱。"
-          );
+          setNote(`停在第 ${reached} 条。接着画就从第 ${reached + 1} 条开始。`);
           break;
         }
-        const part = await call<Tally & { skipped?: number[] }>("check", {
-          batch: id,
-          rows: rows.slice(i, i + 20),
-        });
-        sum = {
-          draw: sum.draw + part.draw,
-          skip: sum.skip + part.skip,
-          error: sum.error + part.error,
-          empty: sum.empty + part.empty,
-          duplicate: sum.duplicate + part.duplicate,
-        };
-        for (const k of part.skipped ?? []) {
-          const text = rows[i + k]?.positive;
-          out.push({
-            row: from + i + k,
-            text: typeof text === "string" ? text.trim() : "",
-          });
+        const part = await call<Part>("run", { rows: rows.slice(i, i + 20) });
+        queued += part.queued;
+        for (const [list, why] of [
+          [part.skipped, "没过检查"],
+          [part.errored, "检查出错"],
+        ] as const) {
+          for (const k of list) {
+            const text = rows[i + k]?.positive;
+            out.push({
+              row: from + i + k,
+              text: typeof text === "string" ? text.trim() : "",
+              why,
+            });
+          }
         }
-        setFailed([...out]);
-        setTally(sum);
+        reached = from - 1 + Math.min(rows.length, i + 20);
+        const mark = { file: file.name, row: reached };
+        window.localStorage.setItem(LAST, JSON.stringify(mark));
+        setPrevious(mark);
+        setMissed([...out].sort((a, b) => a.row - b.row));
+        setResult({ queued });
         setDone(Math.min(rows.length, i + 20));
       }
-      setPhase("checked");
     } catch (error) {
       setNote(
-        `检查中断了（${(error as Error).message}）。再点一次“检查”接着来。`
+        `中断了（${(error as Error).message}）。已经排到第 ${reached} 条，接着从第 ${reached + 1} 条开始；紧接着的 20 条可能已经排进去了，再按会画两遍。`
       );
-      setPhase("checked");
     }
-  }
-
-  async function start() {
-    if (!file || !batch) {
-      return;
-    }
-    setPhase("starting");
-    setNote("");
-    try {
-      const same =
-        status?.setting.gpu === gpu && status?.setting.workers === workers;
-      if (!same) {
-        const applied = await call<{ ok: boolean; why?: string }>("gpu", {
-          gpu,
-          workers,
-        });
-        if (!applied.ok) {
-          setNote(`卡型没换成：${applied.why}。台数已改，这一批用原来的卡画。`);
-        }
-      }
-      const rows = file.rows.slice(from - 1, to);
-      let queued = 0;
-      for (let i = 0; i < rows.length; i += 50) {
-        const part = await call<{ queued: number }>("start", {
-          batch,
-          rows: rows.slice(i, i + 50),
-        });
-        queued += part.queued;
-      }
-      setPhase("started");
-      setNote(
-        queued > 0
-          ? `排进去 ${queued} 张。顶上的数字每 15 秒更新一次，可以关掉页面，画图在网站上自己跑。`
-          : "没有新的可排：通过检查的都已经排过了。"
-      );
-      refresh();
-    } catch (error) {
-      setNote(
-        `排单中断了（${(error as Error).message}）。再点一次“开始”，排过的不会重复。`
-      );
-      setPhase("checked");
-    }
+    setRunning(false);
+    refresh();
   }
 
   return (
@@ -328,10 +263,8 @@ export function ImportDesk({ token }: { token: string }) {
             <span>正在画</span>
           </div>
           <div>
-            <b>{status.queued + status.paused}</b>
-            <span>
-              排队中{status.paused ? `（${status.paused} 张暂停）` : ""}
-            </span>
+            <b>{status.queued}</b>
+            <span>排队中</span>
           </div>
         </section>
       ) : (
@@ -379,9 +312,7 @@ export function ImportDesk({ token }: { token: string }) {
                 min={1}
                 onChange={(e) => {
                   setFirst(Number(e.target.value) || 1);
-                  setPhase("idle");
-                  setBatch(null);
-                  setFailed([]);
+                  reset();
                 }}
                 type="number"
                 value={first}
@@ -395,9 +326,7 @@ export function ImportDesk({ token }: { token: string }) {
                 min={1}
                 onChange={(e) => {
                   setLast(Number(e.target.value) || 1);
-                  setPhase("idle");
-                  setBatch(null);
-                  setFailed([]);
+                  reset();
                 }}
                 type="number"
                 value={last}
@@ -407,115 +336,66 @@ export function ImportDesk({ token }: { token: string }) {
           </div>
           <p className={styles.muted}>
             共 {picked}{" "}
-            条。直接进你的工作流，不用选动漫或写实。排过的、检查过的同一条不会再花钱。
+            条。直接进你的工作流，不用选动漫或写实。同一条排两次会画两遍。
           </p>
+          {previous ? (
+            <p className={styles.muted}>
+              上次排到第 {previous.row} 条（{previous.file}）。
+            </p>
+          ) : null}
         </section>
       ) : null}
 
-      {file && total > 0 && status ? (
+      {file && total > 0 && status && chosen ? (
         <section className={styles.card}>
-          <h2>3. 显卡</h2>
-          <div className={styles.goals}>
-            {(
-              [
-                ["auto", "自动"],
-                ["cheap", "最省钱"],
-                ["fast", "最快"],
-                ["manual", "我自己选"],
-              ] as const
-            ).map(([key, name]) => (
-              <button
-                className={goal === key ? styles.on : ""}
-                key={key}
-                onClick={() => setGoal(key)}
-                type="button"
-              >
-                {name}
-              </button>
-            ))}
+          <h2>3. 同时开几台</h2>
+          <div className={styles.workers}>
+            <button onClick={() => changeWorkers(machines - 1)} type="button">
+              −
+            </button>
+            <b>{machines}</b>
+            <button onClick={() => changeWorkers(machines + 1)} type="button">
+              +
+            </button>
+            台
           </div>
-          {goal === "manual" ? (
-            <div className={styles.manual}>
-              {status.gpus.map((g) => {
-                const locked = !status.endpoint && g.key !== status.setting.gpu;
-                return (
-                  <button
-                    className={gpu === g.key ? styles.on : ""}
-                    disabled={locked}
-                    key={g.key}
-                    onClick={() => setGpu(g.key)}
-                    type="button"
-                  >
-                    {g.name}
-                    {locked ? "（暂不能换）" : ""}
-                  </button>
-                );
-              })}
-              <div className={styles.workers}>
-                同时开
-                <button
-                  onClick={() => setWorkers(Math.max(1, workers - 1))}
-                  type="button"
-                >
-                  −
-                </button>
-                <b>{workers}</b>
-                <button
-                  onClick={() =>
-                    setWorkers(Math.min(status.maxWorkers, workers + 1))
-                  }
-                  type="button"
-                >
-                  +
-                </button>
-                台
-              </div>
-            </div>
-          ) : null}
-          {chosen ? (
-            <p className={styles.plan}>
-              <b>
-                {chosen.name} × {workers} 台
-              </b>
-              <br />约 {money(chosen.hourly)}/小时，热机后一张约{" "}
-              {chosen.seconds} 秒
-              {chosen.estimated ? "（估计，跑过后换成实测）" : "（实测）"}
-              {plan ? (
-                <>
-                  <br />
-                  {count} 张：一张约 {money(plan.each)}，一共约{" "}
-                  <b>{money(plan.total)}</b>（含开机），
-                  {plan.days > 1
-                    ? `受每天上限限制，要 ${plan.days} 天，第一天约 ${hours(plan.hours)}`
-                    : `约 ${hours(plan.hours)}画完`}
-                </>
-              ) : null}
-            </p>
-          ) : null}
-          <p className={styles.muted}>
-            {status.endpoint
-              ? `现在 RunPod 上：${status.endpoint.gpuTypeIds.join("、") || "没写卡型"}。换卡会同时影响场记板。`
-              : "网站读不到 RunPod 的服务设置，卡型暂不能换，台数照样能改。"}
-            场记板的单子永远先画。
+          <p className={styles.plan}>
+            <b>
+              {chosen.name} × {machines} 台
+            </b>
+            <br />约 {money(chosen.hourly)}/小时，热机后一张约 {chosen.seconds}{" "}
+            秒{chosen.estimated ? "（估计）" : "（实测）"}
+            {plan ? (
+              <>
+                <br />
+                {picked} 张：一张约 {money(plan.each)}，一共约{" "}
+                <b>{money(plan.total)}</b>（含开机），
+                {plan.days > 1
+                  ? `受每天上限限制，要 ${plan.days} 天，第一天约 ${hours(plan.hours)}`
+                  : `约 ${hours(plan.hours)}画完`}
+              </>
+            ) : null}
           </p>
+          <p className={styles.muted}>场记板的单子永远先画。</p>
         </section>
       ) : null}
 
       {file && total > 0 ? (
         <section className={styles.card}>
-          <h2>4. 先检查，再开始</h2>
+          <h2>4. 开始</h2>
           <p className={styles.muted}>
-            检查：每条提示词先过一遍内容检查（露骨、未成年、真人不画），只报数，不画图。
+            每条先过内容检查（露骨、未成年、真人不画），过了的直接排进去画。
           </p>
           <div className={styles.go}>
             <button
-              disabled={phase === "checking" || phase === "starting"}
-              onClick={check}
+              className={styles.primary}
+              disabled={running}
+              onClick={run}
               type="button"
             >
-              {phase === "checking" ? `检查中 ${done}/${picked}` : "检查"}
+              {running ? `排单中 ${done}/${picked}` : `开始画 ${picked} 条`}
             </button>
-            {phase === "checking" ? (
+            {running ? (
               <button
                 className={styles.ghost}
                 onClick={() => {
@@ -526,49 +406,34 @@ export function ImportDesk({ token }: { token: string }) {
                 停
               </button>
             ) : null}
-            <button
-              className={styles.primary}
-              disabled={phase !== "checked" || tally.draw === 0}
-              onClick={start}
-              type="button"
-            >
-              {phase === "starting"
-                ? "排单中…"
-                : `开始画${tally.draw ? ` ${tally.draw} 张` : ""}`}
-            </button>
           </div>
-          {phase === "checking" ? (
+          {running ? (
             <div className={styles.bar}>
               <i style={{ width: `${(done / Math.max(1, picked)) * 100}%` }} />
             </div>
           ) : null}
-          {phase !== "idle" ? (
+          {result ? (
             <p className={styles.tally}>
-              能画 <b>{tally.draw}</b>，没过 {tally.skip}
-              {tally.duplicate
-                ? `，已经画过的 ${tally.duplicate}（不再画第二遍）`
+              排进去 <b>{result.queued}</b> 张，没画 {missed.length} 条
+              {result.queued > 0 && !running
+                ? "。可以关掉页面，画图在网站上自己跑。"
                 : ""}
-              {tally.empty ? `，空的 ${tally.empty}` : ""}
-              {tally.error ? (
-                <>
-                  ，<span className={styles.bad}>检查出错 {tally.error}</span>
-                  （没算通过，再点“检查”会只重查这些）
-                </>
-              ) : null}
             </p>
           ) : null}
           {note ? <p className={styles.note}>{note}</p> : null}
         </section>
       ) : null}
 
-      {failed.length > 0 ? (
+      {missed.length > 0 ? (
         <section className={styles.card}>
           <details className={styles.failed}>
-            <summary>没过的 {failed.length} 条，点开看</summary>
+            <summary>没画的 {missed.length} 条，点开看</summary>
             <ol>
-              {failed.map((f) => (
+              {missed.map((f) => (
                 <li key={f.row}>
-                  <b>第 {f.row} 条</b>
+                  <b>
+                    第 {f.row} 条 · {f.why}
+                  </b>
                   {f.text}
                 </li>
               ))}
