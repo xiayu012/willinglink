@@ -11,6 +11,7 @@
 // 对外以「某某业主的助理」说话，不报 FretGone 的名字（我们是业主手里的工具）。
 import { human } from './dates.mjs';
 import { everyHomeUrl } from './every-home-link.mjs';
+import { countNode } from './path-node.mjs';
 import { typesInAsk } from './received-records.mjs';
 import { addDays, stripForward } from './fine-dispute.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
@@ -268,6 +269,7 @@ export async function handleFollowUpMail({ ref, subject, body, sender, recipient
     if (!created.length) return;
     await sendPlain(sender, directAck(ref, c, missing)).catch(() => {});
     await event(missing.length ? 'incomplete' : 'owner_emailed_manager', callable ? 'landline' : 'email_only');
+    if (!missing.length) await countNode(db, 'office/email', 'reached', ref);
     return;
   }
   if (isFollowUpOpening(subject)) {
@@ -285,6 +287,7 @@ export async function handleFollowUpMail({ ref, subject, body, sender, recipient
     if (!missing.length) await sendPlain(p.managerEmail, managerEmail(ref, c)).catch(e => console.error('Follow-up email failed:', ref, e.message));
     await sendPlain(sender, ownerAck(ref, c, missing)).catch(() => {});
     await event(missing.length ? 'incomplete' : 'manager_emailed', callable ? 'landline' : 'email_only');
+    if (!missing.length) await countNode(db, 'office/email', 'reached', ref);
     return;
   }
   const [c] = await db`select * from fretgone.follow_up_case where reference=${ref} and stage <> 'closed'`;
@@ -295,6 +298,7 @@ export async function handleFollowUpMail({ ref, subject, body, sender, recipient
       await db`update fretgone.follow_up_case set stage='closed' where reference=${ref}`;
       await sendPlain(sender, { subject: subj(ref, 'Closed'), body: 'Closed. We will not contact your manager about this again.\n\nFretGone' }).catch(() => {});
       await event('closed');
+      if (c.stage !== 'incomplete') await countNode(db, c.calls_made > 0 ? 'office/call' : c.stage === 'letter_sent' ? 'office/second-email' : 'office/email', 'closed', ref);
     }
     return;
   }
@@ -312,12 +316,20 @@ export async function followUpClock({ sql, sendPlain, today, call }) {
   for (const c of due) {
     if (!c.callable) {
       const moved = await sql`update fretgone.follow_up_case set stage='letter_sent' where reference=${c.reference} and stage='waiting' returning reference`;
-      if (moved.length) await sendPlain(c.owner_email, followUpLetter(c.reference, { ...c, emailed_on: ymd(c.emailed_on) })).catch(() => {});
+      if (moved.length) {
+        await sendPlain(c.owner_email, followUpLetter(c.reference, { ...c, emailed_on: ymd(c.emailed_on) })).catch(() => {});
+        await countNode(sql, 'office/email', 'ignored', c.reference);
+        await countNode(sql, 'office/second-email', 'reached', c.reference);
+      }
       continue;
     }
     if (!isBusinessHours(c.state)) continue;
     const claimed = await sql`update fretgone.follow_up_case set stage='calling', calls_made=calls_made + 1 where reference=${c.reference} and stage='waiting' returning reference`;
-    if (claimed.length) await call(c).catch(e => console.error('Follow-up call failed:', c.reference, e.message));
+    if (claimed.length) {
+      await call(c).catch(e => console.error('Follow-up call failed:', c.reference, e.message));
+      await countNode(sql, 'office/email', 'ignored', c.reference);
+      await countNode(sql, 'office/call', 'reached', c.reference);
+    }
   }
 }
 
@@ -345,6 +357,7 @@ export async function followUpCallResultClock({ sql, sendPlain, today }) {
     const noAnswer = !turns.some(t => t.who === 'them');
     if (noAnswer && c.calls_made < 2) await sql`update fretgone.follow_up_case set stage='waiting', call_due=${nextBusinessDay(today)} where reference=${r.reference} and stage='calling'`;
     else await sql`update fretgone.follow_up_case set stage='called' where reference=${r.reference} and stage='calling'`;
+    if (noAnswer && c.calls_made >= 2) await countNode(sql, 'office/call', 'ignored', r.reference);
     await sendPlain(c.owner_email, callResultEmail(r.reference, { ...c, emailed_on: ymd(c.emailed_on) }, turns, noAnswer ? 'no answer' : r.result)).catch(() => {});
   }
 }

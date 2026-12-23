@@ -91,10 +91,11 @@ assert.match(sent[0].body, /Missing: the manager's email/);
     { reference: 'a1', owner_email: 'o1@x', callable: false, stage: 'waiting', state: 'Texas', emailed_on: '2026-12-08', manager_email: 'm@x', need: 'n' },
     { reference: 'a2', owner_email: 'o2@x', callable: true, stage: 'waiting', state: 'Texas', emailed_on: '2026-12-08' },
   ];
-  const out = [], calls = [];
+  const out = [], calls = [], counts = [];
   const sql = (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ').trim();
     if (q.startsWith('select * from fretgone.follow_up_case where stage=')) return Promise.resolve(rows.filter(r => r.stage === 'waiting'));
+    if (q.startsWith('insert into fretgone.funnel_event')) { counts.push(`${v[1]} ${v[2]} ${v[0]}`); return Promise.resolve([]); }
     if (q.startsWith("update fretgone.follow_up_case set stage='letter_sent'")) { const r = rows.find(x => x.reference === v[0]); if (r.stage !== 'waiting') return Promise.resolve([]); r.stage = 'letter_sent'; return Promise.resolve([r]); }
     if (q.startsWith("update fretgone.follow_up_case set stage='calling'")) { const r = rows.find(x => x.reference === v[0]); if (r.stage !== 'waiting') return Promise.resolve([]); r.stage = 'calling'; return Promise.resolve([r]); }
     throw new Error(q);
@@ -109,6 +110,7 @@ assert.match(sent[0].body, /Missing: the manager's email/);
   assert.deepEqual(out.map(m => m.to), ['o1@x']);
   assert.match(out[0].subject, /No reply yet: send this/);
   assert.deepEqual(calls, ['a2']);
+  assert.deepEqual(counts, ['a1 office/email ignored', 'a1 office/second-email reached', 'a2 office/email ignored', 'a2 office/call reached']);
 }
 
 // 电话结果：发给业主；没人接且只打过一次 → 下个工作日再打
