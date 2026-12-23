@@ -1,3 +1,4 @@
+import { isRoad, takeoverSaid } from "@/workers/gmail/road-repair.mjs";
 import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
 import { outsidersUse } from "@/workers/gmail/pool-keys.mjs";
 import { candidatesIn, electionFacts } from "@/workers/gmail/election-calendar.mjs";
@@ -575,7 +576,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "rental-request" && !got.charge && !old?.values.charge && !isRenter(said) && rentalChargeSaid(said)) got.charge = rentalChargeSaid(said);
   if (id === "rental-request" && (got.charge || old?.values.charge) && typeof got.place === "string" && !/\b(?:list|number \d|spot|turn)\b/i.test(got.place)) delete got.place;
   // 会长说“董事会想做”，再写一封“请董事会考虑”没有意义：改成告诉全体业主的那一套（2026-12-23，1fa1eca 节水绿化）。
-  if (id === "board-proposal" && !["inform", "draft"].includes(String(got.kind ?? old?.values.kind ?? "")) && boardsOwnProject(said)) {
+  if (id === "board-proposal" && !["inform", "draft", "standard"].includes(String(got.kind ?? old?.values.kind ?? "")) && boardsOwnProject(said)) {
     got.kind = "inform";
     got.director = true;
     if (!got.work && typeof got.proposal === "string") got.work = got.proposal.split(/(?<=[.!?])\s+/)[0];
@@ -585,6 +586,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "set-monthly-dues" && typeof got.amounts === "string") { const x = saidAmounts(got.amounts, said); if (x) got.amounts = x; else delete got.amounts; }
   // 候选人已经报上名了，信就不能说“来不及报名”（2026-12-23，si745k）。
   if (id === "board-election" && Array.isArray(got.problems) && got.problems.includes("late") && candidatesIn(said)) got.problems = [...new Set(got.problems.filter((x) => x !== "nomination").map((x) => (x === "late" ? "squeezed" : x)))];
+  // 镇里不接管小区的路：他说过的那一句直接进给镇里的信（2026-12-23，u2sr8w）。
+  if (id === "repair" && !got.takeover && !old?.values.takeover && isRoad(String(got.problem ?? old?.values.problem ?? ""), String(got.where ?? old?.values.where ?? "")) && takeoverSaid(said)) got.takeover = takeoverSaid(said);
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
   // 活只能从楼上、隔壁屋里干，协会却叫他自己去问：信请协会去约那一户（2026-12-23，1l88w3y）。
   if (id === "repair" && !got.through && !old?.values.through && throughSaid(said)) got.through = throughSaid(said);
