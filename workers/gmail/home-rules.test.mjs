@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { displayLetter, petJointItems, petRuleLetter, treeHazardLetter, vehicleRuleLetter } from './home-rules.mjs';
+import { aboutDogWalking, displayLetter, petJointItems, petRuleLetter, treeHazardLetter, vehicleRuleLetter } from './home-rules.mjs';
 
 for (const blank of [petRuleLetter({ today: '2026-12-18' }), displayLetter({ today: '2026-12-18' }), treeHazardLetter({ today: '2026-12-18' })]) {
   assert.doesNotMatch(blank, /\[|\.\.|§/);
@@ -65,3 +65,25 @@ const vb = vehicleRuleLetter({ today: '2026-12-18' });
 assert.doesNotMatch(vb, /\[|\.\.|§/);
 assert.match(vb, /objection to my vehicle\.\n\nPlease send me, by 2027-01-01:/);
 console.log('home-rules tests passed');
+
+// 在哪里遛狗（2026-12-23，16skwok）：给董事会一条能答应的路，引业主使用公共部分的权利，邻居能一起签
+{
+  const d = { issue: 'walk', today: '2026-12-23' };
+  const nj = petRuleLetter({ ...d, state: 'New Jersey', condo: true, where: 'The sidewalks', story: 'We may only walk dogs on the narrow driveway, where cars pass' });
+  assert.match(nj, /walk their dogs on the sidewalks, under reasonable conditions/);
+  assert.match(nj, /§46:8B-6[^\n]*Walking is what a sidewalk or path is for\./);
+  assert.match(nj, /written notice that the current rule sends people and dogs among moving cars/);
+  assert.doesNotMatch(nj, /city or county|\[|I may take/);
+  // 独栋：新泽西没有对应条文，不引；问人行道归谁
+  const hoa = petRuleLetter({ ...d, state: 'New Jersey' });
+  assert.doesNotMatch(hoa, /§|moving cars/);
+  assert.match(hoa, /whether the association or the city or county owns the sidewalks and shared paths/);
+  assert.match(petRuleLetter({ ...d, state: 'Colorado' }), /§38-33\.3-302\.5\(1\)/);
+  assert.doesNotMatch(petRuleLetter({ ...d, state: 'Florida', where: 'the grass behind Building 2' }), /Walking is what/);
+  const items = petJointItems({ issue: 'walk', where: 'the sidewalks' });
+  assert.equal(items.length, 4);
+  for (const x of items) assert.ok(x.length <= 300 && !x.includes(':'), x);
+  assert.equal(aboutDogWalking("The HOA made a rule that dogs are not allowed to be walked on the sidewalk, only on the driveway"), true);
+  assert.equal(aboutDogWalking("They say my dog is over the weight limit. I walk every day on the sidewalk"), false);
+  assert.equal(aboutDogWalking('A neighbor complained that my dog barks when I walk him'), false);
+}
