@@ -24,7 +24,7 @@ export const RECORDS_LAWS = {
     citation: "Alaska Stat. §34.08.490",
     note: "The cited provision applies to communities covered by Alaska’s Uniform Common Interest Ownership Act.",
   },
-  Arizona: { citation: "A.R.S. §§33-1258 and 33-1805" },
+  Arizona: { citation: "A.R.S. §33-1805" },
   Arkansas: {
     citation: "Ark. Code §4-28-218",
     note: "The cited provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
@@ -40,11 +40,11 @@ export const RECORDS_LAWS = {
     note: "The cited provision applies to common-interest communities.",
   },
   Florida: {
-    citation: "Florida Statutes §§718.111(12) and 720.303(4)–(5)",
+    citation: "Florida Statutes §720.303(4)–(5)",
     note: "For a rebuttable presumption of willful noncompliance, the written request must be sent by certified mail, return receipt requested.",
   },
   Illinois: {
-    citation: "765 ILCS 160/1-30 and 1-45; 765 ILCS 605/19",
+    citation: "765 ILCS 160/1-30 and 1-45",
   },
   Georgia: {
     citation: "O.C.G.A. §§14-3-1602 and 14-3-1620",
@@ -114,21 +114,21 @@ export const RECORDS_LAWS = {
   "New York": { citation: "N.Y. Not-for-Profit Corp. Law §621", note: "The nonprofit-corporation provision applies when the HOA is a not-for-profit corporation and the homeowner is a member." },
   Nevada: { citation: "NRS §§116.31175 and 116.3118" },
   "North Carolina": {
-    citation: "N.C. Gen. Stat. §§47F-3-118 and 47C-3-118",
+    citation: "N.C. Gen. Stat. §47F-3-118",
   },
   "North Dakota": {
     citation: "N.D.C.C. §10-33-80",
     note: "The cited provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
   Ohio: {
-    citation: "Ohio Rev. Code §§5311.091 and 5312.07",
+    citation: "Ohio Rev. Code §5312.07",
   },
   Oklahoma: {
     citation: "Okla. Stat. tit. 18, §1065",
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
-  Oregon: { citation: "ORS §§94.670 and 100.480" },
-  Pennsylvania: { citation: "68 Pa.C.S. §§3316 and 5316" },
+  Oregon: { citation: "ORS §94.670" },
+  Pennsylvania: { citation: "68 Pa.C.S. §5316" },
   "Rhode Island": {
     citation: "R.I. Gen. Laws §34-36.1-3.18",
     note: "The cited provision applies to communities under Rhode Island’s Common Interest Ownership Act.",
@@ -149,7 +149,7 @@ export const RECORDS_LAWS = {
     citation: "Texas Property Code §209.005",
     note: "Texas requires a records request by certified mail to the association address in its management certificate; this email alone does not meet that delivery requirement.",
   },
-  Utah: { citation: "Utah Code §§57-8a-227 and 57-8-17" },
+  Utah: { citation: "Utah Code §57-8a-227" },
   Vermont: { citation: "27A V.S.A. §3-118", note: "Common-interest communities; the law calls for five days' notice naming the records." },
   Virginia: { citation: "Virginia Code §55.1-1815", note: "Virginia asks the owner to name the records and the reason for wanting them." },
   Washington: {
@@ -169,9 +169,21 @@ export const RECORDS_LAWS = {
 
 // 公寓（condominium）归公寓法管，和上面的不是一条的州（2026-12-21 逐州读原文；起因：网站上一位弗吉尼亚公寓业主拿到的信引的是业主协会法）。
 // 上面的表是普通 HOA 或两类都管的条文；用户说是公寓就只引这里的，没说就两条都写明各管谁，不替他猜。
-// 没列的州：同一条管两类（CA CO CT DE MN NV 等）、上面已并列两条（AZ FL IL NC OH OR PA UT），或公寓法里没找到查阅条文（GA ID MS MT ND SD WY）。
+// 没列的州：同一条管两类（CA CO CT DE MN NV 等），或公寓法里没找到查阅条文（GA ID MS MT ND SD WY）。
 /** @type {Record<string, { citation: string; note?: string }>} */
 export const CONDO_RECORDS_LAWS = {
+  // 这八个州原来两条并在上面一格里，说了是公寓的信也印着业主协会法（2026-12-23 读帖 1e9pupt，迈阿密海滩公寓）。
+  Arizona: { citation: "A.R.S. §33-1258" },
+  Florida: {
+    citation: "Florida Statutes §718.111(12)",
+    note: "For a rebuttable presumption of willful noncompliance, the written request must be sent by certified mail, return receipt requested.",
+  },
+  Illinois: { citation: "765 ILCS 605/19" },
+  "North Carolina": { citation: "N.C. Gen. Stat. §47C-3-118" },
+  Ohio: { citation: "Ohio Rev. Code §5311.091" },
+  Oregon: { citation: "ORS §100.480" },
+  Pennsylvania: { citation: "68 Pa.C.S. §3316" },
+  Utah: { citation: "Utah Code §57-8-17" },
   Arkansas: { citation: "Ark. Code §18-13-110", note: "The condominium law opens the book of receipts and expenses and its vouchers to every owner." },
   Hawaii: { citation: "Haw. Rev. Stat. §514B-154.5" },
   Indiana: { citation: "Ind. Code §32-25-8-8", note: "The condominium law opens the expense records and the vouchers behind the payments." },
@@ -241,6 +253,12 @@ export const RECORDS_PENALTY = {
   Maryland: 'Under Md. Code, Real Prop. §11-116(c)(1)(ii), a written request for financial statements or board minutes must be answered by sending them within 21 days if they were prepared in the last 3 years, or within 45 days if they are older.',
   // 俄勒冈公寓法 ORS 100.480(11)：“The association, within 10 business days after receipt of a written request by an owner, shall furnish the requested information required to be maintained under subsection (10)”（声明书、章程、规则、最近年度财报、当前预算、储备金研究、建筑标准）。只管公寓。
   Oregon: 'Under ORS 100.480(11), the association must furnish the declaration, bylaws, rules, latest annual financial statement, current budget, reserve study and architectural standards within 10 business days after receiving a written request.',
+};
+
+// 上面这两州的句子把两部法写在一起；说了是公寓就只留公寓那一半（同一条文，字句照上面的，2026-12-23）。
+const CONDO_PENALTY = {
+  Florida: 'If the association willfully fails to provide access, an owner may recover actual damages or minimum damages of $50 a calendar day for up to 10 days, beginning on the 11th business day after the written request is received (Fla. Stat. §718.111(12)). Certified mail, return receipt requested, strengthens the request.',
+  Utah: 'Under Utah Code §57-8-17(5), an association that fails to comply must pay the cost of inspecting and copying, $25 a day for its governing documents, latest approved minutes and latest budget and financial statement starting the eleventh business day after my request, and my reasonable attorney fees.',
 };
 
 // 这几条罚则只管业主协会，不管公寓。
@@ -339,7 +357,7 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     '2. If you hold anything back, send the rest and list what was held back and why.',
     '3. If there is a copying charge, tell me the amount first.',
     ...(need.includes('evidence') ? ['4. Keep any video of the incident and do not delete it while this is open.'] : []),
-    ...(RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) && !(!condo && CONDO_ONLY_PENALTY.has(state)) ? ['', RECORDS_PENALTY[state]] : []),
+    ...(RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) && !(!condo && CONDO_ONLY_PENALTY.has(state)) ? ['', (condo && CONDO_PENALTY[/** @type {keyof typeof CONDO_PENALTY} */ (state)]) || RECORDS_PENALTY[state]] : []),
     // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。
     ...(court ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
     '',

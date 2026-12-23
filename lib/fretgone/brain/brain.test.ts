@@ -377,6 +377,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
 }
 {
   const { someoneEntered } = await import("./brain");
+  const { askedRecords } = await import("./brain");
+  assert.equal(askedRecords("The board hired a company for $21,000 without any notice or meeting. Dues are heading to $1,500."), false);
+  assert.equal(askedRecords("I emailed the manager for the budget twice"), true);
+  assert.equal(askedRecords("They didn’t respond"), true);
+  const ask = (said: string) => talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "records", facts: { state: "Florida", which: "the management contract", answer: "none" } })] }, { content: "Ready." }) });
+  const fresh = (await ask("Florida, a five-unit townhouse condominium. The board hired a $21,000 manager."))?.drafts[0].body ?? "";
+  assert.match(fresh, /under Florida Statutes §718\.111\(12\), as applicable/);
+  assert.doesNotMatch(fresh, /have not had an answer|under[^.]*720\.303\(4\)/);
+  assert.match((await ask("Florida condo. I asked for the management contract in May."))?.drafts[0].body ?? "", /have not had an answer/);
   assert.equal(someoneEntered("Three board members showed up at my door. The HOA lawyer threatens fines and says they will come onto my property to correct violations."), false);
   assert.equal(someoneEntered("The manager entered my unit on Tuesday without telling me."), true);
   assert.equal(someoneEntered("Contractors came and put plastic over two of my doors."), true);
