@@ -7,7 +7,7 @@ export const MAX_ALSO_ASK = 3;
 const MAX_LEN = 320;
 const THREAT = /\b(sue|suing|lawsuit|legal action|litigat\w*|attorney|lawyer|court|damages|compensat\w*|police|report you|criminal|or else|pay me|reimburse me)\b|起诉|律师|法院|赔偿|报警/i;
 // 问用户自己的话（“你们协会叫什么，信好写完”）混进来过，结果印在寄给董事会的信里（2026-12-23 线上实测）。
-const TO_USER = /\b(?:the|this|your) letter (?:can|could|may|will) be (?:finished|completed|sent)\b|\b(?:finish|complete|finali[sz]e) (?:the|this|your) letter\b|\bwhat is (?:the|your) (?:hoa|association|community)(?:'s|’s)? name\b|\bname of your (?:hoa|association|community)\b/i;
+const TO_USER = /\b(?:the|this|your) letter (?:can|could|may|will) be (?:finished|completed|sent)\b|\b(?:finish|complete|finali[sz]e) (?:the|this|your) letter\b|\bwhat is (?:the|your) (?:hoa|association|community)(?:'s|’s)? name\b|\bname of your (?:hoa|association|community)\b|\bwhat (?:date|deadline) does (?:the|your) (?:\w+ )?(?:letter|notice) (?:give|say|set)\b/i;
 const CITE = /§+\s*[\w.\-:()]+|\b(?:section|sec\.|chapter|article|statutes?|code|act)\s+[\w.\-:()]*\d[\w.\-:()]*/gi;
 /** 实词的前五个字母：用来看两句话是不是在要同一样东西。 */
 const stems = (x: string) => new Set((x.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).filter((w) => !/^(that|this|with|from|have|were|been|each|every|please|which|their|them|your|will|what|when|show|send|provide|tell|give|state)$/.test(w)).map((w) => w.slice(0, 5)));
@@ -59,9 +59,9 @@ export function keepAsks(raw: unknown, { said, read, body, covered = [] }: { sai
 
 /** 接在“Send me… / Tell me…”这类要求后面的，“Whether the street…”单独成句读不通：补上动词（2026-12-23 亚利桑那街道停车帖）。清单本身就是名词的不动。 */
 const LOOSE = /^(Whether|What|When|Who|Why|How|Which|The|A|An|Any|Each|Every|All|Written|Copies|Proof|Evidence)\b/;
-// “When will the pickup be moved?”接上 Tell me 就成了“Tell me when will the pickup be moved”：倒装的问句本身通顺，照原样留着（2026-12-23，1938t2m）。
-const ASKED = /^(What|When|Who|Why|How|Where) (will|is|are|was|were|can|could|did|does|do|has|have|should|would)\b.*\?$/;
-const asOrder = (x: string, before: string) => (!ASKED.test(x) && LOOSE.test(x) && !LOOSE.test(before.replace(/^\d+\.\s+/, "")) ? `${/^(A copy|An? |Copies|Any (record|document|photo)|Written|Proof|Evidence)/.test(x) ? "Send me" : "Tell me"} ${x[0].toLowerCase()}${x.slice(1)}`.replace(/\?$/, ".") : x);
+// 本来就是一句完整问话的（“Why was our shop denied …?”），前面加 Tell me 反而不通（2026-12-23，1fsl4a0），照原样放。
+const QUESTION = /^(?:(?:Why|When|How|Where|Who|What|Which)\b(?: \w+)? (?:is|are|was|were|do|does|did|has|have|had|will|would|can|could|should)\b.*|.*, and (?:do|does|did|is|are|was|were|has|have|will|can)\b.*)\?$/;
+const asOrder = (x: string, before: string) => (!QUESTION.test(x) && LOOSE.test(x) && !LOOSE.test(before.replace(/^\d+\.\s+/, "")) ? `${/^(A copy|An? |Copies|Any (record|document|photo)|Written|Proof|Evidence)/.test(x) ? "Send me" : "Tell me"} ${x[0].toLowerCase()}${x.slice(1)}`.replace(/\?$/, ".") : x);
 
 /** 排进信里：有编号清单就接在最后一组后面续号；没有就在收尾那句之前单列。 */
 export function withAlsoAsk(body: string, asks: string[] | undefined): string {
