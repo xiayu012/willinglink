@@ -43,7 +43,7 @@ export const vehicleRule: FeatureManifest = {
     ...SIGN,
   ],
   subject: (a) => (mistaken(a) ? "Please look at my vehicle again: it is an ordinary vehicle" : "Request: the vehicle rule applied to me"),
-  joint: (a) => (mistaken(a) ? ["Put a short written test for which vehicles count as commercial, recreational or oversized on the agenda of the next board meeting, and send it to every home.", "Until owners have that test, let ordinary vans, pickups and SUVs that residents already park here stay."] : null),
+  joint: (a) => (mistaken(a) ? ["Put a short written test for which vehicles count as commercial, recreational or oversized on the agenda of the next board meeting, and send it to every home.", "Until owners have that test, let ordinary vans, pickups and SUVs that residents already park here stay."] : []),
   letter: (a) => vehicleRuleLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "condo", "ruled") }),
   note: (a) => vehicleLawNote({ state: typeof a.state === "string" ? a.state : "", condo: a.condo === true, kind: typeof a.kind === "string" ? a.kind : "" }),
   lawSwept: true,
