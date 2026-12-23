@@ -7,9 +7,7 @@ on:
         default: urgent-stop
       places:
         description: One "State:Place" per line, separated by |
-        default: California:Los Angeles County|California:Alameda County
-  push:
-    branches: [claude/urgent-court-lookup]
+        default: Texas:Harris County|Florida:Miami-Dade County|Colorado:Denver|North Carolina:Wake County|Arizona:Maricopa County
 permissions:
   contents: read
 jobs:
@@ -18,8 +16,8 @@ jobs:
     timeout-minutes: 15
     env:
       AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
-      KIND: ${{ inputs.kind || 'urgent-stop' }}
-      PLACES: ${{ inputs.places || 'California:Los Angeles County|California:Alameda County|Texas:Harris County|Florida:Miami-Dade County|Washington:King County|Colorado:Denver|North Carolina:Wake County|Arizona:Maricopa County' }}
+      KIND: ${{ inputs.kind }}
+      PLACES: ${{ inputs.places }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
