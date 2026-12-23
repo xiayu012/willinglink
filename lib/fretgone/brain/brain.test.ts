@@ -513,6 +513,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(d?.alsoAsk, [alsoAsk[2]]);
   assert.match(d?.body ?? "", /confirm its approval of a porch or patio screen/);
 }
+// 罚款已经开出来：信里请免掉、先挂起，不写“请别罚我”（2026-12-23，inrqty）
+{
+  const said = "Condo. Letter 2 was a $50 fine for sandbags, feeding wildlife and a dog leashed outside. I don't feed wildlife. I fixed the sandbag.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "violation-response", facts: { about: "sandbags, feeding wildlife and a dog leashed outside", stance: "disagree", side: "I don't feed wildlife. I fixed the sandbag." } })] }, { content: "Ready." }) });
+  const body = made?.drafts.find((x) => x.id === "violation-response")?.body ?? "";
+  assert.match(body, /Waive the \$50 fine[\s\S]*hold the \$50 fine/);
+  assert.doesNotMatch(body, /do not believe I have broken|do not fine me/);
+}
 // 还没成交的买家担心储备金：不写“我是业主”的查账信，改问协会，另请经纪人延期（2026-12-23，1dvnhi5）
 {
   const said = "I'm under contract to buy a condo in Colorado and have until tomorrow to get my earnest money back. The 2017 reserve study shows $2M; at the end of 2023 the reserve fund was $286K.";
