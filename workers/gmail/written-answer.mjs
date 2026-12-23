@@ -4,6 +4,7 @@
 // 不引任何法条，不替业主下结论；信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { inquiryRule, mustCertify, splitQuestions } from './owner-inquiry.mjs';
+import { ROAD_ASKS, roadJob } from './road-care.mjs';
 
 export const ANSWER_DAYS = 14;
 export const ANSWER_KINDS = {
@@ -44,6 +45,7 @@ export function writtenAnswerLetter({ kind = '', question = '', told = '', hold 
     many.length > 1 ? "1. The association's answer to each question." : "1. The association's answer.",
     '2. The exact provision it relies on: the document, the section number and its wording.',
     '3. Who gave the answer: the board, or the manager on the board\'s behalf.',
+    ...(roadJob(`${question} ${told}`) ? ROAD_ASKS : []),
     ...(rule ? ['', rule.law] : []),
     ...(hold ? ['', 'Until I have this answer, please do not fine me or take other action about this matter.'] : []),
     // 2026-12-18 jimmy：信里写明后果。
