@@ -894,6 +894,14 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   assert.match(d?.body ?? "", /who decides it: the owners or the board/);
   assert.match((await import("../features/registry")).manifestById("rules-vote")?.second?.(d?.values as never)?.body ?? "", /Too few of us came/);
 }
+// 2026-12-23 读帖 x84y4t：协会早解散了，旧会员每月向县里投诉：信写给县里，不写给不存在的董事会
+{
+  const said = "We had an HOA until 6 years ago, when 75% of the owners dissolved it. Now a few old members keep complaining to the county about me and my trailers. A dozen other homes get notices of the complaints too. I'm not in violation.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "violation-response", facts: { side: "not in violation" } })] }, { tool_calls: [call("draft_letter", { id: "county-complaints", facts: { about: "my trailers", clean: true } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["county-complaints"]);
+  assert.match(made?.drafts[0]?.body ?? "", /written result|the result/);
+  assert.equal(made?.drafts[0]?.values.exHoa, true);
+}
 // 2026-12-23 读帖 k6a5z2、1qzue6i：信里已经要“哪一条，没有就书面确认”，补问又来一遍
 {
   const { keepAsks } = await import("./also-ask");

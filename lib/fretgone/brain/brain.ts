@@ -40,6 +40,7 @@ import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { leftClosedSession } from "./first-step";
 import { boardAfterNoQuorum } from "@/workers/gmail/no-quorum.mjs";
+import { hoaGone, reportedToCounty } from "@/workers/gmail/county-complaints.mjs";
 import { notInMyPapers } from "@/workers/gmail/bought-papers.mjs";
 import { hoaStartedLater, nobodyVoted, notInRegister, onlyRestrictions, paidDues, saidNeverSetUp } from "@/workers/gmail/authority-request.mjs";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
@@ -506,6 +507,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "records" && notInRegister(theirWords(state)) && !state.drafts.some((d) => d.id === "records")) return { error: "They could not find the association in the state's register, and this letter relies on it being one. Draft authority-request with unregistered true: it asks how the association was set up and what the dues paid for, and a second letter asks the other owners." };
   // 几户邻居后来自己成立的协会：回它的违规通知、请它改规矩，都等于先认了它管得着。通知在“凭什么管我”那封里一起争（2026-12-23，wh8w0q）。已经开了罚款的罚款异议照写。
   if (["vehicle-rule", "violation-response", "change-request", "exception-request"].includes(id) && hoaStartedLater(theirWords(state)) && !state.drafts.some((d) => d.id === id)) return { error: "Neighbors set this association up after they bought, and whether it has any power over their home is the question. This letter would accept its rules. Draft authority-request instead and put what the notice is about in rule, and how long it has been that way in since: it disputes the notice too." };
+  // 协会早解散了，通知是县里寄的：原来写出一封“致董事会，请不要罚我”（2026-12-23，x84y4t，线上实测）。能结案的只有县里。
+  if (["violation-response", "fine-dispute", "vehicle-rule", "authority-request", "equal-enforcement"].includes(id) && hoaGone(theirWords(state)) && reportedToCounty(theirWords(state)) && !state.drafts.some((d) => d.id === id)) return { error: "The association was dissolved and the notices come from the county or city, so there is no board to write to. Draft county-complaints instead, with exHoa true." };
   // 对方认了错、答应赔、他也接受了：再写“停工、出示授权、否则上法院”就把谈成的事推翻了（2026-12-23，1cwvxm7）。
   if (["unauthorized-work", "crew-damage", "fell-on-mine", "damage", "written-answer", "urgent-stop"].includes(id) && settledSaid(theirWords(state))) return { error: "The association already agreed to put this right and they accepted, so this letter would reopen it. Draft confirm-agreement instead: it lists what was agreed and asks for a written yes. They should keep the repair appointment." };
   // 活是在别人院子里干的，“没有我同意不得动我的地方、明天不停就上法院”对不上（2026-12-23 得州水压帖）。
@@ -655,6 +658,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 董事说提醒过了、对方不回：出第二封正式通知，不再写一遍客气的提醒（2026-12-23 波士顿三户公寓帖，14shrmz）。
   if (id === "board-dues-notice" && !got.stage && !old?.values.stage && reminderIgnored(said)) got.stage = "second";
   if (id === "account-dispute" && paidAfterSale(said)) got.problems = [...new Set([...((Array.isArray(got.problems) ? got.problems : Array.isArray(old?.values.problems) ? old?.values.problems : []) as string[]).filter((x) => !["closing", "nopay", "misapplied", "missing", "owed"].includes(x)), "sold"])];
+  if (id === "county-complaints" && got.exHoa === undefined && old?.values.exHoa === undefined && hoaGone(said)) got.exHoa = true;
   // 自己花钱请的公司被要求退掉：没有“怎么通过的规则”可问，改问哪一条管得到业主自己家（2026-12-23 俄亥俄公寓帖，1atib6i）。
   // 买房时给的文件里没有这条规矩（2026-12-23，wrjehy）：宠物的另有一封。
   if (id === "rules-vote" && notInMyPapers(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "papers"])];
@@ -1081,7 +1085,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (buyer) offers.splice(0, offers.length, ...offers.filter((o) => !OWNERS_ONLY.has(o.id)));
     const newGroup = hoaStartedLater(theirWords(state));
     if (newGroup) offers.splice(0, offers.length, ...offers.filter((o) => !["vehicle-rule", "violation-response", "change-request", "exception-request"].includes(o.id)));
+    // 有人一再向县里投诉：那一样放上去；协会已经不在的，写给董事会的几样拿掉，没人威胁也没人闯进来的，不劝他去法院要禁止令。
+    const county = reportedToCounty(theirWords(state));
+    if (county) offers.splice(0, offers.length, ...offers.filter((o) => !(hoaGone(theirWords(state)) && ["vehicle-rule", "violation-response", "change-request", "exception-request", "fine-dispute", "equal-enforcement"].includes(o.id)) && !(o.id === "harassment-order" && !/\b(threat\w*|assault\w*|stalk\w*|weapon|gun|trespass\w*|follow(?:s|ed|ing) me|(?:came|comes|coming) (?:on|onto|into) my)\b/i.test(theirWords(state)))));
     const wanted: [string, boolean][] = [
+      ["county-complaints", county],
       ["authority-request", newGroup],
       [BUY_ID, buyer],
       [WHO_ID, needsWhoHandles(theirWords(state))],
@@ -1107,7 +1115,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 开会通知和公共部分维护两样从车里没了，信也没写）。
     for (const id of state.cart ?? []) {
       const f = listed.find((x) => x.id === id);
-      if (f && !done.has(id) && !(buyer && OWNERS_ONLY.has(id)) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
+      if (f && !done.has(id) && !(county && hoaGone(theirWords(state)) && ["violation-response", "vehicle-rule"].includes(id)) && !(buyer && OWNERS_ONLY.has(id)) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
     }
     if (picked.top) steps.push(`pick:${picked.top}`);
     const zh = /[\u4e00-\u9fff]/.test(text);
