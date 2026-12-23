@@ -977,5 +977,14 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   assert.match(d?.body ?? "", /road base and the drainage/);
   assert.match(JSON.stringify(d), /The township will not take over the roads until they are up to code/);
 }
+// 好几户不交会费，明天开大会（2026-12-23，u9fidx）：购物车里由代码放进“对每一户同一套办法”；自己欠费的人不放
+{
+  const { needsDuesPlan } = await import("./first-step");
+  const said = "Two neighbors told me there are some houses that straight up refuse to pay dues ($700/Year). Others pay the dues but not the annual assessment for the pool. The annual meeting is tomorrow. Should I bring it up?";
+  assert.equal(needsDuesPlan(said), true);
+  assert.equal(needsDuesPlan("I refuse to pay my HOA dues until they fix the roof"), false);
+  const made = await talk(undefined, said, { call: script({ content: "Yes, bring it up, without names." }) });
+  assert.ok(JSON.stringify(made?.offers ?? made).includes("dues-for-all"));
+}
 console.log("brain ok");
 })();
