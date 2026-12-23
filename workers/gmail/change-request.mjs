@@ -26,6 +26,8 @@ export const CHANGES = {
   internet: 'an internet or cable line',
   screens: 'security screens or doors',
   fence: 'a fence',
+  // 2026-12-23（1fsl4a0）：工具房原来只能归进“外观改动（油漆、门窗、绿化）”，董事会读着不知道是什么。
+  shed: 'a shed, workshop or other outbuilding',
   roof: 'a roof repair or replacement',
   interior: 'a change inside my home',
   exterior: 'an exterior change (paint, windows, doors or landscaping)',
@@ -82,13 +84,36 @@ export const SOLAR_LIMITS = {
 
 const NO_RECORD = /no (record|evidence|approval)|can(not|'t|’t) find|never approved|not approved|no such approval|official (copy|version|minutes)|没有(记录|批准)|查不到/i;
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
   const disability = disabilityIn || change === 'animal' || change === 'service';
   const interior = change === 'interior';
   const rule = change === 'animal' || change === 'service';
+  const who = /^my [a-z][a-z -]{1,30}$/i.test(t(person)) ? t(person).toLowerCase() : '';
+  const whose = who ? `${who}'s` : 'my';
+  // 没有要申请什么，只是协会伸手要病历（2026-12-23，1jlftp9：儿子有脑外伤，协会要他的病历）：单写这一件，不假装在申请改房子。
+  if (records && disability && !t(details) && (change === 'service' || change === 'other')) {
+    return [
+      hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+      '',
+      `I am writing about the association's request for ${whose} medical records.`,
+      '',
+      'The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, questions 17 and 18) says that when someone asks for an accommodation, a housing provider may ask for reliable information that shows the disability and the need for it. In most cases medical records or details about the nature of the disability are not necessary, and what is given must be kept confidential.',
+      '',
+      'Please:',
+      `1. Tell me in writing, by ${due}, what decision you need this for and exactly what you need to know.`,
+      '2. Withdraw the request for medical records. If a decision does need confirmation, I will give you a letter from a health care provider or another reliable source that confirms the disability and the need, without the records.',
+      '3. Keep anything you already have about this confidential, and tell me who has seen it.',
+      `4. If any notice or fine concerns something connected with ${who ? 'this' : 'my'} disability, tell me which one, and talk with me about a reasonable accommodation before taking it further.`,
+      '',
+      'The Fair Housing Act forbids interfering with or retaliating against a person for using these rights (42 U.S.C. §3617). A complaint to the U.S. Department of Housing and Urban Development must be filed within one year (42 U.S.C. §3610). I would rather settle this with you.',
+      '',
+      'Please reply to this email.',
+      ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+    ].join('\n');
+  }
   // 有书面批准、现在这届说“没有记录”：最小的一封信——交上批准，请归档并书面确认。不假定对方故意（2026-12-23 jimmy：最小必要）。
   if (t(approval) && NO_RECORD.test([why, denied, details, answer].join(' '))) {
     return [
@@ -112,7 +137,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
-    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
+    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : who && change === 'service' ? CHANGES.service.replace('I need', `${who} needs`) : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
     ...(details ? [`${change === 'service' ? 'What I need' : built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
     ...(interior && t(sound) ? [`Sound: ${t(sound)}. I can send the test report.`] : []),
     ...(urgent ? [`This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
@@ -127,30 +152,34 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     // 分开写：对方的理由、我的回答。有回答才请它重新看，没有就请它说明怎样改能批。
     ...(denied && t(why) ? [`The reason I was given: ${t(why)}.`] : []),
     ...(denied && t(answer) ? [`My answer to that: ${t(answer)}.`] : []),
+    // 2026-12-23（r/fuckHOA 1fsl4a0，北卡铁皮工具房）：申请前会长发短信说“不会有问题”。一个人的话不等于批准，信里不说它算数；
+    // 但董事会该知道有这句话，并说明后来是什么不一样了。
+    ...(t(told) && !approval ? [`What I was told before I applied: ${t(told)}. I do not say this is an approval, but the board should know of it.`] : []),
     // 读帖 2026-12-19：先做了才发现要批（10wm6me 搬家太赶忘了申请、16nbw5p 狗栏建了三年、18u4a5s 承包商说好去办批准却没办、1bvy2zt 围栏、1bpbmbx）。
     // 如实说没先拿到批准，不辩解；请对方照平常的标准审，不合的地方说清怎么改。
     // 2026-12-23（idqdnt）：先问过、没人回才搭的棚子，信里却只写“没先拿到批准”，对自己不公道。问过就说问过。
     ...(built && !approval ? [silent && !denied ? 'The work is already done. I asked for approval and have not received a decision, so I am asking for one now.' : 'The work is already done. I did not have the board\'s approval first, and I am asking for it now.'] : []),
     ...(noRule ? ['I read our governing documents and did not find a rule against this.'] : []),
-    ...(disability ? ['', 'I need this because of a disability. I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). I can give you a letter from my health care provider that confirms the need.'] : []),
+    ...(disability ? ['', `${who ? `This is needed because of a disability of ${who}.` : 'I need this because of a disability.'} I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). I can give you a letter from ${who ? 'a' : 'my'} health care provider that confirms the need.`] : []),
     // 读帖 2026-12-19（1acqcq7、1ayjjrv：不交病历就法律行动）。HUD 与司法部 2004-05 联合声明第 17、18 问，当天读过原文：
     // justice.gov/sites/default/files/crt/legacy/2010/12/14/joint_statement_ra.pdf。可以要“可靠的残疾与需要证明”，通常不必病历或病情细节；
     // 残疾和需要都明显或已知时不能再要。给它要得起的那份，不是一口回绝。
-    ...(disability && records ? ['', 'I have been asked for my medical records or diagnosis. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, questions 17 and 18) says a housing provider may ask for reliable information that shows the disability and the need for this request, but in most cases medical records or details about the nature of the disability are not necessary, and that nothing more may be asked when both are obvious or already known. I will give the reliable confirmation. Please tell me in writing exactly what you still need and why, keep it confidential, and do not treat my request as withdrawn while we do this.'] : []),
+    ...(disability && records ? ['', `I have been asked for ${whose} medical records or diagnosis. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, questions 17 and 18) says a housing provider may ask for reliable information that shows the disability and the need for this request, but in most cases medical records or details about the nature of the disability are not necessary, and that nothing more may be asked when both are obvious or already known. I will give the reliable confirmation. Please tell me in writing exactly what you still need and why, keep it confidential, and do not treat my request as withdrawn while we do this.`] : []),
     // 联合声明第 11 问（不得为合理便利加收费用或押金）、第 15 问（须及时答复，不当拖延可视为拒绝）；2026-12-22 读过原文，同一份 PDF。
     ...(disability && t(fee) ? ['', `I was told this would come with a charge: ${t(fee)}. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, question 11) says a housing provider may not require a person with a disability to pay an extra fee or deposit as a condition of receiving a reasonable accommodation.`] : []),
     '',
     'Please:',
     ...[
       ...(denied ? [
-        'Tell me the exact rule or guideline the denial relied on, and which part of my plan does not conform to it.',
+        'Tell me the exact rule or guideline the denial relied on, with its wording, and which part of my plan does not conform to it.',
         t(answer) ? 'Tell me whether my answer above settles the concern. If not, tell me what change to my plan would.' : 'Tell me what change to my plan would make it approvable.',
+        ...(t(told) && !approval ? ['Tell me what changed between what I was told and the denial.'] : []),
         'Put my request for reconsideration on the agenda of the next open board meeting, and let me speak to it.',
       ] : []),
       ...(disability && t(fee) ? ['Confirm in writing that there is no charge for this accommodation.'] : []),
       ...(disability && fined ? ['Hold the fines on this matter while you decide, add no new ones, and reverse those that came from the disability-related need described above.'] : []),
       ...(change === 'service' ? ['If you believe you cannot do exactly this, tell me what other arrangement would meet the same need, so we can discuss it. The joint statement (question 15) says an undue delay in responding may be treated as a refusal.'] : []),
-      `Tell me in writing, by ${due}, whether the board ${approval ? 'confirms its approval' : denied ? 'now approves' : 'approves'}.`,
+      `Tell me in writing, by ${due}, whether the board ${approval ? 'confirms its approval' : denied ? 'now approves, with the reasons if it does not' : 'approves'}.`,
       ...(silent && !denied && !approval ? ['If the governing documents treat a request as approved when no decision is made within the time they allow, confirm in writing that my request is approved.'] : []),
       // 读帖 2026-12-19（12mie30 地板、15wk1kv 温室要拿到年会投票、164pd6i 种花、15m1j6u）：业主翻过文件，没找到禁止的条文。
       // 只说“我没找到”，请对方指出来；不说“所以我有权做”，很多章程笼统写着外观改动都要批。被拒的信里已经问了依据哪条。
@@ -162,7 +191,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       ...(noStandards && approved ? ['Send me the written standards the rules refer to (sizes, colors, materials, placement, who may do the work), or tell me there are none in writing. I cannot choose materials without them. Once I have them, I will send you the final materials before work starts.'] : noStandards ? ['Send me the written standards you use for this kind of change (sizes, colors, materials, placement, who may do the work). If there are none in writing, say so and tell me what would be approved.'] : []),
       // 读帖 2026-12-19（1vha429 冬天没暖气、同样的机子别家有；10wzejt、1okifk9、11yinaz）：不指责谁偏心，只请说明差别在哪。
       // 2026-12-23（107ta7y）：以前的批准不一定约束现在的董事会，标准也可能改过。所以先问那几家是怎么批的，再问差别。
-      ...(similar && !(approved && /\bapprov\w*/i.test(similar)) ? [`Similar changes are already in place here: ${t(similar)}. Please tell me whether those were approved, when, and under which standard or variance. If mine is treated differently, tell me what the difference is.`] : []),
+      ...(similar && !(approved && /\bapprov\w*/i.test(similar)) ? [`Similar changes are already in place here: ${t(similar)}. Please tell me whether those were approved, when, and under which standard or variance. If mine is treated differently, tell me what the difference is.${denied && !disability ? ' If they were not approved, tell me what the board requires of those homes, and by when.' : ''}`] : []),
       ...(urgent && !denied && !approval ? [
         'If anything is missing from my application (a permit, a certificate of insurance, a bid, a drawing), list all of it in one reply, so I can send everything at once.',
         'If this would wait for the next meeting, tell me who can decide sooner, or whether the board can decide between meetings.',
@@ -224,10 +253,12 @@ export function changeRequestLetter({ change = 'other', details = '', disability
 
 /** 标准没写下来、或别家已经有同样的东西时，是每一户的事：请邻居一起要一份看得见的标准（2026-12-23，r/HOA 107ta7y：近百户迟早都要换屋顶，没人知道什么颜色能批）。
  *  只写大家共有的，不替这一家要批准。残疾和助理动物的申请是私事，不出联名。 */
-export function changeRequestJointItems({ change = 'other', noStandards = false, similar = '', disability = false }) {
+export function changeRequestJointItems({ change = 'other', noStandards = false, similar = '', disability = false, denied = false }) {
   if (disability || change === 'animal' || change === 'service' || !(noStandards || t(similar))) return [];
   return [
     `Give all owners the written standards for exterior changes${change === 'roof' ? ', including the roof colors and materials that will be approved' : ' (colors, materials, sizes), with examples of what will be approved'}`,
+    // 1fsl4a0：董事会说已经给别家发了信，有人改了，有人没钱改，有人不改。那几家和被拒的这家要的是同一件事：一条大家都做得到的标准。
+    ...(denied && t(similar) ? ['Before asking anyone to redo finished work, consider one standard that homes already built and new requests can both meet, and a reasonable time to meet it'] : []),
     'Tell owners how long a decision takes and who makes it',
     'When a request is denied, name the standard it does not meet and say what would be approved',
     'Put these standards on the agenda of the next open board meeting so owners can comment before they are set',
@@ -236,6 +267,7 @@ export function changeRequestJointItems({ change = 'other', noStandards = false,
 
 /** 他说了要改什么，AI 却没填这一栏时，从原话里认：只有一种对得上才算（107ta7y：说了换屋顶，信里却没有）。 */
 const SAID = [
+  ['shed', /\b(build|install|put(?:ting)? up|add)\b[^.!?\n]{0,30}\b(sheds?|outbuildings?|metal (?:building|shop)|workshop)\b/i],
   ['solar', /\bsolar\b/i], ['fence', /\b(build|install|put up|add|replace)\b[^.!?\n]{0,30}\bfence\b/i], ['roof', /\b(replac\w*|repair\w*|new|redo|re-?roof\w*)\b[^.!?\n]{0,30}\broof\b|\broof replacement\b/i],
   ['ac', /\b(install|replac\w*|add|new)\b[^.!?\n]{0,30}\b(air condition\w*|mini-?split|a\/?c unit|heat pump)\b/i], ['exterior', /\b(re)?paint(ing)?\b[^.!?\n]{0,30}\b(house|home|door|exterior|trim|shutters)\b/i],
 ];

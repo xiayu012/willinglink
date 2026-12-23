@@ -45,6 +45,10 @@ const MY_WATER = /\b(my|our|upstairs|everyone'?s|we|whole)\b|我|家/i;
 export function lostPressure(said: string): boolean {
   return said.split(/(?<=[.!?。！？])\s*|\n+/).some((s) => LOW_WATER.test(s) && WATER.test(`${s} ${said}`) && MY_WATER.test(s) && !/\b(complain\w*|report\w*) (about|of) (a |the )?(low|weak|bad|poor) water pressure\b/i.test(s));
 }
+/** 董事说自己被请出闭门会（2026-12-23，18df650）。 */
+export function leftClosedSession(said: string): boolean {
+  return said.split(/(?<=[.!?。！？])\s*|\n+/).some((s) => /\b(executive|closed)[- ](session|meeting)\b/i.test(s) && /\b(made|asked|told|ordered|forced) me to leave\b|\bmade me leave\b|\b(kicked|kept|locked|shut) me out\b|\b(excluded|removed|barred) me\b|\bI was (asked|told|made|ordered|forced) to leave\b|\bI was (excluded|removed|kept out|shut out|kicked out|barred)\b/i.test(s));
+}
 export function needsPressureRepair(said: string): boolean {
   return ASSOCIATION.test(said) && lostPressure(said);
 }

@@ -10,10 +10,14 @@ import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/o
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
+import { leftClosedSession } from "./first-step";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
+import { lineOwner } from "@/workers/gmail/unauthorized-work.mjs";
 import { stateOffice } from "@/workers/gmail/state-office.mjs";
+import { othersPay } from "@/workers/gmail/assessment-increase.mjs";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";
 import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
 import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmail/financial-obligations.mjs";
@@ -28,6 +32,7 @@ import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { reminderIgnored } from "@/workers/gmail/board-dues-notice.mjs";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
+import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
@@ -400,6 +405,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 活是在别人院子里干的，“没有我同意不得动我的地方、明天不停就上法院”对不上（2026-12-23 得州水压帖）。
   if (id === "unauthorized-work" && workWasElsewhere(theirWords(state))) return { error: `The work was on someone else's lot, so this letter does not fit. ${lostPressure(theirWords(state)) ? "Draft repair to get their water back." : "Draft repair if it broke something of theirs, or records to see who approved it."}` };
   if (id === "authority-request" && onlyStreetQuestion(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They question the association's power over a street, not whether their home belongs to it. Draft street-parking." };
+  // 同一份通知已经写了回复，再写一封泛泛的宠物信，董事会收到两封要同样东西的信（2026-12-23，1fw6dvl）。只拦“投诉”和没说是哪种的；数量限制、收费、申请留下、遛狗的路、被要求送走，是另一件事，照写。
+  if (id === "pet-rule" && ["", "complaint"].includes(String(given.issue ?? "")) && state.drafts.some((d) => d.id === "violation-response") && !state.drafts.some((d) => d.id === "pet-rule")) return { error: "The reply to the violation notice already asks the board for the rule and the evidence, so a second letter would repeat it. Put anything missing into that one." };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
   const facts = Object.fromEntries(Object.entries(given).map(([k, x]) => [k, typeof x === "string" && form?.fields.some((f2) => f2.key === k && f2.kind === "list") ? x.split(/[,;]/).map((y) => y.trim()).filter(Boolean) : x]));
   const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
@@ -430,13 +437,19 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 要改什么他早说了，它却没填或填了不认得的词：从原话里认（2026-12-23，107ta7y 换屋顶）。
   if (id === "change-request" && !got.change && !old?.values.change && changeSaid(said)) got.change = changeSaid(said);
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
+  // 罚款已经开了，信里不能还写“请先别罚我”（2026-12-23，inrqty）。
+  if (id === "violation-response" && !got.fine && !old?.values.fine) { const x = finedAmount(said); if (x) got.fine = x; }
   // 规矩管的是在哪里遛狗，它却当成“对我家狗的投诉”，信里就没有要回人行道（2026-12-23，16skwok）。
   if (id === "pet-rule" && !["stay", "remove", "walk"].includes(String(got.issue ?? old?.values.issue ?? "")) && aboutDogWalking(said)) got.issue = "walk";
   // 没说过要过记录，信里就不能写“我没有得到答复”；以前还得叫他自己删掉（2026-12-23 迈阿密海滩帖）。
   if (id === "records" && got.answer === "none" && !askedRecords(said)) delete got.answer;
   if (id === "records" && !got.answer && !old?.values.answer && promisedRecords(said)) got.answer = "promised";
+  // 别户交多少被当成“以前交多少”，信里就凭空涨了价（2026-12-23，zljky4）。拿掉；他也没说涨到多少的，改成请对方把账讲清楚。
+  if (id === "assessment-increase" && othersPay(said, got.oldAmount)) { delete got.oldAmount; if (got.kind !== "special" && got.kind !== "share") got.kind = "explain"; }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && saysUnknown(x)) delete got[k];
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
+  // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。
+  if (id === "unauthorized-work" && !got.utility && !old?.values.utility && lineOwner(said)) got.utility = lineOwner(said);
   // 主席自己要收钱当物业：关系明摆着，不再问“有没有利益关系”，改写表决前要谈好的几件事（2026-12-23，evmgzz）。
   if (id === "conflict-notice" && got.self === undefined && old?.values.self === undefined && directorAsManager(said)) got.self = true;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
@@ -449,10 +462,14 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     if (worriedAboutMoney(said)) got.money = true;
     if (!got.stage && !old?.values.stage && /under contract|earnest money/i.test(said)) got.stage = "contract";
   }
+  // 被起诉了没勾，“法院文书有自己的期限”那句提醒就不出来（2026-12-23，1jlftp9）。
+  if (id === "account-dispute" && isSued(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "lawsuit"])];
   // 没提过听证，它却选了“对方拒绝听证”，信里就印出一句他没说过的“没有给我听证”（2026-12-23 亚利桑那街道停车帖）。
   if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
   // 来信的是协会的律师：收件人里要有他。
   if (id === "street-parking" && collectorWrote(said)) got.lawyer = true;
+  // 被请出闭门会的董事：备忘录里要问清主题和谁决定的（2026-12-23，18df650）。
+  if (id === "director-record" && got.sendTo !== "owners" && leftClosedSession(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), "closed"])];
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];
@@ -464,6 +481,10 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   for (const f2 of manifestById(id)?.fields ?? []) if (f2.quoted && got[f2.key] && !quotedBy(said, String(got[f2.key]))) delete got[f2.key];
   const known = knownFacts(state.drafts);
   const values: Values = { ...Object.fromEntries(ownKeys(id).filter((k) => known[k]).map((k) => [k, known[k]])), ...old?.values, ...got };
+  if (id === "account-dispute" && !values.details) { const x = moneyStory(said); if (x) values.details = x; }
+  if (id === "violation-response" && !values.side) { const x = fineStory(said); if (x) values.side = x; }
+  const whose = id === "change-request" ? recordsWanted(said) : "";
+  if (whose) { values.records = true; values.disability = true; if (whose !== "me") values.person = whose; if (!values.details && (!values.change || values.change === "other")) values.change = "service"; }
   const m = manifestById(id);
   const gaps = form ? missing(form, values).map((x) => x.key) : [];
   // 信随州变的功能，页面在知道州之前不出信：这里也当作缺，免得它说“信在屏幕上了”而屏幕上没有。

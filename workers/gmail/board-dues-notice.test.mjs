@@ -46,4 +46,17 @@ for (const s of ['', ...JURISDICTIONS]) for (const kind of ['hoa', 'condo']) for
 assert.equal(reminderIgnored("We offered installments and she doesn't answer anything"), true);
 assert.equal(reminderIgnored("We've made it clear that we're willing to break it up into smaller payments, but she hasn't responded to any communications"), true);
 assert.equal(reminderIgnored('An owner is two months behind. How do I ask nicely?'), false);
+// 谈成分期：每期加起来一分不差，月底日期不跳月
+const { paymentAgreement, planSchedule } = await import('./board-dues-notice.mjs');
+const rows = planSchedule('$6,806.48', '12', 'January 31, 2027');
+assert.equal(rows.length, 12);
+assert.equal(rows[0], 'January 31, 2027: $567.28');
+assert.equal(rows[1], 'February 28, 2027: $567.20');
+assert.equal(rows[2], 'March 31, 2027: $567.20');
+assert.equal(Math.round(rows.reduce((n, r) => n + Number(r.split('$')[1]) * 100, 0)), 680648);
+assert.match(secondDuesNotice({ amount: '6806.5' }), /\$6,806\.50 unpaid/);
+assert.deepEqual(planSchedule('about 6k', '12', ''), []);
+assert.equal(planSchedule('100', '2', 'next month')[1], 'payment 2: $50.00');
+assert.match(paymentAgreement({ ...ma, payments: '12', firstDay: '2027-02-01' }), /The amount owed is \$6,806\.48: Her share[\s\S]*- January 1, 2028: \$567\.20\n3\./);
+for (const q of [{}, { payments: '6' }, { amount: '180 a month', firstDay: 'soon' }]) assert.doesNotMatch(paymentAgreement(q), /undefined|NaN|Invalid|\[|\.\.|§|FretGone/);
 console.log('board-dues-notice tests passed');

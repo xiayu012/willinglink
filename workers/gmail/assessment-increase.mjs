@@ -53,12 +53,44 @@ function stepLaw(state, kind, pct, homeKind) {
   return [...laws, `If this law applies here, please show me when that step was taken. If it was not, please ${binding ? `do not collect ${special ? 'this assessment' : 'the increase'} until it is` : 'tell me how the board will put that right'}.`];
 }
 
+// 没涨价，只是看不懂账（2026-12-23，r/HOA zljky4：56 户独栋，每年每户 400 美元修路储备并进了月费，预算上又单列一次，上年储备余额没写。
+// 网站把“我交 $93、多数人交 $83”写成“从 $83 涨到 $93”，质问涨了 12%）。这时要的是一张逐年的表，不是质问。
+export function budgetTableLetter({ facts = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, INCREASE_DAYS);
+  const seen = String(facts ?? '').trim().replace(/\s+/g, ' ');
+  return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    'I am trying to understand how the reserve is shown in our budget. I am asking for an explanation, not disputing a charge.',
+    ...(seen ? [/[.!?]$/.test(seen) ? seen : `${seen}.`] : []),
+    '',
+    'Please send me, by ' + due + ':',
+    '1. A short table for each of the last five years: the reserve balance at the start, the amount owners paid into it, interest, what was spent and on what, and the balance at the end.',
+    '2. For each year, the budget line where the owners\' payment into the reserve appears, and whether it was collected inside the dues or as a separate charge, so that it is clear nothing was charged or listed twice.',
+    '3. The provision of the governing documents that sets this charge, and the minutes of any meeting that changed how it is collected.',
+    '4. The latest reserve study, or the board\'s own estimate: the work it covers, the year it is expected, the cost, and the yearly amount it recommends.',
+    '',
+    'Other owners may have the same question. If the board agrees, please include the table with each yearly budget.',
+    '',
+    'Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}
+
+/** 他拿来比的那个数是别户现在交的，不是自己以前交的（“I pay $93 a month, most pay $83”）。 */
+export function othersPay(said, amount) {
+  const n = num(amount);
+  if (!n) return false;
+  return String(said ?? '').split(/(?<=[.!?])\s+|\n+/).some((x) =>
+    [...x.matchAll(/\b(?:most|many|some|other|others|the rest|everyone else|neighbou?rs?|(?:other|most|some) (?:homes?|homeowners?|owners?|units?|people))\b[^.$\n]{0,40}\bpay(?:s|ing)? (?:only |about )?\$\s?([\d,]+(?:\.\d+)?)/gi)].some((m) => num(m[1]) === n));
+}
+
 export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', newAmount = '', period = '', special = '', share = '', needsVote = false, state = '', homeKind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, INCREASE_DAYS);
   const ca = state === 'California';
   const note = /** @type {Record<string, string>} */ (LAW_NOTES.assessment_increase)[state];
   const pct = kind === 'regular' ? increasePercent(oldAmount, newAmount) : null;
-  const per = period ? ` per ${t(period)}` : '';
+  const per = period ? ` per ${t(period).replace(/^(?:an?|per|each|every)\s+/i, '')}` : '';
   const what = kind === 'special'
     ? `the special assessment${num(special) ? ` of ${money(num(special))}` : amountText(special) ? ` of ${amountText(special)}` : ''}`
     : pct !== null

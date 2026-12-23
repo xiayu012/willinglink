@@ -336,7 +336,7 @@ export function letterText(p) {
     ...(problems.every((x) => x === 'owed' || x === 'notmember') ? [] : [
       'Until this is resolved, please treat the amounts I dispute as disputed:',
       '- No new late fees or interest on them.',
-      '- No collection and no lien.',
+      problems.includes('lawsuit') ? '- No further collection steps while you check the account.' : '- No collection and no lien.',
       '- List them as disputed on any resale or payoff statement.',
     ]),
     ...((law.dispute || law.collection) && !problems.every((x) => x === 'notmember') ? ['', `${law.dispute || ''}${law.dispute && law.collection ? ' ' : ''}${law.collection || ''}`] : []),

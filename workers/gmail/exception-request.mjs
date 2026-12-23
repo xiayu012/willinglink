@@ -5,6 +5,9 @@
 // 读帖 2026-12-23（16phlln）：章程自己写了困难例外：书面申请、写明事实、董事会“三十天内必须”准或不准。业主早寄过信，经理口头说多半不行。
 // 这就不只是求情：引章程原话，请它照自己的期限答复，经理的猜测不算董事会的决定；第一封少了什么，这一封补全。
 // 不写“逾期就算批准”：章程没这么说。也不写“可以先租”。
+// 读帖 2026-12-23（fjsgzi，爱荷华公寓）：章程写着客人住过两周要报董事会批，业主申请和申诉都被拒，想让回不了家的留学生住父母空着的房子。
+//   以前会写成“I first applied on We already asked…”，还说“把这封当作补全申请”，好像董事会没答过。
+//   拒过的就照实写：请它看新的条件再定一次；还是不行，就说清依据哪一句、担心什么、什么条件能答应。规矩站得住就认，不说董事会越权。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { PAYMENT_PLAN_TX } from './law-notes.mjs';
 
@@ -23,13 +26,16 @@ const ASK = {
 };
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function exceptionRequestLetter({ kind = '', what = '', why = '', offer = '', until = '', clause = '', decideIn = '', applied = '', managerSaid = false, hold = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function exceptionRequestLetter({ kind = '', what = '', why = '', offer = '', until = '', clause = '', decideIn = '', applied = '', denied = false, managerSaid = false, hold = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, EXCEPTION_DAYS);
   const [w, y, o] = [sentence(what), sentence(why), sentence(offer)];
   const u = String(until ?? '').trim().replace(/[.\s]+$/, '');
   const c = String(clause ?? '').trim().replace(/^["“”\s]+|["“”\s]+$/g, '');
   const span = String(decideIn ?? '').trim().replace(/^within\s+/i, '').replace(/[.\s]+$/, '');
   const before = String(applied ?? '').trim().replace(/^on\s+/i, '').replace(/[.\s]+$/, '');
+  // 填的是一整句话（“We already asked the board…”）时原样成句，不塞进“I first applied on …”。
+  const told = /\b(i|we|they|the board|the request|our|my)\b/i.test(before);
+  const no = denied || /\b(denied|turned (it |us |me )?down|refused|rejected|declined|said no)\b/i.test(before);
   // “until At least six months”不通：说的是多长时间，不是到哪一天。
   const long = /^(for\s+)?(at least|about|up to|a|an|one|two|three|six|twelve|\d+)\b.*\b(day|week|month|year)s?\b/i.test(u);
   const say = u.replace(/^(for|until)\s+/i, '').replace(/^(At|About|Up|A|An|One|Two|Three|Six|Twelve)\b/, (x) => x.toLowerCase());
@@ -42,17 +48,29 @@ export function exceptionRequestLetter({ kind = '', what = '', why = '', offer =
     ...(o ? [`What I will do in return: ${o}`] : []),
     ...(u ? [`I am asking for this ${long ? 'for' : 'until'} ${say}.`] : []),
     ...(c ? ['', `Our documents provide for this: “${c}”`] : []),
-    ...(before ? [`${c ? '' : '\n'}I first applied ${/^(in|last|about|around|before|earlier|this)\b|\bago$/i.test(before) ? before : `on ${before}`}. If anything the documents ask for was missing then, please tell me what it is and treat this letter as completing that application.`] : []),
+    ...(before || no ? [...(c ? [] : ['']), `${told ? sentence(before) : before ? `I first applied ${/^(in|last|about|around|before|earlier|this)\b|\bago$/i.test(before) ? before : `on ${before}`}.` : ''}${no
+      ? `${told ? '' : `${before ? ' ' : ''}The board said no.`} Please look at it again${o ? ' with what I offer here' : ''}. If the answer is still no, tell me which part of the rule it rests on, what problem the board expects, and what condition would let it say yes.`
+      : ' If anything the documents ask for was missing then, please tell me what it is and treat this letter as completing that application.'}`.trimStart()] : []),
     // 德州分期付款：§209.0062（2026-12-18 读过原文）。别的州、别的请求不引法条。
     ...(kind === 'plan' && state === 'Texas' ? ['', PAYMENT_PLAN_TX] : []),
     '',
     span
       ? `Our documents give the board ${span} to decide.${before ? ' That time runs from my first application, so please' : ' Please'} put this before the board and send me its decision in writing within that time, or by ${addDays(today, 7)} if it has already passed. If the board says no, please give me the reason, the facts it relied on, and how earlier requests under the same provision were decided (names can be left out).`
-      : `Please put this request before the board and send me its decision in writing by ${due}. If the board says no, please tell me the reason and whether a different arrangement would be acceptable.`,
+      : `Please put this request before the board and send me its decision in writing by ${due}.${no ? '' : ' If the board says no, please tell me the reason and whether a different arrangement would be acceptable.'}`,
     ...(managerSaid ? ['', 'The manager has told me what the answer is likely to be. I am asking for the decision of the board itself.'] : []),
     ...(hold ? ['', 'While the board considers this, please hold any fine, late fee or further action on this matter.'] : []),
     '',
     c ? 'I am not disputing the rule. I am asking the board to apply the exception that is written into it. Please reply to this email.' : 'I am not disputing the rule. I am asking the board to use its judgment for this one case. Please reply to this email.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
+}
+
+/** 请邻居一起签：只写请求本身。为什么要这个例外是他家的事，不替他告诉邻居；他愿意自己说。 */
+export function exceptionJointItems({ kind = '', what = '' }) {
+  const w = String(what ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+  return kind === 'variance' && w ? [
+    `Approve this exception for one home: “${w}”`,
+    'Decide it at an open board meeting where owners can speak',
+    'If the board cannot approve it as asked, say in writing what condition would let it say yes',
+  ] : [];
 }

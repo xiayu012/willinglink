@@ -10,7 +10,7 @@ export const DUES_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 const money = (x) => {
   const s = String(x ?? '').replace(/[$,\s]/g, '');
-  return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? `$${Number(s).toLocaleString('en-US')}` : '';
+  return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? `$${Number(s).toLocaleString('en-US', Number.isInteger(Number(s)) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '';
 };
 
 export function boardDuesNoticeLetter({ owner = '', unit = '', amount = '', period = '', howToPay = '', hoaName = '', name = '', role = '', contact = '', today = fineToday() }) {
@@ -74,6 +74,54 @@ export function secondDuesNotice(p) {
     ...(law.length ? ['', ...law] : []),
     ...(contact ? ['', `Contact: ${t(contact)}.`] : []),
     ...(from ? ['', from] : []),
+  ].join('\n');
+}
+
+/** 每期多少、哪天付：按分算，零头放在第一期，加起来一分不差。日期看不懂就只写期数。 @param {string} amount @param {string} payments @param {string} firstDay */
+export function planSchedule(amount, payments, firstDay) {
+  const cents = Math.round(Number(String(amount).replace(/[$,\s]/g, '')) * 100);
+  const n = Number(String(payments).match(/\d+/)?.[0]);
+  if (!(cents > 0) || !(n >= 1 && n <= 60)) return [];
+  const base = Math.floor(cents / n);
+  const text = String(firstDay || '').trim();
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T12:00:00Z`) : /\b20\d\d\b/.test(text) ? new Date(`${text} 12:00:00 UTC`) : null;
+  const ok = at && !Number.isNaN(at.getTime());
+  return Array.from({ length: n }, (_, i) => {
+    const pay = ((base + (i === 0 ? cents - base * n : 0)) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    let when = `payment ${i + 1}`;
+    if (ok) {
+      const y = at.getUTCFullYear(), m = at.getUTCMonth() + i;
+      const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      when = human(new Date(Date.UTC(y, m, Math.min(at.getUTCDate(), last))).toISOString().slice(0, 10));
+    }
+    return `${when}: ${pay}`;
+  });
+}
+
+// 谈成分期就写下来，两边签字：这才算办完（2026-12-23：本体要求把事情演到结束，不是信发出去就算）。
+// 按时付就不再追；晚了先通知、给十天补上，再不补才回到原来的办法。不写利息和费用，那要看文件和州法。
+/** @param {{ owner?: string, unit?: string, amount?: string, made?: string, payments?: string, firstDay?: string, howToPay?: string, hoaName?: string, name?: string, role?: string, contact?: string, [k: string]: unknown }} p */
+export function paymentAgreement({ owner = '', unit = '', amount = '', made = '', payments = '', firstDay = '', howToPay = '', hoaName = '', name = '', role = '', contact = '' }) {
+  const total = money(amount) || amountText(amount);
+  const rows = planSchedule(amount, payments, firstDay);
+  const parts = String(made).split(/\s*[;\n]\s*/).map(t).filter(Boolean);
+  return [
+    `Payment agreement${unit ? ` for ${t(unit)}` : ''}`,
+    '',
+    `Between ${hoaName ? t(hoaName) : 'the association'} and ${owner ? t(owner) : 'the owner'}.`,
+    '',
+    `1. The amount owed is ${total || 'the balance on the attached ledger'}${parts.length ? `: ${parts.join('; ')}` : ''}. Regular dues that come due later are paid on time as well.`,
+    `2. The owner pays it ${rows.length ? 'on these dates:' : `in ${payments ? `${t(payments)} payments` : 'equal monthly payments'}${firstDay ? `, the first on ${t(firstDay)}` : ''}.`}`,
+    ...rows.map((r) => `   - ${r}`),
+    ...(howToPay ? [`3. How to pay: ${t(howToPay)}.`] : ['3. Payments go to the address or account on the monthly statement.']),
+    '4. While payments arrive on time, the association takes no further collection step and adds no new late fee on this balance.',
+    '5. If a payment is late, the association writes to the owner first. If it is not paid within 10 days after that, either side may end this agreement and the unpaid balance is due.',
+    '6. When the last payment arrives, the association confirms in writing that this balance is paid in full.',
+    '',
+    'Owner: ____________________   Date: __________',
+    '',
+    `For the association${name || role ? ` (${[name, role].filter(Boolean).join(', ')})` : ''}: ____________________   Date: __________`,
+    ...(contact ? ['', `Questions: ${t(contact)}.`] : []),
   ].join('\n');
 }
 

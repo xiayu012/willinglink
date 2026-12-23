@@ -59,7 +59,9 @@ export function boardConductLetter({ kind = '', who = '', what = '', when = '', 
       ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
     ].join('\n');
   }
-  const person = t(who) || 'a member of the board';
+  // “主席，还有物业在某事里的份”整句塞进“是否得到授权”里读不通：说人的地方只留人（2026-12-23，18df650）。
+  const short = t(who).split(/,\s+(?:with|and|along|plus|who|for)\b/i)[0].replace(/^The\b/, 'the');
+  const person = short || 'a member of the board';
   // 实跑（2026-12-20）：威胁常常来自“董事会”或物业公司本身，不是某一位董事：信不能写成“董事会里的某人有没有董事会授权”。
   const threat = kind === 'threat';
   const whole = threat && (!t(who) || /\b(the board|board of directors|management|manager|hoa|association|company|attorney|lawyer)\b/i.test(who) && !/president|treasurer|secretary|director /i.test(who));
@@ -68,7 +70,7 @@ export function boardConductLetter({ kind = '', who = '', what = '', when = '', 
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
     threat
-      ? `I am writing to the whole board${director ? ', as a fellow director,' : ''} about a threat or penalty against me after I spoke up or complained${t(who) ? `, from ${t(who)}` : ''}.`
+      ? `I am writing to the whole board${director ? ', as a fellow director,' : ''} about a threat or penalty against me after I spoke up or complained${short ? `, from ${short}` : ''}.`
       : `I am writing to the whole board${director ? ', as a fellow director,' : ''} about the conduct of ${person}, who ${WHAT[/** @type {keyof typeof WHAT} */ (kind)] ?? 'has treated me in a way I ask the board to look at'}.`,
     ...(sentence(what) ? [`What happened: ${sentence(what)}`] : []),
     ...(t(when) ? [`When: ${t(when)}.`] : []),
@@ -89,7 +91,10 @@ export function boardConductLetter({ kind = '', who = '', what = '', when = '', 
     ] : []),
     ...(law ? ['', law] : []),
     '',
-    `If I have no answer by ${due}, I will share this letter with the other owners and collect signatures for a special meeting about it.`,
+    // 董事对外散发董事会内部的事，容易反被说泄密；他能做的是在会上提（2026-12-23，18df650）。
+    director
+      ? `If I have no answer by ${due}, I will raise this at the next open board meeting and ask that my request and the board's answer go into the minutes.`
+      : `If I have no answer by ${due}, I will share this letter with the other owners and collect signatures for a special meeting about it.`,
     '',
     'Please keep this letter in the association\'s records. Please reply to this email.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),

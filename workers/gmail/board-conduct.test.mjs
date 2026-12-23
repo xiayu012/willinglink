@@ -17,6 +17,13 @@ assert.match(boardConductLetter({ kind: 'alone', director: true }), /to the whol
   const { boardConductLetter } = await import('./board-conduct.mjs');
   assert.match(boardConductLetter({ who: 'the president' }), /liability insurance[\s\S]*collect signatures/);
 }
+// 18df650：董事写的，不拿“发给全体业主”收尾；人名只留人
+{
+  const l = boardConductLetter({ kind: 'threat', director: true, who: "The President of the Board, with the property manager's part in refusing my agenda items", what: 'x' });
+  assert.match(l, /complained, from the President of the Board\.\n[\s\S]*whether the President of the Board was acting with/);
+  assert.match(l, /raise this at the next open board meeting/);
+  assert.doesNotMatch(l, /share this letter with the other owners/);
+}
 console.log('board-conduct tests passed');
 {
   const l = boardConductLetter({ kind: 'threat', state: 'Florida' });

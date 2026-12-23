@@ -23,14 +23,23 @@ export const violationResponse: FeatureManifest = {
   fields: [
     { key: "about", kind: "text", label: "What the notice is about (e.g. weeds in my front yard)", about: "what the notice is about, as a noun phrase that fits after the word about (the color of my roof shingles), never a full sentence", required: true, ask: "What is the notice about?" },
     { key: "stance", kind: "choice", label: "What do you think of it?", about: "unclear if the notice is vague about what was done or what to fix; disagree if the person thinks they broke no rule; notme if they say someone else did it or the notice has the wrong person or home (a dog they do not have); fixed if they already fixed it; before if it was already there when they bought the home or a previous owner did it; approved if the association approved it earlier; theirs if it is the association's to maintain or its contractor or common area caused it; time if they will fix it and need a clear deadline", options: choicesOf(VIOLATION_STANCES as Record<string, string>) },
+    { key: "fine", kind: "text", exact: true, label: "Fine already charged, if any (e.g. 50)", about: "the dollar amount of a fine already charged for this notice, a plain number; leave out if they only warned of one" },
     { key: "noticeDate", kind: "text", label: "Date on the notice (optional)", about: "the date of the notice, if said" },
     { key: "bought", kind: "text", more: true, label: "When you bought the home, if it was already like this (e.g. March 2021)", about: "when the person bought the home, only if the condition was there before they owned it" },
     { key: "approvedOn", kind: "text", more: true, label: "Date of the approval, if the association approved it (e.g. June 4, 2024)", about: "the date of the association's written approval, only if they have one in writing" },
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said" },
+    { key: "heard", kind: "check", label: "They held a hearing without telling me first which incident it was about.", about: "true if the person was called to a hearing, panel or review and was not told beforehand what incident or complaint it was about, or was told only there that it was about something else" },
+    { key: "plan", kind: "text", long: true, label: "What you will do so it does not happen again (e.g. only an adult walks the dog, on a short leash)", about: "steps the person says they have taken or will take so it does not happen again; only what they said or agreed to" },
     { ...STATE, required: false, ask: undefined, label: "Your state (optional; we name your state's notice and hearing law if it has one)" },
     { key: "condo", kind: "check", label: "My home is a condominium.", about: "true if the home is a condominium or condo unit" },
     ...SIGN,
   ],
   subject: "Reply to a violation notice",
-  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo") }),
+  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard") }),
+  // 信里已经逐项要了的，它换个说法再要一遍就不收（2026-12-23 实测：规则和证据各要了两遍）。要对方留住录像的不算重复。
+  covers: (a) => [
+    /^(?!.*\b(?:keep|preserve|save)\b).*\bexact (?:rule|section|provision)\b/i,
+    /^(?!.*\b(?:keep|preserve|save)\b).*\b(?:written complaint|all evidence|any evidence|the evidence)\b/i,
+    ...(a.heard === true ? [/\bno (?:fine|decision|further action)\b[^.]{0,120}\b(?:hearing|respond|answer)\b/i] : []),
+  ],
 };
