@@ -28,6 +28,7 @@
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { insideLines } from './inside-unit.mjs';
+import { ballotOutAsks, conductInstead, vagueQuestions } from './vague-ballot.mjs';
 
 export const PROPOSAL_DAYS = 14;
 export const PROPOSAL_KINDS = {
@@ -53,7 +54,7 @@ const ASK = {
 // 填进来的话有时尾巴带分号、句号打了两个（2026-12-23 线上实测：“committee;.”“palettes.. Owners”），收干净再放进信里。
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' ').replace(/(?<!\.)\.\.(?!\.)/g, '.').replace(/[;,:\s]+$/, ''); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, committee = false, state = '', inside = false, clause = '', vote = '', ownersVote = false, wrongDate = '', work = '', meeting = '', assessment = false, rules = '', start = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, committee = false, state = '', inside = false, clause = '', vote = '', ownersVote = false, vague = false, ballotOut = false, slanted = false, wrongDate = '', work = '', meeting = '', assessment = false, rules = '', start = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, PROPOSAL_DAYS));
   const draft = kind === 'draft';
   if (kind === 'inform') return informLetter({ work, why, meeting, assessment, hoaName, name, due });
@@ -64,7 +65,7 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    byOwners ? `I am writing about the change to our documents that owners will vote on${v ? ` (${v})` : ''}. Please change it before the vote.` : `${director ? 'As a member of the board, ' : committee ? 'As a member of the architectural committee, ' : ''}${(ASK[/** @type {keyof typeof ASK} */ (kind)] ?? 'I am asking the board to consider a proposal.')}`,
+    byOwners ? `I am writing about the change to our documents that owners will vote on${v ? ` (${v})` : ''}. ${ballotOut ? 'The ballot has already gone out. I am asking for clear wording before anyone is bound by it.' : 'Please change it before the vote.'}` : `${director ? 'As a member of the board, ' : committee ? 'As a member of the architectural committee, ' : ''}${(ASK[/** @type {keyof typeof ASK} */ (kind)] ?? 'I am asking the board to consider a proposal.')}`,
     ...(c ? ['', `The part I mean: "${c}"`] : []),
     ...(p ? ['', `${draft ? 'What I ask to change' : 'The proposal'}: ${p}`] : []),
     ...(y ? [`Why: ${y}`] : []),
@@ -72,6 +73,8 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
     ...(o ? [`What we offer to put in: ${o}`] : []),
     ...(committee && !draft ? ['', 'Until the board decides, I will review requests by the rules as they are written today. I am not asking to change any approval already given.'] : []),
     ...(draft && inside ? ['', ...insideLines(state), 'If the concern is noise, please write a rule about noise: a sound rating for new hard floors, the same for every home, and a written answer from the board by a set date.'] : []),
+    // 2026-12-23（uqzx3f）：他说不出该改成什么，因为原文没写清；要问的几条由代码替他列出来。
+    ...(byOwners && vague ? ['', 'The wording does not say enough to vote on. Before owners decide, please put these answers into the text itself:', ...vagueQuestions(c).map((q) => `- ${q}`), ...(conductInstead(c) ? ['', conductInstead(c)] : [])] : []),
     ...(d ? ['', `About the meeting: ${d}`] : []),
     ...(kind === 'volunteer' ? [
       '',
@@ -83,7 +86,12 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
     ] : []),
     '',
     'Please:',
-    ...(byOwners ? [
+    ...(byOwners && ballotOut ? [
+      ...ballotOutAsks({ slanted }),
+      'Tell every owner how many yes votes this needs, whether that is counted against all homes or only those that vote, and which section of our documents says so.',
+      'Tell every owner who counts the ballots, by when, and that the count will be sent to all of us.',
+      ...(d ? ['Set a date that our documents allow and that owners who work can attend, and send every owner a new notice.'] : []),
+    ].map((x, i) => `${i + 1}. ${x}`).concat('', `Please reply to this email by ${due}, and before the last day to vote.`) : byOwners ? [
       '1. Put this part to its own vote, so that owners can accept the rest without it.',
       '2. Send every owner the full text, with the wording it replaces, before the vote.',
       '3. Tell every owner how to vote without attending (proxy, mail or online) and by when, and send the form with the text.',
@@ -113,8 +121,13 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
 /** 请邻居一起签的要求（2026-12-23，r/HOA 1vnmxt9：想联名请董事会不续约物业，又怕签名的人惹上官司）。
  * 只放请求，不放对谁的指责，签名页也没有留言栏，签的人只对这几句负责；理由留在他自己那封信里。
  * 提案写成“我要……”的不能替别人说，不给联署。
- * @param {{ kind?: string, proposal?: string, director?: boolean, vote?: string, ownersVote?: boolean }} a @returns {string[]} */
-export function proposalJointItems({ kind = '', proposal = '', director = false, vote = '', ownersVote = false }) {
+ * @param {{ kind?: string, proposal?: string, director?: boolean, vote?: string, ownersVote?: boolean, vague?: boolean }} a @returns {string[]} */
+export function proposalJointItems({ kind = '', proposal = '', director = false, vote = '', ownersVote = false, vague = false }) {
+  if (kind === 'draft' && vague && !director && (phrase(vote) || ownersVote)) return [
+    'Say in the text which homes and people the change covers, what the board could do under it, and what happens to homes it already applies to',
+    'Send every owner one neutral ballot with the finished text, and the reasons for and against on a separate page',
+    'Tell every owner how many votes it needs, how to vote without attending, and the count afterwards',
+  ];
   const p = String(proposal ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
   if (!p || director || kind === 'inform' || kind === 'standard' || /\b(I|I'm|I'd|me|my|mine)\b/.test(p)) return [];
   if (kind === 'draft' && (phrase(vote) || ownersVote)) return [
@@ -137,7 +150,7 @@ export function proposalJointItems({ kind = '', proposal = '', director = false,
 const quoted = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').replace(/^["“”']+|["“”']+$/g, '').replace(/["“”]/g, "'");
 
 /** 业主要表决的草稿：写给其他业主的一封。 */
-export function votersNotice({ kind = '', vote = '', ownersVote = false, inside = false, clause = '', proposal = '', why = '', wrongDate = '', hoaName = '', name = '', home = '' }) {
+export function votersNotice({ kind = '', vote = '', ownersVote = false, vague = false, ballotOut = false, inside = false, clause = '', proposal = '', why = '', wrongDate = '', hoaName = '', name = '', home = '' }) {
   const v = phrase(vote);
   if (kind !== 'draft' || !(v || ownersVote)) return null;
   const [c, p, y, d] = [quoted(clause), sentence(proposal), sentence(why), sentence(wrongDate)];
@@ -153,8 +166,11 @@ export function votersNotice({ kind = '', vote = '', ownersVote = false, inside 
       ...(y ? ['', `What worries me: ${y}`] : []),
       ...(p ? ['', `What I asked the board to change: ${p}`] : []),
       ...(d ? ['', `About the meeting: ${d}`] : []),
+      ...(vague ? ['', 'What it does not tell us:', ...vagueQuestions(c).map((q) => `- ${q}`)] : []),
+      ...(vague && conductInstead(c) ? ['', conductInstead(c)] : []),
       '',
       'Please:',
+      ...(ballotOut ? ['- If you have not sent your ballot in, wait for the board\'s answer if the last day to vote allows it. If you have, ask whether you can change it.'] : []),
       '- Ask the board or the manager for the full text, and read it before you vote.',
       '- Vote, even if you live elsewhere or cannot come. Ask them now how to vote by proxy, by mail or online, and by when.',
       '- If you want this part changed or voted on separately, tell the board before the meeting.',

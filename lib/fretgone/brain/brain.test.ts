@@ -1019,5 +1019,12 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   assert.match(d?.body ?? "", /An owner has proposed this[\s\S]*right to use the driveway/);
   assert.doesNotMatch(d?.body ?? "", /The board is planning/);
 }
+// 选票发来了，字没写清、只讲一边（2026-12-23，uqzx3f）：要问的几条由代码写进信里
+{
+  const said = "My HOA sent out a ballot to let it regulate the use of non-family fractionally owned properties and the conduct of fractional owners. The entire ballot uses incredibly biased and vague wording. I don't even know the exact definition of fractional housing.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-proposal", facts: { kind: "draft", clause: "regulate the use of non-family fractionally owned properties and the conduct of fractional owners" } })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "board-proposal");
+  assert.match(d?.body ?? "", /ballot has already gone out[\s\S]*Who counts as family[\s\S]*Withdraw this ballot[\s\S]*neutral wording/);
+}
 console.log("brain ok");
 })();

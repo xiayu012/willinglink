@@ -54,6 +54,40 @@ export function lineOwner(said) {
   return m ? m[1] : '';
 }
 
+// 还没动工、但通知说要来做、钱算我的（2026-12-23，r/HOA jk3p0k，明尼苏达联排：说露台要垫高三英寸免得绊倒，五户贴的是同一段话，露台其实没沉过）。
+// 真有人会绊倒，协会着急是应该的；所以不说“休想”，要的是我家这一块量出来的数、准许它做并且收钱的条款，和自己请人做的机会。
+export function plannedWorkLetter({ what = '', where = '', next = '', charge = '', sameFor = '', side = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = human(addDays(today, UNAUTH_DAYS));
+  return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `I am writing about work the association plans to do${where ? ` at ${mid(where)}` : ' at my home'} and charge to me${what ? `: ${mid(what)}` : ''}. I have not agreed to it yet. If something there is unsafe, I want it fixed. I need the following first.`,
+    ...(charge ? [`The charge I was told: ${t(charge)}.`] : []),
+    ...(next ? [`When it is planned: ${t(next)}.`] : []),
+    ...(sameFor ? [`The same wording was used for other homes: ${t(sameFor)}.`] : []),
+    ...(side ? [`What I see at my home: ${t(side)}.`] : []),
+    '',
+    `Please send me, by ${due}:`,
+    '1. What was found at my home: who looked, on what date, the measurements and photos, and the standard they were compared with. A description that covers several homes does not tell me this.',
+    '2. The provision that lets the association do this work and charge me, and any notice or time to fix it myself that it gives me first.',
+    '3. The contractor\'s written price for my home alone, what it includes, any added fee, and the other prices you received.',
+    '4. Whether a smaller repair would remove the danger, and whether I may hire my own licensed contractor by a date we agree on.',
+    '5. A visit with me and the contractor before the work, so that we can measure it together.',
+    '',
+    'Please do not start or bill me until I have this and have answered you in writing. If you think it cannot wait, tell me why, and mark or cover the spot meanwhile.',
+    '',
+    'Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}
+/** 几户收到同一段话的，一起要各家自己的检查结果。 */
+export const plannedJointItems = (/** @type {string} */ sameFor) => (t(sameFor) ? [
+  'Send each of us the measurements, photos and date of the inspection at our own home',
+  'Name the provision that lets the association do this work and charge us, and the time it gives us to do it ourselves',
+  'Send us the prices received, for each home, and confirm that several homes done together get a lower price',
+  'Hold the work and the charges until each home has had this and answered',
+] : []);
+
 export function unauthorizedWorkLetter({ what = '', where = '', when = '', who = '', contractor = '', damage = '', utility = '', newLine = '', shared = false, ongoing = false, next = '', state = '', unlisted = false, agenda = '', entry = false, condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, ongoing ? ONGOING_DAYS : UNAUTH_DAYS);
   const nextLine = ongoing && next ? [`I understand more work is planned${/^(on|in|at|by|before|after|this|next|tomorrow|today|tonight|within|over|starting|from|every|later|soon)\b/i.test(t(next)) ? ' ' : ': '}${t(next)}.`] : [];
