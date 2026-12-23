@@ -34,6 +34,7 @@ assert.equal(onlyRead("Locking out only some owners may be unfair treatment (Fla
 assert.equal(onlyRead("Section 720.999 bars singling out some owners.", ""), `The statute bars singling out some owners.\n\n${footer(false, true, false)}`);
 assert.equal(onlyRead("Write to the board and ask for a hearing within 10 days of the notice.", ""), `Write to the board and ask for a hearing.\n\n${footer(false, false, true)}`);
 assert.equal(onlyRead("You have 30 days to ask for a hearing before the fine can stand.", ""), `You have a set time to ask for a hearing before the fine can stand.\n\n${footer(false, false, true)}`);
+assert.equal(onlyRead("Your landlord must give you notice, usually at least 12 hours.", ""), `Your landlord must give you notice.\n\n${footer(false, false, true)}`);
 // 德州那例：我们读过的期限原样过（下面整条路里再走一遍）。
 const texasRead = "Deadline to ask for the hearing (Tex. Prop. Code §82.102(d)): 30 days after the notice.";
 const texasSaid = "Texas law gives you a right to a hearing before a fine can stand. You have 30 days after the notice to ask for it.";
