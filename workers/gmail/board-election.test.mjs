@@ -10,7 +10,7 @@ assert.match(blank, /Please send me, by December 31, 2026:/);
 assert.doesNotMatch(blank, /inspect the ballots/);
 
 const ca = boardElectionLetter({ problems: ['notice', 'ballots'], item: 'the write-in candidate', state: 'California', hoaName: 'Oak HOA', name: 'Ana', home: 'Unit 3', today: '2026-12-17' });
-assert.match(ca, /: owners were given little or no notice of the election; I have questions about how the ballots or proxies were counted\./);
+assert.match(ca, /: owners were given little or no notice of the election; I have questions about how the ballots or proxies are being handled and counted\./);
 assert.match(ca, /§5115/);
 assert.match(ca, /§5105\(a\)\(3\)/);
 assert.match(ca, /§5125/);
