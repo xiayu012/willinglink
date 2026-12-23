@@ -335,6 +335,18 @@ export default function Home() {
               </div>
               <div className={styles.recordsEntry}>
                 <div>
+                  <h2>Ask every owner what they prefer</h2>
+                  <p>List the choices and what each costs a home. Every home picks one on its own page, and the board gets the count.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="/owner-survey"
+                >
+                  Ask every owner <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              <div className={styles.recordsEntry}>
+                <div>
                   <h2>Get bank access back</h2>
                   <p>Our AI secretary runs a short online board meeting and prepares the bank papers.</p>
                 </div>

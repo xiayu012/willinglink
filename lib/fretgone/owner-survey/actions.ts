@@ -1,0 +1,220 @@
+import "server-only";
+
+import { readOwners, Refused } from "@/lib/fretgone/assessment/actions";
+import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
+import { recordStep } from "@/lib/fretgone/funnel";
+import { emails, okEmail, text } from "@/lib/fretgone/violation/actions";
+import { mail, overLimit, type Sql, withDb } from "@/lib/fretgone/violation/store";
+import { answersOf, closeSurvey, directorMail, inviteMail, queueMail, sendSurveyMail, sharedMail, surveyStartMail, withdrawnMail } from "@/workers/gmail/owner-survey.mjs";
+import { countHomes, homesOf, PER } from "@/workers/gmail/owner-survey-count.mjs";
+import { newCaseRef, newPersonId, personFromKey } from "@/workers/gmail/violation-link.mjs";
+
+// 征求业主意见每一步的动作（2026-12-23）。流程和规矩见 workers/gmail/owner-survey.mjs 开头。
+export type Option = { text: string; cost: number | null; per: string };
+export type Survey = { ref: string; hoa_name: string; question: string; background: string; options: Option[]; stage: "draft" | "open" | "closed" | "cancelled"; close_at: Date; close_text: string; tz: string; sent_at: Date | null; closed_at: Date | null; shared_at: Date | null; share_note: string | null };
+export type Person = { id: string; role: "board" | "owner"; name: string | null; email: string | null; unit: string | null; home: string | null; starter: boolean };
+export type Answer = { home: string; choice: number; comment: string; person_id: string; by_board: boolean; at: Date };
+type Body = Record<string, unknown>;
+export { Refused };
+
+const DAY = 864e5;
+const must = (v: string, say: string) => { if (!v) throw new Refused(say); return v; };
+
+export async function load(sql: Sql, key: string): Promise<{ s: Survey; me: Person; people: Person[]; answers: Answer[] } | null> {
+  const id = personFromKey(key, "survey");
+  if (!id) return null;
+  const [who] = await sql<{ ref: string }[]>`select ref from fretgone.owner_survey_person where id=${id} and active`;
+  if (!who) return null;
+  const [s] = await sql<Survey[]>`select * from fretgone.owner_survey where ref=${who.ref}`;
+  const people = await sql<Person[]>`select id, role, name, email, unit, home, starter from fretgone.owner_survey_person where ref=${who.ref} and active order by created_at, id`;
+  const me = people.find((p) => p.id === id);
+  if (!s || !me || (s.stage === "draft" && !me.starter)) return null;
+  return { s, me, people, answers: (await answersOf(sql, who.ref)) as Answer[] };
+}
+
+/** 问题、说明、方案、截止：发起和改草稿共用。 */
+function readContent(b: Body) {
+  const options: Option[] = (Array.isArray(b.options) ? b.options : []).slice(0, 6).map((x) => {
+    const o = (x ?? {}) as Body;
+    const words = text(o.text, 500).replace(/\s+/g, " ");
+    const raw = text(typeof o.cost === "number" ? String(o.cost) : o.cost, 30).replace(/[$,\s]/g, "");
+    const cost = raw ? Number(raw) : null;
+    if (cost !== null && (!Number.isFinite(cost) || cost < 0 || cost > 1e9)) throw new Refused("Write each cost as a number, or leave it empty.");
+    return { text: words, cost: cost === null ? null : Math.round(cost * 100) / 100, per: text(o.per, 10) in PER ? text(o.per, 10) : "once" };
+  }).filter((o) => o.text);
+  if (options.length < 2) throw new Refused("Write at least two choices.");
+  if (new Set(options.map((o) => o.text.toLowerCase())).size < options.length) throw new Refused("Two of the choices say the same thing.");
+  return { question: must(text(b.question, 300).replace(/\s+/g, " "), "Write the question."), background: text(b.background, 4000), options };
+}
+
+function readClose(b: Body, zone: string) {
+  const tz = zone || "America/Los_Angeles";
+  try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); } catch { throw new Refused("Unknown time zone."); }
+  const at = new Date(text(b.closeAt, 40));
+  if (Number.isNaN(at.getTime())) throw new Refused("Pick the last day to answer.");
+  if (at.getTime() < Date.now() + 2 * DAY) throw new Refused("Give owners at least three days to answer.");
+  if (at.getTime() > Date.now() + 61 * DAY) throw new Refused("Pick a last day within the next 60 days.");
+  return { at, tz, said: formatWhen(at, tz) };
+}
+
+/** 董事填好：只给他自己发一封信，业主和别的董事都还没被联系。 */
+export async function startSurvey(b: Body, ip: string, team: boolean) {
+  const hoa = must(text(b.hoaName, 200), "Write the association’s name.");
+  const name = must(text(b.name, 100), "Write your name.");
+  const mine = text(b.email, 254).toLowerCase();
+  if (!okEmail(mine)) throw new Refused("Check your email address.");
+  const others = emails(b.directors).filter((e) => e !== mine);
+  if (others.length > 14 || !others.every(okEmail)) throw new Refused("Check the other directors’ email addresses.");
+  const c = readContent(b);
+  const close = readClose(b, text(b.tz, 60));
+  const owners = readOwners(text(b.owners, 60_000));
+  if (homesOf(owners.map((o) => ({ ...o, role: "owner" }))).length < 2) throw new Refused("Enter at least two homes.");
+  if (!owners.some((o) => o.email)) throw new Refused("Enter at least one owner’s email address.");
+  const ref = newCaseRef();
+  const first = { id: newPersonId(), name, email: mine };
+  await withDb(async (sql) => {
+    if (await overLimit(sql, `survey-ip:${ip}`, team ? 50 : 5) || await overLimit(sql, `survey-from:${mine}`, team ? 50 : 5)) throw new Refused("Please try again tomorrow.");
+    await sql.begin(async (tx) => {
+      const db = tx as unknown as Sql;
+      await db`insert into fretgone.owner_survey (ref, hoa_name, question, background, options, close_at, close_text, tz, test)
+        values (${ref}, ${hoa}, ${c.question}, ${c.background}, ${db.json(c.options)}, ${close.at}, ${close.said}, ${close.tz}, ${team || b.test === true})`;
+      await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, starter) values (${first.id}, ${ref}, 'board', ${name}, ${mine}, true)`;
+      for (const e of others) await db`insert into fretgone.owner_survey_person (id, ref, role, email) values (${newPersonId()}, ${ref}, 'board', ${e})`;
+      for (const o of owners) await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, unit, home) values (${newPersonId()}, ${ref}, 'owner', ${o.name || null}, ${o.email || null}, ${o.unit}, ${o.home})`;
+    });
+  });
+  if (await mail(mine, surveyStartMail({ ref }, first)) === "failed") {
+    await withDb((sql) => sql`delete from fretgone.owner_survey where ref=${ref} and stage='draft'`).catch(() => {});
+    throw new Refused("We could not send the email. Check your address and try again.");
+  }
+  await recordStep("owner_survey", "started", ref);
+}
+
+/** 排好的信在网页回应之后接着寄；没寄完的由收信程序每 10 分钟接手。 */
+export const flushSurvey = (ref: string) => withDb((sql) => sendSurveyMail({ db: sql, send: mail, ref, until: Date.now() + 40_000 }));
+
+export async function act(key: string, b: Body): Promise<{ said: string; ref: string }> {
+  return withDb(async (sql) => {
+    const x = await load(sql, key);
+    if (!x) throw new Refused("This link does not open anything. Check that you copied all of it.");
+    const { s, me, people } = x;
+    const { ref } = s;
+    const done = (said: string) => ({ said, ref });
+    const homes = homesOf(people);
+    const owners = people.filter((p) => p.role === "owner");
+    const starter = people.find((p) => p.starter);
+    const open = s.stage === "open" && new Date(s.close_at) > new Date();
+    const board = () => { if (me.role !== "board") throw new Refused("Only the board can do that."); };
+    const pick = () => {
+      const n = Number(text(b.choice, 4) || "x");
+      if (!Number.isInteger(n) || n < 0 || n > s.options.length) throw new Refused("Choose one of the answers.");
+      return n;
+    };
+    const tx = <T,>(fn: (db: Sql) => Promise<T>) => sql.begin((t) => fn(t as unknown as Sql)) as Promise<T>;
+
+    switch (String(b.action)) {
+      case "answer": {
+        if (me.role !== "owner" || !me.home) throw new Refused("Only owners answer here.");
+        if (!open) throw new Refused("The survey has closed.");
+        const [ok] = await sql`insert into fretgone.owner_survey_answer (ref, home, choice, comment, person_id)
+          select ref, ${me.home}, ${pick()}, ${text(b.comment, 2000)}, ${me.id} from fretgone.owner_survey where ref=${ref} and stage='open'
+          on conflict (ref, home) do update set choice=excluded.choice, comment=excluded.comment, person_id=excluded.person_id, by_board=false, at=now() returning home`;
+        if (!ok) throw new Refused("The survey has closed.");
+        await recordStep("owner_survey", "answered", ref);
+        return done("Your answer is in. Thank you.");
+      }
+      case "edit": {
+        board();
+        const c = readContent(b);
+        const close = readClose(b, s.tz);
+        const [ok] = await sql`update fretgone.owner_survey set question=${c.question}, background=${c.background}, options=${sql.json(c.options)}, close_at=${close.at}, close_text=${close.said} where ref=${ref} and stage='draft' returning ref`;
+        if (!ok) throw new Refused("The survey has already gone out, so the wording can no longer change.");
+        return done("Saved.");
+      }
+      case "send": {
+        board();
+        if (s.stage !== "draft") throw new Refused("This has already been sent.");
+        if (new Date(s.close_at).getTime() < Date.now() + 2 * DAY) throw new Refused("The last day is now too close. Change it first.");
+        await tx(async (db) => {
+          const [now] = await db<Survey[]>`update fretgone.owner_survey set stage='open', sent_at=now() where ref=${ref} and stage='draft' returning *`;
+          if (!now) throw new Refused("This has already been sent.");
+          await queueMail(db, ref, [
+            ...owners.map((p) => ({ p, m: inviteMail(now, p, starter, homes.length) })),
+            ...people.filter((p) => p.role === "board" && !p.starter).map((p) => ({ p, m: directorMail(now, p, starter) })),
+          ]);
+        });
+        await recordStep("owner_survey", "sent", ref, String(homes.length));
+        return done("It is on its way to the owners.");
+      }
+      case "enter": {
+        // 当面、电话或纸条答的那户，董事替他记；业主自己在页面上答过的不能盖。
+        board();
+        if (!open) throw new Refused("The survey has closed.");
+        const home = homes.find((h) => h.home === text(b.home, 200));
+        if (!home) throw new Refused("Choose a home.");
+        const [ok] = await sql`insert into fretgone.owner_survey_answer (ref, home, choice, comment, person_id, by_board)
+          select ref, ${home.home}, ${pick()}, ${text(b.comment, 2000)}, ${me.id}, true from fretgone.owner_survey where ref=${ref} and stage='open'
+          on conflict (ref, home) do update set choice=excluded.choice, comment=excluded.comment, person_id=excluded.person_id, at=now() where owner_survey_answer.by_board returning home`;
+        if (!ok) throw new Refused("That home already answered on its own page.");
+        return done(`Entered for ${home.unit}.`);
+      }
+      case "contact": {
+        // 换邮箱等于换人：旧链接作废。那位已经答过就不换。
+        board();
+        if (s.stage !== "draft" && !open) throw new Refused("The survey has closed.");
+        const old = owners.find((p) => p.id === text(b.id, 40));
+        const to = text(b.email, 254).toLowerCase();
+        if (!old || !okEmail(to)) throw new Refused("Check the email address.");
+        if (x.answers.some((a) => a.person_id === old.id)) throw new Refused("That owner has already answered.");
+        const p: Person = { ...old, id: newPersonId(), email: to };
+        await tx(async (db) => {
+          const [gone] = await db`update fretgone.owner_survey_person set active=false where id=${old.id} and active returning id`;
+          if (!gone) throw new Refused("Please reload the page and try again.");
+          await db`delete from fretgone.owner_survey_mail where person_id=${old.id} and status='queued'`;
+          await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, unit, home, created_at) select ${p.id}, ref, role, name, ${to}, unit, home, created_at from fretgone.owner_survey_person where id=${old.id}`;
+          if (s.stage === "open") await queueMail(db, ref, [{ p, m: inviteMail(s, p, starter, homes.length) }]);
+        });
+        return done(s.stage === "open" ? "Changed. The survey is on its way there." : "Changed.");
+      }
+      case "extend": {
+        board();
+        const close = readClose(b, s.tz);
+        if (!open || close.at <= new Date(s.close_at)) throw new Refused("Pick a day after the current last day.");
+        const [ok] = await sql`update fretgone.owner_survey set close_at=${close.at}, close_text=${close.said} where ref=${ref} and stage='open' returning ref`;
+        if (!ok) throw new Refused("The survey has closed.");
+        return done(`Open until ${close.said}.`);
+      }
+      case "close":
+        board();
+        if (!await closeSurvey({ db: sql, ref })) throw new Refused("The survey is not open.");
+        await recordStep("owner_survey", "closed", ref);
+        return done("Closed. Every director gets the result by email.");
+      case "share": {
+        board();
+        if (s.stage !== "closed") throw new Refused("Close the survey first.");
+        const answers = (await answersOf(sql, ref)) as Answer[];
+        await tx(async (db) => {
+          const [now] = await db<Survey[]>`update fretgone.owner_survey set shared_at=now(), share_note=${text(b.note, 3000)} where ref=${ref} and stage='closed' and shared_at is null returning *`;
+          if (!now) throw new Refused("The owners already have the result.");
+          const count = countHomes(now.options, homes, answers);
+          await queueMail(db, ref, owners.map((p) => ({ p, m: sharedMail(now, p, count) })));
+        });
+        await recordStep("owner_survey", "shared", ref);
+        return done("The totals are on their way to every owner.");
+      }
+      case "cancel": {
+        board();
+        await tx(async (db) => {
+          const [off] = await db`update fretgone.owner_survey set stage='cancelled', closed_at=now() where ref=${ref} and stage in ('draft', 'open') returning ref`;
+          if (!off) throw new Refused("This can no longer be stopped.");
+          // 还没寄出的不寄了；只告诉已经收到信的人。
+          await db`delete from fretgone.owner_survey_mail where ref=${ref} and status='queued'`;
+          const got = new Set((await db<{ person_id: string }[]>`select distinct person_id from fretgone.owner_survey_mail where ref=${ref} and status in ('sent', 'sending', 'unsure')`).map((r) => r.person_id));
+          await queueMail(db, ref, people.filter((p) => p.id !== me.id && got.has(p.id)).map((p) => ({ p, m: withdrawnMail(s, p) })));
+        });
+        return done("Stopped.");
+      }
+      default: throw new Refused("Please try again.");
+    }
+  });
+}

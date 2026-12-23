@@ -27,6 +27,7 @@ import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
 import { assessmentClock, assessmentReference, handleAssessmentMail } from './special-assessment.mjs';
 import { handleViolationMail, violationClock, violationReference } from './violation-case.mjs';
 import { consentClock, boardConsentReference, handleConsentMail } from './board-consent.mjs';
+import { handleSurveyMail, surveyClock, surveyReference } from './owner-survey.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
@@ -375,6 +376,7 @@ async function escalationClockTick() {
   await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
   await assessmentClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Special assessment clock failed:', e.message));
   await consentClock({ db: sql, send: sendPlain }).catch(e => console.error('Board consent clock failed:', e.message));
+  await surveyClock({ db: sql, send: sendPlain }).catch(e => console.error('Owner survey clock failed:', e.message));
 }
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
@@ -621,6 +623,12 @@ async function saveMessage(db, id, enableReply = false) {
   if (boardConsentReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     await handleConsentMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }).catch(e => console.error('Board consent mail failed:', e.message));
+    return null;
+  }
+  // 征求业主意见 [FG-OS]：业主回邮件 → 转给董事，告诉他去自己的页面选。
+  if (surveyReference(h.get('subject'))) {
+    if (!enableReply || !inserted.length) return null;
+    await handleSurveyMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }).catch(e => console.error('Owner survey mail failed:', e.message));
     return null;
   }
   // 大家一起 [FG-GA]：业主给邻居的邀请抄送我们 → 记个案；邻居回复全部 → 记答案；7 天后把统计发给发起人。
