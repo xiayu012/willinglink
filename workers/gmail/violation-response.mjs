@@ -13,10 +13,18 @@
 // 读帖 2026-12-23（1fw6dvl：遛狗失控咬了邻居的狗，兽医费赔了；协会叫他来听证，他讲完才被告知说的是另一家的投诉，对方承认没有证据）：
 //   听证前没说清是哪件事，他就没法答。请对方写明是哪一次、把录像给他看、再给一次说话的机会；没有就别定。
 //   协会要管失控的狗，这是正当的。所以另给一栏写“以后怎么防”：董事会要的是别再发生，能答上这个，多半就能结案。
+// 读帖 2026-12-23（1vgesik：前任业主 2017 年报批、批准、装好的围栏，新业主搬来当月就收到“你没申请就装了”；两次听证都叫拆，又叫他补交申请，再驳回）：
+//   “批准过”和“买来就这样”是同一件事的两半，原来只能选一个。合起来写：批给前任、我买来时就在、不是我装的。
+//   协会让他补申请，不等于他承认没批过；补的那份被驳回，也不能当成把老批准收回。
+//   董事会真在意的可能是材料或旧了：请它说出来，等下次更换时照新标准做。双方都有台阶，内部协商那天就能签字结案。
 // 读帖 2026-12-23（1k5o19i，北卡联排：协会请人上了屋顶，说有八片瓦坏了，要整个屋顶换新，叫她向自己的保险理赔，又说不出损坏是哪天的）：
 //   协会要求把屋顶修好是正当的，也可能整片确实到了年限。争的只有“修坏的那几片够不够”，这要靠报告和一位内行的书面意见，不靠喊。
 //   所以信里先答应修坏的，要报告和“必须整个换”的条款；第二封请业主自己找的承包商写意见；几家同样被要求的，一起问、一起要价。
 //   保险理赔是业主自己的事：日期和原因没人说得出，就不能替她编一个。不说协会在骗保，也不引保险欺诈的法条。
+// 读帖 2026-12-23（1vgesik：前任业主 2017 年报批、批准、装好的围栏，新业主搬来当月就收到“你没申请就装了”；两次听证都叫拆，又叫他补交申请，再驳回）：
+//   “批准过”和“买来就这样”是同一件事的两半，原来只能选一个。合起来写：批给前任、我买来时就在、不是我装的。
+//   协会让他补申请，不等于他承认没批过；补的那份被驳回，也不能当成把老批准收回。
+//   董事会真在意的可能是材料或旧了：请它说出来，等下次更换时照新标准做。双方都有台阶，内部协商那天就能签字结案。
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { noiseAsks } from './noise-accused.mjs';
@@ -58,10 +66,31 @@ const t = (/** @type {unknown} */ x) => String(x ?? '').trim().replace(/\s+/g, '
 const low = (/** @type {string} */ x) => x.replace(/^(The|My|Our|A|An|Only|He|She|They|We|No|From|Always|After|When)\b/, (w) => w.toLowerCase());
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
+/** 结过案又翻出来，说的还换成了另一件事（2026-12-23，r/HOA 1xmduss，佛州：四月说绿植没报批，五月标成“已解决”，十月又发第二次通知，
+ *  接着说油漆不对、已表决罚款、要转律师，全挂在同一张绿植通知底下）。她不是不肯改，是不知道要改哪一件。
+ *  请对方一件一件分开：原来那件怎么结的、为什么重开、缺什么材料；另一件要有它自己的通知和答复机会。不说油漆批没批过，也不替她认。
+ *  通知（这里）和罚款（defs/fine-dispute.ts）两封信共用。 */
+export function reopenedParts({ resolvedOn = '', nowAbout = '' }) {
+  const [r, n] = [t(resolvedOn).replace(/^(in|on) /i, ''), t(nowAbout)];
+  const known = /\d/.test(r) || /^(?:early |late |mid-?)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*$/i.test(r);
+  return {
+    say: [
+      ...(r ? [`The association marked this matter resolved${known ? ` ${/\d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?$/.test(r) && !/^[a-z]+ \d{4}$/i.test(r) ? 'on' : 'in'} ${r}` : ''} and later opened it again.`] : []),
+      ...(n ? [`Under the same notice I am now being told about something else: ${n}.`] : []),
+    ],
+    asks: [
+      ...(r ? ['Why a matter marked resolved was opened again, who decided that and when, and what changed.', 'The written decision on my application, and each request for more information with its date. If something is missing, list all of it in one reply, and I will send it.'] : []),
+      ...(n ? ['Which matter is open today. If there are two, please keep them apart: for the second one, its own notice with the rule, a dated photo, what to change and by when, and a chance to answer before any fine.'] : []),
+    ],
+  };
+}
+
 /** 业主的说法，和这种说法该多问的事。通知（这里）和罚款（defs/fine-dispute.ts）两封信共用，只写这一处。 */
-export function stanceParts({ stance = '', bought = '', approvedOn = '', claim = false, others = '' }) {
+export function stanceParts({ stance = '', bought = '', approvedOn = '', claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false }) {
   const when = (/** @type {string} */ x) => t(x).replace(/^(in|on) /i, '');
-  const say = SIDE[/** @type {keyof typeof SIDE} */ (stance)];
+  const at = (/** @type {string} */ x) => `${/^(?:[a-z]+\.?,? )?\d{4}$/i.test(when(x)) ? 'in' : 'on'} ${when(x)}`;
+  const passed = stance === 'approved' && earlierOwner;
+  const say = passed ? 'The association approved this for an earlier owner. It was already in place when I bought the home, and I did not put it up.' : SIDE[/** @type {keyof typeof SIDE} */ (stance)];
   const asks = /** @type {Record<string, string[]>} */ ({
     theirs: ['The provision of the governing documents that makes this my responsibility. If it is the association\'s, please withdraw the notice and tell me when the association will fix it.'],
     notme: ['How this was connected to my home. Please keep any video or photos from that date. If nothing shows it was my home, please withdraw the notice in writing and remove any charge for it.'],
@@ -80,10 +109,19 @@ export function stanceParts({ stance = '', bought = '', approvedOn = '', claim =
   return {
     say: [
       ...(say ? [say] : []),
-      ...(stance === 'before' && t(bought) ? [`I bought it on ${when(bought)}.`] : []),
+      ...((stance === 'before' || passed) && t(bought) ? [`I bought it ${at(bought)}.`] : []),
       ...(stance === 'approved' && t(approvedOn) ? [`The approval is dated ${when(approvedOn)}. I attach a copy, in case it is not in your files.`] : []),
+      ...(passed && reapplied ? ['I filed a new application only because the association asked me to. I did not mean by it that the first approval was missing or had ended.'] : []),
     ],
-    asks: asks[stance] ?? [],
+    asks: [
+      ...(passed ? asks.approved.map((x) => x.replace(/can take the approval back, /, 'can take the approval back, or that it ended when the home was sold, ')) : asks[stance] ?? []),
+      ...(passed ? [
+        'Correct the record for this address: it should not say that I made this change without permission.',
+        ...(ordered ? ['Put the order to remove it on hold, and put it back before the board together with the earlier approval. Tell me whether the board had that approval in front of it when it decided.'] : []),
+        ...(reapplied ? ['The written reasons for denying the new application.'] : []),
+        'If what concerns the board is the material or the condition, tell me which. I am willing to talk about repairs now, and about meeting the current standard when it next needs replacing.',
+      ] : []),
+    ],
   };
 }
 
@@ -91,6 +129,19 @@ export function stanceParts({ stance = '', bought = '', approvedOn = '', claim =
 // 他自己的说法里已经认了一部分，就不再写那句总的否认，前后矛盾会让整封信不可信。
 const PARTLY = /\b(?:(?:I|we)(?:['’]ve| have|['’]ll| will)?(?: already| now| since)? (?:fixed|corrected|replaced|repaired|removed|cleaned|moved|comply|follow|stop)|(?:has|have) been (?:fixed|corrected|replaced|removed)|will (?:comply|follow|stop))\b/i;
 const fineOf = (x) => { const m = String(x ?? '').replace(/,/g, '').match(/\d+(?:\.\d{2})?/); return m && Number(m[0]) > 0 ? `$${Number(m[0]).toLocaleString('en-US')}` : ''; };
+
+/** 批准是给前任业主的；补交过申请；已经叫他拆（1vgesik）。只认他说得清楚的。 */
+export function earlierApproval(said) {
+  const x = String(said ?? '');
+  const who = '(?:previous|prior|former|last|earlier|original) (?:home)?owners?';
+  if (!new RegExp(`\\b${who}\\b[^.!?\\n]{0,80}\\b(?:appl\\w+|approv\\w+|permission)\\b|\\b(?:appl\\w+|approv\\w+|permission)\\b[^.!?\\n]{0,60}\\b${who}\\b`, 'i').test(x)
+    || !/\bapproved\b|\bapproval (?:letter|from|in|dated|for)\b/i.test(x)
+    || /\b(?:never|not|wasn['’]t|without|no)\b[^.!?\n]{0,40}\b(?:approv\w*|permission)\b[^.!?\n]{0,40}\b(?:previous|prior|former|last|earlier|original) (?:home)?owner|\b(?:previous|prior|former|last|earlier|original) (?:home)?owners?\b[^.!?\n]{0,40}\b(?:never|not|didn['’]t|without)\b/i.test(x)) return null;
+  return {
+    reapplied: /\b(?:asked|told|made|required|had) (?:me )?to (?:submit|file|send|fill|apply|reapply)\b[^.!?\n]{0,60}|\bmy (?:new )?application was denied\b/i.test(x) && /\bappl(?:y|ication|ied)\b/i.test(x),
+    ordered: /\b(?:told|ordered|asked|required|said)\b[^.!?\n]{0,30}\b(?:remove|take (?:it|the \w+) down|tear)\b/i.test(x),
+  };
+}
 
 /** 他说已经开出来的罚款是多少（“a $50 fine”“fined me $50”）；威胁要罚的不算。 */
 export function finedAmount(said) {
@@ -113,7 +164,7 @@ function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
   return before && before > today && before < usual ? before : usual;
 }
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, resolvedOn = '', nowAbout = '', plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(dueBefore(closing, today));
   const c = t(closing);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
@@ -126,7 +177,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
   const amount = fineOf(fine);
   // 他认了、也说了会做，没有罚款、没有别的争点（2026-12-23，153dcfd 外墙要冲洗）：再要证据、要听证、要登记日期，只会把一件小事拖长。
   // 问清截止日、按时做完不罚、做完书面结案就够；还要一条依据，因为连排屋的外墙有时归协会管。
-  const agreed = stance === 'time' && !amount && !c && !heard && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
+  const agreed = stance === 'time' && !amount && !c && !heard && !t(resolvedOn) && !t(nowAbout) && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
   if (agreed) return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
@@ -143,7 +194,8 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     'Please reply to this email so that we both have a record.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
-  const mine = stanceParts({ stance: partly ? '' : stance, bought, approvedOn, claim, others });
+  const mine = stanceParts({ stance: partly ? '' : stance, bought, approvedOn, claim, others, earlierOwner, reapplied, ordered });
+  const again = reopenedParts({ resolvedOn, nowAbout });
   const bigger = stance === 'bigger';
   const rule = state ? fineRule(state, condo ? 'condo' : 'hoa') : null;
   const law = rule && !rule.none && rule.law ? rule.law : '';
@@ -152,6 +204,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     '',
     bigger ? `I am replying to the association's request${d ? ` dated ${d}` : ''}${a ? ` about ${a}` : ' that I replace part of my home'}.` : `I am replying to the violation notice${d ? ` dated ${d}` : ' I received'}${a ? ` about ${a}` : ''}.`,
     ...mine.say,
+    ...again.say,
     ...(t(since) && old ? sinceSay(old) : []),
     ...(s ? [s] : []),
     ...(heard ? ['I was called to a hearing without being told beforehand which incident it was about, so I could not answer it.'] : []),
@@ -168,6 +221,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     ...(fixed ? [] : ['4. What happens next under the association\'s enforcement policy, including any hearing I am entitled to before a fine.']),
     ...[
       ...mine.asks,
+      ...again.asks,
       ...(stance === 'before' ? [] : sinceAsk(old)),
       ...(c ? [
         'A new inspection within five business days, with me or my agent there, so that anything still open is pointed out on the spot. I will send dated photos.',

@@ -16,6 +16,9 @@
  * 原来董事发给同事的信和业主写的一样，要“书面告诉我结果和理由”；请大家点头的那份告知信也没有，点头以后还得自己从头写。
  * 加一种 inform：给董事的信请大家同意两件事（先发告知信、开一次说明会），第二封就是给全体业主的告知信，同意后直接发。
  * 告知信只写已知的和还没定的，不说是谁失职，不写没定的价钱；写明这次会不表决，免得业主以为自己能否决或已经同意。 */
+/* 读帖 2026-12-23（r/HOA 1wit8d3，亚利桑那：建筑委员会的成员不同意邻屋那一侧再开一道门，规定里没有写，两人意见不一，物业转给董事会一天就批了）：
+ * 规定没写的，不能靠他一个人觉得不合适来拒；他真正能做的是请董事会把标准写下来，写好以前照现有的字审。
+ * 另外要两件事：两个委员意见不同时怎么办、转给董事会时把两边的书面意见一起附上。加 committee。 */
 /* 读帖 2026-12-23（r/HOA 1fy94pu，田纳西：章程年底续期，董事会要把最高 500 美元的罚款写进章程，业主表决，日期没定）：
  * 只有写了投票时间才当成业主表决，日期没定就又写成“董事会自己的规则草稿”。加 ownersVote：业主表决、日期不知道，也走业主表决那一条，并先问日期。 */
 /* 读帖 2026-12-23（r/HOA 1xgbvrs，密西西比 51 户新小区刚从开发商手里接过来：会长自己看、自己交了一长串违规，另外两位董事连照片都不看就不同意）：
@@ -50,7 +53,7 @@ const ASK = {
 // 填进来的话有时尾巴带分号、句号打了两个（2026-12-23 线上实测：“committee;.”“palettes.. Owners”），收干净再放进信里。
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' ').replace(/(?<!\.)\.\.(?!\.)/g, '.').replace(/[;,:\s]+$/, ''); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, state = '', inside = false, clause = '', vote = '', ownersVote = false, wrongDate = '', work = '', meeting = '', assessment = false, rules = '', start = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, committee = false, state = '', inside = false, clause = '', vote = '', ownersVote = false, wrongDate = '', work = '', meeting = '', assessment = false, rules = '', start = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, PROPOSAL_DAYS));
   const draft = kind === 'draft';
   if (kind === 'inform') return informLetter({ work, why, meeting, assessment, hoaName, name, due });
@@ -61,12 +64,13 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    byOwners ? `I am writing about the change to our documents that owners will vote on${v ? ` (${v})` : ''}. Please change it before the vote.` : `${director ? 'As a member of the board, ' : ''}${(ASK[/** @type {keyof typeof ASK} */ (kind)] ?? 'I am asking the board to consider a proposal.')}`,
+    byOwners ? `I am writing about the change to our documents that owners will vote on${v ? ` (${v})` : ''}. Please change it before the vote.` : `${director ? 'As a member of the board, ' : committee ? 'As a member of the architectural committee, ' : ''}${(ASK[/** @type {keyof typeof ASK} */ (kind)] ?? 'I am asking the board to consider a proposal.')}`,
     ...(c ? ['', `The part I mean: "${c}"`] : []),
     ...(p ? ['', `${draft ? 'What I ask to change' : 'The proposal'}: ${p}`] : []),
     ...(y ? [`Why: ${y}`] : []),
     ...(s ? [`Who supports it: ${s}`] : []),
     ...(o ? [`What we offer to put in: ${o}`] : []),
+    ...(committee && !draft ? ['', 'Until the board decides, I will review requests by the rules as they are written today. I am not asking to change any approval already given.'] : []),
     ...(draft && inside ? ['', ...insideLines(state), 'If the concern is noise, please write a rule about noise: a sound rating for new hard floors, the same for every home, and a written answer from the board by a set date.'] : []),
     ...(d ? ['', `About the meeting: ${d}`] : []),
     ...(kind === 'volunteer' ? [
@@ -98,6 +102,7 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
       '1. Put this proposal on the agenda of the next open board meeting, and tell me the date.',
       `2. ${speak ? 'Let me speak for it at that meeting, and take' : 'Take'} a vote on it, recorded in the minutes.`,
       director ? '3. If you would change something in it, tell me before the meeting, so that we vote on one text.' : '3. Tell me the result in writing. If the board decides against it, please give the reason, and say what change would make it acceptable.',
+      ...(committee ? ['4. Say in the same decision what happens when the committee members disagree: who decides, by when, and that the board gets both written reasons before it votes.', '5. If the rule is adopted, send it to every owner, so that people know it before they plan their work.'] : []),
       '',
       `Please confirm by ${due} that it is on the agenda. Please reply to this email.`,
     ]),
