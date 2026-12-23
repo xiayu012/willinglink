@@ -148,6 +148,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Owners who never attend or volunteer: director-record with sendTo owners, drafted at once. A director whose fellow directors will not meet: director-record. Not when meetings are held and only minutes are missing.",
     cannot: "Only for states whose statute text is in the tool; no help undoing a decision already made.",
   },
+  "records-reply": {
+    use: "An owner asked your board for records. We write the answer your state's law calls for: what they can see, when, what copies cost and what you may hold back. We also write the list for your manager and remind you before the deadline.",
+    avoid: "Only for a board member or manager who received a records request. An owner who wants records uses the records request.",
+    cannot: "It does not decide what a court would order, and it does not send anything itself.",
+  },
   "public-records": {
     use: "Write to a fire marshal, building department, city or county for its orders, inspection reports and fees. We track the legal deadline and write the next letter if they do not answer.",
     avoid: "Only when a government office has the records. For the association's own records, use the records request.",
