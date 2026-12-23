@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { violationResponseLetter } from './violation-response.mjs';
+import { finedAmount, violationResponseLetter } from './violation-response.mjs';
 
 const blank = violationResponseLetter({ today: '2026-12-18' });
 assert.doesNotMatch(blank, /\[|\.\.|§/);
@@ -37,6 +37,16 @@ const ok = violationResponseLetter({ stance: 'approved', approvedOn: 'June 4, 20
 assert.match(ok, /The approval is dated June 4, 2024\. I attach a copy, in case it is not in your files\.[\s\S]*5\. Exactly how what was done differs/);
 assert.doesNotMatch(violationResponseLetter({ stance: 'approved' }), /send you a copy/);
 assert.match(violationResponseLetter({ stance: 'notme', state: 'Arizona' }), /This was not me or anyone in my home\.[\s\S]*5\. How this was connected to my home\./);
+// 一张通知四件事，认两件、不认两件，罚款已经开了（inrqty）
+{
+  const out = violationResponseLetter({ stance: 'disagree', fine: '50', side: 'I do not smoke and I do not feed wildlife. I had one sandbag, it broke, and I have fixed it. I will comply with the leash rule' });
+  assert.doesNotMatch(out, /do not believe I have broken a rule|please do not fine me/);
+  assert.match(out, /5\. Waive the \$50 fine\.[\s\S]*cannot connect to my home or that has been corrected[\s\S]*please hold the \$50 fine/);
+  assert.match(violationResponseLetter({ stance: 'disagree', side: 'They are native flowers' }), /do not believe I have broken a rule[\s\S]*please do not fine me/);
+  assert.equal(finedAmount('Then letter 2: a $50 fine for sandbags'), '50');
+  assert.equal(finedAmount('They fined me $1,200 last week'), '1,200');
+  for (const x of ['They threaten a $50 fine', 'Fix it or face a $100 fine', 'I could get a $25 fine', 'I paid $50 for the fence']) assert.equal(finedAmount(x), '', x);
+}
 console.log('violation-response tests passed');
 assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to maintain[\s\S]*5\. The provision of the governing documents that makes this my responsibility/);
 
