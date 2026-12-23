@@ -1,6 +1,6 @@
-import { repairLetter } from "@/workers/gmail/repair.mjs";
+import { repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
 import { STATE_NOT_ASKED } from "../common";
-import { checks, SIGN, type FeatureManifest } from "../types";
+import { checks, SIGN, texts, type FeatureManifest } from "../types";
 
 // 把维修办下来（2026-12-11，CA 阳台门漏水三年、CT 公共门坏了没人排期）。业主写给董事会和物业，抄送我们记期限。
 export const repair: FeatureManifest = {
@@ -51,5 +51,7 @@ export const repair: FeatureManifest = {
   subject: (a, ref) => `${a.urgent === true ? "Urgent repair request" : "Repair request"}${ref && a.state ? ` — ${a.state} [FG-RP-${ref}]` : ""}`,
   cc: "contact@fretgone.com",
   watch: false,
+  // 别家也有同样问题的，信下面出“请邻居一起签”（2026-12-23）：一栋楼的阳台、水管，一家催不动，几家一起要的是同一张排期表。
+  joint: (a) => repairJointItems(texts(a, "problem", "others", "doneAt")),
   letter: (a) => repairLetter({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo", "selling", "redo", "unseen") }),
 };
