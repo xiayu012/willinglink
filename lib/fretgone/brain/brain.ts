@@ -20,6 +20,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { stateNamed } from "./states";
+import { homeKind, onlyTheirKind } from "@/lib/fretgone/features/home-kind";
 import { legalBasis, searchLaw, searchSamples } from "./law-search";
 import { ourLaw } from "./our-law";
 import { type BuildRef, signedBuild } from "./builds";
@@ -299,6 +300,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const gaps = form ? missing(form, values).map((x) => x.key) : [];
   // 信随州变的功能，页面在知道州之前不出信：这里也当作缺，免得它说“信在屏幕上了”而屏幕上没有。
   if (m?.fields.some((x) => x.kind === "state" && x.gate) && !values.state && !gaps.includes("state")) gaps.push("state");
+  const kind = homeKind(said);
+  if (kind) values.homeKind = kind;
   const answers = { ...m?.defaults, ...values };
   const draft: Draft = { id, title: f.title, href: f.href, values, missing: gaps };
   if (m && !gaps.includes("state")) {
@@ -309,7 +312,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
       if (watch) draft.subject += ` ${watch === "group" ? groupTag(newGroupRef()) : escalationTag(newEscalationRef())}`;
       if (watch || m.cc) draft.cc = [...new Set([m.cc, watch ? "contact@fretgone.com" : ""].filter(Boolean))].join(", ");
     }
-    draft.body = m.letter(answers);
+    draft.body = onlyTheirKind(m.letter(answers), kind);
   }
   // 自己写页面的功能（邻居、漏水、联名）也有写信的函数：聊天和邮件里一样当场给全文（2026-12-21 实测：邮件里原来只给一个链接）。
   const own = !m && !gaps.length ? pageLetter(id, values) : null;
