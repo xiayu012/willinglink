@@ -6,11 +6,11 @@ process.env.FRETGONE_MATTER_SECRET = 'test-secret';
 const ID = 'a'.repeat(20);
 
 /** 只有 pat 在名单里；group 是凑票的案子。 */
-function world({ group = null } = {}) {
+function world({ group = null, stage = 'open' } = {}) {
   const events = [], out = [];
   const db = async (q, ...v) => {
     const s = q.join('?');
-    if (/_person where/.test(s)) return v[1] === 'pat@example.com' ? [{ id: ID }] : [];
+    if (/_person (p join|where)/.test(s)) return v[1] === 'pat@example.com' ? [{ id: ID, role: 'board', stage }] : [];
     if (/from fretgone\.group_case/.test(s)) return group ? [group] : [];
     if (/count\(\*\)/.test(s)) return [{ n: events.filter((e) => e === v[0]).length }];
     if (/insert into fretgone\.funnel_event/.test(s)) { events.push(v[0]); return []; }
@@ -58,6 +58,13 @@ for (const [tag, isNot, path] of [['OS', 'an answer to the survey', 'owner-surve
   assert.equal(w.out.length, 3);
 }
 
+{ // 董事问征询的事：短信里直接写明他现在能做什么，AI 接着答时往来里也看得到（曾答错“发出后不能改截止日”）
+  for (const [stage, says] of [['draft', /change the question, the choices and the last day/], ['open', /give owners more time/], ['closed', /is closed/], ['cancelled', /own page/]]) {
+    const w = world({ stage });
+    await w.mail('Re: x [FG-OS-0123456789]');
+    assert.match(w.out[0].body, says);
+  }
+}
 { // 凑票：只回发起人单独写给我们的信；邻居不回；抄了别人的不插嘴
   const subject = 'Re: x [FG-GA-abc12345]';
   const open = { reference: 'abc12345', organizer_email: 'pat@example.com', stage: 'open', due: '2026-12-30' };
