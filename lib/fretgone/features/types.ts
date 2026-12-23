@@ -1,4 +1,5 @@
 import { humanDates } from "@/workers/gmail/dates.mjs";
+import { withWashingtonScope } from "@/workers/gmail/washington-scope.mjs";
 
 // 一个功能一份“说明书”（2026-12-18 jimmy：以后功能越来越多，不能到处写死；加功能要能自动带上）。
 // 说明书是功能的唯一出处：功能清单、给 AI 看的目录、导购问什么、聊天助手怎么填、首页卡片、功能页上的填写表单和信，全部从它生成。
@@ -165,4 +166,9 @@ export type ListedFeature = {
 };
 
 /** 信里的日期一律写成人话。写信函数各写各的，三十来个功能曾经写成 2027-01-02（2026-12-19），所以在名单这一处统一换。 */
-export const withPlainDates = (m: FeatureManifest): FeatureManifest => ({ ...m, letter: (a) => humanDates(m.letter(a)) });
+/** 华盛顿州只引新法的信，在同一处补上这部法管哪些小区（2026-12-23，washington-scope.mjs）。 */
+export const withPlainDates = (m: FeatureManifest): FeatureManifest => ({
+  ...m,
+  letter: (a) => withWashingtonScope(humanDates(m.letter(a))),
+  ...(m.second ? { second: (a: Answers) => { const two = m.second?.(a); return two ? { ...two, body: withWashingtonScope(two.body) } : null; } } : {}),
+});

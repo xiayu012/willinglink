@@ -1,5 +1,5 @@
-import { CONTROL_KIND_STATES, controlFact, controlRule } from "@/workers/gmail/developer-control.mjs";
-import { controlStatus, developerTurnoverLetter, TURNOVER_PROBLEMS, turnoverJointItems, turnoverNote } from "@/workers/gmail/developer-turnover.mjs";
+import { CONTROL_KIND_STATES, CONTROL_YEAR_STATES, controlFact, controlRule } from "@/workers/gmail/developer-control.mjs";
+import { controlStatus, developerTurnoverLetter, TURNOVER_PROBLEMS, turnoverJointItems, turnoverNote, yearOf } from "@/workers/gmail/developer-turnover.mjs";
 import { STATE } from "../common";
 import { type Answers, choicesOf, lists, SIGN, texts, type FeatureManifest } from "../types";
 
@@ -7,9 +7,11 @@ import { type Answers, choicesOf, lists, SIGN, texts, type FeatureManifest } fro
 // 2026-12-23（r/HOA 1x0vyuw，德州，剩不到 15 块地，董事会是开发商一家）：问已卖多少户、共规划多少户，按本州条文算出业主该选几席、哪天前选（developer-control.mjs，56 个辖区查过）。
 // 到了节点：信里要求办选举，下面接现成的联名信和选举凑票。没到：照实说还差几户。没有这类规定的州：和原来一样只要移交安排。
 const asksKind = (a: Answers) => typeof a.state === "string" && (CONTROL_KIND_STATES as string[]).includes(a.state);
-const facts = (a: Answers) => ({ ...texts(a, "state", "homesSold", "homesPlanned", "boardSize", "markDate", "hoaName", "name", "home"), condo: asksKind(a) && a.condo === true });
+const facts = (a: Answers) => ({ ...texts(a, "state", "homesSold", "homesPlanned", "boardSize", "markDate", "builtYear", "hoaName", "name", "home"), condo: asksKind(a) && a.condo === true });
 // 没有按户数交权的法的州，户数只是顺带的，不等它。
-const countMatters = (a: Answers) => typeof a.state !== "string" || Boolean(controlRule(a.state, false) || controlRule(a.state, true));
+const countMatters = (a: Answers) => typeof a.state !== "string" || Boolean(controlRule(a.state, false, yearOf(a.builtYear)) || controlRule(a.state, true, yearOf(a.builtYear)));
+// 华盛顿州、田纳西公寓：现行法只管某年以后设立的小区，所以多问一句哪年建的（2026-12-23，r/HOA bunkv9：2007 年的小区）。
+const yearMatters = (a: Answers) => typeof a.state === "string" && (CONTROL_YEAR_STATES as string[]).includes(a.state) && (a.state !== "Tennessee" || a.condo === true);
 const reached = (a: Answers) => controlStatus(facts(a)).now;
 
 export const developerTurnover: FeatureManifest = {
@@ -21,7 +23,7 @@ export const developerTurnover: FeatureManifest = {
   lawSwept: true,
   card: { group: "money", button: "Get owners on the board", text: "The developer still picks the board? In many states owners elect directors once enough homes are sold. Tell us how many are sold and planned, and the letter asks for that election by a date. Neighbors can sign too." },
   steps: (a) => {
-    const law = typeof a.state === "string" ? controlFact(a.state, asksKind(a) && a.condo === true) : "";
+    const law = typeof a.state === "string" ? controlFact(a.state, asksKind(a) && a.condo === true, 0, yearOf(a.builtYear)) : "";
     return [
       { title: "Count the homes", text: "Tell us how many homes are sold and how many the developer plans in all. A rough count is fine, and you do not need any papers." },
       { title: reached(a) ? "Ask for the owners' election" : "Ask for the handover plan", text: reached(a) ? "The letter asks the developer to hold it by a date and to tell every owner how to run. It also asks who the directors are, for the budget and for the recorded documents." : "The letter asks when owners get their seats, who the directors are, and for the budget and the recorded documents." },
@@ -33,6 +35,7 @@ export const developerTurnover: FeatureManifest = {
   fields: [
     STATE,
     { key: "condo", kind: "check", when: asksKind, label: "My home is a condominium.", about: "true if the home is a condominium or condo unit" },
+    { key: "builtYear", kind: "text", when: yearMatters, label: "Year the community was started (e.g. 2007)", about: "the year the community or its association was created or its first homes were built, a four-digit year; a rough year is fine", required: true, requiredWhen: yearMatters, ask: "A different law covers older communities, so about what year was yours started?" },
     { key: "homesSold", kind: "text", label: "Homes sold so far (e.g. 186)", about: "how many homes or lots have been sold to people other than the developer or a builder, digits only; a rough number is fine. If they say how many are left and how many there are in all, give the difference", required: true, requiredWhen: countMatters, ask: "Roughly how many homes have been sold so far, not counting lots a builder bought to resell?" },
     { key: "homesPlanned", kind: "text", label: "Homes planned in all, every phase (e.g. 200)", about: "how many homes or lots the developer plans in the whole community, every phase included, digits only; a rough number is fine", required: true, requiredWhen: countMatters, ask: "And about how many homes are planned in all, counting every phase?" },
     { key: "problems", kind: "choices", label: "What is wrong (tick all that apply)", about: "what is wrong", options: choicesOf(TURNOVER_PROBLEMS as Record<string, string>) },

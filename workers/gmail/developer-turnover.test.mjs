@@ -73,3 +73,15 @@ for (const state of MEETING_STATES) for (const condo of [false, true]) {
   }
 }
 console.log('developer control tests passed');
+
+// 2026-12-23（r/HOA bunkv9，华盛顿州，2007 年的八户小区，卖了七户，开发商还一个人当董事会）：64.90 只管 2018 年 7 月以后设立的。
+const wa = { state: 'Washington', homesSold: '7', homesPlanned: '8', today };
+assert.doesNotMatch(developerTurnoverLetter({ ...wa, builtYear: '2007' }), /§|this law/);
+const waCondo = developerTurnoverLetter({ ...wa, builtYear: 'around 2007', condo: true });
+assert.match(waCondo, /Under RCW §64\.34\.308\(5\)\(b\), no later than 60 days after 75% .*two years after the last recorded sale of a unit, whichever comes first/);
+assert.doesNotMatch(waCondo, /64\.90/);
+assert.doesNotMatch(developerTurnoverLetter({ ...wa, builtYear: '1985', condo: true }), /§/);
+for (const builtYear of ['2021', '']) assert.match(developerTurnoverLetter({ ...wa, builtYear }), /64\.90\.415[\s\S]*created on or after July 1, 2018/);
+assert.doesNotMatch(developerTurnoverLetter({ ...wa, state: 'Tennessee', condo: true, builtYear: '2003' }), /§/);
+assert.match(developerTurnoverLetter({ ...wa, state: 'Tennessee', condo: true, builtYear: '2015' }), /66-27-403\(c\)[\s\S]*after January 1, 2009/);
+assert.equal((developerTool('Washington').match(/64\.90\.415/g) || []).length, 3);

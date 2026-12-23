@@ -23,6 +23,8 @@ const count = (x) => {
 };
 const nth = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th'}`;
 const homes = (n) => `${n} more ${n === 1 ? 'home' : 'homes'}`;
+/** 小区哪年设立：“2007”“around 2007”都认，没有年份就是 0。 */
+export const yearOf = (x) => Number(String(x ?? '').match(/\b(?:19|20)\d\d\b/)?.[0] ?? 0);
 /** 刚好触发节点的是第几户。 */
 const homesAt = (total, at) => Math.ceil(total * at - 1e-9);
 
@@ -53,8 +55,8 @@ function seatsText(s, board) {
  * 算到哪一步了。law：这个州有没有按比例的规定；sold/total 没填或对不上就是 0；now：已经到了的最后一个节点；next：下一个节点。
  * mark：第几户触发；due：法定最晚日期（知道触发日才有）；holdBy：信里请他们最晚哪天开会。
  */
-export function controlStatus({ state = '', condo = false, homesSold = '', homesPlanned = '', boardSize = '', markDate = '', today = fineToday() } = {}) {
-  const rule = controlRule(state, condo);
+export function controlStatus({ state = '', condo = false, homesSold = '', homesPlanned = '', boardSize = '', markDate = '', builtYear = '', today = fineToday() } = {}) {
+  const rule = controlRule(state, condo, yearOf(builtYear));
   const total = count(homesPlanned);
   const typed = String(homesSold ?? '').trim() !== '' && /\d/.test(String(homesSold));
   const sold = count(homesSold);
@@ -118,10 +120,10 @@ export function turnoverElection(a = {}) {
   return { mode: 'election', state: a.state, kind: a.condo ? 'condo' : 'hoa', homes: String(c.sold), hoaName: String(a.hoaName || ''), name: String(a.name || ''), home: String(a.home || '') };
 }
 
-export function developerTurnoverLetter({ problems = /** @type {string[]} */ ([]), since = '', state = '', condo = false, homesSold = '', homesPlanned = '', boardSize = '', markDate = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function developerTurnoverLetter({ problems = /** @type {string[]} */ ([]), since = '', state = '', condo = false, homesSold = '', homesPlanned = '', boardSize = '', markDate = '', builtYear = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, TURNOVER_DAYS);
   const has = (k) => problems.includes(k);
-  const c = controlStatus({ state, condo, homesSold, homesPlanned, boardSize, markDate, today });
+  const c = controlStatus({ state, condo, homesSold, homesPlanned, boardSize, markDate, builtYear, today });
   const raised = [
     has('control') && 'the developer still appoints or controls the board',
     has('noboard') && 'we have not had an owners meeting or an elected board',
@@ -142,7 +144,7 @@ export function developerTurnoverLetter({ problems = /** @type {string[]} */ ([]
   ];
   const past = c.due && c.due < today;
   const law = !c.law ? (c.known ? [`${counted(c)}.`] : [])
-    : !c.known ? [controlFact(state, condo)]
+    : !c.known ? [controlFact(state, condo, 0, yearOf(builtYear))]
       : c.now ? [
         `${counted(c)}. ${stepLaw(c.rule, c.now)}`,
         ...(c.due ? [`The ${nth(c.mark)} sale closed on ${human(markDay(markDate, today))}, so ${typeof c.now.within === 'number' || c.now.within === '3 months' ? `the last day ${past ? 'was' : 'is'} ${human(c.due)}` : 'that point has passed'}.`] : [`The ${nth(c.mark)} sale reached that point.`]),

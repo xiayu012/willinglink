@@ -21,7 +21,13 @@ const only = (cite, url, steps, more = {}) => ({ url, steps: steps.map((s) => ({
 
 const NV = 'https://www.hopb.co/nevada-uniform-common-interest-ownership-act-chapter-116';
 const FL_KEEP = 'the developer may keep one seat while it still has at least 5% of the homes for sale';
-const WA = uniform('RCW §64.90.415', 'RCW §64.90.415', 'https://app.leg.wa.gov/RCW/default.aspx?cite=64.90&full=true');
+// 华盛顿州（2026-12-23，r/HOA bunkv9：2007 年的八户小区）：64.90 章只管 2018 年 7 月 1 日起设立的小区（RCW 64.90.360(2)，2028 年起才管全部）。
+//   更早的公寓看 64.34.308(5)(b)、(6)，这一章管 1990 年 7 月 1 日以后设立的（64.34.010(1)）；更早的独栋小区看 64.38，那一章没有写开发商何时交权，信里不引法。
+const WA = {
+  ...uniform('RCW §64.90.415', 'RCW §64.90.415', 'https://app.leg.wa.gov/RCW/default.aspx?cite=64.90&full=true'),
+  limit: 'This law covers communities created on or after July 1, 2018, and older ones that chose it in their documents.',
+};
+const WA_OLD_CONDO = uniform('RCW §64.34.308(6)', 'RCW §64.34.308(5)(b)', 'https://app.leg.wa.gov/RCW/default.aspx?cite=64.34&full=true', { or: 'two years after the last recorded sale of a unit' });
 
 /** hoa = 独栋小区，condo = 公寓；缺哪类就是哪类没读到按比例的规定。basis：interest = 按公用部分的产权份额算，votes = 按票数算，existing = 按已经建出来的算；不写就是按计划总户数。 */
 const RULES = {
@@ -91,7 +97,7 @@ const RULES = {
   },
   'Puerto Rico': { condo: only('Act 129-2020 §33', 'https://constitutionpr.com/wp-content/uploads/2021/05/2020-a-129-2020-condominium-act.pdf', [step(0.5, 'once', 'all')], { next: 'any owner may call the special meeting that elects the board, at any time (Act 129-2020 §33)' }) },
   'Rhode Island': { condo: uniform('R.I. Gen. Laws §34-36.1-3.03(e)', 'R.I. Gen. Laws §34-36.1-3.03(d)', 'https://webserver.rilegislature.gov/statutes/title34/34-36.1/34-iii/34-36.1-3.03.htm', { endAt: 0.8 }) },
-  Tennessee: { condo: { url: `${HOPB}tennessee-condominium-act-of-2008-title-66-chapter-27-parts-2-to-5`, steps: [step(0.25, 120, 'one', { cite: 'Tenn. Code §66-27-403(d)' }), step(0.75, 120, 'all', { cite: 'Tenn. Code §66-27-403(c)', or: 'five years after the first sale (seven if more than 100 homes may be built)' })] } },
+  Tennessee: { condo: { url: `${HOPB}tennessee-condominium-act-of-2008-title-66-chapter-27-parts-2-to-5`, steps: [step(0.25, 120, 'one', { cite: 'Tenn. Code §66-27-403(d)' }), step(0.75, 120, 'all', { cite: 'Tenn. Code §66-27-403(c)', or: 'five years after the first sale (seven if more than 100 homes may be built)' })], limit: 'This law covers condominiums created after January 1, 2009.', older: [{ before: 2009, rule: null }] } },
   Texas: {
     hoa: only('Tex. Prop. Code §209.00591(c)', 'https://statutes.capitol.texas.gov/Docs/PR/htm/PR.209.htm', [step(0.75, 120, THIRD)], { builders: 'Lots owned by a builder do not count as sold.', extra: 'If the declaration does not say how many lots may be created, the election is due by the tenth anniversary of the date it was recorded.' }),
     condo: { url: `${HOPB}texas-uniform-condominium-act-title-7-chapter-82`, steps: [step(0.5, 120, THIRD, { cite: 'Tex. Prop. Code §82.103(d)' }), step(0.75, 120, 'all', { cite: 'Tex. Prop. Code §82.103(c)' })] },
@@ -99,7 +105,7 @@ const RULES = {
   Utah: { hoa: only('Utah Code §57-8a-502(1)', 'https://le.utah.gov/xcode/Title57/Chapter8A/C57-8a_1800010118000101.pdf', [step(0.8, 60, 'all', { unless: 'unless the declaration says otherwise' })]) },
   Vermont: both(uniform('27A V.S.A. §3-103(e)', '27A V.S.A. §3-103(d)', 'https://legislature.vermont.gov/statutes/fullchapter/27A/003')),
   Virginia: { condo: only('Va. Code §55.1-1943(A)', 'https://law.lis.virginia.gov/vacodefull/title55.1/chapter19/article3/', [step(0.75, 'once', 'all')], { basis: 'interest' }) },
-  Washington: both(WA),
+  Washington: { hoa: { ...WA, older: [{ before: 2018, rule: null }] }, condo: { ...WA, older: [{ before: 1991, rule: null }, { before: 2018, rule: WA_OLD_CONDO }] } },
   'West Virginia': both(uniform('W. Va. Code §36B-3-103(e)', 'W. Va. Code §36B-3-103(d)', `${HOPB}west-virginia-uniform-common-interest-ownership-act-chapter-36b`)),
   Wisconsin: { condo: { basis: 'interest', url: 'https://docs.legis.wisconsin.gov/statutes/statutes/703', steps: [step(0.25, 'before', 0.25, { cite: 'Wis. Stat. §703.15(2)(d)' }), step(0.5, 'before', THIRD, { cite: 'Wis. Stat. §703.15(2)(d)' }), step(0.75, 30, 'all', { cite: 'Wis. Stat. §703.15(2)(c)' })] } },
 };
@@ -107,8 +113,14 @@ const RULES = {
 export const CONTROL_STATES = Object.keys(RULES);
 /** 公寓和独栋条文不同（或只有一类有）的州，页面才问是不是公寓。 */
 export const CONTROL_KIND_STATES = CONTROL_STATES.filter((s) => RULES[s].hoa !== RULES[s].condo);
-/** @returns {any} */
-export const controlRule = (state = '', condo = false) => RULES[state]?.[condo ? 'condo' : 'hoa'] ?? null;
+/** 这部法只管某年以后设立的小区的州：页面才问哪年建的。 */
+export const CONTROL_YEAR_STATES = CONTROL_STATES.filter((s) => RULES[s].hoa?.older || RULES[s].condo?.older);
+/** year：小区哪年设立（没说就是 0，按现行法算，信里写明范围）。 @returns {any} */
+export const controlRule = (state = '', condo = false, year = 0) => {
+  const rule = RULES[state]?.[condo ? 'condo' : 'hoa'] ?? null;
+  const old = year ? rule?.older?.find((o) => year < o.before) : null;
+  return old ? old.rule : rule;
+};
 /** 这么大的社区用哪一套比例（内华达一千户以上另有一套）。 */
 export const stepsFor = (rule, total = 0) => (rule.big && total >= rule.big.from ? rule.big.steps : rule.steps);
 
@@ -147,8 +159,8 @@ export function stepShort(rule, s) {
 }
 
 /** 这个州的全部节点，一段话；没有规定返回空字符串。 */
-export function controlFact(state = '', condo = false, total = 0) {
-  const r = controlRule(state, condo);
+export function controlFact(state = '', condo = false, total = 0, year = 0) {
+  const r = controlRule(state, condo, year);
   if (!r) return '';
   return [...stepsFor(r, total).map((s) => stepShort(r, s)), r.extra, r.builders, r.limit].filter(Boolean).join(' ');
 }
@@ -158,6 +170,6 @@ export function developerTool(state) {
   const r = RULES[state];
   if (!r) return null;
   const lead = 'If the developer still controls the board, count the homes sold to anyone else.';
-  if (r.hoa === r.condo) return `${lead} ${controlFact(state)}`;
+  if (r.hoa === r.condo || r.hoa?.steps === r.condo?.steps) return `${lead} ${controlFact(state)}`;
   return [lead, r.hoa && `Planned communities: ${controlFact(state)}`, r.condo && `Condominiums: ${controlFact(state, true)}`].filter(Boolean).join(' ');
 }
