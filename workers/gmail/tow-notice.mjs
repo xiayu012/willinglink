@@ -17,13 +17,16 @@ import { TOW_CA, TOW_FL, TOW_TX } from './law-notes.mjs';
 export const TOW_DAYS = 7;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function towNoticeLetter({ state = '', when = '', where = '', company = '', amount = '', noSign = false, noNotice = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+// 被拖的不一定是本人的车（2026-12-23，1q6wn3x：是她过世母亲的车，信里写成“我的车”）。
+const vehicle = (x) => { const w = t(x).replace(/['’]s$/, '$& vehicle'); return w ? w[0].toUpperCase() + w.slice(1) : 'My vehicle'; };
+
+export function towNoticeLetter({ state = '', when = '', where = '', company = '', amount = '', noSign = false, noNotice = false, whose = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, TOW_DAYS);
   const ca = state === 'California';
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
-    `My vehicle was towed${onWhen(when)}${where ? ` from ${t(where)}` : ''}${company ? ` by ${t(company)}` : ''}.${amount ? ` I paid ${t(amount)} to get it back.` : ''}`,
+    `${vehicle(whose)} was towed${onWhen(when)}${where ? ` from ${t(where)}` : ''}${company ? ` by ${t(company)}` : ''}.${amount ? ` I paid ${t(amount)} to get it back.` : ''}`,
     ...(noSign ? ['I did not see a sign at the entrance that warned of towing.'] : []),
     ...(noNotice ? ['I did not receive a notice of a parking violation before the tow.'] : []),
     ...(ca ? [
@@ -75,8 +78,8 @@ const gaps = ({ state, noSign, noNotice, noAuth, nobodyThere, notReleased }) => 
   ...(nobodyThere ? [`As far as I know, nobody from the association was present to verify the violation.${state === 'California' ? ' (§22658(l)(1)(A) requires the person authorizing the tow to be present, with limited exceptions.)' : ''}`] : []),
   ...(notReleased ? [`I asked for the vehicle while it was still there and it was not released.${state === 'California' ? ' (§22658(g) requires release before the vehicle leaves the property.)' : state === 'Florida' ? ' (§715.07(2)(a)3 requires the tow to stop.)' : ''}`] : []),
 ];
-const facts = ({ when, where, company, amount, hoaName }) => [
-  `My vehicle was towed${onWhen(when)}${where ? ` from ${t(where)}` : ''}${company ? ` by ${t(company)}` : ''}${hoaName ? ` at the request of, or on property run by, ${t(hoaName)}` : ''}.`,
+const facts = ({ whose = '', when, where, company, amount, hoaName }) => [
+  `${vehicle(whose)} was towed${onWhen(when)}${where ? ` from ${t(where)}` : ''}${company ? ` by ${t(company)}` : ''}${hoaName ? ` at the request of, or on property run by, ${t(hoaName)}` : ''}.`,
   ...(amount ? [`I paid ${t(amount)} to get it back.`] : []),
 ];
 const attach = ['', 'Attached: the receipt, photos of every entrance and of where the vehicle was parked, any notice or sticker, and my messages or call log.'];
