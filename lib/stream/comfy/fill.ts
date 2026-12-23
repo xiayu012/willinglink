@@ -10,6 +10,8 @@ export type Slot = [node: string, input: string];
 export type Recipe = {
   /** 这张作品的提示词放进哪里 */
   prompt: Slot;
+  /** 反向提示词放进哪里（LCNegative 节点）。作品带了反向词才用，接在原来的后面 */
+  negative?: Slot;
   /** 每次都写在提示词最前面的几个词（有的底层模型靠它们出好画质）。不记进作品的提示词 */
   lead?: string;
   /** 种子放进哪些地方 */
@@ -22,12 +24,19 @@ export type Recipe = {
   drop?: string[];
   /** 每个旋钮的每一档，把哪些节点的哪个输入设成多少。档位写成 "-2"、"1" 这样 */
   dials?: Partial<
-    Record<Dial, Record<string, [node: string, input: string, value: unknown][]>>
+    Record<
+      Dial,
+      Record<string, [node: string, input: string, value: unknown][]>
+    >
   >;
   /** 原来的工作流里没有、拧了旋钮才接在最后的节点（调明暗、冷暖）。没拧到就不接，图和原来一模一样 */
   tail?: {
     into: Slot;
-    nodes: { id: string; class_type: string; inputs: Record<string, unknown> }[];
+    nodes: {
+      id: string;
+      class_type: string;
+      inputs: Record<string, unknown>;
+    }[];
   };
   /** 局部重画怎么做。做法整段存在这里，调做法不用改代码 */
   spot?: {
@@ -133,9 +142,7 @@ function redraw(
         ? value.replace("@find", () => find).replace("@draw", () => spot.draw)
         : value;
     };
-    for (const [name, node] of Object.entries(
-      plan.parts[spot.how]
-    )) {
+    for (const [name, node] of Object.entries(plan.parts[spot.how])) {
       flow[id(name.slice(1))] = {
         class_type: node.class_type,
         inputs: Object.fromEntries(
@@ -176,6 +183,16 @@ export function fillWorkflow(
     put([node, input], value);
   }
   put(recipe.prompt, `${recipe.lead ?? ""}${genome.prompt}`);
+  if (recipe.negative && genome.negative?.trim()) {
+    const [node, input] = recipe.negative;
+    const before = flow[node]?.inputs[input];
+    put(
+      recipe.negative,
+      !genome.replaceNegative && typeof before === "string" && before.trim()
+        ? `${before.trim()}, ${genome.negative.trim()}`
+        : genome.negative.trim()
+    );
+  }
   for (const slot of recipe.seeds) {
     put(slot, genome.seed);
   }
