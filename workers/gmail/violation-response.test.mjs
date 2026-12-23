@@ -34,7 +34,7 @@ const was = violationResponseLetter({ stance: 'before', about: 'the roof color',
 assert.match(was, /already like this when I bought the home\. I did not make this change\.\nI bought it on March 2021\./);
 assert.match(was, /5\. What your file for this address shows[\s\S]*6\. Whether the board will leave it as it is/);
 const ok = violationResponseLetter({ stance: 'approved', approvedOn: 'June 4, 2024', today: '2026-12-18' });
-assert.match(ok, /The approval is dated June 4, 2024\. I can send you a copy\.[\s\S]*5\. Exactly how what was done differs/);
+assert.match(ok, /The approval is dated June 4, 2024\. I attach a copy, in case it is not in your files\.[\s\S]*5\. Exactly how what was done differs/);
 assert.doesNotMatch(violationResponseLetter({ stance: 'approved' }), /send you a copy/);
 assert.match(violationResponseLetter({ stance: 'notme', state: 'Arizona' }), /This was not me or anyone in my home\.[\s\S]*5\. How this was connected to my home\./);
 console.log('violation-response tests passed');

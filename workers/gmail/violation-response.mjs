@@ -56,7 +56,7 @@ export function stanceParts({ stance = '', bought = '', approvedOn = '' }) {
     say: [
       ...(say ? [say] : []),
       ...(stance === 'before' && t(bought) ? [`I bought it on ${when(bought)}.`] : []),
-      ...(stance === 'approved' && t(approvedOn) ? [`The approval is dated ${when(approvedOn)}. I can send you a copy.`] : []),
+      ...(stance === 'approved' && t(approvedOn) ? [`The approval is dated ${when(approvedOn)}. I attach a copy, in case it is not in your files.`] : []),
     ],
     asks: asks[stance] ?? [],
   };
