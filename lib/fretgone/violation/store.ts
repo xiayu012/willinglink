@@ -56,7 +56,7 @@ export async function personOf(sql: Sql, key: string): Promise<{ me: Person; c: 
   const [me] = await sql<Person[]>`select id, ref, role, name, email from fretgone.violation_person where id=${id} and active`;
   if (!me) return null;
   const [c] = await sql<Case[]>`select ref, state, kind, hoa_name, owner_name, owner_address, data, stage, cure_due, test from fretgone.violation_case where ref=${me.ref}`;
-  if (!c || (c.stage === "draft" && me.role !== "board")) return null;
+  if (!c || (c.stage === "draft" && me.role !== "board" && me.role !== "neighbor")) return null;
   if (c.data.evidence) me.role = me.role === "owner" ? "asker" : "witness";
   return { me, c };
 }
@@ -94,10 +94,10 @@ export const maySee = (me: Person, p: { person_id: string; role: string; shared:
   me.role === "board" || me.role === "asker" || p.person_id === me.id || ((me.role === "owner" || me.role === "witness") && p.shared) || (me.role === "decider" && (p.shared || p.role === "owner"));
 
 /** 发信；unsure = 不知道对方服务器收没收，不能重发。 */
-export async function mail(to: string, m: { subject: string; body: string }): Promise<"sent" | "unsure" | "failed"> {
+export async function mail(to: string, m: { subject: string; body: string; senderName?: string }): Promise<"sent" | "unsure" | "failed"> {
   const domain = mailbox.slice(mailbox.lastIndexOf("@") + 1);
   try {
-    await sendGmailMessage({ to: [to], subject: mailDates(m.subject), text: mailDates(m.body), messageId: `<violation-${newId()}@${domain}>` });
+    await sendGmailMessage({ to: [to], subject: mailDates(m.subject), text: mailDates(m.body), senderName: m.senderName, messageId: `<violation-${newId()}@${domain}>` });
     return "sent";
   } catch (error) {
     console.warn("Violation mail failed:", error instanceof Error ? error.message.slice(0, 160) : "error");

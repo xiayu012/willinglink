@@ -75,6 +75,8 @@ export type FeatureManifest = {
   /** 经过和诉求由 AI 写、法条和期限由代码写的信（2026-12-22 jimmy：AI 和死代码没配合好）：填之前给 AI 看整封信的样子，写完让它通读，不通顺自己改。先在一封信上试。
    *  一份说明书写好几种信的，给出要看哪一种的选项（例如 { issue: "stay" }）。 */
   ownWords?: boolean | Answers;
+  /** 信里的编号清单是我们答应给的东西，不是要对方回答的：网站 AI 想到的追问不接在后面（2026-12-23 查账答复里混进一条“Date the request was received”）。 */
+  noAsks?: boolean;
   /** 这封信的法条已经查遍 56 个辖区（law-sweeps.mjs），没写就是没有：不再临时现查一句别的补上去。 */
   lawSwept?: boolean;
   /** 同一件事可以请邻居联署：返回联名信要向董事会提的几条，页面和聊天里信的下面就出一个按钮，走现成的联名信流程 [FG-SM]。空列表就不出。 */
@@ -97,10 +99,10 @@ export type FeatureManifest = {
   watch?: boolean | ((a: Answers) => boolean | "group");
   /** 收件人上面的一行提示，随答案算出来（例如“涨了 30%”）；没有就返回 null。 */
   note?: (a: Answers) => string | null;
+  /** 信里的编号清单不是在向对方提问（给法院的陈述、董事会定的规矩）：网站 AI 另想到的问题不接进去。 */
+  noAsks?: boolean;
   /** 同一件事还要寄给另一方的第二封信（例：欠费被转给律所，除了给董事会，还要在 30 天内要律所核实）。聊天里紧跟在第一封后面出。 */
-  second?: (a: Answers) => { title: string; recipient: string; subject: string; body: string; /** 不要“14 天没回音我们跟进”那一项时写 false（跟进信是写给协会的口气）。 */ watch?: boolean } | null;
-  /** 第二封在功能自己的页面上也出（原来只在聊天里出）。 */
-  secondOnPage?: boolean;
+  second?: (a: Answers) => { title: string; recipient: string; subject: string; body: string; /** 不用催回音的（例如只是告知）写 false：不抄送我们、不出跟进信。 */ watch?: boolean } | null;
   /** 这封信必须寄纸质件：页面给“自己寄”和“我们代寄”两个选项。 */
   paper?: boolean | ((a: Answers) => boolean);
   /** 挂号信以外还要怎么寄的一句话（例如法条要求加寄一份平信）；没有就返回 null。 */

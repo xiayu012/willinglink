@@ -31,3 +31,20 @@ console.log('board-proposal tests passed');
   assert.doesNotMatch(d, /consider adopting|Put this proposal|Take a vote|\[|§/);
   assert.match(boardProposalLetter({ kind: 'draft', director: true }), /As a member of the board, I am writing about the draft/);
 }
+// 邻居一起签（2026-12-23）：只有请求；“我要……”的提案和董事本人不给联署
+{
+  const { proposalJointItems } = await import('./board-proposal.mjs');
+  const items = proposalJointItems({ proposal: 'That the board not renew the management contract in January.' });
+  assert.equal(items.length, 3);
+  assert.match(items[0], /in the minutes: That the board not renew the management contract in January$/);
+  assert.deepEqual(proposalJointItems({ proposal: 'I want my fence approved' }), []);
+  assert.deepEqual(proposalJointItems({ proposal: 'Plant trees', director: true }), []);
+  assert.deepEqual(proposalJointItems({}), []);
+  assert.match(proposalJointItems({ kind: 'draft', proposal: 'say when decorations may go up' })[0], /^Change the draft rule before any vote: say when/);
+}
+
+// 2026-12-23 线上实测：填进来的话尾巴带分号、句号打了两个。
+{
+  const t = boardProposalLetter({ kind: 'adopt', proposal: 'Offer 3 to 5 palettes', support: 'Volunteer members of the committee;', offer: 'We draft the palettes.. Owners choose one', today: '2026-12-23' });
+  assert.match(t, /Who supports it: Volunteer members of the committee\.\nWhat we offer to put in: We draft the palettes\. Owners choose one\./);
+}

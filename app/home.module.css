@@ -1707,6 +1707,12 @@ a.brand {
 .letterCard textarea {
   font-family: inherit;
 }
+/* 聊天里展开的整页功能：按内容高，不留一大块空白（2026-12-23 手机挑刺：只有一个下拉框，下面空了 400 像素）。 */
+.letterCard .idrPanel {
+  height: auto;
+  max-height: min(78dvh, 760px);
+  padding-top: 20px;
+}
 .letterCard input::placeholder {
   color: #5d6b60;
 }

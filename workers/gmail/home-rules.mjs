@@ -4,6 +4,7 @@
 //   （Pub. L. 109-243，4 U.S.C. §5 note，2026-12-18 读自 govinfo.gov）：公寓、合作公寓、住宅不动产管理协会不得制定或执行
 //   限制或阻止成员在自己拥有或专用的住宅物业上悬挂美国国旗的政策；但不排除为保护协会重大利益所必需的、关于时间地点方式的合理限制（§4）。
 //   只在选了“美国国旗”时带上，而且把 §4 的限制一起写出，不替业主下结论。宠物那封另引几个州和纽约市保护原有宠物的法条（见 PET_LAW）。其余不引法条。信不留 [方括号]，没填的整句省掉。
+import { commonUse } from './common-use.mjs';
 import { vehicleLawFor } from './work-vehicle.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
@@ -20,6 +21,7 @@ export const PET_ISSUES = {
   complaint: 'A complaint about my pet (barking, leash, waste)',
   remove: 'I was told to remove my pet',
   fee: 'A pet fee or registration demand',
+  walk: 'Where dogs may be walked',
 };
 const PET_OPEN = {
   limit: "I am writing about the association's limit on pets as it is being applied to my household.",
@@ -101,8 +103,57 @@ function petStayLetter({ whose = '', ruleWhen = '', pet = '', since = '', story 
   ].join('\n');
 }
 
+// 不许在人行道或草地遛狗（2026-12-23，r/fuckHOA 16skwok；同类 1ya57u0、1d336dg、1vqre3f）：线上只会问“投诉的证据”，没有替他要回人行道。
+// 协会担心的是狗屎，这个担心是真的，所以信里先给董事会一条能答应的路：牵绳、当场捡、谁不捡管谁，对所有人一样。会长自己走人行道，写在经过里就够，不点名。
+// 被车吓到、差点被撞：请协会把这封信留档，等于书面告诉过它有危险。不说“出了事就告”。
+/** 他抱怨的是遛狗的地方，不是狗本身。 */
+export const aboutDogWalking = (/** @type {unknown} */ said) => String(said ?? '').split(/(?<=[.!?。！？])\s+|\n+/).some((s) => /\bwalk(s|ed|ing)?\b/i.test(s) && /\b(dogs?|pets?|pup(py|pies)?)\b/i.test(s) && /\b(sidewalks?|paths?|trails?|walkways?|grass|lawns?|common areas?|driveways?|property|grounds|street)\b/i.test(s) && /\b(not allowed|aren'?t allowed|isn'?t allowed|can'?t|cannot|can not|may not|only|bann?(ed|s)?|prohibit\w*|forbid\w*|forbidden|not permitted|no longer)\b/i.test(s));
+const FOOT = /\b(sidewalks?|paths?|trails?|walkways?)\b/i;
+const CARS = /\b(cars?|traffic|vehicles?|trucks?|driveway)\b/i;
+const placeOf = (where) => (t(where) || 'the sidewalks and shared paths').replace(/^(On|The|Our|All)\b/, (m) => m.toLowerCase()).replace(/^on /i, '');
+
+function petWalkLetter({ where = '', story = '', others = '', offer = '', state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, HOME_RULES_DAYS);
+  const place = placeOf(where);
+  const law = commonUse(state, condo);
+  const asks = [
+    'Pause the current rule on where dogs may be walked until the board has decided on this request.',
+    `Replace it with one rule for every resident: dogs may be walked on ${place}, on a leash, and waste must be picked up at once.`,
+    'Deal with anyone who does not pick up individually, with evidence and the usual notice, instead of limiting every dog owner.',
+    `Put this on the agenda of the next board meeting, tell me its date by ${due}, and let owners speak before the board decides.`,
+    'Send me the current rule, the date and meeting at which it was adopted, and the provision that lets the board make it. If it changes the recorded documents, send me the result of the owners\' vote and the recorded copy too.',
+    ...(condo ? [] : [`Tell me whether the association or the city or county owns ${place}. If it is public, tell me what gives the association a say over who walks there.`]),
+    'If the answer is no, give me the reasons in writing and tell me where dogs can be walked away from cars.',
+  ];
+  return [
+    head(hoaName), '',
+    `I ask the board to let residents walk their dogs on ${place}, under reasonable conditions that apply to everyone.`,
+    ...(sentence(story) ? ['', sentence(story)] : []),
+    ...(sentence(others) ? ['', sentence(others)] : []),
+    '',
+    'Dog waste is a fair concern. Leashes, picking up, and dealing with the few who do not would meet it without keeping everyone else away.',
+    ...(law ? ['', `${law.text}${FOOT.test(place) ? ' Walking is what a sidewalk or path is for.' : ''}`] : []),
+    ...(bulletsOf(offer).length ? ['', 'What I will do:', ...bulletsOf(offer)] : []),
+    '',
+    'I ask the board to:',
+    ...asks.map((x, n) => `${n + 1}. ${x}`),
+    '',
+    ...(CARS.test(`${story} ${others}`) ? ['Please keep this letter in the association\'s records as written notice that the current rule sends people and dogs among moving cars.', ''] : []),
+    `Until the board has decided, please do not fine anyone under the current rule. If I have no written answer by ${due}, I will ask other owners to sign the same request and to put the rule to a vote of the owners.`,
+    '',
+    'Please reply to this email.',
+    ...sign(name, home),
+  ].join('\n');
+}
+
 /** 同一件事请邻居联署：走现成的联名信流程 [FG-SM]（special-meeting.mjs），这里只出要求清单。每项不超过 300 字，不带冒号（收信程序会当成标签）。 */
-export function petJointItems({ issue = '', state = '', today = fineToday() }) {
+export function petJointItems({ issue = '', state = '', where = '', today = fineToday() }) {
+  if (issue === 'walk') return [
+    `Let dogs be walked on ${placeOf(where)}, on a leash and with waste picked up at once, under one rule for every resident`,
+    'Pause the current rule on where dogs may be walked, and send no fine under it, until the board has decided',
+    'Deal with anyone who does not pick up individually, instead of limiting every dog owner',
+    'Decide this at the next board meeting, tell the owners its date, and let them speak first',
+  ];
   if (issue !== 'stay') return [];
   return [
     `Let every pet that was living in the community on ${human(today)} stay for the rest of its life, as a written exception to the pet limit${petEnds(state) ? ', with the limit applying to any new pet' : ''}`,
@@ -111,9 +162,10 @@ export function petJointItems({ issue = '', state = '', today = fineToday() }) {
   ];
 }
 
-export function petRuleLetter(/** @type {{ issue?: string, whose?: string, ruleWhen?: string, pet?: string, since?: string, story?: string, others?: string, offer?: string, state?: string, condo?: boolean, nyc?: boolean, senior?: boolean, hoaName?: string, name?: string, home?: string, today?: string }} */ a) {
+export function petRuleLetter(/** @type {{ issue?: string, where?: string, whose?: string, ruleWhen?: string, pet?: string, since?: string, story?: string, others?: string, offer?: string, state?: string, condo?: boolean, nyc?: boolean, senior?: boolean, hoaName?: string, name?: string, home?: string, today?: string }} */ a) {
   const { issue = '', ruleWhen = '', pet = '', since = '', story = '', others = '', offer = '', state = '', condo = false, nyc = false, senior = false, hoaName = '', name = '', home = '', today = fineToday() } = a;
   if (issue === 'stay') return petStayLetter({ ...a, today });
+  if (issue === 'walk') return petWalkLetter({ ...a, today });
   const due = addDays(today, HOME_RULES_DAYS);
   const law = issue === 'limit' || issue === 'remove' ? petLaw({ state, condo, ruleWhen, nyc, senior }) : '';
   return [

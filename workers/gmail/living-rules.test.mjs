@@ -23,4 +23,7 @@ const o = newOwnerLetter({ closing: 'December 1, 2026', needs: 'a second gate re
 assert.match(o, /I am the new owner of 12 Elm St\. I closed on December 1, 2026\. Please update/);
 assert.match(o, /I also need: a second gate remote\./);
 assert.match(o, /\n\nAna\n12 Elm St$/);
+// 2026-12-23：聊天交来一整段话，不印“objection to My kayak…”
+assert.match(homeBusinessLetter({ activity: 'My kayak rental run from my garage, by appointment. Customers stop for a few minutes.' }), /objection to my kayak rental run from my garage, by appointment\.\nCustomers stop for a few minutes\.\n/);
+assert.match(homeBusinessLetter({ activity: 'I rent kayaks from my garage' }), /objection to work I do from my home\.\nI rent kayaks from my garage\.\n/);
 console.log('living-rules tests passed');

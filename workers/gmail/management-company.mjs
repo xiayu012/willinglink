@@ -99,3 +99,15 @@ export function managementCompanyLetter({ problems = /** @type {string[]} */ ([]
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
 }
+
+/** 请邻居一起签的要求（2026-12-23，r/HOA 1vnmxt9）。物业听董事会的，董事会看有多少户在意，所以人数就是分量。
+ * 只写请求，不写对物业的指责：签的人不用为别人的说法负责。续约前先看到期日和通知期，过了通知期就又绑一年。
+ * @param {{ company?: string, renewal?: string }} a @returns {string[]} */
+export function managementJointItems({ company = '', renewal = '' }) {
+  const co = company ? t(company) : 'the management company';
+  return [
+    `Tell every owner when the agreement with ${co} ends${renewal ? ` (we understand it is ${t(renewal)})` : ''} and the last day to give notice that it will not be renewed`,
+    'Decide whether to renew or replace the manager by a recorded vote at an open meeting held before that day, with owners told the date and allowed to speak',
+    'Get at least two written proposals from other managers before that vote, and share the prices and services with owners',
+  ];
+}

@@ -13,6 +13,8 @@ import { NOT_A_PERSON } from './email-ai.mjs';
 import { groupReference } from './group-tally.mjs';
 import { surveyReference, surveyUrl } from './owner-survey.mjs';
 import { boardCan } from './owner-survey-count.mjs';
+import { whoReference, whoUrl } from './who-handles.mjs';
+import { starterCan } from './who-handles-lines.mjs';
 import { assessmentUrl } from './special-assessment-link.mjs';
 import { assessmentReference } from './special-assessment.mjs';
 
@@ -22,6 +24,7 @@ const ASK = 'If you have a question, reply to this email. Our AI assistant will 
 /** 每个功能：编号、来信不算什么、这个人自己的页面、他在页面上能做什么（没写就不说）。 */
 const FEATURES = [
   { of: surveyReference, isNot: 'an answer to the survey', page: async (db, ref, from) => (await db`select p.id, p.role, s.stage from fretgone.owner_survey_person p join fretgone.owner_survey s on s.ref = p.ref where p.ref=${ref} and p.active and lower(p.email)=${from} order by p.role limit 1`).map((p) => ({ url: surveyUrl(p.id), can: p.role === 'board' ? boardCan(p.stage) : '' }))[0] },
+  { of: whoReference, isNot: 'an answer on the list', page: async (db, ref, from) => (await db`select p.id, p.starter, c.stage from fretgone.who_person p join fretgone.who_case c on c.ref = p.ref where p.ref=${ref} and p.active and lower(p.email)=${from} limit 1`).map((p) => ({ url: whoUrl(p.id), can: p.starter && !['closed', 'cancelled'].includes(p.stage) ? starterCan(p.stage) : '' }))[0] },
   { of: assessmentReference, isNot: 'a vote', page: async (db, ref, from) => (await db`select id from fretgone.special_assessment_person where ref=${ref} and active and lower(email)=${from} limit 1`).map((p) => ({ url: assessmentUrl(p.id) }))[0] },
   { of: boardConsentReference, isNot: 'a signature', page: async (db, ref, from) => (await db`select p.id, p.starter, c.stage from fretgone.board_consent_person p join fretgone.board_consent c on c.ref = p.ref where p.ref=${ref} and p.active and lower(p.email)=${from} limit 1`).map((p) => ({ url: consentUrl(p.id), can: directorCan(p.stage, p.starter) }))[0] },
 ];

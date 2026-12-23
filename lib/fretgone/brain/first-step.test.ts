@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { MANIFEST_BY_ID } from "@/lib/fretgone/features/defs";
-import { HAZARD_ID, needsHazardReport, needsPresuitOffer, PRESUIT_ID } from "./first-step";
+import { HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID } from "./first-step";
 
 const yes = [
   "I'm in Florida and our HOA keeps denying my patio cover. I want to sue them.",
@@ -50,4 +50,12 @@ assert.equal(needsHazardReport(`I live in Texas, ${MOLDY}`), false);
 assert.equal(needsHazardReport("California. The HOA reported me to the city for mold on my deck since May"), false);
 assert.equal(needsHazardReport("California HOA wants me to repaint my door"), false);
 assert.ok(MANIFEST_BY_ID[HAZARD_ID]);
+// 租客夹在房东和协会中间
+for (const [x, want] of [
+  ["We rent a house and the HOA fined us three times. The leasing company says it is between us and the HOA.", true],
+  ["I'm a tenant. My landlord won't answer and the association keeps sending violations.", true],
+  ["I'm a tenant and my landlord won't fix the heater.", false], // 没有协会
+  ["I own the home and rent it out. The HOA fined me and my tenant ignores me.", false], // 他是业主
+  ["The HOA fined me for a trash bin.", false],
+] as [string, boolean][]) assert.equal(needsWhoHandles(x), want, x);
 console.log("first step ok");

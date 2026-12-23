@@ -7,6 +7,8 @@ export type GmailOutgoingMessage = {
   cc?: string[];
   subject: string;
   text: string;
+  /** 收件箱里显示的发件人名字；不写就是 FretGone。发给小区以外的人时写成某某的助理，不报牌子（jimmy 2026-12-10）。 */
+  senderName?: string;
   messageId?: string;
   reply?: { threadId: string; messageId: string; references?: string };
 };
@@ -62,7 +64,7 @@ export function composeGmailMessage(message: GmailOutgoingMessage): string {
   const body = Buffer.from(message.text.replace(/\r\n|\r|\n/g, "\r\n"), "utf8").toString("base64").match(/.{1,76}/g)?.join("\r\n") || "";
   // 明确指定发件身份，不依赖 Gmail 账号里的默认"发送邮件的身份"。
   const mime = [
-    `From: FretGone <${(process.env.GOOGLE_GMAIL_WATCHED_ADDRESS || "contact@fretgone.com").trim()}>`,
+    `From: ${message.senderName ? encodedSubject(message.senderName) : "FretGone"} <${(process.env.GOOGLE_GMAIL_WATCHED_ADDRESS || "contact@fretgone.com").trim()}>`,
     `To: ${to}`,
     ...(cc ? [`Cc: ${cc}`] : []),
     `Subject: ${encodedSubject(message.subject)}`,

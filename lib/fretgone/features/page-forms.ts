@@ -75,6 +75,33 @@ const GUIDE_FORMS: Form[] = [
     ],
     build: pageOnly,
   },
+  // 征求全体业主意见（读帖 2026-12-23，r/HOA 128j19y：审图委员想让 145 户一起选外墙配色）：聊天里问题、方案都说清了，打开页面却是空的，要他从头再打一遍。
+  {
+    id: "ask-owners",
+    title: "Ask every owner what they prefer",
+    fields: [
+      { key: "question", free: true, about: "the one question every owner will answer, as a short neutral question", kind: "string", required: true, ask: "What is the one question you want every owner to answer?" },
+      { key: "choices", free: true, long: true, about: "the choices owners pick from, two to six, separated by semicolons, only choices the person named or clearly described; include leaving things as they are when that is possible", kind: "string" },
+      { key: "background", free: true, long: true, about: "the facts owners need before choosing, two or three neutral sentences without blaming anyone", kind: "string" },
+      { key: "by", about: "board if the person is a director or the manager; owner for anyone else, including a committee volunteer", kind: "enum", options: ["board", "owner"] },
+      { key: "hoaName", about: "name of the HOA or association", kind: "string" },
+      { key: "name", about: "the sender's name", kind: "string" },
+    ],
+    build: pageOnly,
+  },
+  {
+    id: "who-handles",
+    title: "Get everyone to say who handles what",
+    fields: [
+      { key: "matters", free: true, long: true, about: "each separate thing that has to be handled, one short line each, separated by semicolons", kind: "string", required: true, ask: "What are the separate things that need someone to handle them?" },
+      { key: "others", free: true, about: "who the other sides are, such as the leasing company; the homeowners association; the owner upstairs, separated by semicolons; not the person themselves", kind: "string", required: true, ask: "Who has been telling you it is someone else's job?" },
+      { key: "part", free: true, about: "who the person is in this, such as the tenant or the owner downstairs", kind: "string" },
+      { key: "background", free: true, long: true, about: "what happened and what each side has said so far, and what the lease or the rules say about it if they told you, written as I", kind: "string" },
+      { key: "place", about: "the address or unit it is about", kind: "string" },
+      { key: "name", about: "the sender's name", kind: "string" },
+    ],
+    build: pageOnly,
+  },
   // 2026-12-18 第三批：IDR / ADR 的页面只需要州；修改章程、损坏索赔在各自的页面上（表单按 name 填）。
   { id: "idr", title: "Start IDR", fields: [{ key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES, required: true, ask: "Which state is the home in?" }], build: pageOnly },
   { id: "adr", title: "Start ADR", fields: [{ key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES, required: true, ask: "Which state is the home in?" }], build: pageOnly },

@@ -42,6 +42,10 @@ export function keepAsks(raw: unknown, { said, read, body }: { said: string; rea
   return out;
 }
 
+/** 接在“Send me… / Tell me…”这类要求后面的，“Whether the street…”单独成句读不通：补上动词（2026-12-23 亚利桑那街道停车帖）。清单本身就是名词的不动。 */
+const LOOSE = /^(Whether|What|When|Who|Why|How|Which|The|A|An|Any|Each|Every|All|Written|Copies)\b/;
+const asOrder = (x: string, before: string) => (LOOSE.test(x) && !LOOSE.test(before.replace(/^\d+\.\s+/, "")) ? `${/^(A copy|An? |Copies|Any (record|document|photo)|Written)/.test(x) ? "Send me" : "Tell me"} ${x[0].toLowerCase()}${x.slice(1)}`.replace(/\?$/, ".") : x);
+
 /** 排进信里：有编号清单就接在最后一组后面续号；没有就在收尾那句之前单列。 */
 export function withAlsoAsk(body: string, asks: string[] | undefined): string {
   if (!body || !asks?.length) return body;
@@ -50,7 +54,8 @@ export function withAlsoAsk(body: string, asks: string[] | undefined): string {
   for (let i = 0; i < lines.length; i++) if (/^\d+\.\s/.test(lines[i])) last = i;
   if (last >= 0) {
     const n = Number(lines[last].match(/^(\d+)\./)?.[1] ?? 0);
-    lines.splice(last + 1, 0, ...asks.map((a, i) => `${n + 1 + i}. ${a}`));
+    const before = lines[last];
+    lines.splice(last + 1, 0, ...asks.map((a, i) => `${n + 1 + i}. ${asOrder(a, before)}`));
     return lines.join("\n");
   }
   const block = ["I also ask:", ...asks.map((a) => `- ${a}`), ""];

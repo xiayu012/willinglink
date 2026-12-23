@@ -94,10 +94,19 @@ function plan(p) {
 }
 const asked = (x, p) => (x.got ? `on ${human(x.got)}` : bare(p.received) ? `on ${bare(p.received)}` : '');
 
+/* “另外给什么”里把上面已有的又说了一遍（2026-12-23 线上实测：第三条是前两条的重复）：点到的都已在清单里，又没有多出别的实词，就不重复列。 */
+const FILLER = /\b(?:the|a|an|and|or|of|for|all|any|our|to|from|in|on|with|period|requested|request|owner|association(?:'s)?|copies|copy|records?|documents?|large|major|repairs?|last|past|months?|years?|statements?|bank|financial|\d+)\b/gi;
+function covered(l, keys) {
+  const hit = itemsIn(l);
+  if (!hit.length || !hit.every((k) => keys.includes(k))) return false;
+  const rest = hit.reduce((t, k) => t.replace(new RegExp(REPLY_ITEMS[k].ask.source, 'gi'), ' '), l).replace(FILLER, ' ');
+  return !/[a-z]{3,}/i.test(rest);
+}
+
 /** 逐条的清单。名册另行答复：各州对它的用途另有限制，没逐州读全。 */
 function given(x, p) {
   const own = String(p.other ?? '').split(/\n+/).map((l) => bare(l.replace(/^\s*(?:\d{1,2}[.)]|[-*•])\s*/, ''))).filter(Boolean);
-  const list = [...x.keys.filter((k) => !REPLY_ITEMS[k].list).map((k) => REPLY_ITEMS[k].text), ...own.map(cap)];
+  const list = [...x.keys.filter((k) => !REPLY_ITEMS[k].list).map((k) => REPLY_ITEMS[k].text), ...own.filter((l) => !covered(l, x.keys)).map(cap)];
   return (list.length ? list : ['The financial records and minutes you asked for']).map((t, i) => `${i + 1}. ${t}.`);
 }
 

@@ -4,7 +4,12 @@ import { homeKind, isRenter, lawFits, onlyTheirKind } from "./home-kind";
 
 assert.equal(homeKind("We are a single family HOA in North Carolina"), "hoa");
 assert.equal(homeKind("my condo board"), "condo");
+assert.equal(homeKind("a planned community with houses in Texas"), "hoa");
 assert.equal(homeKind("our board"), "");
+assert.equal(homeKind("We are in Oregon, houses, not condos"), "hoa");
+assert.equal(homeKind("It's not a townhome, it is a condo"), "condo");
+assert.equal(homeKind("This is not a condo"), "");
+assert.equal(homeKind("my house burned while I looked at a condo"), "condo");
 const body = openMeetingsLetter({ state: "North Carolina", problems: ["closed"] });
 assert.match(body, /Chapter 47F[\s\S]*Chapter 47C/);
 assert.doesNotMatch(onlyTheirKind(body, "hoa"), /47C|condominium/i);

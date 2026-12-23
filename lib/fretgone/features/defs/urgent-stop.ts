@@ -50,6 +50,7 @@ export const urgentStop: FeatureManifest = {
     { key: "home", kind: "text", exact: true, label: "Your address or unit", about: "the sender's street address or unit" },
   ],
   courtTrip: true,
+  noAsks: true,
   courtKind: "urgent-stop",
   defaults: { pauses: ["work", "contract", "evidence"] },
   subject: (a) => `Urgent: court order to pause work${typeof a.next === "string" && a.next.trim() ? `, next work ${a.next.trim().slice(0, 60)}` : ""}`,

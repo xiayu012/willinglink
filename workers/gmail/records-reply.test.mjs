@@ -160,4 +160,12 @@ assert.ok(out.every((m) => m.to === BOARD && !/undefined|null|NaN|—/.test(m.bo
 assert.deepEqual(replyNext('2026-12-15', '2026-12-15'), ['after', '2026-12-16']);
 for (const state of REPLY_STATES) for (const m of [dueMail, afterMail]) assert.doesNotMatch(m({ reference: 'abc12345', state, condo: true, due: '2026-12-28' }).body, /undefined|null|—/);
 assert.doesNotMatch(closingLetter({}, '2026-12-28'), BAD);
+// 2026-12-23 线上实测：other 把已选的又说了一遍，不再多列一条；真多出来的照列
+{
+  const base = { state: 'Michigan', received: 'December 14, 2026', need: ['financial', 'bank', 'invoices'] };
+  const same = recordsReplyLetter({ ...base, other: 'Financial statements and bank statements for the period requested Receipts and invoices for the large repairs' });
+  assert.doesNotMatch(same, /^4\. /m);
+  assert.match(recordsReplyLetter({ ...base, other: 'Invoices from the elevator company' }), /^4\. Invoices from the elevator company\.$/m);
+  assert.match(recordsReplyLetter({ ...base, other: 'The parking map' }), /^4\. The parking map\.$/m);
+}
 console.log('records reply tests passed');

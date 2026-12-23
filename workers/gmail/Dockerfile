@@ -41,6 +41,8 @@ COPY board-consent.mjs ./
 COPY board-consent-states.mjs ./
 COPY owner-survey.mjs ./
 COPY owner-survey-count.mjs ./
+COPY who-handles.mjs ./
+COPY who-handles-lines.mjs ./
 COPY dues-rules.mjs ./
 COPY unanswered-mail.mjs ./
 COPY violation-link.mjs ./
@@ -55,6 +57,7 @@ COPY matter-link.mjs ./
 COPY thread-tags.mjs ./
 COPY dates.mjs ./
 COPY special-meeting-states.mjs ./
+COPY developer-control.mjs ./
 COPY special-meeting.mjs ./
 COPY proxy-rules.mjs ./
 COPY election-votes.mjs ./
@@ -64,9 +67,11 @@ COPY late-fee-limits.mjs ./
 COPY insured-loss.mjs ./
 COPY buyer-assessment.mjs ./
 COPY rules-recorded.mjs ./
+COPY good-standing.mjs ./
 COPY fee-before-hearing.mjs ./
 COPY security-camera.mjs ./
 COPY work-vehicle.mjs ./
+COPY street-authority.mjs ./
 COPY emergency-repair.mjs ./
 COPY emergency-intake.mjs ./
 COPY brain.mjs ./

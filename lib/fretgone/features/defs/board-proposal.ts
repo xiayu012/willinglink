@@ -1,4 +1,4 @@
-import { PROPOSAL_KINDS, boardProposalLetter } from "@/workers/gmail/board-proposal.mjs";
+import { PROPOSAL_KINDS, boardProposalLetter, proposalJointItems } from "@/workers/gmail/board-proposal.mjs";
 import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
 
 // 把提议排上董事会的议程（2026-12-18，车轮找到的缺口）：想让董事会采纳、修改、取消一条规则或对一件事做决定。
@@ -8,7 +8,7 @@ export const boardProposal: FeatureManifest = {
   title: "Get your proposal on the board's agenda",
   what: "You want the board to adopt, change or drop a rule or policy, or to decide on something the community needs, or it sent owners a draft rule you want changed before the vote: send the proposal in writing, ask for it to be put on the next open meeting's agenda, voted on and recorded, and for the result with reasons.",
   example: "Owners in our HOA get fined for trash cans because no time is written down anywhere. I want the board to adopt a rule that cans may be at the curb from 6 pm the evening before pickup until 8 pm on pickup day, and 14 owners on my street support it. I'd like to speak for it at the meeting. I'm Ana Reyes, 12 Elm Street, Oak Hollow HOA.",
-  pickNote: "When the person wants the board to make a decision it has not made: adopt or change a rule or policy, change a draft rule it is about to vote on, drop a plan, fund or arrange something. Also for a director whose fellow directors will not take up an item. Not when the board already changed a rule and they object (use the rule tools), and not for changing the recorded governing documents by owner vote.",
+  pickNote: "When the person wants the board to make a decision it has not made: adopt or change a rule or policy, change a draft rule it is about to vote on, drop a plan, fund or arrange something. Also when one owner has been doing or paying for shared upkeep alone and wants the community to agree on a plan and split it. Also for a director whose fellow directors will not take up an item. Not when the board already changed a rule and they object (use the rule tools), and not for changing the recorded governing documents by owner vote.",
   audience: "both",
   card: { group: "board", button: "Send a proposal to the board", text: "Want the board to adopt, change or drop a rule, or to decide on something? Send your proposal in writing and ask for it to go on the next meeting's agenda and be voted on." },
   steps: (a) => a.kind === "draft" ? [
@@ -19,6 +19,7 @@ export const boardProposal: FeatureManifest = {
     { title: "Write the proposal as you want it adopted", text: "One or two sentences the board could vote on as written. Add why, and who else supports it." },
     { title: "Ask for the agenda and a vote", text: "The letter asks the board to put it on the next open meeting's agenda, vote, and record the vote in the minutes." },
     { title: "Ask for the result", text: "It asks for the decision in writing and, if it is a no, the reason and what change would make it acceptable. It cites no law." },
+    { title: "Let neighbors sign the same request", text: "The button under the letter gives you a signing link to forward. One signature per home, with no comment box, so people sign only the request itself. We deliver the joint letter to the board." },
   ],
   recipient: "Board email",
   fields: [
@@ -32,5 +33,6 @@ export const boardProposal: FeatureManifest = {
     ...SIGN,
   ],
   subject: (a) => (a.kind === "draft" ? "Changes to the draft rule before the board votes" : "Proposal for the board's next meeting agenda"),
+  joint: (a) => proposalJointItems({ kind: typeof a.kind === "string" ? a.kind : "", proposal: typeof a.proposal === "string" ? a.proposal : "", ...checks(a, "director") }),
   letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director") }),
 };

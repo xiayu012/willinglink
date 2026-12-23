@@ -159,6 +159,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     return NextResponse.next();
   }
 
+  // 各方各认各的事：发起页公开，每一方靠自己的链接进来，不登录（2026-12-23）。
+  if (pathname === "/who-handles" || pathname.startsWith("/who-handles/") || pathname.startsWith("/api/fretgone/who-handles/")) {
+    return NextResponse.next();
+  }
+
   // 特别摊派：董事和业主各靠自己的链接（编号加签名）进来，不登录（2026-12-23）。
   if (pathname.startsWith("/assessment/") || pathname.startsWith("/api/fretgone/assessment/")) {
     return NextResponse.next();

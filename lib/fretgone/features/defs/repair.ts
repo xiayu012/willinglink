@@ -1,6 +1,6 @@
-import { repairInsurerLetter, repairLetter } from "@/workers/gmail/repair.mjs";
+import { repairInsurerLetter, repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
 import { STATE_NOT_ASKED } from "../common";
-import { type Answers, checks, SIGN, type FeatureManifest } from "../types";
+import { type Answers, checks, SIGN, texts, type FeatureManifest } from "../types";
 
 /** 勾了公寓，或聊天里他自己说了是公寓（homeKind 由代码认）。漏水火灾时信里多一段“协会必须投保的部分由协会修”，见 insured-loss.mjs。 */
 const facts = (a: Answers) => ({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo", "selling", "redo", "unseen"), condo: a.condo === true || a.homeKind === "condo" });
@@ -55,11 +55,12 @@ export const repair: FeatureManifest = {
   subject: (a, ref) => `${a.urgent === true ? "Urgent repair request" : "Repair request"}${ref && a.state ? ` — ${a.state} [FG-RP-${ref}]` : ""}`,
   cc: "contact@fretgone.com",
   watch: false,
+  // 别家也有同样问题的，信下面出“请邻居一起签”（2026-12-23）：一栋楼的阳台、水管，一家催不动，几家一起要的是同一张排期表。
+  joint: (a) => repairJointItems(texts(a, "problem", "others", "doneAt")),
   letter: (a) => repairLetter(facts(a)),
   // 业主自己的保险常在等协会的日期（2026-12-23 bx25n1）：同一天把这份也发给它。
   second: (a) => {
     const body = repairInsurerLetter(facts(a));
     return body ? { title: "To your own insurer: notice of the damage, so it does not wait for the board", recipient: "Your own insurer or adjuster", subject: "Claim notice: damage to my condominium unit", body, watch: false } : null;
   },
-  secondOnPage: true,
 };

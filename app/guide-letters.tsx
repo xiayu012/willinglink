@@ -22,6 +22,7 @@ import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
 import { JointLetter } from "./joint-letter";
 import { LienDeadline } from "./lien-deadline";
+import { OwnerSeatsStart } from "./owner-seats-start";
 import { PresuitDeadline } from "./presuit-deadline";
 import { PublicRecordsDate } from "./public-records-date";
 import { HazardFiling } from "./hazard-filing";
@@ -106,8 +107,9 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
             <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{second ? `Ready: ${item.title}` : zh ? `写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Ready: ${item.title}`}</summary>
             {mailable && <input type="email" multiple className={styles.idrTo} placeholder={second ? second.recipient : zh ? "收信人邮箱" : m.recipient} aria-label={second ? second.recipient : m.recipient} value={sendTo} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />}
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
-            {mailable && <DraftLinks zh={zh} watch={second ? second.watch !== false : typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={second?.watch === false ? undefined : m.cc} className={styles.idrOpenMail} to={sendTo} subject={second ? second.subject : typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />}
+            {mailable && <DraftLinks zh={zh} watch={second ? second.watch !== false : typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={second ? second.subject : typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />}
             {m.joint && <JointLetter zh={zh} items={m.joint(answers)} answers={answers} onOpen={() => onOpen(item.id)} />}
+            {item.id === "developer-turnover" && <OwnerSeatsStart zh={zh} answers={answers} />}
             {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} />}
             {m.courtTrip && typeof answers.state === "string" && <CourtTrip kind={m.courtKind} zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).some((f) => !f.file.startsWith("harassment/")) ? "" : text} />}
             {item.id === "urgent-stop" && <EvidenceStart zh={zh} answers={answers} />}

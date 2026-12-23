@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useState } from "react";
+import { usePrefill } from "../use-prefill";
 import styles from "../violation/[key]/violation.module.css";
 import { type Content, ContentFields, inDays, payload } from "./content-fields";
 
@@ -15,6 +16,17 @@ export function StartForm() {
   const [error, setError] = useState("");
   // 截止先替他填好：十天。放在这里填，免得服务器和浏览器的日期对不上。
   useEffect(() => setContent((c) => (c.day ? c : { ...c, day: inDays(10) })), []);
+  const [who, setWho] = useState({ hoaName: "", name: "" });
+  // 聊天里说过的先填好；方案用分号隔开，不够两个就留空行给他写。清单和邮箱只有他自己有，不填。
+  usePrefill("owner-survey", (v) => {
+    const said = (v.choices ?? "").split(/[;\n]+/).map((x) => x.trim()).filter(Boolean).slice(0, 6);
+    setContent((c) => ({
+      ...c, question: v.question || c.question, background: v.background || c.background,
+      choices: said.length ? Array.from({ length: Math.max(2, said.length) }, (_, i) => ({ id: i + 1, text: said[i] ?? "", cost: "", per: "year" })) : c.choices,
+    }));
+    if (v.by === "owner" || v.by === "board") setBy(v.by);
+    setWho((w) => ({ hoaName: v.hoaName || w.hoaName, name: v.name || w.name }));
+  });
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -23,7 +35,7 @@ export function StartForm() {
     setError("");
     try {
       const res = await fetch("/api/fretgone/owner-survey/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
-        ...payload(content), hoaName: d.hoaName, name: d.name, email: d.email, directors: d.directors, owners, by, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
+        ...payload(content), ...who, email: d.email, directors: d.directors, owners, by, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
       const x = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(x.error);
       setSent(true);
@@ -49,8 +61,8 @@ export function StartForm() {
       <section className={styles.card}>
         <h2>You</h2>
         <label>I am<select value={by} onChange={(e) => setBy(e.target.value)}><option value="board">On the board, or the manager</option><option value="owner">An owner</option></select></label>
-        <label>Association’s name<input name="hoaName" required maxLength={200} autoComplete="organization" /></label>
-        <label>Your name<input name="name" required maxLength={100} autoComplete="name" /></label>
+        <label>Association’s name<input required maxLength={200} autoComplete="organization" value={who.hoaName} onChange={(e) => setWho({ ...who, hoaName: e.target.value })} /></label>
+        <label>Your name<input required maxLength={100} autoComplete="name" value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} /></label>
         <label>Your email<input name="email" type="email" required maxLength={254} autoComplete="email" /></label>
         <label>{by === "owner" ? "Directors’ emails (optional, you can add them later)" : "The other directors’ emails (optional)"}<textarea name="directors" rows={2} inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="luis@example.com" /></label>
         <p className={styles.muted}>{by === "owner" ? "They hear about it when you send it to the owners, and get the result. The letters say you are asking, not the board." : "They get the result too."}</p>

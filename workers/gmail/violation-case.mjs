@@ -130,7 +130,7 @@ function hearingNotice(c, m) {
       '',
       'You may attend and speak, bring someone with you, including a lawyer, and show photos or papers. If you would rather not attend, you can write a statement on your page and it will be read at the hearing. If you cannot make this time, tell us now and we will look for another.',
       '',
-      page(m.ownerId, 'Your page, with the photos the board will rely on, the link to join and a place for your statement:'),
+      page(m.ownerId, sensed(c) ? 'Your page, with the photos and recorded times the board will rely on, the link to join and a place for your statement:' : 'Your page, with the photos the board will rely on, the link to join and a place for your statement:'),
       ...signOff(c),
     ].join('\n'),
   };
@@ -229,7 +229,26 @@ export const startMail = (c, id) => boardMail(c, id, 'Read the notice, then send
   'Your notice is ready. Nobody else has been contacted yet.', '', `About: ${lead(c)}`, '', 'Open this page, read the letter, change anything you like and tap Approve and send. That starts the clock and we follow it with you to the end.', '', 'If you did not ask for this, ignore this email and nothing happens. This link is yours alone, so please do not forward it.']);
 export const directorMail = (c, id, starter) => boardMail(c, id, 'A violation matter your board is handling', [
   `${starter} opened this and the first notice has been sent.`, '', `About: ${lead(c)}`, '', 'This is your own page: the letters, the owner’s answers, the photos and what comes next. Letters about money need more than half of the directors.']);
-export const neighborMail = (c, id) => ({
+// 拍不出来的事：烟味、噪音、叫声（2026-12-23，r/HOA 1dfclv1：上下两户都闻到大麻味，物业三周后才去看，什么也没有）。
+// 照片证明不了，靠的是几户各自当场记下的时间，加上董事马上去公共走廊核实一次。核实“没有”也记，业主在听证前看得到同一张单子（不写是谁）。
+const SENSED = /\b(smok(?:e(?![ -](?:detector|alarm))|es|ed|ing)|vap(?:e|es|ing)|marijuana|cannabis|cigarettes?|cigars?|smells?|odou?rs?|fumes|nois[ey]|noises|loud|music|bark(?:s|ing)?|shout(?:s|ing)?|scream(?:s|ing)?|yell(?:s|ing)?|bang(?:s|ing)?|stomp(?:s|ing)?|(?<!third[ -])part(?:y|ies))\b/i;
+export const sensed = (c) => SENSED.test(`${c.data?.rule ?? ''} ${c.data?.observed ?? ''}`);
+/** 记录单：谁也不点名；业主和委员看不到邻居写的话，那句话常会露出是哪一户。 */
+/** @type {(events: { kind: string, at: Date, text: string }[], words: boolean) => { at: Date, by: string, text: string }[]} */
+export const noticedLog = (events, words) => events.filter((e) => e.kind === 'noticed' || e.kind === 'checked').map((e) => ({ at: e.at, by: e.kind === 'noticed' ? 'A neighbor' : 'A director', text: e.kind === 'checked' || words ? e.text : 'Noticed it.' }));
+export const checkNowMail = (c, id) => boardMail(c, id, 'A neighbor notices it right now', [
+  `Someone nearby has just reported this: ${end(c.data.observed)}`, '',
+  'If you or the manager can, go to the hallway or another shared area now and see whether you notice it too. Do not knock or go into anyone’s home. Then open this page and say what you found, also if you noticed nothing. A check made at the time counts for much more than one made weeks later.']);
+// 气味和声音可能来自别处，所以这封不说是哪一户，免得邻居先入为主，也免得还没核实就在楼里点名。
+export const neighborMail = (c, id) => (sensed(c) ? {
+  subject: `When you notice it, tap once ${violationTag(c.ref)}`,
+  body: [
+    `The board of ${bare(c.hoa_name) || 'your association'} is looking into this near your home: ${end(c.data.observed)}`, '',
+    'Keep this email. Each time you notice it, open this page and tap once. We record the time and ask a director to check right away:', caseUrl(id), '',
+    'Only tap when you notice it yourself, at that moment. You do not need to speak to anyone or go near their home. If you never notice it, you do not need to do anything.', '',
+    'Only the board sees your name. Before a hearing the owner may be shown the dates and times, without your name or your words.',
+  ].join('\n'),
+} : {
   subject: `If you saw this, take one photo ${violationTag(c.ref)}`,
   body: [
     `The board of ${bare(c.hoa_name) || 'your association'} is looking into something at ${bare(c.data.unit) || 'a home nearby'}: ${end(c.data.observed)}`, '',
@@ -246,7 +265,7 @@ export const deciderMail = (c, id, when) => boardMail(c, id, 'You are asked to d
 export function nextStep(c, today) {
   const d = c.data;
   if (c.stage === 'closed') return 'This matter is closed.';
-  if (c.stage === 'draft') return 'Read the notice and send it.';
+  if (c.stage === 'draft') return sensed(c) ? 'If you have no dated record yet, ask the neighbors to record the times first. Then read the notice and send it.' : 'Read the notice and send it.';
   if (d.fixedPhoto && !d.fixedOn) return 'The owner sent a photo of the repair. Look at it and decide.';
   if (d.askedTime) return 'The owner asked for more time. Answer them.';
   if (d.askedHearing && c.stage === 'noticed') return 'The owner asked for a hearing. Set the time.';
@@ -317,9 +336,11 @@ export async function handleViolationMail({ db, send, subject, body, sender, mai
   const from = t(sender).toLowerCase();
   if (!ref || !from || from === String(mailbox).toLowerCase()) return null;
   const [c] = await db`select * from fretgone.violation_case where ref=${ref}`;
-  if (!c || c.stage === 'draft') return null;
+  if (!c) return null;
   const people = await db`select id, role, name, email from fretgone.violation_person where ref=${ref} and active`;
   const who = people.find((p) => p.email?.toLowerCase() === from);
+  // 通知还没发出时，只有已经请来作证的邻居会回信。
+  if (c.stage === 'draft' && who?.role !== 'neighbor') return null;
   const text = reply(body);
   if (!text) return null;
   if (who) await db`insert into fretgone.violation_event (ref, person_id, kind, text, shared) values (${ref}, ${who.id}, 'email', ${text}, ${who.role === 'owner'})`;

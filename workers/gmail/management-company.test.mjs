@@ -66,4 +66,9 @@ const told = managementCompanyLetter({ state: 'Florida', condo: true, problems: 
 assert.match(told, /I am writing about the management company\. The renewal runs five years and the fee rises 15% a year\.\n/);
 assert.doesNotMatch(told, /extra fees are being charged|I understand that is/);
 assert.match(told, /6\. Strike the automatic renewal\.\n7\. Remove the indemnity for the manager's own negligence\.\n/);
+{
+  const { managementJointItems } = await import('./management-company.mjs');
+  assert.match(managementJointItems({ company: 'Bayview', renewal: 'January 31' })[0], /agreement with Bayview ends \(we understand it is January 31\) and the last day/);
+  assert.doesNotMatch(managementJointItems({}).join('\n'), /undefined|\(|\.$/m);
+}
 console.log('management-company tests passed');

@@ -1,11 +1,12 @@
 import { BASICS } from "./basics";
+import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
 import { keepAsks, withAlsoAsk } from "./also-ask";
 import { cardText } from "./card-text";
 import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
-import { HAZARD_ID, needsHazardReport, needsPresuitOffer, PRESUIT_ID } from "./first-step";
+import { HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID } from "./first-step";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
@@ -36,7 +37,7 @@ import { type ShelfRef, cleanShelf, shelfSearch } from "./shelf";
 export const PRICE = "Your first use of each feature is free. After that it stays free while your HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We don't take individual payments, it has to be your HOA; “Recommend to my HOA” on the home page drafts that email to your board.";
 
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 它在聊天里提出、对方必须回答的问题，已过 also-ask.ts 的把关；页面按它重排正文。 */ alsoAsk?: string[]; /** 信里原本没有法条时，现查本州条文补的一句（引文逐字核过）。 */ lawNote?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
-export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** 案卷：只给精简版用，AI 自己边聊边写的笔记（已知事实、对方做了什么、试过什么、下一步）。 */ file?: string; /** 用户自己的资料架（章程、细则）的凭条，见 shelf.ts。 */ shelf?: ShelfRef };
+export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** 案卷：只给精简版用，AI 自己边聊边写的笔记（已知事实、对方做了什么、试过什么、下一步）。 */ file?: string; /** 用户自己的资料架（章程、细则）的凭条，见 shelf.ts。 */ shelf?: ShelfRef; /** AI 亲手放进购物车、还没写成信的功能编号。 */ cart?: string[] };
 export type Build = { request: string; slug: string };
 export type CartItem = { id: string; title: string; what: string; zh?: { title: string; what: string } };
 export type BrainReply = { text: string; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build; timing?: Timing };
@@ -263,7 +264,8 @@ async function withLawNote<T extends { error?: string }>(out: T, state: BrainSta
   const m = manifestById(id);
   if (!st || !m || m.lawSwept) return out;
   const body = m.letter({ ...m.defaults, ...draft.values });
-  if (/§/.test(body)) return out;
+  // 各州写法不一：ORS 94.630、RCW 64.90 这类不带 § 的也是法条，信里有了就不再补一句同样的（2026-12-23 俄勒冈的信同一条引了两遍）。
+  if (/§|\b(?:ORS|RCW|NRS|HRS|KRS|RSMo|MCL|NMSA|ILCS|RSA|N\.D\.C\.C\.|C\.R\.S\.|A\.R\.S\.|G\.S\.)\s+(?:§+\s*)?\d/.test(body)) return out;
   const f = listed.find((x) => x.id === id);
   const note = await legalBasis(st, `${f?.title ?? id}: ${f?.what ?? ""}`, async (system, user) => String((await call({ system, note: "", messages: [{ role: "user", content: user }], tools: [], timeout: 25_000, maxTokens: 500 }))?.message.content ?? ""), undefined, draft.values.homeKind);
   if (note) draft.lawNote = note;
@@ -278,6 +280,7 @@ export function dropBlanks(x: string): string {
     .replace(/[,;]?[^,;.!?]*(\[[^\]]*\]|«[^»]*»)[^,;.!?]*/g, "")
     .replace(/[^.!?:]*:\s*(?=\.|$)\.?/g, "")
     .replace(/\s+([.,;])/g, "$1")
+    .replace(/([.!?])\.+/g, "$1")
     .replace(/^[\s,;:.-]+/, "")
     .replace(/\s{2,}/g, " ")
     .trim()
@@ -310,6 +313,11 @@ export function someoneEntered(said: string): boolean {
 /** 他说的是不是“协会要我付楼下（别人屋里）的修理费”。只在已勾“损坏或修理扣款”时用来补勾更准的那一项。 */
 export function billedForOtherUnit(said: string): boolean {
   return /\b(downstairs|unit below|below (me|mine|us)|(neighbor|neighbour)['’]?s (unit|condo|home|apartment)|(another|other) owner['’]?s (unit|condo|home))\b|楼下/i.test(said) && /\b(bill|bills|billed|billing|charge|charges|charged|charging|invoice|pay for)\b|收(我)?(的)?(钱|费)|账单|要我(付|出)/i.test(said);
+}
+
+/** 他说过对方不给听证、或没听证就罚了。没说过就不许信里写“没有给我听证”。 */
+export function hearingRefused(said: string): boolean {
+  return said.split(/[.!?。！？;；\n]+/).some((c) => /\bhearing\b/i.test(c) && /\b(no|not|never|without|refus\w*|den(?:y|ied|ies)|declin\w*|reject\w*|ignor\w*|won'?t|cancel\w*|didn'?t|haven'?t|wasn'?t|don'?t|doesn'?t|isn'?t|can'?t)\b/i.test(c.replace(/[’‘]/g, "'"))) || /(没|不|拒绝|未)[^。，\n]{0,8}听证|听证[^。，\n]{0,6}(没|不|拒绝)/.test(said);
 }
 
 export function collectorWrote(said: string): boolean {
@@ -362,20 +370,29 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     got[f2.key] = t.length <= most ? t : t.slice(0, most).replace(/(?<=[.!?。！？])[^.!?。！？]*$/, "").trim();
   }
   const blanks: string[] = [];
+  // 抠掉空格子时整句没了的栏位：照样告诉它，不然它以为都在（2026-12-23 读帖 15x8tgz，北卡围栏帖：四条过渡办法只剩两条，它还叫人去填括号）。
+  const cut: string[] = [];
+  const sentences = (x: string) => x.split(/[.!?]+(?=\s|$)/).filter((y) => y.trim()).length;
   // 方括号空格子对所有信都不收（2026-12-22 打果树帖：停工信里印出 [exact date]）。
   // 短栏位（日期、名字）带空格子就整栏不收；一整段经过里只抠掉空格子，别把经过丢了（2026-12-22：便条因此只剩空壳）。
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /\[[^\]]+\]|«|»/.test(x)) {
     const rest = dropBlanks(x);
     // 讲经过的栏位短一点也留下没有空格子的那几句。
     const tells = form?.fields.some((y) => y.key === k && y.free);
-    if (x.length > 80 && rest.length > 60 || tells && rest.split(" ").length >= 5) got[k] = rest;
+    if (x.length > 80 && rest.length > 60 || tells && rest.split(" ").length >= 5) { got[k] = rest; if (sentences(rest) < sentences(x)) cut.push(k); }
     else { blanks.push(k); delete got[k]; }
   }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = dropInventedDates(x, said); if (y) got[k] = y; else delete got[k]; }
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
+  // 规矩管的是在哪里遛狗，它却当成“对我家狗的投诉”，信里就没有要回人行道（2026-12-23，16skwok）。
+  if (id === "pet-rule" && !["stay", "remove", "walk"].includes(String(got.issue ?? old?.values.issue ?? "")) && aboutDogWalking(said)) got.issue = "walk";
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
+  // 没提过听证，它却选了“对方拒绝听证”，信里就印出一句他没说过的“没有给我听证”（2026-12-23 亚利桑那街道停车帖）。
+  if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
+  // 来信的是协会的律师：收件人里要有他。
+  if (id === "street-parking" && collectorWrote(said)) got.lawyer = true;
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];
@@ -420,9 +437,10 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     }
   }
   // 它在聊天里说“让对方回答”的问题进信（also-ask.ts 把关）。这次没给就沿用上次的，改信时不丢。
-  if (draft.body) {
+  // 2026-12-23 实测：“这位邻居叫什么”被接在“请法院命令对方”的清单后面，成了请法院下的命令。
+  if (draft.body && !m?.noAsks) {
     const read = state.messages.filter((x) => x.role === "tool").map((x) => String(x.content ?? "")).join("\n");
-    const asks = alsoAsk === undefined ? old?.alsoAsk ?? [] : keepAsks(alsoAsk, { said, read, body: draft.body });
+    const asks = m?.noAsks ? [] : alsoAsk === undefined ? old?.alsoAsk ?? [] : keepAsks(alsoAsk, { said, read, body: draft.body });
     if (asks.length) { draft.alsoAsk = asks; draft.body = withAlsoAsk(draft.body, asks); }
   }
   state.drafts = [...state.drafts.filter((d) => d.id !== id), draft];
@@ -432,8 +450,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 页面上收件人上面那一行提示（例如“这个州要寄挂号信”）：聊天和邮件里由它转告。
   const note = m && !gaps.includes("state") ? m.note?.(answers) : null;
   // 空着的栏位不算没收下：它常把不知道的填成空字符串，报回去只会让它再写一遍。
-  const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { // 只报栏位名时它不知道为什么没收下（2026-12-21 实测：把两个月的 $180 加成 $360，信里就没了金额）。
-    if (blanks.includes(k)) return `${k}: left out because it holds a blank to fill in; if the rest of it matters, send it again with no bracketed blank`;
+  const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length) || cut.includes(k)).map((k) => { // 只报栏位名时它不知道为什么没收下（2026-12-21 实测：把两个月的 $180 加成 $360，信里就没了金额）。
+    if (blanks.includes(k) || cut.includes(k)) return `${k}: left out because it holds a blank to fill in; if the rest of it matters, send it again with no bracketed blank`;
     if (added[k]) return `${k}: left out of the letter because it says ${added[k].join(" and ")}, and they never said that; send it again with only what they told you`;
     const f2 = form?.fields.find((x) => x.key === k); return f2?.options ? `${k}: use only ${f2.options.join(", ")}` : f2?.kind === "string" && !f2.free ? `${k}: left out of the letter because it is not in their words; send it again copied word for word from their message, with nothing added up or rephrased` : k; });
   // 2026-12-20 实跑：科罗拉多业主说太阳能申请 70 天没人理，信里写了“60 天不拒即视为批准”，AI 却只说“信好了”——最要紧的一句没告诉人。
@@ -680,6 +698,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         if (!no) offer = id;
         const item = no ? undefined : listed.find((f) => f.id === id);
         if (item && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, item.title, item.what) });
+        if (item) state.cart = [...(state.cart ?? []).filter((x) => x !== id), id].slice(-6);
         out = no ? { error: no } : { shown: true };
       } else if (name === "read_letter") out = readLetter(state, id);
       else if (name === "draft_letter" && gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state)) out = { error: gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state) };
@@ -722,7 +741,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     }
     // 想告协会、所在州又规定先发书面要约的：代码直接放进车里最前面，不靠模型想起来。
     // 停水、污水、消防、建筑危险而协会不管的，同样由代码放上去。
+    // 租客夹在房东和协会中间的，也由代码放上去。
     const wanted: [string, boolean][] = [
+      [WHO_ID, needsWhoHandles(theirWords(state))],
       [PRESUIT_ID, needsPresuitOffer(theirWords(state), state.drafts.map((d) => d.values?.state))],
       [HAZARD_ID, needsHazardReport(theirWords(state), state.drafts.map((d) => d.values?.state))],
     ];
@@ -734,6 +755,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       else offers.unshift({ id, ...cardText(id, first.title, first.what) });
     }
     offer = offers[0]?.id;
+    // AI 上一轮说“放进购物车了”的，没写成信就一直留着：每轮重挑时会把它冲掉（2026-12-23 读帖 1e6l498，“全办”那一轮，
+    // 开会通知和公共部分维护两样从车里没了，信也没写）。
+    for (const id of state.cart ?? []) {
+      const f = listed.find((x) => x.id === id);
+      if (f && !done.has(id) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
+    }
     if (picked.top) steps.push(`pick:${picked.top}`);
     const zh = /[\u4e00-\u9fff]/.test(text);
     // 2026-12-21 挑刺第一轮：它把卡片又念一遍、中文问话回英文、一次问两件。
@@ -834,5 +861,5 @@ export function cleanBrainState(raw: unknown): BrainState | undefined {
   if (!r || !Array.isArray(r.messages) || !r.messages.length || r.messages.length > 80 || JSON.stringify(r.messages).length > 160_000) return undefined;
   if (r.messages[0]?.role !== "user" || r.messages.some((m) => !["user", "assistant", "tool"].includes(m?.role) || (m.content != null && typeof m.content !== "string"))) return undefined;
   const drafts = cleanDrafts(r.drafts);
-  return { messages: r.messages, builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, ...(typeof r.file === "string" && r.file ? { file: r.file.slice(0, 2500) } : {}), ...(cleanShelf(r.shelf) ? { shelf: cleanShelf(r.shelf) } : {}), cost: Number(r.cost) || 0 };
+  return { messages: r.messages, builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, ...(typeof r.file === "string" && r.file ? { file: r.file.slice(0, 2500) } : {}), ...(cleanShelf(r.shelf) ? { shelf: cleanShelf(r.shelf) } : {}), ...(Array.isArray(r.cart) ? { cart: r.cart.filter((x) => listed.some((f) => f.id === x)).slice(-6) } : {}), cost: Number(r.cost) || 0 };
 }

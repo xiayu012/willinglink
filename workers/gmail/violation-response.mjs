@@ -18,6 +18,7 @@ import { feeLines } from './fee-before-hearing.mjs';
 import { ruleFilingLines } from './rules-recorded.mjs';
 import { cameraLines } from './security-camera.mjs';
 import { vehicleLawLines } from './work-vehicle.mjs';
+import { streetLines } from './street-authority.mjs';
 
 export const VIOLATION_DAYS = 14;
 export const VIOLATION_STANCES = {
@@ -98,6 +99,8 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
     ...(fixed ? [] : feeLines(state, condo)),
     // 通知说的是工作用车、警车一类：有的州不许协会禁（work-vehicle.mjs）。
     ...(fixed ? [] : vehicleLawLines({ state, condo, said: `${a}. ${s}` })),
+    // 通知说的是公共街道上停车：有的州协会管不着（street-authority.mjs）。
+    ...(fixed ? [] : streetLines(state, condo, `${a}\n${s}`, today)),
     ...(law && !fixed && state !== 'Arizona' ? ['', `I understand that in ${state}, notice and a hearing before a fine are governed by ${law}. Please tell me how the association is following it in my case.`] : []),
     ...(hold ? ['', 'Until I have this, please do not fine me or take further action on this notice.'] : []),
     '',

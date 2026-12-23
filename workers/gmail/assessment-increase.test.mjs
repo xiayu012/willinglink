@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { assessmentIncreaseLetter, increasePercent } from './assessment-increase.mjs';
+import { DUES } from './dues-rules.mjs';
 
 assert.equal(increasePercent('$300', '$390'), 30);
 assert.equal(increasePercent('300', '315'), 5);
@@ -24,13 +25,25 @@ assert.match(reg, /\n\nAna\nUnit 3$/);
 
 const sp = assessmentIncreaseLetter({ kind: 'special', special: '6000', state: 'Texas', today: '2026-12-16' });
 assert.match(sp, /the special assessment of \$6,000\./);
-assert.doesNotMatch(sp, /§/);
+assert.match(sp, /If this is a homeowners association, under Tex\. Prop\. Code § 209\.0051, the board votes on a special assessment only in an open meeting[^]*do not collect this assessment until it is\./);
 assert.doesNotMatch(assessmentIncreaseLetter({ kind: 'special', special: 'about 6k', today: '2026-12-16' }), /of \$/);
 const fl = assessmentIncreaseLetter({ kind: 'special', special: '15000', state: 'Florida', today: '2026-12-18' });
 assert.match(fl, /Florida Statutes chapter 720, §720\.303\(2\)\(c\)2/);
 assert.match(fl, /not less than 14 days before the meeting/);
 assert.doesNotMatch(fl, /§5605/);
-assert.doesNotMatch(assessmentIncreaseLetter({ state: 'Texas', today: '2026-12-18' }), /§/);
+// 两张已经查过全美的表里有的州，信里要有那一步的规定；知道是公寓还是独栋就只写那一种；没有规定的州照旧不写。
+{
+  const w = (a) => assessmentIncreaseLetter({ today: '2026-12-23', ...a });
+  assert.match(w({ state: 'Texas', homeKind: 'hoa' }), /\n\nUnder Tex\. Prop\. Code § 209\.0051, the board votes on a dues increase only in an open meeting that owners were told about beforehand\.\n\nIf this law applies here, please show me when that step was taken\. If it was not, please do not collect the increase until it is\./);
+  assert.doesNotMatch(w({ state: 'Texas', homeKind: 'condo' }), /§|this law applies/);
+  assert.match(w({ state: 'Vermont' }), /\n\nUnder 27A V\.S\.A\. § 3-123\(a\)/);
+  assert.match(w({ state: 'Virginia' }), /homeowners association, under Va[^]*condominium, under Va[^]*tell me how the board will put that right/);
+  for (const state of ['Tennessee', 'New York', 'Michigan', '']) assert.doesNotMatch(w({ state }), /§|this law applies/, state);
+  // 条文没点名特别摊派的，不拿预算那条去压它
+  assert.doesNotMatch(w({ state: 'Alaska', kind: 'special' }), /§|this law applies/);
+  assert.doesNotMatch(w({ state: 'Virginia', kind: 'special', homeKind: 'hoa' }), /§/);
+  for (const state of Object.keys(DUES)) for (const kind of ['regular', 'special']) assert.doesNotMatch(w({ state, kind }), /\byour\b|undefined|null|\.\./, `${state} ${kind}`);
+}
 assert.match(assessmentIncreaseLetter({ state: 'North Carolina', today: '2026-12-18' }), /§47F-3-103\(c\)[\s\S]*majority of all the lot owners/);
 assert.match(assessmentIncreaseLetter({ state: 'Illinois', today: '2026-12-18' }), /§1-45\(c\)[\s\S]*exceed 115%/);
 assert.match(assessmentIncreaseLetter({ state: 'Arizona', today: '2026-12-18' }), /§33-1803\(A\)[\s\S]*twenty percent greater/);

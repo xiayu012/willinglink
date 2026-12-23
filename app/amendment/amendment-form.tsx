@@ -3,6 +3,7 @@
 import { type FormEvent, useRef, useState } from "react";
 import { fillForm, usePrefill } from "@/app/use-prefill";
 import { STATE_CODES, stateName } from "@/lib/fretgone/amendment/law";
+import { TERMS, withTerms } from "@/lib/fretgone/amendment/terms";
 import styles from "../settlement/settlement.module.css";
 
 export function AmendmentForm() {
@@ -27,7 +28,7 @@ export function AmendmentForm() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           ownerName: text("ownerName"), ownerEmail: text("ownerEmail"), boardEmail: text("boardEmail"),
-          community: text("community"), state: text("state"), title: text("title"), proposal: text("proposal"),
+          community: text("community"), state: text("state"), title: text("title"), proposal: withTerms(text("proposal"), f.getAll("terms").map(String)),
           totalUnits: units ? Number(units) : null,
         }),
       });
@@ -64,9 +65,18 @@ export function AmendmentForm() {
       <label>Short title<input name="title" required minLength={5} maxLength={200} placeholder="Allow ductless mini-split systems" /></label>
       <label>
         Full text of the change
-        <textarea name="proposal" rows={8} required minLength={20} maxLength={8000}
+        <textarea name="proposal" rows={8} required minLength={20} maxLength={7000}
           placeholder="Paste the exact wording of the provision as it would read after the amendment." />
       </label>
+      <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 10 }}>
+        <legend style={{ padding: 0, marginBottom: 10 }}>If the change lets owners build or install something, tick what the text should also settle <span className={styles.muted}>(optional)</span></legend>
+        {Object.entries(TERMS).map(([id, words]) => (
+          <label key={id} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontWeight: 400 }}>
+            <input type="checkbox" name="terms" value={id} style={{ width: 18, minWidth: 18, height: 18, marginTop: 3 }} />
+            <span>{words}</span>
+          </label>
+        ))}
+      </fieldset>
       <p className={styles.muted}>
         We email the Board from FretGone and copy you. The email asks the Board to put the amendment to an owner vote, explains
         the formal steps in your state, and includes a petition owners can sign. This is not legal advice.

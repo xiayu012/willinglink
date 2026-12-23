@@ -32,6 +32,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(a.drafts.length, 0);
   assert.match(String(a.state.messages.find((m) => m.role === "tool")?.content), /The letter it writes/);
 
+  // 它放进购物车的，没写成信就留到下一轮；写成信就撤；认不得的编号带不进来
+  assert.deepEqual(cleanBrainState({ ...a.state, cart: ["tow-notice", "nope"] })?.cart, ["tow-notice"]);
+  const stays = await talk(a.state, "What else?", { call: script({ content: "Tell me the date." }) });
+  assert.ok(stays?.offers?.some((o) => o.id === "tow-notice"));
+  const wrote = await talk(a.state, "Write it", { call: script({ tool_calls: [call("draft_letter", { id: "tow-notice", facts: { state: "Texas", amount: "$480" } })] }, { content: "Ready." }) });
+  assert.ok(!(await talk(wrote?.state, "Thanks", { call: script({ content: "Sure." }) }))?.offers?.some((o) => o.id === "tow-notice"));
+  const { fineDispute } = await import("../features/defs/fine-dispute");
+  const notice = fineDispute.letter({ state: "Oregon", noticeOnly: true, fines: "no fine charged yet; a violation notice by email about a second car in our driveway" });
+  assert.match(notice, /- a violation notice by email/);
+  assert.doesNotMatch(notice, /no fine charged/);
+
   // 聊天里交开发：当场拿到凭条记在会话里，对话照常；同时只做一件；没签名的凭条进不来
   let filed = 0;
   const make = async () => ({ id: ++filed, key: "k", what: "x", at: 0 });
@@ -331,6 +342,11 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
 }
 // 空格子抠掉以后句子仍然通顺（2026-12-22 出过 “$ per unit, payable by,”）
 {
+  // 整句因为空格子没了，要告诉它，它才会补回来
+  let back = "";
+  const fence = await talk(undefined, "North Carolina HOA. Change the CC&Rs to allow privacy fences", { call: async (x) => { back = String(x.messages.filter((m) => m.role === "tool").at(-1)?.content ?? ""); return back ? { usd: 0, message: { role: "assistant", content: "Ready." } } : { usd: 0, message: { role: "assistant", content: null, tool_calls: [call("draft_letter", { id: "amendment", facts: { state: "North Carolina", title: "Allow privacy fences", proposal: "Allow privacy fences in back yards. Existing aluminum fences may stay. Neighbors who share a fence split it [share] each." } })] } }; } });
+  assert.match(back, /proposal: left out because it holds a blank/);
+  assert.match(String(fence?.drafts[0].values.proposal), /Existing aluminum fences may stay\.$/);
   const { dropBlanks } = await import("./brain");
   assert.equal(dropBlanks("On [date] she took our bag. A cup was left on our car. She watches from her window [dates]."), "She took our bag. A cup was left on our car. She watches from her window.");
   const out = dropBlanks("The board approves the repair at $9,000, funded by a special assessment of $[amount] per unit, payable by [date], under the declaration.");
@@ -373,6 +389,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(holdsApproval("The board approved it, but I would like a variance for the height"), false);
   assert.equal(holdsApproval("My fence is too tall and they sent a notice"), false);
 }
+// 答应给对方看的清单后面不接追问（2026-12-23 线上实测：查账答复里多出一条“Date the owner's written request was received.”）
+{
+  const made = await talk(undefined, "I am on the board of a Michigan condo. An owner asked for bank statements on December 14, 2026", { call: script({ tool_calls: [call("draft_letter", { id: "records-reply", facts: { state: "Michigan", received: "December 14, 2026", need: ["bank"] }, alsoAsk: ["Date the owner's written request was received."] })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "records-reply");
+  assert.ok(d?.body?.includes("Bank statements"));
+  assert.equal(d?.alsoAsk, undefined);
+  assert.doesNotMatch(d?.body ?? "", /written request was received/);
+}
 {
   const { keepAsks, withAlsoAsk } = await import("./also-ask");
   const ctx = { said: "They charged me $1,000 in late fees and I never got a notice", read: "765 ILCS 605/18(a)(8) ... Section 18.4 of the Act", body: "To the Board\n\nPlease:\n1. Send me an itemized statement.\n2. Reverse the late fees.\n\nPlease reply in writing." };
@@ -384,10 +408,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   // 问用户的话不许进寄给别人的信
   assert.deepEqual(keepAsks(["What is the HOA's name, so the letter can be finished?", "Confirm in writing who receives and answers owner records requests"], ctx), ["Confirm in writing who receives and answers owner records requests."]);
   const made = await talk(undefined, "Ohio HOA. My roof leaks and the board ignores me", { call: script({ tool_calls: [call("draft_letter", { id: "repair", facts: { state: "Ohio", problem: "roof leak" }, alsoAsk: ["Tell me whether the roof is a common element under the declaration", "Or I will sue you"] })] }, { content: "Ready." }) });
-  const d = made.drafts.find((x) => x.id === "repair");
+  const d = made?.drafts.find((x) => x.id === "repair");
   assert.deepEqual(d?.alsoAsk, ["Tell me whether the roof is a common element under the declaration."]);
   assert.match(d?.body ?? "", /\d\. Tell me whether the roof is a common element under the declaration\./);
   assert.doesNotMatch(d?.body ?? "", /sue you/);
+}
+// 给法院的陈述里，编号清单是请法院下的命令：AI 想到的问题不许接进去（2026-12-23 俄勒冈帖）
+{
+  const made = await talk(undefined, "My Oregon neighbor follows me and threatened me", { call: script({ tool_calls: [call("draft_letter", { id: "harassment-order", facts: { state: "Oregon", incidents: "My neighbor follows me and threatened me" }, alsoAsk: ["What is the full name and address of the neighbor?"] })] }, { content: "Here it is." }) });
+  const d = made?.drafts.find((x) => x.id === "harassment-order");
+  assert.match(d?.body ?? "", /I ask the court to order this person to:/);
+  assert.doesNotMatch(d?.body ?? "", /full name and address/);
 }
 // 租客（2026-12-23 内华达帖）：不给业主那封“我的房子归不归协会”；罚款信按租客写。
 {
@@ -401,6 +432,11 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const { keepAsks } = await import("./also-ask");
   const body = "Please:\n1. Send me an itemized statement for the last 24 months. Show every charge, every payment, and how each payment was applied.\n2. Reverse the late fees.";
   assert.deepEqual(keepAsks(["Provide an itemized statement of every late fee charged, its date and the amount of the payment it was based on.", "Identify the document that governs the auto-draft system and the bank recurring payment."], { said: "", read: "", body }), ["Identify the document that governs the auto-draft system and the bank recurring payment."]);
+}
+// 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
+{
+  const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
+  assert.match(made?.drafts.find((x) => x.id === "pet-rule")?.body ?? "", /walk their dogs on the sidewalks[\s\S]*§46:8B-6/);
 }
 {
   const { billedForOtherUnit } = await import("./brain");
@@ -429,6 +465,25 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(alsoReady("The reserve letter, the records request and the page to remove directors are ready.", four), "");
   assert.equal(alsoReady("Your letter is ready.", four.slice(0, 1)), "");
   assert.equal(alsoReady("They are all on your screen.", four), "");
+}
+// 2026-12-23 亚利桑那街道停车帖：没提过听证，信里却写“没有给我听证”；补问的“Whether…”单独成句读不通
+{
+  const { hearingRefused } = await import("./brain");
+  assert.equal(hearingRefused("Their lawyer sent a cease and desist and a fine for a trailer on the city street"), false);
+  assert.equal(hearingRefused("I got a hearing notice for May 4"), false);
+  assert.equal(hearingRefused("They fined me without a hearing"), true);
+  assert.equal(hearingRefused("The board won’t give me a hearing"), true);
+  assert.equal(hearingRefused("协会没有给我听证就罚了"), true);
+  const said = "Arizona HOA. Their lawyer sent me a letter: $100 fine for my brother's trailer parked on the city street";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "fine-dispute", facts: { state: "Arizona", fines: "$100, my brother's trailer parked on the city street", hearing: "refused" } }), call("draft_letter", { id: "street-parking", facts: { state: "Arizona", vehicle: "my brother's trailer" } })] }, { content: "Ready." }) });
+  const of = (id: string) => made?.drafts.find((x) => x.id === id);
+  assert.doesNotMatch(of("fine-dispute")?.body ?? "", /I have not been given a hearing/);
+  assert.match(of("fine-dispute")?.body ?? "", /§33-1818/);
+  assert.match(of("street-parking")?.body ?? "", /and to the association's attorney/);
+  const { withAlsoAsk } = await import("./also-ask");
+  assert.match(withAlsoAsk("Please:\n1. Send me the rule.", ["Whether the street is public."]), /2\. Tell me whether the street is public\./);
+  assert.match(withAlsoAsk("Please:\n1. Take a vote on it.", ["The last day of the current contract.", "A copy of the contract."]), /2\. Tell me the last day of the current contract\.\n3\. Send me a copy of the contract\./);
+  assert.match(withAlsoAsk("Please send me:\n1. The rule.", ["Whether the street is public."]), /2\. Whether the street is public\./);
 }
 console.log("brain ok");
 })();

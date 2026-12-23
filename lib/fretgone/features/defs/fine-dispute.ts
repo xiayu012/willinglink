@@ -78,7 +78,9 @@ export const fineDispute: FeatureManifest = {
       taken: a.taken === true,
       // 聊天里他自己说了是租客（由代码认，见 home-kind.ts 的 isRenter）。
       renter: a.renter === true,
-      fines: ((v.fines.match(/\$/g) ?? []).length === 1 && !v.fines.includes("\n") ? [v.fines.split(";").map((x) => x.trim()).filter((x) => x && !/^(date|reason)?\s*(not (provided|given|known|stated)|unknown)$/i.test(x)).join(", ")] : v.fines.split(/\n|;/)).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean),
+      fines: ((v.fines.match(/\$/g) ?? []).length === 1 && !v.fines.includes("\n") ? [v.fines.split(";").map((x) => x.trim()).filter((x) => x && !/^(date|reason)?\s*(not (provided|given|known|stated)|unknown)$/i.test(x)).join(", ")] : v.fines.split(/\n|;/)).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim())
+        // “还没有罚款”不是一条通知，不能列进“我对这些有异议”（2026-12-23 读帖 1e6l498）。
+        .filter((l) => l && !/^no (?:fines?|money|amount)\b[^,;]*$/i.test(l)),
       say: [...mine.say, ...(side ? [/[.!?]$/.test(side) ? side : `${side}.`] : [])],
       hearing: typeof a.hearing === "string" ? a.hearing : "",
       heardOn: typeof a.heardOn === "string" ? a.heardOn : "",
