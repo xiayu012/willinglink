@@ -21,8 +21,8 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const cc = watch ? [...new Set([ccIn, "contact@fretgone.com"].filter(Boolean))].join(",") : ccIn;
   const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
   const note = watch ? (
-    <details style={{ margin: "6px 0 0", fontSize: 13 }}>
-      <summary style={{ cursor: "pointer", opacity: 0.85, minHeight: 44, display: "flex", alignItems: "center", fontSize: 14 }}>{zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
+    <details style={{ margin: "6px 0 0", fontSize: 14 }}>
+      <summary style={{ cursor: "pointer", color: "#3f4a43", minHeight: 44, display: "flex", alignItems: "center", fontSize: 15 }}>{zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
       <p style={{ margin: "6px 0 0" }}>
       {watch === "group"
         ? zh ? "信会抄送 contact@fretgone.com。请邻居点“回复全部”，7 天后我们把回复数发给您。不想要就删掉抄送。" : "Your email copies contact@fretgone.com. Ask neighbors to Reply all and we email you the totals in 7 days. Remove the copy if you do not want that."
@@ -69,7 +69,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     const [main, ...rest] = links;
     return (
       <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
-        <a className={className} style={{ position: "static", justifyContent: "center", width: "100%" }} href={disabled ? undefined : main.href}
+        <a className={className} style={{ position: "sticky", bottom: 8, zIndex: 2, justifyContent: "center", width: "100%", boxShadow: "0 6px 16px rgba(0,0,0,0.18)" }} href={disabled ? undefined : main.href}
           aria-disabled={disabled} onClick={() => !disabled && onOpen?.()}>
           {main.label} <ArrowUpRight size={16} aria-hidden="true" />
         </a>
