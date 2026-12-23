@@ -5,7 +5,7 @@ const blank = openMeetingsLetter({ today: '2026-12-17' });
 assert.doesNotMatch(blank, /\[/);
 assert.doesNotMatch(blank, /\.\./);
 assert.doesNotMatch(blank, /§/);
-assert.match(blank, /^To the Board of Directors and the manager\n\nI am asking the board to hold, notice and open its meetings as the rules require\./);
+assert.match(blank, /^To the Board of Directors and the manager\n\nI am asking the board to hold its meetings, tell owners about them and open them to owners\.\n/, '没有读到法条的州不说规矩要求');
 assert.match(blank, /Please send me, by December 31, 2026:/);
 assert.match(blank, /1\. The date, time and place of the next board meeting, with its agenda/);
 assert.doesNotMatch(blank, /5\. /);
@@ -75,4 +75,19 @@ console.log('open-meetings tests passed');
   const { openMeetingsLetter: w } = await import('./open-meetings.mjs');
   const x = w({ problems: ['removed'], when: 'on May 3', state: 'California' });
   assert.match(x, /meeting on May 3[\s\S]*§4925[\s\S]*1\. The reason I was removed/);
+}
+// 1dcktqp（纽约公寓）：一年一次静音网会，董事会怕吵起来。给一套能试一次的开法；长的经过单独成句。
+{
+  const { openMeetingsLetter: w, openMeetingsJointItems } = await import('./open-meetings.mjs');
+  const x = w({ problems: ['closed', 'muted'], state: 'New York', since: 'the board cut meetings to one Zoom meeting a year with all owners muted', reason: "they don't want it to turn into chaos from agitators", today: '2026-12-23' });
+  assert.doesNotMatch(x, /§|as the rules require|\[|\.\./);
+  assert.match(x, /\nThe board cut meetings to one Zoom meeting a year with all owners muted\.\n/);
+  assert.doesNotMatch(x, /going on since/);
+  assert.match(x, /questions sent in ahead will be read out[\s\S]*reason given for keeping meetings closed is this: they don't want[\s\S]*two minutes for each owner[\s\S]*try it at the next meeting/);
+  assert.doesNotMatch(w({ problems: ['minutes'] }), /I propose this format/);
+  assert.match(w({ problems: ['notice'], state: 'California' }), /open them to owners, as the rules require:/);
+  assert.equal(openMeetingsJointItems(['muted']).length, 4);
+  assert.equal(openMeetingsJointItems().length, 3);
+  assert.match(w({ problems: ['closed'], state: 'California' }), /It does not replace what the law above requires/);
+  assert.doesNotMatch(w({ problems: ['closed'], state: 'California' }), /try it at the next meeting/, '有法的州不拿权利去换试一次');
 }

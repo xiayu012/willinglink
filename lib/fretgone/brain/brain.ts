@@ -1,6 +1,7 @@
 import { BASICS } from "./basics";
 import { changeSaid } from "@/workers/gmail/change-request.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
+import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
 import { keepAsks, withAlsoAsk } from "./also-ask";
 import { cardText } from "./card-text";
 import { pickFeatures } from "./picker";
@@ -27,8 +28,8 @@ import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { stateNamed } from "./states";
-import { homeKind, isRenter, onlyTheirKind } from "@/lib/fretgone/features/home-kind";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
+import { homeKind, isBuyer, isRenter, onlyTheirKind, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
 import { ourLaw } from "./our-law";
 import { type BuildRef, signedBuild } from "./builds";
 import { type ShelfRef, cleanShelf, shelfSearch } from "./shelf";
@@ -368,6 +369,12 @@ export function alsoReady(text: string, drafts: Pick<Draft, "id" | "title" | "su
   ].filter(Boolean).join(zh ? "" : " ");
 }
 
+/** 说的只是停车和街道，没有质疑自己该不该属于协会、该不该交会费（2026-12-23 宾州工作车帖：网站写了“请证明我的房子归协会、我该交会费”）。 */
+export function onlyStreetQuestion(said: string): boolean {
+  return /\b(street|road)s?\b/i.test(said) && /\bpark(ed|ing|s)?\b/i.test(said)
+    && !/\b(dues|assessments?|deed|membership|members?|join(ed)?|belong|valid|legit(imate)?|voluntary|opt out|withdraw|dissolve|never (agreed|signed)|leave the (hoa|association)|developer|started after|have to pay)\b|会费|加入|退出/i.test(said);
+}
+
 export function holdsApproval(said: string): boolean {
   return /certificate of compliance|written approval|approval (letter|email)s?|\b(was|were|been|board|committee|developer|arc|acc) approved\b|approved (it|this|them|my|our|the)\b|批准过|合规证书/i.test(said) && !/\b(exception|variance|waiver)\b|通融|豁免/i.test(said);
 }
@@ -376,17 +383,22 @@ export function holdsApproval(said: string): boolean {
 export function saysUnknown(x: string): boolean {
   return /^\s*(unknown|not (known|sure|stated|specified|provided)|unsure|unclear|n\/a|tbd)\s*($|[;,.:(\u2013\u2014-]|to (me|us)\b|at this (time|point)\b)/i.test(x);
 }
+/** 只有业主能用的查账类功能。还没成交的买家担心协会的钱时，改用“买房前先问清”（2026-12-23，1dvnhi5）。 */
+const OWNERS_ONLY = new Set(["records", "court-records", "reserve-study", "financial-obligations", "hoa-audit", "assessment-increase", "expense-discussion"]);
+const BUY_ID = "before-you-buy";
 
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
   const form = formOf(id);
+  if (OWNERS_ONLY.has(id) && isBuyer(theirWords(state))) return draftLetter(state, BUY_ID, { money: true, hoaName: given.hoaName, name: given.name }, channel);
   // 手里有批准的人不写“请通融一次”：那封信开头就认了规矩适用于他（2026-12-23 丙烷罐帖：有开发商合规证书，网站却替他求通融）。他自己要通融才写。
   if (id === "exception-request" && holdsApproval(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They hold an approval, so this letter would concede the rule. Draft violation-response or change-request instead." };
   // 租客问不出“我的房子归不归协会、我该不该交会费”：那是业主的信（2026-12-23 内华达租客帖：聊天里说的是问街道停车的权限，写出来却是这一封）。
   if (id === "authority-request" && isRenter(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They rent the home, so this owner's letter is not theirs to send. For parking on the street, draft street-parking." };
   // 活是在别人院子里干的，“没有我同意不得动我的地方、明天不停就上法院”对不上（2026-12-23 得州水压帖）。
   if (id === "unauthorized-work" && workWasElsewhere(theirWords(state))) return { error: `The work was on someone else's lot, so this letter does not fit. ${lostPressure(theirWords(state)) ? "Draft repair to get their water back." : "Draft repair if it broke something of theirs, or records to see who approved it."}` };
+  if (id === "authority-request" && onlyStreetQuestion(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They question the association's power over a street, not whether their home belongs to it. Draft street-parking." };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
   const facts = Object.fromEntries(Object.entries(given).map(([k, x]) => [k, typeof x === "string" && form?.fields.some((f2) => f2.key === k && f2.kind === "list") ? x.split(/[,;]/).map((y) => y.trim()).filter(Boolean) : x]));
   const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
@@ -424,10 +436,16 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "records" && !got.answer && !old?.values.answer && promisedRecords(said)) got.answer = "promised";
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && saysUnknown(x)) delete got[k];
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
+  // 主席自己要收钱当物业：关系明摆着，不再问“有没有利益关系”，改写表决前要谈好的几件事（2026-12-23，evmgzz）。
+  if (id === "conflict-notice" && got.self === undefined && old?.values.self === undefined && directorAsManager(said)) got.self = true;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
   if (id === "account-dispute" && paidAfterSale(said)) got.problems = [...new Set([...((Array.isArray(got.problems) ? got.problems : Array.isArray(old?.values.problems) ? old?.values.problems : []) as string[]).filter((x) => !["closing", "nopay", "misapplied", "missing", "owed"].includes(x)), "sold"])];
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
+  if (id === BUY_ID && isBuyer(said)) {
+    if (worriedAboutMoney(said)) got.money = true;
+    if (!got.stage && !old?.values.stage && /under contract|earnest money/i.test(said)) got.stage = "contract";
+  }
   // 没提过听证，它却选了“对方拒绝听证”，信里就印出一句他没说过的“没有给我听证”（2026-12-23 亚利桑那街道停车帖）。
   if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
   // 来信的是协会的律师：收件人里要有他。
@@ -786,7 +804,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 想告协会、所在州又规定先发书面要约的：代码直接放进车里最前面，不靠模型想起来。
     // 停水、污水、消防、建筑危险而协会不管的，同样由代码放上去。
     // 租客夹在房东和协会中间的，也由代码放上去。
+    // 买家担心协会的钱：只有业主能用的几样从车里拿掉，放“买房前先问清”。
+    const buyer = isBuyer(theirWords(state)) && worriedAboutMoney(theirWords(state));
+    if (buyer) offers.splice(0, offers.length, ...offers.filter((o) => !OWNERS_ONLY.has(o.id)));
     const wanted: [string, boolean][] = [
+      [BUY_ID, buyer],
       [WHO_ID, needsWhoHandles(theirWords(state))],
       [REPAIR_ID, needsPressureRepair(theirWords(state))],
       [PRESUIT_ID, needsPresuitOffer(theirWords(state), state.drafts.map((d) => d.values?.state))],
@@ -804,7 +826,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 开会通知和公共部分维护两样从车里没了，信也没写）。
     for (const id of state.cart ?? []) {
       const f = listed.find((x) => x.id === id);
-      if (f && !done.has(id) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
+      if (f && !done.has(id) && !(buyer && OWNERS_ONLY.has(id)) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
     }
     if (picked.top) steps.push(`pick:${picked.top}`);
     const zh = /[\u4e00-\u9fff]/.test(text);

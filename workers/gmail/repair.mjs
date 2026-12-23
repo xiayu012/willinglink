@@ -10,6 +10,7 @@ import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { groupTag, newGroupRef } from './thread-tags.mjs';
 import { lossKind, lossLawLines, masterPolicyAsk, ownInsurerLetter } from './insured-loss.mjs';
+import { utilityLawLines, utilityStartAsk } from './utility-restore.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
 const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
 
@@ -27,6 +28,8 @@ const PEST = /\b(rats?|mouse|mice|rodents?|(?:cock)?roach(?:es)?|bed ?bugs?|term
 // 读帖 2026-12-23（1du70tr 得州：协会叫人挖了水管，之后全家水压只剩一点）：多半是阀门没开回去，或减压阀被动过，花不了多少钱。
 // 请持证水管工量一次、查阀门，也问问同一条管上的邻居：几家都低就是总管的事，只有一家低才查这一家。不说谁故意调低。
 const PRESSURE = /\bwater pressure\b|\btrickle\b|\bno water\b/i;
+// 公寓没有自家的外墙龙头，也常只是一根立管堵了（读帖 2026-12-23，1g8rzqc）：量出问题的那个龙头，查同一根立管。
+const RISER_ASK = (n) => `${n}. Have a licensed plumber measure the pressure and flow at the tap with the problem, check the valves and the shared pipe that feeds it, and ask the homes on the same pipe whether theirs dropped too. Please send me the findings.`;
 const PRESSURE_ASK = (n) => `${n}. Have a licensed plumber or the water company measure the pressure at an outside tap at my home, check that every valve that was closed is fully open again, and check any pressure regulator that was changed. Please ask the homes on the same line whether theirs dropped too, and send me the readings.`;
 const PEST_ASK = (n) => `${n}. Have a licensed pest control company find and seal the entry points, check the connected homes and shared walls too, and send me its report and the dates of its follow-up visits.`;
 // 读帖 2026-12-19（1c5xc5i 加州阳台烂了、1qpf0mv、1fybgh6 地基、1d7mner、10s01rx 等约十帖）：协会一句“没钱修”就没下文。
@@ -95,6 +98,7 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
   const loss = insuredLoss({ condo, problem, damage, history });
   const insurerAsks = loss ? (/** @type {number} */ n) => masterPolicyAsk(state, loss)(n).map((x, i) => (i ? x : x + KEEP_ASK)) : damage && INSURER_ASK;
   const pressure = PRESSURE.test(`${problem} ${damage}`);
+  const service = { state, condo, said: [t(problem), t(cannot)] };
   const timeline = String(history || '').split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
@@ -114,15 +118,16 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
           `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[pressure && PRESSURE_ASK, pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]
       : [
           `1. Tell me in writing, by ${due}, when the repair will be done.`,
           '2. Tell me who will do it.',
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[pressure && PRESSURE_ASK, pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]),
+    ...utilityLawLines(service),
     ...(loss ? lossLawLines(state, loss) : []),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',
