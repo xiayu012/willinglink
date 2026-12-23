@@ -625,6 +625,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const notice = made?.drafts.find((x) => x.id === "violation-response")?.body ?? "";
   assert(!/evidence|depository/.test(notice) && /no fine if it is done by then/.test(notice), notice);
 }
+// 罚了很多户、章程没给权力（2026-12-23，1xll4hi）：自己没被罚，也替大家问清
+{
+  const said = "Illinois HOA, 800 homes, about $70k a year. The board adopted a manual of rules and other owners are getting fined daily. I haven't been fined. Our covenant does not give them any power to fine anyone.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "rules-vote", facts: { state: "Illinois", rule: "the manual of rules" } }), call("draft_letter", { id: "fine-dispute", facts: { state: "Illinois", fines: "daily fines" } })] }, { tool_calls: [call("draft_letter", { id: "fines-for-all", facts: { state: "Illinois", rules: "the manual of rules", budget: "about $70,000" } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["fines-for-all"]);
+  assert.match(made?.drafts[0].body ?? "", /1-75\(a\) exempts/);
+}
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });

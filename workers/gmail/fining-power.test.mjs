@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { letterText } from './fine-dispute.mjs';
+import { finedNeighborsNote, finesForAllLetter, finesWithoutPower, finingPowerLaw, POWER_STATES } from './fining-power.mjs';
+import { JURISDICTIONS } from './law-sweeps.mjs';
+import sweep from './law-sweeps/fining-power.mjs';
+
+assert(finesWithoutPower("There is no ability for them to fine anyone. Someone posted they were getting fined daily, and others chimed in they were as well."));
+assert(finesWithoutPower('Other owners are fined daily. Our covenant does not mention fines.'));
+assert(!finesWithoutPower('I was fined $50 for my fence and I do not think it is fair.'));
+assert.deepEqual(POWER_STATES.sort(), JURISDICTIONS.filter((j) => sweep.where[j].has).sort());
+const il = finesForAllLetter({ rules: 'the rules manual adopted two years ago', found: 'the covenant allows a lien and does not mention fines', budget: 'about $70,000', state: 'Illinois', name: 'Ana', today: '2026-12-23' });
+assert.match(il, /has been fining owners under the rules manual adopted two years ago\. I ask/);
+assert.match(il, /by January 6, 2027:/);
+assert.match(il, /1-75\(a\) exempts[\s\S]*the yearly total is about \$70,000\./);
+assert.doesNotMatch(finesForAllLetter({ state: 'Illinois', condo: true }), /ILCS/);
+for (const s of ['', ...JURISDICTIONS]) for (const condo of [true, false]) assert.doesNotMatch(finesForAllLetter({ state: s, condo }), /undefined|\[|\.\.|FretGone|illegal/);
+assert.equal(finingPowerLaw('New Jersey', false), '');
+assert.match(letterText({ state: 'Idaho', kind: 'hoa' }), /§55-3206\(1\)[\s\S]*the section that gives this association the power to fine/);
+assert.doesNotMatch(letterText({ state: 'Texas', kind: 'hoa' }), /power to fine/);
+assert.doesNotMatch(finedNeighborsNote({}), /undefined|\[|\.\./);
+console.log('fining-power tests passed');
