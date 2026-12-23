@@ -30,17 +30,33 @@ export const PROBLEMS = {
   // 读帖 2026-12-23（idqdnt，德州）：隔壁夫妇绕过“禁止入内”的牌子进院子拍照，再拿去协会举报几十次。
   // 不说对方举报得不对，只请他别进来、有事先说；给协会那封请它让举报的人站在外面拍，一样看得清规则管的东西。不引法条。
   entering: { label: 'Coming onto my yard or lot', phrase: 'people coming onto my lot without asking me' },
+  // 读帖 2026-12-23（1b4g6x6，佛州，开发商还管着协会）：邻居没报批，一口气种了五十棵棕榈，又装了二十盏射灯照进两边院子。
+  // 归到“院子没打理”时，信里说他不维护院子，还威胁去市里举报；种树多半不犯市里的规定，那句没有依据。
+  // 真正的抓手是报批：有没有申请、批了什么，只有协会知道。先问清楚；没报批就请他补交，按对别家一样的标准审。批过的，这件事就到此为止。
+  changed_without_approval: { label: 'Planted, built or lit something without approval', phrase: 'a change at your home that, as I understand it, needed the association\'s approval first' },
   other: { label: 'Something else', phrase: 'a problem with the community rules' },
 };
 const DEVICE = /\b(spikes?|spike mats?|chil(?:l)?i(?: powder)?|pepper|mothballs?|ultrasonic|(?:high|ultra)[- ]frequency|high[- ]pitched|(?:sound|noise) (?:device|machine|emitter)|deterrents?|repell[ae]nts?|repellers?)\b/i;
 const SHARED = /\b(common|shared|walkways?|sidewalks?|paths?|hallways?|corridors?|courtyards?|stairs|stairwells?|lobby|breezeways?)\b/i;
+/** 说的是没报批就动工，却被归成院子没打理或其他的，也改过来。 */
+const NOT_APPROVED = /\b(without|no|not|never|didn['’]?t|hasn['’]?t|haven['’]?t|wasn['’]?t|weren['’]?t|unapproved)\b[^.;]{0,50}\b(approv\w*|permission)\b|\bunapproved\b/i;
+const CHANGE = /\b(plant(ed|ing|s)?|built|build(ing)?|install(ed|ing)?|put (in|up)|paint(ed|ing)?|added|adding|erected|fences?|sheds?|decks?|patios?|(spot|flood)?lights?|lighting|trees?|palms?|hedges?)\b/i;
+const LIGHTS = /\b((spot|flood|landscape )?lights?|lighting|leds?)\b/i;
+const PLANTS = /\b(trees?|palms?|hedges?|bushes|shrubs|bamboo|plants)\b/i;
 /** 说的明明是放在公共地方的东西，却被归成隐患、噪音、垃圾或其他的，由代码改过来。 */
-export const problemKind = (problem, what = '') => (['unsafe', 'noise', 'trash', 'smoke', 'pets', 'other', ''].includes(problem) && DEVICE.test(what) && SHARED.test(what) ? 'item_placed_in_shared_area' : problem);
+export const problemKind = (problem, what = '') => (['unsafe', 'noise', 'trash', 'smoke', 'pets', 'other', ''].includes(problem) && DEVICE.test(what) && SHARED.test(what) ? 'item_placed_in_shared_area'
+  : ['yard', 'other', ''].includes(problem) && NOT_APPROVED.test(what) && CHANGE.test(what) ? 'changed_without_approval' : problem);
 const HIGH = /\b(ultrasonic|(?:high|ultra)[- ]frequency|high[- ]pitched|(?:sound|noise) (?:device|machine|emitter))\b/i;
 const SOUND_CHECK = 'Check any sound device by its make, model and settings, or with a meter or phone app that shows high frequencies. Many adults cannot hear sounds that children and animals hear, so listening for it is not enough';
-/** 请邻居一起签的那几条：只有放在公共地方的东西人人都碰得到。 */
+/** 请邻居一起签的那几条：放在公共地方的东西人人都碰得到；没报批的改动，两边和后面的邻居多半也看得到。 */
 export function neighborRulesJointItems({ problem = '', what = '' }) {
-  if (problemKind(problem, what) !== 'item_placed_in_shared_area') return [];
+  const kind = problemKind(problem, what);
+  if (kind === 'changed_without_approval') return [
+    'Tell us whether the association received an application for each of these changes, and what it decided',
+    'If there was no application, ask the owner to apply now and decide it by the same standards as every other home',
+    ...(LIGHTS.test(what) ? ['Ask the owner to keep the lights on their own lot while this is decided'] : []),
+  ];
+  if (kind !== 'item_placed_in_shared_area') return [];
   return [
     'Remove or switch off now anything put in the shared area that can hurt people or pets or keep them away',
     'Send every home one written notice that nothing may be placed, spread or aimed at a shared area without the board\'s written approval',
@@ -70,7 +86,11 @@ export function neighborRulesLetter({ problem: asked = 'noise', neighbor = '', u
         ? [`1. Take it away or switch it off now, and please do not put something else there instead. Everyone who lives here can walk through this area.`]
         : problem === 'entering'
           ? ['1. Ask me first before coming onto my lot.', '2. Tell me directly if something at my home bothers you. I would like the chance to fix it.']
-          : [`1. Change this by ${due}.`]),
+          : problem === 'changed_without_approval'
+            ? ['1. Tell me whether the association approved it. If it did, that answers my question.',
+              ...(LIGHTS.test(what) ? ['Please also turn the lights so they stay on your own yard.'] : []),
+              ...(PLANTS.test(what) ? ['Please also tell me how tall you plan to keep the plants on our side.'] : [])]
+            : [`1. Change this by ${due}.`]),
     shared ? '2. Tell me what problem you were trying to solve. If it is pets, noise or people gathering near your home, I would like to help ask the board for a better fix.' : `${problem === 'entering' ? 3 : 2}. Tell me a good time to talk, or what would work for you.`,
     '',
     `I am keeping a copy of this note${hoaName ? ` and, if it continues, I will ask the board of ${t(hoaName)} to step in` : '. If it continues, I will ask the board to step in'}.`,
@@ -120,6 +140,9 @@ export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '',
         : problem === 'entering'
         ? ['1. Ask anyone who reports a problem at my home to take photos from the street or their own lot, not from inside mine.',
           'If the association already has photos taken from inside my lot, tell me the date of each one and which notice it was used for. I am not asking who took them.']
+        : problem === 'changed_without_approval'
+        ? ['1. Tell me whether the association received an application for each part of this, and what it decided. If it was approved, send me the date and any conditions.',
+          `If there was no application, ask the owner to apply now, and decide it by the same standards as every other home${PLANTS.test(what) ? ', including how close together and how tall the plants may be' : ''}.${LIGHTS.test(what) ? ' Please ask the owner to keep the lights on their own lot until then.' : ''}`]
         : ['1. Send the owner a written notice that the rule applies.']),
     `2. Tell me in writing, by ${due}, what the association will do.`,
     '3. Tell me who handles complaints like this, so I can report each new incident to the right person.',
@@ -131,6 +154,8 @@ export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '',
       : []),
     ...(reported ? [`${shared ? (HIGH.test(what) ? 8 : 7) : 5}. If the association has decided not to act, tell me the reason in writing and the date the board decided it, and put this complaint on the agenda of the next open board meeting.`] : []),
     ...(AGENCY[/** @type {keyof typeof AGENCY} */ (problem)] ? ['', `If it continues after ${due}, I will report it to ${AGENCY[/** @type {keyof typeof AGENCY} */ (problem)]} with my dated log.`] : []),
+    // 种树、装灯多半不归市里管，不写去举报；下一步是业主本来就能做的：带到公开的董事会会议上。
+    ...(problem === 'changed_without_approval' ? ['', `If I have no answer by ${due}, I will bring this up at the next open board meeting.`] : []),
     ...(keepPrivate ? ['', 'Please do not give my name to the owner. Enforcing the rule does not require it.'] : []),
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
