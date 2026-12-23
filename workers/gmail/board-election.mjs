@@ -158,7 +158,7 @@ export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), i
     has('late') && 'notice of the election came so late that owners had little real chance to sign up as candidates or plan to attend',
     has('notice') && !has('late') && 'owners were given little or no notice of the election',
     has('nomination') && 'owners were not given a fair way to run or to nominate a candidate',
-    has('ballots') && 'I have questions about how the ballots or proxies were counted',
+    has('ballots') && 'I have questions about how the ballots or proxies are being handled and counted',
     has('records') && 'election records have not been shared',
   ].filter(Boolean);
   const asks = [
