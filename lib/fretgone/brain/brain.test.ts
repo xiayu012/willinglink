@@ -578,6 +578,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["pet-rule"]);
   assert.match(made?.drafts[0].body ?? "", /I bought with those documents in hand[\s\S]*§33-1227\(C\)/);
 }
+// 协会电话里答应赔、他也接受了：不写叫停追责的信，写一封请对方确认的（2026-12-23，1cwvxm7）
+{
+  const said = "My HOA admitted they cut my internet wire. On a 3-way call the HOA agreed to pay Spectrum for the repair. They said they'll give me 2 months of waived HOA fees. I agreed, I just want my internet back.";
+  const no = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "unauthorized-work", facts: { what: "cut the wire" } })] }, { content: "Ready." }) });
+  assert.equal(no?.drafts.some((x) => x.id === "unauthorized-work"), false);
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "confirm-agreement", facts: { agreed: "the association pays Spectrum for the repair\ntwo months of my dues are waived", payee: "Spectrum" } })] }, { content: "Ready." }) });
+  assert.match(made?.drafts.find((x) => x.id === "confirm-agreement")?.body ?? "", /- The association pays Spectrum for the repair\.\n- Two months of my dues are waived\./);
+}
 // 交费日提前、还没人被罚（2026-12-23，1mq4xyu）：只写一封，要的是给每一户一份说清楚的通知
 {
   const said = "North Carolina HOA. The $75 has always been due on the 30th. They emailed that it is due the 25th and any payment after that gets a $15 late fee, no notice of a change. Our CC&Rs say 30 days.";
@@ -640,6 +648,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.doesNotMatch(d?.body ?? "", /Confirm in writing|\$0/);
   const { manifestById } = await import("@/lib/fretgone/features/registry");
   assert.match(manifestById("special-assessment-vote")?.second?.(d?.values as never)?.body ?? "", /Send a contractor you trust/);
+}
+// 董事会要出租的业主押一个月租金：不知道州也写得出，并有写给其他业主的第二封（2026-12-23，jvkswg）
+{
+  const said = "Our condo board passed a motion that owners who lease their units must give the association a deposit equal to one month's rent. We get it back only when we move in or sell.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "rental-request", facts: { place: "The board wants a deposit from owners who lease" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "rental-request");
+  assert.match(d?.body ?? "", /a deposit equal to one month's rent\.[\s\S]*which account it is held in/);
+  assert.doesNotMatch(d?.body ?? "", /waiting list/);
+  assert.deepEqual(d?.missing, []);
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  assert.match(manifestById("rental-request")?.second?.(d?.values as never)?.body ?? "", /^Dear neighbors[\s\S]*no deposit, with the owner billed/);
 }
 // “我交 $93，多数人交 $83”不是涨价（2026-12-23，zljky4）
 {
@@ -709,6 +728,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(all?.text ?? "", /The step that decides this is also below[^\n]*Remove directors or call a vote\./);
   assert.equal(all?.offers?.some((o) => o.id === "petition"), false);
   assert.equal((await run(said))?.drafts.length, 0);
+}
+// 年会要到了、五个人已经报名：信不说“来不及报名”，备好的是赢下选举那一页（2026-12-23，si745k）
+{
+  const said = "Florida HOA. We want to vote out the whole board at the annual meeting on March 3. Five candidates already turned in their forms and we are collecting proxies. Ballots will be mailed February 21. Quorum is 30 percent.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-election", facts: { state: "Florida", kind: "hoa", problems: ["late", "nomination"] } })] }, { content: "Ready." }) });
+  const body = made?.drafts.find((x) => x.id === "board-election")?.body ?? "";
+  assert.match(body, /Owners have signed up to run/);
+  assert.doesNotMatch(body, /little real chance|not given a fair way/);
+  const all = await talk(undefined, `${said} Handle all of it.`, { pick: (async () => ({ ok: true, ids: ["petition"], usd: 0, top: "petition" })) as never, engine: (async () => ({ text: "Ready.", usd: 0 })) as never });
+  const v = all?.drafts.find((d) => d.id === "petition")?.values;
+  assert.deepEqual([v?.mode, v?.meetingDate, v?.quorum], ["election", "March 3", "30"]);
 }
 // 得州水压帖（2026-12-23）：活在别人院子里，不写停工信；报修信要量水压、查阀门；“Unknown” 不进信；换了说法的重复请求不收；不相干的条文不附。
 {
