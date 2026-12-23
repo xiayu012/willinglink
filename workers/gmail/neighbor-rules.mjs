@@ -51,6 +51,14 @@ export function neighborRulesLetter({ problem = 'noise', neighbor = '', unit = '
   ].join('\n');
 }
 
+// 这一栏要的是时间；AI 有时塞进一句话（2026-12-22 噪音帖：印出 “on Management sent warnings”）。不像时间的就不引用它。
+const reportedLine = (x) => {
+  const s = x.replace(/^(on|since) /i, '');
+  if (/^(last|this|in|earlier|yesterday|several|many|a few)\b/i.test(s)) return `I reported this to the association ${s}. Nothing has changed.`;
+  if (/\d|^(january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(s)) return `I reported this to the association on ${s}. Nothing has changed.`;
+  return 'I have already reported this to the association. Nothing has changed.';
+};
+
 export function neighborRulesBoardLetter({ problem = 'noise', state = '', condo = false, unit = '', what = '', when = '', rule = '', firstWritten = '', reported = '', keepPrivate = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, NEIGHBOR_RULES_DAYS));
   const law = state === 'California'
@@ -68,7 +76,7 @@ export function neighborRulesBoardLetter({ problem = 'noise', state = '', condo 
     ...(problem === 'pests' ? ['This does not look like something two owners can fix alone: pests can travel through the walls and roof that attached homes share.'] : []),
     ...(firstWritten ? [`I wrote to the owner on ${t(firstWritten)}. It has continued.`] : []),
     // 车轮 2026-12-18：办成一半的帖子里反复出现——早就跟董事会或物业说过，没人管；以及怕邻居知道是谁举报的。
-    ...(reported ? [`I reported this to the association on ${t(reported)}. Nothing has changed.`] : []),
+    ...(reported ? [reportedLine(t(reported))] : []),
     ...(law ? ['', law] : []),
     '',
     'Please:',
