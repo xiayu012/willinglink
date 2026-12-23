@@ -66,7 +66,7 @@ const den = changeRequestLetter({ change: 'fence', denied: 'November 20', today:
 assert.match(den, /I am asking the board to reconsider its denial of my request for a fence\.\nThe request was denied on November 20\./);
 assert.match(den, /1\. Tell me the exact rule or guideline the denial relied on/);
 assert.match(den, /3\. Put my request for reconsideration on the agenda/);
-assert.match(den, /4\. Tell me in writing, by [A-Z][a-z]+ \d+, \d{4}, whether the board now approves\./);
+assert.match(den, /4\. Tell me in writing, by [A-Z][a-z]+ \d+, \d{4}, whether the board now approves, with the reasons if it does not\./);
 assert.doesNotMatch(den, /If you disapprove/);
 const sil = changeRequestLetter({ change: 'fence', applied: 'October 2', silent: true, today: '2026-12-18' });
 assert.match(sil, /I applied on October 2\.\nI have not received a decision\./);
@@ -198,4 +198,19 @@ console.log('urgent approval tests passed');
   assert.equal(changeSaid('We got a fence approved before. We want to replace the roof with charcoal shingles.'), 'roof');
   assert.equal(changeSaid('I want to replace the roof and install solar panels'), '', '两件事不替他选');
   assert.equal(changeSaid('The roof leaks and nobody answers'), '');
+}
+// 1fsl4a0（北卡铁皮工具房）：会长事先说没问题，别家也有不合的；董事会说别家也在要求改。
+{
+  const x = changeRequestLetter({ change: 'shed', details: 'a metal shop in the same color as our house', denied: 'yes', why: 'the outbuilding must have the same exterior finish as the house', answer: 'we would accept siding on the front', told: 'the HOA president texted us that a metal shop would be no problem', similar: 'a metal shop with vinyl only on the front', state: 'North Carolina', today: '2026-12-23' });
+  assert.match(x, /a shed, workshop or other outbuilding\./);
+  assert.match(x, /What I was told before I applied: the HOA president texted us[^.]*\. I do not say this is an approval/);
+  assert.match(x, /what changed between what I was told and the denial/);
+  assert.match(x, /now approves, with the reasons if it does not\./);
+  assert.match(x, /what the board requires of those homes, and by when\./);
+  assert.doesNotMatch(x, /§|\[|\.\./);
+  const together = changeRequestJointItems({ change: 'shed', similar: 'a metal shop', denied: true });
+  assert.equal(together.length, 5);
+  assert.match(together.join(' '), /homes already built and new requests can both meet/);
+  assert.equal(changeSaid('We asked to put up a metal shop in the same color as the house'), 'shed');
+  assert.equal(changeSaid('My shed was damaged by the roofers'), '');
 }

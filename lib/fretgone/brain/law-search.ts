@@ -77,6 +77,8 @@ export function offTopic(note: string, about: string): boolean {
   const hit = TOPICS.filter((re) => re.test(quote));
   // “fine” 在日常话里多半是“还好”，只认罚款的用法。
   const words = about.replace(/\b(is|are|was|were|it'?s|be|been|seems?|looks?|works?|totally|perfectly|just) fine\b/gi, "");
+  // 讲“被指控的业主”听证的条文，是给罚款、停权用的；申请被拒的信里引它，答非所问（2026-12-23，1fsl4a0 北卡 47F-3-107.1）。
+  if (/\bowner charged\b|\bnotice of the (?:charge|alleged violation)\b/i.test(quote) && !/\b(fin(?:es?|ed|ing)|violat\w*|penalt\w*|suspen\w*|hearing)\b/i.test(words)) return true;
   return hit.length > 0 && !hit.some((re) => re.test(words));
 }
 

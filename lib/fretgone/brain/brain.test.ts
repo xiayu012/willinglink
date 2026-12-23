@@ -557,6 +557,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(offTopic(fines, "They threatened me by email. My house is fine."), true);
   assert.equal(offTopic(fines, "They fined me $50"), false);
   assert.equal(offTopic('x: "The board shall answer within ten days."', "They ignore me"), false);
+  // 1fsl4a0：申请被拒，后面接了一条讲“被指控的业主”听证的法。
+  const charged = 'The statute I am relying on (§ 47F-3-107.1): "The lot owner charged shall be given notice of the charge, opportunity to be heard and to present evidence, and notice of the decision."';
+  assert.equal(offTopic(charged, "They denied our metal shop but others have one"), true);
+  assert.equal(offTopic(charged, "They fined me without a hearing"), false);
+  const { withAlsoAsk } = await import("./also-ask");
+  assert.match(withAlsoAsk("Please:\n1. Send me the rule.", ["Why was our shop denied when other homes have one?"]), /2\. Why was our shop denied when other homes have one\?/);
+  assert.match(withAlsoAsk("Please:\n1. Send me the rule.", ["Which section requires a match, and does it name the materials?"]), /2\. Which section requires a match, and does it name the materials\?/);
 }
 // 主席自己要收钱当物业（2026-12-23，evmgzz）：写表决前要谈好的几件事，不问“有没有利益关系”
 {
