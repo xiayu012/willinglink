@@ -68,7 +68,7 @@ function petStayLetter({ whose = '', ruleWhen = '', pet = '', since = '', story 
   const law = petLaw({ state, condo, ruleWhen, nyc, senior, own: !all });
   const asks = [
     all
-      ? `Adopt a written exception to the pet limit for every pet that was living in the community on ${human(today)}, so that each may stay for the rest of its life.${petEnds(state) ? ' The exception ends when that pet is gone, and the limit applies to any new pet.' : ''}`
+      ? `Adopt a written exception to the pet limit for every pet that was living in the community on the date of this request, ${human(today)}, so that each may stay for the rest of its life.${petEnds(state) ? ' The exception ends when that pet is gone, and the limit applies to any new pet.' : ''}`
       : `Confirm in writing that my pets may stay for the rest of their lives, as an exception to the pet limit.${petEnds(state) ? ' The exception is for these pets only. It ends when they are gone, and the limit applies to any new pet.' : ''}`,
     all ? 'Let each household register the pets it already has, so that the association has a complete list and can tell them from new ones.' : 'Give the same exception to every household whose pets already lived here, so that all owners are treated alike.',
     `Put this request on the agenda of the next board meeting, tell me its date by ${due}, and let me speak before the board decides.`,

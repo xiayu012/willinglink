@@ -87,10 +87,14 @@ export type Timing = { firstTextMs?: number; totalMs?: number; tools: string[]; 
 /** 去掉已经说过的整段（2026-12-21 线上：亮完按钮回来把上一段原样再写一遍，后面才接一个问题）。 */
 export const unsaid = (block: string, said: string) => block.trim().split(/\n{2,}/).filter((p) => !said.includes(p.trim())).join("\n\n");
 
+/** 收尾检查叫它“重写”：前面那版作废，换成新的。叫它“接着做”的（补信、补按钮）不算，前面的话照留。 */
+export const replacesReply = (reason: string) => reason.startsWith("Reviewer:") || /\bRewrite the reply\b/.test(reason);
+
 export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
   const began = Date.now();
   const timing: Timing = { tools: [] };
   let text = "";
+  let dropped = "";
   let quiet = false;
   const { createSdkMcpServer, query, tool } = await import("@anthropic-ai/claude-agent-sdk");
   const server = createSdkMcpServer({
@@ -139,7 +143,8 @@ export async function runEngine({ system, note, history, message, tools, use, on
         ...(unfinished ? { hooks: { Stop: [{ hooks: [async (h) => {
           const reason = h.hook_event_name === "Stop" && !h.stop_hook_active ? await unfinished(text || (h.last_assistant_message ?? "")) : undefined;
           // 复核要求重写时：之前那版作废，只留重写后的，不叠在一起发给人。
-          if (reason?.startsWith("Reviewer:")) text = "";
+          // 2026-12-22 线上实测：信写好后叫它缩短，长短两版一起给了人，同一件事说了两遍。
+          if (reason && replacesReply(reason)) { dropped = text; text = ""; }
           return reason ? { decision: "block" as const, reason } : {};
         }] }] } } : {}),
       },
@@ -178,5 +183,6 @@ export async function runEngine({ system, note, history, message, tools, use, on
     clearTimeout(timer);
   }
   timing.totalMs = Date.now() - began;
-  return { text: plain(text), usd, timing };
+  // 叫它重写却什么也没写：用原来那版，不让人看到空白。
+  return { text: plain(text || dropped), usd, timing };
 }

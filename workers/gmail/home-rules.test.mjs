@@ -36,7 +36,7 @@ assert.match(petRuleLetter({ issue: 'limit' }), /2\. How the rule has been appli
   // 夏威夷的公寓业主还可以再养，信里不替他让掉
   assert.doesNotMatch(petRuleLetter({ ...d, state: 'Hawaii', condo: true }), /any new pet/);
   const all = petRuleLetter({ ...d, whose: 'all' });
-  assert.match(all, /every pet that already lives in our community[\s\S]*living in the community on December 22, 2026[\s\S]*Let each household register/);
+  assert.match(all, /every pet that already lives in our community[\s\S]*living in the community on the date of this request, December 22, 2026[\s\S]*Let each household register/);
   assert.doesNotMatch(all, /my pets|my home/i);
   assert.match(petRuleLetter({ issue: 'limit', state: 'California' }), /§4715\(c\)/);
   // 联名信：每条收信程序都读得回来（不超过 300 字、不带冒号）
