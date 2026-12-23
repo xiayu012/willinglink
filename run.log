@@ -5,13 +5,12 @@ chapters: 51/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-agenda_limit: 考题全过；还要问 43 条（0 条用旧答案），预计 $0.12，余额 $3.33
-law-extract-agenda_limit: 问了 47 条，花 $0.032
-extract agenda_limit: 43 with text (reused 0, asked 47, $0.032)
-law-search-agenda_limit: 考题全过；还要问 12 条（0 条用旧答案），预计 $0.05，余额 $3.29
-law-audit-agenda_limit: 考题全过；还要问 53 条（0 条用旧答案），预计 $0.16，余额 $3.25
-law-audit-agenda_limit: 问了 57 条，花 $0.167
-audit agenda_limit: checked 53 (reused 0, asked 57, $0.167), disputed 7
+law-extract-agenda_limit: 43 条都问过，没花钱
+extract agenda_limit: 43 with text (reused 43, asked 0, $0.000)
+fallback for 0 jurisdictions, 0 got new pages
+done 56 jurisdictions
+law-audit-agenda_limit: 53 条都问过，没花钱
+audit agenda_limit: checked 53 (reused 53, asked 0, $0.000), disputed 7
   disputed Arizona § 33-1248(E)(1), § 33-1804(E)(1)
   disputed Delaware § 81-308A(b)
   disputed Florida § 718.112(2)(c), 718.112
@@ -19,6 +18,19 @@ audit agenda_limit: checked 53 (reused 0, asked 57, $0.167), disputed 7
   disputed Louisiana 9:1141.26(A)(2)
   disputed New Hampshire § 356-B:37-c
   disputed Vermont § 3-108(b)(5)
-  exam Florida: quoted 2, verbatim 2, rule 2, has 0, not 0, body 41228
-STOP: law-verify-agenda_limit: 考题错 1 道，先改问法，不许全量：
-  Florida（应为 YES）：{"quotes":[{"file":"florida-condominium-act-chapter-718.txt","section":"718.112"
+law-verify-agenda_limit: 考题全过；还要问 7 条（0 条用旧答案），预计 $0.02，余额 $3.07
+law-verify-agenda_limit: 问了 7 条，花 $0.009
+verify agenda_limit: 7 disputed (asked 7, reused 0, $0.009) → confirmed 0, refuted 7, unresolved 0
+   Arizona                  refuted § 33-1248(E)(1), § 33-1804(E)(1)
+   Delaware                 refuted § 81-308A(b)
+   Florida                  refuted § 718.112(2)(c), 718.112
+   Kansas                   refuted 58-4612(e)
+   Louisiana                refuted 9:1141.26(A)(2)
+   New Hampshire            refuted § 356-B:37-c
+   Vermont                  refuted § 3-108(b)(5)
+records written: ['agenda_limit']
+law sweeps ok: 37 swept, 401 citations still owed
+=== 自查清单 ===
+agenda_limit: 有 3 / 没有 44 / 读不到或存疑 9；对账反驳 7 个
+一直失败的来源（次数）: law.justia.com 207, www.nysenate.gov 81, bvirtualogp.pr.gov 34, www.hopb.co 33, asbar.org 28, webserver.rilegislature.gov 28
+自检全过
