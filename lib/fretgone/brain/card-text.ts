@@ -52,7 +52,7 @@ const ZH: Record<string, [string, string]> = {
   "assessment-increase": ["会费大涨或特别摊派", "书面要预算、通知、会议纪要和依据。"],
   "authority-request": ["这个协会管得着我吗", "要求对方出示登记过的授权文件。"],
   "board-conduct": ["董事或经理针对你", "写给全体董事，问是否经董事会授权。"],
-  "board-dues-notice": ["董事：催缴会费", "客气的首次提醒。"],
+  "board-dues-notice": ["董事：催缴会费", "先客气提醒；对方不理，再发正式通知，写明金额、分期和最后日期。"],
   "board-election": ["选举不公", "书面要选举规则、候选人名单和查票。"],
   "board-manager": ["董事：要物业按合同办事", "列出问题限期改正，或发不续约通知。"],
   "board-proposal": ["把提案列进议程", "书面提交，要求表决并给结果。"],

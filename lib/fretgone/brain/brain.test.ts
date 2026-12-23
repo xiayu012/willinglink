@@ -469,6 +469,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
   assert.match(made?.drafts.find((x) => x.id === "pet-rule")?.body ?? "", /walk their dogs on the sidewalks[\s\S]*§46:8B-6/);
 }
+// 欠费的业主提醒过也不回：直接出第二封正式通知，三条出路后面不接别的追问（2026-12-23，14shrmz）
+{
+  const said = "I'm a trustee of a 3-unit condo in Boston. One owner owes $6,806.48. We offered installments and she doesn't answer anything.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-dues-notice", facts: { amount: "$6,806.48", state: "Massachusetts", condo: true }, alsoAsk: ["Which bank do you use?"] })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "board-dues-notice");
+  assert.equal(d?.values.stage, "second");
+  assert.match(d?.body ?? "", /Second notice: unpaid assessments[\s\S]*\$6,806\.48 unpaid\.[\s\S]*2\. Ask for a payment plan/);
+  assert.doesNotMatch(d?.body ?? "", /Which bank|sixty|183A/);
+}
 // 三户公寓，一户不回话：全体通知之外另写一封给他；董事会写给全体业主的信不接“请书面确认章程哪一条”（2026-12-23，13or285）
 {
   const said = "3-unit condo near Boston. The roof leaks. The third owner balked at the cost and now won't talk at all.";
