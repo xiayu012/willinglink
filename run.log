@@ -5,22 +5,21 @@ chapters: 51/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-presuit_offer: 考题全过；还要问 43 条（0 条用旧答案），预计 $0.22，余额 $1.93
-law-extract-presuit_offer: 问了 49 条，花 $0.056
-extract presuit_offer: 43 with text (reused 0, asked 49, $0.056)
-law-search-presuit_offer: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.05，余额 $1.87
-law-audit-presuit_offer: 考题全过；还要问 50 条（0 条用旧答案），预计 $0.21，余额 $1.81
-law-audit-presuit_offer: 问了 56 条，花 $0.170
-audit presuit_offer: checked 50 (reused 0, asked 56, $0.170), disputed 9
-  disputed Connecticut § 47-278(c)(1)(A), § 47-278(d)(1)
-  disputed Montana § 35-2-1302
-  disputed Nevada 38.310(1), 38.320(1)
-  disputed Puerto Rico § 1293f(a)(2)(A)
-  disputed South Carolina § 27-52-190(B), 27-52-190
-  disputed Texas § 209.005(p), § 209.005
-  disputed Utah § 57-8-6(8)(b)
-  disputed Washington 64.90.515(1)(w), 64.90.685
-  disputed Wyoming § 18-5-306(b), § 18-5-306(b).
-  exam Florida: quoted 0, verbatim 0, rule 0, has 0, not 0, body 2687
-STOP: law-verify-presuit_offer: 考题错 1 道，先改问法，不许全量：
-  Florida（应为 YES）：{"quotes":[]}
+law-verify-presuit_offer: 考题全过；还要问 6 条（0 条用旧答案），预计 $0.02，余额 $1.62
+law-verify-presuit_offer: 问了 8 条，花 $0.011
+verify presuit_offer: 9 disputed (asked 8, reused 0, $0.011) → confirmed 0, refuted 5, unresolved 4
+   Connecticut              refuted § 47-278(c)(1)(A), § 47-278(d)(1)
+   Montana                  refuted § 35-2-1302
+   Nevada                   unresolved 38.310(1), 38.320(1)
+   Puerto Rico              unresolved § 1293f(a)(2)(A)
+   South Carolina           unresolved § 27-52-190(B), 27-52-190
+   Texas                    refuted § 209.005(p), § 209.005
+   Utah                     refuted § 57-8-6(8)(b)
+   Washington               refuted 64.90.515(1)(w), 64.90.685
+   Wyoming                  unresolved § 18-5-306(b), § 18-5-306(b).
+records written: ['presuit_offer']
+law sweeps ok: 40 swept, 400 citations still owed
+=== 自查清单 ===
+presuit_offer: 有 6 / 没有 39 / 读不到或存疑 11；对账反驳 9 个
+一直失败的来源（次数）: law.justia.com 216, www.nysenate.gov 90, bvirtualogp.pr.gov 38, www.hopb.co 33, asbar.org 29, webserver.rilegislature.gov 28
+自检全过
