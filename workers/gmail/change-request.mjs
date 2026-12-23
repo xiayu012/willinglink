@@ -11,6 +11,7 @@
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { MODIFICATION_CA, MODIFICATION_FL, MODIFICATION_TX, SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
+import { insideLines } from './inside-unit.mjs';
 import { cameraLines } from './security-camera.mjs';
 
 export const CHANGE_DAYS = 14;
@@ -26,6 +27,7 @@ export const CHANGES = {
   screens: 'security screens or doors',
   fence: 'a fence',
   roof: 'a roof repair or replacement',
+  interior: 'a change inside my home',
   exterior: 'an exterior change (paint, windows, doors or landscaping)',
   animal: 'an exception to the pet rules for an assistance animal',
   // 残疾住户要的是规矩通融或一项服务，不是改房子（2026-12-22，帖子 1cak352 收垃圾桶、fos6q1 术后临时通融）。
@@ -80,11 +82,12 @@ export const SOLAR_LIMITS = {
 
 const NO_RECORD = /no (record|evidence|approval)|can(not|'t|’t) find|never approved|not approved|no such approval|official (copy|version|minutes)|没有(记录|批准)|查不到/i;
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, records = false, fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
   const disability = disabilityIn || change === 'animal' || change === 'service';
+  const interior = change === 'interior';
   const rule = change === 'animal' || change === 'service';
   // 有书面批准、现在这届说“没有记录”：最小的一封信——交上批准，请归档并书面确认。不假定对方故意（2026-12-23 jimmy：最小必要）。
   if (t(approval) && NO_RECORD.test([why, denied, details, answer].join(' '))) {
@@ -111,6 +114,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
     `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
     ...(details ? [`${change === 'service' ? 'What I need' : built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
+    ...(interior && t(sound) ? [`Sound: ${t(sound)}. I can send the test report.`] : []),
     ...(urgent ? [`This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
     ...(applied ? [`I applied on ${t(applied)}.`] : []),
     ...(approval ? [/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? `The association approved this in writing on ${t(approval)}.` : `The association approved this in writing. ${t(approval)}.`] : []),
@@ -152,9 +156,13 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       // 只说“我没找到”，请对方指出来；不说“所以我有权做”，很多章程笼统写着外观改动都要批。被拒的信里已经问了依据哪条。
       ...(noRule && !denied ? ['If a rule limits this, or requires approval or a vote for it, tell me the document and the section.'] : []),
       // 读帖 2026-12-19（10ly4fm：规格要批准后才给，申请又要先写规格；10wzejt：标准没写下来，批不批看心情；1mmz9um）。
+      // 室内的事很多小区根本不用批（读帖 2026-12-23，bx3856）：先请对方说清要不要批，地板再问清隔音标准。
+      ...(interior && !denied && !approval ? ['If this needs no approval, say so in writing. If it does, name the section that requires it.'] : []),
+      ...(interior && t(sound) ? ['If you require a sound rating for hard floors, tell me the number and where it is written.'] : []),
       ...(noStandards && approved ? ['Send me the written standards the rules refer to (sizes, colors, materials, placement, who may do the work), or tell me there are none in writing. I cannot choose materials without them. Once I have them, I will send you the final materials before work starts.'] : noStandards ? ['Send me the written standards you use for this kind of change (sizes, colors, materials, placement, who may do the work). If there are none in writing, say so and tell me what would be approved.'] : []),
       // 读帖 2026-12-19（1vha429 冬天没暖气、同样的机子别家有；10wzejt、1okifk9、11yinaz）：不指责谁偏心，只请说明差别在哪。
-      ...(similar && !(approved && /\bapprov\w*/i.test(similar)) ? [`Similar changes are already in place here: ${t(similar)}. If mine is treated differently, tell me what the difference is.`] : []),
+      // 2026-12-23（107ta7y）：以前的批准不一定约束现在的董事会，标准也可能改过。所以先问那几家是怎么批的，再问差别。
+      ...(similar && !(approved && /\bapprov\w*/i.test(similar)) ? [`Similar changes are already in place here: ${t(similar)}. Please tell me whether those were approved, when, and under which standard or variance. If mine is treated differently, tell me what the difference is.`] : []),
       ...(urgent && !denied && !approval ? [
         'If anything is missing from my application (a permit, a certificate of insurance, a bid, a drawing), list all of it in one reply, so I can send everything at once.',
         'If this would wait for the next meeting, tell me who can decide sooner, or whether the board can decide between meetings.',
@@ -184,13 +192,14 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       SOLAR_FL,
     ] : []),
     // 佛州：对房屋外部的改动（不含助理动物，那不是“建筑或改良”）引 §720.3035。
-    ...(state === 'Texas' && !rule ? [
+    ...(interior && insideLines(state).length ? ['', ...insideLines(state, { notice: true })] : []),
+    ...(state === 'Texas' && !rule && !interior ? [
       '',
       MODIFICATION_TX,
     ] : []),
     // 2026-12-18：被拒了不只请求复议，直接要听证——董事会收到要求后必须在 30 天内开（§209.00505(e)）。
-    ...(denied && state === 'Texas' && !rule ? ['I request that hearing now, under §209.00505. Please send me its date, time and place.'] : []),
-    ...(state === 'Florida' && !rule ? [
+    ...(denied && state === 'Texas' && !rule && !interior ? ['I request that hearing now, under §209.00505. Please send me its date, time and place.'] : []),
+    ...(state === 'Florida' && !rule && !interior ? [
       '',
       MODIFICATION_FL,
     ] : []),
@@ -212,3 +221,22 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
 }
+
+/** 标准没写下来、或别家已经有同样的东西时，是每一户的事：请邻居一起要一份看得见的标准（2026-12-23，r/HOA 107ta7y：近百户迟早都要换屋顶，没人知道什么颜色能批）。
+ *  只写大家共有的，不替这一家要批准。残疾和助理动物的申请是私事，不出联名。 */
+export function changeRequestJointItems({ change = 'other', noStandards = false, similar = '', disability = false }) {
+  if (disability || change === 'animal' || change === 'service' || !(noStandards || t(similar))) return [];
+  return [
+    `Give all owners the written standards for exterior changes${change === 'roof' ? ', including the roof colors and materials that will be approved' : ' (colors, materials, sizes), with examples of what will be approved'}`,
+    'Tell owners how long a decision takes and who makes it',
+    'When a request is denied, name the standard it does not meet and say what would be approved',
+    'Put these standards on the agenda of the next open board meeting so owners can comment before they are set',
+  ];
+}
+
+/** 他说了要改什么，AI 却没填这一栏时，从原话里认：只有一种对得上才算（107ta7y：说了换屋顶，信里却没有）。 */
+const SAID = [
+  ['solar', /\bsolar\b/i], ['fence', /\b(build|install|put up|add|replace)\b[^.!?\n]{0,30}\bfence\b/i], ['roof', /\b(replac\w*|repair\w*|new|redo|re-?roof\w*)\b[^.!?\n]{0,30}\broof\b|\broof replacement\b/i],
+  ['ac', /\b(install|replac\w*|add|new)\b[^.!?\n]{0,30}\b(air condition\w*|mini-?split|a\/?c unit|heat pump)\b/i], ['exterior', /\b(re)?paint(ing)?\b[^.!?\n]{0,30}\b(house|home|door|exterior|trim|shutters)\b/i],
+];
+export const changeSaid = (/** @type {string} */ said) => { const hit = SAID.filter(([, re]) => /** @type {RegExp} */ (re).test(said)); return hit.length === 1 ? String(hit[0][0]) : ''; };

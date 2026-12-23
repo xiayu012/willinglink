@@ -510,5 +510,44 @@
         "Atlantis"
       ]
     }
+  },
+  "tenant_fine_notice": {
+    "key": "协会因租客或住客的行为罚款前，必须把通知（和说话的机会）给到租客本人",
+    "label": "notice to the tenant before a fine",
+    "has": "(?=.*\\b(fines?|penalt|sanctions?))(?=.*(tenant|lessee|occupant|invitee|person against whom|person to be (fined|sanctioned)))(?=.*(notice|hearing|heard|procedures))",
+    "ask": "that when a homeowners, planned community or condominium association fines or sanctions a tenant, lessee or other occupant who is not the owner (or fines the home for what the tenant did), the tenant or occupant personally must be given notice, a hearing, an opportunity to be heard or a written demand. Do not include rules that give notice only to the unit owner or member, rules about late rent, eviction by a landlord, assessments, or fines by a city or a housing authority",
+    "comment": "有：条文写明协会罚租客（或因租客的行为罚这一户）时，通知、听证或说话的机会要给到租客或住客本人。只通知业主的不算。没有：没摘到。起因：r/HOA 9nfkhy，内华达四个室友租房，草木和停车连罚三笔，罚单只在房东和物业之间传。",
+    "look": "condominium act, the HOA or planned community act, and the common interest ownership act",
+    "exam": {
+      "yes": {
+        "Florida": "718.303",
+        "Connecticut": "47-244",
+        "Vermont": "3-102"
+      },
+      "no": [
+        "Wyoming",
+        "Atlantis"
+      ]
+    }
+  },
+  "landlord_disclosure": {
+    "key": "房东必须书面告诉租客业主（或收通知的人）和管理人的姓名、地址",
+    "label": "written disclosure of the owner and manager to the tenant",
+    "has": "(?=.*(landlord|lessor|rental agreement|\\blease\\b|tenant|dwelling))(?=.*\\b(names?|identity|identify)\\b)(?=.*address)(?=.*(disclos|furnish|provide|written|writing|post|contain|state|include|notif|inform))",
+    "not": "mobile home|manufactured home|depository|\\bbank\\b|financial institution|surety|forwarding address|escrow",
+    "ask": "that the landlord of an ordinary residential rental (or the landlord's agent) must tell the tenant in writing, in the lease, or by a posted notice the name and address of the owner or of a person authorized to receive notices for the owner, or of the person who manages the premises. Do not include mobile home park rules, where a security deposit is held, or registration filed only with a city or a state agency that the tenant is not told about",
+    "comment": "有：条文写明普通住宅出租时，要书面（或写进租约、张贴）告诉租客业主或能代收通知的人、管理人的姓名和地址。只管活动房屋园区的、押金存在哪家银行的、只向市县登记不告诉租客的都不算。没有：没摘到。起因：r/HOA 9nfkhy，租客不知道该找谁，物业经理和业主互相推。",
+    "look": "residential landlord and tenant act and the property code chapters on leases of dwellings",
+    "exam": {
+      "yes": {
+        "Nevada": "118A.260",
+        "Florida": "83.50",
+        "Arizona": "33-1322"
+      },
+      "no": [
+        "Idaho",
+        "Atlantis"
+      ]
+    }
   }
 }

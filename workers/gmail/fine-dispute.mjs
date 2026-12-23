@@ -2,6 +2,7 @@
 // 收信程序回一封写好的异议信（按州引法条，业主自己从自己邮箱发给董事会），然后按业主回信推进：
 // SENT [日期] → 等董事会回应；到期没回音就发一封跟进信 → HEARING [日期] → 听证前一天发准备清单 → DONE 结案。
 // 全部是确定性模板，只填业主自己写的内容，不调模型、不替业主给 HOA 发信。
+import { renterFineLines } from './renter-law.mjs';
 import { whereElse } from './state-offices.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
 import { capLines } from './fine-cap.mjs';
@@ -160,7 +161,7 @@ const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 // hearing（读帖 2026-12-19）：missed = 通知来晚了或没收到，没能到场（15gnw32 信在听证后才到，500 美元直接从自动扣款里扣了）；
 //   done = 到场说过了，还是罚，或者一直没给答复（15struu 照片里不是他的车，照罚 1000；15kqdjf；1wja5jj；1fmriw2）。这时再要“给我听证”就不对了。
 // renter（读帖 2026-12-23，内华达四个室友租房，草木和停车连罚三笔）：写信的是租客，不是协会成员。照实说明，问清罚的是谁、业主收到通知没有；
-//   不说谁该付（要看租约），也不要转售文件（那是业主的事）。不引法条。
+//   不说谁该付（要看租约），也不要转售文件（那是业主的事）。只引一条：罚租客之前通知要给到租客本人的州（renter-law.mjs）。
 // say / asks：业主自己的说法和这种说法该多问的事（2026-12-19：以前这封信没有地方写“不是我”“你们批过”“买房时就这样”）。
 // others：别的住户也有同样的情况却没被罚（2026-12-16，jimmy 提出的“选择性执法”）。不引任何判例，只要求协会书面说明这条规则的执法记录。
 // noticeOnly：只收到违规通知、还没被罚（覆盖地图第二张：违规通知约 600 帖）。信里换成“我对通知有异议”，只要依据、证据、听证，并要求在这之前不罚、不收滞纳金。
@@ -182,6 +183,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...(hearing === 'refused' ? ['', said ? `You have refused to hold a hearing. Your words were: "${said}"` : 'I have not been given a hearing.'] : []),
     // 有的州只有公寓有这条法：没有法可引时整句省掉。
     ...(rule.basis && !rule.none ? ['', rule.basis] : []),
+    // 协会罚租客之前要不要通知租客本人（renter-law.mjs，2026-12-23）。
+    ...(renter ? renterFineLines(state, kind === 'condo', noticeOnly) : []),
     // 罚得超过本州上限：写明数字，要他们说清或改掉（fine-cap.mjs）。按天累计的已经有上面那段。
     ...(perDay ? ['', rule.daily] : capLines({ state, condo: kind === 'condo', fines, today })),
     // 规则要先登记或先发给业主才算数的州：多问一句日期和登记号（2026-12-23）。

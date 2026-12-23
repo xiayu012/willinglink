@@ -95,3 +95,14 @@ console.log('home-rules tests passed');
   assert.doesNotMatch(o, /hazard|arborist|insurer/);
   assert.match(treeHazardLetter({ where: 'neighbor', what: 'a dead limb hangs over my yard' }), /hazard to my home/);
 }
+
+// 多年没人管、突然开始罚的车（读帖 2026-12-23，1gabejd）：请改规矩，改好之前不罚；不说规矩已经作废。
+{
+  const o = { kind: 'work', vehicle: 'a bucket truck', where: 'in my driveway', tolerated: 'I have parked it here for ten years and nobody objected', today: '2026-12-23' };
+  const y = vehicleRuleLetter({ ...o, state: 'Pennsylvania' });
+  assert.match(y, /for ten years and nobody objected\.\n[\s\S]*5\. When the board decided[\s\S]*6\. Put a change to this rule[\s\S]*7\. Until that is decided/);
+  assert.match(y, /ask the other owners to sign a request for this change/);
+  assert.doesNotMatch(y, /could not show me|waive|§|\.\./);
+  assert.doesNotMatch(vehicleRuleLetter({ ...o, vehicle: 'my work pickup', state: 'Utah' }), /Put a change to this rule/);
+  assert.doesNotMatch(vehicleRuleLetter({ ...o, tolerated: '' }), /Put a change to this rule/);
+}

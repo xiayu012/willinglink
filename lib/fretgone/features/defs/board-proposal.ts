@@ -1,21 +1,29 @@
-import { PROPOSAL_KINDS, boardProposalLetter, ownersNotice, proposalJointItems } from "@/workers/gmail/board-proposal.mjs";
+import { PROPOSAL_KINDS, boardProposalLetter, ownersNotice, proposalJointItems, votersNotice } from "@/workers/gmail/board-proposal.mjs";
+import { STATE } from "../common";
 import { type Answers, checks, choicesOf, SIGN, type FeatureManifest } from "../types";
 
 // 把提议排上董事会的议程（2026-12-18，车轮找到的缺口）：想让董事会采纳、修改、取消一条规则或对一件事做决定。
 // 业主或一位董事都能用。没有后台流程，不引法条；从自己的邮箱发出。
 const inform = (a: Answers) => a.kind === "inform";
+const draft = (a: Answers) => a.kind === "draft";
+const voted = (a: Answers) => draft(a) && typeof a.vote === "string" && a.vote.trim() !== "";
 
 export const boardProposal: FeatureManifest = {
   id: "board-proposal",
   title: "Get your proposal on the board's agenda",
-  what: "You want the board to adopt, change or drop a rule or policy, or to decide on something the community needs, or it sent owners a draft rule you want changed before the vote: send the proposal in writing, ask for it to be put on the next open meeting's agenda, voted on and recorded, and for the result with reasons. A director who wants all owners to hear about big work and a possible special assessment before the bill gets two letters: one that asks the other directors to agree, and the message to all owners, ready to send.",
+  what: "You want the board to adopt, change or drop a rule or policy, or to decide on something the community needs, or it sent owners a draft rule or bylaw change you want changed before the board or the owners vote (when owners vote, you also get a letter to the other owners): send the proposal in writing, ask for it to be put on the next open meeting's agenda, voted on and recorded, and for the result with reasons. A director who wants all owners to hear about big work and a possible special assessment before the bill gets two letters: one that asks the other directors to agree, and the message to all owners, ready to send.",
   example: "Owners in our HOA get fined for trash cans because no time is written down anywhere. I want the board to adopt a rule that cans may be at the curb from 6 pm the evening before pickup until 8 pm on pickup day, and 14 owners on my street support it. I'd like to speak for it at the meeting. I'm Ana Reyes, 12 Elm Street, Oak Hollow HOA.",
-  pickNote: "When the person wants the board to make a decision it has not made: adopt or change a rule or policy, change a draft rule it is about to vote on, drop a plan, fund or arrange something. Also when one owner has been doing or paying for shared upkeep alone and wants the community to agree on a plan and split it. Also for a director whose fellow directors will not take up an item, or who wants to tell all owners about coming work before the price is known (once there is a price and the board needs the money, use special-assessment-vote). Not when the board already changed a rule and they object (use the rule tools), and not for changing the recorded governing documents by owner vote.",
+  pickNote: "When the person wants the board to make a decision it has not made: adopt or change a rule or policy, change a draft rule or bylaw amendment before the board or the owners vote on it, drop a plan, fund or arrange something. Also when one owner has been doing or paying for shared upkeep alone and wants the community to agree on a plan and split it. Also for a director whose fellow directors will not take up an item, or who wants to tell all owners about coming work before the price is known (once there is a price and the board needs the money, use special-assessment-vote). Not when the board already changed a rule and they object (use the rule tools), and not for changing the recorded governing documents by owner vote.",
   audience: "both",
   card: { group: "board", button: "Send a proposal to the board", text: "Want the board to adopt, change or drop a rule, or to decide on something? Send your proposal in writing and ask for it to go on the next meeting's agenda and be voted on." },
-  steps: (a) => a.kind === "draft" ? [
+  steps: (a) => voted(a) ? [
+    { title: "Ask the board to change the text", text: "The first letter asks to vote on the disputed part by itself, to send every owner the full text, and to say how owners can vote without coming." },
+    { title: "Write to the other owners", text: "They decide the vote, so send them the second letter now. Owners who live elsewhere often do not vote unless someone tells them how. If you do not have their addresses, ask the manager to forward it." },
+    { title: "Show the board the count", text: "Neighbors can sign the same request with the button under the letter, or use Ask every owner what they prefer." },
+    { title: "Planning work in your own home?", text: "Send Get a change to your home approved as well, before the vote, and get the written answer before you buy anything." },
+  ] : a.kind === "draft" ? [
     { title: "Say what to change", text: "List the changes you want in the draft: what is unclear, missing or unfair, and the wording you would accept." },
-    { title: "Ask before the vote", text: "The letter asks for the meeting date, the provision that lets the board make this rule itself, the revised text before the vote, and a written answer. It cites no law." },
+    { title: "Ask before the vote", text: "The letter asks for the meeting date, the provision that lets the board make this rule itself, the revised text before the vote, and a written answer. It cites a law only when the draft reaches inside your home and your state has one." },
     { title: "Bring your neighbors in", text: "If other owners feel the same, name them here, or use “Ask every owner what they prefer” and show the board the count." },
   ] : inform(a) ? [
     { title: "Get the directors to agree", text: "Send them the first letter with the message to owners. If they do not answer, use Decide without a board meeting: each director signs on their own page." },
@@ -31,6 +39,11 @@ export const boardProposal: FeatureManifest = {
   fields: [
     { key: "kind", kind: "choice", label: "What do you want the board to do?", about: "draft if the board has already sent out a draft or proposed rule and has not voted on it yet; adopt if a new rule or policy the person proposes; change if changing an existing one; drop if dropping a rule or plan; volunteer if neighbors want to do or pay for work on a shared area themselves; decide if another decision such as funding, hiring or arranging something", options: choicesOf(PROPOSAL_KINDS as Record<string, string>) },
     { key: "proposal", kind: "text", long: true, label: "Your proposal, as you want it adopted", about: "the proposal the person wants the board to adopt or decide, in their own words; for a draft rule, only the changes they ask for", required: true, ask: "What exactly do you want the board to adopt or decide?", when: (a) => !inform(a) },
+    { key: "vote", kind: "text", label: "If owners vote on it: when and where (e.g. at the annual meeting, March 15, 2027)", about: "If owners vote on it: when and where (e.g. at the annual meeting, March 15, 2027)", when: draft },
+    { key: "clause", kind: "text", label: "The sentence you object to, copied from the draft", about: "The sentence you object to, copied from the draft", when: draft, long: true },
+    { key: "inside", kind: "check", label: "It limits what I may do inside my own home (paint, floors, kitchen).", about: "It limits what I may do inside my own home (paint, floors, kitchen).", when: draft },
+    { key: "wrongDate", kind: "text", label: "What is wrong with the meeting date or notice, if anything (e.g. the bylaws say a weekend in March; it is set for a Monday at 1:30 pm)", about: "What is wrong with the meeting date or notice, if anything (e.g. the bylaws say a weekend in March; it is set for a Monday at 1:30 pm)", when: draft },
+    { ...STATE, required: false, ask: undefined, when: (a) => draft(a) && a.inside === true },
     { key: "work", kind: "text", label: "What work is coming (e.g. a new roof and repairs to the outside walls)", about: "What work is coming (e.g. a new roof and repairs to the outside walls)", when: inform },
     { key: "meeting", kind: "text", label: "When and where owners can ask questions (e.g. January 20, 2027, 7 pm, in the lobby)", about: "When and where owners can ask questions (e.g. January 20, 2027, 7 pm, in the lobby)", when: inform },
     { key: "assessment", kind: "check", label: "Owners will probably have to pay a special assessment.", about: "Owners will probably have to pay a special assessment.", when: inform },
@@ -43,8 +56,11 @@ export const boardProposal: FeatureManifest = {
   ],
   /* 写给自己董事会同事的，签字走 decide-without-meeting，不用我们催。 */
   watch: (a) => !inform(a),
-  subject: (a) => (inform(a) ? "Let us tell all owners about the coming work" : a.kind === "draft" ? "Changes to the draft rule before the board votes" : "Proposal for the board's next meeting agenda"),
-  joint: (a) => proposalJointItems({ kind: typeof a.kind === "string" ? a.kind : "", proposal: typeof a.proposal === "string" ? a.proposal : "", ...checks(a, "director") }),
-  letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director", "assessment") }),
-  second: (a) => ownersNotice({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "assessment") }),
+  subject: (a) => (inform(a) ? "Let us tell all owners about the coming work" : a.kind === "draft" ? voted(a) ? "Changes to the draft before owners vote" : "Changes to the draft rule before the board votes" : "Proposal for the board's next meeting agenda"),
+  joint: (a) => proposalJointItems({ vote: typeof a.vote === "string" ? a.vote : "", kind: typeof a.kind === "string" ? a.kind : "", proposal: typeof a.proposal === "string" ? a.proposal : "", ...checks(a, "director") }),
+  letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director", "assessment", "inside") }),
+  second: (a) => {
+    const kind = typeof a.kind === "string" ? a.kind : "";
+    return ownersNotice({ ...a, kind, ...checks(a, "assessment") }) ?? votersNotice({ ...a, kind, ...checks(a, "inside") });
+  },
 };

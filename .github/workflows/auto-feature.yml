@@ -89,8 +89,6 @@ jobs:
           echo "merge=no" >> "$GITHUB_OUTPUT"
           # 先看文件和内容，过了才运行仓库里的任何脚本。
           node /tmp/check.mjs origin/main || exit 0
-          node scripts/gen-feature-index.mjs
-          git diff --quiet || git -c user.name=fretgone-build -c user.email=build@fretgone.com commit -qam "Regenerate the feature index"
           node /tmp/review.mjs origin/main || exit 0
           echo "ids=$(node /tmp/check.mjs origin/main --ids)" >> "$GITHUB_OUTPUT"
           echo "merge=yes" >> "$GITHUB_OUTPUT"
@@ -114,17 +112,9 @@ jobs:
         run: |
           report() { test "$(curl -sS -o /dev/null -w '%{http_code}' "$@")" = 200; }
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          # 同时在做的另一张单子可能先合并了：把主线并进来，生成的汇总文件重新生成。
+          # 同时在做的另一张单子可能先合并了：把主线并进来。生成的汇总文件不进仓库，再撞就是真的改了同一处，停下（走下面的失败上报）。
           git fetch -q origin main
-          if ! git -c user.name=fretgone-build -c user.email=build@fretgone.com merge -q --no-edit origin/main; then
-            git checkout --theirs -- lib/fretgone/open/guide-notes.ts lib/fretgone/features/defs/index.ts || true
-            node scripts/gen-feature-index.mjs
-            git add lib
-            git -c user.name=fretgone-build -c user.email=build@fretgone.com commit -q --no-edit
-          elif [ "$FR_COMMUNITY" = "web" ]; then
-            node scripts/gen-feature-index.mjs
-            git diff --quiet || git -c user.name=fretgone-build -c user.email=build@fretgone.com commit -qam "Regenerate the feature index"
-          fi
+          git -c user.name=fretgone-build -c user.email=build@fretgone.com merge -q --no-edit origin/main
           git push -u origin "auto-feature/${FR_ID}"
           url=$(gh pr create --base main --head "auto-feature/${FR_ID}" --title "Auto feature #${FR_ID}: ${FR_FEATURE}" --body "Request #${FR_ID} for one community, behind the switch \`${FR_FEATURE}\` (off for everyone else). Built and checked automatically.")
           report -X POST "$CALLBACK" -H "x-pipeline-secret: ${{ secrets.FEATURE_PIPELINE_SECRET }}" -H 'content-type: application/json' \
