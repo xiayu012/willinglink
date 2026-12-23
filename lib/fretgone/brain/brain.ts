@@ -3,6 +3,7 @@ import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
 import { changeSaid, cityWantsLetter, developerDecides } from "@/workers/gmail/change-request.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
+import { petAllowedWhenBought } from "@/workers/gmail/pet-bought.mjs";
 import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
 import { keepAsks, withAlsoAsk } from "./also-ask";
 import { cardText } from "./card-text";
@@ -426,6 +427,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if ((id === "change-request" || id === "exception-request") && forAnotherHome(theirWords(state))) return { error: "They are a director writing about another owner's notice, so this letter, about the sender's own home, does not fit. Draft director-record with resident true: it asks the board to decide that notice, and the letter the owner or family sends in their own name appears below it." };
   // 同一份通知已经写了回复，再写一封泛泛的宠物信，董事会收到两封要同样东西的信（2026-12-23，1fw6dvl）。只拦“投诉”和没说是哪种的；数量限制、收费、申请留下、遛狗的路、被要求送走，是另一件事，照写。
   if (id === "pet-rule" && ["", "complaint"].includes(String(given.issue ?? "")) && state.drafts.some((d) => d.id === "violation-response") && !state.drafts.some((d) => d.id === "pet-rule")) return { error: "The reply to the violation notice already asks the board for the rule and the evidence, so a second letter would repeat it. Put anything missing into that one." };
+  // “买房文件说能养，搬来才说禁养”的那封已经要了规定、票数和登记件，再写“规则怎么通过的”就是第二封（2026-12-23，1dxv3mp）。
+  if (id === "rules-vote" && /\b(pets?|dogs?|cats?|animals?)\b/i.test(String(given.rule ?? "")) && state.drafts.some((d) => d.id === "pet-rule" && d.values.issue === "bought")) return { error: "The pet-rule letter already asks this board for the text of the ban, the vote and the recorded copy. Put anything missing into that one." };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
   const facts = Object.fromEntries(Object.entries(given).map(([k, x]) => [k, typeof x === "string" && form?.fields.some((f2) => f2.key === k && f2.kind === "list") ? x.split(/[,;]/).map((y) => y.trim()).filter(Boolean) : x]));
   const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
@@ -467,6 +470,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "violation-response" && !got.fine && !old?.values.fine) { const x = finedAmount(said); if (x) got.fine = x; }
   // 规矩管的是在哪里遛狗，它却当成“对我家狗的投诉”，信里就没有要回人行道（2026-12-23，16skwok）。
   if (id === "pet-rule" && !["stay", "remove", "walk"].includes(String(got.issue ?? old?.values.issue ?? "")) && aboutDogWalking(said)) got.issue = "walk";
+  // 他是看了允许宠物的文件才买的，这是最有力的一句：没选、选成别的，都照原话改过来（2026-12-23，1dxv3mp）。
+  if (id === "pet-rule" && ["", "stay", "limit", "remove"].includes(String(got.issue ?? old?.values.issue ?? "")) && petAllowedWhenBought(said)) got.issue = "bought";
   // 没说过要过记录，信里就不能写“我没有得到答复”；以前还得叫他自己删掉（2026-12-23 迈阿密海滩帖）。
   if (id === "records" && got.answer === "none" && !askedRecords(said)) delete got.answer;
   if (id === "records" && !got.answer && !old?.values.answer && promisedRecords(said)) got.answer = "promised";
