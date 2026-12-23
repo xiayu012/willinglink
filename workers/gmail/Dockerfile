@@ -20,6 +20,7 @@ COPY court-records.mjs ./
 COPY fine-dispute-states.mjs ./
 COPY fine-dispute.mjs ./
 COPY escalation.mjs ./
+COPY sent-letter.mjs ./
 COPY court-date.mjs ./
 COPY contest-lien.mjs ./
 COPY presuit-offer.mjs ./

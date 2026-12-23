@@ -7,9 +7,9 @@
 import { mailField } from './contest-lien.mjs';
 import { parseDate } from './court-date.mjs';
 import { human } from './dates.mjs';
-import { mailtoHref, parseSentLetter } from './escalation.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { RECORDS_LAW } from './public-records-rules.mjs';
+import { mailtoHref, parseSentLetter } from './sent-letter.mjs';
 
 export const RECORDS_STATES = Object.keys(RECORDS_LAW);
 const MAILBOX = 'contact@fretgone.com';
