@@ -26,3 +26,9 @@ console.log('property-line tests passed');
   assert.match(drainageLetter({ since: '3 years' }), /, for 3 years\./);
   assert.match(drainageLetter({ since: 'October' }), /, since October\./);
 }
+
+{
+  const { drainageLetter } = await import('./property-line.mjs');
+  assert.match(drainageLetter({ what: 'The sprinklers run for hours next to my end wall' }), /5\. If the association believes the irrigation is not the cause, turn it off in that area for 14 days/);
+  assert.doesNotMatch(drainageLetter({ what: 'Rain runs down the slope' }), /irrigation is not the cause/);
+}
