@@ -262,6 +262,18 @@ console.log('urgent approval tests passed');
   // 没说是书面的，不写成书面
   assert.doesNotMatch(changeRequestLetter({ approval: 'The board approved it at a meeting last spring' }), /approved this in writing|written approval/);
 }
+// 屋顶的水往门口流，檐沟被拒（2026-12-23，r/HOA 1ujfori）；厨房拆开了才想起外墙要批（1v1t59x）
+{
+  const { workUnderway } = await import('./change-request.mjs');
+  const g = { change: 'gutter', details: 'A gutter along the roof edge above my patio', denied: 'yes', urgent: 'roof water keeps running toward my door', state: 'California', today: '2026-12-16' };
+  assert.match(changeRequestLetter(g), /denial of my request for a gutter[\s\S]*what the association itself will do to keep the water from the roof away/);
+  assert.doesNotMatch(changeRequestLetter({ change: 'fence', denied: 'yes' }), /water from the roof/);
+  const w = changeRequestLetter({ change: 'vent', started: true, details: 'Move the range hood vent and close the old gas fireplace vent on the back wall', ruleText: 'any exterior change visible from the street', urgent: 'the kitchen is torn out and we have a toddler', state: 'Washington', today: '2026-12-16' });
+  assert.match(w, /has started\. I had not realized[\s\S]*visible from the street\.[\s\S]*by December 23, 2026[\s\S]*If this needs no approval, say so in writing[\s\S]*carry on only with the work inside/);
+  assert.doesNotMatch(w, /already done|hold any fine|stops the damage|\.\./);
+  assert.ok(workUnderway("I'm terrified after starting a renovation that I didn't think needed their approval."));
+  assert.ok(!workUnderway('We put up a fence without approval. It is already done.'));
+}
 // 在协会换的屋顶上开孔（2026-12-23，r/HOA 1uba9nh）：先把漏水和换屋顶多花的钱接过来，附上愿意签的协议
 {
   const { onTheirRoof } = await import('./answer-change-request.mjs');

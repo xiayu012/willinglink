@@ -25,6 +25,8 @@ export const CHANGES = {
   solar: 'solar panels',
   skylight: 'a skylight or sun tunnel',
   dryer: 'a dryer vent',
+  vent: 'a vent on an outside wall or roof',
+  gutter: 'a gutter',
   internet: 'an internet or cable line',
   screens: 'security screens or doors',
   fence: 'a fence',
@@ -104,6 +106,10 @@ export const deemedNo = (/** @type {unknown} */ limit) => DEEMED_NO.test(String(
 const daysIn = (/** @type {string} */ x) => (x.match(/\b(\d{1,3}|ten|fifteen|twenty|thirty|forty-five|sixty|ninety)(?: \(\d+\))?[- ](?:calendar |business |working )?days?\b/i) ?? [''])[0].replace(/-(days?)$/i, ' $1');
 // 二、等的是工期，不是东西坏了：不写“先准做止损的临时工程”，也不要求三天内答复。
 const BROKEN = /\b(leak\w*|water|flood\w*|broken?|cool\w*|heat\w*|hot|cold|freez\w*|mold|damag\w*|rot\w*|unsafe|danger\w*|storm|rain|degrees|collaps\w*|fail\w*|fell|falling|crack\w*)\b/i;
+/** 屋顶的水往他家流。 */
+export const roofWater = (/** @type {string} */ x) => /\b(?:roof|gutter|downspout)\w*\b/i.test(x) && /\b(?:water|runoff|run-off|rain|drip\w*|pour\w*|pool\w*)\b/i.test(x);
+/** 已经开了工、外面还没动，才想起要批（1v1t59x）。做完了的不算。 */
+export const workUnderway = (/** @type {string} */ said) => /\b(?:(?:started|began|begun) (?:the |our |a |my )?(?:work|renovat\w*|remodel\w*|project|demo\w*|right away)|starting (?:a|the|our|my) (?:renovation|remodel|project)|demoed|demo'd|demolished|torn out|mid[- ]?(?:renovation|remodel|project)|under ?way)\b/i.test(said) && /\b(?:need\w*|requir\w*|without|get|got|ask\w*)\b[^.!?\n]{0,40}\b(?:approv\w*|permission)\b/i.test(said) && !/\b(?:already|all) (?:done|finished|complete[d]?|installed)\b/i.test(said);
 const SCHEDULE = /\b(contractor|crew|dates?|schedul\w*|permit|quote|price|deposit)\b/i;
 export const SCHEDULE_CHANGE_DAYS = 7;
 
@@ -111,8 +117,8 @@ export const SCHEDULE_CHANGE_DAYS = 7;
 export const cityWantsLetter = (/** @type {string} */ said) => /\b(?:city|county|town|township|village|permit(?:ting)?(?: office)?|building department)\b[^.!?\n]{0,60}\b(?:needs?|wants?|requires?|asks? for|without)\b[^.!?\n]{0,40}\b(?:letter|approval)\b[^.!?\n]{0,30}\b(?:hoa|association|board)\b|\b(?:hoa|association)(?:['’]s)? (?:approval )?letter\b[^.!?\n]{0,40}\b(?:permit|city|county|town)\b/i.test(said);
 export const developerDecides = (/** @type {string} */ said) => /\b(?:declarant|developer|builder)\b[^.!?\n]{0,60}\b(?:approv\w*|controls?|decides?|runs?|still (?:owns?|has)|in charge)\b|\b(?:neighborhood|community|subdivision|development)\b[^.!?\n]{0,30}\b(?:is not|isn['’]?t|not) (?:yet )?(?:finished|complete|completed|built out)\b|\bstill (?:being built|under construction)\b/i.test(said);
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, theirRoof = false, toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
-  const waiting = Boolean(urgent) && SCHEDULE.test(urgent) && !BROKEN.test(urgent);
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, theirRoof = false, started = false, ruleText = '', toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const waiting = Boolean(urgent) && (started || SCHEDULE.test(urgent)) && !BROKEN.test(urgent);
   const due = human(addDays(today, waiting ? SCHEDULE_CHANGE_DAYS : urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const no = deemedNo(limit) && !denied && !approval;
   const days = daysIn(t(limit));
@@ -233,6 +239,10 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     // 如实说没先拿到批准，不辩解；请对方照平常的标准审，不合的地方说清怎么改。
     // 2026-12-23（idqdnt）：先问过、没人回才搭的棚子，信里却只写“没先拿到批准”，对自己不公道。问过就说问过。
     ...(built && !approval ? [silent && !denied ? 'The work is already done. I asked for approval and have not received a decision, so I am asking for one now.' : 'The work is already done. I did not have the board\'s approval first, and I am asking for it now.'] : []),
+    // 2026-12-23（r/HOA 1v1t59x，华盛顿州：厨房已经拆开，才想起后墙的排气口可能要批）：屋里开了工、外面那一点还没动，不是“已经做完了”。
+    // 他照实说，只把外面看得见的那部分交上去；规定只管街上看得见的，就请对方先说清到底要不要批。
+    ...(started && !built && !approval ? ['The work inside has started. I had not realized that the part that shows outside may need your approval, so I am asking before that part is done.'] : []),
+    ...(t(ruleText) && !denied && !approval ? [`As I read the governing documents, this is what needs approval: ${t(ruleText)}.`] : []),
     ...(noRule ? ['I read our governing documents and did not find a rule against this.'] : []),
     ...(disability ? ['', `${who ? `This is needed because of a disability of ${who}.` : 'I need this because of a disability.'} I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). I can give you a letter from ${who ? 'a' : 'my'} health care provider that confirms the need.`] : []),
     // 读帖 2026-12-19（1acqcq7、1ayjjrv：不交病历就法律行动）。HUD 与司法部 2004-05 联合声明第 17、18 问，当天读过原文：
@@ -261,6 +271,9 @@ export function changeRequestLetter({ change = 'other', details = '', disability
         ...(t(told) && !approval ? ['Tell me what changed between what I was told and the denial.'] : []),
         'Put my request for reconsideration on the agenda of the next open board meeting, and let me speak to it.',
       ] : []),
+      // 2026-12-23（r/HOA 1ujfori，加州公寓：屋顶的水一直往门口流，檐沟被拒，隔壁一样的房子却有）：不让装，水还在流。
+      // 屋顶的水总得有人管：要么让他装，要么协会自己来。只争公不公平，争赢了水照样进门。
+      ...(denied && roofWater(`${details} ${urgent}`) ? ['If the answer is still no, tell me what the association itself will do to keep the water from the roof away from my home, and by what date. Please have someone look at it during or right after the next rain. I have photos or video.'] : []),
       ...(disability && t(fee) ? ['Confirm in writing that there is no charge for this accommodation.'] : []),
       ...(disability && fined ? ['Hold the fines on this matter while you decide, add no new ones, and reverse those that came from the disability-related need described above.'] : []),
       ...(change === 'service' ? ['If you believe you cannot do exactly this, tell me what other arrangement would meet the same need, so we can discuss it. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, question 15) says an undue delay in responding may be treated as a refusal.'] : []),
@@ -274,7 +287,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       ...(noRule && !denied ? ['If a rule limits this, or requires approval or a vote for it, tell me the document and the section.'] : []),
       // 读帖 2026-12-19（10ly4fm：规格要批准后才给，申请又要先写规格；10wzejt：标准没写下来，批不批看心情；1mmz9um）。
       // 室内的事很多小区根本不用批（读帖 2026-12-23，bx3856）：先请对方说清要不要批，地板再问清隔音标准。
-      ...(interior && !denied && !approval ? ['If this needs no approval, say so in writing. If it does, name the section that requires it.'] : []),
+      ...((interior || t(ruleText)) && !denied && !approval ? ['If this needs no approval, say so in writing. If it does, name the section that requires it.'] : []),
       ...(interior && t(sound) ? ['If you require a sound rating for hard floors, tell me the number and where it is written.'] : []),
       ...(noStandards && approved ? ['Send me the written standards the rules refer to (sizes, colors, materials, placement, who may do the work), or tell me there are none in writing. I cannot choose materials without them. Once I have them, I will send you the final materials before work starts.'] : noStandards ? ['Send me the written standards you use for this kind of change (sizes, colors, materials, placement, who may do the work). If there are none in writing, say so and tell me what would be approved.'] : []),
       // 读帖 2026-12-19（1vha429 冬天没暖气、同样的机子别家有；10wzejt、1okifk9、11yinaz）：不指责谁偏心，只请说明差别在哪。
@@ -295,6 +308,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       ] : approved ? [] : ['Send me the procedure and the time limit for deciding requests like this under the governing documents.']),
       ...(denied || approved ? [] : ['If you disapprove, give me the reasons in writing and tell me how to ask the board to reconsider.']),
       ...(built && !approval ? ['Review it as you would have before the work. If something does not meet the standard, tell me what to change so that it can stay, and allow reasonable time.', 'Please hold any fine while you review this.'] : []),
+      ...(started && !built && !approval && !interim ? ['Until you decide, I will leave the outside as it is and carry on only with the work inside. Tell me now if you see a problem with that.', 'If a closed-off opening has to be patched, tell me the siding, paint or cover you want, so that it matches.'] : []),
       ...(interim ? [/^(please|let|tell|whether|can|could|may|i|we|the|my)\b/i.test(t(interim)) ? `Until you decide, I would also like an answer on this: ${t(interim)}.` : `Until you decide, tell me whether I may ${t(interim)}.`] : []),
       ...(approval ? [`If the board believes ${approved ? 'the approval has expired or can be withdrawn' : 'it can withdraw its written approval'}, tell me the provision it relies on and why.`] : []),
       ...(applied && !limit && !t(toldTime) && !approved ? ['Tell me how many days the governing documents give the board to decide, and the date that period started.'] : []),
@@ -357,6 +371,7 @@ export function changeRequestJointItems({ change = 'other', noStandards = false,
 
 /** 他说了要改什么，AI 却没填这一栏时，从原话里认：只有一种对得上才算（107ta7y：说了换屋顶，信里却没有）。 */
 const SAID = [
+  ['gutter', /\bgutters?\b/i],
   ['shed', /\b(build|install|put(?:ting)? up|add)\b[^.!?\n]{0,30}\b(sheds?|outbuildings?|metal (?:building|shop)|workshop)\b/i],
   ['skylight', /\b(?:sky ?lights?|(?:sun|solar|light) ?(?:tubes?|tunnels?)|solatubes?)\b/i], ['solar', /\bsolar\b(?! ?(?:tube|tunnel))/i], ['fence', /\b(build|install|put up|add|replace)\b[^.!?\n]{0,30}\bfence\b/i], ['roof', /\b(replac\w*|repair\w*|new|redo|re-?roof\w*)\b[^.!?\n]{0,30}\broof\b|\broof replacement\b/i],
   ['ac', /\b(install|replac\w*|add|new)\b[^.!?\n]{0,30}\b(air condition\w*|mini-?split|a\/?c unit|heat pump)\b/i], ['exterior', /\b(re)?paint(ing)?\b[^.!?\n]{0,30}\b(house|home|door|exterior|trim|shutters)\b/i],

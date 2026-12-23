@@ -9,6 +9,8 @@ const LABELS: Record<string, string> = {
   solar: "Solar panels",
   skylight: "Skylight or sun tunnel",
   dryer: "Dryer vent",
+  vent: "Other vent on an outside wall or roof",
+  gutter: "Gutter",
   internet: "Internet or cable line",
   screens: "Security screens or doors",
   fence: "Fence",
@@ -69,6 +71,8 @@ export const changeRequest: FeatureManifest = {
     { key: "urgent", kind: "text", label: "Optional: something is broken and cannot wait. What happens meanwhile? (e.g. the roof leaks into a bedroom)", about: "only if something is broken or getting worse while they wait for approval (no cooling or heat, a leak, a broken window or door): what is happening now, short" },
     { key: "built", kind: "check", more: true, label: "It is already done. I did not get approval first.", about: "true if the work was already done without approval, by the person or a contractor" },
     { key: "theirRoof", kind: "check", label: "It sits on or goes through a roof the association replaces or looks after.", about: "true if the work is on or through a roof (solar panels, a skylight, a vent) and the association replaces, maintains or insures that roof; the letter then offers to carry the cost of leaks and adds an agreement to sign", when: (a) => a.change !== "animal" && a.change !== "service" && a.change !== "interior" },
+    { key: "started", kind: "check", label: "Work has started inside, but the outside part is not done yet.", about: "true if the work is under way and the part that may need approval has not been done yet; not when everything is finished", when: (a) => a.built !== true && !a.approval },
+    { key: "ruleText", kind: "text", more: true, label: "What your documents say needs approval (e.g. any exterior change visible from the street)", about: "the kind of change the governing documents say needs approval, as the owner described it, in a few words; leave out if not said" },
     { key: "noStandards", kind: "check", more: true, label: "They will not tell me what the standards are.", about: "true only if the owner could not get the written standards, sizes, colors or specifications, or was told to just apply and see" },
     { key: "noRule", kind: "check", more: true, label: "I read our documents and found no rule against it.", about: "true if the owner says they read the CC&Rs, bylaws or rules and nothing in them bans or mentions this change" },
     { key: "similar", kind: "text", more: true, label: "Similar changes others already have (e.g. the same unit at 12 and 18 Elm Street)", about: "similar changes that other homes in the community already have, with addresses if given" },
@@ -87,5 +91,5 @@ export const changeRequest: FeatureManifest = {
   joint: (a) => changeRequestJointItems({ ...texts(a, "change", "similar"), ...checks(a, "noStandards", "disability"), denied: Boolean(a.denied) }),
   subject: (a) => a.takeBack && a.approval ? "Request: confirm the approval already given" : a.records === true && !a.details && (a.change === "service" || !a.change || a.change === "other") ? "Your request for medical records" : "Request to approve a change to my home",
   // 不设默认选项：原来默认“空调”，用户没说要改什么时，网站 AI 会替他向董事会申请空调（2026-12-23 实测）。没选就写“我家的一处改动”。
-  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built", "records", "fined", "common", "permit", "developer", "theirRoof") }),
+  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built", "records", "fined", "common", "permit", "developer", "theirRoof", "started") }),
 };

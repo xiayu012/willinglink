@@ -8,7 +8,7 @@ import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
 import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
-import { changeSaid, cityWantsLetter, developerDecides } from "@/workers/gmail/change-request.mjs";
+import { changeSaid, workUnderway, cityWantsLetter, developerDecides } from "@/workers/gmail/change-request.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
 import { feeOnMyAccount, payTerms } from "@/workers/gmail/pay-terms.mjs";
 import { asksToResign, leavesAtTermEnd, wantsPeople } from "@/workers/gmail/board-seats.mjs";
@@ -547,6 +547,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "change-request" && !got.change && !old?.values.change && changeSaid(said)) got.change = changeSaid(said);
   // 采光管、太阳能要在协会换的屋顶上开孔：董事会怕的是漏水和换屋顶多花钱，信里把这笔账接过来（2026-12-23，1uba9nh）。
   if (id === "change-request" && got.theirRoof === undefined && old?.values.theirRoof === undefined && onTheirRoof(said)) got.theirRoof = true;
+  // 厨房拆了一半才想起外墙排气口要批：不是“已经做完了”（2026-12-23，1v1t59x）。
+  if (id === "change-request" && got.started === undefined && old?.values.started === undefined && workUnderway(said)) { got.started = true; delete got.built; }
   // 二十年没开年会、章程里找不到罚款，他都说了，它一项没勾：从原话里补（2026-12-23，s4nbwy）。
   if (id === "open-meetings" && meetingProblemsSaid(said).length) got.problems = [...new Set([...((Array.isArray(got.problems) ? got.problems : Array.isArray(old?.values.problems) ? old?.values.problems : []) as string[]), ...meetingProblemsSaid(said)])] as string[];
   // 市里要协会的信、小区还在开发商手里：他说过就勾上，信才会要那封信、才会写给开发商（2026-12-23，1ezdxww）。
