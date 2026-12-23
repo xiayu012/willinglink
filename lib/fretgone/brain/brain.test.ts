@@ -504,6 +504,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const { manifestById } = await import("@/lib/fretgone/features/registry");
   assert.match(manifestById("special-assessment-vote")?.second?.(d?.values as never)?.body ?? "", /Send a contractor you trust/);
 }
+// “我交 $93，多数人交 $83”不是涨价（2026-12-23，zljky4）
+{
+  const said = "Oregon. I pay $93 a month, most pay $83. The reserve was $46,000 in 2021 and is over $100,000 now. I can't follow the budget.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "assessment-increase", facts: { state: "Oregon", kind: "regular", oldAmount: "$83", newAmount: "$93", period: "a month" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "assessment-increase");
+  assert.match(d?.body ?? "", /how the reserve is shown in our budget/);
+  assert.doesNotMatch(d?.body ?? "", /increase|12%|\$83/);
+}
 // 批过的阳台纱窗：请协会确认，不重审；AI 换个说法又问的两件不接，承包商那一问留下（2026-12-23，10lyef3）
 {
   const said = "Florida condo. In 2019 the HOA approved my porch screen in writing. The new board wants a new request and will not give me the specifications. They say I need a contractor.";
