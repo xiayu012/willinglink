@@ -4,7 +4,6 @@ import Image from "next/image";
 import { ArrowRight, ChevronDown, X } from "lucide-react";
 import styles from "./home.module.css";
 import { IdrIntakePreview } from "./idr-intake-preview";
-import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 import { BankAccessPreview } from "./bank-access-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
@@ -175,18 +174,6 @@ export default function Home() {
                   Make your HOA fulfill its financial obligations <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
-                <div className={styles.recordsEntry}>
-                  <div>
-                    <h2>Discuss an HOA expense</h2>
-                    <p>Ask the board to invite homeowners into the conversation.</p>
-                  </div>
-                  <a
-                    className={`${styles.serviceButton} ${styles.recordsStart}`}
-                    href="#financial-discussion-preview"
-                  >
-                    Discuss an HOA expense <ArrowRight size={17} aria-hidden="true" />
-                  </a>
-                </div>
               <PowerEntries ids={["reject-budget", "hoa-audit"]} />
             </div>
             <div className={styles.cardGroup}>
@@ -564,23 +551,6 @@ export default function Home() {
         </a>
         <div className={`${styles.idrPanel} ${styles.idrPanelFit}`}>
           <BankAccessPreview />
-        </div>
-      </section>
-      <section
-        id="financial-discussion-preview"
-        className={styles.idrPreview}
-        aria-label="Homeowner financial discussion email"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close discussion email">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <ol className={styles.idrProgress}>
-            <li aria-current="step" aria-label="Step 1" />
-            <li><span>Choose the expense</span></li>
-            <li><span>Invite homeowners to discuss</span></li>
-          </ol>
-          <FinancialDiscussionPreview />
         </div>
       </section>
       <section

@@ -33,15 +33,6 @@ const GUIDE_FORMS: Form[] = [
     build: pageOnly,
   },
   {
-    id: "expense-discussion",
-    title: "Discuss an HOA expense",
-    fields: [
-      { key: "expense", free: true, about: "the expense the person wants owners to discuss: the line item and the amount if said", kind: "string", required: true, ask: "Which expense do you want discussed, and about how much is it?" },
-      { key: "name", about: "the sender's name", kind: "string" },
-    ],
-    build: pageOnly,
-  },
-  {
     id: "board-seats",
     title: "Fill empty board seats",
     fields: [
