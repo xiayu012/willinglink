@@ -198,6 +198,10 @@
   {
    "url": "https://col.guamcourts.gov/sites/default/files/21gc048.pdf",
    "act": "landlord tenant"
+  },
+  {
+   "url": "https://www.guamcourts.org/CompilerofLaws/GCA/21gca/21gc048.PDF",
+   "act": "landlord tenant"
   }
  ],
  "Kansas": [
@@ -361,6 +365,10 @@
   },
   {
    "url": "https://florida.public.law/statutes/fla._stat._section_83.50",
+   "act": "landlord tenant"
+  },
+  {
+   "url": "https://www.flsenate.gov/Laws/Statutes/2026/83.50",
    "act": "landlord tenant"
   }
  ],
@@ -740,6 +748,10 @@
   {
    "url": "https://randolphcountyal.gov/wp-content/uploads/2024/09/1.Act-2024-278-PWP.pdf",
    "act": "public records"
+  },
+  {
+   "url": "https://law.counselstack.com/statute/al/35-9A-202",
+   "act": "landlord tenant"
   }
  ],
  "Alaska": [
@@ -780,6 +792,10 @@
   {
    "url": "https://delcode.delaware.gov/title25/c051/index.html",
    "act": "landlord tenant"
+  },
+  {
+   "url": "https://law.counselstack.com/statute/de/25/5105",
+   "act": "landlord tenant"
   }
  ],
  "District of Columbia": [
@@ -804,6 +820,10 @@
   {
    "url": "https://law.georgia.gov/documents/open-records-act",
    "act": "public records"
+  },
+  {
+   "url": "https://law.counselstack.com/statute/ga/44-7-3",
+   "act": "landlord tenant"
   }
  ],
  "Hawaii": [
@@ -833,6 +853,10 @@
   },
   {
    "url": "https://www.capitol.hawaii.gov/hrscurrent/Vol12_Ch0501-0588/HRS0521/HRS_0521-0043.htm",
+   "act": "landlord tenant"
+  },
+  {
+   "url": "https://law.counselstack.com/statute/hi/521-43",
    "act": "landlord tenant"
   }
  ],
@@ -894,6 +918,10 @@
   {
    "url": "https://codelibrary.amlegal.com/codes/edgewood/latest/edgewood_ky/0-0-0-790",
    "act": "public records"
+  },
+  {
+   "url": "https://law.counselstack.com/statute/ky/383.585",
+   "act": "landlord tenant"
   }
  ],
  "Louisiana": [
@@ -998,6 +1026,10 @@
   {
    "url": "https://archive.legmt.gov/bills/mca/title_0700/chapter_0240/part_0300/section_0010/0700-0240-0300-0010.html",
    "act": "landlord tenant"
+  },
+  {
+   "url": "https://law.counselstack.com/statute/mt/70-24-301",
+   "act": "landlord tenant"
   }
  ],
  "Nebraska": [
@@ -1030,6 +1062,10 @@
   {
    "url": "https://pub.njleg.gov/bills/2024/AL24/16_.HTM",
    "act": "public records"
+  },
+  {
+   "url": "https://www.nj.gov/dca/codes/codreg/pdf_regs/46_8_28%20and%2029.pdf",
+   "act": "landlord tenant"
   }
  ],
  "New Mexico": [
@@ -1040,6 +1076,10 @@
   {
    "url": "https://nmlegis.gov/Sessions/25%20Regular/bills/house/HB0497.PDF",
    "act": "public records"
+  },
+  {
+   "url": "https://rld.nm.gov/uploads/files/00%202019%20NM%20UORRA%20-%20CHAPTER%2047%20-%20for%20web%20publication.pdf",
+   "act": "landlord tenant"
   }
  ],
  "North Carolina": [
@@ -1108,6 +1148,10 @@
   {
    "url": "https://mtas.tennessee.edu/system/files/mrln/mknowledge/reference/20161130PublicRecordsAct.pdf",
    "act": "public records"
+  },
+  {
+   "url": "https://law.counselstack.com/statute/tn/66-28-302",
+   "act": "landlord tenant"
   }
  ],
  "Vermont": [

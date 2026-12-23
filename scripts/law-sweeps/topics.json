@@ -521,8 +521,8 @@
     "exam": {
       "yes": {
         "Florida": "718.303",
-        "Hawaii": "514B-104",
-        "Connecticut": "47-244"
+        "Connecticut": "47-244",
+        "Vermont": "3-102"
       },
       "no": [
         "Wyoming",
