@@ -10,6 +10,7 @@
 //   德州 Occupations Code §2308.252(a)（statutes.capitol.texas.gov；停车设施所有人拖车的条件）：拖走时及之前 24 小时内按 Subchapter G 立着合规告示，或车主已收到实际通知，或已按 (b) 给了通知，或应要求提供了拖车公司和存放点名称且车辆堵了车道/违规；
 //   §2308.255(a)：拖车公司须先拿到停车设施所有人的书面核实。是否适用于具体协会停车区由业主自己判断，信里只说“如果适用”。
 // 别的州一律不写条文号（没读过）：信只要求写明理由、依据的标牌和通知、拖车公司和授权、费用，并保留证据。信不留 [方括号]，没填的整句省掉。
+import { onWhen } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { TOW_CA, TOW_FL, TOW_TX } from './law-notes.mjs';
 
@@ -22,7 +23,7 @@ export function towNoticeLetter({ state = '', when = '', where = '', company = '
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
-    `My vehicle was towed${when ? ` on ${t(when)}` : ''}${where ? ` from ${t(where)}` : ''}${company ? ` by ${t(company)}` : ''}.${amount ? ` I paid ${t(amount)} to get it back.` : ''}`,
+    `My vehicle was towed${onWhen(when)}${where ? ` from ${t(where)}` : ''}${company ? ` by ${t(company)}` : ''}.${amount ? ` I paid ${t(amount)} to get it back.` : ''}`,
     ...(noSign ? ['I did not see a sign at the entrance that warned of towing.'] : []),
     ...(noNotice ? ['I did not receive a notice of a parking violation before the tow.'] : []),
     ...(ca ? [
@@ -75,7 +76,7 @@ const gaps = ({ state, noSign, noNotice, noAuth, nobodyThere, notReleased }) => 
   ...(notReleased ? [`I asked for the vehicle while it was still there and it was not released.${state === 'California' ? ' (§22658(g) requires release before the vehicle leaves the property.)' : state === 'Florida' ? ' (§715.07(2)(a)3 requires the tow to stop.)' : ''}`] : []),
 ];
 const facts = ({ when, where, company, amount, hoaName }) => [
-  `My vehicle was towed${when ? ` on ${t(when)}` : ''}${where ? ` from ${t(where)}` : ''}${company ? ` by ${t(company)}` : ''}${hoaName ? ` at the request of, or on property run by, ${t(hoaName)}` : ''}.`,
+  `My vehicle was towed${onWhen(when)}${where ? ` from ${t(where)}` : ''}${company ? ` by ${t(company)}` : ''}${hoaName ? ` at the request of, or on property run by, ${t(hoaName)}` : ''}.`,
   ...(amount ? [`I paid ${t(amount)} to get it back.`] : []),
 ];
 const attach = ['', 'Attached: the receipt, photos of every entrance and of where the vehicle was parked, any notice or sticker, and my messages or call log.'];

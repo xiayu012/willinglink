@@ -4,6 +4,7 @@
 // 公共区域（2026-12-22 加州砍树帖 1crd22n）：原来写成“动了我的房子”。shared 时改成“停工、出示授权、说明恢复办法”。
 // 加州议程外表决：Civ. Code §4930(a)（非紧急会议上，通知所附议程没列的事项董事会不得讨论或表决，另有列明的例外）、§4955（业主一年内可起诉要求确认或禁令，胜诉得律师费，法院可处每项最高 500 美元），原文 2026-12-22 读过。
 // 还在动工（ongoing，2026-12-23）：七天后才要答复等于看着它做完，所以改成明天，并且说清不停就请法院暂停（接 urgent-stop 那套材料）。急事能不能不先调解，各州见 urgent-stop-states.mjs，信里不引。
+import { onWhen } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 
@@ -15,7 +16,7 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
   const due = addDays(today, ongoing ? ONGOING_DAYS : UNAUTH_DAYS);
   const nextLine = ongoing && next ? [`I understand more work is planned ${t(next)}.`] : [];
   const court = `Work like this cannot be undone afterwards. If I do not have written confirmation by the end of ${human(due)} that it has stopped, I intend to ask a court for a temporary order pausing it until both sides are heard. If you agree in writing to pause, that will not be needed.`;
-  const intro = `I am writing about work done${where ? ` at ${t(where)}` : ' on my property'}${when ? ` on ${t(when)}` : ''}${what ? `: ${t(what)}` : ''}. I did not give permission for it.`;
+  const intro = `I am writing about work done${where ? ` at ${t(where)}` : ' on my property'}${onWhen(when)}${what ? `: ${t(what)}` : ''}. I did not give permission for it.`;
   const meeting = state === 'California' && unlisted ? [
     '',
     `California Civil Code §4930(a) says a board may not discuss or take action on an item at a nonemergency meeting unless it was on the agenda in the meeting notice, apart from the exceptions the section lists.${agenda ? ` The agenda said only "${t(agenda)}".` : ''} Under §4955 a member may ask a court for declaratory or injunctive relief within one year, a member who prevails is entitled to reasonable attorney's fees and costs, and the court may impose a civil penalty of up to $500 for each violation.`,
