@@ -218,6 +218,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for a ban on a public street, a tow, or an assigned space. If a fine is already charged, use fine-dispute; it cites the same law.",
     cannot: "Does not decide whether their vehicle is over the weight limit; in states without such a law it only asks for the rule and how it is applied.",
   },
+  "street-parking": {
+    use: "A notice, fine or tow threat for parking on a street that may be public, in any state. Arizona, Nevada, Colorado, Utah and Florida have a law limiting the association there, and Minnesota from January 1, 2027; the letter cites it and asks for the record only the association has. Neighbors on the street can sign the same request with the button under the letter. If a fine is already charged, fine-dispute carries the same law and also asks for the hearing.",
+    avoid: "Not for private streets the association owns, or assigned spaces (parking-space).",
+    cannot: "Does not decide whether the street is public; the city or county can say. City and county parking rules still apply. In Nevada and Florida the law does not protect trailers, boats or RVs. Elsewhere it cites no law.",
+  },
   "violation-response": {
     use: "A violation letter or warning in any state: ask for the exact rule, the evidence, what to fix and by when, and give their side. Also when the notice has the wrong person or home (the letter asks how it was connected to them and to keep the video; do not name a neighbor as the one who did it). Also when they are cited for something the association should maintain or its contractor broke, that was already there when they bought the home, or that the association approved earlier. In Texas and Utah a notice about the owner's own security or doorbell camera gets the state's camera law.",
     avoid: "If a fine is already charged and their state has a hearing law, fine-dispute fits better.",

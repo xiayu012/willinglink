@@ -71,6 +71,7 @@ const TESTS = [
   'workers/gmail/developer-turnover.test.mjs',
   'workers/gmail/equal-enforcement.test.mjs',
   'workers/gmail/street-parking.test.mjs',
+  'workers/gmail/street-authority.test.mjs',
   'workers/gmail/access-cutoff.test.mjs',
   'workers/gmail/project-oversight.test.mjs',
   'workers/gmail/rules-vote.test.mjs',

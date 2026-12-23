@@ -441,5 +441,24 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(alsoReady("Your letter is ready.", four.slice(0, 1)), "");
   assert.equal(alsoReady("They are all on your screen.", four), "");
 }
+// 2026-12-23 亚利桑那街道停车帖：没提过听证，信里却写“没有给我听证”；补问的“Whether…”单独成句读不通
+{
+  const { hearingRefused } = await import("./brain");
+  assert.equal(hearingRefused("Their lawyer sent a cease and desist and a fine for a trailer on the city street"), false);
+  assert.equal(hearingRefused("I got a hearing notice for May 4"), false);
+  assert.equal(hearingRefused("They fined me without a hearing"), true);
+  assert.equal(hearingRefused("The board won’t give me a hearing"), true);
+  assert.equal(hearingRefused("协会没有给我听证就罚了"), true);
+  const said = "Arizona HOA. Their lawyer sent me a letter: $100 fine for my brother's trailer parked on the city street";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "fine-dispute", facts: { state: "Arizona", fines: "$100, my brother's trailer parked on the city street", hearing: "refused" } }), call("draft_letter", { id: "street-parking", facts: { state: "Arizona", vehicle: "my brother's trailer" } })] }, { content: "Ready." }) });
+  const of = (id: string) => made?.drafts.find((x) => x.id === id);
+  assert.doesNotMatch(of("fine-dispute")?.body ?? "", /I have not been given a hearing/);
+  assert.match(of("fine-dispute")?.body ?? "", /§33-1818/);
+  assert.match(of("street-parking")?.body ?? "", /and to the association's attorney/);
+  const { withAlsoAsk } = await import("./also-ask");
+  assert.match(withAlsoAsk("Please:\n1. Send me the rule.", ["Whether the street is public."]), /2\. Tell me whether the street is public\./);
+  assert.match(withAlsoAsk("Please:\n1. Take a vote on it.", ["The last day of the current contract.", "A copy of the contract."]), /2\. Tell me the last day of the current contract\.\n3\. Send me a copy of the contract\./);
+  assert.match(withAlsoAsk("Please send me:\n1. The rule.", ["Whether the street is public."]), /2\. Whether the street is public\./);
+}
 console.log("brain ok");
 })();

@@ -55,11 +55,21 @@ export function sharedBillLetter({ kind = '', amount = '', issue = '', hoaName =
   ].join('\n');
 }
 
+/** 聊天里交来的常是一整段话：第一句是短语就接在 objection to 后面，是整句就另起，不印出“objection to My kayak…”（2026-12-23 亚利桑那帖）。 */
+function homeWork(/** @type {string} */ activity) {
+  const x = t(activity).replace(/\s+/g, ' ');
+  if (!x) return ["I am writing about the association's objection to work I do from my home."];
+  const [first, ...rest] = x.split(/(?<=[.!?])\s+(?=[A-Z])/);
+  if (/^(I|I'm|We|We're|He|She|They)\b/.test(first)) return ["I am writing about the association's objection to work I do from my home.", sentence(x)];
+  const noun = first.replace(/^(My|Our|A|An|The|Running|Working|Selling|Teaching)\b/, (w) => w.toLowerCase()).replace(/[.!?]+$/, '');
+  return [`I am writing about the association's objection to ${noun}.`, ...(rest.length ? [sentence(rest.join(' '))] : [])];
+}
+
 export function homeBusinessLetter({ activity = '', told = '', offer = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, LIVING_DAYS);
   return [
     head(hoaName), '',
-    `I am writing about the association's objection to ${t(activity) ? t(activity) : 'work I do from my home'}.`,
+    ...homeWork(activity),
     ...(sentence(told) ? [`What I was told: ${sentence(told)}`] : []),
     '',
     `Please send me, by ${due}:`,
