@@ -8,50 +8,56 @@
 //   持证操作员：各州自己的法条，见 operator-law.mjs，56 个辖区的结论在 law-sweeps.mjs。没读到原句的州，信里只问有没有，不引法条。
 // 期限：只有部门自己写明答复时间的才照写（hazard-offices.mjs 的 days）；其余的 10 个工作日是我们的请求，信里也只说“请”。
 // 举报可能是公开记录，会带上他的名字：页面上先讲清楚。没有读到各州“举报后不许报复”的法条，所以不写这种保证。
+// 霉菌、潮湿（2026-12-23 加）：哪些地方有规定、管不管得到自住业主，见 mold-law.mjs。没读到规定的地方不出信、不指部门，照实说。
+//   信里请检查员找水从哪来，因为光说有霉菌，协会会推给住户没开窗；不替他断定是谁的责任。
 // 寄出以后跟到底：主题带 [FG-RH-xxxxxxxx] 抄送 contact@；三个工作日问编号，到期问结果，没人管就给下一级的办法和写好的催问信。
 import { mailField } from './contest-lien.mjs';
 import { parseDate } from './court-date.mjs';
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { EPA_FORM, fireMarshal, HAZARD_STATES, hazardOffice } from './hazard-offices.mjs';
+import { MOLD_LAW } from './mold-law.mjs';
 import { OPERATOR_LAW } from './operator-law.mjs';
 import { addBusinessDays } from './resale-docs.mjs';
 
-export { HAZARD_STATES };
+export { HAZARD_STATES, MOLD_LAW };
 const bare = (x) => String(x ?? '').replace(/\s+/g, ' ').trim().replace(/[.,;\s]+$/, '');
 const prose = (x) => {
   const v = String(x ?? '').trim();
   return v && !/[.!?]["')]?$/.test(v) ? `${v}.` : v;
 };
 
-/** 页面上选的四类事。 */
+/** 页面上选的五类事。 */
 export const HAZARDS = {
   water: 'No running water, or water that may not be safe',
   sewage: 'Sewage backing up, leaking or not being treated',
   fire: 'Fire danger: alarms, sprinklers, exits or wiring',
   building: 'Part of the building may fail: balcony, stairs, wall or roof',
+  mold: 'Mold or damp that keeps coming back',
 };
 /** 信里的说法，也是跟进邮件认回来的依据：改字要两边一起想。 */
-const PROBLEM = { water: 'Drinking water', sewage: 'Sewage and wastewater', fire: 'Fire safety', building: 'Building safety' };
+const PROBLEM = { water: 'Drinking water', sewage: 'Sewage and wastewater', fire: 'Fire safety', building: 'Building safety', mold: 'Mold and damp' };
 export const RUNS = { association: 'The association', company: 'A private utility company', public: 'The city, county or a public district', unsure: 'I do not know' };
 export const OPERATOR = { gone: 'They left or were let go', here: 'There is one', unsure: 'I do not know' };
 
 const isWater = (kind) => kind === 'water' || kind === 'sewage';
-const local = (kind) => (kind === 'fire' ? 'fire marshal' : 'building department');
+/** 这个州没有读到管得到自住业主的霉菌、潮湿规定：不出信，也不指部门。 */
+export const noMoldRule = (p) => p.kind === 'mold' && HAZARD_STATES.includes(p.state) && !MOLD_LAW[p.state];
+const local = (kind, state) => (kind === 'mold' ? MOLD_LAW[state].office : kind === 'fire' ? 'fire marshal' : 'building department');
 
 /**
- * 举报给谁：水和污水是州里的部门；消防和建筑是当地的，above 是上一级。
+ * 举报给谁：水和污水是州里的部门；消防、建筑和多数地方的霉菌是当地的，above 是上一级。
  * @param {{ state: string, kind: string, place?: string }} p
  * @returns {{ office: import('./hazard-offices.mjs').Office, local: boolean, above?: { name: string, tel: string, url: string } | null }}
  */
 export function hazardRoute(p) {
-  const office = hazardOffice(p.state, p.kind);
+  const office = p.kind === 'mold' ? MOLD_LAW[p.state]?.state : hazardOffice(p.state, p.kind);
   if (office) return { office, local: false };
   // 还没说是哪类事：先不指部门
-  if (!PROBLEM[p.kind]) return { office: { name: 'office in charge', url: '' }, local: false };
+  if (!PROBLEM[p.kind] || (p.kind === 'mold' && !MOLD_LAW[p.state])) return { office: { name: 'office in charge', url: '' }, local: false };
   const where = [bare(p.place), p.state].filter(Boolean).join(', ');
   return {
-    office: { name: `${bare(p.place) || 'city or county'} ${local(p.kind)}`, url: `https://www.google.com/search?q=${encodeURIComponent(`${where} ${local(p.kind)} report a safety hazard official site`)}` },
+    office: { name: `${bare(p.place) || 'city or county'} ${local(p.kind, p.state)}`, url: `https://www.google.com/search?q=${encodeURIComponent(`${where} ${local(p.kind, p.state)} ${p.kind === 'mold' ? 'request a housing inspection' : 'report a safety hazard'} official site`)}` },
     local: true,
     above: p.kind === 'fire' ? fireMarshal(p.state) : null,
   };
@@ -61,12 +67,13 @@ export const hazardEmail = (p) => hazardRoute(p).office.email ?? '';
 /** 能不能发邮件：只有网上表格的不能；当地部门、只给了电话的州部门，打电话或上官网问到地址就能发。 */
 export const byEmail = (p) => {
   const { office } = hazardRoute(p);
-  return !!PROBLEM[p.kind] && (!!office.email || !office.form);
+  return !!PROBLEM[p.kind] && !noMoldRule(p) && (!!office.email || !office.form);
 };
 
 /** 请部门查的几件事。 */
 function requests(p) {
   const law = OPERATOR_LAW[p.state]?.[p.kind];
+  const mold = p.kind === 'mold' ? MOLD_LAW[p.state] : null;
   return [
     'Please send me the report number and the name of the person handling it.',
     'Please inspect, and tell me in writing what you found and what the responsible party has to do, by what date.',
@@ -79,6 +86,11 @@ function requests(p) {
     ...(p.kind === 'sewage' ? ['Please check whether untreated sewage is reaching the ground, a stream or a well.'] : []),
     ...(p.kind === 'fire' ? ['Please check the alarms, sprinklers, exits and wiring that serve this building, and the records of their last inspection.'] : []),
     ...(p.kind === 'building' ? ['Please tell us whether the area has to be closed until it is repaired.'] : []),
+    ...(mold ? [
+      `Please check this against ${mold.cite}. ${mold.says}`,
+      'Please look for where the water comes from: the roof, the outside walls, drainage, sprinklers that hit the building, pipes inside shared walls, or another unit.',
+      'Please look at the shared parts of the building next to the damp area too, not only inside the home.',
+    ] : []),
     'If this belongs to another office, please send it there and tell me which one.',
   ];
 }
@@ -86,13 +98,13 @@ function requests(p) {
 const RUN_LINE = { association: (p) => bare(p.hoaName) || 'The homeowners association', company: () => 'A private utility company', public: () => 'A city, county or public district' };
 
 export function hazardLetter(p) {
-  if (!HAZARD_STATES.includes(p.state)) return '';
+  if (!HAZARD_STATES.includes(p.state) || noMoldRule(p)) return '';
   const row = (k, v) => (bare(v) ? [`${k}: ${bare(v)}`] : []);
   const say = (k, v) => (bare(v) ? [`${k}: ${prose(v)}`, ''] : []);
   const { office } = hazardRoute(p);
   return [
     `To the ${office.name.replace(/^the /i, '')}:`, '',
-    'I am reporting a safety problem where I live and asking for an inspection.', '',
+    p.kind === 'mold' ? 'I am reporting mold or damp that keeps coming back where I live, and asking for an inspection.' : 'I am reporting a safety problem where I live and asking for an inspection.', '',
     `State: ${p.state}`,
     ...row('Problem', PROBLEM[p.kind]),
     ...row('Place', [bare(p.home), bare(p.place)].filter(Boolean).join(', ')),
@@ -130,7 +142,7 @@ export function parseHazard(body) {
   const field = (label) => mailField(body, label);
   const state = HAZARD_STATES.find((s) => s.toLowerCase() === field('State').toLowerCase());
   const kind = Object.keys(PROBLEM).find((k) => PROBLEM[k].toLowerCase() === field('Problem').toLowerCase());
-  return state && kind ? { state, kind, facts: { place: field('Place').slice(0, 200), number: field('Report number').slice(0, 60) } } : null;
+  return state && kind && !noMoldRule({ state, kind }) ? { state, kind, facts: { place: field('Place').slice(0, 200), number: field('Report number').slice(0, 60) } } : null;
 }
 
 const COMMANDS = [
@@ -164,7 +176,7 @@ export function hazardNext(c, after, today) {
 
 const mail = (ref, subject, lines) => ({ subject: `${subject} ${hazardTag(ref)}`, body: [...lines, '', 'FretGone'].join('\n') });
 const STOP = 'Reply DONE at any time and we stop.';
-const DANGER = { water: 'If anyone is sick, call a doctor. If the water looks or smells wrong, do not drink it until the office says it is safe.', sewage: 'Keep children and pets away from it.', fire: 'If there is smoke, fire or a gas smell, leave and call 911.', building: 'If it moves, cracks or sags, stay off it and call 911.' };
+const DANGER = { water: 'If anyone is sick, call a doctor. If the water looks or smells wrong, do not drink it until the office says it is safe.', sewage: 'Keep children and pets away from it.', fire: 'If there is smoke, fire or a gas smell, leave and call 911.', building: 'If it moves, cracks or sags, stay off it and call 911.', mold: 'If it makes breathing harder, stay out of that room and call a doctor. Take photos before you clean anything.' };
 /** 怎么联系这个部门。 */
 function reach(c) {
   const { office, local: near } = officeOf(c);
@@ -208,12 +220,16 @@ export function hazardStepMail(c, step) {
 
 /** 部门没动静：先催一次要文件，再往上一级。 */
 export function hazardUpMail(c) {
-  const { office, above } = officeOf(c);
+  const { office, above, local: near } = officeOf(c);
   const who = {
     water: ['The U.S. Environmental Protection Agency oversees the states on drinking water. Use its form and say which state office you wrote to and when:', EPA_FORM],
     sewage: ['The U.S. Environmental Protection Agency enforces the federal law on sewage that reaches streams, lakes and other waters. Use its form and say which state office you wrote to and when:', EPA_FORM],
     fire: above ? [`Call the ${above.name}${above.tel ? ` at ${above.tel}` : ''}. Say the local fire marshal has not answered.`, ...(above.url ? [above.url] : [])] : ['Call the fire department and ask for the officer in charge of inspections.'],
     building: ['Write to the city manager or the county administrator, and copy your council member or commissioner. The building department answers to them.'],
+    // 各州的卫生局、执法处归谁管不一样：只说“市政府里的人能去问”，不说谁管谁。
+    mold: near
+      ? ['Write to your city or town manager, or the county administrator, and copy your council member. Ask them to find out why nobody inspected.']
+      : [c.state === 'District of Columbia' ? 'Write to your council member and ask that office to find out why nobody inspected.' : 'Write to your state senator or assembly member and ask that office to find out why nobody inspected.'],
   }[c.kind];
   return mail(c.reference, 'Nobody answered: do these two things', [
     '1. Send this to the same office today. It asks for the file, so someone has to open it.', '',

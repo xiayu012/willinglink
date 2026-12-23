@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Answers } from "@/lib/fretgone/features/types";
-import { byEmail, hazardFiledMail, hazardRoute } from "@/workers/gmail/report-hazard.mjs";
+import { byEmail, hazardFiledMail, hazardRoute, noMoldRule } from "@/workers/gmail/report-hazard.mjs";
 import styles from "./home.module.css";
 import { DraftLinks } from "./webmail-links";
 
@@ -19,7 +19,7 @@ export function HazardFiling({ answers, report, zh = false }: { answers: Answers
   const [number, setNumber] = useState("");
   const [copied, setCopied] = useState(false);
   const p = Object.fromEntries(["state", "kind", "place"].map((k) => [k, text(answers, k)])) as { state: string; kind: string; place: string };
-  if (!p.state || !p.kind) return null;
+  if (!p.state || !p.kind || noMoldRule(p)) return null;
   const route = hazardRoute(p);
   const { office } = route;
   const mails = byEmail(p);

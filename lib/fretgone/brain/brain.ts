@@ -663,7 +663,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 停水、污水、消防、建筑危险而协会不管的，同样由代码放上去。
     const wanted: [string, boolean][] = [
       [PRESUIT_ID, needsPresuitOffer(theirWords(state), state.drafts.map((d) => d.values?.state))],
-      [HAZARD_ID, needsHazardReport(theirWords(state))],
+      [HAZARD_ID, needsHazardReport(theirWords(state), state.drafts.map((d) => d.values?.state))],
     ];
     for (const [id, yes] of wanted) {
       const first = listed.find((x) => x.id === id);
