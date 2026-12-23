@@ -36,7 +36,7 @@ import { type ShelfRef, cleanShelf, shelfSearch } from "./shelf";
 export const PRICE = "Your first use of each feature is free. After that it stays free while your HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We don't take individual payments, it has to be your HOA; “Recommend to my HOA” on the home page drafts that email to your board.";
 
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 它在聊天里提出、对方必须回答的问题，已过 also-ask.ts 的把关；页面按它重排正文。 */ alsoAsk?: string[]; /** 信里原本没有法条时，现查本州条文补的一句（引文逐字核过）。 */ lawNote?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
-export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** 案卷：只给精简版用，AI 自己边聊边写的笔记（已知事实、对方做了什么、试过什么、下一步）。 */ file?: string; /** 用户自己的资料架（章程、细则）的凭条，见 shelf.ts。 */ shelf?: ShelfRef };
+export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** 案卷：只给精简版用，AI 自己边聊边写的笔记（已知事实、对方做了什么、试过什么、下一步）。 */ file?: string; /** 用户自己的资料架（章程、细则）的凭条，见 shelf.ts。 */ shelf?: ShelfRef; /** AI 亲手放进购物车、还没写成信的功能编号。 */ cart?: string[] };
 export type Build = { request: string; slug: string };
 export type CartItem = { id: string; title: string; what: string; zh?: { title: string; what: string } };
 export type BrainReply = { text: string; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build; timing?: Timing };
@@ -263,7 +263,8 @@ async function withLawNote<T extends { error?: string }>(out: T, state: BrainSta
   const m = manifestById(id);
   if (!st || !m || m.lawSwept) return out;
   const body = m.letter({ ...m.defaults, ...draft.values });
-  if (/§/.test(body)) return out;
+  // 各州写法不一：ORS 94.630、RCW 64.90 这类不带 § 的也是法条，信里有了就不再补一句同样的（2026-12-23 俄勒冈的信同一条引了两遍）。
+  if (/§|\b(?:ORS|RCW|NRS|HRS|KRS|RSMo|MCL|NMSA|ILCS|RSA|N\.D\.C\.C\.|C\.R\.S\.|A\.R\.S\.|G\.S\.)\s+(?:§+\s*)?\d/.test(body)) return out;
   const f = listed.find((x) => x.id === id);
   const note = await legalBasis(st, `${f?.title ?? id}: ${f?.what ?? ""}`, async (system, user) => String((await call({ system, note: "", messages: [{ role: "user", content: user }], tools: [], timeout: 25_000, maxTokens: 500 }))?.message.content ?? ""), undefined, draft.values.homeKind);
   if (note) draft.lawNote = note;
@@ -680,6 +681,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         if (!no) offer = id;
         const item = no ? undefined : listed.find((f) => f.id === id);
         if (item && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, item.title, item.what) });
+        if (item) state.cart = [...(state.cart ?? []).filter((x) => x !== id), id].slice(-6);
         out = no ? { error: no } : { shown: true };
       } else if (name === "read_letter") out = readLetter(state, id);
       else if (name === "draft_letter" && gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state)) out = { error: gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state) };
@@ -734,6 +736,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       else offers.unshift({ id, ...cardText(id, first.title, first.what) });
     }
     offer = offers[0]?.id;
+    // AI 上一轮说“放进购物车了”的，没写成信就一直留着：每轮重挑时会把它冲掉（2026-12-23 读帖 1e6l498，“全办”那一轮，
+    // 开会通知和公共部分维护两样从车里没了，信也没写）。
+    for (const id of state.cart ?? []) {
+      const f = listed.find((x) => x.id === id);
+      if (f && !done.has(id) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
+    }
     if (picked.top) steps.push(`pick:${picked.top}`);
     const zh = /[\u4e00-\u9fff]/.test(text);
     // 2026-12-21 挑刺第一轮：它把卡片又念一遍、中文问话回英文、一次问两件。
@@ -834,5 +842,5 @@ export function cleanBrainState(raw: unknown): BrainState | undefined {
   if (!r || !Array.isArray(r.messages) || !r.messages.length || r.messages.length > 80 || JSON.stringify(r.messages).length > 160_000) return undefined;
   if (r.messages[0]?.role !== "user" || r.messages.some((m) => !["user", "assistant", "tool"].includes(m?.role) || (m.content != null && typeof m.content !== "string"))) return undefined;
   const drafts = cleanDrafts(r.drafts);
-  return { messages: r.messages, builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, ...(typeof r.file === "string" && r.file ? { file: r.file.slice(0, 2500) } : {}), ...(cleanShelf(r.shelf) ? { shelf: cleanShelf(r.shelf) } : {}), cost: Number(r.cost) || 0 };
+  return { messages: r.messages, builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, ...(typeof r.file === "string" && r.file ? { file: r.file.slice(0, 2500) } : {}), ...(cleanShelf(r.shelf) ? { shelf: cleanShelf(r.shelf) } : {}), ...(Array.isArray(r.cart) ? { cart: r.cart.filter((x) => listed.some((f) => f.id === x)).slice(-6) } : {}), cost: Number(r.cost) || 0 };
 }
