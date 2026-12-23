@@ -160,3 +160,11 @@ console.log('urgent approval tests passed');
   assert.doesNotMatch(w({ change: 'service', state: 'California' }), /4765/);
   assert.doesNotMatch(w({ change: 'fence', fee: '$20', fined: true }), /question 11|Hold the fines/);
 }
+
+{
+  const { changeRequestLetter } = await import('./change-request.mjs');
+  const out = changeRequestLetter({ approval: 'The prior board approved it twice by email', why: 'the new board says there is no approval', denied: 'yes', state: 'Florida' });
+  assert.match(out, /already approved[\s\S]*I attach the written approval[\s\S]*that the approval stands/);
+  assert.doesNotMatch(out, /reconsider|718|720/);
+  assert.match(changeRequestLetter({ approval: 'May 3', denied: 'yes', why: 'the color' }), /reconsider/);
+}
