@@ -208,6 +208,10 @@
     border: 0;
     padding: 0;
   }
+  /* 每件证物单独一页：标题不和照片分家，邻居的陈述能单独拿去签字。 */
+  .exhibit {
+    break-before: page;
+  }
   .page figure {
     break-inside: avoid;
   }
