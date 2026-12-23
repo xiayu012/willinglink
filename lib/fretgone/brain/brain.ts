@@ -399,6 +399,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 活是在别人院子里干的，“没有我同意不得动我的地方、明天不停就上法院”对不上（2026-12-23 得州水压帖）。
   if (id === "unauthorized-work" && workWasElsewhere(theirWords(state))) return { error: `The work was on someone else's lot, so this letter does not fit. ${lostPressure(theirWords(state)) ? "Draft repair to get their water back." : "Draft repair if it broke something of theirs, or records to see who approved it."}` };
   if (id === "authority-request" && onlyStreetQuestion(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They question the association's power over a street, not whether their home belongs to it. Draft street-parking." };
+  // 同一份通知已经写了回复，再写一封泛泛的宠物信，董事会收到两封要同样东西的信（2026-12-23，1fw6dvl）。只拦“投诉”和没说是哪种的；数量限制、收费、申请留下、遛狗的路、被要求送走，是另一件事，照写。
+  if (id === "pet-rule" && ["", "complaint"].includes(String(given.issue ?? "")) && state.drafts.some((d) => d.id === "violation-response") && !state.drafts.some((d) => d.id === "pet-rule")) return { error: "The reply to the violation notice already asks the board for the rule and the evidence, so a second letter would repeat it. Put anything missing into that one." };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
   const facts = Object.fromEntries(Object.entries(given).map(([k, x]) => [k, typeof x === "string" && form?.fields.some((f2) => f2.key === k && f2.kind === "list") ? x.split(/[,;]/).map((y) => y.trim()).filter(Boolean) : x]));
   const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
