@@ -119,6 +119,7 @@ export function courtWarning(state) {
     ANSWER_DAYS[state] || 'Your summons says how many days you have to file an answer.',
     'File the answer before that day, even without a lawyer. If you miss it, you can lose by default.',
     'Ask a legal aid office, a law school clinic or a lawyer now. Ask what they can do by phone.',
+    'To count your last day and draft the answer: https://fretgone.com/#answer-lawsuit-preview',
   ];
 }
 
