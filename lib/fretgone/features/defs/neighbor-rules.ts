@@ -4,7 +4,7 @@ import type { ListedFeature } from "../types";
 export const neighborRules: ListedFeature = {
   id: "neighbor-rules",
   title: "A neighbor is breaking the rules",
-  what: "Noise, smoke, work at the wrong hours, renters, trash, something harmful put in a shared area, rats and insects coming from next door, or people cutting through your yard: a calm note to the neighbor, then a letter asking the board to enforce the rule.",
+  what: "Noise, smoke, work at the wrong hours, renters, trash, something harmful put in a shared area, rats and insects coming from next door, people cutting through your yard, or a resident who frightens or threatens people: a calm note to the neighbor, then a letter asking the board to enforce the rule.",
   example: "I live in a condo at 12 Willow Bend in Phoenix, Arizona, and my neighbor in unit 7B has been smoking on their balcony almost every evening from about 6 to 9 p.m. since February 10, and the smoke drifts into my unit through the sliding door. The community bylaws ban smoking on balconies, and I've already spoken to them once with no change. My name is Ray Fontaine, 12 Willow Bend, Willow Bend Condominium Association.",
   href: "/#neighbor-rules-preview",
   audience: "owner",

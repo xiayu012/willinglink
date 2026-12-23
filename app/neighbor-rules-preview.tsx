@@ -56,6 +56,8 @@ export function NeighborRulesPreview() {
   }, [state, values, problem, condo, keepPrivate]);
   // 报给有权上门的机关的那份，随页面上填的内容走；停车、烟味等没有对口机关的问题不显示。
   const blocked = problemKind(problem, values.what) === "car_blocked_now";
+  // 吓到人的住户：没有给对方的字条，直接写给董事会。
+  const scared = problemKind(problem, values.what) === "resident_frightens_people";
   const report = state ? neighborReport({ ...values, problem }) : "";
   return (
     <div className={styles.idrFields}>
@@ -78,12 +80,12 @@ export function NeighborRulesPreview() {
         <>
           <ol className={styles.processList}>
             <li>
-              <h3>{blocked ? "Leave a note on the vehicle" : "Write to your neighbor"}</h3>
-              <p>{blocked ? "Print it or copy it by hand, and add your phone number." : "A calm note that says what you notice, when, and asks for a change by a date."}</p>
+              <h3>{scared ? "Happening now? Call 911" : blocked ? "Leave a note on the vehicle" : "Write to your neighbor"}</h3>
+              <p>{scared ? "Do not open the door or argue. Ask for an officer trained for a mental health crisis if that fits, and write down the report number." : blocked ? "Print it or copy it by hand, and add your phone number." : "A calm note that says what you notice, when, and asks for a change by a date."}</p>
             </li>
             <li>
-              <h3>{blocked ? "At the same time, write to the board and the manager" : "It continues? Write to the board"}</h3>
-              <p>{blocked ? "They can look up the owner by the resident sticker or plate and call today. Call the manager too if you have the number. A locksmith or roadside service may also be able to open another door for you." : "Ask the board to send the owner a written notice and to tell you in writing what it will do."}</p>
+              <h3>{scared ? "Write to the board and the manager today" : blocked ? "At the same time, write to the board and the manager" : "It continues? Write to the board"}</h3>
+              <p>{scared ? "They cannot remove anyone, but only they can warn every home, keep the camera recordings, reach the owner or the family, and give the police one record from everyone. The letter asks them to keep your name out of it. Neighbors can sign the same requests." : blocked ? "They can look up the owner by the resident sticker or plate and call today. Call the manager too if you have the number. A locksmith or roadside service may also be able to open another door for you." : "Ask the board to send the owner a written notice and to tell you in writing what it will do."}</p>
             </li>
           </ol>
           <div className={styles.recordsNote}>
@@ -103,30 +105,30 @@ export function NeighborRulesPreview() {
                 <span>My building is a condominium (not a townhome HOA).</span>
               </label>
             )}
-            <input type="email" placeholder="Your neighbor's email, if you have it" value={neighborEmail} onChange={(event) => setNeighborEmail(event.target.value)} />
+            {!scared && <input type="email" placeholder="Your neighbor's email, if you have it" value={neighborEmail} onChange={(event) => setNeighborEmail(event.target.value)} />}
             <input type="email" multiple placeholder="Board and manager emails" value={boardEmail} onChange={(event) => setBoardEmail(event.target.value)} />
-            <p>No email for your neighbor? Print the letter and leave it at their door, or ask the manager to pass it on.</p>
+            {!scared && <p>No email for your neighbor? Print the letter and leave it at their door, or ask the manager to pass it on.</p>}
           </div>
           <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
-          <div className={styles.idrDraftWrap}>
+          {!scared && <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable letter to your neighbor" rows={13} value={draft} onChange={(event) => setDraft(event.target.value)} />
             <DraftLinks className={styles.idrOpenMail} to={neighborEmail} subject={blocked ? "Your vehicle is blocking mine" : "A note about the community rules"} body={draft} onOpen={() => send("draft_click", reference, state)} />
-          </div>
+          </div>}
           <div className={styles.recordsNote}>
-            <h3>{blocked ? "The letter to the board and the manager" : "It continues after 7 days?"}</h3>
+            <h3>{blocked || scared ? "The letter to the board and the manager" : "It continues after 7 days?"}</h3>
             {!blocked && (<>
-            <label>
+            {!scared && <label>
               <span>When you first wrote to your neighbor (e.g. December 16)</span>
               <input type="text" value={values.firstWritten ?? ""} onChange={(event) => setValues((x) => ({ ...x, firstWritten: event.target.value }))} />
-            </label>
+            </label>}
             <label>
               <span>If you already told the board or manager, when (e.g. January 5)</span>
               <input type="text" value={values.reported ?? ""} onChange={(event) => setValues((x) => ({ ...x, reported: event.target.value }))} />
             </label>
-            <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            {!scared && <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
               <input type="checkbox" checked={keepPrivate} onChange={(event) => setKeepPrivate(event.target.checked)} style={{ width: 20, height: 20 }} />
               <span>Ask the board not to give my name to the neighbor.</span>
-            </label>
+            </label>}
             </>)}
           </div>
           <div className={styles.idrDraftWrap}>
@@ -137,8 +139,8 @@ export function NeighborRulesPreview() {
           {report && (
             <>
               <div className={styles.recordsNote}>
-                <h3>Nobody answers? Report it yourself</h3>
-                <p>This goes to an office that can come out without your neighbor or the board agreeing. Keep a log with dates, and attach recordings or photos.</p>
+                <h3>{scared ? "For the police, after a call" : "Nobody answers? Report it yourself"}</h3>
+                <p>{scared ? "So that separate calls are looked at together, and you learn who can ask for an emergency evaluation." : "This goes to an office that can come out without your neighbor or the board agreeing. Keep a log with dates, and attach recordings or photos."}</p>
               </div>
               <div className={styles.idrDraftWrap}>
                 <textarea className={styles.idrDraft} aria-label="Report to a local office" rows={11} readOnly value={report} />

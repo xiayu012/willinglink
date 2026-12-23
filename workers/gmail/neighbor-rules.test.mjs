@@ -145,3 +145,21 @@ console.log('neighbor-rules tests passed');
   if (process.argv.includes('--print')) console.log(board, '\n=====\n', school);
   console.log('shortcut tests passed');
 }
+// 吓到人的住户（2026-12-23，1vlu5b3、1wjb6cf）：只要协会做得到的几样；不给对方字条，不猜病，不露名字
+{
+  const { boardSubject, neighborRulesBoardLetter: b, neighborRulesLetter: n, neighborRulesJointItems: j, neighborReport: r, problemKind: k } = await import('./neighbor-rules.mjs');
+  const what = 'She pounded on my door for 40 minutes, threw herself against it and tried to force her way in. She banged on several neighbors\' doors';
+  for (const p of ['unsafe', 'noise', 'tenants', 'other', '', 'resident_frightens_people']) assert.equal(k(p, what), 'resident_frightens_people', p);
+  assert.equal(k('tenants', 'My tires were slashed'), 'tenants');
+  assert.equal(k('tenants', 'He slashed my car tires hours after the owner spoke to him'), 'resident_frightens_people');
+  for (const w of ['They slam doors at midnight', 'He bangs on the wall', 'The board threatened us with a fine', 'He threatened me with a lawsuit', 'The dead tree threatens my roof']) assert.equal(k('noise', w), 'noise', w);
+  assert.equal(k('pets', 'Their dog chased and threatened me'), 'pets');
+  const board = b({ problem: 'unsafe', what, unit: 'Building 4', state: 'Georgia', condo: true, reported: 'August 7', hoaName: 'Peach Condo', name: 'Lee Poe', today: '2026-12-23' });
+  assert.match(board, /What happened: She pounded[\s\S]*on August 7\. It has not stopped\.[\s\S]*1\. Send every home[\s\S]*5\. Have the association's attorney[\s\S]*by December 25, 2026[\s\S]*do not give my name/);
+  assert.doesNotMatch(board, /§|mental|illness|bipolar|undefined|\.\.|FretGone|damaged fence/i);
+  assert.equal(n({ problem: 'unsafe', what }), '');
+  assert.equal(j({ problem: 'unsafe', what }).length, 5);
+  assert.match(r({ problem: 'unsafe', what }), /who can ask for an emergency evaluation/);
+  assert.match(boardSubject('unsafe', what), /act today/);
+  if (process.argv.includes('--print')) console.log(board, '\n=====\n', r({ problem: 'unsafe', what }));
+}
