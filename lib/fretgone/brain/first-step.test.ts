@@ -1,7 +1,7 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import { MANIFEST_BY_ID } from "@/lib/fretgone/features/defs";
-import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, petitionMode, lostPressure, needsPressureRepair, workWasElsewhere } from "./first-step";
+import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, workWasElsewhere } from "./first-step";
 
 const yes = [
   "I'm in Florida and our HOA keeps denying my patio cover. I want to sue them.",
@@ -81,6 +81,11 @@ assert.equal(petitionMode("They want me to remove my fence before the board meet
   assert.equal(workWasElsewhere("The board had a contractor working on my property"), false);
   assert.equal(workWasElsewhere("Crews are digging in the common area and in a neighbor's yard"), false);
 }
+// 活只能从楼上屋里干（起因帖 1l88w3y）
+assert.equal(needsOtherHome("My upstairs neighbor needs to have their part of the dryer vent cleaned from inside their unit, which I do not have access to. I asked the HOA and they said maybe I can ask him."), true);
+assert.equal(needsOtherHome("The HOA needs access to my unit to clean the vents."), false);
+assert.equal(needsOtherHome("Water is leaking from upstairs and the plumber needs access to the unit above. The HOA is silent."), false);
+assert.equal(needsOtherHome("My upstairs neighbor is loud and the HOA does nothing."), false);
 console.log("first step ok");
 // 年会选举在即、自己这边有人参选，是去赢选举，不是罢免（si745k）
 assert.equal(petitionMode("We want to vote out the whole board at the annual meeting on March 3. We have five candidates and are collecting proxies"), "election");

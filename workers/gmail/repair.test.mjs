@@ -166,3 +166,14 @@ assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my ba
   assert.match(w, /5\. Have a licensed plumber[^\n]*every valve that was closed is fully open again[^\n]*homes on the same line/);
   assert.doesNotMatch(blank, /licensed plumber/);
 }
+// 协会不修、又拖着不许业主自己出钱修（2026-12-23，1k6e51k）：许可的原话摆在信里，不再问“哪天修”；只说愿意自己修的照旧走原来那封。
+{
+  const a = { problem: 'The roof lets water in when ice builds up', where: 'my townhouse', damage: 'wet drywall', selfDo: true, putOff: 'It has to wait for the late June meeting because two seats change in May', crew: 'the roofer the association already uses', today: '2026-12-23' };
+  const l = repairLetter(a);
+  assert.match(l, /told: it has to wait[^\n]*\n[\s\S]*"The association permits the owner to have this repaired: the roof lets water in[^\n]*the roofer the association already uses[^\n]*Neither[^\n]*"/);
+  assert.match(l, /1\. Decide this by January 6, 2027[\s\S]*2\. If the board believes it cannot decide before new directors[\s\S]*3\. Until you decide, allow a temporary cover/);
+  assert.doesNotMatch(l, /when the repair will be done|undefined|FretGone/);
+  assert.doesNotMatch(repairLetter({ ...a, putOff: 'no reason given' }), /new directors/);
+  assert.match(repairLetter({ ...a, putOff: '' }), /when the repair will be done[\s\S]*willing to have it done myself/);
+  assert.doesNotMatch(repairLetter({ ...a, selfDo: false }), /permits the owner/);
+}

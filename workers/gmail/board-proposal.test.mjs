@@ -25,6 +25,13 @@ assert.match(boardProposalLetter({ kind: 'drop', director: true }), /\n\nAs a me
   assert.equal(proposalJointItems(a).length, 3);
   assert.equal(votersNotice({ ...a, ownersVote: false }), null);
 }
+// 建筑委员会成员请董事会把标准写下来（1wit8d3）
+{
+  const { boardProposalLetter: b } = await import('./board-proposal.mjs');
+  const x = b({ kind: 'adopt', committee: true, proposal: 'Say where a second gate may go when a neighbor faces that side' });
+  if (!/As a member of the architectural committee, I am asking[\s\S]*not asking to change any approval[\s\S]*members disagree/.test(x)) throw new Error(x);
+  if (/committee/.test(b({ kind: 'adopt', proposal: 'x' }))) throw new Error('committee');
+}
 console.log('board-proposal tests passed');
 {
   const v = boardProposalLetter({ kind: 'volunteer', proposal: 'weed and replant the bed at the entrance', offer: 'a Saturday of work and $400', today: '2026-12-19' });
@@ -77,4 +84,17 @@ console.log('board-proposal tests passed');
   // 董事提别的议案：不再要求同事“书面告诉我理由”
   assert.match(boardProposalLetter({ kind: 'decide', director: true, proposal: 'Hire an engineer' }), /3\. If you would change something in it, tell me before the meeting/);
   assert.match(boardProposalLetter({ kind: 'decide', proposal: 'Hire an engineer' }), /3\. Tell me the result in writing/);
+}
+
+// 会长一个人交违规单，另两位董事不同意（2026-12-23，r/HOA 1xgbvrs）：先定一把尺子，再告诉每一户
+{
+  const { ownersNotice, proposalJointItems } = await import('./board-proposal.mjs');
+  const p = { kind: 'standard', rules: 'mowing, edging, weeds in beds and dead plants', why: 'Enforcement was light before the builder left', director: true, hoaName: 'Cedar Run', name: 'Ana', today: '2026-12-23' };
+  const l = boardProposalLetter(p);
+  assert.match(l, /^To the directors, Cedar Run[\s\S]*1\. What we check: mowing, edging, weeds in beds and dead plants\. [\s\S]*every home including ours[\s\S]*5\. Reports of this kind already sent in wait[\s\S]*January 6, 2027[\s\S]*Ana$/);
+  const n = ownersNotice({ ...p, start: 'on February 1' });
+  assert.match(n.body, /^To every home in Cedar Run[\s\S]*first check is on February 1\.[\s\S]*14 days[\s\S]*For the board$/);
+  assert.equal(n.watch, false);
+  assert.deepEqual(proposalJointItems({ kind: 'standard', proposal: 'Check every home' }), []);
+  for (const t of [l, n.body, boardProposalLetter({ kind: 'standard' }), ownersNotice({ kind: 'standard' }).body]) assert.doesNotMatch(t, /undefined|null|\[|\.\.|FretGone|—|§| {2}/);
 }

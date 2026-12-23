@@ -18,6 +18,7 @@ export const MEETING_PROBLEMS = {
   minutes: 'The board does not share minutes',
   nominutes: 'A meeting was held but no minutes were taken',
   outside: 'The board decides things without a meeting',
+  results: 'An election was held, but owners were not told who is on the board',
   annual: 'There is no yearly owners\' meeting or election',
   penalties: 'The board fines owners or records liens, and I found no provision for it',
   committee: 'A design review or spending committee meets without owners',
@@ -25,9 +26,13 @@ export const MEETING_PROBLEMS = {
 // 2026-12-23（r/HOA s4nbwy：1974 年的老小区，二十来年没有年会和选举，董事会却在罚款、为 25 美元登记留置，开会只在董事家里、不让人去）。
 // 这种多半是几位老邻居一直没人接手，不是存心夺权：信里请它定年会日期，也写明我愿意帮忙；章程写了什么由业主自己摘，我们不替他断定。
 // 罚款和留置只问“依据哪一条”，不说无效：章程里没有罚款条款，州法也可能给了权力，留置权更常常来自法律。
+// 2026-12-23（r/HOA 12ektno：选举办过了，谁当选没人公布，社区网站上也没有名单，三年只开过两次会；物业说“去找董事会”，可谁是董事都不知道）。
+// 只勾“没有年会或选举”会写成“没有选举”，与事实相反，所以另列一种。信只能先到物业手里，所以请物业转给每位董事，并回一句已经转了。
+const RESULTS_UNTOLD = /\b(?:never|not|didn['’]t|nobody|no one)\b[^.!?\n]{0,50}\b(?:announced?|told|informed?|posted|published|said|know)\b[^.!?\n]{0,50}\b(?:who (?:won|was elected|is on the board)|winners?|(?:election )?results)\b/i;
 /** 他没勾、原话里却说了的毛病。只认说得很明白的。 */
 export const meetingProblemsSaid = (/** @type {string} */ said) => [
-  /\b(?:never|no|not|hasn['’]t|haven['’]t|without)\b[^.!?\n]{0,60}\b(?:annual (?:owners['’]? )?meetings?|elections?)\b/i.test(said) && 'annual',
+  /\b(?:never|no|not|hasn['’]t|haven['’]t|without)\b[^.!?\n]{0,60}\b(?:annual (?:owners['’]? )?meetings?|elections?)\b/i.test(said.replace(RESULTS_UNTOLD, '')) && 'annual',
+  RESULTS_UNTOLD.test(said) && 'results',
   /\b(?:CC&?Rs?|bylaws|covenants|documents|declaration)\b[^.!?\n]{0,40}\b(?:say nothing|nothing|no (?:language|provision|mention|word)|(?:do|does) not (?:say|mention|allow))\b[^.!?\n]{0,40}\b(?:fin(?:es?|ing)|penalt\w+|liens?)\b/i.test(said) && 'penalties',
   /\b(?:asked|wanted|tried)\b[^.!?\n]{0,40}\b(?:attend|come to|go to|sit in on)\b[^.!?\n]{0,40}\b(?:board )?meetings?\b[^.!?\n]{0,40}\b(?:said no|told (?:me|us) no|refused|could not|couldn['’]t|cannot|can['’]t)\b/i.test(said) && 'closed',
 ].filter(Boolean);
@@ -54,6 +59,7 @@ export const openMeetingsJointItems = (/** @type {string[]} */ problems = []) =>
   'Give owners a question period with a time limit that is the same for everyone, starting with questions sent in ahead',
   ...(problems.includes('muted') || problems.includes('removed') ? ['At online meetings, let owners unmute to speak in turn'] : []),
   'Share the minutes of each meeting with all owners',
+  ...(problems.includes('results') ? ['Tell every owner the result of the last election and who is on the board, with each role and term, and keep that list on the community website'] : []),
   ...(problems.includes('annual') ? ['Set the date of the next annual owners\' meeting, with an election of directors and the budget on the agenda, and mail the notice to every owner'] : []),
   ...(problems.includes('penalties') ? ['Show all owners the provision that allows fines and liens, and the written steps the board follows before it uses them', 'Until then, add no new fines and record no new liens'] : []),
 ];
@@ -74,14 +80,19 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
     has('minutes') && 'minutes are not shared',
     has('nominutes') && `a meeting was held${since ? ` (${t(since)})` : ''} and I understand no minutes were taken`,
     has('outside') && 'decisions seem to be made without a meeting',
-    has('annual') && 'I do not know of any recent annual owners\' meeting or election of directors',
+    has('results') && 'an election was held and owners were not told who is on the board',
+    has('annual') && (has('results') ? 'I do not know when the next annual owners\' meeting is' : 'I do not know of any recent annual owners\' meeting or election of directors'),
     has('penalties') && 'owners are being fined or have liens recorded, and I did not find the provision for it in the documents I read',
     has('committee') && 'a committee that decides requests or spending meets without owners',
   ].filter(Boolean);
   const asks = [
+    ...(has('results') ? [
+      'The result of the last election: its date, the candidates, the votes for each one, and who was elected.',
+      'The name, role and end of term of every current director and officer, sent to all owners and kept on the community website, with one address that reaches the whole board.',
+    ] : []),
     ...(has('annual') ? [
       'The date of the next annual owners\' meeting, with an election of directors and the budget on the agenda, and the date the notice will be mailed to every owner.',
-      'The names of the current directors, and when and how each was last elected or appointed.',
+      ...(has('results') ? [] : ['The names of the current directors, and when and how each was last elected or appointed.']),
       'The minutes of the last annual meeting and the last budget that was approved.',
     ] : []),
     ...(has('penalties') ? ['The provision, with its wording, that allows the association to fine owners, and the one it relies on to record liens, with the written steps it follows first. If there is no such provision, please say so. Until this is answered, please add no new fines and record no new liens.'] : []),
@@ -100,6 +111,7 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     `I am asking the board to hold its meetings, tell owners about them and open them to owners${law ? ', as the rules require' : ''}${raised.length ? `: ${raised.join('; ')}` : ''}.`,
+    ...(has('results') ? ['To the manager: owners have not been told who the directors are, so please forward this letter to each of them and tell me the day you did.'] : []),
     ...(story ? [`${/^(i|my|we|our|the|they|it|board|owners?|all|there|since|for|in|at|now|after|this|these|only|a|an|one)\b/i.test(story) ? '' : 'What has happened: '}${story.charAt(0).toUpperCase()}${story.slice(1)}.`] : []),
     ...(t(bylaws) ? [`What our governing documents say: ${t(bylaws)}.`] : []),
     ...(law ? ['', law] : []),
