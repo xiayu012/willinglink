@@ -12,6 +12,7 @@ import {
   injunctiveRoute,
   injunctiveSubject,
 } from "@/workers/gmail/financial-obligations.mjs";
+import { PRESUIT_STATES } from "@/workers/gmail/presuit-offer.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：Injunctive relief，放在 ADR 旁边（jimmy 2026-12-12）。
@@ -83,6 +84,11 @@ export function InjunctiveReliefPreview() {
       {route && (
         <>
           <p className={styles.recordsNote}>{route.headline}</p>
+          {PRESUIT_STATES.includes(state) && (
+            <p className={styles.recordsNote}>
+              In {state}{state === "Wisconsin" ? " condominiums" : ""}, a written offer comes before most lawsuits between an owner and the association. <a href="#presuit-offer-preview">Prepare the offer first</a>.
+            </p>
+          )}
           <ol className={styles.processList}>
             {route.steps.map((step) => (
               <li key={step.title}>

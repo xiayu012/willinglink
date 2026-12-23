@@ -60,6 +60,7 @@ import { ownerRequest } from "./owner-request";
 import { parkingSpace } from "./parking-space";
 import { petRule } from "./pet-rule";
 import { petition } from "./petition";
+import { presuitOffer } from "./presuit-offer";
 import { projectOversight } from "./project-oversight";
 import { receiverNotice } from "./receiver-notice";
 import { records } from "./records";
@@ -123,6 +124,7 @@ export const MANIFEST_BY_ID = {
   "owner-request": ownerRequest,
   "parking-space": parkingSpace,
   "pet-rule": petRule,
+  "presuit-offer": presuitOffer,
   "project-oversight": projectOversight,
   "receiver-notice": receiverNotice,
   "records": records,

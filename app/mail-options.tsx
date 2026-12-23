@@ -5,7 +5,7 @@ import styles from "./home.module.css";
 
 // 要寄纸质件的信，给两个选项（2026-12-19 jimmy：用户出钱，也可能自己寄）。代寄还没开通（收款和邮寄账号未就绪），
 // 只如实说“还没开”，点了只记一次兴趣并给一个发邮件的入口。我们只收邮费和手续费，不加价。
-export function MailOptions({ letter, onPick }: { letter: string; onPick: (step: "mail_self" | "mail_us") => void }) {
+export function MailOptions({ letter, extra, onPick }: { letter: string; /** 挂号信以外还要怎么寄（例如佛州调解要约要加寄一份平信）。 */ extra?: string; onPick: (step: "mail_self" | "mail_us") => void }) {
   const print = () => {
     onPick("mail_self");
     const w = window.open("", "_blank");
@@ -19,7 +19,7 @@ export function MailOptions({ letter, onPick }: { letter: string; onPick: (step:
   };
   return (
     <div className={styles.recordsNote}>
-      <p><strong>Option 1: mail it yourself.</strong> Print it, sign it, and ask at the post office for Certified Mail with Return Receipt. Keep the receipt and the tracking number. It costs about $10 a letter.</p>
+      <p><strong>Option 1: mail it yourself.</strong> Print it, sign it, and ask at the post office for Certified Mail with Return Receipt. Keep the receipt and the tracking number. It costs about $10 a letter.{extra ? ` ${extra}` : ""}</p>
       <button type="button" onClick={print} style={{ minHeight: 44 }}>Print the letter</button>
       <p><strong>Option 2: we mail it for you.</strong> About {MAIL_PRICE} a letter, which is postage and the card fee only. We add nothing on top. This is not open yet.</p>
       <p><a href="mailto:contact@fretgone.com?subject=Tell%20me%20when%20you%20can%20mail%20letters" onClick={() => onPick("mail_us")}>Email us and we will tell you when it opens</a></p>
