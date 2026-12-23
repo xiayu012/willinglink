@@ -1,7 +1,15 @@
+import { noiseAsks, noiseMatter, noiseNeighborNote } from "@/workers/gmail/noise-accused.mjs";
 import { closingLetter, VIOLATION_STANCES, violationResponseLetter } from "@/workers/gmail/violation-response.mjs";
 import { tooLateStep } from "@/workers/gmail/too-late.mjs";
 import { STATE } from "../common";
-import { checks, choicesOf, SIGN, texts, type FeatureManifest } from "../types";
+import { checks, choicesOf, SIGN, texts, type Answers, type FeatureManifest } from "../types";
+
+// 说的是吵：给投诉的那一户一张字条（noise-accused.mjs）。
+const noiseNote = (a: Answers) => {
+  const v = texts(a, "about", "side", "neighbor", "name", "home");
+  const body = a.knowsNeighbor === true ? noiseNeighborNote({ ...v, about: v.about }) : null;
+  return body ? { title: "A note to the neighbor who hears it", recipient: "Your neighbor's email (or print it and put it under the door)", subject: "Working out the noise between our homes", body, watch: false } : null;
+};
 
 // 回应一封违规通知或警告（2026-12-18，车轮：这个功能的说明碾过帖子，最像的 900 个里完全办成 273 个，185 个没有别的功能管）。
 // 任何州都能用；填了州且该州有“罚款前通知与听证”的法（fine-dispute-states.mjs 已核对的表），信里点出法名；业主从自己的邮箱发出。已经开了罚款、且所在州有听证法律的，走“罚款异议”。
@@ -36,15 +44,17 @@ export const violationResponse: FeatureManifest = {
     { key: "closing", kind: "text", label: "Selling? Your closing date (e.g. August 1)", about: "the closing date, only if the person is selling this home and the notice is still open" },
     { ...STATE, required: false, ask: undefined, label: "Your state (optional; we name your state's notice and hearing law if it has one)" },
     { key: "condo", kind: "check", label: "My home is a condominium.", about: "true if the home is a condominium or condo unit" },
+    { key: "knowsNeighbor", kind: "check", more: true, label: "It is about noise, I know which neighbor reported it, and we can still talk.", about: "true only for a noise complaint, when the person knows for certain which neighbor complained (they spoke or that neighbor told them) and is not afraid of them; leave out if they only suspect who it was", when: (a) => noiseMatter(a.about, a.side) },
+    { key: "neighbor", kind: "text", exact: true, more: true, label: "That neighbor's name (optional)", about: "the name of the neighbor who complained about the noise, if said", when: (a) => a.knowsNeighbor === true && noiseMatter(a.about, a.side) },
     ...SIGN,
   ],
   subject: (a) => (a.closing ? "Violation notice to settle before my closing" : "Reply to a violation notice"),
   note: (a) => (a.closing ? "Send both letters today. The lender decides what it accepts, not the association, so ask it now. When the notice is closed, send that answer to the closing agent." : null),
   second: (a) => {
     const body = closingLetter(texts(a, "closing", "about", "stance", "name", "home"));
-    return body ? { title: "To the closing agent, the agents and the lender", recipient: "Emails of your closing agent, both real estate agents and the buyer's lender", subject: "Open association notice before our closing", body, watch: false } : null;
+    return body ? { title: "To the closing agent, the agents and the lender", recipient: "Emails of your closing agent, both real estate agents and the buyer's lender", subject: "Open association notice before our closing", body, watch: false } : noiseNote(a);
   },
-  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard") }),
+  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard", "knowsNeighbor") }),
   // 信里已经逐项要了的，它换个说法再要一遍就不收（2026-12-23 实测：规则和证据各要了两遍）。要对方留住录像的不算重复。
   covers: (a) => [
     /^(?!.*\b(?:keep|preserve|save)\b).*\bexact (?:rule|section|provision)\b/i,

@@ -1,6 +1,7 @@
 import { FINE_STATES, fineRule, hasSeparateCondoRule } from "@/workers/gmail/fine-dispute-states.mjs";
 import { letterText } from "@/workers/gmail/fine-dispute.mjs";
 import { stanceParts, VIOLATION_STANCES } from "@/workers/gmail/violation-response.mjs";
+import { noiseAsks, noiseMatter, noiseNeighborNote } from "@/workers/gmail/noise-accused.mjs";
 import { sinceAsk, sinceSay, tooLateLines, tooLateStep } from "@/workers/gmail/too-late.mjs";
 import { STATE } from "../common";
 import { type Answers, choicesOf, SIGN, texts, type FeatureField, type FeatureManifest } from "../types";
@@ -17,6 +18,13 @@ const ruleOf = (a: Answers) => {
 // 早就在那里的东西（too-late.mjs）：已经改好的不争期限；买来就这样的，至少从买房那天算起。
 const oldOf = (a: Answers) => { const v = texts(a, "since", "bought", "stance"); return v.stance === "fixed" ? "" : v.since || (v.stance === "before" ? v.bought : ""); };
 const { time: _time, theirs: _theirs, ...SIDES } = VIOLATION_STANCES as Record<string, string>;
+
+// 罚的是吵：给楼下（投诉的那一户）一张字条（noise-accused.mjs）。
+const noiseNote = (a: Answers) => {
+  const v = texts(a, "fines", "side", "neighbor", "name", "home");
+  const body = a.knowsNeighbor === true ? noiseNeighborNote({ ...v, about: v.fines }) : null;
+  return body ? { title: "A note to the neighbor who hears it", recipient: "Your neighbor's email (or print it and put it under the door)", subject: "Working out the noise between our homes", body, watch: false } : null;
+};
 
 // 罚款异议。2026-12-19 从手写页面改成说明书功能：以前 AI 在聊天和邮件里写不出这封信，信里也没有地方写业主自己的说法
 // （15018oo：邻居扔的沙发，75 元记在他账上）。主题带 [FG-FN-…]，抄送我们就立案计时：没给听证就发跟进信，听证前一天发清单（workers/gmail/fine-dispute.mjs）。
@@ -63,6 +71,8 @@ export const fineDispute: FeatureManifest = {
     { key: "since", kind: "text", more: true, label: "How long has it been there or like this? (e.g. 2014, or about 12 years)", about: "when the thing being fined was built, put up or changed, or how long it has been that way, as a year or a number of years (2014, about 12 years), only if the person said so; leave out for conduct such as parking, trash or noise" },
     { key: "bought", kind: "text", more: true, label: "When you bought the home, if it was already like this (e.g. March 2021)", about: "when the person bought the home, only if the condition was there before they owned it" },
     { key: "approvedOn", kind: "text", more: true, label: "Date of the approval, if the association approved it (e.g. June 4, 2024)", about: "the date of the association's written approval, only if they have one in writing" },
+    { key: "knowsNeighbor", kind: "check", more: true, label: "It is about noise, I know which neighbor reported it, and we can still talk.", about: "true only for a noise complaint, when the person knows for certain which neighbor complained (they spoke or that neighbor told them) and is not afraid of them; leave out if they only suspect who it was", when: (a) => noiseMatter(a.fines, a.side) },
+    { key: "neighbor", kind: "text", exact: true, more: true, label: "That neighbor's name (optional)", about: "the name of the neighbor who complained about the noise, if said", when: (a) => a.knowsNeighbor === true && noiseMatter(a.fines, a.side) },
     ...SIGN,
   ],
   // 格式由收信程序认（parseDirectFineSubject），别改；没有法可引的情况不立案，走普通的“没回音我们来跟进”。
@@ -72,6 +82,7 @@ export const fineDispute: FeatureManifest = {
   watch: (a) => !ruleOf(a).lawful || a.hearing === "done",
   // 期限放在最显眼处（2026-12-21 线上实测）：俄亥俄收到通知 10 天内不要求听证就失去这个权利，AI 写信时没说，要等对方拒绝了才问。
   note: (a) => { const { rule, lawful } = ruleOf(a); return rule ? ([rule.windowDays && `Deadline to ask for the hearing (${rule.law}): ${rule.ask}`, !lawful && rule.note].filter(Boolean).join(" ") || null) : null; },
+  second: noiseNote,
   letter: (a) => {
     const { state, kind } = ruleOf(a);
     const v = texts(a, "fines", "others", "hoaName", "name", "home", "side", "stance", "bought", "approvedOn", "since");
@@ -91,7 +102,7 @@ export const fineDispute: FeatureManifest = {
       hearing: typeof a.hearing === "string" ? a.hearing : "",
       heardOn: typeof a.heardOn === "string" ? a.heardOn : "",
       refusal: typeof a.refusal === "string" ? a.refusal : "",
-      asks: [...mine.asks, ...(v.stance === "before" ? [] : sinceAsk(oldOf(a)))].map((x) => (/^(Exactly|What|Whether|The|How) /.test(x) ? `Tell me ${x[0].toLowerCase()}${x.slice(1)}` : x)),
+      asks: [...mine.asks, ...(v.stance === "before" ? [] : sinceAsk(oldOf(a))), ...noiseAsks(v.fines, side, { together: a.knowsNeighbor === true })].map((x) => (/^(Exactly|What|Whether|The|How) /.test(x) ? `Tell me ${x[0].toLowerCase()}${x.slice(1)}` : x)),
     });
   },
 };

@@ -22,7 +22,7 @@ export const ownerContact: FeatureManifest = {
     { title: "Put the page on every door", text: "Do not count on a landlord to pass it on. The page tells whoever lives there what to do and how to give you a number." },
     { title: "Work the list of silent homes", text: "Mark each home as it answers. Split the rest among the directors and call or knock. For an owner you cannot find, the county's property tax record usually shows a mailing address." },
     { title: "Try it once", text: "Send one short test message to the whole list and see who does not get it. Agree now on who can shut off the water to each building." },
-    { title: "Then take the lasting changes to the owners", text: "Your documents say what the board can set by rule and what owners must vote on. First use Ask every owner what they prefer, one line for each change, so that an unpopular one does not sink the others. Have a lawyer in your state write the final text, and send a ballot to every home on this list." },
+    { title: "Then take the lasting changes to the owners", text: "Your documents say what the board can set by rule and what owners must vote on. First use Ask every owner what they prefer, one line for each change, so that an unpopular one does not sink the others. Have a lawyer in your state write the final text. Put a change to all owners writes the letters and the ballot for every home on this list." },
   ],
   recipient: "Every owner's email",
   fields: [

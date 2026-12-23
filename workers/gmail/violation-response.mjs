@@ -15,6 +15,7 @@
 //   协会要管失控的狗，这是正当的。所以另给一栏写“以后怎么防”：董事会要的是别再发生，能答上这个，多半就能结案。
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { noiseAsks } from './noise-accused.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
 import { VIOLATION_AZ, VIOLATION_AZ_CONDO } from './law-notes.mjs';
 import { curedLines } from './cured-first.mjs';
@@ -100,7 +101,7 @@ function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
   return before && before > today && before < usual ? before : usual;
 }
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(dueBefore(closing, today));
   const c = t(closing);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
@@ -111,6 +112,25 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
   const holds = stance !== 'approved' && /\b(I|we) (hold|have|keep|still have) [^.]{0,60}(certificate of compliance|written approval|approval (letter|email))/i.test(s);
   const partly = stance === 'disagree' && PARTLY.test(s);
   const amount = fineOf(fine);
+  // 他认了、也说了会做，没有罚款、没有别的争点（2026-12-23，153dcfd 外墙要冲洗）：再要证据、要听证、要登记日期，只会把一件小事拖长。
+  // 问清截止日、按时做完不罚、做完书面结案就够；还要一条依据，因为连排屋的外墙有时归协会管。
+  const agreed = stance === 'time' && !amount && !c && !heard && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
+  if (agreed) return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `I am replying to the notice${d ? ` dated ${d}` : ' I received'}${a ? ` about ${a}` : ''}.`,
+    s,
+    ...(t(plan) ? [`${sentence(plan)}`] : []),
+    '',
+    `Please tell me, by ${due}:`,
+    '1. The date by which it has to be done, and that there is no fine if it is done by then.',
+    '2. Which section of the governing documents makes this the owner\'s job, and its wording.',
+    '3. That you will close the notice in writing once I send you dated photos.',
+    ...curedLines(state, condo),
+    '',
+    'Please reply to this email so that we both have a record.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
   const mine = stanceParts({ stance: partly ? '' : stance, bought, approvedOn });
   const rule = state ? fineRule(state, condo ? 'condo' : 'hoa') : null;
   const law = rule && !rule.none && rule.law ? rule.law : '';
@@ -147,6 +167,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
         'How the hearing works: who decides, how long I have, whether I may bring a witness, and when I will get the decision and its reasons in writing.',
       ] : []),
       ...(amount ? [`Waive the ${amount} fine. If the board will not, show how much of it is for each item, take off any item you cannot connect to my home${partly || fixed ? ' or that has been corrected' : ''}, and tell me how to ask for a hearing on the rest.`] : []),
+      ...(fixed ? [] : noiseAsks(a, s, { list: true, together: knowsNeighbor }).filter((x) => !t(plan) || !x.startsWith('Whether the steps'))),
       ...(t(plan) ? ['Whether the steps above settle the concern. If not, what else the board would need to close the matter.'] : []),
     ].map((x, n) => `${(fixed ? 4 : 5) + n}. ${x}`),
     // 已经改好或答应改的、赶着过户的：该州写明改好就不能罚的，引那一句（cured-first.mjs）。

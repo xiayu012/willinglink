@@ -377,6 +377,7 @@ export function hearingReminder(ref, c) {
       'Bring:',
       '- The fine notice(s) and your dispute letter, with the date you sent it.',
       '- The rule each fine is based on. If the board never told you, say so: a fine needs a written rule behind it.',
+      ...(/\b(nois\w*|loud|bark\w*|music|footsteps?|stomp\w*)\b/i.test((c.fines || []).join(' ')) ? ['- For noise: ask who listened from the other home, on which days and at what times, and what was heard. Bring a list of what you changed and when, and ask which one further step would close it.'] : []),
       '- Your side of each fine in one or two sentences, with photos, messages, or witnesses if you have them.',
       `- The cap in ${c.state}: ${rule.cap}`,
       '',

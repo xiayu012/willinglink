@@ -3,8 +3,8 @@
  * 事情本身：改章程要等律师、等全体业主表决，今年冬天等不了。董事会现在就能做的是问到每一户住着谁、谁有钥匙、空房谁看着。
  * 这份名单也是以后表决的前提：外地房东收不到选票，票数就凑不够。
  * 第一封给业主；第二封是一张门上的纸，给住在里面的人，不靠房东转达。
- * 只问用得着的：不要租约复印件、身份证、驾照（亚利桑那写明不许要租约；得州准许要驾照号，紧急联系用不着）。
- * 引的只是“业主要告诉协会自己和住户的联系方式”，56 个辖区查过；内华达（116.335）要小区文件先写了才能要租客资料，所以那里只请、不引。见 law-sweeps/owner-contact.mjs。 */
+ * 只问用得着的：不要租约复印件、身份证、驾照（亚利桑那写明不许要租约；驾照号这类紧急联系用不着）。
+ * 引的只是“业主要告诉协会自己和住户的联系方式”，56 个辖区查过；内华达 116.335 里管这件事的那一款 2026-07-01 起没有了，所以那里只请、不引。见 law-sweeps/owner-contact.mjs。 */
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 
@@ -27,7 +27,6 @@ const DUTY = {
   Massachusetts: { condo: 'If this is a Massachusetts condominium, Mass. Gen. Laws ch. 183A, §4(6) requires every unit owner to give the association, in writing, the names of the tenants or occupants of the unit.' },
   Michigan: { condo: 'Under MCL §559.212(2), an owner who rents out a unit gives the association a copy of the lease or, without one, the names of the people living there. If you have done that, you only need to add the phone numbers.' },
   Ohio: { condo: 'Ohio Revised Code §5311.09(A)(2) and (3) requires every unit owner to give the association, in writing, the addresses and telephone numbers of the owner and of everyone living in the unit, and to report a change within 30 days.' },
-  Texas: { condo: 'If our condominium is governed by Texas Property Code chapter 82, §82.114(e) and (f) requires every owner to give the association a mailing address and telephone number, the name and telephone number of anyone else living in the unit, and those of any agent who manages it, and to report a change within 30 days.' },
   Virginia: {
     hoa: 'Va. Code §55.1-1806(B) lets the association require an owner who rents out a home to give the names, contact information and vehicles of the people living there, and of the owner\'s agent.',
     condo: 'Va. Code §55.1-1973(B) lets the association require an owner who rents out a unit to give the names, contact information and vehicles of the people living there, and of the owner\'s agent.',
