@@ -218,6 +218,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Threats, stalking or coming back after being told not to: harassment-order, and 911 in danger. Not for an owner writing about a hostile director (board-conduct).",
     cannot: "It cannot stop the owner from criticizing the board, writing an article, campaigning or collecting proxies, and it does not try to. It decides no fine and threatens nothing. It gives the board no power over a public street and does not file a court request for a neighbor. The board still has to answer records requests and repair reports.",
   },
+  "meeting-order": {
+    use: "Someone on the board or the manager says owners disrupt open board meetings: they take all the comment time, interrupt, insult. Also questions about time limits, muting, cameras or removing someone. Gives a page of comment rules for all owners, with the state's law on speaking, and a script for the chair with the motion, the opening words, one warning and how to end a turn.",
+    avoid: "One owner's angry messages or visits between meetings: angry-owner. Threats: harassment-order. An owner shut out of meetings: open-meetings.",
+    cannot: "It does not require cameras: some owners have none, and California, Washington and Florida condominiums need a phone option. It bans no one and fines no one. Only the laws of Washington and Minnesota (from 2027) were found to let the chair remove a person after a warning; elsewhere it ends the turn and mutes. The board still has to vote on the rules.",
+  },
   "board-conduct": {
     use: "One director or officer is hostile to them, retaliates, acts alone without the board or misuses their information. Also a threat to sue (defamation, cease and desist) or a fine for complaining, posting or reviewing: pick kind threat. Written to the whole board.",
     avoid: "Not to remove directors (petition) and not for a threatening neighbor (that is for police).",
