@@ -168,6 +168,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for a violation fine (fine-dispute) or for a general dues increase (assessment-increase).",
     cannot: "Does not stop collection or erase the balance; they should not just stop paying. When the owner has court papers and gives the state, the letter adds what that state requires before an association may foreclose (a minimum amount or months overdue, a board vote, or no foreclosure for fines alone) for the states where that was found: Arizona, California, Connecticut, Delaware, Georgia, Maryland, North Carolina, Vermont, Washington. Other states get no such line, and that does not mean there are no conditions.",
   },
+  "bought-before-assessment": {
+    use: "They bought recently and the association now wants a special assessment, a loan payoff or money for a project that began before they owned the home. First ask what the resale papers from the purchase say and when the charge was approved; if they do not know, the letter asks the association for both. Once they know, it writes to the association, quoting the state's law where we have read one, or a neutral letter to the seller through the title company.",
+    avoid: "Not for the previous owner's unpaid dues or an old balance (account-dispute), or for an owner who only doubts the amount or how it was adopted (assessment-increase).",
+    cannot: "Does not promise that the seller or the association will pay. If the papers listed it, or it all started after closing, it most likely falls to the buyer; say so. The laws we quote do not cover a charge approved after closing, and in many states they are only for condominiums. The purchase contract may decide it and we have not read it.",
+  },
   "assessment-increase": {
     use: "Dues jumped or a special assessment appeared: asks for the budget, notice, minutes, the authority and how it was calculated. California and a few states have rules on big increases or owners rejecting a budget. Also when each home's share is calculated differently from the documents (bedrooms instead of square footage, small units paying the same); they should keep paying meanwhile.",
     avoid: "Not for a single wrong charge on their own account (account-dispute).",

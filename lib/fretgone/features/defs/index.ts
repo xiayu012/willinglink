@@ -19,6 +19,7 @@ import { boardSeats } from "./board-seats";
 import { boardSnowPlan } from "./board-snow-plan";
 import { boardViolationNotice } from "./board-violation-notice";
 import { boardWelcomeLetterFeature } from "./board-welcome-letter";
+import { boughtBeforeAssessment } from "./bought-before-assessment";
 import { changeRequest } from "./change-request";
 import { conflictNotice } from "./conflict-notice";
 import { contestLien } from "./contest-lien";
@@ -104,6 +105,7 @@ export const MANIFEST_BY_ID = {
   "board-snow-plan": boardSnowPlan,
   "board-violation-notice": boardViolationNotice,
   "board-welcome-letter": boardWelcomeLetterFeature,
+  "bought-before-assessment": boughtBeforeAssessment,
   "change-request": changeRequest,
   "conflict-notice": conflictNotice,
   "contest-lien": contestLien,
