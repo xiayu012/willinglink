@@ -12,6 +12,7 @@ import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
 import { feeOnMyAccount, payTerms } from "@/workers/gmail/pay-terms.mjs";
 import { asksToResign, leavesAtTermEnd, wantsPeople } from "@/workers/gmail/board-seats.mjs";
 import { boardNeverAnswers } from "@/workers/gmail/owner-inquiry.mjs";
+import { restartingHoa } from "@/workers/gmail/hoa-restart.mjs";
 import { paidCollector } from "@/workers/gmail/account-cleared.mjs";
 import { petAllowedWhenBought } from "@/workers/gmail/pet-bought.mjs";
 import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
@@ -21,7 +22,7 @@ import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
-import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
+import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
@@ -638,6 +639,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "fine-dispute" && got.noticeOnly === undefined && old?.values.noticeOnly === undefined && fineOnlyThreatened(said)) got.noticeOnly = true;
   if (id === "board-conduct" && handsOn(said) && (!got.kind || got.kind === "threat" || got.kind === "rude") && (!old?.values.kind || old.values.kind === "threat" || old.values.kind === "rude")) got.kind = "hands";
   if (id === "board-conduct" && !got.police && !old?.values.police && policeSaid(said)) got.police = policeSaid(said);
+  // 是他们自己在把多年没人管的协会办起来：没有董事可写，写给每一户（2026-12-23，tilk0u）。
+  if (id === "good-standing" && restartingHoa(said)) got.side = "restart";
   if (id === "written-answer" && got.silent === undefined && old?.values.silent === undefined && boardNeverAnswers(said)) got.silent = true;
   // 没说过自己收到通知，信里就不能写“我收到一份通知”。
   if (id === "equal-enforcement" && !citedMyself(said)) { got.uncited = true; if (/\b(?:cited|notice|fined)\b/i.test(String(got.cited ?? ""))) got.cited = "how residents use the property"; }
@@ -1018,6 +1021,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       [REPAIR_ID, needsPressureRepair(theirWords(state))],
       [PRESUIT_ID, needsPresuitOffer(theirWords(state), state.drafts.map((d) => d.values?.state))],
       // 写给全体董事的那封在这些州本身就是挂号的书面询问，写过它就不再放第二封。
+      [STANDING_ID, needsRestart(theirWords(state))],
       [INQUIRY_ID, needsInquiry(theirWords(state)) && !done.has("board-conduct") && !offers.some((o) => o.id === "board-conduct")],
       [HAZARD_ID, needsHazardReport(theirWords(state), state.drafts.map((d) => d.values?.state))],
     ];
