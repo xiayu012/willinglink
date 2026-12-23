@@ -18,6 +18,10 @@
  * 告知信只写已知的和还没定的，不说是谁失职，不写没定的价钱；写明这次会不表决，免得业主以为自己能否决或已经同意。 */
 /* 读帖 2026-12-23（r/HOA 1fy94pu，田纳西：章程年底续期，董事会要把最高 500 美元的罚款写进章程，业主表决，日期没定）：
  * 只有写了投票时间才当成业主表决，日期没定就又写成“董事会自己的规则草稿”。加 ownersVote：业主表决、日期不知道，也走业主表决那一条，并先问日期。 */
+/* 读帖 2026-12-23（r/HOA 1xgbvrs，密西西比 51 户新小区刚从开发商手里接过来：会长自己看、自己交了一长串违规，另外两位董事连照片都不看就不同意）：
+ * 逐户的违规通知我们有，前面这一步没有：董事会还没有一把共同的尺子，业主也没听董事会说过。会长一个人不能替董事会执行。
+ * 加一种 standard：给董事的信请大家同意五件事（看什么、谁去看、先提醒再通知、罚款要表决、已有的单子先压住），第二封给每一户，同意后直接发。
+ * 不争“单子对不对”，先争得来同一把尺子；董事自己的家一样看。不引法条：听证那一步由逐户通知那边按州处理。 */
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { insideLines } from './inside-unit.mjs';
@@ -31,6 +35,7 @@ export const PROPOSAL_KINDS = {
   decide: 'Decide on something the community needs',
   inform: 'Tell all owners about big work before they get the bill',
   volunteer: 'Let neighbors clean up or improve a shared area themselves',
+  standard: 'Agree how the board checks and enforces the rules, the same for every home',
 };
 const ASK = {
   adopt: 'I am asking the board to consider adopting a rule or policy.',
@@ -40,14 +45,16 @@ const ASK = {
   decide: 'I am asking the board to consider and decide on a matter for the community.',
   inform: 'I would like us to tell all owners about the work that is coming, before anyone gets a bill.',
   volunteer: 'Some of us would like to clean up or improve a shared area ourselves, with the board\'s approval.',
+  standard: 'I would like us to agree on one way to check and enforce the rules before any more notices go out.',
 };
 // 填进来的话有时尾巴带分号、句号打了两个（2026-12-23 线上实测：“committee;.”“palettes.. Owners”），收干净再放进信里。
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' ').replace(/(?<!\.)\.\.(?!\.)/g, '.').replace(/[;,:\s]+$/, ''); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, state = '', inside = false, clause = '', vote = '', ownersVote = false, wrongDate = '', work = '', meeting = '', assessment = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, state = '', inside = false, clause = '', vote = '', ownersVote = false, wrongDate = '', work = '', meeting = '', assessment = false, rules = '', start = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, PROPOSAL_DAYS));
   const draft = kind === 'draft';
   if (kind === 'inform') return informLetter({ work, why, meeting, assessment, hoaName, name, due });
+  if (kind === 'standard') return standardLetter({ rules, why, hoaName, name, due });
   const byOwners = draft && (Boolean(phrase(vote)) || ownersVote);
   const [v, c, d] = [draft ? phrase(vote) : '', draft ? quoted(clause) : '', draft ? sentence(wrongDate) : ''];
   const [p, y, s, o] = [sentence(proposal), sentence(why), sentence(support), sentence(offer)];
@@ -104,7 +111,7 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
  * @param {{ kind?: string, proposal?: string, director?: boolean, vote?: string, ownersVote?: boolean }} a @returns {string[]} */
 export function proposalJointItems({ kind = '', proposal = '', director = false, vote = '', ownersVote = false }) {
   const p = String(proposal ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
-  if (!p || director || kind === 'inform' || /\b(I|I'm|I'd|me|my|mine)\b/.test(p)) return [];
+  if (!p || director || kind === 'inform' || kind === 'standard' || /\b(I|I'm|I'd|me|my|mine)\b/.test(p)) return [];
   if (kind === 'draft' && (phrase(vote) || ownersVote)) return [
     `Before owners vote, change the draft: ${p}`,
     'Put the disputed part to its own vote, so that owners can accept the rest without it',
@@ -173,8 +180,54 @@ function informLetter({ work, why, meeting, assessment, hoaName, name, due }) {
   ].join('\n');
 }
 
+const FIX_DAYS = 14;
+/** 董事写给其他董事：先定一把尺子。 */
+function standardLetter({ rules, why, hoaName, name, due }) {
+  const [r, y] = [phrase(rules), sentence(why)];
+  return [
+    hoaName ? `To the directors, ${hoaName}` : 'To the directors', '',
+    ASK.standard,
+    ...(y ? ['', y] : []), '',
+    'If one director decides which homes get a notice, it looks personal, even when the notice is right. If we agree on the same steps for every home, nobody has to defend a list.', '',
+    'I ask the board to approve these five points in one recorded vote:', '',
+    `1. What we check: ${r ? `${r}. ` : 'a short list of rules that are already written in our documents. '}For each one we agree on what is plainly over the line, with a photo as the example, and leave the small things alone.`,
+    '2. Who checks: the management company, on a set day once a month, from the street, every home including ours. If we have no manager, two directors go together.',
+    `3. First a friendly reminder with a photo, and ${FIX_DAYS} days to fix it or ask for more time. No fine and no fee.`,
+    '4. Only if it is still there after that: a written notice that names the rule, and a chance to be heard. Any fine takes a vote of the board and has to be allowed by our documents.',
+    '5. Reports of this kind already sent in wait. Every home starts fresh once it has the message below, and the first check comes after that.', '',
+    'With this I am sending you a message for every home. Please send me your changes to both.', '',
+    `Please answer by ${due}, and tell me which point you would change. If you would rather talk first, let us put it on the agenda of the next board meeting. I will go by what the majority decides.`,
+    ...(name ? ['', name] : []),
+  ].join('\n');
+}
+function standardNotice({ rules, start, hoaName, name }) {
+  const [r, d] = [phrase(rules), phrase(start).replace(/^(?:on|from|starting|as of) /i, '')];
+  return {
+    title: 'For every home: send it once the board agrees',
+    recipient: 'All owners\' emails (mail it to homes without one)',
+    subject: 'How we will check the community rules, the same for every home',
+    watch: false,
+    body: [
+      hoaName ? `To every home in ${hoaName}` : 'To every home', '',
+      'The board has agreed on one way to look after the community rules. It is the same for every home, including the directors\' homes.', '',
+      `What we will look at: ${r ? `${r}.` : 'the few rules everyone can see from the street.'} Small things are not the point.`,
+      `When: once a month, from the street.${d ? ` The first check is on ${d}.` : ' We will tell you the date of the first check before it happens.'} For these items every home starts fresh.`, '',
+      'What happens if something needs attention:',
+      `1. You get a friendly reminder with a photo. You have ${FIX_DAYS} days to fix it. There is no fine and no fee.`,
+      '2. If you need more time, or the plant or lawn is still the builder\'s to replace, reply and tell us. We will agree on a date.',
+      '3. Only if nothing happens do we send a written notice. You can tell the board your side before it decides anything.', '',
+      'Please reply if:',
+      '- You never received a copy of the rules. We will send you one.',
+      '- You are ill, away or cannot do the work right now. A neighbor may be able to help.',
+      '- You think one of these rules no longer fits our community. Rules can be changed, and we would like to know.', '',
+      ...(name ? [name] : []), 'For the board',
+    ].join('\n'),
+  };
+}
+
 /** 给全体业主的告知信，董事会同意后发。 */
-export function ownersNotice({ kind = '', work = '', why = '', meeting = '', assessment = false, hoaName = '', name = '' }) {
+export function ownersNotice({ kind = '', rules = '', start = '', work = '', why = '', meeting = '', assessment = false, hoaName = '', name = '' }) {
+  if (kind === 'standard') return standardNotice({ rules, start, hoaName, name });
   if (kind !== 'inform') return null;
   const [w, y, m] = [phrase(work), sentence(why), phrase(meeting)];
   return {
