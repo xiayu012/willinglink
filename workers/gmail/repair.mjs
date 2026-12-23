@@ -10,6 +10,7 @@ import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { groupTag, newGroupRef } from './thread-tags.mjs';
 import { lossKind, lossLawLines, masterPolicyAsk, ownInsurerLetter } from './insured-loss.mjs';
+import { isDryerVent, throughAsks, throughNotice } from './through-home.mjs';
 import { utilityLawLines, utilityStartAsk } from './utility-restore.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
 const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
@@ -90,7 +91,7 @@ export const insuredLoss = ({ condo = false, problem = '', damage = '', history 
 export const repairInsurerLetter = (/** @type {any} */ a) => (insuredLoss(a) ? ownInsurerLetter({ ...a, cannot: a.urgent && a.cannot ? canNot(t0(a.cannot)) : '', loss: insuredLoss(a) }) : null);
 const t0 = (/** @type {string} */ x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', today = fineToday() }) {
+export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -98,6 +99,8 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
   const loss = insuredLoss({ condo, problem, damage, history });
   const insurerAsks = loss ? (/** @type {number} */ n) => masterPolicyAsk(state, loss)(n).map((x, i) => (i ? x : x + KEEP_ASK)) : damage && INSURER_ASK;
   const pressure = PRESSURE.test(`${problem} ${damage}`);
+  const other = throughAsks({ through, visit, state, condo, problem, where }).map((x) => (/** @type {number} */ n) => `${n}. ${x}`);
+  const vent = isDryerVent(`${problem} ${where}`) && /\b(clog\w*|block\w*|lint|back\w*|fire|smok\w*|hot|overheat\w*|clean\w*)\b/i.test(`${problem} ${where} ${damage}`);
   const service = { state, condo, said: [t(problem), t(cannot)] };
   const timeline = String(history || '').split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
   return [
@@ -115,17 +118,18 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
     ...(urgent
       ? [
           `1. Tell me by ${due} the date work will start and who will do it.`,
-          `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
+          // 活在别人家里，他自己请的人进不去：只问从我这边能做的。
+          `2. Until then, may I have ${other.length && !tempFix ? 'my own technician clear what can be reached from my side, at the association\'s cost? Please answer yes or no.' : `${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`}`,
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]
       : [
           `1. Tell me in writing, by ${due}, when the repair will be done.`,
           '2. Tell me who will do it.',
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]),
     ...utilityLawLines(service),
     ...(loss ? lossLawLines(state, loss) : []),
@@ -134,13 +138,16 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
     'If the association says this is my responsibility, please quote the provision of the governing documents or the map that assigns it, in writing. Without it, I will treat the repair as the association\'s.',
     ...(access ? ['', /^(on|any|every|each|week|after|before|from|between|in|at|during|by|when|today|tomorrow|mon|tue|wed|thu|fri|sat|sun|\d)/i.test(t(access)) ? `You can reach the area ${t(access)}.` : `About access: ${t(access)}.`] : []),
     // 2026-12-18 jimmy：信里写明后果和手段。只在有损害或紧急时写，免得为一个坏掉的小物件搬出查验员和保险。
-    ...(damage || urgent || pest
+    ...(vent
+      ? ['', `If I have no date by ${due}, I will ask the city or county fire marshal to look at the vent${damage ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : ''}.`]
+      : damage || urgent || pest
       ? ['', `If I have no date by ${due}, I will ask ${pest ? 'the city or county health department' : 'city or county code enforcement'} to inspect${loss ? '. My own insurer may also seek recovery from the association' : damage ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : pest ? '' : '. If my home is damaged, I will also report it to my own home insurer'}.`]
       // 读帖 2026-12-19：蟑螂、大门坏、井盖异响这类没写“损害”的，以前信里没有任何后果。
       : ['', `If I have no date by ${due}, I will send this request to the other owners and ask that it be put on the agenda of the next board meeting.`]),
     '',
     'Please reply to this email.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+    ...throughNotice({ through, visit, problem, where, home, hoaName, urgent, today }),
   ].join('\n');
 }
 

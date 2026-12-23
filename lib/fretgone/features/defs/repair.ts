@@ -11,7 +11,7 @@ export const repair: FeatureManifest = {
   title: "Get a repair done",
   what: "Asked for months and still waiting? Send the board a written repair request with every date and a date to answer by.",
   example: "Water has been leaking through my bathroom ceiling since before Christmas, and the hallway drywall is now sagging and stained. I first reported it to the Oak Hollow HOA on January 10, 2025, and all they have said is that someone will look at it, so I can't use the shower and the damage keeps spreading. Please send a contractor, and if you can't send one by February 15, I will arrange a temporary plumber patch myself. My name is Denise Pruitt, 84 Magnolia Court, Birmingham, Alabama, Oak Hollow HOA.",
-  pickNote: "Only when the HOA or management has to repair or maintain something and has not done it; not for the owner's own upkeep, such as watering their lawn, and not as a first step for water coming from a neighbor.",
+  pickNote: "Only when the HOA or management has to repair or maintain something and has not done it; not for the owner's own upkeep, such as watering their lawn, and not as a first step for water coming from a neighbor. Also when the work can only be done from inside a neighbor's home and the association told them to ask that neighbor.",
   audience: "owner",
   card: { group: "repairs", button: "Get a repair done", text: "Asked for months and still waiting? Send the board a written repair request with every date you already asked and a date to answer by. If it stays silent, we send you the next step." },
   steps: (a) => {
@@ -20,6 +20,7 @@ export const repair: FeatureManifest = {
     return [
       { title: "Send a written repair request", text: "With the dates you already asked, and a date to answer by." },
       { title: urgent ? "No answer in 2 days" : "No answer in 14 days", text: state === "California" ? "We send you a meet-and-confer request. The board can't refuse it." : "We send you a follow-up letter." },
+      ...(a.through ? [{ title: "The board contacts the other owner, not you", text: "It has that owner's address. A notice it can forward is at the end of your letter. If that owner does not answer the board, the board can send the formal access notice.", href: "/#entry-request-preview" }] : []),
       { title: "Keep paying your dues", text: "Stopping payment usually brings late fees and collection, even when the repair is overdue. Pay, and say in writing that you are paying while you dispute the repair." },
       { title: "Get written approval before you fix it yourself", text: "If it is the association's to repair, hiring your own contractor and sending the bill usually is not paid back, and changing shared property without approval can bring a fine. Ask in writing first." },
     ];
@@ -48,6 +49,9 @@ export const repair: FeatureManifest = {
     { key: "selling", kind: "check", more: true, label: "I am selling or refinancing, and this is holding it up.", about: "true only if the owner said they are selling, planning to sell soon, or refinancing" },
     { key: "selfDo", kind: "check", more: true, label: "If they cannot do it soon, I am willing to have it done myself.", about: "true only if the owner offered or wants to do the work or hire someone themselves" },
     { key: "waiting", kind: "check", more: true, label: "They say it has to wait for a bigger project or for bids.", about: "true only if the HOA or manager said this waits for a larger project, a replacement program, a vendor or bids" },
+    // 活只能从别人家里干（2026-12-23，1l88w3y）：请协会去约那一户，信后面附一张能直接转发的通知。
+    { key: "through", kind: "text", label: "It can only be fixed from inside another home (e.g. the unit above mine)", about: "It can only be fixed from inside another home (e.g. the unit above mine)" },
+    { key: "visit", kind: "text", label: "When your own technician is coming, if booked (e.g. Thursday morning)", about: "When your own technician is coming, if booked (e.g. Thursday morning)", when: (a) => !!a.through },
     { key: "access", kind: "text", label: "When they can get in (e.g. weekdays after 5 p.m.)", about: "the days or hours the HOA or its contractor can get into the home, only if they gave them" },
     ...SIGN,
   ],
