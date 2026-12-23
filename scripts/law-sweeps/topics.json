@@ -549,5 +549,25 @@
         "Atlantis"
       ]
     }
+  },
+  "owner_enforces_covenants": {
+    "key": "业主本人可以直接对不守章程的别的业主提起诉讼，不必等协会出面",
+    "label": "an owner may bring an action against another owner",
+    "has": "(?=.*(owner|member|person|purchaser|resident|lessee))(?=.*(action|suit|claim|proceeding|enforce|relief|remed|damages|injunct))(?=.*(aggrieved|adversely affected|may be brought|may bring|maintain|enforce|cause of action|has a claim))",
+    "not": "small claims court clerk|landlord",
+    "ask": "that an individual owner or member (or any aggrieved or adversely affected person) may bring an action, sue or enforce the declaration, bylaws, rules or covenants of a homeowners, planned community or condominium association against another owner, member or occupant who does not comply. A provision that an action is maintainable by the association or by an aggrieved owner counts. Do not include provisions that let only the association sue, or that let an owner sue only the association, a director, a manager, the declarant or a developer",
+    "comment": "有：条文写明业主（或受影响的人）自己可以对不守章程的别的业主、住户起诉或请求执行。只许协会起诉的、只许告协会或开发商的不算。没有：没摘到。起因：r/HOA 1b4g6x6，佛州邻居没报批种了五十棵棕榈，业主问协会不管怎么办。",
+    "look": "condominium act, the HOA or planned community act, the common interest ownership act, and statutes on enforcing restrictive covenants",
+    "exam": {
+      "yes": {
+        "Florida": "720.305",
+        "Michigan": "559.207",
+        "Virginia": "55.1-1915"
+      },
+      "no": [
+        "Wyoming",
+        "Atlantis"
+      ]
+    }
   }
 }
