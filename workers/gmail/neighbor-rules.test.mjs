@@ -145,3 +145,23 @@ console.log('neighbor-rules tests passed');
   if (process.argv.includes('--print')) console.log(board, '\n=====\n', school);
   console.log('shortcut tests passed');
 }
+
+// 批过，但盖的比图上多（hxjrzq）：不争申诉权，请协会拿批的图对现场。
+{
+  const { neighborRulesLetter: n, neighborRulesBoardLetter: b, neighborRulesJointItems: j, neighborReport: r, problemKind: k, boardSubject: s } = await import('./neighbor-rules.mjs');
+  const what = 'The approved plans did not show a 1,500 square foot addition that blocks my mountain view, and the owner never sent the revised plans they agreed to';
+  assert.equal(k('changed_without_approval', what), 'built_beyond_approved_plans');
+  assert.equal(k('other', 'They built a shed and never asked for approval'), 'changed_without_approval');
+  assert.equal(k('noise', what), 'noise');
+  const board = b({ problem: 'other', what, rule: 'guidelines: additions may not materially block views', unit: '14 Ridge Road', reported: 'June 12', today: '2026-12-23' });
+  assert.match(board, /not appealing the approval/);
+  assert.match(board, /Work that was approved can go on/);
+  assert.match(board, /materially block views/);
+  assert.match(board, /reported this to the association on June 12/);
+  assert.match(n({ problem: 'other', what, today: '2026-12-23' }), /pole or tape/);
+  assert.match(r({ problem: 'other', what }), /only about the permit/);
+  assert.equal(j({ problem: 'other', what }).length, 5);
+  assert.match(s('other', what), /compare the approved plans/);
+  if (process.argv.includes('--print')) console.log(board, '\n=====\n', n({ problem: 'other', what, today: '2026-12-23' }));
+  console.log('beyond plans tests passed');
+}

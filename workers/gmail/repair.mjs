@@ -13,6 +13,7 @@ import { lossKind, lossLawLines, masterPolicyAsk, ownInsurerLetter } from './ins
 import { isMissingPart, missingPartLetter } from './missing-part.mjs';
 import { isDryerVent, throughAsks, throughNotice } from './through-home.mjs';
 import { utilityLawLines, utilityStartAsk } from './utility-restore.mjs';
+import { isShellLeak, shellAsks, shellFirst, shellJointItems } from './shell-leak.mjs';
 import { fireAccessLines, harmKind, isRoad, onRoad, roadAsks, roadConsequence, roadDueLines, roadJointItems } from './road-repair.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
 const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
@@ -75,7 +76,7 @@ const INSURER_ASK = (n) => `${n}. Tell me whether the association has reported t
 
 // 栏位要的是一个名词，AI 常填成整句（“Other buildings had balconies replaced last year”），硬接就成了 “done at Other buildings … had”（2026-12-23 实跑）。
 const SENTENCE = /\b(is|are|was|were|has|have|had|got|get|gets|keep|keeps|leak|leaks|leaked)\b/i;
-const low = (/** @type {string} */ x) => x.replace(/^(The|My|Our|Their|A|An|Other|Another|Many|Most|Some|Several|All|Both|Every|Each|One|Two|Three|Four|Five|At|In|On)\b/, (m) => m.toLowerCase());
+const low = (/** @type {string} */ x) => x.replace(/^(Rain|Rainwater|Water|Sewage|Mold|The|My|Our|Their|A|An|Other|Another|Many|Most|Some|Several|All|Both|Every|Each|One|Two|Three|Four|Five|At|In|On)\b/, (m) => m.toLowerCase());
 
 // 地点原话可能自带介词或大写（"By my driveway"、"The hallway"），直接接 at 会变成 "at By my driveway"（2026-12-19 实跑两次）。
 const place = (w) => {
@@ -138,6 +139,7 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
   const pest = PEST.test(String(problem));
   const loss = insuredLoss({ condo, problem, damage, history });
   const road = isRoad(problem, where);
+  const shell = !road && !urgent && isShellLeak({ problem, where, others });
   // 伤的是人、不是房子：自己的房屋保险不管，信里不能说“会报给我的房屋保险”（2026-12-23，u2sr8w 颠到脖子疼）。
   const hurt = harmKind(damage) === 'body' && !HOUSE.test(String(damage));
   const insurerAsks = road ? null : hurt ? HURT_ASK : loss ? (/** @type {number} */ n) => masterPolicyAsk(state, loss)(n).map((x, i) => (i ? x : x + KEEP_ASK)) : damage && INSURER_ASK;
@@ -171,11 +173,11 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
           ...[...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]
       : [
-          road ? `1. Tell me in writing, by ${due}, who on the board or at the management company is in charge of the roads.` : `1. Tell me in writing, by ${due}, when the repair will be done.`,
-          road ? '2. Tell me what road work is planned now, with its dates and contractor. If none is, please say so.' : '2. Tell me who will do it.',
+          road ? `1. Tell me in writing, by ${due}, who on the board or at the management company is in charge of the roads.` : shell ? shellFirst(human(due))[0] : `1. Tell me in writing, by ${due}, when the repair will be done.`,
+          road ? '2. Tell me what road work is planned now, with its dates and contractor. If none is, please say so.' : shell ? shellFirst(human(due))[1] : '2. Tell me who will do it.',
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[...(road ? roadAsks({ redo, damage, due }) : []), ...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && !road && REDO_ASK, unseen && !road && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[...(road ? roadAsks({ redo, damage, due }) : []), ...(shell ? shellAsks(today) : []), ...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && !road && REDO_ASK, unseen && !road && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]),
     ...utilityLawLines(service),
     ...(loss ? lossLawLines(state, loss) : []),
@@ -204,6 +206,7 @@ export function repairJointItems({ problem = '', others = '', doneAt = '', where
   if (isRoad(problem, where)) return roadJointItems({ problem, paidFor });
   const t = (/** @type {string} */ x) => String(x || '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
   if (!t(others) || !t(problem)) return [];
+  if (isShellLeak({ problem, where, others })) return shellJointItems();
   return [
     `Inspect every home with this problem and send the owners the report: ${low(t(problem))}`,
     'Give the owners a written repair schedule with dates for each home or building, and make anything unsafe safe now',

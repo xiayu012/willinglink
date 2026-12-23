@@ -8,6 +8,7 @@
 import { greeting, human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { ownerEnforcesLine } from './owner-enforces.mjs';
+import { stayOutNotice } from './unproven-notices.mjs';
 
 export const NEIGHBOR_RULES_DAYS = 7;
 export const PROBLEMS = {
@@ -44,8 +45,15 @@ export const PROBLEMS = {
   // 归到“院子没打理”时，信里说他不维护院子，还威胁去市里举报；种树多半不犯市里的规定，那句没有依据。
   // 真正的抓手是报批：有没有申请、批了什么，只有协会知道。先问清楚；没报批就请他补交，按对别家一样的标准审。批过的，这件事就到此为止。
   changed_without_approval: { label: 'Planted, built or lit something without approval', phrase: 'a change at your home that, as I understand it, needed the association\'s approval first' },
+  // 读帖 2026-12-23（hxjrzq）：邻居交的图没画出整个加建，批了以后盖起一千五百平方尺，挡了山景；会上他答应交降低屋顶的新图，没交，继续盖。
+  // 董事会回信说“邻居的批准您无权申诉”。申诉批准和“盖的是不是批的那样”是两件事，后一件本来就归协会查。所以不争申诉权，
+  // 只请它把批的图和现场放在一起对，没画的那部分补报再审，会上答应的事给个日期。批的图里要是真画了，这件事按批准算。
+  built_beyond_approved_plans: { label: 'Building more than the approved plans show', phrase: 'an addition that, as I understand it, goes beyond the plans the association approved' },
   other: { label: 'Something else', phrase: 'a problem with the community rules' },
 };
+/** 批过，但盖的和批的图对不上。只认图纸没画、超过批准、答应的新图没交这几种说法；从没报批的仍归上一类。 */
+const BEYOND = /\b(?:plans?|drawings?|documents|application)\b[^.;]{0,40}\b(?:did not|didn['’]?t|does not|doesn['’]?t|do not|don['’]?t|never|failed to)\s+(?:show|outline|include|mention|disclose|describe)|\b(?:not (?:shown|outlined|included|disclosed) (?:in|on)|beyond|(?:larger|bigger|taller|higher|different) (?:than|from))\b[^.;]{0,30}\b(?:plans?|drawings?|approv\w+)\b|\b(?:never|not|didn['’]?t|hasn['’]?t)\b[^.;]{0,25}\b(?:new|revised|updated|corrected) (?:plans?|drawings?)\b/i;
+const BUILDING = /\b(additions?|extensions?|(?:second|third|upper) (?:story|floor|level)|roof(?:line)?|remodel\w*|renovation|garage|deck|patio|shed|fence|wall|pool)\b/i;
 const DEVICE = /\b(spikes?|spike mats?|chil(?:l)?i(?: powder)?|pepper|mothballs?|ultrasonic|(?:high|ultra)[- ]frequency|high[- ]pitched|(?:sound|noise) (?:device|machine|emitter)|deterrents?|repell[ae]nts?|repellers?)\b/i;
 const SHARED = /\b(common|shared|walkways?|sidewalks?|paths?|hallways?|corridors?|courtyards?|stairs|stairwells?|lobby|breezeways?)\b/i;
 /** 说的是没报批就动工，却被归成院子没打理或其他的，也改过来。 */
@@ -62,11 +70,13 @@ const plain = (x) => {
 };
 const LIGHTS = /\b((spot|flood|landscape )?lights?|lighting|leds?)\b/i;
 const PLANTS = /\b(trees?|palms?|hedges?|bushes|shrubs|bamboo|plants)\b/i;
+const FENCED = /\b(fenced?|gates?|climb\w*|jump\w*|broke in|breaks? in|back ?yard)\b/i;
 const SHORTCUT = /\b(short ?-?cuts?|cut(s|ting)? (through|across)(?! (\w+ )?(\w+ )?(fences?|walls?|wires?|pipes?|cables?|roots?|branch\w*|trees?|hedges?)\b)|foot ?paths?|walk(s|ing)? (through|across) (my|our|people['’]s|private|the) (\w+ )?(yards?|lots?|property|properties|lawns?))\b/i;
 const PLACE = /\b(schools?|church|temple|mosque|stores?|shops?|clinic|office|college|campus|gym|daycare)\b/i;
 /** 说的明明是放在公共地方的东西，却被归成隐患、噪音、垃圾或其他的，由代码改过来。 */
 export const problemKind = (problem, what = '') => (['unsafe', 'noise', 'trash', 'smoke', 'pets', 'other', ''].includes(problem) && DEVICE.test(what) && SHARED.test(what) ? 'item_placed_in_shared_area'
   : ['parking', 'other', ''].includes(problem) && STUCK.test(what) && !OVER.test(what) ? 'car_blocked_now'
+  : ['construction', 'yard', 'unsafe', 'changed_without_approval', 'other', ''].includes(problem) && BEYOND.test(what) && BUILDING.test(what) ? 'built_beyond_approved_plans'
   : ['entering', 'other', ''].includes(problem) && SHORTCUT.test(what) ? 'people_cutting_through'
   : ['yard', 'other', ''].includes(problem) && NOT_APPROVED.test(what) && CHANGE.test(what) ? 'changed_without_approval' : problem);
 const HIGH = /\b(ultrasonic|(?:high|ultra)[- ]frequency|high[- ]pitched|(?:sound|noise) (?:device|machine|emitter))\b/i;
@@ -78,6 +88,13 @@ const SHORTCUT_ASKS = [
   'Ask the landscaping company to mark or lower sprinkler heads and fix holes along the path people use, if the association maintains these yards',
   'Tell us what the documents allow now, such as low plants along the lot line, and, for a fence, the exact section that bars it, how many votes would change it and how owners can put that to a vote',
 ];
+const beyondAsks = (/** @type {string} */ rule) => [
+  'Send me the application, the drawings that were approved, the date and any conditions',
+  'Compare those drawings with what is being built, on site, and tell me in writing where the two differ: size, height and position',
+  'If the drawings did not show part of it, ask the owner to apply for that part now and to pause work on it until it is decided. Work that was approved can go on',
+  `Decide that part under ${rule ? `the rule I understand applies (${t(rule)})` : 'the same guidelines as every other home, including any on views and neighbors'}, and give the reason`,
+  'If the owner agreed to change the plans, tell me what was agreed and the date the new drawings are due',
+];
 /** 请邻居一起签的那几条：放在公共地方的东西人人都碰得到；没报批的改动，两边和后面的邻居多半也看得到。 */
 export function neighborRulesJointItems({ problem = '', what = '' }) {
   const kind = problemKind(problem, what);
@@ -86,6 +103,7 @@ export function neighborRulesJointItems({ problem = '', what = '' }) {
     'If there was no application, ask the owner to apply now and decide it by the same standards as every other home',
     ...(LIGHTS.test(what) ? ['Ask the owner to keep the lights on their own lot while this is decided'] : []),
   ];
+  if (kind === 'built_beyond_approved_plans') return beyondAsks('').map((x) => x.replace('Send me', 'Send us').replace('tell me', 'tell us'));
   if (kind === 'people_cutting_through') return SHORTCUT_ASKS;
   if (kind !== 'item_placed_in_shared_area') return [];
   return [
@@ -98,7 +116,7 @@ export function neighborRulesJointItems({ problem = '', what = '' }) {
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
 /** 写给董事会那封的标题：抄近路不是请它执行规则；车被堵住要让人扫一眼就知道今天要动。 */
-export const boardSubject = (problem, what = '') => (problemKind(problem, what) === 'people_cutting_through' ? 'People cutting through our yards: five requests' : problemKind(problem, what) === 'car_blocked_now' ? 'Please call today: a vehicle is blocking mine' : 'Please enforce the community rules');
+export const boardSubject = (problem, what = '') => (problemKind(problem, what) === 'people_cutting_through' ? 'People cutting through our yards: five requests' : problemKind(problem, what) === 'car_blocked_now' ? 'Please call today: a vehicle is blocking mine' : problemKind(problem, what) === 'built_beyond_approved_plans' ? 'Please compare the approved plans with what is being built' : 'Please enforce the community rules');
 
 export function neighborRulesLetter({ problem: asked = 'noise', neighbor = '', unit = '', what: told = '', when = '', rule = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const what = plain(told);
@@ -111,6 +129,21 @@ export function neighborRulesLetter({ problem: asked = 'noise', neighbor = '', u
     'Your vehicle is parked so close to mine that I cannot use my car. Could you please move it as soon as you see this?',
     'If something keeps you from moving it, call or text me and we will work it out.',
     '', 'Thank you.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+  if (problem === 'built_beyond_approved_plans') return [
+    neighbor ? greeting(t(neighbor)) : unit ? `To the owner of ${t(unit)},` : 'To my neighbor,',
+    '',
+    'I am writing about the building work at your home. I would rather settle this between us while it can still be changed at a small cost.',
+    ...(what ? [`What I notice: ${t(what)}.`] : []),
+    '',
+    'Could you please:',
+    '1. Show me the drawings you are building from, with the finished height and size.',
+    '2. Come and look at it from my side before the next part goes up. A pole or tape at the finished height would show us both what it will look like.',
+    `3. Tell me by ${due} which parts you could still lower, move or leave out.`,
+    '',
+    `I am also asking the ${hoaName ? `board of ${t(hoaName)}` : 'board'} to compare the approved drawings with the work, so that you and I both know where it stands.`,
+    'Thank you.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
   // 抄近路的多半不是某一户，这封写给他们要去的地方（学校、教堂、商店），一封管住所有人。
@@ -133,6 +166,8 @@ export function neighborRulesLetter({ problem: asked = 'noise', neighbor = '', u
     'Thank you.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
+  // 进了围起来的院子、翻墙、一再进来：客气的字条不够，要一张日后能拿给警察看的（2026-12-23，wynsao）。
+  if (problem === 'entering' && FENCED.test(what)) return stayOutNotice({ neighbor, enteredWhen: when, name, home });
   const to = neighbor ? greeting(t(neighbor)) : unit ? `To the owner of ${t(unit)},` : 'To my neighbor,';
   return [
     to,
@@ -190,6 +225,22 @@ export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '',
     '3. Reply to me today with what you have done, even if it is only that you left a message.',
     '',
     `Once it is moved, that settles it for me. A reminder to the owner about parking inside the lines${rule ? ` (${t(rule)})` : ''} would be enough.`,
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+  if (problem === 'built_beyond_approved_plans') return [
+    hoaName ? `To the Board of Directors and the architectural committee, ${t(hoaName)}` : 'To the Board of Directors and the architectural committee',
+    '',
+    `I am writing about building work at ${unit ? t(unit) : 'a neighboring home'}. I am not appealing the approval my neighbor was given. I am asking the association to check whether the work matches it.`,
+    ...(what ? [`What happens: ${t(what)}.`] : []),
+    ...(when ? [`When: ${t(when)}.`] : []),
+    ...(reported ? [reportedLine(t(reported))] : []),
+    '',
+    'Please:',
+    ...beyondAsks(rule).map((x, i) => `${i + 1}. ${x}.`),
+    '',
+    `If the approved drawings do show all of it, tell me so and send them, and that answers the first question. Please reply by ${due}. Each week of building makes a change harder and more costly for my neighbor too.`,
+    'If the board and the committee each leave this to the other, tell me which of them decides, and put it on the agenda of the next open board meeting.',
+    ...(keepPrivate ? ['', 'Please do not give my name to the owner. Comparing the drawings with the work does not require it.'] : []),
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
   if (problem === 'people_cutting_through') return [
@@ -266,6 +317,7 @@ export const AGENCY = {
   item_placed_in_shared_area: 'the police non-emergency line',
   pests: 'the city or county health department',
   entering: 'the police non-emergency line',
+  built_beyond_approved_plans: 'the city or county building department',
 };
 
 export function neighborReport({ problem: asked = 'noise', unit = '', what = '', when = '', name = '', home = '' }) {
@@ -273,6 +325,15 @@ export function neighborReport({ problem: asked = 'noise', unit = '', what = '',
   const agency = AGENCY[/** @type {keyof typeof AGENCY} */ (problem)];
   if (!agency) return '';
   const p = PROBLEMS[/** @type {keyof typeof PROBLEMS} */ (problem)];
+  // 市里只管许可，不管协会的规矩和风景，所以只问许可图和现场对不对得上。
+  if (problem === 'built_beyond_approved_plans') return [
+    `To ${agency}`,
+    '',
+    `I live next to building work${unit ? ` at ${t(unit)}` : ''}. Please tell me whether it has a permit, how I can see the permit drawings, and whether an inspector can check that the size and height match them.`,
+    ...(what ? [`What I see: ${t(what)}.`] : []),
+    'I know the homeowners association\'s own rules are not yours to decide. I am asking only about the permit.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
   return [
     `To ${agency}`,
     '',

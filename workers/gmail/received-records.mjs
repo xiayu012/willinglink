@@ -105,6 +105,27 @@ export function askedItems(letter) {
   }
   return [...new Set(items)].slice(0, 20).map((text) => ({ text: clip(text, 400), types: typesAsked(text) }));
 }
+/* 催物业那封信里只有一两句随口的话（2026-12-23 用网站真写出来的信演了一遍才发现）：“I need a copy of the bylaws”“Where is the budget?”原来都认不出，
+   “按合同把漏水修了”反倒当成要合同。先找“要什么”那个动作，再看它后面点了哪类文件；没有动作的，整句就是文件名才算。 */
+const GET = /\b(send|provide|share|forward|email|request(?:ing|ed)?|ask(?:ing|ed)? (?:\w+ )?for|wait(?:ing|ed)? (?:for|on)|give|show|see|inspect|review|cop(?:y|ies) of|look at|need|want|get|where(?:'s| is| are))\s+(?:(?:to (?:see|get|have|inspect|review|look at)|me|us|you|your office|for|with)\s+)*(.+)/i;
+const DOING = /^(?:fix|repair|replace|clean|remove|stop|follow|enforce|cancel|change|explain|tell|call|do|honor|finish|hold|let|answer|confirm|schedule|install|paint|approve)\b/i;
+export function typesInAsk(said) {
+  const found = [];
+  for (const line of squash(said).replace(/\u2019/g, "'").split(/(?<=[.?!;])\s+/)) {
+    let rest = line;
+    let asked = false;
+    for (let m = rest.match(GET); m; m = rest.match(GET)) {
+      asked = true;
+      rest = m[2];
+      /* “需要有人把……修好”要的是修，不是文件。 */
+      if (/^(?:need|want|get)$/i.test(m[1]) && /\b(?:fixed|repaired|replaced|cleaned|removed|done|finished)\b/i.test(rest)) continue;
+      found.push(...typesAsked(rest));
+    }
+    if (!asked && !DOING.test(line.replace(LEAD, ''))) found.push(...typesAsked(line));
+  }
+  return [...new Set(found)];
+}
+
 /** 这封信是不是在要文件：至少点名一类文件，而且有“给我”的意思。 */
 export const asksForRecords = (letter) => ASKING.test(String(letter || '')) && askedItems(letter).some((i) => i.types.length);
 
@@ -378,7 +399,7 @@ export function everyHomeDraft(c, files, today) {
   const read = files.filter((f) => f.reading);
   const rows = compare(c.items, files);
   const list = (rs, line) => rs.slice(0, 12).map((r) => `- ${line(r)}`);
-  const item = (r) => clip(r.text.replace(/^(?:please\s+)?(?:send|give|provide|email|share with)\s+(?:me\s+)?/i, ''), 160);
+  const item = (r) => clip(r.text.replace(/^(?:please\s+)?(?:(?:send|give|provide|email|share with)\s+(?:me\s+)?|i (?:need|want|would like)\s+(?:to (?:see|get|have)\s+)?)/i, ''), 160);
   const names = (r) => [...new Set(r.sources.map((s) => s.filename))].join(', ');
   // 邻居会照着这段投意见：只来了一部分的写明缺哪样，看不出来的也列出来，不能写成“到了”或悄悄漏掉。
   const here = rows.filter((r) => r.sources.length);
@@ -474,7 +495,7 @@ export async function loadCase(db, key) {
   }
   if (kind === 'FU') {
     const [c] = await db`select owner_email, owner_name, home, hoa_name, manager_email, need, to_char(emailed_on,'YYYY-MM-DD') as sent from fretgone.follow_up_case where reference=${ref}`;
-    return made(c && { owner_email: c.owner_email, to_emails: [c.manager_email].filter(Boolean), subject: 'Owner request', letter: ['Sincerely,', c.owner_name, c.home].filter(Boolean).join('\n'), sent: c.sent, items: [{ text: c.need || '', types: typesAsked(c.need || '') }], hoa: c.hoa_name || '' });
+    return made(c && { owner_email: c.owner_email, to_emails: [c.manager_email].filter(Boolean), subject: 'Owner request', letter: ['Sincerely,', c.owner_name, c.home].filter(Boolean).join('\n'), sent: c.sent, items: [{ text: c.need || '', types: typesInAsk(c.need) }], hoa: c.hoa_name || '' });
   }
   const [c] = await db`select owner_email, hoa_name, records, to_char(coalesce(request_sent_on, created_at::date),'YYYY-MM-DD') as sent from fretgone.court_records_case where reference=${ref}`;
   return made(c && { owner_email: c.owner_email, to_emails: [], subject: 'HOA records request', letter: '', sent: c.sent, items: (c.records || []).map((text) => ({ text, types: typesAsked(text) })), hoa: c.hoa_name || '' });

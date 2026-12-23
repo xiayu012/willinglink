@@ -28,7 +28,7 @@ const m2 = secondDuesNotice(ma);
 assert.match(m2, /^Sent by certified mail and first-class mail\n[\s\S]*\$6,806\.48 unpaid:\n- Her share[\s\S]*by January 22, 2027:\n1\. Pay[\s\S]*We offer this one: twelve monthly payments[\s\S]*at least sixty days\.\nThis notice is given under M\.G\.L\. c\. 183A, §6\(c\)\./);
 assert.match(lenderNotice(ma), /first mortgage[\s\S]*The amount unpaid is \$6,806\.48:/);
 // 没满 60 天：不写那句、不引那条、不通知贷款方
-assert.doesNotMatch(secondDuesNotice({ ...ma, late60: false }), /sixty|183A/);
+assert.doesNotMatch(secondDuesNotice({ ...ma, late60: false }), /sixty|§6\(c\)|This notice is given under/);
 assert.equal(lenderNotice({ ...ma, late60: false }), '');
 // 独栋小区不套公寓法；别的州不主动告诉贷款方
 assert.doesNotMatch(secondDuesNotice({ ...ma, kind: 'hoa' }), /183A|Sent by/);
@@ -60,3 +60,23 @@ assert.equal(planSchedule('100', '2', 'next month')[1], 'payment 2: $50.00');
 assert.match(paymentAgreement({ ...ma, payments: '12', firstDay: '2027-02-01' }), /The amount owed is \$6,806\.48: Her share[\s\S]*- January 1, 2028: \$567\.20\n3\./);
 for (const q of [{}, { payments: '6' }, { amount: '180 a month', firstDay: 'soon' }]) assert.doesNotMatch(paymentAgreement(q), /undefined|NaN|Invalid|\[|\.\.|§|FretGone/);
 console.log('board-dues-notice tests passed');
+
+// 2026-12-23，12hsqcd：第二封过了日子，交给催收公司或律师
+{
+  const { collectorMotion, collectorQuestions, secondDuesNotice: two } = await import('./board-dues-notice.mjs');
+  const { COLLECTION_COSTS, costNote } = await import('./collection-costs.mjs');
+  const { default: sweep } = await import('./law-sweeps/collection-costs.mjs');
+  const wa = { state: 'Washington', kind: 'condo', unit: 'Unit 7', amount: '2400', homes: '12', hoaName: 'Fir Court', name: 'Ann Lee', role: 'President', today: '2026-12-23' };
+  const m = collectorMotion(wa);
+  assert.match(m, /unpaid account of Unit 7[\s\S]*\$2,400[\s\S]*RCW 64\.34\.364\(14\)[^\n]*not only attorney fees[\s\S]*Only a new vote of the board allows a lawsuit/);
+  const q = collectorQuestions(wa);
+  assert.match(q, /Fir Court, 12 homes in Washington[\s\S]*licensed to collect debts in Washington/);
+  assert.doesNotMatch(q, /Unit 7|2,400/, '还没选定，不把哪一户欠钱告诉外人');
+  assert.match(two(wa), /Under RCW 64\.34\.364\(14\)[^\n]*can be added to what you owe/);
+  assert.match(two({ ...wa, state: 'North Carolina' }), /added only if our declaration expressly allows it/);
+  assert.match(two({ ...wa, state: 'Iowa' }), /where the documents or the law allow it/);
+  assert.match(collectorQuestions({ ...wa, state: 'Texas', kind: 'hoa' }), /contingent on what you recover/);
+  assert.match(costNote('Iowa'), /not found a statute in Iowa/);
+  for (const s of ['', ...Object.keys(COLLECTION_COSTS)]) for (const kind of ['hoa', 'condo']) for (const f of [collectorMotion, collectorQuestions]) assert.doesNotMatch(f({ state: s, kind }), /undefined|\[|\.\.|\n\n\n|FretGone/, s);
+  for (const s of Object.keys(COLLECTION_COSTS)) assert.ok(/** @type {any} */ (sweep.where)[s].quote, `${s} 没有原句`);
+}

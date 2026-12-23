@@ -36,6 +36,8 @@ import { ruleFilingLines } from './rules-recorded.mjs';
 import { cameraLines } from './security-camera.mjs';
 import { vehicleLawLines } from './work-vehicle.mjs';
 import { streetLines } from './street-authority.mjs';
+import { enforcementLines } from './enforcement-standard.mjs';
+import { unprovenParts } from './unproven-notices.mjs';
 import { sinceAsk, sinceSay, tooLateLines } from './too-late.mjs';
 
 export const VIOLATION_DAYS = 14;
@@ -71,8 +73,10 @@ const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' ');
  *    但晚上整面窗发蓝光，邻居不舒服也是真的，所以问清是亮度、颜色还是时间，拉帘子或调暗能不能算完。不引公寓室内装修的法条：引了等于承认换灯泡是改造。
  *  vendor（awqqha：说要重刷外墙，信里夹着当地装修公司的优惠券）：只问能不能自己挑人、有没有利益关系，不说谁拿了好处。
  *  unclear（awqqha：“外观材料、颜色、维护、整体美观”一口气全写上）：说不清就请他当面指，或在照片上圈出来；也许只是灰，冲一冲就好。 */
-export function noticeAsks({ stance = '', inside = false, vendor = false, restore = false }) {
+export function noticeAsks({ stance = '', inside = false, vendor = false, restore = false, loose = false }) {
   return [
+    // 2026-12-23（r/HOA i8p1g9，加州联排：花盆里插木杆挂灯串，什么都没钉在墙上，用了两年，物业只会说“建筑改动要批”）：请它答为什么算建筑，再问高度和时间能不能谈。
+    ...(loose ? ['Why something that stands on its own and is attached to nothing is a change to the building: the words the board relies on, and whether the same is asked of umbrellas, planters and furniture on other patios.', 'If the concern is the height, the look or light at night, what limit would settle it, so that I can keep it within that.'] : []),
     // 2026-12-23（r/HOA cxz3bt，拉斯维加斯：买来就有的木栅栏要拆，还要另砌一堵墙“恢复原设计”，限十四天）：拆和砌是两件事，砌墙要看得到原图。
     ...(restore ? ['The original plan or photo that shows what stood there, and the provision that makes me build it. Please treat that apart from what the notice asks me to remove, and set no deadline for building until the committee has approved a plan.'] : []),
     ...(stance === 'unclear' ? ['The exact spot and what is wrong with it, marked on a dated photo, or someone to walk around the home with me and point it out. If cleaning or a small repair would settle it, tell me that first.'] : []),
@@ -182,7 +186,7 @@ function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
   return before && before > today && before < usual ? before : usual;
 }
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, loose = false, allows = '', complaints = false, closedOff = false, enters = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(dueBefore(closing, today));
   const c = t(closing);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
@@ -195,7 +199,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
   const amount = fineOf(fine);
   // 他认了、也说了会做，没有罚款、没有别的争点（2026-12-23，153dcfd 外墙要冲洗）：再要证据、要听证、要登记日期，只会把一件小事拖长。
   // 问清截止日、按时做完不罚、做完书面结案就够；还要一条依据，因为连排屋的外墙有时归协会管。
-  const agreed = stance === 'time' && !amount && !c && !heard && !t(resolvedOn) && !t(nowAbout) && !inside && !vendor && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
+  const agreed = stance === 'time' && !amount && !c && !heard && !t(resolvedOn) && !t(nowAbout) && !inside && !vendor && !t(allows) && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
   if (agreed) return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
@@ -215,14 +219,17 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
   const mine = stanceParts({ stance: partly ? '' : stance, bought, approvedOn, claim, others, earlierOwner, reapplied, ordered });
   const again = reopenedParts({ resolvedOn, nowAbout });
   const bigger = stance === 'bigger';
+  // 一投诉就发通知、从不核实（unproven-notices.mjs）：不问是谁说的，问谁去看过、站在哪里看的。
+  const unproven = complaints && !bigger ? unprovenParts({ about: `${a}. ${s}`, closedOff, entered: enters }) : null;
   const rule = state ? fineRule(state, condo ? 'condo' : 'hoa') : null;
   const law = rule && !rule.none && rule.law ? rule.law : '';
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
-    bigger ? `I am replying to the association's request${d ? ` dated ${d}` : ''}${a ? ` about ${a}` : ' that I replace part of my home'}.` : `I am replying to the violation notice${d ? ` dated ${d}` : ' I received'}${a ? ` about ${a}` : ''}.`,
+    bigger ? `I am replying to the association's request${d ? ` dated ${d}` : ''}${a ? ` about ${a}` : ' that I replace part of my home'}.` : unproven ? `I am replying to the violation notices${a ? ` about ${a}` : ''} that the association keeps sending me${d ? `, most recently on ${d}` : ''}. They follow complaints, and I have not been shown that anyone checked them.` : `I am replying to the violation notice${d ? ` dated ${d}` : ' I received'}${a ? ` about ${a}` : ''}.`,
     ...mine.say,
     ...again.say,
+    ...(t(allows) ? [`This is what I found in our documents that allows it: ${t(allows)}.`] : []),
     ...(t(since) && old ? sinceSay(old) : []),
     ...(s ? [s] : []),
     ...(heard ? ['I was called to a hearing without being told beforehand which incident it was about, so I could not answer it.'] : []),
@@ -233,14 +240,17 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     ...(holds ? ['I attach a copy, in case it is not in your files. If it covers what the notice describes, please withdraw the notice in writing.'] : []),
     '',
     `Please send me, by ${due}:`,
-    bigger ? '1. The section that says who maintains this part of the home, and the section that lets the board require full replacement instead of repair: the document, the wording and the date it was adopted.' : '1. The exact rule the notice relies on: the document, the section number, its wording and the date it was adopted.',
-    bigger ? '2. Whether this is a violation notice, a request or advice, and the date the board decided it.' : '2. The evidence: any photo, the date and time it was observed, and who observed it or made the complaint ' + (state === 'Arizona' && !condo ? '(by first and last name, as A.R.S. §33-1803(D) requires).' : '(a name may be left out, but please say whether it was a board member, the manager, an inspector or another owner).'),
-    fixed ? '3. Written confirmation that the matter is closed and that no fine or charge has been or will be added to my account. If you see something still to fix, tell me exactly what and where.' : bigger ? '3. The date by which the board expects an answer or the work, if there is one.' : '3. Exactly what I am expected to do, and by what date.',
-    ...(fixed ? [] : ['4. What happens next under the association\'s enforcement policy, including any hearing I am entitled to before a fine.']),
+    bigger ? '1. The section that says who maintains this part of the home, and the section that lets the board require full replacement instead of repair: the document, the wording and the date it was adopted.' : unproven ? '1. The exact rule these notices rely on: the document, the section number, its wording and the date it was adopted.' : '1. The exact rule the notice relies on: the document, the section number, its wording and the date it was adopted.',
+    bigger ? '2. Whether this is a violation notice, a request or advice, and the date the board decided it.' : unproven ? unproven.evidence : '2. The evidence: any photo, the date and time it was observed, and who observed it or made the complaint ' + (state === 'Arizona' && !condo ? '(by first and last name, as A.R.S. §33-1803(D) requires).' : '(a name may be left out, but please say whether it was a board member, the manager, an inspector or another owner).'),
+    ...(unproven && !fixed ? [] : [fixed ? '3. Written confirmation that the matter is closed and that no fine or charge has been or will be added to my account. If you see something still to fix, tell me exactly what and where.' : bigger ? '3. The date by which the board expects an answer or the work, if there is one.' : '3. Exactly what I am expected to do, and by what date.']),
+    ...(fixed || unproven ? [] : ['4. What happens next under the association\'s enforcement policy, including any hearing I am entitled to before a fine.']),
     ...[
       ...mine.asks,
       ...again.asks,
-      ...noticeAsks({ stance: partly ? '' : stance, inside, vendor, restore }),
+      // 2026-12-23（r/fuckHOA dymoh5：门前种了灌木，通知引的是“建筑物”那一条，另一条明写前院可以种灌木）：两条并排，请它答。
+      ...(t(allows) ? ['Whether the provision I name above covers this. If it does, please withdraw the notice in writing. If you believe another provision comes first, tell me which one and why.'] : []),
+      ...noticeAsks({ stance: partly ? '' : stance, inside, vendor, restore, loose }),
+      ...(unproven?.asks ?? []),
       ...(stance === 'before' ? [] : sinceAsk(old)),
       ...(c ? [
         'A new inspection within five business days, with me or my agent there, so that anything still open is pointed out on the spot. I will send dated photos.',
@@ -255,7 +265,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
       ...(amount ? [`Waive the ${amount} fine. If the board will not, show how much of it is for each item, take off any item you cannot connect to my home${partly || fixed ? ' or that has been corrected' : ''}, and tell me how to ask for a hearing on the rest.`] : []),
       ...(fixed ? [] : noiseAsks(a, s, { list: true, together: knowsNeighbor }).filter((x) => !t(plan) || !x.startsWith('Whether the steps'))),
       ...(t(plan) ? ['Whether the steps above settle the concern. If not, what else the board would need to close the matter.'] : []),
-    ].map((x, n) => `${(fixed ? 4 : 5) + n}. ${x}`),
+    ].map((x, n) => `${(fixed ? 4 : unproven ? 3 : 5) + n}. ${x}`),
     // 已经改好或答应改的、赶着过户的：该州写明改好就不能罚的，引那一句（cured-first.mjs）。
     ...(fixed || partly || stance === 'time' || c ? curedLines(state, condo) : []),
     // 亚利桑那 planned community（非公寓）有专门针对违规通知的条文 §33-1803(C)(D)(E)：比只点法名更有用，替换掉那一句。信要按该条用挂号信寄才触发 10 个工作日的答复期，页面步骤里说明。
@@ -264,6 +274,8 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     ...(fixed ? [] : ruleFilingLines(state, condo)),
     ...(fixed ? [] : cameraLines(state, condo, a)),
     ...(fixed ? [] : feeLines(state, condo)),
+    // 有的州写明董事会执行规矩不许任意（enforcement-standard.mjs）。
+    ...(unproven || ['disagree', 'notme'].includes(stance) ? enforcementLines(state, condo, `${a}. ${s}`) : []),
     // 早就在那里、已经过了起诉期限的：引该州那一条（too-late.mjs）。
     ...tooLateLines({ state, since: old, about: `${a}. ${s}`, today }),
     // 通知说的是工作用车、警车一类：有的州不许协会禁（work-vehicle.mjs）。
@@ -271,7 +283,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     // 通知说的是公共街道上停车：有的州协会管不着（street-authority.mjs）。
     ...(fixed ? [] : streetLines(state, condo, `${a}\n${s}`, today)),
     ...(law && !fixed && state !== 'Arizona' ? ['', `I understand that in ${state}, notice and a hearing before a fine are governed by ${law}. Please tell me how the association is following it in my case.`] : []),
-    ...(hold ? ['', amount ? `Until I have this, please hold the ${amount} fine, add no late fee to it, and take no further action on this notice.` : c ? 'Please do not fine me for this while we settle it.' : `Until I have this, please do not fine me or take further action on this ${bigger ? 'request' : 'notice'}.`] : []),
+    ...(hold ? ['', amount ? `Until I have this, please hold the ${amount} fine, add no late fee to it, and take no further action on this notice.` : c ? 'Please do not fine me for this while we settle it.' : `Until I have this, please do not fine me or take further action on ${unproven ? 'these notices' : `this ${bigger ? 'request' : 'notice'}`}.`] : []),
     '',
     'Please reply to this email so that we both have a record.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
@@ -308,6 +320,29 @@ export function biggerJointItems({ stance = '', about = '', others = '' }) {
     'Accept a repair where a licensed contractor says in writing that a repair is enough',
     'Get prices from at least two companies for all of these homes together, for repair and for replacement, and offer time to pay',
   ];
+}
+
+/** 第二封：给留下这个毛病的卖家或开发商（2026-12-23，r/fuckHOA i486hj：开发商装的围栏一直没按规定上色，过户几个月后通知寄给了新业主）。
+ *  协会只认现在的业主，活得先答应做；钱和材料可以同时去问留下它的人。只问三件事，不说他们隐瞒，不说欠多少，不引法条：
+ *  合同和披露各州各样，没有读过就不下结论。 */
+export function leftByLetter({ leftBy = '', about = '', bought = '', name = '', home = '', today = fineToday() }) {
+  const who = t(leftBy);
+  if (!who) return null;
+  const due = human(addDays(today, VIOLATION_DAYS));
+  const b = t(bought).replace(/^(in|on) /i, '');
+  return [
+    `To ${who.replace(/^(the|my|our)\b/i, (x) => x.toLowerCase())}`,
+    '',
+    `I own ${t(home) || 'the home I bought from you'}${b ? `, bought ${/^(?:[a-z]+\.? )?\d{4}$/i.test(b) ? 'in' : 'on'} ${b}` : ''}. The homeowners association has sent me a notice about ${t(about) || 'something at the home'}. It was like this when I bought the home.`,
+    '',
+    `Please tell me by ${due}:`,
+    '1. When it was done, by which company, and whether the association was asked and gave its approval. Please send me anything you have in writing.',
+    '2. Whether you had a notice from the association about it before the sale.',
+    '3. Whether you will have it corrected, or pay what the correction costs. I will send you a written price.',
+    '',
+    'I am asking the association for time, so an early answer helps us both. Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
 }
 
 /** 第二封：给办过户的公司、双方经纪人、买方贷款方（2026-12-23，14yb2zk）。协会拖着不结案时，真正能让房子过户的是他们：
