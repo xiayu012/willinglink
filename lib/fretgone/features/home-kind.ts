@@ -12,7 +12,10 @@ const OTHER = /^If (this is an? (planned community|homeowners|property owners|co
 
 export function onlyTheirKind(body: string, kind: unknown) {
   if (kind !== "hoa" && kind !== "condo") return body;
-  const paragraphs = body.split("\n\n");
+  const paragraphs = body.split("\n\n")
+    // 佛州第 720 章只管业主协会、第 718 章只管公寓：他说了是哪种，另一章的段落哪怕只有一段也删（2026-12-23 公寓的信印了第 720 章）。
+    .filter((p) => !(kind === "condo" && /^If this is a homeowners. association governed by Florida Statutes chapter 720/.test(p)) && !(kind === "hoa" && /^If this is a condominium governed by Florida Statutes chapter 718/.test(p)));
+  body = paragraphs.join("\n\n");
   // 只有两种都在时才删：只有一段的信照旧，免得把唯一的法条删掉。
   if (!paragraphs.some((p) => CONDO.test(p)) || !paragraphs.some((p) => OTHER.test(p))) return body;
   return paragraphs
