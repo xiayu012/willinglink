@@ -38,6 +38,11 @@ assert.equal(cureDaysFor(null, '30 days'), 30);
 assert.equal(cureDaysFor(null, '9999'), 14);
 assert.equal(cureDaysFor(recordedFineLaw('Arizona'), ''), 14);
 assert.match(boardViolationNoticeLetter({ ...base, state: 'Arizona' }), /\(14 days/);
+// 州法有最少整改天数的，信上不能少于它；董事会给得更多就照他们的（2026-12-23）。
+for (const condo of [true, false]) assert.match(boardViolationNoticeLetter({ ...base, state: 'Maryland', condo }), /\(15 days/);
+assert.match(boardViolationNoticeLetter({ ...base, state: 'Maryland', condo: true, cureDays: '7' }), /\(15 days/);
+assert.match(boardViolationNoticeLetter({ ...base, state: 'Maryland', condo: true, cureDays: '30' }), /\(30 days/);
+assert.match(boardViolationNoticeLetter({ ...base, state: 'Colorado' }), /\(30 days/);
 
 // 每个有记录的州：条文必须在 law-sweeps 里有“罚款前…”记录（has），不是 none 或读不到。
 const sweeps = SWEEPS.filter((s) => s.topic.startsWith('罚款前'));
