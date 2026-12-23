@@ -73,10 +73,12 @@ const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' ');
  *    但晚上整面窗发蓝光，邻居不舒服也是真的，所以问清是亮度、颜色还是时间，拉帘子或调暗能不能算完。不引公寓室内装修的法条：引了等于承认换灯泡是改造。
  *  vendor（awqqha：说要重刷外墙，信里夹着当地装修公司的优惠券）：只问能不能自己挑人、有没有利益关系，不说谁拿了好处。
  *  unclear（awqqha：“外观材料、颜色、维护、整体美观”一口气全写上）：说不清就请他当面指，或在照片上圈出来；也许只是灰，冲一冲就好。 */
-export function noticeAsks({ stance = '', inside = false, vendor = false, restore = false, loose = false }) {
+export function noticeAsks({ stance = '', inside = false, vendor = false, restore = false, loose = false, defer = '' }) {
   return [
+    // 2026-12-23（r/HOA pgtfsv，佐治亚：冰雹后换了屋顶，颜色照邻居配的，不知道要指定的牌子；换一次一万五，正在离婚、准备卖房）：标准守得住，钱也不用现在白花一遍。
+    ...(t(defer) ? [`Whether it may stay until ${low(t(defer))}, with no fine meanwhile. I will sign that the next one will meet the standard, and that this is not a precedent for other homes.`, 'What a person standing on the street would see that is different. If a smaller step would settle it, tell me what it is.'] : []),
     // 2026-12-23（r/HOA i8p1g9，加州联排：花盆里插木杆挂灯串，什么都没钉在墙上，用了两年，物业只会说“建筑改动要批”）：请它答为什么算建筑，再问高度和时间能不能谈。
-    ...(loose ? ['Why something that stands on its own and is attached to nothing is a change to the building: the words the board relies on, and whether the same is asked of umbrellas, planters and furniture on other patios.', 'If the concern is the height, the look or light at night, what limit would settle it, so that I can keep it within that.'] : []),
+    ...(loose ? ['Why something that stands on its own and is attached to nothing is a change to the building: the words the board relies on, and whether the same is asked of other things people put out and take in, such as umbrellas, planters and furniture.', 'If the concern is the height, the look or light at night, what limit would settle it, so that I can keep it within that.'] : []),
     // 2026-12-23（r/HOA cxz3bt，拉斯维加斯：买来就有的木栅栏要拆，还要另砌一堵墙“恢复原设计”，限十四天）：拆和砌是两件事，砌墙要看得到原图。
     ...(restore ? ['The original plan or photo that shows what stood there, and the provision that makes me build it. Please treat that apart from what the notice asks me to remove, and set no deadline for building until the committee has approved a plan.'] : []),
     ...(stance === 'unclear' ? ['The exact spot and what is wrong with it, marked on a dated photo, or someone to walk around the home with me and point it out. If cleaning or a small repair would settle it, tell me that first.'] : []),
@@ -186,7 +188,7 @@ function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
   return before && before > today && before < usual ? before : usual;
 }
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, loose = false, allows = '', complaints = false, closedOff = false, enters = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, loose = false, defer = '', allows = '', complaints = false, closedOff = false, enters = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(dueBefore(closing, today));
   const c = t(closing);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
@@ -199,7 +201,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
   const amount = fineOf(fine);
   // 他认了、也说了会做，没有罚款、没有别的争点（2026-12-23，153dcfd 外墙要冲洗）：再要证据、要听证、要登记日期，只会把一件小事拖长。
   // 问清截止日、按时做完不罚、做完书面结案就够；还要一条依据，因为连排屋的外墙有时归协会管。
-  const agreed = stance === 'time' && !amount && !c && !heard && !t(resolvedOn) && !t(nowAbout) && !inside && !vendor && !t(allows) && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
+  const agreed = stance === 'time' && !amount && !c && !heard && !t(resolvedOn) && !t(nowAbout) && !inside && !vendor && !t(defer) && !t(allows) && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
   if (agreed) return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
@@ -249,7 +251,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
       ...again.asks,
       // 2026-12-23（r/fuckHOA dymoh5：门前种了灌木，通知引的是“建筑物”那一条，另一条明写前院可以种灌木）：两条并排，请它答。
       ...(t(allows) ? ['Whether the provision I name above covers this. If it does, please withdraw the notice in writing. If you believe another provision comes first, tell me which one and why.'] : []),
-      ...noticeAsks({ stance: partly ? '' : stance, inside, vendor, restore, loose }),
+      ...noticeAsks({ stance: partly ? '' : stance, inside, vendor, restore, loose, defer }),
       ...(unproven?.asks ?? []),
       ...(stance === 'before' ? [] : sinceAsk(old)),
       ...(c ? [

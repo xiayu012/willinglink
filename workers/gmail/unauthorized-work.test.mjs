@@ -53,4 +53,15 @@ assert.doesNotMatch(full, /\.\./);
   assert.match(co, /3\. Write to my homeowners association yourselves/);
   assert.doesNotMatch(co + utilityLineLetter({ utility: 'Cox' }), /undefined|\.\.|FretGone/);
 }
+// 还没动工、说要收我的钱（jk3p0k）
+{
+  const { plannedWorkLetter, plannedJointItems } = await import('./unauthorized-work.mjs');
+  const l = plannedWorkLetter({ what: 'raising my patio slab by 3 inches', where: 'My patio', charge: '$1,400', sameFor: 'five homes in our row', side: 'the slab is level and has not sunk', today: '2026-12-23' });
+  assert.match(l, /has not|have not agreed/);
+  assert.match(l, /at my patio/);
+  assert.match(l, /December 30, 2026/);
+  assert.equal(plannedJointItems('five homes').length, 4);
+  assert.equal(plannedJointItems('').length, 0);
+  if (process.argv.includes('--print')) console.log(l);
+}
 console.log('unauthorized-work tests passed');
