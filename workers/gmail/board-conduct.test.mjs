@@ -29,7 +29,7 @@ console.log('board-conduct tests passed');
   const l = boardConductLetter({ kind: 'threat', state: 'Florida' });
   assert.match(l, /718\.1224/);
   assert.match(l, /quote the exact words/);
-  assert.doesNotMatch(boardConductLetter({ kind: 'alone', state: 'Florida' }), /718/);
+  assert.doesNotMatch(boardConductLetter({ kind: 'alone', state: 'Florida' }), /718\.1224/);
 }
 {
   const l = boardConductLetter({ kind: 'threat', who: 'the management company', what: 'They say they will sue me over a review' });

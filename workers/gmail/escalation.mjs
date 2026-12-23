@@ -77,7 +77,7 @@ const NEXT_STEPS = [
   },
   // 涨费、共用账单的依据要不到：邻居联名要同一份文件；还不给就用现成的特别会议请愿。
   {
-    when: /basis for the assessment increase|a shared service charge/i,
+    when: /basis for the assessment increase|a shared service charge|a fee only some homes pay/i,
     steps: (sentOn, groupRef) => [
       'Bring others into it:',
       `1. One tap. Add your neighbors' addresses; we count the replies and send you the total in 7 days: ${oneTap(`Do you want to see the numbers too? ${groupTag(groupRef)}`, `On ${sentOn} I asked the board in writing for the basis of a charge to our homes and have had no answer. If you want to see it too, please press Reply all with your home address.`)}`,

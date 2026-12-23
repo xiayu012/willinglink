@@ -1,5 +1,5 @@
 import { equalEnforcementLetter } from "@/workers/gmail/equal-enforcement.mjs";
-import { type FeatureManifest, SIGN, texts } from "../types";
+import { checks, type FeatureManifest, SIGN, texts } from "../types";
 
 // 被罚的事邻居也在做，却没人管他们（选择性执法）。不引法条、不指控任何人，业主从自己的邮箱发。
 export const equalEnforcement: FeatureManifest = {
@@ -18,10 +18,11 @@ export const equalEnforcement: FeatureManifest = {
   recipient: "Board and manager emails",
   fields: [
     { key: "cited", kind: "text", label: "What the notice says (e.g. my trash cans being visible)", about: "what the notice or fine is about, short", required: true, ask: "What does the notice say you did wrong?" },
+    { key: "uncited", kind: "check", label: "I have not received a notice or fine myself.", about: "I have not received a notice or fine myself." },
     { key: "citedOn", kind: "text", label: "Date of the notice (e.g. December 1)", about: "date of the notice, if said" },
     { key: "others", kind: "text", label: "Where others do the same, if you know (e.g. three houses on Elm Street)", about: "where others do the same, if said" },
     ...SIGN,
   ],
-  subject: "Request: how this rule is enforced, and a hold on this notice",
-  letter: (a) => equalEnforcementLetter(texts(a, "cited", "citedOn", "others", "name", "home", "hoaName")),
+  subject: (a) => (a.uncited === true ? "Request: how this rule is enforced" : "Request: how this rule is enforced, and a hold on this notice"),
+  letter: (a) => equalEnforcementLetter({ ...texts(a, "cited", "citedOn", "others", "name", "home", "hoaName"), ...checks(a, "uncited") }),
 };
