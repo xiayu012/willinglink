@@ -40,6 +40,7 @@ import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { leftClosedSession } from "./first-step";
 import { boardAfterNoQuorum } from "@/workers/gmail/no-quorum.mjs";
+import { planBroken } from "@/workers/gmail/account-dispute.mjs";
 import { hoaGone, reportedToCounty } from "@/workers/gmail/county-complaints.mjs";
 import { notInMyPapers } from "@/workers/gmail/bought-papers.mjs";
 import { hoaStartedLater, nobodyVoted, notInRegister, onlyRestrictions, paidDues, saidNeverSetUp } from "@/workers/gmail/authority-request.mjs";
@@ -669,6 +670,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "rules-vote" && got.service === undefined && old?.values.service === undefined && ownCompany(said)) got.service = true;
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
+  // 分期已经谈好、对方反悔：不写“请给我一个分期”（2026-12-23，xd2zfo）。
+  if (id === "account-dispute" && planBroken(said) && !isSued(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []).filter((x) => x !== "plan"), "agreed"])];
   // 已经付给催收公司：信里不能再请协会“找我的付款”“先停手”（2026-12-23，n4d9x4）。有法院文书的不改。
   if (id === "account-dispute" && paidCollector(said) && !isSued(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : []).filter((x) => !["missing", "plan", "nopay"].includes(x)), "collection", "cleared"])];
   if (id === BUY_ID && isBuyer(said)) {
