@@ -1,0 +1,7 @@
+import type { Card } from "../guide-card";
+
+export const card: Card = {
+  use: "An old pet limit nobody enforced is suddenly enforced, or a new one catches pets that already live there: a formal request that they stay for the rest of their lives, for one home or for every pet already in the community (then the sender's own pet does not matter). Neighbors sign the same request with the button under the letter. In California, Nevada, and condominiums in Hawaii and Oregon it adds the state's rule for pets that came before a new or changed limit; in New York City buildings the city's three-month rule; in New Jersey senior housing the right of residents 62 or older. When dogs may not be walked on the sidewalks, paths or grass, it asks the board for one rule for everyone (leash, pick up, deal with the few who do not) and a pause until then; it cites the owners' right to use common areas in Colorado and Florida, and for condominiums in twelve more states and the U.S. Virgin Islands. Neighbors who are afraid to speak up can sign that too. Also asks for the exact rule and evidence in a complaint, removal or pet fee matter.",
+  avoid: "Not for an assistance animal (approval tool). To raise the limit for good, also offer amendment. Do not use the letter to report neighbors who keep more pets.",
+  cannot: "Outside New York City we found no statute that makes an association lose a pet limit because it was not enforced for years; courts decide that case by case, so the letter states the facts and asks the board to weigh them.",
+};
