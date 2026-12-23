@@ -43,15 +43,16 @@ export function CasePage({ k, v }: { k: string; v: View }) {
 
   return (
     <main className={styles.page}>
-      <h1>{v.role === "owner" ? `A notice from ${v.hoa}` : v.role === "neighbor" ? `${v.hoa} asks what you saw` : v.unit || v.owner || "A violation matter"}</h1>
+      <h1>{v.role === "owner" ? `A notice from ${v.hoa}` : v.role === "neighbor" ? `${v.hoa} asks what you ${v.sensed ? "noticed" : "saw"}` : v.unit || v.owner || "A violation matter"}</h1>
       <p className={styles.next}>{v.role === "board" ? v.next : v.role === "owner" ? ownerLine(v) : v.role === "decider" ? "You are asked to hear both sides and decide." : v.observed}</p>
       <p role="status" aria-live="polite" className={styles.muted}>{said}</p>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        {v.role === "board" ? <Board k={k} v={v} send={send} /> : v.role === "owner" ? <Owner k={k} v={v} send={send} /> : v.role === "decider" ? <><Matter v={v} /><HearingCard v={v} send={send} /><Photos k={k} v={v} /></> : (
+        {v.role === "board" ? <Board k={k} v={v} send={send} /> : v.role === "owner" ? <Owner k={k} v={v} send={send} /> : v.role === "decider" ? <><Matter v={v} /><HearingCard v={v} send={send} /><Noticed v={v} /><Photos k={k} v={v} /></> : (
           <section className={styles.card}>
-            <a className={styles.primary} href={`/violation/${encodeURIComponent(k)}/photo`}>Take a photo</a>
-            <p className={styles.muted}>Only the board sees your name. If it relies on your photo at a hearing, the owner may be shown the photo, without your name.</p>
+            {v.stage === "closed" ? <p>This matter is closed. Thank you for your help.</p> : v.sensed ? <NoticeNow v={v} send={send} /> : null}
+            {v.stage !== "closed" && <a className={v.sensed ? styles.secondary : styles.primary} href={`/violation/${encodeURIComponent(k)}/photo`}>Take a photo</a>}
+            <p className={styles.muted}>Only the board sees your name. Before a hearing the owner may be shown {v.sensed ? "the dates and times, or a photo the board relies on, without your name or your words" : "a photo the board relies on, without your name"}.</p>
             <Photos k={k} v={v} bare />
           </section>
         )}
@@ -134,6 +135,33 @@ function Photos({ k, v, send, bare = false }: { k: string; v: View; send?: Send;
     </div>
   );
   return bare ? list : <Card title="Photos">{send && <p className={styles.muted}>If the board relies on a photo, show it to the owner before the hearing. They never see who took it.</p>}{list}</Card>;
+}
+
+function NoticeNow({ v, send }: { v: View; send: Send }) {
+  return (
+    <form className={styles.form} onSubmit={async (e) => { e.preventDefault(); const f = e.currentTarget; if (await send("noticed", values(f))) f.reset(); }}>
+      <button type="submit" className={styles.primary}>I notice it right now</button>
+      <Area name="text" label="What you notice and where it is strongest (optional)" rows={2} />
+      <p className={styles.muted}>Tap only when you notice it yourself, at that moment. We record the time and ask a director to check.</p>
+      {v.noticed.length > 0 && <><h3>What you recorded</h3><ul>{v.noticed.map((x, i) => <li key={i}>{x.at} Pacific</li>)}</ul></>}
+    </form>
+  );
+}
+
+/** 当场记下的时间：董事、委员、业主看同一张单子，只有董事看得到邻居写的话。 */
+function Noticed({ v, send }: { v: View; send?: Send }) {
+  if (!v.sensed || (!v.noticed.length && !send)) return null;
+  return (
+    <Card title="When it was noticed">
+      {v.noticed.length > 0 ? <ul>{v.noticed.map((x, i) => <li key={i}>{x.at}. {x.by}: {x.text}</li>)}</ul> : <p>No times recorded yet. Ask the homes nearby below: each gets a page to tap when they notice it, and you get an email to check at once.</p>}
+      {send ? (
+        <>
+          <p className={styles.muted}>Before a hearing the owner sees these dates and times, and what directors found, but not who the neighbors are or what they wrote.</p>
+          {([true, false] as const).map((noticed) => <Ask key={String(noticed)} title={noticed ? "I checked and noticed it too" : "I checked and did not notice it"} button="Record it with the time" onSend={(d) => send("checked", { ...d, noticed })}><label>Where you checked<input name="text" required maxLength={300} placeholder="Third floor hallway, outside 302" /></label></Ask>)}
+        </>
+      ) : <p className={styles.muted}>Recorded at the time by people nearby and by directors who went to check. {v.role === "owner" ? "If you were away or something else explains a time, say so in your statement." : "Names are left out."}</p>}
+    </Card>
+  );
 }
 
 function Letters({ v, send }: { v: View; send?: Send }) {
@@ -238,6 +266,7 @@ function Owner({ k, v, send }: { k: string; v: View; send: Send }) {
         </Card>
       )}
       <HearingCard v={v} send={send} />
+      <Noticed v={v} />
       <Account v={v} />
       <Photos k={k} v={v} />
       <Letters v={v} />
@@ -302,6 +331,13 @@ function SetHearing({ v, send }: { v: View; send: Send }) {
   );
 }
 
+const AskNeighbors = ({ v, send }: { v: View; send: Send }) => (
+  <Ask title={v.sensed ? "Ask neighbors to record when they notice it" : "Ask neighbors for a photo"} button={v.sensed ? "Send them the link" : "Send them the camera link"} onSend={(d) => send("neighbors", d)}>
+    <label>Their emails<textarea name="emails" rows={2} required /></label>
+    <p className={styles.muted}>{v.sensed ? "Each gets a page with one button. We do not tell the owner who they are." : "Each gets a link that opens the camera. We do not tell the owner who they are."}</p>
+  </Ask>
+);
+
 function Board({ k, v, send }: { k: string; v: View; send: Send }) {
   const live = v.stage !== "closed" && v.stage !== "draft";
   const before = v.stage === "noticed" || v.stage === "hearing";
@@ -327,6 +363,8 @@ function Board({ k, v, send }: { k: string; v: View; send: Send }) {
           <Ask title="Keep the date" button="Write the answer" onSend={(d) => send("no_more_time", d)}><Area name="text" label="Why (optional)" /></Ask>
         </Card>
       )}
+      {v.stage !== "closed" && <Noticed v={v} send={send} />}
+      {v.stage === "draft" && <Card title="Before you send it"><AskNeighbors v={v} send={send} /></Card>}
       <HearingCard v={v} send={send} />
       {v.stage === "decided" && v.account?.owed || v.stage === "demand" ? (
         <Card title="Next">
@@ -354,7 +392,7 @@ function Board({ k, v, send }: { k: string; v: View; send: Send }) {
         <Card title="What you can do">
           {before && <SetHearing v={v} send={send} />}
           <a className={styles.secondary} href={`/violation/${encodeURIComponent(k)}/photo`}>Add a photo or screenshot</a>
-          <Ask title="Ask neighbors for a photo" button="Send them the camera link" onSend={(d) => send("neighbors", d)}><label>Their emails<textarea name="emails" rows={2} required /></label><p className={styles.muted}>Each gets a link that opens the camera. The owner never learns who they are.</p></Ask>
+          <AskNeighbors v={v} send={send} />
           <Ask title="Write to the owner" button="Write the letter" onSend={(d) => send("reply", d)}><Area name="text" label="Your message" required rows={5} /></Ask>
           {before && !v.askedTime && <Ask title="Give more time" button="Write the letter" onSend={(d) => send("more_time", d)}><DateIn name="due" label="New date" min={v.today} /></Ask>}
           {!v.fixedOn && <Ask title="It is fixed" button="Save the date" onSend={(d) => send("fixed", d)}><DateIn name="on" label="Day it was fixed" max={v.today} /></Ask>}

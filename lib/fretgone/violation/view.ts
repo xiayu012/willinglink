@@ -1,7 +1,7 @@
 import "server-only";
 
 import { votingState } from "@/lib/fretgone/board-meeting/rules";
-import { claimFacts, ledger, nextStep, sc100Values, usd } from "@/workers/gmail/violation-case.mjs";
+import { claimFacts, ledger, nextStep, noticedLog, sc100Values, sensed, usd } from "@/workers/gmail/violation-case.mjs";
 import { human } from "@/workers/gmail/dates.mjs";
 import { hearingRule, smallClaims, smallClaimsText } from "@/workers/gmail/violation-rules.mjs";
 import { TITLE } from "./actions";
@@ -9,7 +9,7 @@ import { render } from "./letters";
 import { readingText } from "./photo-check";
 import { eventsOf, hearingNow, lettersOf, maySee, moneyOf, people, personOf, photosOf, today, votesOf, withDb } from "./store";
 
-// 每个人打开自己的链接看到的东西。谁看不到什么在这里定：业主看不到邻居是谁、没被采用的照片、董事内部的事；邻居什么都看不到，只能交照片。
+// 每个人打开自己的链接看到的东西。谁看不到什么在这里定：业主看不到邻居是谁、没被采用的照片、董事内部的事；邻居只看得到自己交的照片和自己记的时间。
 const stamp = (d: Date) => new Date(d).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles" });
 
 export async function loadView(key: string) {
@@ -42,7 +42,7 @@ export async function loadView(key: string) {
     const sc = smallClaims(c.state);
     return {
       role: me.role, myName: me.name ?? "", stage: c.stage, state: c.state, today: now,
-      hoa: c.hoa_name || "The association", owner: board ? c.owner_name || "" : "", unit: c.data.unit || "",
+      hoa: c.hoa_name || "The association", owner: board ? c.owner_name || "" : "", unit: me.role === "neighbor" ? "" : c.data.unit || "",
       rule: c.data.rule, section: c.data.section, observed: c.data.observed, observedOn: c.data.observedOn,
       cureDue: c.cure_due ? human(c.cure_due) : "", next: board ? (c.stage !== "draft" && letters.some((l) => l.status === "draft" && !l.approved.includes(me.id)) ? "A letter is waiting for you. Read it and send it." : nextStep(c, now)) : "",
       askedTime: c.data.askedTime ? human(c.data.askedTime) : "", askedTimeOn: c.data.askedTime ?? "", askedHearing: Boolean(c.data.askedHearing), fixedOn: c.data.fixedOn ?? "", // 回信草稿已经在等董事点头，就不再问同一件事。
@@ -54,6 +54,9 @@ export async function loadView(key: string) {
       sent: board || me.role === "owner" ? letters.filter((l) => l.status === "sent" || l.status === "unsure").map((l) => ({ id: l.id, title: TITLE[l.kind], on: l.sent_at ? stamp(l.sent_at) : "", body: l.body ?? "", mailedOn: l.mailed_on ? human(l.mailed_on) : "", tracking: board ? l.tracking ?? "" : "", unsure: board && l.status === "unsure" })) : [],
       ownerEmail: board ? everyone.find((p) => p.role === "owner")?.email ?? "" : "",
       photos: photos.filter((p) => maySee(me, p)).map((p) => ({ id: p.id, by: board ? nameOf(p.person_id) : p.person_id === me.id ? "You" : p.role === "owner" ? "The owner" : "From the board", on: stamp(p.at), note: board || p.person_id === me.id ? p.note ?? "" : "", shared: p.shared, fromOwner: p.role === "owner", reading: board ? readingText(p.reading) : "", sha256: board ? p.sha256 : "" })),
+      // 烟味、噪音这类拍不到的事：当场记下的时间。邻居只看自己的；业主从定下听证起看得到全部时间，包括董事去看了却没发现的。
+      sensed: sensed(c),
+      noticed: noticedLog(events.filter((e) => me.role === "neighbor" ? e.person_id === me.id : board || me.role === "decider" || Boolean(h && h.status !== "draft")), board || me.role === "neighbor").map((e) => ({ ...e, at: stamp(e.at) })),
       events: me.role === "neighbor" || me.role === "decider" ? [] : events.filter((e) => board || e.shared).map((e) => ({ on: stamp(e.at), who: nameOf(e.person_id), text: e.text })),
       hearing: h && (board || h.status !== "draft") && me.role !== "neighbor" ? {
         when: h.when_text, status: h.status, voting: votingState(new Date(h.at)), url: h.status === "set" ? h.meet_url ?? "" : "", phone: h.status === "set" ? h.phone ?? "" : "",
