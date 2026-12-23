@@ -99,6 +99,7 @@ const NOTHING_TO_ASK: Record<string, string> = {
   "bank-access": "the page only shows a package to download",
   inspection: "a camera page; nothing to fill in",
   letters: "a link to the letters page, not a tool with fields",
+  "decide-without-meeting": "the director lists the items on the page itself",
 };
 // 页面用变量接答案的（源码里搜不到带编号的那一行）：写明是哪个文件。
 const DYNAMIC_PREFILL: Record<string, string> = { idr: "idr-intake-preview.tsx", adr: "idr-intake-preview.tsx", ...Object.fromEntries(Object.keys(POWERS).map((id) => [id, "owner-power-preview.tsx"])) };
@@ -128,8 +129,8 @@ assert.deepEqual(coverage, [], `tools not connected to the AI:\n${coverage.join(
 {
   const { CARDS } = require("../open/guide-cards") as typeof import("../open/guide-cards");
   const OLD = ["adr", "authority-request", "bank-access", "binding-order", "board-dues-notice", "board-manager", "board-seats", "conflict-notice", "court-records", "damage", "developer-turnover", "display-rule", "emergency", "encroachment", "entry-notice", "exception-request", "expense-discussion", "financial-obligations", "hoa-audit", "hold-election", "home-business", "idr", "injunctive-relief", "inspection", "letters", "neighbor-leak", "neighbor-letter", "new-owner", "parking-space", "project-oversight", "receiver-notice", "reject-budget", "rental-request", "reserve-study", "shared-bill", "short-term-rental", "street-parking", "tree-hazard", "unauthorized-work", "vehicle-rule", "water-start"];
-  // 卡片是给模型读的文字，jimmy 2026-12-22 起要他点头才新增（见 CLAUDE.md）。没批准之前，由代码决定什么时候带出它，写明是哪段代码。
-  const BY_CODE: Record<string, string> = { "presuit-offer": "lib/fretgone/brain/first-step.ts" };
+  // 卡片是给模型读的文字，jimmy 2026-12-22 起要他点头才新增（见 CLAUDE.md）。没批准之前，由代码决定什么时候带出它，或者只用他批过的 pickNote，写明在哪个文件。
+  const BY_CODE: Record<string, string> = { "presuit-offer": "lib/fretgone/brain/first-step.ts", "decide-without-meeting": "lib/fretgone/features/defs/decide-without-meeting.ts" };
   for (const [id, file] of Object.entries(BY_CODE)) assert(!CARDS[id] && fs.existsSync(path.join(__dirname, "../../..", file)), `${id}: it has a note now, or ${file} is gone; fix BY_CODE`);
   for (const f of ALL_FEATURES) {
     if (BY_CODE[f.id]) continue;

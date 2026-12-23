@@ -323,6 +323,18 @@ export default function Home() {
               <ManifestCards group="approvals" />
               <div className={styles.recordsEntry}>
                 <div>
+                  <h2>Decide without a board meeting</h2>
+                  <p>Each director signs agree or do not agree on their own page. What is not signed goes to an online board meeting.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="/board-consent"
+                >
+                  Decide without a meeting <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              <div className={styles.recordsEntry}>
+                <div>
                   <h2>Get bank access back</h2>
                   <p>Our AI secretary runs a short online board meeting and prepares the bank papers.</p>
                 </div>
