@@ -31,7 +31,7 @@ assert.doesNotMatch(azv, /are governed by/);
 assert.doesNotMatch(violationResponseLetter({ state: 'Arizona', condo: true, today: '2026-12-18' }), /33-1803\(C\)/);
 assert.match(violationResponseLetter({ state: 'Arizona', condo: true, today: '2026-12-18' }), /chapter 9, §33-1242\(B\)[\s\S]*§33-1242\(D\)/);
 const was = violationResponseLetter({ stance: 'before', about: 'the roof color', bought: 'March 2021', today: '2026-12-18' });
-assert.match(was, /already like this when I bought the home\. I did not make this change\.\nI bought it on March 2021\./);
+assert.match(was, /already like this when I bought the home\. I did not make this change\.\nI bought it in March 2021\./);
 assert.match(was, /5\. What your file for this address shows[\s\S]*6\. Whether the board will leave it as it is/);
 const ok = violationResponseLetter({ stance: 'approved', approvedOn: 'June 4, 2024', today: '2026-12-18' });
 assert.match(ok, /The approval is dated June 4, 2024\. I attach a copy, in case it is not in your files\.[\s\S]*5\. Exactly how what was done differs/);
@@ -46,6 +46,23 @@ assert.match(violationResponseLetter({ stance: 'notme', state: 'Arizona' }), /Th
   assert.equal(finedAmount('Then letter 2: a $50 fine for sandbags'), '50');
   assert.equal(finedAmount('They fined me $1,200 last week'), '1,200');
   for (const x of ['They threaten a $50 fine', 'Fix it or face a $100 fine', 'I could get a $25 fine', 'I paid $50 for the fence']) assert.equal(finedAmount(x), '', x);
+}
+// 批给前任业主的围栏（1vgesik）
+{
+  const { violationResponseLetter: v, earlierApproval: e } = await import('./violation-response.mjs');
+  const x = v({ stance: 'approved', earlierOwner: true, reapplied: true, ordered: true, bought: '2024', about: 'the patio fence', today: '2026-12-23' });
+  for (const y of ['approved this for an earlier owner', 'I bought it in 2024.', 'only because the association asked me to', 'Put the order to remove it on hold', 'when it next needs replacing']) if (!x.includes(y)) throw new Error(y);
+  if (v({ stance: 'approved', about: 'the fence', today: '2026-12-23' }).includes('earlier owner')) throw new Error('own approval');
+  const s = e('The paperwork shows the fence was applied for by the previous owner in 2017, approved and erected in 2017. I was told to remove the fence. I was asked to submit an architectural application for it.');
+  if (!s?.ordered || !s.reapplied) throw new Error('said');
+  if (e('The previous owner never got approval for the fence, and the ARC approved others.')) throw new Error('never approved');
+}
+// 结了又翻出来，还换了件事（1xmduss）
+{
+  const { violationResponseLetter: v, reopenedParts: r } = await import('./violation-response.mjs');
+  const x = v({ about: 'plants along my property line', resolvedOn: 'May', nowAbout: 'the trim paint', state: 'Florida', today: '2026-12-23' });
+  if (!/resolved in May and later opened[\s\S]*something else: the trim paint[\s\S]*its own notice/.test(x)) throw new Error(x);
+  if (!r({ resolvedOn: 'yes' }).say[0].includes('resolved and later') || !r({ resolvedOn: 'May 12' }).say[0].includes('on May 12') || !r({ resolvedOn: 'May 2026' }).say[0].includes('in May 2026')) throw new Error('when');
 }
 console.log('violation-response tests passed');
 assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to maintain[\s\S]*5\. The provision of the governing documents that makes this my responsibility/);
