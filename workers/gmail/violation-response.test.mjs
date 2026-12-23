@@ -24,7 +24,7 @@ const scv = violationResponseLetter({ state: 'South Carolina', today: '2026-12-1
 assert.match(scv, /S\.C\. Code §27-30-130\(A\)\(1\)[\s\S]*book and page or instrument number/);
 assert.doesNotMatch(scv, /governed by/);
 assert.doesNotMatch(violationResponseLetter({ state: 'South Dakota' }), /§|governed by/);
-assert.doesNotMatch(violationResponseLetter({ state: 'Texas', stance: 'fixed' }), /governed by/);
+assert.doesNotMatch(violationResponseLetter({ state: 'Texas', stance: 'fixed' }), /I understand that in/);
 const azv = violationResponseLetter({ state: 'Arizona', today: '2026-12-18' });
 assert.match(azv, /§33-1803\(C\)[\s\S]*within ten business days/);
 assert.doesNotMatch(azv, /are governed by/);
@@ -63,4 +63,27 @@ assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to ma
   assert.doesNotMatch(x, /\[|\.\.|undefined|§/);
   assert.doesNotMatch(violationResponseLetter({ about: 'weeds' }), /hearing without|come up again|incident/);
   assert.match(violationResponseLetter({ stance: 'fixed', plan: 'I will keep the gate shut' }), /4\. Whether the steps above settle/);
+}
+// 14yb2zk：佛州，过户前来的锈迹通知，听证排在过户以后。
+{
+  const base = { stance: 'fixed', about: 'rust on the side of the house', side: 'We had the house pressure washed after the first notice', closing: 'August 1', state: 'Florida' };
+  const x = violationResponseLetter({ ...base, today: '2026-07-11' });
+  assert.match(x, /closing is on August 1\. An open notice can stop the sale/);
+  assert.match(x, /Please send me, by July 25, 2026:/);
+  assert.match(x, /\n4\. A new inspection within five business days[\s\S]*\n5\. If nothing is left to fix[\s\S]*\n6\. If the board cannot close it without a hearing/);
+  assert.match(x, /§720\.305\(2\)\(e\) provides that if a violation has been cured before the hearing/);
+  assert.doesNotMatch(x, /\[|\.\./);
+  assert.match(violationResponseLetter({ ...base, today: '2026-07-22' }), /by July 25, 2026:/, '过户近了，答复日期提前');
+  assert.match(violationResponseLetter({ ...base, closing: 'the first of next month', today: '2026-07-11' }), /closing is the first of next month\.[\s\S]*by July 25, 2026:/);
+  assert.doesNotMatch(violationResponseLetter({ ...base, condo: true }), /720\.305\(2\)\(e\)/, '佛州这条不管公寓');
+  assert.doesNotMatch(violationResponseLetter({ stance: 'disagree', about: 'weeds', state: 'Florida' }), /cured before|closing/);
+  const { closingLetter } = await import('./violation-response.mjs');
+  const y = closingLetter({ ...base, home: '12 Elm Street' }) ?? '';
+  assert.match(y, /The sale of 12 Elm Street closes on August 1\.[\s\S]*The work has been done[\s\S]*held back from my proceeds/);
+  assert.doesNotMatch(y, /FretGone|§|fine|\[|\.\./);
+  assert.equal(closingLetter({ about: 'weeds' }), null);
+  const { CURED_STATES, curedLines } = await import('./cured-first.mjs');
+  const sweep = (await import('./law-sweeps/cured-before-fine.mjs')).default;
+  assert.deepEqual(Object.keys(sweep.where).filter((k) => sweep.where[k].has).sort(), [...CURED_STATES].sort());
+  assert.deepEqual(curedLines('Iowa'), []);
 }

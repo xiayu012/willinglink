@@ -1,4 +1,4 @@
-import { evLetter, evRule } from "@/workers/gmail/ev-charger.mjs";
+import { evJointItems, evLetter, evRule } from "@/workers/gmail/ev-charger.mjs";
 import { STATE } from "../common";
 import { type Answers, SIGN, texts, type FeatureManifest } from "../types";
 
@@ -29,6 +29,9 @@ export const evCharger: FeatureManifest = {
     STATE,
     { key: "condo", kind: "check", label: "My home is a condominium.", about: "true if the home is a condominium or condo unit" },
     { key: "where", kind: "choice", label: "Where would the charger go?", about: "where the charger would go: own = the person's own garage or driveway; assigned = their assigned or deeded parking space; common = a shared common area", options: WHERE, required: true, ask: "Where would the charger go: your own garage or driveway, your assigned parking space, or a common parking area?" },
+    { key: "vendor", kind: "text", label: "A company the HOA says you must use (e.g. the one it signed with in 2014)", about: "only if the association requires one charger company: who it is and since when, in a few words that read on after 'I was told I must use one company:'" },
+    { key: "price", kind: "text", label: "How its price compares (e.g. $6,000 to $10,000, about three times other quotes)", about: "how the required company's price compares with others, if said", when: (a) => typeof a.vendor === "string" && a.vendor.trim() !== "" },
+    { key: "fee", kind: "text", label: "Any payment the HOA asks for (e.g. $200 toward an electrical panel)", about: "a payment to the association for the charger that the person questions, if said: the amount and what it is for" },
     ...SIGN,
   ],
   defaults: { where: "assigned" },
@@ -36,5 +39,7 @@ export const evCharger: FeatureManifest = {
   subject: (a, ref) => (ref && a.state ? `EV charger request — ${a.state} ${kindOf(a) === "condo" ? "condo" : "HOA"}, ${whereOf(a)} [FG-EV-${ref}]` : "EV charger request"),
   cc: "contact@fretgone.com",
   watch: false,
-  letter: (a) => evLetter({ ...texts(a, "hoaName", "name", "home"), state: typeof a.state === "string" ? a.state : "", kind: kindOf(a), where: whereOf(a) }),
+  joint: (a) => evJointItems(texts(a, "vendor", "fee")),
+  covers: (a) => (typeof a.vendor === "string" && a.vendor.trim() ? [/\b(policy|provision|rule|decision|agreement|contract)\b.*\b(vendor|company|installer)\b/i, /\b(vendor|company|installer|electrician)\b.*\b(choos\w*|choice|requirement|other than|may install)\b/i, /\$|\b(fee|payment|panel)\b/i] : []),
+  letter: (a) => evLetter({ ...texts(a, "hoaName", "name", "home", "vendor", "price", "fee"), state: typeof a.state === "string" ? a.state : "", kind: kindOf(a), where: whereOf(a) }),
 };

@@ -81,3 +81,21 @@ console.log('ev-charger date tests passed');
   assert.match(w({ state: 'Maryland', kind: 'condo', where: 'assigned' }), /§11-111\.4/);
   assert.equal(r('New York', 'hoa', 'own').deemed, false);
 }
+
+// 协会指定一家贵的公司、另收钱（2026-12-23，1kcxnme）
+{
+  const { evCostLaw, evJointItems } = await import('./ev-charger.mjs');
+  const x = evLetter({ state: 'California', kind: 'condo', where: 'assigned', vendor: 'the one the board signed with in 2014', price: '$6,000 to $10,000, about three times other quotes', fee: '$200 toward a small electrical panel.', today: '2026-12-23' });
+  assert.match(x, /I was told I must use one company: the one the board signed with in 2014\. What I know about the price: \$6,000/);
+  assert.match(x, /§4745\(b\), a reasonable restriction on a charger is one that does not significantly increase its cost/);
+  assert.match(x, /With your answer, please send me:\n1\. The written rule[\s\S]*\n4\. What this payment is for/);
+  assert.doesNotMatch(x, /undefined|\.\./);
+  assert.match(evLetter({ state: 'Texas', kind: 'hoa', where: 'own', fee: '$50' }), /please send me:\n1\. What this payment is for/);
+  assert.equal(evCostLaw('California', 'condo', 'common'), '');
+  assert.equal(evCostLaw('Florida', 'hoa', 'assigned'), '');
+  assert.match(evCostLaw('Utah', 'condo', 'assigned'), /§57-8-8\.2,/);
+  assert.equal(evCostLaw('Colorado', 'condo', 'assigned'), '');
+  assert.equal(evJointItems({}).length, 0);
+  assert.equal(evJointItems({ vendor: 'X' }).length, 4);
+  assert.match(evRule('Oregon', 'condo', 'assigned').law, /100\.627/);
+}
