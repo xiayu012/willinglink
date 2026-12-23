@@ -20,7 +20,7 @@ assert.match(seatAppointment({ who: 'director', volunteers: 'Sam Lee' })?.body ?
 assert.doesNotMatch(seatAppointment({ who: 'owner' })?.body ?? '', /your own seat/);
 
 for (const x of [sc, boardSeatsLetter({}), only?.body, seatAppointment({})?.body]) assert.doesNotMatch(String(x), /undefined|\[|\.\.|receiver|FretGone/);
-assert.ok(Object.keys(HOLD).length === 52 && Object.keys(FILL).length === 50, `${Object.keys(HOLD).length} / ${Object.keys(FILL).length}`);
+assert.ok(Object.keys(HOLD).length === 51 && Object.keys(FILL).length === 49, `${Object.keys(HOLD).length} / ${Object.keys(FILL).length}`);
 assert.equal(fillLaw('Massachusetts') + holdLaw('Massachusetts'), '');
 assert.doesNotMatch(fillLaw('Illinois'), /too few/);
 assert.match(fillLaw('California'), /sole remaining director/);
