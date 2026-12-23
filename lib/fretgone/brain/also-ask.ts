@@ -14,6 +14,16 @@ const stems = (x: string) => new Set((x.toLowerCase().match(/[a-z0-9]{4,}/g) ?? 
 const same = (a: string, b: string) => { const x = stems(a); if (x.size < 4) return false; const y = stems(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n / x.size >= 0.45; };
 const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
+/** 同一个问题换了说法：字面重合不到一半，实词比对漏掉（2026-12-23 得州水压帖：连着三帖出现重复的请求）。 */
+const CONCEPTS: [ask: RegExp, inLetter: RegExp][] = [
+  [/\bwho (will|is going to|would|should) (pay|cover)\b/i, /\bwho (will|is going to) (pay|cover)\b/i],
+  [/\bwho (authori[sz]ed|approved|ordered|instructed|arranged)\b/i, /\b(written authority|who (authori[sz]ed|approved|ordered|instructed|arranged)|person who (instructed|ordered|authori[sz]ed))\b/i],
+  [/\b(one|single) (written )?(contact|person|point of contact)\b/i, /\b(one|single) (written )?(contact|person|point of contact)\b/i],
+  [/^(did|was|has|have|whether|tell me whether)\b.{0,80}\bboard('s)? (vote|voted|approve[d]?|decide[d]?|decision)\b/i, /\bwhether the board (decided|voted|approved)\b/i],
+  [/\b(stop|no|halt) (any |all )?(further|more|additional) (work|digging)\b/i, /\bno (further|more) work\b/i],
+];
+const sameQuestion = (ask: string, line: string) => CONCEPTS.some(([a, l]) => a.test(ask) && (l.test(line) || a.test(line)));
+
 /** @param raw 模型交来的；said 用户自己说过的话；read 这段对话里工具返回过的原文（法条等）；body 代码写好的信。 */
 export function keepAsks(raw: unknown, { said, read, body }: { said: string; read: string; body: string }): string[] {
   const list = Array.isArray(raw) ? raw : typeof raw === "string" && raw.trim() ? [raw] : [];
@@ -35,7 +45,7 @@ export function keepAsks(raw: unknown, { said, read, body }: { said: string; rea
     const key = flat(t).slice(0, 48);
     if (has.includes(key) || out.some((o) => flat(o).slice(0, 48) === key)) continue;
     // 意思和信里某一项请求、或前面收下的一条大半重合的也不要（2026-12-23 线上实测：它又要了一遍逐项账单）。
-    if (body.split("\n").filter((l) => /^\d+\.\s/.test(l)).some((l) => same(t, l)) || out.some((o) => same(t, o))) continue;
+    if (body.split("\n").filter((l) => /^\d+\.\s/.test(l)).some((l) => same(t, l) || sameQuestion(t, l.replace(/^\d+\.\s*/, ""))) || out.some((o) => same(t, o) || sameQuestion(t, o))) continue;
     out.push(t);
     if (out.length === MAX_ALSO_ASK) break;
   }

@@ -18,7 +18,7 @@ const mid = (x) => t(x).replace(/^(Our|My|The|An?|All|Some|Two|Three|Several|One
 
 export function unauthorizedWorkLetter({ what = '', where = '', when = '', who = '', contractor = '', damage = '', shared = false, ongoing = false, next = '', state = '', unlisted = false, agenda = '', entry = false, condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, ongoing ? ONGOING_DAYS : UNAUTH_DAYS);
-  const nextLine = ongoing && next ? [`I understand more work is planned ${t(next)}.`] : [];
+  const nextLine = ongoing && next ? [`I understand more work is planned${/^(on|in|at|by|before|after|this|next|tomorrow|today|tonight|within|over|starting|from|every|later|soon)\b/i.test(t(next)) ? ' ' : ': '}${t(next)}.`] : [];
   const court = `Work like this cannot be undone afterwards. If I do not have written confirmation by the end of ${human(due)} that it has stopped, I intend to ask a court for a temporary order pausing it until both sides are heard. If you agree in writing to pause, that will not be needed.`;
   const intro = `I am writing about work done${where ? ` at ${mid(where)}` : ' on my property'}${onWhen(when)}${what ? `: ${mid(what)}` : ''}. I did not give permission for it.`;
   const meeting = state === 'California' && unlisted ? [
