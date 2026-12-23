@@ -433,7 +433,12 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(someoneEntered("他们昨天进了我的院子"), true);
 }
 {
-  const { holdsApproval, approvalTakenBack, ordinaryVehicle, hearingUnexplained } = await import("./brain");
+  const { holdsApproval, approvalTakenBack, ordinaryVehicle, hearingUnexplained, fineOnlyThreatened, dropBlanks } = await import("./brain");
+  assert.equal(fineOnlyThreatened("Tenants must leave at the next renewal, and after that there is a $100 monthly fine that goes up each month."), true);
+  assert.equal(fineOnlyThreatened("They fined me $100 and will add another $100 next month."), false);
+  assert.equal(fineOnlyThreatened("I got a $50 fine. They say it will double."), false);
+  assert.equal(fineOnlyThreatened("My neighbor is nice."), false);
+  assert.doesNotMatch(dropBlanks("A $100 monthly fine for rental, increasing by $100 each month, with the first charge as [date]"), /first charge/);
   assert.equal(ordinaryVehicle("They told me my tall passenger van is a commercial vehicle. No signs, no tools."), true);
   assert.equal(ordinaryVehicle("My Ford F-250 with my company logo is a commercial vehicle and I am on call for my job"), false);
   assert.equal(ordinaryVehicle("They say my RV cannot stay in the driveway"), false);
@@ -572,6 +577,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "Arizona", condo: true, pet: "one small dog" } }), call("draft_letter", { id: "rules-vote", facts: { rule: "the no pets rule", problems: ["unrecorded"] } })] }, { content: "Ready." }) });
   assert.deepEqual(made?.drafts.map((x) => x.id), ["pet-rule"]);
   assert.match(made?.drafts[0].body ?? "", /I bought with those documents in hand[\s\S]*§33-1227\(C\)/);
+}
+// 交费日提前、还没人被罚（2026-12-23，1mq4xyu）：只写一封，要的是给每一户一份说清楚的通知
+{
+  const said = "North Carolina HOA. The $75 has always been due on the 30th. They emailed that it is due the 25th and any payment after that gets a $15 late fee, no notice of a change. Our CC&Rs say 30 days.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "account-dispute", facts: { state: "North Carolina", problems: ["fees"], details: "the due date moved" } }), call("draft_letter", { id: "rules-vote", facts: { state: "North Carolina", problems: ["nonotice"], rule: "The due date for the $75 payment moved from the 30th to the 25th, with a $15 late fee after that" } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["rules-vote"]);
+  assert.match(made?.drafts[0].body ?? "", /Send every home one corrected notice/);
 }
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {
