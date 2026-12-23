@@ -16,6 +16,7 @@ import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/o
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
 import { finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
@@ -298,7 +299,7 @@ async function withLawNote<T extends { error?: string }>(out: T, state: BrainSta
 export function dropBlanks(x: string): string {
   return x
     .replace(/\b(on|dated|at|around|since) (\[[^\]]*\]|«[^»]*»),? ?/gi, "")
-    .replace(/ ?\(?(\[[^\]$]*\]|«[^»]*»)\)?(?=[.!?:]|$)/g, (m, _b, at: number, all: string) => (/(\$|\bof|\bby|\bis) ?$/i.test(all.slice(0, at)) ? m : ""))
+    .replace(/ ?\(?(\[[^\]$]*\]|«[^»]*»)\)?(?=[.!?:]|$)/g, (m, _b, at: number, all: string) => (/(\$|\bof|\bby|\bis|\bas|\bwas|\bto|\bfrom|\bfor|\bwith) ?$/i.test(all.slice(0, at)) ? m : ""))
     .replace(/[,;]?[^,;.!?]*(\[[^\]]*\]|«[^»]*»)[^,;.!?]*/g, "")
     .replace(/[^.!?:]*:\s*(?=\.|$)\.?/g, "")
     .replace(/\s+([.,;])/g, "$1")
@@ -408,6 +409,11 @@ export function ordinaryVehicle(said: string): boolean {
   return /\b(?:commercial|oversized?|recreational|rv)\b/i.test(said)
     && /\b(?:passenger (?:van|vehicle|car|truck)|(?:not|isn['\u2019]t) (?:a |an )?(?:commercial|work|recreational|rv)\b|personal (?:vehicle|van|truck|car|use))/i.test(said)
     && !/\b(?:my (?:work|company) (?:truck|van|vehicle|car)|company logo|for my (?:job|business)|on call|(?:drive|use) it for work)\b/i.test(said);
+}
+/** 每一处提到罚款都是以后的事，没有一处说已经罚了（2026-12-23，tscc6y）。 */
+export function fineOnlyThreatened(said: string): boolean {
+  const about = said.split(/(?<=[.!?])\s+|\n+/).filter((x) => /\bfin(?:e|es|ed|ing)\b/i.test(x) && !/\b(?:am|is|are|was|were|i['\u2019]m) fine\b|\bfine with\b/i.test(x));
+  return about.length > 0 && about.every((x) => /\b(?:will|would|going to|threaten\w*|after that|next (?:month|step|renewal)|if (?:we|i)|may|could|start(?:ing)?)\b/i.test(x) && !/\b(?:fined (?:me|us)|(?:have|has|had|been|was|were|got|already) (?:been )?(?:fined|charged)|i owe|we owe|i got|we got|(?:they|board|hoa|association) (?:charged|fined|added)|keep fining|on (?:my|our) account)\b/i.test(x));
 }
 /** 叫去听证却没先说是哪件事：要本人说过才写进信。“没说律师会来”不算（2026-12-23，1i3q4ts）。 */
 export function hearingUnexplained(said: string): boolean {
@@ -551,6 +557,10 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "board-manager" && got.alone === undefined && old?.values.alone === undefined && outvotedDirector(said)) got.alone = true;
   if (id === "board-manager" && got.alone === true && got.kind === "nonrenew") got.kind = "considering";
   if (id === "director-record" && got.sendTo !== "owners" && (got.resident ?? old?.values.resident) !== true && outvotedDirector(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), ...(figureInDoubt(said) ? ["figures"] : []), "minutes"])];
+  // 租了多年才听说有旧禁令：不是“拒绝了我选的租客”（2026-12-23，tscc6y）。
+  if (id === "rental-request" && longRentedThenBan(said) && !/\b(?:reject|den|refus|turned down)\w*\b[^.!?\n]{0,40}\b(?:tenant|applicant)/i.test(said)) { got.already = true; delete got.rejected; }
+  // 只说以后要罚、还没罚：按“还没有罚款”写。
+  if (id === "fine-dispute" && got.noticeOnly === undefined && old?.values.noticeOnly === undefined && fineOnlyThreatened(said)) got.noticeOnly = true;
   // 普通客车被当成商用车：信不能写成“改规矩让工作车留下”，那等于承认了。
   if (id === "vehicle-rule" && (!got.kind || got.kind === "other" || got.kind === "work") && !["rv", "boat", "inoperable"].includes(String(old?.values.kind ?? "")) && ordinaryVehicle(said)) got.kind = "mistaken";
   if (id === "vehicle-rule" && (got.kind ?? old?.values.kind) === "mistaken" && got.ruled === undefined && /\bhearing\b/i.test(said) && /\b(?:ruled|decided|told me|found)\b/i.test(said)) got.ruled = true;
