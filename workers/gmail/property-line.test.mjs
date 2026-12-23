@@ -32,3 +32,18 @@ console.log('property-line tests passed');
   assert.match(drainageLetter({ what: 'The sprinklers run for hours next to my end wall' }), /5\. If the association believes the irrigation is not the cause, turn it off in that area for 14 days/);
   assert.doesNotMatch(drainageLetter({ what: 'Rain runs down the slope' }), /irrigation is not the cause/);
 }
+
+// 协会的牌子立在业主地上（2026-12-23 读帖 10vqgx4）
+{
+  const ask = encroachmentLetter({ on: 'ours', what: 'Slow Down road sign', who: 'the owner of 14 Elm', hoaName: 'Oak Hollow HOA', name: 'Ana Reyes', today: '2026-12-23' });
+  assert.match(ask, /^To the owner of 14 Elm/);
+  assert.match(ask, /placed a Slow Down road sign that appears/);
+  assert.match(ask, /If we do not hear from you, we will move it/);
+  assert.match(ask, /I can end this permission at any time/);
+  assert.doesNotMatch(ask, /undefined|dog|§|FretGone/);
+  const mine = encroachmentLetter({ on: 'byHoa', what: 'A light pole', name: 'Bo Lee', today: '2026-12-23' });
+  assert.match(mine, /has placed a light pole on my property/);
+  assert.match(mine, /recorded easement, plat or right-of-way/);
+  assert.match(mine, /January 6, 2027/);
+  assert.doesNotMatch(mine, /undefined|§/);
+}
