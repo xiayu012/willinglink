@@ -163,3 +163,28 @@ console.log('neighbor-rules tests passed');
   assert.match(boardSubject('unsafe', what), /act today/);
   if (process.argv.includes('--print')) console.log(board, '\n=====\n', r({ problem: 'unsafe', what }));
 }
+// 用我家车道（1vx0y50）：先问他缺不缺地方，只向协会要它才答得出的；邻居是理事（1vxgcxn）：请别的理事或物业来回
+{
+  const { boardSubject, neighborRulesBoardLetter: b, neighborRulesLetter: n, neighborRulesJointItems: j, neighborReport: r, problemKind: k } = await import('./neighbor-rules.mjs');
+  const walk = 'You and a worker walk along the side of my driveway to reach your truck';
+  const block = 'Your guests keep blocking my driveway every time you have people over';
+  for (const p of ['parking', 'entering', 'people_cutting_through', 'other', '']) for (const w of [walk, block, 'Cars turn around in our driveway at night', 'They park across from my driveway']) assert.equal(k(p, w), 'using_my_driveway', `${p}: ${w}`);
+  assert.equal(k('parking', 'A car is blocking my driveway'), 'car_blocked_now');
+  assert.equal(k('parking', 'A trailer is parked in front of my house'), 'parking');
+  assert.equal(k('other', 'Kids take a shortcut through our yards'), 'people_cutting_through');
+  assert.equal(k('yard', walk), 'yard');
+  const note = n({ problem: 'parking', what: walk });
+  assert.match(note, /Ask me first[\s\S]*short of space/);
+  assert.doesNotMatch(note, /board|sidewalk|children|copy of this note/i);
+  assert.match(n({ problem: 'parking', what: block }), /Keep the end of my driveway clear/);
+  const letter = b({ problem: 'parking', what: block, state: 'California', onBoard: true, keepPrivate: true, today: '2026-12-23' });
+  assert.match(letter, /1\. Say in writing where extra cars[\s\S]*4\. If the association controls[\s\S]*5\. If the plat[\s\S]*December 30, 2026[\s\S]*other directors or the manager[\s\S]*do not give my name/);
+  assert.doesNotMatch(letter, /§|undefined|trespass|\.\./);
+  assert.equal(j({ problem: 'parking', what: walk }).length, 3);
+  assert.equal(r({ problem: 'parking', what: walk }), '');
+  assert.match(boardSubject('parking', walk), /Driveways/);
+  const dog = { problem: 'trash', what: 'A dog potty tray and a full waste bin stay on the shared road', state: 'California' };
+  assert.match(b({ ...dog, onBoard: true }), /member of the board\. Please have the other directors/);
+  assert.doesNotMatch(b(dog), /member of the board/);
+  if (process.argv.includes('--print4')) console.log([note, letter, b({ ...dog, onBoard: true })].join('\n=====\n'));
+}

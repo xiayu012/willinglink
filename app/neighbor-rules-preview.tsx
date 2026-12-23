@@ -35,6 +35,7 @@ export function NeighborRulesPreview() {
   const [problem, setProblem] = useState("noise");
   const [condo, setCondo] = useState(false);
   const [keepPrivate, setKeepPrivate] = useState(false);
+  const [onBoard, setOnBoard] = useState(false);
   const [neighborEmail, setNeighborEmail] = useState("");
   const [boardEmail, setBoardEmail] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -45,6 +46,7 @@ export function NeighborRulesPreview() {
     if (typeof all.problem === "string" && all.problem) setProblem(all.problem as never);
     if (typeof all.condo === "boolean") setCondo(all.condo);
     if (typeof all.keepPrivate === "boolean") setKeepPrivate(all.keepPrivate);
+    if (typeof all.onBoard === "boolean") setOnBoard(all.onBoard);
   });
   const [draft, setDraft] = useState("");
   const [boardDraft, setBoardDraft] = useState("");
@@ -52,8 +54,8 @@ export function NeighborRulesPreview() {
   useEffect(() => {
     if (!state) return;
     setDraft(neighborRulesLetter({ ...values, problem }));
-    setBoardDraft(neighborRulesBoardLetter({ ...values, problem, state, condo, keepPrivate }));
-  }, [state, values, problem, condo, keepPrivate]);
+    setBoardDraft(neighborRulesBoardLetter({ ...values, problem, state, condo, keepPrivate, onBoard }));
+  }, [state, values, problem, condo, keepPrivate, onBoard]);
   // 报给有权上门的机关的那份，随页面上填的内容走；停车、烟味等没有对口机关的问题不显示。
   const blocked = problemKind(problem, values.what) === "car_blocked_now";
   // 吓到人的住户：没有给对方的字条，直接写给董事会。
@@ -112,7 +114,7 @@ export function NeighborRulesPreview() {
           <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
           {!scared && <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable letter to your neighbor" rows={13} value={draft} onChange={(event) => setDraft(event.target.value)} />
-            <DraftLinks className={styles.idrOpenMail} to={neighborEmail} subject={blocked ? "Your vehicle is blocking mine" : "A note about the community rules"} body={draft} onOpen={() => send("draft_click", reference, state)} />
+            <DraftLinks className={styles.idrOpenMail} to={neighborEmail} subject={blocked ? "Your vehicle is blocking mine" : problemKind(problem, values.what) === "using_my_driveway" ? "Our driveway" : "A note about the community rules"} body={draft} onOpen={() => send("draft_click", reference, state)} />
           </div>}
           <div className={styles.recordsNote}>
             <h3>{blocked || scared ? "The letter to the board and the manager" : "It continues after 7 days?"}</h3>
@@ -129,6 +131,10 @@ export function NeighborRulesPreview() {
               <input type="checkbox" checked={keepPrivate} onChange={(event) => setKeepPrivate(event.target.checked)} style={{ width: 20, height: 20 }} />
               <span>Ask the board not to give my name to the neighbor.</span>
             </label>}
+            <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              <input type="checkbox" checked={onBoard} onChange={(event) => setOnBoard(event.target.checked)} style={{ width: 20, height: 20 }} />
+              <span>This neighbor is on the board. Ask the other directors or the manager to handle it.</span>
+            </label>
             </>)}
           </div>
           <div className={styles.idrDraftWrap}>
