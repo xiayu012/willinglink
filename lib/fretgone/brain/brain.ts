@@ -457,13 +457,6 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
   // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。
   if (id === "unauthorized-work" && !got.utility && !old?.values.utility && lineOwner(said)) got.utility = lineOwner(said);
-  // “查不到登记”不等于“从没成立过”（2026-12-23，14wwzv0）；查过、交过、登记的文件里只有建房限制，他说过就勾上。
-  if (id === "authority-request") {
-    if (got.informal === true && !saidNeverSetUp(said)) delete got.informal;
-    if ((got.unregistered ?? old?.values.unregistered) === undefined && notInRegister(said)) got.unregistered = true;
-    if ((got.noDues ?? old?.values.noDues) === undefined && onlyRestrictions(said)) got.noDues = true;
-    if ((got.paid ?? old?.values.paid) === undefined && paidDues(said)) got.paid = true;
-  }
   // 主席自己要收钱当物业：关系明摆着，不再问“有没有利益关系”，改写表决前要谈好的几件事（2026-12-23，evmgzz）。
   if (id === "conflict-notice" && got.self === undefined && old?.values.self === undefined && directorAsManager(said)) got.self = true;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
@@ -480,6 +473,13 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
   // 来信的是协会的律师：收件人里要有他。
   if (id === "street-parking" && collectorWrote(said)) got.lawyer = true;
+  // “查不到登记”不等于“从没成立过”（2026-12-23，14wwzv0）；查过、交过、登记的文件里只有建房限制，他说过就勾上。
+  if (id === "authority-request") {
+    if (got.informal === true && !saidNeverSetUp(said)) delete got.informal;
+    if ((got.unregistered ?? old?.values.unregistered) === undefined && notInRegister(said)) got.unregistered = true;
+    if ((got.noDues ?? old?.values.noDues) === undefined && onlyRestrictions(said)) got.noDues = true;
+    if ((got.paid ?? old?.values.paid) === undefined && paidDues(said)) got.paid = true;
+  }
   // 被请出闭门会的董事：备忘录里要问清主题和谁决定的（2026-12-23，18df650）。
   if (id === "director-record" && got.sendTo !== "owners" && leftClosedSession(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), "closed"])];
   const added: Record<string, string[]> = {};

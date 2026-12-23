@@ -461,15 +461,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(d?.body ?? "", /\d\. Tell me whether the roof is a common element under the declaration\./);
   assert.doesNotMatch(d?.body ?? "", /sue you/);
 }
-// 查不到登记的协会：不写“从没成立过”，不按公司法要记录，另有一封给邻居（2026-12-23，14wwzv0）
-{
-  const said = "I can't find the HOA on the state's business website. The recorded document only has building restrictions. I wrote the dues check for $50 to the HOA's name.";
-  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: { informal: true, amount: "$50" } }), call("draft_letter", { id: "records", facts: { state: "Michigan", which: "the articles" } })] }, { content: "Ready." }) });
-  const d = made?.drafts.find((x) => x.id === "authority-request");
-  assert.match(d?.body ?? "", /did not find it[\s\S]*good neighbors/);
-  assert.doesNotMatch(d?.body ?? "", /ever set up/);
-  assert.equal(made?.drafts.some((x) => x.id === "records"), false);
-}
 // 给法院的陈述里，编号清单是请法院下的命令：AI 想到的问题不许接进去（2026-12-23 俄勒冈帖）
 {
   const made = await talk(undefined, "My Oregon neighbor follows me and threatened me", { call: script({ tool_calls: [call("draft_letter", { id: "harassment-order", facts: { state: "Oregon", incidents: "My neighbor follows me and threatened me" }, alsoAsk: ["What is the full name and address of the neighbor?"] })] }, { content: "Here it is." }) });
@@ -562,6 +553,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const body = made?.drafts.find((x) => x.id === "violation-response")?.body ?? "";
   assert.match(body, /Waive the \$50 fine[\s\S]*hold the \$50 fine/);
   assert.doesNotMatch(body, /do not believe I have broken|do not fine me/);
+}
+// 查不到登记的协会：不写“从没成立过”，不按公司法要记录，另有一封给邻居（2026-12-23，14wwzv0）
+{
+  const said = "I can't find the HOA on the state's business website. The recorded document only has building restrictions. I wrote the dues check for $50 to the HOA's name.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: { informal: true, amount: "$50" } }), call("draft_letter", { id: "records", facts: { state: "Michigan", which: "the articles" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "authority-request");
+  assert.match(d?.body ?? "", /did not find it[\s\S]*good neighbors/);
+  assert.doesNotMatch(d?.body ?? "", /ever set up/);
+  assert.equal(made?.drafts.some((x) => x.id === "records"), false);
 }
 // 还没成交的买家担心储备金：不写“我是业主”的查账信，改问协会，另请经纪人延期（2026-12-23，1dvnhi5）
 {
