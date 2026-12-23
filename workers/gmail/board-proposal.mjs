@@ -5,6 +5,9 @@
 // 不引任何法条，不说董事会“必须”采纳；信不留 [方括号]，没填的整句省掉。
 // 读帖 2026-12-19（1tuso7k、1tvre8l、1u3zyc1：入口绿地荒了，协会说没预算，几户邻居愿意自己出钱出力）：
 // 董事会怕的是责任、保险和以后没人管，所以信里先把这些摆出来由它定条件，让它容易说“可以”。挖地前要先标地下管线（全美 811）。
+// 读帖 2026-12-23（1y6k7mi：董事会发出节日装饰规定的草稿，还没表决；声明书里没有这一条，改声明书要 75%）：
+// 原来只能写成“请董事会通过一条规则”，等于替董事会提它自己的草稿，还请它表决。草稿这一种改成：表决前先改这几处、说明凭哪条能定、改好的文字先发给业主。
+// 不说董事会无权：权力范围要看声明书和各州法，没有逐州读过。
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
@@ -12,6 +15,7 @@ export const PROPOSAL_DAYS = 14;
 export const PROPOSAL_KINDS = {
   adopt: 'Adopt a new rule or policy',
   change: 'Change an existing rule or policy',
+  draft: 'Change a draft rule before the board votes on it',
   drop: 'Drop a rule or a plan',
   decide: 'Decide on something the community needs',
   volunteer: 'Let neighbors clean up or improve a shared area themselves',
@@ -19,6 +23,7 @@ export const PROPOSAL_KINDS = {
 const ASK = {
   adopt: 'I am asking the board to consider adopting a rule or policy.',
   change: 'I am asking the board to consider changing an existing rule or policy.',
+  draft: 'I am writing about the draft rule or policy the board has proposed. Please consider these changes before voting on it.',
   drop: 'I am asking the board to consider dropping a rule or plan.',
   decide: 'I am asking the board to consider and decide on a matter for the community.',
   volunteer: 'Some of us would like to clean up or improve a shared area ourselves, with the board\'s approval.',
@@ -27,12 +32,13 @@ const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' ');
 
 export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, PROPOSAL_DAYS));
+  const draft = kind === 'draft';
   const [p, y, s, o] = [sentence(proposal), sentence(why), sentence(support), sentence(offer)];
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
     `${director ? 'As a member of the board, ' : ''}${(ASK[/** @type {keyof typeof ASK} */ (kind)] ?? 'I am asking the board to consider a proposal.')}`,
-    ...(p ? ['', `The proposal: ${p}`] : []),
+    ...(p ? ['', `${draft ? 'What I ask to change' : 'The proposal'}: ${p}`] : []),
     ...(y ? [`Why: ${y}`] : []),
     ...(s ? [`Who supports it: ${s}`] : []),
     ...(o ? [`What we offer to put in: ${o}`] : []),
@@ -46,11 +52,20 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
     ] : []),
     '',
     'Please:',
-    '1. Put this proposal on the agenda of the next open board meeting, and tell me the date.',
-    `2. ${speak ? 'Let me speak for it at that meeting, and take' : 'Take'} a vote on it, recorded in the minutes.`,
-    '3. Tell me the result in writing. If the board decides against it, please give the reason, and say what change would make it acceptable.',
-    '',
-    `Please confirm by ${due} that it is on the agenda. Please reply to this email.`,
+    ...(draft ? [
+      `1. Tell me the date of the open meeting where the board will take up the draft${speak ? ', and let me speak before the vote' : ''}.`,
+      '2. Tell me which provision of the governing documents lets the board adopt this rule itself. If there is none, please put it to a vote of the owners.',
+      '3. Send owners the revised text before the vote, so they can read what is being decided.',
+      '4. Tell me in writing which of these changes the board accepts, and the reason for any it does not.',
+      '',
+      `Please reply to this email by ${due}, and before any vote on the draft.`,
+    ] : [
+      '1. Put this proposal on the agenda of the next open board meeting, and tell me the date.',
+      `2. ${speak ? 'Let me speak for it at that meeting, and take' : 'Take'} a vote on it, recorded in the minutes.`,
+      '3. Tell me the result in writing. If the board decides against it, please give the reason, and say what change would make it acceptable.',
+      '',
+      `Please confirm by ${due} that it is on the agenda. Please reply to this email.`,
+    ]),
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
 }

@@ -6,20 +6,24 @@ import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
 export const boardProposal: FeatureManifest = {
   id: "board-proposal",
   title: "Get your proposal on the board's agenda",
-  what: "You want the board to adopt, change or drop a rule or policy, or to decide on something the community needs: send the proposal in writing, ask for it to be put on the next open meeting's agenda, voted on and recorded, and for the result with reasons.",
+  what: "You want the board to adopt, change or drop a rule or policy, or to decide on something the community needs, or it sent owners a draft rule you want changed before the vote: send the proposal in writing, ask for it to be put on the next open meeting's agenda, voted on and recorded, and for the result with reasons.",
   example: "Owners in our HOA get fined for trash cans because no time is written down anywhere. I want the board to adopt a rule that cans may be at the curb from 6 pm the evening before pickup until 8 pm on pickup day, and 14 owners on my street support it. I'd like to speak for it at the meeting. I'm Ana Reyes, 12 Elm Street, Oak Hollow HOA.",
-  pickNote: "When the person wants the board to make a decision it has not made: adopt or change a rule or policy, drop a plan, fund or arrange something. Also for a director whose fellow directors will not take up an item. Not when the board already changed a rule and they object (use the rule tools), and not for changing the recorded governing documents by owner vote.",
+  pickNote: "When the person wants the board to make a decision it has not made: adopt or change a rule or policy, change a draft rule it is about to vote on, drop a plan, fund or arrange something. Also for a director whose fellow directors will not take up an item. Not when the board already changed a rule and they object (use the rule tools), and not for changing the recorded governing documents by owner vote.",
   audience: "both",
   card: { group: "board", button: "Send a proposal to the board", text: "Want the board to adopt, change or drop a rule, or to decide on something? Send your proposal in writing and ask for it to go on the next meeting's agenda and be voted on." },
-  steps: [
+  steps: (a) => a.kind === "draft" ? [
+    { title: "Say what to change", text: "List the changes you want in the draft: what is unclear, missing or unfair, and the wording you would accept." },
+    { title: "Ask before the vote", text: "The letter asks for the meeting date, the provision that lets the board make this rule itself, the revised text before the vote, and a written answer. It cites no law." },
+    { title: "Bring your neighbors in", text: "If other owners feel the same, name them here, or use “Ask every owner what they prefer” and show the board the count." },
+  ] : [
     { title: "Write the proposal as you want it adopted", text: "One or two sentences the board could vote on as written. Add why, and who else supports it." },
     { title: "Ask for the agenda and a vote", text: "The letter asks the board to put it on the next open meeting's agenda, vote, and record the vote in the minutes." },
     { title: "Ask for the result", text: "It asks for the decision in writing and, if it is a no, the reason and what change would make it acceptable. It cites no law." },
   ],
   recipient: "Board email",
   fields: [
-    { key: "kind", kind: "choice", label: "What do you want the board to do?", about: "adopt if a new rule or policy; change if changing an existing one; drop if dropping a rule or plan; volunteer if neighbors want to do or pay for work on a shared area themselves; decide if another decision such as funding, hiring or arranging something", options: choicesOf(PROPOSAL_KINDS as Record<string, string>) },
-    { key: "proposal", kind: "text", long: true, label: "Your proposal, as you want it adopted", about: "the proposal the person wants the board to adopt or decide, in their own words", required: true, ask: "What exactly do you want the board to adopt or decide?" },
+    { key: "kind", kind: "choice", label: "What do you want the board to do?", about: "draft if the board has already sent out a draft or proposed rule and has not voted on it yet; adopt if a new rule or policy the person proposes; change if changing an existing one; drop if dropping a rule or plan; volunteer if neighbors want to do or pay for work on a shared area themselves; decide if another decision such as funding, hiring or arranging something", options: choicesOf(PROPOSAL_KINDS as Record<string, string>) },
+    { key: "proposal", kind: "text", long: true, label: "Your proposal, as you want it adopted", about: "the proposal the person wants the board to adopt or decide, in their own words; for a draft rule, only the changes they ask for", required: true, ask: "What exactly do you want the board to adopt or decide?" },
     { key: "why", kind: "text", long: true, label: "Why", about: "why the person wants this, if said" },
     { key: "support", kind: "text", label: "Who else supports it (optional, e.g. 14 owners on Elm Street)", about: "who else supports the proposal, if said" },
     { key: "offer", kind: "text", label: "What you and your neighbors would put in (optional, e.g. a Saturday of work and $400 for plants)", about: "what the person and neighbors offer to contribute: time, money, materials, if said" },
@@ -27,6 +31,6 @@ export const boardProposal: FeatureManifest = {
     { key: "director", kind: "check", label: "I am a member of the board.", about: "true if the person is a director or board member themselves" },
     ...SIGN,
   ],
-  subject: "Proposal for the board's next meeting agenda",
+  subject: (a) => (a.kind === "draft" ? "Changes to the draft rule before the board votes" : "Proposal for the board's next meeting agenda"),
   letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director") }),
 };

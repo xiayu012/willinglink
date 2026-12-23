@@ -194,7 +194,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Does not say the enforcement is unlawful (states differ and were not read).",
   },
   "board-proposal": {
-    use: "They want the board to adopt, change, drop or decide something: a written proposal for the next agenda, a recorded vote and a written answer. Also when neighbors offer to clean up or improve a shared area themselves: it lets the board set the conditions (plan, insurance, buried lines, upkeep).",
+    use: "They want the board to adopt, change, drop or decide something: a written proposal for the next agenda, a recorded vote and a written answer. Also when the board has sent out a draft rule and has not voted: it asks for changes, for the provision that lets the board make the rule itself, and for the revised text before the vote. Also when neighbors offer to clean up or improve a shared area themselves: it lets the board set the conditions (plan, insurance, buried lines, upkeep).",
     avoid: "Not for changing the recorded documents (amendment). For one repair at their own home, use repair.",
     cannot: "Does not make the board adopt anything; they should not start on common property before written approval.",
   },

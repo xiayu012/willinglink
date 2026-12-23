@@ -21,3 +21,13 @@ console.log('board-proposal tests passed');
   assert.match(v, /We will not start without written approval\.[\s\S]*call 811/);
   assert.doesNotMatch(full, /call 811/);
 }
+{
+  const d = boardProposalLetter({ kind: 'draft', proposal: 'say when decorations may go up; say how an exception is asked for and decided', why: 'the draft only says when they come down', speak: true, name: 'Ana', today: '2026-12-23' });
+  assert.match(d, /What I ask to change: say when/);
+  assert.match(d, /open meeting where the board will take up the draft, and let me speak before the vote\./);
+  assert.match(d, /Tell me which provision[^\n]*If there is none, please put it to a vote of the owners\./);
+  assert.match(d, /before any vote on the draft\.\n\nAna$/);
+  // 不替董事会提它自己的草稿，也不请它表决通过
+  assert.doesNotMatch(d, /consider adopting|Put this proposal|Take a vote|\[|§/);
+  assert.match(boardProposalLetter({ kind: 'draft', director: true }), /As a member of the board, I am writing about the draft/);
+}
