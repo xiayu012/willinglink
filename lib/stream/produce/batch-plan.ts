@@ -1,4 +1,4 @@
-// 批量出图网页的估算：哪种卡、几台、多少张，要多久、多少钱；按目的自动挑。纯计算，网页和后台共用。
+// 批量出图网页的估算：哪种卡、几台、多少张，要多久、多少钱。纯计算，网页和后台共用。
 /** 一种显卡（或一组同档的卡）。价钱、速度是估计，跑过以后用实测的秒数替换。 */
 export type Gpu = {
   key: string;
@@ -54,37 +54,5 @@ export function estimate(n: number, gpu: Gpu, workers: number, cap: number) {
     total: Math.round(total * 100) / 100,
     hours: Math.round(hours * 10) / 10,
     days,
-  };
-}
-
-export type Goal = "auto" | "cheap" | "fast";
-
-/**
- * 按目的挑卡和台数（只是算，不替他拍板，页面上能改）：
- * - 最省钱：每张最便宜的卡，一台慢慢画（开机钱只花一次）
- * - 最快：最快的卡，张数多就多开几台（最多 MAX_WORKERS）
- * - 自动：少量（≤ 30 张）用实测过的 4090 一台，开机钱占大头、别折腾；多了用每张最便宜的卡，
- *   台数开到大约 6 小时内画完
- */
-export function choose(goal: Goal, n: number, gpus: Gpu[]) {
-  const perImage = (g: Gpu) => (g.hourly / 3600) * g.seconds;
-  const cheapest = [...gpus].sort((a, b) => perImage(a) - perImage(b))[0];
-  const fastest = [...gpus].sort((a, b) => a.seconds - b.seconds)[0];
-  const clamp = (w: number) => Math.min(MAX_WORKERS, Math.max(1, Math.ceil(w)));
-  if (goal === "cheap") {
-    return { gpu: cheapest.key, workers: 1 };
-  }
-  if (goal === "fast") {
-    return { gpu: fastest.key, workers: clamp(n / 50) };
-  }
-  if (n <= 30) {
-    return {
-      gpu: gpus.find((g) => !g.estimated)?.key ?? fastest.key,
-      workers: 1,
-    };
-  }
-  return {
-    gpu: cheapest.key,
-    workers: clamp((n * cheapest.seconds) / (6 * 3600)),
   };
 }
