@@ -143,7 +143,7 @@ function Draft({ v, draft, send, status }: { v: StarterView; draft: NonNullable<
   });
   if (edit) return (
     <form className={styles.form} onSubmit={async (e) => { e.preventDefault(); if (await send("edit", { ...payload(list), tz: Intl.DateTimeFormat().resolvedOptions().timeZone })) setEdit(false); }}>
-      <ListFields value={list} onChange={setList} />
+      <ListFields value={list} onChange={setList} me={v.me.part} />
       {status}
       <div className={styles.actions}><button type="submit" className={styles.primary}>Save</button><button type="button" className={styles.secondary} onClick={() => setEdit(false)}>Back</button></div>
     </form>

@@ -11,6 +11,7 @@ const split = (x: string | undefined, most: number) => (x ?? "").split(/[;\n]+/)
 export function StartForm() {
   const [list, setList] = useState<List>(EMPTY);
   const [me, setMe] = useState({ part: "", name: "", email: "" });
+  const [state, setState] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
@@ -23,6 +24,7 @@ export function StartForm() {
       items: matters.length ? matters.map((text, i) => ({ id: i + 1, text, who: "" })) : l.items,
       others: others.length ? others.map((part, i) => ({ id: i + 1, part, name: "", email: "" })) : l.others,
     }));
+    setState(v.state || "");
     setMe((m) => ({ ...m, part: v.part || m.part, name: v.name || m.name }));
   });
 
@@ -50,7 +52,7 @@ export function StartForm() {
         <label>Your name<input required maxLength={100} autoComplete="name" value={me.name} onChange={(e) => setMe({ ...me, name: e.target.value })} /></label>
         <label>Your email<input required type="email" maxLength={254} autoComplete="email" value={me.email} onChange={(e) => setMe({ ...me, email: e.target.value })} /></label>
       </section>
-      <ListFields value={list} onChange={setList} />
+      <ListFields value={list} onChange={setList} me={me.part} state={state} />
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <button type="submit" className={styles.primary} disabled={busy}>{busy ? "Sending" : "Send it to me first"}</button>
     </form>
