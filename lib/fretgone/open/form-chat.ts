@@ -56,7 +56,7 @@ export const FORMS: Form[] = [
     title: "A neighbor is breaking the rules",
     fields: [
       STATE,
-      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is the neighbor doing: noise, smoke or odor, construction hours, the people renting the unit, trash in shared areas, something put in a shared area to keep people or pets away, parking, a vehicle blocking yours right now, pets, rats or insects coming from their home, people taking a shortcut through your yard, an overgrown or run-down yard or exterior, a hazard, or something else?" },
+      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is the neighbor doing: noise, smoke or odor, construction hours, the people renting the unit, trash in shared areas, something put in a shared area to keep people or pets away, parking, a vehicle blocking yours right now, pets, rats or insects coming from their home, people taking a shortcut through your yard, using or blocking your driveway, an overgrown or run-down yard or exterior, a hazard, a resident who threatens or frightens people, or something else?" },
       { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
       { key: "unit", about: "the neighbor's unit or address, if said", kind: "string" },
       // 必填：没有它，信只剩“我要说一只不守规矩的宠物”这样的空壳（2026-12-23 骚扰帖）。
@@ -65,9 +65,10 @@ export const FORMS: Form[] = [
       { key: "rule", free: true, about: "the rule being broken, if the person names it", kind: "string" },
       { key: "reported", about: "only the date or time (March 3, last month) when the person already reported this to the board or manager and nothing changed; yes if they reported it but gave no date", kind: "string" },
       { key: "keepPrivate", about: "true if the person does not want the neighbor to learn who complained, or fears retaliation", kind: "boolean" },
+      { key: "onBoard", about: "true if the person says this neighbor is on the board", kind: "boolean" },
       ...PEOPLE,
     ],
-    build: (v) => ({ subject: `Request: ${boardSubject(str(v, "problem"), str(v, "what")).replace(/^Please/, "please")}`, body: neighborRulesBoardLetter({ problem: str(v, "problem") || "other", state: str(v, "state"), condo: bool(v, "condo"), unit: str(v, "unit"), what: str(v, "what"), when: str(v, "when"), rule: str(v, "rule"), reported: str(v, "reported"), keepPrivate: bool(v, "keepPrivate"), ...sign(v) }) }),
+    build: (v) => ({ subject: `Request: ${boardSubject(str(v, "problem"), str(v, "what")).replace(/^Please/, "please")}`, body: neighborRulesBoardLetter({ problem: str(v, "problem") || "other", state: str(v, "state"), condo: bool(v, "condo"), unit: str(v, "unit"), what: str(v, "what"), when: str(v, "when"), rule: str(v, "rule"), reported: str(v, "reported"), keepPrivate: bool(v, "keepPrivate"), onBoard: bool(v, "onBoard"), ...sign(v) }) }),
   },
   {
     id: "neighbor-letter",

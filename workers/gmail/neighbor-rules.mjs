@@ -45,10 +45,20 @@ export const PROBLEMS = {
   // 归到“院子没打理”时，信里说他不维护院子，还威胁去市里举报；种树多半不犯市里的规定，那句没有依据。
   // 真正的抓手是报批：有没有申请、批了什么，只有协会知道。先问清楚；没报批就请他补交，按对别家一样的标准审。批过的，这件事就到此为止。
   changed_without_approval: { label: 'Planted, built or lit something without approval', phrase: 'a change at your home that, as I understand it, needed the association\'s approval first' },
+  // 读帖 2026-12-23（1vlu5b3，亚特兰大公寓：一位住户停了药，砸门、撞门四十分钟，警察来了又让她回家；1wjb6cf，加州公寓：楼上租客天天尖叫，业主一说他，投诉的人轮胎就被划了）。
+  // 原来归到“隐患”，信里说人家“有破围栏”，还叫用户先给对方留字条。评论都说“这不是协会的事，找警察”，只对了一半：
+  // 赶人、判断有没有病，协会做不了也不该做；但只有协会能一次通知到每一户、查门锁、留住公共区的录像、找到那一户的业主和紧急联系人、把各家零散的报告合成一份给警察。
+  // 所以信只要这几样。不写对方有什么病，不要求协会赶人，默认不许透露是谁说的，也不给对方留字条。去精神科评估由谁申请各州不同，56 个辖区没查，只写成要问清的问题。
+  resident_frightens_people: { label: 'A resident who threatens or frightens people', phrase: 'a resident who is frightening people here' },
   // 读帖 2026-12-23（hxjrzq）：邻居交的图没画出整个加建，批了以后盖起一千五百平方尺，挡了山景；会上他答应交降低屋顶的新图，没交，继续盖。
   // 董事会回信说“邻居的批准您无权申诉”。申诉批准和“盖的是不是批的那样”是两件事，后一件本来就归协会查。所以不争申诉权，
   // 只请它把批的图和现场放在一起对，没画的那部分补报再审，会上答应的事给个日期。批的图里要是真画了，这件事按批准算。
   built_beyond_approved_plans: { label: 'Building more than the approved plans show', phrase: 'an addition that, as I understand it, goes beyond the plans the association approved' },
+  // 读帖 2026-12-23（1vx0y50，加州独栋：新邻居车多，绕着走我加宽的车道去开卡车，又把拖车停在我门前；同类 1vjifal、17guytp、1stwgce、oaea75 等十来帖）。
+  // 原来归到“抄近路”，请人家管好孩子、给全小区批牌子；归到“停车”，又说对方违反停车规定。两样都不对：车道是我家的，根子多半是对方没地方停。
+  // 所以先把话说开，顺便问他缺不缺地方。协会不管谁踩了我家的地，但只有它能说清多出来的车停哪、有没有临时许可、门前的路归谁管、堵了找谁。
+  // 不写对方擅闯，不写哪条法：有的车道在公共地上或有通行权，先请协会把图拿出来。
+  using_my_driveway: { label: 'Using or blocking my driveway', phrase: 'people using or blocking a driveway that is not theirs' },
   other: { label: 'Something else', phrase: 'a problem with the community rules' },
 };
 /** 批过，但盖的和批的图对不上。只认图纸没画、超过批准、答应的新图没交这几种说法；从没报批的仍归上一类。 */
@@ -73,11 +83,18 @@ const PLANTS = /\b(trees?|palms?|hedges?|bushes|shrubs|bamboo|plants)\b/i;
 const FENCED = /\b(fenced?|gates?|climb\w*|jump\w*|broke in|breaks? in|back ?yard)\b/i;
 const SHORTCUT = /\b(short ?-?cuts?|cut(s|ting)? (through|across)(?! (\w+ )?(\w+ )?(fences?|walls?|wires?|pipes?|cables?|roots?|branch\w*|trees?|hedges?)\b)|foot ?paths?|walk(s|ing)? (through|across) (my|our|people['’]s|private|the) (\w+ )?(yards?|lots?|property|properties|lawns?))\b/i;
 const PLACE = /\b(schools?|church|temple|mosque|stores?|shops?|clinic|office|college|campus|gym|daycare)\b/i;
+/** 砸别人家的门、想闯进来、扬言伤人、划轮胎：不是噪音，也不是隐患。狗追人咬人仍归宠物。 */
+const FRIGHTENS = /\b(pound|bang|slam|kick|beat)\w* (?:\w+ ){0,2}(?:on|into|at|against) (?:\w+ ){0,2}(?:my|our|their|his|her|people['’]?s|neighbors['’]?|residents['’]?|multiple|several|other)\b[^.;]{0,25}\bdoors?\b|\btr(?:y|ied|ies|ying) to (?:force|break|get|push) (?:\w+ ){0,3}(?:in|into|entry|through|open)\b[^.;]{0,30}\b(?:doors?|units?|homes?|cars?|condos?|apartments?)\b|\bthreaten\w* (?:to (?:kill|hurt|harm|attack|burn|shoot|stab|beat)|me|us|my (?:family|wife|husband|kids|children)|people|neighbors|residents|other (?:neighbors|residents|owners))\b(?! with (?:a |an )?(?:fines?|lawsuits?|legal|lawyers?|suing))|\bslash\w* (?:\w+ ){0,3}tires?\b/i;
+/** 走、停、掉头用我家车道，或反复堵在车道口。此刻就被堵住、动不了车的，前面已经归到 car_blocked_now。 */
+const MY_DRIVEWAY = /\b(us(?:e|es|ed|ing)|walk\w*|cross(?:es|ed|ing)?|driv(?:e|es|ing)|turn(?:s|ed|ing)? around|park(?:s|ed|ing)?|block(?:s|ed|ing)?|pull(?:s|ed|ing)? (?:in|into|up)|cut(?:s|ting)?)\b[^.;]{0,50}\b(?:my|our) (?:[\w'’]+ ){0,2}driveway\b/i;
+const BLOCKS_DRIVEWAY = /\bblock\w*|\b(?:across from|opposite|in front of|behind|at the end of) (?:my|our) (?:[\w'’]+ ){0,2}driveway\b|\b(?:back(?:ing)?|get(?:ting)?|pull(?:ing)?) out\b/i;
 /** 说的明明是放在公共地方的东西，却被归成隐患、噪音、垃圾或其他的，由代码改过来。 */
 export const problemKind = (problem, what = '') => (['unsafe', 'noise', 'trash', 'smoke', 'pets', 'other', ''].includes(problem) && DEVICE.test(what) && SHARED.test(what) ? 'item_placed_in_shared_area'
+  : ['noise', 'unsafe', 'tenants', 'other', ''].includes(problem) && FRIGHTENS.test(what) && !/\bdogs?\b[^.;]{0,30}\b(attack|chas|bit|threaten)/i.test(what) ? 'resident_frightens_people'
   : ['parking', 'other', ''].includes(problem) && STUCK.test(what) && !OVER.test(what) ? 'car_blocked_now'
   : ['construction', 'yard', 'unsafe', 'changed_without_approval', 'other', ''].includes(problem) && BEYOND.test(what) && BUILDING.test(what) ? 'built_beyond_approved_plans'
   : ['entering', 'other', ''].includes(problem) && SHORTCUT.test(what) ? 'people_cutting_through'
+  : ['parking', 'entering', 'people_cutting_through', 'other', ''].includes(problem) && MY_DRIVEWAY.test(what) ? 'using_my_driveway'
   : ['yard', 'other', ''].includes(problem) && NOT_APPROVED.test(what) && CHANGE.test(what) ? 'changed_without_approval' : problem);
 const HIGH = /\b(ultrasonic|(?:high|ultra)[- ]frequency|high[- ]pitched|(?:sound|noise) (?:device|machine|emitter))\b/i;
 const SOUND_CHECK = 'Check any sound device by its make, model and settings, or with a meter or phone app that shows high frequencies. Many adults cannot hear sounds that children and animals hear, so listening for it is not enough';
@@ -87,6 +104,20 @@ const SHORTCUT_ASKS = [
   'Send us the plat or a simple map that shows which strips belong to a home, which to the association and which to another body, such as a community development district',
   'Ask the landscaping company to mark or lower sprinkler heads and fix holes along the path people use, if the association maintains these yards',
   'Tell us what the documents allow now, such as low plants along the lot line, and, for a fence, the exact section that bars it, how many votes would change it and how owners can put that to a vote',
+];
+const DRIVEWAY_ASKS = [
+  'Say in writing where extra cars, guests\' cars, work trucks and trailers may be parked, and whether a home can get a short-term permit during a move or a project',
+  'Put one line in the next notice to all homes: a driveway belongs to the home it serves, so please ask first, keep the end of it clear, and tell guests and workers the same',
+  'Say who controls the street here, the association or the city or county, and whom to call when a vehicle blocks a driveway, including at night',
+];
+const NO_PARKING_ASK = 'If the association controls the street, mark the spots where a parked vehicle keeps a driveway from being used';
+// 只有协会做得到的几样。联名信也用这一份：越多人签，越没法说成两家不和。
+const SAFETY_ASKS = [
+  'Send every home one short safety message now: call 911 if someone tries to get in or threatens anyone, do not open the door or argue, and send dated notes and video to one named contact. Leave out names and any guess about the cause',
+  'Check today that entry doors, gates, locks and lights work, and keep all camera recordings from the dates of these incidents so the police can have them',
+  'Name one person who puts the reports from all homes, with the police case numbers, into one record and gives it to the police',
+  'Contact the owner of the unit, and the family or emergency contact on file, and ask them to step in and get help for the person. Do not say who reported it',
+  'Have the association\'s attorney tell the board now which steps are open to it under the documents and in court, and who can ask the court or the county crisis team for an emergency evaluation',
 ];
 const beyondAsks = (/** @type {string} */ rule) => [
   'Send me the application, the drawings that were approved, the date and any conditions',
@@ -98,12 +129,14 @@ const beyondAsks = (/** @type {string} */ rule) => [
 /** 请邻居一起签的那几条：放在公共地方的东西人人都碰得到；没报批的改动，两边和后面的邻居多半也看得到。 */
 export function neighborRulesJointItems({ problem = '', what = '' }) {
   const kind = problemKind(problem, what);
+  if (kind === 'resident_frightens_people') return SAFETY_ASKS;
   if (kind === 'changed_without_approval') return [
     'Tell us whether the association received an application for each of these changes, and what it decided',
     'If there was no application, ask the owner to apply now and decide it by the same standards as every other home',
     ...(LIGHTS.test(what) ? ['Ask the owner to keep the lights on their own lot while this is decided'] : []),
   ];
   if (kind === 'built_beyond_approved_plans') return beyondAsks('').map((x) => x.replace('Send me', 'Send us').replace('tell me', 'tell us'));
+  if (kind === 'using_my_driveway') return [...DRIVEWAY_ASKS, ...(BLOCKS_DRIVEWAY.test(what) ? [NO_PARKING_ASK] : [])];
   if (kind === 'people_cutting_through') return SHORTCUT_ASKS;
   if (kind !== 'item_placed_in_shared_area') return [];
   return [
@@ -114,15 +147,22 @@ export function neighborRulesJointItems({ problem = '', what = '' }) {
   ];
 }
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+/**
+ * 读帖 2026-12-23（1vxgcxn，加州联排：理事当面训我家狗没牵绳，自己却在公共路上摆着一盘狗粪；“邻居正好是理事或会长”的帖子有三十来个）。
+ * 投诉的就是理事时，信会落到他本人手里。只请别的理事或物业来处理、来回信，按对别家一样的标准；不说他滥权，也不引回避的法条（各州没有逐一查）。
+ */
+const directorLines = (onBoard) => (onBoard ? ['', 'This neighbor is a member of the board. Please have the other directors or the manager decide this and answer me, by the same standard as for any other home. I ask for nothing more than that.'] : []);
 
 /** 写给董事会那封的标题：抄近路不是请它执行规则；车被堵住要让人扫一眼就知道今天要动。 */
-export const boardSubject = (problem, what = '') => (problemKind(problem, what) === 'people_cutting_through' ? 'People cutting through our yards: five requests' : problemKind(problem, what) === 'car_blocked_now' ? 'Please call today: a vehicle is blocking mine' : problemKind(problem, what) === 'built_beyond_approved_plans' ? 'Please compare the approved plans with what is being built' : 'Please enforce the community rules');
+export const boardSubject = (problem, what = '') => (problemKind(problem, what) === 'people_cutting_through' ? 'People cutting through our yards: five requests' : problemKind(problem, what) === 'resident_frightens_people' ? 'Please act today: residents are not safe' : problemKind(problem, what) === 'car_blocked_now' ? 'Please call today: a vehicle is blocking mine' : problemKind(problem, what) === 'built_beyond_approved_plans' ? 'Please compare the approved plans with what is being built' : problemKind(problem, what) === 'using_my_driveway' ? 'Driveways and extra vehicles: a few requests' : 'Please enforce the community rules');
 
 export function neighborRulesLetter({ problem: asked = 'noise', neighbor = '', unit = '', what: told = '', when = '', rule = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const what = plain(told);
   const due = human(addDays(today, NEIGHBOR_RULES_DAYS));
   const problem = problemKind(asked, what);
   const shared = problem === 'item_placed_in_shared_area';
+  // 吓到人的住户，不去给他留字条。
+  if (problem === 'resident_frightens_people') return '';
   // 夹在雨刷下的字条，不是信：不提董事会，不留底，留个电话就行。
   if (problem === 'car_blocked_now') return [
     'Hello,', '',
@@ -143,6 +183,23 @@ export function neighborRulesLetter({ problem: asked = 'noise', neighbor = '', u
     `3. Tell me by ${due} which parts you could still lower, move or leave out.`,
     '',
     `I am also asking the ${hoaName ? `board of ${t(hoaName)}` : 'board'} to compare the approved drawings with the work, so that you and I both know where it stands.`,
+    'Thank you.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
+  // 新搬来的多半不知道这条车道归谁。不提董事会，不留狠话；先问他缺不缺地方。
+  if (problem === 'using_my_driveway') return [
+    neighbor ? greeting(t(neighbor)) : unit ? `To the owner of ${t(unit)},` : 'Hello,',
+    '',
+    'I would like to sort out one thing directly with you: my driveway.',
+    ...(what ? [`What I notice: ${t(what)}.`] : []),
+    ...(when ? [`When it happens: ${t(when)}.`] : []),
+    '',
+    'Could you please:',
+    BLOCKS_DRIVEWAY.test(what) ? '1. Keep the end of my driveway clear, with enough room for me to turn in and out.' : '1. Ask me first before anyone uses it.',
+    '2. Tell your guests and anyone who works at your home the same.',
+    '3. Tell me if you are short of space for vehicles. I would like to help ask the association where they can go.',
+    '',
+    'If something comes up, talk to me and we will work it out.',
     'Thank you.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
@@ -207,7 +264,7 @@ const reportedLine = (x) => {
   return 'I have already reported this to the association. Nothing has changed.';
 };
 
-export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '', condo = false, unit = '', what: told = '', when = '', rule = '', firstWritten = '', reported = '', keepPrivate = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '', condo = false, unit = '', what: told = '', when = '', rule = '', firstWritten = '', reported = '', keepPrivate = false, onBoard = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const what = plain(told);
   const due = human(addDays(today, NEIGHBOR_RULES_DAYS));
   const problem = problemKind(asked, what);
@@ -227,6 +284,27 @@ export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '',
     `Once it is moved, that settles it for me. A reminder to the owner about parking inside the lines${rule ? ` (${t(rule)})` : ''} would be enough.`,
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
+  if (problem === 'resident_frightens_people') {
+    const soon = human(addDays(today, 2));
+    return [
+      hoaName ? `To the Board of Directors and the manager, ${t(hoaName)}` : 'To the Board of Directors and the manager',
+      '',
+      `People here are being threatened or frightened by a resident${unit ? ` (${t(unit)})` : ''}, and I am worried that someone will be hurt. Emergencies go to 911. I am not asking the association to do the work of the police, to remove anyone or to decide what the cause is. I am asking for the steps that only the association can take.`,
+      ...(what ? ['', `What happened: ${t(what)}.`] : []),
+      ...(when ? [`When: ${t(when)}.`] : []),
+      ...(rule ? [`The rule I understand applies: ${t(rule)}.`] : []),
+      ...(reported ? [reportedLine(t(reported)).replace(' Nothing has changed.', ' It has not stopped.')] : []),
+      '',
+      'Please:',
+      ...SAFETY_ASKS.map((x, i) => `${i + 1}. ${x}.`),
+      '',
+      `Please write to me by ${soon} which of these are done and who is handling the rest. If one needs a board decision, please hold an emergency meeting instead of waiting for the next regular one.`,
+      ...directorLines(onBoard),
+      '',
+      'Please do not give my name or unit to this person or to anyone who may pass it on. I am afraid of what could follow.',
+      ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+    ].join('\n');
+  }
   if (problem === 'built_beyond_approved_plans') return [
     hoaName ? `To the Board of Directors and the architectural committee, ${t(hoaName)}` : 'To the Board of Directors and the architectural committee',
     '',
@@ -240,9 +318,31 @@ export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '',
     '',
     `If the approved drawings do show all of it, tell me so and send them, and that answers the first question. Please reply by ${due}. Each week of building makes a change harder and more costly for my neighbor too.`,
     'If the board and the committee each leave this to the other, tell me which of them decides, and put it on the agenda of the next open board meeting.',
+    ...directorLines(onBoard),
     ...(keepPrivate ? ['', 'Please do not give my name to the owner. Comparing the drawings with the work does not require it.'] : []),
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
+  if (problem === 'using_my_driveway') {
+    const asks = [...DRIVEWAY_ASKS, ...(BLOCKS_DRIVEWAY.test(what) ? [NO_PARKING_ASK] : []), 'If the plat or the documents let anyone else use my driveway, send me that page. If nothing does, please say so'];
+    return [
+      hoaName ? `To the Board of Directors and the manager, ${t(hoaName)}` : 'To the Board of Directors and the manager',
+      '',
+      `I am writing about people using or blocking my driveway${unit ? ` (${t(unit)})` : ''}. I am not asking the association to settle who may walk or drive on my lot. I am asking for a few things that only the association can answer or do.`,
+      ...(what ? [`What happens: ${t(what)}.`] : []),
+      ...(when ? [`When: ${t(when)}.`] : []),
+      ...(rule ? [`The rule I understand applies: ${t(rule)}. Please apply it as you would to any other home.`] : []),
+      ...(firstWritten ? [`I wrote to the neighbor on ${t(firstWritten)}. It has continued.`] : []),
+      ...(reported ? [reportedLine(t(reported))] : []),
+      '',
+      'Please:',
+      ...asks.map((x, i) => `${i + 1}. ${x}.`),
+      '',
+      `Please answer each point in writing by ${due}. If a step needs a board decision, put it on the agenda of the next open board meeting and tell me the date.`,
+      ...directorLines(onBoard),
+      ...(keepPrivate ? ['', 'Please do not give my name to the neighbor.'] : []),
+      ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+    ].join('\n');
+  }
   if (problem === 'people_cutting_through') return [
     hoaName ? `To the Board of Directors and the manager, ${t(hoaName)}` : 'To the Board of Directors and the manager',
     '',
@@ -298,6 +398,7 @@ export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '',
     ...(AGENCY[/** @type {keyof typeof AGENCY} */ (problem)] ? ['', `If it continues after ${due}, I will report it to ${AGENCY[/** @type {keyof typeof AGENCY} */ (problem)]} with my dated log.`] : []),
     // 种树、装灯多半不归市里管，不写去举报；下一步是业主本来就能做的：带到公开的董事会会议上。
     ...(problem === 'changed_without_approval' ? ['', `If I have no answer by ${due}, I will bring this up at the next open board meeting.`] : []),
+    ...directorLines(onBoard),
     ...(keepPrivate ? ['', 'Please do not give my name to the owner. Enforcing the rule does not require it.'] : []),
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
@@ -317,6 +418,7 @@ export const AGENCY = {
   item_placed_in_shared_area: 'the police non-emergency line',
   pests: 'the city or county health department',
   entering: 'the police non-emergency line',
+  resident_frightens_people: 'the police non-emergency line',
   built_beyond_approved_plans: 'the city or county building department',
 };
 
@@ -324,6 +426,22 @@ export function neighborReport({ problem: asked = 'noise', unit = '', what = '',
   const problem = problemKind(asked, what);
   const agency = AGENCY[/** @type {keyof typeof AGENCY} */ (problem)];
   if (!agency) return '';
+  if (problem === 'resident_frightens_people') return [
+    'To the police, about a resident several homes have called about',
+    '',
+    'This is not an emergency report; for anything happening now, I will call 911. I am writing so that the separate calls are looked at together.',
+    ...(unit ? [`Where: ${t(unit)}.`] : []),
+    ...(what ? [`What happened: ${t(what)}.`] : []),
+    ...(when ? [`When: ${t(when)}.`] : []),
+    '',
+    'Please:',
+    '1. Give me the report number, and add this to any earlier reports about the same person.',
+    '2. Send an officer trained for a mental health crisis, or the county\'s mobile crisis team if there is one, on the next call. Tell me how to ask for them.',
+    '3. Tell me who can ask for an emergency evaluation here, at which office, and whether people who saw the behavior recently can sign the request.',
+    '4. Tell me how the association can send you camera recordings and one list of incidents from all homes.',
+    'Please do not give my name to this person unless the law requires it.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
   const p = PROBLEMS[/** @type {keyof typeof PROBLEMS} */ (problem)];
   // 市里只管许可，不管协会的规矩和风景，所以只问许可图和现场对不对得上。
   if (problem === 'built_beyond_approved_plans') return [
