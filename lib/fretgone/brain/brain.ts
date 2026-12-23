@@ -31,6 +31,7 @@ import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
 import { writtenRoute } from "@/workers/gmail/amendment-vote.mjs";
+import { doorClosed, neighborCameIn, unprovenNotices } from "@/workers/gmail/unproven-notices.mjs";
 import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
@@ -47,6 +48,7 @@ import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/worker
 import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmail/financial-obligations.mjs";
 import { neighborRulesJointItems } from "@/workers/gmail/neighbor-rules.mjs";
 import type { Answers } from "@/lib/fretgone/features/types";
+import { neighborNeeds } from "@/workers/gmail/shared-spot.mjs";
 import { boardAnswersChange, onTheirRoof } from "@/workers/gmail/answer-change-request.mjs";
 import { familyCalls, forAnotherHome, helpOffered, noticeSaid, residentFrail, sitsOnBoard } from "@/workers/gmail/resident-notice.mjs";
 import { gateway, type GatewayMessage } from "./gateway";
@@ -584,6 +586,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     const x = earlierApproval(said);
     if (x) Object.assign(got, { stance: "approved", earlierOwner: true, ...(x.reapplied ? { reapplied: true } : {}), ...(x.ordered ? { ordered: true } : {}) });
   }
+  // 一投诉就发通知、拿不出证据；说过期或不用听证；邻居进院子：他说过就勾上（2026-12-23，wynsao）。
+  if (id === "violation-response") for (const [k, on] of [["complaints", unprovenNotices], ["closedOff", doorClosed], ["enters", neighborCameIn]] as const) if (got[k] === undefined && old?.values[k] === undefined && on(said)) got[k] = true;
   // 规矩管的是在哪里遛狗，它却当成“对我家狗的投诉”，信里就没有要回人行道（2026-12-23，16skwok）。
   if (id === "pet-rule" && !["stay", "remove", "walk"].includes(String(got.issue ?? old?.values.issue ?? "")) && aboutDogWalking(said)) got.issue = "walk";
   // 他是看了允许宠物的文件才买的，这是最有力的一句：没选、选成别的，都照原话改过来（2026-12-23，1dxv3mp）。
@@ -707,6 +711,12 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "violation-response" && !values.side) { const x = fineStory(said); if (x) values.side = x; }
   const whose = id === "change-request" ? recordsWanted(said) : "";
   if (whose) { values.records = true; values.disability = true; if (whose !== "me") values.person = whose; if (!values.details && (!values.change || values.change === "other")) values.change = "service"; }
+  // 替邻居问的（她用轮椅，不敢跟董事会开口）：写成替她开口的信，先出一张条子征得她同意（2026-12-23，1la2iwr）。
+  if (id === "change-request" && values.forNeighbor === undefined && neighborNeeds(said)) {
+    values.forNeighbor = true;
+    if (!values.change || values.change === "other") values.change = "service";
+    if (values.disability === undefined) values.disability = true;
+  }
   const m = manifestById(id);
   const gaps = form ? missing(form, values).map((x) => x.key) : [];
   // 信随州变的功能，页面在知道州之前不出信：这里也当作缺，免得它说“信在屏幕上了”而屏幕上没有。

@@ -8,6 +8,7 @@
 import { greeting, human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { ownerEnforcesLine } from './owner-enforces.mjs';
+import { stayOutNotice } from './unproven-notices.mjs';
 
 export const NEIGHBOR_RULES_DAYS = 7;
 export const PROBLEMS = {
@@ -67,6 +68,7 @@ const plain = (x) => {
 };
 const LIGHTS = /\b((spot|flood|landscape )?lights?|lighting|leds?)\b/i;
 const PLANTS = /\b(trees?|palms?|hedges?|bushes|shrubs|bamboo|plants)\b/i;
+const FENCED = /\b(fenced?|gates?|climb\w*|jump\w*|broke in|breaks? in|back ?yard)\b/i;
 const SHORTCUT = /\b(short ?-?cuts?|cut(s|ting)? (through|across)(?! (\w+ )?(\w+ )?(fences?|walls?|wires?|pipes?|cables?|roots?|branch\w*|trees?|hedges?)\b)|foot ?paths?|walk(s|ing)? (through|across) (my|our|people['’]s|private|the) (\w+ )?(yards?|lots?|property|properties|lawns?))\b/i;
 const PLACE = /\b(schools?|church|temple|mosque|stores?|shops?|clinic|office|college|campus|gym|daycare)\b/i;
 /** 砸别人家的门、想闯进来、扬言伤人、划轮胎：不是噪音，也不是隐患。狗追人咬人仍归宠物。 */
@@ -152,6 +154,8 @@ export function neighborRulesLetter({ problem: asked = 'noise', neighbor = '', u
     'Thank you.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
+  // 进了围起来的院子、翻墙、一再进来：客气的字条不够，要一张日后能拿给警察看的（2026-12-23，wynsao）。
+  if (problem === 'entering' && FENCED.test(what)) return stayOutNotice({ neighbor, enteredWhen: when, name, home });
   const to = neighbor ? greeting(t(neighbor)) : unit ? `To the owner of ${t(unit)},` : 'To my neighbor,';
   return [
     to,

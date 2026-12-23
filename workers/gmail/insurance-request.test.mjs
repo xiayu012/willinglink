@@ -26,4 +26,16 @@ assert.match(full, /^To the Board of Directors and the manager, Oak HOA/);
   if (!/cause of the damage as your records show them/.test(c)) throw new Error(c);
   if (!/declarations page[\s\S]*signed statement/.test(w({ worries: ['premium', 'ownclaim'] }))) throw new Error('mixed');
 }
+// 2026-12-23 r/HOA 1i4nngv：联排屋，协会修外墙，却说房子由各家自己保
+{
+  const { insuranceRequestLetter: w, ownInsurerLetter: own } = await import('./insurance-request.mjs');
+  const l = w({ worries: ['shell'], hoaName: 'Oak Row Townhomes', name: 'Priya Nair' });
+  assert.match(l, /roof and outside walls of my home[\s\S]*\n1\. Whether the roof[\s\S]*recorded plat[\s\S]*\n4\. If a fire damages several[\s\S]*\n5\. The year my roof/);
+  assert.doesNotMatch(l, /interior of the units|§|\[|undefined/);
+  assert.match(w({ worries: ['shell', 'deductible'] }), /How the deductible is applied/);
+  const mine = own({ worries: ['shell'], hoaName: 'Oak Row Townhomes', name: 'Priya Nair' });
+  assert.match(mine?.body ?? '', /attached to other homes in Oak Row Townhomes\.[\s\S]*Or only the inside[\s\S]*Please do not reduce or cancel/);
+  assert.equal(own({ worries: ['inside'] }), null);
+  assert.doesNotMatch(own({ worries: ['shell'] })?.body ?? '', /undefined|\[| {2}|FretGone/);
+}
 console.log('insurance-request tests passed');
