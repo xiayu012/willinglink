@@ -177,3 +177,10 @@ console.log('urgent approval tests passed');
   assert.doesNotMatch(out, /reconsider|718|720/);
   assert.match(changeRequestLetter({ approval: 'May 3', denied: 'yes', why: 'the color' }), /reconsider/);
 }
+
+// 问过没人回才动工的：说问过（2026-12-23）
+{
+  const x = changeRequestLetter({ details: 'a shed on my lot', built: true, silent: true });
+  assert.match(x, /I asked for approval and have not received a decision, so I am asking for one now\./);
+  assert.doesNotMatch(x, /did not have the board's approval first|\nI have not received a decision\./);
+}

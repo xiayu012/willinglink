@@ -223,9 +223,25 @@ export function displayLetter({ item = '', where = '', duration = '', told = '',
 }
 
 export const TREE_WHERE = { common: 'On the common area', neighbor: "On a neighbor's lot", unsure: 'I am not sure whose land it is on' };
+// 只是枝子伸过来占了院子、没说有危险也没造成损坏的（2026-12-23，idqdnt）：不替用户说“这棵树危险”，不要求请树艺师，也不提保险，只请修剪和同样执行。
+const OVERHANG = /overhang|hang(s|ing)? over|reach(es|ing)? (over|into)|over (my|our) (yard|fence|lot|property)|encroach/i;
+const DANGER = /dead|dying|lean|rot|crack|split|fall|fell|drop|broken|broke|unsafe|danger|hazard|roof|diseas|root|storm|power line/i;
 export function treeHazardLetter({ where = '', what = '', damage = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, HOME_RULES_DAYS);
   const place = where === 'neighbor' ? "on a neighboring lot" : where === 'unsure' ? 'next to my home' : 'on the common area';
+  if (OVERHANG.test(what) && !DANGER.test(`${what} ${damage}`) && !t(damage)) return [
+    head(hoaName), '',
+    `I am writing about a tree ${place} that grows over my lot.`,
+    `What I see: ${sentence(what)}`,
+    '',
+    `Please, by ${human(due)}:`,
+    `1. Tell me in writing who is responsible for trimming this tree${where === 'neighbor' ? ', and whether the association will ask its owner to trim it back' : ''}.`,
+    '2. Tell me when it will be trimmed.',
+    '3. Send me the rule the association applies to branches that cross a lot line, and confirm it is applied the same way to every owner.',
+    '',
+    'I am keeping dated photos. Please reply to this email.',
+    ...sign(name, home),
+  ].join('\n');
   return [
     head(hoaName), '',
     `I am putting the association on written notice of a tree ${place} that I believe is a hazard to my home.`,
