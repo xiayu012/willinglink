@@ -125,7 +125,7 @@ export const CARDS: Record<string, Card> = {
   },
   "resale-docs": {
     use: "Two jobs. They are selling and the association will not send the documents or payoff statement. Or a loan was refused because of the building: low reserves, delinquencies, insurance, a lawsuit, open repairs, or an ineligible list nobody explains.",
-    avoid: "Not for a buyer deciding whether to buy.",
+    avoid: "Not for a buyer deciding whether to buy (before-you-buy).",
     cannot: "Does not get the building off a lender's list; the association has to fix the cause and answer the lender. Whether the board had to tell owners depends on the state, so do not say it did.",
   },
   petition: {
@@ -167,6 +167,11 @@ export const CARDS: Record<string, Card> = {
     use: "Wrong or disputed charges, a payment the HOA says it never got (often after a new manager or a stopped autopay), old dues they were never billed for, the previous owner's debt, late fees, a repair charged to them, a payment plan, collection or court papers over dues. With a collector or law firm involved it can write two letters: one to the board, one that asks the collector to prove the debt. When late fees or interest are part of it and we have read a limit or a condition for the state and the kind of home, the letter quotes it and asks for anything above it to be taken off or refunded. Many of these limits are only for condominiums. Where we found no such law, the letter cites none.",
     avoid: "Not for a violation fine (fine-dispute) or for a general dues increase (assessment-increase).",
     cannot: "Does not stop collection or erase the balance; they should not just stop paying. When the owner has court papers and gives the state, the letter adds what that state requires before an association may foreclose (a minimum amount or months overdue, a board vote, or no foreclosure for fines alone) for the states where that was found: Arizona, California, Connecticut, Delaware, Georgia, Maryland, North Carolina, Vermont, Washington. Other states get no such line, and that does not mean there are no conditions.",
+  },
+  "before-you-buy": {
+    use: "They have not closed yet and a rule may not fit their life: more pets than allowed, a work vehicle, renting it out, a planned change, an entry clause. An agent saying nobody enforces it is not the association's answer. The best time to ask is before the offer; if already under contract, before the last day they can cancel.",
+    avoid: "Not for someone who already owns the home (exception-request, pet-rule, change-request), a new owner with no contact (new-owner), or a seller or lender who needs documents (resale-docs).",
+    cannot: "The association may not answer a buyer, and it may say no. We have not checked, state by state, what a buyer may demand, so do not say it must answer or hand over documents. Does not write the purchase contract; the agent or a lawyer adds a condition to it.",
   },
   "bought-before-assessment": {
     use: "They bought recently and the association now wants a special assessment, a loan payoff or money for a project that began before they owned the home. First ask what the resale papers from the purchase say and when the charge was approved; if they do not know, the letter asks the association for both. Once they know, it writes to the association, quoting the state's law where we have read one, or a neutral letter to the seller through the title company.",
