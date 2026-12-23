@@ -578,6 +578,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["pet-rule"]);
   assert.match(made?.drafts[0].body ?? "", /I bought with those documents in hand[\s\S]*§33-1227\(C\)/);
 }
+// 协会电话里答应赔、他也接受了：不写叫停追责的信，写一封请对方确认的（2026-12-23，1cwvxm7）
+{
+  const said = "My HOA admitted they cut my internet wire. On a 3-way call the HOA agreed to pay Spectrum for the repair. They said they'll give me 2 months of waived HOA fees. I agreed, I just want my internet back.";
+  const no = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "unauthorized-work", facts: { what: "cut the wire" } })] }, { content: "Ready." }) });
+  assert.equal(no?.drafts.some((x) => x.id === "unauthorized-work"), false);
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "confirm-agreement", facts: { agreed: "the association pays Spectrum for the repair\ntwo months of my dues are waived", payee: "Spectrum" } })] }, { content: "Ready." }) });
+  assert.match(made?.drafts.find((x) => x.id === "confirm-agreement")?.body ?? "", /- The association pays Spectrum for the repair\.\n- Two months of my dues are waived\./);
+}
 // 交费日提前、还没人被罚（2026-12-23，1mq4xyu）：只写一封，要的是给每一户一份说清楚的通知
 {
   const said = "North Carolina HOA. The $75 has always been due on the 30th. They emailed that it is due the 25th and any payment after that gets a $15 late fee, no notice of a change. Our CC&Rs say 30 days.";
