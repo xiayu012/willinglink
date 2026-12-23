@@ -73,6 +73,7 @@ import { reverseRule } from "./reverse-rule";
 import { rulesVote } from "./rules-vote";
 import { sharedBill } from "./shared-bill";
 import { shortTermRental } from "./short-term-rental";
+import { specialAssessmentVote } from "./special-assessment-vote";
 import { streetParking } from "./street-parking";
 import { towNotice } from "./tow-notice";
 import { treeHazard } from "./tree-hazard";
@@ -134,6 +135,7 @@ export const MANIFEST_BY_ID = {
   "rules-vote": rulesVote,
   "shared-bill": sharedBill,
   "short-term-rental": shortTermRental,
+  "special-assessment-vote": specialAssessmentVote,
   "street-parking": streetParking,
   "tow-notice": towNotice,
   "tree-hazard": treeHazard,

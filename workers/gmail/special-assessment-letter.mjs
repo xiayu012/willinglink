@@ -1,0 +1,187 @@
+// 特别摊派里不碰网络、数据库和密钥的部分（2026-12-23）：分钱、计票、信的正文。功能页在浏览器里也用它写信，所以不能引 special-assessment-link.mjs。
+// 规矩见 special-assessment.mjs 开头。
+import { human } from './dates.mjs';
+import { homesNeeded, meets, pctText } from './special-assessment-rules.mjs';
+
+export const t = (x) => String(x ?? '').trim();
+export const bare = (x) => t(x).replace(/[.\s]+$/, '');
+const end = (x) => (/[.!?]$/.test(t(x)) ? t(x) : `${t(x)}.`);
+export const cap = (x) => t(x).replace(/^[a-z]/, (l) => l.toUpperCase());
+export const usd = (n) => `$${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: Math.round(Number(n) * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+const cents = (n) => Math.round(n * 100);
+
+// ---- 分钱 ----
+/** 把总额按份额分到每户，分文不差：零头一分一分给排在前面的。 */
+export function split(total, weights) {
+  const all = weights.reduce((a, b) => a + b, 0);
+  const sum = cents(total);
+  if (!all) return weights.map(() => 0);
+  const out = weights.map((w) => Math.floor((sum * w) / all + 1e-7));
+  let left = sum - out.reduce((a, b) => a + b, 0);
+  for (let i = 0; left > 0; i = (i + 1) % out.length) if (weights[i] > 0) { out[i]++; left--; }
+  return out.map((c) => c / 100);
+}
+export function addMonths(ymd, n) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last), 12)).toISOString().slice(0, 10);
+}
+/** 一户的分期：每月一次，零头放第一期。 */
+export function schedule(share, n, first) {
+  const each = split(share, Array.from({ length: n }, () => 1));
+  return each.map((amount, i) => ({ due: addMonths(first, i), amount }));
+}
+/** 一户的账：付的钱先抵最早到期的那一期。 @param {{ due: string, amount: number }[]} rows @param {number} paid @param {string} today */
+export function homeAccount(rows, paid, today) {
+  let left = cents(paid);
+  const total = rows.reduce((a, r) => a + cents(r.amount), 0);
+  const lines = rows.map((r) => { const c = cents(r.amount); const use = Math.min(left, c); left -= use; return { due: r.due, amount: r.amount, open: (c - use) / 100 }; });
+  const open = lines.filter((l) => l.open > 0);
+  const late = open.filter((l) => l.due < today);
+  return { lines, paid, balance: Math.max(0, total - cents(paid)) / 100, overdue: late.reduce((a, l) => a + cents(l.open), 0) / 100, lateSince: late[0]?.due ?? '', next: open.find((l) => l.due >= today) ?? null };
+}
+
+// ---- 计票 ----
+/**
+ * votes：每户最多一张真票（打算不算）。homes 里 weight 是这户的票数或份额。
+ * done：投票结束了没有。没结束时只报“已经够了”或“已经不可能了”，不提前宣布。
+ * @param {any} plan @param {{ home: string, weight: number }[]} homes @param {{ home: string, yes: boolean }[]} votes @param {boolean} done @param {{ yes: number, no: number } | null} totals
+ */
+export function tally(plan, homes, votes, done = false, totals = null) {
+  const weight = new Map(homes.map((h) => [h.home, h.weight]));
+  const all = homes.reduce((a, h) => a + h.weight, 0);
+  let yes = 0; let no = 0; let cast = 0;
+  if (totals) { yes = totals.yes; no = totals.no; cast = yes + no; } else for (const v of votes) { const w = weight.get(v.home); if (w === undefined) continue; if (v.yes) yes += w; else no += w; cast++; }
+  const voted = yes + no;
+  const quorum = !plan.quorumPct || meets(voted, all, plan.quorumPct);
+  let outcome = 'open';
+  if (plan.mode === 'reject') {
+    if (plan.base === 'all' ? meets(no, all, plan.pct) : done && voted > 0 && meets(no, voted, plan.pct)) outcome = 'failed';
+    else if (done) outcome = 'passed';
+  } else if (plan.mode === 'approve') {
+    if (plan.base === 'all') {
+      if (meets(yes, all, plan.pct) && quorum) outcome = 'passed';
+      else if (done || !meets(all - no, all, plan.pct)) outcome = 'failed';
+    } else if (done) outcome = quorum && voted > 0 && meets(yes, voted, plan.pct) ? 'passed' : 'failed';
+  }
+  return { yes, no, cast, homes: homes.length, all, voted, quorum, outcome };
+}
+const equal = (homes) => homes.every((h) => Math.abs(h.weight - homes[0].weight) < 1e-9);
+const num = (n) => String(Math.round(n * 100) / 100);
+/** 人话的票数：按户就说几户，按份额就说百分之几。 */
+export function countText(homes, r) {
+  if (equal(homes)) { const w = homes[0]?.weight || 1; return `${num(r.yes / w)} for, ${num(r.no / w)} against, ${num((r.all - r.voted) / w)} not voting, out of ${homes.length} homes`; }
+  const p = (x) => `${num((x / r.all) * 100)} percent`;
+  return `${p(r.yes)} for, ${p(r.no)} against, ${p(r.all - r.voted)} not voting`;
+}
+
+/** 门槛那几句：要多少、按谁算、不投票算什么。董事页、业主页、信都用这一份。 */
+export function thresholdLines(plan, homes) {
+  const n = homes.length;
+  const k = homesNeeded(n, plan.pct);
+  const same = n > 0 && equal(homes);
+  const src = plan.fromDocs ? 'our governing documents' : plan.law;
+  if (plan.mode === 'approve') {
+    const quorum = plan.quorumPct ? ` ${cap(pctText(plan.quorumPct))} of ${plan.quorumPct === 100 ? 'the' : 'all'} votes must be cast for the result to count.` : '';
+    return plan.base === 'all'
+      ? [`It passes only if ${pctText(plan.pct)} of all ${same ? 'homes' : 'ownership votes'} approve${same ? `: ${k} of ${n}` : ''} (${src}). That is counted against every home, not only those who take part, so not voting has the same effect as voting no.${quorum}`]
+      : [`It passes if ${pctText(plan.pct)} of the votes cast approve (${src}). Homes that do not vote are not counted, so those who vote decide.${quorum}`];
+  }
+  if (plan.mode === 'reject') return [plan.base === 'all'
+    ? `It takes effect unless ${pctText(plan.pct)} of all ${same ? 'homes' : 'ownership votes'} reject it${same ? `: ${k} of ${n}` : ''} (${src}). Not voting has the same effect as letting it stand.`
+    : `It takes effect unless ${pctText(plan.pct)} of the votes at the meeting reject it (${src}). Homes that do not take part are not counted.`];
+  return [`The board decides this at an open meeting${plan.law ? ` (${plan.law})` : ''}. Owners may attend and speak before the board votes.`];
+}
+
+// ---- 给业主的信 ----
+export const greet = (p) => (p.name ? `Dear ${bare(p.name)},` : 'Dear owner,');
+export const signOff = (c) => { const d = c.data; return ['', 'Sincerely,', ...[d.name && `${bare(d.name)}${d.role ? `, ${bare(d.role)}` : ''}`, `For the board of ${bare(c.hoa_name) || 'the association'}`].filter(Boolean)]; };
+export const raise = (d) => Math.max(0, d.total - (d.reserves || 0));
+const costLine = (d) => `The cost is ${usd(d.total)}.${d.reserves ? ` ${usd(d.reserves)} comes from reserves, so owners are asked for ${usd(raise(d))} together.` : ''}`;
+export const payLine = (d) => (d.howToPay ? [`How to pay: ${end(d.howToPay)}`] : []);
+export const split1 = (rows) => (rows.length === 1 ? [`${usd(rows[0].amount)}, due ${human(rows[0].due)}`] : rows.map((r, i) => `${i + 1}. ${usd(r.amount)}, due ${human(r.due)}`));
+const LATE = 'If a payment is missed, the board may add the late charges, collection costs and lien that our governing documents and state law allow, and the unpaid part falls on the other homes until it is paid. A written payment plan before the date avoids that.';
+
+/** 信的正文（全体一样，董事能改）。每户自己那几行由 personal() 接在后面。 */
+export function sharedBody(kind, c, plan, homes, m = {}) {
+  const d = c.data;
+  const what = bare(d.project);
+  const why = [`${d.reason ? `${end(cap(d.reason))} ` : ''}${costLine(d)}`];
+  switch (kind) {
+    case 'notice': {
+      const mt = d.meeting;
+      const vote = plan.mode !== 'board';
+      return [
+        `The board proposes a special assessment to pay for ${what}.`, '', ...why, '',
+        ...thresholdLines(plan, homes), '',
+        ...(mt ? [`Meeting: ${mt.when}`, ...(mt.url ? [`Join: ${mt.url}`] : []), ...(mt.phone ? [`By phone: ${mt.phone}`] : []), ''] : []),
+        ...(vote && plan.secret ? ['Voting is by secret ballot. The independent inspector of elections sends your ballot and instructions separately.', ''] : []),
+        `If it ${plan.mode === 'approve' ? 'passes' : plan.mode === 'reject' ? 'stands' : 'is adopted'}, each home owes the share shown below, on the dates shown.${vote ? ` If it ${plan.mode === 'approve' ? 'does not pass' : 'is rejected'}, nothing is charged, and the problem remains.` : ''}${d.ifNot ? ` ${end(cap(d.ifNot))}` : ''}`,
+      ].join('\n').trim();
+    }
+    case 'levy': {
+      const r = d.result;
+      return [
+        plan.mode === 'board' ? `The board has adopted a special assessment to pay for ${what}.` : plan.mode === 'reject' ? `The special assessment for ${what} stands. Owners did not reject it.` : `Owners approved the special assessment for ${what}.`,
+        ...(r?.text ? [`The count: ${r.text}.`] : []), '', costLine(d), '', LATE,
+        ...(plan.petition ? ['', `Owners with ${plan.petition.pct} percent of the votes may ask in writing for an owner vote within ${plan.petition.days} days after the board acted (${plan.law}).`] : []),
+      ].join('\n');
+    }
+    case 'emergency': return [
+      `The board has adopted an emergency special assessment to pay for ${what}.`, '',
+      `Why it could not wait: ${end(d.emergencyWhy)}`, '', costLine(d),
+      `The money will be used only for this.${plan.emergency?.law ? ` The board acted under ${plan.emergency.law}.` : ' The board acted under our governing documents.'}`, '', LATE,
+    ].join('\n');
+    case 'failed': return [
+      `The special assessment for ${what} was not adopted.${d.result?.text ? ` The count: ${d.result.text}.` : ''}`, '',
+      `Nothing is charged. The work is still needed.${d.ifNot ? ` ${end(cap(d.ifNot))}` : ''}`, '',
+      ...(m.next ? [end(m.next)] : ['The board will come back with another way to pay for it. If you voted no, or did not vote, please tell the board what would have changed your answer. Your page has a place for it.']),
+    ].join('\n');
+    case 'withdrawn': return [
+      `The board has withdrawn the proposed special assessment for ${what}.`, '', `Nothing is charged and there is no vote.${m.next ? ` ${end(cap(m.next))}` : ''}`,
+    ].join('\n');
+    case 'final': return [
+      `The work is finished: ${what}.`, '', `It cost ${usd(m.spent)}. The special assessment was for ${usd(raise(d))}${d.reserves ? `, with ${usd(d.reserves)} from reserves` : ''}.`,
+      ...(m.left > 0 ? ['', `${usd(m.left)} is left. ${m.leftUse ? end(cap(m.leftUse)) : 'The board will say in writing how it is returned or used.'}`] : []),
+      '', 'The invoices are part of the association’s records, and you may ask the board to see them.',
+    ].join('\n');
+    default: throw new Error(`unknown letter ${kind}`);
+  }
+}
+
+/** 能打印、签名、交回的票。 */
+export function ballotText(c, plan, p, share) {
+  const reject = plan.mode === 'reject';
+  return [
+    bare(c.hoa_name) || 'The association', 'Ballot: special assessment', '', `For: ${bare(c.data.project)}`, `Total from owners: ${usd(raise(c.data))}`, `This home’s share: ${usd(share)}`, '',
+    `Home: ${bare(p.unit)}`, '', reject ? '[  ] I let it stand      [  ] I reject it' : '[  ] I approve      [  ] I do not approve', '',
+    'Owner’s name: ______________________________', '', 'Signature: _________________________________   Date: ______________', '',
+    `Return it to the board${c.data.meeting ? ` before the end of the meeting on ${c.data.meeting.when}` : ''}. One ballot per home.`,
+  ].join('\n');
+}
+
+/** 业主名单并成“户”：同一户几位业主只算一票、只收一份。 */
+export function homesOf(owners) {
+  const out = new Map();
+  for (const p of owners) if (!out.has(p.home)) out.set(p.home, { home: p.home, unit: p.unit || p.home, weight: Number(p.weight) || 1 });
+  // 按单元号排：页面好找；零头分给谁也因此固定。
+  return [...out.values()].sort((a, b) => a.unit.localeCompare(b.unit, 'en', { numeric: true }) || (a.home < b.home ? -1 : 1));
+}
+/** 计票用的权重：文件说按产权份额算票才用份额，否则一户一票；钱照样按份额分。 */
+export const voteHomes = (c, homes) => (c.data.byShare ? homes : homes.map((h) => ({ ...h, weight: 1 })));
+export const shareOf = (c, homes, home) => split(raise(c.data), homes.map((h) => h.weight))[homes.findIndex((h) => h.home === home)] ?? 0;
+/** @returns {{ due: string, amount: number }[]} */
+export const rowsOf = (c, homes, home) => schedule(shareOf(c, homes, home), c.data.installments || 1, c.data.dueOn);
+
+/** 功能页上的那封信：还没有名单和会议，先按每户一样多写给所有业主看。 */
+export function assessmentNoticeLetter(a, plan) {
+  const n = Math.max(1, Number(a.homes) || 1);
+  const homes = Array.from({ length: n }, (_, i) => ({ home: String(i), unit: '', weight: 1 }));
+  const c = { ref: '', hoa_name: a.hoaName, data: { ...a, project: a.project || 'a repair', meeting: null } };
+  const share = split(raise(a), homes.map(() => 1))[0];
+  const k = Number(a.installments) || 1;
+  return ['Dear owners,', '', a.emergency && plan.emergency ? sharedBody('emergency', c, plan, homes) : sharedBody('notice', c, plan, homes), '',
+    ...(raise(a) > 0 && Number(a.homes) > 0 ? [`Each home’s share, split equally: ${usd(share)}${k > 1 ? `, in ${k} monthly payments` : ''}`] : []),
+    ...(a.dueText ? [`${k > 1 ? 'First payment due' : 'Due'}: ${bare(a.dueText)}`] : []), ...payLine(a),
+    ...(a.contact ? [`Questions: ${bare(a.contact)}`] : []), ...signOff(c)].join('\n');
+}

@@ -7,6 +7,7 @@ import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { blanksOf, type Answers } from "@/lib/fretgone/features/types";
 import { CourtForms } from "./court-forms";
 import { CourtTrip } from "./court-trip";
+import { AssessmentStart } from "./assessment-start";
 import { EvidenceStart } from "./evidence-start";
 import styles from "./home.module.css";
 import { BoardSeatsPreview } from "./board-seats-preview";
@@ -102,6 +103,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
             {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} />}
             {m.courtTrip && typeof answers.state === "string" && <CourtTrip kind={m.courtKind} zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).length ? "" : text} />}
             {item.id === "urgent-stop" && <EvidenceStart zh={zh} answers={answers} />}
+            {item.id === "special-assessment-vote" && <AssessmentStart answers={answers} />}
             {item.id === "harassment-order" && <EvidenceStart kind="harassment" zh={zh} answers={answers} />}
             {item.id === "contest-lien" && <LienDeadline zh={zh} answers={answers} notice={text} />}
             {item.id === "presuit-offer" && <PresuitDeadline zh={zh} answers={answers} paper={text} />}

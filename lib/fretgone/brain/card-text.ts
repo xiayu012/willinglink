@@ -48,6 +48,7 @@ const ZH: Record<string, [string, string]> = {
   "board-proposal": ["把提案列进议程", "书面提交，要求表决并给结果。"],
   "board-snow-plan": ["董事：发布除雪安排", "一份给全体业主的通知。"],
   "board-violation-notice": ["董事：处理违规业主到底", "通知、拍照、听证、决定、罚款账、法院材料，每封信董事点头才发。"],
+  "special-assessment-vote": ["董事：为大修向业主筹钱", "每户多少、要几票、不投票算什么，通知、计票、缴款提醒一路跑完。"],
   "board-welcome-letter": ["董事：欢迎新业主", "会费、缴费方式、联系人写在一封信里。"],
   "urgent-stop": ["请法院紧急叫停协会", "砍树、拆除就在这几天：材料我们备好，律师递交。"],
   "harassment-order": ["被威胁、骚扰：申请法院禁止令", "指明本州的命令，写好事实陈述。"],

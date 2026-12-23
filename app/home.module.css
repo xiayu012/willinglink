@@ -1225,7 +1225,21 @@
   line-height: 1.6;
 }
 .recordsNote select {
+  display: block;
   max-width: 420px;
+}
+.recordsNote textarea {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  margin-top: 4px;
+  border: 1px solid #b6c5b7;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
 }
 .recordsNote p {
   margin: 0;

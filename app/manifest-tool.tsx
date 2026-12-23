@@ -13,6 +13,7 @@ import { MailOptions } from "./mail-options";
 import { PresuitDeadline } from "./presuit-deadline";
 import styles from "./home.module.css";
 import { usePrefill } from "./use-prefill";
+import { AssessmentStart } from "./assessment-start";
 import { ViolationStart } from "./violation-start";
 import { DraftLinks } from "./webmail-links";
 
@@ -142,6 +143,7 @@ export function ManifestTool({ id }: { id: string }) {
         <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />
       </div>
       {id === "urgent-stop" && <EvidenceStart answers={answers} />}
+      {id === "special-assessment-vote" && <AssessmentStart answers={answers} />}
       {id === "harassment-order" && <EvidenceStart kind="harassment" answers={answers} />}
       {id === "board-violation-notice" && <ViolationStart answers={answers} />}
       {m.joint && draft && <JointLetter items={m.joint(answers)} answers={answers} onOpen={() => beacon("special_meeting", "draft_click", reference, `${id} ${stateOf ?? ""}`.trim())} />}
