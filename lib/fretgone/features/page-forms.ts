@@ -75,6 +75,20 @@ const GUIDE_FORMS: Form[] = [
     ],
     build: pageOnly,
   },
+  // 征求全体业主意见（读帖 2026-12-23，r/HOA 128j19y：审图委员想让 145 户一起选外墙配色）：聊天里问题、方案都说清了，打开页面却是空的，要他从头再打一遍。
+  {
+    id: "ask-owners",
+    title: "Ask every owner what they prefer",
+    fields: [
+      { key: "question", free: true, about: "the one question every owner will answer, as a short neutral question", kind: "string", required: true, ask: "What is the one question you want every owner to answer?" },
+      { key: "choices", free: true, long: true, about: "the choices owners pick from, two to six, separated by semicolons, only choices the person named or clearly described; include leaving things as they are when that is possible", kind: "string" },
+      { key: "background", free: true, long: true, about: "the facts owners need before choosing, two or three neutral sentences without blaming anyone", kind: "string" },
+      { key: "by", about: "board if the person is a director or the manager; owner for anyone else, including a committee volunteer", kind: "enum", options: ["board", "owner"] },
+      { key: "hoaName", about: "name of the HOA or association", kind: "string" },
+      { key: "name", about: "the sender's name", kind: "string" },
+    ],
+    build: pageOnly,
+  },
   {
     id: "who-handles",
     title: "Get everyone to say who handles what",
