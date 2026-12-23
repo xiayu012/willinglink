@@ -45,6 +45,11 @@ assert.equal(f.office, 'Fairfax County Fire Marshal');
 assert.equal(f.items.length, 3);
 assert.match(f.items[1], /relies on\.$/);
 assert.deepEqual([f.name, f.home, f.phone], ['Dana Holt', '12 Oak St #4', '555-0100']);
+// 邮箱自动加的签名档不当成地址电话
+const noPhone = publicRecordsLetter({ ...P, phone: '' });
+for (const tail of ['\n\n--\nSent via AgentMail', '\n--\nDana', '\n\nSent from my iPhone', '']) assert.deepEqual([factsOfLetter(noPhone + tail).name, factsOfLetter(noPhone + tail).home, factsOfLetter(noPhone + tail).phone], ['Dana Holt', '12 Oak St #4', '']);
+assert.equal(factsOfLetter(noPhone.replace('Sincerely,\n', 'Sincerely,\n\n')).name, 'Dana Holt');
+assert.equal(factsOfLetter('Sincerely,').name, '');
 
 for (const [t, kind] of [['GOT THEM', 'got'], ['Refused: open investigation', 'refused'], ['fee $850', 'fee'], ['No reply', 'noreply'], ['EXTENDED January 20, 2027', 'extended'], ['> DONE\nhello', 'other'], ['done', 'done']]) assert.equal(publicRecordsCommand(t).kind, kind, t);
 assert.equal(publicRecordsCommand('Refused: open investigation').rest, 'open investigation');
