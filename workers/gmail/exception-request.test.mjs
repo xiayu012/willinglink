@@ -18,4 +18,15 @@ const txp = exceptionRequestLetter({ kind: 'plan', state: 'Texas', today: '2026-
 assert.match(txp, /more than 14 lots governed by Texas Property Code chapter 209, §209\.0062\(a\)/);
 assert.doesNotMatch(exceptionRequestLetter({ kind: 'variance', state: 'Texas' }), /§/);
 assert.doesNotMatch(exceptionRequestLetter({ kind: 'plan', state: 'Ohio' }), /§/);
+// 16phlln：章程写了困难例外和三十天期限，早申请过，经理说多半不行。
+const lease = exceptionRequestLetter({ kind: 'variance', what: 'permission to rent out my unit', until: 'At least six months from the start of the lease', clause: '"To avoid undue hardship, the Board of Directors may grant permission to a Unit Owner to lease his/her unit."', decideIn: 'thirty (30) days', applied: 'three weeks ago', managerSaid: true, today: '2026-12-23' });
+assert.match(lease, /for this for at least six months/);
+assert.match(lease, /provide for this: “To avoid undue hardship, .* unit\.”\n/);
+assert.match(lease, /I first applied three weeks ago\./);
+assert.match(lease, /give the board thirty \(30\) days to decide\. That time runs from my first application/);
+assert.match(lease, /or by 2026-12-30 if it has already passed/);
+assert.match(lease, /decision of the board itself/);
+assert.doesNotMatch(lease, /January 6|deemed|approved/);
+assert.match(exceptionRequestLetter({ kind: 'variance', what: 'x', until: 'June 2027' }), /for this until June 2027\./);
+assert.match(exceptionRequestLetter({ kind: 'time', what: 'x', applied: 'June 3', decideIn: 'within 45 days' }), /I first applied on June 3\.[^]*give the board 45 days to decide/);
 console.log('exception-request tests passed');
