@@ -1,5 +1,6 @@
 import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
+import { endingDecided } from "@/workers/gmail/board-manager.mjs";
 import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
 import { changeSaid, cityWantsLetter, developerDecides } from "@/workers/gmail/change-request.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
@@ -462,6 +463,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "change-request" && got.developer === undefined && old?.values.developer === undefined && developerDecides(said)) got.developer = true;
   // 他让我们“留空”，它就在话里塞“(section blank: ____)”，信里照印：括号里的空白去掉（同一帖）。
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /_{2,}/.test(x)) got[k] = x.replace(/\s*\([^()]*_{2,}[^()]*\)/g, "").trim();
+  // 只是在想要不要换管理公司、怎么挑：没决定就不发不续约通知（2026-12-23，1kgy1yi）。
+  if (id === "board-manager" && got.kind === "nonrenew" && !endingDecided(said)) got.kind = "considering";
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
   // 罚款已经开了，信里不能还写“请先别罚我”（2026-12-23，inrqty）。
   if (id === "violation-response" && !got.fine && !old?.values.fine) { const x = finedAmount(said); if (x) got.fine = x; }

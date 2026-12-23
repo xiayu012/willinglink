@@ -751,5 +751,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(d?.missing, []);
   assert.match(d?.body ?? "", /date of the next annual owners' meeting[\s\S]*The provision, with its wording/);
 }
+// 新董事会在想怎么换管理公司，没表决（2026-12-23，1kgy1yi）：不写不续约通知，先要合同和账，另一份问题发给每家公司。
+{
+  const said = "I'm on a new condo board in Nevada. We still use the builder's management company and our manager left. How do we pick a new company and switch smoothly?";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-manager", facts: { kind: "nonrenew", state: "Nevada", condo: true, builderSigned: true } })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "board-manager");
+  assert.match(d?.body ?? "", /signed management agreement with every amendment/);
+  assert.doesNotMatch(d?.body ?? "", /will not renew/);
+}
 console.log("brain ok");
 })();
