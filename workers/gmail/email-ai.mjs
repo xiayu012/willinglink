@@ -94,6 +94,8 @@ async function attachmentsOf(msg, id, { sql, api, apiKey, request }) {
   return read.attached;
 }
 
+export const COUNTED_BY_ITS_OWN_FEATURE = /\[FG-(?:OS|SA|BC|GA)-[a-z0-9]{6,12}\]/i;
+
 async function answerOne(row, deps) {
   const { sql, api, bodyOf, send, apiKey, mailbox, request } = deps;
   const msg = await api(`/messages/${encodeURIComponent(row.source_ref)}?format=full`);
@@ -101,6 +103,8 @@ async function answerOne(row, deps) {
   const email = addressOf(h.get('from'));
   if (!email || email === mailbox.toLowerCase() || NOT_A_PERSON.test(email) || (msg.labelIds || []).includes('SENT')) return 'not a person';
   if ((h.get('auto-submitted') || 'no') !== 'no' || h.has('list-id') || /bulk|list|junk/i.test(h.get('precedence') || '')) return 'automated';
+  // 计票类的来信（征询、摊派表决、董事同意书、凑票）各功能自己处理：让 AI 另外回会说出“已记下您的票”这种假话（2026-12-23 真邮件测出）。
+  if (COUNTED_BY_ITS_OWN_FEATURE.test(String(h.get('subject') || ''))) return 'handled by the feature';
   // 广告看 Gmail 自己分的类。原来看“退订”标记，经群发服务发出的正常来信也带，被当广告丢了（2026-12-21 真发一封才发现）。
   if ((msg.labelIds || []).includes('CATEGORY_PROMOTIONS')) return 'advertising';
   if (!String(h.get('to') || '').toLowerCase().includes(mailbox.toLowerCase())) return 'not addressed to us';
