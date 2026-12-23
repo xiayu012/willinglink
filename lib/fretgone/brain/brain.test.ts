@@ -913,5 +913,14 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   assert.equal(needsInquiry("I live in an HOA of single-family homes in Florida and the board never answers my emails"), false);
   assert.equal(needsInquiry("Our HOA in Washington ignores my letters"), true);
 }
+// 协会注销二十年，自己这边在重办，有一户说是自愿的（2026-12-23，tilk0u）：写给每一户，另一封给律师
+{
+  const said = "Our 22-home neighborhood in Ohio has CC&Rs, but the HOA was inactive and administratively dissolved 20 years ago. One investor owns 13 homes. The HOA is being reformed and papers are filed. One homeowner tells everyone the new HOA is totally voluntary and has no powers.";
+  const { needsRestart } = await import("./first-step");
+  assert.equal(needsRestart(said), true);
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "good-standing", facts: { state: "Ohio", side: "board", status: "administratively dissolved 20 years ago", bigOwner: "One investor owns 13 homes" } })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "good-standing");
+  assert.match(d?.body ?? "", /^To every owner[\s\S]*administratively dissolved 20 years ago[\s\S]*One investor owns 13 homes, so/);
+}
 console.log("brain ok");
 })();
