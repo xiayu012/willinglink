@@ -24,7 +24,7 @@ export const INSURANCE_WORRIES = {
   inside: 'I cannot tell whether the policy covers the inside of my unit',
   shell: 'I cannot tell who insures the roof and outside walls of my home (townhouse or attached home)',
   claim: 'A claim was denied or blamed on my unit',
-  off: 'There is no coverage right now, or nobody can say whether there is',
+  off: 'There is no fire or property coverage right now, or nobody can say whether there is (not for a missing flood policy alone)',
   lapse: 'I heard the policy may lapse, be cancelled or not be renewed',
   lapsed: 'It already lapsed, was cancelled or was cut back, and owners were not told',
   cashvalue: 'It pays only actual cash value (a depreciated amount), or a lender says it is not enough',
