@@ -3,15 +3,18 @@
 // 不指控个人：只要求书面出示、停止、说明和负责。信不留 [方括号]，没填的整句省掉。
 // 公共区域（2026-12-22 加州砍树帖 1crd22n）：原来写成“动了我的房子”。shared 时改成“停工、出示授权、说明恢复办法”。
 // 加州议程外表决：Civ. Code §4930(a)（非紧急会议上，通知所附议程没列的事项董事会不得讨论或表决，另有列明的例外）、§4955（业主一年内可起诉要求确认或禁令，胜诉得律师费，法院可处每项最高 500 美元），原文 2026-12-22 读过。
-// 紧急时能不能不先调解直接申请临时禁令：还没查遍全美，信和提示里不引条文。
+// 还在动工（ongoing，2026-12-23）：七天后才要答复等于看着它做完，所以改成明天，并且说清不停就请法院暂停（接 urgent-stop 那套材料）。急事能不能不先调解，各州见 urgent-stop-states.mjs，信里不引。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 
 export const UNAUTH_DAYS = 7;
+export const ONGOING_DAYS = 1;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function unauthorizedWorkLetter({ what = '', where = '', when = '', who = '', contractor = '', damage = '', shared = false, state = '', unlisted = false, agenda = '', hoaName = '', name = '', home = '', today = fineToday() }) {
-  const due = addDays(today, UNAUTH_DAYS);
+export function unauthorizedWorkLetter({ what = '', where = '', when = '', who = '', contractor = '', damage = '', shared = false, ongoing = false, next = '', state = '', unlisted = false, agenda = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = addDays(today, ongoing ? ONGOING_DAYS : UNAUTH_DAYS);
+  const nextLine = ongoing && next ? [`I understand more work is planned ${t(next)}.`] : [];
+  const court = `Work like this cannot be undone afterwards. If I do not have written confirmation by the end of ${human(due)} that it has stopped, I intend to ask a court for a temporary order pausing it until both sides are heard. If you agree in writing to pause, that will not be needed.`;
   const intro = `I am writing about work done${where ? ` at ${t(where)}` : ' on my property'}${when ? ` on ${t(when)}` : ''}${what ? `: ${t(what)}` : ''}. I did not give permission for it.`;
   const meeting = state === 'California' && unlisted ? [
     '',
@@ -23,6 +26,7 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
       '',
       `I am writing to ask you to stop work${where ? ` at ${t(where)}` : ' on the common property'}${what ? `: ${t(what)}` : ''}.`,
       ...(damage ? [`So far: ${t(damage)}.`] : []),
+      ...nextLine,
       ...meeting,
       '',
       `Please send me, by ${human(due)}:`,
@@ -31,7 +35,7 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
       '3. The contractor, the contract and any expert report the board relied on.',
       '4. How the board will repair what has been done, and by what date.',
       '',
-      'If work continues before I have your answer, I may ask a court for an order to stop it.',
+      ongoing ? court : 'If work continues before I have your answer, I may ask a court for an order to stop it.',
       '',
       'Please reply to this email.',
       ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
@@ -44,6 +48,7 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
     ...(who ? [`I understand it was arranged by ${t(who)}.`] : []),
     ...(contractor ? [`The work was done by ${t(contractor)}.`] : []),
     ...(damage ? [`The result: ${t(damage)}.`] : []),
+    ...nextLine,
     ...meeting,
     '',
     `Please send me, by ${human(due)}:`,
@@ -55,6 +60,7 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
     '',
     'I ask that this letter be added to the agenda and the records of the next board meeting.',
     '',
+    ...(ongoing ? [court, ''] : []),
     `I will dispute in writing any charge for this work, and if I have to pay to put it right I may take that cost to small claims court. Without a written answer by ${human(due)}, I will send this to the other owners, since the same could happen to any home.`,
     '',
     'Please reply to this email.',

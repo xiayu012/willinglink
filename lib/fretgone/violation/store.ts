@@ -9,9 +9,11 @@ import { newPersonId, personFromKey } from "@/workers/gmail/violation-link.mjs";
 import type { PhotoReading } from "./photo-check";
 
 // 违规案的存取（2026-12-23）。表见 lib/db/migrations/manual/fretgone-violation-case.sql。
-export type Role = "board" | "owner" | "neighbor" | "decider";
+// asker / witness（2026-12-23）：请法院叫停工程的业主和看到的邻居，见 evidence.ts。库里仍存 owner / neighbor，案子 data.evidence 为真时 personOf 换成这两个名字，免得改生产库的身份约束。
+export type Role = "board" | "owner" | "neighbor" | "decider" | "asker" | "witness";
 export type Decision = { found: boolean; on: string; amount: number; per: string; startOn: string; endOn?: string; payDue: string; totalMax?: number | null; maxDays?: number | null };
 export type CaseData = {
+  evidence?: boolean;
   rule: string; section: string; observed: string; observedOn: string; unit: string; name: string; role: string; cureDays?: string; adopted?: boolean; fineAmount?: string; manager?: string; contact?: string;
   recordedCounty?: string; recordedOn?: string; recordedNo?: string; boughtOn?: string; challenged?: boolean;
   noticedOn?: string; fixedPhoto?: string; fixedPhotoOn?: string; fixedOn?: string; askedTime?: string; askedHearing?: string;
@@ -53,6 +55,7 @@ export async function personOf(sql: Sql, key: string): Promise<{ me: Person; c: 
   if (!me) return null;
   const [c] = await sql<Case[]>`select ref, state, kind, hoa_name, owner_name, owner_address, data, stage, cure_due, test from fretgone.violation_case where ref=${me.ref}`;
   if (!c || (c.stage === "draft" && me.role !== "board")) return null;
+  if (c.data.evidence) me.role = me.role === "owner" ? "asker" : "witness";
   return { me, c };
 }
 
@@ -84,9 +87,9 @@ export const lettersOf = (sql: Sql, ref: string) => sql<Letter[]>`select * from 
 export const eventsOf = (sql: Sql, ref: string) => sql<Event[]>`select kind, text, shared, at, person_id from fretgone.violation_event where ref=${ref} order by at, id`;
 export const photosOf = (sql: Sql, ref: string) => sql<Photo[]>`select id, person_id, role, purpose, sha256, note, shared, reading, at from fretgone.violation_photo where ref=${ref} order by at`;
 
-/** 谁能看哪张照片：董事全看；委员看要用在听证上的和业主的；业主看自己的和董事会要用的；邻居只看自己的。 */
+/** 谁能看哪张照片：董事全看；委员看要用在听证上的和业主的；请法院叫停的业主看自己案子里全部；业主看自己的和董事会要用的；邻居只看自己的。 */
 export const maySee = (me: Person, p: { person_id: string; role: string; shared: boolean }) =>
-  me.role === "board" || p.person_id === me.id || (me.role === "owner" && p.shared) || (me.role === "decider" && (p.shared || p.role === "owner"));
+  me.role === "board" || me.role === "asker" || p.person_id === me.id || (me.role === "owner" && p.shared) || (me.role === "decider" && (p.shared || p.role === "owner"));
 
 /** 发信；unsure = 不知道对方服务器收没收，不能重发。 */
 export async function mail(to: string, m: { subject: string; body: string }): Promise<"sent" | "unsure" | "failed"> {

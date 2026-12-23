@@ -75,6 +75,7 @@ import { streetParking } from "./street-parking";
 import { towNotice } from "./tow-notice";
 import { treeHazard } from "./tree-hazard";
 import { unauthorizedWork } from "./unauthorized-work";
+import { urgentStop } from "./urgent-stop";
 import { vehicleRule } from "./vehicle-rule";
 import { violationResponse } from "./violation-response";
 import { virginiaRecords } from "./virginia-records";
@@ -133,6 +134,7 @@ export const MANIFEST_BY_ID = {
   "tow-notice": towNotice,
   "tree-hazard": treeHazard,
   "unauthorized-work": unauthorizedWork,
+  "urgent-stop": urgentStop,
   "vehicle-rule": vehicleRule,
   "violation-response": violationResponse,
   "virginia-records": virginiaRecords,

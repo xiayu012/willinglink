@@ -9,6 +9,8 @@ import { human } from './dates.mjs';
 
 const TAG = /\[FG-CD-([a-z0-9]{6,12})\]/i;
 export const courtDateReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
+// 编号是 stop 加 8 位的（2026-12-23）：请法院暂停协会工程的那种开庭，日子近、要送的人多、有担保金，提醒的话和加州防骚扰表那套不一样。
+export const isUrgentStop = (ref) => /^stop[a-z0-9]{8}$/.test(String(ref || ''));
 const tag = (ref) => `[FG-CD-${ref}]`;
 const form = (n) => `https://www.courts.ca.gov/documents/${n}.pdf`;
 
@@ -42,10 +44,12 @@ export const storedBody = (body) => {
 };
 
 const STEPS = [['serve', -8], ['unserved', -4], ['ready', -2], ['after', 1]];
+const URGENT_STEPS = [['serve', -5], ['ready', -2], ['after', 1]];
 /** 下一次提醒是哪一步、哪一天；已经过去的不补发，只有“结果怎样”总会问。 */
-export function nextStep({ hearing, served = false, after = '' }, today) {
-  const from = after ? STEPS.findIndex(([s]) => s === after) + 1 : 0;
-  for (const [step, offset] of STEPS.slice(from)) {
+export function nextStep({ hearing, served = false, after = '', urgent = false }, today) {
+  const steps = urgent ? URGENT_STEPS : STEPS;
+  const from = after ? steps.findIndex(([s]) => s === after) + 1 : 0;
+  for (const [step, offset] of steps.slice(from)) {
     if (served && (step === 'serve' || step === 'unserved')) continue;
     const on = addDays(hearing, offset);
     if (on > today) return { step, on };
@@ -58,7 +62,48 @@ const keep = 'Please do not write what happened to you or who it was. We only ne
 const stop = 'Reply DONE at any time and we stop.';
 const mail = (ref, subject, lines) => ({ subject: `${subject} ${tag(ref)}`, body: lines.filter((x) => x !== null).join('\n') });
 
+const urgentPapers = [
+  '1. Everyone the order names, or who works for them, needs a copy: the association, the manager, their lawyer and the contractor. People generally have to follow an order once they know about it, so do not wait.',
+  '2. Ask your lawyer or the clerk who may hand over the papers, by what day, and what proof the court wants. In many courts it cannot be you.',
+  '3. If the judge asked for a deposit, ask how and by when it must be paid. An order may not take effect until it is.',
+];
+function urgentAck(ref, hearing, served) {
+  return mail(ref, `Your hearing, ${human(hearing)}`, [
+    `We have your hearing: ${human(hearing)}. We will write to you before it.`,
+    '',
+    ...(served ? [] : ['Do these today:', ...urgentPapers, '', 'When the other side has the papers, reply SERVED.']),
+    'If the court changes the date, reply DATE and the new date, such as DATE January 20, 2027.',
+    stop,
+    '',
+    'We only need the dates here, so please do not write about the case.',
+  ]);
+}
+function urgentStep(ref, step, hearing) {
+  if (step === 'serve') return mail(ref, `Does the other side have the papers? Hearing ${human(hearing)}`, [`Your hearing is ${human(hearing)}, and you have not told us the other side has the papers.`, '', ...urgentPapers, '', 'Done? Reply SERVED. If it could not be done, tell your lawyer today and ask the court for more time before the first order runs out.', stop]);
+  if (step === 'ready') return mail(ref, `Court on ${human(hearing)}: what to bring`, [
+    `Your hearing is ${human(hearing)}. If nobody shows up for your side, the pause can end.`,
+    '',
+    '1. Everything that was filed, and the proof that the other side got it.',
+    '2. Your evidence list with the photos printed, extra copies for the judge and the other side.',
+    '3. The people who saw it, and any expert. Ask your lawyer whether the judge will hear them in person or only read their statements.',
+    '4. Whether the work really stopped: the last date you checked, with a photo.',
+    '5. Your answer to the reason the board gives. The judge will ask.',
+    '',
+    'The association will be heard too. If it now offers in writing to wait for a proper vote, talk to your lawyer about accepting.',
+    stop,
+  ]);
+  if (step === 'after') return mail(ref, 'What did the court decide?', [
+    `Your hearing was ${human(hearing)}. Reply with one line:`, '',
+    'ORDER and the date it ends, such as ORDER January 20, 2027. If it lasts until the case is over, reply ORDER only.',
+    'DATE and the new date, if the hearing was moved.',
+    'NO ORDER, if the judge said no.',
+    'DONE, if you settled or want us to stop.',
+  ]);
+  return mail(ref, `The pause ends on ${human(hearing)}`, [`The order ends on ${human(hearing)}. If the matter is not settled, ask your lawyer today about asking the court to extend it. That has to happen before it ends.`, '', 'If it was extended, reply ORDER and the new end date. Reply DONE and we stop.']);
+}
+
 export function dateAck(ref, hearing, served, today) {
+  if (isUrgentStop(ref)) return urgentAck(ref, hearing, served);
   const serveBy = addDays(hearing, -5);
   return mail(ref, `Your court date, ${human(hearing)}`, [
     `We have your court date: ${human(hearing)}. We will write to you before each thing that has a deadline.`,
@@ -76,6 +121,7 @@ export function dateAck(ref, hearing, served, today) {
 }
 
 export function stepMail(ref, step, hearing) {
+  if (isUrgentStop(ref)) return urgentStep(ref, step, hearing);
   if (step === 'serve') return mail(ref, `Have the papers been handed over? Deadline ${human(addDays(hearing, -5))}`, [
     `Your court date is ${human(hearing)}. The other person must get the papers by ${human(addDays(hearing, -5))}, unless the court gave you a different time.`,
     '',
@@ -128,7 +174,14 @@ export function stepMail(ref, step, hearing) {
   ]);
 }
 
-const orderAck = (ref, ends, stated) => mail(ref, 'You have your order: do these now', [
+const orderAck = (ref, ends, stated) => isUrgentStop(ref) ? mail(ref, 'You have your order: do these now', [
+  ...urgentPapers,
+  '4. Take a photo of the place today, with the date, so you can show whether the work stopped.',
+  '5. If work starts again, do not step in yourself. Photograph it from where you are allowed to be and call your lawyer: the court enforces its own order.',
+  '',
+  stated ? `It ends on ${human(ends)}. We will write to you a few days before.` : 'You gave no end date, so we have stopped the reminders. If the order does show one, reply ORDER and that date.',
+  stop,
+]) : mail(ref, 'You have your order: do these now', [
   '1. Read it before you leave the court or as soon as you get it, and check the names and the end date.',
   '2. If the other person was not at the hearing, ask the clerk how the order must be delivered to them.',
   '3. Ask the clerk whether the court sends it to the police, or whether you must take a copy to them.',
@@ -150,6 +203,7 @@ export async function handleCourtDateMail({ db, send, subject, body, sender, mai
   const [c] = await db`select reference, owner_email, stage, served, to_char(hearing_on,'YYYY-MM-DD') as hearing from fretgone.court_date_case where reference=${ref}`;
   if (c && c.owner_email !== sender) return true; // 只认本人
   const { kind, date } = command(body);
+  const urgent = isUrgentStop(ref);
   const reply = (m) => send(sender, m).catch((e) => console.error('Court date mail failed:', ref, e.message));
   if (!c || kind === 'date') {
     if (kind !== 'date' && kind !== 'other') return true;
@@ -158,7 +212,7 @@ export async function handleCourtDateMail({ db, send, subject, body, sender, mai
       return true;
     }
     const served = c?.stage === 'open' ? c.served : false;
-    const n = nextStep({ hearing: date, served }, today);
+    const n = nextStep({ hearing: date, served, urgent }, today);
     await db`insert into fretgone.court_date_case (reference, owner_email, hearing_on, served, stage, next_step, next_on)
       values (${ref}, ${sender}, ${date}, ${served}, 'open', ${n.step}, ${n.on})
       on conflict (reference) do update set hearing_on=excluded.hearing_on, served=excluded.served, stage='open', next_step=excluded.next_step, next_on=excluded.next_on, updated_at=now()`;
@@ -167,21 +221,27 @@ export async function handleCourtDateMail({ db, send, subject, body, sender, mai
     return true;
   }
   if (kind === 'served' && c.stage === 'open') {
-    const n = nextStep({ hearing: c.hearing, served: true }, today);
+    const n = nextStep({ hearing: c.hearing, served: true, urgent }, today);
     await db`update fretgone.court_date_case set served=true, next_step=${n.step}, next_on=${n.on}, updated_at=now() where reference=${ref}`;
-    await reply(mail(ref, 'Good. File the proof', [`Now file CH-200, filled in by the person who handed over the papers, with the court before ${human(c.hearing)}: ${form('ch200')}`, '', n.step === 'ready' ? 'We will write to you two days before court with what to bring.' : 'Good luck in court.', stop]));
+    await reply(urgent ? mail(ref, 'Good. File the proof', [`Ask your lawyer or the clerk how to file the proof that they were served, and do it before ${human(c.hearing)}.`, '', n.step === 'ready' ? 'We will write to you two days before court with what to bring.' : 'Good luck in court.', stop]) : mail(ref, 'Good. File the proof', [`Now file CH-200, filled in by the person who handed over the papers, with the court before ${human(c.hearing)}: ${form('ch200')}`, '', n.step === 'ready' ? 'We will write to you two days before court with what to bring.' : 'Good luck in court.', stop]));
   } else if (kind === 'order') {
     const ends = date && date > today ? date : addDays(c.hearing, 3 * 365);
-    await db`update fretgone.court_date_case set stage='ordered', hearing_on=${ends}, next_step='renew', next_on=${renewOn(ends, today)}, updated_at=now() where reference=${ref}`;
+    if (urgent && ends !== date) {
+      await db`update fretgone.court_date_case set stage='closed', next_step=null, next_on=null, updated_at=now() where reference=${ref}`;
+      await reply(orderAck(ref, ends, false));
+      return true;
+    }
+    const early = addDays(ends, -4);
+    await db`update fretgone.court_date_case set stage='ordered', hearing_on=${ends}, next_step='renew', next_on=${urgent ? (early > today ? early : addDays(today, 1)) : renewOn(ends, today)}, updated_at=now() where reference=${ref}`;
     await reply(orderAck(ref, ends, ends === date));
   } else if (kind === 'denied') {
     await db`update fretgone.court_date_case set stage='closed', next_step=null, next_on=null, updated_at=now() where reference=${ref}`;
-    await reply(mail(ref, 'If the judge said no', ['We are sorry. If something new happens, call the police if you are in danger, write it down with the date, and you can ask the court again based on what is new.', '', 'To ask whether this decision can be challenged, see a lawyer soon, because there are deadlines. The court\'s self-help center can point you to free help.', '', 'We have stopped the reminders.']));
+    await reply(urgent ? mail(ref, 'If the judge said no', ['The judge declined to pause the work now. That does not decide the main case.', '', 'Ask your lawyer today whether this can be challenged, because the time is short, and whether to go on with the case. Outside court, owners can still ask for a vote, inspect the records and choose the next board.', '', 'We have stopped the reminders.']) : mail(ref, 'If the judge said no', ['We are sorry. If something new happens, call the police if you are in danger, write it down with the date, and you can ask the court again based on what is new.', '', 'To ask whether this decision can be challenged, see a lawyer soon, because there are deadlines. The court\'s self-help center can point you to free help.', '', 'We have stopped the reminders.']));
   } else if (kind === 'done') {
     await db`update fretgone.court_date_case set stage='closed', next_step=null, next_on=null, updated_at=now() where reference=${ref}`;
     await reply(mail(ref, 'Stopped', ['We will not write to you about this again.']));
   } else if (kind === 'other' && c.stage !== 'closed') {
-    await reply(mail(ref, 'Please answer with one line', ['We only read one-line answers here: SERVED, DATE and the date, ORDER and the end date, NO ORDER, or DONE.', '', 'If you are in danger, call 911.', '', keep]));
+    await reply(mail(ref, 'Please answer with one line', ['We only read one-line answers here: SERVED, DATE and the date, ORDER and the end date, NO ORDER, or DONE.', '', ...(urgent ? ['We do not keep anything else written here.'] : ['If you are in danger, call 911.', '', keep])]));
   }
   return true;
 }
@@ -190,7 +250,7 @@ export async function handleCourtDateMail({ db, send, subject, body, sender, mai
 export async function courtDateClock({ db, send, today = fineToday() }) {
   const due = await db`select reference, owner_email, served, stage, next_step, to_char(hearing_on,'YYYY-MM-DD') as hearing from fretgone.court_date_case where next_on <= ${today} and stage <> 'closed'`;
   for (const c of due) {
-    const n = c.stage === 'open' ? nextStep({ hearing: c.hearing, served: c.served, after: c.next_step }, today) : null;
+    const n = c.stage === 'open' ? nextStep({ hearing: c.hearing, served: c.served, after: c.next_step, urgent: isUrgentStop(c.reference) }, today) : null;
     const [mine] = await db`update fretgone.court_date_case set next_step=${n?.step ?? null}, next_on=${n?.on ?? null}, updated_at=now()
       where reference=${c.reference} and next_step=${c.next_step} returning reference`;
     if (!mine) continue;

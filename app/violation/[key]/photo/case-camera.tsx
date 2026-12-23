@@ -19,7 +19,8 @@ function toShot(source: CanvasImageSource, w: number, h: number): Shot | null {
   return { url, base64: url.slice(url.indexOf(",") + 1) };
 }
 
-export function CaseCamera({ k, title, about, place, role, closed }: { k: string; title: string; about: string; place: string; role: string; closed: boolean }) {
+export function CaseCamera({ k, title, about, place, role, closed, asker = "" }: { asker?: string; k: string; title: string; about: string; place: string; role: string; closed: boolean }) {
+  const court = role === "asker" || role === "witness"; // 给法院用的证据，不给董事会，也不送去给 AI 看
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const [camera, setCamera] = useState<"starting" | "live" | "none">("starting");
@@ -98,11 +99,11 @@ export function CaseCamera({ k, title, about, place, role, closed }: { k: string
       <main className={styles.done}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {shot && <img src={shot.url} alt="What you sent" />}
-        <h1>Sent to the board</h1>
-        <p>{role === "owner" ? "The board will look at it and write to you. You can close this page." : role === "neighbor" ? "Thank you. Only the board can see who sent it. You can close this page." : "It is on the case page now."}</p>
+        <h1>{!court ? "Sent to the board" : role === "asker" ? "Saved in your evidence book" : `Sent to ${asker}`}</h1>
+        <p>{role === "asker" ? "The time is saved with it. Keep the original on your phone." : role === "witness" ? "Thank you. You can also write what you saw." : role === "owner" ? "The board will look at it and write to you. You can close this page." : role === "neighbor" ? "Thank you. Only the board can see who sent it. You can close this page." : "It is on the case page now."}</p>
         <div className={styles.row}>
           <button type="button" onClick={again}>Take another</button>
-          {role !== "neighbor" && <a href={`/violation/${encodeURIComponent(k)}`}>Open the case page</a>}
+          {role !== "neighbor" && <a href={`/violation/${encodeURIComponent(k)}`}>{role === "witness" ? "Write what I saw" : role === "asker" ? "Open my evidence book" : "Open the case page"}</a>}
         </div>
       </main>
     );
@@ -141,7 +142,9 @@ export function CaseCamera({ k, title, about, place, role, closed }: { k: string
           Send a photo or screenshot I already have
           <input type="file" accept="image/*" onChange={(e) => void pick(e.target.files?.[0])} />
         </label>
-        <p>One tap takes the photo and sends it to the board, which keeps it with this matter. {role === "owner" ? "" : "Leave out people and the inside of homes. "}Our AI assistant, Google Gemini, also looks at it. Google&apos;s free tier may use submitted content to improve its services.</p>
+        {court ? <p>One tap takes the photo and {role === "asker" ? "saves it in your evidence book" : `sends it to ${asker}, who may give it to a lawyer, the court and the association`}. Leave out faces and the inside of homes, and stay where you are normally allowed to be.</p> : (
+          <p>One tap takes the photo and sends it to the board, which keeps it with this matter. {role === "owner" ? "" : "Leave out people and the inside of homes. "}Our AI assistant, Google Gemini, also looks at it. Google&apos;s free tier may use submitted content to improve its services.</p>
+        )}
       </footer>
     </main>
   );

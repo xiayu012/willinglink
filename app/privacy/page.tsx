@@ -158,6 +158,14 @@ export default function PrivacyPage() {
         above, to describe what is visible in it.
       </p>
 
+      <p>
+        If an owner opens an evidence book to ask a court to pause work, the
+        photos and written accounts that neighbors send go to that owner with the
+        neighbor&apos;s name or email. The owner may give them to a lawyer, the
+        court and the association. We keep the same record of time, sender and
+        file hash, and we do not send these photos to Google Gemini.
+      </p>
+
       <h2 className="mt-4 font-semibold text-lg">4. SMS Communication</h2>
       <p>
         If you opt in to text messages from WillingLink, we may send{" "}

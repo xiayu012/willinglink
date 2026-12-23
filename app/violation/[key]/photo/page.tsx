@@ -13,6 +13,6 @@ export default async function Page({ params }: { params: Promise<{ key: string }
   const who = await withDb((sql) => personOf(sql, key)).catch(() => null);
   if (!who) notFound();
   const { me, c } = who;
-  const what = me.role === "owner" ? "Show that it is fixed" : me.role === "neighbor" ? "Show what you saw" : "Show how it looks now";
-  return <CaseCamera k={key} title={what} about={c.data.observed} place={c.data.unit} role={me.role} closed={c.stage === "closed"} />;
+  const what = me.role === "owner" ? "Show that it is fixed" : me.role === "neighbor" || me.role === "witness" ? "Show what you saw" : "Show how it looks now";
+  return <CaseCamera k={key} title={what} about={c.data.observed} place={me.role === "witness" ? "" : c.data.unit} asker={c.data.name} role={me.role} closed={c.stage === "closed"} />;
 }

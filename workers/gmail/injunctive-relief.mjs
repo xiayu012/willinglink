@@ -147,6 +147,8 @@ export function buildCaseFile(ref, p, letter, today) {
     body: [
       'Here is your case file. FretGone cannot order your HOA to do anything; a court decides. This gets you ready to ask.',
       '',
+      'If something is about to be cut down, torn out or built and cannot be put back, do not wait through these steps. Prepare the urgent papers today: https://fretgone.com/#urgent-stop-preview',
+      '',
       ...missingLetterNote,
       ...steps,
       '',

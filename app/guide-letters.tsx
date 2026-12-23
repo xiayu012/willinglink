@@ -7,6 +7,7 @@ import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { blanksOf, type Answers } from "@/lib/fretgone/features/types";
 import { CourtForms } from "./court-forms";
 import { CourtTrip } from "./court-trip";
+import { EvidenceStart } from "./evidence-start";
 import styles from "./home.module.css";
 import { BoardSeatsPreview } from "./board-seats-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
@@ -97,7 +98,8 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
             <DraftLinks zh={zh} watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to[item.id] ?? ""} subject={typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />
             {m.joint && <JointLetter zh={zh} items={m.joint(answers)} answers={answers} onOpen={() => onOpen(item.id)} />}
             {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} />}
-            {m.courtTrip && typeof answers.state === "string" && <CourtTrip zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : ""} statement={m.forms?.(answers).length ? "" : text} />}
+            {m.courtTrip && typeof answers.state === "string" && <CourtTrip kind={m.courtKind} zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).length ? "" : text} />}
+            {item.id === "urgent-stop" && <EvidenceStart zh={zh} answers={answers} />}
           </details>
         );
       })}

@@ -99,7 +99,7 @@ export function injunctiveRoute(state) {
         },
         {
           title: 'Ask the court for an order',
-          text: 'File in superior court asking for an order (injunctive relief), with a certificate that ADR was completed or the HOA refused it (Civil Code §5950). If the harm cannot wait, you can ask for a temporary order right away.',
+          text: 'File in superior court asking for an order (injunctive relief), with a certificate that ADR was completed or the HOA refused it (Civil Code §5950). If the harm cannot wait, do not start here: ask for a temporary order right away with our urgent papers (Ask a court to pause work that cannot be undone).',
         },
         {
           title: 'Bring the record',
@@ -109,7 +109,7 @@ export function injunctiveRoute(state) {
     };
   }
   return {
-    headline: 'A court can order your HOA to do what the law or your governing documents require. This is called injunctive relief. The steps before it differ by state and by your governing documents.',
+    headline: 'A court can order your HOA to do what the law or your governing documents require. This is called injunctive relief. The steps before it differ by state and by your governing documents. If something is about to be cut down, torn out or built and cannot be put back, use Ask a court to pause work that cannot be undone instead.',
     steps: [
       {
         title: 'Put the demand in writing',

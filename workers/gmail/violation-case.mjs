@@ -323,6 +323,12 @@ export async function handleViolationMail({ db, send, subject, body, sender, mai
   const text = reply(body);
   if (!text) return null;
   if (who) await db`insert into fretgone.violation_event (ref, person_id, kind, text, shared) values (${ref}, ${who.id}, 'email', ${text}, ${who.role === 'owner'})`;
+  // 请法院叫停工程的案子：邻居的回信只转给要去法院的那位业主。
+  const asker = c.data?.evidence && people.find((p) => p.role === 'owner');
+  if (asker) {
+    if (asker.email && asker.email.toLowerCase() !== from) await send(asker.email, boardMail(c, asker.id, 'A reply came in', [`${who ? who.name || from : `Someone at ${from}, whom you did not ask,`} wrote:`, '', text])).catch(() => {});
+    return who ? who.role : 'stranger';
+  }
   const label = !who ? `Someone at ${from}, who is not part of this matter,` : who.role === 'owner' ? 'The owner' : who.role === 'neighbor' ? `A neighbor (${who.name || from})` : who.name || from;
   for (const p of people.filter((x) => x.role === 'board' && x.email && x.email.toLowerCase() !== from)) {
     await send(p.email, boardMail(c, p.id, `${who?.role === 'owner' ? 'The owner wrote back' : 'A reply came in'}: ${stripForward(lead(c))}`, [`${label} wrote:`, '', text])).catch(() => {});
@@ -332,7 +338,7 @@ export async function handleViolationMail({ db, send, subject, body, sender, mai
 
 // ---- 时钟：每 10 分钟看一次；每件事先打记号再发，所以只发一次 ----
 export async function violationClock({ db, send, today, now = new Date() }) {
-  const cases = await db`select * from fretgone.violation_case where stage not in ('closed','draft') and updated_at > now() - interval '400 days'`;
+  const cases = await db`select * from fretgone.violation_case where stage not in ('closed','draft','evidence') and updated_at > now() - interval '400 days'`;
   for (const c of cases) {
     try { await tick(c); } catch (e) { console.error('Violation clock failed:', c.ref, e.message); }
   }
