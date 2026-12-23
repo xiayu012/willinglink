@@ -29,7 +29,13 @@ export function LienDeadline({ answers, notice, printable = true, zh = false }: 
   const start = lienStartMail(ref, { ...facts, condo: answers.condo === true }, dayText);
   return (
     <div className={styles.recordsNote}>
-      {printable && <button type="button" onClick={print} style={{ minHeight: 44 }}>{zh ? "打印这份通知" : "Print the notice"}</button>}
+      {printable && (
+        <>
+          {/* 要登记的是签了字的纸，上面的邮件按钮只是抄送一份，这里说清楚。 */}
+          <p>{zh ? "要登记的是签了字的纸质通知，发邮件不算。" : "What counts is the signed paper you record. An email of it does not."}</p>
+          <button type="button" className={styles.idrOpenMail} style={{ position: "static", minHeight: 44, border: 0 }} onClick={print}>{zh ? "打印这份通知" : "Print the notice"}</button>
+        </>
+      )}
       <p><strong>{zh ? "期限我们替你盯着" : "We watch the deadline for you"}</strong></p>
       <p>
         {indiana
