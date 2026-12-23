@@ -21,15 +21,58 @@ const LINES = {
   payments: 'The payment schedule, what has been paid so far, and the lien waivers received from the contractor and its subcontractors.',
 };
 
-export function projectOversightLetter({ project = '', asks = /** @type {string[]} */ ([]), cost = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+/** AI 常把整段经过填进“什么工程”，接在“understand the …”后面读不通（2026-12-23 实测：the dig out and deepen three ponds…）。短名词照旧，长句或动词开头的单独成句。 */
+const opening = (/** @type {string} */ project, /** @type {string} */ cost) => {
+  const p = t(project);
+  const c = t(cost) && !p.includes(t(cost).replace(/^about\s+/i, '')) ? t(cost) : '';
+  if (p.length <= 60 && !/[(;]|^(?:dig|replac(?:e|ing)|repair(?:ing)?\s|fix|build|install|remov(?:e|ing)|deepen|repav(?:e|ing)|rebuild)\b/i.test(p)) return `I am an owner and I would like to understand the ${p.replace(/^the\s+/i, '') || 'work'} the association is planning${c ? `, which I understand will cost about ${c.replace(/^about\s+/i, '')}` : ''}.`;
+  return `I am an owner, and I am writing about a project the association is planning: ${p}.${c ? ` I understand it will cost about ${c.replace(/^about\s+/i, '')}.` : ''}`;
+};
+
+// 政府部门要求做的工程（2026-12-23，r/HOA 15u8x2b：170 户，县里说三个蓄水塘浅了 12 英寸，不修就代修再收费；说明会当场投票，53 万一次收齐）。
+// 追究董事会或物业没保养，赢了也多半是业主自己出钱；真正能让账单变小的是：县里到底要求什么、最少做多少、能不能宽限、能不能分年付。
+// 所以董事会那封多问四条，另给政府部门一封。县里“代修再分摊”听着像威胁，可是分很多年付，未必比一次交清差，信里就这样问。
+// 政府部门是小区以外的人：那封不出现 FretGone，也不抄送我们；写明只代表自己，不替协会说话，也不拦安全工程。
+const the = (/** @type {string} */ agency) => t(agency).replace(/^(?!the\b|our\b|[A-Z])/, 'the ');
+const AGENCY_LINES = (/** @type {string} */ who) => [
+  `The notice, order or report from ${who}, the permit or standard the work has to meet, and any deadline.`,
+  `Every other way to meet it that the association raised with ${who}, such as more time, less work or doing it in stages, and the answer it got.`,
+  `The ways to pay besides one lump sum, with the cost per home for each: installments, a loan, or ${who} doing the work and billing it over time.`,
+  'The plan and yearly cost to keep it maintained, so that owners do not pay for this twice.',
+];
+const VOTED = 'The notice sent before the vote, everything owners were given with it, the result, and the provision that sets who votes and how many votes it takes.';
+
+export function agencyLetter({ agency = '', project = '', cost = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  if (!t(agency)) return '';
+  const p = t(project);
+  return [
+    'Hello,',
+    '',
+    `I own a home${t(home) ? ` at ${t(home)}` : ''}${t(hoaName) ? ` in ${t(hoaName)}` : ''}. Our association told owners that your office requires this work: ${p || 'a repair in our community'}.${t(cost) && !p.includes(t(cost)) ? ` Owners are being asked to pay about ${t(cost).replace(/^about\s+/i, '')}.` : ''} I am writing for myself, not for the association, so that I understand what is required.`,
+    '',
+    `Please tell me, by ${human(addDays(today, PROJECT_DAYS))} if you can:`,
+    '1. What notice, order or report did your office send the association? Please send me a copy, with the permit or standard it is based on.',
+    '2. What is the deadline, and what happens after it? Can the association ask for more time or appeal, and by what date?',
+    '3. What is the least work that would meet the requirement? Has your office accepted or turned down any other plan?',
+    '4. If your office did the work and billed the homes, what would each home pay, and over how many years?',
+    '5. Is there any program that shares the cost or lends the money?',
+    '',
+    'I am not asking you to delay anything needed for safety.',
+    '',
+    'Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}
+
+export function projectOversightLetter({ agency = '', voted = false, project = '', asks = /** @type {string[]} */ ([]), cost = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, PROJECT_DAYS);
   // 合同、报价、承包商执照和保险一定要；工程师报告和付款进度在业主勾了或什么都没勾时才加。
   const picked = Object.keys(LINES).filter((k) => ['contract', 'bids', 'license'].includes(k) || asks.length === 0 || asks.includes(k));
-  const lines = [...picked.map((k) => LINES[k]), 'The warranty on the work and who is responsible if it fails.', 'The date of the board meeting at which the project, the cost and any special assessment will be explained to owners.'];
+  const lines = [...picked.map((k) => LINES[k]), 'The warranty on the work and who is responsible if it fails.', ...(t(agency) ? AGENCY_LINES(the(agency)) : []), ...(voted ? [VOTED] : []), 'The date of the board meeting at which the project, the cost and any special assessment will be explained to owners.'];
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
-    `I am an owner and I would like to understand the ${project ? t(project) : 'work'} the association is planning${cost ? `, which I understand will cost about ${t(cost)}` : ''}. Owners will pay for it, so I would like to see the basic documents first.`,
+    `${opening(project, cost)} Owners will pay for it, so I would like to see the basic documents first.`,
     '',
     `Please send me, by ${human(due)}:`,
     ...lines.map((a, i) => `${i + 1}. ${a}`),
