@@ -15,6 +15,7 @@ import { stateOffice } from "@/workers/gmail/state-office.mjs";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";
 import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
 import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmail/financial-obligations.mjs";
+import { neighborRulesJointItems } from "@/workers/gmail/neighbor-rules.mjs";
 import type { Answers } from "@/lib/fretgone/features/types";
 import { gateway, type GatewayMessage } from "./gateway";
 import { openFile, searchProject } from "./project";
@@ -485,7 +486,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
 
 /** 能请邻居联署的信：网页上信的下面有按钮（app/joint-letter.tsx）；邮件里没有按钮，把要发的那封给它。 */
 function jointFor(m: ReturnType<typeof manifestById>, a: Answers, channel: Channel, draft: Draft) {
-  const items = draft.body ? m?.joint?.(a) ?? [] : [];
+  const items = draft.body ? m?.joint?.(a) ?? (draft.id === "neighbor-rules" ? neighborRulesJointItems({ problem: String(a.problem ?? ""), what: String(a.what ?? "") }) : []) : [];
   if (!items.length) return {};
   if (channel === "web") return { neighborsCanSign: "Under this letter is a button that lets neighbors sign the same request: we give them a signing link, count one signature per home and deliver the joint letter. If other homes are affected, tell them about it in a few words. Do not open another feature for that." };
   if (channel !== "email" || typeof a.state !== "string" || !a.state) return {};

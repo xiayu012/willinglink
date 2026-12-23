@@ -59,7 +59,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Does not decide who is responsible and cites no law. No one is forced to answer, but silence is shown to everyone. Nobody is contacted until the person sends it from their own page.",
   },
   "neighbor-rules": {
-    use: "A neighbor breaks noise, smoke, hours, rental or trash rules, or rats or insects keep coming from an attached home whose owner will not treat it (asks the board to check the shared walls and treat the connected homes together). Has a note to the neighbor, a letter to the board, and a report to a public office that can come out on its own.",
+    use: "A neighbor breaks noise, smoke, hours, rental or trash rules, or rats or insects keep coming from an attached home whose owner will not treat it (asks the board to check the shared walls and treat the connected homes together). Also when someone puts powder, spikes or a sound device in a shared area, however often it is swapped for something new: the letter asks the board to remove it now, send one notice that covers every such item, and deal with what the owner is trying to stop; neighbors can sign the same request. Has a note to the neighbor, a letter to the board, and a report to a public office that can come out on its own.",
     avoid: "If they are afraid of the neighbor or already complained repeatedly, do not push the note to the neighbor: say they can skip it, write to the board (they can ask that their name be withheld) or report to the public office.",
     cannot: "Cannot make the board fine anyone.",
   },
@@ -122,6 +122,11 @@ export const CARDS: Record<string, Card> = {
     use: "A crew working in the community starts too early, works on their lot without notice, or blocks their driveway. Writing to the crew is the fastest; the association gets a copy.",
     avoid: "Not for damage the crew caused (unauthorized-work or damage) or for the quality of an association repair (repair).",
     cannot: "Working hours depend on the city and the association's contract; we have not read every city's rules.",
+  },
+  "contractor-bill": {
+    use: "A contractor bills the owner for work the association ordered, or that was done to find or stop a shared problem (a leak from a roof, balcony or pipe). What decides it is who ordered the work, not whose drywall it is: the contractor should be paid, by whoever hired them. Two letters: the board confirms who ordered it and pays or quotes the rule, and the contractor shows the work order, bills the right party and holds the bill. When the crew opened something inside the home, 27 states and D.C. have a rule on who repairs it, and the letter adds it. If neighbors had the same problem, say so in the letter and suggest they ask together.",
+    avoid: "Not a charge the association put on their own account (account-dispute), not poor work by an association crew (repair), not a crew they want stopped (unauthorized-work). Do not tell them the bill is void or to ignore it. If they asked for the work themselves, say plainly that they may owe the contractor and that the letter asks the association to pay or repay it.",
+    cannot: "Many documents make the inside of a home the owner's cost, so the answer can depend on what theirs say. It does not stop a lien or a court deadline, and we have not read each state's contractor lien rules: if a lien notice or court papers arrive, they should act right away.",
   },
   "insurance-request": {
     use: "They need to see or understand the association's insurance: cost, deductible, what is covered inside a unit, a lapse. Also when a mortgage company wants proof of it or threatens to buy coverage and bill them, and when their own insurer needs the association's papers for a loss assessment claim.",

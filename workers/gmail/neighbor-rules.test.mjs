@@ -68,3 +68,22 @@ console.log('neighbor-rules tests passed');
   if (!l({ reported: 'Management sent warnings' }).includes('I have already reported this to the association.')) throw new Error('reported');
   if (!l({ reported: 'March 3' }).includes('on March 3.')) throw new Error('reported date');
 }
+
+// 放在公共走道的东西（2026-12-23，1qqs3wv）：不许再写成“您家有破围栏”
+{
+  const { neighborReport, neighborRulesJointItems, problemKind } = await import('./neighbor-rules.mjs');
+  const what = 'A high-frequency sound device next to the common walkway, after chili powder and spike mats were removed';
+  for (const p of ['unsafe', 'noise', 'other', 'item_placed_in_shared_area']) {
+    const b = neighborRulesBoardLetter({ problem: p, what, reported: 'March 3', state: 'California', today: '2026-12-23' });
+    assert.doesNotMatch(b, /your home|fence|undefined|\.\./, p);
+    assert.match(b, /1\. Remove it or have it switched off now[\s\S]*5\. Send the owner one written notice that covers all[\s\S]*7\. Check any sound device[\s\S]*8\. If the association has decided not to act/);
+  }
+  assert.doesNotMatch(neighborRulesBoardLetter({ problem: 'item_placed_in_shared_area', what: 'spike mats in the hallway', today: '2026-12-23' }), /sound device|undefined/);
+  assert.match(neighborRulesLetter({ problem: 'unsafe', what }), /what problem you were trying to solve/);
+  assert.match(neighborReport({ problem: 'unsafe', what }), /^To the police non-emergency line\n\nI am reporting something put in an area we all share/);
+  assert.equal(neighborRulesJointItems({ problem: 'unsafe', what }).length, 4);
+  // 相邻的事照旧
+  for (const [p, w] of [['unsafe', 'a rotten fence between our yards'], ['noise', 'loud music in the common courtyard'], ['trash', 'bags in the shared hallway'], ['pests', 'mice; we put repellent in the shared hallway'], ['noise', 'a high-pitched alarm inside the unit']]) { assert.equal(problemKind(p, w), p); assert.deepEqual(neighborRulesJointItems({ problem: p, what: w }), []); }
+  // 写给董事会时说的是别人家
+  assert.doesNotMatch(neighborRulesBoardLetter({ problem: 'unsafe', today: '2026-12-23' }), /your home/);
+}
