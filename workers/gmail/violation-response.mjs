@@ -67,6 +67,7 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
   const d = String(noticeDate ?? '').trim().replace(/[.\s]+$/, '');
   const fixed = stance === 'fixed';
+  const holds = stance !== 'approved' && /\b(I|we) (hold|have|keep|still have) [^.]{0,60}(certificate of compliance|written approval|approval (letter|email))/i.test(s);
   const mine = stanceParts({ stance, bought, approvedOn });
   const rule = state ? fineRule(state, condo ? 'condo' : 'hoa') : null;
   const law = rule && !rule.none && rule.law ? rule.law : '';
@@ -76,6 +77,8 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
     `I am replying to the violation notice${d ? ` dated ${d}` : ' I received'}${a ? ` about ${a}` : ''}.`,
     ...mine.say,
     ...(s ? [s] : []),
+    // 他写了手里有批准或合规证书：证明在他手里，这封信就把它交上（2026-12-23 丙烷罐帖）。
+    ...(holds ? ['I attach a copy, in case it is not in your files. If it covers what the notice describes, please withdraw the notice in writing.'] : []),
     '',
     `Please send me, by ${due}:`,
     '1. The exact rule the notice relies on: the document, the section number and its wording.',
