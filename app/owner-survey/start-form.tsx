@@ -9,6 +9,7 @@ const EMPTY: Content = { question: "", background: "", choices: [{ id: 1, text: 
 export function StartForm() {
   const [content, setContent] = useState<Content>(EMPTY);
   const [owners, setOwners] = useState("");
+  const [by, setBy] = useState("board");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
@@ -22,7 +23,7 @@ export function StartForm() {
     setError("");
     try {
       const res = await fetch("/api/fretgone/owner-survey/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
-        ...payload(content), hoaName: d.hoaName, name: d.name, email: d.email, directors: d.directors, owners, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
+        ...payload(content), hoaName: d.hoaName, name: d.name, email: d.email, directors: d.directors, owners, by, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
       const x = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(x.error);
       setSent(true);
@@ -43,15 +44,16 @@ export function StartForm() {
       <section className={styles.card}>
         <h2>Who answers</h2>
         <label>Every owner, one per line: unit or address, name, email<textarea rows={6} required maxLength={60000} value={owners} onChange={(e) => setOwners(e.target.value)} autoCapitalize="none" spellCheck={false} placeholder={"12 Oak Lane, Ana Ruiz, ana@example.com\n14 Oak Lane, Sam Cole, sam@example.com"} /></label>
-        <p className={styles.muted}>You can paste it from a spreadsheet. Two owners of one home count as one answer. No email? Leave it out, and enter that home’s answer yourself when you have it.</p>
+        <p className={styles.muted}>{by === "owner" ? "Put your own home on it too. " : ""}You can paste it from a spreadsheet. Two owners of one home count as one answer. No email? Leave it out, and {by === "owner" ? "print a note for that door with its own link." : "enter that home’s answer yourself when you have it."}</p>
       </section>
       <section className={styles.card}>
-        <h2>The board</h2>
+        <h2>You</h2>
+        <label>I am<select value={by} onChange={(e) => setBy(e.target.value)}><option value="board">On the board, or the manager</option><option value="owner">An owner</option></select></label>
         <label>Association’s name<input name="hoaName" required maxLength={200} autoComplete="organization" /></label>
         <label>Your name<input name="name" required maxLength={100} autoComplete="name" /></label>
         <label>Your email<input name="email" type="email" required maxLength={254} autoComplete="email" /></label>
-        <label>The other directors’ emails (optional)<textarea name="directors" rows={2} inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="luis@example.com" /></label>
-        <p className={styles.muted}>They get the result too.</p>
+        <label>{by === "owner" ? "Directors’ emails (optional, you can add them later)" : "The other directors’ emails (optional)"}<textarea name="directors" rows={2} inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="luis@example.com" /></label>
+        <p className={styles.muted}>{by === "owner" ? "They hear about it when you send it to the owners, and get the result. The letters say you are asking, not the board." : "They get the result too."}</p>
       </section>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <button type="submit" className={styles.primary} disabled={busy}>{busy ? "Sending" : "Send it to me first"}</button>

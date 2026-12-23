@@ -336,7 +336,7 @@ export default function Home() {
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Ask every owner what they prefer</h2>
-                  <p>List the choices and what each costs a home. Every home picks one on its own page, and the board gets the count.</p>
+                  <p>List the choices and what each costs a home. Every home picks one on its own page. Any owner or the board can ask.</p>
                 </div>
                 <a
                   className={`${styles.serviceButton} ${styles.recordsStart}`}

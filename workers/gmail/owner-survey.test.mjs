@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 process.env.FRETGONE_MATTER_SECRET = 'test';
 const { costText, countHomes, homesOf, resultLine, resultLines } = await import('./owner-survey-count.mjs');
-const { handleSurveyMail, inviteMail, sharedMail, surveyClock, surveyReference, surveyTag } = await import('./owner-survey.mjs');
+const { directorMail, handleSurveyMail, inviteMail, surveyRemindMail, surveyResultMail, surveyStartMail, withdrawnMail, withDues, sharedMail, surveyClock, surveyReference, surveyTag } = await import('./owner-survey.mjs');
 const { newPersonId, personFromKey, personKey } = await import('./violation-link.mjs');
 
 // 每户费用
@@ -44,6 +44,20 @@ for (const part of ['The board of the Oak Hill HOA', '1. The association keeps t
 // 发给全体的结果：只有总数，没有谁选了什么
 const pub = sharedMail({ ...base, share_note: 'We will draft an amendment.' }, people[1], c);
 assert.ok(pub.body.includes('The association keeps the wall: 2') && pub.body.includes('We will draft an amendment.') && !pub.body.includes('Lot'));
+
+// 业主发起的普通征询：每封信都写他的名字，不冒充董事会；不带会费那套话；记在 owner_dues 里没有 now 的那种不当成会费
+{
+  const s = await withDues(async () => [{ data: { by: 'owner', name: 'Ana Ruiz' } }], { ...base });
+  assert.deepEqual([s.dues, s.asker.name], [null, 'Ana Ruiz']);
+  const starter = { ...people[0], name: 'Ana Ruiz' };
+  const director = { ...people[0], name: null, starter: false };
+  const all = [inviteMail(s, people[1], starter, 4), directorMail(s, director, starter), surveyRemindMail(s, people[1], true), surveyResultMail(s, starter, c), surveyResultMail(s, director, c), sharedMail(s, people[1], c), withdrawnMail(s, people[1]), surveyStartMail(s, starter)];
+  for (const m of all) assert.doesNotMatch(`${m.subject}\n${m.body}`, /The board of|for the board|dues|undefined/, m.subject);
+  for (const m of [all[0], all[1], all[2], all[5], all[6]]) assert.ok(m.body.includes('Ana Ruiz'), m.subject);
+  assert.ok(all[0].body.includes('Ana Ruiz, an owner in the Oak Hill HOA,') && all[0].body.includes('Ana Ruiz and the directors who join this page see your answer') && all[0].body.includes('not a vote'));
+  assert.ok(all[3].body.includes('bring it to the board') && !all[4].body.includes('bring it to the board'));
+  assert.deepEqual(await withDues(async () => [], { ref: 'x' }), { ref: 'x', dues: null, asker: null });
+}
 
 // 时钟：假库只认用到的几句
 function fake(survey, answers = []) {

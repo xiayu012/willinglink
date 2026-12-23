@@ -42,7 +42,7 @@ export function SurveyPage({ k, v }: { k: string; v: View }) {
       {/* 放在按钮附近、页面下方：手机上点完按钮看得见。 */}
       <p role="status" aria-live="polite">{said}</p>
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      <p className={styles.muted}>{v.role === "owner" ? `This link is only for ${v.unit || "your home"}, so please do not forward it. ` : "This link is yours alone, so do not forward it. "}{v.notYet} {v.dues ? "This page is only the tool the association uses." : "The board asks the question. This page is only the tool it uses."}</p>
+      <p className={styles.muted}>{v.role === "owner" ? `This link is only for ${v.unit || "your home"}, so please do not forward it. ` : "This link is yours alone, so do not forward it. "}{v.notYet} {v.dues ? "This page is only the tool the association uses." : `${v.byOwner ? `${v.who} asks` : "The board asks"} the question. This page is only the tool.`}</p>
     </main>
   );
 }
@@ -51,8 +51,8 @@ const isOpen = (v: View) => v.stage === "open" && !v.late;
 function ownerLine(v: OwnerView) {
   const board = v.who === "the board" ? "The board" : v.who;
   if (v.stage === "cancelled") return `${board} withdrew this survey. There is nothing to do.`;
-  if (isOpen(v)) return v.mine ? `Your home’s answer is in. You can change it until ${v.closes}.` : v.dues ? `Every home helps settle the monthly dues. Please choose by ${v.closes}.` : `The board wants to hear from every home before it decides. Please choose by ${v.closes}.`;
-  return v.shared ? "Here is what owners said." : v.dues ? "The count has closed. The totals are on their way." : "The survey has closed. The board has the answers.";
+  if (isOpen(v)) return v.mine ? `Your home’s answer is in. You can change it until ${v.closes}.` : v.dues ? `Every home helps settle the monthly dues. Please choose by ${v.closes}.` : v.byOwner ? `${v.who} wants to hear from every home. Please choose by ${v.closes}.` : `The board wants to hear from every home before it decides. Please choose by ${v.closes}.`;
+  return v.shared ? "Here is what owners said." : v.dues ? "The count has closed. The totals are on their way." : `The survey has closed. ${board} has the answers.`;
 }
 function boardLine(v: BoardView) {
   if (v.stage === "cancelled") return "This survey was withdrawn. There is nothing to do.";
@@ -89,13 +89,13 @@ function Owner({ v, send }: { v: OwnerView; send: Send }) {
             {v.mine?.byBoard && <p>{v.who === "the board" ? "The board" : v.who} entered this answer for your home. If it is wrong, change it.</p>}
             {v.mine?.by && <p>{v.mine.by} answered for your home. A new answer replaces it.</p>}
             <Radios choices={v.choices} start={v.mine?.choice} dues={Boolean(v.dues)} />
-            <label>{v.dues ? "Why, or what would change your answer (optional)" : "Anything the board should know (optional)"}<textarea name="comment" rows={3} maxLength={2000} defaultValue={v.mine?.comment} /></label>
+            <label>{v.dues ? "Why, or what would change your answer (optional)" : `Anything ${v.who} should know (optional)`}<textarea name="comment" rows={3} maxLength={2000} defaultValue={v.mine?.comment} /></label>
             <button type="submit" className={styles.primary}>{v.mine ? "Change my answer" : "Send my answer"}</button>
             <p className={styles.muted}>One answer counts per home. {v.private}</p>
           </form>
         ) : <p>{mine ? `Your home chose: ${v.dues && mine.cost ? mine.cost : mine.text}` : "Your home did not answer."}</p>}
       </section>
-      {v.dues && isOpen(v) && <section className={styles.card}><h2>{v.dues.in} of {v.dues.of} homes have answered</h2><p>The more homes answer, the fairer the amount. Ask your neighbors to look for their own link in their email.</p></section>}
+      {v.turnout && isOpen(v) && <section className={styles.card}><h2>{v.turnout.in} of {v.turnout.of} homes have answered</h2><p>The more homes answer, the {v.dues ? "fairer the amount" : "harder it is to ignore"}. Ask your neighbors to look for their own link in their email.</p></section>}
       {v.result && <section className={styles.card}><h2>The totals</h2>{v.dues && <p><strong>{v.result.line}</strong></p>}<Results r={v.result} />{v.note && <><h3>From {v.who}</h3><p className={styles.pre}>{v.note}</p></>}</section>}
     </>
   );
@@ -118,11 +118,11 @@ function Board({ k, v, send }: { k: string; v: BoardView; send: Send }) {
         {!open && v.stage === "closed" && <a className={styles.primary} href={`/owner-survey/${encodeURIComponent(k)}/record`}>Print it for the meeting</a>}
       </section>
       {v.adopt && v.director && <Adopt v={v} a={v.adopt} send={send} />}
-      {v.dues && !v.director && !v.adopt?.started && <BringBoard v={v} send={send} />}
+      {v.byOwner && !v.director && !v.adopt?.started && <BringBoard v={v} send={send} />}
       {v.dues && !v.director && v.adopt?.started && <Adopt v={v} a={v.adopt} send={send} />}
       {open && v.slips.length > 0 && <Slips texts={v.slips} />}
       {v.stage === "closed" && <Share v={v} send={send} />}
-      {v.stage === "closed" && !v.dues && (
+      {v.stage === "closed" && !v.dues && v.director && (
         <section className={styles.card}>
           <h2>If the board goes ahead</h2>
           <p>A survey does not decide anything. If the choice changes your governing documents, owners have to approve it. If it charges every home, check what vote that takes.</p>
@@ -164,7 +164,7 @@ function Draft({ v, send }: { v: BoardView; send: Send }) {
         <h2>What owners will get</h2>
         <div className={styles.letter}>{v.preview}</div>
         <p>It goes to {v.emails} email {v.emails === 1 ? "address" : "addresses"} for {v.reachable} of {v.homes.length} homes{v.directors > 1 ? ", and the other directors are told" : ""}.</p>
-        {missing.length > 0 && <p>No email on your list: {missing.map((h) => h.unit).join(", ")}. {v.dues ? "Once it is sent you can print a note for each of them with its own link, or add an email below." : "Ask them in person and enter their answer here, or add an email below."}</p>}
+        {missing.length > 0 && <p>No email on your list: {missing.map((h) => h.unit).join(", ")}. {v.dues || v.byOwner ? "Once it is sent you can print a note for each of them with its own link, or add an email below." : "Ask them in person and enter their answer here, or add an email below."}</p>}
         <div className={styles.actions}>
           <button type="button" className={styles.primary} onClick={() => send("send")}>Send it to all owners</button>
           <button type="button" className={styles.secondary} onClick={() => setEditing(true)}>Change the survey</button>
@@ -184,8 +184,8 @@ function Share({ v, send }: { v: BoardView; send: Send }) {
     <section className={styles.card}>
       <h2>Tell the owners</h2>
       <form className={styles.form} onSubmit={(e) => send("share", formData(e))}>
-        <p>Every owner gets the totals above. Names and comments stay with {v.dues ? "the people on this page" : "the board"}.</p>
-        <label>What happens next (optional)<textarea name="note" rows={3} maxLength={3000} placeholder={v.dues ? "The board takes up this amount at the January meeting. You will get the notice first." : "We will talk about this at the January meeting and bring a draft amendment for you to vote on."} /></label>
+        <p>Every owner gets the totals above. Names and comments stay with {v.dues || v.byOwner ? "the people on this page" : "the board"}.</p>
+        <label>What happens next (optional)<textarea name="note" rows={3} maxLength={3000} placeholder={v.dues ? "The board takes up this amount at the January meeting. You will get the notice first." : v.byOwner ? "The directors have these totals. We will ask for them to be on the January agenda." : "We will talk about this at the January meeting and bring a draft amendment for you to vote on."} /></label>
         <button type="submit" className={styles.primary}>Send the totals to all owners</button>
       </form>
     </section>

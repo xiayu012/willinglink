@@ -5,7 +5,7 @@ import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { recordStep } from "@/lib/fretgone/funnel";
 import { emails, okEmail, text } from "@/lib/fretgone/violation/actions";
 import { mail, overLimit, type Sql, withDb } from "@/lib/fretgone/violation/store";
-import { answersOf, closeSurvey, directorMail, inviteMail, queueMail, sendSurveyMail, sharedMail, surveyResultMail, surveyStartMail, withdrawnMail, withDues } from "@/workers/gmail/owner-survey.mjs";
+import { answersOf, byOwner, closeSurvey, directorMail, inviteMail, queueMail, sendSurveyMail, sharedMail, surveyResultMail, surveyStartMail, withdrawnMail, withDues } from "@/workers/gmail/owner-survey.mjs";
 import { countHomes, DUES_QUESTION, homesOf, PER, tierText } from "@/workers/gmail/owner-survey-count.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { newCaseRef, newPersonId, personFromKey } from "@/workers/gmail/violation-link.mjs";
@@ -13,9 +13,11 @@ import { isDirector, startDuesVote } from "./dues";
 
 // 征求业主意见每一步的动作（2026-12-23）。流程和规矩见 workers/gmail/owner-survey.mjs 开头。
 export type Option = { text: string; cost: number | null; per: string; does?: string; leaves?: string };
+/** 普通征询由业主发起时，记着是谁。 */
+export type Asker = { by: "owner"; name: string };
 /** 每月会费那一种（2026-12-23）：谁发起、哪州、现在多少、各户份额、后来走法定那一步的案子编号。 */
 export type Dues = { by: "owner" | "board"; name: string; state: string; kind: "hoa" | "condo"; now: number; weights?: Record<string, number>; vote?: string };
-export type Survey = { ref: string; hoa_name: string; question: string; background: string; options: Option[]; stage: "draft" | "open" | "closed" | "cancelled"; close_at: Date; close_text: string; tz: string; sent_at: Date | null; closed_at: Date | null; shared_at: Date | null; share_note: string | null; dues?: Dues | null };
+export type Survey = { ref: string; hoa_name: string; question: string; background: string; options: Option[]; stage: "draft" | "open" | "closed" | "cancelled"; close_at: Date; close_text: string; tz: string; sent_at: Date | null; closed_at: Date | null; shared_at: Date | null; share_note: string | null; dues?: Dues | null; asker?: Asker | null };
 export type Person = { id: string; role: "board" | "owner"; name: string | null; email: string | null; unit: string | null; home: string | null; starter: boolean };
 export type Answer = { home: string; choice: number; comment: string; person_id: string; by_board: boolean; at: Date };
 type Body = Record<string, unknown>;
@@ -87,13 +89,13 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
   const c = setsDues ? readTiers(b) : readContent(b);
   const close = readClose(b, text(b.tz, 60));
   const owners = readOwners(text(b.owners, 60_000));
+  const by = b.by === "owner" || (setsDues && b.by !== "board") ? "owner" as const : "board" as const;
+  // 发起的业主自己也是一户，也要选；名单里没有他，就少算一户。
+  if (by === "owner" && !owners.some((o) => o.email === mine)) throw new Refused("Put your own home on the list too, with your email, so it counts.");
   let dues: Dues | null = null;
   if (setsDues) {
     const state = text(b.state, 40);
     if (!(MEETING_STATES as readonly string[]).includes(state)) throw new Refused("Choose your state.");
-    const by = b.by === "board" ? "board" as const : "owner" as const;
-    // 发起的业主自己也是一户，也要选；名单里没有他，就少算一户。
-    if (by === "owner" && !owners.some((o) => o.email === mine)) throw new Refused("Put your own home on the list too, with your email, so it counts.");
     const now = amount(b.now, "Write today’s monthly dues as a number.");
     if (!now) throw new Refused("Write today’s monthly dues.");
     dues = { by, name, state, kind: b.kind === "condo" ? "condo" : "hoa", now, ...(owners.some((o) => o.share > 0) ? { weights: Object.fromEntries(owners.map((o) => [o.home, o.weight])) } : {}) };
@@ -108,7 +110,8 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
       const db = tx as unknown as Sql;
       await db`insert into fretgone.owner_survey (ref, hoa_name, question, background, options, close_at, close_text, tz, test)
         values (${ref}, ${hoa}, ${c.question}, ${c.background}, ${db.json(c.options)}, ${close.at}, ${close.said}, ${close.tz}, ${team || b.test === true})`;
-      if (dues) await db`insert into fretgone.owner_dues (ref, data) values (${ref}, ${db.json(dues)})`;
+      const extra: Dues | Asker | null = dues ?? (by === "owner" ? { by, name } : null);
+      if (extra) await db`insert into fretgone.owner_dues (ref, data) values (${ref}, ${db.json(extra)})`;
       await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, starter) values (${first.id}, ${ref}, 'board', ${name}, ${mine}, true)`;
       for (const e of others) await db`insert into fretgone.owner_survey_person (id, ref, role, email) values (${newPersonId()}, ${ref}, 'board', ${e})`;
       for (const o of owners) await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, unit, home) values (${newPersonId()}, ${ref}, 'owner', ${o.name || null}, ${o.email || null}, ${o.unit}, ${o.home})`;
@@ -170,8 +173,8 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
           const [now] = await db<Survey[]>`update fretgone.owner_survey set stage='open', sent_at=now() where ref=${ref} and stage='draft' returning *`;
           if (!now) throw new Refused("This has already been sent.");
           await queueMail(db, ref, [
-            ...owners.map((p) => ({ p, m: inviteMail({ ...now, dues: s.dues }, p, starter, homes.length) })),
-            ...people.filter((p) => p.role === "board" && !p.starter).map((p) => ({ p, m: directorMail({ ...now, dues: s.dues }, p, starter) })),
+            ...owners.map((p) => ({ p, m: inviteMail({ ...now, dues: s.dues, asker: s.asker }, p, starter, homes.length) })),
+            ...people.filter((p) => p.role === "board" && !p.starter).map((p) => ({ p, m: directorMail({ ...now, dues: s.dues, asker: s.asker }, p, starter) })),
           ]);
         });
         await recordStep("owner_survey", "sent", ref, String(homes.length));
@@ -228,7 +231,7 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
           const [now] = await db<Survey[]>`update fretgone.owner_survey set shared_at=now(), share_note=${text(b.note, 3000)} where ref=${ref} and stage='closed' and shared_at is null returning *`;
           if (!now) throw new Refused("The owners already have the result.");
           const count = countHomes(now.options, homes, answers);
-          await queueMail(db, ref, owners.map((p) => ({ p, m: sharedMail({ ...now, dues: s.dues }, p, count) })));
+          await queueMail(db, ref, owners.map((p) => ({ p, m: sharedMail({ ...now, dues: s.dues, asker: s.asker }, p, count) })));
         });
         await recordStep("owner_survey", "shared", ref);
         return done("The totals are on their way to every owner.");
@@ -248,8 +251,8 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
       case "directors": {
         // 业主发起的，把董事请进来：他们看得到结果，也只有他们能接着走法定那一步。
         board();
-        if (!s.dues || !["open", "closed"].includes(s.stage)) throw new Refused("Send it to the owners first.");
-        const known = new Set(people.filter((p) => p.role === "board" && !(p.starter && s.dues?.by === "owner")).map((p) => p.email));
+        if (!(s.dues || byOwner(s)) || !["open", "closed"].includes(s.stage)) throw new Refused("Send it to the owners first.");
+        const known = new Set(people.filter((p) => p.role === "board" && !(p.starter && byOwner(s))).map((p) => p.email));
         const add = emails(b.directors).filter((e) => !known.has(e));
         if (!add.length || !add.every(okEmail)) throw new Refused("Check the directors’ email addresses.");
         if (known.size + add.length > 15) throw new Refused("That is more directors than we can add.");
@@ -262,7 +265,7 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
             await queueMail(db, ref, [{ p, m: s.stage === "closed" ? surveyResultMail(s, p, count) : directorMail(s, p, starter) }]);
           }
         });
-        await recordStep("owner_dues", "board_invited", ref, String(add.length));
+        await recordStep(s.dues ? "owner_dues" : "owner_survey", "board_invited", ref, String(add.length));
         return done("They are on the page now, and the email is on its way.");
       }
       case "adopt": {

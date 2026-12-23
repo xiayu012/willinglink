@@ -10,9 +10,9 @@ export const NONE = 'None of these';
 /** 发起页上给人看的几步，网站 AI 读的也是这一份（defs/ask-owners.ts）。改了董事页上能做的事（actions.ts 的 act），这里一起改：
  *  2026-12-23 真邮件里 AI 说“发出后不能改截止日”，其实可以延，就是因为它读不到。 */
 export const STEPS = [
-  { title: 'Check it, then send it', text: 'We email you one link. Until you send the survey to the owners, you can change the question, the choices and the last day. After it goes out, the question and the choices stay as they are.' },
+  { title: 'Check it, then send it', text: 'The board or any owner can ask. If an owner asks, the letters carry that owner’s name, not the board’s. We email you one link. Until you send the survey to the owners, you can change the question, the choices and the last day. After it goes out, the question and the choices stay as they are.' },
   { title: 'While it is open', text: 'Each home answers on its own page and can change its answer until the last day. On your page you can give owners more time, with a new last day up to 60 days away. You can also correct the email of an owner who has not answered, enter an answer someone gave you in person, close the survey early, or withdraw it.' },
-  { title: 'When it closes', text: 'Every director gets the count and the comments. Print it for the meeting, and send the totals to all owners with one button. A closed survey cannot be opened again.' },
+  { title: 'When it closes', text: 'Every director gets the count and the comments. Print it for the meeting, and send the totals to all owners with one button. An owner who asked gets the same, and can add directors by email so the board has the result too. A closed survey cannot be opened again.' },
 ];
 /** 董事现在在自己页面上能做什么，写进给他的短信里。 @param {string} stage */
 export const boardCan = (stage) => ({
