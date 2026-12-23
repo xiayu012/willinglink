@@ -325,5 +325,11 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const { dropBlanks } = await import("./brain");
   assert.equal(dropBlanks("My unit was dry. Exact amounts and dates: [amounts]."), "My unit was dry.");
 }
+{
+  const { dropInventedDates } = await import("./brain");
+  assert.equal(dropInventedDates("this morning, December 23, 2026, at about 9am", "this morning at 9am they came"), "this morning at about 9am");
+  assert.equal(dropInventedDates("on December 3", "last week, on December 3, they came"), "on December 3");
+  assert.equal(dropInventedDates("December 22, 2026", "late last night he came"), "");
+}
 console.log("brain ok");
 })();
