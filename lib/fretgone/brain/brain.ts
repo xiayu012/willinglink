@@ -323,11 +323,12 @@ async function withLawNote<T extends { error?: string }>(out: T, state: BrainSta
 /** 抠掉一段话里的方括号空格子：时间类连介词一起抠；句尾的直接抠；其余的连所在的那半句一起拿掉，免得剩下 “$ per unit, payable by,”。 */
 export function dropBlanks(x: string): string {
   return x
-    .replace(/\b(on|dated|at|around|since) (\[[^\]]*\]|«[^»]*»),? ?/gi, "")
-    .replace(/ ?\(?(\[[^\]$]*\]|«[^»]*»)\)?(?=[.!?:]|$)/g, (m, _b, at: number, all: string) => (/(\$|\bof|\bby|\bis|\bas|\bwas|\bto|\bfrom|\bfor|\bwith) ?$/i.test(all.slice(0, at)) ? m : ""))
+    .replace(/\b(on|dated|at|around|since|until) (\[[^\]]*\]|«[^»]*»),? ?/gi, "")
+    .replace(/ ?\(?(\[[^\]$]*\]|«[^»]*»)\)?(?=[.!?:]|$)/g, (m, _b, at: number, all: string) => (/(\$|\bof|\bby|\bis|\bas|\bwas|\bto|\bfrom|\bfor|\bwith|\bincluding|\bsuch as|\bcalled|\bnamed|\bsaid|\band|\bor) ?$/i.test(all.slice(0, at)) ? m : ""))
     .replace(/[,;]?[^,;.!?]*(\[[^\]]*\]|«[^»]*»)[^,;.!?]*/g, "")
     .replace(/[^.!?:]*:\s*(?=\.|$)\.?/g, "")
     .replace(/\s+([.,;])/g, "$1")
+    .replace(/[,;]+([.!?])/g, "$1")
     .replace(/([.!?])\.+/g, "$1")
     .replace(/^[\s,;:.-]+/, "")
     .replace(/\s{2,}/g, " ")
