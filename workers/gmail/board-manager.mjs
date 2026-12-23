@@ -3,9 +3,10 @@
 // 不引法条，不替董事会下结论（不说“违约”）；合同怎么写以合同为准。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
+import { claimAgentLetter, feeLetter } from './claim-fee.mjs';
 import { endLines, returnLines } from './manager-law.mjs';
 
-export const MANAGER_KINDS = { considering: 'We are thinking about switching companies', notice: 'The manager is not doing the job', nonrenew: 'Stop the contract from renewing, or end it', handover: 'The contract is ending: get everything back', builder: 'The builder still owes us money, papers or a bond', former: 'Former directors will not hand over', bank: 'The bank answers only to the manager, not to the board' };
+export const MANAGER_KINDS = { considering: 'We are thinking about switching companies', notice: 'The manager is not doing the job', fee: 'The manager wants an extra fee, or a share of an insurance claim', nonrenew: 'Stop the contract from renewing, or end it', handover: 'The contract is ending: get everything back', builder: 'The builder still owes us money, papers or a bond', former: 'Former directors will not hand over', bank: 'The bank answers only to the manager, not to the board' };
 export const MANAGER_DAYS = 10;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 const t = (x) => String(x ?? '').trim().replace(/[.\s]+$/, '');
@@ -105,10 +106,11 @@ function bankLetter({ bank, company, problems, us, sign, due }) {
 const numbered = (/** @type {string[]} */ xs) => xs.map((x, i) => `${i + 1}. ${x}`);
 
 /** 第二封。thinking：给每家想请的公司同一份问题；要结束或在交接：告诉每一户钱往哪交；开发商：问收着保证金的政府部门。 */
-export function managerSecond({ kind = '', company = '', bank = '', successor = '', endDate = '', payFrom = '', homes = '', alone = false, hoaName = '', name = '', role = '' } = {}) {
+export function managerSecond({ kind = '', company = '', bank = '', successor = '', endDate = '', payFrom = '', homes = '', claim = false, alone = false, hoaName = '', name = '', role = '' } = {}) {
   const sign = [name, role, hoaName].filter(Boolean);
   const end = sign.length ? ['', ...sign] : [];
   const us = hoaName ? t(hoaName) : 'our association';
+  if (kind === 'fee') return claim ? claimAgentLetter({ company, alone, hoaName, name, role }) : null;
   if (kind === 'considering') return {
     title: 'To each company you are thinking of hiring: the same questions',
     recipient: 'Each management company, separately',
@@ -193,10 +195,11 @@ export function managerSecond({ kind = '', company = '', bank = '', successor = 
 /** 他真的说过董事会决定不续约、要解约，才写解约通知；只是在想换哪家，不发。 */
 export const endingDecided = (/** @type {string} */ said) => /\b(?:board|we|directors)\b[^.!?\n]{0,40}\b(?:voted|decided|agreed|resolved|approved)\b|\b(?:want|need|going|plan(?:ning)?|trying|ready|like) to (?:end|terminate|cancel|fire|drop|leave|get out of|not renew|stop|give notice)\b|\bnon-?renew|\b(?:not|never|won['’]t|don['’]t) (?:want to |going to )?renew|\b(?:stop|prevent|avoid|before)\b[^.!?\n]{0,40}\brenew|\b(?:renews? (?:itself|automatically)|auto(?:matically)?[- ]renew)|\bgiv(?:e|ing) (?:them )?notice|\bfir(?:ed|ing) (?:them|our|the)\b|决定|投票|不续约|解约/i.test(said);
 
-export function boardManagerLetter({ kind = '', company = '', bank = '', problems = '', endDate = '', clause = '', successor = '', state = '', condo = false, builderSigned = false, alone = false, hoaName = '', name = '', role = '', today = fineToday() }) {
+export function boardManagerLetter({ kind = '', company = '', bank = '', problems = '', endDate = '', clause = '', successor = '', state = '', condo = false, builderSigned = false, claim = false, alone = false, hoaName = '', name = '', role = '', today = fineToday() }) {
   const due = addDays(today, MANAGER_DAYS);
   if (kind === 'former') return formerDirectorsLetter({ company, problems, endDate, hoaName, name, role, due });
   if (kind === 'bank') return bankLetter({ bank, company, problems, us: hoaName ? t(hoaName) : 'our association', sign: [name, role, hoaName].filter(Boolean), due: human(due) });
+  if (kind === 'fee') return feeLetter({ company, problems, claim, state, alone, hoaName, name, role, due });
   if (alone && (kind === 'notice' || !kind)) return oneDirectorLetter({ company, problems, hoaName, name, role, due });
   const who = hoaName ? `the Board of Directors of ${hoaName}` : 'the Board of Directors';
   const sign = [name, role, hoaName].filter(Boolean);

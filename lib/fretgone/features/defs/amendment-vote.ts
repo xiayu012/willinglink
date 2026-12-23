@@ -6,7 +6,7 @@ import { type Answers, checks, choicesOf, SIGN, texts, type FeatureManifest } fr
 // 董事会自己要改章程，交给全体业主表决（2026-12-23，r/HOA 161ta2l 北卡限制出租；16j433y 得州改旧文件）。
 // 业主请董事会受理的是 amendment，那里写出来的是一封寄给董事会的信，董事会自己用不上。
 // 三步一个功能：先问、投票、公布结果。催没回的和数票接现成的“Ask every owner what they prefer”。
-const facts = (a: Answers) => ({ ...texts(a, "stage", "changes", "reason", "rented", "homes", "docsPct", "voteBy", "replyTo", "results", "recorded", "starts", "state", "hoaName", "name", "role"), ...checks(a, "rental", "shortAll", "condo") });
+const facts = (a: Answers) => ({ ...texts(a, "stage", "changes", "reason", "rented", "homes", "docsPct", "voteBy", "replyTo", "results", "recorded", "starts", "state", "hoaName", "name", "role"), ...checks(a, "rental", "shortAll", "condo", "written") });
 const at = (...s: string[]) => (a: Answers) => s.includes(typeof a.stage === "string" && a.stage ? a.stage : "ask");
 const rental = (a: Answers) => a.rental === true;
 const state = (a: Answers) => (typeof a.state === "string" ? a.state : "");
@@ -37,6 +37,8 @@ export const amendmentVote: FeatureManifest = {
   fields: [
     { key: "stage", kind: "choice", label: "Where are you?", options: choicesOf(STAGES), about: "vote only if they say the final text is ready and they want the ballot or the notice of the vote; done only if the owners have already voted; otherwise ask" },
     { key: "changes", kind: "text", long: true, required: true, ask: "Which changes does the board want?", label: "The changes, one on each line (e.g. No rentals shorter than 30 days)", about: "each change the board wants, one per line, each a short plain rule that an owner can say yes or no to, with only the numbers they gave; never merge two changes into one line" },
+    // 给 AI 的说明直接用页面上的字，不另写一套。
+    { key: "written", kind: "check", label: "Our declaration also allows adoption by a written document signed by owners, without a meeting.", about: "Our declaration also allows adoption by a written document signed by owners, without a meeting." },
     { key: "reason", kind: "text", long: true, label: "Why (e.g. neighbors complain about noise and parking)", about: "one plain sentence on the problem behind the changes; no owner or home named", when: at("ask", "vote") },
     { key: "rental", kind: "check", label: "One of the changes limits renting.", about: "true if any change limits renting, leasing or short stays" },
     { key: "rented", kind: "choice", label: "What happens to homes that are rented today?", options: choicesOf(RENTED), about: "what the board decided about homes already rented; open if they did not say", when: rental },
@@ -54,10 +56,11 @@ export const amendmentVote: FeatureManifest = {
     { key: "role", kind: "text", label: "Your role (e.g. President)", about: "the sender's role, if said" },
   ],
   defaults: { stage: "ask" },
-  subject: (a) => (a.stage === "done" ? "The result of the vote on our declaration" : a.stage === "vote" ? "Your vote is needed: changes to our declaration" : "What do you think? Changes the board is considering"),
+  subject: (a) => (a.stage === "done" ? "The result of the vote on our declaration" : a.written === true ? "Please sign: changes to our declaration" : a.stage === "vote" ? "Your vote is needed: changes to our declaration" : "What do you think? Changes the board is considering"),
   note: (a) => (rental(a) && state(a) ? voteNotes(facts(a)).rental : a.stage === "vote" ? "Attach the exact text of the amendment before you send this." : a.stage === "done" ? "Attach the recorded amendment before you send this." : null),
   second: (a) => {
     const f = facts(a);
+    if (a.stage !== "done" && a.written === true) return { title: "The consent form: one for each home", recipient: "Print it, or attach it to the letter above", subject: "Written consent: changes to our declaration", body: amendmentBallot(f), watch: false };
     if (a.stage === "vote") return { title: "The ballot: one for each home", recipient: "Print it, or attach it to the letter above", subject: "Ballot: changes to our declaration", body: amendmentBallot(f), watch: false };
     if (a.stage === "done" && rental(a)) return { title: "To the owners who rent out a home", recipient: "Emails of the owners who rent", subject: "The new limits on renting: please tell us about your home", body: rentedHomesLetter(f), watch: false };
     return null;
