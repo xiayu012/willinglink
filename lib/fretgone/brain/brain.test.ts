@@ -703,6 +703,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.doesNotMatch(d?.body ?? "", /ever set up/);
   assert.equal(made?.drafts.some((x) => x.id === "records"), false);
 }
+// 几户邻居后来自己成立的协会：不写“请改车辆规矩”，通知在“凭什么管我”那封里争，另有一封给每一户（2026-12-23，wh8w0q）
+{
+  const said = "I have owned my house for 25 years and there was never any HOA here. In 2019 a few neighbors set one up as a nonprofit. Nobody voted for the board. They want $700 from every home and threaten fines over my boat, which has been in my driveway for 13 years.";
+  const cart = async () => ({ ok: true, ids: ["vehicle-rule"], usd: 0, top: "vehicle-rule" });
+  const plain = await talk(undefined, said, { pick: cart as never, engine: (async () => ({ text: "Ask first.", usd: 0 })) as never });
+  assert.deepEqual(plain?.offers?.map((o) => o.id), ["authority-request"]);
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "vehicle-rule", facts: { kind: "boat", vehicle: "boat" } }), call("draft_letter", { id: "authority-request", facts: { amount: "$700", rule: "a boat in my driveway", since: "13 years" } })] }, { content: "Ready." }) });
+  assert.equal(made?.drafts.some((x) => x.id === "vehicle-rule"), false);
+  assert.match(made?.drafts.find((x) => x.id === "authority-request")?.body ?? "", /notice about a boat in my driveway[\s\S]*elected them/);
+  assert.match((await import("../features/registry")).manifestById("authority-request")?.second?.(made?.drafts.find((x) => x.id === "authority-request")?.values as never)?.body ?? "", /To the other owners in our neighborhood/);
+}
 // 还没成交的买家担心储备金：不写“我是业主”的查账信，改问协会，另请经纪人延期（2026-12-23，1dvnhi5）
 {
   const said = "I'm under contract to buy a condo in Colorado and have until tomorrow to get my earnest money back. The 2017 reserve study shows $2M; at the end of 2023 the reserve fund was $286K.";
