@@ -24,6 +24,7 @@ import { contestLien } from "./contest-lien";
 import { contractor } from "./contractor";
 import { courtRecords } from "./court-records";
 import { damage } from "./damage";
+import { decideWithoutMeeting } from "./decide-without-meeting";
 import { developerTurnover } from "./developer-turnover";
 import { directorRecord } from "./director-record";
 import { displayRule } from "./display-rule";
@@ -156,6 +157,7 @@ export const LISTED_BY_ID = {
   "board-seats": boardSeats,
   "court-records": courtRecords,
   "damage": damage,
+  "decide-without-meeting": decideWithoutMeeting,
   "emergency": emergency,
   "expense-discussion": expenseDiscussion,
   "financial-obligations": financialObligations,
