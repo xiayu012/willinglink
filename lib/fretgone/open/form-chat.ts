@@ -2,7 +2,7 @@ import { generateWithRetry } from "./gemini-call";
 import { manifestForms } from "@/lib/fretgone/features/registry";
 import { GoogleGenAI } from "@google/genai";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
-import { neighborRulesBoardLetter, neighborRulesLetter, neighborRulesSubject, PROBLEMS as NEIGHBOR_PROBLEMS } from "@/workers/gmail/neighbor-rules.mjs";
+import { boardSubject, neighborRulesBoardLetter, neighborRulesLetter, PROBLEMS as NEIGHBOR_PROBLEMS } from "@/workers/gmail/neighbor-rules.mjs";
 import { neighborLeakLetter } from "@/workers/gmail/neighbor-leak.mjs";
 import { escalationTag, mailtoHref, newEscalationRef } from "@/workers/gmail/escalation.mjs";
 import { groupTag, newGroupRef } from "@/workers/gmail/group-tally.mjs";
@@ -56,7 +56,7 @@ export const FORMS: Form[] = [
     title: "A neighbor is breaking the rules",
     fields: [
       STATE,
-      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is the neighbor doing: noise, smoke or odor, construction hours, the people renting the unit, trash in shared areas, something put in a shared area to keep people or pets away, parking, a vehicle blocking yours right now, pets, rats or insects coming from their home, an overgrown or run-down yard or exterior, a hazard, or something else?" },
+      { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is the neighbor doing: noise, smoke or odor, construction hours, the people renting the unit, trash in shared areas, something put in a shared area to keep people or pets away, parking, a vehicle blocking yours right now, pets, rats or insects coming from their home, people taking a shortcut through your yard, an overgrown or run-down yard or exterior, a hazard, or something else?" },
       { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
       { key: "unit", about: "the neighbor's unit or address, if said", kind: "string" },
       // 必填：没有它，信只剩“我要说一只不守规矩的宠物”这样的空壳（2026-12-23 骚扰帖）。
@@ -67,7 +67,7 @@ export const FORMS: Form[] = [
       { key: "keepPrivate", about: "true if the person does not want the neighbor to learn who complained, or fears retaliation", kind: "boolean" },
       ...PEOPLE,
     ],
-    build: (v) => ({ subject: neighborRulesSubject({ problem: str(v, "problem"), what: str(v, "what") }), body: neighborRulesBoardLetter({ problem: str(v, "problem") || "other", state: str(v, "state"), condo: bool(v, "condo"), unit: str(v, "unit"), what: str(v, "what"), when: str(v, "when"), rule: str(v, "rule"), reported: str(v, "reported"), keepPrivate: bool(v, "keepPrivate"), ...sign(v) }) }),
+    build: (v) => ({ subject: `Request: ${boardSubject(str(v, "problem"), str(v, "what")).replace(/^Please/, "please")}`, body: neighborRulesBoardLetter({ problem: str(v, "problem") || "other", state: str(v, "state"), condo: bool(v, "condo"), unit: str(v, "unit"), what: str(v, "what"), when: str(v, "when"), rule: str(v, "rule"), reported: str(v, "reported"), keepPrivate: bool(v, "keepPrivate"), ...sign(v) }) }),
   },
   {
     id: "neighbor-letter",

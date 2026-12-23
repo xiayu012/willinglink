@@ -69,6 +69,13 @@ export function withAlsoAsk(body: string, asks: string[] | undefined): string {
   const lines = body.split("\n");
   let last = -1;
   for (let i = 0; i < lines.length; i++) if (/^\d+\.\s/.test(lines[i])) last = i;
+  // 最后一组编号是“我答应这些条件”时，问题接上去就成了用户答应的条件（2026-12-23，1kcxnme：“我同意：8. 请出示规定”）。另起一组。
+  let first = last;
+  while (first > 0 && /^\d+\.\s/.test(lines[first - 1])) first--;
+  if (last >= 0 && /\b(I|we) (agree|accept|promise|offer|will)\b.*:$/i.test(lines[first - 1] ?? "")) {
+    lines.splice(last + 1, 0, "", "Please also answer:", ...asks.map((a, i) => `${i + 1}. ${asOrder(a, "")}`));
+    return lines.join("\n");
+  }
   if (last >= 0) {
     const n = Number(lines[last].match(/^(\d+)\./)?.[1] ?? 0);
     const before = lines[last];

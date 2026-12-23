@@ -1,1 +1,1 @@
-export const zh: [string, string] = ["讨论一笔协会开支", "请董事会让业主参与讨论。"];
+export const zh: [string, string] = ["花钱之前，先让每一户知道", "请董事会先别签，通知每一户，一户一签。"];

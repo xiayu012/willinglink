@@ -40,7 +40,8 @@ export function BringBoard({ v, send }: { v: BoardView; send: Send }) {
       <h2>Bring in the board</h2>
       <p>{joined > 0 ? `${joined} ${joined === 1 ? "director is" : "directors are"} on this page. ` : ""}{v.dues ? "Only the board can make the amount the rule. Directors you add see the answers and get the next step ready to start." : "The board decides what happens next. Directors you add see the answers and comments, and get the result."}</p>
       <form className={styles.form} onSubmit={async (e) => { const f = e.currentTarget; if (await send("directors", read(e))) f.reset(); }}>
-        <label>Directors’ emails<textarea name="directors" rows={2} required inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="luis@example.com" /></label>
+        <label>Directors’ emails<textarea name="directors" rows={2} required defaultValue={v.suggest} inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="luis@example.com" /></label>
+        {v.suggest && <p className={styles.muted}>This is who your records request went to. Take out anyone who is not on the board or the manager.</p>}
         <button type="submit" className={v.stage === "closed" ? styles.primary : styles.secondary}>Add them</button>
       </form>
       {v.stage === "closed" && <details><summary>If the board does nothing</summary><p>Owners can ask for a meeting themselves and put {v.dues ? "the dues" : "this question"} on its agenda. Neighbors who answered here are the ones to ask for signatures.</p><a className={styles.secondary} href="/#special-meeting-preview">Call a meeting of owners</a></details>}

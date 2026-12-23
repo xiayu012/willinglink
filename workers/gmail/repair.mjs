@@ -54,7 +54,7 @@ const ORDER_ASK = (done) => (n) => `${n}. The same kind of work has already been
 const PAID_ASK = (paid) => (n) => `${n}. Owners have already paid for this work (${paid}). Please tell me how much was collected for it, how much has been spent and on what, how much is left, and the dates for the work still to do. If the plan has changed, tell me what will happen to the money.`;
 // 读帖 2026-12-19（41xip5、1exsnig、1llvkph、1kdtcjm、1m2czec：要卖房或重新贷款，卡在协会没修的东西上）：修好来不及，
 // 但一页书面说明（谁修、谁出钱、什么时候）买家和贷款方就能往下走。协会写这个不花钱，也免得它自己的房子都卖不掉。
-const SELLING_ASK = (n) => `${n}. I am selling or refinancing my home, and the buyer or lender will ask about this. Whatever the repair date is, please send me a short signed statement I can show them: what will be repaired, that the association is responsible for it and will pay, and when the work is expected.`;
+const SELLING_ASK = (n) => `${n}. I am selling or refinancing my home, and the buyer or lender will ask about this. Whatever the repair date is, please send me a short signed statement I can show them: what will be repaired, that the association is responsible for it and will pay, and when the work is expected. The sale or loan cannot wait for the repair, so please send this statement first.`;
 // 读帖 2026-12-19（abc05j 经理先说围栏归协会、第四次催才改口；1fjza2z、1ks7zvz、1lirmi0）：把对方自己写过的话原样放回去，问改口的依据。
 // 不说“你们承认过就得赔”：经理说的话能不能约束协会，各地不一样，没读过。
 const ADMITTED_ASK = (said) => (n) => `${n}. The association told me earlier that this is its responsibility: ${said}. If it now takes a different view, please tell me what changed, who decided it and when, and the provision it relies on. That message should be in your records.`;

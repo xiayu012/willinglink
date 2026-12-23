@@ -105,4 +105,9 @@ console.log('open-meetings tests passed');
   assert.doesNotMatch(x, /§|\[|\.\.|illegal|invalid/);
   assert.doesNotMatch(w({ problems: ['closed'], today: '2026-12-23' }), /annual|liens|willing to help/);
   assert.equal(openMeetingsJointItems(['annual', 'penalties']).length, 6);
+  const { ownersMeetingNote } = await import('./open-meetings.mjs');
+  const all = ownersMeetingNote({ problems: ['annual', 'penalties'], bylaws: 'an annual meeting every year with notice by mail' }) ?? '';
+  assert.match(all, /^To every owner in our community[\s\S]*not about blaming[\s\S]*\n4\. Whether you have received a letter about a fine/);
+  assert.doesNotMatch(all, /FretGone|\[|\.\.|§/);
+  assert.equal(ownersMeetingNote({ problems: ['closed'] }), null);
 }

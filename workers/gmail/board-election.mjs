@@ -6,6 +6,7 @@
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 import { LAW_NOTES } from './law-notes.mjs';
+import { meetingReadyLetter } from './annual-meeting-ready.mjs';
 import { standingLaw } from './election-standing.mjs';
 
 // 2026-12-23（Reddit 1fs6vw1）：通知发了、但卡着最短天数寄、只剩一天报名，信里却写“几乎没有通知”，和事实对不上，董事会一句“我们发了”就能顶回来。所以分成 notice（没通知）和 late（通知太晚）。
@@ -19,6 +20,7 @@ export const ELECTION_PROBLEMS = {
   records: 'The board will not share election records',
   recall: 'A vote to remove directors is coming and nobody will say who runs it',
   tossed: 'Votes were thrown out, or the result was set aside or will be run again',
+  annual_meeting_coming_up: 'The annual meeting is coming up and I want the records, the seats and the count handled in the open',
   standing: 'They say I cannot run or vote because of open violations or a balance',
 };
 /** 本州的选举条文，按 HOA / 公寓只留对得上的那段。 @param {string} state @param {string} kind */
@@ -114,9 +116,10 @@ export function tossedLetter({ item = '', when = '', votes = '', claimed = '', r
   ].join('\n');
 }
 
-export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', bar = '', open = '', done = '', votes = '', claimed = '', rule = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', bar = '', open = '', done = '', votes = '', claimed = '', rule = '', day: meetingDay = '', past = '', seats = '', running = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   if (problems.includes('tossed')) return tossedLetter({ item, when, votes, claimed, rule, state, kind, hoaName, name, home, today });
   if (problems.includes('standing')) return standingLetter({ when, bar, open, done, item, state, kind, hoaName, name, home, today });
+  if (problems.includes('annual_meeting_coming_up')) return meetingReadyLetter({ item, day: meetingDay || when, past, seats, rule, hoaName, name, home });
   const due = addDays(today, ELECTION_DAYS);
   const has = (k) => problems.includes(k);
   // 只认真的日子（“April 19”）；AI 有时把一整句塞进来（“The recall meeting is in two weeks”），那就当没填。

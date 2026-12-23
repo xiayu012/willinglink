@@ -2,9 +2,9 @@ import "server-only";
 
 import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { withDb } from "@/lib/fretgone/violation/store";
-import { byOwner, countOf, inviteMail, manyOf, seenBy, whoAsks } from "@/workers/gmail/owner-survey.mjs";
+import { byLink, byOwner, countOf, inviteMail, joinUrl, LINK_NOTE, manyOf, passOnText, seenBy, whoAsks } from "@/workers/gmail/owner-survey.mjs";
 import { costText, DUES_NOT_YET, duesPick, homesOf, NONE, NOT_A_VOTE, pickLine, resultLine, tierCost } from "@/workers/gmail/owner-survey-count.mjs";
-import { type Answer, load, type Person } from "./actions";
+import { type Answer, load, loadJoin, type Person } from "./actions";
 import { adoptView, isDirector } from "./dues";
 import { pictureUrl } from "./pictures";
 
@@ -24,7 +24,7 @@ export async function loadSurvey(key: string) {
     const late = s.stage === "open" && new Date(s.close_at) <= new Date();
     const shared = Boolean(s.shared_at);
     const base = { hoa: s.hoa_name, question: s.question, background: s.background, stage: s.stage, late, closes: s.close_text, closeAt: new Date(s.close_at).toISOString(), choices, many, shared, note: s.share_note || "",
-      who: whoAsks(s), private: seenBy(s), notYet: s.dues ? DUES_NOT_YET : NOT_A_VOTE, dues: s.dues ? { now: s.dues.now } : null, byOwner: byOwner(s),
+      who: whoAsks(s), private: seenBy(s), notYet: s.dues ? DUES_NOT_YET : NOT_A_VOTE, dues: s.dues ? { now: s.dues.now } : null, byOwner: byOwner(s), linkNote: byLink(s) ? LINK_NOTE : "",
       // 业主之间互相拉：已经几户答了，大家都看得到。董事会发起的普通征询不给，免得跟风。
       turnout: s.dues || byOwner(s) ? { in: count.answered, of: count.homes } : null };
     const result = { rows: count.rows, answered: count.answered, homes: count.homes, missing: count.missing, many, line: s.dues ? pickLine(duesPick(s.options, count)) : resultLine(count) };
@@ -52,6 +52,9 @@ export async function loadSurvey(key: string) {
       // 链接换成占位：预览里不能带真业主的链接，董事点进去就能替他答。
       preview: s.stage === "draft" && sample ? inviteMail(s, sample, starter, homes.length).body.replace(/https?:\/\/\S+$/, "[a private link for each owner]") : "",
       contacts: people.filter((p) => p.role === "owner" && !answers.some((a) => a.person_id === p.id)).map((p) => ({ id: p.id, label: [p.unit, p.name, p.email || "no email"].filter(Boolean).join(", ") })),
+      // 转给邻居的链接和查账信的收件人只给发起人：董事不用替他传。
+      pass: me.starter && byOwner(s) && !s.dues && s.stage === "open" && !late ? { url: joinUrl(me.id), text: passOnText(s, me) } : null,
+      suggest: me.starter ? (s.asker?.board ?? []).filter((e) => !people.some((p) => p.role === "board" && p.email === e)).join("\n") : "",
       printed: formatWhen(new Date(), s.tz),
     };
   });
@@ -59,3 +62,15 @@ export async function loadSurvey(key: string) {
 export type View = NonNullable<Awaited<ReturnType<typeof loadSurvey>>>;
 export type BoardView = Extract<View, { role: "board" }>;
 export type OwnerView = Extract<View, { role: "owner" }>;
+
+/** 邻居从转发的链接进来看到的：和邀请信同样的内容，还没有自己的页面。 */
+export async function loadJoinPage(key: string) {
+  return withDb(async (sql) => {
+    const x = await loadJoin(sql, key);
+    if (!x) return null;
+    const { s, people } = x;
+    const homes = homesOf(people).length;
+    return { hoa: s.hoa_name, who: whoAsks(s), question: s.question, background: s.background, closes: s.close_text, open: s.stage === "open" && new Date(s.close_at) > new Date(), many: manyOf(s),
+      choices: [...s.options.map((o) => ({ text: o.text, cost: costText(o, homes) })), { text: NONE, cost: "" }], private: seenBy(s), notYet: NOT_A_VOTE, pictures: s.options.some((o) => o.pic) };
+  });
+}

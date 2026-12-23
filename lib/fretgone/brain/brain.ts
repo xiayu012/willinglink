@@ -1,4 +1,5 @@
 import { BASICS } from "./basics";
+import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { changeSaid } from "@/workers/gmail/change-request.mjs";
 import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
@@ -31,6 +32,7 @@ import { recallMoves, saveMove } from "./moves";
 import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
+import { ownCompany } from "@/workers/gmail/home-choice.mjs";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
@@ -393,6 +395,14 @@ export function saysUnknown(x: string): boolean {
 const OWNERS_ONLY = new Set(["records", "court-records", "reserve-study", "financial-obligations", "hoa-audit", "assessment-increase", "expense-discussion"]);
 const BUY_ID = "before-you-buy";
 
+/** 批准过的东西，现在的董事会要他拆掉或恢复原样（2026-12-23 德州花园帖：信写成了“请批准”，等于承认没批准过）。返回对方要他做的事，没有就是空。 */
+export function approvalTakenBack(said: string): string {
+  if (!holdsApproval(said)) return "";
+  const s = said.replace(/\u2019/g, "'");
+  const m = /\b(?:make|making|force|forcing|want|wants|told|telling|ask|asks|asking|order|ordered|ordering|require|requires|requiring) (?:me|us) (?:to )?((?:remove|tear|take|undo|rip|return|restore|put|redo|replace|reverse)\b[^.!?;\n]{0,120})/i.exec(s);
+  return m ? m[1].trim() : "";
+}
+
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
@@ -448,6 +458,11 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 没说过要过记录，信里就不能写“我没有得到答复”；以前还得叫他自己删掉（2026-12-23 迈阿密海滩帖）。
   if (id === "records" && got.answer === "none" && !askedRecords(said)) delete got.answer;
   if (id === "records" && !got.answer && !old?.values.answer && promisedRecords(said)) got.answer = "promised";
+  // 要全体业主投票的事，材料得到得了每一户：替他勾上业主名单（2026-12-23，15xszmo）。董事会写给物业的两种不勾。
+  if (id === "records" && ownersVote(said) && !noRoster(said)) {
+    const need = (Array.isArray(got.need) ? got.need : Array.isArray(old?.values.need) ? old?.values.need : []) as string[];
+    if (!need.some((x) => x === "utilities" || x === "openitems")) got.need = [...new Set([...(need.length || got.which || old?.values.which ? need : ["financial"]), "roster"])];
+  }
   // 别户交多少被当成“以前交多少”，信里就凭空涨了价（2026-12-23，zljky4）。拿掉；他也没说涨到多少的，改成请对方把账讲清楚。
   if (id === "assessment-increase" && othersPay(said, got.oldAmount)) { delete got.oldAmount; if (got.kind !== "special" && got.kind !== "share") got.kind = "explain"; }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && saysUnknown(x)) delete got[k];
@@ -458,6 +473,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "conflict-notice" && got.self === undefined && old?.values.self === undefined && directorAsManager(said)) got.self = true;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
   if (id === "account-dispute" && paidAfterSale(said)) got.problems = [...new Set([...((Array.isArray(got.problems) ? got.problems : Array.isArray(old?.values.problems) ? old?.values.problems : []) as string[]).filter((x) => !["closing", "nopay", "misapplied", "missing", "owed"].includes(x)), "sold"])];
+  // 自己花钱请的公司被要求退掉：没有“怎么通过的规则”可问，改问哪一条管得到业主自己家（2026-12-23 俄亥俄公寓帖，1atib6i）。
+  if (id === "rules-vote" && got.service === undefined && old?.values.service === undefined && ownCompany(said)) got.service = true;
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
   if (id === BUY_ID && isBuyer(said)) {
@@ -472,6 +489,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "street-parking" && collectorWrote(said)) got.lawyer = true;
   // 被请出闭门会的董事：备忘录里要问清主题和谁决定的（2026-12-23，18df650）。
   if (id === "director-record" && got.sendTo !== "owners" && leftClosedSession(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), "closed"])];
+  // 批准过又要他拆，它常常只填了批准、没填对方要什么：信就成了重新申请。看本人原话补上。
+  if (id === "change-request" && !got.takeBack && !old?.values.takeBack && (got.approval || old?.values.approval) && approvalTakenBack(said)) got.takeBack = approvalTakenBack(said);
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];

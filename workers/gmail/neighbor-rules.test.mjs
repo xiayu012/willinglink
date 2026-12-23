@@ -112,15 +112,36 @@ console.log('neighbor-rules tests passed');
 
 // 车被贴着停、现在就用不了（2026-12-23，1938t2m）：要今天的一个电话，不要一周后的书面答复
 {
-  const { neighborRulesBoardLetter, neighborRulesLetter, neighborRulesSubject, problemKind } = await import('./neighbor-rules.mjs');
+  const { neighborRulesBoardLetter, neighborRulesLetter, boardSubject, problemKind } = await import('./neighbor-rules.mjs');
   const what = "A large pickup with a resident sticker is parked so close I cannot open my driver's door. Ask the board to enforce the parking rule now: have it moved. State: Florida. Property: condominium.";
   const b = neighborRulesBoardLetter({ problem: 'parking', what, state: 'Florida', condo: true, when: 'since the morning of December 22', today: '2026-12-23' });
   assert.match(b, /I need your help today\.\nWhat happened: A large pickup .* driver's door\.\nSince: the morning of December 22\./);
   assert.match(b, /call the owner to move it/);
   assert.doesNotMatch(b, /§|December 30|State:|Ask the board|undefined/);
-  assert.equal(neighborRulesSubject({ problem: 'parking', what }), 'Today, please: a vehicle is blocking mine');
+  assert.equal(boardSubject('parking', what), 'Please call today: a vehicle is blocking mine');
   assert.match(neighborRulesLetter({ problem: 'parking', what }), /move it as soon as you see this/);
   for (const w of ['Guests park across my line every weekend and I cannot open my door', 'A boat has been in the visitor lot for a month', 'Last month a van blocked me in twice'])
     assert.equal(problemKind('parking', w), 'parking', w);
   assert.equal(problemKind('noise', 'I cannot open my window at night'), 'noise');
+}
+// 抄近路穿院子（2026-12-23，1iztzi8、uw33az）：写给学校和协会，不报警、不谈赔偿责任、不再申请围栏
+{
+  const { neighborRulesBoardLetter: b, neighborRulesLetter: n, neighborRulesJointItems: j, neighborReport: r, problemKind: k } = await import('./neighbor-rules.mjs');
+  const what = 'Kids and parents cut through our yards every day to get to the elementary school';
+  for (const p of ['entering', 'other', '', 'people_cutting_through']) assert.equal(k(p, what), 'people_cutting_through');
+  assert.equal(k('entering', 'They came into my yard past the no trespassing sign to take photos'), 'entering');
+  assert.equal(k('noise', 'Kids cut through the yard and scream'), 'noise');
+  const board = b({ problem: 'entering', what, state: 'Florida', reported: 'March 3', hoaName: 'Lake HOA', name: 'Lee Poe', today: '2026-12-23' });
+  assert.match(board, /1\. Approve one small[\s\S]*5\. Tell me what the documents allow now[\s\S]*how many votes/);
+  const school = n({ problem: 'entering', what, today: '2026-12-23' });
+  assert.match(school, /To the principal or manager,[\s\S]*use the sidewalk/);
+  for (const x of [board, school]) assert.doesNotMatch(x, /police non|liab|undefined|\.\.|§|FretGone/);
+  assert.equal(k('other', 'He cut through my fence to run a wire'), 'other');
+  const all = n({ problem: 'entering', what: 'Families from other streets walk across my lawn as a shortcut', today: '2026-12-23' });
+  assert.match(all, /^Hello neighbors,[\s\S]*Use the sidewalk or the street/);
+  assert.doesNotMatch(all, /principal|staff|next to you/);
+  assert.equal(r({ problem: 'entering', what }), '');
+  assert.equal(j({ problem: 'entering', what }).length, 5);
+  if (process.argv.includes('--print')) console.log(board, '\n=====\n', school);
+  console.log('shortcut tests passed');
 }

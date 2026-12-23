@@ -1,7 +1,7 @@
-import { openMeetingsJointItems, openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meetings.mjs";
+import { openMeetingsJointItems, openMeetingsLetter, MEETING_PROBLEMS, ownersMeetingNote } from "@/workers/gmail/open-meetings.mjs";
 import { LAW_NOTES } from "@/workers/gmail/law-notes.mjs";
 import { STATE } from "../common";
-import { choicesOf, lists, SIGN, type FeatureManifest } from "../types";
+import { choicesOf, lists, SIGN, texts, type FeatureManifest } from "../types";
 
 // 董事会不开会、不通知、不让旁听、不给会议记录（2026-12-17，语义近邻里这类帖子很多）。没有后台流程：业主从自己的邮箱发。加州多引读过原文的 Civil Code §§4910、4920、4925、4950。
 export const openMeetings: FeatureManifest = {
@@ -29,6 +29,7 @@ export const openMeetings: FeatureManifest = {
                   : "We ask the board to say in writing when it meets, how owners are told, and to share the minutes.",
       },
       { title: "Closed design or spending committee?", text: state === "Florida" || state === "Arizona" || state === "Virginia" || state === "Washington" ? "Tick the committee box. Florida, Arizona, Virginia and Washington open-meeting rules reach certain committees, and we cite the one for your state." : "Tick the committee box and the letter asks when the committee meets, how owners attend, and for its minutes." },
+      ...(Array.isArray(a.problems) && a.problems.includes("annual") ? [{ title: "Reach every home, not only the board", text: "Send the second letter to every owner you have an email for, and leave a printed copy at the doors of the rest, not in the mailboxes. An annual meeting needs enough homes to count and someone willing to serve, so ask for both now." }] : []),
       { title: "Still nothing?", text: "Let neighbors sign the same request with the button under the letter. After that, owners can call a special meeting or vote on the directors with the tools already on this page." },
     ];
   },
@@ -45,6 +46,10 @@ export const openMeetings: FeatureManifest = {
     ...SIGN,
   ],
   note: (a) => (a.state ? null : `${Object.keys(LAW_NOTES.open_meetings).sort().join(", ")} have laws on these meetings: choose your state and the letter adds what applies.`),
+  second: (a) => {
+    const body = ownersMeetingNote({ ...texts(a, "bylaws", "hoaName", "name", "home"), ...lists(a, "problems") });
+    return body ? { title: "To every owner: will you come, will you help", recipient: "Every owner's email (print it for the doors of the rest)", subject: "Our annual owners' meeting: will you come?", body, watch: false } : null;
+  },
   covers: (a) => (Array.isArray(a.problems) && a.problems.includes("annual") ? [/\b(?:date|when)\b[^.]{0,60}\bannual\b/i, /\b(?:names?|terms?|who)\b[^.]{0,60}\b(?:directors?|board members?)\b/i] : []),
   subject: "Request: board meeting notice, attendance and minutes",
   joint: (a) => openMeetingsJointItems(lists(a, "problems").problems),

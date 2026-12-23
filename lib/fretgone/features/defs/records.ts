@@ -21,6 +21,7 @@ export const records: FeatureManifest = {
     { title: "Name what you want to see", text: "Tick the records, or name the exact one. If you were given only a summary, or told no, say so and the letter answers it." },
     { title: "Send it to the board and the manager", text: `${noteOf(a)?.includes("certified mail") ? "Your state's law asks for certified mail: send the paper letter as well as the email." : "Both at once, so neither can send you to the other."}` },
     { title: "If nobody answers", text: "Keep the copy to contact@fretgone.com on your email. If no one answers in 14 days we email you the next step for your state." },
+    { title: "Bring in every home", text: "When the records come, our AI assistant reads them first and emails you what came and what is missing. That email, and the one after 14 days without an answer, has a page ready to ask every home. With no owner list you get one link to pass on. The board can see the count." },
   ],
   recipient: "Board and manager emails",
   fields: [
