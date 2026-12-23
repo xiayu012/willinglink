@@ -49,6 +49,7 @@ COPY special-assessment.mjs ./
 COPY special-assessment-letter.mjs ./
 COPY special-assessment-link.mjs ./
 COPY special-assessment-rules.mjs ./
+COPY loan-rules.mjs ./
 COPY board-violation-notice.mjs ./
 COPY matter-link.mjs ./
 COPY thread-tags.mjs ./

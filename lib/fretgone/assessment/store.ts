@@ -19,6 +19,8 @@ export type CaseData = {
   emergency?: boolean; emergencyWhy?: string; meeting?: Meeting; totals?: { yes: number; no: number }; result?: Result;
   /** 每月会费（2026-12-23）：现在多少、提议多少、预算摘要、来自哪次征询。钱还是用 total：全小区一个月的数，按户或按份额分。byWeight = 各户份额不同。 */
   dues?: { now: number; monthly: number; lines: string; survey: string }; byWeight?: boolean;
+  /** 协会贷款（2026-12-23）：协会借 total − reserves，各户按月还；installments 就是 months。rate 是年利率百分数，条款是上限。 */
+  loan?: { rate: number; months: number; spend: string }; loanDocs?: string; loanPct?: number; loanBase?: string;
   noticedOn?: string; leviedOn?: string; plans?: Record<string, { until: string; text: string }>;
 };
 export type Case = { ref: string; state: string; kind: "hoa" | "condo"; hoa_name: string | null; data: CaseData; stage: string; test: boolean };

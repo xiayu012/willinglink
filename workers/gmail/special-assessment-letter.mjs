@@ -1,6 +1,7 @@
 // 特别摊派里不碰网络、数据库和密钥的部分（2026-12-23）：分钱、计票、信的正文。功能页在浏览器里也用它写信，所以不能引 special-assessment-link.mjs。
 // 规矩见 special-assessment.mjs 开头。
 import { human } from './dates.mjs';
+import { loanCost, termText } from './loan-rules.mjs';
 import { homesNeeded, meets, pctText } from './special-assessment-rules.mjs';
 
 export const t = (x) => String(x ?? '').trim();
@@ -80,7 +81,7 @@ export function thresholdLines(plan, homes) {
   const n = homes.length;
   const k = homesNeeded(n, plan.pct);
   const same = n > 0 && equal(homes);
-  const src = plan.fromDocs ? 'our governing documents' : plan.law;
+  const src = plan.byDocs ? 'our governing documents' : plan.voteLaw;
   if (plan.mode === 'approve') {
     const quorum = plan.quorumPct ? ` ${cap(pctText(plan.quorumPct))} of ${plan.quorumPct === 100 ? 'the' : 'all'} votes must be cast for the result to count.` : '';
     return plan.base === 'all'
@@ -98,14 +99,40 @@ export const greet = (p) => (p.name ? `Dear ${bare(p.name)},` : 'Dear owner,');
 export const signOff = (c) => { const d = c.data; return ['', 'Sincerely,', ...[d.name && `${bare(d.name)}${d.role ? `, ${bare(d.role)}` : ''}`, `For the board of ${bare(c.hoa_name) || 'the association'}`].filter(Boolean)]; };
 export const raise = (d) => Math.max(0, d.total - (d.reserves || 0));
 const costLine = (d) => `The cost is ${usd(d.total)}.${d.reserves ? ` ${usd(d.reserves)} comes from reserves, so owners are asked for ${usd(raise(d))} together.` : ''}`;
+/**
+ * 协会贷款（d.loan = { rate, months, spend }，2026-12-23）：协会借 raise(d)，各户按月还。月供先按份额分到各户再乘期数，所以每个月一样多、分文不差。
+ * 信里把利息和总共要还多少写出来，业主才知道分月还比一次交清多花多少。
+ */
+export const loanOf = (d) => (d.loan ? { ...d.loan, amount: raise(d), ...loanCost(raise(d), d.loan.rate, d.loan.months) } : null);
+/** 各户总共要交多少：贷款的连利息。 */
+export const owed = (d) => loanOf(d)?.total ?? raise(d);
+export const loanLines = (d) => {
+  const l = loanOf(d);
+  if (!l) return [];
+  return [
+    'The association would borrow the money and repay it over time, so no home pays its whole share at once.', '',
+    `Loan: up to ${usd(l.amount)}`, `Interest: up to ${l.rate} percent a year`, `Term: ${termText(l.months)}`,
+    `Assessment to repay it: about ${usd(l.monthly)} a month from all homes together, for ${termText(l.months)}`, `Total repaid: ${usd(l.total)}, of which ${usd(l.interest)} is interest`,
+    ...(l.spend ? ['', `How the money will be spent: ${end(l.spend)}`] : []), '',
+    'The association is the borrower, not each owner. As security, the lender may take the association’s right to collect these assessments. The board may sign for these terms or better ones. If the lender wants more, the board has to come back to the owners first.',
+  ];
+};
+/** 一户分月还的那几行：每月多少、共几个月、比一次交清多付多少利息。 */
+export function loanHome(d, rows, share) {
+  const total = Math.round(rows.reduce((a, r) => a + r.amount, 0) * 100) / 100;
+  return [`${usd(rows[0].amount)} a month for ${termText(rows.length)}, from ${human(rows[0].due)} to ${human(rows[rows.length - 1].due)}`, `That is ${usd(total)} in all: ${usd(share)} for the work and ${usd(Math.max(0, total - share))} in interest.`];
+}
 export const payLine = (d) => (d.howToPay ? [`How to pay: ${end(d.howToPay)}`] : []);
 export const split1 = (rows) => (rows.length === 1 ? [`${usd(rows[0].amount)}, due ${human(rows[0].due)}`] : rows.map((r, i) => `${i + 1}. ${usd(r.amount)}, due ${human(r.due)}`));
 const LATE = 'If a payment is missed, the board may add the late charges, collection costs and lien that our governing documents and state law allow, and the unpaid part falls on the other homes until it is paid. A written payment plan before the date avoids that.';
 
 /** 每月会费（d.dues = { now, monthly, lines }，2026-12-23）：信里怎么叫这件事。 */
-export const topicOf = (d) => (d.dues ? 'the monthly dues' : `the special assessment for ${bare(d.project)}`);
+export const topicOf = (d) => (d.dues ? 'the monthly dues' : d.loan ? `the association loan for ${bare(d.project)}` : `the special assessment for ${bare(d.project)}`);
 const meetingLines = (mt) => (mt ? [`Meeting: ${mt.when}`, ...(mt.url ? [`Join: ${mt.url}`] : []), ...(mt.phone ? [`By phone: ${mt.phone}`] : []), ''] : []);
 const DUES_LATE = 'These dues apply to every home, whether or not it agreed with the amount. If a home does not pay, the board follows the same steps as for any unpaid dues, with the late charges, collection costs and lien that our governing documents and state law allow. Anyone who has trouble paying should write to the board before the due date.';
+
+/** 缴款信里的贷款条款：董事会签下来的那份（条款变好了会先在页面上改过来）。 */
+const loanFinal = (d) => { const l = loanOf(d); return [`The association is borrowing ${usd(l.amount)} at ${l.rate} percent a year, repaid over ${termText(l.months)}. All homes together repay ${usd(l.total)}, of which ${usd(l.interest)} is interest.`, ...(l.spend ? ['', `How the money will be spent: ${end(l.spend)}`] : [])]; };
 
 /** 会费的几封信。不通过就照旧交原来的数：这是法条说的“上次批准的预算接着用”，没读到法条的州也是同一个结果，因为新数没定下来。 */
 function duesBody(kind, c, plan, homes, m) {
@@ -144,24 +171,26 @@ export function sharedBody(kind, c, plan, homes, m = {}) {
   const d = c.data;
   if (d.dues) return duesBody(kind, c, plan, homes, m);
   const what = bare(d.project);
-  const why = [`${d.reason ? `${end(cap(d.reason))} ` : ''}${costLine(d)}`];
+  const loan = loanLines(d);
+  const why = [`${d.reason ? `${end(cap(d.reason))} ` : ''}${costLine(d)}`, ...(loan.length ? ['', ...loan] : [])];
+  const thing = d.loan ? 'loan and special assessment' : 'special assessment';
   switch (kind) {
     case 'notice': {
       const mt = d.meeting;
       const vote = plan.mode !== 'board';
       return [
-        `The board proposes a special assessment to pay for ${what}.`, '', ...why, '',
+        `The board proposes ${d.loan ? 'an association loan, repaid by a monthly special assessment,' : 'a special assessment'} to pay for ${what}.`, '', ...why, '',
         ...thresholdLines(plan, homes), '',
         ...(mt ? [`Meeting: ${mt.when}`, ...(mt.url ? [`Join: ${mt.url}`] : []), ...(mt.phone ? [`By phone: ${mt.phone}`] : []), ''] : []),
         ...(vote && plan.secret ? ['Voting is by secret ballot. The independent inspector of elections sends your ballot and instructions separately.', ''] : []),
-        `If it ${plan.mode === 'approve' ? 'passes' : plan.mode === 'reject' ? 'stands' : 'is adopted'}, each home owes the share shown below, on the dates shown.${vote ? ` If it ${plan.mode === 'approve' ? 'does not pass' : 'is rejected'}, nothing is charged, and the problem remains.` : ''}${d.ifNot ? ` ${end(cap(d.ifNot))}` : ''}`,
+        `If it ${plan.mode === 'approve' ? 'passes' : plan.mode === 'reject' ? 'stands' : 'is adopted'}, ${d.loan ? 'each home pays the monthly amount shown below' : 'each home owes the share shown below, on the dates shown'}.${vote ? ` If it ${plan.mode === 'approve' ? 'does not pass' : 'is rejected'}, nothing is charged, and the problem remains.` : ''}${d.ifNot ? ` ${end(cap(d.ifNot))}` : ''}`,
       ].join('\n').trim();
     }
     case 'levy': {
       const r = d.result;
       return [
-        plan.mode === 'board' ? `The board has adopted a special assessment to pay for ${what}.` : plan.mode === 'reject' ? `The special assessment for ${what} stands. Owners did not reject it.` : `Owners approved the special assessment for ${what}.`,
-        ...(r?.text ? [`The count: ${r.text}.`] : []), '', costLine(d), '', LATE,
+        plan.mode === 'board' ? `The board has adopted ${d.loan ? 'an association loan and the' : 'a'} special assessment to pay for ${what}.` : plan.mode === 'reject' ? `The ${thing} for ${what} ${d.loan ? 'stand. Owners did not reject them' : 'stands. Owners did not reject it'}.` : `Owners approved the ${thing} for ${what}.`,
+        ...(r?.text ? [`The count: ${r.text}.`] : []), '', costLine(d), '', ...(d.loan ? [...loanFinal(d), ''] : []), LATE,
         ...(plan.petition ? ['', `Owners with ${plan.petition.pct} percent of the votes may ask in writing for an owner vote within ${plan.petition.days} days after the board acted (${plan.law}).`] : []),
       ].join('\n');
     }
@@ -171,15 +200,15 @@ export function sharedBody(kind, c, plan, homes, m = {}) {
       `The money will be used only for this.${plan.emergency?.law ? ` The board acted under ${plan.emergency.law}.` : ' The board acted under our governing documents.'}`, '', LATE,
     ].join('\n');
     case 'failed': return [
-      `The special assessment for ${what} was not adopted.${d.result?.text ? ` The count: ${d.result.text}.` : ''}`, '',
-      `Nothing is charged. The work is still needed.${d.ifNot ? ` ${end(cap(d.ifNot))}` : ''}`, '',
+      `The ${thing} for ${what} ${d.loan ? 'were' : 'was'} not adopted.${d.result?.text ? ` The count: ${d.result.text}.` : ''}`, '',
+      `Nothing is charged${d.loan ? ' and the association does not borrow' : ''}. The work is still needed.${d.ifNot ? ` ${end(cap(d.ifNot))}` : ''}`, '',
       ...(m.next ? [end(m.next)] : ['The board will come back with another way to pay for it. If you voted no, or did not vote, please tell the board what would have changed your answer. Your page has a place for it.']),
     ].join('\n');
     case 'withdrawn': return [
-      `The board has withdrawn the proposed special assessment for ${what}.`, '', `Nothing is charged and there is no vote.${m.next ? ` ${end(cap(m.next))}` : ''}`,
+      `The board has withdrawn the proposed ${thing} for ${what}.`, '', `Nothing is charged and there is no vote.${m.next ? ` ${end(cap(m.next))}` : ''}`,
     ].join('\n');
     case 'final': return [
-      `The work is finished: ${what}.`, '', `It cost ${usd(m.spent)}. The special assessment was for ${usd(raise(d))}${d.reserves ? `, with ${usd(d.reserves)} from reserves` : ''}.`,
+      `The work is finished: ${what}.`, '', `It cost ${usd(m.spent)}. The ${d.loan ? 'loan' : 'special assessment'} was for ${usd(raise(d))}${d.reserves ? `, with ${usd(d.reserves)} from reserves` : ''}.`,
       ...(m.left > 0 ? ['', `${usd(m.left)} is left. ${m.leftUse ? end(cap(m.leftUse)) : 'The board will say in writing how it is returned or used.'}`] : []),
       '', 'The invoices are part of the association’s records, and you may ask the board to see them.',
     ].join('\n');
@@ -193,7 +222,7 @@ export function ballotText(c, plan, p, share) {
   return [
     bare(c.hoa_name) || 'The association', ...(c.data.dues
       ? ['Ballot: monthly dues', '', `Proposed: ${usd(c.data.dues.monthly)} a month, from ${human(c.data.dueOn)}`, ...(c.data.dues.now ? [`Today: ${usd(c.data.dues.now)} a month`] : []), `This home would pay: ${usd(share)} a month`, '']
-      : ['Ballot: special assessment', '', `For: ${bare(c.data.project)}`, `Total from owners: ${usd(raise(c.data))}`, `This home’s share: ${usd(share)}`, '']),
+      : ['Ballot: special assessment', '', `For: ${bare(c.data.project)}`, `Total from owners: ${usd(raise(c.data))}`, ...(c.data.loan ? [`Paid with an association loan of up to ${usd(raise(c.data))}, at up to ${c.data.loan.rate} percent a year, over ${termText(c.data.loan.months)}`, `This home would pay: ${usd(share / c.data.loan.months)} a month, ${usd(share)} in all`] : [`This home’s share: ${usd(share)}`]), '']),
     `Home: ${bare(p.unit)}`, '', reject ? '[  ] I let it stand      [  ] I reject it' : '[  ] I approve      [  ] I do not approve', '',
     'Owner’s name: ______________________________', '', 'Signature: _________________________________   Date: ______________', '',
     `Return it to the board${c.data.meeting ? ` before the end of the meeting on ${c.data.meeting.when}` : ''}. One ballot per home.`,
@@ -209,9 +238,12 @@ export function homesOf(owners) {
 }
 /** 计票用的权重：文件说按产权份额算票才用份额，否则一户一票；钱照样按份额分。 */
 export const voteHomes = (c, homes) => (c.data.byShare ? homes : homes.map((h) => ({ ...h, weight: 1 })));
-export const shareOf = (c, homes, home) => split(raise(c.data), homes.map((h) => h.weight))[homes.findIndex((h) => h.home === home)] ?? 0;
+const part = (sum, homes, home) => split(sum, homes.map((h) => h.weight))[homes.findIndex((h) => h.home === home)] ?? 0;
+/** 这一户那份工程款，不含利息。 */
+export const workShare = (c, homes, home) => part(raise(c.data), homes, home);
+export const shareOf = (c, homes, home) => { const l = loanOf(c.data); return l ? Math.round(part(l.monthly, homes, home) * 100 * l.months) / 100 : workShare(c, homes, home); };
 /** @returns {{ due: string, amount: number }[]} */
-export const rowsOf = (c, homes, home) => schedule(shareOf(c, homes, home), c.data.installments || 1, c.data.dueOn);
+export const rowsOf = (c, homes, home) => schedule(shareOf(c, homes, home), c.data.loan?.months || c.data.installments || 1, c.data.dueOn);
 
 /** 功能页上的那封信：还没有名单和会议，先按每户一样多写给所有业主看。 */
 export function assessmentNoticeLetter(a, plan) {
@@ -219,9 +251,10 @@ export function assessmentNoticeLetter(a, plan) {
   const homes = Array.from({ length: n }, (_, i) => ({ home: String(i), unit: '', weight: 1 }));
   const c = { ref: '', hoa_name: a.hoaName, data: { ...a, project: a.project || 'a repair', meeting: null } };
   const share = split(raise(a), homes.map(() => 1))[0];
+  const l = raise(a) > 0 ? loanOf(a) : null;
   const k = Number(a.installments) || 1;
   return ['Dear owners,', '', a.emergency && plan.emergency ? sharedBody('emergency', c, plan, homes) : sharedBody('notice', c, plan, homes), '',
-    ...(raise(a) > 0 && Number(a.homes) > 0 ? [`Each home’s share, split equally: ${usd(share)}${k > 1 ? `, in ${k} monthly payments` : ''}`] : []),
-    ...(a.dueText ? [`${k > 1 ? 'First payment due' : 'Due'}: ${bare(a.dueText)}`] : []), ...payLine(a),
+    ...(l && Number(a.homes) > 0 ? [`Each home, split equally: about ${usd(split(l.monthly, homes.map(() => 1))[0])} a month for ${termText(l.months)}. Its share of the work alone is ${usd(share)}.`] : raise(a) > 0 && Number(a.homes) > 0 ? [`Each home’s share, split equally: ${usd(share)}${k > 1 ? `, in ${k} monthly payments` : ''}`] : []),
+    ...(a.dueText ? [`${k > 1 || l ? 'First payment due' : 'Due'}: ${bare(a.dueText)}`] : []), ...payLine(a),
     ...(a.contact ? [`Questions: ${bare(a.contact)}`] : []), ...signOff(c)].join('\n');
 }

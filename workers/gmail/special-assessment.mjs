@@ -6,11 +6,13 @@
 //  3) 不投票按什么算，信里写明白：按全体算时，不投就等于反对；否决制时，不投就等于不反对。这是帖主最怕的地方。
 //  4) 后果写实话：不通过就不收钱，但东西照样坏；逾期写滞纳金和留置权“按文件和州法”，不写止赎，不吓人；先给分期。
 //  5) 每封信只讲一件事。
+// 协会贷款（data.loan，2026-12-23）：协会向银行借，各户按月还。同一次会定借款和摊派，规则取更严的那条（loan-rules.mjs）；条款是上限，银行要得更多就得重新问业主。
+// 要还好几年，所以每月到期不逐月提醒，只提醒第一期；漏交了照样通知。
 // 每月会费（data.dues，2026-12-23）也走这条路：通知、会议、计票、过半数董事点头、告诉每一户。定下来就结案，不在这里收钱：
 // 之后谁没交，走平常的催缴（board-dues-notice）和已有的后续步骤。
 import { human } from './dates.mjs';
 import { addDays } from './fine-dispute.mjs';
-import { bare, greet, homeAccount, homesOf, payLine, rowsOf, schedule, sharedBody, signOff, split1, t, thresholdLines, topicOf, usd, voteHomes } from './special-assessment-letter.mjs';
+import { bare, greet, homeAccount, homesOf, loanHome, payLine, rowsOf, schedule, sharedBody, signOff, split1, t, thresholdLines, topicOf, usd, voteHomes, workShare } from './special-assessment-letter.mjs';
 import { assessmentUrl } from './special-assessment-link.mjs';
 import { assessmentPlan } from './special-assessment-rules.mjs';
 
@@ -32,15 +34,16 @@ export const approvalsNeeded = (kind, directors, needs = 'majority') => {
 
 const SUBJECT = { notice: 'Proposed special assessment', levy: 'Special assessment: what you owe and when', emergency: 'Emergency special assessment', failed: 'The special assessment did not pass', withdrawn: 'Special assessment withdrawn', final: 'What the special assessment paid for' };
 
+const LOAN_SUBJECT = { ...SUBJECT, notice: 'Proposed association loan, repaid monthly', levy: 'Association loan: what you pay each month' };
 const DUES_SUBJECT = { notice: 'Proposed monthly dues', levy: 'New monthly dues', failed: 'Monthly dues stay as they are', withdrawn: 'Monthly dues: proposal withdrawn' };
 
 /** 每户自己的几行。p 是这位业主，rows 是他那户的分期。 */
-export function personal(kind, c, plan, p, rows) {
+export function personal(kind, c, plan, p, rows, share = 0) {
   const d = c.data;
   const url = assessmentUrl(p.id);
   if (['final', 'failed', 'withdrawn'].includes(kind)) return ['Your page:', url];
   const total = rows.reduce((a, r) => a + r.amount, 0);
-  const head = d.dues ? [`Your home${p.unit ? ` (${bare(p.unit)})` : ''}: ${usd(total)} a month from ${human(d.dueOn)}`, ...payLine(d)] : [`Your home${p.unit ? ` (${bare(p.unit)})` : ''}: ${usd(total)}`, ...(rows.length > 1 ? ['Payments:'] : []), ...(rows.length === 1 ? [`Due ${human(rows[0].due)}`] : split1(rows)), ...payLine(d)];
+  const head = d.dues ? [`Your home${p.unit ? ` (${bare(p.unit)})` : ''}: ${usd(total)} a month from ${human(d.dueOn)}`, ...payLine(d)] : d.loan ? [`Your home${p.unit ? ` (${bare(p.unit)})` : ''}: ${loanHome(d, rows, share)[0]}`, loanHome(d, rows, share)[1], ...payLine(d)] : [`Your home${p.unit ? ` (${bare(p.unit)})` : ''}: ${usd(total)}`, ...(rows.length > 1 ? ['Payments:'] : []), ...(rows.length === 1 ? [`Due ${human(rows[0].due)}`] : split1(rows)), ...payLine(d)];
   if (kind === 'notice') return [...head, '', plan.mode === 'board' || plan.secret ? 'Your page, with the numbers and a place to ask the board:' : d.online ? 'Vote on your own page, before or during the meeting:' : 'Your page has your ballot to sign, and a place to ask the board:', url];
   if (d.dues) return [...head, '', 'Your page:', url];
   return [...head, '', 'Your account, and how to ask for a payment plan:', url];
@@ -49,8 +52,8 @@ export function personal(kind, c, plan, p, rows) {
 /** @param {any} m @param {string | null} edited */
 export function ownerLetter(kind, c, plan, homes, p, rows, m = {}, edited = null) {
   return {
-    subject: `${c.data.dues ? `${DUES_SUBJECT[kind]}${kind === 'notice' || kind === 'levy' ? `: ${usd(c.data.dues.monthly)}` : ''}` : `${SUBJECT[kind]}: ${bare(c.data.project).slice(0, 80)}`} ${assessmentTag(c.ref)}`,
-    body: [greet(p), '', edited ?? sharedBody(kind, c, plan, voteHomes(c, homes), m), '', ...personal(kind, c, plan, p, rows), ...signOff(c)].join('\n'),
+    subject: `${c.data.dues ? `${DUES_SUBJECT[kind]}${kind === 'notice' || kind === 'levy' ? `: ${usd(c.data.dues.monthly)}` : ''}` : `${(c.data.loan ? LOAN_SUBJECT : SUBJECT)[kind]}: ${bare(c.data.project).slice(0, 80)}`} ${assessmentTag(c.ref)}`,
+    body: [greet(p), '', edited ?? sharedBody(kind, c, plan, voteHomes(c, homes), m), '', ...personal(kind, c, plan, p, rows, c.data.loan ? workShare(c, homes, p.home) : 0), ...signOff(c)].join('\n'),
   };
 }
 
@@ -67,12 +70,12 @@ export function nextStep(c, plan, r, today) {
   switch (c.stage) {
     case 'draft': return d.emergency ? 'Read the emergency notice and approve it.' : 'Read the notice and send it to the owners.';
     case 'voting':
-      if (d.result) return d.result.passed ? `The result is in. Approve the letter ${d.dues ? 'that tells every home the new dues' : 'with the payments'} below.` : 'It did not pass. Tell the owners below.';
+      if (d.result) return d.result.passed ? d.loan ? 'It goes ahead. Get the lender’s final terms first. If they are better than the vote allowed, enter them below. Then approve the letter with the payments.' : `The result is in. Approve the letter ${d.dues ? 'that tells every home the new dues' : 'with the payments'} below.` : 'It did not pass. Tell the owners below.';
       if (plan.mode === 'board') return `Owners have the notice. The board votes at the meeting on ${d.meeting?.when}. Close the meeting below afterwards.`;
       if (r.outcome === 'passed' && plan.mode === 'approve') return 'Enough homes have approved. Close the vote after the meeting.';
       return plan.secret ? 'Your inspector counts the ballots. Enter the totals below when the count is done.' : `${r.cast} of ${r.homes} homes have voted. ${plan.mode === 'approve' && plan.base === 'all' ? 'A home that does not vote counts against it, so follow up with the rest.' : 'Close the vote after the meeting.'}`;
-    case 'levied': return today ? 'Record payments as they come in. We remind owners before each date.' : '';
-    case 'failed': return d.dues ? 'It did not pass, so dues stay as they are. Read what owners said below, then ask them again with other amounts.' : 'It did not pass and nothing is charged. Lower the cost, add installments or answer the objections, then start a new one.';
+    case 'levied': return today ? d.loan ? 'Record payments as they come in. We write to a home only when it falls behind.' : 'Record payments as they come in. We remind owners before each date.' : '';
+    case 'failed': return d.dues ? 'It did not pass, so dues stay as they are. Read what owners said below, then ask them again with other amounts.' : 'It did not pass and nothing is charged. Lower the cost, add installments, have the association borrow and repay it monthly, or answer the objections, then start a new one.';
     default: return d.dues && d.leviedOn ? `The dues are settled: ${usd(d.dues.monthly)} a month from ${human(d.dueOn)}. Every home was told.` : 'This is closed.';
   }
 }
@@ -122,7 +125,7 @@ export async function sendQueued({ db, send, ref = null, until = Infinity }) {
 export async function assessmentClock({ db, send, today, now = new Date() }) {
   await sendQueued({ db, send, until: Date.now() + 120_000 });
   await db`update fretgone.special_assessment_mail set status='unsure' where status='sending' and at < now() - interval '1 hour'`; // 寄到一半程序停了：不知道收没收到，不重发
-  const cases = await db`select * from fretgone.special_assessment where stage in ('draft','voting','levied') and updated_at > now() - interval '900 days'`;
+  const cases = await db`select * from fretgone.special_assessment where stage in ('draft','voting','levied') and (updated_at > now() - interval '900 days' or data ->> 'loan' is not null)`;
   for (const c of cases) {
     try { await tick(c); } catch (e) { console.error('Special assessment clock failed:', c.ref, e.message); }
   }
@@ -170,14 +173,15 @@ export async function assessmentClock({ db, send, today, now = new Date() }) {
         const plan1 = d.plans?.[h.home]; // 董事会同意了付款计划的，到计划的日子之前不催。
         if (plan1 && plan1.until >= today) continue;
         const soon = acc.lines.find((l) => l.open > 0 && l.due >= today && l.due <= addDays(today, 7));
-        if (soon && d.leviedOn < soon.due && await once(`due:${h.home}:${soon.due}`)) for (const p of mailTo) await send(p.email, ownerMail(c, p, `Due ${human(soon.due)}: ${usd(soon.open)}`, [`${usd(soon.open)} of the special assessment for ${bare(d.project)} is due ${human(soon.due)}.`, ...payLine(d), '', 'If you cannot pay it by then, ask for a payment plan on your page before the date.'], 'Your account:')).catch(() => {});
+        if (soon && d.leviedOn < soon.due && (!d.loan || soon.due === d.dueOn) && await once(`due:${h.home}:${soon.due}`)) for (const p of mailTo) await send(p.email, ownerMail(c, p, `Due ${human(soon.due)}: ${usd(soon.open)}`, [`${usd(soon.open)} of the special assessment for ${bare(d.project)} is due ${human(soon.due)}.`, ...payLine(d), '', 'If you cannot pay it by then, ask for a payment plan on your page before the date.'], 'Your account:')).catch(() => {});
         if (acc.overdue > 0) {
           late.push(h);
           if (addDays(acc.lateSince, 3) <= today && await once(`late:${h.home}:${acc.lateSince}`)) for (const p of mailTo) await send(p.email, ownerMail(c, p, `Past due: ${usd(acc.overdue)}`, [`Our records show ${usd(acc.overdue)} unpaid on the special assessment for ${bare(d.project)}. It was due ${human(acc.lateSince)}.`, ...payLine(d), '', `Please pay it, or ask for a payment plan on your page, by ${human(addDays(today, 14))}. After that the board may add the late charges, collection costs and lien that our governing documents and state law allow.`, '', 'If you have already paid, say so on your page and the board will check.'], 'Your account:')).catch(() => {});
         }
       }
-      const dues = schedule(1, d.installments || 1, d.dueOn).map((r) => r.due);
-      for (const due of dues) if (today >= addDays(due, 4) && late.length) await tellBoard(`late:${due}`, `${late.length} ${late.length === 1 ? 'home is' : 'homes are'} past due`, [...late.slice(0, 60).map((h) => `- ${h.unit}`), '', 'We wrote to those with an email. If a payment came in, record it on your page.']);
+      // 只说最近过期的那一期：第三十个月才有人漏交时，不把前面二十九期各报一遍。
+      const due = schedule(1, d.loan?.months || d.installments || 1, d.dueOn).map((r) => r.due).filter((x) => today >= addDays(x, 4)).at(-1);
+      if (due && late.length) await tellBoard(`late:${due}`, `${late.length} ${late.length === 1 ? 'home is' : 'homes are'} past due`, [...late.slice(0, 60).map((h) => `- ${h.unit}`), '', 'We wrote to those with an email. If a payment came in, record it on your page.']);
       if (open === 0 && homes.length) await tellBoard('paid', 'Every home has paid', ['The special assessment is fully collected.', '', 'When the work is done, enter what it cost and we tell the owners where the money went.']);
     }
   }
