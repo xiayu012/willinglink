@@ -14,6 +14,14 @@ export const ASKS = {
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 const para = (x) => { const s = String(x || '').trim(); return /[.!?]["'”]?$/.test(s) ? s : `${s}.`; };
 
+/** “最近一次”那句已经写在经过里了：不再抄一遍。 @param {string} all @param {string} last */
+const alreadyTold = (all, last) => {
+  const words = (x) => String(x || '').toLowerCase().match(/[a-z0-9]{3,}/g) ?? [];
+  const have = new Set(words(all));
+  const w = words(last);
+  return w.length > 3 && w.filter((x) => have.has(x)).length / w.length >= 0.8;
+};
+
 export function harassmentStatement({ state = '', other = '', relation = '', incidents = '', latest = '', fear = '', proof = '', witnesses = '', police = '', told = '', asks = [], name = '' }) {
   const o = orderFor(state);
   const who = t(other) || 'this person';
@@ -25,10 +33,10 @@ export function harassmentStatement({ state = '', other = '', relation = '', inc
     ...(name ? [`Person asking for the order: ${t(name)}`] : []),
     `Person the order is against: ${t(other) || 'I do not know the name.'}`,
     '',
-    ...(relation ? [`How I know ${who}: ${para(relation)}`, ''] : []),
+    ...(relation ? [`Who this person is to me: ${para(relation)}`, ''] : []),
     // 还没讲经过时不印一个空标题。
     ...(incidents.trim() ? ['What happened:', para(incidents)] : []),
-    ...(latest ? ['', `The most recent time: ${para(latest)}`] : []),
+    ...(latest && !alreadyTold(incidents, latest) ? ['', `The most recent time: ${para(latest)}`] : []),
     ...(fear ? ['', `How this has affected me: ${para(fear)}`] : []),
     ...(told ? ['', `What I did to make it stop: ${para(told)}`] : []),
     ...(police ? ['', `Police: ${para(police)}`] : []),

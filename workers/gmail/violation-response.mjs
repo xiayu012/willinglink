@@ -15,6 +15,7 @@
 //   协会要管失控的狗，这是正当的。所以另给一栏写“以后怎么防”：董事会要的是别再发生，能答上这个，多半就能结案。
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { noiseAsks } from './noise-accused.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
 import { VIOLATION_AZ, VIOLATION_AZ_CONDO } from './law-notes.mjs';
 import { curedLines } from './cured-first.mjs';
@@ -100,7 +101,7 @@ function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
   return before && before > today && before < usual ? before : usual;
 }
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(dueBefore(closing, today));
   const c = t(closing);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
@@ -166,6 +167,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
         'How the hearing works: who decides, how long I have, whether I may bring a witness, and when I will get the decision and its reasons in writing.',
       ] : []),
       ...(amount ? [`Waive the ${amount} fine. If the board will not, show how much of it is for each item, take off any item you cannot connect to my home${partly || fixed ? ' or that has been corrected' : ''}, and tell me how to ask for a hearing on the rest.`] : []),
+      ...(fixed ? [] : noiseAsks(a, s, { list: true, together: knowsNeighbor }).filter((x) => !t(plan) || !x.startsWith('Whether the steps'))),
       ...(t(plan) ? ['Whether the steps above settle the concern. If not, what else the board would need to close the matter.'] : []),
     ].map((x, n) => `${(fixed ? 4 : 5) + n}. ${x}`),
     // 已经改好或答应改的、赶着过户的：该州写明改好就不能罚的，引那一句（cured-first.mjs）。

@@ -35,6 +35,7 @@ export const towNotice: FeatureManifest = {
     { key: "notReleased", kind: "check", label: "I asked while the car was still there and they would not release it.", about: "true only if the person says they asked before it left and were refused" },
     { key: "noSign", kind: "check", label: "There was no sign at the entrance warning of towing.", about: "true only if the person says there was no sign warning of towing" },
     { key: "noNotice", kind: "check", label: "I never received a notice of a parking violation before the tow.", about: "true only if the person says they got no violation notice before the tow" },
+    { key: "whose", kind: "text", label: "Whose vehicle, if it is not yours (e.g. my late mother's car)", about: "Whose vehicle, if it is not yours (e.g. my late mother's car)" },
     { key: "when", kind: "text", label: "When it was towed (e.g. December 10)", about: "when the car was towed" },
     { key: "where", kind: "text", label: "Where it was parked (e.g. the visitor lot)", about: "where it was parked" },
     { key: "company", kind: "text", exact: true, label: "The towing company, if you know it", about: "the towing company" },
