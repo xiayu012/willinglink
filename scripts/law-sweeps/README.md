@@ -13,7 +13,7 @@ node extract.mjs <主题> [州,州,...] [--fallback]
 
 ## 一键流程（2026-12-21，老板：重复的手工步骤要写成代码）
 sh run_topic.sh <主题...>   例：sh run_topic.sh foreclosure receiver
-= 摘句 + 自动兜底（每个辖区三种问法；抓取依次试 fetch、无头 Edge 浏览器、网页档案馆旧版；Justia/人机验证页不碰）+ 分类 + 重写 law-sweeps.mjs 里该主题的 56 辖区记录 + 跑 law-sweeps 测试。
+= 摘句 + 自动兜底（每个辖区三种问法；抓取依次试 fetch、无头 Edge 浏览器、网页档案馆旧版；Justia/人机验证页不碰）+ 分类 + 重写 workers/gmail/law-sweeps/ 里该主题那个文件（56 辖区记录，一个主题一个文件） + 跑 law-sweeps 测试。
 主题的标题、“有”的判据在 topics.json。之后只需要：在工作区建分支、git commit、PR、合并。要加新主题：在 extract.mjs 的 TOPICS 和 topics.json 各加一项。
 
 ## 速度（2026-12-21 实测）
@@ -32,8 +32,8 @@ run_topic.sh 最后跑 selftest.py：每个出过的漏洞一条检查（对账�
 
 ## 在 GitHub 上跑（2026-12-21，jimmy 电脑内存扛不住后搬到云端）
 手动触发 Actions 里的 “Law sweep”（.github/workflows/law-sweep.yml）：topics 填主题（空格分隔）；states 填了就只对这几个辖区试摘句。
-法条库和上一轮结果加密存在分支 lawdb-data（lawdb.tar.gz.enc、out.tar.gz.enc，vault.py），跑完自动加密推回，连同重写后的 law-sweeps.mjs 和 run.log。仓库公开而库里有第三方网站整页，所以绝不放明文。
-密钥用仓库 Secrets 里的 AI_GATEWAY_API_KEY（解密私钥也由它推导）。云端会话要往库里加东西：python vault.py seal $(cat PUBKEY) 明文包 加密包，再推回分支；要读完整库就用项目资料库 lawdb-cloud/ 里的副本。把结果合进 main：从 lawdb-data 取 law-sweeps.mjs，开 PR。
+法条库和上一轮结果加密存在分支 lawdb-data（lawdb.tar.gz.enc、out.tar.gz.enc，vault.py），跑完自动加密推回，连同重写后的 law-sweeps/ 文件夹和 run.log。仓库公开而库里有第三方网站整页，所以绝不放明文。
+密钥用仓库 Secrets 里的 AI_GATEWAY_API_KEY（解密私钥也由它推导）。云端会话要往库里加东西：python vault.py seal $(cat PUBKEY) 明文包 加密包，再推回分支；要读完整库就用项目资料库 lawdb-cloud/ 里的副本。把结果合进 main：从 lawdb-data 取 law-sweeps/ 里这次扫的主题那几个文件，开 PR。
 
 ## 花钱规矩（2026-12-21，全部经 paid.mjs 走 scripts/paid-batch.mjs，开工自动执行）
 那天七个主题整批重跑，联网搜索 2722 次花光网关余额，网站 AI 跟着停摆。从这个现象定的通用规则（见仓库根 CLAUDE.md）：

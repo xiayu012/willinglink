@@ -60,21 +60,24 @@ def old_has(key):
         # 来源是议案（不是生效的法律）的旧“有”不保留：12-21 密西西比的止赎“有”来自 2011 年没通过的 HB1366
         if s['topic'].startswith(key[:12]): return {j:v for j,v in s['where'].items() if v.get('has') and not BILL_RE.search(v.get('url',''))}
     return {}
-def read_lines(key):
+def record_file(topic,key):
+    # 一个主题一个文件：标题对得上的就改那一个，没有就按主题编号新建
+    for p in sorted(glob.glob(REPO+'/workers/gmail/law-sweeps/*.mjs')):
+        if "topic: '"+key[:12] in open(p,encoding='utf8').read(): return p
+    return REPO+'/workers/gmail/law-sweeps/'+topic.replace('_','-')+'.mjs'
+def read_lines(topic,key):
     # 已有记录里带 read 字段的辖区（人读过原文、写明读到什么）原样保留，整行照抄
     out={}
-    src=open(REPO+'/workers/gmail/law-sweeps.mjs',encoding='utf8').read()
-    k="topic: '"+key[:12]
-    if k not in src: return out
-    i=src.index(k); j=src.index('\n  },\n',i)
+    p=record_file(topic,key)
+    if not os.path.exists(p): return out
     import re as _r
-    for line in src[i:j].split('\n'):
+    for line in open(p,encoding='utf8').read().split('\n'):
         m=_r.match(r"\s+'([^']+)': \{.*\bread: '",line)
         if m: out[m.group(1)]=line
     return out
 STICKY=[]
 def build(topic,key,label_has,comment):
-    OLD=old_has(key); global READ; READ=read_lines(key)
+    OLD=old_has(key); global READ; READ=read_lines(topic,key)
     MISF=cfg.get(topic,{}).get('misfire',{})
     R={x['name']:x for x in json.load(open(f'out/{topic}.json',encoding='utf8'))}
     C=json.load(open(f'out/{topic}.class.json',encoding='utf8'))
@@ -125,37 +128,31 @@ def build(topic,key,label_has,comment):
             tu=tried_urls(j)
             if len(tu)>=3: L.append(f"      '{j}': {{ blocked: '本地和自动联网搜索（三种问法、fetch、无头浏览器、网页档案馆）都没取到可读条文，见 lawdb/web/_log.jsonl', url: '{tu[0]}', tried: {tu[:6]!r} }},")
             else: L.append(f"      '{j}': {{ blocked: 'TODO-自动流程没试够三个网址，需要再跑 extract.mjs --fallback', url: 'https://www.hopb.co/hoa-state-laws', tried: {tu!r} }},")
-    return f"""  {{
-    topic: '{key}',
-    checked: '2026-12-21',
-    // {comment}
-    citations: [],
-    where: {{
-{chr(10).join(L)}
-    }},
+    return f"""export default {{
+  topic: '{key}',
+  checked: '2026-12-21',
+  // {comment}
+  citations: [],
+  where: {{
+{chr(10).join('    '+l.strip() for l in L)}
   }},
+}};
 """
 
 import sys
 cfg=json.load(open('topics.json',encoding='utf8'))
 names=sys.argv[1:] or list(cfg)
-WT=(REPO+'/workers/gmail/law-sweeps.mjs')
-s=open(WT,encoding='utf8').read().replace('\r\n','\n')
 for t in names:
     c=cfg[t]
     # 先分类
     import subprocess
     subprocess.run([sys.executable,'classify.py',t,c['has'],c.get('not','')],capture_output=True,env={**os.environ,'PYTHONIOENCODING':'utf8'})
     rec=build(t,c['key'],c['label'],c['comment'])
-    k="topic: '"+c['key'][:12]
-    if k in s:
-        i=s.index(k); i=s.rfind('\n  {\n',0,i)+1; j=s.index('\n  },\n',i)+len('\n  },\n')
+    p=record_file(t,c['key'])
+    if os.path.exists(p):
         import re as _re
-        mm=_re.search(r"citations: \[[^\]]*\],",s[i:j])
+        mm=_re.search(r"citations: \[[^\]]*\],",open(p,encoding='utf8').read())
         if mm and mm.group(0)!='citations: [],': rec=rec.replace('citations: [],',mm.group(0),1)  # 保留已登记的法条引用
-        s=s[:i]+rec+s[j:]
-    else:
-        idx=s.rstrip().rfind('];'); s=s[:idx]+rec+s[idx:]
-open(WT,'w',encoding='utf8',newline='\n').write(s)
+    open(p,'w',encoding='utf8',newline='\n').write(rec)
 print('records written:',names)
 if STICKY: print('kept old has (not re-extracted this run; check by hand):', '; '.join(STICKY))

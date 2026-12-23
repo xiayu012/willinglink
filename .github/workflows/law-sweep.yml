@@ -1,7 +1,7 @@
 # 全美 56 辖区法条扫描（scripts/law-sweeps）在 GitHub 上跑，不占 jimmy 电脑内存（2026-12-21 电脑蓝屏后搬到云端）。
 # 只能手动触发。法条库和上一轮结果加密后放在分支 lawdb-data（lawdb.tar.gz.enc / out.tar.gz.enc，见 scripts/law-sweeps/vault.py）：
 # 库里有第三方网站整页，仓库又是公开的，所以不放明文。私钥由 AI_GATEWAY_API_KEY 推导，公钥在 lawdb-data 的 PUBKEY。
-# 跑完把更新后的法条库、结果（加密）和重写后的 workers/gmail/law-sweeps.mjs 推回 lawdb-data；合进 main 另开 PR。
+# 跑完把更新后的法条库、结果（加密）和重写后的 workers/gmail/law-sweeps/（一个主题一个文件）推回 lawdb-data；合进 main 另开 PR。
 # 日志里不打印密钥、条文内容或任何用户资料。
 name: Law sweep
 on:
@@ -109,16 +109,16 @@ jobs:
           python3 $V seal $PUB /tmp/out.tar.gz /tmp/save/out.tar.gz.enc
           echo $PUB > /tmp/save/PUBKEY
           if [ -n "${{ inputs.export_pubkey }}" ]; then python3 $V seal "${{ inputs.export_pubkey }}" /tmp/lawdb.tar.gz /tmp/save/export.tar.gz.enc; fi
-          # 只在整次运行成功时才带回 law-sweeps.mjs；失败的运行（如考题没过）保留上一次成功的那份，
+          # 只在整次运行成功时才带回 law-sweeps/；失败的运行（如考题没过）保留上一次成功的那份，
           # 免得用分支上的旧记录盖掉别的主题刚扫出的结果（12-21 management 考题没过，盖掉了 towing 第二遍的结果）
-          if [ "${{ job.status }}" = "success" ] && [ "${{ inputs.topics }}" != "fill" ]; then cp workers/gmail/law-sweeps.mjs /tmp/save/law-sweeps.mjs; else git show origin/lawdb-data:law-sweeps.mjs > /tmp/save/law-sweeps.mjs; fi
+          if [ "${{ job.status }}" = "success" ] && [ "${{ inputs.topics }}" != "fill" ]; then cp -r workers/gmail/law-sweeps /tmp/save/law-sweeps; else git archive origin/lawdb-data law-sweeps 2>/dev/null | tar x -C /tmp/save 2>/dev/null || true; fi
           cp /tmp/run.log /tmp/save/run.log 2>/dev/null || true
           git config user.name "law-sweep bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -f -B lawdb-data origin/lawdb-data
           git rm -rq --cached . >/dev/null
           git clean -fdxq
-          cp /tmp/save/* .
+          cp -r /tmp/save/* .
           echo '法条扫描数据分支：lawdb/out 都是加密包（scripts/law-sweeps/vault.py），只有 Law sweep 流程能解开。PUBKEY 是加密公钥。' > README.md
           git add -A
           git commit -qm "law sweep: $TOPICS ${STATES:+($STATES)}" || exit 0
