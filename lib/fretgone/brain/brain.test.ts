@@ -550,6 +550,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(alsoReady("Your letter is ready.", four.slice(0, 1)), "");
   assert.equal(alsoReady("They are all on your screen.", four), "");
 }
+// 2026-12-23 读帖 k6a5z2、1qzue6i：信里已经要“哪一条，没有就书面确认”，补问又来一遍
+{
+  const { keepAsks } = await import("./also-ask");
+  const { MANIFESTS } = await import("../features/defs");
+  const body = String(MANIFESTS.find((m) => m.id === "rules-vote")?.letter({ state: "North Carolina", problems: ["told"], rule: "no trash cans in view" }));
+  assert.deepEqual(keepAsks(["Name the exact provision in the governing documents that requires screening trash cans, or confirm in writing that there is none.", "Tell me who carried out the October inspection."], { said: "", read: "", body }), ["Tell me who carried out the October inspection."]);
+}
 // 2026-12-23 亚利桑那街道停车帖：没提过听证，信里却写“没有给我听证”；补问的“Whether…”单独成句读不通
 {
   const { hearingRefused } = await import("./brain");
