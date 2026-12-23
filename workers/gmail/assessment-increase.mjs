@@ -11,9 +11,12 @@ import { amountText } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { LAW_NOTES } from './law-notes.mjs';
 import { DUES } from './dues-rules.mjs';
-import { specialRule } from './special-assessment-rules.mjs';
+import { emergencyRule, specialRule } from './special-assessment-rules.mjs';
 
 export const INCREASE_DAYS = 14;
+// LAW_NOTES 里那几段多半只讲年度预算和常规会费。特别摊派只有加州、伊利诺伊两段同时讲到它；其余的州改用特别摊派自己的表
+// （2026-12-23，r/HOA 1lamfb3：康州联排屋为一户的地基摊派 125,000 美元，信里引的却是管年度预算的那一款，管特别摊派的是下一款）。
+const NOTE_COVERS_SPECIAL = ['California', 'Illinois'];
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 // 只认纯数字（可带 $ 和逗号，后面可以跟“a month”“per quarter”这类周期）；"about 6k"、"6k" 这类不猜，当作没填。
 // 2026-12-21：业主常说“$285 a month”，原来连数字一起丢掉，信里就只剩“常规会费涨了”。
@@ -50,7 +53,9 @@ function stepLaw(state, kind, pct, homeKind) {
   if (!laws.length) return [];
   // 对方可能真的走过这一步，所以先请它拿出来。没走过：要业主表决、或只能在公开会上定的，请它先别收；只是没寄通知的，请它补上。
   const binding = [condo, hoa].some((r) => r && (r.mode !== 'board' || /only in an open meeting/.test(r.says)));
-  return [...laws, `If this law applies here, please show me when that step was taken. If it was not, please ${binding ? `do not collect ${special ? 'this assessment' : 'the increase'} until it is` : 'tell me how the board will put that right'}.`];
+  // 有的州允许董事会遇到紧急情况不等业主表决；真走了那条路的，请它拿出那次表决，不能一口咬定它没走程序。
+  const e = special && binding ? emergencyRule(state, homeKind) : null;
+  return [...laws, ...(e ? [`${e.law} has a separate route for emergencies. If the board used it, please send me the record of that vote and its reasons.`] : []), `If this law applies here, please show me when that step was taken. If ${e ? 'neither route was followed' : 'it was not'}, please ${binding ? `do not collect ${special ? 'this assessment' : 'the increase'} until ${e ? 'one is' : 'it is'}` : 'tell me how the board will put that right'}.`];
 }
 
 // 没涨价，只是看不懂账（2026-12-23，r/HOA zljky4：56 户独栋，每年每户 400 美元修路储备并进了月费，预算上又单列一次，上年储备余额没写。
@@ -88,7 +93,7 @@ export function othersPay(said, amount) {
 export function assessmentIncreaseLetter({ kind = 'regular', oldAmount = '', newAmount = '', period = '', special = '', share = '', needsVote = false, state = '', homeKind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, INCREASE_DAYS);
   const ca = state === 'California';
-  const note = /** @type {Record<string, string>} */ (LAW_NOTES.assessment_increase)[state];
+  const note = kind === 'special' && !NOTE_COVERS_SPECIAL.includes(state) ? '' : /** @type {Record<string, string>} */ (LAW_NOTES.assessment_increase)[state];
   const pct = kind === 'regular' ? increasePercent(oldAmount, newAmount) : null;
   const per = period ? ` per ${t(period).replace(/^(?:an?|per|each|every)\s+/i, '')}` : '';
   const what = kind === 'special'

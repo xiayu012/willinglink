@@ -61,6 +61,10 @@ export const UNIT_LINE = {
 
 const WALL = /\b(walls?|floors?|ceilings?|siding|sheath\w*|plywood|studs?|drywall|joists?|subfloor|slab|foundations?|cinder ?blocks?|roofs?|boundar\w*|plane|plain|surfaces?)\b/i;
 const MAIN = /\b(walls?|siding|sheath\w*|plywood|studs?|foundations?|cinder ?blocks?|roofs?)\b/i;
+// 坏的是管子、电线，不是哪一层墙（2026-12-23，r/HOA 1lfokxn：加州公寓，人行道底下的进水管漏了，对方引的是“完全在单元边界以内、只供一户的管线”）。
+// 那条“面层归单元、其余归公共”的法说的是墙、地、顶，管不到管子；信里也不该问“哪几层算我的”、不该问能不能盖上。先说到的是管子才算，“墙烂了，旁边有根水管”仍按墙。
+const PIPE = /\b(pip(?:e|es|ing)|plumbing|(?:water|supply|sewer|drain|gas|service|electrical|power|waste) (?:supply )?(?:lines?|stacks?)|drains?|sewers?|stacks?|wir(?:e|es|ing)|conduits?|ducts?|ductwork|valves?)\b/i;
+const isPipe = (/** @type {string} */ problem) => { const p = problem.search(PIPE), w = problem.search(WALL); return p >= 0 && (w < 0 || p < w); };
 const t = (/** @type {unknown} */ x) => String(x ?? '').trim().replace(/\s+/g, ' ').replace(/^["“”'\s]+|["“”'.\s]+$/g, '');
 
 /** 州法的一段；不是公寓、没读到条文、或坏的不是墙地顶这类就返回 []。 @param {string} state @param {string} about */
@@ -84,7 +88,8 @@ export function whoseLines({ state = '', condo = false, theirWords, readIt, ourW
   const [said, read, ours] = [t(theirWords), t(readIt), t(ourWords)];
   if (!said && !ours) return null;
   const about = [said, read, ours, t(problem), t(where)].join(' ');
-  const law = condo ? unitLineLaw(state, about) : [];
+  const pipe = isPipe(t(problem));
+  const law = condo && !pipe ? unitLineLaw(state, about) : [];
   if (!said) return [`Our documents say: "${ours}." I read this to mean that the association takes care of this part.`, ...law, 'If the association disagrees, please quote the provision it relies on, in writing.'];
   return [
     `Who is responsible: I was told that this is mine, because our documents say: "${said}."`,
@@ -93,11 +98,11 @@ export function whoseLines({ state = '', condo = false, theirWords, readIt, ourW
     ...law,
     `I ask the board itself to decide this, and to send me by ${human(due)}:`,
     `- the full section those words come from, and the plat or plan that shows this part`,
-    ...(WALL.test(about) ? ['- which layers it counts as mine and which as the association\'s, from the inside surface to the outside'] : ['- exactly which parts it counts as mine and which as the association\'s']),
+    ...(pipe ? ['- which length of the pipe or line it counts as mine and which as the association\'s, and which homes that length serves'] : WALL.test(about) ? ['- which layers it counts as mine and which as the association\'s, from the inside surface to the outside'] : ['- exactly which parts it counts as mine and which as the association\'s']),
     '- any section that gives the upkeep of this part to someone other than its owner',
     '- how it has handled the same part at other homes here',
-    'If someone comes to inspect, please have them record with photos which layer is damaged and where the water or other cause comes from. The inspection can show what is damaged. Who repairs it depends on the documents.',
-    'Until this is decided, may I put on a temporary cover that can be removed? Please answer yes or no. Covering it does not mean that I accept the repair as mine.',
+    `If someone comes to inspect, please have them record with photos ${pipe ? 'exactly where the pipe or line is damaged and which side of my shutoff valve or meter that is' : 'which layer is damaged and where the water or other cause comes from'}. The inspection can show what is damaged. Who repairs it depends on the documents.`,
+    ...(pipe ? [] : ['Until this is decided, may I put on a temporary cover that can be removed? Please answer yes or no. Covering it does not mean that I accept the repair as mine.']),
   ];
 }
 

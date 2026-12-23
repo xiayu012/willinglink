@@ -28,8 +28,12 @@ assert.match(sp, /the special assessment of \$6,000\./);
 assert.match(sp, /If this is a homeowners association, under Tex\. Prop\. Code § 209\.0051, the board votes on a special assessment only in an open meeting[^]*do not collect this assessment until it is\./);
 assert.doesNotMatch(assessmentIncreaseLetter({ kind: 'special', special: 'about 6k', today: '2026-12-16' }), /of \$/);
 const fl = assessmentIncreaseLetter({ kind: 'special', special: '15000', state: 'Florida', today: '2026-12-18' });
-assert.match(fl, /Florida Statutes chapter 720, §720\.303\(2\)\(c\)2/);
-assert.match(fl, /not less than 14 days before the meeting/);
+assert.match(fl, /homeowners association, under Fla\. Stat\. § 720\.303\(2\)\(c\)2[^]*at least 14 days before the board meeting[^]*condominium, under Fla\. Stat\. § 718\.112\(2\)\(c\)/);
+assert.doesNotMatch(fl, /115 percent/);
+// 特别摊派不拿年度预算那一条去压（1lamfb3）
+assert.match(assessmentIncreaseLetter({ kind: 'special', state: 'Connecticut' }), /§ 47-261e\(b\), owners can reject a special assessment above 15 percent[^]*47-261e\(c\) has a separate route for emergencies[^]*neither route was followed[^]*until one is\./);
+for (const state of ['North Carolina', 'Arizona', 'South Carolina', 'Ohio', 'Utah']) assert.doesNotMatch(assessmentIncreaseLetter({ kind: 'special', state }), /§/, state);
+for (const state of ['California', 'Illinois', 'Maryland']) assert.match(assessmentIncreaseLetter({ kind: 'special', state }), /§/, state);
 assert.doesNotMatch(fl, /§5605/);
 // 两张已经查过全美的表里有的州，信里要有那一步的规定；知道是公寓还是独栋就只写那一种；没有规定的州照旧不写。
 {
