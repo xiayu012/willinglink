@@ -14,6 +14,7 @@
 // 储备金能不能花在新东西上：佛州 §720.303 第 6 款只管业主表决设立的储备账户，董事会自己设的不受限，所以只问清是哪一种，不引条文。
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { isGate } from './owner-idea.mjs';
 
 export const SPENDING_DAYS = 7;
 const phrase = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').replace(/[.;,:\s]+$/, '');
@@ -42,6 +43,8 @@ export function spendingLetter({ state = '', condo = false, expense = '', funds 
     'Do not sign a contract or pay a deposit until owners have heard about it at a meeting. If something is already signed or paid, tell me the date, the amount and who approved it.',
     'Decide it at an open board meeting. Send every owner the date at least 14 days before, by mail or email, with the price, a picture or drawing, the bids and the account that pays.',
     'Tell owners which provision of our documents lets the board buy this without a vote of the owners. If money set aside for repairs would be used, say whether owners voted to set it aside and what it may be spent on.',
+    // 装大门：谁有权走那条路、消防怎么进、每年养它多少钱，常比报价先决定做不做得成（2026-12-23，ucmb7z）。
+    ...(isGate(x) ? ['Before any bid, tell owners who has a right to use the driveway or road the gate would close, what the fire department and the building office require, and what the gate will cost each year to run and repair.'] : []),
     ...(n ? [`Tell owners what is planned for the work that is still waiting (${n}): the cost, the date, and how much money is left for it after this purchase.`] : []),
     ...(insider ? ['The work would go to someone in the community. Get at least one price from someone else, and have any director with a personal interest say so and leave the vote to the others.'] : []),
     ...(i ? [`Before you vote, let owners consider this instead: ${i}`] : []),
