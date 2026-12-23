@@ -5,7 +5,7 @@ import { lettersIn, sameNetworkFits } from "./plate";
 import { ourLaw } from "./our-law";
 import { pickFeatures } from "./picker";
 import { guardReply, sameQuestion } from "./brain";
-import { legalBasis } from "./law-search";
+import { isBill, legalBasis } from "./law-search";
 import { offeredToWrite, askedForYes, wroteItHere, cleanBrainState, stateFromLetters, ownStory, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, replacesReply, streamer, alreadySaid, unsaid, plain, record } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
@@ -593,6 +593,9 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["rules-vote"]);
   assert.match(made?.drafts[0].body ?? "", /Send every home one corrected notice/);
 }
+// 没通过的议案不能当法条引（2026-12-23，1wu0ry6）
+assert.ok(isBill("https://www.scstatehouse.gov/sess109_1991-1992/bills/3788.htm") && isBill("https://billstatus.ls.state.ms.us/documents/2011/html/HB/1300-1399/HB1366IN.htm"));
+assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_0050/section_0200/0350-0020-0050-0200.html") && !isBill("https://www.scstatehouse.gov/Archives/CodeofLaws2024/t33c031"));
 // 没人肯接、任期满才走（2026-12-23，1wu0ry6）：不替他当场辞职，招人的信不等“还剩几位董事”
 {
   const said = "I'm the treasurer of an HOA in South Carolina and really the only board member who does anything. Nobody will volunteer. My term ends next year and I'm not running again.";

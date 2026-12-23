@@ -13,6 +13,7 @@ export const boardSeats: FeatureManifest = {
   example: "I'm Maria Sanchez at 1909 Brightwater Lane in Raleigh, North Carolina, and I'm an owner in the Brightwater Commons HOA. We only have two directors left out of the required three, and on April 5 the board deadlocked on the budget vote. I'd like to invite neighbors who are willing to serve and ask the board to appoint them to the empty seats.",
   pickNote: "For a director or an owner who needs neighbors to volunteer, including a director who will leave when the term ends and wants someone to take over. Not when no director is left at all (no-board-meeting), and not for a resignation letter by itself (board-role).",
   audience: "both",
+  lawSwept: true,
   order: 110,
   card: { group: "board", button: "Fill empty board seats", text: "Nobody wants to serve? Show every owner what it costs them, let each pick one small job or a seat, and get the ones who say yes appointed." },
   steps: (a) => [
