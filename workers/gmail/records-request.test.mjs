@@ -12,6 +12,14 @@ assert.match(full, /I have asked before: by email on March 3\. I was given a sum
 assert.match(full, /I may ask the court or the enforcing agency/);
 // 点了名就不再默认要整套财务记录
 assert.doesNotMatch(recordsRequestLetter({ which: 'the 2023 roof contract' }), /current budget/);
+// 点名里已经说到的，不再叠同类的一整套；没说到的照旧。要挂号信的州不写“回复这封邮件”。
+{
+  const w = recordsRequestLetter({ need: ['financial', 'governing', 'minutes', 'contract', 'reserves'], which: 'the budget for the past three years, the minutes, current contracts and the latest reserve study', state: 'Colorado' });
+  assert.equal(w.split('\n').filter((l) => l.startsWith('- ')).length, 3);
+  assert.match(w, /recorded declaration/);
+  assert.doesNotMatch(w, /authorized the decision|reply to this email/);
+  assert.match(recordsRequestLetter({ need: ['minutes'], state: 'Ohio' }), /authorized the decision[^]+reply to this email/);
+}
 // 加州才引阳台检查和储备金计划的条文
 assert.match(recordsRequestLetter({ need: ['inspection'], state: 'California' }), /§5551/);
 assert.doesNotMatch(recordsRequestLetter({ need: ['inspection'], state: 'Florida' }), /§5551/);

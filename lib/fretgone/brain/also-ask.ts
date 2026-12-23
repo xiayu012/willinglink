@@ -6,6 +6,8 @@
 export const MAX_ALSO_ASK = 3;
 const MAX_LEN = 320;
 const THREAT = /\b(sue|suing|lawsuit|legal action|litigat\w*|attorney|lawyer|court|damages|compensat\w*|police|report you|criminal|or else|pay me|reimburse me)\b|起诉|律师|法院|赔偿|报警/i;
+// 问用户自己的话（“你们协会叫什么，信好写完”）混进来过，结果印在寄给董事会的信里（2026-12-23 线上实测）。
+const TO_USER = /\b(?:the|this|your) letter (?:can|could|may|will) be (?:finished|completed|sent)\b|\b(?:finish|complete|finali[sz]e) (?:the|this|your) letter\b|\bwhat is (?:the|your) (?:hoa|association|community)(?:'s|’s)? name\b|\bname of your (?:hoa|association|community)\b/i;
 const CITE = /§+\s*[\w.\-:()]+|\b(?:section|sec\.|chapter|article|statutes?|code|act)\s+[\w.\-:()]*\d[\w.\-:()]*/gi;
 /** 实词的前五个字母：用来看两句话是不是在要同一样东西。 */
 const stems = (x: string) => new Set((x.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).filter((w) => !/^(that|this|with|from|have|were|been|each|every|please|which|their|them|your|will|what|when|show|send|provide|tell|give|state)$/.test(w)).map((w) => w.slice(0, 5)));
@@ -23,7 +25,7 @@ export function keepAsks(raw: unknown, { said, read, body }: { said: string; rea
     if (typeof x !== "string") continue;
     let t = x.replace(/\s+/g, " ").replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim();
     if (t.length < 12 || t.length > MAX_LEN) continue;
-    if (/\[[^\]]*\]|«|»|_{3,}/.test(t) || THREAT.test(t)) continue;
+    if (/\[[^\]]*\]|«|»|_{3,}/.test(t) || THREAT.test(t) || TO_USER.test(t)) continue;
     // 法条：只收读过原文的。认不出来源就整条不要，不替它留半句。
     if ((t.match(CITE) ?? []).some((c) => !known.includes(flat(c)))) continue;
     // 金额：只收他自己说过的数。
