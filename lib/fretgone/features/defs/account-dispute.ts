@@ -31,7 +31,7 @@ export const accountDispute: FeatureManifest = {
   fields: [
     { ...STATE, states: ACCOUNT_STATES as readonly string[] } as FeatureField,
     { key: "condo", kind: "check", when: (a) => a.state === "Florida", label: "My home is a condominium.", about: "true if the home is a condominium or condo unit" },
-    { key: "problems", kind: "choices", label: "What is wrong?", about: "what is wrong with the account, every one that applies", options: choicesOf(PROBLEMS as Record<string, string>) },
+    { key: "problems", kind: "choices", label: "What is wrong?", about: "what is wrong with the account, every one that applies; always include collection when a law firm or collection company has written to them, so the second letter to the collector is offered", options: choicesOf(PROBLEMS as Record<string, string>) },
     { key: "sendTo", kind: "choice", when: (a) => has(a, "collection", "lawsuit"), label: "Who is this letter for?", about: "collector only when the person wants the letter to the collection agency or the law firm; otherwise leave out", options: [{ id: "board", label: "The board and the manager" }, { id: "collector", label: "The collection agency or law firm" }] },
     { key: "details", kind: "text", long: true, label: "What is wrong (amounts and dates)", about: "what is wrong on the account, with the amounts and dates the person gave", required: true, ask: "Which charge is wrong, how much is it, and when did it show up?" },
     ...SIGN,
