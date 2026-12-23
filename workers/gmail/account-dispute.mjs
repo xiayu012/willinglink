@@ -216,6 +216,8 @@ export function parseAccountDisputeBody(body) {
 
 const subjectFor = (ref, what) => `${what} [FG-AC-${ref}]`;
 
+const NO_NOTICE = /never (received|got|saw|were given|was given)|no notice|not notified|without (any )?notice|were not told|was not told|nobody told|没(有)?收到通知/i;
+
 export function letterText(p) {
   const law = accountLaw(p.state, p.kind) || {};
   const problems = p.problems.length ? p.problems : ['fees'];
@@ -238,6 +240,8 @@ export function letterText(p) {
     'Send me the payoff statement or certificate the association gave for my purchase, and show how the amounts in it were paid. If an amount was left out of it, tell me the provision that makes me responsible for that amount.',
   );
   if (problems.includes('fees') && !problems.includes('missing') && !problems.includes('unbilled')) asks.push(p.details ? 'Reverse the late fees and interest described above, or show me the rule and the missed payment behind each one.' : 'Reverse any late fees and interest that are not supported, or show me the rule and the missed payment behind each one.');
+  // 他说从没收到涨价或欠费的通知：滞纳金站不站得住，就看通知是怎么发的。证据在协会手里，请它拿出来（2026-12-23 伊州帖：通知只挂在网站里）。
+  if (problems.includes('fees') && NO_NOTICE.test(p.details || '')) asks.push('Show me how and on what date the notice of the new amount, and each notice that I was behind, was sent to me: by mail, by email or only on a website. If you rely on a website or email, show me where I agreed to get notices that way.');
   if (lateAsk(p, problems)) asks.push(lateAsk(p, problems));
   if (problems.includes('chargeback')) {
     asks.push(`Before any damage charge is made or voted on, send me the invoice, the evidence that my household caused it, and the rule that allows it. Then give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
