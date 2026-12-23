@@ -152,6 +152,8 @@ export function inspectorReport(sentOn) {
     '',
     `I am reporting a problem at my home that the homeowners association is responsible for or has been asked to repair. I asked the association in writing on ${sentOn} and have had no answer. Please inspect, and give me a case number.`,
     '---',
+    // 停水、污水、消防、建筑危险：部门、举报信和跟进有专门的一页（2026-12-23）。
+    'No water, sewage, fire danger or a building that may fail? This page finds the office for your state, writes the report and tracks the answer: https://fretgone.com/#report-hazard-preview',
   ];
 }
 

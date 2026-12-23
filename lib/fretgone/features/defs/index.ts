@@ -69,6 +69,7 @@ import { records } from "./records";
 import { rejectBudget } from "./reject-budget";
 import { rentalRequest } from "./rental-request";
 import { repair } from "./repair";
+import { reportHazard } from "./report-hazard";
 import { resaleDocs } from "./resale-docs";
 import { reserveStudy } from "./reserve-study";
 import { reverseRule } from "./reverse-rule";
@@ -133,6 +134,7 @@ export const MANIFEST_BY_ID = {
   "records": records,
   "rental-request": rentalRequest,
   "repair": repair,
+  "report-hazard": reportHazard,
   "resale-docs": resaleDocs,
   "reserve-study": reserveStudy,
   "rules-vote": rulesVote,

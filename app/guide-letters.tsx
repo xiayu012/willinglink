@@ -23,6 +23,7 @@ import { JointLetter } from "./joint-letter";
 import { LienDeadline } from "./lien-deadline";
 import { PresuitDeadline } from "./presuit-deadline";
 import { PublicRecordsDate } from "./public-records-date";
+import { HazardFiling } from "./hazard-filing";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -94,12 +95,14 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
         // 用户改过的字保留；答案变了、信重新生成时以新信为准。
         const edit = edits[item.id];
         const text = edit && edit.from === body ? edit.text : body;
+        const sendTo = to[item.id] || (m.sendTo?.(answers) ?? "");
+        const mailable = m.mailable?.(answers) ?? true;
         return (
           <details key={item.id} className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={fresh && n === letters.length - 1}>
             <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{zh ? `写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Ready: ${item.title}`}</summary>
-            <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : m.recipient} aria-label={m.recipient} value={to[item.id] ?? ""} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />
+            {mailable && <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : m.recipient} aria-label={m.recipient} value={sendTo} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />}
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
-            <DraftLinks zh={zh} watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to[item.id] ?? ""} subject={typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />
+            {mailable && <DraftLinks zh={zh} watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />}
             {m.joint && <JointLetter zh={zh} items={m.joint(answers)} answers={answers} onOpen={() => onOpen(item.id)} />}
             {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} />}
             {m.courtTrip && typeof answers.state === "string" && <CourtTrip kind={m.courtKind} zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).some((f) => !f.file.startsWith("harassment/")) ? "" : text} />}
@@ -108,6 +111,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
             {item.id === "harassment-order" && <EvidenceStart kind="harassment" zh={zh} answers={answers} />}
             {item.id === "contest-lien" && <LienDeadline zh={zh} answers={answers} notice={text} />}
             {item.id === "public-records" && <PublicRecordsDate zh={zh} answers={answers} letter={text} />}
+            {item.id === "report-hazard" && <HazardFiling zh={zh} answers={answers} report={text} />}
             {item.id === "presuit-offer" && <PresuitDeadline zh={zh} answers={answers} paper={text} />}
           </details>
         );
