@@ -71,8 +71,7 @@ jobs:
                Outside the emergency-repair flow, get the person's community key with
                communityFor(sql, theirEmail) from workers/gmail/intake.mjs.
             2. Read CLAUDE.md first and follow it. Emails use short sentences, no [brackets].
-            3. Add tests next to the code (workers/gmail/*.test.mjs) and add any new test file to the
-               list in scripts/run-tests.mjs.
+            3. Add tests next to the code (workers/gmail/*.test.mjs); they are found automatically.
             4. Do not touch other communities' data, secrets, or files unrelated to this feature.
             5. Commit your changes on the current branch with a clear message. Do not push and do not open a PR.
           # 只给读写文件和 git 提交（2026-12-12 首次真跑：默认权限下它改不了文件、一个提交都没有）。
