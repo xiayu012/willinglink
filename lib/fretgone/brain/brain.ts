@@ -22,7 +22,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { stateNamed } from "./states";
-import { homeKind, onlyTheirKind } from "@/lib/fretgone/features/home-kind";
+import { homeKind, isRenter, onlyTheirKind } from "@/lib/fretgone/features/home-kind";
 import { legalBasis, searchLaw, searchSamples } from "./law-search";
 import { ourLaw } from "./our-law";
 import { type BuildRef, signedBuild } from "./builds";
@@ -312,6 +312,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const form = formOf(id);
   // 手里有批准的人不写“请通融一次”：那封信开头就认了规矩适用于他（2026-12-23 丙烷罐帖：有开发商合规证书，网站却替他求通融）。他自己要通融才写。
   if (id === "exception-request" && holdsApproval(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They hold an approval, so this letter would concede the rule. Draft violation-response or change-request instead." };
+  // 租客问不出“我的房子归不归协会、我该不该交会费”：那是业主的信（2026-12-23 内华达租客帖：聊天里说的是问街道停车的权限，写出来却是这一封）。
+  if (id === "authority-request" && isRenter(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They rent the home, so this owner's letter is not theirs to send. For parking on the street, draft street-parking." };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
   const facts = Object.fromEntries(Object.entries(given).map(([k, x]) => [k, typeof x === "string" && form?.fields.some((f2) => f2.key === k && f2.kind === "list") ? x.split(/[,;]/).map((y) => y.trim()).filter(Boolean) : x]));
   const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
@@ -353,6 +355,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (m?.fields.some((x) => x.kind === "state" && x.gate) && !values.state && !gaps.includes("state")) gaps.push("state");
   const kind = homeKind(said);
   if (kind) values.homeKind = kind;
+  // 罚款信按租客写：不说“我的账户”，问清罚的是谁、业主收到通知没有（页面按同一份答案重排，所以存进答案里）。
+  if (id === "fine-dispute" && isRenter(said)) values.renter = true;
   const answers = { ...m?.defaults, ...values };
   const draft: Draft = { id, title: f.title, href: f.href, values, missing: gaps };
   if (m && !gaps.includes("state")) {
@@ -767,7 +771,9 @@ const cleanDrafts = (raw: unknown): Draft[] =>
   (Array.isArray(raw) ? raw : []).flatMap((d) => {
     const f = listed.find((x) => x.id === d?.id);
     const form = f && formOf(f.id);
-    return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
+    // 代码自己认出来的两项（独栋还是公寓、是不是租客）不是栏位，clean 会丢掉：带上，不然下一轮页面重排信时又变回业主的说法。
+    const kept = { ...(/^(hoa|condo)$/.test(String(d?.values?.homeKind)) ? { homeKind: String(d.values.homeKind) } : {}), ...(d?.values?.renter === true ? { renter: true } : {}) };
+    return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? { ...clean(form, (d.values ?? {}) as Record<string, unknown>), ...kept } : {}, missing: [] }] : [];
   });
 /** 只有以前写过的信、没有对话原文的一段（邮件第二封来时用）。 */
 export const stateFromLetters = (letters: unknown): BrainState | undefined => {
