@@ -458,6 +458,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(d?.body ?? "", /I ask the court to order this person to:/);
   assert.doesNotMatch(d?.body ?? "", /full name and address/);
 }
+// 只问街道停车的人，不写“我的房子归不归协会、该不该交会费”（2026-12-23 宾州工作车帖）
+{
+  const { onlyStreetQuestion } = await import("./brain");
+  assert.equal(onlyStreetQuestion("So I parked my truck on the street and got a second violation. The township says our streets are public."), true);
+  assert.equal(onlyStreetQuestion("They fine me for parking on the street, but my deed never mentions an HOA"), false);
+  const made = await talk(undefined, "My HOA in Pennsylvania fined me for parking on a public street", { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: {} }), call("draft_letter", { id: "street-parking", facts: { state: "Pennsylvania", vehicle: "my truck" } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["street-parking"]);
+}
 // 租客（2026-12-23 内华达帖）：不给业主那封“我的房子归不归协会”；罚款信按租客写。
 {
   const made = await talk(undefined, "We are renting a house in an HOA in Nevada and got fined for a dying bush", { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: {} }), call("draft_letter", { id: "fine-dispute", facts: { state: "Nevada", fines: "a dying bush" } })] }, { content: "Ready." }) });
