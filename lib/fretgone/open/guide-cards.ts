@@ -148,6 +148,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Owners who never attend or volunteer: director-record with sendTo owners, drafted at once. A director whose fellow directors will not meet: director-record. Not when meetings are held and only minutes are missing.",
     cannot: "Only for states whose statute text is in the tool; no help undoing a decision already made.",
   },
+  "public-records": {
+    use: "Write to a fire marshal, building department, city or county for its orders, inspection reports and fees. We track the legal deadline and write the next letter if they do not answer.",
+    avoid: "Only when a government office has the records. For the association's own records, use the records request.",
+    cannot: "Asking for records does not pause the deadline to appeal an order.",
+  },
   "contest-lien": {
     use: "The association already recorded a lien on the home and the owner says it is wrong: a payment that cleared, a small fee nobody showed them, charges they never got notice of. Prepares the notice the statute gives owners. Florida (houses and condominiums): the owner records it, the clerk mails it to the association, and the lien is void if no suit is filed in 90 days. Indiana: the owner sends it by certified mail; one year for a homeowners association, 30 days for a condominium. Under the notice they give us the served date by email; we remind them before and after the deadline and then send the next paper: in Florida a letter asking for a recorded release, in Indiana the affidavit that releases the lien when recorded.",
     avoid: "Not before a lien is recorded, and not once there is a lawsuit (account-dispute, and a lawyer). Say before they decide that it can bring a lawsuit, that it does not erase the debt, and that in Florida an association that wins recovers its reasonable attorney's fees. If only a small amount they accept is left, tell them paying it in full and getting a release is cheaper than a court case. Do not tell them the lien is invalid or that the association will not sue. The choice is theirs.",
