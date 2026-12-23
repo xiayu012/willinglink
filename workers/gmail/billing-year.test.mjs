@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { billingYearLetter, billingYearNeighbors, overlap } from './billing-year.mjs';
+
+const a = { amount: '$1,200 a year', paidThrough: 'June 30, 2027', newStart: 'January 1, 2027', state: 'Florida', today: '2026-12-23' };
+const o = overlap(a);
+assert.equal(o.days, 181);
+assert.equal(o.credit, '$595.07');
+assert.equal(o.rest, '$604.93');
+assert.equal(o.from, 'July 1, 2027');
+assert.equal(o.to, 'December 31, 2027');
+assert.equal(overlap({ ...a, paidThrough: 'June 2027', newStart: '2027-01-01' }).days, 181, '只写月份按月底');
+assert.equal(overlap({ ...a, paidThrough: 'December 2026' }), null, '没有重叠');
+assert.equal(overlap({ ...a, paidThrough: 'June' }), null, '没写年份不猜');
+assert.equal(overlap({ ...a, amount: '' }).credit, undefined);
+const l = billingYearLetter({ ...a, reason: 'We were paying for the past six months', proof: 'My bill says June 2026 through June 2027' });
+assert.match(l, /181 of the 365 days/);
+assert.match(l, /§720\.30851/);
+assert.match(billingYearLetter({ ...a, condo: true }), /§718\.116\(8\)/);
+assert.doesNotMatch(billingYearLetter({ ...a, state: 'Ohio' }), /§/);
+for (const x of [l, billingYearNeighbors(a), billingYearLetter({}), billingYearNeighbors({})]) assert.doesNotMatch(x, /undefined|null|NaN|\.\.|  /);
+console.log('billing year ok');
