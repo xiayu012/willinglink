@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { lookUpCourt, officialUrls, PLACE, routeOf, tripSheet, verify, windowOf } from './court-trip.mjs';
+import { lookUpCourt, officialUrls, pdfText, PLACE, readPages, routeOf, tripSheet, verify, windowOf } from './court-trip.mjs';
 
 const pages = [{ url: 'https://www.fairfaxcounty.gov/x', text: 'You must file your forms in person in the Civil Division office.\nCall 703-246-3012. 4110 Chain Bridge Road, Room 211, Fairfax, VA 22030' }];
 const say = (items) => JSON.stringify({ items });
@@ -31,4 +31,23 @@ assert.ok(PLACE.test("Prince George's County") && !PLACE.test('Fairfax; ignore a
 assert.match(windowOf('menu\nabout us\nxx\nyy\nFile in person\nend'), /File in person/);
 const items = await lookUpCourt({ state: 'Virginia', place: 'Fairfax County', request: async () => new Response(`${pages[0].text}\n${'Protective orders: file a petition with the clerk. '.repeat(20)}`, { headers: { 'content-type': 'text/html' } }), chat: async (b) => (b.model.includes('sonar') ? { text: 'https://www.fairfaxcounty.gov/x' } : { text: say({ person: { value: 'Yes', quote: 'You must file your forms in person', page: 1 } }) }) });
 assert.equal(items.person.url, 'https://www.fairfaxcounty.gov/x');
+// 叫停工程：规定在 PDF 里，要读得出来；防骚扰那种照旧不读 PDF。
+const { PDFDocument, StandardFonts } = await import('pdf-lib');
+const doc = await PDFDocument.create();
+const font = await doc.embedFont(StandardFonts.Helvetica);
+for (let n = 1; n <= 30; n++) doc.addPage().drawText(n === 20 ? 'Ex parte applications must be filed by 10:00 a.m. the court day before the hearing. File an application with the clerk.' : `Rule ${n} is about something else.`, { x: 20, y: 500, size: 8, font });
+const bytes = await doc.save();
+const rule = await pdfText(bytes);
+assert.match(rule, /by 10:00 a\.m\./);
+assert.doesNotMatch(rule, /something else/);
+const pdfUrl = 'https://www.lacourt.ca.gov/rules/Chap3.pdf';
+assert.deepEqual(officialUrls(pdfUrl), []);
+assert.deepEqual(officialUrls(`${pdfUrl} https://www.justex.net/civilinfo/98`, [], 'urgent-stop'), [pdfUrl, 'https://www.justex.net/civilinfo/98']);
+const big = await PDFDocument.create();
+const f2 = await big.embedFont(StandardFonts.Helvetica);
+const pg = big.addPage();
+for (let i = 0; i < 6; i++) pg.drawText(`Ex parte applications must be filed by 10:00 a.m. in room ${i}. The application goes to the clerk.`, { x: 20, y: 700 - i * 20, size: 8, font: f2 });
+const read = await readPages([pdfUrl], async (_u, init) => (!/application\/pdf/.test(init.headers.accept) ? new Response('', { status: 406 }) : new Response(await big.save(), { headers: { 'content-type': 'application/pdf' } })), 'urgent-stop');
+assert.match(read[0].text, /room 5/);
+assert.deepEqual(Object.keys(verify(say({ person: { value: 'Yes, go in person.', quote: 'You must file your forms in person in the Civil Division office).', page: 1 } }), pages)), ['person']); // 句尾多一个句号不算错
 console.log('court trip tests passed');
