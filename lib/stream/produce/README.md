@@ -4,7 +4,7 @@
 现在新图只从两处来：
 
 - 用户自己在场记板说一句话（`scene.ts`、`direct.ts`），走老板的 ComfyUI 工作流。只有他自己看得到，点了 Publish 才进公共信息流。
-- 老板批量导入的提示词（`import.ts`，命令在 `scripts/stream-import-prompts.ts`）：每条画之前先过文字检查，画好进公共信息流。
+- 老板在批量出图网页（`app/stream-import/[token]`，后台 `batch.ts`）送来的提示词：每条画之前先过文字检查（`import.ts`），画好进公共信息流。
 
 信息流刷到底就是刷完了，页面告诉他 "You're all caught up"，不会再去画。
 
