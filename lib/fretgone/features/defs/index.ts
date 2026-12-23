@@ -63,6 +63,7 @@ import { petRule } from "./pet-rule";
 import { petition } from "./petition";
 import { presuitOffer } from "./presuit-offer";
 import { projectOversight } from "./project-oversight";
+import { publicRecords } from "./public-records";
 import { receiverNotice } from "./receiver-notice";
 import { records } from "./records";
 import { rejectBudget } from "./reject-budget";
@@ -127,6 +128,7 @@ export const MANIFEST_BY_ID = {
   "pet-rule": petRule,
   "presuit-offer": presuitOffer,
   "project-oversight": projectOversight,
+  "public-records": publicRecords,
   "receiver-notice": receiverNotice,
   "records": records,
   "rental-request": rentalRequest,
