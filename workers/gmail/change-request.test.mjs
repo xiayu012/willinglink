@@ -344,3 +344,13 @@ console.log('urgent approval tests passed');
   assert.equal(waitedDays('October 27', '', '2026-12-23'), 0);
 }
 console.log('approval taken back tests passed');
+
+// 师傅已经在等（2026-12-23，1kjbds8）：另写一封给他，不让他先开工，不许诺日期。
+{
+  const { waitingContractorLetter } = await import('./change-request.mjs');
+  assert.equal(waitingContractorLetter({ details: 'a water softener' }), null);
+  const l = waitingContractorLetter({ waitingFor: 'The plumber has bought the softener.', details: 'a water softener beside the house', name: 'Lee' });
+  assert.match(l, /Please do not start yet[\s\S]*The plumber has bought the softener\.\n[\s\S]*written price stays the same[\s\S]*one page I can give the board/);
+  assert.doesNotMatch(l, /undefined|FretGone|\.\./);
+  assert.match(waitingContractorLetter({ waitingFor: 'x', denied: 'yes' }), /has not approved it/);
+}
