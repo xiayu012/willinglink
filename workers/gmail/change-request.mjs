@@ -300,7 +300,12 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       ...(noStandards && approved ? ['Send me the written standards the rules refer to (sizes, colors, materials, placement, who may do the work), or tell me there are none in writing. I cannot choose materials without them. Once I have them, I will send you the final materials before work starts.'] : noStandards ? ['Send me the written standards you use for this kind of change (sizes, colors, materials, placement, who may do the work). If there are none in writing, say so and tell me what would be approved.'] : []),
       // 读帖 2026-12-19（1vha429 冬天没暖气、同样的机子别家有；10wzejt、1okifk9、11yinaz）：不指责谁偏心，只请说明差别在哪。
       // 2026-12-23（107ta7y）：以前的批准不一定约束现在的董事会，标准也可能改过。所以先问那几家是怎么批的，再问差别。
-      ...(similar && !(approved && /\bapprov\w*/i.test(similar)) ? [`Similar changes are already in place here: ${t(similar)}. Please tell me whether those were approved, when, and under which standard or variance. If mine is treated differently, tell me what the difference is.${denied && !disability ? ' If they were not approved, tell me what the board requires of those homes, and by when.' : ''}`] : []),
+      // 2026-12-23（r/HOA 1yaoium，佛州联排：纱窗装好了，才听说要批，跟隔壁几家的一样）：自己主动来补手续的人，不必追问邻居当初批没批。
+      // 他要的是照同一个标准过一遍；拿邻居说事，会把好好的补办变成告状。
+      ...(similar && built && !denied && !approved ? [`It is like what is already in place here: ${t(similar)}. If you have a standard for those, please review mine by the same one.`] : []),
+      // 空调被拒，拒的那条说的是窗机和墙机（1yeryq5）。董事会心里怕的多半是样子和声音，规定里没写就问出来，好对着解决。
+      ...(denied && change === 'ac' ? ['If what concerns you is how the outdoor unit looks or sounds, tell me, and tell me whether a screen or shrubs around it, a different spot or its noise rating would settle that.'] : []),
+      ...(similar && !(built && !denied) && !(approved && /\bapprov\w*/i.test(similar)) ? [`Similar changes are already in place here: ${t(similar)}. Please tell me whether those were approved, when, and under which standard or variance. If mine is treated differently, tell me what the difference is.${denied && !disability ? ' If they were not approved, tell me what the board requires of those homes, and by when.' : ''}`] : []),
       ...(urgent && !denied && !approval ? [
         `If anything is missing from my application (${permit ? '' : 'a permit, '}a certificate of insurance, a bid, a drawing), list all of it in one reply, so I can send everything at once.`,
         'If this would wait for the next meeting, tell me who can decide sooner, or whether the board can decide between meetings.',

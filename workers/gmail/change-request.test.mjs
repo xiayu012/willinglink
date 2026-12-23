@@ -298,4 +298,11 @@ console.log('urgent approval tests passed');
   const x = c({ change: 'exterior', details: 'paint my front door Revel Blue', onList: true, alternatives: 'Bunglehouse Blue or one of three navy blues', denied: 'yes' });
   if (!/current written list[\s\S]*happy with any of these: Bunglehouse Blue[\s\S]*send me the minutes[\s\S]*send it to every owner/.test(x)) throw new Error(x);
 }
+// 自己来补手续的，不追问邻居（1yaoium）；拒空调的问样子和声音（1yeryq5）
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  const x = c({ change: 'screens', details: 'screens on our lanai', built: true, similar: 'the townhomes next door have the same screens' });
+  if (!/review mine by the same one/.test(x) || /whether those were approved/.test(x)) throw new Error(x);
+  if (!/looks or sounds/.test(c({ change: 'ac', denied: 'yes' }))) throw new Error('ac');
+}
 console.log('approval taken back tests passed');
