@@ -8,12 +8,14 @@ import { human } from './dates.mjs';
 import { LAW_NOTES } from './law-notes.mjs';
 import { meetingReadyLetter } from './annual-meeting-ready.mjs';
 import { standingLaw } from './election-standing.mjs';
+import { overdueLetter } from './overdue-seats.mjs';
 import { calendarLetter } from './election-calendar.mjs';
 
 // 2026-12-23（Reddit 1fs6vw1）：通知发了、但卡着最短天数寄、只剩一天报名，信里却写“几乎没有通知”，和事实对不上，董事会一句“我们发了”就能顶回来。所以分成 notice（没通知）和 late（通知太晚）。
 //   佛州、俄州的 HOA 和公寓是两部法。用户说了是哪一种（kind），就只印那一部；没说才两段都印。
 export const ELECTION_DAYS = 14;
 export const ELECTION_PROBLEMS = {
+  overdue: 'Board terms have run out, and there was no election or only some of those seats are offered',
   notice: 'Little or no notice of the election',
   late: 'Notice came, but too late to run or to plan to attend',
   squeezed: 'Candidates signed up, but the committee or the ballots come so late that little time is left to reach owners',
@@ -118,9 +120,10 @@ export function tossedLetter({ item = '', when = '', votes = '', claimed = '', r
   ].join('\n');
 }
 
-export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', bar = '', open = '', done = '', votes = '', claimed = '', rule = '', day: meetingDay = '', past = '', calendar = '', seats = '', running = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', bar = '', open = '', done = '', votes = '', claimed = '', rule = '', day: meetingDay = '', past = '', calendar = '', seats = '', last = '', expired = '', offered = '', said = '', running = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   if (problems.includes('tossed')) return tossedLetter({ item, when, votes, claimed, rule, state, kind, hoaName, name, home, today });
   if (problems.includes('standing')) return standingLetter({ when, bar, open, done, item, state, kind, hoaName, name, home, today });
+  if (problems.includes('overdue')) return overdueLetter({ item, when, last, expired, offered, said, rule, state, kind, hoaName, name, home, today });
   if (problems.includes('annual_meeting_coming_up')) return meetingReadyLetter({ item, day: meetingDay || when, past, seats, rule, hoaName, name, home });
   if (problems.includes('squeezed') && !problems.includes('recall')) {
     const day = [when, meetingDay].map((x) => (/\d/.test(x) && t(x).length <= 40 ? t(x).replace(/^on /i, '') : '')).find(Boolean) || '';
