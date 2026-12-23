@@ -3,6 +3,8 @@
  * 56 个辖区查过，结论在 law-sweeps/enforcement-standard.mjs；这里只收读到原句的。
  * 得州 §202.004(a) 是反过来写的（先推定协会合理，由法院判断是否任意），写进信里帮的是对方，所以不引。
  * 佛州那条只管外观和建筑标准，罚草、罚停车时不引。 */
+import { sayEntries } from './knowledge.mjs';
+
 const both = (/** @type {string} */ x) => ({ hoa: x, condo: x });
 const MAY_NOT = 'the board may not be arbitrary or capricious in taking enforcement action';
 
@@ -24,9 +26,13 @@ const STATES = {
 export const ENFORCEMENT_STATES = Object.keys(STATES);
 const LOOKS = /\b(paint\w*|colou?rs?|fences?|roof\w*|shingles?|sheds?|windows?|doors?|siding|decks?|patios?|driveways?|pavers?|gates?|pergolas?|gutters?|shutters?|additions?|walls?|solar)\b/i;
 
+/** 知识条目：哪个州、哪类房子、罚的是不是外观 → 引哪一句。
+ * @type {import('./knowledge.mjs').Entry[]} */
+export const ENFORCEMENT_ENTRIES = Object.entries(STATES).flatMap(([state, x]) =>
+  /** @type {const} */ ([['planned_community', x.hoa], ['condo', x.condo]]).flatMap(([housing, say]) => (say ? [{
+    slot: 'law', when: { state: [state], housing: [housing], ...(x.looks ? { looks: true } : {}) }, say, law: { cite: say.match(/§[\d.:a-z-]+(?:\([\da-zA-Z]+\))*/i)?.[0] ?? '', sweep: 'enforcement-standard' },
+  }] : [])));
+
 /** 信里的一段；该州或该类房子没有，就是空数组。about：罚的是什么，只有佛州要看。 */
-export function enforcementLines(/** @type {string} */ state, condo = false, about = '') {
-  const s = Object.hasOwn(STATES, state) ? STATES[state] : null;
-  const line = s?.[condo ? 'condo' : 'hoa'];
-  return line && (!s?.looks || LOOKS.test(about)) ? ['', line] : [];
-}
+export const enforcementLines = (/** @type {string} */ state, condo = false, about = '') =>
+  sayEntries(ENFORCEMENT_ENTRIES, 'law', { state, housing: condo ? 'condo' : 'planned_community', looks: LOOKS.test(about) }).flatMap((x) => ['', x]);

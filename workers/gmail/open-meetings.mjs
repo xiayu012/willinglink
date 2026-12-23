@@ -6,6 +6,7 @@
 // 别的州一律不引条文（没读过）：信只要求书面说明会议安排、通知方式、业主能否旁听发言、最近 12 个月的会议记录。信不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
+import { sayEntries } from './knowledge.mjs';
 import { LAW_NOTES } from './law-notes.mjs';
 
 export const MEETING_DAYS = 14;
@@ -66,6 +67,46 @@ export const openMeetingsJointItems = (/** @type {string[]} */ problems = []) =>
   ...(problems.includes('penalties') ? ['Show all owners the provision that allows fines and liens, and the written steps the board follows before it uses them', 'Until then, add no new fines and record no new liens'] : []),
 ];
 
+/** 知识条目：开会出了哪种毛病（problems）→ 信里怎么说（raised）、要对方答什么（ask）。没有 when 的每封都要。
+ * @type {import('./knowledge.mjs').Entry[]} */
+export const MEETING_ENTRIES = [
+  { slot: 'raised', when: { problems: ['none'] }, say: 'I do not know of any board meeting held recently' },
+  { slot: 'raised', when: { problems: ['notice'] }, say: 'owners are not given notice of board meetings' },
+  { slot: 'raised', when: { problems: ['closed'] }, say: 'owners are not allowed to attend or speak' },
+  { slot: 'raised', when: { problems: ['removed'], when: true }, say: 'I was removed, muted or locked out of the meeting on {when}' },
+  { slot: 'raised', when: { problems: ['removed'], when: false }, say: 'I was removed, muted or locked out of the meeting' },
+  { slot: 'raised', when: { problems: ['muted'] }, say: 'owners can listen but are muted or cannot ask questions' },
+  { slot: 'raised', when: { problems: ['minutes'] }, say: 'minutes are not shared' },
+  { slot: 'raised', when: { problems: ['nominutes'], since: true }, say: 'a meeting was held ({since}) and I understand no minutes were taken' },
+  { slot: 'raised', when: { problems: ['nominutes'], since: false }, say: 'a meeting was held and I understand no minutes were taken' },
+  { slot: 'raised', when: { problems: ['outside'] }, say: 'decisions seem to be made without a meeting' },
+  { slot: 'raised', when: { problems: ['results'] }, say: 'an election was held and owners were not told who is on the board' },
+  // 选举办过了，就不能再说“没有选举”。
+  { slot: 'raised', when: [{ problems: ['annual'] }, { problems: ['results'] }], say: 'I do not know when the next annual owners\' meeting is' },
+  { slot: 'raised', when: { problems: ['annual'] }, not: { problems: ['results'] }, say: 'I do not know of any recent annual owners\' meeting or election of directors' },
+  { slot: 'raised', when: { problems: ['penalties'] }, say: 'owners are being fined or have liens recorded, and I did not find the provision for it in the documents I read' },
+  { slot: 'raised', when: { problems: ['committee'] }, say: 'a committee that decides requests or spending meets without owners' },
+
+  { slot: 'ask', when: { problems: ['results'] }, say: 'The result of the last election: its date, the candidates, the votes for each one, and who was elected.' },
+  { slot: 'ask', when: { problems: ['results'] }, say: 'The name, role and end of term of every current director and officer, sent to all owners and kept on the community website, with one address that reaches the whole board.' },
+  { slot: 'ask', when: { problems: ['annual'] }, say: 'The date of the next annual owners\' meeting, with an election of directors and the budget on the agenda, and the date the notice will be mailed to every owner.' },
+  { slot: 'ask', when: { problems: ['annual'] }, not: { problems: ['results'] }, say: 'The names of the current directors, and when and how each was last elected or appointed.' },
+  { slot: 'ask', when: { problems: ['annual'] }, say: 'The minutes of the last annual meeting and the last budget that was approved.' },
+  { slot: 'ask', when: { problems: ['penalties'] }, say: 'The provision, with its wording, that allows the association to fine owners, and the one it relies on to record liens, with the written steps it follows first. If there is no such provision, please say so. Until this is answered, please add no new fines and record no new liens.' },
+  { slot: 'ask', when: { problems: ['removed'] }, say: 'The reason I was removed or kept out, who decided it, and the rule it rests on. Please keep any recording, chat and attendance log of that meeting, and confirm in writing that I will be admitted to the next one and how to join.' },
+  { slot: 'ask', say: 'The date, time and place of the next board meeting, with its agenda, and how owners will be notified of it.' },
+  // 只通知几个人、要自己猜时间的（2026-12-23，113veng 北卡 50 户）：要的是每一户同时收到。
+  { slot: 'ask', when: { problems: ['notice'] }, say: 'From now on, notice of every board meeting, with the time and any online link, sent to every owner at the same time, not only to some.' },
+  { slot: 'ask', say: 'Confirmation, in writing, that owners may attend the open part of board meetings and speak at them.' },
+  { slot: 'ask', when: { problems: ['muted'] }, say: 'Confirmation that at the next owners\' meeting owners can ask questions and be heard by everyone, and that questions sent in ahead will be read out and answered.' },
+  { slot: 'ask', when: { problems: ['nominutes'] }, say: 'Written confirmation of whether minutes were kept for that meeting, and, if none were, copies of every other record of it: the notice, the sign-in or attendance list, the ballots or vote count, any recording and any presentation shown.' },
+  { slot: 'ask', when: { from: true }, not: { problems: ['nominutes'] }, say: 'The minutes of the board meetings held in the last 12 months (I understand this has been going on since {from}), or a statement that no meetings were held.' },
+  { slot: 'ask', when: { from: false }, not: { problems: ['nominutes'] }, say: 'The minutes of the board meetings held in the last 12 months, or a statement that no meetings were held.' },
+  { slot: 'ask', say: 'The schedule of regular board meetings for the coming year.' },
+  { slot: 'ask', when: { problems: ['committee'] }, say: 'The meeting dates and minutes of the architectural or other committee that decides owners\' requests or spends association money, and how owners can attend.' },
+  { slot: 'ask', when: { problems: ['outside'] }, say: 'A list of the decisions the board made since then, and the date of the meeting at which each was made.' },
+];
+
 export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), since = '', when = '', reason = '', bylaws = '', help = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, MEETING_DAYS);
   const law = /** @type {Record<string, string>} */ (LAW_NOTES.open_meetings)[state] || '';
@@ -73,44 +114,9 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
   // 说得长的（“一年只剩一次网上会”）是一件事，不是一个时间：单独成句，别塞进 since 后面的括号（2026-12-23，1dcktqp）。
   const story = t(since).split(/\s+/).length > 6 && !has('nominutes') ? t(since) : '';
   const from = story ? '' : t(since);
-  const raised = [
-    has('none') && 'I do not know of any board meeting held recently',
-    has('notice') && 'owners are not given notice of board meetings',
-    has('closed') && 'owners are not allowed to attend or speak',
-    has('removed') && `I was removed, muted or locked out of the meeting${t(when) ? ` on ${t(when).replace(/^on /i, '')}` : ''}`,
-    has('muted') && 'owners can listen but are muted or cannot ask questions',
-    has('minutes') && 'minutes are not shared',
-    has('nominutes') && `a meeting was held${since ? ` (${t(since)})` : ''} and I understand no minutes were taken`,
-    has('outside') && 'decisions seem to be made without a meeting',
-    has('results') && 'an election was held and owners were not told who is on the board',
-    has('annual') && (has('results') ? 'I do not know when the next annual owners\' meeting is' : 'I do not know of any recent annual owners\' meeting or election of directors'),
-    has('penalties') && 'owners are being fined or have liens recorded, and I did not find the provision for it in the documents I read',
-    has('committee') && 'a committee that decides requests or spending meets without owners',
-  ].filter(Boolean);
-  const asks = [
-    ...(has('results') ? [
-      'The result of the last election: its date, the candidates, the votes for each one, and who was elected.',
-      'The name, role and end of term of every current director and officer, sent to all owners and kept on the community website, with one address that reaches the whole board.',
-    ] : []),
-    ...(has('annual') ? [
-      'The date of the next annual owners\' meeting, with an election of directors and the budget on the agenda, and the date the notice will be mailed to every owner.',
-      ...(has('results') ? [] : ['The names of the current directors, and when and how each was last elected or appointed.']),
-      'The minutes of the last annual meeting and the last budget that was approved.',
-    ] : []),
-    ...(has('penalties') ? ['The provision, with its wording, that allows the association to fine owners, and the one it relies on to record liens, with the written steps it follows first. If there is no such provision, please say so. Until this is answered, please add no new fines and record no new liens.'] : []),
-    ...(has('removed') ? ['The reason I was removed or kept out, who decided it, and the rule it rests on. Please keep any recording, chat and attendance log of that meeting, and confirm in writing that I will be admitted to the next one and how to join.'] : []),
-    'The date, time and place of the next board meeting, with its agenda, and how owners will be notified of it.',
-    // 只通知几个人、要自己猜时间的（2026-12-23，113veng 北卡 50 户）：要的是每一户同时收到。
-    ...(has('notice') ? ['From now on, notice of every board meeting, with the time and any online link, sent to every owner at the same time, not only to some.'] : []),
-    'Confirmation, in writing, that owners may attend the open part of board meetings and speak at them.',
-    ...(has('muted') ? ['Confirmation that at the next owners\' meeting owners can ask questions and be heard by everyone, and that questions sent in ahead will be read out and answered.'] : []),
-    has('nominutes')
-      ? 'Written confirmation of whether minutes were kept for that meeting, and, if none were, copies of every other record of it: the notice, the sign-in or attendance list, the ballots or vote count, any recording and any presentation shown.'
-      : `The minutes of the board meetings held in the last 12 months${from ? ` (I understand this has been going on since ${from})` : ''}, or a statement that no meetings were held.`,
-    'The schedule of regular board meetings for the coming year.',
-    ...(has('committee') ? ['The meeting dates and minutes of the architectural or other committee that decides owners\' requests or spends association money, and how owners can attend.'] : []),
-    ...(has('outside') ? ['A list of the decisions the board made since then, and the date of the meeting at which each was made.'] : []),
-  ];
+  const facts = { problems, when: t(when).replace(/^on /i, ''), since: t(since), from };
+  const raised = sayEntries(MEETING_ENTRIES, 'raised', facts);
+  const asks = sayEntries(MEETING_ENTRIES, 'ask', facts);
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',

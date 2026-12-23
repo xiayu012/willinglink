@@ -5,6 +5,8 @@
  * change：保单有变更或终止就要通知每一户。gone：断了、没续上才要通知。short：买不到（或没有保）才要通知，折旧价保单不算，所以只问折旧价时不引。
  * 佛州两样都不收：718.111(11) 没有通知业主这一句；按重置成本投保那句 2026 年版已改成“可以”。 */
 
+import { sayEntries } from './knowledge.mjs';
+
 const CONDO = 'a condominium association';
 const ANY = 'the association';
 
@@ -88,18 +90,23 @@ export const COVER_AMOUNT = {
   Wisconsin: { cite: 'Wis. Stat. §703.17(1)', law: 'Under Wis. Stat. §703.17(1), a condominium association must obtain insurance for the property for not less than its full replacement value.' },
 };
 
+/** 知识条目：保险怎么了（cover：gone 断过或快断，reduced 只赔折旧价、贷款公司不收）→ 引哪一句。
+ * @type {import('./knowledge.mjs').Entry[]} */
+export const COVER_ENTRIES = [
+  ...Object.entries(COVER_NOTICE).map(([state, x]) => ({
+    slot: 'law', when: { state: [state], cover: x.kind === 'change' ? ['gone', 'reduced'] : ['gone'] }, say: x.law, law: { cite: x.cite, sweep: 'insurance-lapse-notice' },
+  })),
+  ...Object.entries(COVER_AMOUNT).map(([state, x]) => ({
+    slot: 'law', when: { state: [state], cover: ['reduced'] }, say: `${x.law} Please tell me how a policy that pays only actual cash value meets that.`, law: { cite: x.cite, sweep: 'insurance-replacement-cost' },
+  })),
+];
+
 /**
  * 信里引的法律。gone：断过保或快断；reduced：现在的保单只赔折旧价、贷款公司不收。
  * @param {string} state @param {{ gone?: boolean, reduced?: boolean }} what
  */
-export function coverLaw(state, { gone = false, reduced = false }) {
-  const notice = COVER_NOTICE[state];
-  const amount = COVER_AMOUNT[state];
-  return [
-    ...(notice && (gone || (reduced && notice.kind === 'change')) ? [notice.law] : []),
-    ...(amount && reduced ? [`${amount.law} Please tell me how a policy that pays only actual cash value meets that.`] : []),
-  ];
-}
+export const coverLaw = (state, { gone = false, reduced = false }) =>
+  sayEntries(COVER_ENTRIES, 'law', { state, cover: [...(gone ? ['gone'] : []), ...(reduced ? ['reduced'] : [])] });
 
 const GAP_ASK = 'Every date in the last 24 months when the association\'s property or liability insurance was not in force or was reduced, the reason, and any loss that happened on those dates. If there was none, please say so.';
 const NOTICE_ASK = 'If there was a gap or a reduction: a copy of the notice sent to owners about it and the date it went out. If none was sent, please send one to every owner now, with those dates and what the policy covers today.';
