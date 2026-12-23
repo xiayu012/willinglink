@@ -23,6 +23,7 @@ import { boardViolationNotice } from "./board-violation-notice";
 import { boardWelcomeLetterFeature } from "./board-welcome-letter";
 import { boughtBeforeAssessment } from "./bought-before-assessment";
 import { changeRequest } from "./change-request";
+import { compareBids } from "./compare-bids";
 import { conflictNotice } from "./conflict-notice";
 import { contestLien } from "./contest-lien";
 import { contractorBill } from "./contractor-bill";
@@ -116,6 +117,7 @@ export const MANIFEST_BY_ID = {
   "board-welcome-letter": boardWelcomeLetterFeature,
   "bought-before-assessment": boughtBeforeAssessment,
   "change-request": changeRequest,
+  "compare-bids": compareBids,
   "conflict-notice": conflictNotice,
   "contest-lien": contestLien,
   "contractor-bill": contractorBill,
