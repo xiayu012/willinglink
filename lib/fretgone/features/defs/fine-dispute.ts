@@ -1,6 +1,7 @@
 import { FINE_STATES, fineRule, hasSeparateCondoRule } from "@/workers/gmail/fine-dispute-states.mjs";
 import { letterText } from "@/workers/gmail/fine-dispute.mjs";
 import { stanceParts, VIOLATION_STANCES } from "@/workers/gmail/violation-response.mjs";
+import { sinceAsk, sinceSay, tooLateLines, tooLateStep } from "@/workers/gmail/too-late.mjs";
 import { STATE } from "../common";
 import { type Answers, choicesOf, SIGN, texts, type FeatureField, type FeatureManifest } from "../types";
 
@@ -13,6 +14,8 @@ const ruleOf = (a: Answers) => {
   const rule = state ? fineRule(state, kind) : null;
   return { state, kind, rule, lawful: !!rule && !rule.none };
 };
+// 早就在那里的东西（too-late.mjs）：已经改好的不争期限；买来就这样的，至少从买房那天算起。
+const oldOf = (a: Answers) => { const v = texts(a, "since", "bought", "stance"); return v.stance === "fixed" ? "" : v.since || (v.stance === "before" ? v.bought : ""); };
 const { time: _time, theirs: _theirs, ...SIDES } = VIOLATION_STANCES as Record<string, string>;
 
 // 罚款异议。2026-12-19 从手写页面改成说明书功能：以前 AI 在聊天和邮件里写不出这封信，信里也没有地方写业主自己的说法
@@ -34,6 +37,7 @@ export const fineDispute: FeatureManifest = {
       { title: "Ask for the rule, the evidence and a hearing", text: "The letter asks for all three, and for no late fees or collection while it is open." },
     ];
     return [
+      ...tooLateStep({ state: typeof a.state === "string" ? a.state : "", since: oldOf(a), about: `${a.fines ?? ""}. ${a.side ?? ""}` }),
       { title: "Notice and hearing", text: rule.hearing },
       { title: "Deadline", text: rule.ask },
       { title: "Who decides", text: rule.who },
@@ -56,6 +60,7 @@ export const fineDispute: FeatureManifest = {
     { key: "refusal", kind: "text", more: true, label: "Their words refusing a hearing (optional)", quoted: true, about: "the exact words the board or manager used to refuse a hearing, only if the person put them in quotation marks; leave out when they tell it in their own words", when: (a) => a.hearing === "refused" },
     { key: "heardOn", kind: "text", more: true, label: "Date of that hearing (e.g. July 3)", about: "only the calendar date of the hearing that already happened, if said", when: (a) => a.hearing === "missed" || a.hearing === "done" },
     { key: "others", kind: "text", more: true, label: "Other homes with the same issue that were not cited (e.g. five other houses on Oak Street have the same fence)", about: "other homes with the same issue that were not cited, if the person mentioned any" },
+    { key: "since", kind: "text", more: true, label: "How long has it been there or like this? (e.g. 2014, or about 12 years)", about: "when the thing being fined was built, put up or changed, or how long it has been that way, as a year or a number of years (2014, about 12 years), only if the person said so; leave out for conduct such as parking, trash or noise" },
     { key: "bought", kind: "text", more: true, label: "When you bought the home, if it was already like this (e.g. March 2021)", about: "when the person bought the home, only if the condition was there before they owned it" },
     { key: "approvedOn", kind: "text", more: true, label: "Date of the approval, if the association approved it (e.g. June 4, 2024)", about: "the date of the association's written approval, only if they have one in writing" },
     ...SIGN,
@@ -69,7 +74,7 @@ export const fineDispute: FeatureManifest = {
   note: (a) => { const { rule, lawful } = ruleOf(a); return rule ? ([rule.windowDays && `Deadline to ask for the hearing (${rule.law}): ${rule.ask}`, !lawful && rule.note].filter(Boolean).join(" ") || null) : null; },
   letter: (a) => {
     const { state, kind } = ruleOf(a);
-    const v = texts(a, "fines", "others", "hoaName", "name", "home", "side", "stance", "bought", "approvedOn");
+    const v = texts(a, "fines", "others", "hoaName", "name", "home", "side", "stance", "bought", "approvedOn", "since");
     const mine = stanceParts(v);
     const side = v.side.trim();
     return letterText({
@@ -81,11 +86,12 @@ export const fineDispute: FeatureManifest = {
       fines: ((v.fines.match(/\$/g) ?? []).length === 1 && !v.fines.includes("\n") ? [v.fines.split(";").map((x) => x.trim()).filter((x) => x && !/^(date|reason)?\s*(not (provided|given|known|stated)|unknown)$/i.test(x)).join(", ")] : v.fines.split(/\n|;/)).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim())
         // “还没有罚款”不是一条通知，不能列进“我对这些有异议”（2026-12-23 读帖 1e6l498）。
         .filter((l) => l && !/^no (?:fines?|money|amount)\b[^,;]*$/i.test(l)),
-      say: [...mine.say, ...(side ? [/[.!?]$/.test(side) ? side : `${side}.`] : [])],
+      since: oldOf(a),
+      say: [...mine.say, ...(v.since && oldOf(a) ? sinceSay(v.since) : []), ...(side ? [/[.!?]$/.test(side) ? side : `${side}.`] : [])],
       hearing: typeof a.hearing === "string" ? a.hearing : "",
       heardOn: typeof a.heardOn === "string" ? a.heardOn : "",
       refusal: typeof a.refusal === "string" ? a.refusal : "",
-      asks: mine.asks.map((x) => (/^(Exactly|What|Whether|The|How) /.test(x) ? `Tell me ${x[0].toLowerCase()}${x.slice(1)}` : x)),
+      asks: [...mine.asks, ...(v.stance === "before" ? [] : sinceAsk(oldOf(a)))].map((x) => (/^(Exactly|What|Whether|The|How) /.test(x) ? `Tell me ${x[0].toLowerCase()}${x.slice(1)}` : x)),
     });
   },
 };

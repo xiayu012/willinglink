@@ -1,4 +1,5 @@
 import { closingLetter, VIOLATION_STANCES, violationResponseLetter } from "@/workers/gmail/violation-response.mjs";
+import { tooLateStep } from "@/workers/gmail/too-late.mjs";
 import { STATE } from "../common";
 import { checks, choicesOf, SIGN, texts, type FeatureManifest } from "../types";
 
@@ -18,6 +19,7 @@ export const violationResponse: FeatureManifest = {
       : { title: "Reply in writing, early", text: "A written reply puts your side on record before any fine. Say in one or two sentences what you think of the notice." },
     { title: "Ask for the rule and the evidence", text: "The letter asks for the exact section, any photo, the date it was seen and who saw it, and exactly what you must do and by when." },
     { title: "Ask them to hold", text: "It asks for no fine or further action until they answer, and what the next step is. If your state has a law on notice and a hearing before a fine, the letter names it." },
+    ...(a.stance === "fixed" || a.stance === "time" ? [] : tooLateStep({ state: typeof a.state === "string" ? a.state : "", since: a.since || (a.stance === "before" ? a.bought : ""), about: `${a.about ?? ""}. ${a.side ?? ""}` })),
   ],
   recipient: "Board and manager emails",
   fields: [
@@ -25,6 +27,7 @@ export const violationResponse: FeatureManifest = {
     { key: "stance", kind: "choice", label: "What do you think of it?", about: "unclear if the notice is vague about what was done or what to fix; disagree if the person thinks they broke no rule; notme if they say someone else did it or the notice has the wrong person or home (a dog they do not have); fixed if they already fixed it; before if it was already there when they bought the home or a previous owner did it; approved if the association approved it earlier; theirs if it is the association's to maintain or its contractor or common area caused it; time if they will fix it and need a clear deadline", options: choicesOf(VIOLATION_STANCES as Record<string, string>) },
     { key: "fine", kind: "text", exact: true, label: "Fine already charged, if any (e.g. 50)", about: "the dollar amount of a fine already charged for this notice, a plain number; leave out if they only warned of one" },
     { key: "noticeDate", kind: "text", label: "Date on the notice (optional)", about: "the date of the notice, if said" },
+    { key: "since", kind: "text", label: "How long has it been there or like this? (e.g. 2014, or about 12 years)", about: "when the thing in the notice was built, put up or changed, or how long it has been that way, as a year or a number of years (2014, about 12 years), only if the person said so; leave out for conduct such as parking, trash or noise" },
     { key: "bought", kind: "text", more: true, label: "When you bought the home, if it was already like this (e.g. March 2021)", about: "when the person bought the home, only if the condition was there before they owned it" },
     { key: "approvedOn", kind: "text", more: true, label: "Date of the approval, if the association approved it (e.g. June 4, 2024)", about: "the date of the association's written approval, only if they have one in writing" },
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said" },

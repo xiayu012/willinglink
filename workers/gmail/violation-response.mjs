@@ -23,6 +23,7 @@ import { ruleFilingLines } from './rules-recorded.mjs';
 import { cameraLines } from './security-camera.mjs';
 import { vehicleLawLines } from './work-vehicle.mjs';
 import { streetLines } from './street-authority.mjs';
+import { sinceAsk, sinceSay, tooLateLines } from './too-late.mjs';
 
 export const VIOLATION_DAYS = 14;
 export const VIOLATION_STANCES = {
@@ -99,12 +100,14 @@ function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
   return before && before > today && before < usual ? before : usual;
 }
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(dueBefore(closing, today));
   const c = t(closing);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
   const d = String(noticeDate ?? '').trim().replace(/[.\s]+$/, '');
   const fixed = stance === 'fixed';
+  // 早就在那里的东西（too-late.mjs）。已经改好、答应改的，不再争期限；买来就这样的，至少从买房那天算起。
+  const old = fixed || stance === 'time' ? '' : t(since) || (stance === 'before' ? t(bought) : '');
   const holds = stance !== 'approved' && /\b(I|we) (hold|have|keep|still have) [^.]{0,60}(certificate of compliance|written approval|approval (letter|email))/i.test(s);
   const partly = stance === 'disagree' && PARTLY.test(s);
   const amount = fineOf(fine);
@@ -116,6 +119,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', no
     '',
     `I am replying to the violation notice${d ? ` dated ${d}` : ' I received'}${a ? ` about ${a}` : ''}.`,
     ...mine.say,
+    ...(t(since) && old ? sinceSay(old) : []),
     ...(s ? [s] : []),
     ...(heard ? ['I was called to a hearing without being told beforehand which incident it was about, so I could not answer it.'] : []),
     ...(t(plan) ? [`So that the concern does not come up again: ${low(t(plan))}.`] : []),
@@ -131,6 +135,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', no
     ...(fixed ? [] : ['4. What happens next under the association\'s enforcement policy, including any hearing I am entitled to before a fine.']),
     ...[
       ...mine.asks,
+      ...(stance === 'before' ? [] : sinceAsk(old)),
       ...(c ? [
         'A new inspection within five business days, with me or my agent there, so that anything still open is pointed out on the spot. I will send dated photos.',
         `If nothing is left to fix, a written statement before closing that this notice is closed and nothing is owed for it, which I can give to the closing agent and the buyer's lender.`,
@@ -152,6 +157,8 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', no
     ...(fixed ? [] : ruleFilingLines(state, condo)),
     ...(fixed ? [] : cameraLines(state, condo, a)),
     ...(fixed ? [] : feeLines(state, condo)),
+    // 早就在那里、已经过了起诉期限的：引该州那一条（too-late.mjs）。
+    ...tooLateLines({ state, since: old, about: `${a}. ${s}`, today }),
     // 通知说的是工作用车、警车一类：有的州不许协会禁（work-vehicle.mjs）。
     ...(fixed ? [] : vehicleLawLines({ state, condo, said: `${a}. ${s}` })),
     // 通知说的是公共街道上停车：有的州协会管不着（street-authority.mjs）。

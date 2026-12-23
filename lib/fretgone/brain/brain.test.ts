@@ -433,7 +433,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(someoneEntered("他们昨天进了我的院子"), true);
 }
 {
-  const { holdsApproval, approvalTakenBack } = await import("./brain");
+  const { holdsApproval, approvalTakenBack, ordinaryVehicle, hearingUnexplained } = await import("./brain");
+  assert.equal(ordinaryVehicle("They told me my tall passenger van is a commercial vehicle. No signs, no tools."), true);
+  assert.equal(ordinaryVehicle("My Ford F-250 with my company logo is a commercial vehicle and I am on call for my job"), false);
+  assert.equal(ordinaryVehicle("They say my RV cannot stay in the driveway"), false);
+  assert.equal(hearingUnexplained("They called me to a hearing and ruled against me. They never told me a lawyer would be there."), false);
+  assert.equal(hearingUnexplained("I was called to a hearing and they did not tell me what it was about."), true);
+  assert.equal(hearingUnexplained("I found out only at the hearing that it was about the dog."), true);
   assert.equal(approvalTakenBack("The committee approved my garden. The new directors say they will make me return it to how it was."), "return it to how it was");
   assert.equal(approvalTakenBack("They want me to remove my fence. I never asked."), "");
   assert.equal(approvalTakenBack("The board approved my fence last week."), "");
@@ -549,6 +555,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.doesNotMatch(memo?.body ?? "", /annual meeting/);
   assert.match((await import("../features/registry")).manifestById("director-record")?.second?.(memo?.values as never)?.body ?? "", /enter my dissent/);
   assert.match(made?.drafts.find((x) => x.id === "board-manager")?.body ?? "", /I am writing in that role only/);
+}
+// 已经付给催收公司（2026-12-23，n4d9x4）：不再请协会找付款、叫停催收，改要两边的结清证明
+{
+  const said = "Two HOAs billed us in Texas. The second payment did not go through and it went to a collection agency, so I paid the agency. I paid the collection agency the assessment plus their fee.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "account-dispute", facts: { state: "Texas", problems: ["missing", "collection", "fees"], details: "The second payment did not go through and I paid the agency." } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "account-dispute");
+  assert.match(d?.body ?? "", /my balance is zero/);
+  assert.doesNotMatch(d?.body ?? "", /Look for my payment/);
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  assert.match(manifestById("account-dispute")?.second?.(d?.values as never)?.body ?? "", /paid in full and closed/);
 }
 // 买房文件允许养狗，搬来才说禁养（2026-12-23，1dxv3mp）：代码认出来，并且不再写第二封“规则怎么通过的”
 {
@@ -768,6 +784,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const d = made?.drafts.find((x) => x.id === "open-meetings");
   assert.deepEqual(d?.missing, []);
   assert.match(d?.body ?? "", /date of the next annual owners' meeting[\s\S]*The provision, with its wording/);
+}
+// 新董事会在想怎么换管理公司，没表决（2026-12-23，1kgy1yi）：不写不续约通知，先要合同和账，另一份问题发给每家公司。
+{
+  const said = "I'm on a new condo board in Nevada. We still use the builder's management company and our manager left. How do we pick a new company and switch smoothly?";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-manager", facts: { kind: "nonrenew", state: "Nevada", condo: true, builderSigned: true } })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "board-manager");
+  assert.match(d?.body ?? "", /signed management agreement with every amendment/);
+  assert.doesNotMatch(d?.body ?? "", /will not renew/);
 }
 console.log("brain ok");
 })();

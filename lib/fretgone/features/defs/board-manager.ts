@@ -1,16 +1,39 @@
-import { boardManagerLetter, MANAGER_KINDS } from "@/workers/gmail/board-manager.mjs";
-import { choicesOf, SIGN, type FeatureManifest } from "../types";
+import { boardManagerLetter, MANAGER_KINDS, managerSecond } from "@/workers/gmail/board-manager.mjs";
+import { endNote } from "@/workers/gmail/manager-law.mjs";
+import { STATE } from "../common";
+import { type Answers, choicesOf, SIGN, texts, type FeatureManifest } from "../types";
 
 // 董事会这一侧：写给管理公司（2026-12-18，读董事没办成的帖子发现；车轮先碾后做）。业主对管理公司不满另有 management-company（那封是写给董事会的）。不引法条。
+// 2026-12-23（r/HOA 1kgy1yi，内华达新公寓，业主刚接手董事会，还在用开发商当初找的公司，经理走了，不知道怎么换、怕旧公司不配合）：
+// 网站当时直接写了一封不续约通知，可他还没挑新公司、董事会也没表决。加了“想换”：先要合同、账和账号清单，另一份同样的问题发给每家想请的公司。
+// 换成了才算完：每一户都知道钱往哪交（自动付款不会自己跟着走），所以结束和交接两种多一封给每一户的信。
+// 开发商当初签的合同，不少州业主选出的董事会可以不付违约金提前结束；旧公司几天内要交还记录也有法条（manager-law.mjs，56 个辖区查过）。
+// 准备金和保证金是开发商的事，物业答不了：另有一种写给开发商，第二封问收着保证金的政府部门。
+const ending = (a: Answers) => a.kind === "nonrenew" || a.kind === "handover";
+const facts = (a: Answers) => ({ ...texts(a, "kind", "company", "problems", "endDate", "clause", "successor", "payFrom", "homes", "state", "hoaName", "name", "role"), condo: a.condo === true, builderSigned: a.builderSigned === true, alone: a.alone === true });
 export const boardManager: FeatureManifest = {
   id: "board-manager",
-  title: "You are on the board: hold your management company to the contract",
-  what: "From a board member to the management company, or to former directors who will not hand over bank access and records. Either the company is not doing the job (unpaid vendors, accounting mistakes, double charges, ignored requests, extra fees): list each failure and ask for a written correction plan, credits and a named contact by a date. Or the board wants to stop an auto-renewing management contract or end it: a dated non-renewal notice that asks the company to confirm the last day of service. Or the contract is ending or the manager quit: a dated turnover list of funds, bank access, financial records, owner roster, contracts, keys and logins, with a final accounting.",
+  title: "You are on the board: manage or change your management company",
+  what: "From a board member to the management company, the builder, or former directors who will not hand over bank access and records. Thinking about switching: get the contract, the money and the account list in hand first, and send every company you might hire the same questions. Or the company is not doing the job (unpaid vendors, accounting mistakes, double charges, ignored requests, extra fees): list each failure and ask for a written correction plan, credits and a named contact by a date. Or the board wants to stop an auto-renewing management contract or end it: a dated non-renewal notice that asks the company to confirm the last day of service. Or the contract is ending or the manager quit: a dated turnover list of funds, bank access, financial records, owner roster, contracts, keys and logins, with a final accounting. When a contract ends, a second letter tells every owner where to pay. Or the builder has left and still owes the owners' board the reserve accounting, the plans or an answer about its bond.",
   example: "I'm the president of Oak Hollow HOA. Our management company, Summit Property Management, has left two snow-plow invoices from January unpaid and charged us twice for the pool service in March, and nobody answers our emails. I'm Ana Reyes.",
-  pickNote: "Only when the person is on the board (or is the board's officer) and the letter goes to the management company. An owner unhappy with the manager goes to the owner's management company tool; an owner whose manager ignores them goes to the tool that gets the manager to answer.",
+  pickNote: "Only when the person is on the board (or is the board's officer) and the letter goes to the management company. An owner unhappy with the manager goes to the owner's management company tool; an owner whose manager ignores them goes to the tool that gets the manager to answer. A board that only wonders how to pick or switch companies has decided nothing yet: use considering, not nonrenew. Builder still picks the board: developer-turnover.",
   audience: "board",
-  card: { group: "board", button: "Write to the manager", text: "On the board and the management company is letting things slide, or the contract is ending and they are slow to hand over funds and records? Put it in writing with a date." },
-  steps: (a) => a.kind === "former"
+  card: { group: "board", button: "Manage or switch the manager", text: "On the board and the management company is letting things slide, or you are thinking about a new one? Get the contract and records first, ask every company the same questions, and tell every owner where to pay." },
+  lawSwept: true,
+  steps: (a) => a.kind === "considering"
+    ? [
+        { title: "Get your own file first", text: "The first letter asks for the contract, the bank accounts, the books and the list of logins. It does not say you may leave. The board should have these anyway, and a new company needs them to give you a real price." },
+        { title: "Send every company the same questions", text: "Three is plenty. Call an association that left them, not only the ones they suggest. One good interview each is enough." },
+        { title: "Vote before you give notice", text: "Sign the new contract first, or at least choose. Then come back here and pick the choice that ends the old contract." },
+        { title: "Then the handover, and every owner", text: "Plan 60 to 90 days with both companies. The last letter goes to every owner with the date and the place to pay, because automatic payments do not move on their own." },
+      ]
+    : a.kind === "builder"
+    ? [
+        { title: "Ask the builder, not the manager", text: "What went into the reserves and what the bond covers are the builder's to answer. The letter asks for the accounting, the plans and warranties, and every guarantee still open." },
+        { title: "Ask the office that holds the bond", text: "The second letter goes to the city or county. It asks what the bond covers, what is unfinished, and how to be told before it is released." },
+        { title: "Sign nothing that says the work is done", text: "Walk the common areas with someone who knows construction first. If the money or the work is large, have a lawyer read the answer. Time limits for claims against a builder can be short." },
+      ]
+    : a.kind === "former"
     ? [
         { title: "Send it to each former director", text: "A dated list: bank and card access, logins, records and keys, with nothing to be deleted. It says what the board will do next if they do not hand over." },
         { title: "Go to the bank now", text: "Do not wait for the reply. Take the bank the minutes of the election or removal and ask it to change who can sign and to cancel the old cards." },
@@ -21,12 +44,14 @@ export const boardManager: FeatureManifest = {
         { title: "Send it the way the contract says, before the deadline", text: "Find the notice clause first: how many days before the end date, and whether it must go by certified mail or to a particular address. Send it that way too, and keep the proof." },
         { title: "Vote and record it", text: "Have the board approve ending the agreement in a meeting and record it in the minutes, so one director is not acting alone." },
         { title: "Line up what comes next", text: "Choose a new manager or plan self-management, and use the turnover letter as the end date nears." },
+        { title: "Tell every owner", text: "Send the second letter to every owner, not only the ones who ask. Automatic payments to the old company do not move on their own." },
       ]
     : a.kind === "handover"
     ? [
         { title: "A dated turnover list", text: "Funds and bank access first, then ledgers, owner accounts, the roster, contracts, insurance, keys and every login held for the association." },
         { title: "A final accounting", text: "The letter asks for an accounting through the last day of service and for no payments without the board's written approval meanwhile." },
-        { title: "The contract still governs", text: "It gives ten days or any earlier date the agreement sets. Read the agreement's termination section before sending. It cites no law." },
+        { title: "The contract still governs", text: "It gives ten days or any earlier date the agreement sets. Read the agreement's termination section before sending." },
+        { title: "Tell every owner where to pay", text: "The second letter goes to every owner, with the date and the new place to pay. Mail it to those without an email." },
       ]
     : a.alone === true
     ? [
@@ -39,18 +64,26 @@ export const boardManager: FeatureManifest = {
         { title: "Ask for a plan, not an apology", text: "A written correction plan with dates, the invoices and credits for wrong charges, the contract section for each service, and one named contact." },
         { title: "Put it on the agenda", text: "The letter says the board will review the reply and the agreement at its next meeting. It cites no law and accuses no one." },
       ],
-  recipient: "Management company or former directors' email",
+  recipient: "Email of the management company, builder or former director",
   fields: [
-    { key: "kind", kind: "choice", label: "Which is it?", about: "nonrenew if the board wants to stop the management contract renewing or to terminate it; former if former directors or officers have not handed over accounts and records to the new board; handover if the management contract is ending, was terminated or the manager quit and things must be turned over; notice if the company is still the manager but is not doing the job", options: choicesOf(MANAGER_KINDS as Record<string, string>), required: true, ask: "Is the company still your manager, or is the contract ending?" },
-    { key: "alone", kind: "check", label: "I am writing for myself; the board has not voted on this.", about: "true if the person is one director and the other directors disagree, defer to the manager or do not answer; the letter then does not speak for the board", when: (a) => a.kind === "notice" },
-    { key: "company", kind: "text", exact: true, label: "Who it goes to (the management company, or the former director)", about: "the management company's name, or for former the name of the former director or officer, if said" },
-    { key: "problems", kind: "text", long: true, label: "What has not been done, with dates if you have them", about: "what the management company or the former director has failed to do, in full sentences that name who and what (The September report has not been sent.)", when: (a) => a.kind !== "handover" && a.kind !== "nonrenew" },
-    { key: "endDate", kind: "text", label: "When the contract ends or renews, or when they left office (optional)", about: "the date the management agreement ends or ended, or the date the former directors left office, if said", when: (a) => a.kind === "handover" || a.kind === "former" || a.kind === "nonrenew" },
+    { key: "kind", kind: "choice", label: "Which is it?", about: "considering if the board is thinking about switching companies, asks how to pick one, or has not decided or voted yet; builder if the question is the builder's: reserves it did not fund, papers it did not hand over, its bond; nonrenew only if the board has decided to stop the management contract renewing or to end it; former if former directors or officers have not handed over accounts and records to the new board; handover if the management contract is ending, was terminated or the manager quit and things must be turned over; notice if the company is still the manager but is not doing the job", options: choicesOf(MANAGER_KINDS as Record<string, string>), required: true, ask: "Is the company still your manager, or is the contract ending?" },
+    { key: "alone", kind: "check", label: "I am writing for myself; the board has not voted on this.", about: "true if the person is one director and the other directors disagree, defer to the manager or do not answer; the letter then does not speak for the board", when: (a) => a.kind === "notice" || a.kind === "considering" },
+    { key: "company", kind: "text", exact: true, label: "Who it goes to (the management company, the builder or the former director)", about: "the management company's name, for builder the builder's name, or for former the name of the former director or officer, if said" },
+    { key: "problems", kind: "text", long: true, label: "What has not been done, with dates if you have them", about: "what the management company or the former director has failed to do, in full sentences that name who and what (The September report has not been sent.)", when: (a) => !ending(a) && a.kind !== "considering" },
+    { key: "endDate", kind: "text", label: "When the contract ends or renews, or when they left office (optional)", about: "the date the management agreement ends or ended, or the date the former directors left office, if said", when: (a) => ending(a) || a.kind === "former" },
     { key: "clause", kind: "text", long: true, exact: true, label: "The contract's notice or renewal clause (paste it, optional)", about: "the text of the management agreement's termination or renewal notice clause, if the person gives it", when: (a) => a.kind === "nonrenew" },
-    { key: "successor", kind: "text", label: "Who receives everything (e.g. the new company, or the treasurer)", about: "who should receive the records and funds, such as the new management company, if said", when: (a) => a.kind === "handover" },
+    { key: "successor", kind: "text", label: "Who receives everything (e.g. the new company, or the treasurer)", about: "who should receive the records and funds, such as the new management company, if said", when: ending },
+    { key: "payFrom", kind: "text", label: "Where owners pay from now on, and from what date (optional)", about: "the new way and date for owners to pay dues, only if the person gave it, e.g. from March 1, pay Crest at crest.example/pay", when: ending },
+    { key: "homes", kind: "text", label: "Number of homes (optional)", about: "how many homes or units the association has, digits only, if said", when: (a) => a.kind === "considering" },
+    { ...STATE, required: false, ask: undefined, when: (a) => ending(a) || a.kind === "considering" },
+    { key: "condo", kind: "check", label: "Our community is a condominium.", about: "true if the community is a condominium", when: (a) => ending(a) || a.kind === "considering" },
+    { key: "builderSigned", kind: "check", label: "The contract was signed while the builder ran the board.", about: "true if the management contract dates from before the owners elected the board, for example the builder's or developer's own management company is still there", when: (a) => ending(a) || a.kind === "considering" },
     ...SIGN.filter((f) => f.key !== "home"),
     { key: "role", kind: "text", label: "Your role (e.g. President)", about: "the sender's role on the board such as President or Treasurer, if said" },
   ],
-  subject: (a) => (a.kind === "former" ? "From the board: hand over the association's accounts and records" : a.alone === true && a.kind === "notice" ? "A director's question: the papers behind these figures" : "From the board: our management agreement"),
-  letter: (a) => boardManagerLetter({ ...a, alone: a.alone === true, kind: typeof a.kind === "string" ? a.kind : "" }),
+  subject: (a) => (a.kind === "former" ? "From the board: hand over the association's accounts and records" : a.kind === "builder" ? "From the owners' board: reserves, records and your bond" : a.kind === "considering" ? (a.alone === true ? "From a director: the association's contract, accounts and records" : "From the board: the association's contract, accounts and records") : a.alone === true && a.kind === "notice" ? "A director's question: the papers behind these figures" : "From the board: our management agreement"),
+    { key: "alone", kind: "check", label: "I am writing for myself; the board has not voted on this.", about: "true if the person is one director and the other directors disagree, defer to the manager or do not answer; the letter then does not speak for the board", when: (a) => a.kind === "notice" || a.kind === "considering" },
+  note: (a) => (ending(a) || a.kind === "considering" ? endNote(...([texts(a, "state").state, a.condo === true, a.builderSigned === true] as const)) : null),
+  second: (a) => managerSecond(facts(a)),
+  letter: (a) => boardManagerLetter(facts(a)),
 };

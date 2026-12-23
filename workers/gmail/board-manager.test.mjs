@@ -35,5 +35,39 @@ console.log('board-manager tests passed');
   const a = boardManagerLetter({ kind: 'notice', alone: true, problems: 'The insurance line went up $25,000 after the board agreed the budget', hoaName: 'Pine Condo', name: 'Ana Reyes', today: '2026-12-23' });
   assert.match(a, /I am writing in that role only\. The board has not voted on this[\s\S]*What I am asking about: The insurance line[\s\S]*by 2027-01-02:[\s\S]*broker's written quote[\s\S]*Ana Reyes\nDirector\nPine Condo$/);
   assert.doesNotMatch(a, /on behalf of the Board|ending it|remedies|undefined/);
-  assert.match(boardManagerLetter({ kind: 'nonrenew', alone: true }), /gives written notice that it will not renew/);
+  const f = boardManagerLetter({ kind: 'considering', alone: true });
+  assert.match(f, /writing in that role only[\s\S]*Please send every director[\s\S]*Please reply to all directors/);
+  assert.doesNotMatch(f, /behalf|The board/);
+  const { managerSecond } = await import('./board-manager.mjs');
+  assert.match(managerSecond({ kind: 'considering', alone: true })?.body ?? '', /I am a director of an owners' association and I am collecting proposals[\s\S]*has not decided/);
+}
+
+// 2026-12-23 r/HOA 1kgy1yi：内华达新公寓，刚接手的董事会想换掉开发商当初找的公司
+{
+  const { endingDecided, managerSecond } = await import('./board-manager.mjs');
+  const { endNote } = await import('./manager-law.mjs');
+  for (const x of ['How do we pick a new management company and switch smoothly?', 'We are thinking of switching. Our manager left.', 'What if the old company will not cooperate with the change?']) assert.equal(endingDecided(x), false, x);
+  for (const x of ['The board voted to end the contract', 'We want to terminate our management company', 'How do we stop the contract from renewing?', 'It auto-renews on March 1', '董事会决定不续约']) assert.equal(endingDecided(x), true, x);
+  const first = boardManagerLetter({ kind: 'considering', company: 'Summit', hoaName: 'Mesa Condominiums', today: '2026-12-23' });
+  assert.match(first, /by January 2, 2027:\n1\. The signed management agreement[\s\S]*7\. /);
+  assert.doesNotMatch(first, /switch|new company|replace|terminate|will not renew|\[|§/);
+  const ask = managerSecond({ kind: 'considering', homes: '84', hoaName: 'Mesa Condominiums' });
+  assert.match(ask?.body ?? '', /We have 84 homes\.[\s\S]*9\. Two associations/);
+  assert.equal(ask?.watch, false);
+  const end = boardManagerLetter({ kind: 'nonrenew', state: 'Nevada', condo: true, builderSigned: true });
+  assert.match(end, /ends on the earliest date the agreement or the law allows/);
+  assert.match(end, /Under NRS §116\.3105 the association may end such an agreement without penalty, within two years [^.]*, on at least 90 days' notice/);
+  assert.match(end, /§116A\.620\(6\)[^.]*[\s\S]*regardless of any unpaid fees/);
+  assert.doesNotMatch(boardManagerLetter({ kind: 'nonrenew', state: 'Nevada' }), /116\.3105/);
+  assert.doesNotMatch(boardManagerLetter({ kind: 'nonrenew', state: 'Georgia', condo: true, builderSigned: true }), /§/);
+  assert.match(endNote('Georgia', true, true) ?? '', /takes a vote of the owners/);
+  assert.equal(endNote('Kansas', false, true), null);
+  assert.match(boardManagerLetter({ kind: 'nonrenew', state: 'Virginia' }), /renews automatically, Va\. Code §55\.1-1837/);
+  const all = managerSecond({ kind: 'handover', company: 'Summit', successor: 'Crest', payFrom: 'from March 1, pay Crest at crest.example/pay' })?.body ?? '';
+  assert.match(all, /To every owner[\s\S]*1\. From March 1, pay Crest[\s\S]*Those payments do not move on their own/);
+  assert.match(managerSecond({ kind: 'nonrenew' })?.body ?? '', /Keep paying the way you do now/);
+  assert.match(boardManagerLetter({ kind: 'builder', company: 'Desert Homes', problems: 'the reserves were never funded' }), /^To Desert Homes[\s\S]*the reserves were never funded\.[\s\S]*Every bond/);
+  assert.match(managerSecond({ kind: 'builder', hoaName: 'Mesa Condominiums' })?.body ?? '', /before any release or reduction/);
+  for (const k of ['considering', 'nonrenew', 'handover', 'builder']) for (const y of [boardManagerLetter({ kind: k }), managerSecond({ kind: k })?.body ?? '']) assert.doesNotMatch(y, /\[|undefined|\.\.|FretGone| {2}/, k);
+  for (const k of ['notice', 'former', '']) assert.equal(managerSecond({ kind: k }), null);
 }
