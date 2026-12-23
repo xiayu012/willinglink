@@ -154,7 +154,7 @@ export function waitedDays(/** @type {string} */ applied, /** @type {string} */ 
 export const cityWantsLetter = (/** @type {string} */ said) => /\b(?:city|county|town|township|village|permit(?:ting)?(?: office)?|building department)\b[^.!?\n]{0,60}\b(?:needs?|wants?|requires?|asks? for|without)\b[^.!?\n]{0,40}\b(?:letter|approval)\b[^.!?\n]{0,30}\b(?:hoa|association|board)\b|\b(?:hoa|association)(?:['’]s)? (?:approval )?letter\b[^.!?\n]{0,40}\b(?:permit|city|county|town)\b/i.test(said);
 export const developerDecides = (/** @type {string} */ said) => /\b(?:declarant|developer|builder)\b[^.!?\n]{0,60}\b(?:approv\w*|controls?|decides?|runs?|still (?:owns?|has)|in charge)\b|\b(?:neighborhood|community|subdivision|development)\b[^.!?\n]{0,30}\b(?:is not|isn['’]?t|not) (?:yet )?(?:finished|complete|completed|built out)\b|\bstill (?:being built|under construction)\b/i.test(said);
 
-export function changeRequestLetter({ forNeighbor = false, theirHome = '', change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, theirRoof = false, started = false, ruleText = '', onList = false, asking = false, noticed = false, copyHome = '', support = '', willMatch = false, allows = '', wants = '', differs = '', noBoard = false, permitFirst = false, codeBars = '', pending = '', decider = '', privatePart = '', reviewCost = false, sameAgain = false, appFee = '', closingOn = '', alternatives = '', toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ forNeighbor = false, theirHome = '', change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, theirRoof = false, started = false, ruleText = '', onList = false, asking = false, noticed = false, copyHome = '', support = '', willMatch = false, allows = '', wants = '', differs = '', noBoard = false, permitFirst = false, codeBars = '', pending = '', decider = '', privatePart = '', reviewCost = false, sameAgain = false, appFee = '', closingOn = '', wrongBy = '', alternatives = '', toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const waiting = Boolean(urgent) && (started || SCHEDULE.test(urgent)) && !BROKEN.test(urgent);
   const due = human(addDays(today, waiting ? SCHEDULE_CHANGE_DAYS : urgent && !asking ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const no = deemedNo(limit) && !denied && !approval;
@@ -252,6 +252,7 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
     const shared = common || /common (area|element|ground|property)/i.test(details);
     const want = t(takeBack).replace(/^(that i |me to |i must |i have to |i should |to )/i, '');
     const vote = OPEN_VOTE[state] || '';
+    const due = human(addDays(today, urgent ? 2 : CHANGE_DAYS));
     return [
       hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
       '',
@@ -259,17 +260,21 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
       ...(details ? [`What was approved: ${t(details)}.`] : []),
       isDate(approval) ? `When it was approved: ${t(approval)}.` : `${t(approval)}.`,
       `What I am told the board now wants: ${want}.`,
+      // 2026-12-23（r/HOA sj66az：书面批准换屋顶上的热泵，吊车到了，协会说找不到材料，当场叫停；屋顶开着洞，家里没有暖气）：先把房子封好、暖气接上，再争批没批。
+      ...(urgent ? [`This cannot wait: ${t(urgent)}.`] : []),
       '',
       shared
         ? 'I do not dispute that the board looks after the common area. I ask that the approval stand, and that I not be asked to undo, or pay to undo, work the association approved.'
-        : started && !built ? 'I ask that the approval stand. One member not liking how it looks is not, by itself, a reason to change what the association approved.' : 'I ask that the approval stand. A change of directors is not, by itself, a reason to undo work the association approved.',
+        : started && !built ? (/\b(look\w*|like\w*|member|director|neighbor|ugly|view)\b/i.test(want) ? 'I ask that the approval stand. One person not liking how it looks is not, by itself, a reason to change what the association approved.' : 'I ask that the approval stand while the board looks into this.') : 'I ask that the approval stand. A change of directors is not, by itself, a reason to undo work the association approved.',
       '',
       `Please, by ${due}:`,
       ...[
+        ...(urgent ? ['Today: allow my contractor to make the home weathertight and safe, and to finish the part that heat, water or power depends on. This does not decide anything else. If you will not allow it, tell me who takes responsibility for the damage meanwhile.', 'Name one person who can decide this now, with a phone number, and let my contractor go through the approved papers with them. I attach a copy, so nobody has to look for the file.'] : []),
         'Confirm in writing that the approval stands.',
         'Send me the minutes, emails and forms that record it, and keep them in the association\'s records.',
         // 2026-12-23（jpwrbt：批了露台，开工第二天一位董事嫌不好看，改图、停工、要县里的信、要承包商执照，一天一样）：要一次说全，并且说清照哪一版做。
-        ...(started && !built ? ['Tell me which design I should finish: the one approved, or the one I was asked to change to. One answer from the board, not from one member.', 'If you need anything else before work goes on, list all of it in one reply, with the section that asks for it, and tell me the day I may continue. I have paid for materials and labor, and each day of waiting costs money.'] : []),
+        ...(started && !built && /\b(design|chang\w*|colou?rs?|materials?|different|smaller|lower|look\w*|like\w*)\b/i.test(want) ? ['Tell me which design I should finish: the one approved, or the one I was asked to change to. One answer from the board, not from one member.'] : []),
+        ...(started && !built ? ['If you need anything else before work goes on, list all of it in one reply, with the section that asks for it, and tell me the day I may continue. I have paid for materials and labor, and each day of waiting costs money.'] : []),
         'If the board believes it can take the approval back, tell me the provision it relies on, and what is wrong with the work as approved.',
         'If the board wants to decide this, put it on the agenda of a board meeting that owners are told about, and let me and other owners speak before the vote.',
         ...(shared ? ['If the board votes to change the area, confirm that the association will do that work at its own cost, and tell me the cost before the vote.'] : []),
@@ -315,7 +320,8 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
     // 读帖 2026-12-19：先做了才发现要批（10wm6me 搬家太赶忘了申请、16nbw5p 狗栏建了三年、18u4a5s 承包商说好去办批准却没办、1bvy2zt 围栏、1bpbmbx）。
     // 如实说没先拿到批准，不辩解；请对方照平常的标准审，不合的地方说清怎么改。
     // 2026-12-23（idqdnt）：先问过、没人回才搭的棚子，信里却只写“没先拿到批准”，对自己不公道。问过就说问过。
-    ...(built && !approval ? [silent && !denied ? 'The work is already done. I asked for approval and have not received a decision, so I am asking for one now.' : 'The work is already done. I did not have the board\'s approval first, and I am asking for it now.'] : []),
+    // 2026-12-23（r/HOA r2iaod：换屋顶，会长说同色不用批；人不在家，工人照送错的货装了另一种颜色，装完承包商才告诉他）：如实说是装错的，趁还能找承包商负责，请协会早点答。
+    ...(t(wrongBy) && !approval ? [`My contractor installed something other than what I ordered: ${t(wrongBy)}. I learned of it after the work was done, and I am telling you before anyone asks.`] : built && !approval ? [silent && !denied ? 'The work is already done. I asked for approval and have not received a decision, so I am asking for one now.' : 'The work is already done. I did not have the board\'s approval first, and I am asking for it now.'] : []),
     // 2026-12-23（r/HOA 1v1t59x，华盛顿州：厨房已经拆开，才想起后墙的排气口可能要批）：屋里开了工、外面那一点还没动，不是“已经做完了”。
     // 他照实说，只把外面看得见的那部分交上去；规定只管街上看得见的，就请对方先说清到底要不要批。
     ...(started && !built && !approval ? ['The work inside has started. I had not realized that the part that shows outside may need your approval, so I am asking before that part is done.'] : []),
@@ -392,6 +398,7 @@ export function changeRequestLetter({ forNeighbor = false, theirHome = '', chang
       ...(t(differs) ? ['Change the approval to cover what is there now. If you will not, tell me what about it does not fit, whether a smaller correction would do, and whether it may stay until it next needs replacing.'] : []),
       // 2026-12-23（fck1ca：楼上公寓铺砖，交了六十天，又来要一块隔音垫的样品）：一次要一样，永远交不齐。
       ...(t(wants) ? ['Tell me where to send it, and whether anything else is missing. Please list all of it in one reply, with the date you will decide once you have it.'] : []),
+      ...(t(wrongBy) && !approval ? [`Tell me by ${due} whether it may stay as it is. If it may not, say so in writing with the standard it misses, so that I can hold the contractor to it while the job is still open.`] : []),
       ...(noBoard && !approval ? ['If you approve, put it in writing with your name and title, and hand it to the first board with the association\'s records, so that nobody asks me to take it down later.', 'If you cannot approve it, tell me who can until the board is set up, and the date you expect that.'] : []),
       ...(permitFirst && !approval ? ['Decide on the enclosed drawings now, on the condition that I give you a copy of the permit before work starts. Look at it again only if the city or county changes something you can see from outside.', 'If you will not decide before the permit, send me the provision that says the permit comes first.'] : []),
       ...(t(codeBars) && !approval ? ['Approve a product that can be bought and permitted today and looks as close as possible to what is there in color, pattern and size. Please make it the written standard for every home, so that the next owner does not have to ask.', 'If the board wants to compare options first, set the date by which it will choose, and let owners whose product has failed go ahead with this one meanwhile.', ...(common ? ['If these belong to the association under the documents, tell me who replaces them, who pays, and by when.'] : [])] : []),
@@ -537,6 +544,20 @@ export const changeSaid = (/** @type {string} */ said) => { const hit = SAID.fil
  * 没先问协会不是师傅的错，信里就这么说。只求三样：先替他留着或先送到家、价钱照书面报价、给一份董事会看得懂的安装说明（这份常能让审批快起来）。
  * 不许诺哪天批下来，也不让他先开工。师傅是小区以外的人，不提 FretGone。
  */
+export function wrongWorkLetter({ wrongBy = '', details = '', name = '', home = '', today = fineToday() }) {
+  if (!t(wrongBy)) return null;
+  return [
+    'Hello,', '',
+    `The work${home ? ` at ${t(home)}` : ' at my home'} is not what we agreed${details ? ` (${t(details)})` : ''}: ${t(wrongBy)}. Thank you if you were the one who told me. I would like to settle it fairly.`, '',
+    `Please send me by ${human(addDays(today, 7))}:`,
+    '1. A signed page that says what I ordered, what was delivered and installed, and that I did not choose the change. I will give it to my homeowners association.',
+    '2. The exact product name, color and warranty papers for what is there now, and whether your warranty and the maker\'s warranty cover it.',
+    '3. Your written offer for both cases: what you will take off the price if it stays, and the date you will put in the right one at your cost if I do not keep it or the association does not accept it.', '',
+    'I will not make a final decision, or treat the job as accepted, until I have the association\'s answer. Please leave the matter open until then, and do not start over before we agree in writing.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}
+
 export function waitingContractorLetter({ waitingFor = '', details = '', denied = '', name = '', home = '' }) {
   const t = (/** @type {unknown} */ x) => String(x ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
   if (!t(waitingFor)) return null;

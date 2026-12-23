@@ -1,4 +1,4 @@
-import { CHANGES, changeRequestJointItems, changeRequestLetter, deemedNo, waitingContractorLetter } from "@/workers/gmail/change-request.mjs";
+import { CHANGES, changeRequestJointItems, changeRequestLetter, deemedNo, waitingContractorLetter, wrongWorkLetter } from "@/workers/gmail/change-request.mjs";
 import { askNeighborNote } from "@/workers/gmail/shared-spot.mjs";
 import { STATE } from "../common";
 import { checks, choicesOf, SIGN, texts, type Answers, type FeatureManifest } from "../types";
@@ -26,6 +26,8 @@ const LABELS: Record<string, string> = {
 
 // 师傅或供货商已经在等的（2026-12-23，1kjbds8：水管工把软水机买好了，协会一周没回音）。
 const waitingNote = (a: Answers) => {
+  const wrong = wrongWorkLetter(texts(a, "wrongBy", "details", "name", "home"));
+  if (wrong) return { title: "To the contractor who installed the wrong thing", recipient: "Your contractor", subject: "What was installed is not what I ordered", body: wrong, watch: false };
   const body = a.built === true ? null : waitingContractorLetter(texts(a, "waitingFor", "details", "denied", "name", "home"));
   return body ? { title: "To the contractor who is waiting", recipient: "Your contractor or supplier", subject: "The approval is not here yet: can you hold this?", body, watch: false } : null;
 };
@@ -102,6 +104,7 @@ export const changeRequest: FeatureManifest = {
     { key: "permit", kind: "check", label: "The city or county needs the association's approval letter before it gives me a permit.", about: "true if a permit office will not issue the permit without a letter or approval from the association" },
     { key: "developer", kind: "check", label: "The developer or builder still controls the association, or the neighborhood is not finished.", about: "true if homes are still being built or the documents say the Declarant or developer approves plans" },
     { key: "waitingFor", kind: "text", label: "Is a contractor or supplier already waiting? What have they done so far? (e.g. the plumber has bought the unit)", about: "only if a contractor or supplier is already hired or waiting for the approval: what they have done or bought so far, one short sentence", when: (a) => a.built !== true },
+    { key: "wrongBy", kind: "text", more: true, label: "If your contractor installed the wrong thing: what was ordered and what is there? (e.g. charcoal shingles ordered, brown installed)", about: "only when a contractor installed something different from what the person ordered: what was ordered and what was installed, a short phrase", when: (a) => !a.approval },
     { key: "noBoard", kind: "check", more: true, label: "The board does not exist yet (a new community still run by the builder).", about: "true if the association or its board has not been created yet and nobody but the builder or developer can approve", when: (a) => !a.approval },
     { key: "permitFirst", kind: "check", more: true, label: "They want the city or county permit before they decide.", about: "true if the association refuses to decide until the owner already has the city or county permit; the opposite of permit", when: (a) => !a.approval && a.permit !== true },
     { key: "codeBars", kind: "text", more: true, long: true, label: "Optional: the only product they allow can no longer be used or found. Why? (e.g. aluminum windows do not meet the energy code)", about: "why the product or material the association requires cannot be found, bought or legally installed any more, a short sentence, only what the person said", when: (a) => !a.approval },

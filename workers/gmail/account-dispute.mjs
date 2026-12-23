@@ -163,6 +163,7 @@ export const PROBLEMS = {
   blamed: 'They charge me for something I did not do (dumped items, damage, a mess)',
   chargeback: 'A charge for damage or repairs I dispute',
   otherunit: 'They want me to pay for damage or repairs inside another owner\'s unit',
+  delay: 'A repair costs more because they took so long',
   newfee: 'A new fee or charge I was never told about',
   unbilled: 'They want old amounts I was never billed for',
   prior: 'They want money the previous owner owed',
@@ -336,7 +337,7 @@ export function letterText(p) {
   // 追多年前的钱时，只要两年的明细不够用。
   /* 被冤枉的那几条已经要了账单、依据和去掉利息后的对账单，只有这笔账时不再另要两年明细、不再单独争利息。 */
   const onlyBlamed = blamed && problems.every((x) => ['blamed', 'chargeback', 'newfee', 'fees'].includes(x));
-  const asks = onlyBlamed || problems.every((x) => x === 'notmember' || x === 'otherunit' || x === 'chargeback') && problems.some((x) => x !== 'chargeback') ? [] : [`Send me an itemized statement ${problems.includes('unbilled') || problems.includes('prior') ? 'going back to the first amount you are asking for' : 'for the last 24 months'}. Show every charge, every payment, and how each payment was applied.`];
+  const asks = onlyBlamed || problems.every((x) => x === 'delay') || problems.every((x) => x === 'notmember' || x === 'otherunit' || x === 'chargeback') && problems.some((x) => x !== 'chargeback') ? [] : [`Send me an itemized statement ${problems.includes('unbilled') || problems.includes('prior') ? 'going back to the first amount you are asking for' : 'for the last 24 months'}. Show every charge, every payment, and how each payment was applied.`];
   if (problems.includes('misapplied')) asks.push(`Correct how my payment was applied. Reverse any late fee or interest caused by the error.${law.order ? ` ${law.order}` : ''}`);
   // 读帖 2026-12-19：钱付了对方说没收到（11llrwu 换物业后查无此款；14gkvcs 物业被收购、自动扣款停了，直接收到催收；1dyl676 一张 85 元的支票没收到，律师费叠到 1400；
   // 1jg523x、1rgab9g、zkgzqt、vzxnas）。多半是换物业或付款公司的问题，所以请对方去那两处查。支票真没兑现的话本金还是要付，只请免掉由此来的费用，不说“我不欠”。
@@ -377,6 +378,13 @@ export function letterText(p) {
   }
   // 2026-12-16 覆盖地图缺口七（约 73 个帖子：搬出费、租赁管理费、租赁申请费这类新收的钱）。不引任何法条，只要授权依据、通过日期、算法和通知。
   if (problems.includes('newfee') && !blamed) asks.push('Show me the provision of the governing documents that authorizes this fee, the date the board adopted it, how the amount was calculated, and how owners were told before it took effect. Please do not collect it until then.');
+  // 2026-12-23（r/fuckHOA qik8zo：车库板坏了，六月就拿到八百元的报价；协会说由它来办，拖了四个月又叫他自己办，涨到一千一，原色缺货还要另花四百喷漆）。
+  // 修理本来归他出钱，这一点不争；只争它接过去以后多出来的那一截。给两个收场的办法，也请它拿出当初由它来办的依据。
+  if (problems.includes('delay')) asks.push(
+    'The original price was mine to pay, and I will pay it. Please cover only the difference: the higher price and any added work, such as painting, that came after the association took the job over or told me to wait. I attach the first quote and the new one.',
+    'If you do not agree, send me your own dates: when you received my first request, when the board decided the association would do the work, when it asked for bids, and when it handed the job back to me. Tell me the provision under which it took the job over.',
+    'Meanwhile, confirm in writing what I may do now: the vendor, the panel or part and the color, so that no more time is lost and no notice follows. If other homes need the same repair, ask the vendor for one price for all of us.',
+  );
   // 已经谈好分期或晚点交，司库又上门要一次付清（2026-12-23，xd2zfo）：再“请给我一个分期”，等于自己把谈好的作废了。
   if (problems.includes('agreed')) asks.push('Confirm in writing the payment dates we agreed on, described above. I am keeping to them, and I will pay on time. If the board says they have changed, send me the decision that changed them, with its date, and the section that allows it.');
   if (problems.includes('plan') && !problems.includes('agreed')) asks.push(law.plan || 'Offer me a written payment plan, with the monthly amount and the number of months.');
