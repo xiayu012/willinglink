@@ -144,7 +144,7 @@ export const CARDS: Record<string, Card> = {
     cannot: "Does not get the building off a lender's list; the association has to fix the cause and answer the lender. Whether the board had to tell owners depends on the state, so do not say it did.",
   },
   petition: {
-    use: "Owners acting together. Remove directors, make the board call a meeting, send a joint letter, or win a board election. Pick the election choice when the same people always stay on the board, a meeting failed because too few owners came, or the owner wants to run: neighbors say on one page whether they will come, sign a proxy or mail a ballot, we count homes against the number needed, chase the ones who only promised, give each candidate a sign-up form, and carry on when the date moves.",
+    use: "Owners acting together. Remove directors, make the board call a meeting, send a joint letter, or win a board election. Pick the election choice when the same people always stay on the board, a meeting failed because too few owners came, or the owner wants to run: neighbors say on one page whether they will come, sign a proxy or mail a ballot, we count homes against the number needed, chase the ones who only promised, give each candidate a sign-up form, and carry on when the date moves. For a removal the page lists the election of replacements as its own item: bylaws often let the remaining directors fill empty seats, so removing only some of the board without that item can hand them the choice. A special meeting usually decides only what its notice names, so undoing a rule goes on the list as a separate item too.",
     avoid: "To complain about how an election was run, use board-election; the two go together after a failed or rushed election. Seats not put to a vote for years: hold-election.",
     cannot: "A yes by email is not a proxy: only a signed form counts. Proxies cannot elect directors in Arizona, California, Nevada, Florida condos or Illinois common interest communities, so there it chases ballots; in Minnesota, North Dakota and Ohio they need the bylaws' permission. The bylaws' own turnout number usually wins over the state default. Does not decide whether a board counted correctly.",
   },
@@ -213,11 +213,6 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for one unanswered email (owner-request).",
     cannot: "Owners cannot fire the manager; only the board can.",
   },
-  "compare-bids": {
-    use: "A director or manager has bids for a big job that cover different work, or the board argues about which company or whether to pay a consultant. One letter puts the same numbered questions to every bidder: each part priced on its own line, what the code requires, what is unknown until the work opens up and the most it could cost, days of work, permits, payment, warranty, license and references. A second note asks the other directors for one process: no one negotiates alone, ties are disclosed, the vote and reasons go in the minutes.",
-    avoid: "An owner asking to see the board's bids: project-oversight. Raising the money: special-assessment-vote. A manager who performs badly: board-manager.",
-    cannot: "It does not pick a company, judge the technical scope or say what the code requires; the inspector or an independent expert does. We have not checked each state's bidding rules, so tell them to look at their documents. Never pass one bidder's name or price to another.",
-  },
   "angry-owner": {
     use: "An owner is furious with the board or one director: shouting, turning up at the house, long angry emails to everyone, a lookalike address on proxy forms. One calm letter from the whole board answers the facts once, sets one written channel and says the owner's rights do not change. With a lookalike address there is also a neutral notice to all owners. It also covers a resident who goes after neighbors or guests, often over a public or shared parking spot they call theirs: a letter to that home says whose place it is, what was reported and what must stop, asks for any paper that proves the claim, and a second notice that names no one tells every home what to do.",
     avoid: "Threats, stalking or coming back after being told not to: harassment-order, and 911 in danger. Not for an owner writing about a hostile director (board-conduct).",
@@ -232,6 +227,11 @@ export const CARDS: Record<string, Card> = {
     use: "They are cited for something neighbors also do with no consequence.",
     avoid: "Only when they actually said others do the same.",
     cannot: "Does not say the enforcement is unlawful (states differ and were not read).",
+  },
+  "compare-bids": {
+    use: "A director or manager has bids for a big job that cover different work, or the board argues about which company or whether to pay a consultant. One letter puts the same numbered questions to every bidder: each part priced on its own line, what the code requires, what is unknown until the work opens up and the most it could cost, days of work, permits, payment, warranty, license and references. A second note asks the other directors for one process: no one negotiates alone, ties are disclosed, the vote and reasons go in the minutes.",
+    avoid: "An owner asking to see the board's bids: project-oversight. Raising the money: special-assessment-vote. A manager who performs badly: board-manager.",
+    cannot: "It does not pick a company, judge the technical scope or say what the code requires; the inspector or an independent expert does. We have not checked each state's bidding rules, so tell them to look at their documents. Never pass one bidder's name or price to another.",
   },
   "board-proposal": {
     use: "They want the board to adopt, change, drop or decide something: a written proposal for the next agenda, a recorded vote and a written answer. Also when the board has sent out a draft rule and has not voted: it asks for changes, for the provision that lets the board make the rule itself, and for the revised text before the vote. Also a director who wants owners to hear about big work before the bill: kind inform, with work, why and assessment filled from what they said; it writes the letter to the directors and the message to all owners. Also when neighbors offer to clean up or improve a shared area themselves: it lets the board set the conditions (plan, insurance, buried lines, upkeep). For a neighborhood petition to the board, the button under the letter gives a signing link, one signature per home and no comments.",

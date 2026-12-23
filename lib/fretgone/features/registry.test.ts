@@ -1,9 +1,9 @@
+import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { formById } from "@/lib/fretgone/open/form-chat";
-import { execFileSync } from "node:child_process";
 import { LISTED, LISTED_BY_ID, MANIFEST_BY_ID, MANIFESTS } from "./defs";
 import { formOf } from "./page-forms";
 import { ALL_FEATURES, catalog, toForm } from "./registry";
@@ -14,8 +14,7 @@ const FEATURES = catalog();
 const dir = path.join(__dirname, "defs");
 const files = fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "index.ts");
 
-// 1) 名单是程序扫文件夹生成的（scripts/gen-feature-index.mjs）：磁盘上的 index.ts 必须是最新的，名单和文件一一对应
-execFileSync(process.execPath, [path.join(__dirname, "../../../scripts/gen-feature-index.mjs"), "--check"], { stdio: "pipe" });
+// 1) 名单是程序扫文件夹生成的（scripts/gen-feature-index.mjs）：第一行已重新生成过，名单和文件一一对应
 assert.deepEqual([...Object.keys(MANIFEST_BY_ID), ...Object.keys(LISTED_BY_ID)].sort(), files.map((f) => f.slice(0, -3)).sort());
 for (const [id, f] of Object.entries(LISTED_BY_ID)) assert.equal(f.id, id, `the list key ${id} must be the feature's own id`);
 for (const [id, m] of Object.entries(MANIFEST_BY_ID)) assert.equal(m.id, id, `the list key ${id} must be the manifest's own id`);

@@ -87,3 +87,25 @@ console.log('neighbor-rules tests passed');
   // 写给董事会时说的是别人家
   assert.doesNotMatch(neighborRulesBoardLetter({ problem: 'unsafe', today: '2026-12-23' }), /your home/);
 }
+// 邻居进我家院子拍照（2026-12-23）：编号接得上，不写“规则适用”，不追问是谁拍的
+{
+  const { neighborRulesBoardLetter: b, neighborRulesLetter: n } = await import('./neighbor-rules.mjs');
+  const to = n({ problem: 'entering', what: 'you walked past the no trespassing sign to take photos', today: '2026-12-23' });
+  if (!/1\. Ask me first before coming[\s\S]*\n2\. Tell me directly[\s\S]*\n3\. Tell me a good time/.test(to) || !to.includes('police non-emergency line')) throw new Error(to);
+  const board = b({ problem: 'entering', today: '2026-12-23' });
+  if (!board.includes('people coming onto my lot without asking me.') || !board.includes('from the street or their own lot') || board.includes('the rule applies')) throw new Error(board);
+}
+
+// 没报批就种树装灯（2026-12-23，1b4g6x6）：问协会批没批，不说他不打理院子，不威胁去市里举报
+{
+  const { neighborRulesJointItems, problemKind } = await import('./neighbor-rules.mjs');
+  const what = 'The neighbor planted about fifty areca palms and installed twenty LED spotlights that shine into our yard. We believe no approval was requested';
+  const b = neighborRulesBoardLetter({ problem: 'yard', what, state: 'Florida', reported: 'March 3', today: '2026-12-23' });
+  assert.match(b, /a change at a neighboring home that, as I understand it, needed the association's approval first\./);
+  assert.match(b, /received an application for each part[\s\S]*how tall the plants may be\. Please ask the owner to keep the lights[\s\S]*\n2\. Tell me in writing[\s\S]*\n5\. If the association has decided not to act/);
+  assert.doesNotMatch(b, /upkeep|code enforcement|undefined|your home/);
+  assert.match(neighborRulesLetter({ problem: 'yard', what }), /1\. Tell me whether the association approved it[\s\S]*\n2\. Tell me a good time/);
+  assert.equal(neighborRulesJointItems({ problem: 'yard', what }).length, 3);
+  assert.doesNotMatch(neighborRulesBoardLetter({ problem: 'changed_without_approval', what: 'A shed went up', today: '2026-12-23' }), /plants|lights/);
+  for (const [p, w] of [['yard', 'Weeds are waist high and the trees are dead'], ['noise', 'They built a deck without approval and drill at night'], ['other', 'They approved my plan but the neighbor is rude']]) assert.equal(problemKind(p, w), p);
+}
