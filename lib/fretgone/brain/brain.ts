@@ -1,4 +1,5 @@
 import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
+import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
@@ -445,6 +446,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 只有通知、还没罚款，已经有一封回复通知的信：再写一封罚款异议，就是同一件事向同一个董事会说两遍（2026-12-23，17t465i：一次写了四封）。
   if (id === "fine-dispute" && given.noticeOnly === true && !given.fines && state.drafts.some((d) => d.id === "violation-response")) return { error: "The reply to the notice (violation-response) already disputes it and asks for the rule, the evidence and a hearing. No fine has been charged, so this would be a second letter to the same board about the same notice." };
   if (id === "authority-request" && onlyStreetQuestion(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They question the association's power over a street, not whether their home belongs to it. Draft street-parking." };
+  // 施工前要住户搬空储物间，胳膊过几周会好：不写成残疾通融，也不写成“要改我家”（2026-12-23，q89jtk）。
+  if (id === "change-request" && mustClearSpace(theirWords(state)) && healing(theirWords(state))) return { error: "They must move their things out so the association can do work, and the injury will heal. That is not a request to change the home or a disability request. Draft entry-notice with kind clear, and put the injury in help." };
   // 董事替另一户说话，却写成“请批准我家的一处改动”（2026-12-23，1swwc65）：那不是他家。
   if ((id === "change-request" || id === "exception-request") && forAnotherHome(theirWords(state))) return { error: "They are a director writing about another owner's notice, so this letter, about the sender's own home, does not fit. Draft director-record with resident true: it asks the board to decide that notice, and the letter the owner or family sends in their own name appears below it." };
   // 同一份通知已经写了回复，再写一封泛泛的宠物信，董事会收到两封要同样东西的信（2026-12-23，1fw6dvl）。只拦“投诉”和没说是哪种的；数量限制、收费、申请留下、遛狗的路、被要求送走，是另一件事，照写。
@@ -491,6 +494,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /_{2,}/.test(x)) got[k] = x.replace(/\s*\([^()]*_{2,}[^()]*\)/g, "").trim();
   // 只是在想要不要换管理公司、怎么挑：没决定就不发不续约通知（2026-12-23，1kgy1yi）。
   if (id === "board-manager" && got.kind === "nonrenew" && !endingDecided(said)) got.kind = "considering";
+  if (id === "entry-notice" && !old?.values.kind && got.kind !== "happened" && mustClearSpace(said)) got.kind = "clear";
+  if (id === "entry-notice" && (got.kind ?? old?.values.kind) === "clear" && isRenter(said)) got.rents = true;
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
   // 罚款已经开了，信里不能还写“请先别罚我”（2026-12-23，inrqty）。
   if (id === "violation-response" && !got.fine && !old?.values.fine) { const x = finedAmount(said); if (x) got.fine = x; }
