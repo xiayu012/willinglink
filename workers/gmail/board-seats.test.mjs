@@ -3,7 +3,7 @@ import { FILL, fillLaw, HOLD, holdLaw } from './board-seats-law.mjs';
 import { asksToResign, boardSeatsLetter, leavesAtTermEnd, seatAppointment, wantsPeople } from './board-seats.mjs';
 
 const sc = boardSeatsLetter({ who: 'director', money: 'Reserves fell 40 percent; Each home needs about $100 more in 2028', done: 'raised dues so 2027 breaks even; cut the maintenance contract', leaving: 'when my term ends next year', help: 'I will train whoever takes over', role: 'Treasurer', today: '2026-12-23' });
-assert.match(sc, /Our board is short of people\. The bills come whether or not anyone serves/);
+assert.match(sc, /Our board needs more hands\. The bills come whether or not anyone serves/);
 assert.match(sc, /- Reserves fell 40 percent\.\n- Each home needs about \$100 more in 2028\./);
 assert.match(sc, /- Raised dues so 2027 breaks even\./);
 assert.match(sc, /1\. A board seat until the next election\.\n2\. Keep the books[\s\S]*5\. None of these, but/);
