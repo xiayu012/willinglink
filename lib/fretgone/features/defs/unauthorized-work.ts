@@ -1,11 +1,13 @@
 import { unauthorizedWorkLetter } from "@/workers/gmail/unauthorized-work.mjs";
-import { type FeatureManifest, SIGN, texts } from "../types";
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { checks, type FeatureManifest, SIGN, texts } from "../types";
 
-// 董事或董事会没经同意就派人在业主的地方动工、改了他的房子或院子。不引法条、不指控任何人，业主从自己的邮箱发。
+// 董事或董事会没经同意就派人动工：业主的地方，或公共区域（树、泳池、景观）。不指控任何人，业主从自己的邮箱发。
+// 只有加州、且议程没列这件事时引 Civ. Code §4930 和 §4955（见 unauthorized-work.mjs）。
 export const unauthorizedWork: FeatureManifest = {
   id: "unauthorized-work",
-  pickNote: "Only when the association or a director sent someone to work on their property or changed it without their consent; not for accidental damage when what they want is to be paid.",
-  title: "Someone worked on your property without asking",
+  pickNote: "When the association or a director is doing or did work without consent, on their own property or on common property (trees being cut, something torn out), and they want it stopped; not for accidental damage when what they want is to be paid. If more of it is about to happen and cannot be undone, write this letter today and offer injunctive-relief too: do not say they must mediate first, since a court can be asked for a temporary order before mediation (California Civ. Code §5950(a)(3)).",
+  title: "Stop work the board ordered without asking",
   what: "A director or the board had a contractor work on your property or changed your home or yard without permission: ask in writing to stop, to see the written authority, who did it and who pays for the damage.",
   example: "On Thursday, March 13, 2025, a contractor brought in by board member Ed Sorensen cut down two trees in my backyard and tore out part of my fence, saying the board had approved it. I was never asked, and the damage to the fence and trees is about $3,200 so far. I want to see the written authority for this work, know who arranged it, and have it stopped, with the cost of the damage covered. My name is Ana Bello, 77 Quail Run, Nevada, Sagebrush Meadows HOA.",
   audience: "owner",
@@ -17,6 +19,10 @@ export const unauthorizedWork: FeatureManifest = {
   ],
   recipient: "Board and manager emails",
   fields: [
+    { key: "state", kind: "state", label: "Select your state", about: "US state of the home, full name", states: MEETING_STATES },
+    { key: "shared", kind: "check", label: "It is on common property, not on my own lot.", about: "true if the work is on common or shared property" },
+    { key: "unlisted", kind: "check", label: "The meeting agenda did not list this work.", about: "true if the agenda or notice did not list this decision, or described it as something else" },
+    { key: "agenda", kind: "text", label: "What the agenda said, if anything", about: "the exact words the agenda used, if they gave them" },
     { key: "what", kind: "text", label: "What was done (one short line)", about: "what was done, one short line", required: true, ask: "What was done to your property, and where?" },
     { key: "where", kind: "text", label: "Where (e.g. my back yard)", about: "where it was done" },
     { key: "when", kind: "text", label: "When (e.g. December 3)", about: "when it was done" },
@@ -26,5 +32,6 @@ export const unauthorizedWork: FeatureManifest = {
     ...SIGN,
   ],
   subject: "Request: stop work and show the authority for it",
-  letter: (a) => unauthorizedWorkLetter(texts(a, "what", "where", "when", "who", "contractor", "damage", "name", "home", "hoaName")),
+  note: (a) => (a.state === "California" && a.unlisted === true ? "California does not let a board act at an ordinary meeting on something its agenda did not list (Civ. Code §4930). A member can ask a court to stop it, and a temporary order can be sought before mediation (§5950(a)(3)), so do not wait if more work is coming." : null),
+  letter: (a) => unauthorizedWorkLetter({ ...texts(a, "what", "where", "when", "who", "contractor", "damage", "state", "agenda", "name", "home", "hoaName"), ...checks(a, "shared", "unlisted") }),
 };

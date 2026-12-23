@@ -18,4 +18,13 @@ assert.match(full, /The result: my fence and two shrubs are gone\./);
 assert.match(full, /4\. Who will pay to repair the damage/);
 assert.match(full, /\n\nAna\nUnit 3$/);
 assert.doesNotMatch(full, /\.\./);
+// 公共区域和加州议程外表决（2026-12-22）
+{
+  const { unauthorizedWorkLetter: w } = await import('./unauthorized-work.mjs');
+  const ca = w({ shared: true, state: 'California', unlisted: true, agenda: 'tree trimming', what: 'removal of trees' });
+  assert.match(ca, /4930\(a\)[\s\S]*tree trimming[\s\S]*4955/);
+  assert.doesNotMatch(ca, /my property|my home|did not give permission/);
+  assert.doesNotMatch(w({ shared: true, state: 'Ohio', unlisted: true }), /§/);
+  assert.doesNotMatch(w({ shared: true, state: 'California' }), /§/);
+}
 console.log('unauthorized-work tests passed');
