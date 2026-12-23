@@ -4,13 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
 import { MEETING_STATES, RECALL_GUIDE_FL, REMOVAL_FACTS, budgetTool, developerTool, floridaRecallInvite, hasSeparateCondoMeetingRule, meetingRule, petitionNeedLine, ruleFor } from "@/workers/gmail/special-meeting-states.mjs";
+import { electionMethod, electionRule, quorumLine, splitElectionRule } from "@/workers/gmail/proxy-rules.mjs";
 import { FIELD_LABELS } from "@/workers/gmail/owner-powers.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：业主联名请愿召开特别会议（2026-12-10，从 Reddit 案例提炼）。
 // 选州 → 显示要多少业主联名 → 给 FretGone 的草稿（[FG-SM-…]），收信程序回一段可以转给邻居的签名邀请。
 type Kind = "hoa" | "condo";
-type Mode = "meeting" | "letter" | "remove";
+type Mode = "meeting" | "letter" | "remove" | "election";
 const REMOVE_ITEM = "- Remove director(s): ";
 type Facts = { cite: string; scope?: string; tip?: string; mechanism: Record<keyof typeof FIELD_LABELS, string> };
 // 2026-12-10 重读案例后加"联名信"：投票前要求暂缓、公开合同、反对预算，不一定要开会。
@@ -21,6 +22,26 @@ const send = (step: string, ref: string, detail?: string) => {
     fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
   }
 };
+
+// 2026-12-23：董事会选举凑票（election-votes.mjs）。同一套邻居链接和按户计数，目标是开会最低人数。标签要和 parseElectionBody 认的一致。
+const electionTemplate = (seed: Record<string, string>) =>
+  [
+    "Hello FretGone,",
+    "",
+    `Community name: ${seed.hoaName ?? ""}`,
+    `Number of homes (units or lots): ${seed.homes ?? ""}`,
+    "Candidates (one per line):",
+    ...(seed.candidates ? seed.candidates.split(/\s*;\s*/).filter(Boolean).map((c) => `- ${c}`) : ["- "]),
+    "",
+    `Meeting date (if set): ${seed.meetingDate ?? ""}`,
+    `Meeting time and place: ${seed.meetingPlace ?? ""}`,
+    "Last day to sign up as a candidate (if you know): ",
+    "Who will carry signed proxies to the meeting: ",
+    `Percentage your bylaws require for a meeting to count (if you know): ${seed.quorum ?? ""}`,
+    "",
+    `Your name: ${seed.name ?? ""}`,
+    `Your home (address or unit): ${seed.home ?? ""}`,
+  ].join("\n");
 
 const template = (bylaws: boolean, mode: Mode) =>
   mode === "letter"
@@ -42,14 +63,17 @@ export function SpecialMeetingPreview() {
   const [state, setState] = useState("");
   const [kind, setKind] = useState<Kind>("hoa");
   const [mode, setMode] = useState<Mode>("meeting");
+  const [seed, setSeed] = useState<Record<string, string>>({});
   // 搜索框导购问清的内容自动填进来（见 use-prefill.ts）。
   usePrefill("special-meeting", (v, all) => {
     if (v.state) setState(v.state);
     if (all.kind === "hoa" || all.kind === "condo") setKind(all.kind);
-    if (all.mode === "meeting" || all.mode === "letter" || all.mode === "remove") setMode(all.mode);
+    if (all.mode === "meeting" || all.mode === "letter" || all.mode === "remove" || all.mode === "election") setMode(all.mode);
+    setSeed(v);
   });
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
-  const split = state ? hasSeparateCondoMeetingRule(state) : false;
+  const election = mode === "election";
+  const split = state ? (election ? splitElectionRule(state) : hasSeparateCondoMeetingRule(state)) : false;
   const removing = mode === "remove";
   const rule = state ? (removing ? ruleFor(state, split ? kind : "hoa", [`${REMOVE_ITEM}x`]) : meetingRule(state, split ? kind : "hoa")) : null;
   const facts: Facts | null = removing && !(split && kind === "condo") ? ((REMOVAL_FACTS as unknown as Record<string, Facts>)[state] ?? null) : null;
@@ -57,9 +81,12 @@ export function SpecialMeetingPreview() {
   const floridaRecall = removing && state === "Florida" && Boolean(facts);
   const [draft, setDraft] = useState(template(true, "meeting"));
   const needsBylaws = !rule?.pct;
-  useEffect(() => setDraft(floridaRecall ? floridaRecallInvite() : template(needsBylaws, mode)), [needsBylaws, mode, floridaRecall]);
+  useEffect(() => setDraft(floridaRecall ? floridaRecallInvite() : election ? electionTemplate(seed) : template(needsBylaws, mode)), [needsBylaws, mode, floridaRecall, election, seed]);
+  const vote = { state, kind: split ? kind : ("hoa" as Kind) };
+  const byBallot = election && state ? electionMethod(vote).by === "ballot" : false;
+  const voteRule = election && state ? electionRule(vote.state, vote.kind) : null;
   const subject = useMemo(
-    () => (state ? `${mode === "letter" ? "Joint letter to the board" : "Special meeting petition"} — ${state} ${split && kind === "condo" ? "condo" : "HOA"} [FG-SM-${reference}]` : ""),
+    () => (state ? `${election ? "Board election votes" : mode === "letter" ? "Joint letter to the board" : "Special meeting petition"} — ${state} ${split && kind === "condo" ? "condo" : "HOA"} [FG-SM-${reference}]` : ""),
     [state, split, kind, reference, mode],
   );
 
@@ -88,6 +115,7 @@ export function SpecialMeetingPreview() {
           <select value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
             <option value="remove">Remove directors</option>
             <option value="meeting">Make the board call a meeting</option>
+            <option value="election">Win a board election</option>
             <option value="letter">Send the board a letter many owners sign</option>
           </select>
         </label>
@@ -124,7 +152,31 @@ export function SpecialMeetingPreview() {
               <span>Florida uses its own recall form: <a href={RECALL_GUIDE_FL} target="_blank" rel="noreferrer">state recall guide and forms</a>. Send neighbors the note below from your own email.</span>
             </p>
           )}
-          {!floridaRecall && (
+          {election && voteRule && (
+            <ol className={styles.processList}>
+              <li>
+                <h3>How many homes must take part</h3>
+                <p>{quorumLine(vote)}</p>
+              </li>
+              <li>
+                <h3>{byBallot ? "Neighbors send in their ballots" : "Neighbors who can't come sign a proxy"}</h3>
+                <p>
+                  {voteRule.vote === "bylaws"
+                    ? `Proxies count here only if your bylaws allow them (${voteRule.cite}). Tell us and we send the form.`
+                    : byBallot ? `${voteRule.ballotNote} (${voteRule.cite})` : "Each one gets the form and a reminder. Saying yes by email is not a proxy, so we count signed forms separately."}
+                </p>
+              </li>
+              <li>
+                <h3>You sign up to run</h3>
+                <p>We give you the candidate form and deliver it to the board if you ask.</p>
+              </li>
+              <li>
+                <h3>You see who has done it</h3>
+                <p>We tell you when you have enough. Too few on the day? Give us the new date and the count carries on.</p>
+              </li>
+            </ol>
+          )}
+          {!floridaRecall && !election && (
           <ol className={styles.processList}>
             <li>
               <h3>Who must sign</h3>

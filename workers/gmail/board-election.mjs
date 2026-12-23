@@ -7,17 +7,27 @@ import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 import { LAW_NOTES } from './law-notes.mjs';
 
+// 2026-12-23（Reddit 1fs6vw1）：通知发了、但卡着最短天数寄、只剩一天报名，信里却写“几乎没有通知”，和事实对不上，董事会一句“我们发了”就能顶回来。所以分成 notice（没通知）和 late（通知太晚）。
+//   佛州、俄州的 HOA 和公寓是两部法。用户说了是哪一种（kind），就只印那一部；没说才两段都印。
 export const ELECTION_DAYS = 14;
 export const ELECTION_PROBLEMS = {
   notice: 'Little or no notice of the election',
+  late: 'Notice came, but too late to run or to plan to attend',
   nomination: 'I could not run or nominate someone',
   ballots: 'I question how ballots or proxies were counted',
   records: 'The board will not share election records',
   recall: 'A vote to remove directors is coming and nobody will say who runs it',
 };
+/** 本州的选举条文，按 HOA / 公寓只留对得上的那段。 @param {string} state @param {string} kind */
+export function electionLaw(state, kind = '') {
+  const text = /** @type {Record<string, string>} */ (LAW_NOTES.election)[state] || '';
+  const [hoa, condo] = text.split('\n\nIf instead this is a condominium');
+  if (!condo || !['hoa', 'condo'].includes(kind)) return text;
+  return kind === 'hoa' ? hoa : `If this is a condominium${condo}`;
+}
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, ELECTION_DAYS);
   const has = (k) => problems.includes(k);
   // 只认真的日子（“April 19”）；AI 有时把一整句塞进来（“The recall meeting is in two weeks”），那就当没填。
@@ -44,7 +54,8 @@ export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), i
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
   const raised = [
-    has('notice') && 'owners were given little or no notice of the election',
+    has('late') && 'notice of the election came so late that owners had little real chance to sign up as candidates or plan to attend',
+    has('notice') && !has('late') && 'owners were given little or no notice of the election',
     has('nomination') && 'owners were not given a fair way to run or to nominate a candidate',
     has('ballots') && 'I have questions about how the ballots or proxies were counted',
     has('records') && 'election records have not been shared',
@@ -60,8 +71,8 @@ export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), i
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     `I am asking the board to run the election of directors openly and fairly${raised.length ? `: ${raised.join('; ')}` : ''}.`,
-    // 加州 ELECTION_CA；佛州 ELECTION_FL（§720.306，2026-12-18 读过原文，只管 HOA）。
-    ...(/** @type {Record<string, string>} */ (LAW_NOTES.election)[state] ? ['', /** @type {Record<string, string>} */ (LAW_NOTES.election)[state]] : []),
+    // 加州 ELECTION_CA；佛州 ELECTION_FL（§720.306，只管 HOA）和公寓那段，按 kind 选。
+    ...(electionLaw(state, kind) ? ['', electionLaw(state, kind)] : []),
     '',
     `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),

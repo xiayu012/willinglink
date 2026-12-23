@@ -271,7 +271,7 @@ export default function Home() {
               <div className={styles.recordsEntry}>
                 <div>
                   <h2>Remove directors or call a vote</h2>
-                  <p>Enough owners sign and the board must hold the meeting. Or send it a letter many owners sign.</p>
+                  <p>Enough owners sign and the board must hold the meeting. Or gather the votes to win a board election.</p>
                 </div>
                 <a
                   className={`${styles.serviceButton} ${styles.recordsStart}`}

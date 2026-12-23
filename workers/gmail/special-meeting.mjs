@@ -7,6 +7,7 @@
 // 期限盯着，董事会不理就发下一步；MEETING 日期 → 前一天发清单 → DONE 结案。
 // 邻居的邮箱只留在我们这里，发起人只拿到姓名和房号。全部确定性模板，不调模型、不替任何人给 HOA 发信。
 import { addDays, fineToday, parseDate } from './fine-dispute.mjs';
+import { electionClock, handleElectionMail, openElection } from './election-votes.mjs';
 import { aboutBudget, budgetTool, developerTool, meetingRule, petitionNeedLine, removalNeeded, ruleFor, signaturesNeeded } from './special-meeting-states.mjs';
 
 const TAG = /\[FG-SM-([a-z0-9]{6,12})\]/i;
@@ -21,16 +22,17 @@ export function parseSpecialMeetingSubject(subject) {
   const s = String(subject || '').trim();
   if (!specialMeetingReference(s)) return null;
   // 2026-12-10 重读案例：很多帖子要的不是开会，是一封很多户联名的信（投票前要求暂缓、公开合同、反对预算）。
-  const m = s.match(/^(Special meeting petition|Joint letter to the board)\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-SM-/i);
+  // 2026-12-23：第三种，董事会选举凑票（election-votes.mjs）。同一张表、同一套按户计数，目标换成开会最低人数。
+  const m = s.match(/^(Special meeting petition|Joint letter to the board|Board election votes)\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-SM-/i);
   if (!m || !meetingRule(m[2].trim())) return null;
-  return { state: m[2].trim(), kind: m[3].toLowerCase() === 'condo' ? 'condo' : 'hoa', mode: /^joint/i.test(m[1]) ? 'letter' : 'meeting' };
+  return { state: m[2].trim(), kind: m[3].toLowerCase() === 'condo' ? 'condo' : 'hoa', mode: /^joint/i.test(m[1]) ? 'letter' : /^board election/i.test(m[1]) ? 'election' : 'meeting' };
 }
 
-const norm = (body) => String(body || '').replace(/\r\n?/g, '\n').split('\n');
+export const norm = (body) => String(body || '').replace(/\r\n?/g, '\n').split('\n');
 const isLabel = (l) => /^\s*[A-Z][^:\n]{0,90}:/.test(l);
 
 /** 读"标签: 值"，接回被邮件程序折行的续行；没填返回 ''。 */
-function field(lines, label, max = 200) {
+export function field(lines, label, max = 200) {
   const re = new RegExp(`^\\s*${label}:`, 'i');
   const i = lines.findIndex(l => re.test(l));
   if (i < 0) return '';
@@ -43,7 +45,7 @@ function field(lines, label, max = 200) {
 }
 
 /** "- 第一项" 列表，从某个标签的下一行开始，到空行或下一个标签为止；续行接回上一项。 */
-function listAfter(lines, label) {
+export function listAfter(lines, label) {
   const start = lines.findIndex(l => new RegExp(`^\\s*${label}`, 'i').test(l));
   const out = [];
   if (start < 0) return out;
@@ -109,7 +111,7 @@ export function parseOrganizerReply(text, today) {
 
 export const isWithdraw = (text) => /^\s*(withdraw|remove me|unsign)\b/i.test(String(text || '').split('\n').find(l => l.trim()) || '');
 
-const subjectFor = (ref, what) => `${what} [FG-SM-${ref}]`;
+export const subjectFor = (ref, what) => `${what} [FG-SM-${ref}]`;
 /** 联名信（不是开会请愿）：没有法定比例，没有州法期限。 */
 export const isLetter = (p) => p?.mode === 'letter';
 const LETTER_ANSWER_DAYS = 14;
@@ -536,11 +538,12 @@ const homesOf = (signers) => new Set(signers.map(s => s.home_key)).size;
  * 收信程序调用：带 [FG-SM-…] 的信都归这里。deps: { db, sendPlain, replyText, mailbox }。
  * 只在这封信第一次入库时处理（重放、全量同步都不重复发）。
  */
-export async function handleSpecialMeetingMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox }) {
+export async function handleSpecialMeetingMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox, signedFiles }) {
   if (!sender || sender === mailbox) return;
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('special_meeting', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   const send = (to, mail) => sendPlain(to, mail).catch(e => console.error('Special meeting email failed:', ref, e.message));
   const opening = parseSpecialMeetingSubject(subject);
+  if (opening?.mode === 'election') return openElection({ ref, opening, body, sender }, { db, send, event });
   if (opening) {
     const parsed = parseSpecialMeetingBody(body);
     const deadline = parsed.deadlineText ? parseDate(parsed.deadlineText, fineToday()) : null;
@@ -557,11 +560,13 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
     return;
   }
   const [p] = await db`select reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct, stage, notified_at, mode,
-    to_char(deadline,'YYYY-MM-DD') as deadline, to_char(board_sent_on,'YYYY-MM-DD') as board_sent_on, to_char(meeting_on,'YYYY-MM-DD') as meeting_on
+    to_char(deadline,'YYYY-MM-DD') as deadline, to_char(board_sent_on,'YYYY-MM-DD') as board_sent_on, to_char(meeting_on,'YYYY-MM-DD') as meeting_on,
+    meeting_place, proxy_holder, proxies_ok, to_char(first_meeting_on,'YYYY-MM-DD') as first_meeting_on
     from fretgone.special_meeting_petition where reference=${ref} and stage <> 'closed'`;
   if (!p) return;
   const text = replyText(body);
   const today = fineToday();
+  if (p.mode === 'election') return handleElectionMail({ ref, p, text, sender }, { db, send, event, signedFiles });
 
   if (sender === p.organizer_email) {
     // 发起人补资料（"Number of homes: 48" 这类）：有就更新，然后回最新计数。
@@ -646,7 +651,7 @@ export async function specialMeetingClock({ sql, sendPlain }) {
     to_char(deadline,'YYYY-MM-DD') as deadline, to_char(board_sent_on,'YYYY-MM-DD') as board_sent_on, to_char(meeting_on,'YYYY-MM-DD') as meeting_on`;
   // 联名信有"在某天之前送到"（比如董事会投票日）：提前两天提醒发起人投递，只提醒一次。
   const due = await sql`update fretgone.special_meeting_petition set deadline_reminded_at=now(), updated_at=now()
-    where stage='collecting' and deadline is not null and deadline_reminded_at is null and deadline <= ${addDays(today, 2)} and deadline >= ${today} returning ${cols}`;
+    where mode <> 'election' and stage='collecting' and deadline is not null and deadline_reminded_at is null and deadline <= ${addDays(today, 2)} and deadline >= ${today} returning ${cols}`;
   for (const p of due) {
     await sendPlain(p.organizer_email, deadlineReminder(p.reference, p)).catch(e => console.error('Joint letter reminder failed:', p.reference, e.message));
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('special_meeting', 'deadline_reminded', ${p.reference})`.catch(() => {});
@@ -664,4 +669,5 @@ export async function specialMeetingClock({ sql, sendPlain }) {
     await sendPlain(p.organizer_email, meetingReminder(p.reference, p)).catch(e => console.error('Special meeting reminder failed:', p.reference, e.message));
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('special_meeting', 'meeting_reminded', ${p.reference})`.catch(() => {});
   }
+  await electionClock({ sql, sendPlain });
 }
