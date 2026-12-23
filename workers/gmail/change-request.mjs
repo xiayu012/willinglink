@@ -90,7 +90,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     return [
       hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
       '',
-      `The association has already approved ${CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''} in writing. I understand the current board has no record of that approval; the files may not have been passed on to you.`,
+      `The association has already approved a change to my home${home ? ` at ${t(home)}` : ''} in writing. I understand the current board has no record of that approval; the files may not have been passed on to you.`,
       ...(/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? [`It was approved on ${t(approval)}.`] : [`${t(approval)}.`]),
       'I attach the written approval, and any minutes I have that record it.',
       '',
