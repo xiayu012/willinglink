@@ -1,0 +1,25 @@
+# 一次性：下载各州法院公开的空白表格（jimmy 2026-12-23 点卡同意，只这一次）。网站拒绝就跳过，不绕过。取完即删分支。
+name: Court forms fetch
+on:
+  push:
+    branches: [claude/court-forms-fetch]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    if: ${{ !contains(github.event.head_commit.message, 'result') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p out
+          while IFS=$'\t' read -r name url; do
+            code=$(curl -sSL --max-time 40 -o "out/$name.pdf" -w '%{http_code}' "$url" 2>/dev/null || true)
+            if head -c 5 "out/$name.pdf" 2>/dev/null | grep -q '%PDF'; then s=ok; else s=refused; rm -f "out/$name.pdf"; fi
+            printf '%s\t%s\t%s\n' "$name" "$code" "$s" >> out/log.tsv
+            sleep 1
+          done < urls.tsv
+          git config user.name "court forms bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add out && git commit -qm "Blank court forms, result" && git push
