@@ -64,6 +64,19 @@ assert.match(violationResponseLetter({ stance: 'notme', state: 'Arizona' }), /Th
   if (!/resolved in May and later opened[\s\S]*something else: the trim paint[\s\S]*its own notice/.test(x)) throw new Error(x);
   if (!r({ resolvedOn: 'yes' }).say[0].includes('resolved and later') || !r({ resolvedOn: 'May 12' }).say[0].includes('on May 12') || !r({ resolvedOn: 'May 2026' }).say[0].includes('in May 2026')) throw new Error('when');
 }
+// 屋里的灯（7x6sha）、夹着优惠券的重刷通知（awqqha）
+{
+  const { violationResponseLetter: v } = await import('./violation-response.mjs');
+  const x = v({ about: 'the lights inside my home', stance: 'disagree', inside: true, today: '2026-12-23' });
+  if (!/seen through a window[\s\S]*dimmer setting/.test(x)) throw new Error(x);
+  const y = v({ about: 'my exterior paint', stance: 'unclear', vendor: true, today: '2026-12-23' });
+  if (!/marked on a dated photo[\s\S]*choose my own contractor/.test(y) || /kickback/i.test(y)) throw new Error(y);
+}
+// 叫他恢复原设计（cxz3bt）
+{
+  const { violationResponseLetter: v } = await import('./violation-response.mjs');
+  if (!/original plan or photo/.test(v({ about: 'the wood fence under my carport', stance: 'before', restore: true, today: '2026-12-23' }))) throw new Error('restore');
+}
 console.log('violation-response tests passed');
 assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to maintain[\s\S]*5\. The provision of the governing documents that makes this my responsibility/);
 
