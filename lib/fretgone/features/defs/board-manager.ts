@@ -82,7 +82,6 @@ export const boardManager: FeatureManifest = {
     { key: "role", kind: "text", label: "Your role (e.g. President)", about: "the sender's role on the board such as President or Treasurer, if said" },
   ],
   subject: (a) => (a.kind === "former" ? "From the board: hand over the association's accounts and records" : a.kind === "builder" ? "From the owners' board: reserves, records and your bond" : a.kind === "considering" ? (a.alone === true ? "From a director: the association's contract, accounts and records" : "From the board: the association's contract, accounts and records") : a.alone === true && a.kind === "notice" ? "A director's question: the papers behind these figures" : "From the board: our management agreement"),
-    { key: "alone", kind: "check", label: "I am writing for myself; the board has not voted on this.", about: "true if the person is one director and the other directors disagree, defer to the manager or do not answer; the letter then does not speak for the board", when: (a) => a.kind === "notice" || a.kind === "considering" },
   note: (a) => (ending(a) || a.kind === "considering" ? endNote(...([texts(a, "state").state, a.condo === true, a.builderSigned === true] as const)) : null),
   second: (a) => managerSecond(facts(a)),
   letter: (a) => boardManagerLetter(facts(a)),
