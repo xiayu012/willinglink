@@ -214,3 +214,26 @@
   border-radius: 6px;
   background: #e6e6e1;
 }
+.failed summary {
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.failed ol {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.failed li {
+  padding: 10px 0;
+  border-top: 1px solid #ecece8;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.failed li b {
+  display: block;
+  color: #6b6b6b;
+  font-size: 12px;
+  font-weight: 400;
+}

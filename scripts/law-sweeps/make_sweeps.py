@@ -3,7 +3,12 @@ HERE=_os.path.dirname(_os.path.abspath(__file__))
 REPO=_os.path.abspath(_os.path.join(HERE,'..','..'))
 LAWDIR=_os.environ.get('LAW_DB') or _os.path.join(REPO,'.lawdb')
 _os.chdir(HERE)
-import json,re,os,sys,glob
+import json,re,os,sys,glob,datetime
+TODAY=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+def entry(j,sec,url,quote=None,since=None,note=''):
+    # “有”必须带读到的原句（law-sweeps.test.mjs 从 2026-12-24 起强制）。沿用旧记录的“有”写明是哪天读的，不冒充今天读过。
+    q=lambda s: json.dumps(re.sub(r'\s+',' ',s).strip()[:600],ensure_ascii=False)
+    return f"      '{j}': {{ has: {q(sec)}, "+(f'quote: {q(quote)}, ' if quote else '')+(f"checked: '{since}', " if since else '')+f"url: '{url}' }},{note}"
 LAW=LAWDIR
 def src_of(fname):
     for d in ['hopb','official','official2','.']+[os.path.relpath(p,LAW) for p in glob.glob(LAW+'/web/*')]:
@@ -58,7 +63,7 @@ def old_has(key):
     out=subprocess.run(['node','-e',"import('./workers/gmail/law-sweeps.mjs').then(m=>console.log(JSON.stringify(m.SWEEPS)))"],cwd=REPO,capture_output=True,text=True,encoding='utf8').stdout
     for s in json.loads(out):
         # 来源是议案（不是生效的法律）的旧“有”不保留：12-21 密西西比的止赎“有”来自 2011 年没通过的 HB1366
-        if s['topic'].startswith(key[:12]): return {j:v for j,v in s['where'].items() if v.get('has') and not BILL_RE.search(v.get('url',''))}
+        if s['topic'].startswith(key[:12]): return {j:{**v,'checked':v.get('checked') or s['checked']} for j,v in s['where'].items() if v.get('has') and not BILL_RE.search(v.get('url',''))}
     return {}
 def record_file(topic,key):
     # 一个主题一个文件：标题对得上的就改那一个，没有就按主题编号新建
@@ -71,9 +76,12 @@ def read_lines(topic,key):
     p=record_file(topic,key)
     if not os.path.exists(p): return out
     import re as _r
-    for line in open(p,encoding='utf8').read().split('\n'):
+    text=open(p,encoding='utf8').read()
+    was=_r.search(r"^  checked: '([^']+)'",text,_r.M).group(1)
+    for line in text.split('\n'):
         m=_r.match(r"\s+'([^']+)': \{.*\bread: '",line)
-        if m: out[m.group(1)]=line
+        # 沿用的“有”补上当时的日期，整个文件换成今天的日期后仍看得出它是哪天读的
+        if m: out[m.group(1)]=line if not _r.search(r'\bhas: ',line) or _r.search(r'\bchecked: ',line) else line.replace('{ ',"{ checked: '"+was+"', ",1)
     return out
 STICKY=[]
 def build(topic,key,label_has,comment):
@@ -96,23 +104,23 @@ def build(topic,key,label_has,comment):
         if j in READ:
             L.append(READ[j])  # 人读过原文的记录（带 read 字段），自动流程不改
         elif j in OLD and not c['has'] and j not in MISF:  # misfire 名单上的旧“有”是摘错的，不保留
-            o=OLD[j]; L.append(f"      '{j}': {{ has: {o['has']!r}, url: {o['url']!r} }},")  # 保留手工核过的“有”
+            o=OLD[j]; L.append(entry(j,o['has'],o['url'],o.get('quote'),o['checked']))  # 保留手工核过的“有”
             STICKY.append(f"{topic} {j} {o['has']}")  # 这次没摘到、只靠旧记录撑着的“有”：打印出来给人看（12-21 爱达荷/萨摩亚的别州条号就是这样残留的）
         elif j in MISF:  # 人读过、确认摘错的（别州条号、联邦法、议案）：这次自动摘到也不算“有”，记存疑并写明原因（12-21 艾奥瓦/路易斯安那摘到夏威夷 514B-129）
             tu=list(dict.fromkeys(tried_urls(j)+local_sources(files)+([first] if first else [])))
             L.append(f"      '{j}': {{ blocked: '存疑：自动摘到的句子经人核对不对（{MISF[j].replace(chr(39),'')}），本辖区原文还没读到这条，不能记有也不能记没有', url: '{first or tu[0]}', tried: {tu[:6]!r} }},")
         elif c['has']:
             k=[k for k in x['kept'] if k['sentence'][:200]==c['ex'][:200] or True][0]
-            fl=None
+            fl=None; said=c['ex']
             for k in x['kept']:
-                if k['sentence'].startswith(c['ex'][:60]): fl=k.get('file'); break
+                if k['sentence'].startswith(c['ex']): fl=k.get('file'); said=k['sentence']; break
             u=src_of(fl) if fl else None
             u=u or first
             sec=c['sec'].strip().replace("'","") or label_has
-            L.append(f"      '{j}': {{ has: '{sec[:40]}', url: '{u}' }},")
+            L.append(entry(j,sec[:40],u,said))
         elif VER.get(j,{}).get('result')=='confirmed' and VER[j].get('url'):
             v=VER[j]; sec=(v.get('sec') or label_has).replace("'","").rstrip(':').strip()
-            L.append(f"      '{j}': {{ has: '{sec[:40]}', url: '{v['url']}' }},  // 存疑项由 verify.mjs 读点名条文确认")
+            L.append(entry(j,sec[:40],v['url'],v.get('sentence'),note='  // 存疑项由 verify.mjs 读点名条文确认'))
         elif j in BLK:
             r,u,t=BLK[j]; L.append(f"      '{j}': {{ blocked: '{r}', url: '{u}', tried: {t!r} }},")
         elif files and first and AUD.get(j,{}).get('disputed'):
@@ -130,7 +138,7 @@ def build(topic,key,label_has,comment):
             else: L.append(f"      '{j}': {{ blocked: 'TODO-自动流程没试够三个网址，需要再跑 extract.mjs --fallback', url: 'https://www.hopb.co/hoa-state-laws', tried: {tu!r} }},")
     return f"""export default {{
   topic: '{key}',
-  checked: '2026-12-21',
+  checked: '{TODAY}',
   // {comment}
   citations: [],
   where: {{

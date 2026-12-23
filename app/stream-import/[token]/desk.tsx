@@ -1,7 +1,8 @@
 "use client";
 
 // 批量出图网页（只给老板用，中文，手机优先）。
-// 文件在浏览器里读，一小批一小批把提示词发给后台；页面上从不显示提示词原文，只显示数字。
+// 文件在浏览器里读，一小批一小批把提示词发给后台。提示词原文只在一处显示：检查没过的那些条，
+// 收在最下面一栏里，老板点开才看得到（老板 2026-12-23 要的）；原文来自他浏览器里的文件，库里不存。
 // 先“检查”（服务器逐条筛查），再“开始”（只排筛查通过的）。老板 2026-12-23 去掉了“每一批”那一栏和复制摘要。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -121,6 +122,8 @@ export function ImportDesk({ token }: { token: string }) {
   >("idle");
   const [done, setDone] = useState(0);
   const [tally, setTally] = useState<Tally>(zero);
+  // 检查没过的：文件里第几条 + 原文
+  const [failed, setFailed] = useState<{ row: number; text: string }[]>([]);
   const [note, setNote] = useState("");
   const stopRef = useRef(false);
 
@@ -197,6 +200,7 @@ export function ImportDesk({ token }: { token: string }) {
     setPhase("idle");
     setTally(zero);
     setBatch(null);
+    setFailed([]);
     setNote("");
   }
 
@@ -208,6 +212,7 @@ export function ImportDesk({ token }: { token: string }) {
     setPhase("checking");
     setNote("");
     setTally(zero);
+    setFailed([]);
     setDone(0);
     try {
       const id =
@@ -222,6 +227,7 @@ export function ImportDesk({ token }: { token: string }) {
       setBatch(id);
       const rows = file.rows.slice(from - 1, to);
       let sum = { ...zero };
+      const out: { row: number; text: string }[] = [];
       for (let i = 0; i < rows.length; i += 20) {
         if (stopRef.current) {
           setNote(
@@ -229,7 +235,7 @@ export function ImportDesk({ token }: { token: string }) {
           );
           break;
         }
-        const part = await call<Tally>("check", {
+        const part = await call<Tally & { skipped?: number[] }>("check", {
           batch: id,
           rows: rows.slice(i, i + 20),
         });
@@ -240,6 +246,14 @@ export function ImportDesk({ token }: { token: string }) {
           empty: sum.empty + part.empty,
           duplicate: sum.duplicate + part.duplicate,
         };
+        for (const k of part.skipped ?? []) {
+          const text = rows[i + k]?.positive;
+          out.push({
+            row: from + i + k,
+            text: typeof text === "string" ? text.trim() : "",
+          });
+        }
+        setFailed([...out]);
         setTally(sum);
         setDone(Math.min(rows.length, i + 20));
       }
@@ -367,6 +381,7 @@ export function ImportDesk({ token }: { token: string }) {
                   setFirst(Number(e.target.value) || 1);
                   setPhase("idle");
                   setBatch(null);
+                  setFailed([]);
                 }}
                 type="number"
                 value={first}
@@ -382,6 +397,7 @@ export function ImportDesk({ token }: { token: string }) {
                   setLast(Number(e.target.value) || 1);
                   setPhase("idle");
                   setBatch(null);
+                  setFailed([]);
                 }}
                 type="number"
                 value={last}
@@ -542,6 +558,22 @@ export function ImportDesk({ token }: { token: string }) {
             </p>
           ) : null}
           {note ? <p className={styles.note}>{note}</p> : null}
+        </section>
+      ) : null}
+
+      {failed.length > 0 ? (
+        <section className={styles.card}>
+          <details className={styles.failed}>
+            <summary>没过的 {failed.length} 条，点开看</summary>
+            <ol>
+              {failed.map((f) => (
+                <li key={f.row}>
+                  <b>第 {f.row} 条</b>
+                  {f.text}
+                </li>
+              ))}
+            </ol>
+          </details>
         </section>
       ) : null}
     </main>
