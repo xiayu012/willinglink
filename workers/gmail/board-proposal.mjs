@@ -29,6 +29,7 @@ import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { insideLines } from './inside-unit.mjs';
 import { ballotOutAsks, conductInstead, vagueQuestions } from './vague-ballot.mjs';
+import { solarLetter, solarNotice } from './solar-guidelines.mjs';
 
 export const PROPOSAL_DAYS = 14;
 export const PROPOSAL_KINDS = {
@@ -40,6 +41,7 @@ export const PROPOSAL_KINDS = {
   inform: 'Tell all owners about big work before they get the bill',
   volunteer: 'Let neighbors clean up or improve a shared area themselves',
   standard: 'Agree how the board checks and enforces the rules, the same for every home',
+  solar: 'Set clear rules for solar panels before deciding the first request',
 };
 const ASK = {
   adopt: 'I am asking the board to consider adopting a rule or policy.',
@@ -59,6 +61,7 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
   const draft = kind === 'draft';
   if (kind === 'inform') return informLetter({ work, why, meeting, assessment, hoaName, name, due });
   if (kind === 'standard') return standardLetter({ rules, why, hoaName, name, due });
+  if (kind === 'solar') return solarLetter({ state, why, hoaName, name, due });
   const byOwners = draft && (Boolean(phrase(vote)) || ownersVote);
   const [v, c, d] = [draft ? phrase(vote) : '', draft ? quoted(clause) : '', draft ? sentence(wrongDate) : ''];
   const [p, y, s, o] = [sentence(proposal), sentence(why), sentence(support), sentence(offer)];
@@ -129,7 +132,7 @@ export function proposalJointItems({ kind = '', proposal = '', director = false,
     'Tell every owner how many votes it needs, how to vote without attending, and the count afterwards',
   ];
   const p = String(proposal ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
-  if (!p || director || kind === 'inform' || kind === 'standard' || /\b(I|I'm|I'd|me|my|mine)\b/.test(p)) return [];
+  if (!p || director || kind === 'inform' || kind === 'standard' || kind === 'solar' || /\b(I|I'm|I'd|me|my|mine)\b/.test(p)) return [];
   if (kind === 'draft' && (phrase(vote) || ownersVote)) return [
     `Before owners vote, change the draft: ${p}`,
     'Put the disputed part to its own vote, so that owners can accept the rest without it',
@@ -249,6 +252,7 @@ function standardNotice({ rules, start, hoaName, name }) {
 /** 给全体业主的告知信，董事会同意后发。 */
 export function ownersNotice({ kind = '', rules = '', start = '', work = '', why = '', meeting = '', assessment = false, hoaName = '', name = '' }) {
   if (kind === 'standard') return standardNotice({ rules, start, hoaName, name });
+  if (kind === 'solar') return solarNotice({ hoaName, name });
   if (kind !== 'inform') return null;
   const [w, y, m] = [phrase(work), sentence(why), phrase(meeting)];
   return {

@@ -256,7 +256,14 @@ console.log('account-dispute court papers tests passed');
   assert.doesNotMatch(f, /undefined|itemized statement|no lien/i);
   // 收信程序从信里认得出是这一类
   assert.match(x, /credited (it )?to the new owners/i);
-  console.log('sold-home refund tests passed');
+  {
+  const { letterText: d } = await import('./account-dispute.mjs');
+  const l = d({ kind: 'hoa', problems: ['delay'], state: 'Ohio', details: 'The garage panels were $800 in June. The association said it would do the work, then handed it back in October at $1,100 plus $400 for paint.' });
+  assert.match(l, /cover only the difference/);
+  assert.doesNotMatch(l, /last 24 months/);
+  if (process.argv.includes('--print')) console.log('#####', l);
+}
+console.log('sold-home refund tests passed');
 }
 
 // 2026-12-23 读帖 xd2zfo：已经谈好年底前付另一半，司库上门要现在付清

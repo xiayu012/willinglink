@@ -29,4 +29,13 @@ assert.ok(boardAnswersChange("I'm on the board of an HOA in Colorado. A homeowne
 assert.ok(boardAnswersChange('We are a new board. An owner applied for a fence and we do not know what to say.'));
 assert.ok(!boardAnswersChange('I installed solar panels and the board wants them down.'));
 assert.ok(!boardAnswersChange("I'm on the board. The president wants to raise dues."));
+{
+  const { answerChangeLetter: l, earlierApprovalNotice: n } = await import('./answer-change-request.mjs');
+  const a = l({ decision: 'earlier', change: 'The rust-colored mailbox', received: '2015', wouldAccept: 'Painting it black', name: 'Ana Reyes', role: 'President', today: '2026-12-23' });
+  assert.match(a, /The approval stands/);
+  assert.doesNotMatch(a, /undefined|\[/);
+  const b = n({ change: 'The rust-colored mailbox' });
+  assert.match(b, /including the directors' homes/);
+  if (process.argv.includes('--print')) console.log('#####', a, '\n====\n', b);
+}
 console.log('answer-change-request tests passed');
