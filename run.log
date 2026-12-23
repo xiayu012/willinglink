@@ -23,26 +23,39 @@ verify tenant_fine_notice: 5 disputed (asked 0, reused 4, $0.000) → confirmed 
    New Mexico               confirmed 47-16-18
    Texas                    refuted § 209.006(c), § 209.006, § 209.007
    West Virginia            refuted §36B-3-102(c)(2), 36B-3-102
-law-extract-landlord_disclosure: 考题全过；还要问 28 条（3 条用旧答案），预计 $0.02，余额 $10.15
-law-extract-landlord_disclosure: 问了 28 条，花 $0.009
-extract landlord_disclosure: 31 with text (reused 3, asked 28, $0.009)
-law-search-landlord_disclosure: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.05，余额 $10.14
-law-audit-landlord_disclosure: 考题全过；还要问 35 条（0 条用旧答案），预计 $0.12，余额 $10.09
-law-audit-landlord_disclosure: 问了 40 条，花 $0.124
-audit landlord_disclosure: checked 35 (reused 0, asked 40, $0.124), disputed 13
+law-extract-landlord_disclosure: 考题全过；还要问 2 条（31 条用旧答案），预计 $0.00，余额 $9.90
+law-extract-landlord_disclosure: 问了 2 条，花 $0.001
+extract landlord_disclosure: 33 with text (reused 31, asked 2, $0.001)
+fallback for 0 jurisdictions, 0 got new pages
+law-audit-landlord_disclosure: 32 条都问过，没花钱
+audit landlord_disclosure: checked 32 (reused 32, asked 0, $0.000), disputed 10
   disputed Alabama § 35-9A-202(a), 35-9A-202
   disputed Alaska § 34.03.080(a)
-  disputed California § 1962(a)(1), § 1961, § 1962(b), § 1962
-  disputed Delaware § 5105(a), § 5141., § 5105(b)
   disputed District of Columbia § 42-3502.22
   disputed Georgia § 44-7-3(a), § 44-7-3.
   disputed Hawaii § 521-43(a)
   disputed Kentucky 383.585(1)
-  disputed Massachusetts § 3S
   disputed Montana § 70-24-301
   disputed New Mexico § 47-8-19(A)
   disputed Tennessee § 66-28-302(a), § 66-28-302, 66-28-302)
   disputed Utah § 57-22-4(7)(a)
-  exam Nevada: quoted 1, verbatim 1, rule 1, has 0, not 0, body 16407
-STOP: law-verify-landlord_disclosure: 考题错 1 道，先改问法，不许全量：
-  Nevada（应为 YES）：{"quotes":[{"file":"manual_www_leg_state_nv_us_nrs_nrs_118a_html.txt","section":
+law-verify-landlord_disclosure: 考题全过；还要问 4 条（0 条用旧答案），预计 $0.00，余额 $9.90
+law-verify-landlord_disclosure: 问了 4 条，花 $0.001
+verify landlord_disclosure: 10 disputed (asked 4, reused 0, $0.001) → confirmed 0, refuted 0, unresolved 10
+   Alabama                  unresolved § 35-9A-202(a), 35-9A-202
+   Alaska                   unresolved § 34.03.080(a)
+   District of Columbia     unresolved § 42-3502.22
+   Georgia                  unresolved § 44-7-3(a), § 44-7-3.
+   Hawaii                   unresolved § 521-43(a)
+   Kentucky                 unresolved 383.585(1)
+   Montana                  unresolved § 70-24-301
+   New Mexico               unresolved § 47-8-19(A)
+   Tennessee                unresolved § 66-28-302(a), § 66-28-302, 66-28-302)
+   Utah                     unresolved § 57-22-4(7)(a)
+records written: ['tenant_fine_notice', 'landlord_disclosure']
+law sweeps ok: 57 swept, 391 citations still owed
+=== 自查清单 ===
+tenant_fine_notice: 有 11 / 没有 39 / 读不到或存疑 6；对账反驳 5 个
+landlord_disclosure: 有 24 / 没有 20 / 读不到或存疑 12；对账反驳 10 个
+一直失败的来源（次数）: law.justia.com 229, www.nysenate.gov 99, bvirtualogp.pr.gov 41, www.hopb.co 33, asbar.org 32, webserver.rilegislature.gov 28
+自检全过
