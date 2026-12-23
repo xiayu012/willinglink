@@ -23,3 +23,21 @@ export function onlyTheirKind(body: string, kind: unknown) {
     .map((p) => p.replace(/^If instead this is/, "If this is"))
     .join("\n\n");
 }
+
+/**
+ * 说话的人是租客，不是业主（2026-12-23 内华达四个室友租房帖）：给业主写的信里“我的账户”“我的房子归不归协会”都不成立。
+ * 只认他明说租的是住处的；业主把房子租出去、另外租车位或会所的不算。拿不准就当业主。
+ */
+const OWNER = /\b(my|our) (tenants?|renters?)\b|\b(i|we)( am| are|'m|'re) (the |an? )?((home|unit|condo)?owners?|landlords?)\b|\b(i|we) own (the|a|an|my|our|this)\b|我们?是(业主|房东)|租给/i;
+const RENTER = [
+  /\b(my|our) landlord\b|\bsigned (the|our|my|a) lease\b/i,
+  /\b(i|we)( am|'m| are|'re) (all |both |just |only |currently )?(an? )?(tenants?|renters?)\b/i,
+  // “我和太太在出租自己的房子”也写 renting our house，所以宾语是 my / our 的、过去式的都不认。
+  /\b(i|we)( am| are|'m|'re)?( just| only| currently| also)? rent(ing)? (a|an|the|this|one of the) ([\w-]+ ){0,3}(house|home|townho(me|use)|condo|apartment|unit|room|place|duplex)\b(?! out\b)/i,
+  /\b(i|we)( am| are|'m|'re)?( just| only| currently| also)? rent(ing)?( (here|from|through|in)\b|[.,;)])/i,
+  /我们?是租客|我们?租(了|的|住)|我们?的?房东/,
+];
+export function isRenter(said: string): boolean {
+  const s = said.replace(/\u2019/g, "'");
+  return !OWNER.test(s) && !/\brent(ed|ing|s)?( \w+){0,3} out\b|\b(rent|renting|lease|leasing)( \w+){0,4} to (a|an|my|our|the|some)\b/i.test(s) && RENTER.some((r) => r.test(s));
+}

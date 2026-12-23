@@ -76,6 +76,8 @@ export const fineDispute: FeatureManifest = {
       state: state || states[0], kind, noticeOnly: a.noticeOnly === true, hoaName: v.hoaName, name: v.name, home: v.home, others: v.others,
       // 一笔罚款被写成“$1,000; 日期; 原因”时别拆成三笔：只有一个金额、又没有换行，就当一笔。
       taken: a.taken === true,
+      // 聊天里他自己说了是租客（由代码认，见 home-kind.ts 的 isRenter）。
+      renter: a.renter === true,
       fines: ((v.fines.match(/\$/g) ?? []).length === 1 && !v.fines.includes("\n") ? [v.fines.split(";").map((x) => x.trim()).filter((x) => x && !/^(date|reason)?\s*(not (provided|given|known|stated)|unknown)$/i.test(x)).join(", ")] : v.fines.split(/\n|;/)).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean),
       say: [...mine.say, ...(side ? [/[.!?]$/.test(side) ? side : `${side}.`] : [])],
       hearing: typeof a.hearing === "string" ? a.hearing : "",

@@ -196,3 +196,15 @@ console.log('fine follow-up tests passed');
   assert.match(out, /show that the violation existed on each day charged/);
   assert.doesNotMatch(letterText({ state: 'North Carolina', kind: 'hoa', fines: ['$100 for trash cans'] }), /each day charged/);
 }
+
+// 租客写的（2026-12-23）：不说“我的账户”，不要转售文件，加州的会员程序不给；收信程序照样认得出罚款清单
+{
+  const { letterText, parseDirectFineLetter } = await import('./fine-dispute.mjs');
+  const t = letterText({ state: 'Nevada', kind: 'hoa', renter: true, fines: ['A fine for a dying bush'] });
+  assert.match(t, /I rent this home\. I am not its owner\.\n\nI dispute these fines:/);
+  assert.match(t, /charged to the owner or to me/);
+  assert.doesNotMatch(t, /my account|resale/);
+  assert.deepEqual(parseDirectFineLetter(t).fines, ['A fine for a dying bush']);
+  assert.doesNotMatch(letterText({ state: 'California', kind: 'hoa', renter: true }), /5915|5658/);
+  assert.match(letterText({ state: 'California', kind: 'hoa' }), /5915/);
+}
