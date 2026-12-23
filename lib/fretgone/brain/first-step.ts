@@ -3,6 +3,7 @@
 import { homeKind, isRenter } from "@/lib/fretgone/features/home-kind";
 import { MOLD_LAW } from "@/workers/gmail/mold-law.mjs";
 import { PRESUIT_STATES } from "@/workers/gmail/presuit-offer.mjs";
+import { boardNeverAnswers } from "@/workers/gmail/owner-inquiry.mjs";
 import { stateNamed } from "./states";
 
 export const PRESUIT_ID = "presuit-offer";
@@ -23,6 +24,14 @@ export function needsPresuitOffer(said: string, noted: unknown[] = []): boolean 
   if (state === "Wisconsin" && homeKind(said) !== "condo") return false;
   if (GOT_ONE.test(said)) return true;
   return (SUING.test(said) || SUING_ZH.test(said)) && !OTHER.test(said);
+}
+
+/** 写信从来没人回，而州法给了董事会答复期限的（佛州公寓、华盛顿）：挂号信那封由代码放进购物车（2026-12-23，1q6wn3x）。 */
+export const INQUIRY_ID = "written-answer";
+export function needsInquiry(said: string): boolean {
+  const states = [...new Set(stateNamed(said))];
+  if (states.length !== 1 || !ASSOCIATION.test(said) || !boardNeverAnswers(said) || isRenter(said)) return false;
+  return states[0].toLowerCase() === "washington" || (states[0].toLowerCase() === "florida" && homeKind(said) === "condo");
 }
 
 // 他说“全部帮我办”，最要紧的一步却没动（2026-12-23，r/fuckHOA 13ll87n：新墨西哥公寓，过半业主签名要主席下台，会因人数不够没开成；

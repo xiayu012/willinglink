@@ -1,7 +1,10 @@
 import { CONDUCT_KINDS, RETALIATION_LAWS, boardConductLetter } from "@/workers/gmail/board-conduct.mjs";
-import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
+import { mustCertify } from "@/workers/gmail/owner-inquiry.mjs";
+import { checks, choicesOf, SIGN, type Answers, type FeatureManifest } from "../types";
 
 // 某位董事对我态度恶劣、针对我或独断专行（2026-12-18，车轮先碾后做）。写给全体董事会。没有后台流程。因发声被威胁、罚款的，按州引禁报复的法条（全美查过，见 law-sweeps.mjs）。
+const place = (a: Answers) => ({ state: typeof a.state === "string" ? a.state : "", notCondo: a.notCondo === true || a.homeKind === "hoa" });
+
 export const boardConduct: FeatureManifest = {
   id: "board-conduct",
   title: "A board member or manager is treating you badly or threatening you",
@@ -15,17 +18,20 @@ export const boardConduct: FeatureManifest = {
     { title: "Facts and dates only", text: "Say what happened and when. The letter accuses no one of a crime and asks the board to hear both sides." },
     { title: "Ask whether it was the board's decision", text: "It asks whether that person acted with the board's authority, for one written contact from now on, and for the matter to go on the agenda. Where a state law forbids punishing owners for speaking up, the letter cites it." },
   ],
+  paper: (a) => mustCertify(place(a)) && a.kind !== "orders",
+  note: (a) => (mustCertify(place(a)) && a.kind !== "orders" ? "Mail this one certified, return receipt: that is what starts the board's 30 days to answer in your state. An email does not." : null),
   recipient: "Board email (all directors)",
   fields: [
     { key: "kind", kind: "choice", label: "What is the conduct?", about: "orders if the person is the management company or manager and a director is instructing their staff without a board vote; threat if threatened with a lawsuit, fined or charged for complaining, posting, reviewing or speaking; rude if hostile or intimidating; singled if singling the person out or retaliating; alone if acting without a board decision; private if sharing or misusing private information", options: choicesOf(CONDUCT_KINDS as Record<string, string>) },
     { key: "who", kind: "text", label: "Who (e.g. the president, Dale Wirth; the board; the management company)", about: "who did it: the director or officer with their role, or 'the board' or 'the management company' when it came from them; fill it from what the person already said", required: true, ask: "Who did it?" },
     { key: "what", kind: "text", long: true, label: "What happened, in one or two sentences", about: "what that person did, facts only, in the person's own words", required: true, ask: "What did they do?" },
     { key: "when", kind: "text", label: "When (e.g. since September, or on March 3)", about: "when it happened or since when, in their own words (last night, since September); never turn that into a calendar date" },
+    { key: "police", kind: "text", label: "Police report, if there is one (date and number)", about: "Police report, if there is one (date and number)" },
     { key: "director", kind: "check", label: "I am a member of the board myself.", about: "true if the person writing is a director or board member themselves" },
     { key: "notCondo", kind: "check", label: "My home is not a condominium (townhouse, single-family or other HOA).", about: "true only if the person said their home is a townhouse, single-family home or another non-condominium community; leave out when unknown or a condominium" },
-    { key: "state", kind: "state", label: "State (optional)", about: "US state of the home, full name", states: Object.keys(RETALIATION_LAWS) },
+    { key: "state", kind: "state", label: "State (optional)", about: "US state of the home, full name", states: [...new Set([...Object.keys(RETALIATION_LAWS), "Washington"])] },
     ...SIGN,
   ],
   subject: "To the whole board: the conduct of a board member",
-  letter: (a) => boardConductLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "director", "notCondo") }),
+  letter: (a) => boardConductLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "director", "notCondo"), ...place(a) }),
 };

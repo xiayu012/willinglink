@@ -7,21 +7,24 @@ import { human } from './dates.mjs';
 export const EQUAL_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function equalEnforcementLetter({ cited = '', citedOn = '', others = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function equalEnforcementLetter({ cited = '', citedOn = '', others = '', uncited = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, EQUAL_DAYS);
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
-    `I received a notice${citedOn ? ` dated ${t(citedOn)}` : ''}${cited ? ` about ${t(cited)}` : ''}. I would like to understand how this rule is being enforced across the community.`,
+    // 没收到过通知的人也会来问（2026-12-23，1q6wn3x：她只说规矩有的人管、有的人不管，信里却写成“我收到一份通知”）。
+    uncited
+      ? `I would like to understand how the association enforces ${t(cited) ? `the rule about ${t(cited)}` : 'its rules'}. As far as I can see, it is enforced for some homes and not for others.`
+      : `I received a notice${citedOn ? ` dated ${t(citedOn)}` : ''}${cited ? ` about ${t(cited)}` : ''}. I would like to understand how this rule is being enforced across the community.`,
     ...(others ? [`I have seen the same thing at other homes${others ? `: ${t(others)}` : ''}. I am not asking you to act against anyone in particular.`] : []),
     '',
     `Please send me, by ${human(due)}:`,
-    '1. The rule and the section of the governing documents that the notice relies on.',
+    uncited ? '1. The rule and the section of the governing documents it comes from.' : '1. The rule and the section of the governing documents that the notice relies on.',
     '2. The date this rule was first enforced in the community.',
     '3. The complaints or notices about the same kind of issue in the last 12 months, with the home numbers left out if you prefer, and what was done about each.',
     '4. Confirmation that the board will enforce this rule the same way for every owner.',
     '',
-    'Until I have your reply, I ask the board to hold any fine or further action on this notice. I would also like this letter placed in the records of the next board meeting.',
+    uncited ? 'I would also like this letter placed in the records of the next board meeting.' : 'Until I have your reply, I ask the board to hold any fine or further action on this notice. I would also like this letter placed in the records of the next board meeting.',
     '',
     'Please reply to this email.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
