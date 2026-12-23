@@ -195,7 +195,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...vehicleLawLines({ state, condo: kind === 'condo', said: [...fines, ...say].join('. ') }),
     // 罚的是公共街道上停车：有的州协会根本管不着（street-authority.mjs，2026-12-23）。
     ...streetLines(state, kind === 'condo', [...fines, ...say].join('\n')),
-    ...(others ? ['', `Other homes in the community have the same issue and have not been cited: ${String(others).trim().replace(/[.\s]+$/, '')}.`] : []),
+    // 别家也收到信的，不能写成“没被罚”，那等于自己拆台（2026-12-23，17t465i：两户收到同样的信，信里却说他们没被通知）。
+    ...(others ? ['', `${/\b(received|got|getting|were (sent|cited|fined|warned|given)|sent)\b[^.;]*\b(letters?|notices?|warnings?|fines?|cited)\b|\bwere (cited|fined|warned)\b/i.test(others) ? 'About other homes in the community' : 'Other homes in the community have the same issue and have not been cited'}: ${String(others).trim().replace(/[.\s]+$/, '')}.`] : []),
     '',
     'Until this is resolved, please:',
     ...[

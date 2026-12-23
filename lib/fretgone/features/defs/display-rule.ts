@@ -1,4 +1,4 @@
-import { DISPLAY_ITEMS, displayLetter } from "@/workers/gmail/home-rules.mjs";
+import { DISPLAY_ITEMS, displayJointItems, displayLetter } from "@/workers/gmail/home-rules.mjs";
 import { choicesOf, SIGN, type FeatureManifest } from "../types";
 
 // 旗帜、标牌、节日装饰被禁（2026-12-18，车轮先碾后做）。只有美国国旗引联邦法（Pub. L. 109-243，读过原文），其余不引法条。
@@ -20,9 +20,12 @@ export const displayRule: FeatureManifest = {
     { key: "item", kind: "choice", label: "What is it?", about: "usflag if the flag of the United States; flag if another flag; political if a political or campaign sign; sale if a for-sale or for-rent sign; holiday if holiday or seasonal decorations; religious if a religious item; other otherwise", options: choicesOf(DISPLAY_ITEMS as Record<string, string>), required: true, ask: "What is it: the U.S. flag, another flag, a political sign, a for-sale sign, holiday decorations, a religious item, or something else?" },
     { key: "where", kind: "text", label: "Where (e.g. on my front porch)", about: "where the item is displayed, short, starting with on, in or at", },
     { key: "told", kind: "text", label: "What you were told (optional)", about: "what the association told the person about it, if said" },
+    { key: "approved", kind: "text", label: "Anything the association already approved (e.g. the flagpole, by email in June 2024)", about: "what the association already approved for this display (such as the flagpole) and when, if said" },
     { key: "duration", kind: "text", label: "How long you want it up (optional, e.g. until January 6)", about: "for how long the person wants to display it, if said" },
     ...SIGN,
   ],
   subject: "Request: the rule on my display",
+  joint: (a) => displayJointItems({ item: typeof a.item === "string" ? a.item : "" }),
+  covers: () => [/\b(applied|enforced)\b.*\b(other|garden|similar)\b/i, /\b(written )?text of (the|that|this)\b.*\brule\b/i],
   letter: (a) => displayLetter({ ...a, item: typeof a.item === "string" ? a.item : "" }),
 };

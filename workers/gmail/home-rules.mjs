@@ -200,20 +200,34 @@ export const DISPLAY_ITEMS = {
 const ITEM = { usflag: 'the flag of the United States', flag: 'a flag', political: 'a political sign', sale: 'a for-sale or for-rent sign', holiday: 'holiday decorations', religious: 'a religious item', other: 'a display' };
 export const FLAG_FEDERAL =
   'Under the Freedom to Display the American Flag Act of 2005 (Pub. L. 109-243, 4 U.S.C. §5 note), section 3, a condominium association, cooperative association or residential real estate management association may not adopt or enforce any policy that would restrict or prevent a member from displaying the flag of the United States on residential property within the association in which the member has a separate ownership interest or a right to exclusive possession or use. Section 4 leaves in place any reasonable restriction on the time, place or manner of display that is necessary to protect a substantial interest of the association. If the association relies on such a restriction, please tell me which one.';
-export function displayLetter({ item = '', where = '', duration = '', told = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+// 读帖 2026-12-23（17t465i，密歇根公寓）：旗杆批过一年半，换着挂旗，协会在小区通讯里改口说只许挂国旗，拿“改动外观要批”这一条发警告。
+//   最有力的一句是“这个你们批过”，以前没有地方写。协会也有它的难处：挂了一国的旗，就得让人挂另一国的。
+//   所以除了要规定，还递一个双方都下得来台的办法：对所有旗一视同仁，只管大小、数量、新旧，不管上面是什么。
+const TREATED_ALIKE = ['flag', 'political', 'religious', 'holiday'];
+export function displayJointItems({ item = '' }) {
+  return item && item !== 'sale' ? [
+    'Send every owner the exact rule on flags, signs and decorations, with its date and how it was adopted',
+    'Do not fine anyone or remove anything until owners have that rule',
+    ...(TREATED_ALIKE.includes(item) ? ['If a limit is needed, adopt one that treats every display the same: size, number, condition and how long, not what it shows'] : []),
+  ] : [];
+}
+export function displayLetter({ item = '', where = '', duration = '', told = '', approved = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, HOME_RULES_DAYS);
   const what = ITEM[/** @type {keyof typeof ITEM} */ (item)] ?? ITEM.other;
   return [
     head(hoaName), '',
     `I am writing about ${what}${t(where) ? ` ${/^(on|in|at|by|near|from)\b/i.test(t(where)) ? '' : 'at '}${t(where)}` : ' at my home'}.`,
     ...(sentence(told) ? [`What I was told: ${sentence(told)}`] : []),
-    ...(t(duration) ? [`I ask to keep it ${/^(until|through|from|for|during|all|year)/i.test(t(duration)) ? '' : 'for '}${t(duration)}.`] : []),
+    ...(sentence(approved) ? ['', `The association already approved this: ${sentence(approved)} If it believes that approval was limited, please show me where the limit was written.`] : []),
+    // “ongoing: holiday, sports flags”不是一段时间，接在 for 后面读不通。
+    ...(/^(ongoing|permanent|indefinite|always|continu)/i.test(t(duration)) ? ['I ask to keep displaying it.'] : t(duration) ? [`I ask to keep it ${/^(until|through|from|for|during|all|year)/i.test(t(duration)) ? '' : 'for '}${t(duration)}.`] : []),
     ...(item === 'usflag' ? ['', FLAG_FEDERAL] : []),
     '',
     `Please send me, by ${due}:`,
     '1. The exact rule the association relies on: the document, the section, its wording, and the date it was adopted.',
     '2. What size, place and period of display the rule does allow.',
     '3. How the rule has been applied to other homes with similar displays in the last 12 months.',
+    ...(TREATED_ALIKE.includes(item) ? ['', 'If the concern is what a display shows, a limit that treats them all the same, on size, number, condition and how long, would settle it without the board having to judge each one.'] : []),
     '',
     `If I do not have the rule in writing by ${human(due)}, I will tell the other owners that the association could not show me the rule it relies on, and raise it at the next meeting.`,
     '',

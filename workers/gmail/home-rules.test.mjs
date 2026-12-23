@@ -106,3 +106,16 @@ console.log('home-rules tests passed');
   assert.doesNotMatch(vehicleRuleLetter({ ...o, vehicle: 'my work pickup', state: 'Utah' }), /Put a change to this rule/);
   assert.doesNotMatch(vehicleRuleLetter({ ...o, tolerated: '' }), /Put a change to this rule/);
 }
+
+// 旗杆批过，后来只许挂国旗（2026-12-23，17t465i）
+{
+  const { displayJointItems, displayLetter } = await import('./home-rules.mjs');
+  const x = displayLetter({ item: 'flag', where: 'on the flagpole at the front of my unit', approved: 'the flagpole, about 18 months ago', duration: 'ongoing: holiday and sports flags', today: '2026-12-23' });
+  assert.match(x, /already approved this: the flagpole, about 18 months ago\. If it believes that approval was limited/);
+  assert.match(x, /I ask to keep displaying it\./);
+  assert.match(x, /treats them all the same/);
+  assert.doesNotMatch(x, /for ongoing|undefined|\.\./);
+  assert.doesNotMatch(displayLetter({ item: 'usflag' }), /treats them all|already approved/);
+  assert.equal(displayJointItems({ item: 'flag' }).length, 3);
+  assert.deepEqual(displayJointItems({ item: 'sale' }), []);
+}

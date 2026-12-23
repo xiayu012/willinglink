@@ -127,6 +127,7 @@ console.log('fine-dispute tests passed');
   assert.doesNotMatch(plain, /have not been cited/);
   assert.match(plain, /\n3\. Give me written notice of a hearing/);
   const sel = m.letterText({ state: 'Illinois', kind: 'condo', fines: ['$100, 2026-11-02, fence'], others: 'five other houses on Oak Street have the same fence.' });
+  assert.match(m.letterText({ state: 'Illinois', kind: 'condo', others: 'At least two other owners received similar letters' }), /About other homes in the community: At least two other owners received similar letters\./);
   assert.match(sel, /have not been cited: five other houses on Oak Street have the same fence\./);
   assert.match(sel, /\n3\. Tell me in writing whether this rule has been enforced against other owners in the past two years/);
   assert.match(sel, /\n4\. Give me written notice of a hearing/);
