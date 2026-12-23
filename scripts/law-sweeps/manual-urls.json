@@ -8,6 +8,10 @@
   {
    "url": "https://www.wyoleg.gov/statutes/compress/title16.pdf",
    "act": "public records"
+  },
+  {
+   "url": "https://www.wyoleg.gov/statutes/compress/title01.pdf",
+   "act": "landlord tenant"
   }
  ],
  "South Carolina": [
@@ -22,6 +26,10 @@
   {
    "url": "https://www.scstatehouse.gov/code/t30c004.php",
    "act": "public records"
+  },
+  {
+   "url": "https://www.scstatehouse.gov/code/t27c040.php",
+   "act": "landlord tenant"
   }
  ],
  "New York": [
@@ -86,6 +94,10 @@
   {
    "url": "https://newyork.public.law/laws/n.y._public_officers_law_section_89",
    "act": "public records"
+  },
+  {
+   "url": "https://www.nysenate.gov/legislation/laws/MDW/325",
+   "act": "landlord tenant"
   }
  ],
  "Rhode Island": [
@@ -118,6 +130,10 @@
   {
    "url": "https://webserver.rilegislature.gov/Statutes/TITLE38/38-2/38-2-9.htm",
    "act": "public records"
+  },
+  {
+   "url": "https://webserver.rilegislature.gov/Statutes/TITLE34/34-18/34-18-20.htm",
+   "act": "landlord tenant"
   }
  ],
  "Massachusetts": [
@@ -178,6 +194,10 @@
   {
    "url": "https://www.guamcourts.gov/CompilerofLaws/GCA/05gca/5gc010.PDF",
    "act": "public records"
+  },
+  {
+   "url": "https://col.guamcourts.gov/sites/default/files/21gc048.pdf",
+   "act": "landlord tenant"
   }
  ],
  "Kansas": [
@@ -241,6 +261,10 @@
   {
    "url": "https://www.ksrevisor.gov/statutes/chapters/ch45/045_002_0051.html",
    "act": "public records"
+  },
+  {
+   "url": "https://ksrevisor.gov/statutes/chapters/ch58/058_025_0051.html",
+   "act": "landlord tenant"
   }
  ],
  "California": [
@@ -279,6 +303,10 @@
   {
    "url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=GOV&sectionNum=7923.115.",
    "act": "public records"
+  },
+  {
+   "url": "https://california.public.law/codes/ca_civ_code_section_1962",
+   "act": "landlord tenant"
   }
  ],
  "Florida": [
@@ -330,6 +358,10 @@
   {
    "url": "https://florida.public.law/statutes/fla._stat._section_16.60",
    "act": "public records"
+  },
+  {
+   "url": "https://florida.public.law/statutes/fla._stat._section_83.50",
+   "act": "landlord tenant"
   }
  ],
  "Texas": [
@@ -340,6 +372,10 @@
   {
    "url": "https://statutes.capitol.texas.gov/Docs/GV/htm/GV.552.htm",
    "act": "public records"
+  },
+  {
+   "url": "https://texas.public.law/statutes/tex._prop._code_section_92.201",
+   "act": "landlord tenant"
   }
  ],
  "Arizona": [
@@ -362,6 +398,10 @@
   {
    "url": "https://www.azleg.gov/ars/41/01376-01.htm",
    "act": "public records"
+  },
+  {
+   "url": "https://www.azleg.gov/ars/33/01322.htm",
+   "act": "landlord tenant"
   }
  ],
  "Colorado": [
@@ -380,6 +420,10 @@
   {
    "url": "https://colorado.public.law/statutes/crs_24-72-205",
    "act": "public records"
+  },
+  {
+   "url": "https://colorado.public.law/statutes/crs_38-12-801",
+   "act": "landlord tenant"
   }
  ],
  "Illinois": [
@@ -444,6 +488,10 @@
   {
    "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=ggp&section=4-362&enactments=false",
    "act": "public records"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=grp&section=8-210&enactments=false",
+   "act": "landlord tenant"
   }
  ],
  "Minnesota": [
@@ -470,6 +518,10 @@
   {
    "url": "https://www.revisor.mn.gov/statutes/cite/13.085",
    "act": "public records"
+  },
+  {
+   "url": "https://www.revisor.mn.gov/statutes/cite/504B.181",
+   "act": "landlord tenant"
   }
  ],
  "New Hampshire": [
@@ -484,6 +536,10 @@
   {
    "url": "https://gc.nh.gov/rsa/html/VI/91-A/91-A-mrg.htm",
    "act": "public records"
+  },
+  {
+   "url": "https://gc.nh.gov/rsa/html/LV/540/540-mrg.htm",
+   "act": "landlord tenant"
   }
  ],
  "Ohio": [
@@ -502,6 +558,10 @@
   {
    "url": "https://codes.ohio.gov/ohio-revised-code/section-2743.75",
    "act": "public records"
+  },
+  {
+   "url": "https://codes.ohio.gov/ohio-revised-code/section-5321.18",
+   "act": "landlord tenant"
   }
  ],
  "Oregon": [
@@ -512,6 +572,10 @@
   {
    "url": "https://www.oregonlegislature.gov/bills_laws/ors/ors192.html",
    "act": "public records"
+  },
+  {
+   "url": "https://www.oregonlegislature.gov/bills_laws/ors/ors090.html",
+   "act": "landlord tenant"
   }
  ],
  "Utah": [
@@ -558,6 +622,10 @@
   {
    "url": "https://le.utah.gov/xcode/Title63G/Chapter2/63G-2.html",
    "act": "public records"
+  },
+  {
+   "url": "https://le.utah.gov/xcode/Title57/Chapter22/57-22-S4.html",
+   "act": "landlord tenant"
   }
  ],
  "Virginia": [
@@ -592,6 +660,10 @@
   {
    "url": "https://law.lis.virginia.gov/vacode/title2.2/chapter37/section2.2-3700/",
    "act": "public records"
+  },
+  {
+   "url": "https://law.lis.virginia.gov/vacode/title55.1/chapter12/section55.1-1216/",
+   "act": "landlord tenant"
   }
  ],
  "Washington": [
@@ -602,6 +674,10 @@
   {
    "url": "https://app.leg.wa.gov/RCW/default.aspx?cite=42.56&full=true",
    "act": "public records"
+  },
+  {
+   "url": "https://app.leg.wa.gov/RCW/default.aspx?cite=59.18.060",
+   "act": "landlord tenant"
   }
  ],
  "Wisconsin": [
@@ -636,6 +712,10 @@
   {
    "url": "https://docs.legis.wisconsin.gov/statutes/statutes/19/ii/37",
    "act": "public records"
+  },
+  {
+   "url": "https://docs.legis.wisconsin.gov/code/admin_code/atcp/090/134/04",
+   "act": "landlord tenant"
   }
  ],
  "Nevada": [
@@ -646,6 +726,10 @@
   {
    "url": "https://www.leg.state.nv.us/nrs/nrs-239.html",
    "act": "public records"
+  },
+  {
+   "url": "https://www.leg.state.nv.us/nrs/nrs-118a.html",
+   "act": "landlord tenant"
   }
  ],
  "Alabama": [
@@ -666,6 +750,10 @@
   {
    "url": "https://dec.alaska.gov/media/18536/3-08-2aac96.pdf",
    "act": "public records"
+  },
+  {
+   "url": "https://law.alaska.gov/pdf/consumer/LandlordTenant_web.pdf",
+   "act": "landlord tenant"
   }
  ],
  "Arkansas": [
@@ -678,12 +766,20 @@
   {
    "url": "https://www.cga.ct.gov/current/pub/chap_014.htm",
    "act": "public records"
+  },
+  {
+   "url": "https://www.cga.ct.gov/current/pub/chap_830.htm",
+   "act": "landlord tenant"
   }
  ],
  "Delaware": [
   {
    "url": "https://delcode.delaware.gov/title29/c100/index.html",
    "act": "public records"
+  },
+  {
+   "url": "https://delcode.delaware.gov/title25/c051/index.html",
+   "act": "landlord tenant"
   }
  ],
  "District of Columbia": [
@@ -694,6 +790,10 @@
   {
    "url": "https://code.dccouncil.gov/us/dc/council/code/sections/2-537",
    "act": "public records"
+  },
+  {
+   "url": "https://code.dccouncil.gov/us/dc/council/code/sections/42-3502.22",
+   "act": "landlord tenant"
   }
  ],
  "Georgia": [
@@ -730,6 +830,10 @@
   {
    "url": "https://oip.hawaii.gov/wp-content/uploads/2013/08/UIPA-Rules.pdf",
    "act": "public records"
+  },
+  {
+   "url": "https://www.capitol.hawaii.gov/hrscurrent/Vol12_Ch0501-0588/HRS0521/HRS_0521-0043.htm",
+   "act": "landlord tenant"
   }
  ],
  "Idaho": [
@@ -758,6 +862,10 @@
   {
    "url": "https://iga.in.gov/ic/2025/Title_5/Article_14/Chapter_5.pdf",
    "act": "public records"
+  },
+  {
+   "url": "https://iga.in.gov/ic/2025/Title_32/Article_31/Chapter_3.pdf",
+   "act": "landlord tenant"
   }
  ],
  "Iowa": [
@@ -768,6 +876,10 @@
   {
    "url": "https://www.legis.iowa.gov/docs/code/23.pdf",
    "act": "public records"
+  },
+  {
+   "url": "https://www.legis.iowa.gov/docs/code/562A.pdf",
+   "act": "landlord tenant"
   }
  ],
  "Kentucky": [
@@ -836,6 +948,10 @@
   {
    "url": "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-15-240a",
    "act": "public records"
+  },
+  {
+   "url": "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-554-634",
+   "act": "landlord tenant"
   }
  ],
  "Mississippi": [
@@ -860,6 +976,10 @@
   {
    "url": "https://revisor.mo.gov/main/OneSection.aspx?section=610.011",
    "act": "public records"
+  },
+  {
+   "url": "https://revisor.mo.gov/main/OneSection.aspx?section=535.185",
+   "act": "landlord tenant"
   }
  ],
  "Montana": [
@@ -874,6 +994,10 @@
   {
    "url": "https://archive.legmt.gov/bills/mca/title_0020/chapter_0060/part_0100/section_0090/0020-0060-0100-0090.html",
    "act": "public records"
+  },
+  {
+   "url": "https://archive.legmt.gov/bills/mca/title_0700/chapter_0240/part_0300/section_0010/0700-0240-0300-0010.html",
+   "act": "landlord tenant"
   }
  ],
  "Nebraska": [
@@ -892,6 +1016,10 @@
   {
    "url": "https://nebraskalegislature.gov/laws/statutes.php?statute=84-712.04",
    "act": "public records"
+  },
+  {
+   "url": "https://nebraskalegislature.gov/laws/statutes.php?statute=76-1417",
+   "act": "landlord tenant"
   }
  ],
  "New Jersey": [
@@ -918,18 +1046,30 @@
   {
    "url": "https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/ByChapter/Chapter_132.html",
    "act": "public records"
+  },
+  {
+   "url": "https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/ByChapter/Chapter_42.html",
+   "act": "landlord tenant"
   }
  ],
  "North Dakota": [
   {
    "url": "https://ndlegis.gov/cencode/t44c04.pdf",
    "act": "public records"
+  },
+  {
+   "url": "https://ndlegis.gov/cencode/t47c16.pdf",
+   "act": "landlord tenant"
   }
  ],
  "Oklahoma": [
   {
    "url": "https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os51.pdf",
    "act": "public records"
+  },
+  {
+   "url": "https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os41.pdf",
+   "act": "landlord tenant"
   }
  ],
  "Pennsylvania": [
@@ -954,6 +1094,10 @@
   {
    "url": "https://sdlegislature.gov/api/Statutes/1-27.html",
    "act": "public records"
+  },
+  {
+   "url": "https://sdlegislature.gov/api/Statutes/43-32.html?all=true",
+   "act": "landlord tenant"
   }
  ],
  "Tennessee": [
@@ -978,6 +1122,10 @@
   {
    "url": "https://legislature.vermont.gov/statutes/section/01/005/00319",
    "act": "public records"
+  },
+  {
+   "url": "https://legislature.vermont.gov/statutes/fullchapter/09/137",
+   "act": "landlord tenant"
   }
  ],
  "West Virginia": [
@@ -992,6 +1140,10 @@
   {
    "url": "https://code.wvlegislature.gov/29B-1-7/",
    "act": "public records"
+  },
+  {
+   "url": "https://code.wvlegislature.gov/37-6/",
+   "act": "landlord tenant"
   }
  ],
  "U.S. Virgin Islands": [

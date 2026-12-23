@@ -18,7 +18,7 @@ const MIS = t.misfire || {}; // 人读过、确认摘错的辖区也要对账
 const need = R.filter((r) => !only || only.has(r.name)).filter((r) => MIS[r.name] || !(r.kept || []).some((k) => (hasRe ? hasRe.test(k.sentence) : true))).map((r) => r.name);
 const SEC = /§+\s?[0-9][0-9A-Za-z.:()-]*|\b[0-9]{1,3}[A-Z]?[-:.][0-9][0-9A-Za-z.:()-]{2,}/g;
 const isYes = (text) => /^\W*yes\b/i.test(text);
-const body = (name) => ({ model: 'perplexity/sonar', max_tokens: 450, messages: [{ role: 'user', content: auditQuestion(name, t.ask) }] });
+const body = (name) => ({ model: 'perplexity/sonar', max_tokens: 450, messages: [{ role: 'user', content: auditQuestion(name, t.ask, t.look) }] });
 const ex = examOf(t);
 const exam = [
   ...Object.keys(ex.yes).map((n) => ({ item: n, want: 'YES', ok: isYes })),
