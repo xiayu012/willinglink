@@ -474,6 +474,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(d?.body ?? "", /\d\. Tell me whether the roof is a common element under the declaration\./);
   assert.doesNotMatch(d?.body ?? "", /sue you/);
 }
+// 新房围栏没人答：市里要的信、开发商、去掉“____”（2026-12-23，1ezdxww）
+{
+  const said = "New construction, the neighborhood isn't finished yet. I want a fence and concrete pads. The city needs a letter from the HOA before it gives a permit. I applied June 27. The CC&Rs say if the Declarant doesn't approve or disapprove within 30 days they are deemed disapproved.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "change-request", facts: { change: "fence", details: "a fence and concrete pads", applied: "June 27", silent: true, limit: "if the Declarant does not approve or disapprove within 30 days they are deemed disapproved (section blank: ____)" } })] }, { content: "Ready." }) });
+  const body = made?.drafts.find((x) => x.id === "change-request")?.body ?? "";
+  assert.match(body, /^To the Declarant[\s\S]*they give 30 days to decide[\s\S]*permit office/);
+  assert.doesNotMatch(body, /____|deemed/);
+}
 // 给法院的陈述里，编号清单是请法院下的命令：AI 想到的问题不许接进去（2026-12-23 俄勒冈帖）
 {
   const made = await talk(undefined, "My Oregon neighbor follows me and threatened me", { call: script({ tool_calls: [call("draft_letter", { id: "harassment-order", facts: { state: "Oregon", incidents: "My neighbor follows me and threatened me" }, alsoAsk: ["What is the full name and address of the neighbor?"] })] }, { content: "Here it is." }) });
