@@ -7,7 +7,14 @@ import { ownerWords } from "./owner-words";
 // 只有三类不开：会话样本（里面有别的住户的话）、测试（假人假号码会被当真）、二进制和锁文件。这个仓库本来就是公开的。
 const ROOTS = ["lib/fretgone", "workers/gmail", "docs", "app", ".claude", "CLAUDE.md"];
 const TEXT = /\.(ts|tsx|mjs|md|sql|yaml)$/;
-const CLOSED = /(^|\/)(node_modules|worktrees|evals|settings[^/]*\.json)(\/|$)|\.test\.|guide-notes\.ts$/;
+const CLOSED = /(^|\/)(node_modules|worktrees|evals|settings[^/]*\.json)(\/|$)|\.test\.|guide-notes\.ts$|\/(guide-cards|card-zh)\/index\.ts$/;
+
+// byId：那一行里没写功能编号，编号只在文件名里，按编号找也要找得到。
+const GROUPED: { folder: string; name: string; byId?: true }[] = [
+  { folder: "workers/gmail/law-sweeps/", name: "workers/gmail/law-sweeps.mjs" },
+  { folder: "lib/fretgone/open/guide-card", name: "lib/fretgone/open/guide-cards.ts" },
+  { folder: "lib/fretgone/brain/card-zh/", name: "lib/fretgone/brain/card-text.ts", byId: true },
+];
 
 type SourceFile = { file: string; lines: string[] };
 let cache: SourceFile[] | undefined;
@@ -37,25 +44,26 @@ async function sources(): Promise<SourceFile[]> {
 export async function searchProject(query: string): Promise<{ hits: { at: string; text: string }[]; note?: string }> {
   const words = [...new Set(query.toLowerCase().split(/[\s,，、;；]+/).filter((w) => w.length > 1))].slice(0, 12);
   const hits: { at: string; score: number; text: string }[] = [];
-  // 法条扫查记录一个主题一个文件（workers/gmail/law-sweeps/），合起来仍算一份：总共最多给三处，别把别的文件挤掉。
-  const sweeps: typeof hits = [];
-  let sweepsAt = 0;
+  // 一条内容一个文件的文件夹（法条扫查记录、内行卡、卡片中文短字），合起来仍算一份：总共最多给三处，别把别的文件挤掉。
+  const groups = new Map<string, { at: number; hits: typeof hits }>();
   for (const f of await sources()) {
-    const sweep = f.file.startsWith("workers/gmail/law-sweeps/");
-    const name = sweep ? "workers/gmail/law-sweeps.mjs" : f.file.toLowerCase();
+    const grouped = GROUPED.find((g) => f.file.startsWith(g.folder) || f.file === g.name);
+    const group = grouped?.name;
+    const id = grouped?.byId && f.file !== group ? path.basename(f.file, ".ts") : "";
+    const name = group ?? f.file.toLowerCase();
     const bonus = words.filter((w) => name.includes(w)).length;
     const here: typeof hits = [];
     f.lines.forEach((l, i) => {
-      const low = l.toLowerCase();
+      const low = `${id && l ? `${id} ` : ""}${l.toLowerCase()}`;
       const n = words.filter((w) => low.includes(w)).length;
       if (n) here.push({ at: `${f.file}:${i + 1}`, score: n * 2 + bonus, text: l.trim().slice(0, 320) });
     });
-    if (sweep || f.file === "workers/gmail/law-sweeps.mjs") {
-      if (!sweeps.length) sweepsAt = hits.length;
-      sweeps.push(...here);
+    if (group) {
+      if (!groups.has(group)) groups.set(group, { at: hits.length, hits: [] });
+      groups.get(group)?.hits.push(...here);
     } else hits.push(...here.sort((a, b) => b.score - a.score).slice(0, 3));
   }
-  hits.splice(sweepsAt, 0, ...sweeps.sort((a, b) => b.score - a.score).slice(0, 3));
+  for (const g of [...groups.values()].reverse()) hits.splice(g.at, 0, ...g.hits.sort((a, b) => b.score - a.score).slice(0, 3));
   const top = hits.sort((a, b) => b.score - a.score).slice(0, 12).map(({ at, text }) => ({ at, text }));
   return top.length ? { hits: top } : { hits: [], note: "Nothing found. Comments and logs are mostly in Chinese, letters and law in English: try both." };
 }
