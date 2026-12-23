@@ -381,6 +381,8 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(withAlsoAsk(ctx.body, kept), /2\. Reverse the late fees\.\n3\. Show how and when[^\n]+\n4\. Hold collection on the \$1,000[^\n]+\n5\. Confirm[^\n]+\n\nPlease reply in writing\./);
   assert.match(withAlsoAsk("Dear neighbor,\n\nThe music is loud.\n\nThank you.", ["Could we agree on quiet after 10 pm?"]), /loud\.\n\nI also ask:\n- Could we agree on quiet after 10 pm\?\n\nThank you\./);
   assert.equal(withAlsoAsk("x", []), "x");
+  // 问用户的话不许进寄给别人的信
+  assert.deepEqual(keepAsks(["What is the HOA's name, so the letter can be finished?", "Confirm in writing who receives and answers owner records requests"], ctx), ["Confirm in writing who receives and answers owner records requests."]);
   const made = await talk(undefined, "Ohio HOA. My roof leaks and the board ignores me", { call: script({ tool_calls: [call("draft_letter", { id: "repair", facts: { state: "Ohio", problem: "roof leak" }, alsoAsk: ["Tell me whether the roof is a common element under the declaration", "Or I will sue you"] })] }, { content: "Ready." }) });
   const d = made.drafts.find((x) => x.id === "repair");
   assert.deepEqual(d?.alsoAsk, ["Tell me whether the roof is a common element under the declaration."]);

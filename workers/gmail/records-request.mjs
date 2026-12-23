@@ -288,6 +288,18 @@ const ASKS = (ca) => ({
   lawsuit: ['for each lawsuit the association has been part of in the past five years: the complaint, any judgment or settlement, the engagement letter with the association\'s lawyer, the legal invoices and the amounts paid'],
 });
 
+// 他点了名的那份文件里已经说到的，就不再叠一整套同类的（2026-12-23 读帖 16hzr9l，科州：点名要纪要、合同、储备金研究，
+// 信里又各来一遍，还多出“授权该决定的纪要”，可他没说过什么决定；十条长单子正好给对方拖延和收费的理由）。
+const NAMED = {
+  financial: /budget|financial|statement of/i,
+  ledger: /bank statement|ledger|check register/i,
+  meetings: /minutes/i,
+  contract: /contract|agreement/i,
+  minutes: /minutes/i,
+  invoice: /invoice/i,
+  reserves: /reserve/i,
+};
+
 const ANSWER = {
   none: 'I have not had an answer.',
   summary: 'I was given a summary. It does not show who was paid, for what, or when, so I am asking for the documents behind it.',
@@ -308,7 +320,7 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
   if (toManager.length) return ['Hi,', '', ...toManager.map((k) => MANAGER[/** @type {keyof typeof MANAGER} */ (k)]).join('\n\n').split('\n'), '', 'Please reply to all. Thank you.', ...sign].join('\n');
   const law = recordsLaw(state, condo);
   const all = ASKS(state === 'California');
-  const picked = need.filter((k) => k in all);
+  const picked = need.filter((k) => k in all && !NAMED[/** @type {keyof typeof NAMED} */ (k)]?.test(t(which)));
   const lines = (picked.length || which ? picked : ['financial']).flatMap((k) => all[/** @type {keyof typeof all} */ (k)]);
   const before = t(asked);
   return [
@@ -331,7 +343,8 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。
     ...(court ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
     '',
-    'Please reply to this email.',
+    // 要走挂号信的州，纸信上不能写“回复这封邮件”。
+    recordsNote(state, condo)?.includes('certified mail') ? 'Please reply in writing, by email or letter.' : 'Please reply to this email.',
     ...sign,
   ].join('\n');
 }

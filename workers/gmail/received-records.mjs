@@ -329,7 +329,7 @@ const stillWanted = (i) => (i.status === 'missing' ? i.text : [
 /** 原信的落款照抄；认不出就留一条线让他自己签。 */
 export function signature(letter) {
   const lines = String(letter || '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim());
-  const from = lines.findLastIndex((l) => /^(?:please reply to (?:this email|all)[^a-z]*(?:thank you\.)?|sincerely,?|thank you[,.]?|regards,?|best(?: regards)?,?)$/i.test(l));
+  const from = lines.findLastIndex((l) => /^(?:please reply (?:to (?:this email|all)|in writing, by email or letter)[^a-z]*(?:thank you\.)?|sincerely,?|thank you[,.]?|regards,?|best(?: regards)?,?)$/i.test(l));
   const got = from >= 0 ? lines.slice(from + 1).filter((l) => l && !/^_+$|^--$|^sent (?:from|via)/i.test(l)).slice(0, 3) : [];
   return got.length && got.every((l) => l.length <= 100) ? got : ['_'.repeat(28)];
 }
