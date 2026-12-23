@@ -1,5 +1,6 @@
 import { ACCOUNT_STATES, KIND_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, escrowNote, letterText, newOwnersNote } from "@/workers/gmail/account-dispute.mjs";
 import { fineDebt, foundLetter } from "@/workers/gmail/fine-debt.mjs";
+import { oldDuesStep } from "@/workers/gmail/old-dues.mjs";
 import { collectorPaidLetter } from "@/workers/gmail/account-cleared.mjs";
 import { STATE } from "../common";
 import { type Answers, choicesOf, lists, SIGN, texts, type FeatureField, type FeatureManifest } from "../types";
@@ -33,6 +34,7 @@ export const accountDispute: FeatureManifest = {
       { title: "Say what is wrong", text: `Tick everything that fits and give the amounts and dates.${has(a, "chargeback") ? " Photograph the spot today, with the date." : ""}` },
       ...(has(a, "blamed") ? [{ title: "Ask anyone who saw it for one line", text: "A neighbor who saw what happened, or who knows you were not there, can write one sentence with the date and sign it. Attach it with any message or photo you have from that day." }] : []),
       { title: "Send it to the board and the manager", text: has(a, "sold") ? "Attach the page of your closing papers that shows the sale and its date. Cover any account numbers." : "Attach the receipt or the notice if you have one. Keep paying what you don't dispute." },
+      ...(has(a, "unbilled") ? [oldDuesStep(typeof a.state === "string" ? a.state : "", kindOf(a) === "condo" || a.condo === true)] : []),
       ...(cleared(a) ? [{ title: "Get the paid letter from the collector", text: "The second letter below asks the collection agency to confirm in writing that the account is paid and closed. Attach your receipt, and keep its answer: you may need it when you sell or refinance." }] : has(a, "collection", "lawsuit") ? [{ title: "Write to the collector too", text: "Choose the collector below for a second letter that asks them to prove the debt. Send it within 30 days of their first notice." }] : []),
       ...(has(a, "collection", "lawsuit") && !cleared(a) && !foundOf(a) ? [{ title: "When their papers arrive, compare them", text: "Check that each notice is dated before the hearing or the charge it is about, that the rule and the photo match what they say, that each fine is on the schedule in force that day, that the interest adds up, and that every payment you made is there. Come back with what does not match, one per line, and this page writes the letter that asks them to correct it." }] : []),
       { title: "If nobody answers", text: `Keep the copy to contact@fretgone.com on your email. No answer in ${has(a, "sold", "blamed") ? "15" : "30"} days, and we send you a follow-up.` },
