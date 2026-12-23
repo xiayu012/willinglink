@@ -215,6 +215,12 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
     assert.match(String(good), /Sec\. 5.*ten business days/);
     const made = await legalBasis("Ohio", "records", async () => '{"cite":"Sec. 9","quote":"The association must answer every owner within five days and pay a penalty of one hundred dollars."}', found);
     assert.equal(made, null);
+    // 公寓的信不引只管独栋小区的法
+    const quote = "The association shall make records available within ten business days of a written request by a member.";
+    const planned = (async () => [{ url: "https://x.gov/chapter_47F.html", text: quote }]) as never;
+    const answer = async () => JSON.stringify({ cite: "47F-3-118", quote });
+    assert.equal(await legalBasis("North Carolina", "records", answer, planned, "condo"), null);
+    assert.match(String(await legalBasis("North Carolina", "records", answer, planned, "hoa")), /47F-3-118/);
   }
   for (const s of ["Reply yes and I will write the reply to the board.", "Just say \"yes\" and I'll draft it.", "回复“好”我就帮您写给董事会。"]) assert.ok(askedForYes(s), s);
   for (const s of ["I have written the letter; send it today.", "Say what you received and when.", "Did the board say yes to your request?"]) assert.ok(!askedForYes(s), s);

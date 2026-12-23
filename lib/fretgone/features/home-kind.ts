@@ -41,3 +41,15 @@ export function isRenter(said: string): boolean {
   const s = said.replace(/\u2019/g, "'");
   return !OWNER.test(s) && !/\brent(ed|ing|s)?( \w+){0,3} out\b|\b(rent|renting|lease|leasing)( \w+){0,4} to (a|an|my|our|the|some)\b/i.test(s) && RENTER.some((r) => r.test(s));
 }
+
+// 只管一种房子的法（按来源网址认）。两种都管的共同利益法（内华达 116、科罗拉多 38-33.3 等）不在里面，照用。
+// 伊利诺伊 765 ILCS 160 名叫“共同利益社区”，但不管公寓。
+const HOA_LAW = /homeowner|planned-communit|property-owners-association|chapter_?47f|illinois-common-interest-community-association|421j|cite=64\.38|\b720\b/i;
+const CONDO_LAW = /condominium(?!-and-common)|horizontal-property|unit-ownership|apartment-ownership|unit-property|chapter_?47c|cite=64\.34|\b718\b/i;
+
+/** 这段条文管不管他那种房子（2026-12-23 读帖 bx25n1：北卡公寓的信引了只管独栋小区的 47F-3-107）。没说住哪种就都留。 */
+export function lawFits(url: string, kind: unknown) {
+  if (kind !== "hoa" && kind !== "condo") return true;
+  const hoa = HOA_LAW.test(url), condo = CONDO_LAW.test(url);
+  return hoa === condo || (kind === "condo" ? condo : hoa);
+}
