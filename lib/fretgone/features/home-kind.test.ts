@@ -4,6 +4,7 @@ import { homeKind, isRenter, lawFits, onlyTheirKind } from "./home-kind";
 
 assert.equal(homeKind("We are a single family HOA in North Carolina"), "hoa");
 assert.equal(homeKind("my condo board"), "condo");
+assert.equal(homeKind("a planned community with houses in Texas"), "hoa");
 assert.equal(homeKind("our board"), "");
 const body = openMeetingsLetter({ state: "North Carolina", problems: ["closed"] });
 assert.match(body, /Chapter 47F[\s\S]*Chapter 47C/);
