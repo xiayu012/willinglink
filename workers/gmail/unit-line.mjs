@@ -5,7 +5,7 @@
 // 来看现场的人只能说哪一层坏了、水从哪来，定不了归谁，所以请他把这两样拍照记下来。洞不能敞着等，先问能不能临时盖上，并说明盖上不等于认账。
 // 归谁所有和归谁修不是一回事：有的声明书把公共部分的保养交给业主，所以信里主动问这一条，也不说“所以一定是你们修”。
 // 同一句话管着小区里每一间同样的储物间，邻居可以一起要一个对所有人都一样的答复。
-// 56 个辖区的结论和原文在 law-sweeps/unit-line.mjs。佛州、路易斯安那、密歇根、威斯康星只说“单元以外都是公共部分”，没说墙的哪一层算单元，不引。
+// 56 个辖区的结论和原文在 law-sweeps/unit-line.mjs。佛州、路易斯安那、密歇根、威斯康星只说“单元以外都是公共部分”，没说墙的哪一层算单元，不引。肯塔基、纽约、罗德岛、得州、关岛没抓到网页原文，也不引。
 import { human } from './dates.mjs';
 
 /** finish：面层归单元，其余归公共；inner：边界就是内表面；main / outer / bearing：法条把地基、主墙（外墙、承重墙）、屋顶列为公共部分。
@@ -27,7 +27,6 @@ export const UNIT_LINE = {
   Indiana: { kind: 'main', cite: 'IC 32-25-2-4' },
   Iowa: { kind: 'outer', cite: 'Iowa Code §499B.2(5)' },
   Kansas: { kind: 'finish', cite: 'K.S.A. §58-3102(a)' },
-  Kentucky: { kind: 'finish', cite: 'KRS 381.9127(1)' },
   Maine: { kind: 'finish', cite: '33 M.R.S. §1602-102(1)' },
   Maryland: { kind: 'finish', cite: 'Md. Code, Real Prop. §11-103', docs: 'the declaration or plat says', since: 'for condominiums created on or after July 1, 1981' },
   Massachusetts: { kind: 'main', cite: 'G.L. c. 183A, §1', docs: 'the master deed says' },
@@ -40,18 +39,15 @@ export const UNIT_LINE = {
   'New Hampshire': { kind: 'finish', cite: 'RSA §356-B:12(II)', docs: 'the condominium instruments say' },
   'New Jersey': { kind: 'main', cite: 'N.J.S.A. §46:8B-3(d)', docs: '' },
   'New Mexico': { kind: 'finish', cite: 'NMSA §47-7B-2(A)' },
-  'New York': { kind: 'main', cite: 'N.Y. Real Property Law §339-e' },
   'North Carolina': { kind: 'finish', cite: 'N.C.G.S. §47C-2-102(1)' },
   'North Dakota': { kind: 'inner', cite: 'N.D.C.C. §47-04.1-06(1)', docs: 'the deeds, declaration or plan say' },
   Ohio: { kind: 'inner', cite: 'Ohio Revised Code §5311.03(D)(1)', docs: 'the declaration or drawings say' },
   Oklahoma: { kind: 'main', cite: '60 O.S. §503(i)' },
   Oregon: { kind: 'finish', cite: 'ORS §100.510(2)' },
   Pennsylvania: { kind: 'finish', cite: '68 Pa.C.S. §3202(1)' },
-  'Rhode Island': { kind: 'finish', cite: 'R.I. Gen. Laws §34-36.1-2.02(1)' },
   'South Carolina': { kind: 'main', cite: 'S.C. Code §27-31-20', docs: '' },
   'South Dakota': { kind: 'main', cite: 'SDCL §43-15A-5', docs: 'the master deed or lease says' },
   Tennessee: { kind: 'finish', cite: 'Tenn. Code §66-27-302(1)' },
-  Texas: { kind: 'finish', cite: 'Texas Property Code §82.052(1)', docs: 'the declaration or plat says' },
   Utah: { kind: 'finish', cite: 'Utah Code §57-8-7.2(2)' },
   Vermont: { kind: 'finish', cite: '27A V.S.A. §2-102(1)' },
   Virginia: { kind: 'finish', cite: 'Virginia Code §55.1-1912(2)', docs: 'the condominium instruments say' },
@@ -59,7 +55,6 @@ export const UNIT_LINE = {
   'West Virginia': { kind: 'finish', cite: 'W. Va. Code §36B-2-102(1)' },
   Wyoming: { kind: 'main', cite: 'Wyoming Statutes §34-20-103(a)(ii)' },
   'Puerto Rico': { kind: 'bearing', cite: 'Section 17(a)(2) of the Condominium Act (Act 129-2020)', docs: '' },
-  Guam: { kind: 'main', cite: '21 GCA §45102(f)' },
   'U.S. Virgin Islands': { kind: 'main', cite: '28 V.I.C. §901(f)' },
   'Northern Mariana Islands': { kind: 'finish', cite: 'Public Law 3-86 §2-102(1)' },
 };
