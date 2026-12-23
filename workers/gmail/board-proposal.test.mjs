@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { boardProposalLetter } from './board-proposal.mjs';
+import { boardProposalLetter, proposalJointItems, votersNotice } from './board-proposal.mjs';
 
 const blank = boardProposalLetter({ today: '2026-12-18' });
 assert.doesNotMatch(blank, /\[|\.\.|§/);
@@ -14,6 +14,17 @@ assert.match(full, /The proposal: Trash cans may be at the curb[^\n]*pickup day\
 assert.match(full, /2\. Let me speak for it at that meeting, and take a vote on it/);
 assert.match(full, /\n\nAna\n12 Elm St$/);
 assert.match(boardProposalLetter({ kind: 'drop', director: true }), /\n\nAs a member of the board, I am asking the board to consider dropping a rule or plan\./);
+// 业主表决、日期还没定
+{
+  const a = { kind: 'draft', ownersVote: true, proposal: 'no fine for a first violation', why: 'a $500 fine is five times the yearly dues', today: '2026-12-23' };
+  const l = boardProposalLetter(a);
+  assert.match(l, /change to our documents that owners will vote on\. Please change it before the vote\./);
+  assert.match(l, /1\. Put this part to its own vote[\s\S]*5\. Tell every owner the date of the vote, and what happens/);
+  assert.doesNotMatch(l, /lets the board adopt this rule itself|\(\)/);
+  assert.match(votersNotice(a)?.body ?? '', /vote on a change to our documents\.\n/);
+  assert.equal(proposalJointItems(a).length, 3);
+  assert.equal(votersNotice({ ...a, ownersVote: false }), null);
+}
 console.log('board-proposal tests passed');
 {
   const v = boardProposalLetter({ kind: 'volunteer', proposal: 'weed and replant the bed at the entrance', offer: 'a Saturday of work and $400', today: '2026-12-19' });
