@@ -8,6 +8,7 @@
 import { whereElse } from './state-offices.mjs';
 import { addDays, fineToday, parseDate, stripForward, protestLines, CA_NEXT } from './fine-dispute.mjs';
 import { MEETING_STATES } from './special-meeting-states.mjs';
+import { LATE_FEE_SPLIT, lateFeeAsk, lateFeeRule } from './late-fee-limits.mjs';
 
 export const ACCOUNT_STATES = MEETING_STATES;
 
@@ -68,8 +69,43 @@ const FACTS_FL_CONDO = ['Payments go to interest, late fees and costs before the
 
 /** 首页上显示的州法要点（没有就返回空数组）。 */
 export function accountLawLines(state, kind = 'hoa') {
-  if (state === 'Florida' && kind === 'condo') return FACTS_FL_CONDO;
-  return FACTS[state] || [];
+  const facts = state === 'Florida' && kind === 'condo' ? FACTS_FL_CONDO : FACTS[state] || [];
+  const late = lateFeeRule(state, kind);
+  return late ? [...facts, late.fact] : facts;
+}
+
+/** 公寓和独栋小区引的法条不同的州：页面要问是不是公寓（以前只问佛州，亚利桑那和新泽西的公寓条文永远用不上）。 */
+export const KIND_STATES = [...new Set(['Florida', 'Arizona', 'New Jersey', ...LATE_FEE_SPLIT])];
+
+const LATE = /\blate[- ](fees?|charges?|penalt(y|ies))\b|\binterest\b/i;
+/** 这封信要不要写滞纳金上限：勾了滞纳金，或经过里提到。自己不认属于协会、或只是要回自己的钱时不写。 */
+function lateAsk(p, problems) {
+  if (problems.includes('notmember') || problems.every((x) => x === 'owed')) return '';
+  return problems.includes('fees') || LATE.test(p.details || '') ? lateFeeAsk(p.state, p.kind, p.today) : '';
+}
+
+const THIRD = /\b(he|she|him|his|her|hers|they|them|their|theirs)\b/i;
+const VERBS = { has: 'have', is: 'am', does: 'do', says: 'say', disputes: 'dispute', believes: 'believe', wants: 'want', asks: 'ask', pays: 'pay', owes: 'owe', needs: 'need' };
+const PAST = 'was|had|did|paid|sent|got|received|made|mailed|asked|called|wrote|emailed|bought|moved|never|always|already|disputed|missed|set';
+/**
+ * 经过段落（2026-12-23）：信以本人名义写，AI 归纳的经过却常写成“The homeowner was charged… April..”。
+ * 双句号并成一个，句尾补上。整段没有“我”、又分明在说寄信人自己时，才改成第一人称；
+ * 提到前任业主、别的业主，或有拿不准指谁的代词、认不出的句式，就一字不动，宁可绕口也不改错人。
+ */
+export function tidyDetails(text, name = '') {
+  let t = String(text || '').replace(/\s+/g, ' ').trim().replace(/(?<!\.)\.\s?\.(?!\s?\.)/g, '.');
+  if (/[\p{L}\p{N})%"'”’]$/u.test(t)) t += '.';
+  if (/\b(I|me|my|mine|we|us|our)\b/.test(t) || /\b(previous|former|prior|past|new|next|other|another|each|every|all|first|second|co)[- ]?(home|unit|property)?[- ]?owner/i.test(t)) return t;
+  const full = String(name || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const who = `\\b(?:the (?:homeowner|unit owner|property owner|owner|sender|user)${full.includes(' ') ? `|${full}` : ''})(?![-\\w])`;
+  const out = t
+    .replace(/\btheir (own )?(account|payments?|dues|home|house|unit|lot|checks?|bank|autopay|balance|mortgage)\b/gi, (_m, own, x) => `my ${own || ''}${x}`)
+    .replace(new RegExp(`${who}['’]s\\b`, 'gi'), 'my')
+    .replace(new RegExp(`\\b(to|from|for|by|charged|told|billed|sent|gave|fined|against|asked|notified) ${who}(?= *(?:$|[.,;]|\\$?\\d|(?:a|an|to|in|on|for|that|the)\\b))`, 'gi'), '$1 me')
+    .replace(new RegExp(`${who} (${Object.keys(VERBS).join('|')}|${PAST})\\b`, 'gi'), (_m, verb) => `I ${VERBS[verb.toLowerCase()] || verb}`)
+    .replace(/(^|[.!?] )my\b/g, '$1My');
+  // 没改干净（还剩“the owner”或他、她、他们）就整段退回原样；一处“我”都没改出来的也不动。
+  return THIRD.test(out) || new RegExp(who, 'i').test(out) || !/\b(I|me|my)\b/i.test(out) ? t : out;
 }
 
 // 2026-12-21 起诉或止赎时，信里加一句“该州法律在协会止赎前要求的前提条件”（条文原句来自本地法条库，见 law-sweeps.mjs“协会为欠费止赎前必须满足的条件”，56 个辖区查过）。
@@ -183,6 +219,7 @@ const subjectFor = (ref, what) => `${what} [FG-AC-${ref}]`;
 export function letterText(p) {
   const law = accountLaw(p.state, p.kind) || {};
   const problems = p.problems.length ? p.problems : ['fees'];
+  const details = tidyDetails(p.details, p.name);
   // 追多年前的钱时，只要两年的明细不够用。
   const asks = problems.every((x) => x === 'notmember') ? [] : [`Send me an itemized statement ${problems.includes('unbilled') || problems.includes('prior') ? 'going back to the first amount you are asking for' : 'for the last 24 months'}. Show every charge, every payment, and how each payment was applied.`];
   if (problems.includes('misapplied')) asks.push(`Correct how my payment was applied. Reverse any late fee or interest caused by the error.${law.order ? ` ${law.order}` : ''}`);
@@ -201,6 +238,7 @@ export function letterText(p) {
     'Send me the payoff statement or certificate the association gave for my purchase, and show how the amounts in it were paid. If an amount was left out of it, tell me the provision that makes me responsible for that amount.',
   );
   if (problems.includes('fees') && !problems.includes('missing') && !problems.includes('unbilled')) asks.push(p.details ? 'Reverse the late fees and interest described above, or show me the rule and the missed payment behind each one.' : 'Reverse any late fees and interest that are not supported, or show me the rule and the missed payment behind each one.');
+  if (lateAsk(p, problems)) asks.push(lateAsk(p, problems));
   if (problems.includes('chargeback')) {
     asks.push(`Before any damage charge is made or voted on, send me the invoice, the evidence that my household caused it, and the rule that allows it. Then give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
     // 2026-12-10 重读 IL 车碰门禁案：证据会消失（监控通常几周就被覆盖），先要求保全，比事后要发票更要紧。
@@ -233,7 +271,7 @@ export function letterText(p) {
     p.hoaName ? `To the Board of Directors and the manager, ${p.hoaName}` : 'To the Board of Directors and the manager',
     '',
     p.home ? `I am writing about my account for ${p.home}.` : 'I am writing about my account.',
-    ...(p.details ? ['', `What is wrong: ${p.details}`] : []),
+    ...(p.details ? ['', `What is wrong: ${details}`] : []),
     '',
     'Please:',
     ...asks.map((a, i) => `${i + 1}. ${a}`),
@@ -275,6 +313,7 @@ export function collectorLetter(p) {
     'Until you mail me verification, please stop collection, as the law requires after a timely dispute.',
     'Do not report this debt as undisputed or record a lien in the meantime.',
     ...(p.problems.includes('lawsuit') ? ['', 'A court case has been filed. Please also send the case number, how my payments were credited against the amount claimed, and what you will file to end the case and release any lis pendens once the correct amount is paid.', 'This letter is not my answer to the court and does not give up any defense.'] : []),
+    ...(lateAsk(p, p.problems) ? ['', `This is also what I asked the association: ${lateAsk(p, p.problems)}`] : []),
     ...(law.collection ? ['', `${law.collection} If that notice was not sent, I do not owe your fees.`] : []),
     '',
     'Please reply in writing to this email address.',
@@ -373,6 +412,7 @@ export function followUpEmail(ref, c) {
       '- No late fees or interest on them.',
       '- No collection and no lien.',
       '- Do not list them as owed on any resale or payoff statement.',
+      ...((c.problems || []).includes('fees') && lateFeeAsk(c.state, c.kind, c.today) ? ['', lateFeeAsk(c.state, c.kind, c.today)] : []),
       ...(law.collection ? ['', law.collection] : []),
       ...(c.owner_name ? ['', c.owner_name] : []),
       '---',
@@ -404,7 +444,7 @@ export async function handleAccountDisputeMail({ ref, subject, body, sender }, {
   if (direct) {
     const today = fineToday();
     // 直接发出去的信里认出是哪类事，跟进时用得上；交不进钱的 10 天就跟进。
-    const problems = [['collection', /written payoff statement/i], ['lawsuit', /court case has been filed/i], ['nopay', /ready to pay what I owe/i], ['closing', /a sale is closing/i]].filter(([, re]) => re.test(String(body))).map(([k]) => k);
+    const problems = [['fees', /Reverse\s+(the|any)\s+late\s+fees\s+and\s+interest/i], ['collection', /written payoff statement/i], ['lawsuit', /court case has been filed/i], ['nopay', /ready to pay what I owe/i], ['closing', /a sale is closing/i]].filter(([, re]) => re.test(String(body))).map(([k]) => k);
     const due = addDays(today, problems.includes('closing') ? 4 : problems.includes('nopay') ? 10 : 30);
     const hoa = String(body || '').match(/^\s*To the Board of Directors and the manager,\s*(.+)$/im)?.[1]?.trim() || '';
     const created = await db`insert into fretgone.account_dispute_case (reference, owner_email, state, kind, hoa_name, problems, stage, letter_sent_on, follow_due)
@@ -447,7 +487,7 @@ export async function accountDisputeClock({ sql, sendPlain }) {
   const today = fineToday();
   const late = await sql`update fretgone.account_dispute_case set stage='followup_sent', updated_at=now()
     where stage='waiting' and follow_due < ${today}
-    returning reference, owner_email, owner_name, state, kind, hoa_name, home, to_char(letter_sent_on,'YYYY-MM-DD') as letter_sent_on`;
+    returning reference, owner_email, owner_name, state, kind, hoa_name, home, problems, to_char(letter_sent_on,'YYYY-MM-DD') as letter_sent_on`;
   for (const c of late) {
     await sendPlain(c.owner_email, followUpEmail(c.reference, c)).catch(e => console.error('Account follow-up failed:', c.reference, e.message));
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('account_dispute', 'followup_emailed', ${c.reference})`.catch(() => {});
