@@ -11,12 +11,14 @@ import { human } from './dates.mjs';
 export const UNAUTH_DAYS = 7;
 export const ONGOING_DAYS = 1;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+// 放进句子中间的话，开头的 Our、An 改小写（2026-12-23 线上实测：“work done at Our front yard: An old tree…”）。专有名字不动。
+const mid = (x) => t(x).replace(/^(Our|My|The|An?|All|Some|Two|Three|Several|One)\b/, (w) => w.toLowerCase());
 
 export function unauthorizedWorkLetter({ what = '', where = '', when = '', who = '', contractor = '', damage = '', shared = false, ongoing = false, next = '', state = '', unlisted = false, agenda = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, ongoing ? ONGOING_DAYS : UNAUTH_DAYS);
   const nextLine = ongoing && next ? [`I understand more work is planned ${t(next)}.`] : [];
   const court = `Work like this cannot be undone afterwards. If I do not have written confirmation by the end of ${human(due)} that it has stopped, I intend to ask a court for a temporary order pausing it until both sides are heard. If you agree in writing to pause, that will not be needed.`;
-  const intro = `I am writing about work done${where ? ` at ${t(where)}` : ' on my property'}${onWhen(when)}${what ? `: ${t(what)}` : ''}. I did not give permission for it.`;
+  const intro = `I am writing about work done${where ? ` at ${mid(where)}` : ' on my property'}${onWhen(when)}${what ? `: ${mid(what)}` : ''}. I did not give permission for it.`;
   const meeting = state === 'California' && unlisted ? [
     '',
     `California Civil Code §4930(a) says a board may not discuss or take action on an item at a nonemergency meeting unless it was on the agenda in the meeting notice, apart from the exceptions the section lists.${agenda ? ` The agenda said only "${t(agenda)}".` : ''} Under §4955 a member may ask a court for declaratory or injunctive relief within one year, a member who prevails is entitled to reasonable attorney's fees and costs, and the court may impose a civil penalty of up to $500 for each violation.`,
@@ -25,7 +27,7 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
     return [
       hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
       '',
-      `I am writing to ask you to stop work${where ? ` at ${t(where)}` : ' on the common property'}${what ? `: ${t(what)}` : ''}.`,
+      `I am writing to ask you to stop work${where ? ` at ${mid(where)}` : ' on the common property'}${what ? `: ${mid(what)}` : ''}.`,
       ...(damage ? [`So far: ${t(damage)}.`] : []),
       ...nextLine,
       ...meeting,
@@ -53,7 +55,8 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
     ...meeting,
     '',
     `Please send me, by ${human(due)}:`,
-    '1. Written confirmation that no further work will be done on or in my property until I have agreed to it in writing.',
+    // 读帖 2026-12-23（1c5owgi，内华达）：同一个业主一边催外墙维修、一边发这封，原来写“没有我书面同意什么都别动”，两封信打架。
+    '1. Written confirmation that, apart from repairs I have asked for, no further work will be done on or in my property until I have agreed to it in writing.',
     '2. The written authority for this work: the board decision and the date of the meeting at which it was made, or the provision of the governing documents that allows it.',
     '3. The name of the person who instructed the work and the name and contact details of the contractor.',
     ...(damage ? ['4. Who will pay to repair the damage, and by what date it will be repaired.'] : []),
