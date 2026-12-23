@@ -20,6 +20,14 @@ assert.doesNotMatch(recordsRequestLetter({ which: 'the 2023 roof contract' }), /
   assert.doesNotMatch(w, /authorized the decision|reply to this email/);
   assert.match(recordsRequestLetter({ need: ['minutes'], state: 'Ohio' }), /authorized the decision[^]+reply to this email/);
 }
+// 要章程时请协会写明还有没有别的；点名已经说到章程的，不再叠一遍
+{
+  const g = recordsRequestLetter({ need: ['governing'], which: 'The recorded CC&Rs and all amendments', answer: 'promised', state: 'Ohio' });
+  assert.equal(g.split('\n').filter((l) => l.startsWith('- ')).length, 1);
+  assert.match(g, /\n4\. Tell me in writing whether any other recorded document applies to my home/);
+  assert.match(recordsRequestLetter({ need: ['evidence', 'governing'] }), /\n4\. Keep any video[^\n]*\n5\. Tell me in writing/);
+  assert.doesNotMatch(recordsRequestLetter({ need: ['ledger'] }), /\n4\. /);
+}
 // 加州才引阳台检查和储备金计划的条文
 assert.match(recordsRequestLetter({ need: ['inspection'], state: 'California' }), /§5551/);
 assert.doesNotMatch(recordsRequestLetter({ need: ['inspection'], state: 'Florida' }), /§5551/);

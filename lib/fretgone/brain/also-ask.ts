@@ -21,6 +21,8 @@ const CONCEPTS: [ask: RegExp, inLetter: RegExp][] = [
   [/\b(one|single) (written )?(contact|person|point of contact)\b/i, /\b(one|single) (written )?(contact|person|point of contact)\b/i],
   [/^(did|was|has|have|whether|tell me whether)\b.{0,80}\bboard('s)? (vote|voted|approve[d]?|decide[d]?|decision)\b/i, /\bwhether the board (decided|voted|approved)\b/i],
   [/\b(stop|no|halt) (any |all )?(further|more|additional) (work|digging)\b/i, /\bno (further|more) work\b/i],
+  // “写明是哪一条，没有就书面确认没有”：信里已经分成两条要了（2026-12-23 读帖 1qzue6i、k6a5z2，连着两次重复）。
+  [/\b(provision|section|rule)\b.*\bor (confirm|state|say)\b.*\b(none|no such|not exist)/i, /\b(exact )?provision, with its section number\b/i],
 ];
 const sameQuestion = (ask: string, line: string) => CONCEPTS.some(([a, l]) => a.test(ask) && (l.test(line) || a.test(line)));
 
