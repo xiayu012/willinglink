@@ -50,4 +50,10 @@ for (let i = 0; i < 6; i++) pg.drawText(`Ex parte applications must be filed by 
 const read = await readPages([pdfUrl], async (_u, init) => (!/application\/pdf/.test(init.headers.accept) ? new Response('', { status: 406 }) : new Response(await big.save(), { headers: { 'content-type': 'application/pdf' } })), 'urgent-stop');
 assert.match(read[0].text, /room 5/);
 assert.deepEqual(Object.keys(verify(say({ person: { value: 'Yes, go in person.', quote: 'You must file your forms in person in the Civil Division office).', page: 1 } }), pages)), ['person']); // 句尾多一个句号不算错
+// 限额案件的窗口不是这种申请的窗口。
+const la = [{ url: 'https://www.lacourt.org/pdf/FAQs-LimitedJuris-Dept94.pdf', text: 'File at the first floor window, Room 102.' }, { url: 'https://www.lacourt.ca.gov/Chap3.pdf', text: 'In unlimited civil cases file in Room 111 of the courthouse. In limited civil cases file in Room 102 of the courthouse.' }];
+const room = (n, quote, page) => verify(say({ address: { value: `File in Room ${n}.`, quote, page } }), la, 'urgent-stop').address;
+assert.equal(room(102, 'File at the first floor window, Room 102', 1), undefined);
+assert.equal(room(102, 'In limited civil cases file in Room 102', 2), undefined);
+assert.ok(room(111, 'In unlimited civil cases file in Room 111', 2));
 console.log('court trip tests passed');

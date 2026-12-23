@@ -47,7 +47,8 @@ export async function POST(request: Request) {
   const kind = typeof body.kind === "string" && KINDS.includes(body.kind) ? body.kind : "harassment";
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
   // 同一个县、不同的申请各存一份；防骚扰那种沿用原来的键。地名里不会有冒号，不会撞。
-  const key = `${kind === "harassment" ? "" : `${kind}: `}${place.toLowerCase().replace(/\bcounty\b/g, "county").trim()}`;
+  // 后面的数字：摘答案的规矩改了就加一，旧答案不再用。
+  const key = `${kind === "harassment" ? "" : `${kind} 2: `}${place.toLowerCase().replace(/\bcounty\b/g, "county").trim()}`;
   const url = process.env.POSTGRES_URL?.trim();
   const sql = url ? postgres(url, { max: 1, idle_timeout: 5 }) : null;
   try {
