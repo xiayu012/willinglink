@@ -20,6 +20,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { stateNamed } from "./states";
+import { homeKind, onlyTheirKind } from "@/lib/fretgone/features/home-kind";
 import { legalBasis, searchLaw, searchSamples } from "./law-search";
 import { ourLaw } from "./our-law";
 import { type BuildRef, signedBuild } from "./builds";
@@ -282,7 +283,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     got[f2.key] = t.length <= 900 ? t : t.slice(0, 900).replace(/(?<=[.!?。！？])[^.!?。！？]*$/, "").trim();
   }
   const blanks: string[] = [];
-  if (manifestById(id)?.ownWords) for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /\[[^\]]+\]|«|»/.test(x)) { blanks.push(k); delete got[k]; }
+  // 方括号空格子对所有信都不收（2026-12-22 打果树帖：停工信里印出 [exact date]）。
+  for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /\[[^\]]+\]|«|»/.test(x)) { blanks.push(k); delete got[k]; }
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];
@@ -298,6 +300,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const gaps = form ? missing(form, values).map((x) => x.key) : [];
   // 信随州变的功能，页面在知道州之前不出信：这里也当作缺，免得它说“信在屏幕上了”而屏幕上没有。
   if (m?.fields.some((x) => x.kind === "state" && x.gate) && !values.state && !gaps.includes("state")) gaps.push("state");
+  const kind = homeKind(said);
+  if (kind) values.homeKind = kind;
   const answers = { ...m?.defaults, ...values };
   const draft: Draft = { id, title: f.title, href: f.href, values, missing: gaps };
   if (m && !gaps.includes("state")) {
@@ -308,7 +312,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
       if (watch) draft.subject += ` ${watch === "group" ? groupTag(newGroupRef()) : escalationTag(newEscalationRef())}`;
       if (watch || m.cc) draft.cc = [...new Set([m.cc, watch ? "contact@fretgone.com" : ""].filter(Boolean))].join(", ");
     }
-    draft.body = m.letter(answers);
+    draft.body = onlyTheirKind(m.letter(answers), kind);
   }
   // 自己写页面的功能（邻居、漏水、联名）也有写信的函数：聊天和邮件里一样当场给全文（2026-12-21 实测：邮件里原来只给一个链接）。
   const own = !m && !gaps.length ? pageLetter(id, values) : null;
@@ -339,7 +343,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const law = draft.body
     ? draft.body.split("\n").filter((l) => /§|^Under [A-Z]/.test(l.trim()))
     : id === "hold-meeting" || id === "hold-election" ? courtStep(String(values.state ?? "")) : [];
-  return { ...(draft.body && channel === "web" ? { replyNow: "The letter is on their screen, where they can read it. Say only what they need in order to act: that it is ready, and anything that changes what they do, such as a date they could miss or a fact you still need. Before keeping a sentence, ask whether dropping it would cost them anything; what the letter says they can read there, so do not list or summarize its contents, and never say the same thing in two languages. Two short sentences are usually enough. Lay it out so it reads easily. You cannot send or email it; they send it themselves." } : {}), ...(m?.ownWords && draft.body ? { readItThrough: "Read the letter below as the board member who receives it. If a sentence is broken, repeats another, says something they did not say, or leaves out what matters most to them, fix it now by calling draft_letter again with better facts (an empty string clears a key). Never ask them to delete or repair anything in it. If it reads well, answer them." } : {}), ...jointFor(m, answers, channel, draft), missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { mustTellThem: `${note} (Your reply must say this in plain words. A date or a deadline comes first; if theirs may have passed, say so and what still helps.)` } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "Compare each deadline in this law with what they told you. If one has already passed, or the law gives a penalty, fees, a deemed approval or a court remedy that applies to them, you must say it in one plain sentence with the condition it depends on. Only if none of that applies, say just that the letter is ready." } : {}), letter: draft.body ? (old || ownWords || m?.ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. Do not describe its wording; say what read_feature says it does.") };
+  return { ...(draft.body && channel === "web" ? { replyNow: "The letter is on their screen, where they can read it. Say only what they need in order to act: that it is ready, and anything that changes what they do, such as a date they could miss or a fact you still need. Before keeping a sentence, ask whether dropping it would cost them anything; what the letter says they can read there, so do not list or summarize its contents, and never say the same thing in two languages. Two short sentences are usually enough. Lay it out so it reads easily. You cannot send or email it; they send it themselves. Never tell them to fill in blanks or brackets unless the letter has them." } : {}), ...(m?.ownWords && draft.body ? { readItThrough: "Read the letter below as the board member who receives it. If a sentence is broken, repeats another, says something they did not say, or leaves out what matters most to them, fix it now by calling draft_letter again with better facts (an empty string clears a key). Never ask them to delete or repair anything in it. If it reads well, answer them." } : {}), ...jointFor(m, answers, channel, draft), missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { mustTellThem: `${note} (Your reply must say this in plain words. A date or a deadline comes first; if theirs may have passed, say so and what still helps.)` } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "Compare each deadline in this law with what they told you. If one has already passed, or the law gives a penalty, fees, a deemed approval or a court remedy that applies to them, you must say it in one plain sentence with the condition it depends on. Only if none of that applies, say just that the letter is ready." } : {}), letter: draft.body ? (old || ownWords || m?.ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. No letter has been written: never say one is ready. Say they can open the page below, and what read_feature says it does.") };
 }
 
 /** 能请邻居联署的信：网页上信的下面有按钮（app/joint-letter.tsx）；邮件里没有按钮，把要发的那封给它。 */

@@ -1,5 +1,6 @@
 "use client";
 
+import { onlyTheirKind } from "@/lib/fretgone/features/home-kind";
 import { cardText } from "@/lib/fretgone/brain/card-text";
 import { useEffect, useRef, useState } from "react";
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
@@ -76,7 +77,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
     // 信随州变的功能：还没问到州就先不出信。
     const gate = m.fields.find((f) => f.kind === "state" && (f.required || f.gate));
     if (gate && !answers[gate.key]) return [];
-    const body = m.letter(answers) + (item.lawNote ? `\n\n${item.lawNote}` : "");
+    const body = onlyTheirKind(m.letter(answers), answers.homeKind) + (item.lawNote ? `\n\n${item.lawNote}` : "");
     return body ? [{ m, item, answers, body }] : [];
   });
   const pages = items.filter((i) => !MANIFESTS.some((x) => x.id === i.id) && PAGES[slugOf(i.href)]);
