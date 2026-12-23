@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { MANIFEST_BY_ID } from "@/lib/fretgone/features/defs";
-import { HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID } from "./first-step";
+import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, petitionMode } from "./first-step";
 
 const yes = [
   "I'm in Florida and our HOA keeps denying my patio cover. I want to sue them.",
@@ -58,4 +58,12 @@ for (const [x, want] of [
   ["I own the home and rent it out. The HOA fined me and my tenant ignores me.", false], // 他是业主
   ["The HOA fined me for a trash bin.", false],
 ] as [string, boolean][]) assert.equal(needsWhoHandles(x), want, x);
+// 全部帮我办 + 罢免或开会（起因帖 13ll87n）
+assert.equal(asksForAll("Handle all of it. Write whatever she needs now"), true);
+assert.equal(asksForAll("全部帮我办"), true);
+assert.equal(asksForAll("How do I handle the pool closure?"), false);
+assert.equal(petitionMode("She got over 50% of owners to sign a petition for the president to step down"), "remove");
+assert.equal(petitionMode("We want to call a special meeting about the budget"), "meeting");
+assert.equal(petitionMode("The board cancelled the vote on the budget"), null);
+assert.equal(petitionMode("They want me to remove my fence before the board meeting. I signed nothing"), null);
 console.log("first step ok");
