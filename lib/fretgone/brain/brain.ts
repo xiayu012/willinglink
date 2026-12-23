@@ -6,7 +6,8 @@ import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
-import { HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID } from "./first-step";
+import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode } from "./first-step";
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
@@ -784,6 +785,18 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       return null;
     });
     if (got?.text) {
+      // “全部帮我办”，排在最前的却是联名、罢免、开会那一页，而它没动：代码备好并点名，不留在购物车里等他发现。
+      const mode = channel === "web" && !outsider && offers[0]?.id === "petition" && asksForAll(text) ? petitionMode(theirWords(state)) : null;
+      const home = MEETING_STATES.find((x) => x === knownFacts(state.drafts).state || stateNamed(theirWords(state)).includes(x.toLowerCase()));
+      if (mode && home && !state.drafts.some((d) => d.id === "petition") && !(draftLetter(state, "petition", { mode, state: home }, channel) as { error?: string }).error) {
+        const main = offers.shift();
+        offer = offers[0]?.id;
+        steps.push("start:petition");
+        const zhTitle = /[\u4e00-\u9fff]/.test(got.text) && main?.zh?.title;
+        const line = zhTitle ? `最要紧的一步也备好了，在下面打开：${zhTitle}。` : `The step that decides this is also below, to open when you are ready: ${main?.title}.`;
+        got.text += `\n\n${line}`;
+        if (!lite) onText?.(`\n\n${line}`);
+      }
       const wroteNow = new Set(steps.filter((x) => x.startsWith("draft_letter:")).map((x) => x.slice(13)));
       const rest = outsider || channel !== "web" ? "" : alsoReady(got.text, state.drafts.filter((d) => wroteNow.has(d.id)));
       if (rest) { got.text += `\n\n${rest}`; if (!lite) onText?.(`\n\n${rest}`); }
