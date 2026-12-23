@@ -11,7 +11,7 @@ assert.equal(petAllowedWhenBought('Our CC&Rs allow two dogs. The board now wants
 
 const a = { issue: 'bought', state: 'Arizona', condo: true, pet: 'one small dog', boughtWhen: 'closed in November 2026', documents: 'The CC&Rs I was given say pets are allowed in the home and on a leash outside', told: 'The president told me that a ban passed 11 to 9 at the annual meeting', offer: 'keep her on a leash; pick up after her', name: 'Ana Reyes', home: '12 Elm Street', today: '2026-12-23' };
 const body = petRuleLetter(a);
-assert.match(body, /The CC&Rs I was given say pets are allowed[^\n]* I relied on that when I bought\./);
+assert.match(body, /The CC&Rs I was given say pets are allowed[^\n]* I bought with those documents in hand\./);
 assert.match(body, /Under A\.R\.S\. §33-1227\(C\), an amendment to the condominium's declaration takes effect only when it is recorded\./);
 assert.match(body, /confirm in writing that the declaration I was given still applies/);
 assert.match(body, /stay for the rest of its life[\s\S]*- Keep her on a leash\.\n- Pick up after her\./);

@@ -523,7 +523,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const said = "My mom bought a condo in Arizona a month ago with a small dog. The CC&Rs from before closing say pets are allowed. Now the president says no pets, after an 11 to 9 vote.";
   const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "Arizona", condo: true, pet: "one small dog" } }), call("draft_letter", { id: "rules-vote", facts: { rule: "the no pets rule", problems: ["unrecorded"] } })] }, { content: "Ready." }) });
   assert.deepEqual(made?.drafts.map((x) => x.id), ["pet-rule"]);
-  assert.match(made?.drafts[0].body ?? "", /I relied on that when I bought[\s\S]*§33-1227\(C\)/);
+  assert.match(made?.drafts[0].body ?? "", /I bought with those documents in hand[\s\S]*§33-1227\(C\)/);
 }
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {

@@ -26,7 +26,7 @@ export function petBoughtLetter({ pet = '', boughtWhen = '', documents = '', tol
   const law = amendmentLawLine(state, condo);
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager', '',
-    `I bought my home here${t(boughtWhen) ? ` (${t(boughtWhen)})` : ''} after reading the community documents I was given before closing. ${sentence(documents) || 'They allow pets.'} I relied on that when I bought.`,
+    `I bought my home here${t(boughtWhen) ? ` (${t(boughtWhen)})` : ''}. ${sentence(documents) || 'The community documents I was given before closing allow pets.'} I bought with those documents in hand.`,
     ...(t(pet) ? [`My pet: ${t(pet)}.`] : []),
     ...(sentence(told) ? ['', sentence(told)] : []),
     '', 'I ask the board to confirm in writing that my pet may stay.',
