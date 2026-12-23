@@ -11,6 +11,7 @@
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { MODIFICATION_CA, MODIFICATION_FL, MODIFICATION_TX, SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
+import { cameraLines } from './security-camera.mjs';
 
 export const CHANGE_DAYS = 14;
 // 读帖 2026-12-19：东西坏了等审批的（1dohgzs 空调坏了 17 天、室内 85 度；1hzxarg 破窗等了两个多月；1l1n63d 屋顶在漏、规定最多等 45 天）。
@@ -167,6 +168,8 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       ...(approval ? ['If the board believes it can withdraw its written approval, tell me the provision it relies on and why.'] : []),
       ...(applied && !limit ? ['Tell me how many days the governing documents give the board to decide, and the date that period started.'] : []),
     ].map((a, i) => `${i + 1}. ${a}`),
+    // 业主自己的摄像头（得州、犹他）：先写最对口的那条。这里不知道是不是公寓，条文自带适用范围。
+    ...(rule ? [] : cameraLines(state, null, details)),
     ...(change === 'solar' && state === 'Texas' ? [
       '',
       SOLAR_TX,
