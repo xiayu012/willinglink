@@ -1,0 +1,51 @@
+import "server-only";
+
+import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
+import { withDb } from "@/lib/fretgone/violation/store";
+import { inviteMail } from "@/workers/gmail/owner-survey.mjs";
+import { costText, countHomes, homesOf, NONE, resultLine } from "@/workers/gmail/owner-survey-count.mjs";
+import { type Answer, load, type Person } from "./actions";
+
+type Home = { home: string; unit: string; people: Person[] };
+
+/** 一个人打开自己的链接看到的一切。业主只拿到自己那户的回答；总数要等董事会发出来才给他。 */
+export async function loadSurvey(key: string) {
+  return withDb(async (sql) => {
+    const x = await load(sql, key);
+    if (!x) return null;
+    const { s, me, people, answers } = x;
+    const homes = homesOf(people) as Home[];
+    const count = countHomes(s.options, homes, answers);
+    const choices = [...s.options.map((o, i) => ({ n: i + 1, text: o.text, cost: costText(o, homes.length) })), { n: 0, text: NONE, cost: "" }];
+    const late = s.stage === "open" && new Date(s.close_at) <= new Date();
+    const shared = Boolean(s.shared_at);
+    const base = { hoa: s.hoa_name, question: s.question, background: s.background, stage: s.stage, late, closes: s.close_text, closeAt: new Date(s.close_at).toISOString(), choices, shared, note: s.share_note || "" };
+    const result = { rows: count.rows, answered: count.answered, homes: count.homes, missing: count.missing, line: resultLine(count) };
+    if (me.role === "owner") {
+      const mine = answers.find((a) => a.home === me.home);
+      const by = mine && !mine.by_board && mine.person_id !== me.id ? people.find((p) => p.id === mine.person_id)?.name || "another owner of your home" : "";
+      return { ...base, role: "owner" as const, unit: me.unit || "", mine: mine ? { choice: mine.choice, comment: by ? "" : mine.comment, by, byBoard: mine.by_board } : null, result: shared ? result : null };
+    }
+    const bad = await sql<{ email: string; status: string }[]>`select distinct email, status from fretgone.owner_survey_mail where ref=${s.ref} and status in ('failed', 'unsure')`;
+    const [{ waiting }] = await sql<{ waiting: number }[]>`select count(*)::int as waiting from fretgone.owner_survey_mail where ref=${s.ref} and status in ('queued', 'sending')`;
+    const starter = people.find((p) => p.starter);
+    const sample = homes.flatMap((h) => h.people).find((p) => p.email);
+    const row = (h: Home) => {
+      const a = answers.find((v: Answer) => v.home === h.home);
+      return { home: h.home, unit: h.unit, names: h.people.map((p) => p.name).filter(Boolean).join(", "), email: h.people.some((p) => p.email), choice: a ? a.choice : null, comment: a?.comment || "", byBoard: Boolean(a?.by_board), at: a ? formatWhen(new Date(a.at), s.tz) : "" };
+    };
+    return {
+      ...base, role: "board" as const, starter: me.starter, result, waiting, bad: bad.map((r) => r.email),
+      options: s.options, homes: homes.map(row), directors: people.filter((p) => p.role === "board").length,
+      reachable: homes.filter((h) => h.people.some((p) => p.email)).length,
+      emails: new Set(people.filter((p) => p.role === "owner" && p.email).map((p) => p.email)).size,
+      // 链接换成占位：预览里不能带真业主的链接，董事点进去就能替他答。
+      preview: s.stage === "draft" && sample ? inviteMail(s, sample, starter, homes.length).body.replace(/https?:\/\/\S+$/, "[a private link for each owner]") : "",
+      contacts: people.filter((p) => p.role === "owner" && !answers.some((a) => a.person_id === p.id)).map((p) => ({ id: p.id, label: [p.unit, p.name, p.email || "no email"].filter(Boolean).join(", ") })),
+      printed: formatWhen(new Date(), s.tz),
+    };
+  });
+}
+export type View = NonNullable<Awaited<ReturnType<typeof loadSurvey>>>;
+export type BoardView = Extract<View, { role: "board" }>;
+export type OwnerView = Extract<View, { role: "owner" }>;

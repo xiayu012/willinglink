@@ -1,0 +1,60 @@
+"use client";
+
+import { type FormEvent, useEffect, useState } from "react";
+import styles from "../violation/[key]/violation.module.css";
+import { type Content, ContentFields, inDays, payload } from "./content-fields";
+
+const EMPTY: Content = { question: "", background: "", choices: [{ id: 1, text: "", cost: "", per: "year" }, { id: 2, text: "", cost: "", per: "year" }], day: "" };
+
+export function StartForm() {
+  const [content, setContent] = useState<Content>(EMPTY);
+  const [owners, setOwners] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  // 截止先替他填好：十天。放在这里填，免得服务器和浏览器的日期对不上。
+  useEffect(() => setContent((c) => (c.day ? c : { ...c, day: inDays(10) })), []);
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.currentTarget));
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/fretgone/owner-survey/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+        ...payload(content), hoaName: d.hoaName, name: d.name, email: d.email, directors: d.directors, owners, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
+      const x = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(x.error);
+      setSent(true);
+    } catch (err) {
+      setError((err instanceof Error && err.message) || "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (sent) return <section className={styles.card} role="status"><h2>Check your email</h2><p>We sent you one link. Read the survey there the way owners will see it, change what you like, and send it. No owner has been contacted.</p></section>;
+  const lines = owners.split(/\r?\n/).filter((l) => l.trim()).length;
+  return (
+    <form className={styles.form} onSubmit={submit}>
+      <section className={styles.card}>
+        <h2>What to ask</h2>
+        <ContentFields value={content} onChange={setContent} homes={lines > 1 ? lines : 0} />
+      </section>
+      <section className={styles.card}>
+        <h2>Who answers</h2>
+        <label>Every owner, one per line: unit or address, name, email<textarea rows={6} required maxLength={60000} value={owners} onChange={(e) => setOwners(e.target.value)} autoCapitalize="none" spellCheck={false} placeholder={"12 Oak Lane, Ana Ruiz, ana@example.com\n14 Oak Lane, Sam Cole, sam@example.com"} /></label>
+        <p className={styles.muted}>You can paste it from a spreadsheet. Two owners of one home count as one answer. No email? Leave it out, and enter that home’s answer yourself when you have it.</p>
+      </section>
+      <section className={styles.card}>
+        <h2>The board</h2>
+        <label>Association’s name<input name="hoaName" required maxLength={200} autoComplete="organization" /></label>
+        <label>Your name<input name="name" required maxLength={100} autoComplete="name" /></label>
+        <label>Your email<input name="email" type="email" required maxLength={254} autoComplete="email" /></label>
+        <label>The other directors’ emails (optional)<textarea name="directors" rows={2} inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="luis@example.com" /></label>
+        <p className={styles.muted}>They get the result too.</p>
+      </section>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      <button type="submit" className={styles.primary} disabled={busy}>{busy ? "Sending" : "Send it to me first"}</button>
+    </form>
+  );
+}

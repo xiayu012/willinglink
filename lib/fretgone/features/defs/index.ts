@@ -5,6 +5,7 @@ import { accessCutoff } from "./access-cutoff";
 import { accountDispute } from "./account-dispute";
 import { adr } from "./adr";
 import { amendment } from "./amendment";
+import { askOwners } from "./ask-owners";
 import { assessmentIncrease } from "./assessment-increase";
 import { authorityRequest } from "./authority-request";
 import { bankAccess } from "./bank-access";
@@ -158,6 +159,7 @@ export const MANIFEST_BY_ID = {
 export const LISTED_BY_ID = {
   "adr": adr,
   "amendment": amendment,
+  "ask-owners": askOwners,
   "bank-access": bankAccess,
   "binding-order": bindingOrder,
   "board-seats": boardSeats,

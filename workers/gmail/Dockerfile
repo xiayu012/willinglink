@@ -38,6 +38,8 @@ COPY group-tally.mjs ./
 COPY violation-case.mjs ./
 COPY board-consent.mjs ./
 COPY board-consent-states.mjs ./
+COPY owner-survey.mjs ./
+COPY owner-survey-count.mjs ./
 COPY violation-link.mjs ./
 COPY violation-rules.mjs ./
 COPY special-assessment.mjs ./

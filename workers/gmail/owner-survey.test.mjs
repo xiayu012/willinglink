@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+process.env.FRETGONE_MATTER_SECRET = 'test';
+const { costText, countHomes, homesOf, resultLine, resultLines } = await import('./owner-survey-count.mjs');
+const { handleSurveyMail, inviteMail, sharedMail, surveyClock, surveyReference, surveyTag } = await import('./owner-survey.mjs');
+const { newPersonId, personFromKey, personKey } = await import('./violation-link.mjs');
+
+// 每户费用
+assert.equal(costText({ cost: null, per: 'once' }, 60), '');
+assert.equal(costText({ cost: 0, per: 'year' }, 60), 'No extra cost');
+assert.equal(costText({ cost: 1250.5, per: 'year' }, 60), '$1,250.50 per home, each year');
+assert.equal(costText({ cost: 10000, per: 'total' }, 60), 'About $167 per home, once ($10,000 split equally across 60 homes)');
+
+// 按户计票：一户两位业主算一户；不在名单上的户、超出范围的选项不算；没回的单列
+const owner = (id, home, email) => ({ id: id.repeat(20), role: 'owner', name: `Owner ${id}`, email, unit: `Lot ${home}`, home, starter: false });
+const people = [{ id: 'z'.repeat(20), role: 'board', name: 'Pat Lee', email: 'pat@example.com', starter: true }, owner('a', '1', 'a@example.com'), owner('b', '1', 'b@example.com'), owner('c', '2', 'c@example.com'), owner('d', '3', null), owner('e', '4', 'e@example.com')];
+const homes = homesOf(people);
+assert.deepEqual(homes.map((h) => [h.home, h.people.length]), [['1', 2], ['2', 1], ['3', 1], ['4', 1]]);
+const options = [{ text: 'The association keeps the wall', cost: 60, per: 'year' }, { text: 'Each owner keeps their part', cost: null, per: 'once' }];
+const count = (list) => countHomes(options, homes, list.map(([home, choice]) => ({ home, choice })));
+const c = count([['1', 1], ['2', 1], ['3', 0], ['99', 2], ['4', 7]]);
+assert.deepEqual(c.rows.map((r) => r.count), [2, 0, 1]);
+assert.deepEqual([c.answered, c.homes, c.missing], [3, 4, 1]);
+assert.equal(resultLine(c), 'Most chose “The association keeps the wall”: 2 of the 3 homes that answered.');
+assert.match(resultLine(count([['1', 1], ['2', 2]])), /^It is a tie, with 1 home each/);
+assert.equal(resultLine(count([])), 'No home answered, out of 4.');
+{ // 最多但没过半，不说成“多数”
+  const many = homesOf(Array.from({ length: 5 }, (_, i) => owner(String(i), String(i), null)));
+  assert.match(resultLine(countHomes(options, many, [[0, 1], [1, 1], [2, 2], [3, 0], [4, 2]].map(([h, choice]) => ({ home: String(h), choice })).slice(0, 4))), /^Half chose “The association keeps the wall”: 2 of the 4/);
+  assert.match(resultLine(countHomes([...options, { text: 'Third' }], many, [[0, 1], [1, 1], [2, 2], [3, 0], [4, 3]].map(([h, choice]) => ({ home: String(h), choice })))), /^The largest group, but less than half, chose “The association/);
+}
+assert.ok(resultLines(c).includes('Did not answer: 1'));
+
+// 链接和别的功能互相打不开
+const id = newPersonId();
+assert.equal(personFromKey(personKey(id, 'survey'), 'survey'), id);
+assert.equal(personFromKey(personKey(id, 'survey'), 'consent'), null);
+assert.equal(surveyReference(`Re: x ${surveyTag('0123456789')}`), '0123456789');
+
+// 邀请信：写明不是表决、一户一份、谁看得到；每个方案和“都不选”都在
+const now = new Date('2027-01-10T12:00:00Z');
+const base = { ref: '0123456789', hoa_name: 'The Oak Hill HOA', question: 'Who should take care of the wall?', background: 'The plat gives each owner a part.', options, stage: 'open', close_at: '2027-01-15T05:00:00Z', close_text: 'Thursday, January 14, 2027 at 9:00 PM PST', sent_at: '2027-01-05T05:00:00Z', closed_at: null, shared_at: null, share_note: null, marks: [], created_at: '2027-01-04T05:00:00Z' };
+const inv = inviteMail(base, people[1], people[0], 4);
+for (const part of ['The board of the Oak Hill HOA', '1. The association keeps the wall. $60 per home, each year.', '2. Each owner keeps their part.', 'none of these', 'This is a survey, not a vote.', 'One answer counts per home', 'only ever see the totals', 'Pat Lee, for the board']) assert.ok(inv.body.includes(part), part);
+// 发给全体的结果：只有总数，没有谁选了什么
+const pub = sharedMail({ ...base, share_note: 'We will draft an amendment.' }, people[1], c);
+assert.ok(pub.body.includes('The association keeps the wall: 2') && pub.body.includes('We will draft an amendment.') && !pub.body.includes('Lot'));
+
+// 时钟：假库只认用到的几句
+function fake(survey, answers = []) {
+  const s = { ...base, marks: [], ...survey };
+  let queue = [];
+  let n = 0;
+  const db = async (st, ...v) => {
+    const q = st.join('?').replace(/\s+/g, ' ').trim();
+    if (q.startsWith('update fretgone.owner_survey_mail set status=\'unsure\'')) return [];
+    if (q.startsWith('select * from fretgone.owner_survey where')) return [{ ...s }];
+    if (q.startsWith('select id, role')) return people;
+    if (q.startsWith('select home, choice')) return answers.map(([home, choice]) => ({ home, choice }));
+    if (q.includes('array_append(marks')) { if (s.marks.includes(v[0])) return []; s.marks.push(v[0]); return [{ ref: s.ref }]; }
+    if (q.includes("set stage='closed'")) { if (s.stage !== 'open') return []; s.stage = 'closed'; s.closed_at = now; return [{ ...s }]; }
+    if (q.startsWith('delete from fretgone.owner_survey_mail')) { queue = []; return []; }
+    if (q.startsWith('insert into fretgone.owner_survey_mail')) { queue.push({ id: ++n, email: v[2], subject: v[3], body: v[4] }); return []; }
+    if (q.startsWith("update fretgone.owner_survey_mail set status='sending'")) { const x = queue.shift(); return x ? [x] : []; }
+    if (q.startsWith('update fretgone.owner_survey_mail set status=')) return [];
+    throw new Error(q);
+  };
+  db.begin = (fn) => fn(db);
+  return { db, s, queued: (x) => queue.push(x) };
+}
+const tick = async (f, at) => { const out = []; await surveyClock({ db: f.db, send: async (to, m) => { out.push({ to, ...m }); }, now: new Date(at) }); return out; };
+{ // 过半：只催没回的户，同一户两位业主里有一位答了就都不催；告诉董事还差谁；只一次
+  const f = fake({}, [['1', 1]]);
+  assert.deepEqual((await tick(f, '2027-01-08T00:00:00Z')), [], '没到一半不催');
+  const out = await tick(f, '2027-01-10T12:00:00Z');
+  assert.deepEqual(out.map((m) => m.to).sort(), ['c@example.com', 'e@example.com', 'pat@example.com']);
+  assert.ok(out.find((m) => m.to === 'pat@example.com').body.includes('Lot 3 (no email on your list)'));
+  assert.deepEqual(await tick(f, '2027-01-10T12:10:00Z'), []);
+  // 最后一天再催一次，不再告诉董事
+  assert.deepEqual((await tick(f, '2027-01-14T06:00:00Z')).map((m) => m.to).sort(), ['c@example.com', 'e@example.com']);
+  // 到期：没寄出的提醒作废，结果只给董事，只一次
+  f.queued({ id: 99, email: 'late@example.com', subject: 'x', body: 'x' });
+  const end = await tick(f, '2027-01-15T05:01:00Z');
+  assert.deepEqual(end.map((m) => m.to), ['pat@example.com']);
+  assert.ok(end[0].body.includes('Only one home answered') && end[0].body.includes('Did not answer: 3'));
+}
+{ // 结束三天还没告诉业主：提醒董事一次
+  const f = fake({ stage: 'closed', closed_at: '2027-01-06T00:00:00Z' });
+  assert.equal((await tick(f, '2027-01-10T00:00:00Z')).length, 1);
+  assert.equal((await tick(f, '2027-01-10T01:00:00Z')).length, 0);
+}
+{ // 回邮件：转给董事，告诉业主去页面选（只一次）；草稿时不理；自己信箱的信不理
+  const f = fake({});
+  const get = async (sender, x = f) => { const out = []; const r = await handleSurveyMail({ db: x.db, send: async (to, m) => { out.push({ to, ...m }); }, subject: `Re: q ${surveyTag('0123456789')}`, body: 'Keep it as it is.\n\nOn Mon, X wrote:\n> old', sender, mailbox: 'contact@fretgone.com' }); return [r, out]; };
+  const [role, out] = await get('c@example.com');
+  assert.equal(role, 'owner');
+  assert.deepEqual(out.map((m) => m.to), ['pat@example.com', 'c@example.com']);
+  assert.ok(out[0].body.includes('Keep it as it is.') && !out[0].body.includes('> old') && out[0].body.includes('write to c@example.com'));
+  assert.equal((await get('c@example.com'))[1].length, 1);
+  assert.equal((await get('who@example.com'))[0], 'stranger');
+  assert.equal((await get('contact@fretgone.com'))[0], null);
+  assert.equal((await get('c@example.com', fake({ stage: 'draft' })))[0], null);
+}
+console.log('owner survey tests passed');
