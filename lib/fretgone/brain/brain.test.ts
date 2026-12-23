@@ -5,7 +5,7 @@ import { pickFeatures } from "./picker";
 import { guardReply, sameQuestion } from "./brain";
 import { legalBasis } from "./law-search";
 import { offeredToWrite, askedForYes, wroteItHere, cleanBrainState, stateFromLetters, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
-import { isEngineError, streamer, alreadySaid, unsaid, plain, record } from "./engine";
+import { isEngineError, replacesReply, streamer, alreadySaid, unsaid, plain, record } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { ownerWords } from "./owner-words";
@@ -191,6 +191,8 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
     assert.ok(guardReply("Under Cal. Civil Code §4765 you may ask.", none), "没说州不许引法条");
     assert.equal(guardReply("Under Cal. Civil Code §4765 you may ask.", { ...none, stateKnown: true }), undefined);
     assert.ok(guardReply("x".repeat(500), { ...none, letterThisTurn: true }), "信出了回复要短");
+    assert.ok(replacesReply(guardReply("x".repeat(500), { ...none, letterThisTurn: true }) ?? ""), "叫它缩短时，长的那版要换掉，不能两版一起给人");
+    assert.equal(replacesReply("Call offer_feature now and write nothing more."), false, "补按钮时前面的话要留着");
     assert.equal(guardReply("信在屏幕上了。", { ...none, letterThisTurn: true }), undefined);
     assert.ok(guardReply("Okay. Which date did your payment leave your bank account?", { ...none, earlier: ["Which date did the payment leave your bank account?"] }), "同一问题不重问");
     assert.equal(guardReply("What is the name of your association?", { ...none, earlier: ["Which date did the payment leave your bank?"] }), undefined);

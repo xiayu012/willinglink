@@ -7,6 +7,7 @@ import { checks, choicesOf, SIGN, texts, type Answers, type FeatureManifest } fr
 // 原来的信只是问规矩，没有正式申请。现在选 stay 就出一封申请，请董事会书面同意原有宠物养到终老。经过和承诺由 AI 用本人说的话写，法条和期限由代码写。
 // 可以只为自己家申请（own），也可以替全小区原有的宠物申请（all）。邻居联署用现成的联名信流程，不另做。
 // 法条：加州、内华达、夏威夷公寓、俄勒冈公寓，只管后来才立或改的限制；纽约市的楼（养满三个月没去法院）和新泽西老年住宅（62 岁以上）不看规定何时立。
+// 2026-12-22 用原帖线上实测：信里写了“以前没人反对”（帖子里会长一直不喜欢狗）和本人没答应的“用小区垃圾桶”，都是下面栏位说明举例带出来的，已改；截止日写明就是申请当天。
 // 别的州没有这样的条文，信里不写法条，也不说“多年不管就算放弃”。
 const letterOf = (a: Answers) => petRuleLetter({ ...texts(a, "issue", "whose", "ruleWhen", "pet", "since", "story", "others", "offer", "state", "hoaName", "name", "home"), ...checks(a, "condo", "nyc", "senior") });
 
@@ -37,9 +38,9 @@ export const petRule: FeatureManifest = {
     { key: "senior", kind: "check", label: "I am 62 or older and live in housing for seniors.", about: "true only if the person said they are 62 or older and live in a community or building for seniors: New Jersey law then lets them keep a pet", when: (a) => a.state === "New Jersey" },
     { key: "pet", kind: "text", label: "The pets (e.g. Biscuit, a 70 pound Labrador, and two cats)", about: "the person's own pets: how many, name, kind, size, short. When the request is for everyone's pets, leave it out" },
     { key: "since", kind: "text", label: "Living here since (optional, e.g. 2019)", about: "since when the person's own pets have lived there, if said" },
-    { key: "story", kind: "text", long: true, label: "What happened", about: "what happened, as a paragraph for the board: first person, full sentences, with the facts they gave that help the board say yes, such as how long the pets have lived there, that no one objected before, and what notice came now. Do not repeat the pets or the date from the other fields, nothing they did not say, no legal conclusion such as waiver, and no accusation against a director or the manager" },
+    { key: "story", kind: "text", long: true, label: "What happened", about: "what happened, as a paragraph for the board: first person, full sentences, with the facts they gave that help the board say yes, such as how long the pets have lived there, that the limit was not enforced, and what notice came now. Never write that nobody objected unless they said so: if they said a director disliked the pets, that sentence is false and the board knows it. Do not repeat the pets or the date from the other fields, nothing they did not say, no legal conclusion such as waiver, and no accusation against a director or the manager" },
     { key: "others", kind: "text", long: true, label: "How the limit was applied to others until now", about: "how the limit was applied to other homes until now, in one or two full sentences starting with something like As far as I know. Never name a neighbor, a unit, or a household that could be recognized: this letter must not report anyone" },
-    { key: "offer", kind: "text", long: true, label: "What you will do (separate with semicolons)", about: "what the person said they will do so the pets can stay (leash, cleanup, registration, vaccination records), each one starting with a verb, separated by semicolons. Only what they said or agreed to; if they said nothing, leave it out and ask what they are willing to do" },
+    { key: "offer", kind: "text", long: true, label: "What you will do (separate with semicolons)", about: "what the person said they will do so the pets can stay (leash, cleanup, registration, vaccination records), each one starting with a verb, separated by semicolons. Only what they said or agreed to, no further than they said it: every item is a promise they must keep, so do not add details such as where waste is thrown away; if they said nothing, leave it out and ask what they are willing to do" },
     ...SIGN,
   ],
   note: (a) => (a.issue === "stay" && !a.state ? "Choose your state: a few states have a law on pets that were already there, and then the letter says so." : null),
