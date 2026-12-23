@@ -167,6 +167,12 @@ console.log('fine-dispute tests passed');
   assert.match(letterText({ ...base, state: 'Texas', open: true }), /what I have to fix, and by what date, for the board to cancel or lower/);
   assert.match(letterText({ ...base, state: 'Texas', hearing: '' }), /I request a hearing before the board/);
 }
+// 规则字面就许可、听证前先罚（1vorf0r）
+{
+  const { letterText: l } = await import('./fine-dispute.mjs');
+  const x = l({ state: 'Oregon', kind: 'condo', fines: ['$100 for a stone table'], hearing: 'later', ruleText: '"Patio furniture that is well-maintained"' });
+  for (const y of ['The rule I have reads: "Patio furniture that is well-maintained"', 'the fine was charged first', 'Which words'.toLowerCase(), 'until the hearing has been held']) if (!x.includes(y)) throw new Error(y);
+}
 console.log('fine follow-up tests passed');
 }
 {

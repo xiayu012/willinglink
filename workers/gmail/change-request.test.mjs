@@ -262,4 +262,47 @@ console.log('urgent approval tests passed');
   // 没说是书面的，不写成书面
   assert.doesNotMatch(changeRequestLetter({ approval: 'The board approved it at a meeting last spring' }), /approved this in writing|written approval/);
 }
+// 屋顶的水往门口流，檐沟被拒（2026-12-23，r/HOA 1ujfori）；厨房拆开了才想起外墙要批（1v1t59x）
+{
+  const { workUnderway } = await import('./change-request.mjs');
+  const g = { change: 'gutter', details: 'A gutter along the roof edge above my patio', denied: 'yes', urgent: 'roof water keeps running toward my door', state: 'California', today: '2026-12-16' };
+  assert.match(changeRequestLetter(g), /denial of my request for a gutter[\s\S]*what the association itself will do to keep the water from the roof away/);
+  assert.doesNotMatch(changeRequestLetter({ change: 'fence', denied: 'yes' }), /water from the roof/);
+  const w = changeRequestLetter({ change: 'vent', started: true, details: 'Move the range hood vent and close the old gas fireplace vent on the back wall', ruleText: 'any exterior change visible from the street', urgent: 'the kitchen is torn out and we have a toddler', state: 'Washington', today: '2026-12-16' });
+  assert.match(w, /has started\. I had not realized[\s\S]*visible from the street\.[\s\S]*by December 23, 2026[\s\S]*If this needs no approval, say so in writing[\s\S]*carry on only with the work inside/);
+  assert.doesNotMatch(w, /already done|hold any fine|stops the damage|\.\./);
+  assert.ok(workUnderway("I'm terrified after starting a renovation that I didn't think needed their approval."));
+  assert.ok(!workUnderway('We put up a fence without approval. It is already done.'));
+}
+// 在协会换的屋顶上开孔（2026-12-23，r/HOA 1uba9nh）：先把漏水和换屋顶多花的钱接过来，附上愿意签的协议
+{
+  const { onTheirRoof } = await import('./answer-change-request.mjs');
+  assert.ok(onTheirRoof('Owners fix their own roofs but the Association will replace all roofs at the end of their life. We want two sun tunnels.'));
+  assert.ok(!onTheirRoof('I own my roof and want solar panels.'));
+  assert.ok(!onTheirRoof('The HOA will replace all roofs next year and we got a special assessment.'));
+  assert.equal(changeSaid('We want two sun tunnels for more light'), 'skylight');
+  const x = changeRequestLetter({ change: 'skylight', theirRoof: true, disability: true, person: 'my wife', details: 'Two 14 inch sun tunnels over the living room', state: 'Pennsylvania', today: '2026-12-16' });
+  assert.match(x, /approve a skylight or sun tunnel[\s\S]*this should cost the other owners nothing[\s\S]*Leaks at or near the openings are mine[\s\S]*at my own expense[\s\S]*AGREEMENT ABOUT A CHANGE[\s\S]*allows two 14 inch sun tunnels over the living room/);
+  assert.doesNotMatch(x, /undefined|\.\./);
+  assert.doesNotMatch(changeRequestLetter({ change: 'fence' }), /AGREEMENT/);
+}
+// 一个董事说没有这份申请，物业说有（1w057yl）
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  const x = c({ change: 'exterior', approval: 'last year', told: 'a director told me there was no application on file and to apply again' });
+  if (!/mix-up[\s\S]*It was approved last year\.[\s\S]*one answer/.test(x) || /files may not have been passed/.test(x)) throw new Error(x);
+}
+// 门的颜色在单子上，董事会说忘了删（1whxk40）
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  const x = c({ change: 'exterior', details: 'paint my front door Revel Blue', onList: true, alternatives: 'Bunglehouse Blue or one of three navy blues', denied: 'yes' });
+  if (!/current written list[\s\S]*happy with any of these: Bunglehouse Blue[\s\S]*send me the minutes[\s\S]*send it to every owner/.test(x)) throw new Error(x);
+}
+// 自己来补手续的，不追问邻居（1yaoium）；拒空调的问样子和声音（1yeryq5）
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  const x = c({ change: 'screens', details: 'screens on our lanai', built: true, similar: 'the townhomes next door have the same screens' });
+  if (!/review mine by the same one/.test(x) || /whether those were approved/.test(x)) throw new Error(x);
+  if (!/looks or sounds/.test(c({ change: 'ac', denied: 'yes' }))) throw new Error('ac');
+}
 console.log('approval taken back tests passed');

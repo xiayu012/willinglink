@@ -1,4 +1,5 @@
 import { repairInsurerLetter, repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
+import { isRoad, ROAD_STEPS, townshipLetter } from "@/workers/gmail/road-repair.mjs";
 import { STATE_NOT_ASKED } from "../common";
 import { type Answers, checks, SIGN, texts, type FeatureManifest } from "../types";
 
@@ -6,6 +7,9 @@ import { type Answers, checks, SIGN, texts, type FeatureManifest } from "../type
 const facts = (a: Answers) => ({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo", "selling", "redo", "unseen"), condo: a.condo === true || a.homeKind === "condo" });
 
 // 把维修办下来（2026-12-11，CA 阳台门漏水三年、CT 公共门坏了没人排期）。业主写给董事会和物业，抄送我们记期限。
+// 修的是小区自己的路（2026-12-23，u2sr8w）：信、联署、步骤和到期跟进都换成修路的写法，见 road-repair.mjs。
+const road = (a: Answers) => { const x = texts(a, "problem", "where"); return isRoad(x.problem, x.where); };
+
 export const repair: FeatureManifest = {
   id: "repair",
   title: "Get a repair done",
@@ -15,8 +19,16 @@ export const repair: FeatureManifest = {
   audience: "owner",
   card: { group: "repairs", button: "Get a repair done", text: "Asked for months and still waiting? Send the board a written repair request with every date you already asked and a date to answer by. If it stays silent, we send you the next step." },
   steps: (a) => {
+    if (road(a)) return ROAD_STEPS;
     const state = a.state;
     const urgent = a.urgent === true;
+    // 协会不修、又拖着不许业主自己修（1k6e51k）。
+    if (a.selfDo === true && a.putOff) return [
+      { title: "Ask for permission the board can give in one line", text: "The letter has the exact words to send back. You pay for now, a licensed contractor matches what is there, and neither side gives up its position on who pays in the end." },
+      { title: "Keep water out now", text: "The letter asks for a yes or no on a temporary cover. Take dated photos before and after, and keep the receipts. Tell your own insurer about the damage soon, because it expects you to limit it." },
+      { title: "No answer by the date", text: "Ask other owners to sign a request for a special meeting. Your governing documents or state law say how many it takes." },
+      { title: "Do not start permanent work without it", text: "If the association maintains that part, work without permission can bring a fine and can cost you the claim to be paid back." },
+    ];
     return [
       { title: "Send a written repair request", text: "With the dates you already asked, and a date to answer by." },
       { title: urgent ? "No answer in 2 days" : "No answer in 14 days", text: state === "California" ? "We send you a meet-and-confer request. The board can't refuse it." : "We send you a follow-up letter." },
@@ -45,9 +57,12 @@ export const repair: FeatureManifest = {
     { key: "passedTo", kind: "text", more: true, label: "Who else says it is not theirs to fix? (e.g. the city and the builder)", about: "who else the owner asked that said it is not theirs to fix: the city, the county, the builder, another association, a utility; names only, such as: the city and the builder" },
     { key: "doneAt", kind: "text", more: true, label: "Where the same work was already done (e.g. Buildings A and B)", about: "homes or buildings where the HOA already did the same kind of work while the owner is still waiting; places only, no accusations about who lives there" },
     { key: "paidFor", kind: "text", more: true, label: "What owners already paid for this work (e.g. a special assessment in March 2024)", about: "a special assessment or other charge owners already paid for this same work that has not been done: what and when, a short phrase" },
+    { key: "takeover", kind: "text", label: "Has the town or county been asked to take over the roads? What did it say?", about: "Has the town or county been asked to take over the roads? What did it say?", when: road },
     { key: "admitted", kind: "text", more: true, label: "When and how they said it was theirs to fix (e.g. the manager's email of May 3)", about: "only if the HOA or manager earlier said in writing that this is the association's responsibility: who, when and their words if given" },
     { key: "selling", kind: "check", more: true, label: "I am selling or refinancing, and this is holding it up.", about: "true only if the owner said they are selling, planning to sell soon, or refinancing" },
     { key: "selfDo", kind: "check", more: true, label: "If they cannot do it soon, I am willing to have it done myself.", about: "true only if the owner offered or wants to do the work or hire someone themselves" },
+    { key: "putOff", kind: "text", more: true, label: "What they said when you offered to do it yourself (e.g. wait for the June meeting, after the election)", about: "only if the owner already offered to do or pay for the repair and the HOA refused or put it off: what it said, as a short clause without I or my", when: (a) => a.selfDo === true },
+    { key: "crew", kind: "text", more: true, label: "The contractor you would use (e.g. the roofer the association already uses)", about: "the contractor the owner would hire, a short noun phrase, if said", when: (a) => a.selfDo === true },
     { key: "waiting", kind: "check", more: true, label: "They say it has to wait for a bigger project or for bids.", about: "true only if the HOA or manager said this waits for a larger project, a replacement program, a vendor or bids" },
     // 活只能从别人家里干（2026-12-23，1l88w3y）：请协会去约那一户，信后面附一张能直接转发的通知。
     { key: "through", kind: "text", label: "It can only be fixed from inside another home (e.g. the unit above mine)", about: "It can only be fixed from inside another home (e.g. the unit above mine)" },
@@ -56,14 +71,16 @@ export const repair: FeatureManifest = {
     ...SIGN,
   ],
   // 页面上的标题带州和追踪编号，并抄送给我们：到期没回音由我们跟进（meet-and-confer 或第二封信）。聊天里生成的信没有编号。
-  subject: (a, ref) => `${a.urgent === true ? "Urgent repair request" : "Repair request"}${ref && a.state ? ` — ${a.state} [FG-RP-${ref}]` : ""}`,
+  subject: (a, ref) => `${a.urgent === true ? "Urgent repair request" : "Repair request"}${ref && a.state ? ` — ${a.state}${road(a) ? " (roads)" : ""} [FG-RP-${ref}]` : ""}`,
   cc: "contact@fretgone.com",
   watch: false,
   // 别家也有同样问题的，信下面出“请邻居一起签”（2026-12-23）：一栋楼的阳台、水管，一家催不动，几家一起要的是同一张排期表。
-  joint: (a) => repairJointItems(texts(a, "problem", "others", "doneAt")),
+  joint: (a) => repairJointItems(texts(a, "problem", "others", "doneAt", "where", "paidFor")),
   letter: (a) => repairLetter(facts(a)),
   // 业主自己的保险常在等协会的日期（2026-12-23 bx25n1）：同一天把这份也发给它。
   second: (a) => {
+    const town = road(a) ? townshipLetter(texts(a, "takeover", "where", "name", "home", "hoaName")) : null;
+    if (town) return { title: "To the town or county: what our roads need before it will take them over", recipient: "Town or county road department", subject: "Standards for accepting private roads", body: town, watch: false };
     const body = repairInsurerLetter(facts(a));
     return body ? { title: "To your own insurer: notice of the damage, so it does not wait for the board", recipient: "Your own insurer or adjuster", subject: "Claim notice: damage to my condominium unit", body, watch: false } : null;
   },
