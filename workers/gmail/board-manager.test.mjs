@@ -82,3 +82,31 @@ console.log('board-manager tests passed');
   assert.match(mgr, /^To Summit Management\n[\s\S]*accounts at Harbor Bank\.[\s\S]*Send the board every form/);
   for (const y of [bank, mgr, boardManagerLetter({ kind: 'bank' }), managerSecond({ kind: 'bank' })?.body ?? '']) assert.doesNotMatch(y, /\[|undefined|\.\.|FretGone|§| {2}/);
 }
+
+// 2026-12-23 r/HOA 1hr8db6：麻州公寓，物业要抽漏水理赔款的一成
+{
+  const { managerSecond } = await import('./board-manager.mjs');
+  const { CLAIM_LICENSE, claimFeeSaid, licenseAsk } = await import('./claim-fee.mjs');
+  const sweep = (await import('./law-sweeps/claim-help-license.mjs')).default;
+  const facts = { kind: 'fee', claim: true, state: 'Massachusetts', company: 'Summit Management', problems: 'On December 30 they emailed that they charge 10% of the total claim', hoaName: 'Elm Condominium Trust', name: 'Ana Reyes', role: 'Trustee' };
+  const fee = boardManagerLetter({ ...facts, today: '2026-12-30' });
+  assert.match(fee, /^To Summit Management\n\nI am writing on behalf of the Board of Directors of Elm Condominium Trust[\s\S]*10% of the total claim\.[\s\S]*every director, by January 9, 2027:\n1\. The section of our management agreement/);
+  assert.match(fee, /In Massachusetts, doing that for pay takes a public insurance adjuster license \(Mass\. Gen\. Laws ch\. 175, §172\), unless an exception applies/);
+  assert.match(fee, /report it today[\s\S]*recorded vote of the board first[\s\S]*Trustee\nElm Condominium Trust$/);
+  const agent = managerSecond(facts);
+  assert.equal(agent?.watch, true);
+  assert.match(agent?.body ?? '', /writing for the board of Elm Condominium Trust[\s\S]*our management company, Summit Management, charges as a percentage/);
+  const one = boardManagerLetter({ ...facts, alone: true, role: '' });
+  assert.match(one, /I am a director of Elm Condominium Trust and I am writing in that role only[\s\S]*Please reply to all directors[\s\S]*\nDirector\n/);
+  assert.doesNotMatch(one, /on behalf|The board will/);
+  // 跟理赔无关的加价：不提保险和执照，也没有给保险经纪的信
+  const plain = boardManagerLetter({ kind: 'fee', problems: 'a $4,000 project fee for the roof', state: 'Massachusetts' });
+  assert.doesNotMatch(plain, /insur|licens|§|claim/i);
+  assert.equal(managerSecond({ kind: 'fee' }), null);
+  for (const x of ['they charge "10% of the total amount of the claim"', 'Is a 10% fee standard for an insurance claim?', 'For the water damage claim our manager wants 10 percent', 'The manager charges a fee to handle our claim']) assert.equal(claimFeeSaid(x), true, x);
+  for (const x of ['They charged us twice for the pool in March', 'Management raised its fee 10% this year', 'They never filed our insurance claim']) assert.equal(claimFeeSaid(x), false, x);
+  // 没读到“要执照”的地方只问不引；引了的都在普查里写着有
+  for (const s of ['', 'Alabama', 'Wisconsin', 'South Dakota', 'Delaware', 'Oklahoma']) assert.doesNotMatch(licenseAsk(s), /§|unless an exception/, s);
+  for (const s of Object.keys(CLAIM_LICENSE)) assert.ok(/** @type {Record<string, any>} */ (sweep.where)[s]?.has, s);
+  for (const y of [fee, one, plain, agent?.body ?? '', boardManagerLetter({ kind: 'fee' }), boardManagerLetter({ kind: 'fee', claim: true, alone: true }), managerSecond({ kind: 'fee', claim: true })?.body ?? '']) assert.doesNotMatch(y, /\[|undefined|\.\.|FretGone| {2}/);
+}
