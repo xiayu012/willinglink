@@ -585,6 +585,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["rules-vote"]);
   assert.match(made?.drafts[0].body ?? "", /Send every home one corrected notice/);
 }
+// 修喷淋前要大家搬空储物笼，租客一只手臂还没好（2026-12-23，q89jtk）：不写成残疾通融，写请协会统一安排，另一封给租赁公司
+{
+  const said = "I rent a condo on the 4th floor through a property management company. The HOA is updating the sprinkler system and about 50 of us have to empty our storage lockers. I can't use one arm until it heals.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "change-request", facts: { change: "service", disability: true } })] }, { tool_calls: [call("draft_letter", { id: "entry-notice", facts: { kind: "planned", where: "my storage locker", help: "I cannot use one arm until it heals" } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["entry-notice"]);
+  assert.match(made?.drafts[0].body ?? "", /what really has to be clear[\s\S]*one locked place/);
+  assert.equal(made?.drafts[0].values.rents, true);
+}
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
