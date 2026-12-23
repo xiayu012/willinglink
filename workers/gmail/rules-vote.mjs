@@ -86,11 +86,16 @@ export function groupQuoteLetter({ company = '', trade = '', homes = '', hoaName
     ...(name || contact ? ['', ...[t(name), t(contact)].filter(Boolean)] : []),
   ].join('\n');
 }
-/** 邻居可以一起签的几条：只在规矩还没生效、准备要改时出。 @param {string} rule @param {string[]} problems */
+/** 邻居可以一起签的几条。只是口头说的、还不知道有没有条文的不出。 @param {string} rule @param {string[]} problems */
 export const plannedJointItems = (rule, problems, service = false) => (service ? serviceJointItems : problems.includes('planned') ? [
   `Before anything is decided on this restriction, send every owner the proposed wording and the reason for it: ${t(rule) || 'the new rule'}.`,
   'Tell owners whether it would be a board rule or an amendment to the declaration, how many votes it needs, and when and how owners will vote.',
   'Until it is properly adopted, do not enforce it against any home.',
+] : t(rule) && !problems.includes('told') ? [
+  // 2026-12-23（1xk9fbn）：已经生效的规矩管的是每一户，原来只有还没生效的才能一起签。
+  `Send every owner the text of this rule, how it was adopted and the section that allows it: ${t(rule)}.`,
+  'Tell owners what problem the rule is meant to solve, and put it on the agenda of the next open board meeting, so that owners can speak about it.',
+  'Until then, do not enforce it against any home.',
 ] : []);
 
 export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @type {string[]} */ ([]), facts = '', hoaName = '', name = '', home = '', state = '', condo = false, service = false, inside = false, line = '', today = fineToday() }) {
@@ -120,6 +125,7 @@ export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @typ
     '4. The provision of the governing documents that allows it to be adopted this way.',
     filing?.kind === 'record' ? `5. ${proof}, and a copy as filed.` : '5. The recorded copy, if it has been recorded, with the recording number and date.',
     ...(filing?.kind === 'sent' ? [`6. ${proof}.`] : []),
+    `${filing?.kind === 'sent' ? 7 : 6}. What problem the rule is meant to solve, and the date of an open board meeting where owners can speak about it and ask for something narrower.`,
     ...(mine ? ['', mine] : []),
     ...(filing ? ['', filing.law] : []),
     '',

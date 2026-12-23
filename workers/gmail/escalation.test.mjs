@@ -162,6 +162,7 @@ async function main() {
   assert.match(nextSteps('Reply to a violation notice', 'December 1, 2026', 'abcd1234').join('\n'), /FG-GA-abcd1234[\s\S]*management company/);
   assert.match(nextSteps('Request: the basis for the assessment increase', 'December 1, 2026').join('\n'), /special-meeting-preview/);
   assert.match(nextSteps('Request: a shared service charge', 'December 1, 2026').join('\n'), /special meeting/);
+  assert.match(nextSteps('Request: a fee only some homes pay', 'December 1, 2026').join('\n'), /special meeting/);
   assert.equal(nextSteps('A note about the gate', 'December 1, 2026').length, 0);
 }
 {

@@ -71,3 +71,14 @@ console.log('board-manager tests passed');
   for (const k of ['considering', 'nonrenew', 'handover', 'builder']) for (const y of [boardManagerLetter({ kind: k }), managerSecond({ kind: k })?.body ?? '']) assert.doesNotMatch(y, /\[|undefined|\.\.|FretGone| {2}/, k);
   for (const k of ['notice', 'former', '']) assert.equal(managerSecond({ kind: k }), null);
 }
+
+// 2026-12-23 r/HOA 1xg38il：纽约合作公寓，银行说物业才是客户，把表格给了物业
+{
+  const { managerSecond } = await import('./board-manager.mjs');
+  const bank = boardManagerLetter({ kind: 'bank', bank: 'Harbor Bank', company: 'Summit Management', problems: 'The bank gave the signer forms to the manager and told us to work through them', hoaName: 'Elm Street Owners Corp.', name: 'Ana Reyes', role: 'President', today: '2026-12-23' });
+  assert.match(bank, /^To Harbor Bank\n[\s\S]*Our management company, Summit Management, is a company the board hired\.[\s\S]*by January 2, 2027:\n1\. For every account[\s\S]*5\. /);
+  assert.match(bank, /do not stop regular payments/);
+  const mgr = managerSecond({ kind: 'bank', bank: 'Harbor Bank', company: 'Summit Management' })?.body ?? '';
+  assert.match(mgr, /^To Summit Management\n[\s\S]*accounts at Harbor Bank\.[\s\S]*Send the board every form/);
+  for (const y of [bank, mgr, boardManagerLetter({ kind: 'bank' }), managerSecond({ kind: 'bank' })?.body ?? '']) assert.doesNotMatch(y, /\[|undefined|\.\.|FretGone|§| {2}/);
+}
