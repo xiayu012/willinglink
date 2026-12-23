@@ -9,6 +9,12 @@ const CODES: Record<string, string> = Object.fromEntries("alabama:AL alaska:AK a
 
 export const stateCode = (state: string) => { const s = state.trim(); return /^[A-Z]{2}$/.test(s) ? s : CODES[s.toLowerCase()] ?? ""; };
 
+/** 法条库里混进来的议案（没通过也在里面）：不能当现行法引（2026-12-23，1wu0ry6：南卡的信后面接了 1991 年一份议案的“空席可请法院派接管人”）。
+ *  蒙大拿的现行法典网址里也带 bills，单独放行。 */
+const BILL = "/bills?/|billtext|billstatus|legiscan";
+const CODE_ANYWAY = "/mca/";
+export const isBill = (url: string) => new RegExp(BILL, "i").test(url) && !new RegExp(CODE_ANYWAY, "i").test(url);
+
 let db: ReturnType<typeof postgres> | undefined;
 
 export async function searchLaw(state: string, questions: string[]): Promise<{ url: string; text: string }[]> {
@@ -25,14 +31,14 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
   for (const d of data) {
     const v = d.embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
     const vq = `[${v.map((x) => (x / n).toFixed(4)).join(",")}]`;
-    const byVec = await db`select id, url, body from fretgone.law_passage where state = ${code} order by v <=> ${vq}::halfvec limit 20`;
+    const byVec = await db`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) order by v <=> ${vq}::halfvec limit 20`;
     // 词面一路：问题里的英文词（法条腔那种问法）用 OR 查全文；语义抓意思，词面抓条文里的原话。
     // 2026-12-22 用 200 道“已核对原句的条号能不能找回”的题测：每问取语义前 6 段 56%，前 12 段 71%，前 20 段 80%，前 30 段 84%；再补 3 段词面几乎不加分（73%）。所以取 12 段加 3 段词面，三个问法合并后更多；多取比换排序更有用。
     const words = [...new Set(asked[data.indexOf(d)].toLowerCase().match(/[a-z]{4,}/g) ?? [])].slice(0, 24);
     let byWord: typeof byVec = [] as never;
     if (words.length >= 3) {
       const tq = words.join(" | ");
-      byWord = await db`select id, url, body from fretgone.law_passage where state = ${code} and to_tsvector('english', body) @@ to_tsquery('english', ${tq}) order by ts_rank_cd(to_tsvector('english', body), to_tsquery('english', ${tq})) desc limit 12`.catch(() => [] as never);
+      byWord = await db`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and to_tsvector('english', body) @@ to_tsquery('english', ${tq}) order by ts_rank_cd(to_tsvector('english', body), to_tsquery('english', ${tq})) desc limit 12`.catch(() => [] as never);
     }
     const rows = [...byVec, ...byWord.slice(0, 3)];
     for (const r of rows) found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800) });
