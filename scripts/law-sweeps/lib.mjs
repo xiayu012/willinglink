@@ -107,13 +107,21 @@ function promptFor(name, topic, body) {
 }
 function squash(s) { return String(s).replace(/[\s§]+/g, ''); }
 const lunaBody = (p) => ({ model: 'openai/gpt-6-luna', messages: [{ role: 'user', content: p.prompt }], response_format: { type: 'json_object' } });
+/** 条文常分成 (a)(1) 几项，模型只摘到冒号前半句或其中一项。补全到前后两个句号之间，仍是原文，一字不改
+ *  （2026-12-23 内华达 118A.260：“应书面告知：(a) 姓名和地址…”，前半句里没有“姓名”，核对考题因此挂过）。 */
+function whole(s, all) {
+  let a = all.indexOf(s), b = a + s.length;
+  if (/^(\(|[a-z])/.test(s)) { const from = Math.max(0, a - 500); const cut = all.slice(from, a).search(/\.\s(?!.*\.\s)/); if (cut >= 0) a = from + cut + 2; }
+  if (!/[.!?]["')]*$/.test(s)) { const m = all.slice(b, b + 700).match(/^[\s\S]*?[a-z)]\.(?=\s|$)/); if (m) b += m[0].length; }
+  return all.slice(a, b).trim();
+}
 function finish(p, content) {
   const files = p.files.map((f) => path.basename(f));
   if (content == null) return { name: p.name, files, error: 'no answer' };
   let q = []; try { q = JSON.parse(content).quotes || []; } catch { return { name: p.name, files, kept: [], dropped: 0, note: 'bad json' }; }
   const all = Object.values(p.sources).join(' ');
   const kept = [], dropped = [];
-  for (const x of q) { const s = norm(String(x.sentence || '')); (s.length > 20 && all.includes(s) ? kept : dropped).push({ ...x, sentence: s }); }
+  for (const x of q) { const s = norm(String(x.sentence || '')); if (s.length > 20 && all.includes(s)) kept.push({ ...x, sentence: whole(s, all) }); else dropped.push({ ...x, sentence: s }); }
   return { name: p.name, files, kept, dropped: dropped.length };
 }
 // ===== 兜底：本地没搜到就自动联网搜（perplexity/sonar 经网关），把引用的网页下载成本地文件并写日志，再重新摘句 =====
@@ -148,4 +156,4 @@ async function fetchPage(u) {
   const a = (p.err === 404 || p.text) ? { err: 'skip' } : await viaArchive(u); steps.push('archive:' + (a.err || 'ok')); if (a.text && a.text.length >= 3000) return { ...a, steps };
   return { err: steps.join(' | '), steps };
 }
-export { HERE, LAW, OUT, ST, TOPICS, norm, filesFor, storedElsewhere, dropMisfiled, NAME_RE, BILL, aboutHere, windows, promptFor, squash, lunaBody, finish, LOG, BLOCKED_HOST, fetchPage };
+export { HERE, LAW, OUT, ST, TOPICS, norm, filesFor, storedElsewhere, dropMisfiled, NAME_RE, BILL, aboutHere, windows, promptFor, squash, lunaBody, finish, whole, LOG, BLOCKED_HOST, fetchPage };
