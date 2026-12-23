@@ -34,4 +34,23 @@ assert.doesNotMatch(full, /\.\./);
   assert.match(x, /1\. Written confirmation that, apart from repairs I have asked for, no further work/);
   assert.match(unauthorizedWorkLetter({ where: 'Elm Street' }), /at Elm Street\./);
 }
+// 剪走的是网络公司的线（2026-12-23，1cuqgx4）
+{
+  const { utilityLineLetter, lineOwner } = await import('./unauthorized-work.mjs');
+  assert.equal(lineOwner('The HOA had someone get on our roof and cut our Spectrum internet wire.'), 'Spectrum');
+  assert.equal(lineOwner('The cable from the pole was ripped off. AT&T came out.'), 'AT&T');
+  assert.equal(lineOwner('They cut down our tree. We have Spectrum.'), '');
+  assert.equal(lineOwner('They cut our sprinkler line.'), '');
+  const facts = { what: 'The internet wire was cut and taken', where: 'Our roof', when: 'Today', who: 'A man who said he was with the HOA', utility: 'Spectrum', newLine: 'Monday' };
+  const board = unauthorizedWorkLetter({ ...facts, damage: 'no internet until the new line is in' });
+  assert.match(board, /The person who came was a man who said he was with the HOA\./);
+  assert.match(board, /belongs to Spectrum, not to me or the association\. A new one is due to be installed on Monday\. Please tell every board member/);
+  assert.match(board, /raise it with Spectrum and with me before then/);
+  assert.doesNotMatch(board, /arranged by a man|illegal|crime|§/i);
+  assert.doesNotMatch(unauthorizedWorkLetter({ what: 'the fence was cut down' }), /the line/);
+  const co = utilityLineLetter(facts);
+  assert.match(co, /^To Spectrum\n\nI am a customer, and your line at my home was damaged by someone other than me today, at our roof: the internet wire/);
+  assert.match(co, /3\. Write to my homeowners association yourselves/);
+  assert.doesNotMatch(co + utilityLineLetter({ utility: 'Cox' }), /undefined|\.\.|FretGone/);
+}
 console.log('unauthorized-work tests passed');

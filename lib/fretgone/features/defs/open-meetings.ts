@@ -1,4 +1,5 @@
 import { openMeetingsJointItems, openMeetingsLetter, MEETING_PROBLEMS } from "@/workers/gmail/open-meetings.mjs";
+import { LAW_NOTES } from "@/workers/gmail/law-notes.mjs";
 import { STATE } from "../common";
 import { choicesOf, lists, SIGN, type FeatureManifest } from "../types";
 
@@ -6,7 +7,7 @@ import { choicesOf, lists, SIGN, type FeatureManifest } from "../types";
 export const openMeetings: FeatureManifest = {
   id: "open-meetings",
   title: "The board does not hold or announce meetings",
-  what: "No meetings, no notice, owners shut out, removed or muted from an online meeting, no minutes: ask the board in writing for the next meeting and agenda, to confirm owners may attend and speak, and for the last 12 months of minutes. When the board says open meetings would be chaos, the letter offers a format it can try once, and neighbors can sign the same request. California owners get the open meeting law.",
+  what: "No meetings, no yearly owners' meeting or election, no notice, owners shut out, removed or muted from an online meeting, no minutes, or fines and liens nobody can find a rule for: ask the board in writing for the next meeting and agenda, to confirm owners may attend and speak, and for the last 12 months of minutes. When the board says open meetings would be chaos, the letter offers a format it can try once, and neighbors can sign the same request. California owners get the open meeting law.",
   example: "Since about June 2024, the board of Pinecrest Commons in Connecticut has not posted any meeting notice or agenda that I can find, and owners have been turned away when they showed up. No minutes have been shared with us in that time. My name is Marisol Vance, 67 Juniper Lane, Pinecrest Commons Homeowners Association.",
   audience: "owner",
   card: { group: "money", button: "Ask for open meetings", text: "No meetings, no notice, owners shut out, no minutes? Ask the board in writing for the next meeting and its agenda, to confirm owners may attend and speak, and for the last 12 months of minutes. In California we cite the open meeting law." },
@@ -33,13 +34,18 @@ export const openMeetings: FeatureManifest = {
   },
   recipient: "Board and manager emails",
   fields: [
-    STATE,
+    // 没说州也出信，不带州法（2026-12-23，s4nbwy：等州，两封信都没写出来，网站自己在聊天里手写了一封带空格子的）。
+    { ...STATE, required: false, ask: undefined },
     { key: "problems", kind: "choices", label: "What is wrong (tick all that apply)", about: "what is wrong with the board meetings", options: choicesOf(MEETING_PROBLEMS as Record<string, string>) },
     { key: "when", kind: "text", label: "Date of the meeting you were kept out of (e.g. May 3)", about: "the date of the meeting the person was removed, muted or locked out of, if said", when: (a) => Array.isArray(a.problems) && a.problems.includes("removed") },
     { key: "since", kind: "text", label: "Since when this has been going on (e.g. March 2024)", about: "since when this has been going on, a date or a short time only" },
     { key: "reason", kind: "text", label: "The reason the board gives for it (e.g. they do not want the meeting to turn into chaos)", about: "the reason the board gave for keeping meetings closed or owners muted, a short clause in the person's words; leave out if none was given" },
+    { key: "bylaws", kind: "text", long: true, label: "Optional: what your documents say about meetings (e.g. the bylaws require an annual meeting every year with notice by mail)", about: "what the person says the bylaws or CC&Rs require about meetings, elections, minutes or the budget, in one sentence, with the section if given; only what they read or were shown" },
+    { key: "help", kind: "check", label: "I would help set up the owners' meeting.", about: "true only if the person says they are willing to help or to serve", when: (a) => Array.isArray(a.problems) && a.problems.includes("annual") },
     ...SIGN,
   ],
+  note: (a) => (a.state ? null : `${Object.keys(LAW_NOTES.open_meetings).sort().join(", ")} have laws on these meetings: choose your state and the letter adds what applies.`),
+  covers: (a) => (Array.isArray(a.problems) && a.problems.includes("annual") ? [/\b(?:date|when)\b[^.]{0,60}\bannual\b/i, /\b(?:names?|terms?|who)\b[^.]{0,60}\b(?:directors?|board members?)\b/i] : []),
   subject: "Request: board meeting notice, attendance and minutes",
   joint: (a) => openMeetingsJointItems(lists(a, "problems").problems),
   letter: (a) => openMeetingsLetter({ ...a, ...lists(a, "problems") }),

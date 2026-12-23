@@ -16,7 +16,45 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 // 放进句子中间的话，开头的 Our、An 改小写（2026-12-23 线上实测：“work done at Our front yard: An old tree…”）。专有名字不动。
 const mid = (x) => t(x).replace(/^(Our|My|The|An?|All|Some|Two|Three|Several|One)\b/, (w) => w.toLowerCase());
 
-export function unauthorizedWorkLetter({ what = '', where = '', when = '', who = '', contractor = '', damage = '', shared = false, ongoing = false, next = '', state = '', unlisted = false, agenda = '', entry = false, condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+// 剪走的线是网络、电、煤气公司的（2026-12-23，r/fuckHOA 1cuqgx4：协会嫌露出来的一截难看，派人上房顶把 Spectrum 的线剪断拿走，周一来装新的）。
+// 线是谁的，谁最有资格说话：请那家公司把上门看到的写下来、自己找协会。新线装上以前先请协会叮嘱各方别再碰；协会真嫌难看，趁装的时候跟公司商量走线，两边都省事。
+// 剪线犯哪条法各州不同，没逐州读过，不引、不说对方犯法。线到底归谁，由公司自己说。
+const lineLines = (utility, newLine) => (utility ? [
+  '',
+  `As I understand it, the line belongs to ${t(utility)}, not to me or the association.${newLine ? ` A new one is due to be installed ${onWhen(newLine).trim()}.` : ''} Please tell every board member, employee and contractor now not to touch, move or cut it. If the board has a concern about how the line looks, please raise it with ${t(utility)} and with me${newLine ? ' before then, so that the new one can be run neatly' : ''}.`,
+  `Please also tell me where the line that was taken away is now, keep it, and give ${t(utility)} the name of the person who removed it.`,
+] : []);
+
+/** 写给那家公司：把技术员看到的写下来，自己去找协会。 */
+export function utilityLineLetter({ utility = '', what = '', where = '', when = '', who = '', newLine = '', hoaName = '', name = '', home = '' }) {
+  return [
+    `To ${t(utility)}`,
+    '',
+    `I am a customer, and your line at my home was damaged by someone other than me${onWhen(when)}${where ? `, at ${mid(where)}` : ''}${what ? `: ${mid(what)}` : ''}.`,
+    ...(who ? [`What I know about who did it: ${mid(who)}.`] : []),
+    '',
+    'Please:',
+    '1. Send me the written record of the technician visit: what was found, whether the line was cut or removed, and what has to be replaced.',
+    '2. Tell me in writing whether the line is your property up to the box, and confirm that the repair will not be charged to me.',
+    `3. Write to ${hoaName ? t(hoaName) : 'my homeowners association'} yourselves about the damage and the cost, and tell them whom to call before anyone touches your equipment again. I can give you the contact details of the board and the manager.`,
+    `4. ${newLine ? `When you install the new line ${onWhen(newLine).trim()}, please` : 'When you install the new line, please'} run it as neatly and as well protected as you can, and leave me a photo or a note of where it goes.`,
+    '',
+    'Please add this to my account and send me the case number.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}
+
+/** 他说有人剪断、拿走或弄坏了线，又点了是哪家的：返回那家公司的名字。只认自己点了名的常见公司。 */
+export function lineOwner(said) {
+  const s = String(said ?? '');
+  const LINE = '(?:wires?|cables?|lines?|fiber|drop)';
+  const CUT = '(?:cut|cuts|cutting|severed|snipped|ripped|tore|torn|removed|stole|took)';
+  if (!new RegExp(`\\b${CUT}\\b[^.!?\\n]{0,70}\\b${LINE}\\b|\\b${LINE}\\b[^.!?\\n]{0,70}\\b${CUT}\\b`, 'i').test(s)) return '';
+  const m = s.match(/\b(Spectrum|Xfinity|Comcast|AT&T|Verizon|Cox|CenturyLink|Frontier|Optimum|Google Fiber|Windstream|Mediacom|Quantum Fiber)\b/);
+  return m ? m[1] : '';
+}
+
+export function unauthorizedWorkLetter({ what = '', where = '', when = '', who = '', contractor = '', damage = '', utility = '', newLine = '', shared = false, ongoing = false, next = '', state = '', unlisted = false, agenda = '', entry = false, condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, ongoing ? ONGOING_DAYS : UNAUTH_DAYS);
   const nextLine = ongoing && next ? [`I understand more work is planned${/^(on|in|at|by|before|after|this|next|tomorrow|today|tonight|within|over|starting|from|every|later|soon)\b/i.test(t(next)) ? ' ' : ': '}${t(next)}.`] : [];
   const court = `Work like this cannot be undone afterwards. If I do not have written confirmation by the end of ${human(due)} that it has stopped, I intend to ask a court for a temporary order pausing it until both sides are heard. If you agree in writing to pause, that will not be needed.`;
@@ -50,11 +88,13 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     intro,
-    ...(who ? [`I understand it was arranged by ${t(who)}.`] : []),
+    // 他只说得出“一个自称协会的人”，那是到场的人，不是安排的人。
+    ...(who ? [/^(?:an?|some|the) (?:\w+ )?(?:man|woman|guy|person|worker|someone)\b|^someone\b/i.test(t(who)) ? `The person who came was ${mid(who)}.` : `I understand it was arranged by ${t(who)}.`] : []),
     ...(contractor ? [`The work was done by ${t(contractor)}.`] : []),
     ...(damage ? [`The result: ${t(damage)}.`] : []),
     ...(damage && entry && accessLine(state, condo) ? [accessLine(state, condo)] : []),
     ...nextLine,
+    ...lineLines(utility, newLine),
     ...meeting,
     '',
     `Please send me, by ${human(due)}:`,

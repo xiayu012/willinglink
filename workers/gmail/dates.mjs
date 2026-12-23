@@ -40,5 +40,5 @@ export const mailDates = (text) => String(text ?? '').replace(/(?<!\b(?:SENT|HEA
 /** 时间前面要不要加 on：“今早”“昨晚”“上周”这类照原话写，不加（2026-12-22 印出过 “on this morning”）。 */
 export const onWhen = (x) => {
   const s = String(x || '').trim().replace(/[.\s]+$/, '').replace(/^on /i, '');
-  return !s ? '' : /^(this|last|yesterday|today|tonight|since|earlier|recently|a |several|in |over |during )/i.test(s) ? ` ${s}` : ` on ${s}`;
+  return !s ? '' : /^(this|last|yesterday|today|tonight|since|earlier|recently|a |several|in |over |during )/i.test(s) ? ` ${s[0].toLowerCase()}${s.slice(1)}` : ` on ${s}`;
 };

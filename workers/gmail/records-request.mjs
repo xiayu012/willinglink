@@ -7,6 +7,8 @@
 //   外州业主被要求到办公室看（103gu8w）；物业和董事会互相踢（10hwevm）；“依法不能给”却不说哪条（11vuqt6）。
 // 信里不说谁贪了钱，说不准；只把“汇总看过了，要的是底下的单据”说清楚。没读过的条文不写时限天数，只说“法律允许的时间内”。
 
+import { claimsExempt, exemptionAsk } from './small-community-exemption.mjs';
+
 /** 各州的业主查阅权条文。note：只管哪类小区，或法律要求怎么寄。 */
 /** @type {Record<string, { citation: string; note?: string }>} */
 export const RECORDS_LAWS = {
@@ -366,7 +368,7 @@ const MANAGER = {
   openitems: 'On behalf of the board: we want nothing to get lost when staff change. Could you send us one list of every open issue and project, with these for each?\n- what it is\n- who has it now\n- the last step and its date\n- the next step and when it is due\n\nPlease update it before each board meeting.',
 };
 
-export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', condo = false, house = false, purpose = '', court = false, hoaName = '', name = '', home = '' }) {
+export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', condo = false, house = false, purpose = '', exempt = false, court = false, hoaName = '', name = '', home = '' }) {
   const sign = [name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [];
   const toManager = need.filter((k) => k in MANAGER);
   if (toManager.length) return ['Hi,', '', ...toManager.map((k) => MANAGER[/** @type {keyof typeof MANAGER} */ (k)]).join('\n\n').split('\n'), '', 'Please reply to all. Thank you.', ...sign].join('\n');
@@ -402,6 +404,8 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
       ...(need.includes('evidence') ? ['Keep any video of the incident and do not delete it while this is open.'] : []),
       // “CC&R 还没扫描完”拖了几个月，其实给他的那份 declaration 多半就是 CC&R（2026-12-23，r/fuckHOA k6a5z2）。请协会写明有没有别的，没有就到此为止。
       ...(need.includes('governing') ? ['Tell me in writing whether any other recorded document applies to my home. The declaration and the CC&Rs are often the same document, so if you have already sent me all of it, just say so.'] : []),
+      // 协会说自己不受州法管（2026-12-23）：请它拿出依据；拿得出，业主照样可以按章程和公司法要文件。
+      ...(claimsExempt(exempt, `${asked} ${purpose}`) ? [exemptionAsk(state, condo ? 'condo' : 'hoa', true)] : []),
     ].map((x, i) => `${4 + i}. ${x}`),
     ...(RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) && !(!condo && CONDO_ONLY_PENALTY.has(state)) ? ['', (condo && CONDO_PENALTY[/** @type {keyof typeof CONDO_PENALTY} */ (state)]) || RECORDS_PENALTY[state]] : []),
     // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。

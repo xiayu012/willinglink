@@ -1,6 +1,7 @@
 import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { changeSaid } from "@/workers/gmail/change-request.mjs";
+import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
 import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
 import { keepAsks, withAlsoAsk } from "./also-ask";
@@ -11,10 +12,14 @@ import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/o
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
+import { leftClosedSession } from "./first-step";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
+import { lineOwner } from "@/workers/gmail/unauthorized-work.mjs";
 import { stateOffice } from "@/workers/gmail/state-office.mjs";
+import { othersPay } from "@/workers/gmail/assessment-increase.mjs";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";
 import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
 import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmail/financial-obligations.mjs";
@@ -28,6 +33,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
+import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
@@ -399,6 +405,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "authority-request" && isRenter(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They rent the home, so this owner's letter is not theirs to send. For parking on the street, draft street-parking." };
   // 活是在别人院子里干的，“没有我同意不得动我的地方、明天不停就上法院”对不上（2026-12-23 得州水压帖）。
   if (id === "unauthorized-work" && workWasElsewhere(theirWords(state))) return { error: `The work was on someone else's lot, so this letter does not fit. ${lostPressure(theirWords(state)) ? "Draft repair to get their water back." : "Draft repair if it broke something of theirs, or records to see who approved it."}` };
+  // 只有通知、还没罚款，已经有一封回复通知的信：再写一封罚款异议，就是同一件事向同一个董事会说两遍（2026-12-23，17t465i：一次写了四封）。
+  if (id === "fine-dispute" && given.noticeOnly === true && !given.fines && state.drafts.some((d) => d.id === "violation-response")) return { error: "The reply to the notice (violation-response) already disputes it and asks for the rule, the evidence and a hearing. No fine has been charged, so this would be a second letter to the same board about the same notice." };
   if (id === "authority-request" && onlyStreetQuestion(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They question the association's power over a street, not whether their home belongs to it. Draft street-parking." };
   // 同一份通知已经写了回复，再写一封泛泛的宠物信，董事会收到两封要同样东西的信（2026-12-23，1fw6dvl）。只拦“投诉”和没说是哪种的；数量限制、收费、申请留下、遛狗的路、被要求送走，是另一件事，照写。
   if (id === "pet-rule" && ["", "complaint"].includes(String(given.issue ?? "")) && state.drafts.some((d) => d.id === "violation-response") && !state.drafts.some((d) => d.id === "pet-rule")) return { error: "The reply to the violation notice already asks the board for the rule and the evidence, so a second letter would repeat it. Put anything missing into that one." };
@@ -431,7 +439,11 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = dropInventedDates(x, said); if (y) got[k] = y; else delete got[k]; }
   // 要改什么他早说了，它却没填或填了不认得的词：从原话里认（2026-12-23，107ta7y 换屋顶）。
   if (id === "change-request" && !got.change && !old?.values.change && changeSaid(said)) got.change = changeSaid(said);
+  // 二十年没开年会、章程里找不到罚款，他都说了，它一项没勾：从原话里补（2026-12-23，s4nbwy）。
+  if (id === "open-meetings" && meetingProblemsSaid(said).length) got.problems = [...new Set([...((Array.isArray(got.problems) ? got.problems : Array.isArray(old?.values.problems) ? old?.values.problems : []) as string[]), ...meetingProblemsSaid(said)])] as string[];
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
+  // 罚款已经开了，信里不能还写“请先别罚我”（2026-12-23，inrqty）。
+  if (id === "violation-response" && !got.fine && !old?.values.fine) { const x = finedAmount(said); if (x) got.fine = x; }
   // 规矩管的是在哪里遛狗，它却当成“对我家狗的投诉”，信里就没有要回人行道（2026-12-23，16skwok）。
   if (id === "pet-rule" && !["stay", "remove", "walk"].includes(String(got.issue ?? old?.values.issue ?? "")) && aboutDogWalking(said)) got.issue = "walk";
   // 没说过要过记录，信里就不能写“我没有得到答复”；以前还得叫他自己删掉（2026-12-23 迈阿密海滩帖）。
@@ -442,8 +454,12 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     const need = (Array.isArray(got.need) ? got.need : Array.isArray(old?.values.need) ? old?.values.need : []) as string[];
     if (!need.some((x) => x === "utilities" || x === "openitems")) got.need = [...new Set([...(need.length || got.which || old?.values.which ? need : ["financial"]), "roster"])];
   }
+  // 别户交多少被当成“以前交多少”，信里就凭空涨了价（2026-12-23，zljky4）。拿掉；他也没说涨到多少的，改成请对方把账讲清楚。
+  if (id === "assessment-increase" && othersPay(said, got.oldAmount)) { delete got.oldAmount; if (got.kind !== "special" && got.kind !== "share") got.kind = "explain"; }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && saysUnknown(x)) delete got[k];
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
+  // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。
+  if (id === "unauthorized-work" && !got.utility && !old?.values.utility && lineOwner(said)) got.utility = lineOwner(said);
   // 主席自己要收钱当物业：关系明摆着，不再问“有没有利益关系”，改写表决前要谈好的几件事（2026-12-23，evmgzz）。
   if (id === "conflict-notice" && got.self === undefined && old?.values.self === undefined && directorAsManager(said)) got.self = true;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
@@ -454,10 +470,14 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     if (worriedAboutMoney(said)) got.money = true;
     if (!got.stage && !old?.values.stage && /under contract|earnest money/i.test(said)) got.stage = "contract";
   }
+  // 被起诉了没勾，“法院文书有自己的期限”那句提醒就不出来（2026-12-23，1jlftp9）。
+  if (id === "account-dispute" && isSued(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "lawsuit"])];
   // 没提过听证，它却选了“对方拒绝听证”，信里就印出一句他没说过的“没有给我听证”（2026-12-23 亚利桑那街道停车帖）。
   if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
   // 来信的是协会的律师：收件人里要有他。
   if (id === "street-parking" && collectorWrote(said)) got.lawyer = true;
+  // 被请出闭门会的董事：备忘录里要问清主题和谁决定的（2026-12-23，18df650）。
+  if (id === "director-record" && got.sendTo !== "owners" && leftClosedSession(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), "closed"])];
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];
@@ -469,6 +489,10 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   for (const f2 of manifestById(id)?.fields ?? []) if (f2.quoted && got[f2.key] && !quotedBy(said, String(got[f2.key]))) delete got[f2.key];
   const known = knownFacts(state.drafts);
   const values: Values = { ...Object.fromEntries(ownKeys(id).filter((k) => known[k]).map((k) => [k, known[k]])), ...old?.values, ...got };
+  if (id === "account-dispute" && !values.details) { const x = moneyStory(said); if (x) values.details = x; }
+  if (id === "violation-response" && !values.side) { const x = fineStory(said); if (x) values.side = x; }
+  const whose = id === "change-request" ? recordsWanted(said) : "";
+  if (whose) { values.records = true; values.disability = true; if (whose !== "me") values.person = whose; if (!values.details && (!values.change || values.change === "other")) values.change = "service"; }
   const m = manifestById(id);
   const gaps = form ? missing(form, values).map((x) => x.key) : [];
   // 信随州变的功能，页面在知道州之前不出信：这里也当作缺，免得它说“信在屏幕上了”而屏幕上没有。
@@ -525,7 +549,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 信里的法条行一并交给它，让它讲这对本人意味着什么。
   // 开会/选举这几个还在自己的页面出信，这里没有正文：把“开不成会”的法律后果直接给它。
   const law = draft.body
-    ? draft.body.split("\n").filter((l) => /§|^Under [A-Z]/.test(l.trim()))
+    ? draft.body.split("\n").filter((l) => /§|^Under [A-Z]|\b(MCL|NRS|ORS|RCW|HRS) \d/.test(l.trim()))
     : id === "hold-meeting" || id === "hold-election" ? courtStep(String(values.state ?? "")) : [];
   return { ...(draft.body && channel === "web" ? { replyNow: "The letter is on their screen, where they can read it. Say only what they need in order to act: that it is ready, and anything that changes what they do, such as a date they could miss or a fact you still need. Before keeping a sentence, ask whether dropping it would cost them anything; what the letter says they can read there, so do not list or summarize its contents, and never say the same thing in two languages. Two short sentences are usually enough. Lay it out so it reads easily. You cannot send or email it; they send it themselves." } : {}), ...(m?.ownWords && draft.body ? { readItThrough: "Read the letter below as the board member who receives it. If a sentence is broken, repeats another, says something they did not say, or leaves out what matters most to them, fix it now by calling draft_letter again with better facts (an empty string clears a key). Never ask them to delete or repair anything in it. If it reads well, answer them." } : {}), ...jointFor(m, answers, channel, draft), missing: gaps, ...(refused.length ? { notAccepted: refused } : {}), ...(note ? { mustTellThem: `${note} (Your reply must say this in plain words. A date or a deadline comes first; if theirs may have passed, say so and what still helps.)` } : {}), ...(law.length && !old ? { lawInTheLetter: law, say: "Compare each deadline in this law with what they told you. If one has already passed, or the law gives a penalty, fees, a deemed approval or a court remedy that applies to them, you must say it in one plain sentence with the condition it depends on. Only if none of that applies, say just that the letter is ready." } : {}), letter: draft.body ? (old || ownWords || m?.ownWords ? draft.body : "Written, and in front of the person. Just say it is ready to review; to say what it contains, read it first.") : (m ? "Not written yet: it needs the state of the home first. Ask for it." : "No text to show you: this one opens on its own page below the conversation, filled in with these facts, and the page writes the letter. No letter has been written: never say one is ready. Say they can open the page below, and what read_feature says it does.") };
 }
