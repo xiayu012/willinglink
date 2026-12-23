@@ -386,6 +386,23 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(fresh, /under Florida Statutes §718\.111\(12\), as applicable/);
   assert.doesNotMatch(fresh, /have not had an answer|under[^.]*720\.303\(4\)/);
   assert.match((await ask("Florida condo. I asked for the management contract in May."))?.drafts[0].body ?? "", /have not had an answer/);
+  const { promisedRecords } = await import("./brain");
+  const indiana = "Indiana, a new subdivision of houses. I have asked for the budget and financials for two months: promised, never sent.";
+  assert.equal(promisedRecords(indiana), true);
+  assert.equal(promisedRecords("They promised a pool and never sent anyone. I asked for a meeting."), false);
+  assert.equal(promisedRecords("I asked for the budget. They said no."), false);
+  const later = (await talk(undefined, indiana, { call: script({ tool_calls: [call("draft_letter", { id: "records", facts: { state: "Indiana" } })] }, { content: "Ready." }) }))?.drafts[0].body ?? "";
+  assert.match(later, /under Ind\. Code §32-25\.5-3-3\(g\), as applicable/);
+  assert.match(later, /They have not come\./);
+  assert.match(later, /attorney general/);
+  assert.doesNotMatch(later, /32-25-8-8|\[/);
+  // 印第安纳没有按户数交权的法：移交信不等户数；德州有，照旧先问。
+  const handover = (state: string) => talk(undefined, `${state}, a new subdivision of houses. The developers hand control to us at the end of this year.`, { call: script({ tool_calls: [call("draft_letter", { id: "developer-turnover", facts: { state } })] }, { content: "Ready." }) });
+  const plan = (await handover("Indiana"))?.drafts[0];
+  assert.deepEqual(plan?.missing, []);
+  assert.match(plan?.body ?? "", /hand control of the association to the owners/);
+  assert.doesNotMatch(plan?.body ?? "", /undefined|\[|§/);
+  assert.deepEqual((await handover("Texas"))?.drafts[0].missing, ["homesSold", "homesPlanned"]);
   assert.equal(someoneEntered("Three board members showed up at my door. The HOA lawyer threatens fines and says they will come onto my property to correct violations."), false);
   assert.equal(someoneEntered("The manager entered my unit on Tuesday without telling me."), true);
   assert.equal(someoneEntered("Contractors came and put plastic over two of my doors."), true);

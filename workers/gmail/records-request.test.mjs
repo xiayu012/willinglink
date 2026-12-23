@@ -61,3 +61,20 @@ console.log('records request tests passed');
   assert.match(w({ state: 'Virginia', condo: true, purpose: 'to see what the dues increase pays for.' }), /Why I am asking: to see what the dues increase pays for\.\n/);
   assert.doesNotMatch(w({ state: 'Virginia', condo: true }), /Why I am asking/);
 }
+{
+  // 业主要记录的信和协会回信那边是两张表：同一个州、同一种房子，条号必须是同一条（2026-12-23：四个州对不上，独栋的信引了公寓法）。
+  const { RECORDS_LAWS: own, CONDO_RECORDS_LAWS: unit } = await import('./records-request.mjs');
+  const { REPLY_LAW } = await import('./records-reply-rules.mjs');
+  const same = (a, b) => (b.match(/\d[\w.,:-]*\d\w*/g) ?? []).some((n) => a.includes(n.replace(/,$/, '')));
+  // 波多黎各引的是同一部法的不同条；加州、内华达是连号。
+  for (const [state, law] of Object.entries(own)) if (REPLY_LAW[state]?.hoa) assert.ok(same(law.citation, REPLY_LAW[state].hoa.cite), `${state}: ${law.citation} / ${REPLY_LAW[state].hoa.cite}`);
+  for (const [state, law] of Object.entries(unit)) if (REPLY_LAW[state]?.condo) assert.ok(same(law.citation, REPLY_LAW[state].condo.cite), `${state}: ${law.citation} / ${REPLY_LAW[state].condo.cite}`);
+  for (const [state, rule] of Object.entries(REPLY_LAW)) if (rule.condo) assert.ok(unit[state], `${state} 的公寓法没放进 CONDO_RECORDS_LAWS`);
+}
+{
+  const { recordsRequestLetter: w } = await import('./records-request.mjs');
+  assert.match(w({ state: 'Indiana', house: true }), /without a charge, as the law says below/);
+  assert.doesNotMatch(w({ state: 'Indiana', house: true }), /32-25-8-8|tell me the amount/);
+  assert.match(w({ state: 'Tennessee', house: true }), /under Tenn\. Code §48-66-102, as/);
+  assert.match(w({ state: 'Tennessee', condo: true }), /under Tenn\. Code §66-27-417, as/);
+}

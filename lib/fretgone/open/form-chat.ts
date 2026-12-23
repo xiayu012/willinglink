@@ -22,6 +22,8 @@ export type Field = {
   long?: boolean;
   options?: readonly string[];
   required?: boolean;
+  /** 必填只在某些答案下成立（见 features/types.ts）。 */
+  requiredWhen?: (v: Values) => boolean;
   /** 必填缺失时，代码问的那一句 */
   ask?: string;
 };
@@ -198,4 +200,4 @@ export const geminiExtract: Extract = async (form, message, known) => {
   }
 };
 
-export const missing = (form: Form, v: Values) => form.fields.filter((f) => f.required && v[f.key] == null);
+export const missing = (form: Form, v: Values) => form.fields.filter((f) => f.required && v[f.key] == null && (!f.requiredWhen || f.requiredWhen(v)));
