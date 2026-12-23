@@ -39,3 +39,9 @@ assert.doesNotMatch(violationResponseLetter({ stance: 'approved' }), /send you a
 assert.match(violationResponseLetter({ stance: 'notme', state: 'Arizona' }), /This was not me or anyone in my home\.[\s\S]*5\. How this was connected to my home\./);
 console.log('violation-response tests passed');
 assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to maintain[\s\S]*5\. The provision of the governing documents that makes this my responsibility/);
+
+{
+  const out = violationResponseLetter({ stance: 'disagree', side: "I hold the developer's certificate of compliance for the home. I have not changed the tank" });
+  assert.match(out, /I attach a copy, in case it is not in your files\. If it covers what the notice describes, please withdraw/);
+  assert.doesNotMatch(violationResponseLetter({ stance: 'disagree', side: 'The tank was always there' }), /I attach a copy/);
+}
