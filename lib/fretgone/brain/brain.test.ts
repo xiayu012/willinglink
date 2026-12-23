@@ -522,6 +522,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(offTopic(fines, "They fined me $50"), false);
   assert.equal(offTopic('x: "The board shall answer within ten days."', "They ignore me"), false);
 }
+// 主席自己要收钱当物业（2026-12-23，evmgzz）：写表决前要谈好的几件事，不问“有没有利益关系”
+{
+  const made = await talk(undefined, "Illinois condo, 7 units. The president proposes we drop the management company and he takes over everything. We'd pay $250.", { call: script({ tool_calls: [call("draft_letter", { id: "conflict-notice", facts: { state: "Illinois", condo: true, connection: "the president would do the work himself" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "conflict-notice");
+  assert.match(d?.body ?? "", /at least two other quotes[\s\S]*second owner approving each payment/);
+  assert.equal(d?.subject, "Before we vote: a board member as paid manager");
+}
 {
   const { billedForOtherUnit } = await import("./brain");
   assert.equal(billedForOtherUnit("The HOA is repairing the downstairs unit and will bill me for my heater's share"), true);
