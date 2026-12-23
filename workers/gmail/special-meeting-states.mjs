@@ -106,20 +106,14 @@ const BUDGET = {
   },
 };
 
-// 开发商还控制董事会（TX 强制宽带合同案）。2026-12-10 核对 Tex. Prop. Code §209.00591(c)。
-const DEVELOPER = {
-  Texas: 'If the developer still controls the board: within 120 days after 75% of the lots are sold to owners, at least one-third of the board must be elected by owners other than the developer (Tex. Prop. Code §209.00591(c)).',
-};
+// 开发商还控制董事会：各州业主什么时候能选自己的董事（2026-12-23 起 56 个辖区一张表，原来只有得州一句）。
+export { developerTool } from './developer-control.mjs';
 
 /** 反对预算 / 涨费的现成工具；没有返回 null。 */
 export function budgetTool(state, kind = 'hoa') {
   const r = BUDGET[state];
   if (!r) return null;
   return (kind === 'condo' && r.condo) || r.hoa;
-}
-
-export function developerTool(state) {
-  return DEVELOPER[state] || null;
 }
 
 /** 会议要决定的事是不是跟预算 / 涨费有关。 */

@@ -173,6 +173,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for someone who already owns the home (exception-request, pet-rule, change-request), a new owner with no contact (new-owner), or a seller or lender who needs documents (resale-docs).",
     cannot: "The association may not answer a buyer, and it may say no. We have not checked, state by state, what a buyer may demand, so do not say it must answer or hand over documents. Does not write the purchase contract; the agent or a lawyer adds a condition to it.",
   },
+  "developer-turnover": {
+    use: "The developer still picks the board. Many states let owners elect some directors once a share of the homes is sold, and end the developer's control later. Ask roughly how many homes are sold and how many are planned in all; no papers needed. The letter works out whether that point has passed, quotes the state's law, asks for the election by a date, and neighbors can sign the same request and gather votes for their candidates.",
+    avoid: "Not for a board that owners already elect: use petition to win an election or hold-election when elections stopped.",
+    cannot: "Before that point the law gives owners no seat yet; the letter says how many homes are left and asks for the plan. Some states have no such rule for houses, only for condominiums. One third of three directors is one seat, so the developer may still outvote owners on dues. Do not call the developer dishonest: often nobody scheduled the election.",
+  },
   "bought-before-assessment": {
     use: "They bought recently and the association now wants a special assessment, a loan payoff or money for a project that began before they owned the home. First ask what the resale papers from the purchase say and when the charge was approved; if they do not know, the letter asks the association for both. Once they know, it writes to the association, quoting the state's law where we have read one, or a neutral letter to the seller through the title company.",
     avoid: "Not for the previous owner's unpaid dues or an old balance (account-dispute), or for an owner who only doubts the amount or how it was adopted (assessment-increase).",

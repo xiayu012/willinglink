@@ -22,6 +22,7 @@ import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
 import { JointLetter } from "./joint-letter";
 import { LienDeadline } from "./lien-deadline";
+import { OwnerSeatsStart } from "./owner-seats-start";
 import { PresuitDeadline } from "./presuit-deadline";
 import { PublicRecordsDate } from "./public-records-date";
 import { HazardFiling } from "./hazard-filing";
@@ -108,6 +109,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
             {mailable && <DraftLinks zh={zh} watch={second ? true : typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={second ? second.subject : typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />}
             {m.joint && <JointLetter zh={zh} items={m.joint(answers)} answers={answers} onOpen={() => onOpen(item.id)} />}
+            {item.id === "developer-turnover" && <OwnerSeatsStart zh={zh} answers={answers} />}
             {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} />}
             {m.courtTrip && typeof answers.state === "string" && <CourtTrip kind={m.courtKind} zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).some((f) => !f.file.startsWith("harassment/")) ? "" : text} />}
             {item.id === "urgent-stop" && <EvidenceStart zh={zh} answers={answers} />}
