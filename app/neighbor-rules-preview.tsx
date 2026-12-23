@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
+import { JointLetter } from "./joint-letter";
 import { FillIn, type Field } from "./fill-in";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
-import { PROBLEMS, californiaAdrNote, neighborReport, neighborRulesBoardLetter, neighborRulesLetter } from "@/workers/gmail/neighbor-rules.mjs";
+import { PROBLEMS, californiaAdrNote, neighborReport, neighborRulesBoardLetter, neighborRulesJointItems, neighborRulesLetter } from "@/workers/gmail/neighbor-rules.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：邻居不守规矩（2026-12-16，覆盖地图第一大缺口：噪音、烟味、施工时间、租客、垃圾）。
@@ -128,6 +129,7 @@ export function NeighborRulesPreview() {
             <textarea className={styles.idrDraft} aria-label="Editable letter to your board" rows={14} value={boardDraft} onChange={(event) => setBoardDraft(event.target.value)} />
             <DraftLinks watch className={styles.idrOpenMail} to={boardEmail} subject="Please enforce the community rules" body={boardDraft} onOpen={() => send("draft_click", reference, `${state} board`)} />
           </div>
+          <JointLetter items={neighborRulesJointItems({ problem, what: values.what })} answers={{ ...values, state }} onOpen={() => send("draft_click", reference, `${state} joint`)} />
           {report && (
             <>
               <div className={styles.recordsNote}>
