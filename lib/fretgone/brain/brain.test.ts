@@ -869,5 +869,27 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(all, /\$100K/);
   assert.doesNotMatch(JSON.stringify(made?.drafts), /leak or damage/);
 }
+// 佛州公寓，董事会从不回信，会长动了手（2026-12-23，1q6wn3x）
+{
+  const said = "I own a unit in a 55+ condo in Florida. The board never answers my emails. They towed my late mother's car while it was in probate. Rules are enforced for some people only. The president grabbed me and told me to watch my back. I filed a police report.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [
+    call("draft_letter", { id: "board-conduct", facts: { kind: "threat", who: "the board president", what: "The president grabbed me and told me to watch my back.", state: "Florida" } }),
+    call("draft_letter", { id: "equal-enforcement", facts: { cited: "a rule I was cited for" } }),
+    call("draft_letter", { id: "tow-notice", facts: { state: "Florida" } }),
+    call("draft_letter", { id: "written-answer", facts: { question: "Why are rules enforced for some people only?", state: "Florida" } }),
+  ] }, { content: "The letters are on your screen." }) });
+  const of = (id: string) => made?.drafts.find((x) => x.id === id)?.body ?? "";
+  assert.match(of("board-conduct"), /put hands on me[\s\S]*Police: I filed a police report\.[\s\S]*718\.112/);
+  assert.doesNotMatch(of("equal-enforcement"), /I received a notice|cited for/);
+  assert.match(of("tow-notice"), /My late mother's car was towed/);
+  assert.match(of("written-answer"), /have not had an answer[\s\S]*30 days/);
+  const { handsOn, policeSaid } = await import("./brain");
+  assert.equal(handsOn("The board hit me with a fine"), false);
+  assert.equal(policeSaid("Should I call the police?"), "");
+  const { needsInquiry } = await import("./first-step");
+  assert.equal(needsInquiry(said), true);
+  assert.equal(needsInquiry("I live in an HOA of single-family homes in Florida and the board never answers my emails"), false);
+  assert.equal(needsInquiry("Our HOA in Washington ignores my letters"), true);
+}
 console.log("brain ok");
 })();

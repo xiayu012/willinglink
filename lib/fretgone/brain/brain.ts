@@ -10,6 +10,7 @@ import { changeSaid, cityWantsLetter, developerDecides } from "@/workers/gmail/c
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
 import { feeOnMyAccount, payTerms } from "@/workers/gmail/pay-terms.mjs";
 import { asksToResign, leavesAtTermEnd, wantsPeople } from "@/workers/gmail/board-seats.mjs";
+import { boardNeverAnswers } from "@/workers/gmail/owner-inquiry.mjs";
 import { paidCollector } from "@/workers/gmail/account-cleared.mjs";
 import { petAllowedWhenBought } from "@/workers/gmail/pet-bought.mjs";
 import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
@@ -19,7 +20,7 @@ import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
-import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
+import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
@@ -446,6 +447,26 @@ function boardsOwnProject(said: string) {
 function costSaid(said: string) {
   return said.split(/(?<=[.!?])\s+|\n+/).find((x) => /\$\s?\d/.test(x) && /\b(?:budget|a year|per year|annual(?:ly)?)\b/i.test(x))?.trim() ?? "";
 }
+/** 有人动了手，或当面威胁：不是“因为我提意见就罚我”（2026-12-23，1q6wn3x：会长抓住她说“小心点”）。 */
+export function handsOn(said: string): boolean {
+  return said.split(/(?<=[.!?。！？])\s*|\n+/).some((s) => /\b(?:grabbed|shoved|pushed|slapped|punched|kicked|choked|spat on|spit on|assaulted|struck|hit) (?:me|my (?:arm|wrist|shoulder|hand|face|neck|hair|husband|wife))\b|\b(?:put|laid) (?:his|her|their|a) hands? on me\b|抓住我|推了?我|打了?我/i.test(s)
+    && /\b(?:president|board|director|treasurer|secretary|manager|he|she|they)\b|会长|主席|董事|物业/i.test(s) && !/\b(?:hit|pushed) me (?:with (?:a|an|another) (?:fine|fee|bill|charge)|to)\b/i.test(s));
+}
+/** 他说的报警那一句，原样写进信里。 */
+export function policeSaid(said: string): string {
+  const s = said.split(/(?<=[.!?。！？])\s*|\n+/).find((x) => /\bpolice\b/i.test(x) && /\b(?:I|we)(?:'ve| have)? (?:\w+ )?(?:filed|called|made|reported|went)\b|\bpolice (?:report|came|took)\b/i.test(x) && !/\b(?:should|could|can|do) (?:I|we)\b|\?/i.test(x));
+  return s && s.length <= 220 ? s.trim() : "";
+}
+/** 本人收到过通知、警告或罚款没有。 */
+export function citedMyself(said: string): boolean {
+  return /\b(?:notices?|citations?|cited|fined|fines?|violations?|warnings?|warned|ticket(?:ed)?|penalt\w+)\b|罚|通知|警告/i.test(said);
+}
+/** 被拖的是谁的车（只认说得清清楚楚的）。 */
+export function towedWhose(said: string): string {
+  const c = said.split(/(?<=[.!?。！？])\s*|\n+/).find((s) => /\btow(?:ed|ing)?\b/i.test(s)) ?? "";
+  const m = /\bmy ((?:late |deceased )?(?:mother|mom|father|dad|husband|wife|son|daughter|brother|sister|tenant|guest|friend|boyfriend|girlfriend|partner)['\u2019]s (?:car|vehicle|truck|van|suv))\b/i.exec(c);
+  return m ? `my ${m[1]}` : "";
+}
 
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
   const f = listed.find((x) => x.id === id);
@@ -608,6 +629,12 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "board-role" && (got.mode ?? old?.values.mode) === "leave" && got.term === undefined && old?.values.term === undefined && leavesAtTermEnd(said)) got.term = true;
   // 只说以后要罚、还没罚：按“还没有罚款”写。
   if (id === "fine-dispute" && got.noticeOnly === undefined && old?.values.noticeOnly === undefined && fineOnlyThreatened(said)) got.noticeOnly = true;
+  if (id === "board-conduct" && handsOn(said) && (!got.kind || got.kind === "threat" || got.kind === "rude") && (!old?.values.kind || old.values.kind === "threat" || old.values.kind === "rude")) got.kind = "hands";
+  if (id === "board-conduct" && !got.police && !old?.values.police && policeSaid(said)) got.police = policeSaid(said);
+  if (id === "written-answer" && got.silent === undefined && old?.values.silent === undefined && boardNeverAnswers(said)) got.silent = true;
+  // 没说过自己收到通知，信里就不能写“我收到一份通知”。
+  if (id === "equal-enforcement" && !citedMyself(said)) { got.uncited = true; if (/\b(?:cited|notice|fined)\b/i.test(String(got.cited ?? ""))) got.cited = "how residents use the property"; }
+  if (id === "tow-notice" && !got.whose && !old?.values.whose && towedWhose(said)) got.whose = towedWhose(said);
   // 普通客车被当成商用车：信不能写成“改规矩让工作车留下”，那等于承认了。
   if (id === "vehicle-rule" && (!got.kind || got.kind === "other" || got.kind === "work") && !["rv", "boat", "inoperable"].includes(String(old?.values.kind ?? "")) && ordinaryVehicle(said)) got.kind = "mistaken";
   if (id === "vehicle-rule" && (got.kind ?? old?.values.kind) === "mistaken" && got.ruled === undefined && /\bhearing\b/i.test(said) && /\b(?:ruled|decided|told me|found)\b/i.test(said)) got.ruled = true;
@@ -980,6 +1007,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       [WHO_ID, needsWhoHandles(theirWords(state))],
       [REPAIR_ID, needsPressureRepair(theirWords(state))],
       [PRESUIT_ID, needsPresuitOffer(theirWords(state), state.drafts.map((d) => d.values?.state))],
+      // 写给全体董事的那封在这些州本身就是挂号的书面询问，写过它就不再放第二封。
+      [INQUIRY_ID, needsInquiry(theirWords(state)) && !done.has("board-conduct") && !offers.some((o) => o.id === "board-conduct")],
       [HAZARD_ID, needsHazardReport(theirWords(state), state.drafts.map((d) => d.values?.state))],
     ];
     for (const [id, yes] of wanted) {
