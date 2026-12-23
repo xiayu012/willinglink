@@ -7,6 +7,7 @@ import { JointLetter } from "./joint-letter";
 import { FillIn, type Field } from "./fill-in";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { PROBLEMS, boardSubject, californiaAdrNote, neighborReport, neighborRulesBoardLetter, neighborRulesJointItems, neighborRulesLetter, problemKind } from "@/workers/gmail/neighbor-rules.mjs";
+import { enforceLaw } from "@/workers/gmail/owner-enforces.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：邻居不守规矩（2026-12-16，覆盖地图第一大缺口：噪音、烟味、施工时间、租客、垃圾）。
@@ -96,7 +97,7 @@ export function NeighborRulesPreview() {
                 ))}
               </select>
             </label>
-            {state === "Florida" && (
+            {enforceLaw(state, true)?.cite !== enforceLaw(state)?.cite && (
               <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
                 <input type="checkbox" checked={condo} onChange={(event) => setCondo(event.target.checked)} style={{ width: 20, height: 20 }} />
                 <span>My building is a condominium (not a townhome HOA).</span>
