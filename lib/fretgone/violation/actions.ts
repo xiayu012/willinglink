@@ -19,10 +19,10 @@ export class Refused extends Error {}
 const EMAIL = /^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/;
 const DAY = /^20\d\d-\d\d-\d\d$/;
 type Body = Record<string, unknown>;
-const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim().slice(0, max) : "");
-const must = (v: string, say: string) => { if (!v) throw new Refused(say); return v; };
-const emails = (v: unknown) => [...new Set(text(v, 3000).split(/[\s,;]+/).map((x) => x.toLowerCase()).filter(Boolean))];
-const okEmail = (e: string) => EMAIL.test(e) && e.length <= 254 && e !== mailbox.toLowerCase();
+export const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim().slice(0, max) : "");
+export const must = (v: string, say: string) => { if (!v) throw new Refused(say); return v; };
+export const emails = (v: unknown) => [...new Set(text(v, 3000).split(/[\s,;]+/).map((x) => x.toLowerCase()).filter(Boolean))];
+export const okEmail = (e: string) => EMAIL.test(e) && e.length <= 254 && e !== mailbox.toLowerCase();
 const day = (v: unknown, say: string) => { const d = text(v, 10); if (!DAY.test(d) || Number.isNaN(Date.parse(`${d}T12:00:00Z`))) throw new Refused(say); return d; };
 const nameOf = (p: Person) => p.name || p.email || "A director";
 

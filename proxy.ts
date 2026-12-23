@@ -147,7 +147,8 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   }
 
   // 违规案：每个人靠自己的链接（编号加签名）进来，不登录（2026-12-23）。
-  if (pathname.startsWith("/violation/") || pathname.startsWith("/api/fretgone/violation/")) {
+  // 董事书面同意（board-consent）同样靠链接；/board-consent 本身是发起页，公开。
+  if (pathname === "/board-consent" || pathname.startsWith("/board-consent/") || pathname.startsWith("/api/fretgone/board-consent/") || pathname.startsWith("/violation/") || pathname.startsWith("/api/fretgone/violation/")) {
     return NextResponse.next();
   }
 

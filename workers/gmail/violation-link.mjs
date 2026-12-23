@@ -8,16 +8,17 @@ const ID = /^[a-z0-9]{20}$/;
 export const newPersonId = () => randomBytes(20).toString('hex').slice(0, 20);
 export const newCaseRef = () => randomBytes(5).toString('hex');
 
-export function personKey(id) {
+/** kind 隔开不同功能的链接：董事书面同意（board-consent.mjs）也用这套，但两边的链接不能互相打开。 */
+export function personKey(id, kind = 'violation') {
   const key = secret();
   if (!key || !ID.test(String(id))) return '';
-  return `${id}.${createHmac('sha256', key).update(`violation:${id}`).digest('hex').slice(0, 32)}`;
+  return `${id}.${createHmac('sha256', key).update(`${kind}:${id}`).digest('hex').slice(0, 32)}`;
 }
 
-export function personFromKey(key) {
+export function personFromKey(key, kind = 'violation') {
   const [id, sig] = String(key || '').split('.');
   if (!ID.test(id || '') || !sig) return null;
-  const want = personKey(id).split('.')[1];
+  const want = personKey(id, kind).split('.')[1];
   if (!want || want.length !== sig.length) return null;
   return timingSafeEqual(Buffer.from(want), Buffer.from(sig)) ? id : null;
 }
