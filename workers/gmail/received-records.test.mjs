@@ -27,6 +27,9 @@ assert.equal(asksForRecords('By certified mail, return receipt requested. You mu
 /* ---- 是什么文件：看文件名和开头，正文里顺口提到的不算 ---- */
 const minutes = [page(1, 'Oak Ridge HOA\nMINUTES of the Board Meeting\nMarch 3, 2026\n'.padEnd(700, 'x') + '\nThe budget was discussed. The insurance policy was renewed.')];
 assert.deepEqual(typesFound('scan0001.pdf', minutes).map((f) => f.type), ['minutes']);
+const short = [page(1, 'OAK RIDGE HOA\nMINUTES OF THE BOARD MEETING, DECEMBER 9, 2026\nThe board discussed the roof contract with Summit Roofing LLC.\nThe engineer’s report is attached as Exhibit B.')];
+assert.deepEqual(typesFound('scan0002.pdf', short).map((f) => f.type), ['minutes'], '短纪要里顺口提到的合同和报告不算到了');
+for (const [text, type] of [['This Agreement is made between Oak Ridge HOA and Summit Roofing LLC for the roof work.', 'contract'], ['The meeting was called to order at 7:02 pm by the president of the board.', 'minutes'], ['Bank statement for the period ending 12/31/2025 for the operating account', 'bank'], ['Certificate of liability insurance', 'insurance'], ['ROOF REPLACEMENT CONTRACT', 'contract']]) assert.ok(typesFound('scan.pdf', [page(1, text)]).some((f) => f.type === type), text);
 assert.deepEqual(typesFound('letter.pdf', [page(1, 'Dear Ann,\nAttached please find the budget, bank statements and minutes.')]).map((f) => f.type), [], '说明信里念到的文件名不能当成都到了');
 assert.equal(typesFound('2026_Operating_Budget.pdf', [page(1, 'Oak Ridge')])[0].byName, true);
 
