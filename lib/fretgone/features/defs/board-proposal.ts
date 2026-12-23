@@ -63,13 +63,14 @@ export const boardProposal: FeatureManifest = {
     { key: "offer", kind: "text", label: "What you and your neighbors would put in (optional, e.g. a Saturday of work and $400 for plants)", about: "what the person and neighbors offer to contribute: time, money, materials, if said", when: (a) => !toDirectors(a) },
     { key: "speak", kind: "check", label: "I want to speak for it at the meeting.", about: "true if the person wants to speak at the meeting", when: (a) => !toDirectors(a) },
     { key: "director", kind: "check", label: "I am a member of the board.", about: "true if the person is a director or board member themselves" },
+    { key: "committee", kind: "check", label: "I am on the architectural committee.", about: "true if the person serves on the architectural or design review committee and is not a director", when: (a) => !inform(a) && a.director !== true },
     ...SIGN,
   ],
   /* 写给自己董事会同事的，签字走 decide-without-meeting，不用我们催。 */
   watch: (a) => !toDirectors(a),
   subject: (a) => (standard(a) ? "Let us agree on one way to enforce the rules" : inform(a) ? "Let us tell all owners about the coming work" : a.kind === "draft" ? voted(a) ? "Changes to the draft before owners vote" : "Changes to the draft rule before the board votes" : "Proposal for the board's next meeting agenda"),
   joint: (a) => proposalJointItems({ vote: typeof a.vote === "string" ? a.vote : "", kind: typeof a.kind === "string" ? a.kind : "", proposal: typeof a.proposal === "string" ? a.proposal : "", ...checks(a, "director", "ownersVote") }),
-  letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director", "assessment", "inside", "ownersVote") }),
+  letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director", "committee", "assessment", "inside", "ownersVote") }),
   second: (a) => {
     const kind = typeof a.kind === "string" ? a.kind : "";
     return ownersNotice({ ...a, kind, ...checks(a, "assessment") }) ?? votersNotice({ ...a, kind, ...checks(a, "inside", "ownersVote") });

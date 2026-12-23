@@ -506,6 +506,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["answer-change-request"]);
   assert.match(made?.drafts[0].body ?? "", /not asking you to take it down[\s\S]*AGREEMENT ABOUT A CHANGE/);
 }
+// 围栏是批给前任业主的：它选了“买来就这样”，照原话改成“批准过”（2026-12-23，1vgesik）；贴过来的规则一字不差才印（1vorf0r）。
+{
+  const said = "My HOA in California gave me a violation for a fence I did not put up. Their own paperwork shows the fence was applied for by the previous owner in 2017, approved and erected in 2017. After two hearings I was told to remove the fence, then asked to submit an architectural application, which was denied.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "violation-response", facts: { state: "California", about: "the patio fence", stance: "before" } })] }, { content: "The reply is on your screen." }) });
+  assert.match(made?.drafts[0].body ?? "", /approved this for an earlier owner[\s\S]*Put the order to remove it on hold/);
+  const { pastedIn } = await import("./brain");
+  assert.equal(pastedIn("The rules: 3.8.1 Patio furniture that is well-maintained, in good condition", "Patio furniture that is well-maintained"), true);
+  assert.equal(pastedIn("Patio tables are fine if maintained", "Patio furniture that is well-maintained"), false);
+}
 // 新房围栏没人答：市里要的信、开发商、去掉“____”（2026-12-23，1ezdxww）
 {
   const said = "New construction, the neighborhood isn't finished yet. I want a fence and concrete pads. The city needs a letter from the HOA before it gives a permit. I applied June 27. The CC&Rs say if the Declarant doesn't approve or disapprove within 30 days they are deemed disapproved.";

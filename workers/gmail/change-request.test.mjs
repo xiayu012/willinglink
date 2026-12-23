@@ -286,4 +286,16 @@ console.log('urgent approval tests passed');
   assert.doesNotMatch(x, /undefined|\.\./);
   assert.doesNotMatch(changeRequestLetter({ change: 'fence' }), /AGREEMENT/);
 }
+// 一个董事说没有这份申请，物业说有（1w057yl）
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  const x = c({ change: 'exterior', approval: 'last year', told: 'a director told me there was no application on file and to apply again' });
+  if (!/mix-up[\s\S]*It was approved last year\.[\s\S]*one answer/.test(x) || /files may not have been passed/.test(x)) throw new Error(x);
+}
+// 门的颜色在单子上，董事会说忘了删（1whxk40）
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  const x = c({ change: 'exterior', details: 'paint my front door Revel Blue', onList: true, alternatives: 'Bunglehouse Blue or one of three navy blues', denied: 'yes' });
+  if (!/current written list[\s\S]*happy with any of these: Bunglehouse Blue[\s\S]*send me the minutes[\s\S]*send it to every owner/.test(x)) throw new Error(x);
+}
 console.log('approval taken back tests passed');

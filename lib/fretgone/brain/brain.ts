@@ -28,7 +28,7 @@ import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, nee
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
-import { finedAmount } from "@/workers/gmail/violation-response.mjs";
+import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { leftClosedSession } from "./first-step";
@@ -372,6 +372,13 @@ export function paidAfterSale(said: string): boolean {
 }
 
 /** 他说过对方不给听证、或没听证就罚了。没说过就不许信里写“没有给我听证”。 */
+/** 这段话是不是原样出现在他写的里面（空白、引号、开头的条号和标点不计较）。 */
+export function pastedIn(said: string, words: string): boolean {
+  const flat = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const w = flat(words);
+  return w.split(" ").length >= 4 && flat(said).includes(w);
+}
+
 export function hearingRefused(said: string): boolean {
   return said.split(/[.!?。！？;；\n]+/).some((c) => /\bhearing\b/i.test(c) && /\b(no|not|never|without|refus\w*|den(?:y|ied|ies)|declin\w*|reject\w*|ignor\w*|won'?t|cancel\w*|didn'?t|haven'?t|wasn'?t|don'?t|doesn'?t|isn'?t|can'?t)\b/i.test(c.replace(/[’‘]/g, "'"))) || /(没|不|拒绝|未)[^。，\n]{0,8}听证|听证[^。，\n]{0,6}(没|不|拒绝)/.test(said);
 }
@@ -563,6 +570,11 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
   // 罚款已经开了，信里不能还写“请先别罚我”（2026-12-23，inrqty）。
   if (id === "violation-response" && !got.fine && !old?.values.fine) { const x = finedAmount(said); if (x) got.fine = x; }
+  // 围栏是批给前任业主的，信里只写“买来就这样”等于丢掉最有力的一半（2026-12-23，1vgesik）。
+  if (id === "violation-response" && ["", "before", "disagree", "unclear", "approved"].includes(String(got.stance ?? old?.values.stance ?? "")) && old?.values.earlierOwner === undefined) {
+    const x = earlierApproval(said);
+    if (x) Object.assign(got, { stance: "approved", earlierOwner: true, ...(x.reapplied ? { reapplied: true } : {}), ...(x.ordered ? { ordered: true } : {}) });
+  }
   // 规矩管的是在哪里遛狗，它却当成“对我家狗的投诉”，信里就没有要回人行道（2026-12-23，16skwok）。
   if (id === "pet-rule" && !["stay", "remove", "walk"].includes(String(got.issue ?? old?.values.issue ?? "")) && aboutDogWalking(said)) got.issue = "walk";
   // 他是看了允许宠物的文件才买的，这是最有力的一句：没选、选成别的，都照原话改过来（2026-12-23，1dxv3mp）。
@@ -629,6 +641,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 被起诉了没勾，“法院文书有自己的期限”那句提醒就不出来（2026-12-23，1jlftp9）。
   if (id === "account-dispute" && isSued(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "lawsuit"])];
   // 没提过听证，它却选了“对方拒绝听证”，信里就印出一句他没说过的“没有给我听证”（2026-12-23 亚利桑那街道停车帖）。
+  // 规则原文只收他贴过来的，换了一个字都不印成引文（2026-12-23，1vorf0r）。
+  if (id === "fine-dispute" && got.ruleText && !pastedIn(said, String(got.ruleText))) delete got.ruleText;
   if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
   // 来信的是协会的律师：收件人里要有他。
   if (id === "street-parking" && collectorWrote(said)) got.lawyer = true;
