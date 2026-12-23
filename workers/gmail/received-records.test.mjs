@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { projectOversightLetter } from './project-oversight.mjs';
 import { publicRecordsLetter, recordItems } from './public-records.mjs';
 import { recordsRequestLetter } from './records-request.mjs';
-import { askedItems, asksForRecords, bankMonths, chaseLetter, compare, datesIn, digest, findAsk, noteReceived, pointers, READING, readingMail, receivedClock, recordsTag, signature, typesAsked, typesFound } from './received-records.mjs';
+import { askedItems, asksForRecords, bankMonths, chaseLetter, compare, datesIn, digest, gaps, findAsk, noteReceived, pointers, READING, readingMail, receivedClock, recordsTag, signature, typesAsked, typesFound } from './received-records.mjs';
 
 const TODAY = '2026-12-23';
 const page = (n, text, more = {}) => ({ page: n, text, how: 'text', unclear: 0, cut: false, ...more });
@@ -84,13 +84,22 @@ assert.match(b, /reply REFUSED/);
 const bad = { gmail_message_id: 'm1', filename: 'IMG_1.heic', mime_type: 'image/heic', status: 'unread', error_code: 'heic', reading: null };
 assert.match(readingMail(c, [bad], [bad]).subject, /^We could not read/);
 
-/* ---- 账目核对：账目才送；没核完照实说 ---- */
+/* ---- 模型核对：账目和别的文件分开说；没看完照实说 ---- */
 const sent = [];
 const check = async (x) => { sent.push(x.money); if (x.money) throw new Error('ai_gateway_http_500'); return null; };
 const failed = await digest({ filename: 'budget.csv', doc: doc([page(0, '[Row 1] Budget 2026\n[Row 2] Water,1200')]), today: TODAY, check });
 assert.equal(failed.checkFailed, true);
 assert.equal((await digest({ filename: 'x.pdf', doc: doc([page(1, 'MINUTES')]), today: TODAY, check })).checkFailed, false);
 assert.deepEqual(sent, [true, false]);
+const noted = doc([page(1, 'MINUTES\nThe owner must respond no later than January 15, 2027 or the balance goes to the attorney.')]);
+const found = (n) => async () => ({ findings: Array.from({ length: n }, (_, i) => ({ kind: 'other_question', sourceLocation: '[Page 1]', evidenceQuote: i ? `q${i}` : 'must respond no later than January 15, 2027', whatStandsOut: 'You have a date to meet.', questionToAsk: 'Respond to whom?' })) });
+assert.equal((await digest({ filename: 'minutes.pdf', doc: noted, today: TODAY, check: null })).notes.length, 1);
+const read = await digest({ filename: 'minutes.pdf', doc: noted, today: TODAY, check: found(9) });
+assert.equal(read.findings.length, 5, '不是账目的文件最多五处');
+assert.equal(read.notes.length, 0, '同一句不说两遍');
+const down = await digest({ filename: 'minutes.pdf', doc: noted, today: TODAY, check: async () => { throw new Error('ai_gateway_http_500'); } });
+assert.equal(down.notes.length, 1, '模型没答时代码挑的还在');
+assert.match(gaps([{ filename: 'minutes.pdf', reading: down }]).join(), /did not look through all of it/);
 
 /* ---- 认信 ---- */
 assert.equal(recordsTag('Re: HOA records request [FG-ES-ABC12345]'), 'ES:abc12345');
