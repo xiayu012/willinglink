@@ -29,6 +29,7 @@ import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, nee
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
+import { writtenRoute } from "@/workers/gmail/amendment-vote.mjs";
 import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
@@ -486,6 +487,9 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
   const form = formOf(id);
+  // 章程允许签字的书面文件直接通过的，“请董事会付表决”的联署签了也不算数（2026-12-23，10s72ec）。
+  if (id === "amendment" && writtenRoute(theirWords(state))) return draftLetter(state, "amendment-vote", { changes: String(given.proposal ?? given.title ?? "").split(/(?<=[.!?])\s+|\n+/).filter((x) => x && !/\b(?:written instrument|record|signs?)\b/i.test(x)).join("\n"), written: true, stage: "vote", state: given.state, docsPct: theirWords(state).match(/(\d{2})\s?%/)?.[1], hoaName: given.hoaName, name: given.name }, channel);
+  if (id === "amendment-vote" && writtenRoute(theirWords(state))) given = { ...given, written: true };
   if (OWNERS_ONLY.has(id) && isBuyer(theirWords(state))) return draftLetter(state, BUY_ID, { money: true, hoaName: given.hoaName, name: given.name }, channel);
   // 手里有批准的人不写“请通融一次”：那封信开头就认了规矩适用于他（2026-12-23 丙烷罐帖：有开发商合规证书，网站却替他求通融）。他自己要通融才写。
   if (id === "exception-request" && holdsApproval(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They hold an approval, so this letter would concede the rule. Draft violation-response or change-request instead." };
