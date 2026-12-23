@@ -23,9 +23,9 @@ const LABELS: Record<string, string> = {
 export const changeRequest: FeatureManifest = {
   id: "change-request",
   title: "Get a change to your home approved",
-  what: "Ask the board to approve (or to reconsider a denial of, or to answer a request it has ignored for) a fence, a shed or workshop, an exterior change, floors or other work inside the home, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens or an assistance animal, including when something is broken and cannot wait. Also when a disability means a rule must bend or a service must change (trash bins, a parking space, more time), or the HOA fines or charges for that.",
+  what: "Ask the board to approve (or to reconsider a denial of, to answer a request it has ignored, or to stand by an approval an earlier board gave) a fence, a shed or workshop, an exterior change, floors or other work inside the home, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens or an assistance animal, including when something is broken and cannot wait. Also when a disability means a rule must bend or a service must change (trash bins, a parking space, more time), or the HOA fines or charges for that.",
   example: "I'd like approval to install a 2-ton ductless mini-split condenser on the back wall of my home at 55 Sunset Ridge in Fairhope, Alabama. I applied on March 3 and haven't received a decision yet. Until the board decides, I'd like to use a window unit in the back bedroom, which I can remove within 24 hours if needed. My name is Patrice Greene, 55 Sunset Ridge, Sunset Ridge Homeowners Association.",
-  pickNote: "Only for a change they want to make now or a request now pending or just denied; a long history of past refusals or uneven treatment with nothing pending is records (the written standards) or equal-enforcement, not this.",
+  pickNote: "Only for a change they want to make now or a request now pending or just denied, or work the association approved and a new board wants removed; a long history of past refusals or uneven treatment with nothing pending is records (the written standards) or equal-enforcement, not this.",
   audience: "owner",
   order: 210,
   card: { group: "approvals", button: "Get a change approved", text: "A fence, an air conditioner, solar panels, a dryer vent, an assistance animal? Ask the board in writing, and ask for a decision with reasons by a date. If you need it because of a disability, we add the accommodation request the Fair Housing Act covers." },
@@ -55,6 +55,8 @@ export const changeRequest: FeatureManifest = {
     { key: "sound", kind: "text", label: "For a hard floor: what its sound test shows (e.g. IIC 60 with the underlay)", about: "For a hard floor: what its sound test shows (e.g. IIC 60 with the underlay)", when: (a) => a.change === "interior" },
     { key: "applied", kind: "text", label: "Optional: when you applied (e.g. October 2)", about: "when the owner applied, if said" },
     { key: "approval", kind: "text", label: "Optional: when they approved it in writing, if they did (e.g. October 20)", about: "when the association approved it in writing, if it did" },
+    { key: "takeBack", kind: "text", label: "If they approved it and now want it undone: what do they want? (e.g. remove the garden)", about: "If they approved it and now want it undone: what do they want? (e.g. remove the garden)", when: (a) => typeof a.approval === "string" && a.approval !== "" },
+    { key: "common", kind: "check", label: "It is on the common area, not on my own lot.", about: "It is on the common area, not on my own lot.", when: (a) => typeof a.takeBack === "string" && a.takeBack !== "" },
     { key: "silent", kind: "check", label: "I applied and have had no decision.", about: "true if the owner applied and the board or committee has not answered" },
     { key: "denied", kind: "text", label: "Optional: when they denied it, if they did (e.g. November 20)", about: "the date the association denied the request; if it was denied and no date is known, write yes; leave out if it was not denied" },
     { key: "why", kind: "text", label: "The reason they gave for saying no (e.g. nothing new may be visible outside)", about: "the reason the association gave for the denial, in a few words; leave out if none was given", when: (a) => typeof a.denied === "string" && a.denied !== "" },
@@ -81,7 +83,7 @@ export const changeRequest: FeatureManifest = {
     return said.length ? said.join(" ") : null;
   },
   joint: (a) => changeRequestJointItems({ ...texts(a, "change", "similar"), ...checks(a, "noStandards", "disability"), denied: Boolean(a.denied) }),
-  subject: (a) => a.records === true && !a.details && (a.change === "service" || !a.change || a.change === "other") ? "Your request for medical records" : "Request to approve a change to my home",
+  subject: (a) => a.takeBack && a.approval ? "Request: confirm the approval already given" : a.records === true && !a.details && (a.change === "service" || !a.change || a.change === "other") ? "Your request for medical records" : "Request to approve a change to my home",
   // 不设默认选项：原来默认“空调”，用户没说要改什么时，网站 AI 会替他向董事会申请空调（2026-12-23 实测）。没选就写“我家的一处改动”。
-  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built", "records", "fined", "permit", "developer") }),
+  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built", "records", "fined", "common", "permit", "developer") }),
 };

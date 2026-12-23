@@ -77,6 +77,18 @@ assert.ok(pub.body.includes('The association keeps the wall: 2') && pub.body.inc
   assert.deepEqual(await withDues(async () => [], { ref: 'x' }), { ref: 'x', dues: null, asker: null });
 }
 
+// 靠邻居转链接（2026-12-23）：转出去的那段话不带发起人自己的链接；结果和给董事的信写明不是全小区
+{
+  const { passOnMail, passOnText, joinUrl } = await import('./owner-survey.mjs');
+  const s = await withDues(async () => [{ data: { by: 'owner', name: 'Ana Ruiz', link: true } }], { ...base });
+  const starter = { ...people[0], name: 'Ana Ruiz' };
+  const own = personKey(starter.id, 'survey');
+  assert.ok(passOnText(s, starter).includes(joinUrl(starter.id)) && !passOnMail(s, starter).body.includes(own));
+  assert.equal(personFromKey(joinUrl(starter.id).split('/').at(-1), 'survey'), null, '转出去的链接打不开他自己的页面');
+  assert.ok(surveyResultMail(s, starter, c).body.includes('not every home') && sharedMail(s, people[1], c).body.includes('as many homes as neighbors could reach'));
+  assert.doesNotMatch(directorMail(s, { ...people[0], name: null, starter: false }, starter).body, /asked every home/);
+}
+
 // 时钟：假库只认用到的几句
 function fake(survey, answers = []) {
   const s = { ...base, marks: [], ...survey };

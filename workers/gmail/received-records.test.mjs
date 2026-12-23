@@ -187,5 +187,41 @@ for (const [attempts, status] of [[1, 'pending'], [3, 'unread']]) {
   await receivedClock({ sql: f.db, today: TODAY, fetchPart: async () => Buffer.from('x'), check: null, send: async () => {}, read: async () => { throw new Error('gateway 500'); } });
   assert.equal(f.wrote(/set status=\?, error_code=\?, updated_at/)[0].values[0], status);
 }
+/* ---- 发给每一户（2026-12-23，15xszmo）：链接只认自己签的；没密钥就不写这一步 ---- */
+{
+  const { caseFromKey, everyHomeKey, everyHomeUrl } = await import('./every-home-link.mjs');
+  const { everyHomeDraft } = await import('./received-records.mjs');
+  assert.doesNotMatch(readingMail(c, files, files).body, /EVERY HOME/);
+  process.env.FRETGONE_MATTER_SECRET = 'test';
+  const key = everyHomeKey(c.case_key);
+  assert.equal(caseFromKey(key), c.case_key);
+  assert.equal(caseFromKey(key.replace('abc12345', 'abc12346')), null);
+  assert.equal(caseFromKey('nope'), null);
+  assert.equal(everyHomeUrl('XX:1'), '');
+  assert.ok(readingMail(c, files, files).body.includes(everyHomeUrl(c.case_key)));
+  assert.doesNotMatch(readingMail(c, [bad], [bad]).body, /EVERY HOME/, '一个都没读成时先别发给大家');
+  const full = { ...c, letter: recordsRequestLetter({ need: ['financial', 'ledger', 'roster'], state: 'New York', purpose: 'owners are asked to vote on the loan', hoaName: 'Oak Ridge HOA', name: 'Ann Lee', home: '12 Oak Lane, Albany' }) };
+  full.items = askedItems(full.letter);
+  assert.ok(full.items.some((i) => i.types.includes('roster')) && typesFound('Owner list.pdf', [page(1, 'Unit 1 Ann')]).some((f) => f.type === 'roster'));
+  const d = everyHomeDraft(full, [...files, await row('minutes.pdf', noted)], TODAY);
+  assert.deepEqual([d.hoaName, d.name, d.home, d.email], ['Oak Ridge HOA', 'Ann Lee', '12 Oak Lane', 'ann@example.org']);
+  assert.match(d.background, /What came:\n- the current budget[^\n]*\(2026 budget\.pdf[;)]/);
+  assert.match(d.background, /Not found in what came:\n- the invoices/);
+  assert.match(d.background, /From the documents:\n- minutes\.pdf, page 1: “The owner must respond/);
+  assert.match(d.question, /vote/);
+  assert.equal(new Set(d.choices).size, 3);
+  assert.doesNotMatch(d.background + d.question, /FretGone|undefined|refus|ignor/i);
+  const some = { ...c, letter: recordsRequestLetter({ need: ['governing', 'meetings'], state: 'New York', purpose: 'the vote', hoaName: 'Oak Ridge HOA', name: 'Ann Lee', home: '12 Oak Lane' }) };
+  some.items = askedItems(some.letter);
+  const partly = everyHomeDraft(some, [await row('1988 bylaws.pdf', doc([page(1, 'BYLAWS OF OAK RIDGE')]))], TODAY).background;
+  assert.match(partly, /\(1988 bylaws\.pdf; only part of it, not seen: [^)]*declaration/, '只来了章程，不能对邻居说声明和规则也到了');
+  assert.match(partly, /Could not tell from the files whether these came:\n- the names of the current directors/);
+  const quiet = everyHomeDraft({ ...c, hoa: 'Elm Condo' }, [], '2026-12-15');
+  assert.match(quiet.background, /^On December 1, 2026 I asked in writing for these records:\n- [^]*As of December 15, 2026 I have not had an answer\.$/);
+  assert.equal(quiet.hoaName, 'Elm Condo');
+  const long = await row('long.pdf', doc(Array.from({ length: 9 }, (_, i) => page(i + 1, `MINUTES\nThe owner must respond within ${i + 10} days ${'about the hearing '.repeat(9)}.`))));
+  assert.ok(everyHomeDraft(c, Array.from({ length: 12 }, () => long), TODAY).background.endsWith('I will send them.'), '放不下时少放要点，不截断结尾');
+  delete process.env.FRETGONE_MATTER_SECRET;
+}
 assert.ok(publicRecordsLetter({ state: 'Virginia', stage: 'first' }).length);
 console.log('received records tests passed');
