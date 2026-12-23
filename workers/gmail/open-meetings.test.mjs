@@ -111,3 +111,14 @@ console.log('open-meetings tests passed');
   assert.doesNotMatch(all, /FretGone|\[|\.\.|§/);
   assert.equal(ownersMeetingNote({ problems: ['closed'] }), null);
 }
+
+{
+  // 2026-12-23，12ektno：选举办过、没人公布结果，不能写成“没有选举”。
+  const { openMeetingsLetter: w, meetingProblemsSaid: said } = await import('./open-meetings.mjs');
+  assert.deepEqual(said('The board has changed and they never informed the community who won the election'), ['results']);
+  assert.deepEqual(said('They told us who won the election.'), []);
+  const l = w({ problems: ['results', 'none'], today: '2026-12-23' });
+  assert.match(l, /To the manager: [^\n]*forward this letter to each of them[\s\S]*1\. The result of the last election[\s\S]*2\. The name, role and end of term/);
+  assert.doesNotMatch(l, /any recent annual|\[|\.\.|§/);
+  assert.equal((w({ problems: ['results', 'annual'], today: '2026-12-23' }).match(/current director/g) ?? []).length, 1);
+}
