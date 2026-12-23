@@ -67,3 +67,7 @@ fit-check-result.json
 
 # 批量调模型的答案缓存和账本（scripts/paid-batch.mjs）
 .paid-batch/
+
+# 由 scripts/gen-feature-index.mjs 生成（装依赖、开发、构建、测试时自动跑），不进仓库
+/lib/fretgone/features/defs/index.ts
+/lib/fretgone/open/guide-notes.ts

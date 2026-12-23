@@ -1,3 +1,4 @@
+import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import { MANIFEST_BY_ID } from "@/lib/fretgone/features/defs";
 import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, petitionMode } from "./first-step";
