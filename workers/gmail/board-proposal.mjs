@@ -16,6 +16,8 @@
  * 原来董事发给同事的信和业主写的一样，要“书面告诉我结果和理由”；请大家点头的那份告知信也没有，点头以后还得自己从头写。
  * 加一种 inform：给董事的信请大家同意两件事（先发告知信、开一次说明会），第二封就是给全体业主的告知信，同意后直接发。
  * 告知信只写已知的和还没定的，不说是谁失职，不写没定的价钱；写明这次会不表决，免得业主以为自己能否决或已经同意。 */
+/* 读帖 2026-12-23（r/HOA 1fy94pu，田纳西：章程年底续期，董事会要把最高 500 美元的罚款写进章程，业主表决，日期没定）：
+ * 只有写了投票时间才当成业主表决，日期没定就又写成“董事会自己的规则草稿”。加 ownersVote：业主表决、日期不知道，也走业主表决那一条，并先问日期。 */
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { insideLines } from './inside-unit.mjs';
@@ -42,16 +44,17 @@ const ASK = {
 // 填进来的话有时尾巴带分号、句号打了两个（2026-12-23 线上实测：“committee;.”“palettes.. Owners”），收干净再放进信里。
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' ').replace(/(?<!\.)\.\.(?!\.)/g, '.').replace(/[;,:\s]+$/, ''); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, state = '', inside = false, clause = '', vote = '', wrongDate = '', work = '', meeting = '', assessment = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, state = '', inside = false, clause = '', vote = '', ownersVote = false, wrongDate = '', work = '', meeting = '', assessment = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, PROPOSAL_DAYS));
   const draft = kind === 'draft';
   if (kind === 'inform') return informLetter({ work, why, meeting, assessment, hoaName, name, due });
+  const byOwners = draft && (Boolean(phrase(vote)) || ownersVote);
   const [v, c, d] = [draft ? phrase(vote) : '', draft ? quoted(clause) : '', draft ? sentence(wrongDate) : ''];
   const [p, y, s, o] = [sentence(proposal), sentence(why), sentence(support), sentence(offer)];
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    v ? `I am writing about the change to our documents that owners will vote on (${v}). Please change it before the vote.` : `${director ? 'As a member of the board, ' : ''}${(ASK[/** @type {keyof typeof ASK} */ (kind)] ?? 'I am asking the board to consider a proposal.')}`,
+    byOwners ? `I am writing about the change to our documents that owners will vote on${v ? ` (${v})` : ''}. Please change it before the vote.` : `${director ? 'As a member of the board, ' : ''}${(ASK[/** @type {keyof typeof ASK} */ (kind)] ?? 'I am asking the board to consider a proposal.')}`,
     ...(c ? ['', `The part I mean: "${c}"`] : []),
     ...(p ? ['', `${draft ? 'What I ask to change' : 'The proposal'}: ${p}`] : []),
     ...(y ? [`Why: ${y}`] : []),
@@ -69,12 +72,12 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
     ] : []),
     '',
     'Please:',
-    ...(draft && v ? [
+    ...(byOwners ? [
       '1. Put this part to its own vote, so that owners can accept the rest without it.',
       '2. Send every owner the full text, with the wording it replaces, before the vote.',
       '3. Tell every owner how to vote without attending (proxy, mail or online) and by when, and send the form with the text.',
       `4. Tell me how many votes this change needs, and which section of our documents says so${speak ? ', and let me speak before the vote' : ''}.`,
-      ...(d ? ['5. Set a date that our documents allow and that owners who work can attend, and send every owner a new notice.'] : []),
+      ...(d ? ['5. Set a date that our documents allow and that owners who work can attend, and send every owner a new notice.'] : v ? [] : ['5. Tell every owner the date of the vote, and what happens to our documents if the change does not pass.']),
       '',
       `Please reply to this email by ${due}, and before the vote.`,
     ] : draft ? [
@@ -98,11 +101,11 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
 /** 请邻居一起签的要求（2026-12-23，r/HOA 1vnmxt9：想联名请董事会不续约物业，又怕签名的人惹上官司）。
  * 只放请求，不放对谁的指责，签名页也没有留言栏，签的人只对这几句负责；理由留在他自己那封信里。
  * 提案写成“我要……”的不能替别人说，不给联署。
- * @param {{ kind?: string, proposal?: string, director?: boolean, vote?: string }} a @returns {string[]} */
-export function proposalJointItems({ kind = '', proposal = '', director = false, vote = '' }) {
+ * @param {{ kind?: string, proposal?: string, director?: boolean, vote?: string, ownersVote?: boolean }} a @returns {string[]} */
+export function proposalJointItems({ kind = '', proposal = '', director = false, vote = '', ownersVote = false }) {
   const p = String(proposal ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
   if (!p || director || kind === 'inform' || /\b(I|I'm|I'd|me|my|mine)\b/.test(p)) return [];
-  if (kind === 'draft' && phrase(vote)) return [
+  if (kind === 'draft' && (phrase(vote) || ownersVote)) return [
     `Before owners vote, change the draft: ${p}`,
     'Put the disputed part to its own vote, so that owners can accept the rest without it',
     'Send every owner the full text and the form for voting without attending, before the vote',
@@ -122,9 +125,9 @@ export function proposalJointItems({ kind = '', proposal = '', director = false,
 const quoted = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').replace(/^["“”']+|["“”']+$/g, '').replace(/["“”]/g, "'");
 
 /** 业主要表决的草稿：写给其他业主的一封。 */
-export function votersNotice({ kind = '', vote = '', inside = false, clause = '', proposal = '', why = '', wrongDate = '', hoaName = '', name = '', home = '' }) {
+export function votersNotice({ kind = '', vote = '', ownersVote = false, inside = false, clause = '', proposal = '', why = '', wrongDate = '', hoaName = '', name = '', home = '' }) {
   const v = phrase(vote);
-  if (kind !== 'draft' || !v) return null;
+  if (kind !== 'draft' || !(v || ownersVote)) return null;
   const [c, p, y, d] = [quoted(clause), sentence(proposal), sentence(why), sentence(wrongDate)];
   return {
     title: 'For the other owners: they decide the vote',
@@ -133,7 +136,7 @@ export function votersNotice({ kind = '', vote = '', inside = false, clause = ''
     watch: false,
     body: [
       hoaName ? `To the owners of ${hoaName}` : 'To my fellow owners', '',
-      `We are being asked to vote on a change to our documents (${v}).${inside ? ' It limits what each of us may do inside our own home, whether we live in it or rent it out.' : ''}`,
+      `We are being asked to vote on a change to our documents${v ? ` (${v})` : ''}.${inside ? ' It limits what each of us may do inside our own home, whether we live in it or rent it out.' : ''}`,
       ...(c ? ['', 'This is the part to read closely:', `"${c}"`] : []),
       ...(y ? ['', `What worries me: ${y}`] : []),
       ...(p ? ['', `What I asked the board to change: ${p}`] : []),

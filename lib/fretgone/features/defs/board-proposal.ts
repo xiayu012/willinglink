@@ -6,7 +6,7 @@ import { type Answers, checks, choicesOf, SIGN, type FeatureManifest } from "../
 // 业主或一位董事都能用。没有后台流程，不引法条；从自己的邮箱发出。
 const inform = (a: Answers) => a.kind === "inform";
 const draft = (a: Answers) => a.kind === "draft";
-const voted = (a: Answers) => draft(a) && typeof a.vote === "string" && a.vote.trim() !== "";
+const voted = (a: Answers) => draft(a) && (a.ownersVote === true || (typeof a.vote === "string" && a.vote.trim() !== ""));
 
 export const boardProposal: FeatureManifest = {
   id: "board-proposal",
@@ -39,6 +39,7 @@ export const boardProposal: FeatureManifest = {
   fields: [
     { key: "kind", kind: "choice", label: "What do you want the board to do?", about: "draft if the board has already sent out a draft or proposed rule and has not voted on it yet; adopt if a new rule or policy the person proposes; change if changing an existing one; drop if dropping a rule or plan; volunteer if neighbors want to do or pay for work on a shared area themselves; decide if another decision such as funding, hiring or arranging something", options: choicesOf(PROPOSAL_KINDS as Record<string, string>) },
     { key: "proposal", kind: "text", long: true, label: "Your proposal, as you want it adopted", about: "the proposal the person wants the board to adopt or decide, in their own words; for a draft rule, only the changes they ask for", required: true, ask: "What exactly do you want the board to adopt or decide?", when: (a) => !inform(a) },
+    { key: "ownersVote", kind: "check", label: "Owners vote on it, not only the board.", about: "true if the draft changes the CC&Rs, declaration or bylaws by a vote of the owners or members, even when no date is known", when: draft },
     { key: "vote", kind: "text", label: "If owners vote on it: when and where (e.g. at the annual meeting, March 15, 2027)", about: "If owners vote on it: when and where (e.g. at the annual meeting, March 15, 2027)", when: draft },
     { key: "clause", kind: "text", label: "The sentence you object to, copied from the draft", about: "The sentence you object to, copied from the draft", when: draft, long: true },
     { key: "inside", kind: "check", label: "It limits what I may do inside my own home (paint, floors, kitchen).", about: "It limits what I may do inside my own home (paint, floors, kitchen).", when: draft },
@@ -57,10 +58,10 @@ export const boardProposal: FeatureManifest = {
   /* 写给自己董事会同事的，签字走 decide-without-meeting，不用我们催。 */
   watch: (a) => !inform(a),
   subject: (a) => (inform(a) ? "Let us tell all owners about the coming work" : a.kind === "draft" ? voted(a) ? "Changes to the draft before owners vote" : "Changes to the draft rule before the board votes" : "Proposal for the board's next meeting agenda"),
-  joint: (a) => proposalJointItems({ vote: typeof a.vote === "string" ? a.vote : "", kind: typeof a.kind === "string" ? a.kind : "", proposal: typeof a.proposal === "string" ? a.proposal : "", ...checks(a, "director") }),
-  letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director", "assessment", "inside") }),
+  joint: (a) => proposalJointItems({ vote: typeof a.vote === "string" ? a.vote : "", kind: typeof a.kind === "string" ? a.kind : "", proposal: typeof a.proposal === "string" ? a.proposal : "", ...checks(a, "director", "ownersVote") }),
+  letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director", "assessment", "inside", "ownersVote") }),
   second: (a) => {
     const kind = typeof a.kind === "string" ? a.kind : "";
-    return ownersNotice({ ...a, kind, ...checks(a, "assessment") }) ?? votersNotice({ ...a, kind, ...checks(a, "inside") });
+    return ownersNotice({ ...a, kind, ...checks(a, "assessment") }) ?? votersNotice({ ...a, kind, ...checks(a, "inside", "ownersVote") });
   },
 };
