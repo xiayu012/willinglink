@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { addMonths, assessmentNoticeLetter, hasQuietOwner, quietOwnerLetter, ballotText, countText, homeAccount, homesOf, loanOf, owed, rowsOf, schedule, split, tally, thresholdLines, voteHomes } from './special-assessment-letter.mjs';
+import { addMonths, assessmentNoticeLetter, engineerLetter, hasQuietOwner, quietOwnerLetter, ballotText, countText, homeAccount, homesOf, loanOf, owed, rowsOf, schedule, split, tally, thresholdLines, voteHomes } from './special-assessment-letter.mjs';
 import { HALF, loanCost, loanLaw } from './loan-rules.mjs';
 import { assessmentUrl, newPersonId, personFromKey } from './special-assessment-link.mjs';
 import { assessmentPlan, homesNeeded, planNotes } from './special-assessment-rules.mjs';
@@ -55,6 +55,22 @@ assert.equal(assessmentPlan({ state: 'Kentucky', kind: 'hoa', total: 900, homes:
 const oh = assessmentPlan({ state: 'Ohio', kind: 'hoa', total: 900, homes: 8, docs: 'silent' });
 assert.deepEqual([oh.mode, oh.law], ['board', '']);
 assert.match(planNotes({ state: 'Ohio', docs: 'silent' }, oh).join(' '), /found no state law/);
+
+// 1k5qhue：新泽西 14 户公寓，章程要三分之二、30 天通知。漏水不能套承重结构那条；章程自己有紧急条款才走章程。
+{
+  const nj = { state: 'New Jersey', kind: 'condo', total: 415000, homes: 14, docs: 'vote', docsPct: 66.67, docsBase: 'all', docsNotice: 30 };
+  const p = assessmentPlan(nj);
+  assert.deepEqual([p.mode, p.law, p.noticeMin, p.noticeStated, p.emergency], ['approve', '', 30, false, null]);
+  assert.match(planNotes(nj, p).join(' '), /30 days’ notice.*load-bearing/);
+  assert.equal(assessmentPlan({ ...nj, docsEmergency: true }).emergency.law, '');
+  assert.equal(assessmentPlan({ ...nj, docsEmergency: true, structure: true }).emergency.law, 'N.J.S.A. § 45:22A-45a');
+  assert.equal(assessmentPlan({ ...nj, state: 'Illinois', docsNotice: 5 }).noticeMin, 10, '章程写得比法条短，按法条');
+  assert.equal(assessmentPlan({ ...nj, state: 'Alaska', docsNotice: 45 }).noticeMin, 30, '不超过法条的上限');
+  const e = engineerLetter({ project: 'the roof and the heat pump balconies', reason: 'water comes in at both', total: 415000, state: 'New Jersey', name: 'Lee' }, 'January 2, 2027');
+  assert.match(e, /\$415,000[^]*cannot judge without testing[^]*primary load bearing system[^]*If nothing is urgent, please say so/);
+  assert.doesNotMatch(e + engineerLetter({}, 'x'), /undefined|NaN|FretGone/);
+  assert.doesNotMatch(engineerLetter({ state: 'Ohio' }, 'x'), /N\.J\.S\.A/);
+}
 
 // 钱：分文不差，月底不跳月，付的钱先抵最早一期。
 assert.deepEqual(split(100, [1, 1, 1]), [33.34, 33.33, 33.33]);

@@ -112,7 +112,7 @@ export async function startAssessment(body: Body, ip: string, team: boolean) {
   const installments = Math.min(60, Math.max(1, Math.round(Number(f("installments")) || 1)));
   const data: CaseData = {
     project, reason: f("reason", 1500), ifNot: f("ifNot", 1000), total, reserves, other: amount(a.other, "Write other assessments as a number."), budget: amount(a.budget, "Write the yearly budget as a number."), improvement: a.improvement === true,
-    docs, docsPct, docsBase: f("docsBase") === "voting" ? "voting" : "all", quorumPct: percent(f("quorum")), docsEmergency: a.docsEmergency === true,
+    docs, docsPct, docsBase: f("docsBase") === "voting" ? "voting" : "all", quorumPct: percent(f("quorum")), docsEmergency: a.docsEmergency === true, docsNotice: Math.min(60, Math.max(0, Math.round(Number(f("docsNotice").replace(/\s*days?$/i, "")) || 0))), structure: a.structure === true,
     byShare: body.byShare === true && owners.some((o) => o.share > 0), online: body.online === true, dueOn: day(body.dueOn, "Pick the date of the first payment."), installments, howToPay: f("howToPay", 500), name: f("name", 100), role: f("role", 100),
   };
   const kind = a.condo === true ? "condo" : "hoa";
