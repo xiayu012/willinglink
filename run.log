@@ -1,15 +1,24 @@
-manual New York towing: 0/1 pages
-manual Puerto Rico corporations Ley 164-2009: 0/1 pages
-manual Wisconsin towing: 0/1 pages
-manual urls: 0 new files, 37 already saved, 0 failed earlier today
+manual urls: 0 new files, 37 already saved, 3 failed earlier today
 chapters: 51/56 jurisdictions have all three acts locally
   missing New York                   hoa, nonprofit
   missing Puerto Rico                nonprofit
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-STOP: law-extract-agenda_limit: 考题错 1 道，先改问法，不许全量：
-  Florida（应为 YES）：{"quotes":[{"file":"florida-condominium-act-chapter-718.txt","section":"718.112(
-STOP: law-extract-agenda_limit: 考题错 1 道，先改问法，不许全量：
-  Florida（应为 YES）：{"quotes":[{"file":"florida-condominium-act-chapter-718.txt","section":"718.112(
-摘句 agenda_limit 停下（退出码 3），后面不跑
+law-extract-agenda_limit: 考题全过；还要问 43 条（0 条用旧答案），预计 $0.12，余额 $3.33
+law-extract-agenda_limit: 问了 47 条，花 $0.032
+extract agenda_limit: 43 with text (reused 0, asked 47, $0.032)
+law-search-agenda_limit: 考题全过；还要问 12 条（0 条用旧答案），预计 $0.05，余额 $3.29
+law-audit-agenda_limit: 考题全过；还要问 53 条（0 条用旧答案），预计 $0.16，余额 $3.25
+law-audit-agenda_limit: 问了 57 条，花 $0.167
+audit agenda_limit: checked 53 (reused 0, asked 57, $0.167), disputed 7
+  disputed Arizona § 33-1248(E)(1), § 33-1804(E)(1)
+  disputed Delaware § 81-308A(b)
+  disputed Florida § 718.112(2)(c), 718.112
+  disputed Kansas 58-4612(e)
+  disputed Louisiana 9:1141.26(A)(2)
+  disputed New Hampshire § 356-B:37-c
+  disputed Vermont § 3-108(b)(5)
+  exam Florida: quoted 2, verbatim 2, rule 2, has 0, not 0, body 41228
+STOP: law-verify-agenda_limit: 考题错 1 道，先改问法，不许全量：
+  Florida（应为 YES）：{"quotes":[{"file":"florida-condominium-act-chapter-718.txt","section":"718.112"
