@@ -50,6 +50,7 @@ const ZH: Record<string, [string, string]> = {
   "entry-request": ["董事：业主不让进门", "发正式通知，给出时间选项。"],
   "access-cutoff": ["门卡或停车证被停", "书面要求恢复，并列明依据。"],
   "assessment-increase": ["会费大涨或特别摊派", "书面要预算、通知、会议纪要和依据。"],
+  "board-role": ["不想管协会，或想退出董事会", "写给全体业主：我没答应，或我哪天退。"],
   "authority-request": ["这个协会管得着我吗", "要求对方出示登记过的授权文件。"],
   "board-conduct": ["董事或经理针对你", "写给全体董事，问是否经董事会授权。"],
   "board-dues-notice": ["董事：催缴会费", "客气的首次提醒。"],
