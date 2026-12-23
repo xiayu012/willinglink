@@ -44,6 +44,7 @@ import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/worker
 import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmail/financial-obligations.mjs";
 import { neighborRulesJointItems } from "@/workers/gmail/neighbor-rules.mjs";
 import type { Answers } from "@/lib/fretgone/features/types";
+import { boardAnswersChange } from "@/workers/gmail/answer-change-request.mjs";
 import { familyCalls, forAnotherHome, helpOffered, noticeSaid, residentFrail, sitsOnBoard } from "@/workers/gmail/resident-notice.mjs";
 import { gateway, type GatewayMessage } from "./gateway";
 import { openFile, searchProject } from "./project";
@@ -501,6 +502,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if ((id === "rules-vote" || id === "fine-dispute") && finesWithoutPower(theirWords(state)) && (id === "rules-vote" || /\b(I('m| am) not|I haven['\u2019]t been|I have not been|I wasn['\u2019]t|I was not|not me|I was never)\b/i.test(theirWords(state)))) return { error: "Draft fines-for-all instead: it asks for the section that allows fines, how the rules were adopted, a stop, and refunds for every home that was fined." };
   // 施工前要住户搬空储物间，胳膊过几周会好：不写成残疾通融，也不写成“要改我家”（2026-12-23，q89jtk）。
   if (id === "change-request" && mustClearSpace(theirWords(state)) && healing(theirWords(state))) return { error: "They must move their things out so the association can do work, and the injury will heal. That is not a request to change the home or a disability request. Draft entry-notice with kind clear, and put the injury in help." };
+  // 董事会要答复一位业主的改建，却写成董事求自己的董事会、向自己要保单（2026-12-23，1u8uyhq）：先把给业主的答复写出来。
+  if (["change-request", "insurance-request", "board-proposal", "amendment"].includes(id) && boardAnswersChange(theirWords(state)) && !state.drafts.some((d) => d.id === "answer-change-request")) return { error: "They are the board, and another owner is waiting for its answer, so a letter written to the board does not fit. Draft answer-change-request first: the answer to that owner with conditions, an agreement to sign, and a letter to the association's insurance agent." };
   // 董事替另一户说话，却写成“请批准我家的一处改动”（2026-12-23，1swwc65）：那不是他家。
   if ((id === "change-request" || id === "exception-request") && forAnotherHome(theirWords(state))) return { error: "They are a director writing about another owner's notice, so this letter, about the sender's own home, does not fit. Draft director-record with resident true: it asks the board to decide that notice, and the letter the owner or family sends in their own name appears below it." };
   // 同一份通知已经写了回复，再写一封泛泛的宠物信，董事会收到两封要同样东西的信（2026-12-23，1fw6dvl）。只拦“投诉”和没说是哪种的；数量限制、收费、申请留下、遛狗的路、被要求送走，是另一件事，照写。

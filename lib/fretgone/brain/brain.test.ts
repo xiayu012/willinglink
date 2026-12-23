@@ -499,6 +499,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(d?.body ?? "", /\d\. Tell me whether the roof is a common element under the declaration\./);
   assert.doesNotMatch(d?.body ?? "", /sue you/);
 }
+// 董事会要答复业主先装后报的太阳能板（2026-12-23，1u8uyhq）：不写董事求自己董事会的信，先出给业主的答复。
+{
+  const said = "I'm on the board of an HOA in Colorado. A homeowner in a duplex had solar panels put on the roof without asking us. The association insures the roofs.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "insurance-request", facts: { state: "Colorado" } }), call("draft_letter", { id: "answer-change-request", facts: { state: "Colorado", change: "solar panels", place: "the roof", done: true, shared: true } })] }, { content: "The answer is on your screen." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["answer-change-request"]);
+  assert.match(made?.drafts[0].body ?? "", /not asking you to take it down[\s\S]*AGREEMENT ABOUT A CHANGE/);
+}
 // 新房围栏没人答：市里要的信、开发商、去掉“____”（2026-12-23，1ezdxww）
 {
   const said = "New construction, the neighborhood isn't finished yet. I want a fence and concrete pads. The city needs a letter from the HOA before it gives a permit. I applied June 27. The CC&Rs say if the Declarant doesn't approve or disapprove within 30 days they are deemed disapproved.";
