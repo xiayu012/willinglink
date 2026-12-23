@@ -617,6 +617,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["pool-keys"]);
   assert.match(made?.drafts[0].body ?? "", /same kind of key: the written quote \(the figure I was given: \$5,600 to rekey the gate\)/);
 }
+// 会费包的草坪养护被邻居叫停（2026-12-23，153dcfd）：不写成报修；认了要冲洗外墙的那封也不再要证据和听证
+{
+  const said = "I got a notice that my siding is dirty. I'll wash it. But our dues pay for full lawn care and my lawn is nothing but clover, because a neighbor with an allergy told the crew to stop.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "repair", facts: { state: "Maryland", problem: "the lawn is not getting its fertilizer" } }), call("draft_letter", { id: "violation-response", facts: { state: "Maryland", about: "the dirty siding", stance: "time", side: "I agree it needs washing and I will do it." } })] }, { tool_calls: [call("draft_letter", { id: "paid-service", facts: { service: "full lawn care", stopped: "a neighbor with an allergy told the crew to stop", health: true } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id).sort(), ["paid-service", "violation-response"]);
+  const notice = made?.drafts.find((x) => x.id === "violation-response")?.body ?? "";
+  assert(!/evidence|depository/.test(notice) && /no fine if it is done by then/.test(notice), notice);
+}
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
