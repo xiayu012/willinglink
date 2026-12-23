@@ -1,5 +1,6 @@
 import { ASKS, harassmentStatement, orderFor } from "@/workers/gmail/harassment-order.mjs";
 import { formFor } from "@/workers/gmail/harassment-forms.mjs";
+import { harassmentPdf } from "@/workers/gmail/harassment-pdf.mjs";
 import { californiaForms } from "@/workers/gmail/court-ch100.mjs";
 import { CA_COURTS, filingStep } from "@/workers/gmail/court-filing-ca.mjs";
 import { STATE } from "../common";
@@ -88,7 +89,7 @@ export const harassmentOrder: FeatureManifest = {
     { key: "email", kind: "text", exact: true, more: true, when: CA, label: "Your email (optional; the other person will see it)", about: "email, only if given for the court papers" },
   ],
   // 加州表格另外要的（2026-12-22）：每一项都对应 CH-100 上的一格；没说过就在表上留空，不替他勾“否”。
-  forms: (a) => (CA(a) ? (californiaForms({ ...texts(a, "name", "other", "relation", "incidents", "latest", "fear", "told", "police", "witnesses", "proof", "county", "venue", "street", "city", "zip", "phone", "email", "age", "otherAddress", "otherAge", "otherRace", "otherGender", "latestWhen", "before", "weapon", "weaponHow", "harm", "harmHow", "cameOut", "others", "othersWhy", "yards", "guns", "gunsWhat", "warned", "warnedWhy"), ...checks(a, "now", "violent"), ...lists(a, "asks") }) as CourtForm[]) : []),
+  forms: (a) => (CA(a) ? (californiaForms({ ...texts(a, "name", "other", "relation", "incidents", "latest", "fear", "told", "police", "witnesses", "proof", "county", "venue", "street", "city", "zip", "phone", "email", "age", "otherAddress", "otherAge", "otherRace", "otherGender", "latestWhen", "before", "weapon", "weaponHow", "harm", "harmHow", "cameOut", "others", "othersWhy", "yards", "guns", "gunsWhat", "warned", "warnedWhy"), ...checks(a, "now", "violent"), ...lists(a, "asks") }) as CourtForm[]) : (harassmentPdf(typeof a.state === "string" ? a.state : "", { ...texts(a, "name", "other", "relation", "incidents", "latest", "fear", "told", "police", "witnesses", "proof"), ...lists(a, "asks") }) as CourtForm[])),
   courtTrip: true,
   filing: (a, today) => (CA(a) && typeof a.county === "string" ? filingStep(a.county, today) : null),
   defaults: { asks: ["contact", "away"] },
