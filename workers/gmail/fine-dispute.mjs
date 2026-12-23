@@ -159,6 +159,7 @@ const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 // noticeOnly：只收到违规通知、还没被罚（覆盖地图第二张：违规通知约 600 帖）。信里换成“我对通知有异议”，只要依据、证据、听证，并要求在这之前不罚、不收滞纳金。
 export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]), hearing = '', heardOn = '', refusal = '', taken = false }) {
   const rule = fineRule(state, kind);
+  const perDay = Boolean(rule.daily) && !noticeOnly && /\b(per|a|each|every) day\b|\bdaily\b|\/ ?day\b/i.test([...fines, ...say].join(' '));
   const day = /\d/.test(heardOn) && heardOn.trim().length <= 40 ? heardOn.trim().replace(/^on /i, '').replace(/[.\s]+$/, '') : '';
   const role = signingAs && !/^owner$/i.test(signingAs) ? signingAs : '';
   // 对方已经说不开听证（2026-12-21 邮件实测）：再发一封“请给我听证”等于没回话，要引对方原话、要求撤销。
@@ -173,6 +174,7 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...(hearing === 'refused' ? ['', said ? `You have refused to hold a hearing. Your words were: "${said}"` : 'I have not been given a hearing.'] : []),
     // 有的州只有公寓有这条法：没有法可引时整句省掉。
     ...(rule.basis && !rule.none ? ['', rule.basis] : []),
+    ...(perDay ? ['', rule.daily] : []),
     // 规则要先登记或先发给业主才算数的州：多问一句日期和登记号（2026-12-23）。
     ...ruleFilingLines(state, kind === 'condo', noticeOnly ? 'the rule the notice relies on' : 'the rule each fine is based on'),
     ...(others ? ['', `Other homes in the community have the same issue and have not been cited: ${String(others).trim().replace(/[.\s]+$/, '')}.`] : []),
@@ -181,6 +183,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...[
       'Tell me in writing which rule each fine is based on.',
       'Send me the date of each violation and the evidence, including who reported it.',
+      // 按天累计的罚款（2026-12-23 北卡帖：听证后以为改好了，四个月后一次算出 6000）：每一天都要有依据。
+      ...(perDay ? ['For each daily fine, tell me which hearing decision it rests on and the date of that decision, and show that the violation existed on each day charged.', 'If a daily fine is for something other than the charge decided at that hearing, tell me when notice and a hearing were given for it.'] : []),
       ...(others ? ['Tell me in writing whether this rule has been enforced against other owners in the past two years, and how many notices were sent and when. Names can be left out.'] : []),
       ...asks,
       ...(hearing === 'missed'

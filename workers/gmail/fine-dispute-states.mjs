@@ -291,6 +291,8 @@ export const FINE_RULES = {
       cap: 'Up to $100 per violation. For a continuing violation, up to $100 a day after the 5th day.',
       worst: 'In North Carolina, the HOA cannot foreclose on a lien made up only of fines.',
       basis: 'Under N.C.G.S. §47F-3-107.1, a fine may be imposed only after notice and an opportunity to be heard before the executive board or an adjudicatory panel, with written notice of the decision.',
+      // 2026-12-23 读过 ncleg.gov 原文：按天罚只能从决定后第六天起、且只算违规真的存在的那几天。
+      daily: 'Under N.C.G.S. §47F-3-107.1, once a hearing has decided that a fine should be imposed, a fine of up to $100 may be imposed without further hearing only for each day, more than five days after the decision, that the violation occurs.',
     }),
     condo: uniform('N.C.G.S. §47C-3-107.1', {
       hearing: 'Yes. Notice and an opportunity to be heard, and you get the decision in writing.',
