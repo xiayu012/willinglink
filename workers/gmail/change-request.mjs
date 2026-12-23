@@ -89,6 +89,8 @@ export function changeRequestLetter({ change = 'other', details = '', disability
 export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
 }
 export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, records = false, person = '', fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+}
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
@@ -141,8 +143,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
-    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
-    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : 'approve'} ${who && change === 'service' ? CHANGES.service.replace('I need', `${who} needs`) : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
+    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : who && change === 'service' ? CHANGES.service.replace('I need', `${who} needs`) : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
     ...(details ? [`${change === 'service' ? 'What I need' : built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
     ...(interior && t(sound) ? [`Sound: ${t(sound)}. I can send the test report.`] : []),
     ...(urgent ? [`This cannot wait for the usual timeline: ${t(urgent)}.`] : []),

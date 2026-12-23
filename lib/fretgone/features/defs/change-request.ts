@@ -70,7 +70,6 @@ export const changeRequest: FeatureManifest = {
     { key: "interim", kind: "text", label: "Optional: what you want to do until they decide (e.g. keep my window unit in my bedroom)", about: "what the owner wants to do until the board decides, if said: a short phrase that completes 'whether I may ...', starting with a verb (use a portable unit in the bedroom)" },
     ...SIGN,
   ],
-  subject: "Request to approve a change to my home",
   // 先开工的，拆掉重做比等更贵；几个州的法要知道州才写得进信。
   note: (a) => {
     const said = [a.denied && !a.built && !a.approval ? "Do not let a contractor start until the board approves in writing." : "", a.told && !a.approval ? "One director's message is usually not an approval by itself. Attach it to the letter anyway." : "", a.similar && !a.disability ? "The homes you list may get letters too. Tell those neighbors first, or describe the work without addresses." : "", a.state ? "" : "California, Florida and Texas have laws on how these requests are decided: choose your state and the letter adds what applies."].filter(Boolean);
