@@ -84,7 +84,7 @@ export const SOLAR_LIMITS = {
 
 const NO_RECORD = /no (record|evidence|approval)|can(not|'t|’t) find|never approved|not approved|no such approval|official (copy|version|minutes)|没有(记录|批准)|查不到/i;
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', permit = false, developer = false, toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
 }
 // 读帖 2026-12-23（r/fuckHOA 1ezdxww）：新房要围栏，交了 57 天没人答。章程写 30 天、逾期“视为不批”，市里又要协会的信才发许可。
