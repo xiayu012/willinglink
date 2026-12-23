@@ -156,6 +156,17 @@ console.log('fine-dispute tests passed');
   assert.doesNotMatch(letterText({ state: 'Texas', kind: 'hoa' }), /5915/);
   assert.match(followUpEmail('abc', { state: 'California', kind: 'hoa', letter_sent_on: '2026-12-01' }).body, /meet and confer under Civil Code §5915/);
 }
+// 1xp25j0：听证过了，当场才知道罚 1000 元。信里不能再要一次听证；说了怎么改的，拿日期和照片换撤销。
+{
+  const { letterText } = await import('./fine-dispute.mjs');
+  const base = { kind: 'hoa', fines: ['$1,000 for dead grass'], hearing: 'done' };
+  for (const state of FINE_STATES) for (const kind of ['hoa', 'condo']) assert.doesNotMatch(letterText({ ...base, state, kind }), /I request (a|that|an)\b[^.]*hearing/, state);
+  assert.match(letterText({ ...base, state: 'Texas' }), /209\.007, an owner is entitled to a hearing before the board\.\n/);
+  const p = letterText({ ...base, state: 'Texas', plan: 'I will reseed the front lawn by April 30.' });
+  assert.match(p, /What I will do: reseed the front lawn by April 30\. I will send dated photos[\s\S]*Put the fine on hold while I do this/);
+  assert.match(letterText({ ...base, state: 'Texas', open: true }), /what I have to fix, and by what date, for the board to cancel or lower/);
+  assert.match(letterText({ ...base, state: 'Texas', hearing: '' }), /I request a hearing before the board/);
+}
 // 规则字面就许可、听证前先罚（1vorf0r）
 {
   const { letterText: l } = await import('./fine-dispute.mjs');

@@ -51,6 +51,9 @@ export const violationResponse: FeatureManifest = {
     { key: "others", kind: "text", label: "Other homes that got the same request (e.g. several townhouses in our row)", about: "other homes the association told to do the same replacement, a short noun phrase, only if said", when: (a) => a.stance === "bigger" },
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said" },
     { key: "heard", kind: "check", label: "They held a hearing without telling me first which incident it was about.", about: "true if the person was called to a hearing, panel or review and was not told beforehand what incident or complaint it was about, or was told only there that it was about something else" },
+    { key: "inside", kind: "check", label: "It is about something inside my home that shows through a window (lights, a lamp, furniture).", about: "true if the notice is about something inside the home that is only visible from outside through a window or door" },
+    { key: "restore", kind: "check", more: true, label: "They want me to build something back to the original design.", about: "true if the notice tells the owner to build, install or restore something that was supposedly there originally (a wall, a gate), not only to remove or fix something", when: (a) => a.stance !== "fixed" },
+    { key: "vendor", kind: "check", more: true, label: "The notice came with ads, coupons or names of contractors.", about: "true only if the association's letter named, advertised or enclosed coupons for companies to do the work" },
     { key: "resolvedOn", kind: "text", more: true, label: "If they closed this once and opened it again: when did they close it? (e.g. May 12)", about: "when the association marked this same matter resolved or closed before opening it again, as a date or month; write yes if it was closed and no date is known; leave out if it was never closed" },
     { key: "nowAbout", kind: "text", more: true, label: "If they now talk about something else under the same notice: what? (e.g. the trim paint)", about: "a different matter the association now raises under the same notice, in a few words; leave out if it is the same matter" },
     { key: "plan", kind: "text", long: true, label: "What you will do so it does not happen again (e.g. only an adult walks the dog, on a short leash)", about: "steps the person says they have taken or will take so it does not happen again; only what they said or agreed to" },
@@ -69,7 +72,7 @@ export const violationResponse: FeatureManifest = {
     if (opinion) return { title: "To a contractor you choose: a written opinion", recipient: "Email of a licensed contractor you choose, not the one the association sent", subject: "Written opinion needed: repair or replace", body: opinion, watch: false };
     return body ? { title: "To the closing agent, the agents and the lender", recipient: "Emails of your closing agent, both real estate agents and the buyer's lender", subject: "Open association notice before our closing", body, watch: false } : noiseNote(a);
   },
-  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard", "knowsNeighbor", "claim", "earlierOwner", "reapplied", "ordered") }),
+  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard", "knowsNeighbor", "claim", "inside", "vendor", "restore", "earlierOwner", "reapplied", "ordered") }),
   // 几家都被要求整个换的，信下面出“请邻居一起签”。
   joint: (a) => biggerJointItems(texts(a, "stance", "about", "others")),
   // 信里已经逐项要了的，它换个说法再要一遍就不收（2026-12-23 实测：规则和证据各要了两遍）。要对方留住录像的不算重复。

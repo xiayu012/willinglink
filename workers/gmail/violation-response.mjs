@@ -66,6 +66,24 @@ const t = (/** @type {unknown} */ x) => String(x ?? '').trim().replace(/\s+/g, '
 const low = (/** @type {string} */ x) => x.replace(/^(The|My|Our|A|An|Only|He|She|They|We|No|From|Always|After|When)\b/, (w) => w.toLowerCase());
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
+/** 通知本身有毛病的三种情况，跟业主站哪一边无关：
+ *  inside（2026-12-23，r/fuckHOA 7x6sha：公寓落地窗，屋里亮蓝紫色的灯，说改变了大楼外观）：规定管的是外墙，要的是把字指出来。
+ *    但晚上整面窗发蓝光，邻居不舒服也是真的，所以问清是亮度、颜色还是时间，拉帘子或调暗能不能算完。不引公寓室内装修的法条：引了等于承认换灯泡是改造。
+ *  vendor（awqqha：说要重刷外墙，信里夹着当地装修公司的优惠券）：只问能不能自己挑人、有没有利益关系，不说谁拿了好处。
+ *  unclear（awqqha：“外观材料、颜色、维护、整体美观”一口气全写上）：说不清就请他当面指，或在照片上圈出来；也许只是灰，冲一冲就好。 */
+export function noticeAsks({ stance = '', inside = false, vendor = false, restore = false }) {
+  return [
+    // 2026-12-23（r/HOA cxz3bt，拉斯维加斯：买来就有的木栅栏要拆，还要另砌一堵墙“恢复原设计”，限十四天）：拆和砌是两件事，砌墙要看得到原图。
+    ...(restore ? ['The original plan or photo that shows what stood there, and the provision that makes me build it. Please treat that apart from what the notice asks me to remove, and set no deadline for building until the committee has approved a plan.'] : []),
+    ...(stance === 'unclear' ? ['The exact spot and what is wrong with it, marked on a dated photo, or someone to walk around the home with me and point it out. If cleaning or a small repair would settle it, tell me that first.'] : []),
+    ...(inside ? [
+      'The words in the governing documents that cover something inside my home that can only be seen through a window, and how the same rule is applied to other homes (curtains, lamps, holiday lights, a television).',
+      'What the concern is: the brightness, the color or the hours. Tell me whether shades closed after a set hour, or a dimmer setting, would settle it.',
+    ] : []),
+    ...(vendor ? ['Confirmation that I may choose my own contractor or do the work myself, and whether the association, a director, the manager or a relative of theirs gets anything from the companies named in your letter.'] : []),
+  ];
+}
+
 /** 结过案又翻出来，说的还换成了另一件事（2026-12-23，r/HOA 1xmduss，佛州：四月说绿植没报批，五月标成“已解决”，十月又发第二次通知，
  *  接着说油漆不对、已表决罚款、要转律师，全挂在同一张绿植通知底下）。她不是不肯改，是不知道要改哪一件。
  *  请对方一件一件分开：原来那件怎么结的、为什么重开、缺什么材料；另一件要有它自己的通知和答复机会。不说油漆批没批过，也不替她认。
@@ -164,7 +182,7 @@ function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
   return before && before > today && before < usual ? before : usual;
 }
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, resolvedOn = '', nowAbout = '', plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(dueBefore(closing, today));
   const c = t(closing);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
@@ -177,7 +195,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
   const amount = fineOf(fine);
   // 他认了、也说了会做，没有罚款、没有别的争点（2026-12-23，153dcfd 外墙要冲洗）：再要证据、要听证、要登记日期，只会把一件小事拖长。
   // 问清截止日、按时做完不罚、做完书面结案就够；还要一条依据，因为连排屋的外墙有时归协会管。
-  const agreed = stance === 'time' && !amount && !c && !heard && !t(resolvedOn) && !t(nowAbout) && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
+  const agreed = stance === 'time' && !amount && !c && !heard && !t(resolvedOn) && !t(nowAbout) && !inside && !vendor && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
   if (agreed) return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
@@ -222,6 +240,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     ...[
       ...mine.asks,
       ...again.asks,
+      ...noticeAsks({ stance: partly ? '' : stance, inside, vendor, restore }),
       ...(stance === 'before' ? [] : sinceAsk(old)),
       ...(c ? [
         'A new inspection within five business days, with me or my agent there, so that anything still open is pointed out on the spot. I will send dated photos.',

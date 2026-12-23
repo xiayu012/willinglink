@@ -17,6 +17,8 @@ const ruleOf = (a: Answers) => {
 };
 // 早就在那里的东西（too-late.mjs）：已经改好的不争期限；买来就这样的，至少从买房那天算起。
 const oldOf = (a: Answers) => { const v = texts(a, "since", "bought", "stance"); return v.stance === "fixed" ? "" : v.since || (v.stance === "before" ? v.bought : ""); };
+/* 能修好的东西才问“改到什么程度就撤”；停车、吵闹这类过去的事不问。 */
+const FIXABLE = /\b(grass|lawn|weeds?|yard|garden|landscap\w+|siding|paint\w*|fence|roof|gutters?|driveway|mold|mildew|dirty|shutters?|mailbox|trees?|shrubs?|bush(es)?)\b/i;
 const { time: _time, theirs: _theirs, bigger: _bigger, ...SIDES } = VIOLATION_STANCES as Record<string, string>;
 
 // 罚的是吵：给楼下（投诉的那一户）一张字条（noise-accused.mjs）。
@@ -51,6 +53,7 @@ export const fineDispute: FeatureManifest = {
       { title: "Who decides", text: rule.who },
       { title: "Cap", text: rule.cap },
       { title: "If you don't pay", text: rule.worst },
+      ...(["notme", "disagree", "approved", "fixed"].includes(String(a.stance ?? "")) ? [] : [{ title: "If there is something to fix, give a date", text: "A board is more likely to cancel a fine for work with a date and photos than for an argument. For a lawn, pick a date in the growing season, and say so." }]),
       { title: "If the board is silent", text: "Keep the copy to contact@fretgone.com on your email and we send you a follow-up letter." },
     ];
   },
@@ -64,6 +67,7 @@ export const fineDispute: FeatureManifest = {
     { key: "taken", kind: "check", label: "They already took the money (for example with my autopay).", about: "true only if the fine was already collected, for example through autopay or out of a dues payment", when: (a) => a.noticeOnly !== true },
     { key: "stance", kind: "choice", label: "What do you think of it?", about: "notme if someone else did it or the notice has the wrong person or home; disagree if they think they broke no rule; fixed if they already fixed it; approved if the association approved it earlier; before if it was already there when they bought the home; unclear only if they said the notice does not say what they did; leave out when none of these is what they said", options: choicesOf(SIDES) },
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said; leave out who else did it" },
+    { key: "plan", kind: "text", long: true, label: "What you will do to fix it, and by when (e.g. reseed the front lawn by April 30)", about: "how and by when they will fix it, if said", when: (a) => !["notme", "disagree", "approved", "fixed"].includes(String(a.stance ?? "")) },
     { key: "hearing", kind: "choice", more: true, label: "About the hearing: did they refuse, or was there one already?", about: "refused if the board said it will not hold a hearing; later if a hearing is promised or set but the fine was charged or runs before it; missed if a hearing was held without them because the notice came late or never came; done if they were heard and were fined anyway or got no decision; leave out only if there has been no hearing and nobody has refused one", options: [{ id: "refused", label: "They say they will not hold one" }, { id: "later", label: "They will hold one, but the fine already counts" }, { id: "missed", label: "Yes, but I got the notice too late or not at all" }, { id: "done", label: "Yes, I was heard, and they fined me anyway or never answered" }] },
     { key: "refusal", kind: "text", more: true, label: "Their words refusing a hearing (optional)", quoted: true, about: "the exact words the board or manager used to refuse a hearing, only if the person put them in quotation marks; leave out when they tell it in their own words", when: (a) => a.hearing === "refused" },
     { key: "heardOn", kind: "text", more: true, label: "Date of that hearing (e.g. July 3)", about: "only the calendar date of the hearing that already happened or is set, if said", when: (a) => a.hearing === "later" || a.hearing === "missed" || a.hearing === "done" },
@@ -105,6 +109,8 @@ export const fineDispute: FeatureManifest = {
       say: [...mine.say, ...again.say, ...(v.since && oldOf(a) ? sinceSay(v.since) : []), ...(side ? [/[.!?]$/.test(side) ? side : `${side}.`] : [])],
       hearing: typeof a.hearing === "string" ? a.hearing : "",
       heardOn: typeof a.heardOn === "string" ? a.heardOn : "",
+      plan: ["notme", "disagree", "approved", "fixed"].includes(v.stance) ? "" : texts(a, "plan").plan,
+      open: ["", "unclear"].includes(v.stance) && !v.others.trim() && FIXABLE.test(`${v.fines} ${v.side}`),
       ruleText: typeof a.ruleText === "string" ? a.ruleText : "",
       refusal: typeof a.refusal === "string" ? a.refusal : "",
       asks: [...mine.asks, ...again.asks, ...(v.stance === "before" ? [] : sinceAsk(oldOf(a))), ...noiseAsks(v.fines, side, { together: a.knowsNeighbor === true })].map((x) => (/^(Exactly|What|Whether|Which|Why|The|How) /.test(x) ? `Tell me ${x[0].toLowerCase()}${x.slice(1)}` : x)),
