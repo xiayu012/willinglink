@@ -256,7 +256,14 @@ console.log('account-dispute court papers tests passed');
   assert.doesNotMatch(f, /undefined|itemized statement|no lien/i);
   // 收信程序从信里认得出是这一类
   assert.match(x, /credited (it )?to the new owners/i);
-  console.log('sold-home refund tests passed');
+  {
+  const { letterText: d } = await import('./account-dispute.mjs');
+  const l = d({ kind: 'hoa', problems: ['delay'], state: 'Ohio', details: 'The garage panels were $800 in June. The association said it would do the work, then handed it back in October at $1,100 plus $400 for paint.' });
+  assert.match(l, /cover only the difference/);
+  assert.doesNotMatch(l, /last 24 months/);
+  if (process.argv.includes('--print')) console.log('#####', l);
+}
+console.log('sold-home refund tests passed');
 }
 
 // 2026-12-23 读帖 xd2zfo：已经谈好年底前付另一半，司库上门要现在付清
@@ -264,4 +271,12 @@ console.log('account-dispute court papers tests passed');
   const { planBroken } = await import('./account-dispute.mjs');
   assert.ok(planBroken('I paid half of the $2200 and was told to have the other half paid by the end of the year. Yesterday the treasurer came to my door demanding that I pay the other half.'));
   for (const x of ['I want a payment plan for my dues.', 'They demanded $900 in full.', 'We agreed on a payment plan and it is going well.']) assert.ok(!planBroken(x), x);
+}
+
+// 有人来送传票、法院还查不到案子（2026-12-23，科罗拉多）：提醒收下文书，不当成假的
+{
+  const { summonsWarning } = await import('./account-dispute.mjs');
+  assert.match(summonsWarning('Colorado', 'An investigator left a note about serving a civil summons, but the court shows no case.'), /Rule 303\(a\)[\s\S]*Take the papers/);
+  assert.doesNotMatch(summonsWarning('Ohio', 'A process server came twice.'), /Colorado|14 days/);
+  for (const x of ['I left a complaint with the manager.', 'She serves on the board.', '']) assert.equal(summonsWarning('Colorado', x), null, x);
 }

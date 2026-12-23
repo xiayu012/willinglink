@@ -380,6 +380,10 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
 {
   const { dropBlanks } = await import("./brain");
   assert.equal(dropBlanks("My unit was dry. Exact amounts and dates: [amounts]."), "My unit was dry.");
+  // 2026-12-23 读帖 xne4cu：信里印出 “our race, including.”、“moved in,.”、“as president until”
+  assert.equal(dropBlanks("She has made comments about our age and our race, including [exact words]. She came twice."), "She has made comments about our age and our race. She came twice.");
+  assert.equal(dropBlanks("Since the day we moved in, [date]."), "Since the day we moved in.");
+  assert.equal(dropBlanks("She ran the association as president until [date]"), "She ran the association as president");
 }
 {
   const { dropInventedDates } = await import("./brain");

@@ -13,6 +13,7 @@ export const DECISIONS = {
   conditions: 'Yes, with conditions and a signed agreement',
   papers: 'Not yet: we need papers from the owner first',
   refuse: 'No, for reasons we can state',
+  earlier: 'An old approval does not fit the rule, and other owners ask why',
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 // 放进句子中间，开头的普通词改小写；牌子名（Tesla、Trex）不动。
@@ -78,6 +79,24 @@ export function answerChangeLetter({ decision = 'conditions', change = '', place
     `Please reply to this email${contact ? ` or reach us at ${t(contact)}` : ''}.`,
     ...(from || hoaName ? ['', ...(from ? [from] : []), `For the Board of Directors${hoaName ? `, ${t(hoaName)}` : ''}`] : ['', 'For the Board of Directors']),
   ];
+  // 2026-12-23（r/HOA v8rc3x，加州：前会长 2015 年批给自己一个锈色信箱，规定只准黑色；她在任时一直催别家刷黑，现在大家来问她凭什么）。
+  // 撤回十一年前的批准，等于告诉每一户批准不算数，也容易打官司；放着不管，规定就没人信了。
+  // 中间有路：批准留着，下一次重刷或更换时照规定来，写进记录；再给所有人一封同样的说法，谁有旧批准都一样，董事也一样。先客气地问一句肯不肯现在就刷。
+  if (decision === 'earlier') {
+    return [
+      owner ? greeting(t(owner)) : unit ? `To the owner of ${t(unit)},` : 'Dear owner,', '',
+      `The association approved ${what}${spot}${received ? ` (${t(received).replace(/^on /i, '')})` : ''}. The rule asks for something else, and owners have asked the board why. The board wants one answer that is the same for every home.`, '',
+      'What the board has decided:',
+      ...numbered([
+        'The approval stands. You are not in violation, and nothing will be charged.',
+        'It covers what is there today. When it is next repainted or replaced, it will follow the rule in force then.',
+        'The board will note this in the records and tell a buyer of your home if asked.',
+      ]), '',
+      `If you are willing to change it sooner${wouldAccept ? ` (${mid(wouldAccept)})` : ''}, thank you. It would settle the question for everyone. That is your choice.`,
+      `If the approval says something other than this, please send us your copy by ${due}.`,
+      ...close,
+    ].join('\n');
+  }
   if (decision === 'refuse') {
     return [
       ...open, '',
@@ -121,6 +140,23 @@ export function answerChangeLetter({ decision = 'conditions', change = '', place
     ...close,
     ...(nextDoor && shared ? ['Copy: the owner of the home that shares this part of the building'] : []),
     ...(shared ? ['', '---', '', changeAgreement({ change, place, unit, owner, hoaName, insured })] : []),
+  ].join('\n');
+}
+
+/** 旧批准跟规定不合：给每一户的同一句话。不点名。 */
+export function earlierApprovalNotice({ change = '', hoaName = '', name = '', role = '' }) {
+  const from = [name, role].filter(Boolean).join(', ');
+  return [
+    hoaName ? `To every home in ${t(hoaName)}` : 'To every home', '',
+    `Some of you have asked why ${mid(change) || 'one home'} does not follow the rule. The board looked at it, and this is the answer for every home, including the directors' homes.`, '',
+    ...numbered([
+      'If the association approved something in writing, that approval counts, even when the rule asks for something else. The home may keep it until it is next repainted or replaced. Then it follows the rule.',
+      'If you have an approval like that, send us a copy so that it is in the records.',
+      'New requests are decided by the rule as it is written. The board will not approve an exception without giving the reason in the minutes.',
+      'If you think the rule itself is too narrow, tell us. We can put a change on the agenda, and it would apply to everyone.',
+    ]), '',
+    'Please do not write to a neighbor about this. Write to the board.', '',
+    ...(from ? [from] : []), `For the Board of Directors${hoaName ? `, ${t(hoaName)}` : ''}`,
   ].join('\n');
 }
 

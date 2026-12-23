@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { boardProposalLetter, ownersNotice, proposalJointItems } from './board-proposal.mjs';
+const l = boardProposalLetter({ kind: 'solar', state: 'Illinois', name: 'Kim Ode', today: '2026-12-23' });
+assert.match(l, /765 ILCS 165\/20/);
+assert.match(l, /January 6, 2027/);
+assert.match(l, /do not make the first owner wait/);
+assert.doesNotMatch(l, /undefined|\[/);
+const none = boardProposalLetter({ kind: 'solar', state: 'Ohio', today: '2026-12-23' });
+assert.match(none, /what our state's law says today/);
+assert.doesNotMatch(none, /The state law to keep to/);
+const n = ownersNotice({ kind: 'solar', hoaName: 'Elm Court HOA' });
+assert.match(n.body, /Nothing is decided yet/);
+assert.deepEqual(proposalJointItems({ kind: 'solar', proposal: 'allow solar panels' }), []);
+if (process.argv.includes('--print')) console.log(l, '\n=====\n', n.body);
+console.log('solar guidelines tests passed');

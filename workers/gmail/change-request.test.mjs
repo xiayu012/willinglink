@@ -376,6 +376,28 @@ console.log('urgent approval tests passed');
   assert.match(c({ change: 'solar', denied: 'yes', why: 'panels must be on the back', today: '2026-12-23' }), /each side of the roof/);
   if (process.argv.includes('--print')) console.log('#####', f);
 }
+// 装错颜色（r2iaod）、批过又叫停而屋顶开着（sj66az）
+{
+  const { changeRequestLetter: c, wrongWorkLetter } = await import('./change-request.mjs');
+  const today = '2026-12-23';
+  const b = c({ change: 'roof', built: true, wrongBy: 'charcoal shingles ordered, brown installed', today });
+  assert.match(b, /something other than what I ordered/);
+  assert.match(b, /hold the contractor to it/);
+  assert.doesNotMatch(b, /I did not have the board's approval first/);
+  const w = wrongWorkLetter({ wrongBy: 'charcoal shingles ordered, brown installed', today });
+  assert.match(w, /I did not choose the change/);
+  assert.match(w, /December 30, 2026/);
+  assert.equal(wrongWorkLetter({}), null);
+  const u = c({ change: 'ac', approval: 'December 1', takeBack: 'stop the work', started: true, urgent: 'the roof is open and we have no heat', today });
+  assert.match(u, /by December 25, 2026/);
+  assert.match(u, /weathertight/);
+  if (process.argv.includes('--print')) console.log('#####', b, '\n====\n', w, '\n====\n', u);
+}
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  assert.match(c({ change: 'exterior', denied: 'yes', anyOk: true, today: '2026-12-23' }), /Name one color or product/);
+  assert.match(c({ change: 'interior', built: true, badTest: 'the test was for a concrete floor', today: '2026-12-23' }), /does not fit our building[\s\S]*compare like with like/);
+}
 console.log('approval taken back tests passed');
 
 // 师傅已经在等（2026-12-23，1kjbds8）：另写一封给他，不让他先开工，不许诺日期。
