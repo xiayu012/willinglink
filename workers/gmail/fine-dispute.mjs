@@ -159,7 +159,7 @@ export const CA_NEXT = 'If this is not resolved, I will pay the disputed amounts
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 
-/** @param {{ state: string, kind: string, fines?: string[], hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean, say?: string[], asks?: string[], hearing?: string, heardOn?: string, refusal?: string, taken?: boolean, renter?: boolean, since?: string }} p */
+/** @param {{ state: string, kind: string, fines?: string[], ruleText?: string, hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean, say?: string[], asks?: string[], hearing?: string, heardOn?: string, refusal?: string, taken?: boolean, renter?: boolean, since?: string }} p */
 // hearing（读帖 2026-12-19）：missed = 通知来晚了或没收到，没能到场（15gnw32 信在听证后才到，500 美元直接从自动扣款里扣了）；
 //   done = 到场说过了，还是罚，或者一直没给答复（15struu 照片里不是他的车，照罚 1000；15kqdjf；1wja5jj；1fmriw2）。这时再要“给我听证”就不对了。
 // renter（读帖 2026-12-23，内华达四个室友租房，草木和停车连罚三笔）：写信的是租客，不是协会成员。照实说明，问清罚的是谁、业主收到通知没有；
