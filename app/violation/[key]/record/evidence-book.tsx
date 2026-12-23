@@ -15,7 +15,7 @@ export function EvidenceBook({ k, v }: { k: string; v: EvidenceView }) {
       <section className={styles.card}><h2>What it is about</h2><p>{v.about}</p></section>
       {v.harass && <section className={styles.card}><h2>List of exhibits</h2><ol>{v.statements.map((s) => <li key={s.who + s.on}>Statement of {s.who}, {s.on}</li>)}{v.photos.map((p) => <li key={p.id}>Photo from {p.by}, {p.on}{p.note ? `: ${p.note}` : ""}</li>)}</ol></section>}
       {v.statements.map((s, i) => (
-        <section className={styles.card} key={s.who + s.on}>
+        <section className={`${styles.card} ${styles.exhibit}`} key={s.who + s.on}>
           <h2>Exhibit {i + 1}: statement of {s.who}</h2>
           <p className={styles.pre}>{s.text}</p>
           <p className={styles.muted}>Written by {s.who} on their own page, {s.on}.</p>
@@ -26,7 +26,7 @@ export function EvidenceBook({ k, v }: { k: string; v: EvidenceView }) {
         </section>
       ))}
       {v.photos.map((p, i) => (
-        <section className={styles.card} key={p.id}>
+        <section className={`${styles.card} ${styles.exhibit}`} key={p.id}>
           <h2>Exhibit {v.statements.length + i + 1}: photo from {p.by}</h2>
           <figure>
             {/* eslint-disable-next-line @next/next/no-img-element */}
