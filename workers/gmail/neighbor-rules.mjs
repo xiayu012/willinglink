@@ -30,6 +30,10 @@ export const PROBLEMS = {
   // 读帖 2026-12-23（idqdnt，德州）：隔壁夫妇绕过“禁止入内”的牌子进院子拍照，再拿去协会举报几十次。
   // 不说对方举报得不对，只请他别进来、有事先说；给协会那封请它让举报的人站在外面拍，一样看得清规则管的东西。不引法条。
   entering: { label: 'Coming onto my yard or lot', phrase: 'people coming onto my lot without asking me' },
+  // 读帖 2026-12-23（1iztzi8，佛州联排；uw33az，宾州）：学生和住户天天抄近路穿过各家院子，业主怕有人摔了要赔，协会说不归它管，章程又不许装围栏。
+  // 网站当时只会再申请一次章程明写不许的围栏。真正能马上办的：请学校或那些人要去的地方通知大家走人行道；请协会准许各家在同样的位置立同样的小牌子（它自己叫人立牌子，牌子又常被规则管着）；
+  // 说清哪块是私人的；割草的是协会，喷头由它标出来。围栏要改章程，另请它写明要几票。责任归谁各州不同，信里不下结论，也不拿报警吓唬上学的孩子。
+  people_cutting_through: { label: 'People taking a shortcut through my yard', phrase: 'people walking through private yards as a shortcut' },
   // 读帖 2026-12-23（1b4g6x6，佛州，开发商还管着协会）：邻居没报批，一口气种了五十棵棕榈，又装了二十盏射灯照进两边院子。
   // 归到“院子没打理”时，信里说他不维护院子，还威胁去市里举报；种树多半不犯市里的规定，那句没有依据。
   // 真正的抓手是报批：有没有申请、批了什么，只有协会知道。先问清楚；没报批就请他补交，按对别家一样的标准审。批过的，这件事就到此为止。
@@ -43,11 +47,21 @@ const NOT_APPROVED = /\b(without|no|not|never|didn['’]?t|hasn['’]?t|haven['�
 const CHANGE = /\b(plant(ed|ing|s)?|built|build(ing)?|install(ed|ing)?|put (in|up)|paint(ed|ing)?|added|adding|erected|fences?|sheds?|decks?|patios?|(spot|flood)?lights?|lighting|trees?|palms?|hedges?)\b/i;
 const LIGHTS = /\b((spot|flood|landscape )?lights?|lighting|leds?)\b/i;
 const PLANTS = /\b(trees?|palms?|hedges?|bushes|shrubs|bamboo|plants)\b/i;
+const SHORTCUT = /\b(short ?-?cuts?|cut(s|ting)? (through|across)(?! (\w+ )?(\w+ )?(fences?|walls?|wires?|pipes?|cables?|roots?|branch\w*|trees?|hedges?)\b)|foot ?paths?|walk(s|ing)? (through|across) (my|our|people['’]s|private|the) (\w+ )?(yards?|lots?|property|properties|lawns?))\b/i;
+const PLACE = /\b(schools?|church|temple|mosque|stores?|shops?|clinic|office|college|campus|gym|daycare)\b/i;
 /** 说的明明是放在公共地方的东西，却被归成隐患、噪音、垃圾或其他的，由代码改过来。 */
 export const problemKind = (problem, what = '') => (['unsafe', 'noise', 'trash', 'smoke', 'pets', 'other', ''].includes(problem) && DEVICE.test(what) && SHARED.test(what) ? 'item_placed_in_shared_area'
+  : ['entering', 'other', ''].includes(problem) && SHORTCUT.test(what) ? 'people_cutting_through'
   : ['yard', 'other', ''].includes(problem) && NOT_APPROVED.test(what) && CHANGE.test(what) ? 'changed_without_approval' : problem);
 const HIGH = /\b(ultrasonic|(?:high|ultra)[- ]frequency|high[- ]pitched|(?:sound|noise) (?:device|machine|emitter))\b/i;
 const SOUND_CHECK = 'Check any sound device by its make, model and settings, or with a meter or phone app that shows high frequencies. Many adults cannot hear sounds that children and animals hear, so listening for it is not enough';
+const SHORTCUT_ASKS = [
+  'Approve one small "private yard, please use the sidewalk" sign of the same size and place for every home that wants it, and confirm that nobody will be fined for it',
+  'Put one line in the next notice to all homes: the yards are private, please use the sidewalk',
+  'Send us the plat or a simple map that shows which strips belong to a home, which to the association and which to another body, such as a community development district',
+  'Ask the landscaping company to mark or lower sprinkler heads and fix holes along the path people use, if the association maintains these yards',
+  'Tell us what the documents allow now, such as low plants along the lot line, and, for a fence, the exact section that bars it, how many votes would change it and how owners can put that to a vote',
+];
 /** 请邻居一起签的那几条：放在公共地方的东西人人都碰得到；没报批的改动，两边和后面的邻居多半也看得到。 */
 export function neighborRulesJointItems({ problem = '', what = '' }) {
   const kind = problemKind(problem, what);
@@ -56,6 +70,7 @@ export function neighborRulesJointItems({ problem = '', what = '' }) {
     'If there was no application, ask the owner to apply now and decide it by the same standards as every other home',
     ...(LIGHTS.test(what) ? ['Ask the owner to keep the lights on their own lot while this is decided'] : []),
   ];
+  if (kind === 'people_cutting_through') return SHORTCUT_ASKS;
   if (kind !== 'item_placed_in_shared_area') return [];
   return [
     'Remove or switch off now anything put in the shared area that can hurt people or pets or keep them away',
@@ -66,10 +81,33 @@ export function neighborRulesJointItems({ problem = '', what = '' }) {
 }
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
+/** 写给董事会那封的标题：抄近路不是请它执行规则。 */
+export const boardSubject = (problem, what = '') => (problemKind(problem, what) === 'people_cutting_through' ? 'People cutting through our yards: five requests' : 'Please enforce the community rules');
+
 export function neighborRulesLetter({ problem: asked = 'noise', neighbor = '', unit = '', what = '', when = '', rule = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, NEIGHBOR_RULES_DAYS));
   const problem = problemKind(asked, what);
   const shared = problem === 'item_placed_in_shared_area';
+  // 抄近路的多半不是某一户，这封写给他们要去的地方（学校、教堂、商店），一封管住所有人。
+  if (problem === 'people_cutting_through') return [
+    neighbor ? greeting(t(neighbor)) : PLACE.test(what) ? 'To the principal or manager,' : 'Hello neighbors,',
+    '',
+    PLACE.test(what)
+      ? 'I live next to you. People going to and from your place walk through private yards as a shortcut, and I am worried that someone will get hurt.'
+      : 'Some of us have been walking through private yards as a shortcut. I would like us to sort this out between ourselves, before someone gets hurt.',
+    ...(what ? [`What I notice: ${t(what)}.`] : []),
+    ...(when ? [`When it happens: ${t(when)}.`] : []),
+    '',
+    'Could you please:',
+    ...(PLACE.test(what)
+      ? ['1. Tell families and visitors that the yards are private, and ask them to use the sidewalk.', '2. Remind the staff who watch arrival and departure, if you have them.']
+      : ['1. Use the sidewalk or the street, not the yards between our homes.', '2. Tell your children and guests the same.']),
+    '3. Tell me if the usual route has a problem that makes people avoid it. I would like to help ask for a fix.',
+    '',
+    'Nobody is in trouble. I only want everyone to get there safely.',
+    'Thank you.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
   const to = neighbor ? greeting(t(neighbor)) : unit ? `To the owner of ${t(unit)},` : 'To my neighbor,';
   return [
     to,
@@ -113,6 +151,21 @@ export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '',
   const due = human(addDays(today, NEIGHBOR_RULES_DAYS));
   const problem = problemKind(asked, what);
   const shared = problem === 'item_placed_in_shared_area';
+  if (problem === 'people_cutting_through') return [
+    hoaName ? `To the Board of Directors and the manager, ${t(hoaName)}` : 'To the Board of Directors and the manager',
+    '',
+    'I am writing about people walking through private yards as a shortcut. I am not asking the association to police it or to accept responsibility for it. I am asking for small steps that only the association can take.',
+    ...(what ? [`What happens: ${t(what)}.`] : []),
+    ...(when ? [`When: ${t(when)}.`] : []),
+    ...(rule ? [`The rule I understand applies: ${t(rule)}.`] : []),
+    ...(reported ? [reportedLine(t(reported))] : []),
+    '',
+    'Please:',
+    ...SHORTCUT_ASKS.map((x, i) => `${i + 1}. ${x.replace('Send us', 'Send me').replace('Tell us', 'Tell me')}.`),
+    '',
+    `Please answer each point in writing by ${due}. If a step needs a board decision, put it on the agenda of the next open board meeting and tell me the date.`,
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
   const law = state === 'California'
     ? 'Under California Civil Code §5975(a), unless the declaration says otherwise, the covenants and restrictions may be enforced by any owner or by the association. I would rather the association act.'
     : state === 'Florida' && condo

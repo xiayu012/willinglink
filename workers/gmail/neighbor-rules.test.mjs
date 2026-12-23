@@ -109,3 +109,25 @@ console.log('neighbor-rules tests passed');
   assert.doesNotMatch(neighborRulesBoardLetter({ problem: 'changed_without_approval', what: 'A shed went up', today: '2026-12-23' }), /plants|lights/);
   for (const [p, w] of [['yard', 'Weeds are waist high and the trees are dead'], ['noise', 'They built a deck without approval and drill at night'], ['other', 'They approved my plan but the neighbor is rude']]) assert.equal(problemKind(p, w), p);
 }
+
+// 抄近路穿院子（2026-12-23，1iztzi8、uw33az）：写给学校和协会，不报警、不谈赔偿责任、不再申请围栏
+{
+  const { neighborRulesBoardLetter: b, neighborRulesLetter: n, neighborRulesJointItems: j, neighborReport: r, problemKind: k } = await import('./neighbor-rules.mjs');
+  const what = 'Kids and parents cut through our yards every day to get to the elementary school';
+  for (const p of ['entering', 'other', '', 'people_cutting_through']) assert.equal(k(p, what), 'people_cutting_through');
+  assert.equal(k('entering', 'They came into my yard past the no trespassing sign to take photos'), 'entering');
+  assert.equal(k('noise', 'Kids cut through the yard and scream'), 'noise');
+  const board = b({ problem: 'entering', what, state: 'Florida', reported: 'March 3', hoaName: 'Lake HOA', name: 'Lee Poe', today: '2026-12-23' });
+  assert.match(board, /1\. Approve one small[\s\S]*5\. Tell me what the documents allow now[\s\S]*how many votes/);
+  const school = n({ problem: 'entering', what, today: '2026-12-23' });
+  assert.match(school, /To the principal or manager,[\s\S]*use the sidewalk/);
+  for (const x of [board, school]) assert.doesNotMatch(x, /police non|liab|undefined|\.\.|§|FretGone/);
+  assert.equal(k('other', 'He cut through my fence to run a wire'), 'other');
+  const all = n({ problem: 'entering', what: 'Families from other streets walk across my lawn as a shortcut', today: '2026-12-23' });
+  assert.match(all, /^Hello neighbors,[\s\S]*Use the sidewalk or the street/);
+  assert.doesNotMatch(all, /principal|staff|next to you/);
+  assert.equal(r({ problem: 'entering', what }), '');
+  assert.equal(j({ problem: 'entering', what }).length, 5);
+  if (process.argv.includes('--print')) console.log(board, '\n=====\n', school);
+  console.log('shortcut tests passed');
+}
