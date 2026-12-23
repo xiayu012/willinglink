@@ -433,7 +433,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(someoneEntered("他们昨天进了我的院子"), true);
 }
 {
-  const { holdsApproval, approvalTakenBack } = await import("./brain");
+  const { holdsApproval, approvalTakenBack, ordinaryVehicle, hearingUnexplained } = await import("./brain");
+  assert.equal(ordinaryVehicle("They told me my tall passenger van is a commercial vehicle. No signs, no tools."), true);
+  assert.equal(ordinaryVehicle("My Ford F-250 with my company logo is a commercial vehicle and I am on call for my job"), false);
+  assert.equal(ordinaryVehicle("They say my RV cannot stay in the driveway"), false);
+  assert.equal(hearingUnexplained("They called me to a hearing and ruled against me. They never told me a lawyer would be there."), false);
+  assert.equal(hearingUnexplained("I was called to a hearing and they did not tell me what it was about."), true);
+  assert.equal(hearingUnexplained("I found out only at the hearing that it was about the dog."), true);
   assert.equal(approvalTakenBack("The committee approved my garden. The new directors say they will make me return it to how it was."), "return it to how it was");
   assert.equal(approvalTakenBack("They want me to remove my fence. I never asked."), "");
   assert.equal(approvalTakenBack("The board approved my fence last week."), "");
