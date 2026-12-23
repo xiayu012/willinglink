@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { MANIFEST_BY_ID } from "@/lib/fretgone/features/defs";
-import { needsPresuitOffer, PRESUIT_ID } from "./first-step";
+import { HAZARD_ID, needsHazardReport, needsPresuitOffer, PRESUIT_ID } from "./first-step";
 
 const yes = [
   "I'm in Florida and our HOA keeps denying my patio cover. I want to sue them.",
@@ -24,4 +24,22 @@ for (const x of yes) assert.equal(needsPresuitOffer(x), true, x);
 for (const x of no) assert.equal(needsPresuitOffer(x), false, x);
 assert.equal(needsPresuitOffer("I want to sue the HOA", ["Florida"]), true);
 assert.ok(MANIFEST_BY_ID[PRESUIT_ID]);
+// 向监管部门举报：协会不管的停水、污水、消防、建筑危险
+for (const x of [
+  "I live in rural North Carolina. Our POA fired the wastewater operator and the pumps burned out. The townhomes have had no water since May 7 and the board blames lightning.",
+  "HOA in Pennsylvania controls our water. It is brown water for weeks and they ignore us",
+  "Raw sewage is backing up behind our condo and the association won't fix it",
+  "The fire alarms in our condo building have not worked for months. Who can I report the HOA to?",
+  "Our condo balcony is rotting and unsafe, the board refuses to do anything",
+  "协会不管，小区停水三天了，找谁投诉？",
+]) assert.equal(needsHazardReport(x), true, x);
+for (const x of [
+  "The HOA says my fence is too tall",
+  "There is a roof leak in my condo and the board won't fix it", // 报修信
+  "My HOA fined me for the sprinklers on my lawn and won't answer",
+  "The board raised the water bill and won't explain",
+  "There is no water in my kitchen sink", // 自己家，没提协会
+  "The HOA reported me to the city for an unsafe deck",
+]) assert.equal(needsHazardReport(x), false, x);
+assert.ok(MANIFEST_BY_ID[HAZARD_ID]);
 console.log("first step ok");

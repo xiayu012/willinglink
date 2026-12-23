@@ -12,6 +12,7 @@ import { LienDeadline } from "./lien-deadline";
 import { MailOptions } from "./mail-options";
 import { PresuitDeadline } from "./presuit-deadline";
 import { PublicRecordsDate } from "./public-records-date";
+import { HazardFiling } from "./hazard-filing";
 import styles from "./home.module.css";
 import { usePrefill } from "./use-prefill";
 import { AssessmentStart } from "./assessment-start";
@@ -62,6 +63,9 @@ export function ManifestTool({ id }: { id: string }) {
   const texts = Object.fromEntries(Object.entries(answers).filter(([, v]) => typeof v === "string")) as Record<string, string>;
   const subject = typeof m.subject === "string" ? m.subject : m.subject(answers, reference);
   const note = m.note?.(answers);
+  // 收件人和能不能发邮件由功能自己定的（例如举报给哪个部门）。
+  const sendTo = to || (m.sendTo?.(answers) ?? "");
+  const mailable = m.mailable?.(answers) ?? true;
   const labelOf = (f: FeatureField) => f.labelFor?.(answers) ?? f.label;
   const steps = typeof m.steps === "function" ? m.steps(answers) : m.steps;
   const stateOf = gate && typeof answers[gate.key] === "string" ? (answers[gate.key] as string) : undefined;
@@ -129,7 +133,7 @@ export function ManifestTool({ id }: { id: string }) {
       <div className={styles.recordsNote}>
         {picks.filter((f) => !f.more).map(pickInput)}
         {note && <p>{note}</p>}
-        <input type="email" multiple placeholder={m.recipient} value={to} onChange={(e) => setTo(e.target.value)} />
+        {mailable && <input type="email" multiple placeholder={m.recipient} aria-label={m.recipient} value={sendTo} onChange={(e) => setTo(e.target.value)} />}
       </div>
       {textsOf(false).length > 0 && <FillIn fields={textsOf(false)} values={texts} onChange={(k, v) => set(k, v)} />}
       {more.length > 0 && (
@@ -141,7 +145,7 @@ export function ManifestTool({ id }: { id: string }) {
       )}
       <div className={styles.idrDraftWrap}>
         <textarea className={styles.idrDraft} aria-label={`Editable letter: ${m.title}`} rows={16} value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={to} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />
+        {mailable && <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />}
       </div>
       {id === "urgent-stop" && <EvidenceStart answers={answers} />}
       {id === "special-assessment-vote" && <AssessmentStart answers={answers} />}
@@ -154,6 +158,7 @@ export function ManifestTool({ id }: { id: string }) {
       {id === "contest-lien" && <LienDeadline answers={answers} notice={draft} printable={stateOf !== "Indiana"} />}
       {id === "public-records" && <PublicRecordsDate answers={answers} letter={draft} />}
       {id === "presuit-offer" && <PresuitDeadline answers={answers} paper={draft} printable={false} />}
+      {id === "report-hazard" && <HazardFiling answers={answers} report={draft} />}
     </div>
   );
 }

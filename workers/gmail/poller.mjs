@@ -19,6 +19,7 @@ import { featureRequestClock, featureRequestReference } from './feature-pipeline
 import { handleLienMail, lienClock, lienReference } from './contest-lien.mjs';
 import { handlePresuitMail, presuitClock, presuitReference } from './presuit-offer.mjs';
 import { handlePublicRecordsMail, publicRecordsClock, publicRecordsReference } from './public-records.mjs';
+import { handleHazardMail, hazardClock, hazardReference } from './report-hazard.mjs';
 import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
 import { escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
@@ -366,6 +367,7 @@ async function escalationClockTick() {
   await lienClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Lien clock failed:', e.message));
   await presuitClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Presuit clock failed:', e.message));
   await publicRecordsClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Public records clock failed:', e.message));
+  await hazardClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Hazard clock failed:', e.message));
   await escalationClock({ db: sql, send: sendPlain, today: fineToday() });
   await groupClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Group clock failed:', e.message));
   await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
@@ -477,6 +479,12 @@ async function saveMessage(db, id, enableReply = false) {
     if (!enableReply || !inserted.length) return null;
     const recips = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
     await handlePublicRecordsMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday() }).catch(e => console.error('Public records mail failed:', e.message));
+    return null;
+  }
+  // 向监管部门举报 [FG-RH]：举报抄送给我们就开始计日子，三天问编号，到期没人管给下一级的办法。
+  if (hazardReference(h.get('subject'))) {
+    if (!enableReply || !inserted.length) return null;
+    await handleHazardMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, today: fineToday() }).catch(e => console.error('Hazard mail failed:', e.message));
     return null;
   }
   // 加州"靠法院要记录"：首页浮层发来的 [FG-CR-…] 邮件，回一份材料包。

@@ -28,6 +28,9 @@ COPY public-records.mjs ./
 COPY public-records-rules.mjs ./
 COPY received-records.mjs ./
 COPY read-document.mjs ./
+COPY report-hazard.mjs ./
+COPY hazard-offices.mjs ./
+COPY operator-law.mjs ./
 COPY resale-docs.mjs ./
 COPY group-tally.mjs ./
 COPY violation-case.mjs ./

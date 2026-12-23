@@ -1,6 +1,7 @@
 // 查法条必须查遍全美（2026-12-19 jimmy：“正在开发的时候，就要看一下别的州，整个美国所有的州的法律都看一下……比如说华盛顿 D.C.，
 // 比如说波多黎各。反正只要是美国，都要查阅法律”）。写在记忆里的原则没有被执行（当天合并 78 次，总纲只打开过 1 次），所以由测试强制：
 // 代码里每出现一条新的法条引用，这里必须有一条记录，把下面 56 个辖区逐个交代清楚，否则 law-sweeps.test.mjs 失败。
+import { hazardOffice } from './hazard-offices.mjs';
 import { MEETING_STATES } from './special-meeting-states.mjs';
 
 export const JURISDICTIONS = MEETING_STATES;
@@ -2709,5 +2710,85 @@ export const SWEEPS = [
       'Northern Mariana Islands': { has: '1 CMC §9917', url: 'https://www.cnmilaw.org/pdf/cmc_section/T1/9917.pdf', read: '2026-12-23 人读过原文' },
       'American Samoa': { blocked: '4.1020 只读到截断的一段，没有期限和申诉的原文', url: 'https://law.ungovr.org/records/us/as', tried: ['https://asbar.org/section/title-04-executive/page/5/', 'https://www.paclii.org/as/legis/consol_act/glac225', 'https://law.ungovr.org/records/us/as'] },
     },
+  },
+  {
+    topic: '自来水、污水系统必须由持证操作员管（向监管部门举报用，operator-law.mjs）',
+    checked: '2026-12-23',
+    // 起因帖 1trgbiq：北卡社区辞掉污水操作员，水泵烧毁、住户没水。引用写成不带条文符号的样子，这里每条都是读到要求原句的。
+    // 只标“水”或“污水”的，是另一半没读到，不等于没有；信里那一半就不写条文，只请部门按自己的规则查。
+    // 适用范围各州不同，信里不断言协会违法：北达科他从 25 人起，南达科他从 500 人起，密苏里污水从 200 人起；南卡、新墨西哥、怀俄明的污水只写了公共设施；
+    // 特拉华每天 2,500 加仑以下的现场系统除外；肯塔基单户自用除外；路易斯安那、马里兰、田纳西、俄勒冈、波多黎各写明私营也算。
+    // 一格只放一个网址；水和污水不在同一条的，另一半的来源：密歇根 findlaw 324.4104，密苏里 10c20-9.pdf，新罕布什尔 env-wq300.html，纽约 6 NYCRR 650.4（justia），
+    // 俄勒冈 ors_448.415，罗得岛 250-150-10-5，得州 findlaw 341.034，犹他 R309-300-5。
+    citations: [],
+    where: {
+      'Alabama': { has: 'Ala. Code 22-25-14（水和污水）', url: 'https://law.counselstack.com/statute/al/22-25-14' },
+      'Alaska': { has: '18 AAC 74.010（水和污水）', url: 'https://www.law.cornell.edu/regulations/alaska/18-AAC-74.010' },
+      'Arizona': { has: 'A.A.C. R18-4-202（水）', url: 'https://www.law.cornell.edu/regulations/arizona/Ariz-Admin-Code-SS-R18-4-202' },
+      'Arkansas': { has: 'Ark. Code 17-51-201（水）', url: 'https://healthy.arkansas.gov/wp-content/uploads/drinking-water-liclaw97.pdf' },
+      'California': { has: 'California Water Code 13627（污水）', url: 'https://california.public.law/codes/water_code_section_13627' },
+      'Colorado': { has: 'C.R.S. 25-9-110（水和污水）', url: 'https://codes.findlaw.com/co/title-25-health/co-rev-st-sect-25-9-110/' },
+      'Connecticut': { has: 'Regs. Conn. State Agencies 25-32-9（水）', url: 'https://PORTAL.CT.GOV/-/media/departments-and-agencies/dph/dph/public_health_code/sections/25327ato253214watertreatmentplantoperatorspdf.pdf' },
+      'Delaware': { has: '7 Del. Admin. Code 7204-4.1（污水）', url: 'https://archive.regulations.delaware.gov/AdminCode/title7/7000/7200/7204.shtml' },
+      'Florida': { has: 'Fla. Stat. 403.867（水和污水）', url: 'https://flsenate.gov/Laws/Statutes/2025/0403.867' },
+      'Georgia': { has: 'O.C.G.A. 43-51-6（水和污水）', url: 'https://law.onecle.com/georgia/title-43/43-51-6.html' },
+      'Hawaii': { has: 'HRS 340F-8（水）', url: "https://data.capitol.hawaii.gov/sessions/session2017/HRS-Chapter-PDF's/HRS_0340F.pdf" },
+      'Idaho': { has: 'Idaho Code 54-2402（水和污水）', url: 'https://legislature.idaho.gov/statutesrules/idstat/Title54/T54CH24/SECT54-2402' },
+      'Illinois': { has: '415 ILCS 45/1（水）', url: 'https://ilga.gov/legislation/ilcs/documents/041500450K1.htm' },
+      'Indiana': { has: 'Ind. Code 13-18-11-11（水和污水）', url: 'https://codes.findlaw.com/in/title-13-environment/in-code-sect-13-18-11-11/' },
+      'Iowa': { has: 'Iowa Code 455B.223（水和污水）', url: 'https://www.legis.iowa.gov/docs/code/2026/455B.223.pdf' },
+      'Kansas': { has: 'K.S.A. 65-4516（水和污水）', url: 'https://codes.findlaw.com/ks/chapter-65-public-health/ks-st-sect-65-4516/' },
+      'Kentucky': { has: 'KRS 224.73-110（污水）', url: 'https://codes.findlaw.com/ky/title-xviii-public-health/ky-rev-st-sect-224-73-110/' },
+      'Louisiana': { has: 'La. R.S. 40:1281.9（水和污水）', url: 'https://legis.la.gov/legis/Law.aspx?d=964427' },
+      'Maine': { has: '32 M.R.S. 4173（污水）', url: 'https://legislature.maine.gov/statutes/32/title32sec4173.html' },
+      'Maryland': { has: 'Md. Code, Environment 12-501（水和污水）', url: 'https://law.counselstack.com/statute/md/gen/12-501' },
+      'Massachusetts': { has: '310 CMR 22.11B（水）', url: 'https://www.law.cornell.edu/regulations/massachusetts/310-CMR-22-11B' },
+      'Michigan': { has: 'MCL 325.1009（水）; MCL 324.4104（污水）', url: 'https://www.legislature.mi.gov/documents/mcl/pdf/MCL-325-1009.pdf' },
+      'Minnesota': { has: 'Minn. Stat. 115.73（水和污水）', url: 'https://www.revisor.mn.gov/statutes/2022/cite/115.73/pdf' },
+      'Mississippi': { has: 'Miss. Code 21-27-211（水和污水）', url: 'https://getpocketlaw.com/law/state_mississippi/section-21-27-211-requirement-that-operators-hold-certificates-of-competency-operation-on-interim-basis_c7f32c6cae1d' },
+      'Missouri': { has: '10 CSR 60-14.010（水）; 10 CSR 20-9.020（污水）', url: 'https://www.sos.mo.gov/cmsimages/adrules/csr/current/10csr/10c60-14.pdf' },
+      'Montana': { has: 'MCA 37-42-302（水和污水）', url: 'https://mca.legmt.gov/bills/mca/title_0370/chapter_0420/part_0030/section_0020/0370-0420-0030-0020.html' },
+      'Nebraska': { has: 'Neb. Rev. Stat. 71-5307（水）', url: 'https://codes.findlaw.com/ne/chapter-71-public-health-and-welfare/ne-rev-st-sect-71-5307/' },
+      'Nevada': { has: 'NAC 445A.2862（污水）', url: 'https://regulations.justia.com/states/nevada/chapter-445a/water-pollution-control/treatment-works/section-445a-2862' },
+      'New Hampshire': { has: 'N.H. Admin. Rules Env-Dw 503.02（水）; N.H. Admin. Rules Env-Wq 304.29（污水）', url: 'https://gc.nh.gov/rules/state_agencies/env-dw500.html' },
+      'New Jersey': { has: 'N.J.S.A. 58:11-66（水和污水）', url: 'https://codes.findlaw.com/nj/title-58-waters-and-water-supply/nj-st-sect-58-11-66/' },
+      'New Mexico': { has: 'NMSA 61-33-6（水和污水）', url: 'https://codes.findlaw.com/nm/chapter-61-professional-and-occupational-licenses/nm-st-sect-61-33-6/' },
+      'New York': { has: '10 NYCRR 5-4.2（水）; 6 NYCRR 650.4（污水）', url: 'https://regulations.justia.com/states/new-york/title-10/chapter-i/part-5/subpart-5-4/section-5-4-2' },
+      'North Carolina': { has: 'N.C.G.S. 90A-44（污水）', url: 'https://ncleg.gov/EnactedLegislation/Statutes/HTML/ByArticle/Chapter_90A/Article_3.html' },
+      'North Dakota': { has: 'N.D.C.C. 23.1-07-07（水和污水）', url: 'https://ndlegis.gov/cencode/t23-1c07.pdf' },
+      'Ohio': { has: 'Ohio Adm. Code 3745-7-02（水和污水）', url: 'https://codes.ohio.gov/ohio-administrative-code/rule-3745-7-02' },
+      'Oklahoma': { has: '59 O.S. 1106（水和污水）', url: 'https://law.justia.com/codes/oklahoma/title-59/section-59-1106/' },
+      'Oregon': { has: 'ORS 448.455（水）; ORS 448.415（污水）', url: 'https://oregon.public.law/statutes/ors_448.455' },
+      'Pennsylvania': { has: '25 Pa. Code 302.1202（水和污水）', url: 'https://www.law.cornell.edu/regulations/pennsylvania/25-Pa-Code-SS-302-1202' },
+      'Rhode Island': { has: '216-RICR-50-05-5, section 5.5（水）; 250-RICR-150-10-5, section 5.3（污水）', url: 'https://rules.sos.ri.gov/Regulations/Part/216-50-05-5' },
+      'South Carolina': { has: 'S.C. Code 40-23-300（水）; S.C. Code 40-23-305（污水）', url: 'https://www.scstatehouse.gov/code/t40c023' },
+      'South Dakota': { has: 'SDCL 34A-3-4（水和污水）', url: 'https://sdlegislature.gov/api/Statutes/34A-3.html?all=true' },
+      'Tennessee': { has: 'Tenn. Code 68-221-904（水和污水）', url: 'https://codes.findlaw.com/tn/title-68-health-safety-and-environmental-protection/tn-code-sect-68-221-904/' },
+      'Texas': { has: 'Tex. Health and Safety Code 341.034（水）; Tex. Water Code 26.0301（污水）', url: 'https://codes.findlaw.com/tx/water-code/water-sect-26-0301/' },
+      'Utah': { has: 'Utah Admin. Code R309-300-5（水）; Utah Admin. Code R317-10-5（污水）', url: 'https://www.law.cornell.edu/regulations/utah/Utah-Admin-Code-R317-10-5' },
+      'Vermont': { has: '12-034-002 Code Vt. R., section 3(a)（污水）', url: 'https://www.law.cornell.edu/regulations/vermont/12-002-Code-Vt-R-12-034-002-X' },
+      'Virginia': { has: 'Va. Code 54.1-2302（水和污水）', url: 'https://law.lis.virginia.gov/vacode/54.1-2302/' },
+      'Washington': { has: 'RCW 70A.120.030（水）', url: 'https://app.leg.wa.gov/rcw/default.aspx?cite=70A.120.030' },
+      'West Virginia': { has: 'W. Va. C.S.R. 64-4-5（水）', url: 'https://law.cornell.edu/regulations/west-virginia/W-Va-C-S-R-SS-64-4-5' },
+      'Wisconsin': { has: 'Wis. Admin. Code NR 114.04（水）', url: 'https://docs.legis.wisconsin.gov/code/admin_code/nr/100/114/i/03/6' },
+      'Wyoming': { has: '020-11 Wyo. Code R. 5-15（水和污水）', url: 'https://regulations.justia.com/states/wyoming/agency-020/sub-agency-0011/chapter-5/section-5-15' },
+      'Puerto Rico': { has: 'Article 7 of Act 53-1978（水和污水）', url: 'https://bvirtualogp.pr.gov/ogp/Bvirtual/leyesreferencia/PDF/53-1978.pdf' },
+      'Guam': { has: '10 GCA 52108（水和污水）', url: 'https://19january2017snapshot.epa.gov/www3/region9/water/npdes/pdf/guam/gwa/pwss-2012/appendix-j-guam-epa-operator-certification-regs.pdf' },
+      'Northern Mariana Islands': { has: 'section 1300.1(b) of the CNMI Drinking Water Regulations（水）', url: 'https://becq.gov.mp/assets/permits-and-regulations-docs/water/cnmi_dw_regs_2016.pdf' },
+      'American Samoa': { has: 'ASAC 25.0404（水）', url: 'https://www.asepa.gov/_files/ugd/bcdca0_35601c437fe946a58438171075d5a16e.pdf' },
+      'District of Columbia': { blocked: '特区法典第 8 编第 1 章读到的部分没有这条，环保局的各州总表不含特区；没读完，不敢记没有', url: 'https://code.dccouncil.gov/us/dc/council/code/titles/8/chapters/1/index.full.html', tried: ['https://code.dccouncil.gov/us/dc/council/code/titles/8/chapters/1/index.full.html', 'https://www.epa.gov/system/files/documents/2025-01/summary_of_state_operator_certification_programs.pdf', 'https://getlicensemap.com/states/water-wastewater-operator/district-of-columbia'] },
+      'U.S. Virgin Islands': { blocked: '2022 年饮用水规则草案和第 12 编第 7 章目录里都没见到这条；没读到现行规则全文，不敢记没有', url: 'https://dpnr.vi.gov/wp-content/uploads/2022/10/Revised-Rules.6.08.22_Proposal_Final-Draft.pdf', tried: ['https://dpnr.vi.gov/wp-content/uploads/2022/10/Revised-Rules.6.08.22_Proposal_Final-Draft.pdf', 'https://law.justia.com/codes/virgin-islands/2019/title-12/chapter-7/', 'https://law.justia.com/codes/virgin-islands/2019/title-12/chapter-7/186/'] },
+    },
+  },
+  {
+    topic: '停水、污水该向哪个州部门举报（report-hazard，部门名单在 hazard-offices.mjs）',
+    checked: '2026-12-23',
+    // 消防和建筑归市县，全国一样，不逐州列；州消防局在 hazard-offices.mjs。
+    citations: [],
+    where: Object.fromEntries(MEETING_STATES.map((s) => {
+      const water = hazardOffice(s, 'water');
+      const sewage = hazardOffice(s, 'sewage');
+      return [s, { has: water.name === sewage.name ? water.name : `${water.name}（水）; ${sewage.name}（污水）`, url: water.url }];
+    })),
   },
 ];

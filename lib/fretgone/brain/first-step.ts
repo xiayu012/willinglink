@@ -23,3 +23,20 @@ export function needsPresuitOffer(said: string, noted: unknown[] = []): boolean 
   if (GOT_ONE.test(said)) return true;
   return (SUING.test(said) || SUING_ZH.test(said)) && !OTHER.test(said);
 }
+
+// 停水、污水、消防、建筑危险，而且协会不管（或本来就是它弄坏的）：直接带上向监管部门举报（2026-12-23，起因帖 1trgbiq）。
+// 协会还没被告知、也不严重的小毛病归报修信，这里不抢。
+export const HAZARD_ID = "report-hazard";
+const NO_WATER = /\b(no|without|lost|losing|cut off|shut off|turned off) (any |our |the |running |drinking )*water\b|\bwater (has been |is |was )?(off|out|shut off|cut off|brown|contaminated|unsafe|undrinkable)\b|\b(brown|contaminated|unsafe|dirty|undrinkable) (tap |drinking )?water\b|\bboil[- ]water\b|停水|没有?水用|水是?(脏|黄|浑)/i;
+const SEWAGE = /\b(raw |untreated )?sewage\b|\b(wastewater|sewer|septic) (operator|plant|system|line)?s?\b.{0,60}\b(fail\w*|broke\w*|leak\w*|overflow\w*|back\w* up|burn\w*|fired|let go|quit)\b|污水/i;
+const FIRE = /\b(fire (alarms?|sprinklers?|exits?|escape|code|watch|hazard|doors?)|sprinkler system|smoke detectors?)\b|消防|火灾隐患|烟雾报警/i;
+const FAILING = /\b(balcon(y|ies)|stair(s|case|way)?|deck|retaining wall|roof|foundation|structur\w+|garage|walkway)\b.{0,80}\b(collaps\w*|unsafe|failing|fall(ing)? (down|apart|off)|rott(ed|en|ing)|crumbl\w*|condemned|dangerous)\b|\b(structurally unsafe|unsafe structure)\b|(阳台|楼梯|外墙|屋顶|结构).{0,12}(塌|危险|开裂|腐烂)/i;
+/** 协会已经知道、不管，或者他就是在问找谁管。 */
+const STUCK = /\b(refus\w*|ignor\w*|won'?t|will not|nothing|never|no (response|answer|reply)|don'?t care|do(es)? ?n'?t (care|respond|answer|fix)|denies|blam\w+|fired|let .{0,30} go|for (days|weeks|months|years)|since)\b|\b(report|complain|call|contact|inspect\w*|who can|fire marshal|health department|code enforcement|the (state|city|county))\b|不管|不理|不修|举报|投诉|找谁/i;
+/** 房子里自己的水管、屋顶漏水，或反过来是他被举报。 */
+const NOT_THIS = /\b(roof leak|water damage|water bill|fire (sale|pit)|sprinklers? (on|for|in) (my|the) (lawn|yard|grass)|irrigation|reported (me|us))\b|水费|草坪/i;
+
+export function needsHazardReport(said: string): boolean {
+  if (!ASSOCIATION.test(said) || NOT_THIS.test(said)) return false;
+  return [NO_WATER, SEWAGE, FIRE, FAILING].some((re) => re.test(said)) && STUCK.test(said);
+}

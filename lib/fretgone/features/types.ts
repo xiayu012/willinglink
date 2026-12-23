@@ -79,6 +79,10 @@ export type FeatureManifest = {
   joint?: (a: Answers) => string[];
   /** 信寄给谁：功能页上收件人邮箱那一栏的提示文字 */
   recipient: string;
+  /** 收件人由我们定的功能（例如举报给哪个州的部门）：用户没自己填地址时用它。 */
+  sendTo?: (a: Answers) => string;
+  /** 对方不收邮件（只收网上表格或电话）时返回 false：页面不给发信按钮，由功能自己的区块说明怎么交。 */
+  mailable?: (a: Answers) => boolean;
   fields: FeatureField[];
   /** 邮件标题。ref 是这次打开页面的随机编号（要在标题里带追踪编号的功能用），聊天里生成信时是空的。 */
   subject: string | ((a: Answers, ref: string) => string);
