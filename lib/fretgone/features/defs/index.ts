@@ -25,6 +25,7 @@ import { boughtBeforeAssessment } from "./bought-before-assessment";
 import { changeRequest } from "./change-request";
 import { conflictNotice } from "./conflict-notice";
 import { contestLien } from "./contest-lien";
+import { contractorBill } from "./contractor-bill";
 import { contractor } from "./contractor";
 import { courtRecords } from "./court-records";
 import { damage } from "./damage";
@@ -116,6 +117,7 @@ export const MANIFEST_BY_ID = {
   "change-request": changeRequest,
   "conflict-notice": conflictNotice,
   "contest-lien": contestLien,
+  "contractor-bill": contractorBill,
   "contractor": contractor,
   "developer-turnover": developerTurnover,
   "director-record": directorRecord,
