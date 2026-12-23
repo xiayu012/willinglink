@@ -84,7 +84,10 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
     const gate = m.fields.find((f) => f.kind === "state" && (f.required || f.gate));
     if (gate && !answers[gate.key]) return [];
     const body = withAlsoAsk(onlyTheirKind(m.letter(answers), answers.homeKind), item.alsoAsk) + (item.lawNote ? `\n\n${item.lawNote}` : "");
-    return body ? [{ m, item, answers, body }] : [];
+    if (!body) return [];
+    // 第二封（寄给另一方）：紧跟在后面，收件人、标题各用自己的。
+    const second = m.second?.(answers);
+    return [{ m, item, answers, body, second: null as null | { recipient: string; subject: string } }, ...(second ? [{ m, item: { ...item, id: `${item.id}:second`, title: second.title }, answers, body: second.body, second }] : [])];
   });
   const pages = items.filter((i) => !MANIFESTS.some((x) => x.id === i.id) && PAGES[slugOf(i.href)]);
   // 单独页面的功能（/amendment、/settlement、/inspection）：给个按钮过去，答案先存好。
@@ -92,18 +95,18 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
   if (!letters.length && !pages.length && !away.length) return null;
   return (
     <section aria-label="Your letters">
-      {letters.map(({ m, item, answers, body }, n) => {
+      {letters.map(({ m, item, answers, body, second }, n) => {
         // 用户改过的字保留；答案变了、信重新生成时以新信为准。
         const edit = edits[item.id];
         const text = edit && edit.from === body ? edit.text : body;
-        const sendTo = to[item.id] || (m.sendTo?.(answers) ?? "");
-        const mailable = m.mailable?.(answers) ?? true;
+        const sendTo = to[item.id] || (second ? "" : m.sendTo?.(answers) ?? "");
+        const mailable = second ? true : m.mailable?.(answers) ?? true;
         return (
           <details key={item.id} className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={fresh && n === letters.length - 1}>
-            <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{zh ? `写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Ready: ${item.title}`}</summary>
-            {mailable && <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : m.recipient} aria-label={m.recipient} value={sendTo} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />}
+            <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{second ? `Ready: ${item.title}` : zh ? `写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Ready: ${item.title}`}</summary>
+            {mailable && <input type="email" multiple className={styles.idrTo} placeholder={second ? second.recipient : zh ? "收信人邮箱" : m.recipient} aria-label={second ? second.recipient : m.recipient} value={sendTo} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />}
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
-            {mailable && <DraftLinks zh={zh} watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />}
+            {mailable && <DraftLinks zh={zh} watch={second ? true : typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={second ? second.subject : typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />}
             {m.joint && <JointLetter zh={zh} items={m.joint(answers)} answers={answers} onOpen={() => onOpen(item.id)} />}
             {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} />}
             {m.courtTrip && typeof answers.state === "string" && <CourtTrip kind={m.courtKind} zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).some((f) => !f.file.startsWith("harassment/")) ? "" : text} />}
