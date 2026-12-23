@@ -102,6 +102,7 @@ const GUIDE_FORMS: Form[] = [
       { key: "part", free: true, about: "who the person is in this, such as the tenant or the owner downstairs", kind: "string" },
       { key: "background", free: true, long: true, about: "what happened and what each side has said so far, and what the lease or the rules say about it if they told you, written as I", kind: "string" },
       { key: "place", about: "the address or unit it is about", kind: "string" },
+      { key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES },
       { key: "name", about: "the sender's name", kind: "string" },
     ],
     build: pageOnly,
