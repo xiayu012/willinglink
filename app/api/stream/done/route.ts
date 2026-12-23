@@ -32,12 +32,24 @@ export async function POST(request: Request) {
     status?: string;
     output?: unknown;
     error?: unknown;
+    executionTime?: number;
+    delayTime?: number;
   } | null;
   const ok = body?.status === "COMPLETED";
   if (!ok) {
     console.error("[stream/done]", job, body?.status, body?.error);
   }
-  await completeJobs(ids, ok, body?.output);
+  await completeJobs(ids, ok, body?.output, {
+    execMs: Number(body?.executionTime) || undefined,
+    delayMs: Number(body?.delayTime) || undefined,
+    why: ok
+      ? undefined
+      : `RunPod 说 ${body?.status ?? "没回状态"}：${String(
+          typeof body?.error === "string"
+            ? body.error
+            : JSON.stringify(body?.error ?? "")
+        ).slice(0, 160)}`,
+  });
   after(() =>
     dispatch().catch((error) => console.error("[stream/dispatch]", error))
   );

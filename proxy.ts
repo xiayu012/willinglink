@@ -69,7 +69,9 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   if (
     pathname.startsWith("/stream-review/") ||
     // 老板自己看的作品相册（app/stream-album/[token]），同一个口令。
-    pathname.startsWith("/stream-album/")
+    pathname.startsWith("/stream-album/") ||
+    // 老板的批量出图网页（app/stream-import/[token]），口令在库里（stream.setting import_token）。
+    pathname.startsWith("/stream-import/")
   ) {
     return NextResponse.next();
   }

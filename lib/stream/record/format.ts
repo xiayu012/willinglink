@@ -93,7 +93,9 @@ export type Maker = {
   /** 一天最多做多少件 */
   dailyCap: () => number;
   /** 同时在做的上限 */
-  inflight: () => number;
+  inflight: () => number | Promise<number>;
+  /** 现在派出去的单子在哪种卡上画（记下来算真实价钱和速度） */
+  gpu?: () => Promise<string | null>;
   /** 这份配方它做不做得了 */
   accepts: (genome: unknown) => boolean;
   /** 交出去就走，做好了对方回调 webhook。返回对方的任务号 */

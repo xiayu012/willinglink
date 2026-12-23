@@ -8,11 +8,16 @@ import { type Made, type Maker, SubmitError } from "../record/format";
 import { fillWorkflow } from "./fill";
 import { type ComfyGenome, isComfyGenome } from "./genome";
 import { loadComfyWorkflow } from "./store";
+import { gpuSetting } from "../produce/gpu-setting";
 
 const endpoint = () => process.env.RUNPOD_COMFY_ENDPOINT_ID?.trim() ?? "";
+// 只在本机测试时换成假的出图服务；线上不设，就是 RunPod
+const RUN_BASE = () =>
+  process.env.RUNPOD_RUN_BASE?.trim() || "https://api.runpod.ai";
 // 原来那把 RunPod 密钥只开了小模型那个服务的权限；这个服务用自己的一把（没有就退回原来那把）。
 const key = () =>
-  (process.env.RUNPOD_COMFY_API_KEY || process.env.RUNPOD_API_KEY)?.trim() ?? "";
+  (process.env.RUNPOD_COMFY_API_KEY || process.env.RUNPOD_API_KEY)?.trim() ??
+  "";
 
 /** 每天最多花多少美元（老板 2026-12-18 定 3 美元），超了就排着不开机。 */
 function dailyUsd() {
@@ -49,7 +54,7 @@ async function submit(genomes: unknown[], webhook: string): Promise<string> {
   }
   const name = `size-${genome.width}x${genome.height}.png`;
   const workflow = fillWorkflow(stored.api, stored.recipe, genome, name);
-  const response = await fetch(`https://api.runpod.ai/v2/${endpoint()}/run`, {
+  const response = await fetch(`${RUN_BASE()}/v2/${endpoint()}/run`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${key()}`,
@@ -91,8 +96,9 @@ function collect(output: unknown): (Made | null)[] {
 export const comfyMaker: Maker = {
   ready: () => Boolean(endpoint() && key()),
   dailyCap: () => Math.floor(dailyUsd() / imageUsd()),
-  // 一次只投一张：开一台机器，画完就关。
-  inflight: () => 1,
+  // 同时派几单 = 批量出图网页上选的台数（默认一台）。没活就全关。
+  inflight: async () => (await gpuSetting()).workers,
+  gpu: async () => (await gpuSetting()).gpu,
   batch: () => 1,
   // 分到一台没铺过模型的新机器，要先下几十 GB；RunPod 那边开机最多等 20 分钟、跑最多 15 分钟。
   // 6 分钟就当丢了重投，会让同一张图在 RunPod 上排两份、花两份钱。
