@@ -569,7 +569,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "rental-request" && !got.charge && !old?.values.charge && !isRenter(said) && rentalChargeSaid(said)) got.charge = rentalChargeSaid(said);
   if (id === "rental-request" && (got.charge || old?.values.charge) && typeof got.place === "string" && !/\b(?:list|number \d|spot|turn)\b/i.test(got.place)) delete got.place;
   // 会长说“董事会想做”，再写一封“请董事会考虑”没有意义：改成告诉全体业主的那一套（2026-12-23，1fa1eca 节水绿化）。
-  if (id === "board-proposal" && !["inform", "draft"].includes(String(got.kind ?? old?.values.kind ?? "")) && boardsOwnProject(said)) {
+  if (id === "board-proposal" && !["inform", "draft", "standard"].includes(String(got.kind ?? old?.values.kind ?? "")) && boardsOwnProject(said)) {
     got.kind = "inform";
     got.director = true;
     if (!got.work && typeof got.proposal === "string") got.work = got.proposal.split(/(?<=[.!?])\s+/)[0];
