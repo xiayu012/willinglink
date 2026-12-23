@@ -442,7 +442,9 @@ export function letterText(p) {
     '',
     // 加州：下一步不用对方配合，写进信里。
     ...(p.state === 'California' ? [CA_NEXT, ''] : []),
-    problems.includes('closing') ? 'Please reply in writing within 3 business days, because the closing date is near. If a disputed amount is taken at closing anyway, I will ask a small claims court to order it returned.' : blamed ? 'I will keep paying my regular dues. I will not pay this charge without proof, because whoever asks for the money has to show that I caused the cost.' : 'Please reply in writing within 30 days.',
+    problems.includes('closing') ? 'Please reply in writing within 3 business days, because the closing date is near. If a disputed amount is taken at closing anyway, I will ask a small claims court to order it returned.' : blamed ? 'I will keep paying my regular dues. I will not pay this charge without proof, because whoever asks for the money has to show that I caused the cost.'
+      // 已经有法院案子：30 天才回信可能晚于开庭日，付清撤案的机会就过了（读帖 1xoudux：开庭前要付清，对方不给分期）。
+      : problems.includes('lawsuit') ? 'A court case is open, so please reply in writing within 5 business days, and before my court date.' : 'Please reply in writing within 30 days.',
     ...(p.name ? ['', p.name] : []),
   ].join('\n').replace(/\n{3,}/g, '\n\n');
 }
