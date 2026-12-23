@@ -13,6 +13,12 @@ assert.match(boardSeatsLetter({ directors: '2' }), /down to 2 directors\./);
 // 业主写的，不替他说“我要离开董事会”
 assert.doesNotMatch(boardSeatsLetter({ who: 'owner', leaving: 'next year', help: 'I will train you' }), /leaving the board|train/);
 
+// 线上实测：同一件事两栏都填，信里就说了两遍
+const twice = boardSeatsLetter({ who: 'director', money: 'Dues are being raised enough for 2027 to break even; Reserves fell 40 percent', reserves: 'Reserves dropped 40 percent', done: 'Raised the dues enough for 2027 to break even' });
+assert.equal(twice.match(/break even/g)?.length, 1);
+assert.equal(twice.match(/40 percent/g)?.length, 1);
+assert.match(boardSeatsLetter({ reserves: '30%' }), /- Reserves: 30%\./);
+
 const only = seatAppointment({ who: 'director', alone: true, volunteers: 'Sam Lee and Jo Park', state: 'South Carolina', today: '2026-12-23' });
 assert.match(only?.body ?? '', /I appoint these owners[\s\S]*- Sam Lee\n- Jo Park[\s\S]*§33-31-811\(a\)/);
 assert.equal(seatAppointment({ who: 'director', alone: true }), null);
@@ -20,7 +26,7 @@ assert.match(seatAppointment({ who: 'director', volunteers: 'Sam Lee' })?.body ?
 assert.doesNotMatch(seatAppointment({ who: 'owner' })?.body ?? '', /your own seat/);
 
 for (const x of [sc, boardSeatsLetter({}), only?.body, seatAppointment({})?.body]) assert.doesNotMatch(String(x), /undefined|\[|\.\.|receiver|FretGone/);
-assert.ok(Object.keys(HOLD).length === 52 && Object.keys(FILL).length === 50, `${Object.keys(HOLD).length} / ${Object.keys(FILL).length}`);
+assert.ok(Object.keys(HOLD).length === 51 && Object.keys(FILL).length === 49, `${Object.keys(HOLD).length} / ${Object.keys(FILL).length}`);
 assert.equal(fillLaw('Massachusetts') + holdLaw('Massachusetts'), '');
 assert.doesNotMatch(fillLaw('Illinois'), /too few/);
 assert.match(fillLaw('California'), /sole remaining director/);
