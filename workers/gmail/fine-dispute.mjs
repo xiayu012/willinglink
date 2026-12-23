@@ -4,6 +4,7 @@
 // 全部是确定性模板，只填业主自己写的内容，不调模型、不替业主给 HOA 发信。
 import { whereElse } from './state-offices.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
+import { ruleFilingLines } from './rules-recorded.mjs';
 
 const TAG = /\[FG-FN-([a-z0-9]{6,12})\]/i;
 
@@ -172,6 +173,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...(hearing === 'refused' ? ['', said ? `You have refused to hold a hearing. Your words were: "${said}"` : 'I have not been given a hearing.'] : []),
     // 有的州只有公寓有这条法：没有法可引时整句省掉。
     ...(rule.basis && !rule.none ? ['', rule.basis] : []),
+    // 规则要先登记或先发给业主才算数的州：多问一句日期和登记号（2026-12-23）。
+    ...ruleFilingLines(state, kind === 'condo', noticeOnly ? 'the rule the notice relies on' : 'the rule each fine is based on'),
     ...(others ? ['', `Other homes in the community have the same issue and have not been cited: ${String(others).trim().replace(/[.\s]+$/, '')}.`] : []),
     '',
     'Until this is resolved, please:',

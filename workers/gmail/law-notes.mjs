@@ -107,9 +107,6 @@ export const RESERVES_VA =
 
 // 南卡 South Carolina Homeowners Association Act，S.C. Code §27-30-130、§27-30-140（2026-12-18 读自 scstatehouse.gov 的 Title 27 Chapter 30）。
 // 该法的 homeowners association 定义同时包括 planned community 和 horizontal property regime（公寓），所以不必区分公寓。§27-30-140 不适用于按南卡非营利公司法设立的协会，段落里照实写明。
-export const RULES_SC =
-  'Under the South Carolina Homeowners Association Act, S.C. Code §27-30-130(A)(1), a homeowners association\'s governing documents must be recorded in the office of the clerk of court, register of mesne conveyance or register of deeds of the county where the property is located in order to be enforceable. Under §27-30-130(B)(2), rules, regulations and their amendments must be recorded in that office by January tenth of the year following their adoption or amendment in order to remain enforceable, and under §27-30-130(B)(1)(b) they must be made accessible to a member on request unless they are posted in a common area or available on the association\'s website. Please tell me the recording date and the book and page or instrument number of the rule the notice relies on.';
-
 export const ASSESSMENT_SC =
   'Under the South Carolina Homeowners Association Act, S.C. Code §27-30-140(1), before a homeowners association may take action to increase an annual budget in any single year, it must give homeowners notice at least forty-eight hours in advance of the meeting at which the decision to raise the annual budget is made, by posting in a common area, on its website, by electronic mail or by a method in its bylaws that ensures actual notice. Under §27-30-140(2), that section does not apply to an association incorporated under the South Carolina Nonprofit Corporation Act; please tell me whether the association is so incorporated. Under §27-30-150, homeowners of an association not subject to that Act may inspect and copy the annual budget.';
 

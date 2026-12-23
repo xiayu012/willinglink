@@ -1,9 +1,12 @@
 import { recordedFineLaw, boardViolationNoticeLetter, cureDaysFor } from "@/workers/gmail/board-violation-notice.mjs";
 import { hasSeparateCondoRule } from "@/workers/gmail/fine-dispute-states.mjs";
+import { boardMadeRule, ruleFiling } from "@/workers/gmail/rules-recorded.mjs";
 import { STATE } from "../common";
 import { checks, SIGN, texts, type Answers, type FeatureManifest } from "../types";
 
 const lawOf = (a: Answers) => (typeof a.state === "string" && a.state ? recordedFineLaw(a.state, a.condo === true) : null);
+/* 规则是董事会自己定的，而该州规则要先登记或先发给业主才算数：页面先提醒，信不变（2026-12-23，得州帖 1au9l59）。 */
+const filingOf = (a: Answers) => (typeof a.state === "string" && boardMadeRule(typeof a.section === "string" ? a.section : "") ? ruleFiling(a.state, a.condo === true) : null);
 
 // 董事会这一侧：对一位业主的第一封书面违规通知（2026-12-22，研究发现董事会执行规矩的帖子几乎没有功能接，严格口径下约 2%）。
 // 设计见 D:/tmp/hoa-cluster/expt2-design.txt 的“违规案卷”与听证一步，这里只做最小一片：第一封通知，有州法记录就按记录的原话（条件句）写出并提出听证。
@@ -17,7 +20,9 @@ export const boardViolationNotice: FeatureManifest = {
   card: { group: "board", button: "Handle a rule violation", text: "Write the notice, then let us run it: dates, photos, the owner's answer, an online hearing, the decision, the fine account and the court papers. You approve each letter." },
   steps: (a) => {
     const law = lawOf(a);
+    const filing = filingOf(a);
     return [
+      ...(filing ? [{ title: filing.kind === "record" ? "Record the rule first" : "Get the rule to owners first", text: filing.first }] : []),
       { title: "Check the rule first", text: "The notice only holds up if the board adopted the rule (and the fine schedule, if you will fine) and notified owners. The letter says so only if you tick that box; if you cannot, stop here and fix that first." },
       law
         ? { title: "Notice and hearing before any fine", text: `${law.law}: ${String(law.hearing).replace(/^Yes\.\s*/, "")} The letter offers the hearing. Who decides: ${law.who}` }
@@ -46,7 +51,7 @@ export const boardViolationNotice: FeatureManifest = {
   ],
   subject: "Notice of a possible rule violation",
   // 抄送管理公司由业主那边的邮箱客户端写在信里，不抄送 FretGone：这封信与我们无关。
-  note: (a) => (a.adopted === true ? null : "Tick that the board adopted this rule and notified owners before you send it: without that, a notice or fine may not hold."),
+  note: (a) => (a.adopted === true ? (filingOf(a)?.first ?? null) : "Tick that the board adopted this rule and notified owners before you send it: without that, a notice or fine may not hold."),
   letter: (a) => {
     const v = texts(a, "state", "owner", "unit", "rule", "section", "observed", "observedOn", "cureDays", "fineAmount", "hoaName", "name", "role", "manager", "contact");
     return boardViolationNoticeLetter({ ...v, ...checks(a, "condo", "adopted") });
