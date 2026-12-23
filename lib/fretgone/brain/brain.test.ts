@@ -321,5 +321,9 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.doesNotMatch(out, /\$ |by,|\[/);
   assert.match(out, /repair at \$9,000, under the declaration\./);
 }
+{
+  const { dropBlanks } = await import("./brain");
+  assert.equal(dropBlanks("My unit was dry. Exact amounts and dates: [amounts]."), "My unit was dry.");
+}
 console.log("brain ok");
 })();
