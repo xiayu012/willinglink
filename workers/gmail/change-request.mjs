@@ -11,6 +11,7 @@
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { MODIFICATION_CA, MODIFICATION_FL, MODIFICATION_TX, SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
+import { changeAgreement } from './answer-change-request.mjs';
 import { insideLines } from './inside-unit.mjs';
 import { cameraLines } from './security-camera.mjs';
 
@@ -22,6 +23,7 @@ export const URGENT_CHANGE_DAYS = 3;
 export const CHANGES = {
   ac: 'an air conditioner',
   solar: 'solar panels',
+  skylight: 'a skylight or sun tunnel',
   dryer: 'a dryer vent',
   internet: 'an internet or cable line',
   screens: 'security screens or doors',
@@ -109,7 +111,7 @@ export const SCHEDULE_CHANGE_DAYS = 7;
 export const cityWantsLetter = (/** @type {string} */ said) => /\b(?:city|county|town|township|village|permit(?:ting)?(?: office)?|building department)\b[^.!?\n]{0,60}\b(?:needs?|wants?|requires?|asks? for|without)\b[^.!?\n]{0,40}\b(?:letter|approval)\b[^.!?\n]{0,30}\b(?:hoa|association|board)\b|\b(?:hoa|association)(?:['’]s)? (?:approval )?letter\b[^.!?\n]{0,40}\b(?:permit|city|county|town)\b/i.test(said);
 export const developerDecides = (/** @type {string} */ said) => /\b(?:declarant|developer|builder)\b[^.!?\n]{0,60}\b(?:approv\w*|controls?|decides?|runs?|still (?:owns?|has)|in charge)\b|\b(?:neighborhood|community|subdivision|development)\b[^.!?\n]{0,30}\b(?:is not|isn['’]?t|not) (?:yet )?(?:finished|complete|completed|built out)\b|\bstill (?:being built|under construction)\b/i.test(said);
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, theirRoof = false, toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const waiting = Boolean(urgent) && SCHEDULE.test(urgent) && !BROKEN.test(urgent);
   const due = human(addDays(today, waiting ? SCHEDULE_CHANGE_DAYS : urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const no = deemedNo(limit) && !denied && !approval;
@@ -239,6 +241,17 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ...(disability && records ? ['', `I have been asked for ${whose} medical records or diagnosis. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, questions 17 and 18) says a housing provider may ask for reliable information that shows the disability and the need for this request, but in most cases medical records or details about the nature of the disability are not necessary, and that nothing more may be asked when both are obvious or already known. I will give the reliable confirmation. Please tell me in writing exactly what you still need and why, keep it confidential, and do not treat my request as withdrawn while we do this.`] : []),
     // 联合声明第 11 问（不得为合理便利加收费用或押金）、第 15 问（须及时答复，不当拖延可视为拒绝）；2026-12-22 读过原文，同一份 PDF。
     ...(disability && t(fee) ? ['', `I was told this would come with a charge: ${t(fee)}. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, question 11) says a housing provider may not require a person with a disability to pay an extra fee or deposit as a condition of receiving a reasonable accommodation.`] : []),
+    // 2026-12-23（r/HOA 1uba9nh，宾州四联排：屋顶一年前刚由协会换过，下次还是协会换，他要开两个孔装采光管）。
+    // 董事会真正怕的是以后漏水、换屋顶时多花钱，而且不知道该找谁。只讲自己多需要，它照样会拒；先把这笔账接过来，它就没有理由怕。
+    ...(theirRoof && !approval ? [
+      '',
+      'I know the association replaces or looks after the roof, so this should cost the other owners nothing. I offer the following, and I am ready to sign the agreement below:',
+      '- A licensed roofer does or checks every opening, and I send you the report and dated photos.',
+      '- Leaks at or near the openings are mine to repair. When the association next works on the roof, I pay for the extra work around them.',
+      '- I keep insurance for it, and the next owner of my home takes this over.',
+      'If the roof is still under warranty, please send me the warranty terms, so that the roofer can keep it in force.',
+    ] : []),
+    ...(theirRoof && disability && !approval ? ['The work would be at my own expense. The health care provider\'s letter can also say why other measures inside the home are not enough.'] : []),
     '',
     'Please:',
     ...[
@@ -324,6 +337,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     '',
     'Please reply to this email.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+    ...(theirRoof && !approval ? ['', '---', '', changeAgreement({ change: t(details) || CHANGES[change] || CHANGES.other, place: 'the roof', unit: home, owner: name, hoaName })] : []),
   ].join('\n');
 }
 
@@ -344,7 +358,7 @@ export function changeRequestJointItems({ change = 'other', noStandards = false,
 /** 他说了要改什么，AI 却没填这一栏时，从原话里认：只有一种对得上才算（107ta7y：说了换屋顶，信里却没有）。 */
 const SAID = [
   ['shed', /\b(build|install|put(?:ting)? up|add)\b[^.!?\n]{0,30}\b(sheds?|outbuildings?|metal (?:building|shop)|workshop)\b/i],
-  ['solar', /\bsolar\b/i], ['fence', /\b(build|install|put up|add|replace)\b[^.!?\n]{0,30}\bfence\b/i], ['roof', /\b(replac\w*|repair\w*|new|redo|re-?roof\w*)\b[^.!?\n]{0,30}\broof\b|\broof replacement\b/i],
+  ['skylight', /\b(?:sky ?lights?|(?:sun|solar|light) ?(?:tubes?|tunnels?)|solatubes?)\b/i], ['solar', /\bsolar\b(?! ?(?:tube|tunnel))/i], ['fence', /\b(build|install|put up|add|replace)\b[^.!?\n]{0,30}\bfence\b/i], ['roof', /\b(replac\w*|repair\w*|new|redo|re-?roof\w*)\b[^.!?\n]{0,30}\broof\b|\broof replacement\b/i],
   ['ac', /\b(install|replac\w*|add|new)\b[^.!?\n]{0,30}\b(air condition\w*|mini-?split|a\/?c unit|heat pump)\b/i], ['exterior', /\b(re)?paint(ing)?\b[^.!?\n]{0,30}\b(house|home|door|exterior|trim|shutters)\b/i],
 ];
 export const changeSaid = (/** @type {string} */ said) => { const hit = SAID.filter(([, re]) => /** @type {RegExp} */ (re).test(said)); return hit.length === 1 ? String(hit[0][0]) : ''; };

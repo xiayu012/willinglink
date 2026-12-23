@@ -21,6 +21,11 @@ const sentence = (x) => { const s = String(x || '').trim(); return !s ? '' : /[.
 const daysOf = (x) => { const n = Number.parseInt(String(x ?? '').match(/\d+/)?.[0] ?? '', 10); return n >= 5 && n <= 180 ? n : ANSWER_DAYS; };
 const numbered = (list) => list.map((x, i) => `${i + 1}. ${x}`);
 
+/** 业主要在屋顶上开孔或固定东西，而屋顶由协会换或修：他说过才算（2026-12-23，r/HOA 1uba9nh 采光管；1u8uyhq 太阳能板）。 */
+const ROOF_THING = /\b(?:sky ?lights?|(?:sun|solar|light) ?(?:tubes?|tunnels?)|solatubes?|solar|holes? (?:in|through) (?:the|my|our) roof|roof (?:vents?|fan|penetrations?))\b/i;
+const THEIR_ROOF = /\b(?:association|hoa|board|they|condo)\b[^.!?\n]{0,60}\b(?:replac\w*|maintain\w*|own(?:s|ed)?|repairs?|insur\w*|responsible for)\b[^.!?\n]{0,40}\broofs?\b|\b(?:all|the|our) roofs?\b[^.!?\n]{0,40}\b(?:were|was|are|is) (?:replaced|maintained|owned|common|limited common)\b/i;
+export const onTheirRoof = (said) => ROOF_THING.test(String(said ?? '')) && THEIR_ROOF.test(String(said ?? ''));
+
 /** 太阳能、热水板：州法另有期限和限制，页面要提醒董事会。 */
 export const aboutSolar = (x) => /\bsolar|photovoltaic|\bpv\b/i.test(String(x ?? ''));
 
@@ -37,7 +42,7 @@ export function changeAgreement({ change = '', place = '', unit = '', owner = ''
       'Who owns it. The change belongs to the owner, who keeps it safe and in good repair at the owner\'s cost. The part of the building under it still belongs to, and is maintained by, whoever maintained it before.',
       'Condition today. The attached report and dated photos by a licensed contractor show the condition of the building at and around each attachment. Both sides accept them as the record.',
       'Leaks and damage. Damage at or within 3 feet of an attachment is repaired at the owner\'s cost, unless a licensed contractor finds in writing that it has another cause. Damage with another cause is repaired as it would be without the change.',
-      'When the association has to work there. The association gives the owner 60 days\' written notice, or as much as an emergency allows. The owner has the change taken down before the work and put back after it, at the owner\'s cost.',
+      'When the association has to work there. The association gives the owner 60 days\' written notice, or as much as an emergency allows. The owner has the change taken down before the work and put back after it, or pays the added cost of working around it.',
       'If it is taken away for good. The owner has a licensed contractor close and seal every opening and gives the association the report and dated photos. The owner covers leaks at those places for 5 years after that.',
       `Insurance. The owner insures the change and any damage it causes, and sends the association proof each year.${insured ? ' If the association\'s insurer states in writing that part of its premium is charged because of the change, the owner pays that part.' : ''}`,
       'Later owners. The owner gives this agreement to any buyer before a sale. It is meant to bind later owners of the home, and the association may record it with the county.',

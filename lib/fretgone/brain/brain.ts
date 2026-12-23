@@ -44,7 +44,7 @@ import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/worker
 import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmail/financial-obligations.mjs";
 import { neighborRulesJointItems } from "@/workers/gmail/neighbor-rules.mjs";
 import type { Answers } from "@/lib/fretgone/features/types";
-import { boardAnswersChange } from "@/workers/gmail/answer-change-request.mjs";
+import { boardAnswersChange, onTheirRoof } from "@/workers/gmail/answer-change-request.mjs";
 import { familyCalls, forAnotherHome, helpOffered, noticeSaid, residentFrail, sitsOnBoard } from "@/workers/gmail/resident-notice.mjs";
 import { gateway, type GatewayMessage } from "./gateway";
 import { openFile, searchProject } from "./project";
@@ -545,6 +545,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = dropInventedDates(x, said); if (y) got[k] = y; else delete got[k]; }
   // 要改什么他早说了，它却没填或填了不认得的词：从原话里认（2026-12-23，107ta7y 换屋顶）。
   if (id === "change-request" && !got.change && !old?.values.change && changeSaid(said)) got.change = changeSaid(said);
+  // 采光管、太阳能要在协会换的屋顶上开孔：董事会怕的是漏水和换屋顶多花钱，信里把这笔账接过来（2026-12-23，1uba9nh）。
+  if (id === "change-request" && got.theirRoof === undefined && old?.values.theirRoof === undefined && onTheirRoof(said)) got.theirRoof = true;
   // 二十年没开年会、章程里找不到罚款，他都说了，它一项没勾：从原话里补（2026-12-23，s4nbwy）。
   if (id === "open-meetings" && meetingProblemsSaid(said).length) got.problems = [...new Set([...((Array.isArray(got.problems) ? got.problems : Array.isArray(old?.values.problems) ? old?.values.problems : []) as string[]), ...meetingProblemsSaid(said)])] as string[];
   // 市里要协会的信、小区还在开发商手里：他说过就勾上，信才会要那封信、才会写给开发商（2026-12-23，1ezdxww）。

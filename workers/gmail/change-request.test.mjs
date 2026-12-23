@@ -262,4 +262,16 @@ console.log('urgent approval tests passed');
   // 没说是书面的，不写成书面
   assert.doesNotMatch(changeRequestLetter({ approval: 'The board approved it at a meeting last spring' }), /approved this in writing|written approval/);
 }
+// 在协会换的屋顶上开孔（2026-12-23，r/HOA 1uba9nh）：先把漏水和换屋顶多花的钱接过来，附上愿意签的协议
+{
+  const { onTheirRoof } = await import('./answer-change-request.mjs');
+  assert.ok(onTheirRoof('Owners fix their own roofs but the Association will replace all roofs at the end of their life. We want two sun tunnels.'));
+  assert.ok(!onTheirRoof('I own my roof and want solar panels.'));
+  assert.ok(!onTheirRoof('The HOA will replace all roofs next year and we got a special assessment.'));
+  assert.equal(changeSaid('We want two sun tunnels for more light'), 'skylight');
+  const x = changeRequestLetter({ change: 'skylight', theirRoof: true, disability: true, person: 'my wife', details: 'Two 14 inch sun tunnels over the living room', state: 'Pennsylvania', today: '2026-12-16' });
+  assert.match(x, /approve a skylight or sun tunnel[\s\S]*this should cost the other owners nothing[\s\S]*Leaks at or near the openings are mine[\s\S]*at my own expense[\s\S]*AGREEMENT ABOUT A CHANGE[\s\S]*allows two 14 inch sun tunnels over the living room/);
+  assert.doesNotMatch(x, /undefined|\.\./);
+  assert.doesNotMatch(changeRequestLetter({ change: 'fence' }), /AGREEMENT/);
+}
 console.log('approval taken back tests passed');
