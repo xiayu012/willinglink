@@ -524,6 +524,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(made?.drafts[0]?.body ?? "", /What is in the reserve fund today/);
   assert.doesNotMatch(made?.drafts[0]?.body ?? "", /I am an owner/);
 }
+// 协会剪走 Spectrum 的线：信里点出那家公司，并有写给它的第二封（2026-12-23，1cuqgx4）
+{
+  const said = "The HOA had someone get on our roof and cut our Spectrum internet wire, and they took it. New wire goes in Monday.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "unauthorized-work", facts: { what: "cut and took the internet wire", where: "our roof", newLine: "Monday" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "unauthorized-work");
+  assert.match(d?.body ?? "", /belongs to Spectrum[^\n]*installed on Monday/);
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  assert.match(manifestById("unauthorized-work")?.second?.(d?.values as never)?.body ?? "", /^To Spectrum\n/);
+}
 // “全部帮我办”时，排第一的罢免页由代码备好并点名；没说全办就不动（2026-12-23，13ll87n）
 {
   const cart = async () => ({ ok: true, ids: ["petition", "records"], usd: 0, top: "petition" });
