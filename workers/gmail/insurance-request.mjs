@@ -10,9 +10,11 @@
 //   两边都可能对：屋顶外墙算不算公共部分，要看文件怎么定义、地块图怎么画。真正的危险是两边都以为对方保了，或业主买成只保室内的公寓险。
 //   所以加一种“谁保房子外壳”：请协会指出条款、说清烧了谁重建谁领钱，并给屋顶年份（自家保险按屋顶年份定价，可屋顶归协会修）；
 //   第二封给业主自己的保险公司，请它书面确认保到外壳。联排的几家共墙，所以也问别家保没保。答案在文件里，不引法条。
+// 读帖 2026-12-23（1itn42b，得州公寓）：今天就没有保险，买家的贷款公司不放款。整封换成加急的（insurance-certificate.mjs），别的担心先放下。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 import { coverAsks, coverLaw } from './insurance-lapse.mjs';
+import { insuranceOffLetter } from './insurance-certificate.mjs';
 
 export const INSURANCE_DAYS = 14;
 export const PROOF_DAYS = 7;
@@ -22,6 +24,7 @@ export const INSURANCE_WORRIES = {
   inside: 'I cannot tell whether the policy covers the inside of my unit',
   shell: 'I cannot tell who insures the roof and outside walls of my home (townhouse or attached home)',
   claim: 'A claim was denied or blamed on my unit',
+  off: 'There is no coverage right now, or nobody can say whether there is',
   lapse: 'I heard the policy may lapse, be cancelled or not be renewed',
   lapsed: 'It already lapsed, was cancelled or was cut back, and owners were not told',
   cashvalue: 'It pays only actual cash value (a depreciated amount), or a lender says it is not enough',
@@ -60,7 +63,8 @@ export function ownInsurerLetter({ worries = /** @type {string[]} */ ([]), hoaNa
   };
 }
 
-export function insuranceRequestLetter({ worries = /** @type {string[]} */ ([]), renewal = '', premium = '', needBy = '', lender = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function insuranceRequestLetter({ worries = /** @type {string[]} */ ([]), renewal = '', premium = '', needBy = '', lender = '', state = '', selling = false, heard = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  if (worries.includes('off')) return insuranceOffLetter({ state, needBy, premium, selling, heard, hoaName, name, home, today });
   const due = addDays(today, INSURANCE_DAYS);
   const has = (k) => worries.includes(k);
   const proof = [
