@@ -45,7 +45,7 @@ const ZH: Record<string, [string, string]> = {
   "board-manager": ["董事：要物业按合同办事", "列出问题限期改正，或发不续约通知。"],
   "board-proposal": ["把提案列进议程", "书面提交，要求表决并给结果。"],
   "board-snow-plan": ["董事：发布除雪安排", "一份给全体业主的通知。"],
-  "board-violation-notice": ["董事：给业主发违规通知", "规则出处、事实、整改期限，需要时给听证。"],
+  "board-violation-notice": ["董事：处理违规业主到底", "通知、拍照、听证、决定、罚款账、法院材料，每封信董事点头才发。"],
   "board-welcome-letter": ["董事：欢迎新业主", "会费、缴费方式、联系人写在一封信里。"],
   "harassment-order": ["被威胁、骚扰：申请法院禁止令", "指明本州的命令，写好事实陈述。"],
   "no-board-meeting": ["董事全走光：自己召集选举", "六个州任何一位业主都能召集，写好会议通知。"],

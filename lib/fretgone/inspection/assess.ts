@@ -33,7 +33,7 @@ export type FinalAssessment = {
   promptVersion: string;
 };
 
-type DecisionChoiceQuestion = {
+export type DecisionChoiceQuestion = {
   type: "choice";
   instructions: string;
   criteria: Record<string, string>;
@@ -79,7 +79,7 @@ export class AssessmentError extends Error {
   }
 }
 
-async function genAiClient(apiKey: string): Promise<GenAiLike> {
+export async function genAiClient(apiKey: string): Promise<GenAiLike> {
   const sdk = await import("@google/genai");
   return new sdk.GoogleGenAI({
     apiKey,

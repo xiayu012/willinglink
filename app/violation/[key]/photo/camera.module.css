@@ -1,0 +1,152 @@
+.camera {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: #101512;
+  color: #f7f6f1;
+}
+.camera header {
+  padding: 14px 16px 10px;
+}
+.camera h1 {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.camera header p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.95rem;
+  color: #d3dad4;
+}
+.view {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+}
+.view video,
+.view img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.view video[hidden] {
+  display: none;
+}
+.over {
+  position: relative;
+  border-radius: 12px;
+  background: rgb(16 21 18 / 85%);
+  padding: 14px 18px;
+  text-align: center;
+}
+.camera footer {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+}
+.camera footer p {
+  max-width: 60ch;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #c3ccc5;
+}
+.shutter {
+  width: 74px;
+  height: 74px;
+  border: 5px solid #101512;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px #fff;
+  cursor: pointer;
+}
+.shutter:active {
+  background: #cfd8d1;
+}
+.shutter:disabled {
+  opacity: 0.4;
+}
+.big,
+.file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.big {
+  border-radius: 999px;
+  background: #fff;
+  padding: 16px 28px;
+  color: #17211b;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.file {
+  text-decoration: underline;
+}
+.big input,
+.file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.row button,
+.row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid #385144;
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px 16px;
+  color: #22342a;
+  font-weight: 650;
+}
+.done {
+  display: grid;
+  min-height: 100dvh;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: #eff1eb;
+  padding: 24px;
+  color: #293d33;
+  text-align: center;
+}
+.done h1 {
+  font-size: 1.7rem;
+  font-weight: 750;
+}
+.done p {
+  max-width: 40ch;
+}
+.done img {
+  max-width: min(320px, 80vw);
+  max-height: 45dvh;
+  border-radius: 14px;
+}
+.camera :is(button, input):focus-visible,
+.big:focus-within,
+.file:focus-within,
+.done :is(button, a):focus-visible {
+  outline: 3px solid #9fd0b0;
+  outline-offset: 3px;
+}

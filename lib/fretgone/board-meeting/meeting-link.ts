@@ -40,7 +40,8 @@ export async function createMeetingLink(o: { start: Date; attendees: string[] })
   }
 }
 
-async function newMeetingLink(): Promise<Link> {
+/** 全新的会议室（听证要请业主进来，不能给他董事会常用的那间）。 */
+export async function newMeetingLink(): Promise<Link> {
   const { GOOGLE_GMAIL_CLIENT_ID: id, GOOGLE_GMAIL_CLIENT_SECRET: secret } = process.env;
   // 优先用数据库里最新授权的令牌（/api/fretgone/google/meet-auth 写入），没有再用旧环境变量。
   const refresh = (await readToken("meet")) || process.env.GOOGLE_MEET_REFRESH_TOKEN;

@@ -10,7 +10,7 @@ const SECRET_PARAM = /token|code|key|secret|sig|password|auth/i;
 const hideSegments = (path: string) =>
   path
     .split("/")
-    .map((s) => (/^[A-Za-z0-9_-]{16,}$/.test(s) && /\d/.test(s) ? ":id" : s))
+    .map((s) => (/^[A-Za-z0-9_.-]{16,}$/.test(s) && /\d/.test(s) ? ":id" : s))
     .join("/");
 
 export function cleanUrl(value: string): string {
