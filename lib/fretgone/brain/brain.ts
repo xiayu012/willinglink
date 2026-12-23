@@ -312,6 +312,11 @@ export function billedForOtherUnit(said: string): boolean {
   return /\b(downstairs|unit below|below (me|mine|us)|(neighbor|neighbour)['’]?s (unit|condo|home|apartment)|(another|other) owner['’]?s (unit|condo|home))\b|楼下/i.test(said) && /\b(bill|bills|billed|billing|charge|charges|charged|charging|invoice|pay for)\b|收(我)?(的)?(钱|费)|账单|要我(付|出)/i.test(said);
 }
 
+/** 他说过对方不给听证、或没听证就罚了。没说过就不许信里写“没有给我听证”。 */
+export function hearingRefused(said: string): boolean {
+  return said.split(/[.!?。！？;；\n]+/).some((c) => /\bhearing\b/i.test(c) && /\b(no|not|never|without|refus\w*|den(?:y|ied|ies)|declin\w*|reject\w*|ignor\w*|won'?t|cancel\w*|didn'?t|haven'?t|wasn'?t|don'?t|doesn'?t|isn'?t|can'?t)\b/i.test(c.replace(/[’‘]/g, "'"))) || /(没|不|拒绝|未)[^。，\n]{0,8}听证|听证[^。，\n]{0,6}(没|不|拒绝)/.test(said);
+}
+
 export function collectorWrote(said: string): boolean {
   return /\b(attorney|lawyer|law firm|law office|collection (agency|company|agent)|debt collector|collections)\b[^.]{0,80}\b(sent|send|wrote|letter|demand|notice|says|saying|claims?)\b|\b(demand|collection) (letter|notice)\b[^.]{0,60}\b(attorney|lawyer|law firm|collection)|律师函|催收(公司|函)/i.test(said);
 }
@@ -376,6 +381,10 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
+  // 没提过听证，它却选了“对方拒绝听证”，信里就印出一句他没说过的“没有给我听证”（2026-12-23 亚利桑那街道停车帖）。
+  if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
+  // 来信的是协会的律师：收件人里要有他。
+  if (id === "street-parking" && collectorWrote(said)) got.lawyer = true;
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];

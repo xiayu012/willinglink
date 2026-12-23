@@ -7,6 +7,7 @@ import { BUYER_STATES, buyerRule } from './buyer-assessment.mjs';
 import { LATE_FEE_STATES, lateFeeRule } from './late-fee-limits.mjs';
 import { RULE_FILING_STATES, ruleFiling } from './rules-recorded.mjs';
 import { CONTROL_STATES, controlRule } from './developer-control.mjs';
+import { STREET_STATES, streetRule } from './street-authority.mjs';
 import { MEETING_STATES } from './special-meeting-states.mjs';
 
 export const JURISDICTIONS = MEETING_STATES;
@@ -3280,6 +3281,70 @@ export const SWEEPS = [
       'South Dakota': { none: true, url: 'https://sdlegislature.gov/api/Statutes/43-15A.html?all=true' },
       'U.S. Virgin Islands': { none: true, url: 'https://usvipublicrecords.com/law/code/title-28' },
       'Wyoming': { none: true, url: 'https://wyoleg.gov/statutes/compress/title34.pdf' },
+    },
+  },
+  {
+    topic: '协会管不管得着公共街道上的停车（协会对公共道路的权力）',
+    checked: '2026-12-23',
+    // 有：条文写明协会对公共街道没有权力，或不得限制在公共街道上停车；没有：本地法条库按“公共街道／公共道路／公共通行权＋停车、车辆、管理、限制”逐段搜过，再联网搜过，都没有这一条。
+    // 起因：r/fuckHOA 11skltq（亚利桑那梅萨）。有规定的写在 street-authority.mjs，三封业主信照着引。上面“拖车”那条里亚利桑那、明尼苏达、犹他记的存疑，公共街道这一半在这里已经读到原文。
+    citations: ['§116.350', '§33-1818', '§38-33.3-106.5(1)', '§515B.3-107(f)', '§57-8-10(9)(h)', '§57-8-8.1(13)(a)', '§57-8a-212(4)(h)', '§57-8a-218(22)(b)', '§720.3075(3)'],
+    where: {
+      ...Object.fromEntries(STREET_STATES.map((state) => {
+        const [hoa, condo] = [streetRule(state, { today: '2027-01-01' }), streetRule(state, { condo: true, today: '2027-01-01' })];
+        const has = hoa === condo ? hoa.cite : [`独栋小区 ${hoa.cite}`, condo && `公寓 ${condo.cite}`].filter(Boolean).join('；');
+        return [state, { has, section: hoa.cite.match(/§([^\s]+)/)[1], url: hoa.url, read: '2026-12-23 人读过原文' }];
+      })),
+      'Alabama': { none: true, url: 'https://www.hopb.co/alabama-uniform-condominium-act-of-1991-chapter-8a' },
+      'Alaska': { none: true, url: 'https://www.hopb.co/alaska-uniform-common-interest-ownership-act-title-34-chapter-08' },
+      'Arkansas': { none: true, url: 'https://www.hopb.co/arkansas-horizontal-property-act-title-18-subtitle-2-chapter-13' },
+      'California': { none: true, url: 'https://www.hopb.co/california-davis-stirling-common-interest-development-act' },
+      'Connecticut': { none: true, url: 'https://www.cga.ct.gov/current/pub/chap_828.htm' },
+      'Delaware': { none: true, url: 'https://www.hopb.co/delaware-uniform-common-interest-ownership-act-title-25-chapter-81' },
+      'District of Columbia': { none: true, url: 'https://code.dccouncil.gov/us/dc/council/code/titles/42/chapters/19' },
+      'Georgia': { none: true, url: 'https://www.hopb.co/georgia-condominium-act-title-44-chapter-3-title-3' },
+      'Guam': { none: true, url: 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf' },
+      'Hawaii': { none: true, url: 'https://www.hopb.co/hawaii-condominium-property-act-title-28-chapter-514b' },
+      'Idaho': { none: true, url: 'https://legislature.idaho.gov/wp-content/uploads/statutesrules/idstat/Title55/T55CH32.pdf' },
+      'Illinois': { none: true, url: 'https://www.hopb.co/illinois-condominium-property-act-765-ilcs-605' },
+      'Indiana': { none: true, url: 'https://iga.in.gov/ic/2026/Title_32.html' },
+      'Iowa': { none: true, url: 'https://www.hopb.co/iowa-horizontal-property-act-condominiums-title-xii-chapter-499b' },
+      'Kansas': { none: true, url: 'https://www.hopb.co/kansas-uniform-common-interest-owners-bill-of-rights-act-chapter-58-article-46' },
+      'Kentucky': { none: true, url: 'https://www.hopb.co/kentucky-planned-community-act' },
+      'Louisiana': { none: true, url: 'https://www.hopb.co/louisiana-condominium-act-title-9-section-1141' },
+      'Maine': { none: true, url: 'https://www.hopb.co/maine-condominium-act-title-33-chapter-31' },
+      'Maryland': { none: true, url: 'https://www.hopb.co/maryland-condominium-act-title-11' },
+      'Massachusetts': { none: true, url: 'https://www.hopb.co/massachusetts-condominium-statute-part-ii-title-i-chapter-183a' },
+      'Michigan': { none: true, url: 'https://www.hopb.co/michigan-condominium-act-59-of-1978' },
+      'Mississippi': { none: true, url: 'https://www.hopb.co/mississippi-condominium-law-title-89-chapter-9' },
+      'Missouri': { none: true, url: 'https://www.hopb.co/missouri-uniform-condominium-act-title-xxix-section-448', why: '只有判例，没有条文' },
+      'Montana': { none: true, url: 'https://www.hopb.co/montana-unit-ownership-act-condominiums-title-70-chapter-23' },
+      'Nebraska': { none: true, url: 'https://nebraskalegislature.gov/laws/laws-index/chap76-full.html' },
+      'New Hampshire': { none: true, url: 'https://graniterecord.org/laws/356-b' },
+      'New Jersey': { none: true, url: 'https://www.hopb.co/new-jersey-condominium-act-chapter-46-8b', why: '只有判例，没有条文' },
+      'New Mexico': { none: true, url: 'https://www.hopb.co/new-mexico-condominium-act-chapter-47-articles-7a-7b-7c-and-7d' },
+      'New York': { none: true, url: 'https://newyork.public.law/laws/n.y._real_property_law_section_339-d' },
+      'North Carolina': { none: true, url: 'https://www.hopb.co/north-carolina-hoa-laws-condominium-act-chapter-47c', why: '2026 年 H372 草案有这一条，通过的正式文本（S.L. 2026-51）删掉了，现行 47F-3-102 也没有' },
+      'North Dakota': { none: true, url: 'https://ndlegis.gov/cencode/t47c04-1.pdf' },
+      'Northern Mariana Islands': { none: true, url: 'https://cnmilaw.gov/pdf/public_laws/03/pl03-86.pdf' },
+      'Ohio': { none: true, url: 'https://codes.ohio.gov/ohio-revised-code/chapter-5311' },
+      'Oklahoma': { none: true, url: 'https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os60.pdf' },
+      'Oregon': { none: true, url: 'https://www.oregonlegislature.gov/bills_laws/ors/ors100.html' },
+      'Pennsylvania': { none: true, url: 'https://cdn.attorneygeneral.gov/wp-content/uploads/Uniform-Planned-Community-Act.pdf' },
+      'Puerto Rico': { none: true, url: 'https://www.lexjuris.com/lexlex/leyes2020/lexl2020129.htm' },
+      'Rhode Island': { none: true, url: 'https://www.allcondolaw.com/wp-content/uploads/2026/07/The-Rhode-Island-Condominium-Ownership-Act.pdf' },
+      'South Carolina': { none: true, url: 'https://www.scstatehouse.gov/code/t27c030.php' },
+      'South Dakota': { none: true, url: 'https://sdlegislature.gov/api/Statutes/43-15A.html?all=true' },
+      'Tennessee': { none: true, url: 'https://www.hopb.co/tennessee-condominium-act-of-2008-title-66-chapter-27-parts-2-to-5', why: '2026 年 HB2060 没有通过' },
+      'Texas': { none: true, url: 'https://statutes.capitol.texas.gov/Docs/PR/htm/PR.209.htm' },
+      'Vermont': { none: true, url: 'https://legislature.vermont.gov/statutes/fullchapter/27A/003' },
+      'Virginia': { none: true, url: 'https://law.lis.virginia.gov/vacodefull/title55.1/chapter18/' },
+      'Washington': { none: true, url: 'https://app.leg.wa.gov/RCW/default.aspx?cite=64.90&full=true' },
+      'West Virginia': { none: true, url: 'https://www.hopb.co/west-virginia-uniform-common-interest-ownership-act-chapter-36b' },
+      'Wisconsin': { none: true, url: 'https://docs.legis.wisconsin.gov/statutes/statutes/703.pdf' },
+      'Wyoming': { none: true, url: 'https://wyoleg.gov/statutes/compress/title34.pdf' },
+      'U.S. Virgin Islands': { blocked: '公寓法的目录和共用部分那条都没提街道或停车，但章程内容那条（918）的正文打不开，没读全', url: 'https://law.justia.com/codes/virgin-islands/title-28/chapter-33/', tried: ['https://law.justia.com/codes/virgin-islands/title-28/chapter-33/', 'https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/905/', 'https://law.justia.com/codes/virgin-islands/title-28/chapter-33/918/', 'https://usvipublicrecords.com/law/code/title-28'] },
+      'American Samoa': { blocked: '没有任何可读的英文条文来源：paclii.org 人机验证，asbar.org 拒绝程序访问', url: 'https://paclii.org/as/legis/consol_act/cap318', tried: ['https://paclii.org/as/legis/consol_act/cap318', 'https://pacliirms.austlii.edu.au/as/legis/consol_act/cap318', 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/'] },
     },
   },
 ];
