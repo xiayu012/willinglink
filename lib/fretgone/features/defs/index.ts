@@ -63,6 +63,7 @@ import { neighborLetter } from "./neighbor-letter";
 import { neighborRules } from "./neighbor-rules";
 import { newOwner } from "./new-owner";
 import { noBoardMeeting } from "./no-board-meeting";
+import { oldRestrictions } from "./old-restrictions";
 import { openMeetings } from "./open-meetings";
 import { ownerRequest } from "./owner-request";
 import { parkingSpace } from "./parking-space";
@@ -139,6 +140,7 @@ export const MANIFEST_BY_ID = {
   "management-company": managementCompany,
   "new-owner": newOwner,
   "no-board-meeting": noBoardMeeting,
+  "old-restrictions": oldRestrictions,
   "open-meetings": openMeetings,
   "owner-request": ownerRequest,
   "parking-space": parkingSpace,
