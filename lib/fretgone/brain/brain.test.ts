@@ -722,6 +722,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(made?.drafts.find((x) => x.id === "authority-request")?.body ?? "", /notice about a boat in my driveway[\s\S]*elected them/);
   assert.match((await import("../features/registry")).manifestById("authority-request")?.second?.(made?.drafts.find((x) => x.id === "authority-request")?.values as never)?.body ?? "", /To the other owners in our neighborhood/);
 }
+// 买房时给的文件里没有这条规矩：问出处和登记号，另有一封给过户公司（2026-12-23，wrjehy）
+{
+  const said = "I bought my house in Florida in January 2021. The manager gave me one 36-page document from 2000. The HOA is now trying to enforce restrictions that were not contained in the document I was given, like where garbage cans go.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "rules-vote", facts: { state: "Florida", problems: ["unclear"], rule: "where garbage cans are kept" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "rules-vote");
+  assert.match(d?.body ?? "", /not in those documents: where garbage cans are kept[\s\S]*one complete set/);
+  assert.match((await import("../features/registry")).manifestById("rules-vote")?.second?.(d?.values as never)?.body ?? "", /handled the closing/);
+}
 // 还没成交的买家担心储备金：不写“我是业主”的查账信，改问协会，另请经纪人延期（2026-12-23，1dvnhi5）
 {
   const said = "I'm under contract to buy a condo in Colorado and have until tomorrow to get my earnest money back. The 2017 reserve study shows $2M; at the end of 2023 the reserve fund was $286K.";
