@@ -103,3 +103,12 @@ assert.match(recordsRequestLetter({ asked: 'by email on March 3', answer: 'none'
   for (const s of ['The board voted to raise dues.', 'The board members voted on it. Owners were upset.', 'They raised dues without a vote of the owners', 'My neighbors are loud', '']) assert.ok(!ownersVote(s), s);
   assert.ok(noRoster("Please don't ask for the owner list") && !noRoster('I do not have the budget'));
 }
+
+// 加州：别人的装修申请和照片不在 §5200 的清单里，不能写成依法可看。
+{
+  const x = recordsRequestLetter({ state: 'California', condo: true, which: "the upstairs neighbor's flooring application and photos" });
+  assert.doesNotMatch(x, /- the upstairs neighbor/);
+  assert.match(x, /- the minutes of the board/);
+  assert.match(x, /do not claim it is on the statute/);
+  assert.match(recordsRequestLetter({ state: 'California', which: 'the 2023 roof contract' }), /- the 2023 roof contract/);
+}

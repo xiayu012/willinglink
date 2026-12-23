@@ -1,6 +1,6 @@
 import { courtRoute } from "@/lib/fretgone/court-records/states";
 import { tooSmallForAct } from "@/workers/gmail/small-community-exemption.mjs";
-import { RECORDS, RECORDS_ANSWERS, CONDO_RECORDS_LAWS, recordsNote, recordsRequestLetter } from "@/workers/gmail/records-request.mjs";
+import { RECORDS, RECORDS_ANSWERS, CONDO_RECORDS_LAWS, recordsNote, recordsOffList, recordsRequestLetter } from "@/workers/gmail/records-request.mjs";
 import { STATE } from "../common";
 import { type Answers, choicesOf, lists, SIGN, type FeatureManifest } from "../types";
 
@@ -41,7 +41,7 @@ export const records: FeatureManifest = {
     ...SIGN,
   ],
   subject: (a) => (Array.isArray(a.need) && a.need.includes("utilities") ? "Utility bills and high-use alerts" : Array.isArray(a.need) && a.need.includes("openitems") ? "Our open issues list" : "HOA records request"),
-  note: (a) => (small(a) ? "A community this small may be outside your state's HOA law, so the letter asks as an owner who pays instead of claiming a right under it." : noteOf(a) ?? null),
+  note: (a) => (small(a) ? "A community this small may be outside your state's HOA law, so the letter asks as an owner who pays instead of claiming a right under it." : recordsOffList(String(a.state ?? ""), String(a.which ?? "")) ? "California's law lists which records owners may inspect (Civil Code §§5200–5210), and another owner's application or photos are not on that list. The letter asks for the minutes by right and for the rest only as a request." : noteOf(a) ?? null),
   paper: (a) => !small(a) && !!noteOf(a)?.includes("certified mail"),
   letter: (a) => recordsRequestLetter({ ...a, ...lists(a, "need"), condo: condoOf(a), house: a.homeKind === "hoa", court: typeof a.state === "string" && !!courtRoute(a.state) }),
 };
