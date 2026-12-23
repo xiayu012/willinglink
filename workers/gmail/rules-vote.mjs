@@ -17,6 +17,7 @@ export const RULES_PROBLEMS = {
   unrecorded: 'I cannot find a recorded copy',
   told: 'I was only told about it; nobody has shown me anything in writing',
   planned: 'It is not in force yet: they plan to adopt it or put it to a vote',
+  papers: 'It was not in the documents I was given when I bought my home',
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 

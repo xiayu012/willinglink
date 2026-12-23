@@ -34,7 +34,8 @@ export function boardSeatsLetter({ who = '', directors = '', money = '', waiting
   const due = human(addDays(today, SEAT_DAYS));
   const mine = who === 'director';
   const n = t(directors);
-  const left = !n ? 'Our board is short of people.' : /^(1|one)$/i.test(n) ? 'Our board is down to one director.' : /^\d+$|^(two|three|four|five|six|seven)$/i.test(n) ? `Our board is down to ${n} directors.` : `Our board is short of people: ${n}.`;
+  // 只有他说了还剩几位才写“短缺”：席位满着、只是老是那几个人出力的协会，不能说董事会缺人（2026-12-23，1052lk8）。
+  const left = !n ? 'Our board needs more hands.' : /^(1|one)$/i.test(n) ? 'Our board is down to one director.' : /^\d+$|^(two|three|four|five|six|seven)$/i.test(n) ? `Our board is down to ${n} directors.` : `Our board is short of people: ${n}.`;
   const did = mine ? listOf(done) : [];
   const facts = [...listOf(money).filter((x) => !did.some((y) => same(x, y))), ...listOf(waiting).map((x) => `Waiting now: ${x}`), ...(t(reserves) && !/\breserves?\b/i.test(money) ? [/\breserves?\b/i.test(reserves) ? cap(t(reserves)) : `Reserves: ${t(reserves)}`] : [])];
   const work = listOf(jobs).length ? listOf(jobs) : JOBS;
