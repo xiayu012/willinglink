@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CHANGES, changeRequestJointItems, changeRequestLetter, changeSaid } from './change-request.mjs';
+import { CHANGES, changeRequestJointItems, changeRequestLetter, changeSaid, cityWantsLetter, developerDecides } from './change-request.mjs';
 
 const blank = changeRequestLetter({ today: '2026-12-16' });
 assert.doesNotMatch(blank, /\[/);
@@ -225,6 +225,25 @@ console.log('urgent approval tests passed');
   assert.match(together.join(' '), /homes already built and new requests can both meet/);
   assert.equal(changeSaid('We asked to put up a metal shop in the same color as the house'), 'shed');
   assert.equal(changeSaid('My shed was damaged by the roofers'), '');
+}
+// 2026-12-23 读帖 1ezdxww：新房围栏，57 天没回音，章程写逾期视为不批，市里要协会的信
+{
+  const base = { change: 'fence', details: 'a fence and concrete pads', applied: 'June 27', silent: true, today: '2026-12-23' };
+  const l = changeRequestLetter({ ...base, urgent: 'my contractor is waiting and the dates are passing', limit: 'if the Declarant does not approve or disapprove within 30 days after receiving the plans, they are deemed disapproved', toldTime: 'the board has 60 days', permit: true, developer: true });
+  assert.match(l, /^To the Declarant \(developer\), the Board of Directors and the manager\n/);
+  assert.match(l, /approve a fence and the other work described below\./);
+  assert.match(l, /by December 30, 2026/);
+  assert.match(l, /they give 30 days to decide\./);
+  assert.match(l, /letterhead that I can give to the permit office/);
+  assert.match(l, /reconsider on the same plans/);
+  assert.doesNotMatch(l, /deemed|treat a request as approved|temporary work|cannot wait/);
+  const other = changeRequestLetter({ ...base, urgent: 'the roof leaks and the contractor is waiting', limit: '30 days, then deemed approved' });
+  assert.match(other, /by December 26, 2026[\s\S]*treat a request as approved[\s\S]*temporary work[\s\S]*then deemed approved/);
+  assert.match(other, /^To the Board of Directors and the manager\n/);
+  assert.ok(cityWantsLetter('the city needs a letter from the HOA before it gives a permit'));
+  assert.ok(!cityWantsLetter('The city sent me a letter about my grass. The HOA fined me.'));
+  assert.ok(developerDecides("the neighborhood isn't finished yet"));
+  assert.ok(!developerDecides('My builder left a crack in the wall. The HOA said no.'));
 }
 // 批准过又要拆（读帖 2026-12-23，1er04dy）
 {

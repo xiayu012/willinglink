@@ -50,7 +50,7 @@ export function conflictJointItems({ self = false }) {
   ] : [];
 }
 
-export function conflictNoticeLetter({ work = '', vendor = '', connection = '', amount = '', state = '', condo = false, hoaName = '', name = '', home = '', self = false, today = fineToday() }) {
+export function conflictNoticeLetter({ work = '', vendor = '', connection = '', amount = '', state = '', condo = false, hoaName = '', name = '', home = '', self = false, director = false, today = fineToday() }) {
   const due = addDays(today, CONFLICT_DAYS);
   const fl = state === 'Florida' && condo;
   const flHoa = state === 'Florida' && !condo;
@@ -87,7 +87,7 @@ export function conflictNoticeLetter({ work = '', vendor = '', connection = '', 
       'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.3033(2) provides that when the association enters into a contract or other transaction with one of its directors, or with an entity in which a director is also a director or officer or is financially interested, the board must comply with §617.0832, enter the required disclosures into the written minutes of the meeting, and approve the contract by an affirmative vote of two-thirds of the directors present. At the next regular or special meeting of the members, the contract must be disclosed to the members; on the motion of any member it must be brought up for a vote and may be canceled by a majority vote of the members present, in which case the association is liable only for the reasonable value of goods and services provided up to the cancellation and not for any termination fee or penalty.',
     ] : []),
     '',
-    self ? 'If these cannot be ready before the meeting, I ask that the vote wait until they are, and that the present contract stay in place until then.' : `If I do not have these by ${human(addDays(today, 14))}, I will send this letter to the other owners, since it is all owners' money, and ask that no further payment be approved until the board has discussed it at an open meeting.`,
+    self ? 'If these cannot be ready before the meeting, I ask that the vote wait until they are, and that the present contract stay in place until then.' : director ? `I am asking as a member of the board, so that we can settle this among ourselves. If it is not clear by ${human(addDays(today, 14))}, I ask that the connection and the contract be recorded in the minutes of the next open meeting, and that the director concerned leave any vote on it to the others.` : `If I do not have these by ${human(addDays(today, 14))}, I will send this letter to the other owners, since it is all owners' money, and ask that no further payment be approved until the board has discussed it at an open meeting.`,
     '',
     'Please reply to this email.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
