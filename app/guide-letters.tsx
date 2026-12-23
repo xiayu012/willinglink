@@ -41,10 +41,11 @@ const PAGES: Record<string, () => React.ReactNode> = {
 };
 const slugOf = (href: string) => /^\/(?:#)?([\w-]+?)(?:-preview)?$/.exec(href)?.[1] ?? "";
 
-function InlinePage({ slug, title, values, zh }: { slug: string; title: string; values: Answers; zh: boolean }) {
+function InlinePage({ slug, title, values, zh, start }: { slug: string; title: string; values: Answers; zh: boolean; /** 这一轮刚备好、又没有别的信时直接展开（2026-12-22 手机挑刺：AI 说信在屏幕上，屏幕上只有一行折着的标题）。 */ start: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <details
+      open={start || undefined}
       className={`${styles.idrDraftWrap} ${styles.letterCard}`}
       onToggle={(e) => {
         if (!e.currentTarget.open || open) return;
@@ -99,8 +100,8 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
           </details>
         );
       })}
-      {pages.map((i) => (
-        <InlinePage key={i.id} slug={slugOf(i.href)} title={(zh && cardText(i.id, i.title, "").zh?.title) || i.title} values={i.values} zh={zh} />
+      {pages.map((i, n) => (
+        <InlinePage key={i.id} slug={slugOf(i.href)} title={(zh && cardText(i.id, i.title, "").zh?.title) || i.title} values={i.values} zh={zh} start={fresh && !letters.length && n === pages.length - 1} />
       ))}
       {away.map((i) => (
         <a
