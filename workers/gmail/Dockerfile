@@ -60,6 +60,7 @@ COPY signed-forms.mjs ./
 COPY account-dispute.mjs ./
 COPY late-fee-limits.mjs ./
 COPY buyer-assessment.mjs ./
+COPY rules-recorded.mjs ./
 COPY emergency-repair.mjs ./
 COPY emergency-intake.mjs ./
 COPY brain.mjs ./

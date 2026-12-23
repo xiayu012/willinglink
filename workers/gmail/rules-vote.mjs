@@ -1,8 +1,9 @@
 // 董事会没经业主投票就改规则、改章程，或规则怎么通过的说不清（2026-12-17，语义聚类“章程修订”“没有投票的新规则”约 400 个帖子）。
-// 不引法条（各州规定哪些规则要业主投票、通知和法定人数不同，没读过）：信只要求董事会书面提供这条规则或修订的完整文本、
+// 不引“要不要业主投票”的法条（各州不同，没读过）；只有选了州、且该州规则要先登记或先发给业主才算数时，引那一条（rules-recorded.mjs，2026-12-23）。信只要求董事会书面提供这条规则或修订的完整文本、
 // 通过的会议或选票的日期、会议通知、投票结果和法定人数、已登记的副本，并在出示前暂缓按它处罚。信不指控，不留 [方括号]，没填的整句省掉。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
+import { ruleFiling } from './rules-recorded.mjs';
 
 export const RULES_DAYS = 14;
 export const RULES_PROBLEMS = {
@@ -13,9 +14,11 @@ export const RULES_PROBLEMS = {
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @type {string[]} */ ([]), hoaName = '', name = '', home = '', today = fineToday() }) {
+export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @type {string[]} */ ([]), hoaName = '', name = '', home = '', state = '', condo = false, today = fineToday() }) {
   const due = addDays(today, RULES_DAYS);
   const has = (k) => problems.includes(k);
+  const filing = ruleFiling(state, condo);
+  const proof = filing ? filing.ask('this rule').replace(/^./, (c) => c.toUpperCase()) : '';
   const raised = [
     has('novote') && 'I do not know of any owner vote on it',
     has('nonotice') && 'owners were not told about it beforehand',
@@ -33,7 +36,9 @@ export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @typ
     '2. The date and the meeting or ballot at which it was adopted, and the notice that was sent to owners before it.',
     '3. The result of the vote: how many votes were needed, how many were cast, and how they were counted.',
     '4. The provision of the governing documents that allows it to be adopted this way.',
-    '5. The recorded copy, if it has been recorded, with the recording number and date.',
+    filing?.kind === 'record' ? `5. ${proof}, and a copy as filed.` : '5. The recorded copy, if it has been recorded, with the recording number and date.',
+    ...(filing?.kind === 'sent' ? [`6. ${proof}.`] : []),
+    ...(filing ? ['', filing.law] : []),
     '',
     'Until I have these, I ask the association not to enforce it against me. I would also like this letter placed in the records of the next board meeting.',
     '',
