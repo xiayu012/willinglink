@@ -226,8 +226,15 @@ export async function checkRows(batchId: string, rows: Row[]) {
       ).map((r) => [r.fingerprint, r])
     );
     const seen = new Set<string>();
-    const fresh: { print: string; positive: string; negative: string }[] = [];
+    const fresh: {
+      print: string;
+      at: number;
+      positive: string;
+      negative: string;
+    }[] = [];
     const moved: string[] = [];
+    // 这一小批里没过检查的是第几条（页面上拿它去自己的文件里找出原文给老板看，服务器不存原文）
+    const skippedAt: number[] = [];
     items.forEach((item, i) => {
       const had = known.get(prints[i]);
       if (!item.positive) {
@@ -243,12 +250,15 @@ export async function checkRows(batchId: string, rows: Row[]) {
         // 通过的挪到这一批名下，点“开始”就能画（2026-12-23 修：以前别的批查过的会被算成重复、画不了）
         seen.add(prints[i]);
         tally[had.verdict === "draw" ? "draw" : "skip"] += 1;
+        if (had.verdict !== "draw") {
+          skippedAt.push(i);
+        }
         if (!had.mine && had.verdict === "draw") {
           moved.push(prints[i]);
         }
       } else {
         seen.add(prints[i]);
-        fresh.push({ print: prints[i], ...item });
+        fresh.push({ print: prints[i], at: i, ...item });
       }
     });
     if (moved.length > 0) {
@@ -266,6 +276,9 @@ export async function checkRows(batchId: string, rows: Row[]) {
     );
     for (const [i, verdict] of verdicts.entries()) {
       tally[verdict] += 1;
+      if (verdict === "skip") {
+        skippedAt.push(fresh[i].at);
+      }
       if (verdict !== "error") {
         await sql`
           insert into stream.import_item (fingerprint, batch_id, verdict)
@@ -273,7 +286,7 @@ export async function checkRows(batchId: string, rows: Row[]) {
           on conflict (fingerprint) do nothing`;
       }
     }
-    return tally;
+    return { ...tally, skippedAt: skippedAt.sort((a, b) => a - b) };
   } finally {
     await sql.end();
   }

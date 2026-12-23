@@ -214,3 +214,25 @@
   border-radius: 6px;
   background: #e6e6e1;
 }
+
+/* 没过检查的：折起来，点开才显示原文 */
+.fold {
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.missed {
+  margin: 8px 0 0;
+  padding-left: 0;
+  list-style: none;
+}
+.missed li {
+  padding: 10px 0;
+  border-top: 1px solid #ecece8;
+  overflow-wrap: anywhere;
+}
+.missed p {
+  margin: 4px 0 0;
+}

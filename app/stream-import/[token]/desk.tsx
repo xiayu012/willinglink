@@ -121,6 +121,8 @@ export function ImportDesk({ token }: { token: string }) {
   >("idle");
   const [done, setDone] = useState(0);
   const [tally, setTally] = useState<Tally>(zero);
+  // 没过检查的是文件里第几条（从 1 数）：只在这台手机上从文件里取原文显示，不发给谁
+  const [skipped, setSkipped] = useState<number[]>([]);
   const [note, setNote] = useState("");
   const stopRef = useRef(false);
 
@@ -196,6 +198,7 @@ export function ImportDesk({ token }: { token: string }) {
     setLast(Math.min(200, parsed.rows.length));
     setPhase("idle");
     setTally(zero);
+    setSkipped([]);
     setBatch(null);
     setNote("");
   }
@@ -222,6 +225,8 @@ export function ImportDesk({ token }: { token: string }) {
       setBatch(id);
       const rows = file.rows.slice(from - 1, to);
       let sum = { ...zero };
+      const missed: number[] = [];
+      setSkipped([]);
       for (let i = 0; i < rows.length; i += 20) {
         if (stopRef.current) {
           setNote(
@@ -229,7 +234,7 @@ export function ImportDesk({ token }: { token: string }) {
           );
           break;
         }
-        const part = await call<Tally>("check", {
+        const part = await call<Tally & { skippedAt?: number[] }>("check", {
           batch: id,
           rows: rows.slice(i, i + 20),
         });
@@ -240,6 +245,10 @@ export function ImportDesk({ token }: { token: string }) {
           empty: sum.empty + part.empty,
           duplicate: sum.duplicate + part.duplicate,
         };
+        for (const at of part.skippedAt ?? []) {
+          missed.push(from + i + at);
+        }
+        setSkipped([...missed]);
         setTally(sum);
         setDone(Math.min(rows.length, i + 20));
       }
@@ -542,6 +551,32 @@ export function ImportDesk({ token }: { token: string }) {
             </p>
           ) : null}
           {note ? <p className={styles.note}>{note}</p> : null}
+        </section>
+      ) : null}
+
+      {file && skipped.length > 0 ? (
+        <section className={styles.card}>
+          <details>
+            <summary className={styles.fold}>
+              没过检查的 {skipped.length} 条（点开看原文）
+            </summary>
+            <ol className={styles.missed}>
+              {skipped.map((n) => {
+                const row = file.rows[n - 1] ?? {};
+                return (
+                  <li key={n}>
+                    <b>第 {n} 条</b>
+                    <p>{String(row.positive ?? "")}</p>
+                    {row.negative ? (
+                      <p className={styles.muted}>
+                        反向：{String(row.negative)}
+                      </p>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ol>
+          </details>
         </section>
       ) : null}
     </main>
