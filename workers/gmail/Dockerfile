@@ -55,6 +55,7 @@ COPY matter-link.mjs ./
 COPY thread-tags.mjs ./
 COPY dates.mjs ./
 COPY special-meeting-states.mjs ./
+COPY developer-control.mjs ./
 COPY special-meeting.mjs ./
 COPY proxy-rules.mjs ./
 COPY election-votes.mjs ./

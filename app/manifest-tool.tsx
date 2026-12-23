@@ -10,6 +10,7 @@ import { FillIn, type Field } from "./fill-in";
 import { JointLetter } from "./joint-letter";
 import { LienDeadline } from "./lien-deadline";
 import { MailOptions } from "./mail-options";
+import { OwnerSeatsStart } from "./owner-seats-start";
 import { PresuitDeadline } from "./presuit-deadline";
 import { PublicRecordsDate } from "./public-records-date";
 import { HazardFiling } from "./hazard-filing";
@@ -153,6 +154,7 @@ export function ManifestTool({ id }: { id: string }) {
       {id === "harassment-order" && <EvidenceStart kind="harassment" answers={answers} />}
       {id === "board-violation-notice" && <ViolationStart answers={answers} />}
       {m.joint && draft && <JointLetter items={m.joint(answers)} answers={answers} onOpen={() => beacon("special_meeting", "draft_click", reference, `${id} ${stateOf ?? ""}`.trim())} />}
+      {id === "developer-turnover" && <OwnerSeatsStart answers={answers} />}
       {m.forms && <CourtForms forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} onFill={() => beacon(flow, "forms_filled", reference, stateOf)} />}
       {m.courtTrip && stateOf && <CourtTrip kind={m.courtKind} state={stateOf} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).some((f) => !f.file.startsWith("harassment/")) ? "" : draft} />}
       {(typeof m.paper === "function" ? m.paper(answers) : m.paper) && draft && <MailOptions letter={draft} extra={m.paperExtra?.(answers) ?? undefined} onPick={(step) => beacon(flow, step, reference, stateOf)} />}
