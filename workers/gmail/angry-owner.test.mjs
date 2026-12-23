@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { angryOwnerLetter, officialAddressNotice } from './angry-owner.mjs';
+import { angryOwnerLetter, neighborTargetedLetter, officialAddressNotice, sharedPlaceNotice } from './angry-owner.mjs';
 
 const blank = angryOwnerLetter({});
 assert.doesNotMatch(blank, /\[|\.\.|undefined|§|\n3\. /);
@@ -20,4 +20,17 @@ assert.equal(officialAddressNotice({}), '');
 const n = officialAddressNotice({ lookalike: 'fernridge@yahoo.com', contact: 'board@fernridge.org' });
 assert.match(n, /fernridge@yahoo\.com\. It does not belong/);
 assert.match(n, /Any owner may campaign/);
+// 被骂的是邻居
+const bare = neighborTargetedLetter({});
+assert.doesNotMatch(bare, /undefined|\.\.|reported to us|reserved/);
+const nb = neighborTargetedLetter({ owner: 'Mr. Reed', place: 'the curb space by the mailbox', whyOpen: 'the street belongs to the city, and parking is first come, first served', reported: 'your mother has shouted at guests who parked there and left notes on their cars', touched: true, bias: true, contact: 'board@oakrow.org', name: 'Sam Ito', role: 'Vice President' });
+assert.match(nb, /The curb space by the mailbox is not reserved for any one home\. The street belongs to the city, and parking is first come, first served\. If you have a deed/);
+assert.match(nb, /reported to us: Your mother has shouted[^\n]*If it did not happen that way/);
+assert.match(nb, /\n2\. Do not touch[^\n]*\n3\. Make no remarks[^\n]*\n4\. If you think/);
+assert.match(nb, /no fine/);
+for (const l of [bare, nb]) assert.doesNotMatch(l, /§|CFR|lawyer|police|legal action|harass|FretGone/i);
+assert.equal(sharedPlaceNotice({}), '');
+const every = sharedPlaceNotice({ place: 'the curb space by the mailbox', whyOpen: 'the street belongs to the city', contact: 'board@oakrow.org' });
+assert.match(every, /The street belongs to the city\. You and your guests may use it/);
+assert.doesNotMatch(every, /Reed|mother|undefined|FretGone/);
 console.log('angry-owner tests passed');
