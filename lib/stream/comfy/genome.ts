@@ -21,6 +21,8 @@ export type ComfyGenome = {
   seed: number;
   width: number;
   height: number;
+  /** 反向提示词（批量导入的才有）。接在工作流自己的反向词后面，不替换 */
+  negative?: string;
   /** 拧过的旋钮（只记不是 0 的）。只动最后的后期，同一个种子画出来的底子不变 */
   dials?: Partial<Record<Dial, number>>;
   /** 画好底子以后，只重画的几小块，照先后 */

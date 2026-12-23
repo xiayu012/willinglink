@@ -10,7 +10,8 @@ import {
   type Recipe,
 } from "../lib/stream/comfy/fill";
 import {
-  COMFY_FACTORY, COMFY_FLOWS,
+  COMFY_FACTORY,
+  COMFY_FLOWS,
   freshComfy,
   isComfyGenome,
 } from "../lib/stream/comfy/genome";
@@ -50,8 +51,12 @@ const drawn = { ...work, genome: freshComfy("a fox", () => 0.5, "anime") };
 assert.equal(drawn.genome.flow, COMFY_FLOWS.anime);
 const flowAfter = (style: Style | null) =>
   (
-    tweakWork(drawn, { type: "language", words: "a fox at night", picture: "", style })[0]
-      .genome as typeof drawn.genome
+    tweakWork(drawn, {
+      type: "language",
+      words: "a fox at night",
+      picture: "",
+      style,
+    })[0].genome as typeof drawn.genome
   ).flow;
 assert.equal(flowAfter(null), COMFY_FLOWS.anime);
 assert.equal(flowAfter("photo"), COMFY_FLOWS.photo);
@@ -116,59 +121,162 @@ assert.throws(() =>
   fillWorkflow(template, { ...recipe, drop: ["6"] }, work.genome, "x.png")
 );
 assert.equal(
-  fillWorkflow(template, { ...recipe, lead: "best, " }, work.genome, "x.png")["6"].inputs.text,
+  fillWorkflow(template, { ...recipe, lead: "best, " }, work.genome, "x.png")[
+    "6"
+  ].inputs.text,
   "best, a lighthouse in thick fog"
 );
 // 旋钮和局部：记得下、还原得回、接得对；没用到就和原来一模一样
-const spot = { find: "tree", draw: "bare grass", box: [0, 0.2, 0.3, 0.8] as [number, number, number, number], how: "replace" as const };
+const spot = {
+  find: "tree",
+  draw: "bare grass",
+  box: [0, 0.2, 0.3, 0.8] as [number, number, number, number],
+  how: "replace" as const,
+};
 const say = (from: typeof work, more: object) =>
-  tweakWork(from, { type: "language", words: from.genome.prompt, picture: "", ...more }, () => 0.75)[0]
-    .genome as typeof work.genome;
+  tweakWork(
+    from,
+    { type: "language", words: from.genome.prompt, picture: "", ...more },
+    () => 0.75
+  )[0].genome as typeof work.genome;
 const bright = say(work, { dials: { brightness: 9, nonsense: 1 }, spot });
-assert.deepEqual(bright, { ...work.genome, dials: { brightness: 3 }, spots: [spot] });
+assert.deepEqual(bright, {
+  ...work.genome,
+  dials: { brightness: 3 },
+  spots: [spot],
+});
 assert.ok(isComfyGenome(bright));
 assert.deepEqual(
-  genomeFrom(describeWork({ ...work, genome: bright, parents: [] }) as NonNullable<typeof record>),
+  genomeFrom(
+    describeWork({ ...work, genome: bright, parents: [] }) as NonNullable<
+      typeof record
+    >
+  ),
   bright
 );
-assert.deepEqual(say({ ...work, genome: bright }, { dials: { brightness: 0 }, again: true }), {
-  ...work.genome,
-  seed: 0.75 * 2 ** 31,
-});
-assert.ok(allWordsOfWork({ ...work, genome: bright }).includes("bare grass"), "发布前连局部写的话一起复查");
+assert.deepEqual(
+  say({ ...work, genome: bright }, { dials: { brightness: 0 }, again: true }),
+  {
+    ...work.genome,
+    seed: 0.75 * 2 ** 31,
+  }
+);
+assert.ok(
+  allWordsOfWork({ ...work, genome: bright }).includes("bare grass"),
+  "发布前连局部写的话一起复查"
+);
 const full: ApiWorkflow = {
   ...template,
-  "10": { class_type: "Detailer", inputs: { image: ["7", 0], prompt: "Face", denoise: 0.3, inpaint_positive: ["11", 0] } },
+  "10": {
+    class_type: "Detailer",
+    inputs: {
+      image: ["7", 0],
+      prompt: "Face",
+      denoise: 0.3,
+      inpaint_positive: ["11", 0],
+    },
+  },
   "11": { class_type: "Text", inputs: { text: "face" } },
   "12": { class_type: "Save", inputs: { images: ["10", 0] } },
 };
 const able: Recipe = {
   ...recipe,
   dials: { brightness: { "3": [["tone", "gamma", 0.5]] } },
-  tail: { into: ["12", "images"], nodes: [{ id: "tone", class_type: "Tone", inputs: { gamma: 1 } }] },
+  tail: {
+    into: ["12", "images"],
+    nodes: [{ id: "tone", class_type: "Tone", inputs: { gamma: 1 } }],
+  },
   spot: {
     from: ["10", 0],
     into: ["12", "images"],
     size: [1080, 1344],
     parts: {
-    change: {},
-    fix: { "@out": { class_type: "Detailer", inputs: { image: "@image", prompt: "@find" } } },
-    replace: {
-      "@words": { class_type: "Text", inputs: { text: "photo of @draw", clip: ["1", 1] } },
-      "@out": { class_type: "Detailer", inputs: { image: "@image", prompt: "@find", words: ["@words", 0] } },
-    },
+      change: {},
+      fix: {
+        "@out": {
+          class_type: "Detailer",
+          inputs: { image: "@image", prompt: "@find" },
+        },
+      },
+      replace: {
+        "@words": {
+          class_type: "Text",
+          inputs: { text: "photo of @draw", clip: ["1", 1] },
+        },
+        "@out": {
+          class_type: "Detailer",
+          inputs: { image: "@image", prompt: "@find", words: ["@words", 0] },
+        },
+      },
     },
   },
 };
-assert.deepEqual(fillWorkflow(full, able, work.genome, "x.png"), fillWorkflow(full, recipe, work.genome, "x.png"));
-const toned = fillWorkflow(full, able, { ...bright, spots: undefined }, "x.png");
+assert.deepEqual(
+  fillWorkflow(full, able, work.genome, "x.png"),
+  fillWorkflow(full, recipe, work.genome, "x.png")
+);
+const toned = fillWorkflow(
+  full,
+  able,
+  { ...bright, spots: undefined },
+  "x.png"
+);
 assert.deepEqual(toned.tone.inputs, { gamma: 0.5, image: ["10", 0] });
 assert.deepEqual(toned["12"].inputs.images, ["tone", 0]);
-const parts = fillWorkflow(full, able, { ...bright, dials: undefined, spots: [spot, { ...spot, how: "fix" as const }] }, "x.png");
+const parts = fillWorkflow(
+  full,
+  able,
+  {
+    ...bright,
+    dials: undefined,
+    spots: [spot, { ...spot, how: "fix" as const }],
+  },
+  "x.png"
+);
 assert.deepEqual(parts["12"].inputs.images, ["spot1-paste", 0]);
 assert.deepEqual(parts["spot1-crop"].inputs.image, ["spot0-paste", 0]);
-assert.deepEqual(parts["spot0-out"].inputs, { image: ["spot0-crop", 0], prompt: "tree", words: ["spot0-words", 0] });
-assert.deepEqual(parts["spot0-words"].inputs, { text: "photo of bare grass", clip: ["1", 1] });
-assert.deepEqual(parts["spot1-out"].inputs, { image: ["spot1-crop", 0], prompt: "tree" });
+assert.deepEqual(parts["spot0-out"].inputs, {
+  image: ["spot0-crop", 0],
+  prompt: "tree",
+  words: ["spot0-words", 0],
+});
+assert.deepEqual(parts["spot0-words"].inputs, {
+  text: "photo of bare grass",
+  clip: ["1", 1],
+});
+assert.deepEqual(parts["spot1-out"].inputs, {
+  image: ["spot1-crop", 0],
+  prompt: "tree",
+});
 assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
+// 反向词：接在工作流原来的反向词后面；作品没带反向词就不动；没登记反向位置也不动
+{
+  const withNeg = {
+    ...template,
+    "99": { class_type: "Negative", inputs: { negative: "blurry" } },
+  };
+  const neg = { ...work.genome, negative: "text, watermark" };
+  assert.equal(
+    fillWorkflow(
+      withNeg,
+      { ...recipe, negative: ["99", "negative"] },
+      neg,
+      "x.png"
+    )["99"].inputs.negative,
+    "blurry, text, watermark"
+  );
+  assert.equal(
+    fillWorkflow(
+      withNeg,
+      { ...recipe, negative: ["99", "negative"] },
+      work.genome,
+      "x.png"
+    )["99"].inputs.negative,
+    "blurry"
+  );
+  assert.equal(
+    fillWorkflow(withNeg, recipe, neg, "x.png")["99"].inputs.negative,
+    "blurry"
+  );
+}
 console.log("ok: comfy factory record, edit and fill");
