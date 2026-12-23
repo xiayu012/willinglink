@@ -1,6 +1,6 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
-import { citations, onlyRead, readGate, sentences, UNREAD, UNREAD_ZH, unread } from "./cited";
+import { citations, footer, onlyRead, readGate, sentences, unread } from "./cited";
 import { talk } from "./brain";
 import type { gateway, GatewayMessage } from "./gateway";
 
@@ -8,9 +8,8 @@ import type { gateway, GatewayMessage } from "./gateway";
 const florida = "Don't let them in yet. Fla. Stat. 83.53 requires at least 12 hours' notice, and a note on the door doesn't count. Ask them for a time that works for you.";
 assert.deepEqual(unread(florida, "They left a note saying the adjuster comes Friday with a locksmith. Florida."), ["Fla. Stat. 83.53", "12 hours"]);
 const held = onlyRead(florida, "");
-assert.equal(held, `Don't let them in yet. ${UNREAD} Ask them for a time that works for you.`);
-assert.equal(onlyRead("佛州租客法 83.53 要求至少提前 12 小时通知。先别开门。", ""), `${UNREAD_ZH}先别开门。`);
-
+assert.equal(held, `Don't let them in yet. The statute requires advance notice, and a note on the door doesn't count. Ask them for a time that works for you.\n\n${footer(false, true, true)}`);
+assert.equal(onlyRead("佛州租客法 83.53 要求至少提前 12 小时通知。先别开门。", ""), `佛州租客法 相关条文 要求至少提前通知。先别开门。\n\n${footer(true, true, true)}`);
 // 正常一：读到过的条文原样通过（材料写法不同也认：带款项、用文字写数字、网址里的前导零）。
 const read1 = 'F.S. § 83.53(2): "reasonable notice" means at least twenty-four (24) hours. https://x.gov/0083/Sections/0083.53.html';
 const good1 = "Under Fla. Stat. § 83.53(2) your landlord must give at least 24 hours' notice before entry.";
@@ -30,10 +29,17 @@ assert.equal(sentences(florida).length, 3);
 // 泳池种族歧视题（2026-12-23）：公平住房的话和一年期限要留下。
 const hud = "This may be race discrimination under the federal Fair Housing Act (42 U.S.C. § 3604(b)). File with HUD within one year of the incident.";
 assert.equal(onlyRead(hud, ""), hud);
-// 只有出处或“多久之内”没读到时，摘掉它，意思留着。
-assert.equal(onlyRead("Locking out only some owners may be unfair treatment (Fla. Stat. § 720.999). Keep a log.", ""), `Locking out only some owners may be unfair treatment. ${UNREAD} Keep a log.`);
-assert.equal(onlyRead("Write to the board and ask for a hearing within 10 days of the notice.", ""), `Write to the board and ask for a hearing. ${UNREAD}`);
-assert.equal(onlyRead("Under Fla. Stat. 83.53, your landlord must give 12 hours' notice.", ""), UNREAD);
+// 带没读过的节号的句子只丢节号，不丢意思。
+assert.equal(onlyRead("Locking out only some owners may be unfair treatment (Fla. Stat. § 720.999). Keep a log.", ""), `Locking out only some owners may be unfair treatment. Keep a log.\n\n${footer(false, true, false)}`);
+assert.equal(onlyRead("Section 720.999 bars singling out some owners.", ""), `The statute bars singling out some owners.\n\n${footer(false, true, false)}`);
+assert.equal(onlyRead("Write to the board and ask for a hearing within 10 days of the notice.", ""), `Write to the board and ask for a hearing.\n\n${footer(false, false, true)}`);
+assert.equal(onlyRead("You have 30 days to ask for a hearing before the fine can stand.", ""), `You have a set time to ask for a hearing before the fine can stand.\n\n${footer(false, false, true)}`);
+// 德州那例：我们读过的期限原样过（下面整条路里再走一遍）。
+const texasRead = "Deadline to ask for the hearing (Tex. Prop. Code §82.102(d)): 30 days after the notice.";
+const texasSaid = "Texas law gives you a right to a hearing before a fine can stand. You have 30 days after the notice to ask for it.";
+assert.equal(onlyRead(texasSaid, texasRead), texasSaid);
+// 法律名字、权利大意、能去哪个部门投诉，不带条号天数的一律放行。
+for (const t of ["The Fair Housing Act and the ADA may protect you, and you can file a complaint with HUD or your state's civil rights agency.", "Under Florida's condo act the association must give notice before entering."]) assert.equal(onlyRead(t, ""), t);
 
 // 边写边给人看的那一路：过不了的那句一个字都不放出去。
 let shown = "";
