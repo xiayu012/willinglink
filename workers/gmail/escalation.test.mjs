@@ -140,6 +140,12 @@ async function main() {
   // 有密钥时，提醒信也带事项页链接
   process.env.FRETGONE_MATTER_SECRET = 'test-secret';
   assert.match(reminderEmail('abc12345', { subject: '', letter: 'x'.repeat(50), sent_on: '2026-12-01', to: [], today: '2026-12-15' }).body, /follow it and add a comment here: https:\/\/fretgone\.com\/matter\/abc12345\./);
+  // 要记录没回：给“问问每一户”的链接；不是要记录的信不给
+  const { recordsRequestLetter } = await import('./records-request.mjs');
+  const rec = reminderEmail('abc12345', { subject: 'HOA records request', letter: recordsRequestLetter({ need: ['ledger'] }), sent_on: '2026-12-01', to: [], today: '2026-12-15' }).body;
+  assert.match(rec, /https:\/\/fretgone\.com\/owner-survey\?key=ES-abc12345\.[0-9a-f]{32}\n/);
+  assert.doesNotMatch(rec, /undefined|Reply%20all/);
+  assert.doesNotMatch(reminderEmail('abc12345', { subject: 'Fence', letter: 'x'.repeat(50), sent_on: '2026-12-01', to: [], today: '2026-12-15' }).body, /owner-survey/);
   delete process.env.FRETGONE_MATTER_SECRET;
 
   // 提醒信里没有收件人时，主题和正文仍然完整

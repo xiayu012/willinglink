@@ -6,7 +6,9 @@
 // 业主回一个 DONE 就停。每个个案最多提醒一次，不自动对董事会发任何东西（发信的永远是业主自己）。
 // 不引法条，不威胁：第二封只说“请求排议程”“抄送每位董事”，都是业主本来就能做的事。
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { everyHomeUrl } from './every-home-link.mjs';
 import { matterLine } from './matter-link.mjs';
+import { asksForRecords } from './received-records.mjs';
 import { cleanSubject, mailtoHref, parseSentLetter, stripQuoted } from './sent-letter.mjs';
 export { cleanSubject, mailtoHref, parseSentLetter };
 
@@ -96,23 +98,25 @@ const NEXT_STEPS = [
   // 要记录没下文：很多州给“不给记录”定了价（加州查账流程见 court-records；佛州 HOA 见 §720.303(5)，2026-12-18 读过原文）。
   {
     when: /records? request|request: the (reserve study|management agreement|board election|board meeting)/i,
-    steps: (sentOn, groupRef) => [
+    steps: (sentOn, groupRef, every) => [
       'Withholding records can cost the association money:',
       '- California: small claims court can award up to $500 for each written request it unreasonably denied.',
       '- Florida HOA: if you sent it by certified mail and got no access within 10 business days, you can claim actual damages, or $50 a day for up to 10 days.',
       '- Your state, step by step: https://fretgone.com/#court-records-preview',
       '',
-      'Bring others into it. One tap, sent by you:',
-      `Neighbors who want the same records. Add their addresses; we count the replies and send you the total in 7 days: ${oneTap(`Do you want to see the records too? ${groupTag(groupRef)}`, `On ${sentOn} I asked in writing for our association's records and have had no answer. If you want to see them too, please press Reply all with your home address.`)}`,
+      // 给得出链接时，走“问问每一户”：各户表态、按户计数、结果交回董事会，比抄送回复全部多走到底（2026-12-23）。
+      ...(every ? ['Bring every home into it. This page says what you asked for and that no answer has come. Each home answers on its own page, and the board can see the count. With no owner list you get one link to pass on. Nothing goes out until you send it:', every] : ['Bring others into it. One tap, sent by you:',
+      `Neighbors who want the same records. Add their addresses; we count the replies and send you the total in 7 days: ${oneTap(`Do you want to see the records too? ${groupTag(groupRef)}`, `On ${sentOn} I asked in writing for our association's records and have had no answer. If you want to see them too, please press Reply all with your home address.`)}`]),
     ],
   },
 ];
-export const nextSteps = (subject, sentOn, groupRef = newGroupRef()) => NEXT_STEPS.find((n) => n.when.test(String(subject || '')))?.steps(sentOn, groupRef) ?? [];
+export const nextSteps = (subject, sentOn, groupRef = newGroupRef(), every = '') => NEXT_STEPS.find((n) => n.when.test(String(subject || '')))?.steps(sentOn, groupRef, every) ?? [];
 
 export function reminderEmail(ref, c) {
   const subject = `Second request — ${c.subject || 'my earlier letter'} ${escalationTag(ref)}`;
   const body = secondLetter({ letter: c.letter, sentOn: c.sent_on, subject: c.subject, today: c.today });
   const href = mailtoHref({ to: c.to || [], subject, body });
+  const steps = nextSteps(c.subject, longDate(c.sent_on), newGroupRef(), asksForRecords(c.letter) ? everyHomeUrl(`ES:${ref}`) : '');
   return {
     subject: `${ESCALATION_DAYS} days have passed. Here is your second letter ${escalationTag(ref)}`,
     body: [
@@ -124,7 +128,7 @@ export function reminderEmail(ref, c) {
       body,
       '----- end -----',
       '',
-      ...(nextSteps(c.subject, longDate(c.sent_on)).length ? [...nextSteps(c.subject, longDate(c.sent_on)), ''] : []),
+      ...(steps.length ? [...steps, ''] : []),
       'If they have answered, reply with the single word DONE and we will close this.',
       ...(matterLine(ref) ? ['', matterLine(ref)] : []),
     ].join('\n'),

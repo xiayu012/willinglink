@@ -1,4 +1,5 @@
 import { BASICS } from "./basics";
+import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { changeSaid } from "@/workers/gmail/change-request.mjs";
 import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
@@ -448,6 +449,11 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 没说过要过记录，信里就不能写“我没有得到答复”；以前还得叫他自己删掉（2026-12-23 迈阿密海滩帖）。
   if (id === "records" && got.answer === "none" && !askedRecords(said)) delete got.answer;
   if (id === "records" && !got.answer && !old?.values.answer && promisedRecords(said)) got.answer = "promised";
+  // 要全体业主投票的事，材料得到得了每一户：替他勾上业主名单（2026-12-23，15xszmo）。董事会写给物业的两种不勾。
+  if (id === "records" && ownersVote(said) && !noRoster(said)) {
+    const need = (Array.isArray(got.need) ? got.need : Array.isArray(old?.values.need) ? old?.values.need : []) as string[];
+    if (!need.some((x) => x === "utilities" || x === "openitems")) got.need = [...new Set([...(need.length || got.which || old?.values.which ? need : ["financial"]), "roster"])];
+  }
   // 别户交多少被当成“以前交多少”，信里就凭空涨了价（2026-12-23，zljky4）。拿掉；他也没说涨到多少的，改成请对方把账讲清楚。
   if (id === "assessment-increase" && othersPay(said, got.oldAmount)) { delete got.oldAmount; if (got.kind !== "special" && got.kind !== "share") got.kind = "explain"; }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && saysUnknown(x)) delete got[k];
