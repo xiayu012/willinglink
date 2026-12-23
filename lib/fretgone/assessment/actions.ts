@@ -9,7 +9,7 @@ import { addDays } from "@/workers/gmail/fine-dispute.mjs";
 import { homeKey } from "@/workers/gmail/special-meeting.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { approvalsNeeded, boardMail, ownerLetter, ownerMail, planOf, sendQueued, startMail } from "@/workers/gmail/special-assessment.mjs";
-import { countText, homeAccount, homesOf, raise, rowsOf, sharedBody, tally, usd, voteHomes } from "@/workers/gmail/special-assessment-letter.mjs";
+import { countText, homeAccount, homesOf, loanOf, owed, raise, rowsOf, sharedBody, tally, usd, voteHomes } from "@/workers/gmail/special-assessment-letter.mjs";
 import { newCaseRef } from "@/workers/gmail/special-assessment-link.mjs";
 import { type Case, type CaseData, addPerson, type Letter, mail, type Meeting, moneyOf, newId, note, overLimit, patchCase, people, type Person, personOf, type Sql, today, votesOf, withDb } from "./store";
 
@@ -72,14 +72,24 @@ export async function room(at: unknown, zone: unknown): Promise<Meeting> {
 export function checkMeeting(plan: AnyPlan, m: Meeting | undefined) {
   if (!m) throw new Refused("Set the meeting first.");
   const lead = Math.floor((new Date(m.at).getTime() - Date.now()) / 864e5);
-  if (lead < plan.noticeMin) throw new Refused(`Owners need at least ${plan.noticeMin} days’ notice${plan.noticeStated ? ` (${plan.law})` : ""}. Pick a later meeting.`);
-  if (lead > plan.noticeMax) throw new Refused(`The meeting has to be within ${plan.noticeMax} days of the notice${plan.law ? ` (${plan.law})` : ""}. Pick an earlier one.`);
+  if (lead < plan.noticeMin) throw new Refused(`Owners need at least ${plan.noticeMin} days’ notice${plan.noticeStated ? ` (${plan.noticeLaw})` : ""}. Pick a later meeting.`);
+  if (lead > plan.noticeMax) throw new Refused(`The meeting has to be within ${plan.noticeMax} days of the notice${plan.noticeLaw ? ` (${plan.noticeLaw})` : ""}. Pick an earlier one.`);
 }
 /** 缴款日离寄信那天够不够远：有法条的按法条，没有的我们至少给 10 天。 */
 function checkDue(plan: AnyPlan, d: CaseData, from: string) {
   const min = plan.dueLump && d.installments > 1 ? 10 : Math.max(plan.dueMin, 10);
   if (d.dueOn < addDays(from, min)) throw new Refused(`The first payment has to be at least ${min} days after the letter${min === plan.dueMin ? ` (${plan.dueLaw})` : ""}: ${human(addDays(from, min))} or later. Change the date first.`);
   if (plan.dueMax && d.dueOn > addDays(from, plan.dueMax)) throw new Refused(`The letter has to go out no more than ${plan.dueMax} days before the first payment (${plan.dueLaw}). Send it closer to the date, or move the date up.`);
+}
+
+/** 贷款条款：利率 0 到 30，年限 1 到 30 年。 */
+function readLoan(rate: unknown, years: unknown, spend: string) {
+  const r = Number(text(rate, 12).replace(/[%\s]/g, ""));
+  const y = Number(text(years, 12).replace(/\s*years?$/i, ""));
+  if (text(rate, 12) === "" || !Number.isFinite(r) || r < 0 || r > 30) throw new Refused("Write the loan’s yearly interest rate as a number, for example 7.");
+  const months = Math.round(y * 12);
+  if (!Number.isFinite(y) || months < 12 || months > 360) throw new Refused("Write the length of the loan in years, from 1 to 30.");
+  return { rate: Math.round(r * 1000) / 1000, months, spend };
 }
 
 /** 董事在功能页点“开始”：只给他自己发一封信。 */
@@ -106,9 +116,22 @@ export async function startAssessment(body: Body, ip: string, team: boolean) {
     byShare: body.byShare === true && owners.some((o) => o.share > 0), online: body.online === true, dueOn: day(body.dueOn, "Pick the date of the first payment."), installments, howToPay: f("howToPay", 500), name: f("name", 100), role: f("role", 100),
   };
   const kind = a.condo === true ? "condo" : "hoa";
+  if (f("pay") === "loan") {
+    data.loan = readLoan(a.loanRate, a.loanYears, f("loanSpend", 3000));
+    data.installments = data.loan.months;
+    data.loanDocs = ["vote", "none"].includes(f("loanDocs")) ? f("loanDocs") : "silent";
+    data.loanPct = percent(f("loanPct"));
+    data.loanBase = f("loanBase") === "voting" ? "voting" : "all";
+  }
   const homes = homesOf(owners);
   const plan = planOf({ data, state, kind }, homes.length);
-  if (plan.secret) data.online = false;
+  if (plan.secret || plan.paper) data.online = false;
+  if (data.loan && a.emergency === true) throw new Refused("A loan has to go through the owners’ meeting first. For an emergency, choose that each home pays its share, or untick the emergency.");
+  if (data.loan && plan.loanSpend && !data.loan.spend) throw new Refused("Write how the money will be spent, line by line. State law wants it in this notice.");
+  if (plan.byShare) {
+    if (!owners.some((o) => o.share > 0)) throw new Refused("State law counts this vote by ownership percentage. Add each home’s percentage to its line, for example 12.5%.");
+    data.byShare = true;
+  }
   if (a.emergency === true) {
     if (!plan.emergency) throw new Refused("We found no emergency exception for this in your state. If your documents have one, tick that box. Otherwise untick the emergency.");
     data.emergency = true;
@@ -176,7 +199,7 @@ async function approve(sql: Sql, c: Case, me: Person, id: string) {
   }
   const set: Record<string, unknown> = l.kind === "notice" ? { noticedOn: now } : l.kind === "levy" || l.kind === "emergency" ? { leviedOn: now } : {};
   // 还有人欠着就先不结案，提醒接着走。
-  const owing = l.kind === "final" && raise(c.data) - (await moneyOf(sql, c.ref)).reduce((x, m) => x + m.amount, 0) > 0.004;
+  const owing = l.kind === "final" && owed(c.data) - (await moneyOf(sql, c.ref)).reduce((x, m) => x + m.amount, 0) > 0.004;
   const stage = owing ? null : { notice: "voting", levy: c.data.dues ? "closed" : "levied", emergency: "levied", failed: "failed", withdrawn: "closed", final: "closed" }[l.kind] ?? null;
   await sql.begin(async (tx) => {
     const db = tx as unknown as Sql;
@@ -232,10 +255,58 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
       await draft(sql, { ...c, data: { ...d, meeting } }, "notice"); // 已经通知过的要重新通知
       return {};
     }
+    case "terms": { // 贷款条款。草稿时随便改；投完票只能改好，不能改差；投票开着时不改，业主已经按那份通知在投了。
+      if (!d.loan) throw new Refused("There is no loan here.");
+      if (c.stage !== "draft" && !(c.stage === "voting" && d.result?.passed)) throw new Refused("Owners are voting on the terms in the notice. Change them after the vote, or withdraw this and start again.");
+      const loan = readLoan(b.rate, b.years, d.loan.spend);
+      const old = loanOf(d);
+      const next = loanOf({ ...d, loan });
+      if (c.stage !== "draft" && old && next && (loan.rate > old.rate || loan.months > old.months || next.total > old.total + 0.004)) throw new Refused("These cost more or run longer than what owners were told, so the board has to ask them again. Withdraw this and start a new one.");
+      if (c.stage !== "draft" && old && next && next.monthly > old.monthly + 0.004) throw new Refused(`This raises the monthly payment above ${usd(old.monthly)} for all homes together, which is what owners were told. Keep the longer term, or ask them again.`);
+      await patchCase(sql, c.ref, { loan, installments: loan.months });
+      await reset();
+      return {};
+    }
+    case "sold": { // 还款要好几年，中间会换业主：旧链接停用，欠款跟着房子走。
+      at("voting", "levied");
+      const h = home();
+      const e = text(b.email, 254).toLowerCase();
+      if (e && !okEmail(e)) throw new Refused("Check the email address.");
+      const name = must(text(b.name, 100), "Write the new owner’s name.");
+      const p = await sql.begin(async (tx) => {
+        const db = tx as unknown as Sql;
+        await db`update fretgone.special_assessment_person set active=false where ref=${c.ref} and role='owner' and home=${h.home}`;
+        return addPerson(db, c.ref, { role: "owner", name, email: e || null, unit: h.unit, home: h.home, weight: h.weight });
+      });
+      await note(sql, c.ref, "plan", `${h.unit} has a new owner: ${name}`, me.id);
+      if (e) await mail(e, ownerMail(c, { id: p, name, unit: h.unit }, "Your home’s account with the association", [`The board lists you as the owner of ${h.unit}. ${c.stage === "levied" ? "This page shows what the home still owes for this, the dates and how to pay." : "This page shows what is proposed and how the vote works."}`]));
+      return e ? { sent: true } : {};
+    }
+    case "month": { // 一次记完：除了没交的几户，其余各户把到今天为止该交的都记上。
+      at("levied");
+      const skip = new Set((Array.isArray(b.except) ? b.except : []).map((x) => text(x, 120)));
+      const on = today();
+      const money = await moneyOf(sql, c.ref);
+      let n = 0;
+      await sql.begin(async (tx) => {
+        const db = tx as unknown as Sql;
+        for (const h of homes) {
+          if (skip.has(h.home)) continue;
+          const acc = homeAccount(rowsOf(c, homes, h.home), money.filter((m) => m.home === h.home).reduce((x, m) => x + m.amount, 0), on);
+          const due = Math.round(acc.lines.filter((l) => l.due <= on).reduce((x, l) => x + l.open, 0) * 100) / 100;
+          if (due <= 0) continue;
+          await db`insert into fretgone.special_assessment_money (ref, home, on_date, amount, note, by_person) values (${c.ref}, ${h.home}, ${on}, ${due}, ${null}, ${me.id})`;
+          n++;
+        }
+      });
+      if (!n) throw new Refused("No payment is due yet, or every home is up to date.");
+      await note(sql, c.ref, "money", `${nameOf(me)} recorded everything due so far for ${n} home${n === 1 ? "" : "s"}`, me.id);
+      return {};
+    }
     case "dates": {
       at("draft", "voting");
       const dueOn = day(b.dueOn, "Pick the date of the first payment.");
-      const installments = d.dues ? 1 : Math.min(60, Math.max(1, Math.round(Number(b.installments) || 1)));
+      const installments = d.dues ? 1 : d.loan ? d.loan.months : Math.min(60, Math.max(1, Math.round(Number(b.installments) || 1)));
       if (dueOn <= today() || (d.meeting && dueOn <= d.meeting.at.slice(0, 10))) throw new Refused("Pick a date after the meeting.");
       await patchCase(sql, c.ref, { dueOn, installments });
       await reset();
@@ -243,6 +314,7 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
     }
     case "emergency": {
       at("draft", "voting");
+      if (d.loan) throw new Refused("A loan has to go through the owners’ meeting first.");
       if (!plan.emergency) throw new Refused("We found no emergency exception for this in your state or documents.");
       const next = { ...d, emergency: true, emergencyWhy: must(text(b.text, 1500), "Say why it cannot wait.") };
       if (b.sure !== true) throw new Refused("Confirm that this is a real emergency.");

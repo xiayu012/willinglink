@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { addMonths, assessmentNoticeLetter, ballotText, countText, homeAccount, homesOf, rowsOf, schedule, split, tally, thresholdLines, voteHomes } from './special-assessment-letter.mjs';
+import { addMonths, assessmentNoticeLetter, ballotText, countText, homeAccount, homesOf, loanOf, owed, rowsOf, schedule, split, tally, thresholdLines, voteHomes } from './special-assessment-letter.mjs';
+import { HALF, loanCost, loanLaw } from './loan-rules.mjs';
 import { assessmentUrl, newPersonId, personFromKey } from './special-assessment-link.mjs';
 import { assessmentPlan, homesNeeded, planNotes } from './special-assessment-rules.mjs';
 import { approvalsNeeded, assessmentClock, assessmentReference, assessmentTag, handleAssessmentMail, ownerLetter } from './special-assessment.mjs';
@@ -64,6 +65,35 @@ const acc = homeAccount(schedule(1125, 3, '2027-02-01'), 400, '2027-03-05');
 assert.deepEqual([acc.balance, acc.overdue, acc.lateSince, acc.next.due], [725, 350, '2027-03-01', '2027-04-01']);
 assert.equal(homeAccount(schedule(1125, 3, '2027-02-01'), 1125, '2028-01-01').overdue, 0);
 
+// 协会贷款：借款的规则和摊派的规则取更严的那条，通知期取长的。
+const lend = (state, kind, extra = {}) => assessmentPlan({ state, kind, total: 400000, budget: 100000, homes: 8, docs: 'silent', loan: { rate: 7, months: 120 }, ...extra });
+const wa = lend('Washington', 'hoa');
+assert.deepEqual([wa.mode, wa.noticeMin, wa.noticeMax, wa.loanSpend, wa.voteLaw], ['reject', 14, 50, true, 'RCW § 64.90.525(3); RCW § 64.90.405(4)']);
+const ctLoan = lend('Connecticut', 'condo');
+assert.deepEqual([ctLoan.mode, ctLoan.base, ctLoan.pct, ctLoan.noticeMin, ctLoan.noticeLaw], ['approve', 'all', 50, 14, 'Conn. Gen. Stat. § 47-261e(d) and (e)'], '否决制的摊派，借款要过半数点头');
+const hi = lend('Hawaii', 'condo', { budget: 10000000 });
+assert.deepEqual([hi.pct, hi.byShare, tally(hi, eight, vote(4, 0)).outcome, tally(hi, eight, vote(3, 0), true).outcome], [HALF, true, 'passed', 'failed'], '夏威夷刚好一半就够');
+assert.equal(lend('Hawaii', 'condo').pct, 50, '超预算 20% 要过半数，比一半更严');
+assert.deepEqual([lend('Ohio', 'hoa').pct, lend('Ohio', 'hoa', { loanDocs: 'none' }).mode], [75, 'board']);
+assert.deepEqual([lend('Indiana', 'hoa').paper, lend('Indiana', 'hoa').noticeMin, loanLaw({ state: 'Indiana', kind: 'hoa', total: 4000 }).rule], [true, 30, undefined]);
+assert.deepEqual([lend('Texas', 'condo', { loanDocs: 'vote' }).pct, lend('Texas', 'condo', { loanDocs: 'vote', loanPct: 51 }).pct, lend('Texas', 'condo').mode], [67, 51, 'board']);
+const own = lend('Michigan', 'condo', { loanDocs: 'vote', loanPct: 60 });
+assert.deepEqual([own.mode, own.pct, own.byDocs, own.voteLaw], ['approve', 60, true, '']);
+assert.match(planNotes({ state: 'Michigan', docs: 'silent', loan: {} }, lend('Michigan', 'condo')).join(' '), /no state law on when an association in Michigan may borrow/);
+assert.match(planNotes({ state: 'Nevada', kind: 'hoa', docs: 'silent' }, lend('Nevada', 'hoa')).join(' '), /only if your declaration says so/);
+assert.equal(lend('California', 'hoa', { loanDocs: 'vote', loanPct: 67 }).secret, true, '加州会员投票照样是秘密票');
+assert.equal(wa.emergency, null);
+// 月供：各户加起来正好是协会每月要还的，利息照实写；没有利息也算得出。
+assert.deepEqual(loanCost(18500, 7, 120), { monthly: 214.81, total: 25777.2, interest: 7277.2 });
+assert.deepEqual(loanCost(1200, 0, 12), { monthly: 100, total: 1200, interest: 0 });
+{
+  const c = { ref: 'abcdefghij', data: { project: 'the well', total: 400000, reserves: 0, dueOn: '2027-04-01', installments: 120, loan: { rate: 7, months: 120, spend: 'drilling $400,000' } } };
+  const all = eight.map((h) => rowsOf(c, eight, h.home));
+  assert.ok(all.every((r) => r.length === 120 && r.every((x) => x.amount === r[0].amount)));
+  assert.equal(Math.round(all.reduce((a, r) => a + r[0].amount, 0) * 100), Math.round(loanOf(c.data).monthly * 100));
+  assert.equal(Math.round(all.flat().reduce((a, r) => a + r.amount, 0) * 100), Math.round(owed(c.data) * 100));
+}
+
 // 同一户两位业主：一票、一份钱。
 const two = homesOf([{ home: 'a', unit: 'A', weight: 1 }, { home: 'a', unit: 'A', weight: 1 }, { home: 'b', unit: 'B', weight: 1 }]);
 assert.equal(two.length, 2);
@@ -75,7 +105,7 @@ assert.deepEqual([approvalsNeeded('notice', 5), approvalsNeeded('levy', 5), appr
 const meeting = { at: '2027-02-10T01:00:00Z', tz: 'America/Chicago', when: 'Tuesday, February 9, 2027, 7:00 PM CST', url: 'https://meet.example/x' };
 const person = { id, name: 'Sam Lee', unit: 'Unit 1', home: 'u0', email: 'sam@example.com' };
 const BAD = /undefined|NaN|null|\[object|\[(?!FG-SA| {2}\])|Infinity|—/;
-for (const state of MEETING_STATES) for (const kind of ['condo', 'hoa']) for (const extra of [{}, { docs: 'vote', docsPct: 67 }, { improvement: true, budget: 1000000 }, { byShare: true, reserves: 2000, installments: 3 }]) {
+for (const state of MEETING_STATES) for (const kind of ['condo', 'hoa']) for (const extra of [{}, { docs: 'vote', docsPct: 67 }, { improvement: true, budget: 1000000 }, { byShare: true, reserves: 2000, installments: 3 }, { loan: { rate: 7, months: 120, spend: 'bricks $9,000' }, installments: 120 }, { loan: { rate: 0, months: 18, spend: '' }, installments: 18, loanDocs: 'vote' }]) {
   const data = { project: 'tuck-pointing the brick walls', reason: 'water is getting in', ifNot: 'the walls keep breaking down', total: 9000, reserves: 0, other: 0, budget: 0, installments: 1, dueOn: '2027-04-01', docs: 'silent', docsBase: 'all', emergencyWhy: 'bricks are falling', meeting, result: { passed: true, on: '2027-02-10', text: '6 for' }, name: 'Pat Doe', role: 'President', ...extra };
   const c = { ref: 'abcdefghij', state, kind, hoa_name: 'Oak Condo', stage: 'draft', data };
   const plan = assessmentPlan({ ...data, state, kind, homes: 8 });
@@ -134,6 +164,15 @@ function fake(over = {}) {
   const list = f.sent.find((x) => x[0] === 'pat@example.com');
   assert.match(list[1], /homes are past due/);
   assert.match(list[2], /Unit 8/, '没有邮箱的那户也在董事的名单里');
+}
+{
+  // 贷款要还好几年：只提醒第一期；第三年才有人漏交，董事只收一封，不把前面各期补报一遍。
+  const f = fake({ case: { stage: 'levied' }, data: { loan: { rate: 7, months: 120, spend: '' }, installments: 120 }, money: eight.map((h, i) => ({ home: h.home, amount: i ? 104.5 * 26 : 0 })) });
+  await assessmentClock({ db: f.db, send: f.send, today: '2027-04-27', now: day(77) });
+  assert.equal(f.sent.filter((x) => /^Due /.test(x[1])).length, 0);
+  f.sent.length = 0;
+  await assessmentClock({ db: f.db, send: f.send, today: '2029-04-20', now: day(800) });
+  assert.equal(f.sent.filter((x) => x[0] === 'pat@example.com').length, 1);
 }
 {
   // 业主回信：转给董事，告诉他回信不算票；陌生人不收回信；还是草稿的案子不理。
