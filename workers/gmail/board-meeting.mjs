@@ -181,6 +181,7 @@ export function papersEmail(id, members) {
       '- Fill in the blank lines by hand: association name, bank name and account number.',
       '- Also bring: a photo ID for each signer, the bylaws and articles of incorporation, and the IRS EIN letter.',
       '- Call the branch first. Banks set their own rules; many want each new signer in person and may use their own signature card.',
+      '- If the bank sends you back to your management company, do not stop there. These two letters, one to the bank and one to the manager, go with this PDF: https://fretgone.com/#board-manager-preview (choose "The bank answers only to the manager").',
       '',
       'Keep this email. The PDF is your record of the meeting.',
       'This package is a template, not legal advice.',
