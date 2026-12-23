@@ -11,6 +11,7 @@
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { MODIFICATION_CA, MODIFICATION_FL, MODIFICATION_TX, SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
+import { keepsAidDownstairs, needLines, SPOT_ASKS } from './shared-spot.mjs';
 import { insideLines } from './inside-unit.mjs';
 import { cameraLines } from './security-camera.mjs';
 
@@ -109,7 +110,7 @@ export const SCHEDULE_CHANGE_DAYS = 7;
 export const cityWantsLetter = (/** @type {string} */ said) => /\b(?:city|county|town|township|village|permit(?:ting)?(?: office)?|building department)\b[^.!?\n]{0,60}\b(?:needs?|wants?|requires?|asks? for|without)\b[^.!?\n]{0,40}\b(?:letter|approval)\b[^.!?\n]{0,30}\b(?:hoa|association|board)\b|\b(?:hoa|association)(?:['’]s)? (?:approval )?letter\b[^.!?\n]{0,40}\b(?:permit|city|county|town)\b/i.test(said);
 export const developerDecides = (/** @type {string} */ said) => /\b(?:declarant|developer|builder)\b[^.!?\n]{0,60}\b(?:approv\w*|controls?|decides?|runs?|still (?:owns?|has)|in charge)\b|\b(?:neighborhood|community|subdivision|development)\b[^.!?\n]{0,30}\b(?:is not|isn['’]?t|not) (?:yet )?(?:finished|complete|completed|built out)\b|\bstill (?:being built|under construction)\b/i.test(said);
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ forNeighbor = false, theirHome = '', change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const waiting = Boolean(urgent) && SCHEDULE.test(urgent) && !BROKEN.test(urgent);
   const due = human(addDays(today, waiting ? SCHEDULE_CHANGE_DAYS : urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const no = deemedNo(limit) && !denied && !approval;
@@ -123,7 +124,10 @@ export function changeRequestLetter({ change = 'other', details = '', disability
   const disability = disabilityIn || change === 'animal' || change === 'service';
   const interior = change === 'interior';
   const rule = change === 'animal' || change === 'service';
-  const who = /^my [a-z][a-z -]{1,30}$/i.test(t(person)) ? t(person).toLowerCase() : '';
+  // 替邻居写的（2026-12-23，1la2iwr）：说清是替谁、她同意了；没说是谁就写“我的邻居”。
+  const helps = forNeighbor && disability;
+  const who = /^my [a-z][a-z '’-]{1,40}$/i.test(t(person)) ? t(person).toLowerCase() : helps ? 'my neighbor' : '';
+  const aid = disability && rule && keepsAidDownstairs(details);
   const whose = who ? `${who}'s` : 'my';
   // 没有要申请什么，只是协会伸手要病历（2026-12-23，1jlftp9：儿子有脑外伤，协会要他的病历）：单写这一件，不假装在申请改房子。
   if (records && disability && !t(details) && (change === 'service' || change === 'other')) {
@@ -206,8 +210,9 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     hoaName ? `${board}, ${hoaName}` : board,
     '',
     // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
-    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : who && change === 'service' ? CHANGES.service.replace('I need', `${who} needs`) : CHANGES[change] || CHANGES.other}${more ? ' and the other work described below' : ''}${home ? ` at ${t(home)}` : ''}.`,
-    ...(details ? [`${change === 'service' ? 'What I need' : built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
+    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : who && change === 'service' ? CHANGES.service.replace('I need', `${who} needs`) : CHANGES[change] || CHANGES.other}${more ? ' and the other work described below' : ''}${helps ? (theirHome ? ` (${t(theirHome)})` : '') : home ? (change === 'service' ? ` (${t(home)})` : ` at ${t(home)}`) : ''}.`,
+    ...(helps ? ['I am writing for my neighbor, with their permission.'] : []),
+    ...(details ? [`${change === 'service' ? (helps ? 'What is needed' : 'What I need') : built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
     ...(interior && t(sound) ? [`Sound: ${t(sound)}. I can send the test report.`] : []),
     ...(urgent ? [waiting ? `${t(urgent)[0].toUpperCase()}${t(urgent).slice(1)}.` : `This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
     ...(applied ? [`I applied on ${t(applied)}.`] : []),
@@ -232,7 +237,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     // 2026-12-23（idqdnt）：先问过、没人回才搭的棚子，信里却只写“没先拿到批准”，对自己不公道。问过就说问过。
     ...(built && !approval ? [silent && !denied ? 'The work is already done. I asked for approval and have not received a decision, so I am asking for one now.' : 'The work is already done. I did not have the board\'s approval first, and I am asking for it now.'] : []),
     ...(noRule ? ['I read our governing documents and did not find a rule against this.'] : []),
-    ...(disability ? ['', `${who ? `This is needed because of a disability of ${who}.` : 'I need this because of a disability.'} I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). I can give you a letter from ${who ? 'a' : 'my'} health care provider that confirms the need.`] : []),
+    ...(disability ? ['', `${who ? `This is needed because of a disability of ${who}.` : 'I need this because of a disability.'} I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). ${needLines({ aid, helps, who })}`] : []),
     // 读帖 2026-12-19（1acqcq7、1ayjjrv：不交病历就法律行动）。HUD 与司法部 2004-05 联合声明第 17、18 问，当天读过原文：
     // justice.gov/sites/default/files/crt/legacy/2010/12/14/joint_statement_ra.pdf。可以要“可靠的残疾与需要证明”，通常不必病历或病情细节；
     // 残疾和需要都明显或已知时不能再要。给它要得起的那份，不是一口回绝。
@@ -251,6 +256,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       ...(disability && t(fee) ? ['Confirm in writing that there is no charge for this accommodation.'] : []),
       ...(disability && fined ? ['Hold the fines on this matter while you decide, add no new ones, and reverse those that came from the disability-related need described above.'] : []),
       ...(change === 'service' ? ['If you believe you cannot do exactly this, tell me what other arrangement would meet the same need, so we can discuss it. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, question 15) says an undue delay in responding may be treated as a refusal.'] : []),
+      ...(aid && !approval ? SPOT_ASKS : []),
       `Tell me in writing, by ${due}, whether the board ${approval ? 'confirms its approval' : denied ? 'now approves, with the reasons if it does not' : 'approves'}.`,
       ...(permit ? ['With the approval, send me a signed letter on the association\'s letterhead that I can give to the permit office. It should name my address and the work approved.'] : []),
       ...(permit && !built ? ['Count my start and finish dates from the day I have both the approval and the permit, not from the dates on my form.'] : []),
@@ -319,7 +325,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     // 残疾便利：写明后果（42 U.S.C. §3610(a)(1)(A)(i)、§3617，2026-12-19 读过条文）。
     ...(disability ? [
       '',
-      `If this request is refused or left unanswered, I may file a fair housing complaint with the U.S. Department of Housing and Urban Development, which must be filed within one year (42 U.S.C. §3610). The law also forbids interfering with or retaliating against a person for using these rights (§3617).`,
+      `If this request is refused or left unanswered, ${helps ? 'a fair housing complaint may be filed' : 'I may file a fair housing complaint'} with the U.S. Department of Housing and Urban Development, which must be filed within one year (42 U.S.C. §3610). The law also forbids interfering with or retaliating against a person for using these rights${helps ? ' or for helping someone use them' : ''} (§3617).`,
     ] : []),
     '',
     'Please reply to this email.',
