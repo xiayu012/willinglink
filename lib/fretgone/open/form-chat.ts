@@ -73,7 +73,7 @@ export const FORMS: Form[] = [
       { key: "problem", about: "what the neighbor is doing; choose yard only for the upkeep of the neighbor's yard or the outside of their home, unsafe only for a physical hazard at their home, and other for anything else such as a camera, bikes, a fallen tree, a view or things on the person's own property", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is going on: noise, smoke or odor, construction hours, trash in shared areas, parking, pets, an overgrown or run-down yard, a hazard, or something else?" },
       { key: "neighbor", about: "the neighbor's name, if said", kind: "string" },
       { key: "unit", about: "the neighbor's unit or address, if said", kind: "string" },
-      { key: "what", free: true, about: "what happens, short and plain, from the speaker's point of view (for example a tree fell on my fence)", kind: "string" },
+      { key: "what", free: true, about: "what happens, short and plain, written to the neighbor: my or our for the sender, you for the neighbor, never she, he or their name (for example: a bag of our litter was left at our door). Leave out the sender's own habits the neighbor complains about", kind: "string" },
       { key: "when", free: true, about: "when or how often", kind: "string" },
       { key: "rule", free: true, about: "the rule being broken, if the person names it", kind: "string" },
       // 页面第一步是选州。这里不必填（右下角聊天直接出信，用不到州）；搜索框导购会专门问（guide.ts 的 PAGE_NEEDS_STATE）。
