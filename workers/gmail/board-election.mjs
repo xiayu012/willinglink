@@ -116,10 +116,10 @@ export function tossedLetter({ item = '', when = '', votes = '', claimed = '', r
   ].join('\n');
 }
 
-export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', bar = '', open = '', done = '', votes = '', claimed = '', rule = '', past = '', seats = '', running = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', bar = '', open = '', done = '', votes = '', claimed = '', rule = '', day: meetingDay = '', past = '', seats = '', running = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   if (problems.includes('tossed')) return tossedLetter({ item, when, votes, claimed, rule, state, kind, hoaName, name, home, today });
   if (problems.includes('standing')) return standingLetter({ when, bar, open, done, item, state, kind, hoaName, name, home, today });
-  if (problems.includes('annual_meeting_coming_up')) return meetingReadyLetter({ item, when, past, seats, rule, hoaName, name, home });
+  if (problems.includes('annual_meeting_coming_up')) return meetingReadyLetter({ item, day: meetingDay || when, past, seats, rule, hoaName, name, home });
   const due = addDays(today, ELECTION_DAYS);
   const has = (k) => problems.includes(k);
   // 只认真的日子（“April 19”）；AI 有时把一整句塞进来（“The recall meeting is in two weeks”），那就当没填。
