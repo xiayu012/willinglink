@@ -28,7 +28,7 @@ import { finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { leftClosedSession } from "./first-step";
-import { notInRegister, onlyRestrictions, paidDues, saidNeverSetUp } from "@/workers/gmail/authority-request.mjs";
+import { hoaStartedLater, nobodyVoted, notInRegister, onlyRestrictions, paidDues, saidNeverSetUp } from "@/workers/gmail/authority-request.mjs";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
 import { lineOwner } from "@/workers/gmail/unauthorized-work.mjs";
 import { stateOffice } from "@/workers/gmail/state-office.mjs";
@@ -459,6 +459,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "authority-request" && isRenter(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They rent the home, so this owner's letter is not theirs to send. For parking on the street, draft street-parking." };
   // 州的登记里查不到这个协会，查记录信却按“公司法上的协会”引条文、说五天不给就上法院（2026-12-23，14wwzv0）：先问它是怎么成立的。
   if (id === "records" && notInRegister(theirWords(state)) && !state.drafts.some((d) => d.id === "records")) return { error: "They could not find the association in the state's register, and this letter relies on it being one. Draft authority-request with unregistered true: it asks how the association was set up and what the dues paid for, and a second letter asks the other owners." };
+  // 几户邻居后来自己成立的协会：回它的违规通知、请它改规矩，都等于先认了它管得着。通知在“凭什么管我”那封里一起争（2026-12-23，wh8w0q）。已经开了罚款的罚款异议照写。
+  if (["vehicle-rule", "violation-response", "change-request", "exception-request"].includes(id) && hoaStartedLater(theirWords(state)) && !state.drafts.some((d) => d.id === id)) return { error: "Neighbors set this association up after they bought, and whether it has any power over their home is the question. This letter would accept its rules. Draft authority-request instead and put what the notice is about in rule, and how long it has been that way in since: it disputes the notice too." };
   // 对方认了错、答应赔、他也接受了：再写“停工、出示授权、否则上法院”就把谈成的事推翻了（2026-12-23，1cwvxm7）。
   if (["unauthorized-work", "crew-damage", "damage", "written-answer", "urgent-stop"].includes(id) && settledSaid(theirWords(state))) return { error: "The association already agreed to put this right and they accepted, so this letter would reopen it. Draft confirm-agreement instead: it lists what was agreed and asks for a written yes. They should keep the repair appointment." };
   // 活是在别人院子里干的，“没有我同意不得动我的地方、明天不停就上法院”对不上（2026-12-23 得州水压帖）。
@@ -594,7 +596,9 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "street-parking" && collectorWrote(said)) got.lawyer = true;
   // “查不到登记”不等于“从没成立过”（2026-12-23，14wwzv0）；查过、交过、登记的文件里只有建房限制，他说过就勾上。
   if (id === "authority-request") {
-    if (got.informal === true && !saidNeverSetUp(said)) delete got.informal;
+    if (got.informal === true && (!saidNeverSetUp(said) || hoaStartedLater(said))) delete got.informal;
+    if ((got.newlyFormed ?? old?.values.newlyFormed) === undefined && hoaStartedLater(said)) got.newlyFormed = true;
+    if ((got.selfAppointed ?? old?.values.selfAppointed) === undefined && nobodyVoted(said)) got.selfAppointed = true;
     if ((got.unregistered ?? old?.values.unregistered) === undefined && notInRegister(said)) got.unregistered = true;
     if ((got.noDues ?? old?.values.noDues) === undefined && onlyRestrictions(said)) got.noDues = true;
     if ((got.paid ?? old?.values.paid) === undefined && paidDues(said)) got.paid = true;
@@ -978,7 +982,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 买家担心协会的钱：只有业主能用的几样从车里拿掉，放“买房前先问清”。
     const buyer = isBuyer(theirWords(state)) && worriedAboutMoney(theirWords(state));
     if (buyer) offers.splice(0, offers.length, ...offers.filter((o) => !OWNERS_ONLY.has(o.id)));
+    const newGroup = hoaStartedLater(theirWords(state));
+    if (newGroup) offers.splice(0, offers.length, ...offers.filter((o) => !["vehicle-rule", "violation-response", "change-request", "exception-request"].includes(o.id)));
     const wanted: [string, boolean][] = [
+      ["authority-request", newGroup],
       [BUY_ID, buyer],
       [WHO_ID, needsWhoHandles(theirWords(state))],
       [REPAIR_ID, needsPressureRepair(theirWords(state))],
