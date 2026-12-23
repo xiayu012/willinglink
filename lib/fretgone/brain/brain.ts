@@ -31,6 +31,7 @@ import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
 import { writtenRoute } from "@/workers/gmail/amendment-vote.mjs";
+import { doorClosed, neighborCameIn, unprovenNotices } from "@/workers/gmail/unproven-notices.mjs";
 import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
@@ -584,6 +585,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     const x = earlierApproval(said);
     if (x) Object.assign(got, { stance: "approved", earlierOwner: true, ...(x.reapplied ? { reapplied: true } : {}), ...(x.ordered ? { ordered: true } : {}) });
   }
+  // 一投诉就发通知、拿不出证据；说过期或不用听证；邻居进院子：他说过就勾上（2026-12-23，wynsao）。
+  if (id === "violation-response") for (const [k, on] of [["complaints", unprovenNotices], ["closedOff", doorClosed], ["enters", neighborCameIn]] as const) if (got[k] === undefined && old?.values[k] === undefined && on(said)) got[k] = true;
   // 规矩管的是在哪里遛狗，它却当成“对我家狗的投诉”，信里就没有要回人行道（2026-12-23，16skwok）。
   if (id === "pet-rule" && !["stay", "remove", "walk"].includes(String(got.issue ?? old?.values.issue ?? "")) && aboutDogWalking(said)) got.issue = "walk";
   // 他是看了允许宠物的文件才买的，这是最有力的一句：没选、选成别的，都照原话改过来（2026-12-23，1dxv3mp）。
