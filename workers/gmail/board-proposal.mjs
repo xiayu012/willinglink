@@ -8,6 +8,10 @@
 // 读帖 2026-12-23（1y6k7mi：董事会发出节日装饰规定的草稿，还没表决；声明书里没有这一条，改声明书要 75%）：
 // 原来只能写成“请董事会通过一条规则”，等于替董事会提它自己的草稿，还请它表决。草稿这一种改成：表决前先改这几处、说明凭哪条能定、改好的文字先发给业主。
 // 不说董事会无权：权力范围要看声明书和各州法，没有逐州读过。
+/* 读帖 2026-12-23（r/HOA 1qnk9l1：新董事想在换屋顶、修外墙、摊派之前先告诉全体业主，不知道怎么跟其他董事开口）：
+ * 原来董事发给同事的信和业主写的一样，要“书面告诉我结果和理由”；请大家点头的那份告知信也没有，点头以后还得自己从头写。
+ * 加一种 inform：给董事的信请大家同意两件事（先发告知信、开一次说明会），第二封就是给全体业主的告知信，同意后直接发。
+ * 告知信只写已知的和还没定的，不说是谁失职，不写没定的价钱；写明这次会不表决，免得业主以为自己能否决或已经同意。 */
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
@@ -18,6 +22,7 @@ export const PROPOSAL_KINDS = {
   draft: 'Change a draft rule before the board votes on it',
   drop: 'Drop a rule or a plan',
   decide: 'Decide on something the community needs',
+  inform: 'Tell all owners about big work before they get the bill',
   volunteer: 'Let neighbors clean up or improve a shared area themselves',
 };
 const ASK = {
@@ -26,14 +31,16 @@ const ASK = {
   draft: 'I am writing about the draft rule or policy the board has proposed. Please consider these changes before voting on it.',
   drop: 'I am asking the board to consider dropping a rule or plan.',
   decide: 'I am asking the board to consider and decide on a matter for the community.',
+  inform: 'I would like us to tell all owners about the work that is coming, before anyone gets a bill.',
   volunteer: 'Some of us would like to clean up or improve a shared area ourselves, with the board\'s approval.',
 };
 // 填进来的话有时尾巴带分号、句号打了两个（2026-12-23 线上实测：“committee;.”“palettes.. Owners”），收干净再放进信里。
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' ').replace(/(?<!\.)\.\.(?!\.)/g, '.').replace(/[;,:\s]+$/, ''); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, work = '', meeting = '', assessment = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, PROPOSAL_DAYS));
   const draft = kind === 'draft';
+  if (kind === 'inform') return informLetter({ work, why, meeting, assessment, hoaName, name, due });
   const [p, y, s, o] = [sentence(proposal), sentence(why), sentence(support), sentence(offer)];
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
@@ -63,7 +70,7 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
     ] : [
       '1. Put this proposal on the agenda of the next open board meeting, and tell me the date.',
       `2. ${speak ? 'Let me speak for it at that meeting, and take' : 'Take'} a vote on it, recorded in the minutes.`,
-      '3. Tell me the result in writing. If the board decides against it, please give the reason, and say what change would make it acceptable.',
+      director ? '3. If you would change something in it, tell me before the meeting, so that we vote on one text.' : '3. Tell me the result in writing. If the board decides against it, please give the reason, and say what change would make it acceptable.',
       '',
       `Please confirm by ${due} that it is on the agenda. Please reply to this email.`,
     ]),
@@ -77,7 +84,7 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
  * @param {{ kind?: string, proposal?: string, director?: boolean }} a @returns {string[]} */
 export function proposalJointItems({ kind = '', proposal = '', director = false }) {
   const p = String(proposal ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
-  if (!p || director || /\b(I|I'm|I'd|me|my|mine)\b/.test(p)) return [];
+  if (!p || director || kind === 'inform' || /\b(I|I'm|I'd|me|my|mine)\b/.test(p)) return [];
   if (kind === 'draft') return [
     `Change the draft rule before any vote: ${p}`,
     'Send every owner the revised text and the date of the open meeting where it will be voted on, and let owners speak before the vote',
@@ -87,4 +94,51 @@ export function proposalJointItems({ kind = '', proposal = '', director = false 
     'Tell every owner the date of that meeting in advance, and let owners speak before the vote',
     'Send every owner the result in writing, with the reason if the answer is no',
   ];
+}
+
+const phrase = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').replace(/[.!?;,\s]+$/, '');
+
+/** 董事写给其他董事：请大家同意先告诉业主。 */
+function informLetter({ work, why, meeting, assessment, hoaName, name, due }) {
+  const [w, y, m] = [phrase(work), sentence(why), phrase(meeting)];
+  return [
+    hoaName ? `To the directors, ${hoaName}` : 'To the directors', '',
+    ASK.inform,
+    ...(w ? ['', `The work: ${w}.`] : []),
+    ...(y ? [`Why now: ${y}`] : []),
+    '',
+    'Owners who hear it early have time to plan and to ask. Owners who first hear it from a bill will fight the bill.', '',
+    'I ask the board to approve two things:', '',
+    '1. The message to all owners that I am sending you with this. It says what we know and what is not decided yet. Please send me your changes.',
+    `2. An information meeting for all owners${m ? `: ${m}` : ', before the board decides on a contract or a price'}. Nothing is voted on there.`, '',
+    `Please answer by ${due}. If you would rather talk first, let us put it on the agenda of the next board meeting.`,
+    ...(assessment ? ['', 'If the money has to come from a special assessment, our documents and the state\'s law decide who votes and how much notice owners get. We should check that before we name a date for payment.'] : []),
+    ...(name ? ['', name] : []),
+  ].join('\n');
+}
+
+/** 给全体业主的告知信，董事会同意后发。 */
+export function ownersNotice({ kind = '', work = '', why = '', meeting = '', assessment = false, hoaName = '', name = '' }) {
+  if (kind !== 'inform') return null;
+  const [w, y, m] = [phrase(work), sentence(why), phrase(meeting)];
+  return {
+    title: 'For all owners: send it once the board agrees',
+    recipient: 'All owners\' emails',
+    subject: 'Work planned on our community: what we know so far',
+    /* 告知，不催回音。 */
+    watch: false,
+    body: [
+      hoaName ? `To all owners, ${hoaName}` : 'To all owners', '',
+      `The board is planning major work this year${w ? `: ${w}` : ''}. We want you to hear about it now, before anything is signed.`, '',
+      ...(y ? [`Why it is needed: ${y}`, ''] : []),
+      `What is not decided yet: the contractor, the price and the dates.${assessment ? ' Owners will probably have to pay a special assessment. No amount is set. Before anything is due, every home will be told its own share, how it was calculated and what the choices are for paying it.' : ' We will tell you how it will be paid for as soon as we know.'}`, '',
+      m ? `We are holding an information meeting for all owners: ${m}. You can ask anything there. Nothing is voted on at this meeting.` : 'We will hold an information meeting for all owners and send you the date. You can ask anything there. Nothing is voted on at this meeting.', '',
+      'Until then, please:',
+      '- Reply with your questions, and we will answer them for everyone at the meeting.',
+      '- Tell us about any leak or damage at your home that may be part of this, with a photo and the date you first saw it.',
+      '- If you are selling your home, give this message to your agent and the buyer.',
+      '- If you bought recently and this is news to you, write to us. We will go through it with you.', '',
+      ...(name ? [name] : []), 'For the board',
+    ].join('\n'),
+  };
 }

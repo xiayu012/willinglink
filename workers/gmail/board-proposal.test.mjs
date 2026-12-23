@@ -48,3 +48,22 @@ console.log('board-proposal tests passed');
   const t = boardProposalLetter({ kind: 'adopt', proposal: 'Offer 3 to 5 palettes', support: 'Volunteer members of the committee;', offer: 'We draft the palettes.. Owners choose one', today: '2026-12-23' });
   assert.match(t, /Who supports it: Volunteer members of the committee\.\nWhat we offer to put in: We draft the palettes\. Owners choose one\./);
 }
+
+// 大修之前先告诉全体业主（2026-12-23，r/HOA 1qnk9l1）：董事写给同事一封，附上可以直接发的告知信
+{
+  const { ownersNotice } = await import('./board-proposal.mjs');
+  const p = { kind: 'inform', proposal: 'Hold a full owners meeting before the vote', work: 'a new roof and repairs to the outside walls', why: 'several homes have leaks from the roof', assessment: true, director: true, hoaName: 'Oak Court', name: 'Ana', today: '2026-12-23' };
+  const l = boardProposalLetter(p);
+  assert.match(l, /^To the directors, Oak Court[\s\S]*The work: a new roof and repairs to the outside walls\.[\s\S]*Nothing is voted on there\.[\s\S]*January 6, 2027/);
+  assert.doesNotMatch(l, /give the reason|Hold a full owners meeting/);
+  const n = ownersNotice(p);
+  assert.equal(n.watch, false);
+  assert.match(n.body, /major work this year: a new roof and repairs to the outside walls\.[\s\S]*several homes have leaks[\s\S]*No amount is set[\s\S]*If you are selling your home[\s\S]*For the board$/);
+  // 不说谁失职，不替董事会报价
+  for (const t of [l, n.body, boardProposalLetter({ kind: 'inform' }), ownersNotice({ kind: 'inform' }).body]) assert.doesNotMatch(t, /neglect|fault|\$|undefined|null|\[|\.\.|FretGone|—/);
+  assert.doesNotMatch(ownersNotice({ ...p, assessment: false }).body, /special assessment/);
+  assert.equal(ownersNotice({ kind: 'adopt' }), null);
+  // 董事提别的议案：不再要求同事“书面告诉我理由”
+  assert.match(boardProposalLetter({ kind: 'decide', director: true, proposal: 'Hire an engineer' }), /3\. If you would change something in it, tell me before the meeting/);
+  assert.match(boardProposalLetter({ kind: 'decide', proposal: 'Hire an engineer' }), /3\. Tell me the result in writing/);
+}
