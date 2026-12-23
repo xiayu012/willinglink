@@ -7,7 +7,7 @@ import { choicesOf, lists, SIGN, texts, type FeatureManifest } from "../types";
 export const openMeetings: FeatureManifest = {
   id: "open-meetings",
   title: "The board does not hold or announce meetings",
-  what: "No meetings, no yearly owners' meeting or election, no notice, owners shut out, removed or muted from an online meeting, no minutes, or fines and liens nobody can find a rule for: ask the board in writing for the next meeting and agenda, to confirm owners may attend and speak, and for the last 12 months of minutes. When the board says open meetings would be chaos, the letter offers a format it can try once, and neighbors can sign the same request. California owners get the open meeting law.",
+  what: "No meetings, no yearly owners' meeting or election, an election whose winners were never announced so nobody knows who is on the board, no notice, owners shut out, removed or muted from an online meeting, no minutes, or fines and liens nobody can find a rule for: ask the board in writing for the next meeting and agenda, to confirm owners may attend and speak, and for the last 12 months of minutes. When the board says open meetings would be chaos, the letter offers a format it can try once, and neighbors can sign the same request. California owners get the open meeting law.",
   example: "Since about June 2024, the board of Pinecrest Commons in Connecticut has not posted any meeting notice or agenda that I can find, and owners have been turned away when they showed up. No minutes have been shared with us in that time. My name is Marisol Vance, 67 Juniper Lane, Pinecrest Commons Homeowners Association.",
   audience: "owner",
   card: { group: "money", button: "Ask for open meetings", text: "No meetings, no notice, owners shut out, no minutes? Ask the board in writing for the next meeting and its agenda, to confirm owners may attend and speak, and for the last 12 months of minutes. In California we cite the open meeting law." },
@@ -29,6 +29,7 @@ export const openMeetings: FeatureManifest = {
                   : "We ask the board to say in writing when it meets, how owners are told, and to share the minutes.",
       },
       { title: "Closed design or spending committee?", text: state === "Florida" || state === "Arizona" || state === "Virginia" || state === "Washington" ? "Tick the committee box. Florida, Arizona, Virginia and Washington open-meeting rules reach certain committees, and we cite the one for your state." : "Tick the committee box and the letter asks when the committee meets, how owners attend, and for its minutes." },
+      ...(Array.isArray(a.problems) && a.problems.includes("results") ? [{ title: "Find the names yourself too", text: "The association is usually a company registered with the state. Search its name on your secretary of state’s business page: the latest yearly filing often lists the officers. That gives you people to send this letter to." }] : []),
       ...(Array.isArray(a.problems) && a.problems.includes("annual") ? [{ title: "Reach every home, not only the board", text: "Send the second letter to every owner you have an email for, and leave a printed copy at the doors of the rest, not in the mailboxes. An annual meeting needs enough homes to count and someone willing to serve, so ask for both now." }] : []),
       { title: "Still nothing?", text: "Let neighbors sign the same request with the button under the letter. After that, owners can call a special meeting or vote on the directors with the tools already on this page." },
     ];
@@ -50,7 +51,7 @@ export const openMeetings: FeatureManifest = {
     const body = ownersMeetingNote({ ...texts(a, "bylaws", "hoaName", "name", "home"), ...lists(a, "problems") });
     return body ? { title: "To every owner: will you come, will you help", recipient: "Every owner's email (print it for the doors of the rest)", subject: "Our annual owners' meeting: will you come?", body, watch: false } : null;
   },
-  covers: (a) => (Array.isArray(a.problems) && a.problems.includes("annual") ? [/\b(?:date|when)\b[^.]{0,60}\bannual\b/i, /\b(?:names?|terms?|who)\b[^.]{0,60}\b(?:directors?|board members?)\b/i] : []),
+  covers: (a) => (Array.isArray(a.problems) && (a.problems.includes("annual") || a.problems.includes("results")) ? [/\b(?:date|when)\b[^.]{0,60}\bannual\b/i, /\b(?:names?|terms?|who)\b[^.]{0,60}\b(?:directors?|board members?)\b/i] : []),
   subject: "Request: board meeting notice, attendance and minutes",
   joint: (a) => openMeetingsJointItems(lists(a, "problems").problems),
   letter: (a) => openMeetingsLetter({ ...a, ...lists(a, "problems") }),

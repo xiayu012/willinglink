@@ -2,6 +2,7 @@ import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
 import { outsidersUse } from "@/workers/gmail/pool-keys.mjs";
 import { candidatesIn, electionFacts } from "@/workers/gmail/election-calendar.mjs";
 import { SERVICE_ITEM, servicePaidNotDone } from "@/workers/gmail/paid-service.mjs";
+import { finesWithoutPower } from "@/workers/gmail/fining-power.mjs";
 import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
@@ -22,7 +23,8 @@ import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
-import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
+import { throughSaid } from "@/workers/gmail/through-home.mjs";
+import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
@@ -495,6 +497,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "board-proposal" && outsidersUse(theirWords(state))) return { error: "Draft pool-keys instead: it goes to the board that runs the place, asks for the free steps first and for prices side by side, and comes with a note to the family that moved away." };
   // 会费里包的日常服务没做，不是坏了一样东西：不写成报修（2026-12-23，153dcfd）。
   if (id === "repair" && servicePaidNotDone(theirWords(state)) && SERVICE_ITEM.test(String(given.problem ?? ""))) return { error: "This is a regular service their dues pay for, not something broken. Draft paid-service instead." };
+  // 罚了很多户、章程没给罚款的权力：替大家一次问清，不只问规矩怎么通过的；自己没被罚的，也没有“我的罚款”可异议（2026-12-23，1xll4hi）。
+  if ((id === "rules-vote" || id === "fine-dispute") && finesWithoutPower(theirWords(state)) && (id === "rules-vote" || /\b(I('m| am) not|I haven['\u2019]t been|I have not been|I wasn['\u2019]t|I was not|not me|I was never)\b/i.test(theirWords(state)))) return { error: "Draft fines-for-all instead: it asks for the section that allows fines, how the rules were adopted, a stop, and refunds for every home that was fined." };
   // 施工前要住户搬空储物间，胳膊过几周会好：不写成残疾通融，也不写成“要改我家”（2026-12-23，q89jtk）。
   if (id === "change-request" && mustClearSpace(theirWords(state)) && healing(theirWords(state))) return { error: "They must move their things out so the association can do work, and the injury will heal. That is not a request to change the home or a disability request. Draft entry-notice with kind clear, and put the injury in help." };
   // 董事替另一户说话，却写成“请批准我家的一处改动”（2026-12-23，1swwc65）：那不是他家。
@@ -582,6 +586,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 候选人已经报上名了，信就不能说“来不及报名”（2026-12-23，si745k）。
   if (id === "board-election" && Array.isArray(got.problems) && got.problems.includes("late") && candidatesIn(said)) got.problems = [...new Set(got.problems.filter((x) => x !== "nomination").map((x) => (x === "late" ? "squeezed" : x)))];
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
+  // 活只能从楼上、隔壁屋里干，协会却叫他自己去问：信请协会去约那一户（2026-12-23，1l88w3y）。
+  if (id === "repair" && !got.through && !old?.values.through && throughSaid(said)) got.through = throughSaid(said);
   // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。
   if (id === "unauthorized-work" && !got.utility && !old?.values.utility && lineOwner(said)) got.utility = lineOwner(said);
   // 董事替另一户说话：他说过的几件事代码直接填，不让信里只剩“这件事”（2026-12-23，1swwc65）。
@@ -1027,6 +1033,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       [STANDING_ID, needsRestart(theirWords(state))],
       [INQUIRY_ID, needsInquiry(theirWords(state)) && !done.has("board-conduct") && !offers.some((o) => o.id === "board-conduct")],
       [HAZARD_ID, needsHazardReport(theirWords(state), state.drafts.map((d) => d.values?.state))],
+      // 协会还没收到过一封说清“请你们去约那一户”的信，先写它，举报排在后面。
+      [REPAIR_ID, needsOtherHome(theirWords(state))],
     ];
     for (const [id, yes] of wanted) {
       const first = listed.find((x) => x.id === id);
