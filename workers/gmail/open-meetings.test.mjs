@@ -94,6 +94,8 @@ console.log('open-meetings tests passed');
 // s4nbwy：老小区二十来年没有年会和选举，却在罚款、登记留置；只在董事家里开会。
 {
   const { openMeetingsLetter: w, openMeetingsJointItems, meetingProblemsSaid } = await import('./open-meetings.mjs');
+  assert.deepEqual(meetingProblemsSaid('The board sends no notice and only invites one or two owners.'), ['notice']);
+  assert.match(w({ problems: ['notice'], state: 'North Carolina' }), /sent to every owner at the same time/);
   const said = 'there has never been an annual meeting or an election that I know of. The CC&Rs say nothing about fines or any penalty. I called the president and asked to come to the next board meeting and she said no, because they meet at homes';
   assert.deepEqual(meetingProblemsSaid(said), ['annual', 'penalties', 'closed']);
   assert.deepEqual(meetingProblemsSaid('The annual meeting is next week and I was fined $50. The bylaws allow fines.'), []);
