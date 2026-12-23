@@ -5,17 +5,19 @@ import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { recordStep } from "@/lib/fretgone/funnel";
 import { emails, okEmail, text } from "@/lib/fretgone/violation/actions";
 import { mail, overLimit, type Sql, withDb } from "@/lib/fretgone/violation/store";
-import { answersOf, byOwner, closeSurvey, countOf, directorMail, inviteMail, manyOf, queueMail, sendSurveyMail, sharedMail, surveyResultMail, surveyStartMail, withdrawnMail, withDues } from "@/workers/gmail/owner-survey.mjs";
+import { answersOf, byLink, byOwner, closeSurvey, countOf, directorMail, inviteMail, manyOf, passOnMail, queueMail, sendSurveyMail, sharedMail, surveyResultMail, surveyStartMail, withdrawnMail, withDues } from "@/workers/gmail/owner-survey.mjs";
 import { DUES_QUESTION, homesOf, PER, tierText } from "@/workers/gmail/owner-survey-count.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { homeKey } from "@/workers/gmail/special-meeting.mjs";
 import { newCaseRef, newPersonId, personFromKey } from "@/workers/gmail/violation-link.mjs";
 import { isDirector, startDuesVote } from "./dues";
+import { boardOf } from "./from-records";
 import { type NewPicture, readPicture, savePictures } from "./pictures";
 
 // 征求业主意见每一步的动作（2026-12-23）。流程和规矩见 workers/gmail/owner-survey.mjs 开头。
 export type Option = { text: string; cost: number | null; per: string; does?: string; leaves?: string; pic?: string };
-/** 普通征询：业主发起时记着是谁；many 是一户可以选多个。 */
-export type Asker = { by?: "owner"; name?: string; many?: boolean };
+/** 普通征询：业主发起时记着是谁；many 是一户可以选多个；link 是靠邻居转链接凑的户；board 是查账信当初寄给了谁。 */
+export type Asker = { by?: "owner"; name?: string; many?: boolean; link?: boolean; board?: string[] };
 /** 每月会费那一种（2026-12-23）：谁发起、哪州、现在多少、各户份额、后来走法定那一步的案子编号。 */
 export type Dues = { by: "owner" | "board"; name: string; state: string; kind: "hoa" | "condo"; now: number; weights?: Record<string, number>; vote?: string };
 export type Survey = { ref: string; hoa_name: string; question: string; background: string; options: Option[]; stage: "draft" | "open" | "closed" | "cancelled"; close_at: Date; close_text: string; tz: string; sent_at: Date | null; closed_at: Date | null; shared_at: Date | null; share_note: string | null; dues?: Dues | null; asker?: Asker | null };
@@ -105,18 +107,22 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
     if (!now) throw new Refused("Write today’s monthly dues.");
     dues = { by, name, state, kind: b.kind === "condo" ? "condo" : "hoa", now, ...(owners.some((o) => o.share > 0) ? { weights: Object.fromEntries(owners.map((o) => [o.home, o.weight])) } : {}) };
   }
-  if (homesOf(owners.map((o) => ({ ...o, role: "owner" }))).length < 2) throw new Refused("Enter at least two homes.");
+  const homes = homesOf(owners.map((o) => ({ ...o, role: "owner" }))).length;
+  // 业主手里常常没有名单：只有自己家也能开始，邻居从转发的链接加进来。会费那一种要按全部户数算，不行。
+  const link = by === "owner" && !setsDues && homes < 2;
+  if (homes < 2 && !link) throw new Refused("Enter at least two homes.");
   if (!owners.some((o) => o.email)) throw new Refused("Enter at least one owner’s email address.");
   const ref = newCaseRef();
   const first = { id: newPersonId(), name, email: mine };
   await withDb(async (sql) => {
+    const asked = by === "owner" && !setsDues ? await boardOf(sql, text(b.from, 120)) : [];
     if (await overLimit(sql, `survey-ip:${ip}`, team ? 50 : 5) || await overLimit(sql, `survey-from:${mine}`, team ? 50 : 5)) throw new Refused("Please try again tomorrow.");
     await sql.begin(async (tx) => {
       const db = tx as unknown as Sql;
       await db`insert into fretgone.owner_survey (ref, hoa_name, question, background, options, close_at, close_text, tz, test)
         values (${ref}, ${hoa}, ${c.question}, ${c.background}, ${db.json(c.options)}, ${close.at}, ${close.said}, ${close.tz}, ${team || b.test === true})`;
       const many = b.many === true;
-      const extra: Dues | Asker | null = dues ?? (by === "owner" || many ? { ...(by === "owner" ? { by, name } : {}), ...(many ? { many } : {}) } : null);
+      const extra: Dues | Asker | null = dues ?? (by === "owner" || many ? { ...(by === "owner" ? { by, name } : {}), ...(many ? { many } : {}), ...(link ? { link } : {}), ...(asked.length ? { board: asked } : {}) } : null);
       if (extra) await db`insert into fretgone.owner_dues (ref, data) values (${ref}, ${db.json(extra)})`;
       await savePictures(db, ref, c);
       await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, starter) values (${first.id}, ${ref}, 'board', ${name}, ${mine}, true)`;
@@ -201,10 +207,11 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
           await queueMail(db, ref, [
             ...owners.map((p) => ({ p, m: inviteMail({ ...now, dues: s.dues, asker: s.asker }, p, starter, homes.length) })),
             ...people.filter((p) => p.role === "board" && !p.starter).map((p) => ({ p, m: directorMail({ ...now, dues: s.dues, asker: s.asker }, p, starter) })),
+            ...(starter && byLink(s) ? [{ p: starter, m: passOnMail({ ...now, dues: s.dues, asker: s.asker }, starter) }] : []),
           ]);
         });
         await recordStep("owner_survey", "sent", ref, String(homes.length));
-        return done("It is on its way to the owners.");
+        return done(byLink(s) ? "It is open. The link to pass on is on this page, and in your email." : "It is on its way to the owners.");
       }
       case "enter": {
         // 当面、电话或纸条答的那户，董事替他记；业主自己在页面上答过的不能盖。
@@ -306,5 +313,53 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
       }
       default: throw new Refused("Please try again.");
     }
+  });
+}
+
+/** 邻居转来的链接：打开看到问题、背景和选项，填门牌和邮箱就加进来（2026-12-23，见 owner-survey.mjs 开头第 10 条）。 */
+export async function loadJoin(sql: Sql, key: string): Promise<{ s: Survey; starter: Person; people: Person[] } | null> {
+  const id = personFromKey(key, "survey-join");
+  if (!id) return null;
+  const [who] = await sql<{ ref: string }[]>`select ref from fretgone.owner_survey_person where id=${id} and active and starter`;
+  if (!who) return null;
+  const [s] = await sql<Survey[]>`select * from fretgone.owner_survey where ref=${who.ref}`;
+  if (!s || s.stage === "draft") return null;
+  await withDues(sql, s);
+  if (s.dues || !byOwner(s)) return null;
+  const people = await sql<Person[]>`select id, role, name, email, unit, home, starter from fretgone.owner_survey_person where ref=${who.ref} and active order by created_at, id`;
+  const starter = people.find((p) => p.id === id);
+  return starter ? { s, starter, people } : null;
+}
+
+export async function joinSurvey(key: string, b: Body, ip: string, team: boolean): Promise<string> {
+  const unit = must(text(b.unit, 100).replace(/\s+/g, " "), "Write your unit or address.");
+  const home = must(homeKey(unit), "We could not read that unit or address.");
+  const email = text(b.email, 254).toLowerCase();
+  if (!okEmail(email)) throw new Refused("Check your email address.");
+  return withDb(async (sql) => {
+    const x = await loadJoin(sql, key);
+    if (!x) throw new Refused("This link does not open anything. Check that you copied all of it.");
+    const { s, starter } = x;
+    // 同一栋楼常常共用一个网络地址，放宽一点；同一个邮箱收紧，免得被人拿来寄垃圾信。
+    if (await overLimit(sql, `survey-join-ip:${ip}`, team ? 200 : 40) || await overLimit(sql, `survey-join-to:${email}`, team ? 50 : 4)) throw new Refused("Please try again tomorrow.");
+    await sql.begin(async (tx) => {
+      const db = tx as unknown as Sql;
+      // 锁住这一件，两个人同时加同一户时后到的看得见先到的。
+      const [open] = await db`select ref from fretgone.owner_survey where ref=${s.ref} and stage='open' and close_at > now() for update`;
+      if (!open) throw new Refused("This has closed.");
+      const owners = await db<Person[]>`select id, role, name, email, unit, home, starter from fretgone.owner_survey_person where ref=${s.ref} and role='owner' and active order by created_at, id`;
+      const same = owners.filter((p) => p.home === home);
+      const again = same.find((p) => p.email?.toLowerCase() === email);
+      if (same.length && !again) throw new Refused(`That home is already on the page, and one answer counts per home. If it is yours, ask ${starter.name || "the owner who sent you this"} to correct the email.`);
+      if (!again && owners.length >= 600) throw new Refused("We can take up to 600 owners.");
+      const p: Person = again ?? { id: newPersonId(), role: "owner", name: text(b.name, 100) || null, email, unit, home, starter: false };
+      if (!again) {
+        await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, unit, home) values (${p.id}, ${s.ref}, 'owner', ${p.name}, ${email}, ${unit}, ${home})`;
+        await db`update fretgone.owner_dues set data = data || '{"link": true}'::jsonb where ref=${s.ref}`;
+      }
+      await queueMail(db, s.ref, [{ p, m: inviteMail(s, p, starter, homesOf(owners).length) }]);
+    });
+    await recordStep("owner_survey", "joined", s.ref);
+    return s.ref;
   });
 }

@@ -453,6 +453,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(withAlsoAsk("Dear neighbor,\n\nThe music is loud.\n\nThank you.", ["Could we agree on quiet after 10 pm?"]), /loud\.\n\nI also ask:\n- Could we agree on quiet after 10 pm\?\n\nThank you\./);
   assert.equal(withAlsoAsk("x", []), "x");
   // 问用户的话不许进寄给别人的信
+  {
+    // 要全体业主表决的事，记录信自动带上业主名单；他说不要就不带，别的记录信也不带。
+    const wrote = async (said: string) => (await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "records", facts: { state: "New York", need: ["financial"] } })] }, { content: "Ready." }) }))?.drafts[0].body ?? "";
+    const vote = "New York. Our board wants all owners to ratify the 1988 bylaws. I want the records first.";
+    assert.match(await wrote(vote), /list of owners/i);
+    assert.doesNotMatch(await wrote(`${vote} Leave out the owner list.`), /list of owners/i);
+    assert.doesNotMatch(await wrote("New York. I want to see the budget records."), /list of owners/i);
+  }
   assert.deepEqual(keepAsks(["What is the HOA's name, so the letter can be finished?", "Confirm in writing who receives and answers owner records requests"], ctx), ["Confirm in writing who receives and answers owner records requests."]);
   const made = await talk(undefined, "Ohio HOA. My roof leaks and the board ignores me", { call: script({ tool_calls: [call("draft_letter", { id: "repair", facts: { state: "Ohio", problem: "roof leak" }, alsoAsk: ["Tell me whether the roof is a common element under the declaration", "Or I will sue you"] })] }, { content: "Ready." }) });
   const d = made?.drafts.find((x) => x.id === "repair");

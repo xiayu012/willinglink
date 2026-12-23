@@ -288,6 +288,8 @@ export const RECORDS = {
   reserves: 'Reserve study and the records behind the financial report',
   evidence: 'The rule and evidence behind a warning',
   lawsuit: 'Lawsuits the association is part of',
+  // 2026-12-23（r/HOA 15xszmo）：要全体业主投票的事，材料得到得了每一户手里。
+  roster: 'The owner list, or my letter sent on to every owner',
   // 2026-12-12 加州 1yisdi7（水电费几个月后才发现）、1yiqdo3（物业一换再换，未结的事每次重讲）：这两项是董事会写给物业经理的。
   utilities: 'Board: utility bills and high-use alerts',
   openitems: 'Board: one list of open issues from our manager',
@@ -340,6 +342,25 @@ const ANSWER = {
   passed: 'The board sends me to the manager and the manager sends me to the board. Please tell me who holds these records, and have that person answer me.',
 };
 
+/** 他说的是不是要全体业主投票、表决、追认的事：是就由代码勾上业主名单（2026-12-23）。董事会自己表决的不算。 */
+export function ownersVote(said) {
+  return String(said || '').replace(/\u2019/g, "'").split(/[.!?。！？;；\n]+/).some((c) =>
+    (/\b(owners?|homeowners?|members?|membership|residents?|neighbou?rs?|community|everyone|every (?:home|unit|house))\b/i.test(c) && /\b(vot(?:e|es|ed|ing)|ballots?|ratif\w+|referendum)\b/i.test(c) && !/\b(?:without|no|never|not|didn't|wasn't)\b[^,]{0,30}\b(?:vote|voted|voting|ballot)\b/i.test(c) && !/\bboard members?\b[^,]{0,30}\bvot/i.test(c))
+    || /\b(?:asking|asks|asked|want|wants|need|needs) (?:us|all of us) to (?:vote|ratify|approve)\b|\bwe (?:have to|must|are being asked to|will|get to) (?:vote|ratify)\b/i.test(c)
+    || /(全体|业主|每一?户|大家)[^，。]{0,12}(投票|表决|追认)|追认/.test(c));
+}
+/** 他说了不要名单，就不替他勾。 */
+export const noRoster = (said) => /\b(?:don't|do not|no need to|without|remove|drop|leave out|skip)\b[^.!?\n]{0,40}\b(?:owner list|list of owners|roster|owners' addresses)\b|(不要|不用|去掉|删掉)[^。\n]{0,8}名单/i.test(String(said || '').replace(/\u2019/g, "'"));
+
+/* 单独一段，放在法条和后果后面：各州对名单的规定没逐州读过，不能让人以为上面引的那条也管名单。
+   退路是请协会把这封信转给每一户：不愿给地址也行，信要到得了。 */
+const ROSTER = (plain) => [
+  `${plain ? 'I am an owner, and I ask' : 'I also ask'} for this, so that I can write to the other owners about association matters:`,
+  '- The list of owners, with the mailing or email address the association uses for each one.',
+  '',
+  'If you would rather not share addresses, please forward this letter to every owner instead, and tell me the date it went out.',
+];
+
 const MANAGER = {
   utilities: 'On behalf of the board: a large utility bill can sit for months before anyone on the board sees it. Could you do three things?\n- Give the board view access to each utility account.\n- Turn on high-use alerts and send them to the board too. If a utility has no alerts, please tell us.\n- Send us the last 12 months of bills, and copy us on each new one when it arrives.',
   openitems: 'On behalf of the board: we want nothing to get lost when staff change. Could you send us one list of every open issue and project, with these for each?\n- what it is\n- who has it now\n- the last step and its date\n- the next step and when it is due\n\nPlease update it before each board meeting.',
@@ -349,6 +370,10 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
   const sign = [name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [];
   const toManager = need.filter((k) => k in MANAGER);
   if (toManager.length) return ['Hi,', '', ...toManager.map((k) => MANAGER[/** @type {keyof typeof MANAGER} */ (k)]).join('\n\n').split('\n'), '', 'Please reply to all. Thank you.', ...sign].join('\n');
+  const roster = need.includes('roster');
+  const to = hoaName ? `To the Board of Directors and the manager, ${t(hoaName)}` : 'To the Board of Directors and the manager';
+  // 只要名单：不带财务记录那一套，也不引法条。
+  if (roster && need.length === 1 && !which) return [to, '', ...ROSTER(true), ...(t(purpose) ? ['', `Why I am asking: ${t(purpose)}.`] : []), ...(t(asked) ? ['', `I have asked before: ${t(asked)}.`] : []), '', 'Please reply to this email.', ...sign].join('\n');
   const law = recordsLaw(state, condo, house);
   const all = ASKS(state === 'California');
   const picked = need.filter((k) => k in all && !NAMED[/** @type {keyof typeof NAMED} */ (k)]?.test(t(which)));
@@ -358,7 +383,7 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
   const told = answer === 'none' && /\b(no|not|never|without)\b.{0,30}\b(answer|answered|reply|replied|respon\w+|heard)|ignor/i.test(before);
   const got = told ? '' : ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] || '';
   return [
-    hoaName ? `To the Board of Directors and the manager, ${t(hoaName)}` : 'To the Board of Directors and the manager',
+    to,
     '',
     `I am an owner, and I ask to see these records${law ? `, which are open to owners under ${law}, as applicable` : ''}:`,
     ...(which ? [`- ${t(which)}`] : []),
@@ -381,6 +406,7 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     ...(RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) && !(!condo && CONDO_ONLY_PENALTY.has(state)) ? ['', (condo && CONDO_PENALTY[/** @type {keyof typeof CONDO_PENALTY} */ (state)]) || RECORDS_PENALTY[state]] : []),
     // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。
     ...(court ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
+    ...(roster ? ['', ...ROSTER(false)] : []),
     '',
     // 要走挂号信的州，纸信上不能写“回复这封邮件”。
     recordsNote(state, condo)?.includes('certified mail') ? 'Please reply in writing, by email or letter.' : 'Please reply to this email.',
