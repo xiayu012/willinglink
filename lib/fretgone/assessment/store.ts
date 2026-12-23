@@ -14,7 +14,7 @@ export type Meeting = { at: string; tz: string; when: string; url?: string; phon
 export type Result = { passed: boolean; on: string; text: string };
 export type CaseData = {
   project: string; reason: string; ifNot: string; total: number; reserves: number; other: number; budget: number; improvement: boolean;
-  docs: string; docsPct: number; docsBase: string; quorumPct: number; docsEmergency: boolean;
+  docs: string; docsPct: number; docsBase: string; quorumPct: number; docsEmergency: boolean; docsNotice?: number; structure?: boolean;
   byShare: boolean; online: boolean; dueOn: string; installments: number; howToPay: string; name: string; role: string;
   emergency?: boolean; emergencyWhy?: string; meeting?: Meeting; totals?: { yes: number; no: number }; result?: Result;
   /** 每月会费（2026-12-23）：现在多少、提议多少、预算摘要、来自哪次征询。钱还是用 total：全小区一个月的数，按户或按份额分。byWeight = 各户份额不同。 */

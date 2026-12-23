@@ -8,11 +8,13 @@
 // 这个文件网页和收信程序都用，不碰网络和数据库。
 // 每月会费（a.dues）走同一套，规则换成 dues-rules.mjs 那张表（2026-12-23）。
 // 协会贷款（a.loan）：摊派的规则照旧，再加上 loan-rules.mjs 里借款本身的规则；一次会定两件事，谁更严按谁（2026-12-23）。
+// 紧急（2026-12-23，r/HOA 1k5qhue）：新泽西那条只管主承重结构，而且要先有持牌工程师或建筑师的书面报告，所以他勾了 structure 才用；漏水这类只能靠章程自己的紧急条款。
+// 章程自己写的会议通知天数（docsNotice）比法条长就按章程。
 import { DUES, riseOf, summaryNote } from './dues-rules.mjs';
 import { HALF, loanLaw, loanNotes } from './loan-rules.mjs';
 
 /** @typedef {{ mode: 'approve' | 'reject' | 'board', pct?: number, base?: 'all' | 'voting', quorumPct?: number, min?: number, max?: number, law: string, says: string, named?: boolean, overrides?: boolean, secret?: boolean, after?: string, petition?: { pct: number, days: number } }} StateRule */
-/** @typedef {{ needs: 'majority' | 'two-thirds' | 'all', law: string, only?: string }} Emergency */
+/** @typedef {{ needs: 'majority' | 'two-thirds' | 'all', law: string, only?: string, structure?: boolean }} Emergency */
 
 const TWO_THIRDS = 200 / 3;
 const MAJORITY = 50; // 过半数：要多于一半，见 meets()
@@ -96,6 +98,7 @@ const STATES = {
     rule: (x) => x.kind === 'condo' ? veto('RSA § 356-B:40-c', 10, 60, { pct: TWO_THIRDS, named: true, says: 'a special assessment takes effect only if owners get a meeting where they can reject it, and it stands unless two-thirds of all owners do' }) : null,
     emergency: { needs: 'two-thirds', law: 'RSA § 356-B:40-c', only: 'an emergency as the statute defines it', condo: true },
   },
+  'New Jersey': { emergency: { needs: 'majority', law: 'N.J.S.A. § 45:22A-45a', only: 'corrective work on the building’s primary load-bearing system, after a licensed engineer or architect has reported in writing that putting it off is a hazard, breaks the state’s structural law or makes the work cost much more', structure: true } },
   'New Mexico': { rule: (x) => x.kind === 'condo' ? veto('NMSA § 47-7C-3(C)', 14, 30) : null },
   'North Carolina': { rule: (x) => veto(x.kind === 'condo' ? 'N.C.G.S. § 47C-3-103(c)' : 'N.C.G.S. § 47F-3-103(c)', 10, 60) },
   Pennsylvania: { rule: (x) => veto(x.kind === 'condo' ? '68 Pa.C.S. § 3303(b)' : '68 Pa.C.S. § 5303(b)', 10, 30, { named: true, says: 'owners must be told promptly of any capital expenditure, and more than half of all owners may reject it within 30 days after the board approves it' }) },
@@ -120,8 +123,8 @@ const STATES = {
 
 export const budgetQuestion = (state) => STATES[state]?.budget ?? '';
 /** 本州对这笔特别摊派的规定；金额、预算不知道时按要多走一步的算。没读到返回 null。 */
-export const specialRule = (state, x) => STATES[state]?.rule(x) ?? null;
-export const hasStateRule = (state) => Boolean(STATES[state]);
+export const specialRule = (state, x) => STATES[state]?.rule?.(x) ?? null;
+export const hasStateRule = (state) => Boolean(STATES[state]?.rule);
 
 /** x 占 base 的比例够不够 pct；50 的意思是“过半数”，刚好一半不算。 */
 export const meets = (x, base, pct) => (pct === MAJORITY ? x * 2 > base + 1e-9 : x * 100 >= pct * base - 1e-6 && x > 0);
@@ -134,7 +137,7 @@ const stricter = (a, b) => (a.base === b.base ? a.pct > b.pct : a.base === 'all'
 /**
  * 这一次摊派该怎么走。
  * docs：'vote' 文件要求业主投票（docsPct、docsBase）；'none' 文件写了但不要投票；'silent' 没写或不确定。
- * @param {{ state: string, kind: 'condo' | 'hoa', total: number, reserves?: number, other?: number, budget?: number, homes: number, improvement?: boolean, docs?: string, docsPct?: number, docsBase?: string, quorumPct?: number, docsEmergency?: boolean, dues?: { now: number, monthly: number }, loan?: { rate: number, months: number }, loanDocs?: string, loanPct?: number, loanBase?: string }} a
+ * @param {{ state: string, kind: 'condo' | 'hoa', total: number, reserves?: number, other?: number, budget?: number, homes: number, improvement?: boolean, docs?: string, docsPct?: number, docsBase?: string, quorumPct?: number, docsEmergency?: boolean, docsNotice?: number, structure?: boolean, dues?: { now: number, monthly: number }, loan?: { rate: number, months: number }, loanDocs?: string, loanPct?: number, loanBase?: string }} a
  */
 export function assessmentPlan(a) {
   const s = (a.dues ? DUES : STATES)[a.state] || {};
@@ -153,14 +156,18 @@ export function assessmentPlan(a) {
   for (const [r, who] of /** @type {const} */ ([[loan, 'loan'], [loanDoc, 'docs']])) if (r && (!rule || rank[r.mode] > rank[rule.mode] || (r.mode === 'approve' && rule.mode === 'approve' && stricter({ base: r.base, pct: r.pct }, { base: rule.base, pct: rule.pct || MAJORITY })))) { rule = { ...r, quorumPct: rule?.quorumPct }; lead = who; }
   const byDocs = lead === 'docs';
   const mode = rule?.mode ?? 'board';
-  const applies = (e) => e && (!e.condo || a.kind === 'condo') && (!e.hoa || a.kind === 'hoa');
+  const applies = (e) => e && (!e.condo || a.kind === 'condo') && (!e.hoa || a.kind === 'hoa') && (!e.structure || a.structure);
   const e = applies(s.emergency) ? s.emergency : null;
   // 本来就由董事会定的，紧急时也能定；别的情形要法条或文件给了口子。
   const emergency = a.dues || a.loan ? null : e ? { needs: e.needs, law: e.law, only: e.only ?? '' } : a.docsEmergency || mode === 'board' ? { needs: 'majority', law: '', only: '' } : null;
   const d = applies(s.due) ? s.due : null;
+  const min = Math.max(st?.min ?? 0, loan?.min ?? 0, st?.min || loan?.min ? 0 : 14, byDocs ? 10 : 0);
+  const max = Math.min(st?.max ?? 60, loan?.max ?? 60);
+  const own = Math.min(a.docsNotice || 0, max);
+  const longer = own > min;
   return {
     mode, pct: rule?.pct ?? 0, base: rule?.base ?? 'all', quorumPct: rule?.quorumPct ?? 0,
-    noticeMin: Math.max(st?.min ?? 0, loan?.min ?? 0, st?.min || loan?.min ? 0 : 14, byDocs ? 10 : 0), noticeStated: Boolean(st?.min || loan?.min) && !fromDocs, noticeMax: Math.min(st?.max ?? 60, loan?.max ?? 60),
+    noticeMin: Math.max(min, own), noticeOwn: longer, noticeStated: Boolean(st?.min || loan?.min) && !fromDocs && !longer, noticeMax: max,
     noticeLaw: (loan?.min ?? 0) > (st?.min ?? 0) ? loan.law : st?.law ?? '',
     // voteLaw：门槛那句话引的法条；law、says 始终是摊派那条。
     voteLaw: lead === 'loan' ? loan.law : loan && loan.mode === 'reject' && mode === 'reject' && st?.law ? `${st.law}; ${loan.law}` : st?.law ?? '',
@@ -183,6 +190,8 @@ export function planNotes(a, p) {
   if (p.fromDocs && a.state === 'Illinois' && p.law && !a.improvement && !p.dues) out.push('Illinois law lets the board adopt this itself, so ask a lawyer whether the vote in your documents still binds you. Until then we run the vote they ask for.');
   if (p.overrides && a.docs === 'vote') out.push('The statute says it applies even where the documents are stricter.');
   if (p.paper) out.push('The ballots have to be on paper, so owners print and sign theirs, and you record each one.');
+  if (p.noticeOwn) out.push(`Your documents ask for ${p.noticeMin} days’ notice of the meeting, so we use that.`);
+  if (a.state === 'New Jersey' && !p.dues && !p.loan && !p.emergency?.law) out.push('For corrective work on the building’s primary load-bearing system, the New Jersey board may assess without the owners’ consent, whatever the documents say, once a licensed engineer or architect has reported in writing what happens if it is put off (N.J.S.A. § 45:22A-45a). A leak that does not touch that structure is not covered.');
   if (p.secret) out.push('California requires a secret ballot run by an independent inspector (Civil Code § 5100(a)). Your inspector sends and counts the ballots, and you enter the totals here.');
   if (p.petition) out.push(`Owners with ${p.petition.pct} percent of the votes may ask in writing for a vote within ${p.petition.days} days after the board acts. The letter tells them so.`);
   if (a.state === 'Hawaii' && p.mode === 'approve') out.push('Without that majority, the emergency route needs a written board resolution that explains why, sent with the notice.');

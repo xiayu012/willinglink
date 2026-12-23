@@ -22,7 +22,8 @@ import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
-import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
+import { throughSaid } from "@/workers/gmail/through-home.mjs";
+import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
@@ -582,6 +583,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 候选人已经报上名了，信就不能说“来不及报名”（2026-12-23，si745k）。
   if (id === "board-election" && Array.isArray(got.problems) && got.problems.includes("late") && candidatesIn(said)) got.problems = [...new Set(got.problems.filter((x) => x !== "nomination").map((x) => (x === "late" ? "squeezed" : x)))];
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
+  // 活只能从楼上、隔壁屋里干，协会却叫他自己去问：信请协会去约那一户（2026-12-23，1l88w3y）。
+  if (id === "repair" && !got.through && !old?.values.through && throughSaid(said)) got.through = throughSaid(said);
   // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。
   if (id === "unauthorized-work" && !got.utility && !old?.values.utility && lineOwner(said)) got.utility = lineOwner(said);
   // 董事替另一户说话：他说过的几件事代码直接填，不让信里只剩“这件事”（2026-12-23，1swwc65）。
@@ -1027,6 +1030,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       [STANDING_ID, needsRestart(theirWords(state))],
       [INQUIRY_ID, needsInquiry(theirWords(state)) && !done.has("board-conduct") && !offers.some((o) => o.id === "board-conduct")],
       [HAZARD_ID, needsHazardReport(theirWords(state), state.drafts.map((d) => d.values?.state))],
+      // 协会还没收到过一封说清“请你们去约那一户”的信，先写它，举报排在后面。
+      [REPAIR_ID, needsOtherHome(theirWords(state))],
     ];
     for (const [id, yes] of wanted) {
       const first = listed.find((x) => x.id === id);
