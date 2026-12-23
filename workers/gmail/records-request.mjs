@@ -368,6 +368,11 @@ const MANAGER = {
   openitems: 'On behalf of the board: we want nothing to get lost when staff change. Could you send us one list of every open issue and project, with these for each?\n- what it is\n- who has it now\n- the last step and its date\n- the next step and when it is due\n\nPlease update it before each board meeting.',
 };
 
+// 加州 §§5200–5210 把“协会记录”逐项列死（财务、合同、发票批准、纪要、名单、章程、选举材料、检查报告等），别人的装修申请和照片不在其中。
+export function recordsOffList(state = '', which = '') {
+  return state === 'California' && /\b(photos?|pictures?)\b|\b(architectural|flooring|renovation|remodel(ing)?|improvement|alteration)\b.*\bapplication|\bapplication\b.*\b(floor|architectur|renovation|remodel)/i.test(String(which ?? ''));
+}
+
 export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', condo = false, house = false, purpose = '', homes = '', exempt = false, court = false, hoaName = '', name = '', home = '' }) {
   const sign = [name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [];
   const toManager = need.filter((k) => k in MANAGER);
@@ -382,6 +387,9 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
   const all = ASKS(state === 'California');
   const picked = need.filter((k) => k in all && !NAMED[/** @type {keyof typeof NAMED} */ (k)]?.test(t(which)));
   const lines = (picked.length || which ? picked : ['financial']).flatMap((k) => all[/** @type {keyof typeof all} */ (k)]);
+  // 2026-12-23（r/HOA rz67vi）：原来照样写成依法可看、拒给可罚 500 美元。改成：依法要纪要，申请和照片另作请求。
+  const offList = recordsOffList(state, which);
+  if (offList && !lines.length) lines.push('the minutes of the board and committee meetings where this was discussed or decided');
   const before = t(asked);
   // 问过的经过里已经说了没人回，就不再说一遍（2026-12-23 线上实测连写两句）。
   const told = answer === 'none' && /\b(no|not|never|without)\b.{0,30}\b(answer|answered|reply|replied|respon\w+|heard)|ignor/i.test(before);
@@ -390,8 +398,9 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     to,
     '',
     small ? 'I own one of the homes and pay toward the shared costs, so I ask to see these records:' : `I am an owner, and I ask to see these records${law ? `, which are open to owners under ${law}, as applicable` : ''}:`,
-    ...(which ? [`- ${t(which)}`] : []),
+    ...(which && !offList ? [`- ${t(which)}`] : []),
     ...lines.map((x) => `- ${x}`),
+    ...(offList ? ['', `I also ask you to share the following. I do not claim it is on the statute’s list of association records: ${t(which)}.`] : []),
     // 弗吉尼亚和示范非营利法都要业主说明用途；只写用户自己说的理由，不替他编。
     ...(t(purpose) ? ['', `Why I am asking: ${t(purpose)}.`] : []),
     ...(before || got ? ['', [before ? `I have asked before: ${before}.` : '', got].filter(Boolean).join(' ')] : []),
