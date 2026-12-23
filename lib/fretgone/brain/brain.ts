@@ -1,5 +1,6 @@
 import { BASICS } from "./basics";
 import { changeSaid } from "@/workers/gmail/change-request.mjs";
+import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
 import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
 import { keepAsks, withAlsoAsk } from "./also-ask";
@@ -435,6 +436,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = dropInventedDates(x, said); if (y) got[k] = y; else delete got[k]; }
   // 要改什么他早说了，它却没填或填了不认得的词：从原话里认（2026-12-23，107ta7y 换屋顶）。
   if (id === "change-request" && !got.change && !old?.values.change && changeSaid(said)) got.change = changeSaid(said);
+  // 二十年没开年会、章程里找不到罚款，他都说了，它一项没勾：从原话里补（2026-12-23，s4nbwy）。
+  if (id === "open-meetings" && meetingProblemsSaid(said).length) got.problems = [...new Set([...((Array.isArray(got.problems) ? got.problems : Array.isArray(old?.values.problems) ? old?.values.problems : []) as string[]), ...meetingProblemsSaid(said)])] as string[];
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
   // 罚款已经开了，信里不能还写“请先别罚我”（2026-12-23，inrqty）。
   if (id === "violation-response" && !got.fine && !old?.values.fine) { const x = finedAmount(said); if (x) got.fine = x; }

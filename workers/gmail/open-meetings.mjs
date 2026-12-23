@@ -18,8 +18,20 @@ export const MEETING_PROBLEMS = {
   minutes: 'The board does not share minutes',
   nominutes: 'A meeting was held but no minutes were taken',
   outside: 'The board decides things without a meeting',
+  annual: 'There is no yearly owners\' meeting or election',
+  penalties: 'The board fines owners or records liens, and I found no provision for it',
   committee: 'A design review or spending committee meets without owners',
 };
+// 2026-12-23（r/HOA s4nbwy：1974 年的老小区，二十来年没有年会和选举，董事会却在罚款、为 25 美元登记留置，开会只在董事家里、不让人去）。
+// 这种多半是几位老邻居一直没人接手，不是存心夺权：信里请它定年会日期，也写明我愿意帮忙；章程写了什么由业主自己摘，我们不替他断定。
+// 罚款和留置只问“依据哪一条”，不说无效：章程里没有罚款条款，州法也可能给了权力，留置权更常常来自法律。
+/** 他没勾、原话里却说了的毛病。只认说得很明白的。 */
+export const meetingProblemsSaid = (/** @type {string} */ said) => [
+  /\b(?:never|no|not|hasn['’]t|haven['’]t|without)\b[^.!?\n]{0,60}\b(?:annual (?:owners['’]? )?meetings?|elections?)\b/i.test(said) && 'annual',
+  /\b(?:CC&?Rs?|bylaws|covenants|documents|declaration)\b[^.!?\n]{0,40}\b(?:say nothing|nothing|no (?:language|provision|mention|word)|(?:do|does) not (?:say|mention|allow))\b[^.!?\n]{0,40}\b(?:fin(?:es?|ing)|penalt\w+|liens?)\b/i.test(said) && 'penalties',
+  /\b(?:asked|wanted|tried)\b[^.!?\n]{0,40}\b(?:attend|come to|go to|sit in on)\b[^.!?\n]{0,40}\b(?:board )?meetings?\b[^.!?\n]{0,40}\b(?:said no|told (?:me|us) no|refused|could not|couldn['’]t|cannot|can['’]t)\b/i.test(said) && 'closed',
+].filter(Boolean);
+
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
 // 董事会关门多半不是要藏东西，是怕会开成吵架（1dcktqp：两任主席都说“不想让闹事的人搞乱”）。光要求开放，它照样说不；
@@ -27,6 +39,8 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 // 有法条要求开放的州，不说“试一次再决定”：那是把业主已有的权利让出去。
 const FORMAT = (/** @type {string} */ reason, /** @type {boolean} */ law) => [
   reason ? `The reason given for keeping meetings closed is this: ${reason}. That concern can be met without closing the meeting. I propose this format:` : 'If the worry is that an open meeting would get out of hand, I propose this format:',
+  // 在董事家里开会，不想让人进门，是人之常情：换个地方就行。
+  ...(/\b(home|house|living room|kitchen)s?\b/i.test(reason) ? ['- The board meets somewhere other than a director\'s home, such as a library or school room, or by phone or video.'] : []),
   '- Owners send questions a few days ahead, and the board answers them first.',
   '- Then there is a 30-minute question period, two minutes for each owner, with the same limit for everyone.',
   '- One person who is not in the argument runs the clock. After one warning, someone who keeps interrupting can be muted or asked to leave.',
@@ -40,9 +54,11 @@ export const openMeetingsJointItems = (/** @type {string[]} */ problems = []) =>
   'Give owners a question period with a time limit that is the same for everyone, starting with questions sent in ahead',
   ...(problems.includes('muted') || problems.includes('removed') ? ['At online meetings, let owners unmute to speak in turn'] : []),
   'Share the minutes of each meeting with all owners',
+  ...(problems.includes('annual') ? ['Set the date of the next annual owners\' meeting, with an election of directors and the budget on the agenda, and mail the notice to every owner'] : []),
+  ...(problems.includes('penalties') ? ['Show all owners the provision that allows fines and liens, and the written steps the board follows before it uses them', 'Until then, add no new fines and record no new liens'] : []),
 ];
 
-export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), since = '', when = '', reason = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), since = '', when = '', reason = '', bylaws = '', help = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, MEETING_DAYS);
   const law = /** @type {Record<string, string>} */ (LAW_NOTES.open_meetings)[state] || '';
   const has = (k) => problems.includes(k);
@@ -58,9 +74,17 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
     has('minutes') && 'minutes are not shared',
     has('nominutes') && `a meeting was held${since ? ` (${t(since)})` : ''} and I understand no minutes were taken`,
     has('outside') && 'decisions seem to be made without a meeting',
+    has('annual') && 'I do not know of any recent annual owners\' meeting or election of directors',
+    has('penalties') && 'owners are being fined or have liens recorded, and I did not find the provision for it in the documents I read',
     has('committee') && 'a committee that decides requests or spending meets without owners',
   ].filter(Boolean);
   const asks = [
+    ...(has('annual') ? [
+      'The date of the next annual owners\' meeting, with an election of directors and the budget on the agenda, and the date the notice will be mailed to every owner.',
+      'The names of the current directors, and when and how each was last elected or appointed.',
+      'The minutes of the last annual meeting and the last budget that was approved.',
+    ] : []),
+    ...(has('penalties') ? ['The provision, with its wording, that allows the association to fine owners, and the one it relies on to record liens, with the written steps it follows first. If there is no such provision, please say so. Until this is answered, please add no new fines and record no new liens.'] : []),
     ...(has('removed') ? ['The reason I was removed or kept out, who decided it, and the rule it rests on. Please keep any recording, chat and attendance log of that meeting, and confirm in writing that I will be admitted to the next one and how to join.'] : []),
     'The date, time and place of the next board meeting, with its agenda, and how owners will be notified of it.',
     'Confirmation, in writing, that owners may attend the open part of board meetings and speak at them.',
@@ -77,12 +101,14 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
     '',
     `I am asking the board to hold its meetings, tell owners about them and open them to owners${law ? ', as the rules require' : ''}${raised.length ? `: ${raised.join('; ')}` : ''}.`,
     ...(story ? [`${/^(i|my|we|our|the|they|it|board|owners?|all|there|since|for|in|at|now|after|this|these|only|a|an|one)\b/i.test(story) ? '' : 'What has happened: '}${story.charAt(0).toUpperCase()}${story.slice(1)}.`] : []),
+    ...(t(bylaws) ? [`What our governing documents say: ${t(bylaws)}.`] : []),
     ...(law ? ['', law] : []),
     '',
     `Please send me, by ${human(due)}:`,
     ...asks.map((a, i) => `${i + 1}. ${a}`),
     ...(t(reason) || has('closed') || has('muted') ? ['', ...FORMAT(t(reason), Boolean(law))] : []),
     '',
+    ...(help ? ['Running an association is unpaid work, and it is easy for a yearly meeting to slip. I am willing to help set this one up: finding a room, mailing the notice and checking owners in.', ''] : []),
     // 2026-12-18 jimmy：信里写明后果。开会的事全体业主都有份：不答复就发给所有业主、征集召开特别会议的签名。
     `If I have no answer by ${human(due)}, I will send this letter to the other owners and start collecting signatures to call a special meeting of the owners.`,
     '',
