@@ -1003,5 +1003,13 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   const { manifestById } = await import("../features/registry");
   assert.match(manifestById("violation-response")?.second?.({ ...d?.values } as never)?.body ?? "", /do not come onto my property again/);
 }
+// 一位业主想装大门，董事会还没决定（2026-12-23，ucmb7z）：信不能写成董事会在计划
+{
+  const said = "We are an 18-unit condo in Ohio and share a driveway with three apartment complexes. An HOA member is now saying he wants us to become a gated community. He says it will add $30,000 to each condo. I want facts for the meeting.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "expense-discussion", facts: { state: "Ohio", expense: "a gate at the driveway" } })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "expense-discussion");
+  assert.match(d?.body ?? "", /An owner has proposed this[\s\S]*right to use the driveway/);
+  assert.doesNotMatch(d?.body ?? "", /The board is planning/);
+}
 console.log("brain ok");
 })();

@@ -1,3 +1,4 @@
+import { oneOwnersIdea } from "@/workers/gmail/owner-idea.mjs";
 import { isRoad, takeoverSaid } from "@/workers/gmail/road-repair.mjs";
 import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
 import { outsidersUse } from "@/workers/gmail/pool-keys.mjs";
@@ -618,6 +619,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "set-monthly-dues" && typeof got.amounts === "string") { const x = saidAmounts(got.amounts, said); if (x) got.amounts = x; else delete got.amounts; }
   // 候选人已经报上名了，信就不能说“来不及报名”（2026-12-23，si745k）。
   if (id === "board-election" && Array.isArray(got.problems) && got.problems.includes("late") && candidatesIn(said)) got.problems = [...new Set(got.problems.filter((x) => x !== "nomination").map((x) => (x === "late" ? "squeezed" : x)))];
+  // 只是一位业主的主意，信里不能写“董事会正在计划”（2026-12-23，ucmb7z）。
+  if (id === "expense-discussion" && got.idea === undefined && old?.values.idea === undefined && oneOwnersIdea(said)) got.idea = true;
   // 镇里不接管小区的路：他说过的那一句直接进给镇里的信（2026-12-23，u2sr8w）。
   if (id === "repair" && !got.takeover && !old?.values.takeover && isRoad(String(got.problem ?? old?.values.problem ?? ""), String(got.where ?? old?.values.where ?? "")) && takeoverSaid(said)) got.takeover = takeoverSaid(said);
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
