@@ -14,7 +14,9 @@ import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
 import { VIOLATION_AZ, VIOLATION_AZ_CONDO } from './law-notes.mjs';
+import { feeLines } from './fee-before-hearing.mjs';
 import { ruleFilingLines } from './rules-recorded.mjs';
+import { cameraLines } from './security-camera.mjs';
 
 export const VIOLATION_DAYS = 14;
 export const VIOLATION_STANCES = {
@@ -91,6 +93,8 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
     ...(state === 'Arizona' && !fixed ? ['', condo ? VIOLATION_AZ_CONDO : VIOLATION_AZ] : []),
     // 有的州规则要先登记（得州、南卡、马里兰）或先发给业主才算数：请对方给出日期和登记号（rules-recorded.mjs）。
     ...(fixed ? [] : ruleFilingLines(state, condo)),
+    ...(fixed ? [] : cameraLines(state, condo, a)),
+    ...(fixed ? [] : feeLines(state, condo)),
     ...(law && !fixed && state !== 'Arizona' ? ['', `I understand that in ${state}, notice and a hearing before a fine are governed by ${law}. Please tell me how the association is following it in my case.`] : []),
     ...(hold ? ['', 'Until I have this, please do not fine me or take further action on this notice.'] : []),
     '',
