@@ -69,3 +69,21 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
 }
+
+/** 请邻居一起签的要求（2026-12-23，r/HOA 1vnmxt9：想联名请董事会不续约物业，又怕签名的人惹上官司）。
+ * 只放请求，不放对谁的指责，签名页也没有留言栏，签的人只对这几句负责；理由留在他自己那封信里。
+ * 提案写成“我要……”的不能替别人说，不给联署。
+ * @param {{ kind?: string, proposal?: string, director?: boolean }} a @returns {string[]} */
+export function proposalJointItems({ kind = '', proposal = '', director = false }) {
+  const p = String(proposal ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+  if (!p || director || /\b(I|I'm|I'd|me|my|mine)\b/.test(p)) return [];
+  if (kind === 'draft') return [
+    `Change the draft rule before any vote: ${p}`,
+    'Send every owner the revised text and the date of the open meeting where it will be voted on, and let owners speak before the vote',
+  ];
+  return [
+    `Vote on this proposal at the next open board meeting, and record the vote in the minutes: ${p}`,
+    'Tell every owner the date of that meeting in advance, and let owners speak before the vote',
+    'Send every owner the result in writing, with the reason if the answer is no',
+  ];
+}
