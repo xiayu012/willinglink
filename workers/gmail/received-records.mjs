@@ -112,6 +112,16 @@ const whereOf = (page, line = '') => line.match(/^\[((?:Sheet: [^\]]+? )?Row \d+
 const plain = (line) => line.replace(/^\[(?:Sheet: [^\]]*|Row \d+)\]\s*/, '');
 const nameWords = (filename) => String(filename || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_\-.+]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
 
+/* 成句的话里提到“合同”“报告”不等于这就是那份文件；开头就点名的（“This Agreement is made…”“Minutes of the…”）才算。 */
+const INTRO = /^\W*(?:this (?:is (?:an?|the) )?|(?:the |a )?(?:\w+ )?meeting (?:was |of [^.]{0,60} was )?)?$/i;
+function names(line, doc) {
+  const text = plain(line);
+  const at = text.search(doc);
+  if (at < 0) return false;
+  const words = text.match(/[A-Za-z][\w'’-]*/g) || [];
+  const sentence = words.length >= 6 && words.filter((w) => /^[a-z]/.test(w)).length > words.length / 2;
+  return !sentence || INTRO.test(text.slice(0, at));
+}
 /** 是哪几类文件：只看文件名和每页开头。正文里顺口提到“预算”的会议纪要不算预算。 */
 export function typesFound(filename, pages) {
   const found = [];
@@ -125,7 +135,7 @@ export function typesFound(filename, pages) {
       continue;
     }
     for (const t of TYPES) {
-      const line = top.split('\n').find((l) => t.doc.test(l));
+      const line = top.split('\n').find((l) => names(l, t.doc));
       if (line) {
         const at = plain(line).search(t.doc);
         add(t.id, { quote: clip(plain(line).slice(Math.max(0, at - 40)), 90), where: whereOf(page, line) });
