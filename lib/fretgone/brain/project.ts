@@ -4,10 +4,10 @@ import { ownerWords } from "./owner-words";
 
 // 把项目本身打开给 AI 翻（2026-12-19 jimmy：“所有的信息本来自己就存在在那里，我们只是做了一个暴露的动作，打开了接口”）。
 // 不整理、不抄第二份：直接在源文件里搜。代码、注释、设计文档、开发日志都算；文件怎么进产物见 next.config.ts 的 outputFileTracingIncludes。
-// 只有三类不开：会话样本（里面有别的住户的话）、测试（假人假号码会被当真）、二进制和锁文件。这个仓库本来就是公开的。
+// 只有四类不开：会话样本（里面有别的住户的话）、测试（假人假号码会被当真）、二进制和锁文件、卡和查表的规则（lib/fretgone/card，2026-12-23：给代码查表用的，不给模型读）。这个仓库本来就是公开的。
 const ROOTS = ["lib/fretgone", "workers/gmail", "docs", "app", ".claude", "CLAUDE.md"];
 const TEXT = /\.(ts|tsx|mjs|md|sql|yaml)$/;
-const CLOSED = /(^|\/)(node_modules|worktrees|evals|settings[^/]*\.json)(\/|$)|\.test\.|guide-notes\.ts$|\/(guide-cards|card-zh)\/index\.ts$/;
+const CLOSED = /(^|\/)(node_modules|worktrees|evals|settings[^/]*\.json)(\/|$)|\.test\.|guide-notes\.ts$|\/(guide-cards|card-zh)\/index\.ts$|^lib\/fretgone\/card(\/|$)/;
 
 // byId：那一行里没写功能编号，编号只在文件名里，按编号找也要找得到。
 const GROUPED: { folder: string; name: string; byId?: true }[] = [
