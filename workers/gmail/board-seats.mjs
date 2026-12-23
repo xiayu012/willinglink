@@ -21,6 +21,13 @@ export const wantsPeople = (/** @type {string} */ text) => /\bvolunteers?\b|\b(?
 /** 他自己说要辞职信，那就另写。 */
 export const asksToResign = (/** @type {string} */ text) => /\bresign(?:ation|ing)?\b|\bstep(?:ping)? down\b|\bquit(?:ting)?\b/i.test(text);
 
+const words = (/** @type {string} */ x) => new Set(x.toLowerCase().match(/[a-z0-9$]{3,}/g) ?? []);
+/* 同一件事“钱”和“已经做了”两栏都填了（“2027 年刚好收支平衡”）：信里只留一遍。 */
+const same = (/** @type {string} */ a, /** @type {string} */ b) => {
+  const A = words(a), B = words(b);
+  const both = [...A].filter((x) => B.has(x)).length;
+  return both >= 4 && both / Math.min(A.size, B.size) > 0.7;
+};
 const FALLBACK = 'None of these, but I will come to an owners\' meeting and vote';
 /** @param {{ who?: string, directors?: string, money?: string, waiting?: string, reserves?: string, done?: string, leaving?: string, help?: string, jobs?: string, company?: string, hoaName?: string, name?: string, role?: string, home?: string, today?: string }} p */
 export function boardSeatsLetter({ who = '', directors = '', money = '', waiting = '', reserves = '', done = '', leaving = '', help = '', jobs = '', company = '', hoaName = '', name = '', role = '', home = '', today = fineToday() }) {
@@ -28,7 +35,8 @@ export function boardSeatsLetter({ who = '', directors = '', money = '', waiting
   const mine = who === 'director';
   const n = t(directors);
   const left = !n ? 'Our board is short of people.' : /^(1|one)$/i.test(n) ? 'Our board is down to one director.' : /^\d+$|^(two|three|four|five|six|seven)$/i.test(n) ? `Our board is down to ${n} directors.` : `Our board is short of people: ${n}.`;
-  const facts = [...listOf(money), ...listOf(waiting).map((x) => `Waiting now: ${x}`), ...(t(reserves) ? [`Reserves: ${t(reserves)}`] : [])];
+  const did = mine ? listOf(done) : [];
+  const facts = [...listOf(money).filter((x) => !did.some((y) => same(x, y))), ...listOf(waiting).map((x) => `Waiting now: ${x}`), ...(t(reserves) && !/\breserves?\b/i.test(money) ? [/\breserves?\b/i.test(reserves) ? cap(t(reserves)) : `Reserves: ${t(reserves)}`] : [])];
   const work = listOf(jobs).length ? listOf(jobs) : JOBS;
   const picks = ['A board seat until the next election', ...work, FALLBACK];
   return [
@@ -36,7 +44,7 @@ export function boardSeatsLetter({ who = '', directors = '', money = '', waiting
     '',
     `${left} The bills come whether or not anyone serves, and every home pays them.`,
     ...(facts.length ? ['', 'Where we stand:', ...facts.map((x) => `- ${x}.`)] : []),
-    ...(mine && listOf(done).length ? ['', 'What has been done so far:', ...listOf(done).map((x) => `- ${x}.`)] : []),
+    ...(did.length ? ['', 'What has been done so far:', ...did.map((x) => `- ${x}.`)] : []),
     ...(mine && t(leaving) ? ['', `I am leaving the board ${t(leaving)}. Someone has to be in place before then.`] : []),
     '',
     'You do not have to take on everything. Please pick one:',

@@ -5,7 +5,7 @@ import { lettersIn, sameNetworkFits } from "./plate";
 import { ourLaw } from "./our-law";
 import { pickFeatures } from "./picker";
 import { guardReply, sameQuestion } from "./brain";
-import { legalBasis } from "./law-search";
+import { isBill, legalBasis } from "./law-search";
 import { offeredToWrite, askedForYes, wroteItHere, cleanBrainState, stateFromLetters, ownStory, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, replacesReply, streamer, alreadySaid, unsaid, plain, record } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
@@ -593,6 +593,9 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["rules-vote"]);
   assert.match(made?.drafts[0].body ?? "", /Send every home one corrected notice/);
 }
+// 没通过的议案不能当法条引（2026-12-23，1wu0ry6）
+assert.ok(isBill("https://www.scstatehouse.gov/sess109_1991-1992/bills/3788.htm") && isBill("https://billstatus.ls.state.ms.us/documents/2011/html/HB/1300-1399/HB1366IN.htm"));
+assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_0050/section_0200/0350-0020-0050-0200.html") && !isBill("https://www.scstatehouse.gov/Archives/CodeofLaws2024/t33c031"));
 // 没人肯接、任期满才走（2026-12-23，1wu0ry6）：不替他当场辞职，招人的信不等“还剩几位董事”
 {
   const said = "I'm the treasurer of an HOA in South Carolina and really the only board member who does anything. Nobody will volunteer. My term ends next year and I'm not running again.";
@@ -909,6 +912,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(needsInquiry(said), true);
   assert.equal(needsInquiry("I live in an HOA of single-family homes in Florida and the board never answers my emails"), false);
   assert.equal(needsInquiry("Our HOA in Washington ignores my letters"), true);
+}
+// 协会注销二十年，自己这边在重办，有一户说是自愿的（2026-12-23，tilk0u）：写给每一户，另一封给律师
+{
+  const said = "Our 22-home neighborhood in Ohio has CC&Rs, but the HOA was inactive and administratively dissolved 20 years ago. One investor owns 13 homes. The HOA is being reformed and papers are filed. One homeowner tells everyone the new HOA is totally voluntary and has no powers.";
+  const { needsRestart } = await import("./first-step");
+  assert.equal(needsRestart(said), true);
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "good-standing", facts: { state: "Ohio", side: "board", status: "administratively dissolved 20 years ago", bigOwner: "One investor owns 13 homes" } })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "good-standing");
+  assert.match(d?.body ?? "", /^To every owner[\s\S]*administratively dissolved 20 years ago[\s\S]*One investor owns 13 homes, so/);
 }
 console.log("brain ok");
 })();
