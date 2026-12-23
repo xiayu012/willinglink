@@ -297,10 +297,16 @@ export function someoneEntered(said: string): boolean {
   return clauses.some((c) => /\b(entered|came (?:in|into|inside)|went (?:in|into|inside)|walked (?:in|into)|was (?:in|inside) (?:my|our)|were (?:in|inside) (?:my|our)|let (?:themselves|himself|herself) in|broke in(?:to)?|placed|put .{0,40}(?:on|over) .{0,20}?(?:my|our)|removed .{0,40}from (?:my|our)|came (?:on|onto) (?:my|our)|on my property)\b|进了|进来了|闯进/i.test(c) && !/\b(will|would|threaten|may|might|could|plan(?:s|ning)? to|going to)\b|威胁|要进/i.test(c));
 }
 
+export function holdsApproval(said: string): boolean {
+  return /certificate of compliance|written approval|approval (letter|email)s?|\b(was|were|been|board|committee|developer|arc|acc) approved\b|approved (it|this|them|my|our|the)\b|批准过|合规证书/i.test(said) && !/\b(exception|variance|waiver)\b|通融|豁免/i.test(said);
+}
+
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
   const form = formOf(id);
+  // 手里有批准的人不写“请通融一次”：那封信开头就认了规矩适用于他（2026-12-23 丙烷罐帖：有开发商合规证书，网站却替他求通融）。他自己要通融才写。
+  if (id === "exception-request" && holdsApproval(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They hold an approval, so this letter would concede the rule. Draft violation-response or change-request instead." };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
   const facts = Object.fromEntries(Object.entries(given).map(([k, x]) => [k, typeof x === "string" && form?.fields.some((f2) => f2.key === k && f2.kind === "list") ? x.split(/[,;]/).map((y) => y.trim()).filter(Boolean) : x]));
   const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
