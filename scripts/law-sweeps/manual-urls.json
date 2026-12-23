@@ -4,6 +4,10 @@
   {
    "url": "https://www.wyoleg.gov/statutes/compress/title34.pdf",
    "act": "condo 34-20"
+  },
+  {
+   "url": "https://www.wyoleg.gov/statutes/compress/title16.pdf",
+   "act": "public records"
   }
  ],
  "South Carolina": [
@@ -14,6 +18,10 @@
   {
    "url": "https://www.scstatehouse.gov/code/t16c011.php",
    "act": "towing"
+  },
+  {
+   "url": "https://www.scstatehouse.gov/code/t30c004.php",
+   "act": "public records"
   }
  ],
  "New York": [
@@ -62,6 +70,22 @@
   {
    "url": "https://www.nysenate.gov/legislation/laws/GBS/399-V",
    "act": "towing"
+  },
+  {
+   "url": "https://www.nysenate.gov/legislation/laws/PBO/87",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.nysenate.gov/legislation/laws/PBO/89",
+   "act": "public records"
+  },
+  {
+   "url": "https://newyork.public.law/laws/n.y._public_officers_law_section_87",
+   "act": "public records"
+  },
+  {
+   "url": "https://newyork.public.law/laws/n.y._public_officers_law_section_89",
+   "act": "public records"
   }
  ],
  "Rhode Island": [
@@ -74,6 +98,26 @@
   {
    "url": "https://webserver.rilegislature.gov/Statutes/TITLE39/39-12.1/39-12.1-12.htm",
    "act": "towing"
+  },
+  {
+   "url": "https://webserver.rilegislature.gov/Statutes/TITLE38/38-2/38-2-3.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://webserver.rilegislature.gov/Statutes/TITLE38/38-2/38-2-4.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://webserver.rilegislature.gov/Statutes/TITLE38/38-2/38-2-7.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://webserver.rilegislature.gov/Statutes/TITLE38/38-2/38-2-8.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://webserver.rilegislature.gov/Statutes/TITLE38/38-2/38-2-9.htm",
+   "act": "public records"
   }
  ],
  "Massachusetts": [
@@ -82,12 +126,28 @@
    "act": "nonprofit c.180",
    "from": 1,
    "to": 30
+  },
+  {
+   "url": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleX/Chapter66/Section10",
+   "act": "public records"
+  },
+  {
+   "url": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleX/Chapter66/Section10A",
+   "act": "public records"
   }
  ],
  "Puerto Rico": [
   {
    "url": "https://bvirtualogp.pr.gov/ogp/Bvirtual/leyesreferencia/PDF/Corporaciones%20Privadas/164-2009/164-2009.pdf",
    "act": "corporations Ley 164-2009"
+  },
+  {
+   "url": "https://bvirtualogp.pr.gov/ogp/Bvirtual/leyesreferencia/PDF/141-2019.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.lexjuris.com/lexlex/Leyes2019/lexl2019141.htm",
+   "act": "public records"
   }
  ],
  "Guam": [
@@ -110,6 +170,14 @@
   {
    "url": "https://col.guamcourts.gov/sites/default/files/21gc045.pdf",
    "act": "condo 21 GCA ch.45"
+  },
+  {
+   "url": "https://www.guamcourts.org/CompilerofLaws/GCA/05gca/5gc010.PDF",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.guamcourts.gov/CompilerofLaws/GCA/05gca/5gc010.PDF",
+   "act": "public records"
   }
  ],
  "Kansas": [
@@ -133,12 +201,84 @@
    "from": 1,
    "to": 23,
    "pad": 4
+  },
+  {
+   "url": "https://www.ksrevisor.org/statutes/chapters/ch45/045_002_0018.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.ksrevisor.org/statutes/chapters/ch45/045_002_0019.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.ksrevisor.org/statutes/chapters/ch45/045_002_0022.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.ksrevisor.org/statutes/chapters/ch45/045_002_0023.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.ksrevisor.org/statutes/chapters/ch45/045_002_0051.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.ksrevisor.gov/statutes/chapters/ch45/045_002_0018.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.ksrevisor.gov/statutes/chapters/ch45/045_002_0019.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.ksrevisor.gov/statutes/chapters/ch45/045_002_0022.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.ksrevisor.gov/statutes/chapters/ch45/045_002_0023.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.ksrevisor.gov/statutes/chapters/ch45/045_002_0051.html",
+   "act": "public records"
   }
  ],
  "California": [
   {
    "url": "https://california.public.law/codes/ca_veh_code_section_22658",
    "act": "towing Veh. Code 22658"
+  },
+  {
+   "url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=GOV&sectionNum=7922.525.",
+   "act": "public records"
+  },
+  {
+   "url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=GOV&sectionNum=7922.530.",
+   "act": "public records"
+  },
+  {
+   "url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=GOV&sectionNum=7922.535.",
+   "act": "public records"
+  },
+  {
+   "url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=GOV&sectionNum=7922.540.",
+   "act": "public records"
+  },
+  {
+   "url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=GOV&sectionNum=7922.600.",
+   "act": "public records"
+  },
+  {
+   "url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=GOV&sectionNum=7923.000.",
+   "act": "public records"
+  },
+  {
+   "url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=GOV&sectionNum=7923.005.",
+   "act": "public records"
+  },
+  {
+   "url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=GOV&sectionNum=7923.115.",
+   "act": "public records"
   }
  ],
  "Florida": [
@@ -170,30 +310,90 @@
     "0801",
     "0802"
    ]
+  },
+  {
+   "url": "https://florida.public.law/statutes/fla._stat._section_119.07",
+   "act": "public records"
+  },
+  {
+   "url": "https://florida.public.law/statutes/fla._stat._section_119.10",
+   "act": "public records"
+  },
+  {
+   "url": "https://florida.public.law/statutes/fla._stat._section_119.11",
+   "act": "public records"
+  },
+  {
+   "url": "https://florida.public.law/statutes/fla._stat._section_119.12",
+   "act": "public records"
+  },
+  {
+   "url": "https://florida.public.law/statutes/fla._stat._section_16.60",
+   "act": "public records"
   }
  ],
  "Texas": [
   {
    "url": "https://texas.public.law/statutes/tex._occ._code_section_2308.252",
    "act": "towing Occ. Code 2308.252"
+  },
+  {
+   "url": "https://statutes.capitol.texas.gov/Docs/GV/htm/GV.552.htm",
+   "act": "public records"
   }
  ],
  "Arizona": [
   {
    "url": "https://www.azleg.gov/ars/33/01818.htm",
    "act": "towing"
+  },
+  {
+   "url": "https://www.azleg.gov/ars/39/00121.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.azleg.gov/ars/39/00121-01.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.azleg.gov/ars/39/00121-02.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.azleg.gov/ars/41/01376-01.htm",
+   "act": "public records"
   }
  ],
  "Colorado": [
   {
    "url": "https://colorado.public.law/statutes/crs_40-10.1-405",
    "act": "towing"
+  },
+  {
+   "url": "https://colorado.public.law/statutes/crs_24-72-203",
+   "act": "public records"
+  },
+  {
+   "url": "https://colorado.public.law/statutes/crs_24-72-204",
+   "act": "public records"
+  },
+  {
+   "url": "https://colorado.public.law/statutes/crs_24-72-205",
+   "act": "public records"
   }
  ],
  "Illinois": [
   {
    "url": "https://www.ilga.gov/legislation/ilcs/fulltext.asp?DocName=062500050K4-203",
    "act": "towing"
+  },
+  {
+   "url": "https://www.ilga.gov/legislation/ilcs/ilcs3.asp?ActID=85&ChapterID=2",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.ilga.gov/Legislation/ILCS/Articles?ActID=85&ChapterID=2",
+   "act": "public records"
   }
  ],
  "Maryland": [
@@ -204,6 +404,46 @@
   {
    "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gtr&section=21-10A-04",
    "act": "towing"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=ggp&section=4-103&enactments=false",
+   "act": "public records"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=ggp&section=4-201&enactments=false",
+   "act": "public records"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=ggp&section=4-202&enactments=false",
+   "act": "public records"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=ggp&section=4-203&enactments=false",
+   "act": "public records"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=ggp&section=4-206&enactments=false",
+   "act": "public records"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=ggp&section=4-1A-05&enactments=false",
+   "act": "public records"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=ggp&section=4-1A-06&enactments=false",
+   "act": "public records"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=ggp&section=4-1A-07&enactments=false",
+   "act": "public records"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=ggp&section=4-1B-04&enactments=false",
+   "act": "public records"
+  },
+  {
+   "url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=ggp&section=4-362&enactments=false",
+   "act": "public records"
   }
  ],
  "Minnesota": [
@@ -214,12 +454,36 @@
   {
    "url": "https://www.revisor.mn.gov/statutes/cite/515B.3-107",
    "act": "towing"
+  },
+  {
+   "url": "https://www.revisor.mn.gov/statutes/cite/13.03",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.revisor.mn.gov/statutes/cite/13.072",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.revisor.mn.gov/statutes/cite/13.08",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.revisor.mn.gov/statutes/cite/13.085",
+   "act": "public records"
   }
  ],
  "New Hampshire": [
   {
    "url": "https://gc.nh.gov/rsa/html/XXI/262/262-40-a.htm",
    "act": "towing"
+  },
+  {
+   "url": "https://www.gencourt.state.nh.us/rsa/html/VI/91-A/91-A-mrg.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://gc.nh.gov/rsa/html/VI/91-A/91-A-mrg.htm",
+   "act": "public records"
   }
  ],
  "Ohio": [
@@ -230,18 +494,70 @@
   {
    "url": "https://codes.ohio.gov/ohio-revised-code/section-4513.601",
    "act": "towing"
+  },
+  {
+   "url": "https://codes.ohio.gov/ohio-revised-code/section-149.43",
+   "act": "public records"
+  },
+  {
+   "url": "https://codes.ohio.gov/ohio-revised-code/section-2743.75",
+   "act": "public records"
   }
  ],
  "Oregon": [
   {
    "url": "https://www.oregonlegislature.gov/bills_laws/ors/ors098.html",
    "act": "towing"
+  },
+  {
+   "url": "https://www.oregonlegislature.gov/bills_laws/ors/ors192.html",
+   "act": "public records"
   }
  ],
  "Utah": [
   {
    "url": "https://le.utah.gov/xcode/Title72/Chapter9/72-9-S603.html",
    "act": "towing"
+  },
+  {
+   "url": "https://le.utah.gov/xcode/Title63G/Chapter2/63G-2-S201.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://le.utah.gov/xcode/Title63G/Chapter2/63G-2-S203.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://le.utah.gov/xcode/Title63G/Chapter2/63G-2-S204.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://le.utah.gov/xcode/Title63G/Chapter2/63G-2-S205.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://le.utah.gov/xcode/Title63G/Chapter2/63G-2-S401.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://le.utah.gov/xcode/Title63G/Chapter2/63G-2-S400.5.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://le.utah.gov/xcode/Title63G/Chapter2/63G-2-S402.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://le.utah.gov/xcode/Title63G/Chapter2/63G-2-S403.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://le.utah.gov/xcode/Title63G/Chapter2/63G-2-S404.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://le.utah.gov/xcode/Title63G/Chapter2/63G-2.html",
+   "act": "public records"
   }
  ],
  "Virginia": [
@@ -252,12 +568,40 @@
   {
    "url": "https://law.lis.virginia.gov/vacode/title46.2/chapter12/section46.2-1232/",
    "act": "towing"
+  },
+  {
+   "url": "https://law.lis.virginia.gov/vacode/title2.2/chapter37/section2.2-3704/",
+   "act": "public records"
+  },
+  {
+   "url": "https://law.lis.virginia.gov/vacode/title2.2/chapter37/section2.2-3704.1/",
+   "act": "public records"
+  },
+  {
+   "url": "https://law.lis.virginia.gov/vacode/title2.2/chapter37/section2.2-3713/",
+   "act": "public records"
+  },
+  {
+   "url": "https://law.lis.virginia.gov/vacode/title2.2/chapter37/section2.2-3714/",
+   "act": "public records"
+  },
+  {
+   "url": "https://law.lis.virginia.gov/vacode/title2.2/chapter37/section2.2-3706.1/",
+   "act": "public records"
+  },
+  {
+   "url": "https://law.lis.virginia.gov/vacode/title2.2/chapter37/section2.2-3700/",
+   "act": "public records"
   }
  ],
  "Washington": [
   {
    "url": "https://app.leg.wa.gov/RCW/default.aspx?cite=46.55.070",
    "act": "towing"
+  },
+  {
+   "url": "https://app.leg.wa.gov/RCW/default.aspx?cite=42.56&full=true",
+   "act": "public records"
   }
  ],
  "Wisconsin": [
@@ -284,12 +628,404 @@
     "0728",
     "0730"
    ]
+  },
+  {
+   "url": "https://docs.legis.wisconsin.gov/statutes/statutes/19/ii/35",
+   "act": "public records"
+  },
+  {
+   "url": "https://docs.legis.wisconsin.gov/statutes/statutes/19/ii/37",
+   "act": "public records"
   }
  ],
  "Nevada": [
   {
    "url": "https://www.leg.state.nv.us/nrs/nrs-082.html",
    "act": "nonprofit corporations ch.82"
+  },
+  {
+   "url": "https://www.leg.state.nv.us/nrs/nrs-239.html",
+   "act": "public records"
+  }
+ ],
+ "Alabama": [
+  {
+   "url": "https://legiscan.com/AL/text/SB270/id/2994713/Alabama-2024-SB270-Enrolled.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://randolphcountyal.gov/wp-content/uploads/2024/09/1.Act-2024-278-PWP.pdf",
+   "act": "public records"
+  }
+ ],
+ "Alaska": [
+  {
+   "url": "https://www.law.alaska.gov/doclibrary/APRA.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://dec.alaska.gov/media/18536/3-08-2aac96.pdf",
+   "act": "public records"
+  }
+ ],
+ "Arkansas": [
+  {
+   "url": "https://media.ark.org/ag/APA-045-2026-FOIA-Handbook-22nd-Edition.pdf",
+   "act": "public records"
+  }
+ ],
+ "Connecticut": [
+  {
+   "url": "https://www.cga.ct.gov/current/pub/chap_014.htm",
+   "act": "public records"
+  }
+ ],
+ "Delaware": [
+  {
+   "url": "https://delcode.delaware.gov/title29/c100/index.html",
+   "act": "public records"
+  }
+ ],
+ "District of Columbia": [
+  {
+   "url": "https://code.dccouncil.gov/us/dc/council/code/sections/2-532",
+   "act": "public records"
+  },
+  {
+   "url": "https://code.dccouncil.gov/us/dc/council/code/sections/2-537",
+   "act": "public records"
+  }
+ ],
+ "Georgia": [
+  {
+   "url": "https://www.georgiaarchives.org/assets/documents/Open_Records_Act_2021.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://law.georgia.gov/documents/open-records-act",
+   "act": "public records"
+  }
+ ],
+ "Hawaii": [
+  {
+   "url": "https://www.capitol.hawaii.gov/hrscurrent/Vol02_Ch0046-0115/HRS0092F/HRS_0092F-0011.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.capitol.hawaii.gov/hrscurrent/Vol02_Ch0046-0115/HRS0092F/HRS_0092F-0015.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.capitol.hawaii.gov/hrscurrent/Vol02_Ch0046-0115/HRS0092F/HRS_0092F-0015_0005.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.capitol.hawaii.gov/hrscurrent/Vol02_Ch0046-0115/HRS0092F/HRS_0092F-0042.htm",
+   "act": "public records"
+  },
+  {
+   "url": "https://oip.hawaii.gov/laws-rules-opinions/uipa/",
+   "act": "public records"
+  },
+  {
+   "url": "https://oip.hawaii.gov/wp-content/uploads/2013/08/UIPA-Rules.pdf",
+   "act": "public records"
+  }
+ ],
+ "Idaho": [
+  {
+   "url": "https://legislature.idaho.gov/statutesrules/idstat/title74/t74ch1/sect74-102/",
+   "act": "public records"
+  },
+  {
+   "url": "https://legislature.idaho.gov/statutesrules/idstat/title74/t74ch1/sect74-103/",
+   "act": "public records"
+  },
+  {
+   "url": "https://legislature.idaho.gov/statutesrules/idstat/title74/t74ch1/sect74-115/",
+   "act": "public records"
+  },
+  {
+   "url": "https://legislature.idaho.gov/statutesrules/idstat/title74/t74ch1/sect74-116/",
+   "act": "public records"
+  }
+ ],
+ "Indiana": [
+  {
+   "url": "https://iga.in.gov/ic/2025/Title_5/Article_14/Chapter_3.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://iga.in.gov/ic/2025/Title_5/Article_14/Chapter_5.pdf",
+   "act": "public records"
+  }
+ ],
+ "Iowa": [
+  {
+   "url": "https://www.legis.iowa.gov/docs/code/22.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.legis.iowa.gov/docs/code/23.pdf",
+   "act": "public records"
+  }
+ ],
+ "Kentucky": [
+  {
+   "url": "https://apps.legislature.ky.gov/law/acts/21RS/documents/0160.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.ag.ky.gov/Resources/orom/2026/26-ORD-217.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://codelibrary.amlegal.com/codes/edgewood/latest/edgewood_ky/0-0-0-790",
+   "act": "public records"
+  }
+ ],
+ "Louisiana": [
+  {
+   "url": "https://legis.la.gov/LegisDocs/CLE/2023/Public_Records_Law.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://legis.la.gov/LEGIS/LawPrint.aspx?d=99703",
+   "act": "public records"
+  }
+ ],
+ "Maine": [
+  {
+   "url": "https://legislature.maine.gov/statutes/1/title1sec408-A.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://legislature.maine.gov/statutes/1/title1sec409.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://legislature.maine.gov/statutes/1/title1sec410.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://legislature.maine.gov/statutes/1/title1sec413.html",
+   "act": "public records"
+  }
+ ],
+ "Michigan": [
+  {
+   "url": "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-15-231",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-15-233",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-15-234",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-15-235",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-15-240",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-15-240a",
+   "act": "public records"
+  }
+ ],
+ "Mississippi": [
+  {
+   "url": "https://www.ethics.ms.gov/node/40",
+   "act": "public records"
+  }
+ ],
+ "Missouri": [
+  {
+   "url": "https://revisor.mo.gov/main/OneSection.aspx?section=610.023",
+   "act": "public records"
+  },
+  {
+   "url": "https://revisor.mo.gov/main/OneSection.aspx?section=610.026",
+   "act": "public records"
+  },
+  {
+   "url": "https://revisor.mo.gov/main/OneSection.aspx?section=610.027",
+   "act": "public records"
+  },
+  {
+   "url": "https://revisor.mo.gov/main/OneSection.aspx?section=610.011",
+   "act": "public records"
+  }
+ ],
+ "Montana": [
+  {
+   "url": "https://archive.legmt.gov/bills/mca/title_0020/chapter_0060/part_0100/section_0030/0020-0060-0100-0030.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://archive.legmt.gov/bills/mca/title_0020/chapter_0060/part_0100/section_0060/0020-0060-0100-0060.html",
+   "act": "public records"
+  },
+  {
+   "url": "https://archive.legmt.gov/bills/mca/title_0020/chapter_0060/part_0100/section_0090/0020-0060-0100-0090.html",
+   "act": "public records"
+  }
+ ],
+ "Nebraska": [
+  {
+   "url": "https://nebraskalegislature.gov/laws/statutes.php?statute=84-712",
+   "act": "public records"
+  },
+  {
+   "url": "https://nebraskalegislature.gov/laws/statutes.php?statute=84-712.01",
+   "act": "public records"
+  },
+  {
+   "url": "https://nebraskalegislature.gov/laws/statutes.php?statute=84-712.03",
+   "act": "public records"
+  },
+  {
+   "url": "https://nebraskalegislature.gov/laws/statutes.php?statute=84-712.04",
+   "act": "public records"
+  }
+ ],
+ "New Jersey": [
+  {
+   "url": "https://nj.gov/grc/laws/act/Readable%20Version%20of%20OPRA%20(Sept%202024)(P.L.%202024,%20c.16).pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://pub.njleg.gov/bills/2024/AL24/16_.HTM",
+   "act": "public records"
+  }
+ ],
+ "New Mexico": [
+  {
+   "url": "https://edd.newmexico.gov/wp-content/uploads/2024/06/NMDOJ-IPRA-Guide-Ninth-Edition.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://nmlegis.gov/Sessions/25%20Regular/bills/house/HB0497.PDF",
+   "act": "public records"
+  }
+ ],
+ "North Carolina": [
+  {
+   "url": "https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/ByChapter/Chapter_132.html",
+   "act": "public records"
+  }
+ ],
+ "North Dakota": [
+  {
+   "url": "https://ndlegis.gov/cencode/t44c04.pdf",
+   "act": "public records"
+  }
+ ],
+ "Oklahoma": [
+  {
+   "url": "https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os51.pdf",
+   "act": "public records"
+  }
+ ],
+ "Pennsylvania": [
+  {
+   "url": "https://www.legis.state.pa.us/WU01/LI/LI/US/HTM/2008/0/0003..HTM",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.openrecords.pa.gov/Documents/RTKL/RTKL.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.palegis.us/statutes/unconsolidated/law-information/view-statute?txtType=HTM&yr=2008&sessInd=0&smthLwInd=0&act=3",
+   "act": "public records"
+  }
+ ],
+ "South Dakota": [
+  {
+   "url": "https://sdlegislature.gov/api/Statutes/1-27.html?all=true",
+   "act": "public records"
+  },
+  {
+   "url": "https://sdlegislature.gov/api/Statutes/1-27.html",
+   "act": "public records"
+  }
+ ],
+ "Tennessee": [
+  {
+   "url": "https://www.mtas.tennessee.edu/reference/tennessee-public-records-statutes",
+   "act": "public records"
+  },
+  {
+   "url": "https://mtas.tennessee.edu/system/files/mrln/mknowledge/reference/20161130PublicRecordsAct.pdf",
+   "act": "public records"
+  }
+ ],
+ "Vermont": [
+  {
+   "url": "https://legislature.vermont.gov/statutes/section/01/005/00316",
+   "act": "public records"
+  },
+  {
+   "url": "https://legislature.vermont.gov/statutes/section/01/005/00318",
+   "act": "public records"
+  },
+  {
+   "url": "https://legislature.vermont.gov/statutes/section/01/005/00319",
+   "act": "public records"
+  }
+ ],
+ "West Virginia": [
+  {
+   "url": "https://code.wvlegislature.gov/29B-1-3/",
+   "act": "public records"
+  },
+  {
+   "url": "https://code.wvlegislature.gov/29B-1-5/",
+   "act": "public records"
+  },
+  {
+   "url": "https://code.wvlegislature.gov/29B-1-7/",
+   "act": "public records"
+  }
+ ],
+ "U.S. Virgin Islands": [
+  {
+   "url": "https://law.ungovr.org/records/us/vi",
+   "act": "public records"
+  },
+  {
+   "url": "https://media.freedom.press/media/documents/_USVI_Sunshine_letter_2.pdf",
+   "act": "public records"
+  }
+ ],
+ "Northern Mariana Islands": [
+  {
+   "url": "https://www.cnmilaw.org/pdf/cmc_section/T1/9917.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://www.cnmilaw.org/pdf/cmc_section/T1/9918.pdf",
+   "act": "public records"
+  },
+  {
+   "url": "https://law.ungovr.org/records/us/mp",
+   "act": "public records"
+  }
+ ],
+ "American Samoa": [
+  {
+   "url": "https://law.ungovr.org/records/us/as",
+   "act": "public records"
+  },
+  {
+   "url": "https://asbar.org/?p=2405",
+   "act": "public records"
   }
  ]
 }
