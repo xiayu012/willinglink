@@ -61,7 +61,11 @@ const GUIDE_FORMS: Form[] = [
       kindField,
       { key: "candidates", free: true, about: "election only: names of the people running with this owner, separated by semicolons; include the owner if they are running", kind: "string" },
       { key: "meetingDate", about: "election only: date of the election meeting, only a calendar date the person gave", kind: "string" },
-      { key: "homes", about: "election only: number of homes in the community, digits only, if said", kind: "string" },
+      { key: "homes", about: "Number of homes (units or lots)", kind: "string" },
+      /* 2026-12-23，读帖 1xjvt1i：开会、罢免、联名信三种以前一项都带不过去，页面是空的。 */
+      { key: "directors", free: true, about: "Remove director(s)", kind: "string" },
+      { key: "items", free: true, long: true, about: "What the meeting should decide, or what we ask the board (one per line)", kind: "string" },
+      { key: "bylawsPct", about: "Percentage your bylaws require to call a special meeting", kind: "string" },
       { key: "quorum", about: "election only: percentage of homes the bylaws require for a meeting to count, if said", kind: "string" },
       ...WHO,
     ],

@@ -78,3 +78,7 @@ console.log('records request tests passed');
   assert.match(w({ state: 'Tennessee', house: true }), /under Tenn\. Code §48-66-102, as/);
   assert.match(w({ state: 'Tennessee', condo: true }), /under Tenn\. Code §66-27-417, as/);
 }
+
+// 经过里说了没人回，不再说第二遍（2026-12-23）
+assert.doesNotMatch(recordsRequestLetter({ asked: 'by email; the association has not answered', answer: 'none' }), /I have not had an answer/);
+assert.match(recordsRequestLetter({ asked: 'by email on March 3', answer: 'none' }), /March 3\. I have not had an answer\./);

@@ -25,7 +25,7 @@ const CONCEPTS: [ask: RegExp, inLetter: RegExp][] = [
 const sameQuestion = (ask: string, line: string) => CONCEPTS.some(([a, l]) => a.test(ask) && (l.test(line) || a.test(line)));
 
 /** @param raw 模型交来的；said 用户自己说过的话；read 这段对话里工具返回过的原文（法条等）；body 代码写好的信。 */
-export function keepAsks(raw: unknown, { said, read, body }: { said: string; read: string; body: string }): string[] {
+export function keepAsks(raw: unknown, { said, read, body, covered = [] }: { said: string; read: string; body: string; covered?: RegExp[] }): string[] {
   const list = Array.isArray(raw) ? raw : typeof raw === "string" && raw.trim() ? [raw] : [];
   const known = flat(`${read}\n${body}`);
   const has = flat(body);
@@ -40,6 +40,7 @@ export function keepAsks(raw: unknown, { said, read, body }: { said: string; rea
     if ((t.match(CITE) ?? []).some((c) => !known.includes(flat(c)))) continue;
     // 金额：只收他自己说过的数。
     if ((t.match(/\$\s?[\d,]+(?:\.\d+)?/g) ?? []).some((a) => !money.includes(flat(a)))) continue;
+    if (covered.some((re) => re.test(t))) continue;
     if (!/[.!?]$/.test(t)) t += ".";
     // 信里已经有的不重复。
     const key = flat(t).slice(0, 48);
