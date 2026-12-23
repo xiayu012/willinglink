@@ -31,6 +31,7 @@ const TESTS = [
   'workers/gmail/account-dispute.test.mjs',
   'workers/gmail/contest-lien.test.mjs',
   'workers/gmail/presuit-offer.test.mjs',
+  'workers/gmail/public-records.test.mjs',
   'workers/gmail/emergency-repair.test.mjs',
   'workers/gmail/emergency-photos.test.mjs',
   'workers/gmail/emergency-photos-9.test.mjs',

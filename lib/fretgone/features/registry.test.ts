@@ -133,7 +133,7 @@ assert.deepEqual(coverage, [], `tools not connected to the AI:\n${coverage.join(
   const BY_CODE: Record<string, string> = { "presuit-offer": "lib/fretgone/brain/first-step.ts", "decide-without-meeting": "lib/fretgone/features/defs/decide-without-meeting.ts" };
   for (const [id, file] of Object.entries(BY_CODE)) assert(!CARDS[id] && fs.existsSync(path.join(__dirname, "../../..", file)), `${id}: it has a note now, or ${file} is gone; fix BY_CODE`);
   for (const f of ALL_FEATURES) {
-    if (BY_CODE[f.id]) continue;
+    if (BY_CODE[f.id] || f.hidden) continue; // hidden：说明文字还没批，网站 AI 看不见它，不用卡
     assert(CARDS[f.id] || OLD.includes(f.id), `${f.id}: add an insider note (use, avoid, cannot) in lib/fretgone/open/guide-cards.ts so the search guide knows when to offer it`);
     assert(!(CARDS[f.id] && OLD.includes(f.id)), `${f.id}: it has a note now, remove it from the OLD list here`);
   }
