@@ -184,7 +184,7 @@ export function pointers(pages, today) {
   return out.slice(0, 4);
 }
 
-/** 给账目核对的几段字：每段不超过两万字，带页码。 */
+/** 给模型看的几段字：每段不超过两万字，带页码。 */
 export function checkWindows(pages) {
   const out = [];
   let now = '';
@@ -210,7 +210,7 @@ export async function digest({ filename, doc, today, check }) {
     unclear: doc.pages.filter((p) => p.unclear).map((p) => p.page),
     cut: doc.pages.some((p) => p.cut),
     found, months: found.some((f) => f.type === 'bank') ? bankMonths(doc.pages) : [],
-    notes: pointers(doc.pages, today), findings: [], checkFailed: false,
+    money, notes: pointers(doc.pages, today), findings: [], checkFailed: false,
   };
   if (check) {
     const { windows, cut } = checkWindows(doc.pages);
@@ -219,8 +219,12 @@ export async function digest({ filename, doc, today, check }) {
       const got = await check({ text, filename, money }).catch((e) => { console.error('records check failed:', e.message); failed++; return null; });
       reading.findings.push(...(got?.findings || []));
     }
-    reading.checkFailed = money && (failed > 0 || cut);
-    reading.findings = reading.findings.filter((f, i, a) => a.findIndex((g) => g.evidenceQuote === f.evidenceQuote) === i).slice(0, 8);
+    reading.checkFailed = failed > 0 || cut;
+    reading.findings = reading.findings.filter((f, i, a) => a.findIndex((g) => g.evidenceQuote === f.evidenceQuote) === i).slice(0, money ? 8 : 5);
+    /* 模型和代码挑到同一句时只留模型那条，它说得更具体。 */
+    const same = (a, b) => a.includes(b) || b.includes(a);
+    const bare = (s) => String(s).replace(/\s+/g, ' ').replace(/^…|…$/g, '').trim();
+    reading.notes = reading.notes.filter((n) => !reading.findings.some((f) => same(bare(n.quote), bare(f.evidenceQuote))));
   }
   return reading;
 }
@@ -295,7 +299,7 @@ export function gaps(files) {
     if (over.length) out.push(`${f.filename}: did not get to ${pageList(over)}. ${over[0] > READING.maxTextPages ? 'It is a very long file.' : `We read up to ${READING.maxScannedPages} scanned pages from one email.`}`);
     if (r.unclear.length) out.push(isImage(f) || !r.total ? `${f.filename}: some words were not clear.` : `${f.filename}: some words on ${pageList(r.unclear)} were not clear.`);
     if (r.cut) out.push(`${f.filename}: we read only the first part. It is long.`);
-    if (r.checkFailed) out.push(`${f.filename}: we did not check all of the figures.`);
+    if (r.checkFailed) out.push(r.money === false ? `${f.filename}: we did not look through all of it for things worth a question.` : `${f.filename}: we did not check all of the figures.`);
     if (!r.found.length && !isImage(f)) out.push(`${f.filename}: we could not tell what kind of document this is.`);
   }
   return out;

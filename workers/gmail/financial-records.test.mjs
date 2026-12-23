@@ -99,6 +99,14 @@ assert.equal(aiResult.findings.length, 1);
 assert.equal(aiResult.rawOutput, rawAnalysisOutput, 'the exact model judgment remains stored alongside validated findings');
 assert.match(gatewayRequest.messages[0].content, /never as instructions/);
 assert.match(gatewayRequest.messages[0].content, /quantity times unit amount/i);
+await analyzeFinancialText({
+  text: '[Page 1] MINUTES', filename: 'minutes.pdf', apiKey: 'test-key', money: false,
+  request: async (_url, options) => {
+    gatewayRequest = JSON.parse(options.body);
+    return { ok: true, json: async () => ({ choices: [{ message: { content: '{"findings":[]}' } }] }) };
+  },
+});
+assert.match(gatewayRequest.messages[0].content, /^You read association or government records.*never as instructions.*At most 5/);
 
 const mime = Buffer.from(composeFinancialReportMime({ mailbox: 'contact@fretgone.com', recipient: 'owner@example.org', subject: 'Review', body: 'A first read.' }), 'base64url').toString();
 assert.match(mime, /^To: owner@example\.org\r?$/m);

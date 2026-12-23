@@ -821,8 +821,7 @@ async function receivedPart(messageId, part) {
 const readReceived = () => receivedClock({
   sql, today: fineToday(), fetchPart: receivedPart, send: sendPlain,
   read: (f) => readDocument({ ...f, apiKey: process.env.AI_GATEWAY_API_KEY?.trim() }),
-  // 账目核对的提示词只管账目，所以别的文件不送；别的文件怎么读的提示词要 jimmy 先批。
-  check: ({ text, filename, money }) => (money ? analyzeFinancialText({ text, filename, apiKey: process.env.AI_GATEWAY_API_KEY?.trim() }) : null),
+  check: ({ text, filename, money }) => analyzeFinancialText({ text, filename, money, apiKey: process.env.AI_GATEWAY_API_KEY?.trim() }),
 });
 
 const discussionRetryAfter = new Map();
