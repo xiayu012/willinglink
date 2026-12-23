@@ -597,6 +597,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(body, /Waive the \$50 fine[\s\S]*hold the \$50 fine/);
   assert.doesNotMatch(body, /do not believe I have broken|do not fine me/);
 }
+// 查不到登记的协会：不写“从没成立过”，不按公司法要记录，另有一封给邻居（2026-12-23，14wwzv0）
+{
+  const said = "I can't find the HOA on the state's business website. The recorded document only has building restrictions. I wrote the dues check for $50 to the HOA's name.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: { informal: true, amount: "$50" } }), call("draft_letter", { id: "records", facts: { state: "Michigan", which: "the articles" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "authority-request");
+  assert.match(d?.body ?? "", /did not find it[\s\S]*good neighbors/);
+  assert.doesNotMatch(d?.body ?? "", /ever set up/);
+  assert.equal(made?.drafts.some((x) => x.id === "records"), false);
+}
 // 还没成交的买家担心储备金：不写“我是业主”的查账信，改问协会，另请经纪人延期（2026-12-23，1dvnhi5）
 {
   const said = "I'm under contract to buy a condo in Colorado and have until tomorrow to get my earnest money back. The 2017 reserve study shows $2M; at the end of 2023 the reserve fund was $286K.";
