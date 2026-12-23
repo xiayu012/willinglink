@@ -35,7 +35,7 @@ for (const s of JURISDICTIONS) for (const condo of [false, true]) {
 }
 
 // 起因那个帖子：得州
-assert.match(rulesVoteLetter({ state: 'Texas', today }), /5\. The recording date and the book and page or instrument number of this rule, and a copy as filed\.\n\nUnder Tex\. Prop\. Code §202\.006[\s\S]*no effect until it is filed/);
+assert.match(rulesVoteLetter({ state: 'Texas', today }), /5\. The recording date and the book and page or instrument number of this rule, and a copy as filed\.\n6\. What problem[^\n]*\n\nUnder Tex\. Prop\. Code §202\.006[\s\S]*no effect until it is filed/);
 assert.match(rulesVoteLetter({ state: 'Georgia', today }), /5\. The recorded copy, if it has been recorded[\s\S]*6\. The date this rule was provided to the owners, and how\./);
 assert.match(letterText({ state: 'Texas', kind: 'hoa', noticeOnly: true }), /instrument number of the rule the notice relies on\./);
 // 马里兰独栋和公寓是两部法
