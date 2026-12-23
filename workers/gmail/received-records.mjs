@@ -6,8 +6,10 @@ jimmy：“我们搞出比较通用的能力……索取到了东西，然后我
 jimmy 2026-12-23 定（“都按建议”）：结果只发给提出索取的本人（reportTo）；用邮件发，不用登录；扫描件和照片换能看图的模型，每封信最多 5 个文件、40 页（READING）；催件信由本人自己发，我们不代发（chaseLetter 只写不寄）。
 注释不用 // 开头：// 会收给网站 AI 读。 */
 import { human } from './dates.mjs';
-import { mailtoHref } from './escalation.mjs';
+import { everyHomeUrl } from './every-home-link.mjs';
 import { collectAttachmentParts, parseAddressList, parseMailboxAddress } from './mail-parts.mjs';
+import { ownersVote } from './records-request.mjs';
+import { mailtoHref } from './sent-letter.mjs';
 
 export const READING = {
   maxFiles: 5,
@@ -50,6 +52,7 @@ export const TYPES = [
   ['lawsuit', 'court papers', /\blawsuits?\b|\bjudgments?\b/i, /\bplaintiffs?\b|\bdefendants?\b|case (?:no|number)\b|\bjudgment\b|settlement agreement/i],
   ['complaints', 'complaints', /every complaint|\bcomplaints? or service/i, /\bcomplaints?\b|service requests?/i],
   ['letters', 'emails and letters', /^(?:every |all )?emails?\b|\bcorrespondence\b/i, /^(?:from|sent|to|subject): /im],
+  ['roster', 'the list of owners', /\b(?:list|roster|directory) of (?:the |all )?(?:owners|homeowners|members)\b|\b(?:owner|homeowner|member)s?['’]? (?:list|roster|directory)\b/i, /\b(?:owner|homeowner|member|resident|unit)s?['’]? (?:contact )?(?:list|roster|directory)\b|\b(?:list|roster|directory) of (?:the |all )?(?:owners|homeowners|members)\b/i],
   ['warranty', 'the warranty', /\bwarrant(?:y|ies)\b/i, /\bwarrant(?:y|ies)\b/i],
 ].map(([id, label, ask, doc]) => ({ id, label, ask, doc }));
 const TYPE = Object.fromEntries(TYPES.map((t) => [t.id, t]));
@@ -317,9 +320,9 @@ export function gaps(files) {
 
 const at = (x) => [x.filename, x.where].filter(Boolean).join(', ');
 const cameLine = (s) => (s.byName ? `${s.filename} (going by its name only)` : `${at(s)}${s.quote ? `: “${s.quote}”` : ''}`);
-const partNote = (i) => [
+const partNote = (i, who = 'you') => [
   i.missing.length ? `not seen: ${i.missing.map((t) => TYPE[t].label).join(', ')}` : '',
-  i.months ? `bank statements seen for ${i.months.have.map(monthName).join(', ')}; you asked for ${i.months.want} months` : '',
+  i.months ? `bank statements seen for ${i.months.have.map(monthName).join(', ')}; ${who} asked for ${i.months.want} months` : '',
 ].filter(Boolean).join('; ');
 const stillWanted = (i) => (i.status === 'missing' ? i.text : [
   ...i.missing.map((t) => TYPE[t].label),
@@ -359,6 +362,60 @@ const caseTag = (c) => { const [kind, ref] = c.case_key.split(':'); return TAGS[
 export const chaseSubject = (c) => `Still missing: ${clip(c.subject || 'my records request', 80)}${caseTag(c)}`;
 export const isChase = (subject) => /^\s*still missing:/i.test(String(subject || ''));
 
+/** 读出的要点：给本人的信和发给每一户的背景用同一份。 */
+const notesOf = (files) => files.filter((f) => f.reading).flatMap((f) => [
+  ...f.reading.notes.map((x) => ({ ...x, filename: f.filename, say: POINTERS.find(([k]) => k === x.kind)[1] })),
+  ...f.reading.findings.map((x) => ({ filename: f.filename, where: x.sourceLocation.replace(/^\[|\]$/g, '').replace(/\], \[/g, ', ').replace(/^Page/, 'page'), quote: clip(x.evidenceQuote, 220), scan: f.reading.scanned.length > 0,
+    say: x.kind === 'possible_duplicate' ? 'The same entry may be listed twice. That does not show it was paid twice.' : x.whatStandsOut || 'Worth a question.', ask: x.kind === 'possible_duplicate' ? 'Are these separate payments, installments or a reversal?' : x.questionToAsk })),
+]);
+
+/** 信里写着哪个小区：我们的信开头都是 “To the Board of Directors and the manager, 某某”。 */
+export const hoaOf = (letter) => squash(String(letter || '').match(/^\s*To the Board(?: of Directors)?(?: and (?:the )?manager)?(?:,| of)\s+(.+)$/im)?.[1]).slice(0, 200);
+
+/** 打开“问问每一户”时先填好的内容（2026-12-23）。背景照摘要原样：要了什么、来了什么、原文哪几句，不替他下结论；没来过文件就只写哪天问了哪几样、到今天没有答复。
+ *  问题和选项只是不带立场的默认，他自己改。原件不公开：邻居想看文件，回信就到他那里。 */
+export function everyHomeDraft(c, files, today) {
+  const read = files.filter((f) => f.reading);
+  const rows = compare(c.items, files);
+  const list = (rs, line) => rs.slice(0, 12).map((r) => `- ${line(r)}`);
+  const item = (r) => clip(r.text, 160);
+  const names = (r) => [...new Set(r.sources.map((s) => s.filename))].join(', ');
+  // 邻居会照着这段投意见：只来了一部分的写明缺哪样，看不出来的也列出来，不能写成“到了”或悄悄漏掉。
+  const here = rows.filter((r) => r.sources.length);
+  const out = rows.filter((r) => !r.sources.length && r.status === 'missing');
+  const unsure = rows.filter((r) => !r.sources.length && r.status !== 'missing');
+  const got = (r) => `${item(r)} (${names(r)}${r.status === 'part' ? `; only part of it, ${partNote(r, 'I')}` : ''})`;
+  const vote = ownersVote(c.letter);
+  const [name = '', home = ''] = signature(c.letter).map((x) => (/^_+$/.test(x) ? '' : x));
+  let background;
+  let question;
+  let choices;
+  if (!files.length) {
+    background = [`On ${human(c.sent)} I asked in writing for these records:`, ...list(rows, item), '', `As of ${human(today)} I have not had an answer.`];
+    question = vote ? 'Would you like to see these records before you vote?' : 'Should these records go to every owner?';
+    choices = ['Yes, send them to every owner', 'Yes, show them to any owner who asks', 'No, there is no need'];
+  } else {
+    // 要过的每一样都落在下面三段之一，不再先列一遍。
+    const parts = [`On ${human(c.sent)} I asked for records in writing.`,
+      ...(here.length ? ['', 'What came:', ...list(here, got)] : read.length ? ['', `What came: ${read.map((f) => f.filename).join(', ')}`] : ['', `Files came that could not be read: ${files.map((f) => f.filename).slice(0, 6).join(', ')}`]),
+      ...(out.length ? ['', 'Not found in what came:', ...list(out, item)] : []),
+      ...(unsure.length ? ['', 'Could not tell from the files whether these came:', ...list(unsure, item)] : [])];
+    const end = ['', 'An AI assistant did a first read and matched files by name and heading, so check the page before you rely on it. To see the files themselves, reply to the email with your page and I will send them.'];
+    // 背景最多四千字：先保住清单和结尾，要点放得下几条放几条。
+    const notes = [];
+    for (const x of notesOf(files)) {
+      const lines = [`- ${at(x)}: “${x.quote}”`, `  ${x.say}`];
+      if ([...parts, '', 'From the documents:', ...notes, ...lines, ...end].join('\n').length > 3900 || notes.length >= 16) break;
+      notes.push(...lines);
+    }
+    background = [...parts, ...(notes.length ? ['', 'From the documents:', ...notes] : []), ...end];
+    question = vote ? 'Do you have what you need to decide on the vote?' : 'Now that these records are here, what should happen next?';
+    choices = vote ? ['Yes, hold the vote as planned', 'Give owners time with these records first, then vote', 'Hold a meeting to go over them first, then vote']
+      : ['The board goes over them with owners at a meeting', 'The board answers owners’ questions in writing', 'Nothing more is needed'];
+  }
+  return { hoaName: c.hoa || hoaOf(c.letter), name, home: home.split(',')[0].trim(), email: c.owner_email, question, choices, background: background.join('\n').slice(0, 4000) };
+}
+
 /** 发给本人的那封。files：到目前为止的全部；fresh：这一封带来的。 */
 export function readingMail(c, files, fresh) {
   const rows = compare(c.items, files);
@@ -367,14 +424,12 @@ export function readingMail(c, files, fresh) {
   const came = by('came').length;
   const kind = c.case_key.split(':')[0];
   const all = known.length > 0 && came === known.length;
-  const notes = fresh.filter((f) => f.reading).flatMap((f) => [
-    ...f.reading.notes.map((x) => ({ ...x, filename: f.filename, say: POINTERS.find(([k]) => k === x.kind)[1] })),
-    ...f.reading.findings.map((x) => ({ filename: f.filename, where: x.sourceLocation.replace(/^\[|\]$/g, '').replace(/\], \[/g, ', ').replace(/^Page/, 'page'), quote: clip(x.evidenceQuote, 220), scan: f.reading.scanned.length > 0,
-      say: x.kind === 'possible_duplicate' ? 'The same entry may be listed twice. That does not show it was paid twice.' : x.whatStandsOut || 'Worth a question.', ask: x.kind === 'possible_duplicate' ? 'Are these separate payments, installments or a reversal?' : x.questionToAsk })),
-  ]).slice(0, 12);
+  const notes = notesOf(fresh).slice(0, 12);
   const missed = gaps(fresh);
   const letter = chaseLetter(c, rows, files);
   const nothing = !fresh.some((f) => f.reading);
+  /* 材料到了一个人手里，这件事还没完：下一步是让每一户看到。 */
+  const every = nothing ? '' : everyHomeUrl(c.case_key);
   const subject = nothing ? 'We could not read what they sent' : all ? 'Everything you asked for seems to be here' : known.length ? `${came} of ${known.length} things you asked for came` : 'We read what they sent';
   return {
     subject: `${subject}${caseTag(c)}`,
@@ -388,6 +443,7 @@ export function readingMail(c, files, fresh) {
       ...(missed.length ? ['', 'WHAT WE COULD NOT READ WELL', ...missed.map((x) => `- ${x}`)] : []),
       '', 'This is a first read, not an audit or legal advice. We match files by their names and headings, so open a page before you rely on it.',
       ...(letter ? ['', 'YOUR NEXT LETTER', 'It asks only for what is missing. You send it yourself.', `Open it ready to send: ${mailtoHref({ to: (c.to_emails || []).filter((x) => x !== c.owner_email), subject: chaseSubject(c), body: letter })}`, '', '---', letter, '---'] : []),
+      ...(every ? ['', 'SEND IT TO EVERY HOME', 'If this concerns the other owners too, this page is filled in with what you asked for, what came and the lines above. You choose the question, every home answers on its own page, and you can bring the board in to see the count. With no owner list you get one link to pass on. Nothing goes out until you send it.', every] : []),
       ...(TAGS[kind] ? ['', all ? `If that is everything, reply ${TAGS[kind]} and we stop the reminders.` : `When you have everything, reply ${TAGS[kind]}.`] : []),
       ...(kind === 'PR' && !all ? ['If they will not send the rest, reply REFUSED and their reason, and we write the next step.'] : []),
       '', 'FretGone',
@@ -417,11 +473,11 @@ export async function loadCase(db, key) {
       items: (f.items || []).map((x) => x.replace(/^\d{1,2}\.\s*/, '')).map((text) => ({ text, types: typesAsked(text) })) });
   }
   if (kind === 'FU') {
-    const [c] = await db`select owner_email, owner_name, home, manager_email, need, to_char(emailed_on,'YYYY-MM-DD') as sent from fretgone.follow_up_case where reference=${ref}`;
-    return made(c && { owner_email: c.owner_email, to_emails: [c.manager_email].filter(Boolean), subject: 'Owner request', letter: ['Sincerely,', c.owner_name, c.home].filter(Boolean).join('\n'), sent: c.sent, items: [{ text: c.need || '', types: typesAsked(c.need || '') }] });
+    const [c] = await db`select owner_email, owner_name, home, hoa_name, manager_email, need, to_char(emailed_on,'YYYY-MM-DD') as sent from fretgone.follow_up_case where reference=${ref}`;
+    return made(c && { owner_email: c.owner_email, to_emails: [c.manager_email].filter(Boolean), subject: 'Owner request', letter: ['Sincerely,', c.owner_name, c.home].filter(Boolean).join('\n'), sent: c.sent, items: [{ text: c.need || '', types: typesAsked(c.need || '') }], hoa: c.hoa_name || '' });
   }
-  const [c] = await db`select owner_email, records, to_char(coalesce(request_sent_on, created_at::date),'YYYY-MM-DD') as sent from fretgone.court_records_case where reference=${ref}`;
-  return made(c && { owner_email: c.owner_email, to_emails: [], subject: 'HOA records request', letter: '', sent: c.sent, items: (c.records || []).map((text) => ({ text, types: typesAsked(text) })) });
+  const [c] = await db`select owner_email, hoa_name, records, to_char(coalesce(request_sent_on, created_at::date),'YYYY-MM-DD') as sent from fretgone.court_records_case where reference=${ref}`;
+  return made(c && { owner_email: c.owner_email, to_emails: [], subject: 'HOA records request', letter: '', sent: c.sent, items: (c.records || []).map((text) => ({ text, types: typesAsked(text) })), hoa: c.hoa_name || '' });
 }
 
 /** 没带编号的邮件线：线上第一封“抄送我们、写给别人、要文件”的信就是那次索取。 */

@@ -90,3 +90,16 @@ console.log('records request tests passed');
 // 经过里说了没人回，不再说第二遍（2026-12-23）
 assert.doesNotMatch(recordsRequestLetter({ asked: 'by email; the association has not answered', answer: 'none' }), /I have not had an answer/);
 assert.match(recordsRequestLetter({ asked: 'by email on March 3', answer: 'none' }), /March 3\. I have not had an answer\./);
+{
+  // 业主名单（2026-12-23，15xszmo）：单独一段，排在法条和后果后面，不说“有权”；不愿给就请协会转给每一户；只要名单时不带财务记录。
+  const { noRoster, ownersVote } = await import('./records-request.mjs');
+  const w = recordsRequestLetter({ need: ['governing', 'roster'], state: 'New York', court: true, name: 'Ana Ruiz', home: '12 Oak Lane' });
+  assert.ok(w.indexOf('- The list of owners') > w.indexOf('I may ask the court') && w.indexOf('- The list of owners') > w.indexOf('§621'));
+  assert.match(w, /please forward this letter to every owner instead, and tell me the date it went out\.\n\nPlease reply/);
+  const only = recordsRequestLetter({ need: ['roster'], state: 'New York' });
+  assert.doesNotMatch(only, /§|budget|right|entitled/);
+  assert.equal(recordsRequestLetter({ need: ['ledger'] }).includes('list of owners'), false);
+  for (const s of ['The board wants all owners to ratify the 1988 bylaws.', 'They are asking us to vote on a loan', 'Members will vote next month', 'There is an owner vote on the amendment', '董事会要全体业主投票追认章程']) assert.ok(ownersVote(s), s);
+  for (const s of ['The board voted to raise dues.', 'The board members voted on it. Owners were upset.', 'They raised dues without a vote of the owners', 'My neighbors are loud', '']) assert.ok(!ownersVote(s), s);
+  assert.ok(noRoster("Please don't ask for the owner list") && !noRoster('I do not have the budget'));
+}

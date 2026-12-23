@@ -211,7 +211,9 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   }
   {
     // 信里逐项要了规则和证据，它再要一遍的不收；请对方留住录像的照收（2026-12-23，1fw6dvl）
-    const { keepAsks } = await import("./also-ask");
+    // 接在“我答应这些条件”后面的，另起一组，不能变成用户答应的条件（2026-12-23，1kcxnme）
+  assert.equal((await import("./also-ask")).withAlsoAsk("I agree to these conditions:\n1. I pay.\n2. I insure.\n\nPlease answer by May 1.", ["Provide the written policy."]), "I agree to these conditions:\n1. I pay.\n2. I insure.\n\nPlease also answer:\n1. Provide the written policy.\n\nPlease answer by May 1.");
+  const { keepAsks } = await import("./also-ask");
     const { manifestById } = await import("@/lib/fretgone/features/registry");
     const m = manifestById("violation-response");
     const a = { about: "my dog not being controlled", heard: true };
@@ -431,7 +433,10 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(someoneEntered("他们昨天进了我的院子"), true);
 }
 {
-  const { holdsApproval } = await import("./brain");
+  const { holdsApproval, approvalTakenBack } = await import("./brain");
+  assert.equal(approvalTakenBack("The committee approved my garden. The new directors say they will make me return it to how it was."), "return it to how it was");
+  assert.equal(approvalTakenBack("They want me to remove my fence. I never asked."), "");
+  assert.equal(approvalTakenBack("The board approved my fence last week."), "");
   assert.equal(holdsApproval("I have the developer certificate of compliance for it"), true);
   assert.equal(holdsApproval("The old board approved our windows twice by email"), true);
   assert.equal(holdsApproval("The board approved it, but I would like a variance for the height"), false);
@@ -454,6 +459,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(withAlsoAsk("Dear neighbor,\n\nThe music is loud.\n\nThank you.", ["Could we agree on quiet after 10 pm?"]), /loud\.\n\nI also ask:\n- Could we agree on quiet after 10 pm\?\n\nThank you\./);
   assert.equal(withAlsoAsk("x", []), "x");
   // 问用户的话不许进寄给别人的信
+  {
+    // 要全体业主表决的事，记录信自动带上业主名单；他说不要就不带，别的记录信也不带。
+    const wrote = async (said: string) => (await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "records", facts: { state: "New York", need: ["financial"] } })] }, { content: "Ready." }) }))?.drafts[0].body ?? "";
+    const vote = "New York. Our board wants all owners to ratify the 1988 bylaws. I want the records first.";
+    assert.match(await wrote(vote), /list of owners/i);
+    assert.doesNotMatch(await wrote(`${vote} Leave out the owner list.`), /list of owners/i);
+    assert.doesNotMatch(await wrote("New York. I want to see the budget records."), /list of owners/i);
+  }
   assert.deepEqual(keepAsks(["What is the HOA's name, so the letter can be finished?", "Confirm in writing who receives and answers owner records requests"], ctx), ["Confirm in writing who receives and answers owner records requests."]);
   const made = await talk(undefined, "Ohio HOA. My roof leaks and the board ignores me", { call: script({ tool_calls: [call("draft_letter", { id: "repair", facts: { state: "Ohio", problem: "roof leak" }, alsoAsk: ["Tell me whether the roof is a common element under the declaration", "Or I will sue you"] })] }, { content: "Ready." }) });
   const d = made?.drafts.find((x) => x.id === "repair");
@@ -516,6 +529,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
 {
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
   assert.match(made?.drafts.find((x) => x.id === "pet-rule")?.body ?? "", /walk their dogs on the sidewalks[\s\S]*§46:8B-6/);
+}
+// 自己签的回收公司，董事会要退掉：问哪一条管得到自己家，并给公司一封要团体价的信（2026-12-23，1atib6i）
+{
+  const said = "Ohio condo. Some of us signed up on our own with a different company for trash and recycling. The board is pressuring us to cancel and use the existing trash vendor.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "rules-vote", facts: { state: "Ohio", condo: true, problems: ["unclear"], rule: "we must cancel our own trash company" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "rules-vote");
+  assert.equal(d?.values.service, true);
+  assert.match(d?.body ?? "", /stops an owner from choosing and paying a company[\s\S]*§5311\.081/);
 }
 // 协会剪走 Spectrum 的线：信里点出那家公司，并有写给它的第二封（2026-12-23，1cuqgx4）
 {

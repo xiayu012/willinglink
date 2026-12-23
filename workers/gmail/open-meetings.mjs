@@ -116,3 +116,24 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
 }
+
+/** 第二封：给每一户（2026-12-23，s4nbwy）。多年没有年会的小区，光写给那几位董事走不到头：年会要全体业主到场、要有人愿意接手才开得成。
+ *  不怪现在的董事；只说自己问了什么，请每一户说来不来、愿不愿意帮忙。罚款和留置的信只请他们留着，不问缘由。 */
+export function ownersMeetingNote({ problems = /** @type {string[]} */ ([]), bylaws = '', hoaName = '', name = '', home = '' }) {
+  if (!problems.includes('annual')) return null;
+  return [
+    hoaName ? `To every owner in ${hoaName}` : 'To every owner in our community',
+    '',
+    'As far as I know, we have not had an annual owners\' meeting or an election of directors in a long time. I have asked the board in writing to set a date. This is not about blaming the people who kept things going. It is about all of us having a say in who runs the association and how our money is spent.',
+    ...(t(bylaws) ? ['', `What our governing documents say: ${t(bylaws)}.`] : []),
+    '',
+    'Please reply to me with:',
+    '1. Whether you would come, or send a proxy if our documents allow it, and which evenings or weekends suit you. A meeting usually counts only if enough homes take part.',
+    '2. Whether you would serve as a director, or help for one evening with the notices, the sign-in table or the vote count.',
+    '3. Whether you have received any notice of an owners\' meeting in recent years, and when. If I am wrong about this, please tell me.',
+    ...(problems.includes('penalties') ? ['4. Whether you have received a letter about a fine or a lien, and its date. You do not need to tell me what it was about. Please keep the letter.'] : []),
+    '',
+    'If you rent out your home, please give me the address or email where a notice will reach you.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}

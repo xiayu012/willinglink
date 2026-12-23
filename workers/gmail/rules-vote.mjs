@@ -7,6 +7,7 @@
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 import { ruleFiling } from './rules-recorded.mjs';
+import { homeChoiceLaw } from './home-choice.mjs';
 
 export const RULES_DAYS = 14;
 export const RULES_PROBLEMS = {
@@ -19,9 +20,9 @@ export const RULES_PROBLEMS = {
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-/** @param {{ rule: string, facts: string, told: boolean, planned: boolean, law: string, hoaName: string, name: string, home: string, due: string }} o */
-function toldLetter({ rule, facts, told, planned, law, hoaName, name, home, due }) {
-  const asks = [
+/** @param {{ rule: string, facts: string, told: boolean, planned: boolean, law: string, hoaName: string, name: string, home: string, due: string, service: boolean, line: string }} o */
+function toldLetter({ rule, facts, told, planned, law, hoaName, name, home, due, service, line }) {
+  const asks = service ? SERVICE_ASKS : [
     ...(told ? [
       'Send me the exact provision, with its section number, that restricts this today.',
       'If there is no such provision, confirm in writing that nothing in the governing documents forbids it now.',
@@ -36,8 +37,10 @@ function toldLetter({ rule, facts, told, planned, law, hoaName, name, home, due 
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
-    `${told ? 'I have been told about a restriction that I have not been shown in writing' : 'I understand the association is considering a new restriction'}: ${rule ? t(rule) : 'the new rule'}.`,
+    `${service ? 'The board or manager has told me what I may do about a company I hired and pay for my own home' : told ? 'I have been told about a restriction that I have not been shown in writing' : 'I understand the association is considering a new restriction'}: ${rule ? t(rule) : 'the new rule'}.`,
     ...(t(facts) ? [`The facts: ${t(facts)}.`] : []),
+    // 对方指着的那句原话摆出来，请他指出是哪几个字管到业主自己签的合同；不替他下结论。
+    ...(t(line) ? ['', `The words I was pointed to are: "${t(line).replace(/^["“]+|["”]+$/g, '')}." ${service ? 'I read them as being about contracts the association makes for the community. If you read them as covering what an owner buys for their own home, please tell me which words do that.' : 'If you read them as covering this, please tell me which words do that.'}`] : []),
     '',
     `Please, by ${due}:`,
     ...asks.map((x, i) => `${i + 1}. ${x}`),
@@ -47,19 +50,57 @@ function toldLetter({ rule, facts, told, planned, law, hoaName, name, home, due 
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
 }
+// 自己花钱请的公司，被要求退掉：先问凭哪条；也把董事会可能担心的事（车多、吵、垃圾桶）摆上桌，要统一就先把价钱和退约的钱说清楚。
+const SERVICE_ASKS = [
+  'Send me the section of the declaration, the bylaws or an adopted rule that stops an owner from choosing and paying a company for their own home.',
+  'If there is none, confirm in writing that owners may keep the service they have.',
+  'If something about this service causes a problem for others, such as extra trucks, noise or containers left out, tell me what it is, so that we can fix that. A shared pickup day may be enough.',
+  'If the board wants every home to use one company, first send all owners the price, what is included, how long it lasts, and who pays what an owner loses by ending a contract early.',
+  'Until I have your answer, please do not fine me, turn the company away or ask it to stop serving my home.',
+];
+/** 自己请公司的几户一起签：凭哪条，加上一起要个价。人多了董事会才有东西可谈，业主也才拿得到好价钱。 */
+export const serviceJointItems = [
+  'Show owners the written provision that stops an owner from choosing and paying a company for their own home, or confirm that there is none.',
+  'Until then, let owners keep the service they already pay for.',
+  'Before anyone is asked to switch, get written prices for every home that wants this service, with one shared service day, and send them to all owners.',
+];
+/**
+ * 向那家公司要一个全小区的价：一家公司、一个收集日、大家都便宜，董事会担心的车多和吵也没了，这件事才有地方落（1atib6i）。
+ * 只问价，不签约、不替协会答应。写给小区外的公司，不提我们自己，也不把和董事会的争执告诉它。
+ */
+export function groupQuoteLetter({ company = '', trade = '', homes = '', hoaName = '', name = '', home = '', contact = '', today = fineToday() }) {
+  const n = t(homes);
+  return [
+    t(company) ? `To ${t(company)},` : 'Hello,',
+    '',
+    `I live ${hoaName ? `in ${t(hoaName)}` : 'in a community with shared streets and parking'}${home ? `, at ${t(home)}` : ''}. ${n ? `About ${/^\d+$/.test(n) ? `${n} homes` : n} here would like` : 'Several homes here would like'} ${trade ? `the same service: ${t(trade)}` : 'the service you provide'}. Please send me a written price for doing it for all of us together.`,
+    '',
+    `Please include, by ${human(addDays(today, RULES_DAYS))}:`,
+    '1. The price per home each month, and how it changes if more homes join.',
+    '2. Whether you can serve all of us on one day, and which day.',
+    '3. How long the price holds, how long the contract runs, and what it costs to leave early.',
+    '4. Whether you would bill each home separately or the association once, and the price for each way.',
+    '5. What happens to homes that already have a contract with you.',
+    '',
+    'This is a request for a price, not an order. I will share your answer with the owners and the board.',
+    ...(name || contact ? ['', ...[t(name), t(contact)].filter(Boolean)] : []),
+  ].join('\n');
+}
 /** 邻居可以一起签的几条：只在规矩还没生效、准备要改时出。 @param {string} rule @param {string[]} problems */
-export const plannedJointItems = (rule, problems) => (problems.includes('planned') ? [
+export const plannedJointItems = (rule, problems, service = false) => (service ? serviceJointItems : problems.includes('planned') ? [
   `Before anything is decided on this restriction, send every owner the proposed wording and the reason for it: ${t(rule) || 'the new rule'}.`,
   'Tell owners whether it would be a board rule or an amendment to the declaration, how many votes it needs, and when and how owners will vote.',
   'Until it is properly adopted, do not enforce it against any home.',
 ] : []);
 
-export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @type {string[]} */ ([]), facts = '', hoaName = '', name = '', home = '', state = '', condo = false, today = fineToday() }) {
+export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @type {string[]} */ ([]), facts = '', hoaName = '', name = '', home = '', state = '', condo = false, service = false, inside = false, line = '', today = fineToday() }) {
   const due = addDays(today, RULES_DAYS);
   const has = (k) => problems.includes(k);
   const filing = ruleFiling(state, condo);
   const proof = filing ? filing.ask('this rule').replace(/^./, (c) => c.toUpperCase()) : '';
-  if (has('told') || has('planned')) return toldLetter({ rule, facts, told: has('told'), planned: has('planned'), law: filing?.law ?? '', hoaName, name, home, due: human(due) });
+  // 自己请的公司或自己家里的事：讲的是协会的规矩能不能管到这里，不是规矩登没登记。
+  const mine = homeChoiceLaw({ state, condo, service, inside });
+  if (service || has('told') || has('planned')) return toldLetter({ rule, facts, told: has('told'), planned: has('planned'), service, line, law: mine || (service ? '' : filing?.law ?? ''), hoaName, name, home, due: human(due) });
   const raised = [
     has('novote') && 'I do not know of any owner vote on it',
     has('nonotice') && 'owners were not told about it beforehand',
@@ -79,6 +120,7 @@ export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @typ
     '4. The provision of the governing documents that allows it to be adopted this way.',
     filing?.kind === 'record' ? `5. ${proof}, and a copy as filed.` : '5. The recorded copy, if it has been recorded, with the recording number and date.',
     ...(filing?.kind === 'sent' ? [`6. ${proof}.`] : []),
+    ...(mine ? ['', mine] : []),
     ...(filing ? ['', filing.law] : []),
     '',
     'Until I have these, I ask the association not to enforce it against me. I would also like this letter placed in the records of the next board meeting.',
