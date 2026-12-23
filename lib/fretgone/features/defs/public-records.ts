@@ -7,7 +7,7 @@ import { type Answers, checks, choicesOf, type FeatureField, type FeatureManifes
 /* 注释不用 // 开头：// 会收给网站 AI 读，这些没给 jimmy 看过。
 向政府部门调公开记录（2026-12-23）。起因 r/HOA 1p4epl4：消防官收高额看火费、威胁查封，业主投票前看不到命令和收费依据。
 同一份说明书写四种信：第一次要、催复、被拒后的下一步、问收费；期限和申诉由 workers/gmail/public-records.mjs 的 [FG-PR] 跟。
-栏位给 AI 的说明（about）直接用页面上的字；title、what、pickNote 等 jimmy 批了才把 hidden 去掉。 */
+栏位给 AI 的说明（about）直接用页面上的字；title、what、pickNote 和导购卡的字 jimmy 2026-12-23 批过，要改先问他。 */
 type Row = FeatureField extends infer F ? (F extends FeatureField ? Omit<F, "about"> : never) : never;
 const field = (f: Row) => ({ ...f, about: f.label }) as FeatureField;
 const again = (a: Answers) => typeof a.stage === "string" && a.stage !== "first" && a.stage !== "";
@@ -23,7 +23,7 @@ export const publicRecords: FeatureManifest = {
   id: "public-records",
   title: "Get records from a government office",
   what: "Write to a fire marshal, building department, city or county for its orders, inspection reports and fees. We track the legal deadline and write the next letter if they do not answer.",
-  hidden: true,
+  pickNote: "Only when a government office has the records. For the association's own records, use the records request.",
   example: "The county fire marshal put our condo in Fairfax, Virginia on fire watch, bills us thousands a week and says he may close the building. The board wants us to vote on January 20, 2027 and nobody has shown us the order, the inspection reports or the bills. I'm Dana Holt, Oak Court Condominium, 12 Oak Street, unit 4.",
   states: RECORDS_STATES,
   audience: "both",
