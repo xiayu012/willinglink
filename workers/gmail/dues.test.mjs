@@ -93,4 +93,10 @@ for (const state of MEETING_STATES) for (const kind of ['condo', 'hoa']) for (co
   }
   assert.doesNotMatch([...planNotes({ ...data, state }, pl), ...thresholdLines(pl, voteHomes(c, hs)), stepLine(pl), ballotText(c, pl, person, monthly), startMail(c, person.id).body, nextStep({ ...c, stage: 'failed' }, pl, {}, '2027-01-01'), nextStep({ ...c, stage: 'closed', data: { ...data, leviedOn: '2027-02-11' } }, pl, {}, '2027-01-01')].join('\n'), BAD, `${state} ${kind}`);
 }
+assert.equal(countHomes([{ cost: 120, does: 'the road', text: tierText({ does: 'the road' }) }], homes, []).rows[0].text, '$120 a month. Pays for the road.', '计票里先写金额');
+{
+  // 没读到州法的地方不说“法律要求”，也不说“这些法律不管老小区”。
+  const data = { state: 'Texas', kind: 'condo', docs: 'silent', monthly: 120, dues: { now: 90, monthly: 120 } };
+  assert.doesNotMatch(planNotes(data, assessmentPlan(data)).join('\n'), /Owners need|Some of these laws/);
+}
 console.log('monthly dues tests passed');

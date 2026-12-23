@@ -78,7 +78,8 @@ export const DUES = {
 /** 比现在涨百分之几。 */
 export const riseOf = (now, monthly) => (now > 0 ? (monthly / now - 1) * 100 : Infinity);
 
-const SUMMARY = 'Owners need a summary of the yearly budget with this notice: income and expenses by category, what goes to reserves and how that amount was worked out.';
+/** 本州没写预算摘要要列什么时的通用说法：是建议，不说成法律要求。 */
+const SUMMARY = 'Put a short yearly budget in this notice, so owners see what the dues pay for: income and expenses by category, what goes to reserves and how that amount was worked out.';
 export const summaryNote = (state) => DUES[state]?.summary ?? SUMMARY;
 
 /** 发起页上先告诉他本州这一步是什么（还没有名单，不说几户）。 */

@@ -173,6 +173,6 @@ export function planNotes(a, p) {
   if (p.after) out.push(p.after);
   if (p.dues && p.dueMin) out.push(`The letter with the new amount goes out at least ${p.dueMin} days${p.dueMax ? ` and no more than ${p.dueMax} days` : ''} before the first payment (${p.dueLaw}).`);
   if (p.dues) out.push(summaryNote(a.state));
-  if (p.dues ? DUES[a.state] : hasStateRule(a.state)) out.push('Some of these laws leave out older or very small communities. If yours is one, your documents decide.');
+  if (p.dues ? p.law : hasStateRule(a.state)) out.push('Some of these laws leave out older or very small communities. If yours is one, your documents decide.');
   return out;
 }
