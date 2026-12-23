@@ -5,6 +5,7 @@
 import { fineRule, hasSeparateCondoRule } from './fine-dispute-states.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { greeting, human } from './dates.mjs';
+import { hearingRule } from './violation-rules.mjs';
 
 export const DEFAULT_CURE_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -29,10 +30,16 @@ export function cureDaysFor(rule, given) {
   return DEFAULT_CURE_DAYS;
 }
 
+/** 信上写的整改天数：州法有最少天数的（马里兰 15 天、科罗拉多 30 天），少于它就按它写。
+ * 2026-12-23 读 1ld1tsa（马里兰公寓）发现：网页上这封信一直写 14 天，照寄出去第一步就不合规；代寄的违规案（violation-case.mjs）早就按最少天数算。 */
+export function noticeCureDays(/** @type {string} */ state, condo = false, /** @type {unknown} */ given = '') {
+  return Math.max(cureDaysFor(null, given), state ? hearingRule(state, condo ? 'condo' : 'hoa').minCure : 0);
+}
+
 /** @param {{ state?: string, condo?: boolean, owner?: string, unit?: string, rule?: string, section?: string, observed?: string, observedOn?: string, cureDays?: string, adopted?: boolean, fineAmount?: string, hoaName?: string, name?: string, role?: string, manager?: string, contact?: string, today?: string }} p */
 export function boardViolationNoticeLetter({ state = '', condo = false, owner = '', unit = '', rule = '', section = '', observed = '', observedOn = '', cureDays = '', adopted = false, fineAmount = '', hoaName = '', name = '', role = '', manager = '', contact = '', today = fineToday() }) {
   const law = state ? recordedFineLaw(state, condo) : null;
-  const days = cureDaysFor(law, cureDays);
+  const days = noticeCureDays(state, condo, cureDays);
   const due = human(addDays(today, days));
   const fine = adopted ? money(fineAmount) : '';
   const to = owner ? greeting(t(owner)) : unit ? `To the owner of ${t(unit)},` : 'Dear owner,';
