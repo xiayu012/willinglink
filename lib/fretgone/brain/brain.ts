@@ -4,6 +4,7 @@ import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
+import { needsPresuitOffer, PRESUIT_ID } from "./first-step";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
@@ -633,6 +634,13 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       const f = listed.find((x) => x.id === id);
       if (!f || done.has(id) || gateFor(state, id)) continue;
       offers.push({ id, ...cardText(id, f.title, f.what) });
+    }
+    // 想告协会、所在州又规定先发书面要约的：代码直接放进车里最前面，不靠模型想起来。
+    const first = listed.find((x) => x.id === PRESUIT_ID);
+    if (first && !done.has(PRESUIT_ID) && needsPresuitOffer(theirWords(state), state.drafts.map((d) => d.values?.state))) {
+      const at = offers.findIndex((o) => o.id === PRESUIT_ID);
+      if (at >= 0) offers.unshift(...offers.splice(at, 1));
+      else offers.unshift({ id: PRESUIT_ID, ...cardText(PRESUIT_ID, first.title, first.what) });
     }
     offer = offers[0]?.id;
     if (picked.top) steps.push(`pick:${picked.top}`);

@@ -183,19 +183,21 @@ export function lienStartMail(ref, p, servedText) {
   };
 }
 
-export function parseLienStart(body) {
+/** 从第一封邮件里读“标签: 值”。Gmail 的纯文本约 76 字符折行：值可能续到下一行。 */
+export function mailField(body, label) {
   const lines = String(body || '').replace(/\r\n?/g, '\n').split('\n');
-  // Gmail 的纯文本约 76 字符折行：值可能续到下一行。
-  const field = (label) => {
-    const i = lines.findIndex((l) => new RegExp(`^\\s*${label}:`, 'i').test(l));
-    if (i < 0) return '';
-    let v = lines[i].replace(new RegExp(`^\\s*${label}:\\s*`, 'i'), '');
-    for (const next of lines.slice(i + 1)) {
-      if (!next.trim() || /^\s*[A-Z][A-Za-z ]{1,20}:/.test(next) || /^\s*(>|--)/.test(next)) break;
-      v += ` ${next}`;
-    }
-    return bare(v).slice(0, 160);
-  };
+  const i = lines.findIndex((l) => new RegExp(`^\\s*${label}:`, 'i').test(l));
+  if (i < 0) return '';
+  let v = lines[i].replace(new RegExp(`^\\s*${label}:\\s*`, 'i'), '');
+  for (const next of lines.slice(i + 1)) {
+    if (!next.trim() || /^\s*[A-Z][A-Za-z ]{1,20}:/.test(next) || /^\s*(>|--)/.test(next)) break;
+    v += ` ${next}`;
+  }
+  return bare(v).slice(0, 160);
+}
+
+export function parseLienStart(body) {
+  const field = (label) => mailField(body, label);
   const state = CONTEST_STATES.find((s) => s.toLowerCase() === field('State').toLowerCase());
   return state ? {
     state,

@@ -10,6 +10,7 @@ import { FillIn, type Field } from "./fill-in";
 import { JointLetter } from "./joint-letter";
 import { LienDeadline } from "./lien-deadline";
 import { MailOptions } from "./mail-options";
+import { PresuitDeadline } from "./presuit-deadline";
 import styles from "./home.module.css";
 import { usePrefill } from "./use-prefill";
 import { ViolationStart } from "./violation-start";
@@ -145,8 +146,9 @@ export function ManifestTool({ id }: { id: string }) {
       {m.joint && draft && <JointLetter items={m.joint(answers)} answers={answers} onOpen={() => beacon("special_meeting", "draft_click", reference, `${id} ${stateOf ?? ""}`.trim())} />}
       {m.forms && <CourtForms forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} onFill={() => beacon(flow, "forms_filled", reference, stateOf)} />}
       {m.courtTrip && stateOf && <CourtTrip kind={m.courtKind} state={stateOf} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).length ? "" : draft} />}
-      {(typeof m.paper === "function" ? m.paper(answers) : m.paper) && draft && <MailOptions letter={draft} onPick={(step) => beacon(flow, step, reference, stateOf)} />}
+      {(typeof m.paper === "function" ? m.paper(answers) : m.paper) && draft && <MailOptions letter={draft} extra={m.paperExtra?.(answers) ?? undefined} onPick={(step) => beacon(flow, step, reference, stateOf)} />}
       {id === "contest-lien" && <LienDeadline answers={answers} notice={draft} printable={stateOf !== "Indiana"} />}
+      {id === "presuit-offer" && <PresuitDeadline answers={answers} paper={draft} printable={false} />}
     </div>
   );
 }
