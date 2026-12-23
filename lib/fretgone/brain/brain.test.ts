@@ -573,6 +573,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["pet-rule"]);
   assert.match(made?.drafts[0].body ?? "", /I bought with those documents in hand[\s\S]*§33-1227\(C\)/);
 }
+// 交费日提前、还没人被罚（2026-12-23，1mq4xyu）：只写一封，要的是给每一户一份说清楚的通知
+{
+  const said = "North Carolina HOA. The $75 has always been due on the 30th. They emailed that it is due the 25th and any payment after that gets a $15 late fee, no notice of a change. Our CC&Rs say 30 days.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "account-dispute", facts: { state: "North Carolina", problems: ["fees"], details: "the due date moved" } }), call("draft_letter", { id: "rules-vote", facts: { state: "North Carolina", problems: ["nonotice"], rule: "The due date for the $75 payment moved from the 30th to the 25th, with a $15 late fee after that" } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["rules-vote"]);
+  assert.match(made?.drafts[0].body ?? "", /Send every home one corrected notice/);
+}
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
