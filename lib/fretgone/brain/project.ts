@@ -37,8 +37,12 @@ async function sources(): Promise<SourceFile[]> {
 export async function searchProject(query: string): Promise<{ hits: { at: string; text: string }[]; note?: string }> {
   const words = [...new Set(query.toLowerCase().split(/[\s,，、;；]+/).filter((w) => w.length > 1))].slice(0, 12);
   const hits: { at: string; score: number; text: string }[] = [];
+  // 法条扫查记录一个主题一个文件（workers/gmail/law-sweeps/），合起来仍算一份：总共最多给三处，别把别的文件挤掉。
+  const sweeps: typeof hits = [];
+  let sweepsAt = 0;
   for (const f of await sources()) {
-    const name = f.file.toLowerCase();
+    const sweep = f.file.startsWith("workers/gmail/law-sweeps/");
+    const name = sweep ? "workers/gmail/law-sweeps.mjs" : f.file.toLowerCase();
     const bonus = words.filter((w) => name.includes(w)).length;
     const here: typeof hits = [];
     f.lines.forEach((l, i) => {
@@ -46,8 +50,12 @@ export async function searchProject(query: string): Promise<{ hits: { at: string
       const n = words.filter((w) => low.includes(w)).length;
       if (n) here.push({ at: `${f.file}:${i + 1}`, score: n * 2 + bonus, text: l.trim().slice(0, 320) });
     });
-    hits.push(...here.sort((a, b) => b.score - a.score).slice(0, 3));
+    if (sweep || f.file === "workers/gmail/law-sweeps.mjs") {
+      if (!sweeps.length) sweepsAt = hits.length;
+      sweeps.push(...here);
+    } else hits.push(...here.sort((a, b) => b.score - a.score).slice(0, 3));
   }
+  hits.splice(sweepsAt, 0, ...sweeps.sort((a, b) => b.score - a.score).slice(0, 3));
   const top = hits.sort((a, b) => b.score - a.score).slice(0, 12).map(({ at, text }) => ({ at, text }));
   return top.length ? { hits: top } : { hits: [], note: "Nothing found. Comments and logs are mostly in Chinese, letters and law in English: try both." };
 }

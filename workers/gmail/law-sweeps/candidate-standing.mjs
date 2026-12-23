@@ -1,0 +1,57 @@
+import { STANDING_LAW, standingLaw } from '../election-standing.mjs';
+
+export default {
+  topic: '协会能不能因为没整改的违规或欠费，不让业主参选董事或投票',
+  checked: '2026-12-23',
+  // 起因：r/fuckHOA jkabef，选举前给参选的人开违规单。在法条库里搜“停权、无资格、良好状态”和投票、参选连在一起的条文，命中的逐条读过。
+  // 有：条文限制协会这样做（无效、要先通知听证、整改完就到期、只能因欠费）；没有：没有这类限制，或条文准许停权。规则和信里的句子在 election-standing.mjs。
+  citations: ['§209.0059(a)', '§209.00591(a)', '§515B.3-110(a)', '§5302(a)(11)', '§3302(a)(11)', '§11B-111.10(b)', '§11-113(b)', '§44-3-223', '§5105', '§5105(h)(1)', '§5105(b)', '§5105(d)', '§5105(e)', '§47-244(a)(19)', '§3-102(a)(18)', '§64.90.405(2)(x)', '§58-4608(a)(6)', '§58-4608', '§81-302(a)(11)', '§32-25.5-3-7', '§720.306(9)', '§720.306(9)(a)', '§720.306(9)(b)', '§720.305(4)', '§718.303(5)'],
+  where: {
+    ...Object.fromEntries(Object.keys(STANDING_LAW).map((state) => {
+      const laws = standingLaw(state);
+      return [state, { has: laws.map((x) => x.cite).join('；'), url: laws[0].url, read: '2026-12-23 人读过原文' }];
+    })),
+    'Alabama': { none: true, url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20', why: '35-20-11 只说停设施和服务，没说投票' },
+    'Alaska': { none: true, url: 'https://www.hopb.co/alaska-uniform-common-interest-ownership-act-title-34-chapter-08' },
+    'American Samoa': { blocked: '库里只有公司法和法典目录，没有能读到的共有住宅条文', url: 'https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/', tried: ['https://asbar.org/legal-resources/code-annotated/code-annotated-by-title-and-chapter/', 'https://asbar.org/code-annotated/30-0101-definitions/', 'https://www.americansamoa.gov/_files/ugd/4bfff9_4b45ce5134d847d4b81b5f15e5f5c4cd.pdf'] },
+    'Arizona': { none: true, url: 'https://www.hopb.co/arizona-planned-communities-act-ars-section-33-1801' },
+    'Arkansas': { none: true, url: 'https://www.hopb.co/arkansas-horizontal-property-act-title-18-subtitle-2-chapter-13' },
+    'Colorado': { none: true, url: 'https://www.hopb.co/colorado-common-interest-ownership-act-article-33-3' },
+    'District of Columbia': { none: true, url: 'https://code.dccouncil.gov/us/dc/council/code/titles/42/chapters/19', why: '42-1904.01(j) 只准许因欠费超过 30 天停投票，没有限制' },
+    'Guam': { none: true, url: 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf' },
+    'Hawaii': { none: true, url: 'https://www.hopb.co/hawaii-condominium-property-act-title-28-chapter-514b' },
+    'Idaho': { none: true, url: 'https://legislature.idaho.gov/wp-content/uploads/statutesrules/idstat/Title55/T55CH32.pdf' },
+    'Illinois': { none: true, url: 'https://www.hopb.co/illinois-common-interest-community-association-act-765-ilcs-160', why: '只有 14.4 说欠费 60 天的业主仍可投修改章程的票' },
+    'Iowa': { none: true, url: 'https://www.hopb.co/iowa-horizontal-property-act-condominiums-title-xii-chapter-499b', why: '只有 2002 年没通过的 HF 2442 提到，不是法律' },
+    'Kentucky': { none: true, url: 'https://www.hopb.co/kentucky-horizontal-property-law' },
+    'Louisiana': { none: true, url: 'https://www.hopb.co/louisiana-homeowners-association-act-title-9-section-1141', why: '9:1141 准许因欠费或违规停任何权利，只有进自家地块和危及安全的服务不能停；帮不上业主' },
+    'Maine': { none: true, url: 'https://www.hopb.co/maine-condominium-act-title-33-chapter-31', why: '1603-102(18) 准许因欠费停权利，没有保住投票权' },
+    'Massachusetts': { none: true, url: 'https://www.hopb.co/massachusetts-condominium-statute-part-ii-title-i-chapter-183a' },
+    'Michigan': { none: true, url: 'https://www.legislature.mi.gov/documents/mcl/pdf/mcl-act-59-of-1978.pdf' },
+    'Mississippi': { none: true, url: 'https://www.hopb.co/mississippi-condominium-law-title-89-chapter-9', why: '2011 年 HB 1366 写过，只是议案，不是法律' },
+    'Missouri': { none: true, url: 'https://revisor.mo.gov/main/ViewChapter.aspx?chapter=448' },
+    'Montana': { none: true, url: 'https://www.hopb.co/montana-unit-ownership-act-condominiums-title-70-chapter-23' },
+    'Nebraska': { none: true, url: 'https://nebraskalegislature.gov/laws/laws-index/chap76-full.html' },
+    'Nevada': { none: true, url: 'https://www.leg.state.nv.us/NRS/NRS-116.html', why: '116.31031 准许按章程因违规在合理时间内停投票，116.31034 的“良好状态”只看欠费；帮不上业主' },
+    'New Hampshire': { none: true, url: 'https://www.hopb.co/new-hampshire-condominium-act-title-xxxi-chapter-356b' },
+    'New Mexico': { none: true, url: 'https://www.hopb.co/new-mexico-homeowner-association-act-chapter-47-article-16', why: '47-16-18 只说停公共设施使用权' },
+    'New York': { none: true, url: 'https://newyork.public.law/laws/n.y._real_property_law_section_339-d' },
+    'North Carolina': { none: true, url: 'https://www.hopb.co/north-carolina-hoa-laws-planned-community-act-chapter-47f', why: '47F-3-107.1 只说停小区权益和服务前要听证，没写明投票' },
+    'North Dakota': { none: true, url: 'https://ndlegis.gov/cencode/t47c04-1.pdf' },
+    'Northern Mariana Islands': { blocked: '只读到零散几条，没读到公寓法全文', url: 'https://cnmilaw.gov/commonwealth-code', tried: ['https://cnmilaw.gov/commonwealth-code', 'https://cnmilaw.gov/docs/cmc_section/T2/6315.pdf', 'https://cnmilaw.gov/commonwealth-code/8366'] },
+    'Ohio': { none: true, url: 'https://codes.ohio.gov/ohio-revised-code/chapter-5311', why: '5311.081、5312.06 只准许因欠费超过 30 天停投票，没有限制' },
+    'Oklahoma': { none: true, url: 'https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os60.pdf' },
+    'Oregon': { none: true, url: 'https://www.oregonlegislature.gov/bills_laws/ors/ors100.html' },
+    'Puerto Rico': { none: true, url: 'https://constitutionpr.com/wp-content/uploads/2021/05/2020-a-129-2020-condominium-act.pdf' },
+    'Rhode Island': { none: true, url: 'https://webserver.rilegislature.gov/statutes/title34/34-36.1/34-iii/34-36.1-3.02.htm' },
+    'South Carolina': { none: true, url: 'https://www.scstatehouse.gov/code/t27c031' },
+    'South Dakota': { none: true, url: 'https://sdlegislature.gov/api/Statutes/43-15A.html?all=true' },
+    'Tennessee': { none: true, url: 'https://www.hopb.co/tennessee-condominium-act-of-2008-title-66-chapter-27-parts-2-to-5' },
+    'U.S. Virgin Islands': { blocked: '只找到 Justia（人机验证），没读到第 33 章正文', url: 'https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/', tried: ['https://law.justia.com/codes/virgin-islands/2019/title-28/chapter-33/', 'https://www.lexisnexis.com/hottopics/vicode/', 'https://codes.findlaw.com/vi/'] },
+    'Utah': { none: true, url: 'https://le.utah.gov/xcode/Title57/Chapter8A/C57-8a_1800010118000101.pdf' },
+    'Virginia': { none: true, url: 'https://law.lis.virginia.gov/vacodefull/title55.1/chapter18/', why: '55.1-1953 只说已被停的票不计入法定人数' },
+    'West Virginia': { none: true, url: 'https://www.hopb.co/west-virginia-uniform-common-interest-ownership-act-chapter-36b' },
+    'Wisconsin': { none: true, url: 'https://docs.legis.wisconsin.gov/statutes/statutes/703.pdf', why: '703.10(4) 只准许登记了留置权时停投票，没有别的限制' },
+    'Wyoming': { none: true, url: 'https://wyoleg.gov/statutes/compress/title34.pdf' },
+  },
+};
