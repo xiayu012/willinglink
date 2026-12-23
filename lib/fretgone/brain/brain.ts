@@ -28,6 +28,8 @@ import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { stateNamed } from "./states";
 import { homeKind, isRenter, onlyTheirKind } from "@/lib/fretgone/features/home-kind";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
+import { homeKind, isBuyer, isRenter, onlyTheirKind, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
+import { legalBasis, searchLaw, searchSamples } from "./law-search";
 import { ourLaw } from "./our-law";
 import { type BuildRef, signedBuild } from "./builds";
 import { type ShelfRef, cleanShelf, shelfSearch } from "./shelf";
@@ -369,11 +371,15 @@ export function holdsApproval(said: string): boolean {
 export function saysUnknown(x: string): boolean {
   return /^\s*(unknown|not (known|sure|stated|specified|provided)|unsure|unclear|n\/a|tbd)\s*($|[;,.:(\u2013\u2014-]|to (me|us)\b|at this (time|point)\b)/i.test(x);
 }
+/** 只有业主能用的查账类功能。还没成交的买家担心协会的钱时，改用“买房前先问清”（2026-12-23，1dvnhi5）。 */
+const OWNERS_ONLY = new Set(["records", "court-records", "reserve-study", "financial-obligations", "hoa-audit", "assessment-increase", "expense-discussion"]);
+const BUY_ID = "before-you-buy";
 
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
   const form = formOf(id);
+  if (OWNERS_ONLY.has(id) && isBuyer(theirWords(state))) return draftLetter(state, BUY_ID, { money: true, hoaName: given.hoaName, name: given.name }, channel);
   // 手里有批准的人不写“请通融一次”：那封信开头就认了规矩适用于他（2026-12-23 丙烷罐帖：有开发商合规证书，网站却替他求通融）。他自己要通融才写。
   if (id === "exception-request" && holdsApproval(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They hold an approval, so this letter would concede the rule. Draft violation-response or change-request instead." };
   // 租客问不出“我的房子归不归协会、我该不该交会费”：那是业主的信（2026-12-23 内华达租客帖：聊天里说的是问街道停车的权限，写出来却是这一封）。
@@ -418,6 +424,10 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
+  if (id === BUY_ID && isBuyer(said)) {
+    if (worriedAboutMoney(said)) got.money = true;
+    if (!got.stage && !old?.values.stage && /under contract|earnest money/i.test(said)) got.stage = "contract";
+  }
   // 没提过听证，它却选了“对方拒绝听证”，信里就印出一句他没说过的“没有给我听证”（2026-12-23 亚利桑那街道停车帖）。
   if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
   // 来信的是协会的律师：收件人里要有他。
@@ -773,7 +783,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 想告协会、所在州又规定先发书面要约的：代码直接放进车里最前面，不靠模型想起来。
     // 停水、污水、消防、建筑危险而协会不管的，同样由代码放上去。
     // 租客夹在房东和协会中间的，也由代码放上去。
+    // 买家担心协会的钱：只有业主能用的几样从车里拿掉，放“买房前先问清”。
+    const buyer = isBuyer(theirWords(state)) && worriedAboutMoney(theirWords(state));
+    if (buyer) offers.splice(0, offers.length, ...offers.filter((o) => !OWNERS_ONLY.has(o.id)));
     const wanted: [string, boolean][] = [
+      [BUY_ID, buyer],
       [WHO_ID, needsWhoHandles(theirWords(state))],
       [REPAIR_ID, needsPressureRepair(theirWords(state))],
       [PRESUIT_ID, needsPresuitOffer(theirWords(state), state.drafts.map((d) => d.values?.state))],
@@ -791,7 +805,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 开会通知和公共部分维护两样从车里没了，信也没写）。
     for (const id of state.cart ?? []) {
       const f = listed.find((x) => x.id === id);
-      if (f && !done.has(id) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
+      if (f && !done.has(id) && !(buyer && OWNERS_ONLY.has(id)) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
     }
     if (picked.top) steps.push(`pick:${picked.top}`);
     const zh = /[\u4e00-\u9fff]/.test(text);
