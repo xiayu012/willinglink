@@ -27,14 +27,14 @@ export async function startEvidence(body: Body, ip: string, team: boolean) {
   const email = text(body.email, 254).toLowerCase();
   if (!okEmail(email)) throw new Refused("Check your email address.");
   const ref = newCaseRef();
-  const data = { rule: "", section: "", observed: act, observedOn: "", unit: text(a.home, 200), name, role: "" };
+  const data = { rule: "", section: "", observed: act, observedOn: "", unit: text(a.home, 200), name, role: "", evidence: true };
   const hoa = text(a.hoaName, 200) || null;
   const id = await withDb(async (sql) => {
     if (await overLimit(sql, `ip:${ip}`, team ? 50 : 5) || await overLimit(sql, `from:${email}`, team ? 50 : 5)) throw new Refused("Please try again tomorrow.");
     return sql.begin(async (tx) => {
       const db = tx as unknown as Sql;
       await db`insert into fretgone.violation_case (ref, state, kind, hoa_name, data, stage, test) values (${ref}, ${state}, 'hoa', ${hoa}, ${db.json(data)}, 'evidence', ${team || body.test === true})`;
-      return addPerson(db, ref, "asker", name, email);
+      return addPerson(db, ref, "owner", name, email);
     });
   });
   if ((await mail(email, evidenceStartMail({ ref, data, hoa_name: hoa }, id))) === "failed") {
@@ -62,7 +62,7 @@ export async function askerAct(sql: Sql, c: Case, me: Person, b: Body) {
   if (await overLimit(sql, `neighbors:${c.ref}`, 5)) throw new Refused("Please try again tomorrow.");
   let sent = 0;
   for (const e of fresh) {
-    const id = await addPerson(sql, c.ref, "witness", null, e);
+    const id = await addPerson(sql, c.ref, "neighbor", null, e);
     if ((await mail(e, witnessMail(c, id, me.name || "A neighbor"))) !== "failed") sent++;
   }
   await note(sql, c.ref, "asked", `${sent} neighbor${sent === 1 ? "" : "s"} asked`, false, me.id);
@@ -80,7 +80,7 @@ export async function witnessAct(sql: Sql, c: Case, me: Person, b: Body) {
   const [had] = await sql`select 1 from fretgone.violation_event where ref=${c.ref} and person_id=${me.id} and kind='saw' limit 1`;
   await sql`update fretgone.violation_person set name=${name} where id=${me.id}`;
   await note(sql, c.ref, "saw", words, false, me.id);
-  if (!had) for (const p of await people(sql, c.ref, "asker")) if (p.email) await mail(p.email, evidenceMail(c, p.id, "A neighbor wrote what they saw", [`${name} wrote what they saw. It is in your evidence book, ready to print for their signature.`]));
+  if (!had) for (const p of await people(sql, c.ref, "owner")) if (p.email) await mail(p.email, evidenceMail(c, p.id, "A neighbor wrote what they saw", [`${name} wrote what they saw. It is in your evidence book, ready to print for their signature.`]));
   return {};
 }
 
@@ -99,7 +99,7 @@ export async function loadEvidence(key: string) {
       role: me.role as "asker" | "witness", closed: c.stage === "closed", today: today(), state: c.state,
       hoa: c.hoa_name || "the association", about: c.data.observed, asker: c.data.name, myName: me.name ?? "",
       myWords: mine ? said.get(me.id)?.text ?? "" : "",
-      asked: mine ? [] : everyone.filter((p) => p.role === "witness").map((p) => ({ who: p.name || p.email || "", answered: said.has(p.id) || photos.some((x) => x.person_id === p.id) })),
+      asked: mine ? [] : everyone.filter((p) => p.role === "neighbor").map((p) => ({ who: p.name || p.email || "", answered: said.has(p.id) || photos.some((x) => x.person_id === p.id) })),
       // 陈述在前、照片在后，编号固定按时间排，后来的只往后加。
       statements: mine ? [] : [...said].map(([id, e]) => ({ who: nameOf(id), on: stamp(e.at), text: e.text })),
       photos: photos.filter((p) => !mine || p.person_id === me.id).map((p) => ({ id: p.id, by: p.person_id === me.id ? me.name || "You" : nameOf(p.person_id), on: stamp(p.at), sha256: p.sha256 })),

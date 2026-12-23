@@ -83,7 +83,7 @@ for (const x of ['serve', 'ready', 'after', 'renew'].map((k) => stepMail(ref, k,
 
 // 邻居的信：说清谁在问、会给谁看；回信只转给要去法院的那位业主。
 process.env.FRETGONE_MATTER_SECRET ||= 'test';
-const c = { ref: 'a1b2c3d4e5', stage: 'evidence', hoa_name: 'Fernhill', data: { observed: 'Cutting 42 trees', name: 'Priya Raman' } };
+const c = { ref: 'a1b2c3d4e5', stage: 'evidence', hoa_name: 'Fernhill', data: { evidence: true, observed: 'Cutting 42 trees', name: 'Priya Raman' } };
 const w = witnessMail(c, 'a'.repeat(20), 'Priya Raman');
 assert.match(w.body, /may give it to a lawyer, the court and the association with your name/);
 assert.match(w.body, /You do not have to answer/);
@@ -91,8 +91,8 @@ assert.match(w.body, /\/violation\/a{20}\.[0-9a-f]{32}\/photo/);
 assert.match(evidenceStartMail(c, 'b'.repeat(20)).body, /Nobody else has been contacted/);
 {
   const sent = [];
-  const db = async (q) => (/violation_case where/.test(q.join('')) ? [c] : /violation_person/.test(q.join('')) ? [{ id: 'b'.repeat(20), role: 'asker', name: 'Priya', email: 'p@example.com' }, { id: 'a'.repeat(20), role: 'witness', name: null, email: 'n@example.com' }] : []);
-  assert.equal(await handleViolationMail({ db, send: async (to, m) => sent.push([to, m.body]), subject: w.subject, body: 'I saw it too', sender: 'n@example.com', mailbox: 'contact@fretgone.com' }), 'witness');
+  const db = async (q) => (/violation_case where/.test(q.join('')) ? [c] : /violation_person/.test(q.join('')) ? [{ id: 'b'.repeat(20), role: 'owner', name: 'Priya', email: 'p@example.com' }, { id: 'a'.repeat(20), role: 'neighbor', name: null, email: 'n@example.com' }] : []);
+  assert.equal(await handleViolationMail({ db, send: async (to, m) => sent.push([to, m.body]), subject: w.subject, body: 'I saw it too', sender: 'n@example.com', mailbox: 'contact@fretgone.com' }), 'neighbor');
   assert.equal(sent.length, 1);
   assert.ok(sent[0][0] === 'p@example.com' && /n@example\.com wrote:[\s\S]*I saw it too/.test(sent[0][1]));
 }

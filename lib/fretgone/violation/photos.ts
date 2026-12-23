@@ -38,7 +38,7 @@ export async function afterPhoto(p: { id: string; me: Person; c: Case; bytes: Bu
     await withDb(async (sql) => {
       const [first] = await sql<{ n: number }[]>`select count(*)::int as n from fretgone.violation_photo where person_id=${p.me.id} and id <> ${p.id} and at > now() - interval '30 minutes'`;
       if (first.n > 0) return;
-      for (const a of await people(sql, p.c.ref, "asker")) if (a.email) await mail(a.email, evidenceMail(p.c, a.id, "A neighbor sent a photo", [`${p.me.name || p.me.email || "A neighbor"} sent a photo. It is in your evidence book, with the time and the sender.`]));
+      for (const a of await people(sql, p.c.ref, "owner")) if (a.email) await mail(a.email, evidenceMail(p.c, a.id, "A neighbor sent a photo", [`${p.me.name || p.me.email || "A neighbor"} sent a photo. It is in your evidence book, with the time and the sender.`]));
     });
     return;
   }

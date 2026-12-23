@@ -324,7 +324,7 @@ export async function handleViolationMail({ db, send, subject, body, sender, mai
   if (!text) return null;
   if (who) await db`insert into fretgone.violation_event (ref, person_id, kind, text, shared) values (${ref}, ${who.id}, 'email', ${text}, ${who.role === 'owner'})`;
   // 请法院叫停工程的案子：邻居的回信只转给要去法院的那位业主。
-  const asker = people.find((p) => p.role === 'asker');
+  const asker = c.data?.evidence && people.find((p) => p.role === 'owner');
   if (asker) {
     if (asker.email && asker.email.toLowerCase() !== from) await send(asker.email, boardMail(c, asker.id, 'A reply came in', [`${who ? who.name || from : `Someone at ${from}, whom you did not ask,`} wrote:`, '', text])).catch(() => {});
     return who ? who.role : 'stranger';
