@@ -20,6 +20,7 @@ import { boardViolationNotice } from "./board-violation-notice";
 import { boardWelcomeLetterFeature } from "./board-welcome-letter";
 import { changeRequest } from "./change-request";
 import { conflictNotice } from "./conflict-notice";
+import { contestLien } from "./contest-lien";
 import { contractor } from "./contractor";
 import { courtRecords } from "./court-records";
 import { damage } from "./damage";
@@ -98,6 +99,7 @@ export const MANIFEST_BY_ID = {
   "board-welcome-letter": boardWelcomeLetterFeature,
   "change-request": changeRequest,
   "conflict-notice": conflictNotice,
+  "contest-lien": contestLien,
   "contractor": contractor,
   "developer-turnover": developerTurnover,
   "director-record": directorRecord,

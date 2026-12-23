@@ -21,6 +21,7 @@ COPY fine-dispute-states.mjs ./
 COPY fine-dispute.mjs ./
 COPY escalation.mjs ./
 COPY court-date.mjs ./
+COPY contest-lien.mjs ./
 COPY group-tally.mjs ./
 COPY violation-case.mjs ./
 COPY violation-link.mjs ./

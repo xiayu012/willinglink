@@ -10,7 +10,7 @@ const kindOf = (a: Answers) => (a.state === "Florida" && a.condo === true ? "con
 // 寄给董事会的那封主题带 [FG-AC-…]，抄送我们就立案，30 天没回音发跟进信（workers/gmail/account-dispute.mjs）；寄给催收方的是另一封（要求核实债务），不立案。
 export const accountDispute: FeatureManifest = {
   id: "account-dispute",
-  pickNote: "Not for a fine given for breaking a rule; that is a fine dispute.",
+  pickNote: "Not for a fine given for breaking a rule; that is a fine dispute. When a lien is already recorded on a home in Florida or Indiana, offer contest-lien too.",
   title: "Dispute an HOA bill",
   what: "Something on the account is wrong: a payment they say they never got, a payment put on the wrong charge, late fees, a repair charge, a new fee, years of dues never billed, the previous owner's debt, a disputed charge at closing, they claim your home belongs to the HOA and you do not believe it does, money of yours they are holding (a credit balance, an overpayment or a deposit), or it went to collection or court. Ask for an itemized statement, the correction, or a payment plan.",
   example: "My name is Kevin Alvarez, and I live at 5530 Desert Iris Way in Henderson, Nevada, in the Desert Iris HOA. The association charged me a $75 late fee in August even though I paid my $420 dues on August 1, and now I've received a collection notice. I need to dispute these charges and get my account corrected.",
