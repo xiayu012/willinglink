@@ -14,6 +14,8 @@
     会费案子多一行 owner_dues，s.dues 就是它；没有的就是普通征询。
  8) 普通征询也可以由业主发起（2026-12-23，r/fuckHOA 1uy40cr：每户要摊 18500 美元，业主想一起选一次交清还是协会贷款分月还，可只有董事会能发）：
     同样写他的名字、不冒充董事会，再由他把董事拉进来看结果；董事会不理，就用业主召集会议那条路。发起人也记在 owner_dues 那一行，只有 by 和 name，没有 now，s.asker 就是它。
+ 9) 选项可以放图、可以让一户选多个（2026-12-23，r/HOA 128j19y：外墙配色要选一套，光用文字说不清颜色；问“哪几套能接受”比逼着选一个更容易看出大家都过得去的那套）：
+    图只在页面上看，邮件里不带附件；选多个时结果说“多少户接受这一套”，一户对一个选项最多算一次，“都不选”不能和别的一起选。会费那一种不能选多个。
 不引任何州法：征询没有法律效力，也不需要达到哪一条的门槛。
 网页那边在 lib/fretgone/owner-survey；这里是信、收信和时钟。 */
 import { costText, countHomes, DUES_NOT_YET, duesPick, end, homesOf, NONE, NOT_A_VOTE, pickLine, resultLine, resultLines, t, tierCost, usd } from './owner-survey-count.mjs';
@@ -37,7 +39,10 @@ const Asker = (s) => (byOwner(s) ? `${whoAsks(s)}, an owner in ${the(s.hoa_name)
 const Who = (s) => (byOwner(s) ? whoAsks(s) : 'The board');
 export const seenBy = (s) => (byOwner(s) ? `${whoAsks(s)} and the directors who join this page see your answer and your comment. Other neighbors only ever see the totals.` : PRIVATE);
 const notYet = (s) => (s.dues ? DUES_NOT_YET : NOT_A_VOTE);
-/** 有 now 的是会费案子；没有的只记着是哪位业主发起的。董事发起的普通征询没有这一行。 */
+/** 可以选多个，也记在 owner_dues 那一行（many）；会费案子没有。 */
+export const manyOf = (s) => Boolean(!s.dues && s.asker?.many);
+export const countOf = (s, homes, answers) => countHomes(s.options, homes, answers, manyOf(s));
+/** 有 now 的是会费案子；没有的只记着是哪位业主发起的、能不能选多个。董事发起又只选一个的没有这一行。 */
 export const withDues = async (db, s) => {
   if (!s) return s;
   const data = (await db`select data from fretgone.owner_dues where ref=${s.ref}`)[0]?.data ?? null;
@@ -45,7 +50,7 @@ export const withDues = async (db, s) => {
   s.asker = data && !data.now ? data : null;
   return s;
 };
-const choices = (s, homes, home) => [...s.options.map((o, i) => { if (s.dues) return `${i + 1}. ${end(tierCost(o.cost, s.dues.weights, home))} ${o.text}`; const cost = costText(o, homes); return `${i + 1}. ${end(o.text)}${cost ? ` ${end(cost)}` : ''}`; }), `Or: ${NONE.toLowerCase()}.`];
+const choices = (s, homes, home) => [...s.options.map((o, i) => { if (s.dues) return `${i + 1}. ${end(tierCost(o.cost, s.dues.weights, home))} ${o.text}`; const cost = costText(o, homes); return `${i + 1}. ${end(o.text)}${cost ? ` ${end(cost)}` : ''}`; }), `Or: ${NONE.toLowerCase()}.`, ...(s.options.some((o) => o.pic) ? ['', 'There are pictures on your page.'] : [])];
 const PRIVATE = 'The board sees your answer and your comment. Your neighbors only ever see the totals.';
 
 // ---- 信 ----
@@ -56,7 +61,7 @@ export const surveyStartMail = (s, p) => letter(s, p.id, 'Read your survey, then
 /** 董事在自己页面上看到的预览也是这一封。 */
 export const inviteMail = (s, p, starter, homes) => letter(s, p.id, `Your opinion, please: ${short(s.question)}`, [
   hello(p), '', s.dues ? `${Asker(s)} is asking every home to settle the monthly dues together.${s.dues.now ? ` They are ${usd(s.dues.now)} a month today.` : ''}` : byOwner(s) ? `${Asker(s)} is asking every home what it prefers, so the board can see where owners stand.` : `The board of ${the(s.hoa_name)} wants to hear from every home before it decides.`, '', end(s.question),
-  ...(t(s.background) ? ['', t(s.background)] : []), '', 'The choices:', ...choices(s, homes, p.home), '', ...(s.dues ? ['The amount more than half of the homes stand behind goes to the board. Once the board completes the step our state and documents require, every home pays it, until owners settle on another amount.', ''] : []),
+  ...(t(s.background) ? ['', t(s.background)] : []), '', manyOf(s) ? 'The choices (pick every one your home would accept):' : 'The choices:', ...choices(s, homes, p.home), '', ...(s.dues ? ['The amount more than half of the homes stand behind goes to the board. Once the board completes the step our state and documents require, every home pays it, until owners settle on another amount.', ''] : []),
   `Please choose on your page by ${s.close_text}. One answer counts per home, and you can change it until then.`, '', notYet(s), '', seenBy(s), '',
   ...(byOwner(s) ? [whoAsks(s)] : t(starter?.name) ? [`${t(starter.name)}, for the board`] : ['The board']), '', 'Your page (it is only for your home, so please do not forward it):']);
 
@@ -99,7 +104,7 @@ export async function sendSurveyMail({ db, send, ref = null, until = Infinity })
 }
 
 const peopleOf = (db, ref) => db`select id, role, name, email, unit, home, starter from fretgone.owner_survey_person where ref=${ref} and active order by created_at, id`;
-export const answersOf = (db, ref) => db`select home, choice, comment, person_id, by_board, at from fretgone.owner_survey_answer where ref=${ref}`;
+export const answersOf = (db, ref) => db`select home, choice, comment, person_id, by_board, at, (select coalesce(array_agg(x.choice order by x.choice), '{}') from fretgone.owner_survey_also x where x.ref=a.ref and x.home=a.home) as also from fretgone.owner_survey_answer a where a.ref=${ref}`;
 
 /** 结束：改状态和排结果信在同一个事务里，只会成一次。 */
 export async function closeSurvey({ db, ref }) {
@@ -110,7 +115,7 @@ export async function closeSurvey({ db, ref }) {
     // 还没寄出的邀请和提醒作废：收到时已经答不了了。
     await tx`delete from fretgone.owner_survey_mail where ref=${ref} and status='queued'`;
     const people = await peopleOf(tx, ref);
-    const count = countHomes(s.options, homesOf(people), await answersOf(tx, ref));
+    const count = countOf(s, homesOf(people), await answersOf(tx, ref));
     await queueMail(tx, ref, people.filter((p) => p.role === 'board').map((p) => ({ p, m: surveyResultMail(s, p, count) })));
     return true;
   });

@@ -21,7 +21,7 @@ export default async function Page({ params }: { params: Promise<{ key: string }
         {!v.dues && <ul>{v.choices.filter((c) => c.cost).map((c) => <li key={c.n}>{c.text}: {c.cost}</li>)}</ul>}
         <h2>What owners said</h2>
         <p>{v.result.line}</p>
-        <Results r={v.result} />
+        <Results r={v.result} choices={v.choices} />
       </section>
       <p className={styles.muted}>{v.hoa}. One answer per home. {v.notYet} Printed {v.printed}.</p>
     </main>

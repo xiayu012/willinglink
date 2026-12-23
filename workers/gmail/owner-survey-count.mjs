@@ -10,7 +10,7 @@ export const NONE = 'None of these';
 /** 发起页上给人看的几步，网站 AI 读的也是这一份（defs/ask-owners.ts）。改了董事页上能做的事（actions.ts 的 act），这里一起改：
  *  2026-12-23 真邮件里 AI 说“发出后不能改截止日”，其实可以延，就是因为它读不到。 */
 export const STEPS = [
-  { title: 'Check it, then send it', text: 'The board or any owner can ask. If an owner asks, the letters carry that owner’s name, not the board’s. We email you one link. Until you send the survey to the owners, you can change the question, the choices and the last day. After it goes out, the question and the choices stay as they are.' },
+  { title: 'Check it, then send it', text: 'The board or any owner can ask. If an owner asks, the letters carry that owner’s name, not the board’s. We email you one link. Each choice can have a picture, and you decide whether a home picks one or every choice it would accept. Until you send the survey to the owners, you can change the question, the choices and the last day. After it goes out, the question and the choices stay as they are.' },
   { title: 'While it is open', text: 'Each home answers on its own page and can change its answer until the last day. On your page you can give owners more time, with a new last day up to 60 days away. You can also correct the email of an owner who has not answered, enter an answer someone gave you in person, close the survey early, or withdraw it.' },
   { title: 'When it closes', text: 'Every director gets the count and the comments. Print it for the meeting, and send the totals to all owners with one button. An owner who asked gets the same, and can add directors by email so the board has the result too. A closed survey cannot be opened again.' },
 ];
@@ -42,19 +42,20 @@ export function homesOf(people) {
   return [...out.values()];
 }
 
-/** answers 每户最多一条；不在名单上的户不算。 */
-export function countHomes(options, homes, answers) {
+/** answers 每户最多一条；不在名单上的户不算。many：一户可以选多个（also 是第一个以外的），每个选项仍然一户最多算一次。 */
+export function countHomes(options, homes, answers, many = false) {
   const known = new Set(homes.map((h) => h.home));
   const real = answers.filter((a) => known.has(a.home) && a.choice >= 0 && a.choice <= options.length);
-  const count = (n) => real.filter((a) => a.choice === n).length;
+  const count = (n) => real.filter((a) => a.choice === n || (many && n > 0 && (a.also ?? []).includes(n))).length;
   const rows = [...options.map((o, i) => ({ n: i + 1, text: o.does ? `${usd(o.cost)} a month. ${t(o.text)}` : t(o.text), count: count(i + 1) })), { n: 0, text: NONE, count: count(0) }];
-  return { rows, answered: real.length, homes: homes.length, missing: homes.length - real.length };
+  return { rows, answered: real.length, homes: homes.length, missing: homes.length - real.length, many };
 }
 
 const homesWord = (n) => `${n} ${n === 1 ? 'home' : 'homes'}`;
 /** 一句话结果。没过半就说没过半，不把“最多”说成“多数”；没回的户不算任何一边。 */
 export function resultLine(c) {
   if (!c.answered) return `No home answered, out of ${c.homes}.`;
+  if (c.many) return acceptLine(c);
   const best = Math.max(...c.rows.map((r) => r.count));
   const top = c.rows.filter((r) => r.count === best);
   const of = `of the ${homesWord(c.answered)} that answered`;
@@ -62,8 +63,17 @@ export function resultLine(c) {
   if (c.answered === 1) return `Only one home answered, and it chose “${top[0].text}”.`;
   return `${best * 2 > c.answered ? 'Most' : best * 2 === c.answered ? 'Half' : 'The largest group, but less than half,'} chose “${top[0].text}”: ${best} ${of}.`;
 }
+/** 可以选多个时问的是“哪几个能接受”，说有多少户接受，不说“多数选了”。 */
+function acceptLine(c) {
+  const rows = c.rows.filter((r) => r.n > 0);
+  const best = Math.max(...rows.map((r) => r.count));
+  if (!best) return `None of the choices was accepted by any of the ${homesWord(c.answered)} that answered.`;
+  const top = rows.filter((r) => r.count === best).map((r) => `“${r.text}”`);
+  return `${top.join(' and ')} ${top.length > 1 ? 'are each' : 'is'} accepted by ${best} of the ${homesWord(c.answered)} that answered${top.length > 1 || rows.length === 1 ? '' : ', more than any other choice'}.`;
+}
+export const MANY_NOTE = 'A home could pick every choice it would accept, so the numbers can add up to more than the homes that answered.';
 /** 贴进信里、打印件里的结果几行。 */
-export const resultLines = (c) => [...c.rows.map((r) => `${r.text.replace(/\.$/, '')}: ${r.count}`), `Did not answer: ${c.missing}`, '', `${c.answered} of ${homesWord(c.homes)} answered.`];
+export const resultLines = (c) => [...c.rows.map((r) => `${r.text.replace(/\.$/, '')}: ${c.many && r.n > 0 ? `${homesWord(r.count)} would accept it` : r.count}`),  `Did not answer: ${c.missing}`, '', `${c.answered} of ${homesWord(c.homes)} answered.`, ...(c.many ? [MANY_NOTE] : [])];
 
 // ---- 每月会费那一种（2026-12-23）：各户选一个金额，规矩见 owner-survey.mjs 开头第 7 条 ----
 export const DUES_QUESTION = 'What should each home pay in monthly dues?';

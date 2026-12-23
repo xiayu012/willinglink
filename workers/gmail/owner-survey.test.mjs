@@ -30,6 +30,18 @@ assert.equal(resultLine(count([])), 'No home answered, out of 4.');
 }
 assert.ok(resultLines(c).includes('Did not answer: 1'));
 
+// 可以选多个：一户对一个选项最多算一次，结果说多少户接受；没开的征询不看 also
+{
+  const list = [{ home: '1', choice: 1, also: [2, 1] }, { home: '2', choice: 2, also: [] }, { home: '3', choice: 0, also: [] }];
+  const m = countHomes(options, homes, list, true);
+  assert.deepEqual([m.rows.map((r) => r.count), m.answered, m.missing], [[1, 2, 1], 3, 1]);
+  assert.equal(resultLine(m), '“Each owner keeps their part” is accepted by 2 of the 3 homes that answered, more than any other choice.');
+  assert.ok(resultLines(m).includes('Each owner keeps their part: 2 homes would accept it') && resultLines(m).includes('None of these: 1'));
+  assert.match(resultLine(countHomes(options, homes, [{ home: '1', choice: 1, also: [2] }], true)), /^“The association keeps the wall” and “Each owner keeps their part” are each accepted by 1 of the 1 home that answered\.$/);
+  assert.match(resultLine(countHomes(options, homes, [{ home: '1', choice: 0, also: [] }], true)), /^None of the choices was accepted by any of the 1 home/);
+  assert.deepEqual(countHomes(options, homes, list).rows.map((r) => r.count), [1, 1, 1]);
+}
+
 // 链接和别的功能互相打不开
 const id = newPersonId();
 assert.equal(personFromKey(personKey(id, 'survey'), 'survey'), id);
@@ -41,6 +53,12 @@ const now = new Date('2027-01-10T12:00:00Z');
 const base = { ref: '0123456789', hoa_name: 'The Oak Hill HOA', question: 'Who should take care of the wall?', background: 'The plat gives each owner a part.', options, stage: 'open', close_at: '2027-01-15T05:00:00Z', close_text: 'Thursday, January 14, 2027 at 9:00 PM PST', sent_at: '2027-01-05T05:00:00Z', closed_at: null, shared_at: null, share_note: null, marks: [], created_at: '2027-01-04T05:00:00Z' };
 const inv = inviteMail(base, people[1], people[0], 4);
 for (const part of ['The board of the Oak Hill HOA', '1. The association keeps the wall. $60 per home, each year.', '2. Each owner keeps their part.', 'none of these', 'This is a survey, not a vote.', 'One answer counts per home', 'only ever see the totals', 'Pat Lee, for the board']) assert.ok(inv.body.includes(part), part);
+{ // 董事发起、可以选多个、带图：邀请信说清楚，署名仍是董事会
+  const s = await withDues(async () => [{ data: { many: true } }], { ...base, options: [{ ...options[0], pic: 'x' }, options[1]] });
+  const m = inviteMail(s, people[1], people[0], 4).body;
+  assert.ok(m.includes('pick every one your home would accept') && m.includes('There are pictures on your page.') && m.includes('The board of the Oak Hill HOA'));
+  assert.ok(!inv.body.includes('pictures') && !inv.body.includes('pick every one'));
+}
 // 发给全体的结果：只有总数，没有谁选了什么
 const pub = sharedMail({ ...base, share_note: 'We will draft an amendment.' }, people[1], c);
 assert.ok(pub.body.includes('The association keeps the wall: 2') && pub.body.includes('We will draft an amendment.') && !pub.body.includes('Lot'));

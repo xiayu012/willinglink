@@ -5,21 +5,22 @@ import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { recordStep } from "@/lib/fretgone/funnel";
 import { emails, okEmail, text } from "@/lib/fretgone/violation/actions";
 import { mail, overLimit, type Sql, withDb } from "@/lib/fretgone/violation/store";
-import { answersOf, byOwner, closeSurvey, directorMail, inviteMail, queueMail, sendSurveyMail, sharedMail, surveyResultMail, surveyStartMail, withdrawnMail, withDues } from "@/workers/gmail/owner-survey.mjs";
-import { countHomes, DUES_QUESTION, homesOf, PER, tierText } from "@/workers/gmail/owner-survey-count.mjs";
+import { answersOf, byOwner, closeSurvey, countOf, directorMail, inviteMail, manyOf, queueMail, sendSurveyMail, sharedMail, surveyResultMail, surveyStartMail, withdrawnMail, withDues } from "@/workers/gmail/owner-survey.mjs";
+import { DUES_QUESTION, homesOf, PER, tierText } from "@/workers/gmail/owner-survey-count.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { newCaseRef, newPersonId, personFromKey } from "@/workers/gmail/violation-link.mjs";
 import { isDirector, startDuesVote } from "./dues";
+import { type NewPicture, readPicture, savePictures } from "./pictures";
 
 // 征求业主意见每一步的动作（2026-12-23）。流程和规矩见 workers/gmail/owner-survey.mjs 开头。
-export type Option = { text: string; cost: number | null; per: string; does?: string; leaves?: string };
-/** 普通征询由业主发起时，记着是谁。 */
-export type Asker = { by: "owner"; name: string };
+export type Option = { text: string; cost: number | null; per: string; does?: string; leaves?: string; pic?: string };
+/** 普通征询：业主发起时记着是谁；many 是一户可以选多个。 */
+export type Asker = { by?: "owner"; name?: string; many?: boolean };
 /** 每月会费那一种（2026-12-23）：谁发起、哪州、现在多少、各户份额、后来走法定那一步的案子编号。 */
 export type Dues = { by: "owner" | "board"; name: string; state: string; kind: "hoa" | "condo"; now: number; weights?: Record<string, number>; vote?: string };
 export type Survey = { ref: string; hoa_name: string; question: string; background: string; options: Option[]; stage: "draft" | "open" | "closed" | "cancelled"; close_at: Date; close_text: string; tz: string; sent_at: Date | null; closed_at: Date | null; shared_at: Date | null; share_note: string | null; dues?: Dues | null; asker?: Asker | null };
 export type Person = { id: string; role: "board" | "owner"; name: string | null; email: string | null; unit: string | null; home: string | null; starter: boolean };
-export type Answer = { home: string; choice: number; comment: string; person_id: string; by_board: boolean; at: Date };
+export type Answer = { home: string; choice: number; also: number[]; comment: string; person_id: string; by_board: boolean; at: Date };
 type Body = Record<string, unknown>;
 export { Refused };
 
@@ -49,22 +50,26 @@ function readTiers(b: Body) {
   if (options.length < 2) throw new Refused("Write at least two amounts.");
   if (options.some((o) => !o.cost || !o.does)) throw new Refused("Give every choice a monthly amount and say what it pays for.");
   if (new Set(options.map((o) => o.cost)).size < options.length) throw new Refused("Two of the amounts are the same.");
-  return { question: DUES_QUESTION, background: text(b.background, 4000), options };
+  return { question: DUES_QUESTION, background: text(b.background, 4000), options, pictures: [] as NewPicture[] };
 }
 
-/** 问题、说明、方案、截止：发起和改草稿共用。 */
-function readContent(b: Body) {
+/** 问题、说明、方案、截止：发起和改草稿共用。had：草稿里已经有的图，留着的只传编号。 */
+function readContent(b: Body, had: string[] = []) {
+  const pictures: NewPicture[] = [];
   const options: Option[] = (Array.isArray(b.options) ? b.options : []).slice(0, 6).map((x) => {
     const o = (x ?? {}) as Body;
     const words = text(o.text, 500).replace(/\s+/g, " ");
     const raw = text(typeof o.cost === "number" ? String(o.cost) : o.cost, 30).replace(/[$,\s]/g, "");
     const cost = raw ? Number(raw) : null;
     if (cost !== null && (!Number.isFinite(cost) || cost < 0 || cost > 1e9)) throw new Refused("Write each cost as a number, or leave it empty.");
-    return { text: words, cost: cost === null ? null : Math.round(cost * 100) / 100, per: text(o.per, 10) in PER ? text(o.per, 10) : "once" };
+    const fresh = words ? readPicture(o.image) : null;
+    if (fresh) pictures.push(fresh);
+    const pic = fresh?.id ?? had.find((id) => id === o.pic);
+    return { ...(pic ? { pic } : {}), text: words, cost: cost === null ? null : Math.round(cost * 100) / 100, per: text(o.per, 10) in PER ? text(o.per, 10) : "once" };
   }).filter((o) => o.text);
   if (options.length < 2) throw new Refused("Write at least two choices.");
   if (new Set(options.map((o) => o.text.toLowerCase())).size < options.length) throw new Refused("Two of the choices say the same thing.");
-  return { question: must(text(b.question, 300).replace(/\s+/g, " "), "Write the question."), background: text(b.background, 4000), options };
+  return { question: must(text(b.question, 300).replace(/\s+/g, " "), "Write the question."), background: text(b.background, 4000), options, pictures };
 }
 
 function readClose(b: Body, zone: string) {
@@ -110,8 +115,10 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
       const db = tx as unknown as Sql;
       await db`insert into fretgone.owner_survey (ref, hoa_name, question, background, options, close_at, close_text, tz, test)
         values (${ref}, ${hoa}, ${c.question}, ${c.background}, ${db.json(c.options)}, ${close.at}, ${close.said}, ${close.tz}, ${team || b.test === true})`;
-      const extra: Dues | Asker | null = dues ?? (by === "owner" ? { by, name } : null);
+      const many = b.many === true;
+      const extra: Dues | Asker | null = dues ?? (by === "owner" || many ? { ...(by === "owner" ? { by, name } : {}), ...(many ? { many } : {}) } : null);
       if (extra) await db`insert into fretgone.owner_dues (ref, data) values (${ref}, ${db.json(extra)})`;
+      await savePictures(db, ref, c);
       await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, starter) values (${first.id}, ${ref}, 'board', ${name}, ${mine}, true)`;
       for (const e of others) await db`insert into fretgone.owner_survey_person (id, ref, role, email) values (${newPersonId()}, ${ref}, 'board', ${e})`;
       for (const o of owners) await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, unit, home) values (${newPersonId()}, ${ref}, 'owner', ${o.name || null}, ${o.email || null}, ${o.unit}, ${o.home})`;
@@ -139,10 +146,17 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
     const starter = people.find((p) => p.starter);
     const open = s.stage === "open" && new Date(s.close_at) > new Date();
     const board = () => { if (me.role !== "board") throw new Refused("Only the board can do that."); };
+    const many = manyOf(s);
+    /** 选了哪几个：第一个记在回答那一行，其余的另记。只能选一个的，多了就不收。 */
     const pick = () => {
-      const n = Number(text(b.choice, 4) || "x");
-      if (!Number.isInteger(n) || n < 0 || n > s.options.length) throw new Refused("Choose one of the answers.");
-      return n;
+      const all = [...new Set(text(b.choice, 40).split(",").map((x) => Number(x.trim() || "x")))].sort((x, y) => x - y);
+      if (all.some((n) => !Number.isInteger(n) || n < 0 || n > s.options.length) || (!many && all.length > 1)) throw new Refused(many ? "Choose at least one of the answers." : "Choose one of the answers.");
+      if (all[0] === 0 && all.length > 1) throw new Refused("“None of these” cannot go together with another choice.");
+      return { first: all[0], also: all.slice(1) };
+    };
+    const saveAlso = async (db: Sql, home: string, also: number[]) => {
+      await db`delete from fretgone.owner_survey_also where ref=${ref} and home=${home}`;
+      for (const n of also) await db`insert into fretgone.owner_survey_also (ref, home, choice) values (${ref}, ${home}, ${n})`;
     };
     const tx = <T,>(fn: (db: Sql) => Promise<T>) => sql.begin((t) => fn(t as unknown as Sql)) as Promise<T>;
 
@@ -150,19 +164,31 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
       case "answer": {
         if (me.role !== "owner" || !me.home) throw new Refused("Only owners answer here.");
         if (!open) throw new Refused("The survey has closed.");
-        const [ok] = await sql`insert into fretgone.owner_survey_answer (ref, home, choice, comment, person_id)
-          select ref, ${me.home}, ${pick()}, ${text(b.comment, 2000)}, ${me.id} from fretgone.owner_survey where ref=${ref} and stage='open'
-          on conflict (ref, home) do update set choice=excluded.choice, comment=excluded.comment, person_id=excluded.person_id, by_board=false, at=now() returning home`;
-        if (!ok) throw new Refused("The survey has closed.");
+        const { home } = me;
+        const { first, also } = pick();
+        await tx(async (db) => {
+          const [ok] = await db`insert into fretgone.owner_survey_answer (ref, home, choice, comment, person_id)
+            select ref, ${home}, ${first}, ${text(b.comment, 2000)}, ${me.id} from fretgone.owner_survey where ref=${ref} and stage='open'
+            on conflict (ref, home) do update set choice=excluded.choice, comment=excluded.comment, person_id=excluded.person_id, by_board=false, at=now() returning home`;
+          if (!ok) throw new Refused("The survey has closed.");
+          await saveAlso(db, home, also);
+        });
         await recordStep("owner_survey", "answered", ref);
         return done("Your answer is in. Thank you.");
       }
       case "edit": {
         board();
-        const c = s.dues ? readTiers(b) : readContent(b);
+        const c = s.dues ? readTiers(b) : readContent(b, s.options.flatMap((o) => o.pic ?? []));
         const close = readClose(b, s.tz);
-        const [ok] = await sql`update fretgone.owner_survey set question=${c.question}, background=${c.background}, options=${sql.json(c.options)}, close_at=${close.at}, close_text=${close.said} where ref=${ref} and stage='draft' returning ref`;
-        if (!ok) throw new Refused("The survey has already gone out, so the wording can no longer change.");
+        await tx(async (db) => {
+          const [ok] = await db`update fretgone.owner_survey set question=${c.question}, background=${c.background}, options=${sql.json(c.options)}, close_at=${close.at}, close_text=${close.said} where ref=${ref} and stage='draft' returning ref`;
+          if (!ok) throw new Refused("The survey has already gone out, so the wording can no longer change.");
+          await savePictures(db, ref, c);
+          if (!s.dues) {
+            const extra = { many: b.many === true };
+            await db`insert into fretgone.owner_dues (ref, data) values (${ref}, ${db.json(extra)}) on conflict (ref) do update set data = owner_dues.data || excluded.data`;
+          }
+        });
         return done("Saved.");
       }
       case "send": {
@@ -186,10 +212,14 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
         if (!open) throw new Refused("The survey has closed.");
         const home = homes.find((h) => h.home === text(b.home, 200));
         if (!home) throw new Refused("Choose a home.");
-        const [ok] = await sql`insert into fretgone.owner_survey_answer (ref, home, choice, comment, person_id, by_board)
-          select ref, ${home.home}, ${pick()}, ${text(b.comment, 2000)}, ${me.id}, true from fretgone.owner_survey where ref=${ref} and stage='open'
+        const { first, also } = pick();
+        await tx(async (db) => {
+          const [ok] = await db`insert into fretgone.owner_survey_answer (ref, home, choice, comment, person_id, by_board)
+          select ref, ${home.home}, ${first}, ${text(b.comment, 2000)}, ${me.id}, true from fretgone.owner_survey where ref=${ref} and stage='open'
           on conflict (ref, home) do update set choice=excluded.choice, comment=excluded.comment, person_id=excluded.person_id, at=now() where owner_survey_answer.by_board returning home`;
-        if (!ok) throw new Refused("That home already answered on its own page.");
+          if (!ok) throw new Refused("That home already answered on its own page.");
+          await saveAlso(db, home.home, also);
+        });
         return done(`Entered for ${home.unit}.`);
       }
       case "contact": {
@@ -230,7 +260,7 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
         await tx(async (db) => {
           const [now] = await db<Survey[]>`update fretgone.owner_survey set shared_at=now(), share_note=${text(b.note, 3000)} where ref=${ref} and stage='closed' and shared_at is null returning *`;
           if (!now) throw new Refused("The owners already have the result.");
-          const count = countHomes(now.options, homes, answers);
+          const count = countOf(s, homes, answers);
           await queueMail(db, ref, owners.map((p) => ({ p, m: sharedMail({ ...now, dues: s.dues, asker: s.asker }, p, count) })));
         });
         await recordStep("owner_survey", "shared", ref);
@@ -257,7 +287,7 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
         if (!add.length || !add.every(okEmail)) throw new Refused("Check the directors’ email addresses.");
         if (known.size + add.length > 15) throw new Refused("That is more directors than we can add.");
         if (add.includes(me.email ?? "")) throw new Refused("Enter another director’s address, not your own.");
-        const count = countHomes(s.options, homes, x.answers);
+        const count = countOf(s, homes, x.answers);
         await tx(async (db) => {
           for (const e of add) {
             const p: Person = { id: newPersonId(), role: "board", name: null, email: e, unit: null, home: null, starter: false };

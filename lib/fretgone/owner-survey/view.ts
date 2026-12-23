@@ -2,10 +2,11 @@ import "server-only";
 
 import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { withDb } from "@/lib/fretgone/violation/store";
-import { byOwner, inviteMail, seenBy, whoAsks } from "@/workers/gmail/owner-survey.mjs";
-import { costText, countHomes, DUES_NOT_YET, duesPick, homesOf, NONE, NOT_A_VOTE, pickLine, resultLine, tierCost } from "@/workers/gmail/owner-survey-count.mjs";
+import { byOwner, countOf, inviteMail, manyOf, seenBy, whoAsks } from "@/workers/gmail/owner-survey.mjs";
+import { costText, DUES_NOT_YET, duesPick, homesOf, NONE, NOT_A_VOTE, pickLine, resultLine, tierCost } from "@/workers/gmail/owner-survey-count.mjs";
 import { type Answer, load, type Person } from "./actions";
 import { adoptView, isDirector } from "./dues";
+import { pictureUrl } from "./pictures";
 
 type Home = { home: string; unit: string; people: Person[] };
 
@@ -16,19 +17,21 @@ export async function loadSurvey(key: string) {
     if (!x) return null;
     const { s, me, people, answers } = x;
     const homes = homesOf(people) as Home[];
-    const count = countHomes(s.options, homes, answers);
-    const choices = [...s.options.map((o, i) => ({ n: i + 1, text: o.text, cost: s.dues ? tierCost(Number(o.cost), s.dues.weights, me.home ?? "") : costText(o, homes.length) })), { n: 0, text: NONE, cost: "" }];
+    const count = countOf(s, homes, answers);
+    const many = manyOf(s);
+    const picks = (a?: Answer) => (a ? [a.choice, ...(many ? a.also : [])] : null);
+    const choices = [...s.options.map((o, i) => ({ n: i + 1, text: o.text, cost: s.dues ? tierCost(Number(o.cost), s.dues.weights, me.home ?? "") : costText(o, homes.length), pic: o.pic ? pictureUrl(key, o.pic) : "" })), { n: 0, text: NONE, cost: "", pic: "" }];
     const late = s.stage === "open" && new Date(s.close_at) <= new Date();
     const shared = Boolean(s.shared_at);
-    const base = { hoa: s.hoa_name, question: s.question, background: s.background, stage: s.stage, late, closes: s.close_text, closeAt: new Date(s.close_at).toISOString(), choices, shared, note: s.share_note || "",
+    const base = { hoa: s.hoa_name, question: s.question, background: s.background, stage: s.stage, late, closes: s.close_text, closeAt: new Date(s.close_at).toISOString(), choices, many, shared, note: s.share_note || "",
       who: whoAsks(s), private: seenBy(s), notYet: s.dues ? DUES_NOT_YET : NOT_A_VOTE, dues: s.dues ? { now: s.dues.now } : null, byOwner: byOwner(s),
       // 业主之间互相拉：已经几户答了，大家都看得到。董事会发起的普通征询不给，免得跟风。
       turnout: s.dues || byOwner(s) ? { in: count.answered, of: count.homes } : null };
-    const result = { rows: count.rows, answered: count.answered, homes: count.homes, missing: count.missing, line: s.dues ? pickLine(duesPick(s.options, count)) : resultLine(count) };
+    const result = { rows: count.rows, answered: count.answered, homes: count.homes, missing: count.missing, many, line: s.dues ? pickLine(duesPick(s.options, count)) : resultLine(count) };
     if (me.role === "owner") {
       const mine = answers.find((a) => a.home === me.home);
       const by = mine && !mine.by_board && mine.person_id !== me.id ? people.find((p) => p.id === mine.person_id)?.name || "another owner of your home" : "";
-      return { ...base, role: "owner" as const, unit: me.unit || "", mine: mine ? { choice: mine.choice, comment: by ? "" : mine.comment, by, byBoard: mine.by_board } : null, result: shared ? result : null };
+      return { ...base, role: "owner" as const, unit: me.unit || "", mine: mine ? { picks: picks(mine) ?? [], comment: by ? "" : mine.comment, by, byBoard: mine.by_board } : null, result: shared ? result : null };
     }
     const bad = await sql<{ email: string; status: string }[]>`select distinct email, status from fretgone.owner_survey_mail where ref=${s.ref} and status in ('failed', 'unsure')`;
     const [{ waiting }] = await sql<{ waiting: number }[]>`select count(*)::int as waiting from fretgone.owner_survey_mail where ref=${s.ref} and status in ('queued', 'sending')`;
@@ -36,7 +39,7 @@ export async function loadSurvey(key: string) {
     const sample = homes.flatMap((h) => h.people).find((p) => p.email);
     const row = (h: Home) => {
       const a = answers.find((v: Answer) => v.home === h.home);
-      return { home: h.home, unit: h.unit, names: h.people.map((p) => p.name).filter(Boolean).join(", "), email: h.people.some((p) => p.email), choice: a ? a.choice : null, comment: a?.comment || "", byBoard: Boolean(a?.by_board), at: a ? formatWhen(new Date(a.at), s.tz) : "" };
+      return { home: h.home, unit: h.unit, names: h.people.map((p) => p.name).filter(Boolean).join(", "), email: h.people.some((p) => p.email), picks: picks(a), comment: a?.comment || "", byBoard: Boolean(a?.by_board), at: a ? formatWhen(new Date(a.at), s.tz) : "" };
     };
     return {
       ...base, role: "board" as const, starter: me.starter, director: isDirector(s, me),
