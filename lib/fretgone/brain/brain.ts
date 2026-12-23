@@ -304,6 +304,11 @@ export function quotedBy(said: string, words: string): boolean {
   return Boolean(want) && [...said.matchAll(/["\u201c\u300c]([^"\u201c\u201d\u300c\u300d]+)["\u201d\u300d]/g)].some((m) => flat(m[1]).includes(want));
 }
 
+/** 他说过自己去要过、问过、写过信没有：没说过就不能替他写“没有得到答复”。 */
+export function askedRecords(said: string): boolean {
+  return /\b(asked|asking|requested|requests?|requesting|emailed|e-mailed|messaged|wrote|written to|contacted|reached out|demanded|ignor\w+|never (answer|respond|repl|got|sent|gave)\w*|no (reply|answer|response)|(won't|didn't|don't|not) (answer|respond|reply|give|send|share)\w*)\b|要过|问过|发过|写过|没回|不给|拒绝|不理/i.test(said.replace(/\u2019/g, "'"));
+}
+
 /** 只有他说了有人进来过，信里才能写“进了我家”（2026-12-23：律师只是威胁要进，信却写成已经进了）。 */
 export function someoneEntered(said: string): boolean {
   const clauses = said.split(/[.!?。！？;；\n]+/);
@@ -386,6 +391,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
   // 规矩管的是在哪里遛狗，它却当成“对我家狗的投诉”，信里就没有要回人行道（2026-12-23，16skwok）。
   if (id === "pet-rule" && !["stay", "remove", "walk"].includes(String(got.issue ?? old?.values.issue ?? "")) && aboutDogWalking(said)) got.issue = "walk";
+  // 没说过要过记录，信里就不能写“我没有得到答复”；以前还得叫他自己删掉（2026-12-23 迈阿密海滩帖）。
+  if (id === "records" && got.answer === "none" && !askedRecords(said)) delete got.answer;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
