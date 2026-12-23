@@ -31,7 +31,6 @@ type Body = {
   first?: number;
   last?: number;
   rows?: Row[];
-  rowOffset?: number;
   gpu?: string;
   workers?: number;
   goal?: Goal;
@@ -77,7 +76,7 @@ export async function POST(request: Request) {
       if (!batch) {
         break;
       }
-      return NextResponse.json(await checkRows(batch, rows, Math.max(0, Math.floor(Number(body.rowOffset) || 0))));
+      return NextResponse.json(await checkRows(batch, rows));
     case "gpu": {
       const result = await applyGpu({
         gpu: String(body.gpu ?? ""),
@@ -89,7 +88,7 @@ export async function POST(request: Request) {
       if (!batch) {
         break;
       }
-      return NextResponse.json({ queued: await startRows(batch, rows, Math.max(0, Math.floor(Number(body.rowOffset) || 0))) });
+      return NextResponse.json({ queued: await startRows(batch, rows) });
   }
   return NextResponse.json({ error: "bad request" }, { status: 400 });
 }

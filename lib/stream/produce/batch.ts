@@ -6,7 +6,7 @@ import "server-only";
 // - 再“开始”：只有服务器自己筛过、记成 draw 的指纹才排单。网页没有任何办法跳过或放宽筛查。
 // - 直接进老板原来那份工作流（不选动漫/写实：老板说他的工作流自己会判断）。
 // - 显卡：网页可以选卡型和同时开几台，这里改 RunPod 上那个出图服务的设置，并记下“同时派几单”。
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { COMFY_FACTORY, COMFY_FLOWS, freshComfy } from "../comfy/genome";
 import { db } from "../person";
 import { dispatch, enqueueBatch, IMPORT_OWNER } from "../queue";
@@ -33,6 +33,11 @@ function imageUsd() {
   const n = Number(process.env.STREAM_COMFY_IMAGE_USD ?? 0.06);
   return Number.isFinite(n) && n > 0 ? n : 0.06;
 }
+
+export const fingerprint = (positive: string, negative: string) =>
+  createHash("sha256")
+    .update(`${positive.trim()}\n${negative.trim()}`)
+    .digest("hex");
 
 export async function isImportToken(token: string): Promise<boolean> {
   if (!token || token.length < 20) {
@@ -199,65 +204,164 @@ const clean = (row: Row) => ({
 });
 
 /** 检查一小批：筛过的、重复的、空的分别算数。报错的再试一次，还错就算报错，不记。 */
-export async function checkRows(batchId: string, rows: Row[], rowOffset: number) {
+export async function checkRows(batchId: string, rows: Row[]) {
   const tally = { draw: 0, skip: 0, error: 0, empty: 0, duplicate: 0 };
+  // 没过的是这一小批里的第几条（从 0 数）。只回位置，原文在老板自己的浏览器里，页面照着位置把它们列出来给他看
   const skipped: number[] = [];
   const items = rows.slice(0, 20).map(clean);
   const sql = db();
   try {
-    const verdicts = await Promise.all(items.map(async (item) => {
-      if (!item.positive) return "empty" as const;
-      let verdict = await screenPrompt(item.positive, item.negative);
-      if (verdict === "error") verdict = await screenPrompt(item.positive, item.negative);
-      return verdict;
-    }));
-    for (const [index, verdict] of verdicts.entries()) {
-      const rowNumber = rowOffset + index;
+    const prints = items.map((r) => fingerprint(r.positive, r.negative));
+    const known = new Map(
+      (
+        await sql<
+          {
+            fingerprint: string;
+            mine: boolean;
+            verdict: string;
+            queued: boolean;
+          }[]
+        >`
+          select fingerprint, batch_id = ${batchId} as mine, verdict,
+            artifact_id is not null as queued
+          from stream.import_item where fingerprint = any(${prints})`
+      ).map((r) => [r.fingerprint, r])
+    );
+    const seen = new Set<string>();
+    const fresh: {
+      print: string;
+      positive: string;
+      negative: string;
+      at: number;
+    }[] = [];
+    const moved: string[] = [];
+    items.forEach((item, i) => {
+      const had = known.get(prints[i]);
+      if (!item.positive) {
+        tally.empty += 1;
+      } else if (seen.has(prints[i])) {
+        tally.duplicate += 1;
+      } else if (had?.queued) {
+        // 已经排过单、画过的：不再画第二遍
+        seen.add(prints[i]);
+        tally.duplicate += 1;
+      } else if (had) {
+        // 以前查过、还没画（这一批或别的批）：沿用上次的结果，不重新花钱；
+        // 通过的挪到这一批名下，点“开始”就能画（2026-12-23 修：以前别的批查过的会被算成重复、画不了）
+        seen.add(prints[i]);
+        tally[had.verdict === "draw" ? "draw" : "skip"] += 1;
+        if (had.verdict !== "draw") {
+          skipped.push(i);
+        }
+        if (!had.mine && had.verdict === "draw") {
+          moved.push(prints[i]);
+        }
+      } else {
+        seen.add(prints[i]);
+        fresh.push({ print: prints[i], ...item, at: i });
+      }
+    });
+    if (moved.length > 0) {
+      await sql`update stream.import_item set batch_id = ${batchId}
+        where fingerprint = any(${moved}) and artifact_id is null`;
+    }
+    const verdicts = await Promise.all(
+      fresh.map(async (f) => {
+        let v = await screenPrompt(f.positive, f.negative);
+        if (v === "error") {
+          v = await screenPrompt(f.positive, f.negative);
+        }
+        return v;
+      })
+    );
+    for (const [i, verdict] of verdicts.entries()) {
       tally[verdict] += 1;
-      if (verdict === "skip") skipped.push(index);
-      if (verdict === "empty" || verdict === "error") continue;
-      await sql`
-        insert into stream.import_item (id, batch_id, row_number, verdict)
-        values (${randomUUID()}, ${batchId}, ${rowNumber}, ${verdict})
-        on conflict (batch_id, row_number) do update
-          set verdict = excluded.verdict
-          where stream.import_item.artifact_id is null`;
+      if (verdict === "skip") {
+        skipped.push(fresh[i].at);
+      }
+      if (verdict !== "error") {
+        await sql`
+          insert into stream.import_item (fingerprint, batch_id, verdict)
+          values (${fresh[i].print}, ${batchId}, ${verdict})
+          on conflict (fingerprint) do nothing`;
+      }
     }
     return { ...tally, skipped };
-  } finally { await sql.end(); }
+  } finally {
+    await sql.end();
+  }
 }
 
-export async function startRows(batchId: string, rows: Row[], rowOffset: number) {
-  const items = rows.slice(0, 50).map(clean);
+/** 排单：只排这一批里、服务器自己筛过记成 draw、还没排过的。 */
+export async function startRows(batchId: string, rows: Row[]) {
+  const items = rows
+    .slice(0, 50)
+    .map(clean)
+    .filter((r) => r.positive);
   const sql = db();
-  let picked: { positive: string; negative: string; id: string; importItemId: string }[];
+  let picked: {
+    print: string;
+    positive: string;
+    negative: string;
+    id: string;
+  }[];
   try {
-    const rowNumbers = items.map((_, index) => rowOffset + index);
-    const approved = await sql<{ id: string; row_number: number }[]>`
-      select id, row_number from stream.import_item
-      where batch_id = ${batchId} and row_number = any(${rowNumbers})
-        and verdict = 'draw' and artifact_id is null`;
-    const byRow = new Map(approved.map((item) => [item.row_number, item.id]));
-    picked = items.flatMap((item, index) => {
-      const importItemId = byRow.get(rowOffset + index);
-      if (!item.positive || !importItemId) return [];
-      return [{ ...item, id: randomUUID(), importItemId }];
+    const prints = items.map((r) => fingerprint(r.positive, r.negative));
+    const ok = new Set(
+      (
+        await sql<{ fingerprint: string }[]>`
+          select fingerprint from stream.import_item
+          where fingerprint = any(${prints}) and batch_id = ${batchId}
+            and verdict = 'draw' and artifact_id is null`
+      ).map((r) => r.fingerprint)
+    );
+    const once = new Set<string>();
+    picked = items.flatMap((item, i) => {
+      if (!ok.has(prints[i]) || once.has(prints[i])) {
+        return [];
+      }
+      once.add(prints[i]);
+      return [{ print: prints[i], ...item, id: randomUUID() }];
     });
-  } finally { await sql.end(); }
-  if (picked.length === 0) return 0;
-  await enqueueBatch(IMPORT_OWNER, COMFY_FACTORY, picked.map((item) => ({
-    id: item.id,
-    genome: { ...freshComfy(item.positive, Math.random), flow: IMPORT_FLOW, ...(item.negative ? { negative: item.negative.slice(0, 2000) } : {}) },
-    arm: "control" as const, maker: null, parents: [],
-  })));
+  } finally {
+    await sql.end();
+  }
+  if (picked.length === 0) {
+    return 0;
+  }
+  await enqueueBatch(
+    IMPORT_OWNER,
+    COMFY_FACTORY,
+    picked.map((p) => ({
+      id: p.id,
+      genome: {
+        ...freshComfy(p.positive, Math.random),
+        flow: IMPORT_FLOW,
+        ...(p.negative ? { negative: p.negative.slice(0, 2000) } : {}),
+      },
+      arm: "control" as const,
+      maker: null,
+      parents: [],
+    }))
+  );
   const s2 = db();
   try {
-    for (const item of picked) await s2`update stream.import_item set artifact_id = ${item.id} where id = ${item.importItemId} and artifact_id is null`;
-    await s2`update stream.job set status = 'paused' where status = 'queued' and artifact_id = any(${picked.map((item) => item.id)}::uuid[]) and exists (select 1 from stream.import_batch b where b.id = ${batchId} and b.paused)`;
-  } finally { await s2.end(); }
+    for (const p of picked) {
+      await s2`update stream.import_item set artifact_id = ${p.id}
+        where fingerprint = ${p.print} and artifact_id is null`;
+    }
+    // 这一批暂停着：新排的也先停着
+    await s2`
+      update stream.job set status = 'paused'
+      where status = 'queued' and artifact_id = any(${picked.map((p) => p.id)}::uuid[])
+        and exists (select 1 from stream.import_batch b where b.id = ${batchId} and b.paused)`;
+  } finally {
+    await s2.end();
+  }
   await dispatch().catch((error) => console.error("[stream/batch]", error));
   return picked.length;
 }
+
 // ── 页面上看的数 ───────────────────────────────────────────
 
 export async function overview() {

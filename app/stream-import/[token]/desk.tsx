@@ -238,7 +238,6 @@ export function ImportDesk({ token }: { token: string }) {
         const part = await call<Tally & { skipped?: number[] }>("check", {
           batch: id,
           rows: rows.slice(i, i + 20),
-          rowOffset: i,
         });
         sum = {
           draw: sum.draw + part.draw,
@@ -291,7 +290,6 @@ export function ImportDesk({ token }: { token: string }) {
         const part = await call<{ queued: number }>("start", {
           batch,
           rows: rows.slice(i, i + 50),
-          rowOffset: i,
         });
         queued += part.queued;
       }
