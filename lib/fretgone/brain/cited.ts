@@ -57,11 +57,17 @@ export function sentences(text: string): string[] {
   return out;
 }
 
+// 联邦公平住房法这几条读过原文，信里在用（change-request.mjs、rental-request.mjs）。说到歧视的句子算读到。
+// 2026-12-23 线上：泳池种族歧视题，“一年内向 HUD 投诉”这个最要紧的期限被拿掉了。
+const FAIR = /discriminat|fair housing|\bHUD\b|歧视/i;
+const FAIR_READ = "Fair Housing Act, 42 U.S.C. §3604, §3610, §3617: a complaint to HUD must be filed within one year.";
+
 /** 这段话里读到的材料对不上的条号和期限。 */
 export function unread(text: string, read: string): string[] {
-  const flat = read.replace(/–/g, "-");
-  const periods = new Set(durations(read).map((d) => d.key));
   return sentences(text).flatMap((s) => {
+    const all = FAIR.test(s) ? `${read} ${FAIR_READ}` : read;
+    const flat = all.replace(/–/g, "-");
+    const periods = new Set(durations(all).map((d) => d.key));
     const refs = citations(s);
     const late = refs.length || RULE.test(s) ? durations(s).filter((d) => !periods.has(d.key)) : [];
     return [...refs.filter((r) => !has(flat, r)).map((r) => r.said), ...late.map((d) => d.said)];
@@ -72,7 +78,24 @@ export function unread(text: string, read: string): string[] {
 export const UNREAD = "I have not read the text for the exact section or time limit here, so I am not stating it. Ask me to look it up and I will read it first.";
 export const UNREAD_ZH = "具体条号和期限我没读到原文，先不说。您让我查法条，我读到再告诉您。";
 
-/** 带着没读到的条号或期限的句子拿掉，原地换成一句固定的话（只放一次）。 */
+const quoted = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** 只摘掉句子里的条号、期限，意思留着：括号里的出处、“under …”“within …”这类能整段拿走的。摘完还有对不上的，返回空。 */
+function trimmed(sentence: string, read: string): string {
+  let out = sentence;
+  for (const said of unread(sentence, read)) {
+    const x = `${quoted(said)}(?:\\([\\w]+\\))*`;
+    out = out
+      .replace(new RegExp(`\\s*[(（](?:[^()（）]|\\([^()]*\\))*?${quoted(said)}(?:[^()（）]|\\([^()]*\\))*[)）]`, "g"), "")
+      .replace(new RegExp(`,?\\s*\\b(?:within|under|pursuant to|per)\\s+(?:the )?(?:[A-Z][\\w.]*\\s+){0,4}${x}(?:\\s+(?:of|after|from)\\s+(?:(?:the|a|an|your)\\s+)?(?:incident|notice|date|event|violation|decision|it happen(?:ed|s)))?`, "gi"), "")
+      .replace(new RegExp(`在?${x}(?:之)?(?:以)?内`, "g"), "");
+  }
+  if (out === sentence || unread(out, read).length) return "";
+  out = out.replace(/^(\s*),\s*/, "$1").replace(/ +([,.;!?])/g, "$1");
+  return out.replace(/^(\s*(?:[-•]\s*|\d+[.)]\s+)?)([a-z])/, (_m, a: string, b: string) => a + b.toUpperCase());
+}
+
+/** 没读到的条号或期限拿掉（摘得干净就只摘它，摘不干净整句拿掉），原地放一句固定的话（只放一次）。 */
 export function onlyRead(text: string, read: string): string {
   let said = false;
   const zh = /[\u4e00-\u9fff]/.test(text);
@@ -80,9 +103,11 @@ export function onlyRead(text: string, read: string): string {
     if (!unread(s, read).length) return s;
     const lead = s.match(/^\s*(?:[-•]\s*|\d+[.)]\s+)?/)![0];
     const tail = s.match(/\s*$/)![0];
-    if (said) return tail.includes("\n") ? tail : "";
+    const kept = trimmed(s, read).replace(/\s+$/, "");
+    const fixed = said ? "" : zh ? UNREAD_ZH : UNREAD;
     said = true;
-    return `${lead}${zh ? UNREAD_ZH : UNREAD}${tail}`;
+    if (kept) return `${kept}${fixed && !zh ? " " : ""}${fixed}${tail}`;
+    return fixed ? `${lead}${fixed}${tail}` : tail.includes("\n") ? tail : "";
   }).join("").replace(/\n{3,}/g, "\n\n").trim();
 }
 
