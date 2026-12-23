@@ -57,7 +57,8 @@ export const FORMS: Form[] = [
       { key: "problem", about: "what the neighbor is doing", kind: "enum", options: Object.keys(NEIGHBOR_PROBLEMS), required: true, ask: "What is the neighbor doing: noise, smoke or odor, construction hours, the people renting the unit, trash in shared areas, parking, pets, rats or insects coming from their home, an overgrown or run-down yard or exterior, a hazard, or something else?" },
       { key: "condo", about: "true if the home is a condominium", kind: "boolean" },
       { key: "unit", about: "the neighbor's unit or address, if said", kind: "string" },
-      { key: "what", free: true, about: "what happens, short", kind: "string" },
+      // 必填：没有它，信只剩“我要说一只不守规矩的宠物”这样的空壳（2026-12-23 骚扰帖）。
+      { key: "what", free: true, about: "what happens, short", kind: "string", required: true, ask: "What exactly happens?" },
       { key: "when", free: true, about: "when or how often", kind: "string" },
       { key: "rule", free: true, about: "the rule being broken, if the person names it", kind: "string" },
       { key: "reported", about: "only the date or time (March 3, last month) when the person already reported this to the board or manager and nothing changed; yes if they reported it but gave no date", kind: "string" },
@@ -139,7 +140,7 @@ export function clean(form: Form, raw: Record<string, unknown>): Values {
       const items = (Array.isArray(x) ? x : []).filter((i): i is string => typeof i === "string" && !!f.options?.includes(i));
       if (items.length) out[f.key] = [...new Set(items)];
     } else if (typeof x === "string") {
-      const s = x.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, f.key === "situation" ? 3000 : f.long ? 1200 : 160);
+      const s = x.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, f.key === "situation" ? 3000 : f.long ? 3000 : 160);
       if (s) out[f.key] = s;
     }
   }
