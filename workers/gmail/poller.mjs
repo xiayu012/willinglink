@@ -48,6 +48,7 @@ import { buildBoardReviewReply, classifyAttachment, detectState, isBoardReviewRe
 import { replyText, tag, certifyRequestEmail, meetingDirectors, meetingReference, mimeWithPdf, openingEmail, outcomeOf, papersEmail, parseCertify, parseMeetingTime, parseVote, parseWillingness, resultEmail, willingnessAck } from './board-meeting.mjs';
 import { discussionMessage, discussionReference, homeownerContributions, isDiscussionRequest, summarizeDiscussion } from './financial-discussion.mjs';
 import { readDocument } from './read-document.mjs';
+import { everyHomeUrl } from './every-home-link.mjs';
 import { noteReceived, receivedClock, recordsTag } from './received-records.mjs';
 import {
   analyzeFinancialText,
@@ -330,7 +331,7 @@ async function courtRecordsClock() {
   const finalDue = new Date(Date.parse(`${today}T00:00:00Z`) + 10 * 864e5).toISOString().slice(0, 10);
   const late = await sql`update fretgone.court_records_case set stage='final_sent', final_sent_on=${today}, final_due=${finalDue}, updated_at=now()
     where stage='waiting' and due10 < ${today} returning reference, owner_email, hoa_name, records, to_char(request_sent_on,'YYYY-MM-DD') as request_sent_on, to_char(due10,'YYYY-MM-DD') as due10, to_char(final_sent_on,'YYYY-MM-DD') as final_sent_on, to_char(final_due,'YYYY-MM-DD') as final_due`;
-  for (const c of late) await sendPlain(c.owner_email, finalNoticeEmail(c.reference, c, today)).catch(e => console.error('Final notice email failed:', c.reference, e.message));
+  for (const c of late) await sendPlain(c.owner_email, finalNoticeEmail(c.reference, c, today, everyHomeUrl(`CR:${c.reference}`))).catch(e => console.error('Final notice email failed:', c.reference, e.message));
   const file = await sql`update fretgone.court_records_case set stage='filing_sent', updated_at=now()
     where stage='final_sent' and final_due < ${today} returning reference, owner_email, hoa_name, records, to_char(request_sent_on,'YYYY-MM-DD') as request_sent_on, to_char(due10,'YYYY-MM-DD') as due10, to_char(final_sent_on,'YYYY-MM-DD') as final_sent_on, to_char(final_due,'YYYY-MM-DD') as final_due`;
   for (const c of file) {

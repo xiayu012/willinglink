@@ -41,7 +41,7 @@ const RELATED: Record<PowerId, { label: string; href: string }[]> = {
   "hold-election": [{ label: "Injunctive relief", href: "#injunctive-relief-preview" }],
   "reject-budget": [
     { label: "Remove directors or call a vote", href: "#special-meeting-preview" },
-    { label: "Discuss an HOA expense", href: "#financial-discussion-preview" },
+    { label: "Tell every owner before the board spends the money", href: "#expense-discussion-preview" },
   ],
   "hoa-audit": [
     { label: "Get HOA financial records", href: "#records-preview" },

@@ -174,7 +174,8 @@ export function badDateEmail(ref) {
 }
 
 /** 10 个工作日过了：最后通知（已填日期），10 天后我们再发起诉材料。 */
-export function finalNoticeEmail(ref, c, today) {
+/* every：打开“问问每一户”的链接，由收信程序给（这个文件网页也用，不能引 node:crypto）。 */
+export function finalNoticeEmail(ref, c, today, every = '') {
   const hoa = c.hoa_name || '[HOA name]';
   const finalDue = addDays(today, 10);
   return {
@@ -192,6 +193,7 @@ export function finalNoticeEmail(ref, c, today) {
       '---',
       '',
       `If nothing arrives by ${finalDue}, we will email you the next day with what to file.`,
+      ...(every ? ['', 'If the other owners should know too, this page says what you asked for and that no answer has come. Each home answers on its own page, and the board can see the count. Nothing goes out until you send it:', every] : []),
       '',
       'FretGone',
     ].join('\n'),
