@@ -68,8 +68,9 @@ export function unread(text: string, read: string): string[] {
   });
 }
 
-export const UNREAD = "I have not read the law’s text on this point, so I can’t tell you what it requires. Ask me to look up the statute and I will read it before answering.";
-export const UNREAD_ZH = "这一点我没读到条文，不能替您下结论。您让我查法条，我读到原文再答。";
+// 只说“条号和期限”没读到：前后句可能已经讲了大方向，说成“这一点我没读过法律”会自相矛盾（2026-12-23 德州罚款题）。
+export const UNREAD = "I have not read the text for the exact section or time limit here, so I am not stating it. Ask me to look it up and I will read it first.";
+export const UNREAD_ZH = "具体条号和期限我没读到原文，先不说。您让我查法条，我读到再告诉您。";
 
 /** 带着没读到的条号或期限的句子拿掉，原地换成一句固定的话（只放一次）。 */
 export function onlyRead(text: string, read: string): string {
@@ -92,7 +93,8 @@ export function readGate(emit: (piece: string) => void, read: () => string) {
   const release = (n: number) => {
     const ready = sentences(held).slice(0, n).join("");
     if (!ready || stopped) return;
-    if (unread(ready, read()).length) { stopped = true; return; }
+    // 没有条号和期限的话不用去备材料。
+    if (unread(ready, "").length && unread(ready, read()).length) { stopped = true; return; }
     emit(ready);
     held = held.slice(ready.length);
   };

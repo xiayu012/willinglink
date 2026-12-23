@@ -925,6 +925,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let ownLawShown = false;
   // 这一轮它实际读到的材料：回话里的条号和期限只许从这里来（cited.ts）。自己记的笔记、交出去的话不算读到。
   const toolRead: string[] = [];
+  const looked = new Set<string>();
+  const lookedStates: string[] = [];
   let shown = "";
   const sampled = (args: Record<string, unknown>) => searchSamples(String(args.state ?? ""), [String(args.question ?? ""), String(args.document_wording ?? args.legal_wording ?? "")]).catch((e) => { console.warn("sample documents failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return [] as Awaited<ReturnType<typeof searchSamples>>; });
   // 和挑功能同时跑，不多等。
@@ -957,6 +959,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       onStep?.(name);
       steps.push(`${name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);
       let out: unknown = { error: "unknown tool" };
+      if (name === "read_feature") for (const x of Array.isArray(args.ids) ? args.ids : []) looked.add(String(x));
+      if (typeof args.state === "string") lookedStates.push(args.state);
       if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => { const no = gateFor(state, String(x), args.state); return no ? { id: String(x), error: no } : readFeature(String(x), String(args.state ?? "")); });
       else if (name === "state_office") out = stateOffice(String(args.state ?? ""));
       // 这个案子的法条我们已经读过原文：它第一次要搜时先把原文递给它，不真的去搜；上面没有的，再搜一次就放行。
@@ -1137,7 +1141,23 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (offers.length) cartNote += ` Their cart, shown under your reply, already holds: ${offers.map((o) => (zh && o.zh?.title) || o.title).join("; ")}. Each card says what it does and has a Start button, so do not list, describe or announce the cards, do not call offer_feature for them, and do not suggest they write these themselves.`;
     cartNote += " Reply in the language of their latest message (a letter to their association stays in English). Ask one question at most: a single fact, never two joined by and or or. Do not open by restating their situation. Never say how many things are in the cart, and do not repeat what a letter on screen or your earlier reply already says. Advice you already gave in this conversation (such as taking photos) is not given again. A question they left unanswered is not asked a second time: say what you can do without it and move on.";
   }
-  const material = () => [BASICS, soFar, theirWords(state), shown, ...toolRead,
+  // 这一轮碰到的功能（读过的、写过的、放进车里的），它们在本州的信和提醒也算读到：里面的条号和期限是写代码时读过原文的。
+  // 2026-12-23 线上：德州罚款题，我们自己罚款功能里的“30 天内要听证”被当成没读过拿掉了。
+  const records = () => {
+    const states = [...new Set([...stateNamed(theirWords(state)), ...lookedStates, knownFacts(state.drafts).state ?? ""].map((x) => MEETING_STATES.find((y) => y.toLowerCase() === String(x).toLowerCase())).filter((x): x is (typeof MEETING_STATES)[number] => Boolean(x)))];
+    const ids = [...new Set([...looked, ...offers.map((o) => o.id), ...(state.cart ?? []), ...state.drafts.map((d) => d.id)])];
+    return states.flatMap((st) => [ourLaw(st, theirWords(state)), ...ids.flatMap((id) => {
+      const m = manifestById(id);
+      if (!m) return [];
+      return [{}, { condo: true, kind: "condo" }].flatMap((home) => {
+        try {
+          const answers = { ...m.defaults, ...home, state: st } as Parameters<typeof m.letter>[0];
+          return [m.letter(answers), m.note?.(answers) ?? ""];
+        } catch { return []; }
+      });
+    })]);
+  };
+  const material = () => [BASICS, soFar, theirWords(state), shown, ...toolRead, ...records(),
     ...state.drafts.flatMap((d) => {
       const m = manifestById(d.id);
       let letter = d.body ?? "";
@@ -1150,6 +1170,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     })].join("\n");
   /** 发出去之前：没读到的条号和期限连句子一起换掉。 */
   const checked = (reply: string) => {
+    if (!unread(reply, "").length) return reply;
     const read = material();
     const missing = unread(reply, read);
     if (!missing.length) return reply;
@@ -1242,7 +1263,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     return bulky.has(kept.tool_call_id ?? "") && (kept.content?.length ?? 0) > 1500 ? { ...kept, content: `${kept.content?.slice(0, 1500)} …(cut)` } : kept;
   });
   // 记进会话的也是查过的那版，下一轮不带着没读到的条号走。
-  state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: onlyRead(m.content, material()) } : m));
+  state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: unread(m.content, "").length ? onlyRead(m.content, material()) : m.content } : m));
   spoken = checked(spoken);
   const more = outsider || !spoken ? "" : nuisanceAsk(spoken, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
   if (more) {
