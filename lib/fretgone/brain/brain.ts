@@ -2,6 +2,7 @@ import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
 import { outsidersUse } from "@/workers/gmail/pool-keys.mjs";
 import { candidatesIn, electionFacts } from "@/workers/gmail/election-calendar.mjs";
 import { SERVICE_ITEM, servicePaidNotDone } from "@/workers/gmail/paid-service.mjs";
+import { finesWithoutPower } from "@/workers/gmail/fining-power.mjs";
 import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
@@ -496,6 +497,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "board-proposal" && outsidersUse(theirWords(state))) return { error: "Draft pool-keys instead: it goes to the board that runs the place, asks for the free steps first and for prices side by side, and comes with a note to the family that moved away." };
   // 会费里包的日常服务没做，不是坏了一样东西：不写成报修（2026-12-23，153dcfd）。
   if (id === "repair" && servicePaidNotDone(theirWords(state)) && SERVICE_ITEM.test(String(given.problem ?? ""))) return { error: "This is a regular service their dues pay for, not something broken. Draft paid-service instead." };
+  // 罚了很多户、章程没给罚款的权力：替大家一次问清，不只问规矩怎么通过的；自己没被罚的，也没有“我的罚款”可异议（2026-12-23，1xll4hi）。
+  if ((id === "rules-vote" || id === "fine-dispute") && finesWithoutPower(theirWords(state)) && (id === "rules-vote" || /\b(I('m| am) not|I haven['\u2019]t been|I have not been|I wasn['\u2019]t|I was not|not me|I was never)\b/i.test(theirWords(state)))) return { error: "Draft fines-for-all instead: it asks for the section that allows fines, how the rules were adopted, a stop, and refunds for every home that was fined." };
   // 施工前要住户搬空储物间，胳膊过几周会好：不写成残疾通融，也不写成“要改我家”（2026-12-23，q89jtk）。
   if (id === "change-request" && mustClearSpace(theirWords(state)) && healing(theirWords(state))) return { error: "They must move their things out so the association can do work, and the injury will heal. That is not a request to change the home or a disability request. Draft entry-notice with kind clear, and put the injury in help." };
   // 董事替另一户说话，却写成“请批准我家的一处改动”（2026-12-23，1swwc65）：那不是他家。
