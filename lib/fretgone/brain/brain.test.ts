@@ -313,5 +313,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(r?.drafts[0]?.lawNote, undefined);
   assert.ok(seen.at(-1)?.includes("neighborsCanSign"));
 }
+// 空格子抠掉以后句子仍然通顺（2026-12-22 出过 “$ per unit, payable by,”）
+{
+  const { dropBlanks } = await import("./brain");
+  assert.equal(dropBlanks("On [date] she took our bag. A cup was left on our car. She watches from her window [dates]."), "She took our bag. A cup was left on our car. She watches from her window.");
+  const out = dropBlanks("The board approves the repair at $9,000, funded by a special assessment of $[amount] per unit, payable by [date], under the declaration.");
+  assert.doesNotMatch(out, /\$ |by,|\[/);
+  assert.match(out, /repair at \$9,000, under the declaration\./);
+}
 console.log("brain ok");
 })();
