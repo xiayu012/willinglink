@@ -77,7 +77,7 @@ const ZH: Record<string, [string, string]> = {
   "street-parking": ["门前街道禁停", "问协会凭什么管这条街。"],
   "tow-notice": ["车被拖了", "报案、信用卡争议或给协会发函。"],
   "tree-hazard": ["危险的树", "书面通知董事会，要求请树艺师检查。"],
-  "unauthorized-work": ["没经同意动了你的房子", "要求停手、出示授权、赔偿。"],
+  "unauthorized-work": ["叫停董事会擅自施工", "砍树、拆东西、动你家：要求停手、出示授权。"],
   "vehicle-rule": ["卡车、房车被禁停", "要确切规定和定义。"],
   "violation-response": ["回应违规通知", "要规则和证据，回复前别罚。"],
   "written-answer": ["要书面答复", "请董事会指明条款，书面回答。"],
