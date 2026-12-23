@@ -546,6 +546,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(body, /§7211\(a\)\(1\)[\s\S]*I will send the notice for the meeting myself/);
   assert.match(body, /About the closed session I was asked to leave/);
 }
+// 科罗拉多的少数派董事：给物业的信不冒充董事会；备忘录要那张纸、把话附进会议记录，不说“年会没开法院介入”（2026-12-23，1psig51）
+{
+  const said = "I'm on the board of a condo association in Colorado. The other board members defer to the manager on everything. The minutes only say I raised concerns. This week the manager emailed that there is suddenly a $25,000 deficit: the insurance line was raised over what we agreed. I asked the board to meet and got no reply.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "director-record", facts: { state: "Colorado", issue: "The insurance line was raised about $25,000 over what we agreed", asks: ["meeting"] } }), call("draft_letter", { id: "board-manager", facts: { kind: "notice", problems: "The insurance line was raised about $25,000" } })] }, { content: "Ready." }) });
+  const memo = made?.drafts.find((x) => x.id === "director-record");
+  assert.match(memo?.body ?? "", /broker's written quote[\s\S]*Attach this memo to the minutes[\s\S]*§7-128-401\(3\)/);
+  assert.doesNotMatch(memo?.body ?? "", /annual meeting/);
+  assert.match((await import("../features/registry")).manifestById("director-record")?.second?.(memo?.values as never)?.body ?? "", /enter my dissent/);
+  assert.match(made?.drafts.find((x) => x.id === "board-manager")?.body ?? "", /I am writing in that role only/);
+}
 // 已经付给催收公司（2026-12-23，n4d9x4）：不再请协会找付款、叫停催收，改要两边的结清证明
 {
   const said = "Two HOAs billed us in Texas. The second payment did not go through and it went to a collection agency, so I paid the agency. I paid the collection agency the assessment plus their fee.";

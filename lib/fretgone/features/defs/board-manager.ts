@@ -10,7 +10,7 @@ import { type Answers, choicesOf, SIGN, texts, type FeatureManifest } from "../t
 // 开发商当初签的合同，不少州业主选出的董事会可以不付违约金提前结束；旧公司几天内要交还记录也有法条（manager-law.mjs，56 个辖区查过）。
 // 准备金和保证金是开发商的事，物业答不了：另有一种写给开发商，第二封问收着保证金的政府部门。
 const ending = (a: Answers) => a.kind === "nonrenew" || a.kind === "handover";
-const facts = (a: Answers) => ({ ...texts(a, "kind", "company", "problems", "endDate", "clause", "successor", "payFrom", "homes", "state", "hoaName", "name", "role"), condo: a.condo === true, builderSigned: a.builderSigned === true });
+const facts = (a: Answers) => ({ ...texts(a, "kind", "company", "problems", "endDate", "clause", "successor", "payFrom", "homes", "state", "hoaName", "name", "role"), condo: a.condo === true, builderSigned: a.builderSigned === true, alone: a.alone === true });
 export const boardManager: FeatureManifest = {
   id: "board-manager",
   title: "You are on the board: manage or change your management company",
@@ -53,6 +53,12 @@ export const boardManager: FeatureManifest = {
         { title: "The contract still governs", text: "It gives ten days or any earlier date the agreement sets. Read the agreement's termination section before sending." },
         { title: "Tell every owner where to pay", text: "The second letter goes to every owner, with the date and the new place to pay. Mail it to those without an email." },
       ]
+    : a.alone === true
+    ? [
+        { title: "Ask as one director", text: "The letter says the board has not voted and gives no instruction for it. It asks for the papers behind the figures, sent to every director." },
+        { title: "Take the answer to the board", text: "Put it on the agenda with the memo to your fellow directors, so that the board decides from the same papers." },
+        { title: "Collect bids yourself", text: "You can ask other companies what they would charge without a vote. Only the board can sign. Bring two or three prices to the meeting." },
+      ]
     : [
         { title: "List what has not been done", text: "Each failure with its date. Specifics are what a management company answers to." },
         { title: "Ask for a plan, not an apology", text: "A written correction plan with dates, the invoices and credits for wrong charges, the contract section for each service, and one named contact." },
@@ -61,6 +67,7 @@ export const boardManager: FeatureManifest = {
   recipient: "Email of the management company, builder or former director",
   fields: [
     { key: "kind", kind: "choice", label: "Which is it?", about: "considering if the board is thinking about switching companies, asks how to pick one, or has not decided or voted yet; builder if the question is the builder's: reserves it did not fund, papers it did not hand over, its bond; nonrenew only if the board has decided to stop the management contract renewing or to end it; former if former directors or officers have not handed over accounts and records to the new board; handover if the management contract is ending, was terminated or the manager quit and things must be turned over; notice if the company is still the manager but is not doing the job", options: choicesOf(MANAGER_KINDS as Record<string, string>), required: true, ask: "Is the company still your manager, or is the contract ending?" },
+    { key: "alone", kind: "check", label: "I am writing for myself; the board has not voted on this.", about: "true if the person is one director and the other directors disagree, defer to the manager or do not answer; the letter then does not speak for the board", when: (a) => a.kind === "notice" || a.kind === "considering" },
     { key: "company", kind: "text", exact: true, label: "Who it goes to (the management company, the builder or the former director)", about: "the management company's name, for builder the builder's name, or for former the name of the former director or officer, if said" },
     { key: "problems", kind: "text", long: true, label: "What has not been done, with dates if you have them", about: "what the management company or the former director has failed to do, in full sentences that name who and what (The September report has not been sent.)", when: (a) => !ending(a) && a.kind !== "considering" },
     { key: "endDate", kind: "text", label: "When the contract ends or renews, or when they left office (optional)", about: "the date the management agreement ends or ended, or the date the former directors left office, if said", when: (a) => ending(a) || a.kind === "former" },
@@ -74,8 +81,8 @@ export const boardManager: FeatureManifest = {
     ...SIGN.filter((f) => f.key !== "home"),
     { key: "role", kind: "text", label: "Your role (e.g. President)", about: "the sender's role on the board such as President or Treasurer, if said" },
   ],
-  subject: (a) => (a.kind === "former" ? "From the board: hand over the association's accounts and records" : a.kind === "builder" ? "From the owners' board: reserves, records and your bond" : a.kind === "considering" ? "From the board: the association's contract, accounts and records" : "From the board: our management agreement"),
+  subject: (a) => (a.kind === "former" ? "From the board: hand over the association's accounts and records" : a.kind === "builder" ? "From the owners' board: reserves, records and your bond" : a.kind === "considering" ? (a.alone === true ? "From a director: the association's contract, accounts and records" : "From the board: the association's contract, accounts and records") : a.alone === true && a.kind === "notice" ? "A director's question: the papers behind these figures" : "From the board: our management agreement"),
   note: (a) => (ending(a) || a.kind === "considering" ? endNote(...([texts(a, "state").state, a.condo === true, a.builderSigned === true] as const)) : null),
-  second: (a) => managerSecond(texts(a, "kind", "company", "endDate", "successor", "payFrom", "homes", "hoaName", "name", "role")),
+  second: (a) => managerSecond(facts(a)),
   letter: (a) => boardManagerLetter(facts(a)),
 };
