@@ -40,5 +40,6 @@ for (const x of items) {
   const answer = c[id(x)] || '';
   const kept = verify(answer, x.pages);
   console.log(`\n######## ${id(x)}\nin the answers: ${x.raw.join(' | ')}\nofficial: ${x.urls.join(' | ')}\nopened:\n  ${x.log.join('\n  ')}\nused: ${x.pages.map((p) => `${p.url || 'summary'} (${p.text.length})`).join(' | ')}`);
+  for (const p of x.pages.slice(0, 3)) console.log(`--- ${p.url || 'summary'}\n${p.text.slice(0, 1500)}`);
   console.log(`model: ${answer.slice(0, 3500)}\nkept: ${Object.keys(kept).join(', ') || 'none'} of ${Object.keys(ITEMS).length}\nroute: ${tripSheet({ ...x, items: kept, checked: '', kind }).route}`);
 }
