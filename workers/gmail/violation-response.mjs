@@ -73,12 +73,28 @@ export function stanceParts({ stance = '', bought = '', approvedOn = '' }) {
 }
 
 export function violationResponseLetter({ stance = '', about = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, plan = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+}
+// 一张通知列了好几件，业主认几件、不认几件（2026-12-23，r/fuckHOA inrqty：沙袋已修、拴狗愿意改，喂野生动物和烟头不是她家的；网站却替她写“我没有违反规定”）。
+// 他自己的说法里已经认了一部分，就不再写那句总的否认，前后矛盾会让整封信不可信。
+const PARTLY = /\b(?:(?:I|we)(?:['’]ve| have|['’]ll| will)?(?: already| now| since)? (?:fixed|corrected|replaced|repaired|removed|cleaned|moved|comply|follow|stop)|(?:has|have) been (?:fixed|corrected|replaced|removed)|will (?:comply|follow|stop))\b/i;
+const fineOf = (x) => { const m = String(x ?? '').replace(/,/g, '').match(/\d+(?:\.\d{2})?/); return m && Number(m[0]) > 0 ? `$${Number(m[0]).toLocaleString('en-US')}` : ''; };
+
+/** 他说已经开出来的罚款是多少（“a $50 fine”“fined me $50”）；威胁要罚的不算。 */
+export function finedAmount(said) {
+  const x = String(said ?? '');
+  const m = x.match(/\bfined (?:me|us) (?:another )?\$\s?([\d,]+(?:\.\d{2})?)/i) ?? x.match(/(?<!\b(?:threaten|could|may|might|will|would|if|or)\b[^.!?\n]{0,60})\ba \$\s?([\d,]+(?:\.\d{2})?) fine\b/i);
+  return m ? m[1] : '';
+}
+
+export function violationResponseLetter({ fine = '', stance = '', about = '', noticeDate = '', side = '', bought = '', approvedOn = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, VIOLATION_DAYS));
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
   const d = String(noticeDate ?? '').trim().replace(/[.\s]+$/, '');
   const fixed = stance === 'fixed';
   const holds = stance !== 'approved' && /\b(I|we) (hold|have|keep|still have) [^.]{0,60}(certificate of compliance|written approval|approval (letter|email))/i.test(s);
-  const mine = stanceParts({ stance, bought, approvedOn });
+  const partly = stance === 'disagree' && PARTLY.test(s);
+  const amount = fineOf(fine);
+  const mine = stanceParts({ stance: partly ? '' : stance, bought, approvedOn });
   const rule = state ? fineRule(state, condo ? 'condo' : 'hoa') : null;
   const law = rule && !rule.none && rule.law ? rule.law : '';
   return [
@@ -106,6 +122,7 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
       ] : []),
       ...(t(plan) ? ['Whether the steps above settle the concern. If not, what else the board would need to close the matter.'] : []),
     ].map((x, n) => `${(fixed ? 4 : 5) + n}. ${x}`),
+    ...[...mine.asks, ...(amount ? [`Waive the ${amount} fine. If the board will not, show how much of it is for each item, take off any item you cannot connect to my home${partly || fixed ? ' or that has been corrected' : ''}, and tell me how to ask for a hearing on the rest.`] : [])].map((x, n) => `${(fixed ? 4 : 5) + n}. ${x}`),
     // 亚利桑那 planned community（非公寓）有专门针对违规通知的条文 §33-1803(C)(D)(E)：比只点法名更有用，替换掉那一句。信要按该条用挂号信寄才触发 10 个工作日的答复期，页面步骤里说明。
     ...(state === 'Arizona' && !fixed ? ['', condo ? VIOLATION_AZ_CONDO : VIOLATION_AZ] : []),
     // 有的州规则要先登记（得州、南卡、马里兰）或先发给业主才算数：请对方给出日期和登记号（rules-recorded.mjs）。
@@ -117,7 +134,7 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
     // 通知说的是公共街道上停车：有的州协会管不着（street-authority.mjs）。
     ...(fixed ? [] : streetLines(state, condo, `${a}\n${s}`, today)),
     ...(law && !fixed && state !== 'Arizona' ? ['', `I understand that in ${state}, notice and a hearing before a fine are governed by ${law}. Please tell me how the association is following it in my case.`] : []),
-    ...(hold ? ['', 'Until I have this, please do not fine me or take further action on this notice.'] : []),
+    ...(hold ? ['', amount ? `Until I have this, please hold the ${amount} fine, add no late fee to it, and take no further action on this notice.` : 'Until I have this, please do not fine me or take further action on this notice.'] : []),
     '',
     'Please reply to this email so that we both have a record.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),

@@ -524,6 +524,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(made?.drafts[0]?.body ?? "", /What is in the reserve fund today/);
   assert.doesNotMatch(made?.drafts[0]?.body ?? "", /I am an owner/);
 }
+// 罚款已经开出来：信里请免掉、先挂起，不写“请别罚我”（2026-12-23，inrqty）
+{
+  const said = "Condo. Letter 2 was a $50 fine for sandbags, feeding wildlife and a dog leashed outside. I don't feed wildlife. I fixed the sandbag.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "violation-response", facts: { about: "sandbags, feeding wildlife and a dog leashed outside", stance: "disagree", side: "I don't feed wildlife. I fixed the sandbag." } })] }, { content: "Ready." }) });
+  const body = made?.drafts.find((x) => x.id === "violation-response")?.body ?? "";
+  assert.match(body, /Waive the \$50 fine[\s\S]*hold the \$50 fine/);
+  assert.doesNotMatch(body, /do not believe I have broken|do not fine me/);
+}
 // “全部帮我办”时，排第一的罢免页由代码备好并点名；没说全办就不动（2026-12-23，13ll87n）
 {
   const cart = async () => ({ ok: true, ids: ["petition", "records"], usd: 0, top: "petition" });

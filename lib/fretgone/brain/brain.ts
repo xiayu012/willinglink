@@ -27,6 +27,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
+import { finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { stateNamed } from "./states";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
@@ -448,6 +449,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     if (worriedAboutMoney(said)) got.money = true;
     if (!got.stage && !old?.values.stage && /under contract|earnest money/i.test(said)) got.stage = "contract";
   }
+  // 罚款已经开了，信里不能还写“请先别罚我”（2026-12-23，inrqty）。
+  if (id === "violation-response" && !got.fine && !old?.values.fine) { const x = finedAmount(said); if (x) got.fine = x; }
   // 没提过听证，它却选了“对方拒绝听证”，信里就印出一句他没说过的“没有给我听证”（2026-12-23 亚利桑那街道停车帖）。
   if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
   // 来信的是协会的律师：收件人里要有他。
