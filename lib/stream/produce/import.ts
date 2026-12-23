@@ -7,7 +7,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { generateText } from "ai";
 import { COMFY_FACTORY, COMFY_FLOWS, freshComfy } from "../comfy/genome";
-import { dispatch, enqueueBatch, STOCK_OWNER } from "../queue";
+import { dispatch, enqueueBatch, IMPORT_OWNER } from "../queue";
+import { db } from "../person";
 
 const MODEL = "openai/gpt-6-luna";
 
@@ -96,11 +97,12 @@ export async function importPrompts(
   if (!options.go || keep.length === 0) {
     return { ...tally, queued: 0 };
   }
+  const ids = keep.map(() => randomUUID());
   await enqueueBatch(
-    STOCK_OWNER,
+    IMPORT_OWNER,
     COMFY_FACTORY,
-    keep.map(({ positive, negative }) => ({
-      id: randomUUID(),
+    keep.map(({ positive, negative }, i) => ({
+      id: ids[i],
       genome: {
         ...freshComfy(positive, Math.random),
         flow,
@@ -117,5 +119,15 @@ export async function importPrompts(
     }))
   );
   await dispatch().catch((error) => console.error("[stream/import]", error));
-  return { ...tally, queued: keep.length };
+  // 报真实留在队列里的数，不是“想排的数”
+  const sql = db();
+  try {
+    const [row] = await sql<{ queued: number; running: number }[]>`
+      select count(*) filter (where status = 'queued')::int queued,
+        count(*) filter (where status = 'running')::int running
+      from stream.job where artifact_id = any(${ids}::uuid[])`;
+    return { ...tally, queued: row.queued, running: row.running };
+  } finally {
+    await sql.end();
+  }
 }

@@ -36,6 +36,10 @@ console.log(
     ...result,
     estimatedUsd: Number((result.draw * IMAGE_USD).toFixed(2)),
     perDayUnderCurrentCap: Math.floor(DAILY_USD / IMAGE_USD),
+    // 每天额度用完就停，第二天定时任务接着画；场记板的用户先画
+    estimatedDays: Math.ceil(
+      result.draw / Math.max(1, Math.floor(DAILY_USD / IMAGE_USD))
+    ),
     mode: go ? "queued" : "dry run (nothing queued)",
   })
 );
