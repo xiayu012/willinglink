@@ -1,3 +1,4 @@
+import { COMMON_USE_CONDO } from "@/workers/gmail/common-use.mjs";
 import { PET_ISSUES, PET_LAW_CONDO, PET_RULE_WHEN, PET_WHOSE, petJointItems, petRuleLetter } from "@/workers/gmail/home-rules.mjs";
 import { STATE } from "../common";
 import { checks, choicesOf, SIGN, texts, type Answers, type FeatureManifest } from "../types";
@@ -9,16 +10,17 @@ import { checks, choicesOf, SIGN, texts, type Answers, type FeatureManifest } fr
 // 法条：加州、内华达、夏威夷公寓、俄勒冈公寓，只管后来才立或改的限制；纽约市的楼（养满三个月没去法院）和新泽西老年住宅（62 岁以上）不看规定何时立。
 // 2026-12-22 用原帖线上实测：信里写了“以前没人反对”（帖子里会长一直不喜欢狗）和本人没答应的“用小区垃圾桶”，都是下面栏位说明举例带出来的，已改；截止日写成“申请当天”，不写日期：邮件自己有日期，写死了 AI 就叫人自己改。
 // 别的州没有这样的条文，信里不写法条，也不说“多年不管就算放弃”。
-const letterOf = (a: Answers) => petRuleLetter({ ...texts(a, "issue", "whose", "ruleWhen", "pet", "since", "story", "others", "offer", "state", "hoaName", "name", "home"), ...checks(a, "condo", "nyc", "senior") });
+// 2026-12-23 加“在哪里遛狗”（16skwok）：请董事会把人行道还给大家，换成牵绳、当场捡、谁不捡管谁。法条见 common-use.mjs。邻居怕出头，所以下面的联署按钮也接上。
+const letterOf = (a: Answers) => petRuleLetter({ ...texts(a, "issue", "where", "whose", "ruleWhen", "pet", "since", "story", "others", "offer", "state", "hoaName", "name", "home"), ...checks(a, "condo", "nyc", "senior") });
 
 export const petRule: FeatureManifest = {
   id: "pet-rule",
   title: "A problem with the HOA's pet rules",
-  what: "Pets that already lived here when a limit is suddenly enforced: a formal request that the board let them stay for the rest of their lives, for one home or for every pet already in the community, which neighbors can sign too. Also a breed, size or number limit, a barking, leash or waste complaint, an order to remove a pet, or a pet fee: ask in writing for the exact rule, when it was adopted and the evidence.",
+  what: "Pets that already lived here when a limit is suddenly enforced: a formal request that the board let them stay for the rest of their lives, for one home or for every pet already in the community, which neighbors can sign too. Also a rule on where dogs may be walked: ask the board to reopen the sidewalks with a leash and pick-up rule for everyone, which neighbors can sign too. Also a breed, size or number limit, a barking, leash or waste complaint, an order to remove a pet, or a pet fee: ask in writing for the exact rule, when it was adopted and the evidence.",
   example: "Our HOA says my dog Biscuit, a 70 pound Labrador, is over the 50 pound weight limit and must go, but he has lived here since 2019 and I think the limit was added later. I will keep him leashed in all common areas. I'm Ana Reyes, 12 Elm Street, Oak Hollow HOA.",
   pickNote: "For an ordinary pet under the association's pet rules. When the animal is an assistance or emotional support animal needed because of a disability, use the approval tool with its accommodation option instead. A neighbor's pet bothering the person goes to the neighbor rules tool.",
   audience: "owner",
-  card: { group: "approvals", button: "Answer about your pet", text: "Told your pet breaks a limit nobody enforced for years? Ask the board to let the pets already here stay for life, and let neighbors sign too. Or ask for the exact rule, when it was adopted and the evidence behind a complaint." },
+  card: { group: "approvals", button: "Answer about your pet", text: "Told your pet breaks a limit nobody enforced for years? Ask the board to let the pets already here stay for life, and let neighbors sign too. Not allowed to walk your dog on the sidewalk? Ask for one fair rule for everyone. Or ask for the exact rule, when it was adopted and the evidence behind a complaint." },
   steps: [
     { title: "Ask that they stay", text: "If your pets were already here, the letter asks the board for a written exception for the rest of their lives, decided at its next meeting. Otherwise it asks for the rule, its date and the evidence." },
     { title: "Say what you will do", text: "Leash, cleanup, registration: your own promises go in the letter. It asks for no fine or removal until the board decides." },
@@ -26,14 +28,15 @@ export const petRule: FeatureManifest = {
   ],
   ownWords: { issue: "stay" },
   lawSwept: true,
-  joint: (a) => petJointItems(texts(a, "issue", "state")),
+  joint: (a) => petJointItems(texts(a, "issue", "state", "where")),
   recipient: "Board and manager emails",
   fields: [
-    { key: "issue", kind: "choice", label: "What do you need?", about: "stay if the pets already lived there and the person wants them to be allowed to stay (a formal request to the board; also when an old limit that nobody enforced is suddenly enforced, or they want existing pets grandfathered); limit if they only want to question a breed, size or number limit; complaint if a barking, leash or waste complaint against the person; remove if told to remove the pet and they first want the evidence; fee if a pet fee or registration demand", options: choicesOf(PET_ISSUES as Record<string, string>) },
+    { key: "issue", kind: "choice", label: "What do you need?", about: "stay if the pets already lived there and the person wants them to be allowed to stay (a formal request to the board; also when an old limit that nobody enforced is suddenly enforced, or they want existing pets grandfathered); limit if they only want to question a breed, size or number limit; complaint if a barking, leash or waste complaint against the person; remove if told to remove the pet and they first want the evidence; fee if a pet fee or registration demand; walk if the rule is about where dogs may be walked or go (sidewalks, grass, paths), even when complaints came with it", options: choicesOf(PET_ISSUES as Record<string, string>) },
+    { key: "where", kind: "text", label: "Where dogs should be allowed (e.g. the sidewalks)", about: "the places where the person wants dogs to be allowed to walk, short, such as: the sidewalks", when: (a) => a.issue === "walk" },
     { key: "whose", kind: "choice", label: "Whose pets?", about: "own if the person asks for the pets in their own home; all if they ask for the pets of neighbors or of everyone in the community, for example when their own pet is within the limit", options: choicesOf(PET_WHOSE as Record<string, string>), when: (a) => a.issue === "stay" },
     { key: "ruleWhen", kind: "choice", label: "When was the limit made?", about: "newer if the limit was adopted or changed after the pets came; older if it was already in the documents and was just not enforced; leave it out if they did not say", options: choicesOf(PET_RULE_WHEN as Record<string, string>), when: (a) => ["stay", "limit", "remove"].includes(String(a.issue)) },
     { ...STATE, required: false, ask: undefined, about: "US state of the home, full name. A few states protect pets that came before a new limit, so ask for it when the limit was made or changed after the pets came, or when they do not know" },
-    { key: "condo", kind: "check", label: "My home is in a condominium.", about: "true if the home is in a condominium", when: (a) => PET_LAW_CONDO.includes(String(a.state)) },
+    { key: "condo", kind: "check", label: "My home is in a condominium.", about: "true if the home is in a condominium", when: (a) => PET_LAW_CONDO.includes(String(a.state)) || (a.issue === "walk" && COMMON_USE_CONDO.includes(String(a.state))) },
     { key: "nyc", kind: "check", label: "My home is in New York City, in a building with three or more homes.", about: "true if the home is in New York City (Manhattan, Bronx, Brooklyn, Queens, Staten Island) in a building with three or more homes: a city law can help when the pet was kept openly for three months. If they are in New York State, find out whether it is the city", when: (a) => a.state === "New York" },
     { key: "senior", kind: "check", label: "I am 62 or older and live in housing for seniors.", about: "true only if the person said they are 62 or older and live in a community or building for seniors: New Jersey law then lets them keep a pet", when: (a) => a.state === "New Jersey" },
     { key: "pet", kind: "text", label: "The pets (e.g. Biscuit, a 70 pound Labrador, and two cats)", about: "the person's own pets: how many, name, kind, size, short. When the request is for everyone's pets, leave it out" },
@@ -44,6 +47,6 @@ export const petRule: FeatureManifest = {
     ...SIGN,
   ],
   note: (a) => (a.issue === "stay" && !a.state ? "Choose your state: a few states have a law on pets that were already there, and then the letter says so." : null),
-  subject: (a) => (a.issue === "stay" ? "Request: let the pets already living here stay" : "Request: the pet rule applied to my household"),
+  subject: (a) => (a.issue === "stay" ? "Request: let the pets already living here stay" : a.issue === "walk" ? "Request: one fair rule for walking dogs" : "Request: the pet rule applied to my household"),
   letter: letterOf,
 };

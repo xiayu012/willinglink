@@ -433,6 +433,11 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const body = "Please:\n1. Send me an itemized statement for the last 24 months. Show every charge, every payment, and how each payment was applied.\n2. Reverse the late fees.";
   assert.deepEqual(keepAsks(["Provide an itemized statement of every late fee charged, its date and the amount of the payment it was based on.", "Identify the document that governs the auto-draft system and the bank recurring payment."], { said: "", read: "", body }), ["Identify the document that governs the auto-draft system and the bank recurring payment."]);
 }
+// 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
+{
+  const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
+  assert.match(made?.drafts.find((x) => x.id === "pet-rule")?.body ?? "", /walk their dogs on the sidewalks[\s\S]*§46:8B-6/);
+}
 {
   const { billedForOtherUnit } = await import("./brain");
   assert.equal(billedForOtherUnit("The HOA is repairing the downstairs unit and will bill me for my heater's share"), true);
