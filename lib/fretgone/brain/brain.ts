@@ -393,6 +393,14 @@ export function saysUnknown(x: string): boolean {
 const OWNERS_ONLY = new Set(["records", "court-records", "reserve-study", "financial-obligations", "hoa-audit", "assessment-increase", "expense-discussion"]);
 const BUY_ID = "before-you-buy";
 
+/** 批准过的东西，现在的董事会要他拆掉或恢复原样（2026-12-23 德州花园帖：信写成了“请批准”，等于承认没批准过）。返回对方要他做的事，没有就是空。 */
+export function approvalTakenBack(said: string): string {
+  if (!holdsApproval(said)) return "";
+  const s = said.replace(/\u2019/g, "'");
+  const m = /\b(?:make|making|force|forcing|want|wants|told|telling|ask|asks|asking|order|ordered|ordering|require|requires|requiring) (?:me|us) (?:to )?((?:remove|tear|take|undo|rip|return|restore|put|redo|replace|reverse)\b[^.!?;\n]{0,120})/i.exec(s);
+  return m ? m[1].trim() : "";
+}
+
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
@@ -472,6 +480,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "street-parking" && collectorWrote(said)) got.lawyer = true;
   // 被请出闭门会的董事：备忘录里要问清主题和谁决定的（2026-12-23，18df650）。
   if (id === "director-record" && got.sendTo !== "owners" && leftClosedSession(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), "closed"])];
+  // 批准过又要他拆，它常常只填了批准、没填对方要什么：信就成了重新申请。看本人原话补上。
+  if (id === "change-request" && !got.takeBack && !old?.values.takeBack && (got.approval || old?.values.approval) && approvalTakenBack(said)) got.takeBack = approvalTakenBack(said);
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];
