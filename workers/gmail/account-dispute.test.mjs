@@ -183,6 +183,14 @@ console.log('account-dispute tests passed');
   assert.match(l, /within 3 business days, because the closing/);
   assert.doesNotMatch(letterText({ state: 'Ohio', problems: ['fees'] }), /closing/);
 }
+// 过户公司那一页：扣多少、不付给协会、剩下的归卖家，谁都不认账；不填也没有 undefined。
+{
+  const { escrowNote } = await import('./account-dispute.mjs');
+  const n = escrowNote({ details: 'A $4,000 hold for a balcony door appeared two days ago', home: 'Unit 7', hoaName: 'Palm Condo', name: 'Lee Poe' });
+  assert.match(n, /seller of Unit 7[\s\S]*two days ago\.\n[\s\S]*recorded lien[\s\S]*not paid to Palm Condo at closing[\s\S]*comes back to me[\s\S]*does not mean that I owe[\s\S]*Lee Poe$/);
+  assert.doesNotMatch(n, /fretgone|§/i);
+  assert.doesNotMatch(escrowNote(), /undefined|What happened|\n\n\n/);
+}
 console.log('account-dispute court papers tests passed');
 }
 {
