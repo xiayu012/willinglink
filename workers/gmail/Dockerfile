@@ -26,6 +26,8 @@ COPY contest-lien.mjs ./
 COPY presuit-offer.mjs ./
 COPY public-records.mjs ./
 COPY public-records-rules.mjs ./
+COPY records-reply.mjs ./
+COPY records-reply-rules.mjs ./
 COPY received-records.mjs ./
 COPY read-document.mjs ./
 COPY report-hazard.mjs ./
