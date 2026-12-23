@@ -43,7 +43,7 @@ export const boardSeats: FeatureManifest = {
     { key: "role", kind: "text", label: "Your role (e.g. Treasurer)", about: "the person's board role, if said", when: director },
     ...SIGN.slice(2),
   ],
-  subject: "Our board is short of people: please pick one",
+  subject: "Our board needs more hands: please pick one",
   letter: (a) => boardSeatsLetter(texts(a, "who", "directors", "money", "waiting", "reserves", "done", "leaving", "help", "jobs", "company", "hoaName", "name", "role", "home")),
   second: (a) => seatAppointment({ ...texts(a, "who", "volunteers", "state", "hoaName", "name", "role", "home"), alone: a.alone === true }),
 };

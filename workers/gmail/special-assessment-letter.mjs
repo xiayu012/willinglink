@@ -289,6 +289,30 @@ export function quietOwnerLetter(a, due) {
   ].join('\n');
 }
 
+// ---- 请工程师写明哪些不能等 ----
+// 2026-12-23，r/HOA 1k5qhue：新泽西 14 户公寓，屋顶、空调平台、水泥板都进水，工程师报 41.5 万。章程让董事会在紧急时自己摊派，别的要三分之二业主同意。
+// 律师要工程师写清楚哪些算紧急，工程师说不做贵的检测就不写，事情卡在这里。能解开的是工程师一封短信：只就已经看到的说，看不出的写明要哪项检测、多少钱。
+// 不替他下结论：没有急的也请他照实写。业主会看到这封回信，所以要签名和执照号。
+/** @param {any} a @param {string} due */
+export function engineerLetter(a, due) {
+  const total = Number(a.total) || 0;
+  return [
+    'Hello,', '',
+    `Our board has to decide how to pay for ${bare(a.project) || 'the repair'}${total > 0 ? `, estimated at ${usd(total)}` : ''}.${a.reason ? ` ${end(cap(a.reason))}` : ''}`, '',
+    'Work that truly cannot wait and work that can wait for an owner vote follow different rules in our community. A vote can take about two months. We need to know which is which, from you and not from us.', '',
+    `Please send us a short signed letter by ${due}, based on what you have already seen. We are not asking for new testing or a full study:`,
+    '1. Each item that should not wait two months: where it is, what you saw and when, and what could happen to people or to the building if it waits.',
+    '2. For each of those, any temporary step that would make it safe until a vote, and what that step costs.',
+    '3. The items that can wait for a vote, and for about how long.',
+    '4. The estimated cost of each group, separately.',
+    '5. Anything you cannot judge without testing: which test, what it would tell us, and its price.',
+    ...(a.state === 'New Jersey' ? ['6. Whether any item is corrective work on the building’s primary load bearing system. If so, whether putting it off would be an imminent or reasonably foreseeable hazard to health or safety, would violate C.52:27D-132.4, or would materially raise the cost. N.J.S.A. § 45:22A-45a asks for a written report on this from an engineer or architect licensed by the State before a board assesses for that work without the owners’ consent.'] : []), '',
+    'If nothing is urgent, please say so. We want your own judgment, not a particular answer. Owners will be able to read your letter, so please sign it and add your license number.', '',
+    'If you charge for this letter, please tell us the price before you start.',
+    ...(a.contact ? ['', `You can reach us at ${bare(a.contact)}.`] : []), ...signOff({ hoa_name: a.hoaName, data: a }),
+  ].join('\n');
+}
+
 /** 他说了有一户不理人、又不肯出钱（代码判断，AI 填不填都算）。 */
 export function hasQuietOwner(said) {
   const x = String(said ?? '');
