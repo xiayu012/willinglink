@@ -149,16 +149,26 @@ export async function enqueueBatch(
   }
 }
 
-async function finish(id: string, ok: boolean, attempts: number) {
+async function finish(
+  id: string,
+  ok: boolean,
+  attempts: number,
+  timing?: Timing,
+  /** 没做成时为什么（给批量出图网页看，人话） */
+  why?: string
+) {
   const sql = db();
   try {
     if (ok) {
-      await sql`update stream.job set status = 'done', finished_at = now() where id = ${id}`;
+      await sql`update stream.job set status = 'done', finished_at = now(),
+        exec_ms = ${timing?.execMs ?? null}, delay_ms = ${timing?.delayMs ?? null}
+        where id = ${id}`;
     } else {
       await sql`
         update stream.job
         set status = ${attempts >= 2 ? "failed" : "queued"}, attempts = attempts + 1,
-            started_at = null, finished_at = case when ${attempts >= 2} then now() end
+            started_at = null, finished_at = case when ${attempts >= 2} then now() end,
+            error = ${why?.slice(0, 300) ?? null}
         where id = ${id}`;
     }
   } finally {
@@ -223,29 +233,42 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
           attempts = attempts + 1, started_at = null, remote_id = null
       where kind = ${lane} and status = 'running'
         and started_at < now() - make_interval(secs => ${maker.lostSeconds?.() ?? LOST_SECONDS})`;
-    const [running] = await sql<{ n: number; today: number }[]>`
+    const [running] = await sql<
+      { n: number; today: number; imports: number }[]
+    >`
       select count(*) filter (where status = 'running')::int n,
+        count(*) filter (where status = 'running' and visitor = ${IMPORT_OWNER})::int imports,
         count(*) filter (where status = 'done' and finished_at > now() - interval '1 day')::int today
       from stream.job where kind = ${lane}`;
     // 每天的出图额度在这里真的卡住（以前只在场记板下单时看）：画过的加上正在画的，到顶就不再投，
     // 排着的等明天（每小时的定时任务会来接着投，没人刷也照样跑）。
     const budget = maker.dailyCap() - (running?.today ?? 0) - (running?.n ?? 0);
-    const room = Math.min(maker.inflight() - (running?.n ?? 0), budget);
+    const slots = await maker.inflight();
+    const room = Math.min(slots - (running?.n ?? 0), budget);
     if (room <= 0) {
       return 0;
     }
+    // 批量导入最多占 slots - 1 台（只有一台时可以占），场记板的人来了总有一台空着先给他
+    const importRoom = Math.max(1, slots - 1) - (running?.imports ?? 0);
+    const gpu = (await maker.gpu?.()) ?? null;
     // 高优先在前；同一优先级里每个人轮流一张，狂刷的人占不满。
     jobs = await sql<
       { id: string; artifact_id: string; attempts: number; genome: unknown }[]
     >`
       with pick as (
         select id from (
-          select id, priority, created_at,
-                 row_number() over (partition by visitor, priority order by created_at) as rn
-          from stream.job where kind = ${lane} and status = 'queued'
-        ) q order by priority desc, rn, created_at limit ${room}
+          select id, visitor, priority, created_at, rn,
+                 -- 批量导入的单子按顺序数，只取得下 importRoom 张
+                 row_number() over (partition by visitor = ${IMPORT_OWNER} order by priority desc, rn, created_at) as k
+          from (
+            select id, visitor, priority, created_at,
+                   row_number() over (partition by visitor, priority order by created_at) as rn
+            from stream.job where kind = ${lane} and status = 'queued'
+          ) q0
+        ) q where visitor <> ${IMPORT_OWNER} or k <= ${Math.max(0, importRoom)}
+        order by priority desc, rn, created_at limit ${room}
       )
-      update stream.job j set status = 'running', started_at = now()
+      update stream.job j set status = 'running', started_at = now(), gpu = ${gpu}
       from pick where j.id = pick.id and j.status = 'queued'
       returning j.id, j.artifact_id, j.attempts,
         (select genome from stream.artifact a where a.id = j.artifact_id) as genome`;
@@ -270,7 +293,7 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
   const groups: J[][] = [];
   for (const job of jobs) {
     if (!maker.accepts(job.genome)) {
-      await finish(job.id, false, job.attempts);
+      await finish(job.id, false, 2, undefined, "工作流不认这份配方");
       continue;
     }
     const last = groups.at(-1);
@@ -302,9 +325,26 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
       await s2.end();
     }
   };
-  const failGroup = async (group: J[]) => {
+  const failGroup = async (group: J[], error: unknown) => {
+    const why =
+      error instanceof SubmitError
+        ? `派给 RunPod 被拒（${error.status}）`
+        : `派给 RunPod 出错：${String((error as Error)?.message ?? error).slice(0, 120)}`;
     for (const j of group) {
-      await finish(j.id, false, j.attempts);
+      await finish(j.id, false, j.attempts, undefined, why);
+    }
+  };
+  // RunPod 余额不够、服务暂时不通：单子放回去，原因记下来给批量出图网页看
+  const noteRefusal = async (status: number) => {
+    const s3 = db();
+    try {
+      await s3`insert into stream.setting (key, value)
+        values ('comfy_refusal', ${s3.json({ status, at: new Date().toISOString() })})
+        on conflict (key) do update set value = excluded.value, updated_at = now()`;
+    } catch {
+      // 记不下来不耽误
+    } finally {
+      await s3.end();
     }
   };
   // 先投一组试试：RunPod 余额不够（402）或服务暂时不通时，整批原样放回队列，不算失败，
@@ -324,9 +364,10 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
       (error.status === 402 || error.status >= 500 || error.status === 429)
     ) {
       await putBack(groups.flat().map((j) => j.id));
+      await noteRefusal(error.status);
       return 0;
     }
-    await failGroup(first);
+    await failGroup(first, error);
   }
   const results = await Promise.allSettled(rest.map(submitGroup));
   for (const [i, r] of results.entries()) {
@@ -336,8 +377,9 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
       console.error("[stream/dispatch]", rest[i][0].id, r.reason);
       if (r.reason instanceof SubmitError && r.reason.status === 402) {
         await putBack(rest[i].map((j) => j.id));
+        await noteRefusal(402);
       } else {
-        await failGroup(rest[i]);
+        await failGroup(rest[i], r.reason);
       }
     }
   }
@@ -347,7 +389,8 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
 /** 做好的存起来、结单；没做好的退回去重做。 */
 async function keep(
   job: { id: string; artifact_id: string; attempts: number },
-  made: { bytes: Uint8Array; mime: string } | null
+  made: { bytes: Uint8Array; mime: string } | null,
+  timing?: Timing
 ) {
   const saved =
     made !== null &&
@@ -358,7 +401,13 @@ async function keep(
         return false;
       }
     ));
-  await finish(job.id, saved, job.attempts);
+  await finish(
+    job.id,
+    saved,
+    job.attempts,
+    timing,
+    made === null ? (timing?.why ?? "RunPod 没交回图") : "存图失败"
+  );
   if (saved) {
     lookLater(job.artifact_id, made.bytes);
     // 场记板从他钱包出的那几分钱，画成了才收（credit/README.md）
@@ -369,10 +418,14 @@ async function keep(
 }
 
 /** 做好（或失败）的回调：存好、结单。几单一起做的按顺序拆。重复回调无害。 */
+/** RunPod 回调里带的：真画了多久、排队加开机多久（毫秒）。几单一起画时按单数平摊。 */
+export type Timing = { execMs?: number; delayMs?: number; why?: string };
+
 export async function completeJobs(
   jobIds: string[],
   ok: boolean,
-  output: unknown
+  output: unknown,
+  timing?: Timing
 ): Promise<void> {
   type Row = {
     id: string;
@@ -406,7 +459,15 @@ export async function completeJobs(
     [];
   for (const [i, job] of jobs.entries()) {
     if (job && job.status !== "done") {
-      await keep(job, made[i] ?? null);
+      await keep(
+        job,
+        made[i] ?? null,
+        timing && {
+          execMs: timing.execMs && Math.round(timing.execMs / jobs.length),
+          delayMs: timing.delayMs,
+          why: timing.why,
+        }
+      );
     }
   }
 }
