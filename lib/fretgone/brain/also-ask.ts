@@ -1,0 +1,54 @@
+// 网站 AI 在聊天里想到的“对方必须回答的问题”，进到信里（2026-12-23 jimmy：“ai和功能代码结合得不够好啊。ai竟然不修改信内容”）。
+// 以前它只能往固定栏位填事实，想到的关键一问没有位置，只留在聊天里；我只好一封一封事后补。
+// 措辞是它的，规矩在这里：最多三条；引的法条必须是它这段对话里读过原文、或信里本来就有的；不带威胁、不带他没说过的金额、不带空格子。
+// 这个文件网页和服务器都用（app/guide-letters.tsx 按答案重排正文），所以不引任何服务器代码。
+
+export const MAX_ALSO_ASK = 3;
+const MAX_LEN = 320;
+const THREAT = /\b(sue|suing|lawsuit|legal action|litigat\w*|attorney|lawyer|court|damages|compensat\w*|police|report you|criminal|or else|pay me|reimburse me)\b|起诉|律师|法院|赔偿|报警/i;
+const CITE = /§+\s*[\w.\-:()]+|\b(?:section|sec\.|chapter|article|statutes?|code|act)\s+[\w.\-:()]*\d[\w.\-:()]*/gi;
+const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/** @param raw 模型交来的；said 用户自己说过的话；read 这段对话里工具返回过的原文（法条等）；body 代码写好的信。 */
+export function keepAsks(raw: unknown, { said, read, body }: { said: string; read: string; body: string }): string[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === "string" && raw.trim() ? [raw] : [];
+  const known = flat(`${read}\n${body}`);
+  const has = flat(body);
+  const money = flat(said);
+  const out: string[] = [];
+  for (const x of list) {
+    if (typeof x !== "string") continue;
+    let t = x.replace(/\s+/g, " ").replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim();
+    if (t.length < 12 || t.length > MAX_LEN) continue;
+    if (/\[[^\]]*\]|«|»|_{3,}/.test(t) || THREAT.test(t)) continue;
+    // 法条：只收读过原文的。认不出来源就整条不要，不替它留半句。
+    if ((t.match(CITE) ?? []).some((c) => !known.includes(flat(c)))) continue;
+    // 金额：只收他自己说过的数。
+    if ((t.match(/\$\s?[\d,]+(?:\.\d+)?/g) ?? []).some((a) => !money.includes(flat(a)))) continue;
+    if (!/[.!?]$/.test(t)) t += ".";
+    // 信里已经有的不重复。
+    const key = flat(t).slice(0, 48);
+    if (has.includes(key) || out.some((o) => flat(o).slice(0, 48) === key)) continue;
+    out.push(t);
+    if (out.length === MAX_ALSO_ASK) break;
+  }
+  return out;
+}
+
+/** 排进信里：有编号清单就接在最后一组后面续号；没有就在收尾那句之前单列。 */
+export function withAlsoAsk(body: string, asks: string[] | undefined): string {
+  if (!body || !asks?.length) return body;
+  const lines = body.split("\n");
+  let last = -1;
+  for (let i = 0; i < lines.length; i++) if (/^\d+\.\s/.test(lines[i])) last = i;
+  if (last >= 0) {
+    const n = Number(lines[last].match(/^(\d+)\./)?.[1] ?? 0);
+    lines.splice(last + 1, 0, ...asks.map((a, i) => `${n + 1 + i}. ${a}`));
+    return lines.join("\n");
+  }
+  const block = ["I also ask:", ...asks.map((a) => `- ${a}`), ""];
+  const close = lines.findIndex((l) => /^(Please reply|Thank you|Sincerely|Regards)/i.test(l.trim()));
+  if (close > 0) lines.splice(close, 0, ...block);
+  else lines.push("", ...block.slice(0, -1));
+  return lines.join("\n");
+}

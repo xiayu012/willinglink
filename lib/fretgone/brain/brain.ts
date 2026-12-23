@@ -1,4 +1,5 @@
 import { BASICS } from "./basics";
+import { keepAsks, withAlsoAsk } from "./also-ask";
 import { cardText } from "./card-text";
 import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
@@ -34,7 +35,7 @@ import { type ShelfRef, cleanShelf, shelfSearch } from "./shelf";
 /** 价格只有这一个出处（jimmy 定）：收信程序写产品笔记时也从这一行读（workers/gmail/brain.mjs），改名或换行会让它读不到。 */
 export const PRICE = "Your first use of each feature is free. After that it stays free while your HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We don't take individual payments, it has to be your HOA; “Recommend to my HOA” on the home page drafts that email to your board.";
 
-export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 信里原本没有法条时，现查本州条文补的一句（引文逐字核过）。 */ lawNote?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
+export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 它在聊天里提出、对方必须回答的问题，已过 also-ask.ts 的把关；页面按它重排正文。 */ alsoAsk?: string[]; /** 信里原本没有法条时，现查本州条文补的一句（引文逐字核过）。 */ lawNote?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
 export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** 案卷：只给精简版用，AI 自己边聊边写的笔记（已知事实、对方做了什么、试过什么、下一步）。 */ file?: string; /** 用户自己的资料架（章程、细则）的凭条，见 shelf.ts。 */ shelf?: ShelfRef };
 export type Build = { request: string; slug: string };
 export type CartItem = { id: string; title: string; what: string; zh?: { title: string; what: string } };
@@ -175,7 +176,7 @@ const TOOLS = [
   { name: "update_case_file", description: "Your private notes on this person's matter, kept for later turns. Write them first on every turn, before you answer: what the other side did, what rule or authority would make each act valid and whether we have seen it, and the gaps that decide the matter. Each gap can be settled or pressed by one of our features: name it in closes. The system puts that feature in their cart and tells you what it does for them, so what you then say about the gap names it.", parameters: { type: "object", properties: { file: { type: "string", description: "all of the notes, under 300 words, in this order: (1) facts they gave, not guesses; (2) for every act or claim by the other side, who did it in what role, what rule or authority would make it valid, and whether we have seen that rule: seen / not seen, and where it would be written (their governing documents, state law, a city ordinance, a contract); (3) what was tried and what came of it; (4) the gaps that decide the matter: every act in (2) whose rule is not seen; (5) the next step, which is normally to close the most important gap in (4)" }, closes: { type: "array", description: "gap and the feature of ours that settles or presses it; only ids from the feature list", items: { type: "object", properties: { gap: { type: "string" }, feature: { type: "string" } }, required: ["gap", "feature"] } } }, required: ["file"] } },
   { name: "save_move", description: "Keep a strong, checked move for the next person. No names or details that point to anyone.", parameters: { type: "object", properties: { situation: { type: "string" }, move: { type: "string" }, state: { type: "string", description: "US state, or any" }, source: { type: "string", description: "the https address that supports it" } }, required: ["situation", "move", "source"] } },
   { name: "offer_feature", description: "Put one of our features in this person's cart, with a button to start it. Call once for each feature that moves their matter forward.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
-  { name: "draft_letter", description: "Write or update the letter of a feature the person agreed to. Pass facts under the field keys that read_feature lists.", parameters: { type: "object", properties: { id: { type: "string" }, facts: { type: "object" } }, required: ["id", "facts"] } },
+  { name: "draft_letter", description: "Write or update the letter of a feature the person agreed to. Pass facts under the field keys that read_feature lists. Questions you told them the other side must answer go in alsoAsk, at most three.", parameters: { type: "object", properties: { id: { type: "string" }, facts: { type: "object" }, alsoAsk: { type: "array", items: { type: "string" } } }, required: ["id", "facts"] } },
   { name: "read_letter", description: "Read the finished letter of a feature already drafted here.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
 ].map((f) => ({ type: "function" as const, function: f }));
 const PASS_ON_TOOL = { type: "function" as const, function: { name: "pass_on", description: "During a repair job: send the other side of the job (the owner or the repair company) what this person said that they need, in this person's words.", parameters: { type: "object", properties: { words: { type: "string" } }, required: ["words"] } } };
@@ -301,7 +302,7 @@ export function holdsApproval(said: string): boolean {
   return /certificate of compliance|written approval|approval (letter|email)s?|\b(was|were|been|board|committee|developer|arc|acc) approved\b|approved (it|this|them|my|our|the)\b|批准过|合规证书/i.test(said) && !/\b(exception|variance|waiver)\b|通融|豁免/i.test(said);
 }
 
-function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel) {
+function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
   const form = formOf(id);
@@ -369,6 +370,12 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
       draft.subject += ` ${watch === "group" ? groupTag(newGroupRef()) : escalationTag(newEscalationRef())}`;
       draft.cc = "contact@fretgone.com";
     }
+  }
+  // 它在聊天里说“让对方回答”的问题进信（also-ask.ts 把关）。这次没给就沿用上次的，改信时不丢。
+  if (draft.body) {
+    const read = state.messages.filter((x) => x.role === "tool").map((x) => String(x.content ?? "")).join("\n");
+    const asks = alsoAsk === undefined ? old?.alsoAsk ?? [] : keepAsks(alsoAsk, { said, read, body: draft.body });
+    if (asks.length) { draft.alsoAsk = asks; draft.body = withAlsoAsk(draft.body, asks); }
   }
   state.drafts = [...state.drafts.filter((d) => d.id !== id), draft];
   // 成品是代码写的，不让模型再读一遍（jimmy 2026-12-19：像复制粘贴，“第二遍只在两种情况下读”）：
@@ -628,7 +635,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         out = no ? { error: no } : { shown: true };
       } else if (name === "read_letter") out = readLetter(state, id);
       else if (name === "draft_letter" && gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state)) out = { error: gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state) };
-      else if (name === "draft_letter") out = await withLawNote(draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel), state, id, channel, call);
+      else if (name === "draft_letter") out = await withLawNote(draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel, args.alsoAsk ?? (args.facts as Record<string, unknown> | undefined)?.alsoAsk), state, id, channel, call);
       return out;
   };
   // 网页上先由 Jev 挑功能放进购物车，再让聊天的 AI 照着车里的讲（2026-12-21 jimmy）。

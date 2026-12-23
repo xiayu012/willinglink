@@ -251,7 +251,7 @@ export function BrainChat() {
     if (chat.drafts.length > seenLetters.current && !busy) lettersBox.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     seenLetters.current = chat.drafts.length;
   }, [chat.drafts.length, busy]);
-  const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values, lawNote: d.lawNote }));
+  const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values, lawNote: d.lawNote, alsoAsk: d.alsoAsk }));
   // 这一轮信没变（只是在追问）就把信收成一行，新问题才看得见；信新写好或改了就展开。
   const lettersKey = JSON.stringify(letters);
   const [fresh, setFresh] = useState(true);
