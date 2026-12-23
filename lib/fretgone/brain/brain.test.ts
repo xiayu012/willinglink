@@ -342,6 +342,11 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
 }
 // 空格子抠掉以后句子仍然通顺（2026-12-22 出过 “$ per unit, payable by,”）
 {
+  // 整句因为空格子没了，要告诉它，它才会补回来
+  let back = "";
+  const fence = await talk(undefined, "North Carolina HOA. Change the CC&Rs to allow privacy fences", { call: async (x) => { back = String(x.messages.filter((m) => m.role === "tool").at(-1)?.content ?? ""); return back ? { usd: 0, message: { role: "assistant", content: "Ready." } } : { usd: 0, message: { role: "assistant", content: null, tool_calls: [call("draft_letter", { id: "amendment", facts: { state: "North Carolina", title: "Allow privacy fences", proposal: "Allow privacy fences in back yards. Existing aluminum fences may stay. Neighbors who share a fence split it [share] each." } })] } }; } });
+  assert.match(back, /proposal: left out because it holds a blank/);
+  assert.match(String(fence?.drafts[0].values.proposal), /Existing aluminum fences may stay\.$/);
   const { dropBlanks } = await import("./brain");
   assert.equal(dropBlanks("On [date] she took our bag. A cup was left on our car. She watches from her window [dates]."), "She took our bag. A cup was left on our car. She watches from her window.");
   const out = dropBlanks("The board approves the repair at $9,000, funded by a special assessment of $[amount] per unit, payable by [date], under the declaration.");

@@ -279,6 +279,7 @@ export function dropBlanks(x: string): string {
     .replace(/[,;]?[^,;.!?]*(\[[^\]]*\]|«[^»]*»)[^,;.!?]*/g, "")
     .replace(/[^.!?:]*:\s*(?=\.|$)\.?/g, "")
     .replace(/\s+([.,;])/g, "$1")
+    .replace(/([.!?])\.+/g, "$1")
     .replace(/^[\s,;:.-]+/, "")
     .replace(/\s{2,}/g, " ")
     .trim()
@@ -368,13 +369,16 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     got[f2.key] = t.length <= most ? t : t.slice(0, most).replace(/(?<=[.!?。！？])[^.!?。！？]*$/, "").trim();
   }
   const blanks: string[] = [];
+  // 抠掉空格子时整句没了的栏位：照样告诉它，不然它以为都在（2026-12-23 读帖 15x8tgz，北卡围栏帖：四条过渡办法只剩两条，它还叫人去填括号）。
+  const cut: string[] = [];
+  const sentences = (x: string) => x.split(/[.!?]+(?=\s|$)/).filter((y) => y.trim()).length;
   // 方括号空格子对所有信都不收（2026-12-22 打果树帖：停工信里印出 [exact date]）。
   // 短栏位（日期、名字）带空格子就整栏不收；一整段经过里只抠掉空格子，别把经过丢了（2026-12-22：便条因此只剩空壳）。
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /\[[^\]]+\]|«|»/.test(x)) {
     const rest = dropBlanks(x);
     // 讲经过的栏位短一点也留下没有空格子的那几句。
     const tells = form?.fields.some((y) => y.key === k && y.free);
-    if (x.length > 80 && rest.length > 60 || tells && rest.split(" ").length >= 5) got[k] = rest;
+    if (x.length > 80 && rest.length > 60 || tells && rest.split(" ").length >= 5) { got[k] = rest; if (sentences(rest) < sentences(x)) cut.push(k); }
     else { blanks.push(k); delete got[k]; }
   }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = dropInventedDates(x, said); if (y) got[k] = y; else delete got[k]; }
@@ -442,8 +446,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 页面上收件人上面那一行提示（例如“这个州要寄挂号信”）：聊天和邮件里由它转告。
   const note = m && !gaps.includes("state") ? m.note?.(answers) : null;
   // 空着的栏位不算没收下：它常把不知道的填成空字符串，报回去只会让它再写一遍。
-  const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length)).map((k) => { // 只报栏位名时它不知道为什么没收下（2026-12-21 实测：把两个月的 $180 加成 $360，信里就没了金额）。
-    if (blanks.includes(k)) return `${k}: left out because it holds a blank to fill in; if the rest of it matters, send it again with no bracketed blank`;
+  const refused = Object.keys(facts).filter((k) => facts[k] !== "" && facts[k] != null).filter((k) => values[k] == null || (Array.isArray(values[k]) && !(values[k] as unknown[]).length) || cut.includes(k)).map((k) => { // 只报栏位名时它不知道为什么没收下（2026-12-21 实测：把两个月的 $180 加成 $360，信里就没了金额）。
+    if (blanks.includes(k) || cut.includes(k)) return `${k}: left out because it holds a blank to fill in; if the rest of it matters, send it again with no bracketed blank`;
     if (added[k]) return `${k}: left out of the letter because it says ${added[k].join(" and ")}, and they never said that; send it again with only what they told you`;
     const f2 = form?.fields.find((x) => x.key === k); return f2?.options ? `${k}: use only ${f2.options.join(", ")}` : f2?.kind === "string" && !f2.free ? `${k}: left out of the letter because it is not in their words; send it again copied word for word from their message, with nothing added up or rephrased` : k; });
   // 2026-12-20 实跑：科罗拉多业主说太阳能申请 70 天没人理，信里写了“60 天不拒即视为批准”，AI 却只说“信好了”——最要紧的一句没告诉人。
