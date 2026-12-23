@@ -29,6 +29,9 @@ assert.ok(lawFits(NC47F, "") && lawFits(NC47C, undefined));
 for (const both of ["https://www.hopb.co/nevada-uniform-common-interest-ownership-act-chapter-116", "https://www.hopb.co/california-davis-stirling-common-interest-development-act"]) assert.ok(lawFits(both, "condo") && lawFits(both, "hoa"));
 assert.ok(!lawFits("https://www.hopb.co/illinois-common-interest-community-association-act-765-ilcs-160", "condo"));
 assert.ok(lawFits("https://www.hopb.co/illinois-condominium-property-act-765-ilcs-605", "condo"));
+const FL = "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/";
+for (const x of ["https://florida.public.law/statutes/fla._stat._720.303", "https://www.flsenate.gov/Laws/Statutes/2025/Chapter720/All", "https://flsenate.gov/Laws/Statutes/2026/0720.3035", `${FL}0720/0720.html`]) assert.ok(!lawFits(x, "condo") && lawFits(x, "hoa"), x);
+for (const x of ["https://florida.public.law/statutes/fla._stat._718.111", "https://www.flsenate.gov/Laws/Statutes/2026/Chapter718/All", `${FL}0718/0718.html`]) assert.ok(lawFits(x, "condo") && !lawFits(x, "hoa"), x);
 console.log("home kind ok");
 
 // 租客（2026-12-23）
