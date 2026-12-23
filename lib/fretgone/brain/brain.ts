@@ -433,6 +433,18 @@ export function approvalTakenBack(said: string): string {
   return m ? m[1].trim() : "";
 }
 
+/** 说话的是会长或董事，而且说的是董事会自己要办的事（不是同事不理他）。 */
+function boardsOwnProject(said: string) {
+  return /\b(?:i[’']?m|i am|as) (?:the |this year[’']?s )?(?:hoa |board )?(?:president\b|vice[- ]president\b)/i.test(said)
+    && /\bthe board (?:wants|would like|is (?:discussing|planning|looking)|has decided|agrees)|\bas a board,? we/i.test(said)
+    && !/\b(?:other (?:directors|board members)|the rest of the board)\b[^.]*\b(?:won[’']?t|refuse|ignore|don[’']?t|do not)/i.test(said);
+}
+
+/** 他说的带金额的那一句，原样当“为什么要做”。 */
+function costSaid(said: string) {
+  return said.split(/(?<=[.!?])\s+|\n+/).find((x) => /\$\s?\d/.test(x) && /\b(?:budget|a year|per year|annual(?:ly)?)\b/i.test(x))?.trim() ?? "";
+}
+
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
@@ -524,6 +536,13 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 协会要出租的业主押钱，它把整件事塞进了“候补名单”那一栏（2026-12-23，jvkswg）。
   if (id === "rental-request" && !got.charge && !old?.values.charge && !isRenter(said) && rentalChargeSaid(said)) got.charge = rentalChargeSaid(said);
   if (id === "rental-request" && (got.charge || old?.values.charge) && typeof got.place === "string" && !/\b(?:list|number \d|spot|turn)\b/i.test(got.place)) delete got.place;
+  // 会长说“董事会想做”，再写一封“请董事会考虑”没有意义：改成告诉全体业主的那一套（2026-12-23，1fa1eca 节水绿化）。
+  if (id === "board-proposal" && !["inform", "draft"].includes(String(got.kind ?? old?.values.kind ?? "")) && boardsOwnProject(said)) {
+    got.kind = "inform";
+    got.director = true;
+    if (!got.work && typeof got.proposal === "string") got.work = got.proposal.split(/(?<=[.!?])\s+/)[0];
+    if (!got.why && !old?.values.why && costSaid(said)) got.why = costSaid(said);
+  }
   // 会费的几档只留他说过的金额，不替董事会定价（2026-12-23，1pec54b）。
   if (id === "set-monthly-dues" && typeof got.amounts === "string") { const x = saidAmounts(got.amounts, said); if (x) got.amounts = x; else delete got.amounts; }
   // 候选人已经报上名了，信就不能说“来不及报名”（2026-12-23，si745k）。

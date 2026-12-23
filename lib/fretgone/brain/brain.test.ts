@@ -843,5 +843,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(d?.body ?? "", /signed management agreement with every amendment/);
   assert.doesNotMatch(d?.body ?? "", /will not renew/);
 }
+// 会长说董事会想做节水绿化（2026-12-23，1fa1eca）：不是“请董事会考虑”，是给董事一封、给全体业主一封，带上花费。
+{
+  const said = "I'm president of our HOA in Colorado, 270 homes. Water for irrigating turf is 1/3 of our budget, almost $100K a year. The board wants to xeriscape two pocket parks and the medians.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-proposal", facts: { kind: "adopt", proposal: "Xeriscape the two pocket parks and the medians. Keep irrigation for the trees." } })] }, { content: "The letters are on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "board-proposal");
+  assert.match(d?.body ?? "", /To the directors[\s\S]*\$100K a year/);
+  const all = made?.drafts.find((x) => x.id !== "board-proposal" || x !== d)?.body ?? JSON.stringify(made?.drafts);
+  assert.match(all, /\$100K/);
+  assert.doesNotMatch(JSON.stringify(made?.drafts), /leak or damage/);
+}
 console.log("brain ok");
 })();
