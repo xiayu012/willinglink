@@ -211,7 +211,9 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   }
   {
     // 信里逐项要了规则和证据，它再要一遍的不收；请对方留住录像的照收（2026-12-23，1fw6dvl）
-    const { keepAsks } = await import("./also-ask");
+    // 接在“我答应这些条件”后面的，另起一组，不能变成用户答应的条件（2026-12-23，1kcxnme）
+  assert.equal((await import("./also-ask")).withAlsoAsk("I agree to these conditions:\n1. I pay.\n2. I insure.\n\nPlease answer by May 1.", ["Provide the written policy."]), "I agree to these conditions:\n1. I pay.\n2. I insure.\n\nPlease also answer:\n1. Provide the written policy.\n\nPlease answer by May 1.");
+  const { keepAsks } = await import("./also-ask");
     const { manifestById } = await import("@/lib/fretgone/features/registry");
     const m = manifestById("violation-response");
     const a = { about: "my dog not being controlled", heard: true };
