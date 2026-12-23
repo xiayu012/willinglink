@@ -4,6 +4,7 @@
 // 全部是确定性模板，只填业主自己写的内容，不调模型、不替业主给 HOA 发信。
 import { whereElse } from './state-offices.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
+import { capLines } from './fine-cap.mjs';
 import { feeLines } from './fee-before-hearing.mjs';
 import { ruleFilingLines } from './rules-recorded.mjs';
 import { cameraLines } from './security-camera.mjs';
@@ -163,7 +164,7 @@ const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 // say / asks：业主自己的说法和这种说法该多问的事（2026-12-19：以前这封信没有地方写“不是我”“你们批过”“买房时就这样”）。
 // others：别的住户也有同样的情况却没被罚（2026-12-16，jimmy 提出的“选择性执法”）。不引任何判例，只要求协会书面说明这条规则的执法记录。
 // noticeOnly：只收到违规通知、还没被罚（覆盖地图第二张：违规通知约 600 帖）。信里换成“我对通知有异议”，只要依据、证据、听证，并要求在这之前不罚、不收滞纳金。
-export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]), hearing = '', heardOn = '', refusal = '', taken = false, renter = false }) {
+export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]), hearing = '', heardOn = '', refusal = '', taken = false, renter = false, today = fineToday() }) {
   const rule = fineRule(state, kind);
   const perDay = Boolean(rule.daily) && !noticeOnly && /\b(per|a|each|every) day\b|\bdaily\b|\/ ?day\b/i.test([...fines, ...say].join(' '));
   const day = /\d/.test(heardOn) && heardOn.trim().length <= 40 ? heardOn.trim().replace(/^on /i, '').replace(/[.\s]+$/, '') : '';
@@ -181,7 +182,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...(hearing === 'refused' ? ['', said ? `You have refused to hold a hearing. Your words were: "${said}"` : 'I have not been given a hearing.'] : []),
     // 有的州只有公寓有这条法：没有法可引时整句省掉。
     ...(rule.basis && !rule.none ? ['', rule.basis] : []),
-    ...(perDay ? ['', rule.daily] : []),
+    // 罚得超过本州上限：写明数字，要他们说清或改掉（fine-cap.mjs）。按天累计的已经有上面那段。
+    ...(perDay ? ['', rule.daily] : capLines({ state, condo: kind === 'condo', fines, today })),
     // 规则要先登记或先发给业主才算数的州：多问一句日期和登记号（2026-12-23）。
     ...ruleFilingLines(state, kind === 'condo', noticeOnly ? 'the rule the notice relies on' : 'the rule each fine is based on'),
     ...cameraLines(state, kind === 'condo', ...fines),

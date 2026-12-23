@@ -34,5 +34,6 @@ export const boardSnowPlan: FeatureManifest = {
   ],
   subject: (a) => (typeof a.season === "string" && a.season.trim() ? `Snow removal plan for ${a.season.trim()}` : "Winter snow removal plan"),
   watch: false,
+  noAsks: true,
   letter: (a) => boardSnowPlanLetter({ ...a }),
 };

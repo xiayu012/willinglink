@@ -35,5 +35,6 @@ export const boardWelcomeLetterFeature: FeatureManifest = {
   ],
   subject: (a) => `Welcome to ${typeof a.hoaName === "string" && a.hoaName.trim() ? a.hoaName.trim() : "the community"}`,
   watch: false,
+  noAsks: true,
   letter: (a) => boardWelcomeLetter({ ...a }),
 };

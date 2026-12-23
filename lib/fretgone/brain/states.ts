@@ -19,8 +19,22 @@ const SHORT = [
 // “in OR out”“in LA”（洛杉矶）“in ID”这类本身是词或别的意思：只在方括号里才算州。
 const WORDS = new Set(["IN", "OR", "OK", "HI", "ME", "LA", "ID"]);
 
+// 只说了城市（2026-12-23，13or285：他写“near Boston 的三户公寓”，它还反问在哪个州）。
+// 只收全美一说就知道在哪州的大城市，重名多的（Portland、Columbus、Aurora、Kansas City）不收；
+// 而且要说的是他自己的楼或“我们住在”，“另一位业主搬去了 Miami”不算。写明了州就听州的。
+const CITIES: Record<string, string> = {
+  Boston: "massachusetts", Chicago: "illinois", "Los Angeles": "california", "San Diego": "california", "San Francisco": "california", "San Jose": "california", Sacramento: "california", Houston: "texas", Dallas: "texas", Austin: "texas", "San Antonio": "texas", "Fort Worth": "texas",
+  Phoenix: "arizona", Tucson: "arizona", Seattle: "washington", Denver: "colorado", Atlanta: "georgia", "Las Vegas": "nevada", Miami: "florida", Orlando: "florida", Tampa: "florida", Philadelphia: "pennsylvania", Pittsburgh: "pennsylvania",
+  Minneapolis: "minnesota", Milwaukee: "wisconsin", Baltimore: "maryland", Detroit: "michigan", "New Orleans": "louisiana", "Salt Lake City": "utah", Honolulu: "hawaii", Charlotte: "north carolina", Raleigh: "north carolina", Nashville: "tennessee", Indianapolis: "indiana", "New York City": "new york", Brooklyn: "new york",
+};
+const HOME_CITY = new RegExp(`(?:\\b(?:[Mm]y|[Oo]ur|[Aa]n?|[Tt]he|[Tt]his)\\b[^.!?\\n]{0,40}\\b(?:condos?|condominiums?|HOA|association|building|community|complex|townhouses?|townhomes?|triple[- ]decker|subdivision)|\\b(?:[Ww]e|I)(?:['’](?:re|m)| are| am| live| own)(?: located)?)(?: (?:just|right))? (?:in|near|outside|around|outside of|north of|south of)(?: (?:downtown|greater|the))? (${Object.keys(CITIES).join("|")})\\b`, "g");
+
 /** 一段话里提到的州（小写）。 */
-export const stateNamed = (text: string) => [
+export const stateNamed = (text: string) => {
+  const named = statesWritten(text);
+  return named.length ? named : [...new Set([...text.matchAll(HOME_CITY)].map((m) => CITIES[m[1]]))];
+};
+const statesWritten = (text: string) => [
   ...new Set([
     ...[...text.matchAll(STATE_NAMES)].map((m) => m[1].toLowerCase()),
     ...SHORT.flatMap((re, n) => [...text.matchAll(re)].filter((m) => CODES[m[1]] && (n === 0 || !WORDS.has(m[1]))).map((m) => CODES[m[1]].toLowerCase())),

@@ -69,6 +69,7 @@ COPY buyer-assessment.mjs ./
 COPY rules-recorded.mjs ./
 COPY good-standing.mjs ./
 COPY fee-before-hearing.mjs ./
+COPY fine-cap.mjs ./
 COPY security-camera.mjs ./
 COPY work-vehicle.mjs ./
 COPY street-authority.mjs ./
