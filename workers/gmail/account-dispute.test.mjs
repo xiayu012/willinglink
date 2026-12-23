@@ -280,3 +280,10 @@ console.log('sold-home refund tests passed');
   assert.doesNotMatch(summonsWarning('Ohio', 'A process server came twice.'), /Colorado|14 days/);
   for (const x of ['I left a complaint with the manager.', 'She serves on the board.', '']) assert.equal(summonsWarning('Colorado', x), null, x);
 }
+
+// 读帖 1xoudux：案子在法院时，不让对方三十天后才回信。
+{
+  const { letterText: t } = await import('./account-dispute.mjs');
+  const x = t({ state: 'Texas', kind: 'hoa', problems: ['lawsuit', 'plan'], details: 'I will pay before the court date.' });
+  if (!/within 5 business days, and before my court date/.test(x) || /within 30 days\.$/m.test(x)) throw new Error('lawsuit reply date');
+}
