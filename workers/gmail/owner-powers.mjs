@@ -372,6 +372,15 @@ export const POWERS = {
     blurb: "Board seats not up for a vote? Some states let owners hold the election themselves, or have a court void one that broke the rules.",
     mode: 'letter',
     states: {
+      // 董事在年会上选：开不成年会能请法院下令的州，选举同样走这一步（2026-12-23，10wneea 佐治亚七年没选举）。下面单独写了的州以单独写的为准。
+      ...Object.fromEntries(Object.entries(NONPROFIT_MEETING).map(([state, m]) => [state, {
+        ...m,
+        mechanism: { ...m.mechanism, action: 'Hold the annual meeting and elect the directors.' },
+        asks: [
+          { id: 'annual', label: 'Hold the overdue election', text: 'Call and hold the overdue annual meeting of the members and elect the directors', cite: m.cite },
+          { id: 'seats', label: 'Say which seats are open', text: 'Tell every owner which board seats are up and how to run for them' },
+        ],
+      }])),
       // NRS 82.306、82.291（2026-12-19 读过原文，leg.state.nv.us）
       Nevada: {
         cite: 'NRS 82.306',
