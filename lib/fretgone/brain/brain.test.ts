@@ -540,6 +540,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(body, /§7211\(a\)\(1\)[\s\S]*I will send the notice for the meeting myself/);
   assert.match(body, /About the closed session I was asked to leave/);
 }
+// 已经付给催收公司（2026-12-23，n4d9x4）：不再请协会找付款、叫停催收，改要两边的结清证明
+{
+  const said = "Two HOAs billed us in Texas. The second payment did not go through and it went to a collection agency, so I paid the agency. I paid the collection agency the assessment plus their fee.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "account-dispute", facts: { state: "Texas", problems: ["missing", "collection", "fees"], details: "The second payment did not go through and I paid the agency." } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "account-dispute");
+  assert.match(d?.body ?? "", /my balance is zero/);
+  assert.doesNotMatch(d?.body ?? "", /Look for my payment/);
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  assert.match(manifestById("account-dispute")?.second?.(d?.values as never)?.body ?? "", /paid in full and closed/);
+}
 // 买房文件允许养狗，搬来才说禁养（2026-12-23，1dxv3mp）：代码认出来，并且不再写第二封“规则怎么通过的”
 {
   const said = "My mom bought a condo in Arizona a month ago with a small dog. The CC&Rs from before closing say pets are allowed. Now the president says no pets, after an 11 to 9 vote.";

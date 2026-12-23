@@ -3,6 +3,7 @@ import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
 import { changeSaid, cityWantsLetter, developerDecides } from "@/workers/gmail/change-request.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
+import { paidCollector } from "@/workers/gmail/account-cleared.mjs";
 import { petAllowedWhenBought } from "@/workers/gmail/pet-bought.mjs";
 import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
 import { keepAsks, withAlsoAsk } from "./also-ask";
@@ -507,6 +508,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "rules-vote" && got.service === undefined && old?.values.service === undefined && ownCompany(said)) got.service = true;
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
+  // 已经付给催收公司：信里不能再请协会“找我的付款”“先停手”（2026-12-23，n4d9x4）。有法院文书的不改。
+  if (id === "account-dispute" && paidCollector(said) && !isSued(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : []).filter((x) => !["missing", "plan", "nopay"].includes(x)), "collection", "cleared"])];
   if (id === BUY_ID && isBuyer(said)) {
     if (worriedAboutMoney(said)) got.money = true;
     if (!got.stage && !old?.values.stage && /under contract|earnest money/i.test(said)) got.stage = "contract";

@@ -84,7 +84,13 @@ export function homeBusinessLetter({ activity = '', told = '', offer = '', hoaNa
   ].join('\n');
 }
 
-export function newOwnerLetter({ closing = '', needs = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+/** 新业主一起签：一页欢迎单、邮件提醒、转催收前先联系（2026-12-23，n4d9x4：很多户刚入住，只寄一封信，丢了就进催收）。 */
+export const newOwnerJointItems = () => [
+  'Give every new owner a one-page welcome sheet with the name of each association, what it covers, the amount, the due dates and how to pay',
+  'Send bills and reminders by email as well as by mail to every owner who gives an email address',
+  'Email or call an owner before sending an unpaid amount to a collection agency',
+];
+export function newOwnerLetter({ two = false, closing = '', needs = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, LIVING_DAYS);
   return [
     head(hoaName), '',
@@ -95,6 +101,8 @@ export function newOwnerLetter({ closing = '', needs = '', hoaName = '', name = 
     '2. The governing documents and the current rules, and the name, phone and email of the manager or the board contact.',
     '3. Keys, fobs, gate codes, parking passes and anything else assigned to my home, and how to get them.',
     '4. The date of the next owners\' meeting and the next board meeting.',
+    // 主协会和子协会各管一摊：账、规定、外观审批归谁，刚来的人分不清。同一封信两边各寄一份。
+    ...(two ? ['5. Which of our two associations this is, what it covers, and the recorded document that makes my lot part of it.', '6. If the two sets of rules differ, the page that says which one I follow, and which association approves changes outside my home.'] : []),
     ...(sentence(needs) ? ['', `I also need: ${sentence(needs)}`] : []),
     '',
     'Please do not add late fees while my account is being set up. Please reply to this email.',

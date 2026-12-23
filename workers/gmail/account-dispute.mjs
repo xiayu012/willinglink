@@ -5,6 +5,7 @@
 // 都是"账户上有一笔不该这样记的钱"：要明细账、要按法律顺序入账、退滞纳金、赔偿扣款先给证据和申辩、
 // 要分期。业主从首页发来带 [FG-AC-xxxx] 的邮件 → 回一封写好的信（业主自己从自己邮箱发给董事会/物业）
 // → SENT [日期] → 30 天没回音发跟进信 → DONE 结案。全部确定性模板，不调模型、不替业主给 HOA 发信。
+import { clearedLetter } from './account-cleared.mjs';
 import { whereElse } from './state-offices.mjs';
 import { addDays, fineToday, parseDate, stripForward, protestLines, CA_NEXT } from './fine-dispute.mjs';
 import { MEETING_STATES } from './special-meeting-states.mjs';
@@ -159,6 +160,7 @@ export const PROBLEMS = {
   prior: 'They want money the previous owner owed',
   plan: 'I want a payment plan',
   collection: 'My account was sent to a collection agency or lawyer',
+  cleared: 'I paid the collector and want it in writing that this is closed',
   lawsuit: 'I got court papers (a lawsuit or foreclosure)',
   nopay: 'They will not take my payment or tell me what I owe',
   closing: 'A disputed charge is on my closing statement or holding up a sale',
@@ -315,6 +317,8 @@ export function letterText(p) {
   if (soldOnly(p.problems)) return soldLetter(p);
   const law = accountLaw(p.state, p.kind) || {};
   const problems = p.problems.length ? p.problems : ['fees'];
+  // 已经付给催收公司的，下面那些“找我的付款、先停手”都不对题（2026-12-23，n4d9x4）；有法院文书的仍走下面。
+  if (problems.includes('cleared') && !problems.includes('lawsuit')) return clearedLetter({ ...p, details: tidyDetails(p.details, p.name), law: law.collection || '' });
   const details = tidyDetails(p.details, p.name);
   const blamed = problems.includes('blamed');
   // 追多年前的钱时，只要两年的明细不够用。
