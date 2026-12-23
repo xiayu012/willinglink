@@ -13,6 +13,17 @@ import path from 'node:path';
 const GATEWAY = 'https://ai-gateway.vercel.sh/v1';
 export class Stop extends Error {}
 
+/** 向量化没有“考题”可做，但同样不绕过这道闸：网关拒绝（401/402/403）立刻全停；做过的由调用方记下、不做第二遍。 */
+export async function embeddings(input, { model, token = process.env.AI_GATEWAY_API_KEY || '', request = fetch } = {}) {
+  for (let tries = 0; ; tries++) {
+    const res = await request('https://ai-gateway.vercel.sh/v1/embeddings', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ model, input }), signal: AbortSignal.timeout(90_000) }).catch(() => null);
+    if (res && [401, 402, 403].includes(res.status)) throw new Stop(`gateway refused ${res.status}, stopping`);
+    if (res?.ok) return res.json();
+    if (tries >= 3) throw new Error(`gateway ${res?.status ?? 'no answer'}`);
+    await new Promise((r) => setTimeout(r, 3000 * (tries + 1)));
+  }
+}
+
 const sha = (x) => crypto.createHash('sha256').update(x).digest('hex').slice(0, 32);
 const usdOf = (j) => Number(j?.usage?.cost) || 0;
 // 联网搜索模型（perplexity/sonar）把来源网址放在 citations 里、不在正文：一起存下，不然换个地方再问一遍就白花钱。
