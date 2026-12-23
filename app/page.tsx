@@ -7,7 +7,6 @@ import { IdrIntakePreview } from "./idr-intake-preview";
 import { BankAccessPreview } from "./bank-access-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
-import { BoardSeatsPreview } from "./board-seats-preview";
 import { ProfilePrefill } from "./profile-prefill";
 import { EmergencyPlanPreview } from "./emergency-plan-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
@@ -267,18 +266,6 @@ export default function Home() {
                   Remove directors or call a vote <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>Fill empty board seats</h2>
-                  <p>Too few directors and nothing gets decided? Show every owner what it costs them, and get more to serve.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#board-seats-preview"
-                >
-                  Fill empty board seats <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
                 <div className={styles.recordsEntry}>
                   <div>
                     <h2>Make your HOA hand over records</h2>
@@ -469,18 +456,6 @@ export default function Home() {
         </div>
       </section>
       <ProfilePrefill />
-      <section
-        id="board-seats-preview"
-        className={styles.idrPreview}
-        aria-label="Fill empty board seats"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Fill empty board seats">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <BoardSeatsPreview />
-        </div>
-      </section>
       <section
         id="water-start-preview"
         className={styles.idrPreview}

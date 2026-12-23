@@ -593,6 +593,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["rules-vote"]);
   assert.match(made?.drafts[0].body ?? "", /Send every home one corrected notice/);
 }
+// 没人肯接、任期满才走（2026-12-23，1wu0ry6）：不替他当场辞职，招人的信不等“还剩几位董事”
+{
+  const said = "I'm the treasurer of an HOA in South Carolina and really the only board member who does anything. Nobody will volunteer. My term ends next year and I'm not running again.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-role", facts: { mode: "leave", role: "treasurer" } }), call("draft_letter", { id: "board-seats", facts: { who: "director", state: "South Carolina", leaving: "when my term ends next year", money: "each home needs about $100 more in 2028" } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["board-seats"]);
+  assert.match(made?.drafts[0].body ?? "", /I am leaving the board when my term ends next year\.[\s\S]*1\. A board seat/);
+  const bye = await talk(undefined, "I'm on the board in Ohio. I want to resign when my term ends in May 2027.", { call: script({ tool_calls: [call("draft_letter", { id: "board-role", facts: { mode: "leave" } })] }, { content: "Ready." }) });
+  assert.match(bye?.drafts[0].body ?? "", /resignation as of that day/);
+}
 // 修喷淋前要大家搬空储物笼，租客一只手臂还没好（2026-12-23，q89jtk）：不写成残疾通融，写请协会统一安排，另一封给租赁公司
 {
   const said = "I rent a condo on the 4th floor through a property management company. The HOA is updating the sprinkler system and about 50 of us have to empty our storage lockers. I can't use one arm until it heals.";
@@ -600,6 +609,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["entry-notice"]);
   assert.match(made?.drafts[0].body ?? "", /what really has to be clear[\s\S]*one locked place/);
   assert.equal(made?.drafts[0].values.rents, true);
+}
+// 搬走的人留着泳池钥匙（2026-12-23，1lnss16）：写给管泳池的董事会，换锁的报价不能写成门禁卡的
+{
+  const said = "I'm a director in Kansas. We share a pool with the HOA next door. A family that moved away kept their key and others who don't pay use it. They say rekeying costs $5,600. I want fobs.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-proposal", facts: { proposal: "electronic fobs" } })] }, { tool_calls: [call("draft_letter", { id: "pool-keys", facts: { place: "the pool", left: "a family that moved away kept its key", quote: "$5,600 to rekey the gate", idea: "fobs", shared: true } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["pool-keys"]);
+  assert.match(made?.drafts[0].body ?? "", /same kind of key: the written quote \(the figure I was given: \$5,600 to rekey the gate\)/);
 }
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {
@@ -842,6 +858,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const d = made?.drafts.find((x) => x.id === "board-manager");
   assert.match(d?.body ?? "", /signed management agreement with every amendment/);
   assert.doesNotMatch(d?.body ?? "", /will not renew/);
+}
+// 会长说董事会想做节水绿化（2026-12-23，1fa1eca）：不是“请董事会考虑”，是给董事一封、给全体业主一封，带上花费。
+{
+  const said = "I'm president of our HOA in Colorado, 270 homes. Water for irrigating turf is 1/3 of our budget, almost $100K a year. The board wants to xeriscape two pocket parks and the medians.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-proposal", facts: { kind: "adopt", proposal: "Xeriscape the two pocket parks and the medians. Keep irrigation for the trees." } })] }, { content: "The letters are on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "board-proposal");
+  assert.match(d?.body ?? "", /To the directors[\s\S]*\$100K a year/);
+  const all = made?.drafts.find((x) => x.id !== "board-proposal" || x !== d)?.body ?? JSON.stringify(made?.drafts);
+  assert.match(all, /\$100K/);
+  assert.doesNotMatch(JSON.stringify(made?.drafts), /leak or damage/);
 }
 console.log("brain ok");
 })();
