@@ -5,6 +5,7 @@ import { MOLD_LAW } from "@/workers/gmail/mold-law.mjs";
 import { PRESUIT_STATES } from "@/workers/gmail/presuit-offer.mjs";
 import { restartingHoa } from "@/workers/gmail/hoa-restart.mjs";
 import { boardNeverAnswers } from "@/workers/gmail/owner-inquiry.mjs";
+import { throughSaid } from "@/workers/gmail/through-home.mjs";
 import { stateNamed } from "./states";
 
 export const PRESUIT_ID = "presuit-offer";
@@ -70,6 +71,9 @@ export function leftClosedSession(said: string): boolean {
 export function needsPressureRepair(said: string): boolean {
   return ASSOCIATION.test(said) && lostPressure(said);
 }
+
+/** 要修的在我家，活只能从邻居屋里干（2026-12-23，1l88w3y：网站只推了举报和邻居违规，请协会去约人的信没有）。 */
+export const needsOtherHome = (said: string): boolean => ASSOCIATION.test(said) && throughSaid(said) !== "";
 
 /** 动的是别人家的地方或街上，他自己的院子和共用地方没被动：停工信（“没有我的书面同意不得在我的地方施工”）对不上。 */
 const DUG_ELSEWHERE = /\b(digging|dug|working|work(ed)?|excavat\w+|construction)\b[^.!?\n]{0,60}\b(in|on|at) (someone(?: else)?'?s|somebody'?s|a neighbou?r'?s|another (?:owner|neighbou?r|home)(?:'?s)?|the neighbou?r'?s|their (?:own )?)\s*(front |back)?(yard|lot|property|lawn|house|home)\b/i;
