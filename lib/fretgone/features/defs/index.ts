@@ -28,6 +28,7 @@ import { contestLien } from "./contest-lien";
 import { contractorBill } from "./contractor-bill";
 import { contractor } from "./contractor";
 import { courtRecords } from "./court-records";
+import { crewDamage } from "./crew-damage";
 import { damage } from "./damage";
 import { decideWithoutMeeting } from "./decide-without-meeting";
 import { developerTurnover } from "./developer-turnover";
@@ -119,6 +120,7 @@ export const MANIFEST_BY_ID = {
   "contest-lien": contestLien,
   "contractor-bill": contractorBill,
   "contractor": contractor,
+  "crew-damage": crewDamage,
   "developer-turnover": developerTurnover,
   "director-record": directorRecord,
   "display-rule": displayRule,
