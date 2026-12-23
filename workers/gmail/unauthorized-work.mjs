@@ -51,6 +51,7 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
     '2. The written authority for this work: the board decision and the date of the meeting at which it was made, or the provision of the governing documents that allows it.',
     '3. The name of the person who instructed the work and the name and contact details of the contractor.',
     ...(damage ? ['4. Who will pay to repair the damage, and by what date it will be repaired.'] : []),
+    ...(damage ? [`5. The certificate of liability insurance of ${contractor ? t(contractor) : 'the contractor'}, and confirmation that all work orders, photos and records of this visit are being kept.`] : []),
     '',
     'I ask that this letter be added to the agenda and the records of the next board meeting.',
     '',
