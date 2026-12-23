@@ -377,6 +377,12 @@ export function saysUnknown(x: string): boolean {
   return /^\s*(unknown|not (known|sure|stated|specified|provided)|unsure|unclear|n\/a|tbd)\s*($|[;,.:(\u2013\u2014-]|to (me|us)\b|at this (time|point)\b)/i.test(x);
 }
 
+/** 说的只是停车和街道，没有质疑自己该不该属于协会、该不该交会费（2026-12-23 宾州工作车帖：网站写了“请证明我的房子归协会、我该交会费”）。 */
+export function onlyStreetQuestion(said: string): boolean {
+  return /\b(street|road)s?\b/i.test(said) && /\bpark(ed|ing|s)?\b/i.test(said)
+    && !/\b(dues|assessments?|deed|membership|members?|join(ed)?|belong|valid|legit(imate)?|voluntary|opt out|withdraw|dissolve|never (agreed|signed)|leave the (hoa|association)|developer|started after|have to pay)\b|会费|加入|退出/i.test(said);
+}
+
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
@@ -387,6 +393,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "authority-request" && isRenter(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They rent the home, so this owner's letter is not theirs to send. For parking on the street, draft street-parking." };
   // 活是在别人院子里干的，“没有我同意不得动我的地方、明天不停就上法院”对不上（2026-12-23 得州水压帖）。
   if (id === "unauthorized-work" && workWasElsewhere(theirWords(state))) return { error: `The work was on someone else's lot, so this letter does not fit. ${lostPressure(theirWords(state)) ? "Draft repair to get their water back." : "Draft repair if it broke something of theirs, or records to see who approved it."}` };
+  if (id === "authority-request" && onlyStreetQuestion(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They question the association's power over a street, not whether their home belongs to it. Draft street-parking." };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
   const facts = Object.fromEntries(Object.entries(given).map(([k, x]) => [k, typeof x === "string" && form?.fields.some((f2) => f2.key === k && f2.kind === "list") ? x.split(/[,;]/).map((y) => y.trim()).filter(Boolean) : x]));
   const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
