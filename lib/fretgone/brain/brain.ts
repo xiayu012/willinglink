@@ -1,4 +1,5 @@
 import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
+import { candidatesIn, electionFacts } from "@/workers/gmail/election-calendar.mjs";
 import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
@@ -525,6 +526,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "rental-request" && (got.charge || old?.values.charge) && typeof got.place === "string" && !/\b(?:list|number \d|spot|turn)\b/i.test(got.place)) delete got.place;
   // 会费的几档只留他说过的金额，不替董事会定价（2026-12-23，1pec54b）。
   if (id === "set-monthly-dues" && typeof got.amounts === "string") { const x = saidAmounts(got.amounts, said); if (x) got.amounts = x; else delete got.amounts; }
+  // 候选人已经报上名了，信就不能说“来不及报名”（2026-12-23，si745k）。
+  if (id === "board-election" && Array.isArray(got.problems) && got.problems.includes("late") && candidatesIn(said)) got.problems = [...new Set(got.problems.filter((x) => x !== "nomination").map((x) => (x === "late" ? "squeezed" : x)))];
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
   // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。
   if (id === "unauthorized-work" && !got.utility && !old?.values.utility && lineOwner(said)) got.utility = lineOwner(said);
@@ -985,7 +988,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       // “全部帮我办”，排在最前的却是联名、罢免、开会那一页，而它没动：代码备好并点名，不留在购物车里等他发现。
       const mode = channel === "web" && !outsider && offers[0]?.id === "petition" && asksForAll(text) ? petitionMode(theirWords(state)) : null;
       const home = MEETING_STATES.find((x) => x === knownFacts(state.drafts).state || stateNamed(theirWords(state)).includes(x.toLowerCase()));
-      if (mode && home && !state.drafts.some((d) => d.id === "petition") && !(draftLetter(state, "petition", { mode, state: home }, channel) as { error?: string }).error) {
+      if (mode && home && !state.drafts.some((d) => d.id === "petition") && !(draftLetter(state, "petition", { mode, state: home, ...(mode === "election" ? electionFacts(theirWords(state)) : {}) }, channel) as { error?: string }).error) {
         const main = offers.shift();
         offer = offers[0]?.id;
         steps.push("start:petition");

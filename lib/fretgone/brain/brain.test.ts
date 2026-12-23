@@ -722,6 +722,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(all?.offers?.some((o) => o.id === "petition"), false);
   assert.equal((await run(said))?.drafts.length, 0);
 }
+// 年会要到了、五个人已经报名：信不说“来不及报名”，备好的是赢下选举那一页（2026-12-23，si745k）
+{
+  const said = "Florida HOA. We want to vote out the whole board at the annual meeting on March 3. Five candidates already turned in their forms and we are collecting proxies. Ballots will be mailed February 21. Quorum is 30 percent.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-election", facts: { state: "Florida", kind: "hoa", problems: ["late", "nomination"] } })] }, { content: "Ready." }) });
+  const body = made?.drafts.find((x) => x.id === "board-election")?.body ?? "";
+  assert.match(body, /Owners have signed up to run/);
+  assert.doesNotMatch(body, /little real chance|not given a fair way/);
+  const all = await talk(undefined, `${said} Handle all of it.`, { pick: (async () => ({ ok: true, ids: ["petition"], usd: 0, top: "petition" })) as never, engine: (async () => ({ text: "Ready.", usd: 0 })) as never });
+  const v = all?.drafts.find((d) => d.id === "petition")?.values;
+  assert.deepEqual([v?.mode, v?.meetingDate, v?.quorum], ["election", "March 3", "30"]);
+}
 // 得州水压帖（2026-12-23）：活在别人院子里，不写停工信；报修信要量水压、查阀门；“Unknown” 不进信；换了说法的重复请求不收；不相干的条文不附。
 {
   const said = "Texas house. The HOA had some guys digging in someone's yard. Now my water pressure is very low and upstairs is just a trickle.";
