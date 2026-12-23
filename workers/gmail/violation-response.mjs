@@ -17,6 +17,7 @@ import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
 import { VIOLATION_AZ, VIOLATION_AZ_CONDO } from './law-notes.mjs';
+import { curedLines } from './cured-first.mjs';
 import { feeLines } from './fee-before-hearing.mjs';
 import { ruleFilingLines } from './rules-recorded.mjs';
 import { cameraLines } from './security-camera.mjs';
@@ -84,8 +85,23 @@ export function finedAmount(said) {
   return m ? m[1] : '';
 }
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, plan = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
-  const due = human(addDays(today, VIOLATION_DAYS));
+/** 过户更近时，答复日期提前到过户前五个工作日左右；看不懂的日期就照平常 14 天。 */
+function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
+  const usual = addDays(today, VIOLATION_DAYS);
+  const said = t(closing).replace(/(\d)(st|nd|rd|th)\b/gi, '$1');
+  if (!/^(on )?[a-z]+\.? \d{1,2}(,? \d{4})?$/i.test(said)) return usual;
+  const at = (/** @type {string} */ x) => { const d = new Date(`${x} UTC`); return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10); };
+  const plain = said.replace(/^on /i, '');
+  const year = Number(today.slice(0, 4));
+  let day = at(/\d{4}$/.test(plain) ? plain : `${plain}, ${year}`);
+  if (day && day < today && !/\d{4}$/.test(plain)) day = at(`${plain}, ${year + 1}`);
+  const before = day ? addDays(day, -7) : '';
+  return before && before > today && before < usual ? before : usual;
+}
+
+export function violationResponseLetter({ fine = '', stance = '', about = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = human(dueBefore(closing, today));
+  const c = t(closing);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
   const d = String(noticeDate ?? '').trim().replace(/[.\s]+$/, '');
   const fixed = stance === 'fixed';
@@ -103,16 +119,23 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', no
     ...(s ? [s] : []),
     ...(heard ? ['I was called to a hearing without being told beforehand which incident it was about, so I could not answer it.'] : []),
     ...(t(plan) ? [`So that the concern does not come up again: ${low(t(plan))}.`] : []),
+    // 2026-12-23（14yb2zk）：过户前来的通知，听证排在过户以后，贷款方不接受没结的违规。协会不必让步，只要早几天去看一眼。
+    ...(c ? [`I am selling this home, and closing is ${/^(on|in|by|the|next)\b/i.test(c) ? c : `on ${c}`}. An open notice can stop the sale, so I ask you to settle this before then.`] : []),
     // 他写了手里有批准或合规证书：证明在他手里，这封信就把它交上（2026-12-23 丙烷罐帖）。
     ...(holds ? ['I attach a copy, in case it is not in your files. If it covers what the notice describes, please withdraw the notice in writing.'] : []),
     '',
     `Please send me, by ${due}:`,
     '1. The exact rule the notice relies on: the document, the section number, its wording and the date it was adopted.',
     '2. The evidence: any photo, the date and time it was observed, and who observed it or made the complaint ' + (state === 'Arizona' && !condo ? '(by first and last name, as A.R.S. §33-1803(D) requires).' : '(a name may be left out, but please say whether it was a board member, the manager, an inspector or another owner).'),
-    fixed ? '3. Written confirmation that the matter is closed and that no fine or charge has been or will be added to my account.' : '3. Exactly what I am expected to do, and by what date.',
+    fixed ? '3. Written confirmation that the matter is closed and that no fine or charge has been or will be added to my account. If you see something still to fix, tell me exactly what and where.' : '3. Exactly what I am expected to do, and by what date.',
     ...(fixed ? [] : ['4. What happens next under the association\'s enforcement policy, including any hearing I am entitled to before a fine.']),
     ...[
       ...mine.asks,
+      ...(c ? [
+        'A new inspection within five business days, with me or my agent there, so that anything still open is pointed out on the spot. I will send dated photos.',
+        `If nothing is left to fix, a written statement before closing that this notice is closed and nothing is owed for it, which I can give to the closing agent and the buyer's lender.`,
+        'If the board cannot close it without a hearing, a hearing date before closing. If that is not possible, the most that could be charged for this notice, in writing, so that I can ask the closing agent to hold that amount back and the sale can go ahead.',
+      ] : []),
       ...(heard ? [
         'The one incident now under review: its date, time and place, and what is said to have happened. If other incidents are being counted too, list each one.',
         'A copy of any video, photo or statement before anything is decided, and a new date when I can answer it. If nothing shows the incident happened, please close the matter in writing.',
@@ -121,6 +144,8 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', no
       ...(amount ? [`Waive the ${amount} fine. If the board will not, show how much of it is for each item, take off any item you cannot connect to my home${partly || fixed ? ' or that has been corrected' : ''}, and tell me how to ask for a hearing on the rest.`] : []),
       ...(t(plan) ? ['Whether the steps above settle the concern. If not, what else the board would need to close the matter.'] : []),
     ].map((x, n) => `${(fixed ? 4 : 5) + n}. ${x}`),
+    // 已经改好或答应改的、赶着过户的：该州写明改好就不能罚的，引那一句（cured-first.mjs）。
+    ...(fixed || partly || stance === 'time' || c ? curedLines(state, condo) : []),
     // 亚利桑那 planned community（非公寓）有专门针对违规通知的条文 §33-1803(C)(D)(E)：比只点法名更有用，替换掉那一句。信要按该条用挂号信寄才触发 10 个工作日的答复期，页面步骤里说明。
     ...(state === 'Arizona' && !fixed ? ['', condo ? VIOLATION_AZ_CONDO : VIOLATION_AZ] : []),
     // 有的州规则要先登记（得州、南卡、马里兰）或先发给业主才算数：请对方给出日期和登记号（rules-recorded.mjs）。
@@ -132,9 +157,30 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', no
     // 通知说的是公共街道上停车：有的州协会管不着（street-authority.mjs）。
     ...(fixed ? [] : streetLines(state, condo, `${a}\n${s}`, today)),
     ...(law && !fixed && state !== 'Arizona' ? ['', `I understand that in ${state}, notice and a hearing before a fine are governed by ${law}. Please tell me how the association is following it in my case.`] : []),
-    ...(hold ? ['', amount ? `Until I have this, please hold the ${amount} fine, add no late fee to it, and take no further action on this notice.` : 'Until I have this, please do not fine me or take further action on this notice.'] : []),
+    ...(hold ? ['', amount ? `Until I have this, please hold the ${amount} fine, add no late fee to it, and take no further action on this notice.` : c ? 'Please do not fine me for this while we settle it.' : 'Until I have this, please do not fine me or take further action on this notice.'] : []),
     '',
     'Please reply to this email so that we both have a record.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}
+
+/** 第二封：给办过户的公司、双方经纪人、买方贷款方（2026-12-23，14yb2zk）。协会拖着不结案时，真正能让房子过户的是他们：
+ *  现在就问清贷款方认什么证明、能不能先留一笔钱。只说通知讲的是什么、正在请协会结案；不说协会的不是，不保证结果。 */
+export function closingLetter({ closing = '', about = '', stance = '', name = '', home = '' }) {
+  const c = t(closing);
+  if (!c) return null;
+  const a = t(about);
+  return [
+    'To the closing agent, both real estate agents and the buyer\'s lender',
+    '',
+    `The sale of ${home ? t(home) : 'my home'} closes ${/^(on|in|by|the|next)\b/i.test(c) ? c : `on ${c}`}. The homeowners association has an open notice on the home${a ? ` about ${a}` : ''}. ${stance === 'fixed' ? 'The work has been done, and I have asked the association' : 'I have asked the association'} to inspect again and close the notice in writing before closing.`,
+    '',
+    'So that this does not surprise anyone on closing day, please tell me now:',
+    '1. What written proof from the association the lender needs to treat the notice as closed, and who must receive it by what date.',
+    '2. If the notice is still open that day, whether the lender would accept an amount held back from my proceeds until the association confirms in writing that it is closed.',
+    '3. How much would be held, who would hold it, what would release it, and who prepares and signs that agreement.',
+    '',
+    'I will forward the association\'s answer as soon as I have it.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
 }
