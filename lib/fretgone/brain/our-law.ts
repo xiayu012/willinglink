@@ -1,6 +1,6 @@
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { stateOffice } from "@/workers/gmail/state-office.mjs";
-import { SWEEPS } from "@/workers/gmail/law-sweeps.mjs";
+import TOWING from "@/workers/gmail/law-sweeps/towing.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 
 // 我们自己读过原文的法条，按州和问题翻出来（2026-12-21 观察真实页面时发现：第一次提问就问“俄亥俄几天内要申请听证”，
@@ -65,7 +65,7 @@ export function ourLaw(state: string, question: string): string {
   if (docs) found.unshift(`Changing the governing documents, ${full} §${docs.section.replace(/^§\s*/, "")} as we read it (often the condominium act only; the documents may set their own vote): ${docs.text}`);
   const meet = MEET.test(question) ? (SECTIONS.meetings as Record<string, { section: string; text: string }>)[full] : undefined;
   if (meet) found.unshift(`Meetings, voting and removal, ${full} §${meet.section.replace(/^§\s*/, "")} as we read it (one section only, often the condominium act; other points may sit elsewhere): ${meet.text}`);
-  const tow = TOW.test(question) ? SWEEPS.find((s) => s.topic.includes("拖车"))?.where[full] : undefined;
+  const tow = TOW.test(question) ? (TOWING.where as Record<string, { has?: string; url: string }>)[full] : undefined;
   if (tow?.has) found.unshift(`Towing, ${full}: the section that covers it is ${tow.has} at ${tow.url} . Open it with open_page before saying what it requires.`);
   type One = Record<string, { section: string; text: string }>;
   const manager = MANAGER.test(question) ? (SECTIONS.manager as One)[full] : undefined;

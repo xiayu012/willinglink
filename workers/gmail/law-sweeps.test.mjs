@@ -14,6 +14,7 @@ if (process.argv.includes('--write-baseline')) writeFileSync(file, `${[...found]
 const baseline = new Set(readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean));
 
 assert.equal(JURISDICTIONS.length, 56, '50 州、华盛顿特区和 5 个属地');
+assert.equal(new Set(SWEEPS.map((s) => s.topic)).size, SWEEPS.length, 'law-sweeps/ 里有两个文件写的是同一个主题');
 for (const s of SWEEPS) {
   const missing = JURISDICTIONS.filter((j) => !s.where[j]);
   assert.deepEqual(missing, [], `“${s.topic}”还有 ${missing.length} 个辖区没查：${missing.join(', ')}`);
@@ -26,6 +27,6 @@ for (const s of SWEEPS) {
 }
 const swept = new Set(SWEEPS.flatMap((s) => s.citations));
 const fresh = [...found].filter((c) => !baseline.has(c) && !swept.has(c));
-assert.deepEqual(fresh, [], `新的法条引用还没查遍全美：${fresh.join(', ')}。在 law-sweeps.mjs 加一条记录，56 个辖区逐个交代。`);
+assert.deepEqual(fresh, [], `新的法条引用还没查遍全美：${fresh.join(', ')}。在 law-sweeps/ 里加一个文件（一个主题一个），56 个辖区逐个交代。`);
 assert.ok(baseline.size <= 600, '欠账清单只能减少，不能把新引用塞进去');
 console.log(`law sweeps ok: ${SWEEPS.length} swept, ${[...baseline].filter((c) => found.has(c) && !swept.has(c)).length} citations still owed`);

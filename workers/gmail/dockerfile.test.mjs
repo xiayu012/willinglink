@@ -1,22 +1,33 @@
-// 收信程序只打包 Dockerfile 里列出的文件：少列一个，线上一启动就崩、所有邮件停收（2026-12-12 发生过）。
+// 收信程序整个目录一起进镜像（2026-12-23 起不再逐个文件列）。少一个文件，线上一启动就崩、所有邮件停收（2026-12-12 发生过），
+// 所以这里从 poller.mjs 顺着 import 走一遍：每个文件都要在目录里、没被 .dockerignore 排除，用到的包都要在 package.json 里。
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const dir = new URL('./', import.meta.url);
-const copied = new Set([...readFileSync(new URL('Dockerfile', dir), 'utf8').matchAll(/^COPY (\S+\.mjs) /gm)].map(m => m[1]));
+assert.match(readFileSync(new URL('Dockerfile', dir), 'utf8'), /^COPY \. \.\/$/m, 'Dockerfile 要整个目录一起复制');
+assert.deepEqual(readFileSync(new URL('.dockerignore', dir), 'utf8').split(/\r?\n/).filter(Boolean), ['node_modules', '*.test.mjs'], '.dockerignore 多排除一样东西，镜像里就少一样：先确认收信程序用不到，再改这里');
+const packages = Object.keys(JSON.parse(readFileSync(new URL('package.json', dir), 'utf8')).dependencies);
 const seen = new Set();
-const walk = (file) => {
-  if (seen.has(file)) return;
-  seen.add(file);
-  assert.ok(copied.has(file), `Dockerfile 少了 COPY ${file}`);
-  for (const m of readFileSync(new URL(file, dir), 'utf8').matchAll(/(?:from\s+|import\(\s*)['"]\.\/([^'"]+\.mjs)['"]/g)) {
-    assert.ok(existsSync(new URL(m[1], dir)), `${file} 引用了不存在的 ${m[1]}`);
-    walk(m[1]);
+const walk = (url) => {
+  if (seen.has(url.href)) return;
+  seen.add(url.href);
+  const file = url.href.slice(dir.href.length);
+  assert.ok(url.href.startsWith(dir.href), `${url.href} 在 workers/gmail 外面，镜像里没有`);
+  assert.ok(!file.endsWith('.test.mjs'), `${file} 是测试，不进镜像`);
+  for (const [, from] of readFileSync(url, 'utf8').matchAll(/(?:^(?:import|export)\b[^'"]*?\bfrom\s+|^import\s+|\bimport\(\s*)['"]([^'"]+)['"]/gm)) {
+    if (from.startsWith('node:')) continue;
+    if (!from.startsWith('.')) {
+      assert.ok(packages.some((p) => from === p || from.startsWith(`${p}/`)), `${file} 用到的包 ${from} 不在 workers/gmail/package.json 里`);
+      continue;
+    }
+    const next = new URL(from, url);
+    assert.ok(existsSync(next), `${file} 引用了不存在的 ${from}`);
+    walk(next);
   }
 };
-walk('poller.mjs');
+walk(new URL('poller.mjs', dir));
 // 收信事务里不许用连接池 sql（max: 1，会死锁）。
 {
   const src = readFileSync(new URL('./poller.mjs', import.meta.url), 'utf8');
