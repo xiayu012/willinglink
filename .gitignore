@@ -71,3 +71,5 @@ fit-check-result.json
 # 由 scripts/gen-feature-index.mjs 生成（装依赖、开发、构建、测试时自动跑），不进仓库
 /lib/fretgone/features/defs/index.ts
 /lib/fretgone/open/guide-notes.ts
+/lib/fretgone/open/guide-cards/index.ts
+/lib/fretgone/brain/card-zh/index.ts

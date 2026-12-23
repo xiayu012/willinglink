@@ -1,6 +1,6 @@
 // 功能名单自动生成（2026-12-18 jimmy：平时开发新功能，就是自动往名单里加；名单是按名字索引的列表）。
 // 扫 lib/fretgone/features/defs/ 里的每个说明书文件，写出 index.ts：按名字索引的 MANIFEST_BY_ID（说明书功能）和 LISTED_BY_ID（专用页面的功能），以及对应的两个列表。
-// 写出来的 index.ts 和 guide-notes.ts 不进仓库（2026-12-23：几个分支同时加功能，天天撞在这两个文件上）。
+// 写出来的文件（index.ts、guide-notes.ts，以及内行卡、卡片中文短字两个文件夹的 index.ts）不进仓库（2026-12-23：几个分支同时加功能，天天撞在这两个文件上）。
 // 装依赖（postinstall）、pnpm dev、pnpm build 和用到它们的测试都会先跑它，所以新增一个说明书文件就自动进名单，不用手工登记。
 // 文件名必须是 <编号>.ts，里面必须有且只有一个 `export const xxx: FeatureManifest`（或 `ListedFeature`），编号要和文件名一致；不对就报错停下。
 // 用法：node scripts/gen-feature-index.mjs（刚合进别人的改动、编辑器说找不到名单时，手工跑一下）
@@ -62,9 +62,32 @@ ${rows.join("\n")}
 `;
 }
 
+// 内行卡（guide-cards/）和购物车卡片的中文短字（card-zh/）：一个功能一个文件，文件名就是功能编号，这里收成一张表。
+// 2026-12-23 之前各是一个大文件，几个分支同时加功能时总撞在同一处。
+const perFeature = [
+  { folder: path.join(root, "lib", "fretgone", "open", "guide-cards"), item: "card", list: "CARDS", type: "Card", head: `import type { Card } from "../guide-card";\n` },
+  { folder: path.join(root, "lib", "fretgone", "brain", "card-zh"), item: "zh", list: "ZH", type: "[string, string]", head: "" },
+];
+export function generateList({ folder, item, list, type, head }) {
+  // 旧的大文件若还在（旧分支合进来、或照旧说明写的），import 会先找到它，新写的卡就全被盖住。
+  if (fs.existsSync(`${folder}.ts`)) throw new Error(`${path.relative(root, `${folder}.ts`)}: this is now one file per feature in ${path.basename(folder)}/. In a merge, run node scripts/move-cards.mjs`);
+  const ids = fs.readdirSync(folder).filter((f) => f.endsWith(".ts") && f !== "index.ts").map((f) => f.slice(0, -3)).sort();
+  for (const id of ids) {
+    if (!fs.existsSync(path.join(dir, `${id}.ts`))) throw new Error(`${path.relative(root, path.join(folder, `${id}.ts`))}: no feature has this id; name the file after the feature`);
+    if (!new RegExp(`^export const ${item}\\b`, "m").test(fs.readFileSync(path.join(folder, `${id}.ts`), "utf8"))) throw new Error(`${path.relative(root, path.join(folder, `${id}.ts`))}: expected "export const ${item}"`);
+  }
+  return `// 自动生成，不要手改（node scripts/gen-feature-index.mjs）。来源：这个文件夹里的每个文件，一个功能一个；这个文件不进仓库。
+${head}${ids.map((id, i) => `import { ${item} as ${item}${i} } from "./${id}";`).join("\n")}
+
+export const ${list}: Record<string, ${type}> = {
+${ids.map((id, i) => `  "${id}": ${item}${i},`).join("\n")}
+};
+`;
+}
+
 // 内容没变就不写，免得开发服务器白白重编译。
 export function write() {
-  for (const [file, next] of [[path.join(dir, "index.ts"), generate()], [notesFile, generateNotes()]]) {
+  for (const [file, next] of [[path.join(dir, "index.ts"), generate()], [notesFile, generateNotes()], ...perFeature.map((p) => [path.join(p.folder, "index.ts"), generateList(p)])]) {
     if (fs.existsSync(file) && fs.readFileSync(file, "utf8") === next) continue;
     fs.writeFileSync(file, next);
     console.log(`${path.relative(root, file)} written`);
