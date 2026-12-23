@@ -150,3 +150,19 @@ export function decide(rule, answers, n, late) {
   if (rule.mode !== 'all') return 'meeting';
   return yes >= n ? 'signed' : against > 0 || late ? 'meeting' : 'open';
 }
+
+/** 发起页上给人看的几步，网站 AI 读的也是这一份（defs/decide-without-meeting.ts）。照实写页面上能做什么；改了动作（actions.ts 的 act）或时限，这里一起改。
+ *  各州要几个人签不写死：董事自己的页面上按他那一州写着。 */
+export const CONSENT_STEPS = [
+  { title: 'Check it, then sign and send it', text: 'We email you one link. No other director hears from us until you sign and send. The items, the deadline to sign and the meeting time stay as you entered them. To change one, stop it on your page and start again. If a director’s email is wrong, you can replace it on your page while signing is open, as long as that director has not signed.' },
+  { title: 'Each director signs', text: 'The deadline is at most seven days away. Until then, or until an item is decided, each director answers it on their own page and can change that answer. How many must agree depends on your state, and the page says it. We remind the ones who have not answered. Silence and email replies never count as yes.' },
+  { title: 'The rest goes to a meeting', text: 'Items that are not settled by signature, or that your state wants decided at a meeting, go to the online meeting at the time you picked. Every director gets the notice, the agenda and the link, and you get a notice to post for owners. Directors vote on their own pages from ten minutes before the meeting until three hours after it starts. More than half of all directors must say yes.' },
+  { title: 'Keep the record', text: 'Every director can print the signed consent and the minutes with each vote. The director who started it can withdraw it until voting opens. What was already signed stays decided.' },
+];
+/** 这位董事现在在自己页面上能做什么，写进给他的短信里。 @param {string} stage @param {boolean} starter */
+export const directorCan = (stage, starter) => ({
+  draft: starter ? 'No other director has been contacted yet. On your page you can sign and send the items, correct a director’s email, or stop it. To change an item or the meeting time, stop it and start again.' : '',
+  signing: `On your page you can sign or change your answer until the deadline.${starter ? ' You can also correct the email of a director who has not signed, or withdraw the items.' : ''}`,
+  meeting: `On your page you can join the meeting and vote. Voting opens ten minutes before it starts.${starter ? ' Until then you can also call it off.' : ''}`,
+  done: 'This is decided. On your page you can print the record for the minutes.',
+}[stage] ?? '');

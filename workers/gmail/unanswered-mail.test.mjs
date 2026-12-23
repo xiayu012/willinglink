@@ -10,7 +10,7 @@ function world({ group = null, stage = 'open' } = {}) {
   const events = [], out = [];
   const db = async (q, ...v) => {
     const s = q.join('?');
-    if (/_person (p join|where)/.test(s)) return v[1] === 'pat@example.com' ? [{ id: ID, role: 'board', stage }] : [];
+    if (/_person (p join|where)/.test(s)) return v[1] === 'pat@example.com' ? [{ id: ID, role: 'board', starter: true, stage }] : [];
     if (/from fretgone\.group_case/.test(s)) return group ? [group] : [];
     if (/count\(\*\)/.test(s)) return [{ n: events.filter((e) => e === v[0]).length }];
     if (/insert into fretgone\.funnel_event/.test(s)) { events.push(v[0]); return []; }
@@ -64,6 +64,11 @@ for (const [tag, isNot, path] of [['OS', 'an answer to the survey', 'owner-surve
     await w.mail('Re: x [FG-OS-0123456789]');
     assert.match(w.out[0].body, says);
   }
+}
+for (const [stage, says] of [['draft', /stop it and start again/], ['signing', /change your answer until the deadline/], ['meeting', /ten minutes before/], ['done', /print the record/], ['cancelled', /own page/]]) {
+  const w = world({ stage });
+  await w.mail('Re: x [FG-BC-0123456789]');
+  assert.match(w.out[0].body, says);
 }
 { // 凑票：只回发起人单独写给我们的信；邻居不回；抄了别人的不插嘴
   const subject = 'Re: x [FG-GA-abc12345]';

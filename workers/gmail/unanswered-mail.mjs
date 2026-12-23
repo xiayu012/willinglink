@@ -8,6 +8,7 @@
 //  4) 自动回复不理；同一个人同一件事一天最多三封，免得两个机器人对聊。
 //  5) 凑票那边答应过发起人不给邻居写信：邻居的回信照旧不回，只回发起人；抄了别人的是他们之间在聊，不插嘴。
 import { boardConsentReference, consentUrl } from './board-consent.mjs';
+import { directorCan } from './board-consent-states.mjs';
 import { NOT_A_PERSON } from './email-ai.mjs';
 import { groupReference } from './group-tally.mjs';
 import { surveyReference, surveyUrl } from './owner-survey.mjs';
@@ -22,7 +23,7 @@ const ASK = 'If you have a question, reply to this email. Our AI assistant will 
 const FEATURES = [
   { of: surveyReference, isNot: 'an answer to the survey', page: async (db, ref, from) => (await db`select p.id, p.role, s.stage from fretgone.owner_survey_person p join fretgone.owner_survey s on s.ref = p.ref where p.ref=${ref} and p.active and lower(p.email)=${from} order by p.role limit 1`).map((p) => ({ url: surveyUrl(p.id), can: p.role === 'board' ? boardCan(p.stage) : '' }))[0] },
   { of: assessmentReference, isNot: 'a vote', page: async (db, ref, from) => (await db`select id from fretgone.special_assessment_person where ref=${ref} and active and lower(email)=${from} limit 1`).map((p) => ({ url: assessmentUrl(p.id) }))[0] },
-  { of: boardConsentReference, isNot: 'a signature', page: async (db, ref, from) => (await db`select id from fretgone.board_consent_person where ref=${ref} and active and lower(email)=${from} limit 1`).map((p) => ({ url: consentUrl(p.id) }))[0] },
+  { of: boardConsentReference, isNot: 'a signature', page: async (db, ref, from) => (await db`select p.id, p.starter, c.stage from fretgone.board_consent_person p join fretgone.board_consent c on c.ref = p.ref where p.ref=${ref} and p.active and lower(p.email)=${from} limit 1`).map((p) => ({ url: consentUrl(p.id), can: directorCan(p.stage, p.starter) }))[0] },
 ];
 
 const automated = (h) => (h.get('auto-submitted') || 'no').toLowerCase() !== 'no' || h.has('list-id') || h.has('x-autoreply') || /bulk|list|junk|auto_reply/i.test(h.get('precedence') || '');
