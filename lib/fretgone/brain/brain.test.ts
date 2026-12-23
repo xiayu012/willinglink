@@ -614,5 +614,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(withAlsoAsk("Please:\n1. Take a vote on it.", ["The last day of the current contract.", "A copy of the contract."]), /2\. Tell me the last day of the current contract\.\n3\. Send me a copy of the contract\./);
   assert.match(withAlsoAsk("Please send me:\n1. The rule.", ["Whether the street is public."]), /2\. Whether the street is public\./);
 }
+// 二十来年没有年会的老小区，没说州（2026-12-23，s4nbwy）：信照样写出来，说过的毛病都在，AI 一项没勾也补上。
+{
+  const said = "In all my years here there has never been an annual meeting or an election that I know of. The CC&Rs say nothing about fines or any penalty for violations, but neighbors got liens.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "open-meetings", facts: {} })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "open-meetings");
+  assert.deepEqual(d?.missing, []);
+  assert.match(d?.body ?? "", /date of the next annual owners' meeting[\s\S]*The provision, with its wording/);
+}
 console.log("brain ok");
 })();
