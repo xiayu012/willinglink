@@ -154,3 +154,14 @@ await say('hello', '2026-12-23', 'x@example.com', 'Re: [FG-RH-qqq11111]');
 assert.equal(out.length, 0);
 assert.equal(await handleHazardMail({ db, send, subject: 'Hello', body: 'x', sender: 'a@b.c' }), false);
 console.log('report-hazard ok');
+
+// 泳池归当地卫生部门，不归饮用水部门（1mtrstn）
+{
+  const p = { state: 'Arizona', kind: 'pool', place: 'Maple community pool', what: 'chlorine far below the required level', name: 'Pat' };
+  const { hazardLetter, hazardRoute, parseHazard, hazardFiledMail } = await import('./report-hazard.mjs');
+  assert.match(hazardRoute(p).office.name, /health department/);
+  const out = hazardLetter(p);
+  assert.match(out, /health department:[\s\S]*Problem: Swimming pool safety[\s\S]*may stay open/);
+  assert.doesNotMatch(out, /drink|40 C\.F\.R|operator|undefined/);
+  assert.equal(parseHazard(hazardFiledMail('abc123', p, '2026-12-23').body)?.kind, 'pool');
+}

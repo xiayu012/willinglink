@@ -17,7 +17,7 @@ const detail = (f: Row) => ({ ...field(f), when: (a: Answers) => writes(a) && (f
 export const reportHazard: FeatureManifest = {
   id: "report-hazard",
   title: "Report a safety hazard to the government",
-  what: "Reports no running water, sewage, fire danger, lasting mold or damp, or a failing building to the state or local office that can inspect and order repairs, and follows up until it answers.",
+  what: "Reports no running water, sewage, fire danger, lasting mold or damp, a failing building or an unsafe shared pool to the state or local office that can inspect and order repairs, and follows up until it answers.",
   example: "I live in Cedar Hollow in Ashe County, North Carolina. The POA let our wastewater operator go, the pumps burned out, and the townhomes have had no water since May 7. The board blames lightning. Who can make them fix it?",
   audience: "owner",
   card: { group: "repairs", button: "Report it", text: "No water, sewage, fire danger, mold that keeps coming back or a balcony about to fail, and the board does nothing? We find the office that can inspect, write the report and track the answer." },
@@ -53,7 +53,7 @@ export const reportHazard: FeatureManifest = {
   lawSwept: true,
   fields: [
     { key: "state", kind: "state", label: "Select your state", about: "US state of the home, full name", states: HAZARD_STATES, required: true, ask: "Which state is the home in?" },
-    { ...field({ key: "kind", kind: "choice", label: "What is wrong?", options: choicesOf(HAZARDS) }), required: true, ask: "Is it the water, the sewage, a fire danger, mold or damp, or the building itself?" },
+    { ...field({ key: "kind", kind: "choice", label: "What is wrong?", options: choicesOf(HAZARDS) }), required: true, ask: "Is it the water, the sewage, a fire danger, mold or damp, the building itself, or a shared pool?" },
     { ...detail({ key: "what", kind: "text", long: true, label: "What is happening, with dates and places" }), required: true, ask: "What is happening, and since when?" },
     detail({ key: "place", kind: "text", exact: true, label: "City or county" }),
     detail({ key: "home", kind: "text", exact: true, label: "Address of the problem" }),
