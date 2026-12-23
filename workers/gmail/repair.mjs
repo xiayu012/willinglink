@@ -24,6 +24,10 @@ const REPORT_ASK = (n) => `${n}. If anyone has already inspected or looked at th
 // 读帖 2026-12-19（1aguykw 连排屋鼠患、1byo711 费城墙里老鼠拖四个月、1aj4450）：虫鼠只治一户没用，协会常只放一个毒饵盒就算办了。
 // 信里改要：找出入口、封堵、连着的各户一起查；没答复就请市县卫生部门来看（不引法条，各地管不管、归谁管不一样，所以只说“请他们查看”）。
 const PEST = /\b(rats?|mouse|mice|rodents?|(?:cock)?roach(?:es)?|bed ?bugs?|termites?|bats?|squirrels?|raccoons?|opossums?|possums?|wasps?|hornets?|fleas?|pests?|infestation)\b/i;
+// 读帖 2026-12-23（1du70tr 得州：协会叫人挖了水管，之后全家水压只剩一点）：多半是阀门没开回去，或减压阀被动过，花不了多少钱。
+// 请持证水管工量一次、查阀门，也问问同一条管上的邻居：几家都低就是总管的事，只有一家低才查这一家。不说谁故意调低。
+const PRESSURE = /\bwater pressure\b|\btrickle\b|\bno water\b/i;
+const PRESSURE_ASK = (n) => `${n}. Have a licensed plumber or the water company measure the pressure at an outside tap at my home, check that every valve that was closed is fully open again, and check any pressure regulator that was changed. Please ask the homes on the same line whether theirs dropped too, and send me the readings.`;
 const PEST_ASK = (n) => `${n}. Have a licensed pest control company find and seal the entry points, check the connected homes and shared walls too, and send me its report and the dates of its follow-up visits.`;
 // 读帖 2026-12-19（1c5xc5i 加州阳台烂了、1qpf0mv、1fybgh6 地基、1d7mner、10s01rx 等约十帖）：协会一句“没钱修”就没下文。
 // 不说“没钱也得修”（要看各州和章程，没读过）：请董事会把账说清楚、说打算怎么筹、什么时候能修，这也是给董事会一条路。
@@ -90,6 +94,7 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
   const pest = PEST.test(String(problem));
   const loss = insuredLoss({ condo, problem, damage, history });
   const insurerAsks = loss ? (/** @type {number} */ n) => masterPolicyAsk(state, loss)(n).map((x, i) => (i ? x : x + KEEP_ASK)) : damage && INSURER_ASK;
+  const pressure = PRESSURE.test(`${problem} ${damage}`);
   const timeline = String(history || '').split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
@@ -109,14 +114,14 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
           `2. Until then, may I have ${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`,
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[pressure && PRESSURE_ASK, pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]
       : [
           `1. Tell me in writing, by ${due}, when the repair will be done.`,
           '2. Tell me who will do it.',
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[pressure && PRESSURE_ASK, pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]),
     ...(loss ? lossLawLines(state, loss) : []),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。

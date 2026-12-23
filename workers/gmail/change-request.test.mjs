@@ -35,9 +35,10 @@ const ap = changeRequestLetter({ change: 'exterior', details: 'paint the door gr
 assert.match(ap, /I applied on October 2\./);
 assert.match(ap, /The association approved this in writing on October 20\./);
 assert.match(ap, /1\. Tell me in writing, by December 30, 2026, whether the board confirms its approval\./);
-assert.match(ap, /4\. Until you decide, tell me whether I may leave the paint as it is\./);
-assert.match(ap, /5\. If the board believes it can withdraw its written approval/);
-assert.match(ap, /6\. Tell me how many days the governing documents give the board to decide/);
+assert.match(ap, /confirm its approval of an exterior change/);
+assert.match(ap, /2\. Until you decide, tell me whether I may leave the paint as it is\./);
+assert.match(ap, /3\. If the board believes the approval has expired or can be withdrawn/);
+assert.doesNotMatch(ap, /how many days|If you disapprove|the procedure/);
 assert.doesNotMatch(ap, /\.\./);
 const sol = changeRequestLetter({ change: 'solar', state: 'California', today: '2026-12-16' });
 assert.match(sol, /§714\(a\) and \(b\)/);
@@ -161,10 +162,25 @@ console.log('urgent approval tests passed');
   assert.doesNotMatch(w({ change: 'fence', fee: '$20', fined: true }), /question 11|Hold the fines/);
 }
 
+// 批过了，换董事后叫他重来，又不给标准（10lyef3）
+{
+  const p = changeRequestLetter({ change: 'screens', details: 'a screen enclosure on my 10x10 porch', approval: '2019', noStandards: true, similar: 'The 2019 approval for this same porch screen', state: 'Florida', today: '2026-12-23' });
+  assert.match(p, /confirm its approval of a porch or patio screen\.[\s\S]*the approval came from the association\. I attach a copy\./);
+  assert.match(p, /1\. Tell me in writing[\s\S]*2\. Send me the written standards the rules refer to[\s\S]*3\. If the board believes the approval has expired/);
+  assert.doesNotMatch(p, /4\. |Similar changes|If you disapprove/);
+  assert.match(changeRequestLetter({ change: 'screens', details: 'a steel security door' }), /approve security screens or doors/);
+}
 {
   const { changeRequestLetter } = await import('./change-request.mjs');
   const out = changeRequestLetter({ approval: 'The prior board approved it twice by email', why: 'the new board says there is no approval', denied: 'yes', state: 'Florida' });
   assert.match(out, /already approved[\s\S]*I attach the written approval[\s\S]*that the approval stands/);
   assert.doesNotMatch(out, /reconsider|718|720/);
   assert.match(changeRequestLetter({ approval: 'May 3', denied: 'yes', why: 'the color' }), /reconsider/);
+}
+
+// 问过没人回才动工的：说问过（2026-12-23）
+{
+  const x = changeRequestLetter({ details: 'a shed on my lot', built: true, silent: true });
+  assert.match(x, /I asked for approval and have not received a decision, so I am asking for one now\./);
+  assert.doesNotMatch(x, /did not have the board's approval first|\nI have not received a decision\./);
 }

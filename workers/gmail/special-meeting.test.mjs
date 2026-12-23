@@ -316,3 +316,26 @@ console.log('special-meeting tests passed');
   assert.match(budgetTool('Pennsylvania', 'condo'), /within 30 days[\s\S]*capital improvement fee[\s\S]*§3303[\s\S]*§5303/);
   console.log('pennsylvania budget tests passed');
 }
+
+// 2026-12-23 读帖 1xjvt1i：联名页带上聊天里说过的内容；罢免时补选单独一项。草稿要能被收信程序原样读回来。
+{
+  const { petitionDraft, petitionItems, aboutRemoval } = await import('./special-meeting-states.mjs');
+  const seed = { hoaName: 'Maple Row HOA', homes: '45', items: 'Remove all five directors; Repeal the rule banning security cameras', bylawsPct: '10%', name: 'Lee Poe', home: '12 Maple Row' };
+  const p = parseSpecialMeetingBody(petitionDraft('remove', { bylaws: true, state: 'Tennessee', seed }));
+  assert.deepEqual(p.items, ['Remove all five directors', 'If any director is removed, owners elect a replacement for each open seat, at the same meeting', 'Repeal the rule banning security cameras']);
+  assert.deepEqual([p.community, p.homes, p.bylawsPct, p.name, p.home], ['Maple Row HOA', 45, 10, 'Lee Poe', '12 Maple Row']);
+  assert.equal(neededFor({ ...p, state: 'Tennessee', kind: 'hoa' }), 5);
+  assert.match(petitionText({ ...p, state: 'Tennessee', kind: 'hoa' }, []), /1\. Remove all five directors\n2\. If any director[^\n]*same meeting\n3\. Repeal/);
+  // 说了名字：名字那一项代替笼统的一项。已经写了补选：不重复。
+  assert.deepEqual(petitionItems('remove', { directors: 'Pat Doe, Sam Roe', items: 'Remove the directors\n- Elect new directors to the open seats' }, 'Ohio'), ['Remove director(s): Pat Doe, Sam Roe', 'Elect new directors to the open seats']);
+  // 选举各有法定步骤的州不写“同一场会”。
+  for (const s of ['California', 'Arizona', 'Nevada']) assert.doesNotMatch(petitionItems('remove', {}, s).join('\n'), /same meeting/);
+  assert.equal(aboutRemoval(petitionItems('remove', {}, 'Arizona')), true);
+  // 开会、联名信：只写用户说的，不添项；没说就留一个空项。
+  assert.deepEqual(petitionItems('meeting', { items: 'Repeal the camera rule' }), ['Repeal the camera rule']);
+  const l = parseSpecialMeetingBody(petitionDraft('letter', { seed: { ...seed, items: 'Keep doorbell cameras; Publish the contract' } }));
+  assert.deepEqual(l.items, ['Keep doorbell cameras', 'Publish the contract']);
+  assert.match(petitionDraft('meeting', { bylaws: true }), /one per line\):\n- \n\nYour name: \n/);
+  assert.ok(petitionItems('meeting', { items: 'word '.repeat(90) })[0].length <= 280);
+  console.log('petition draft tests passed');
+}

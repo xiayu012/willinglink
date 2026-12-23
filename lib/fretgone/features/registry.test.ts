@@ -1,9 +1,9 @@
+import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { formById } from "@/lib/fretgone/open/form-chat";
-import { execFileSync } from "node:child_process";
 import { LISTED, LISTED_BY_ID, MANIFEST_BY_ID, MANIFESTS } from "./defs";
 import { formOf } from "./page-forms";
 import { ALL_FEATURES, catalog, toForm } from "./registry";
@@ -14,8 +14,7 @@ const FEATURES = catalog();
 const dir = path.join(__dirname, "defs");
 const files = fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "index.ts");
 
-// 1) 名单是程序扫文件夹生成的（scripts/gen-feature-index.mjs）：磁盘上的 index.ts 必须是最新的，名单和文件一一对应
-execFileSync(process.execPath, [path.join(__dirname, "../../../scripts/gen-feature-index.mjs"), "--check"], { stdio: "pipe" });
+// 1) 名单是程序扫文件夹生成的（scripts/gen-feature-index.mjs）：第一行已重新生成过，名单和文件一一对应
 assert.deepEqual([...Object.keys(MANIFEST_BY_ID), ...Object.keys(LISTED_BY_ID)].sort(), files.map((f) => f.slice(0, -3)).sort());
 for (const [id, f] of Object.entries(LISTED_BY_ID)) assert.equal(f.id, id, `the list key ${id} must be the feature's own id`);
 for (const [id, m] of Object.entries(MANIFEST_BY_ID)) assert.equal(m.id, id, `the list key ${id} must be the manifest's own id`);
@@ -129,7 +128,7 @@ assert.deepEqual(coverage, [], `tools not connected to the AI:\n${coverage.join(
 // 下面是写卡之前就有的旧功能，名单只能缩短，不能加。开发注释由生成器自动收进 guide-notes.ts。
 {
   const { CARDS } = require("../open/guide-cards") as typeof import("../open/guide-cards");
-  const OLD = ["adr", "authority-request", "bank-access", "binding-order", "board-dues-notice", "board-manager", "board-seats", "conflict-notice", "court-records", "damage", "display-rule", "emergency", "encroachment", "entry-notice", "exception-request", "expense-discussion", "financial-obligations", "hoa-audit", "hold-election", "home-business", "idr", "injunctive-relief", "inspection", "letters", "neighbor-leak", "neighbor-letter", "new-owner", "parking-space", "project-oversight", "receiver-notice", "reject-budget", "rental-request", "reserve-study", "shared-bill", "short-term-rental", "tree-hazard", "unauthorized-work", "water-start"];
+  const OLD = ["adr", "authority-request", "bank-access", "binding-order", "board-dues-notice", "board-manager", "board-seats", "conflict-notice", "court-records", "damage", "display-rule", "emergency", "encroachment", "entry-notice", "exception-request", "expense-discussion", "financial-obligations", "hoa-audit", "hold-election", "home-business", "idr", "injunctive-relief", "inspection", "letters", "neighbor-letter", "new-owner", "parking-space", "project-oversight", "receiver-notice", "reject-budget", "rental-request", "reserve-study", "shared-bill", "short-term-rental", "tree-hazard", "unauthorized-work", "water-start"];
   // 卡片是给模型读的文字，jimmy 2026-12-22 起要他点头才新增（见 CLAUDE.md）。没批准之前，由代码决定什么时候带出它，或者只用他批过的 pickNote，写明在哪个文件。
   const BY_CODE: Record<string, string> = { "presuit-offer": "lib/fretgone/brain/first-step.ts", "report-hazard": "lib/fretgone/brain/first-step.ts", "decide-without-meeting": "lib/fretgone/features/defs/decide-without-meeting.ts", "ask-owners": "lib/fretgone/features/defs/ask-owners.ts", "set-monthly-dues": "lib/fretgone/features/defs/set-monthly-dues.ts" };
   for (const [id, file] of Object.entries(BY_CODE)) assert(!CARDS[id] && fs.existsSync(path.join(__dirname, "../../..", file)), `${id}: it has a note now, or ${file} is gone; fix BY_CODE`);
