@@ -7,7 +7,7 @@
 //   外州业主被要求到办公室看（103gu8w）；物业和董事会互相踢（10hwevm）；“依法不能给”却不说哪条（11vuqt6）。
 // 信里不说谁贪了钱，说不准；只把“汇总看过了，要的是底下的单据”说清楚。没读过的条文不写时限天数，只说“法律允许的时间内”。
 
-import { claimsExempt, exemptionAsk } from './small-community-exemption.mjs';
+import { claimsExempt, exemptionAsk, tooSmallForAct } from './small-community-exemption.mjs';
 
 /** 各州的业主查阅权条文。note：只管哪类小区，或法律要求怎么寄。 */
 /** @type {Record<string, { citation: string; note?: string }>} */
@@ -368,7 +368,7 @@ const MANAGER = {
   openitems: 'On behalf of the board: we want nothing to get lost when staff change. Could you send us one list of every open issue and project, with these for each?\n- what it is\n- who has it now\n- the last step and its date\n- the next step and when it is due\n\nPlease update it before each board meeting.',
 };
 
-export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', condo = false, house = false, purpose = '', exempt = false, court = false, hoaName = '', name = '', home = '' }) {
+export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', condo = false, house = false, purpose = '', homes = '', exempt = false, court = false, hoaName = '', name = '', home = '' }) {
   const sign = [name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [];
   const toManager = need.filter((k) => k in MANAGER);
   if (toManager.length) return ['Hi,', '', ...toManager.map((k) => MANAGER[/** @type {keyof typeof MANAGER} */ (k)]).join('\n\n').split('\n'), '', 'Please reply to all. Thank you.', ...sign].join('\n');
@@ -377,6 +377,8 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
   // 只要名单：不带财务记录那一套，也不引法条。
   if (roster && need.length === 1 && !which) return [to, '', ...ROSTER(true), ...(t(purpose) ? ['', `Why I am asking: ${t(purpose)}.`] : []), ...(t(asked) ? ['', `I have asked before: ${t(asked)}.`] : []), '', 'Please reply to this email.', ...sign].join('\n');
   const law = recordsLaw(state, condo, house);
+  // 户数在该州那部法的门槛以下：不把它写成现成的权利，也不写它的罚则和法院后果（2026-12-23）。
+  const small = tooSmallForAct(state, homes, condo);
   const all = ASKS(state === 'California');
   const picked = need.filter((k) => k in all && !NAMED[/** @type {keyof typeof NAMED} */ (k)]?.test(t(which)));
   const lines = (picked.length || which ? picked : ['financial']).flatMap((k) => all[/** @type {keyof typeof all} */ (k)]);
@@ -387,7 +389,7 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
   return [
     to,
     '',
-    `I am an owner, and I ask to see these records${law ? `, which are open to owners under ${law}, as applicable` : ''}:`,
+    small ? 'I own one of the homes and pay toward the shared costs, so I ask to see these records:' : `I am an owner, and I ask to see these records${law ? `, which are open to owners under ${law}, as applicable` : ''}:`,
     ...(which ? [`- ${t(which)}`] : []),
     ...lines.map((x) => `- ${x}`),
     // 弗吉尼亚和示范非营利法都要业主说明用途；只写用户自己说的理由，不替他编。
@@ -396,7 +398,7 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     '',
     'Please:',
     // 德州要求申请里写明是先看还是直接要副本（§82.1141(d)）。
-    state === 'Texas' ? '1. Forward copies of these records to me, electronically if you can, within the time the law allows.' : '1. Send electronic copies, or give me a date and place to inspect them, within the time the law allows.',
+    state === 'Texas' ? '1. Forward copies of these records to me, electronically if you can, within the time the law allows.' : `1. Send electronic copies, or give me a date and place to inspect them, within ${small ? '14 days' : 'the time the law allows'}.`,
     '2. If you hold anything back, send the rest and list what was held back and why.',
     // 印第安纳 §32-25.5-3-3(g)、(m)：业主协会不许收复印费和查找费。
     state === 'Indiana' && !condo && house ? '3. Send them without a charge, as the law says below.' : '3. If there is a copying charge, tell me the amount first.',
@@ -407,9 +409,10 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
       // 协会说自己不受州法管（2026-12-23）：请它拿出依据；拿得出，业主照样可以按章程和公司法要文件。
       ...(claimsExempt(exempt, `${asked} ${purpose}`) ? [exemptionAsk(state, condo ? 'condo' : 'hoa', true)] : []),
     ].map((x, i) => `${4 + i}. ${x}`),
-    ...(RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) && !(!condo && CONDO_ONLY_PENALTY.has(state)) ? ['', (condo && CONDO_PENALTY[/** @type {keyof typeof CONDO_PENALTY} */ (state)]) || RECORDS_PENALTY[state]] : []),
+    ...(small ? ['', `State law treats some very small communities differently. If ${law} or the law on nonprofit corporations applies to us, please also treat this as my request under it. If nothing like that applies, I still ask that everyone who pays can see what the money was spent on.`] : []),
+    ...(!small && RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) && !(!condo && CONDO_ONLY_PENALTY.has(state)) ? ['', (condo && CONDO_PENALTY[/** @type {keyof typeof CONDO_PENALTY} */ (state)]) || RECORDS_PENALTY[state]] : []),
     // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。
-    ...(court ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
+    ...(court && !small ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
     ...(roster ? ['', ...ROSTER(false)] : []),
     '',
     // 要走挂号信的州，纸信上不能写“回复这封邮件”。
