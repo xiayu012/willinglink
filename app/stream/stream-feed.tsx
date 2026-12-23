@@ -372,6 +372,8 @@ export function StreamFeed({
   const [items, setItems] = useState<FeedItem[]>(initial);
   /** 手指想往下翻但后面还没有出好的图 */
   const [waiting, setWaiting] = useState(false);
+  // 刷到底了、服务器也说没有更多了（不再自动画新图，老板 2026-12-22）：明明白白告诉他看完了
+  const [ended, setEnded] = useState(false);
   const itemsRef = useRef<FeedItem[]>(initial);
   const visitorRef = useRef("");
   const pendingRef = useRef<PendingJudgment[]>([]);
@@ -499,11 +501,16 @@ export function StreamFeed({
         .map(toFeedItem)
         .filter((i): i is FeedItem => i !== null);
       if (fresh.length === 0) {
-        if ((data.pending ?? 0) > 0 || itemsRef.current.length > 0) {
+        if ((data.pending ?? 0) > 0) {
+          return;
+        }
+        if (itemsRef.current.length > 0) {
+          setEnded(true);
           return;
         }
         throw new Error("empty");
       }
+      setEnded(false);
       // 程序画的图马上能看，直接排队；真图加载好了才排进去（admit）。
       const instant = fresh.filter((item) => item.src.startsWith("data:"));
       itemsRef.current = [...itemsRef.current, ...instant];
@@ -697,6 +704,8 @@ export function StreamFeed({
       const next = Math.max(0, Math.min(last, target));
       if (target > last) {
         setWaiting(true);
+      } else {
+        setWaiting(false);
       }
       const previous = indexRef.current;
       if (next !== previous) {
@@ -1601,9 +1610,24 @@ export function StreamFeed({
         ref={viewportRef}
       >
         {waiting && items.length > 0 ? (
-          <p className={styles.waiting} role="status">
-            Painting the next one…
-          </p>
+          ended ? (
+            <div className={styles.caughtUp} role="status">
+              <strong>You're all caught up</strong>
+              <span>No more pictures</span>
+              <button
+                className={styles.startScene}
+                onClick={() => setSheet({ source: "", words: "" })}
+                type="button"
+              >
+                <Clapper shut={false} />
+                Make one
+              </button>
+            </div>
+          ) : (
+            <p className={styles.waiting} role="status">
+              Loading more…
+            </p>
+          )
         ) : null}
         {items.length === 0 ? (
           // 不再自动画图（老板 2026-12-22）：信息流空的时候，只能他自己用场记板说一句开始。
