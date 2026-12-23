@@ -9,7 +9,8 @@ for (const s of ACCOUNT_STATES) assert.ok(accountLaw(s), s);
 assert.equal(accountLaw('Narnia'), null);
 assert.match(accountLaw('Florida', 'condo').order, /718\.116\(3\)/);
 assert.match(accountLaw('Florida', 'hoa').order, /720\.3085\(3\)\(b\)/);
-assert.equal(accountLawLines('Ohio').length, 0);
+assert.equal(accountLawLines('Ohio').length, 1); // 只有滞纳金那一条
+assert.equal(accountLawLines('Ohio', 'condo').length, 0);
 assert.equal(accountLawLines("Texas").length, 3);
 assert.match(accountLawLines("Florida", "condo")[0], /718\.116/);
 

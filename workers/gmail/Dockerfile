@@ -56,6 +56,7 @@ COPY proxy-rules.mjs ./
 COPY election-votes.mjs ./
 COPY signed-forms.mjs ./
 COPY account-dispute.mjs ./
+COPY late-fee-limits.mjs ./
 COPY emergency-repair.mjs ./
 COPY emergency-intake.mjs ./
 COPY brain.mjs ./

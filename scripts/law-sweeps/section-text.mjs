@@ -55,10 +55,10 @@ for (const t of TOPICS) {
     if (t.key === 'conflict' && ['Colorado', 'Hawaii', 'Illinois', 'Minnesota', 'Oregon'].includes(state)) continue;
 if (!w.has || !/\d/.test(w.has)) continue;
     let text = '';
-    for (const f of textsFor(state, w.url)) if ((text = sectionIn(fs.readFileSync(f, 'utf8'), w.has, t.about, t.deep) || '')) break;
+    for (const f of textsFor(state, w.url)) if ((text = sectionIn(fs.readFileSync(f, 'utf8'), w.section || w.has, t.about, t.deep) || '')) break;
     // 标题不是讲这件事的（如共有部分重新分配），宁可不带
     if (t.head && !t.head.test(text.slice(0, 160))) text = '';
-    if (text) out[t.key][state] = { section: w.has, url: w.url, text };
+    if (text) out[t.key][state] = { section: w.section || w.has, url: w.url, text };
     else missed.push(`${state} ${w.has}`);
   }
   console.log(`${t.key}: ${Object.keys(out[t.key]).length} with text; not found: ${missed.join(', ') || 'none'}`);
