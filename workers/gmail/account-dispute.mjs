@@ -133,6 +133,7 @@ export const PROBLEMS = {
   missing: 'I paid, but they say they did not get it (or autopay stopped)',
   fees: 'Late fees or interest I should not owe',
   chargeback: 'A charge for damage or repairs I dispute',
+  otherunit: 'They want me to pay for damage or repairs inside another owner\'s unit',
   newfee: 'A new fee or charge I was never told about',
   unbilled: 'They want old amounts I was never billed for',
   prior: 'They want money the previous owner owed',
@@ -223,7 +224,7 @@ export function letterText(p) {
   const problems = p.problems.length ? p.problems : ['fees'];
   const details = tidyDetails(p.details, p.name);
   // 追多年前的钱时，只要两年的明细不够用。
-  const asks = problems.every((x) => x === 'notmember') ? [] : [`Send me an itemized statement ${problems.includes('unbilled') || problems.includes('prior') ? 'going back to the first amount you are asking for' : 'for the last 24 months'}. Show every charge, every payment, and how each payment was applied.`];
+  const asks = problems.every((x) => x === 'notmember' || x === 'otherunit' || x === 'chargeback') && problems.some((x) => x !== 'chargeback') ? [] : [`Send me an itemized statement ${problems.includes('unbilled') || problems.includes('prior') ? 'going back to the first amount you are asking for' : 'for the last 24 months'}. Show every charge, every payment, and how each payment was applied.`];
   if (problems.includes('misapplied')) asks.push(`Correct how my payment was applied. Reverse any late fee or interest caused by the error.${law.order ? ` ${law.order}` : ''}`);
   // 读帖 2026-12-19：钱付了对方说没收到（11llrwu 换物业后查无此款；14gkvcs 物业被收购、自动扣款停了，直接收到催收；1dyl676 一张 85 元的支票没收到，律师费叠到 1400；
   // 1jg523x、1rgab9g、zkgzqt、vzxnas）。多半是换物业或付款公司的问题，所以请对方去那两处查。支票真没兑现的话本金还是要付，只请免掉由此来的费用，不说“我不欠”。
@@ -243,7 +244,16 @@ export function letterText(p) {
   // 他说从没收到涨价或欠费的通知：滞纳金站不站得住，就看通知是怎么发的。证据在协会手里，请它拿出来（2026-12-23 伊州帖：通知只挂在网站里）。
   if (problems.includes('fees') && NO_NOTICE.test(p.details || '')) asks.push('Show me how and on what date the notice of the new amount, and each notice that I was behind, was sent to me: by mail, by email or only on a website. If you rely on a website or email, show me where I agreed to get notices that way.');
   if (lateAsk(p, problems)) asks.push(lateAsk(p, problems));
-  if (problems.includes('chargeback')) {
+  // 读帖 ux6m5l（2026-12-23）：楼上热水器漏水，协会替楼下修了屋里，自己定了两家各担多少，要直接向楼上收钱。同类帖子约二十个。
+  // 证据和修理记录在协会手里，又正在拆，所以先要依据、分摊的算法、留证据；真有责任的，请对方把索赔交过来，好转给保险公司。不说“我没有责任”。
+  // 加州 §5855、§5725(a) 原文只讲修公共部分的钱，不能拿来当修别人屋里的依据，也不能说它禁止。
+  if (problems.includes('otherunit')) {
+    asks.push('Show me the provision of the governing documents that lets the association charge me for repairs inside another owner\'s unit. If the association did the work because that owner did not, show me who that provision says pays for it.');
+    asks.push('Send me what your decision on the cause is based on: every plumber\'s and restoration company\'s report, the dated photos and readings, and the invoices. Show which damage you say came from my unit, which was already there, who decided the split and how it was calculated.');
+    asks.push('Keep the damaged materials, or dated photos of them before they are removed, and tell me when my insurance company can inspect.');
+    asks.push('If the other owner or an insurance company has a claim against me, please have them send it to me in writing with their insurer\'s name and claim number, so that I can give it to my insurance company.');
+    asks.push(`If any part of the charge is for common area, list that part separately.${law.chargeback ? ` ${law.chargeback}` : ''}`);
+  } else if (problems.includes('chargeback')) {
     asks.push(`Before any damage charge is made or voted on, send me the invoice, the evidence that my household caused it, and the rule that allows it. Then give me a chance to respond.${law.chargeback ? ` ${law.chargeback}` : ''}`);
     // 2026-12-10 重读 IL 车碰门禁案：证据会消失（监控通常几周就被覆盖），先要求保全，比事后要发票更要紧。
     asks.push('Tell me in writing whether the damaged item is common area or part of my separate unit, and give me the page of the governing documents that says so. If the association\'s own plumber or contractor found the cause, send me that written report.');
@@ -395,6 +405,7 @@ export function lenderLetter(c) {
 }
 
 export function followUpEmail(ref, c) {
+  const otherUnit = (c.problems || []).includes('otherunit');
   const law = accountLaw(c.state, c.kind) || {};
   return {
     subject: subjectFor(ref, 'No answer yet: send this follow-up'),
@@ -407,10 +418,10 @@ export function followUpEmail(ref, c) {
       '---',
       c.hoa_name ? `To the Board of Directors and the manager, ${c.hoa_name}` : 'To the Board of Directors and the manager',
       '',
-      `On ${c.letter_sent_on} I disputed charges on my account${c.home ? ` for ${c.home}` : ''} and asked for an itemized statement.`,
+      `On ${c.letter_sent_on} I disputed charges on my account${c.home ? ` for ${c.home}` : ''} and asked ${otherUnit ? 'which provision lets the association charge me for repairs inside another owner\'s unit, and for the reports behind that decision' : 'for an itemized statement'}.`,
       'I have not received a response.',
       '',
-      'Please send the statement and your answer within 10 days.',
+      `Please send ${otherUnit ? 'them' : 'the statement'} and your answer within 10 days.`,
       '',
       'Until then, these amounts are disputed:',
       '- No late fees or interest on them.',
@@ -448,7 +459,7 @@ export async function handleAccountDisputeMail({ ref, subject, body, sender }, {
   if (direct) {
     const today = fineToday();
     // 直接发出去的信里认出是哪类事，跟进时用得上；交不进钱的 10 天就跟进。
-    const problems = [['fees', /Reverse\s+(the|any)\s+late\s+fees\s+and\s+interest/i], ['collection', /written payoff statement/i], ['lawsuit', /court case has been filed/i], ['nopay', /ready to pay what I owe/i], ['closing', /a sale is closing/i]].filter(([, re]) => re.test(String(body))).map(([k]) => k);
+    const problems = [['fees', /Reverse\s+(the|any)\s+late\s+fees\s+and\s+interest/i], ['collection', /written payoff statement/i], ['lawsuit', /court case has been filed/i], ['nopay', /ready to pay what I owe/i], ['closing', /a sale is closing/i], ['otherunit', /charge me for repairs inside another owner's unit/i]].filter(([, re]) => re.test(String(body))).map(([k]) => k);
     const due = addDays(today, problems.includes('closing') ? 4 : problems.includes('nopay') ? 10 : 30);
     const hoa = String(body || '').match(/^\s*To the Board of Directors and the manager,\s*(.+)$/im)?.[1]?.trim() || '';
     const created = await db`insert into fretgone.account_dispute_case (reference, owner_email, state, kind, hoa_name, problems, stage, letter_sent_on, follow_due)
