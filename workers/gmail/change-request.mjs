@@ -154,7 +154,20 @@ export function waitedDays(/** @type {string} */ applied, /** @type {string} */ 
 export const cityWantsLetter = (/** @type {string} */ said) => /\b(?:city|county|town|township|village|permit(?:ting)?(?: office)?|building department)\b[^.!?\n]{0,60}\b(?:needs?|wants?|requires?|asks? for|without)\b[^.!?\n]{0,40}\b(?:letter|approval)\b[^.!?\n]{0,30}\b(?:hoa|association|board)\b|\b(?:hoa|association)(?:['’]s)? (?:approval )?letter\b[^.!?\n]{0,40}\b(?:permit|city|county|town)\b/i.test(said);
 export const developerDecides = (/** @type {string} */ said) => /\b(?:declarant|developer|builder)\b[^.!?\n]{0,60}\b(?:approv\w*|controls?|decides?|runs?|still (?:owns?|has)|in charge)\b|\b(?:neighborhood|community|subdivision|development)\b[^.!?\n]{0,30}\b(?:is not|isn['’]?t|not) (?:yet )?(?:finished|complete|completed|built out)\b|\bstill (?:being built|under construction)\b/i.test(said);
 
-export function changeRequestLetter({ forNeighbor = false, theirHome = '', change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, theirRoof = false, started = false, ruleText = '', onList = false, asking = false, noticed = false, copyHome = '', support = '', willMatch = false, allows = '', wants = '', differs = '', noBoard = false, permitFirst = false, codeBars = '', pending = '', decider = '', privatePart = '', reviewCost = false, sameAgain = false, appFee = '', closingOn = '', wrongBy = '', anyOk = false, badTest = '', alternatives = '', toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+/** 合租只为分担开支，不是残疾需要：残疾便利要和残疾本身有关（护理、协助起居这类），钱的困难一般不算。
+ * 2026-12-23 读 1mtubnm（佛州公寓，残疾业主想招室友还房贷）：网站照“残疾便利”写信，还提到向 HUD 投诉，事实撑不起。改按一般请求写。 */
+export function moneyRoommate(/** @type {{ change?: unknown, details?: unknown, why?: unknown, answer?: unknown, told?: unknown, person?: unknown }} */ a) {
+  const text = [a.details, a.why, a.answer, a.told].map((x) => String(x || '')).join(' ');
+  return (a.change === 'service' || a.change === 'other') && !a.person && /\broom ?mates?\b/i.test(String(a.details || ''))
+    && /\b(costs?|expenses?|rent|bills?|money|mortgage|afford|share)\b/i.test(text)
+    && !/\b(care|caregiver|aide|help me|bathe|bathing|dress(?:ing)?|medication|medical need|live[- ]in|assist)/i.test(text);
+}
+
+export function changeRequestLetter(input = {}) {
+  return changeRequestText(moneyRoommate(input) ? { ...input, change: 'other', disability: false } : input);
+}
+
+function changeRequestText({ forNeighbor = false, theirHome = '', change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, theirRoof = false, started = false, ruleText = '', onList = false, asking = false, noticed = false, copyHome = '', support = '', willMatch = false, allows = '', wants = '', differs = '', noBoard = false, permitFirst = false, codeBars = '', pending = '', decider = '', privatePart = '', reviewCost = false, sameAgain = false, appFee = '', closingOn = '', wrongBy = '', anyOk = false, badTest = '', alternatives = '', toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const waiting = Boolean(urgent) && (started || SCHEDULE.test(urgent)) && !BROKEN.test(urgent);
   const due = human(addDays(today, waiting ? SCHEDULE_CHANGE_DAYS : urgent && !asking ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const no = deemedNo(limit) && !denied && !approval;

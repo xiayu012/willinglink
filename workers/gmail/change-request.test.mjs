@@ -409,3 +409,11 @@ console.log('approval taken back tests passed');
   assert.doesNotMatch(l, /undefined|FretGone|\.\./);
   assert.match(waitingContractorLetter({ waitingFor: 'x', denied: 'yes' }), /has not approved it/);
 }
+
+// 合租只为分担开支：不写残疾便利，不提 HUD 投诉（2026-12-23）。
+{
+  const l = changeRequestLetter({ change: 'service', disability: true, details: 'a roommate living in my unit to share its costs', denied: 'yes', state: 'Florida' });
+  assert.doesNotMatch(l, /disability|HUD|3604|3610/i);
+  assert.match(changeRequestLetter({ change: 'service', disability: true, details: 'a roommate who helps me bathe and dress', denied: 'yes' }), /disability/i);
+  assert.match(changeRequestLetter({ change: 'service', disability: true, details: 'trash bins brought in', denied: 'yes' }), /disability/i);
+}
