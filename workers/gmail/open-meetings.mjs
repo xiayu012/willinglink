@@ -34,6 +34,8 @@ export const meetingProblemsSaid = (/** @type {string} */ said) => [
   /\b(?:never|no|not|hasn['’]t|haven['’]t|without)\b[^.!?\n]{0,60}\b(?:annual (?:owners['’]? )?meetings?|elections?)\b/i.test(said.replace(RESULTS_UNTOLD, '')) && 'annual',
   RESULTS_UNTOLD.test(said) && 'results',
   /\b(?:CC&?Rs?|bylaws|covenants|documents|declaration)\b[^.!?\n]{0,40}\b(?:say nothing|nothing|no (?:language|provision|mention|word)|(?:do|does) not (?:say|mention|allow))\b[^.!?\n]{0,40}\b(?:fin(?:es?|ing)|penalt\w+|liens?)\b/i.test(said) && 'penalties',
+  // 没发通知，或只叫了几个人。
+  /\b(?:no|without|never) (?:send(?:s|ing)? )?(?:a )?notice\b|\bsends? no notice\b|\b(?:(?:does|do)(?: not|n['’]t)) (?:send (?:out )?|give )(?:a )?notice\b|\b(?:only invit\w+|invit\w+ (?:just |only )(?:one|two|a few|some|certain))\b|\bselectively (?:notif|notic|invit)\w+/i.test(said) && 'notice',
   /\b(?:asked|wanted|tried)\b[^.!?\n]{0,40}\b(?:attend|come to|go to|sit in on)\b[^.!?\n]{0,40}\b(?:board )?meetings?\b[^.!?\n]{0,40}\b(?:said no|told (?:me|us) no|refused|could not|couldn['’]t|cannot|can['’]t)\b/i.test(said) && 'closed',
 ].filter(Boolean);
 
@@ -98,6 +100,8 @@ export function openMeetingsLetter({ problems = /** @type {string[]} */ ([]), si
     ...(has('penalties') ? ['The provision, with its wording, that allows the association to fine owners, and the one it relies on to record liens, with the written steps it follows first. If there is no such provision, please say so. Until this is answered, please add no new fines and record no new liens.'] : []),
     ...(has('removed') ? ['The reason I was removed or kept out, who decided it, and the rule it rests on. Please keep any recording, chat and attendance log of that meeting, and confirm in writing that I will be admitted to the next one and how to join.'] : []),
     'The date, time and place of the next board meeting, with its agenda, and how owners will be notified of it.',
+    // 只通知几个人、要自己猜时间的（2026-12-23，113veng 北卡 50 户）：要的是每一户同时收到。
+    ...(has('notice') ? ['From now on, notice of every board meeting, with the time and any online link, sent to every owner at the same time, not only to some.'] : []),
     'Confirmation, in writing, that owners may attend the open part of board meetings and speak at them.',
     ...(has('muted') ? ['Confirmation that at the next owners\' meeting owners can ask questions and be heard by everyone, and that questions sent in ahead will be read out and answered.'] : []),
     has('nominutes')
