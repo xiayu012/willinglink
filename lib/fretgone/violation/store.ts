@@ -56,7 +56,7 @@ export async function personOf(sql: Sql, key: string): Promise<{ me: Person; c: 
   const [me] = await sql<Person[]>`select id, ref, role, name, email from fretgone.violation_person where id=${id} and active`;
   if (!me) return null;
   const [c] = await sql<Case[]>`select ref, state, kind, hoa_name, owner_name, owner_address, data, stage, cure_due, test from fretgone.violation_case where ref=${me.ref}`;
-  if (!c || (c.stage === "draft" && me.role !== "board")) return null;
+  if (!c || (c.stage === "draft" && me.role !== "board" && me.role !== "neighbor")) return null;
   if (c.data.evidence) me.role = me.role === "owner" ? "asker" : "witness";
   return { me, c };
 }

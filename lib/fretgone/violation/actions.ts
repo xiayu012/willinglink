@@ -7,7 +7,7 @@ import { mailbox } from "@/lib/fretgone/settlement/store";
 import { human } from "@/workers/gmail/dates.mjs";
 import { FINE_STATES } from "@/workers/gmail/fine-dispute-states.mjs";
 import { addDays } from "@/workers/gmail/fine-dispute.mjs";
-import { approvalsNeeded, boardMail, deciderMail, directorMail, ledger, neighborMail, startMail, tally, usd } from "@/workers/gmail/violation-case.mjs";
+import { approvalsNeeded, boardMail, checkNowMail, deciderMail, directorMail, ledger, neighborMail, sensed, startMail, tally, usd } from "@/workers/gmail/violation-case.mjs";
 import { newCaseRef } from "@/workers/gmail/violation-link.mjs";
 import { fineProblem, hearingRule } from "@/workers/gmail/violation-rules.mjs";
 import { askerAct, witnessAct } from "./evidence";
@@ -248,8 +248,16 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
       await note(sql, c.ref, "payment", `The board recorded a payment of ${usd(amount)}`, true, me.id);
       return {};
     }
+    case "checked": {
+      if (c.stage === "closed") throw new Refused("This matter is closed.");
+      if (typeof b.noticed !== "boolean") throw new Refused("Say whether you noticed it.");
+      const where = must(text(b.text, 300), "Say where you checked.");
+      await note(sql, c.ref, "checked", `${b.noticed ? "Checked and noticed it too" : "Checked and did not notice it"}: ${where}`, false, me.id);
+      return {};
+    }
     case "neighbors": {
-      live();
+      // 通知发出以前就能请邻居记：没有当场的记录，第一封通知也站不住。
+      if (c.stage === "closed") throw new Refused("This matter is closed.");
       const list = emails(b.emails);
       if (!list.length || list.length > 10 || !list.every(okEmail)) throw new Refused("Enter up to 10 email addresses.");
       const known = new Set((await people(sql, c.ref)).map((p) => p.email));
@@ -258,7 +266,7 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
       if (await overLimit(sql, `neighbors:${c.ref}`, 5)) throw new Refused("Please try again tomorrow.");
       let sent = 0;
       for (const e of fresh) { const p = await addPerson(sql, c.ref, "neighbor", null, e); if (await mail(e, neighborMail(c, p)) !== "failed") sent++; }
-      await note(sql, c.ref, "asked", `${sent} neighbor${sent === 1 ? "" : "s"} asked for a photo`, false, me.id);
+      await note(sql, c.ref, "asked", `${sent} neighbor${sent === 1 ? "" : "s"} asked ${sensed(c) ? "to record when they notice it" : "for a photo"}`, false, me.id);
       return {};
     }
     case "director": {
@@ -316,6 +324,19 @@ async function vote(sql: Sql, c: Case, me: Person, b: Body) {
     await sql`update fretgone.violation_outbox set status='dropped' where ref=${c.ref} and kind='decision' and status='draft'`;
     await patchCase(sql, c.ref, {}, { stage: "hearing" });
   }
+  return {};
+}
+
+/** 邻居当场点一下：记时间，请董事马上去公共区域核实。同一人十分钟内重复点只算一次；半小时内只叫董事一次。 */
+async function neighborAct(sql: Sql, c: Case, me: Person, b: Body) {
+  if (b.action !== "noticed") throw new Refused("Unknown action.");
+  if (c.stage === "closed") throw new Refused("This matter is closed.");
+  if (!sensed(c)) throw new Refused("Please send a photo instead.");
+  const recent = await sql<{ mine: boolean; fresh: boolean }[]>`select person_id = ${me.id} as mine, at > now() - interval '10 minutes' as fresh from fretgone.violation_event where ref=${c.ref} and kind='noticed' and at > now() - interval '30 minutes'`;
+  if (recent.some((r) => r.mine && r.fresh)) return {};
+  const words = text(b.text, 500);
+  await note(sql, c.ref, "noticed", `Noticed it.${words ? ` ${words}` : ""}`, false, me.id);
+  if (!recent.length) for (const p of await people(sql, c.ref, "board")) if (p.email) await mail(p.email, checkNowMail(c, p.id));
   return {};
 }
 
@@ -377,6 +398,7 @@ export async function act(key: string, body: Body) {
     if (await overLimit(sql, `act:${who.me.id}`, 150)) throw new Refused("Please try again tomorrow.");
     if (who.me.role === "board") return boardAct(sql, who.c, who.me, body);
     if (who.me.role === "owner") return ownerAct(sql, who.c, who.me, body);
+    if (who.me.role === "neighbor") return neighborAct(sql, who.c, who.me, body);
     if (who.me.role === "asker") return askerAct(sql, who.c, who.me, body);
     if (who.me.role === "witness") return witnessAct(sql, who.c, who.me, body);
     if (who.me.role === "decider" && body.action === "vote") return vote(sql, who.c, who.me, body);
