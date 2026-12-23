@@ -454,5 +454,22 @@
         "Atlantis"
       ]
     }
+  },
+  "agenda_limit": {
+    "key": "议程没列的事，董事会不许讨论或表决",
+    "label": "board may not act on items missing from the meeting notice or agenda",
+    "has": "agenda",
+    "ask": "that an HOA or condominium board may not discuss, take up or act on a matter that was not listed on the meeting agenda or in the meeting notice (emergencies aside)",
+    "comment": "有：条文写明没列在议程或通知里的事项董事会不得讨论或表决（紧急除外）；只要求通知附议程、没说不许做别的不算。没有：没摘到。起因：加州突击砍树帖（2026-12-22）。",
+    "exam": {
+      "yes": {
+        "California": "4930",
+        "Florida": "718.112",
+        "Nevada": "116.3108"
+      },
+      "no": [
+        "Atlantis"
+      ]
+    }
   }
 }
