@@ -19,7 +19,8 @@ export const boardProposal: FeatureManifest = {
   audience: "both",
   card: { group: "board", button: "Send a proposal to the board", text: "Want the board to adopt, change or drop a rule, or to decide on something? Send your proposal in writing and ask for it to go on the next meeting's agenda and be voted on." },
   steps: (a) => voted(a) ? [
-    { title: "Ask the board to change the text", text: "The first letter asks to vote on the disputed part by itself, to send every owner the full text, and to say how owners can vote without coming." },
+    ...(a.ballotOut === true ? [{ title: "Do not send your ballot in yet", text: "Check the last day to vote and send the letter today. If no answer comes in time, vote on the words as they are written, not on what someone says they mean. Not voting is not always neutral: when the count is against all homes, it works like a no." }] : []),
+    { title: "Ask the board to change the text", text: a.ballotOut === true ? "The first letter asks for a new ballot with the finished text, what happens to ballots already in, and how the votes are counted." : "The first letter asks to vote on the disputed part by itself, to send every owner the full text, and to say how owners can vote without coming." },
     { title: "Write to the other owners", text: "They decide the vote, so send them the second letter now. Owners who live elsewhere often do not vote unless someone tells them how. If you do not have their addresses, ask the manager to forward it." },
     { title: "Show the board the count", text: "Neighbors can sign the same request with the button under the letter, or use Ask every owner what they prefer." },
     { title: "Planning work in your own home?", text: "Send Get a change to your home approved as well, before the vote, and get the written answer before you buy anything." },
@@ -46,8 +47,11 @@ export const boardProposal: FeatureManifest = {
   recipient: "Board email",
   fields: [
     { key: "kind", kind: "choice", label: "What do you want the board to do?", about: "draft if the board has already sent out a draft or proposed rule and has not voted on it yet; adopt if a new rule or policy the person proposes; change if changing an existing one; drop if dropping a rule or plan; volunteer if neighbors want to do or pay for work on a shared area themselves; standard if a director wants the rules enforced and the directors disagree about it, one director has been reporting homes alone, or a new board is starting to enforce after years of little enforcement; decide if another decision such as funding, hiring or arranging something", options: choicesOf(PROPOSAL_KINDS as Record<string, string>) },
-    { key: "proposal", kind: "text", long: true, label: "Your proposal, as you want it adopted", about: "the proposal the person wants the board to adopt or decide, in their own words; for a draft rule, only the changes they ask for", required: true, ask: "What exactly do you want the board to adopt or decide?", when: (a) => !toDirectors(a) },
+    { key: "proposal", kind: "text", long: true, label: "Your proposal, as you want it adopted", about: "the proposal the person wants the board to adopt or decide, in their own words; for a draft rule, only the changes they ask for", required: true, requiredWhen: (a) => !(draft(a) && a.vague === true), ask: "What exactly do you want the board to adopt or decide?", when: (a) => !toDirectors(a) },
     { key: "ownersVote", kind: "check", label: "Owners vote on it, not only the board.", about: "true if the draft changes the CC&Rs, declaration or bylaws by a vote of the owners or members, even when no date is known", when: draft },
+    { key: "ballotOut", kind: "check", label: "The ballot has already gone out.", about: "The ballot has already gone out.", when: voted },
+    { key: "vague", kind: "check", label: "The wording does not say who or what it covers.", about: "The wording does not say who or what it covers.", when: voted },
+    { key: "slanted", kind: "check", label: "The ballot or its explanation gives only one side.", about: "The ballot or its explanation gives only one side.", when: (a) => voted(a) && a.ballotOut === true },
     { key: "vote", kind: "text", label: "If owners vote on it: when and where (e.g. at the annual meeting, March 15, 2027)", about: "If owners vote on it: when and where (e.g. at the annual meeting, March 15, 2027)", when: draft },
     { key: "clause", kind: "text", label: "The sentence you object to, copied from the draft", about: "The sentence you object to, copied from the draft", when: draft, long: true },
     { key: "inside", kind: "check", label: "It limits what I may do inside my own home (paint, floors, kitchen).", about: "It limits what I may do inside my own home (paint, floors, kitchen).", when: draft },
@@ -69,10 +73,10 @@ export const boardProposal: FeatureManifest = {
   /* 写给自己董事会同事的，签字走 decide-without-meeting，不用我们催。 */
   watch: (a) => !toDirectors(a),
   subject: (a) => (standard(a) ? "Let us agree on one way to enforce the rules" : inform(a) ? "Let us tell all owners about the coming work" : a.kind === "draft" ? voted(a) ? "Changes to the draft before owners vote" : "Changes to the draft rule before the board votes" : "Proposal for the board's next meeting agenda"),
-  joint: (a) => proposalJointItems({ vote: typeof a.vote === "string" ? a.vote : "", kind: typeof a.kind === "string" ? a.kind : "", proposal: typeof a.proposal === "string" ? a.proposal : "", ...checks(a, "director", "ownersVote") }),
-  letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director", "committee", "assessment", "inside", "ownersVote") }),
+  joint: (a) => proposalJointItems({ vote: typeof a.vote === "string" ? a.vote : "", kind: typeof a.kind === "string" ? a.kind : "", proposal: typeof a.proposal === "string" ? a.proposal : "", ...checks(a, "director", "ownersVote", "vague") }),
+  letter: (a) => boardProposalLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "speak", "director", "committee", "assessment", "inside", "ownersVote", "vague", "ballotOut", "slanted") }),
   second: (a) => {
     const kind = typeof a.kind === "string" ? a.kind : "";
-    return ownersNotice({ ...a, kind, ...checks(a, "assessment") }) ?? votersNotice({ ...a, kind, ...checks(a, "inside", "ownersVote") });
+    return ownersNotice({ ...a, kind, ...checks(a, "assessment") }) ?? votersNotice({ ...a, kind, ...checks(a, "inside", "ownersVote", "vague", "ballotOut") });
   },
 };

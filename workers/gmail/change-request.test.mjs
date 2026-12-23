@@ -343,6 +343,39 @@ console.log('urgent approval tests passed');
   assert.equal(waitedDays('October 27, 2025', '15 days', '2026-12-23'), 0);
   assert.equal(waitedDays('October 27', '', '2026-12-23'), 0);
 }
+// 第四批（jpwrbt、k2pq7x、kv9vy7、j7d0zx、ixu1t4、lmgc6f）
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  const today = '2026-12-23';
+  const mid = c({ change: 'exterior', details: 'a patio', approval: 'October 1', takeBack: 'A new design, a county letter and the contractor license', started: true, today });
+  assert.match(mid, /paid for materials and started the work/);
+  assert.match(mid, /not from one member/);
+  assert.doesNotMatch(mid, /leave the work in place/);
+  assert.match(c({ change: 'exterior', approval: 'October 1', takeBack: 'remove it', today }), /did the work relying[\s\S]*leave the work in place/);
+  assert.match(c({ change: 'fence', noBoard: true, developer: true, today }), /hand it to the first board/);
+  assert.match(c({ change: 'exterior', permitFirst: true, today }), /pay for the permit twice/);
+  const w = c({ change: 'exterior', codeBars: 'aluminum windows do not meet the energy code', common: true, today });
+  assert.match(w, /can no longer be used or bought: aluminum/);
+  assert.match(w, /who replaces them, who pays/);
+  assert.match(c({ change: 'exterior', pending: 'windows, March 3, denied; paint, April 10, no answer', today }), /Answer each request in one reply/);
+  assert.match(c({ change: 'interior', asking: true, today }), /1\. Whether this needs approval at all/);
+  assert.match(c({ change: 'interior', built: true, sound: 'attached underlayment', today }), /photos/);
+  if (process.argv.includes('--print')) console.log(mid, '\n====\n', w);
+}
+// 第五批
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  const f = c({ change: 'fence', applied: 'July 31, 2026', silent: true, limit: '30 days, after that approval is no longer required', today: '2026-09-04' });
+  assert.match(f, /35 days as of today/);
+  assert.match(f, /time to decide has ended/);
+  assert.doesNotMatch(f, /If you disapprove|If the governing documents treat/);
+  assert.doesNotMatch(c({ change: 'fence', applied: 'August 20, 2026', silent: true, limit: '30 days, after that approval is no longer required', today: '2026-09-04' }), /has ended/);
+  assert.match(c({ change: 'other', denied: 'yes', decider: 'the president, who is also the neighbor who objects', today: '2026-12-23' }), /no personal stake/);
+  assert.match(c({ change: 'other', details: 'a ramp', disability: true, closingOn: 'October 29', today: '2026-09-23' }), /We close on October 29[\s\S]*take effect on the day I become the owner[\s\S]*temporary ramp/);
+  assert.match(c({ change: 'exterior', sameAgain: true, appFee: '$50 to the management company', today: '2026-12-23' }), /needs no application[\s\S]*\$50 to the management/);
+  assert.match(c({ change: 'solar', denied: 'yes', why: 'panels must be on the back', today: '2026-12-23' }), /each side of the roof/);
+  if (process.argv.includes('--print')) console.log('#####', f);
+}
 console.log('approval taken back tests passed');
 
 // 师傅已经在等（2026-12-23，1kjbds8）：另写一封给他，不让他先开工，不许诺日期。
