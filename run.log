@@ -5,19 +5,22 @@ chapters: 51/56 jurisdictions have all three acts locally
   missing Guam                       nonprofit
   missing Northern Mariana Islands   nonprofit
   missing American Samoa             condo, hoa, nonprofit
-law-extract-lien_contest: 31 条都问过，没花钱
-extract lien_contest: 31 with text (reused 31, asked 0, $0.000)
-law-search-lien_contest: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.05，余额 $2.27
-law-search-lien_contest: 问了 19 条，花 $0.055
-law-audit-lien_contest: 考题全过；还要问 54 条（0 条用旧答案），预计 $0.19，余额 $2.21
-law-audit-lien_contest: 问了 58 条，花 $0.179
-audit lien_contest: checked 54 (reused 0, asked 58, $0.179), disputed 1
-  disputed South Carolina § 27-30-260(A), § 27-30-260.
-verify lien_contest: 1 disputed (asked 0, reused 0, $0.000) → confirmed 0, refuted 0, unresolved 1
-   South Carolina           unresolved § 27-30-260(A), § 27-30-260.
-records written: ['lien_contest']
-law sweeps ok: 39 swept, 400 citations still owed
-=== 自查清单 ===
-lien_contest: 有 2 / 没有 51 / 读不到或存疑 3；对账反驳 1 个
-一直失败的来源（次数）: law.justia.com 211, www.nysenate.gov 84, bvirtualogp.pr.gov 36, www.hopb.co 33, asbar.org 29, webserver.rilegislature.gov 28
-自检全过
+law-extract-presuit_offer: 考题全过；还要问 43 条（0 条用旧答案），预计 $0.22，余额 $1.93
+law-extract-presuit_offer: 问了 49 条，花 $0.056
+extract presuit_offer: 43 with text (reused 0, asked 49, $0.056)
+law-search-presuit_offer: 考题全过；还要问 15 条（0 条用旧答案），预计 $0.05，余额 $1.87
+law-audit-presuit_offer: 考题全过；还要问 50 条（0 条用旧答案），预计 $0.21，余额 $1.81
+law-audit-presuit_offer: 问了 56 条，花 $0.170
+audit presuit_offer: checked 50 (reused 0, asked 56, $0.170), disputed 9
+  disputed Connecticut § 47-278(c)(1)(A), § 47-278(d)(1)
+  disputed Montana § 35-2-1302
+  disputed Nevada 38.310(1), 38.320(1)
+  disputed Puerto Rico § 1293f(a)(2)(A)
+  disputed South Carolina § 27-52-190(B), 27-52-190
+  disputed Texas § 209.005(p), § 209.005
+  disputed Utah § 57-8-6(8)(b)
+  disputed Washington 64.90.515(1)(w), 64.90.685
+  disputed Wyoming § 18-5-306(b), § 18-5-306(b).
+  exam Florida: quoted 0, verbatim 0, rule 0, has 0, not 0, body 2687
+STOP: law-verify-presuit_offer: 考题错 1 道，先改问法，不许全量：
+  Florida（应为 YES）：{"quotes":[]}
