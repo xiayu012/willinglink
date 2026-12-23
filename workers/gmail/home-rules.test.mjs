@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { aboutDogWalking, displayLetter, petJointItems, petRuleLetter, treeHazardLetter, vehicleRuleLetter } from './home-rules.mjs';
+import { aboutDogWalking, displayLetter, petJointItems, petRuleLetter, treeHazardLetter, treeRoadFireLetter, vehicleRuleLetter } from './home-rules.mjs';
 
 for (const blank of [petRuleLetter({ today: '2026-12-18' }), displayLetter({ today: '2026-12-18' }), treeHazardLetter({ today: '2026-12-18' })]) {
   assert.doesNotMatch(blank, /\[|\.\.|§/);
@@ -133,4 +133,15 @@ console.log('home-rules tests passed');
   assert.doesNotMatch(vehicleRuleLetter({ ...o, state: 'Texas', calledAs: 'an RV' }), /§|commercial/);
   assert.match(vehicleRuleLetter({ kind: 'rv', tolerated: 'ten years', today: '2026-12-23' }), /let a vehicle like mine stay/);
   assert.match(vehicleRuleLetter({ kind: 'work', tolerated: 'ten years', today: '2026-12-23' }), /the one vehicle their job requires/);
+}
+
+// 枝子压在路上（1xkf3px）：要一个量得出来的高度，不说危及自己家，也不当场指挥工人。
+{
+  const what = 'Branches hang low over the road and hide a street sign';
+  const r = treeHazardLetter({ where: 'road', what, hoaName: 'Oak HOA', name: 'Sam Lee', today: '2026-12-23' });
+  assert.match(r, /ask the local fire department what its trucks need[\s\S]*measured when it is done/);
+  assert.doesNotMatch(r, /hazard to my home|insurer|fire code|\[|—|FretGone/);
+  const f = treeRoadFireLetter({ what, name: 'Sam Lee', hoaName: 'Oak HOA' });
+  assert.match(f, /What clear height and width do your trucks/);
+  assert.doesNotMatch(f, /\[|—|FretGone|violat/);
 }
