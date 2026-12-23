@@ -33,7 +33,7 @@ export function shortTermRentalLetter({ side = '', details = '', acquired = '', 
   ].join('\n');
 }
 
-export const BILL_KINDS = { cable: 'Bulk cable or internet', water: 'Shared water or sewer', trash: 'Trash or another service', other: 'Another shared charge' };
+export const BILL_KINDS = { cable: 'Bulk cable or internet', water: 'Shared water or sewer', trash: 'Trash or another service', purpose: 'A fee only some homes pay, for one thing (garages, dock, elevator)', other: 'Another shared charge' };
 const BILL = { cable: 'the bulk cable or internet charge', water: 'the shared water or sewer charge', trash: 'the charge for trash or a similar service', other: 'a shared charge' };
 export function sharedBillLetter({ kind = '', amount = '', issue = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, LIVING_DAYS);

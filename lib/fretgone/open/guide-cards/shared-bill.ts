@@ -1,0 +1,7 @@
+import type { Card } from "../guide-card";
+
+export const card: Card = {
+  use: "A charge every home pays for a service it did not choose: bulk cable or internet, shared water, trash. Or a separate fee only some homes pay, set up for one thing (garages, a dock, an elevator), that went into the general account or was spent on something else, often with those owners now told to buy the repair themselves: choose kind purpose. That letter asks who must repair the thing, what was collected and spent each year, and for a vote to use the fee for it first or stop charging it. A second letter asks the others who pay it what they were told and who paid for past repairs, and they can sign too. If the declaration was changed to move the fee, tick changed and fill the state: in many states a change counts only once it is recorded. This letter already asks for the figures, so records is not needed as well.",
+  avoid: "Not for a wrong balance, fine or late fee on one person's own account (account-dispute, late-fee), and not for a rise in regular dues. Not for a repair the association already accepts as its own job (repair).",
+  cannot: "Does not say the money was misused and does not promise a refund: if owners approved the change and it was recorded, spending it elsewhere may have been allowed. Who must repair the thing depends on the recorded declaration. Does not tell anyone to stop paying.",
+};
