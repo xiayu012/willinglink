@@ -30,3 +30,17 @@ assert.doesNotMatch(lease, /January 6|deemed|approved/);
 assert.match(exceptionRequestLetter({ kind: 'variance', what: 'x', until: 'June 2027' }), /for this until June 2027\./);
 assert.match(exceptionRequestLetter({ kind: 'time', what: 'x', applied: 'June 3', decideIn: 'within 45 days' }), /I first applied on June 3\.[^]*give the board 45 days to decide/);
 console.log('exception-request tests passed');
+
+// 已经被拒过、栏里又填了一整句（2026-12-23，fjsgzi）
+{
+  const { exceptionJointItems, exceptionRequestLetter: w } = await import('./exception-request.mjs');
+  const t = w({ kind: 'variance', what: 'let a friend stay for three months', offer: 'no rent and one named guest', clause: 'If the visit will be more than two weeks, the Board should be notified for approval.', applied: 'We already asked the board, and the request was denied', today: '2026-12-23' });
+  assert.match(t, /\nWe already asked the board, and the request was denied\. Please look at it again with what I offer here\./);
+  assert.doesNotMatch(t, /applied on|completing that application|If the board says no|  /);
+  const d = w({ kind: 'variance', what: 'x', applied: 'June 3', denied: true });
+  assert.match(d, /I first applied on June 3\. The board said no\. Please look at it again/);
+  assert.match(w({ kind: 'variance', what: 'x', denied: true }), /\n\nThe board said no\. Please look/);
+  assert.match(w({ kind: 'variance', what: 'x', applied: 'June 3' }), /on June 3\. If anything the documents ask for was missing then/);
+  assert.equal(exceptionJointItems({ kind: 'variance', what: 'let a friend stay.' }).length, 3);
+  assert.deepEqual(exceptionJointItems({ kind: 'plan', what: 'pay over time' }), []);
+}

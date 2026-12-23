@@ -1,6 +1,6 @@
-import { EXCEPTION_KINDS, exceptionRequestLetter } from "@/workers/gmail/exception-request.mjs";
+import { EXCEPTION_KINDS, exceptionJointItems, exceptionRequestLetter } from "@/workers/gmail/exception-request.mjs";
 import { STATE } from "../common";
-import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
+import { checks, choicesOf, SIGN, texts, type FeatureManifest } from "../types";
 
 // 请董事会给一个例外（2026-12-18，车轮找到的缺口）：豁免、宽限、分期、认回以前的同意。没有后台流程；只有德州的分期付款请求引 §209.0062；业主从自己的邮箱发出。
 export const exceptionRequest: FeatureManifest = {
@@ -26,11 +26,15 @@ export const exceptionRequest: FeatureManifest = {
     { key: "clause", kind: "text", long: true, exact: true, label: "The words in your documents that allow an exception, if there are any", about: "the sentence of the association's documents that allows an exception (hardship, variance), copied word for word from what the person quoted; leave out if they did not quote it" },
     { key: "decideIn", kind: "text", exact: true, label: "How long the documents give the board to decide (e.g. thirty days)", about: "the time the documents give the board to answer an application, only the length as the person quoted it, such as thirty (30) days" },
     { key: "applied", kind: "text", label: "If you already applied, when (e.g. June 3)", about: "when the person already sent the board this request, only the date or time words; leave out if they gave none" },
+    { key: "denied", kind: "check", label: "The board already said no to this request.", about: "true if the board already refused this same request" },
     { key: "managerSaid", kind: "check", label: "The manager told me the answer will probably be no, but the board has not decided.", about: "true if a manager or one director said the answer will likely be no and the board itself has not decided" },
     { key: "hold", kind: "check", label: "Ask them to hold fines and late fees while the board decides.", about: "true if the person faces a fine, late fee or deadline on this matter" },
     { ...STATE, required: false, ask: undefined, label: "Your state (optional; Texas owners asking for a payment plan get the Texas payment plan law)" },
     ...SIGN,
   ],
   subject: "Request to the board: an exception for my situation",
-  letter: (a) => exceptionRequestLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "managerSaid", "hold") }),
+  letter: (a) => exceptionRequestLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "denied", "managerSaid", "hold") }),
+  joint: (a) => exceptionJointItems(texts(a, "kind", "what")),
+  // 问的是他自己家客人的打算（“朋友哪天到”），董事会答不了，不进信（2026-12-23，fjsgzi 线上实测）。
+  covers: () => [/^(what|when|how long|does|will|is|are)\b.*\b(friend|guest|visitor|relative|son|daughter|parents?|tenant)(s|'s|’s)?\b.*\b(arriv\w*|depart\w*|need|stay|plan)\b/i],
 };
