@@ -1,6 +1,7 @@
 import { recordedFineLaw, boardViolationNoticeLetter, cureDaysFor } from "@/workers/gmail/board-violation-notice.mjs";
 import { hasSeparateCondoRule } from "@/workers/gmail/fine-dispute-states.mjs";
 import { boardMadeRule, ruleFiling } from "@/workers/gmail/rules-recorded.mjs";
+import { boardLimitStep } from "@/workers/gmail/too-late.mjs";
 import { STATE } from "../common";
 import { checks, SIGN, texts, type Answers, type FeatureManifest } from "../types";
 
@@ -27,6 +28,7 @@ export const boardViolationNotice: FeatureManifest = {
       law
         ? { title: "Notice and hearing before any fine", text: `${law.law}: ${String(law.hearing).replace(/^Yes\.\s*/, "")} The letter offers the hearing. Who decides: ${law.who}` }
         : { title: "State law", text: "We have no recorded state law on notice and a hearing before a fine for this choice, so the letter says nothing about law. Check your governing documents and your state's rules before any fine." },
+      ...boardLimitStep({ state: typeof a.state === "string" ? a.state : "", about: `${a.rule ?? ""} ${a.observed ?? ""}` }),
       { title: "Cure period", text: `The letter gives ${cureDaysFor(law, a.cureDays)} days to fix it. If it is fixed, close the case in writing. If not, the next step is the hearing (where required), then the board's decision in writing.` },
       { title: "Send it, or let us run it", text: "Send it from your own email and keep the photo and the date. Or use the form under the letter: we send it when you approve, follow every date, and carry it through the hearing, the decision, the account and the court papers." },
     ];
