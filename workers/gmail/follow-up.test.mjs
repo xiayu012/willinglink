@@ -40,6 +40,9 @@ assert.match(callResultEmail('ab12cd34', c, [{ who: 'them', text: 'We will send 
   assert.doesNotMatch(callResultEmail('ab12cd34', c, [], 'no answer').body, link);
   assert.doesNotMatch(callResultEmail('ab12cd34', last, [{ who: 'them', text: 'Friday.' }], 'answered').body, link);
   assert.doesNotMatch(followUpLetter('ab12cd34', { ...c, need: 'when the parking lot will be finished' }).body, link);
+  // 随口的一句也认得出要的是文件；要修东西、问事情的不算
+  for (const need of ['I need a copy of the bylaws.', 'I want to see the contract with the roofing company by January 10', 'Where is the budget? Nobody has sent it since July', 'I have been asking for the financial statements since October; please send them', 'Tell me why my fee went up and send the invoice', "Where's the reserve study?", 'We are still waiting on the insurance certificate', 'Email me the minutes of the last three board meetings']) assert.match(followUpLetter('ab12cd34', { ...c, need }).body, link, need);
+  for (const need of ['Please repair the leak under the contract', 'Fix the broken gate by July 30', 'What are the rules on parking?', 'I need the leak repaired under the contract', 'I need to know when the parking lot will be finished', 'Tell me how the budget was set', 'Enforce the rules on barking dogs', 'Send someone to look at the roof']) assert.doesNotMatch(followUpLetter('ab12cd34', { ...c, need }).body, link, need);
   delete process.env.FRETGONE_MATTER_SECRET;
 }
 
