@@ -1,3 +1,4 @@
+import { ballotSaid } from "@/workers/gmail/vague-ballot.mjs";
 import { oneOwnersIdea } from "@/workers/gmail/owner-idea.mjs";
 import { isRoad, takeoverSaid } from "@/workers/gmail/road-repair.mjs";
 import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
@@ -619,6 +620,12 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "set-monthly-dues" && typeof got.amounts === "string") { const x = saidAmounts(got.amounts, said); if (x) got.amounts = x; else delete got.amounts; }
   // 候选人已经报上名了，信就不能说“来不及报名”（2026-12-23，si745k）。
   if (id === "board-election" && Array.isArray(got.problems) && got.problems.includes("late") && candidatesIn(said)) got.problems = [...new Set(got.problems.filter((x) => x !== "nomination").map((x) => (x === "late" ? "squeezed" : x)))];
+  // 选票已经发到手、字又没写清（2026-12-23，uqzx3f）：他说过的由代码勾上，要问的几条就会进信里。
+  if (id === "board-proposal" && String(got.kind ?? old?.values.kind ?? "") === "draft") {
+    const b: Record<string, boolean | undefined> = ballotSaid(said);
+    if (b.ballotOut && got.ownersVote === undefined && old?.values.ownersVote === undefined) got.ownersVote = true;
+    for (const k of ["ballotOut", "vague", "slanted"]) if (b[k] && got[k] === undefined && old?.values[k] === undefined) got[k] = true;
+  }
   // 只是一位业主的主意，信里不能写“董事会正在计划”（2026-12-23，ucmb7z）。
   if (id === "expense-discussion" && got.idea === undefined && old?.values.idea === undefined && oneOwnersIdea(said)) got.idea = true;
   // 镇里不接管小区的路：他说过的那一句直接进给镇里的信（2026-12-23，u2sr8w）。
