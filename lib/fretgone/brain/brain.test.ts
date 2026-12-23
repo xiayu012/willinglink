@@ -396,6 +396,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(later, /They have not come\./);
   assert.match(later, /attorney general/);
   assert.doesNotMatch(later, /32-25-8-8|\[/);
+  // 印第安纳没有按户数交权的法：移交信不等户数；德州有，照旧先问。
+  const handover = (state: string) => talk(undefined, `${state}, a new subdivision of houses. The developers hand control to us at the end of this year.`, { call: script({ tool_calls: [call("draft_letter", { id: "developer-turnover", facts: { state } })] }, { content: "Ready." }) });
+  const plan = (await handover("Indiana"))?.drafts[0];
+  assert.deepEqual(plan?.missing, []);
+  assert.match(plan?.body ?? "", /hand control of the association to the owners/);
+  assert.doesNotMatch(plan?.body ?? "", /undefined|\[|§/);
+  assert.deepEqual((await handover("Texas"))?.drafts[0].missing, ["homesSold", "homesPlanned"]);
   assert.equal(someoneEntered("Three board members showed up at my door. The HOA lawyer threatens fines and says they will come onto my property to correct violations."), false);
   assert.equal(someoneEntered("The manager entered my unit on Tuesday without telling me."), true);
   assert.equal(someoneEntered("Contractors came and put plastic over two of my doors."), true);

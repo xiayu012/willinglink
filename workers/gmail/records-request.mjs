@@ -367,7 +367,8 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     // 德州要求申请里写明是先看还是直接要副本（§82.1141(d)）。
     state === 'Texas' ? '1. Forward copies of these records to me, electronically if you can, within the time the law allows.' : '1. Send electronic copies, or give me a date and place to inspect them, within the time the law allows.',
     '2. If you hold anything back, send the rest and list what was held back and why.',
-    '3. If there is a copying charge, tell me the amount first.',
+    // 印第安纳 §32-25.5-3-3(g)、(m)：业主协会不许收复印费和查找费。
+    state === 'Indiana' && !condo && house ? '3. Send them without a charge, as the law says below.' : '3. If there is a copying charge, tell me the amount first.',
     ...(need.includes('evidence') ? ['4. Keep any video of the incident and do not delete it while this is open.'] : []),
     ...(RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) && !(!condo && CONDO_ONLY_PENALTY.has(state)) ? ['', (condo && CONDO_PENALTY[/** @type {keyof typeof CONDO_PENALTY} */ (state)]) || RECORDS_PENALTY[state]] : []),
     // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。

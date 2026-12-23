@@ -16,6 +16,8 @@ type Base = {
   about: string;
   /** 没有它信就写不成：导购会专门问 */
   required?: boolean;
+  /** 必填只在某些答案下成立时用它（2026-12-23 印第安纳帖：该州没有按户数交权的法，移交信却卡在问户数上写不出来）。 */
+  requiredWhen?: (a: Answers) => boolean;
   /** 必填缺失时问用户的那一句（问他自己的情况，不问该我们做的事） */
   ask?: string;  /** 页面上的文字随答案变时用它（例如不同的州说法不同）；不写就用 label。 */
   labelFor?: (a: Answers) => string;

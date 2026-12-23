@@ -71,3 +71,10 @@ console.log('records request tests passed');
   for (const [state, law] of Object.entries(unit)) if (REPLY_LAW[state]?.condo) assert.ok(same(law.citation, REPLY_LAW[state].condo.cite), `${state}: ${law.citation} / ${REPLY_LAW[state].condo.cite}`);
   for (const [state, rule] of Object.entries(REPLY_LAW)) if (rule.condo) assert.ok(unit[state], `${state} 的公寓法没放进 CONDO_RECORDS_LAWS`);
 }
+{
+  const { recordsRequestLetter: w } = await import('./records-request.mjs');
+  assert.match(w({ state: 'Indiana', house: true }), /without a charge, as the law says below/);
+  assert.doesNotMatch(w({ state: 'Indiana', house: true }), /32-25-8-8|tell me the amount/);
+  assert.match(w({ state: 'Tennessee', house: true }), /under Tenn\. Code §48-66-102, as/);
+  assert.match(w({ state: 'Tennessee', condo: true }), /under Tenn\. Code §66-27-417, as/);
+}

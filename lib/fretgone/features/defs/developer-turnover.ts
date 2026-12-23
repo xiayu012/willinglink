@@ -1,4 +1,4 @@
-import { CONTROL_KIND_STATES, controlFact } from "@/workers/gmail/developer-control.mjs";
+import { CONTROL_KIND_STATES, controlFact, controlRule } from "@/workers/gmail/developer-control.mjs";
 import { controlStatus, developerTurnoverLetter, TURNOVER_PROBLEMS, turnoverJointItems, turnoverNote } from "@/workers/gmail/developer-turnover.mjs";
 import { STATE } from "../common";
 import { type Answers, choicesOf, lists, SIGN, texts, type FeatureManifest } from "../types";
@@ -8,6 +8,8 @@ import { type Answers, choicesOf, lists, SIGN, texts, type FeatureManifest } fro
 // 到了节点：信里要求办选举，下面接现成的联名信和选举凑票。没到：照实说还差几户。没有这类规定的州：和原来一样只要移交安排。
 const asksKind = (a: Answers) => typeof a.state === "string" && (CONTROL_KIND_STATES as string[]).includes(a.state);
 const facts = (a: Answers) => ({ ...texts(a, "state", "homesSold", "homesPlanned", "boardSize", "markDate", "hoaName", "name", "home"), condo: asksKind(a) && a.condo === true });
+// 没有按户数交权的法的州，户数只是顺带的，不等它。
+const countMatters = (a: Answers) => typeof a.state !== "string" || Boolean(controlRule(a.state, false) || controlRule(a.state, true));
 const reached = (a: Answers) => controlStatus(facts(a)).now;
 
 export const developerTurnover: FeatureManifest = {
@@ -31,8 +33,8 @@ export const developerTurnover: FeatureManifest = {
   fields: [
     STATE,
     { key: "condo", kind: "check", when: asksKind, label: "My home is a condominium.", about: "true if the home is a condominium or condo unit" },
-    { key: "homesSold", kind: "text", label: "Homes sold so far (e.g. 186)", about: "how many homes or lots have been sold to people other than the developer or a builder, digits only; a rough number is fine. If they say how many are left and how many there are in all, give the difference", required: true, ask: "Roughly how many homes have been sold so far, not counting lots a builder bought to resell?" },
-    { key: "homesPlanned", kind: "text", label: "Homes planned in all, every phase (e.g. 200)", about: "how many homes or lots the developer plans in the whole community, every phase included, digits only; a rough number is fine", required: true, ask: "And about how many homes are planned in all, counting every phase?" },
+    { key: "homesSold", kind: "text", label: "Homes sold so far (e.g. 186)", about: "how many homes or lots have been sold to people other than the developer or a builder, digits only; a rough number is fine. If they say how many are left and how many there are in all, give the difference", required: true, requiredWhen: countMatters, ask: "Roughly how many homes have been sold so far, not counting lots a builder bought to resell?" },
+    { key: "homesPlanned", kind: "text", label: "Homes planned in all, every phase (e.g. 200)", about: "how many homes or lots the developer plans in the whole community, every phase included, digits only; a rough number is fine", required: true, requiredWhen: countMatters, ask: "And about how many homes are planned in all, counting every phase?" },
     { key: "problems", kind: "choices", label: "What is wrong (tick all that apply)", about: "what is wrong", options: choicesOf(TURNOVER_PROBLEMS as Record<string, string>) },
     { key: "boardSize", kind: "text", label: "Number of directors on the board (e.g. 3)", about: "how many directors the board has, digits only, if said" },
     { key: "markDate", kind: "text", exact: true, more: true, when: (a) => { const s = reached(a); return !!s && s.within !== "once" && s.within !== "before"; }, label: "Closing date of the sale that reached the mark, if you know it", labelFor: (a) => `If you know it, the day home number ${controlStatus(facts(a)).mark} was sold (e.g. June 3, 2026)`, about: "the full date on which enough homes had been sold to give owners seats, only if the person gave that date" },
