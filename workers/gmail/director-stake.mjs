@@ -111,13 +111,23 @@ export function stakeLetter(/** @type {StakeFacts} */ a) {
 export function stakeResolution(/** @type {StakeFacts} */ a) {
   const who = up(whoOf(a));
   const limit = t(a.limit).replace(/^\$\s*/, '');
+  // 产权类的话（查地契、别卖别围）只给地的争议；被狗咬、吵架这类不能照写（读帖 13zgkjd）。
+  const about = `${t(a.matter)} ${t(a.sides)} ${t(a.actions)}`;
+  const land = /\b(land|lot|parcel|plat|deed|title|boundar(y|ies)|easements?|propert(y|ies)|common (area|ground)s?|strip|acre)/i.test(t(a.matter));
+  const claim = /\b(sue[sd]?|suing|lawsuit|claim|injur\w*|bit|bites?|bitten|hurt|damages?)\b/i.test(about);
   const lines = [
     `This resolution covers one matter: ${t(a.matter) || '________________________________'}. It does not decide who is right.`,
     `${who} takes no part in the board's discussion, votes or legal advice on this matter, and remains a director for everything else.`,
     `${who} may give the board a written statement and documents, like any owner, and the board reads them before it decides.`,
     'The directors with no personal interest choose the association\'s attorney for this matter. The attorney works for the association and reports to those directors.',
-    'Those directors get a neutral finding before anything else: for land, a title search and a survey, and the county\'s answer if there is one. Both sides receive the full result.',
-    `Until then ${whoOf(a)} is asked not to sell, build on, fence or borrow against anything in dispute, and the association will not lien, fine or cut off ${whoOf(a)} over this matter. Either side may still file what a legal deadline requires.`,
+    ...(land ? [
+      'Those directors get a neutral finding before anything else: for land, a title search and a survey, and the county\'s answer if there is one. Both sides receive the full result.',
+      `Until then ${whoOf(a)} is asked not to sell, build on, fence or borrow against anything in dispute, and the association will not lien, fine or cut off ${whoOf(a)} over this matter. Either side may still file what a legal deadline requires.`,
+    ] : [
+      'Those directors collect the facts from people and records with no stake in it, such as written statements, documents and any official report, before anything else. Both sides receive what is collected.',
+      `Until then the association will not fine or cut off ${whoOf(a)} over this matter. Either side may still file what a legal deadline requires.`,
+    ]),
+    ...(claim ? ['Within 3 days, the secretary tells the association\'s insurer in writing about this matter and any threat to sue. Policies often require prompt notice.'] : []),
     'Any agreement with this director needs a majority of the directors who have no interest in it. The facts and the vote go in the minutes.',
     'No lawsuit, lien or foreclosure against any owner starts without a vote at a board meeting that owners were told about.',
     ...(a.money ? [
