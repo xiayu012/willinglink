@@ -1,4 +1,4 @@
-import { unauthorizedWorkLetter } from "@/workers/gmail/unauthorized-work.mjs";
+import { unauthorizedWorkLetter, utilityLineLetter } from "@/workers/gmail/unauthorized-work.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { checks, type FeatureManifest, SIGN, texts } from "../types";
 
@@ -8,7 +8,7 @@ export const unauthorizedWork: FeatureManifest = {
   id: "unauthorized-work",
   pickNote: "When the association or a director is doing or did work without consent, on their own property or on common property (trees being cut, something torn out), and they want it stopped. Also when a crew the association sent came inside their lot or fence without asking and cut or took something out: this is the written letter, even if they want to be paid; offer damage too. When the work was ordinary and the crew broke something by accident, use crew-damage instead. Not for damage nobody was sent to do (a fallen limb, a leak). Not when the work is finished and the problem is a contractor's bill for it (contractor-bill). If more of it is about to happen and cannot be undone, write this letter today with the ongoing box ticked (it asks for an answer by tomorrow) and offer urgent-stop in the same answer, which prepares the court papers. Do not tell them mediation has to come first; some states that require it make an exception for urgent orders.",
   title: "Stop work the board ordered without asking",
-  what: "A director or the board had a contractor work on your property or changed your home or yard without permission: ask in writing to stop, to see the written authority, who did it and who pays for the damage.",
+  what: "A director or the board had a contractor work on your property or changed your home or yard without permission: ask in writing to stop, to see the written authority, who did it and who pays for the damage. If they cut an internet, power or gas line, a second letter gets the company that owns it to write to the board itself.",
   example: "On Thursday, March 13, 2025, a contractor brought in by board member Ed Sorensen cut down two trees in my backyard and tore out part of my fence, saying the board had approved it. I was never asked, and the damage to the fence and trees is about $3,200 so far. I want to see the written authority for this work, know who arranged it, and have it stopped, with the cost of the damage covered. My name is Ana Bello, 77 Quail Run, Nevada, Sagebrush Meadows HOA.",
   audience: "owner",
   card: { group: "money", button: "Ask them to stop and show authority", text: "A director or the board sent a contractor onto your property, or changed your home or yard, without your permission? Ask in writing to stop, to see the written authority, and who pays for the damage. It accuses no one." },
@@ -31,11 +31,15 @@ export const unauthorizedWork: FeatureManifest = {
     { key: "who", kind: "text", label: "Who arranged it, if you know (e.g. the board president)", about: "who arranged it, if said" },
     { key: "contractor", kind: "text", exact: true, label: "The contractor, if you know", about: "the contractor's name, if said" },
     { key: "damage", kind: "text", label: "The damage or result (one short line)", about: "the damage or result, one short line" },
+    { key: "utility", kind: "text", exact: true, label: "If a line or meter was cut: the company it belongs to (e.g. Spectrum)", about: "the internet, phone, power, gas or water company whose line or equipment was cut, moved or taken, only the company name", when: (a) => a.shared !== true },
+    { key: "newLine", kind: "text", exact: true, label: "When the company will put in the new line (e.g. Monday)", about: "the day the company will install the replacement, only the day", when: (a) => typeof a.utility === "string" && a.utility !== "" },
     { key: "entry", kind: "check", label: "They came in to work on something shared (roof, pipe, outside wall).", about: "true if the crew entered the person's home or lot to work on a shared part of the community, such as a roof, pipe or outside wall", when: (a) => typeof a.damage === "string" && a.damage !== "" && a.shared !== true },
     { key: "condo", kind: "check", label: "My home is a condominium.", about: "true if the home is a condominium or condo unit", when: (a) => a.entry === true },
     ...SIGN,
   ],
   subject: "Request: stop work and show the authority for it",
   note: (a) => (a.ongoing === true ? "The letter asks for an answer by tomorrow. Do not wait for it: open Ask a court to pause work that cannot be undone and get the papers ready today." : a.state === "California" && a.unlisted === true ? "California does not let a board act at an ordinary meeting on something its agenda did not list (Civ. Code §4930). A member can ask a court to stop it, so if more work is coming, do not wait for mediation before asking a lawyer about a temporary order." : null),
-  letter: (a) => unauthorizedWorkLetter({ ...texts(a, "what", "where", "when", "who", "contractor", "damage", "state", "agenda", "next", "name", "home", "hoaName"), ...checks(a, "shared", "unlisted", "ongoing", "entry", "condo") }),
+  // 线是网络、电力公司的，就把那家公司也拉进来：它有自己的理由和分量去找协会。
+  second: (a) => (a.utility && a.shared !== true ? { title: `To ${a.utility}: record the damage and write to the association`, recipient: String(a.utility), subject: "Your line at my home was damaged", body: utilityLineLetter(texts(a, "utility", "what", "where", "when", "who", "newLine", "name", "home", "hoaName")), watch: false } : null),
+  letter: (a) => unauthorizedWorkLetter({ ...texts(a, "what", "where", "when", "who", "contractor", "damage", "utility", "newLine", "state", "agenda", "next", "name", "home", "hoaName"), ...checks(a, "shared", "unlisted", "ongoing", "entry", "condo") }),
 };

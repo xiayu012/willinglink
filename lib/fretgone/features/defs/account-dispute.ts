@@ -36,6 +36,7 @@ export const accountDispute: FeatureManifest = {
     { key: "problems", kind: "choices", label: "What is wrong?", about: "what is wrong with the account, every one that applies; always include collection when a law firm or collection company has written to them, so the second letter to the collector is offered", options: choicesOf(PROBLEMS as Record<string, string>) },
     { key: "sendTo", kind: "choice", when: (a) => has(a, "collection", "lawsuit"), label: "Who is this letter for?", about: "collector only when the person wants the letter to the collection agency or the law firm; otherwise leave out", options: [{ id: "board", label: "The board and the manager" }, { id: "collector", label: "The collection agency or law firm" }] },
     { key: "details", kind: "text", long: true, label: "What is wrong (amounts and dates)", about: "what is wrong on the account, with the amounts and dates the person gave", required: true, ask: "Which charge is wrong, how much is it, and when did it show up?" },
+    { key: "exempt", kind: "check", label: "They say the association is exempt from the state's HOA law.", about: "true only if the association, its manager or its lawyer says the state's HOA law does not apply to it (too small, or dues too low)" },
     { key: "soldOn", kind: "text", when: (a) => has(a, "sold"), label: "Date the sale closed", about: "Date the sale closed" },
     { key: "amount", kind: "text", when: (a) => has(a, "sold"), label: "Amount taken after the sale", about: "Amount taken after the sale" },
     ...SIGN,
@@ -58,7 +59,7 @@ export const accountDispute: FeatureManifest = {
   },
   letter: (a) => {
     const v = texts(a, "state", "details", "hoaName", "home", "name", "soldOn", "amount");
-    const p = { ...v, details: v.details.replace(/\s+/g, " ").trim(), kind: kindOf(a), problems: lists(a, "problems").problems };
+    const p = { ...v, details: v.details.replace(/\s+/g, " ").trim(), kind: kindOf(a), exempt: a.exempt === true, problems: lists(a, "problems").problems };
     return toCollector(a) ? collectorLetter(p) : letterText(p);
   },
 };

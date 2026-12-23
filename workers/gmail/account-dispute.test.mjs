@@ -226,6 +226,7 @@ console.log('account-dispute court papers tests passed');
   assert.equal(foreclosureConditions('Ohio'), '');
   assert.doesNotMatch(l2({ state: 'Georgia', kind: 'hoa', problems: ['fees'] }), /foreclose on its lien/);
   assert.doesNotMatch(l2({ state: 'Ohio', kind: 'hoa', problems: ['lawsuit'] }), /foreclose on its lien/);
+  assert.match(l2({ state: 'Ohio', kind: 'hoa', problems: ['lawsuit'] }), /No further collection steps/);
 }
 
 {
