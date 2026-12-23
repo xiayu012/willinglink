@@ -485,7 +485,11 @@
       "no": [
         "California",
         "Atlantis"
-      ]
+      ],
+      "search": {
+        "Ohio": "5311.18",
+        "Hawaii": "514B-146"
+      }
     }
   }
 }
