@@ -110,6 +110,20 @@ console.log('neighbor-rules tests passed');
   for (const [p, w] of [['yard', 'Weeds are waist high and the trees are dead'], ['noise', 'They built a deck without approval and drill at night'], ['other', 'They approved my plan but the neighbor is rude']]) assert.equal(problemKind(p, w), p);
 }
 
+// 车被贴着停、现在就用不了（2026-12-23，1938t2m）：要今天的一个电话，不要一周后的书面答复
+{
+  const { neighborRulesBoardLetter, neighborRulesLetter, boardSubject, problemKind } = await import('./neighbor-rules.mjs');
+  const what = "A large pickup with a resident sticker is parked so close I cannot open my driver's door. Ask the board to enforce the parking rule now: have it moved. State: Florida. Property: condominium.";
+  const b = neighborRulesBoardLetter({ problem: 'parking', what, state: 'Florida', condo: true, when: 'since the morning of December 22', today: '2026-12-23' });
+  assert.match(b, /I need your help today\.\nWhat happened: A large pickup .* driver's door\.\nSince: the morning of December 22\./);
+  assert.match(b, /call the owner to move it/);
+  assert.doesNotMatch(b, /§|December 30|State:|Ask the board|undefined/);
+  assert.equal(boardSubject('parking', what), 'Please call today: a vehicle is blocking mine');
+  assert.match(neighborRulesLetter({ problem: 'parking', what }), /move it as soon as you see this/);
+  for (const w of ['Guests park across my line every weekend and I cannot open my door', 'A boat has been in the visitor lot for a month', 'Last month a van blocked me in twice'])
+    assert.equal(problemKind('parking', w), 'parking', w);
+  assert.equal(problemKind('noise', 'I cannot open my window at night'), 'noise');
+}
 // 抄近路穿院子（2026-12-23，1iztzi8、uw33az）：写给学校和协会，不报警、不谈赔偿责任、不再申请围栏
 {
   const { neighborRulesBoardLetter: b, neighborRulesLetter: n, neighborRulesJointItems: j, neighborReport: r, problemKind: k } = await import('./neighbor-rules.mjs');
