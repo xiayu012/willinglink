@@ -15,7 +15,7 @@ export async function loadWho(key: string) {
     const starter = people.find((p) => p.starter) ?? me;
     const mails = await sql<{ person_id: string; at: Date; status: string }[]>`select distinct on (person_id) person_id, at, status from fretgone.who_mail where ref=${c.ref} order by person_id, id`;
     const base = {
-      place: c.place, background: c.background, stage: c.stage, from: label(starter), me: { id: me.id, starter: me.starter, label: label(me) },
+      place: c.place, background: c.background, stage: c.stage, from: label(starter), me: { id: me.id, starter: me.starter, part: me.part, label: label(me) },
       due: dayText(c.stage === "follow" && c.follow_at ? c.follow_at : c.reply_at, c.tz),
       people: people.map((p) => ({ id: p.id, label: label(p) })),
       lines: linesOf(items, people, answers).map((l) => { const a = answers.find((y) => y.item_id === l.id && y.person_id === me.id); return { ...l, my: a ? { mine: a.mine, note: a.note, by: a.by_date ?? "" } : null }; }),

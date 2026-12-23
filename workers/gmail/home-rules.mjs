@@ -273,7 +273,7 @@ export const VEHICLE_KINDS = {
 const VEH = { work: 'my work vehicle', rv: 'my RV', boat: 'my boat or trailer', inoperable: 'a vehicle of mine that the association calls inoperable', other: 'my vehicle' };
 // 2026-12-23（r/fuckHOA zmpdss）：有的州不许协会禁普通工作车或警车一类（work-vehicle.mjs）。用得上时先请对方撤销，
 // 并请它一起告诉收到同样通知的邻居；规则怎么定义、怎么对别人执行，只在它不撤销时才要。
-export function vehicleRuleLetter({ kind = '', vehicle = '', where = '', why = '', offer = '', state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function vehicleRuleLetter({ kind = '', vehicle = '', where = '', why = '', offer = '', tolerated = '', state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, HOME_RULES_DAYS);
   const place = t(where) ? `parked ${/^(in|on|at|by|next|behind|beside)\b/i.test(t(where)) ? '' : 'at '}${t(where)}` : '';
   const law = vehicleLawFor({ state, condo, kind, said: [t(vehicle), place, t(why)].join('. ') });
@@ -282,6 +282,7 @@ export function vehicleRuleLetter({ kind = '', vehicle = '', where = '', why = '
     `I am writing about the association's objection to ${VEH[/** @type {keyof typeof VEH} */ (kind)] ?? VEH.other}${place ? `, ${place}` : ''}.`,
     ...(t(vehicle) ? [`The vehicle: ${t(vehicle)}.`] : []),
     ...(sentence(why) ? [`Why I park it here: ${sentence(why)}`] : []),
+    ...(t(tolerated) ? [`How long it has been this way: ${t(tolerated)}.`] : []),
     ...(law ? ['', law.law] : []),
     '',
     ...(law ? [
@@ -295,11 +296,19 @@ export function vehicleRuleLetter({ kind = '', vehicle = '', where = '', why = '
       '2. How the rule defines this type of vehicle (weight, length, signage, registration or other test), and which part my vehicle is said to meet.',
       '3. How the rule has been applied to similar vehicles at other homes in the last 12 months.',
       '4. Whether the rule allows screening, a time limit, a permit or another way for the vehicle to stay.',
+      // 多年没人管，换了物业突然开始罚（读帖 2026-12-23，1gabejd）：那件事最后是改规矩、改好之前先不罚。直接请董事会走这一步。
+      // 不写“多年不管就等于放弃了这条规矩”：各州说法不一，没查过，规矩本身可能仍然有效。
+      ...(t(tolerated) ? [
+        '5. When the board decided to start enforcing this rule, and how owners were told.',
+        '6. Put a change to this rule on the agenda of the next board meeting: let a resident park at home the one vehicle their job requires, up to a size the owners agree on. If the change needs a vote of the owners, tell me the vote it needs.',
+        '7. Until that is decided, send no more notices and charge no fine for this vehicle.',
+      ] : []),
     ]),
     ...(sentence(offer) ? ['', `What I propose: ${sentence(offer)}`] : []),
     '',
     law
       ? `If I do not have an answer by ${human(due)}, I will share this letter with the other owners who park work vehicles at home and raise it at the next meeting.`
+      : t(tolerated) ? `If I have no answer by ${human(due)}, I will ask the other owners to sign a request for this change and raise it at the next meeting.`
       : `If I do not have the rule in writing by ${human(due)}, I will tell the other owners that the association could not show me the rule it relies on, and raise it at the next meeting.`,
     '',
     'Until I have this, please do not fine me or have the vehicle towed. Please reply to this email.',

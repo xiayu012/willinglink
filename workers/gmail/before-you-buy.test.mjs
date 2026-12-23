@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { beforeYouBuyLetter } from './before-you-buy.mjs';
+import { beforeYouBuyLetter, buyerAgentLetter } from './before-you-buy.mjs';
 
 const blank = beforeYouBuyLetter({ today: '2026-12-23' });
 assert.doesNotMatch(blank, /\[|\.\.|§|undefined|allowed with approval/);
@@ -21,4 +21,11 @@ assert.match(contract, /under contract and have not closed yet/);
 assert.match(contract, /whether this is allowed at this home/);
 assert.match(contract, /before I close\.$/);
 assert.doesNotMatch(contract, /builder|make an offer/);
+// 担心协会的钱（1dvnhi5）
+const money = beforeYouBuyLetter({ money: true, seen: 'The 2017 study shows $2M in reserves; the 2023 statement shows $286K', stage: 'contract', answerBy: 'January 4, 2027', today: '2026-12-23' });
+assert.match(money, /I read the papers I was given\. The 2017 study[^\n]*\$286K\.\n\nBefore I decide[\s\S]*1\. What is in the reserve fund today[\s\S]*6\. Any lawsuit[\s\S]*To the seller, copied/);
+assert.doesNotMatch(money, /I am an owner|my home|follow the association's rules|fine schedule|§|undefined|FretGone/);
+const agent = buyerAgentLetter({ answerBy: '' });
+assert.match(agent, /ends ____________\.[\s\S]*written extension[\s\S]*questionnaire/);
+assert.doesNotMatch(agent, /undefined|§/);
 console.log('before-you-buy tests passed');

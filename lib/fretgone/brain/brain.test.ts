@@ -210,6 +210,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   }
   {
     const none = { stateKnown: false, letterThisTurn: false, earlier: [] as string[] };
+    // 调过写信但缺州、没有正文的，不算写成：不能把它自己写的那封换成“信在屏幕上了”（2026-12-23 读帖 107ta7y）
+    const { letterDone } = await import("./brain");
+    const step = ["pick:x", "draft_letter:change-request"];
+    assert.equal(letterDone(step, [{ id: "change-request", missing: ["state"] }]), false);
+    assert.equal(letterDone(step, [{ id: "change-request", missing: [], body: "To the Board" }]), true);
+    assert.equal(letterDone(step, [{ id: "group-action", missing: [] }]), false);
+    assert.equal(letterDone(["draft_letter:group-action"], [{ id: "group-action", missing: [] }]), true);
     assert.ok(guardReply("Under Cal. Civil Code §4765 you may ask.", none), "没说州不许引法条");
     assert.equal(guardReply("Under Cal. Civil Code §4765 you may ask.", { ...none, stateKnown: true }), undefined);
     assert.ok(guardReply("x".repeat(500), { ...none, letterThisTurn: true }), "信出了回复要短");
@@ -451,6 +458,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(d?.body ?? "", /I ask the court to order this person to:/);
   assert.doesNotMatch(d?.body ?? "", /full name and address/);
 }
+// 只问街道停车的人，不写“我的房子归不归协会、该不该交会费”（2026-12-23 宾州工作车帖）
+{
+  const { onlyStreetQuestion } = await import("./brain");
+  assert.equal(onlyStreetQuestion("So I parked my truck on the street and got a second violation. The township says our streets are public."), true);
+  assert.equal(onlyStreetQuestion("They fine me for parking on the street, but my deed never mentions an HOA"), false);
+  const made = await talk(undefined, "My HOA in Pennsylvania fined me for parking on a public street", { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: {} }), call("draft_letter", { id: "street-parking", facts: { state: "Pennsylvania", vehicle: "my truck" } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["street-parking"]);
+}
 // 租客（2026-12-23 内华达帖）：不给业主那封“我的房子归不归协会”；罚款信按租客写。
 {
   const made = await talk(undefined, "We are renting a house in an HOA in Nevada and got fined for a dying bush", { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: {} }), call("draft_letter", { id: "fine-dispute", facts: { state: "Nevada", fines: "a dying bush" } })] }, { content: "Ready." }) });
@@ -488,6 +503,18 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(d?.alsoAsk, [alsoAsk[2]]);
   assert.match(d?.body ?? "", /confirm its approval of a porch or patio screen/);
 }
+// 还没成交的买家担心储备金：不写“我是业主”的查账信，改问协会，另请经纪人延期（2026-12-23，1dvnhi5）
+{
+  const said = "I'm under contract to buy a condo in Colorado and have until tomorrow to get my earnest money back. The 2017 reserve study shows $2M; at the end of 2023 the reserve fund was $286K.";
+  const cart = async () => ({ ok: true, ids: ["reserve-study", "records"], usd: 0, top: "reserve-study" });
+  const plain = await talk(undefined, said, { pick: cart as never, engine: (async () => ({ text: "Ask first.", usd: 0 })) as never });
+  assert.deepEqual(plain?.offers?.map((o) => o.id), ["before-you-buy"]);
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "records", facts: { state: "Colorado", need: ["financial"] } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((d) => d.id), ["before-you-buy"]);
+  assert.equal(made?.drafts[0]?.values.stage, "contract");
+  assert.match(made?.drafts[0]?.body ?? "", /What is in the reserve fund today/);
+  assert.doesNotMatch(made?.drafts[0]?.body ?? "", /I am an owner/);
+}
 // “全部帮我办”时，排第一的罢免页由代码备好并点名；没说全办就不动（2026-12-23，13ll87n）
 {
   const cart = async () => ({ ok: true, ids: ["petition", "records"], usd: 0, top: "petition" });
@@ -522,11 +549,22 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(offTopic(fines, "They fined me $50"), false);
   assert.equal(offTopic('x: "The board shall answer within ten days."', "They ignore me"), false);
 }
+// 主席自己要收钱当物业（2026-12-23，evmgzz）：写表决前要谈好的几件事，不问“有没有利益关系”
+{
+  const made = await talk(undefined, "Illinois condo, 7 units. The president proposes we drop the management company and he takes over everything. We'd pay $250.", { call: script({ tool_calls: [call("draft_letter", { id: "conflict-notice", facts: { state: "Illinois", condo: true, connection: "the president would do the work himself" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "conflict-notice");
+  assert.match(d?.body ?? "", /at least two other quotes[\s\S]*second owner approving each payment/);
+  assert.equal(d?.subject, "Before we vote: a board member as paid manager");
+}
 {
   const { billedForOtherUnit } = await import("./brain");
   assert.equal(billedForOtherUnit("The HOA is repairing the downstairs unit and will bill me for my heater's share"), true);
   assert.equal(billedForOtherUnit("The HOA charged me $400 for a gate my car hit"), false);
   assert.equal(billedForOtherUnit("Water from my unit reached the unit below"), false);
+  const { paidAfterSale } = await import("./brain");
+  assert.equal(paidAfterSale("My husband and I sold our house a month ago. We forgot one auto-pay, so they got $150 in dues. Will they refund it?"), true);
+  assert.equal(paidAfterSale("We are selling our house and the HOA added a $900 charge at closing"), false);
+  assert.equal(paidAfterSale("The HOA sold the house next door and will not refund my overpayment"), false);
 }
 
 {
@@ -549,6 +587,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(alsoReady("The reserve letter, the records request and the page to remove directors are ready.", four), "");
   assert.equal(alsoReady("Your letter is ready.", four.slice(0, 1)), "");
   assert.equal(alsoReady("They are all on your screen.", four), "");
+}
+// 2026-12-23 读帖 k6a5z2、1qzue6i：信里已经要“哪一条，没有就书面确认”，补问又来一遍
+{
+  const { keepAsks } = await import("./also-ask");
+  const { MANIFESTS } = await import("../features/defs");
+  const body = String(MANIFESTS.find((m) => m.id === "rules-vote")?.letter({ state: "North Carolina", problems: ["told"], rule: "no trash cans in view" }));
+  assert.deepEqual(keepAsks(["Name the exact provision in the governing documents that requires screening trash cans, or confirm in writing that there is none.", "Tell me who carried out the October inspection."], { said: "", read: "", body }), ["Tell me who carried out the October inspection."]);
 }
 // 2026-12-23 亚利桑那街道停车帖：没提过听证，信里却写“没有给我听证”；补问的“Whether…”单独成句读不通
 {
