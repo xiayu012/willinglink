@@ -70,6 +70,7 @@ const TESTS = [
   'workers/gmail/harassment-order.test.mjs',
   'workers/gmail/urgent-stop.test.mjs',
   'workers/gmail/court-ch100.test.mjs',
+  'workers/gmail/harassment-pdf.test.mjs',
   'workers/gmail/court-date.test.mjs',
   'workers/gmail/court-trip.test.mjs',
   'workers/gmail/no-board-meeting.test.mjs',

@@ -14,18 +14,32 @@ type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (o: obje
 // idrOpenMail 本来钉在信框右下角；这里要排在文字中间，不然会盖住别的内容（2026-12-22 上线后截图发现）。
 export const INFLOW: React.CSSProperties = { position: "static", minHeight: 44, width: "100%", justifyContent: "center", border: 0 };
 
+/** 表上写不下时要附的陈述：单独打印，不带给用户自己看的对照页。 */
+function printStatement(text: string) {
+  const w = window.open("", "_blank");
+  if (!w) return;
+  w.document.title = "Statement";
+  const p = w.document.createElement("p");
+  p.style.cssText = "font:12pt/1.5 serif;white-space:pre-wrap;margin:0";
+  p.textContent = text;
+  w.document.body.appendChild(p);
+  w.print();
+}
+
 async function fill(lib: PdfJs, f: CourtForm) {
-  const res = await fetch(`/forms/ca/${f.file}`);
+  // 加州的表直接写文件名，别处的带上文件夹。
+  const res = await fetch(`/forms/${f.file.includes("/") ? f.file : `ca/${f.file}`}`);
   if (!res.ok) throw new Error(`Form not available: ${f.file}`);
   const task = lib.getDocument({ data: new Uint8Array(await res.arrayBuffer()), standardFontDataUrl: "/vendor/pdfjs/standard_fonts/", isEvalSupported: false, verbosity: 0 });
   try {
     const doc = await task.promise;
-    const ids = new Map<string, string>();
-    for (let i = 1; i <= doc.numPages; i++) for (const a of await (await doc.getPage(i)).getAnnotations()) if (a.subtype === "Widget" && a.fieldName) ids.set(a.fieldName, a.id);
+    // 有的表同一格出现好几次（每页页头的名字），每一处都要写，不然只有最后一处有字。
+    const ids = new Map<string, string[]>();
+    for (let i = 1; i <= doc.numPages; i++) for (const a of await (await doc.getPage(i)).getAnnotations()) if (a.subtype === "Widget" && a.fieldName) ids.set(a.fieldName, [...(ids.get(a.fieldName) ?? []), a.id]);
     for (const [name, value] of Object.entries(f.values)) {
-      const id = ids.get(name);
-      if (!id) throw new Error(`Form field not found: ${name}`);
-      doc.annotationStorage.setValue(id, { value });
+      const all = ids.get(name);
+      if (!all) throw new Error(`Form field not found: ${name}`);
+      for (const id of all) doc.annotationStorage.setValue(id, { value });
     }
     return URL.createObjectURL(new Blob([await doc.saveDocument()], { type: "application/pdf" }));
   } finally {
@@ -99,6 +113,8 @@ export function CourtForms({ forms, blanks, filing, zh = false, onFill }: { form
           {forms.map((f, i) => (
             <li key={f.name}>
               <a href={ready[i]} download={f.name} style={{ minHeight: 44, display: "flex", alignItems: "center", textDecoration: "underline" }}>{f.title}</a>
+              {f.todo && <p style={{ margin: "0 0 12px" }}>{f.todo}</p>}
+              {f.attach && <button type="button" className={styles.idrOpenMail} style={INFLOW} onClick={() => printStatement(f.attach ?? "")}>{zh ? "打印要附上的陈述" : "Print the statement to attach"}</button>}
             </li>
           ))}
         </ul>
@@ -114,7 +130,8 @@ export function CourtForms({ forms, blanks, filing, zh = false, onFill }: { form
         </div>
       )}
       {state === "failed" && <p role="alert">{zh ? "表格没填成，请再点一次。" : "The forms could not be filled in. Please try again."}</p>}
-      <CourtDateFollow zh={zh} />
+      {/* 开庭提醒里写的是加州的期限和表格，别的州先不给。 */}
+      {!forms.some((f) => f.file.startsWith("harassment/")) && <CourtDateFollow zh={zh} />}
     </div>
   );
 }
