@@ -6,6 +6,10 @@
 //   业主自己的保险有“摊派损失”这一项，理赔缺协会的文件（18ayrnt 信里写“老化磨损”被拒、11ra8fw 损失日期写成买房前）。
 //   第二种只要协会把日期、原因、决议如实写清楚，不请它改原因：那是对保险公司不实陈述。
 // 读帖 2026-12-23（1hq3vh6 及同堆断保的帖子），再多两种：断过保没人说、只赔折旧价贷款公司不收。这两种引各州法律（insurance-lapse.mjs），快要断保的也引，别的仍不引。
+// 读帖 2026-12-23（1i4nngv，伊利诺伊联排屋）：协会修屋顶外墙，开会却说房子由各家自己保；文件只写协会保“公共部分”。
+//   两边都可能对：屋顶外墙算不算公共部分，要看文件怎么定义、地块图怎么画。真正的危险是两边都以为对方保了，或业主买成只保室内的公寓险。
+//   所以加一种“谁保房子外壳”：请协会指出条款、说清烧了谁重建谁领钱，并给屋顶年份（自家保险按屋顶年份定价，可屋顶归协会修）；
+//   第二封给业主自己的保险公司，请它书面确认保到外壳。联排的几家共墙，所以也问别家保没保。答案在文件里，不引法条。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 import { coverAsks, coverLaw } from './insurance-lapse.mjs';
@@ -16,6 +20,7 @@ export const INSURANCE_WORRIES = {
   premium: 'The insurance part of my assessment has gone up a lot',
   deductible: 'I do not know how the deductible is divided among owners',
   inside: 'I cannot tell whether the policy covers the inside of my unit',
+  shell: 'I cannot tell who insures the roof and outside walls of my home (townhouse or attached home)',
   claim: 'A claim was denied or blamed on my unit',
   lapse: 'I heard the policy may lapse, be cancelled or not be renewed',
   lapsed: 'It already lapsed, was cancelled or was cut back, and owners were not told',
@@ -24,6 +29,36 @@ export const INSURANCE_WORRIES = {
   ownclaim: 'My own insurer needs papers from the association for a loss assessment claim',
 };
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+
+const SHELL_ASKS = [
+  'Whether the roof, the outside walls, the walls I share with a neighbor and the foundation of my home are common area, limited common area or part of my own lot, with the section of the declaration and the page of the recorded plat that say so.',
+  'Yes or no: does the association\'s policy pay to rebuild those parts after a fire, a storm or another covered loss? If the answer is different for different parts, please list them.',
+  'If each owner has to insure the building: what policy and amount the declaration requires, whether the association collects proof every year, and whether it has current proof for the homes attached to mine.',
+  'If a fire damages several attached homes: who hires the builder, who receives the insurance money, and what happens if one owner has no insurance.',
+  'The year my roof was last replaced and when the next replacement is planned. My own insurer asks for this, and the association does that work.',
+];
+
+/** 给业主自己的保险公司：确认保到外壳。只在问“谁保外壳”时有。 */
+export function ownInsurerLetter({ worries = /** @type {string[]} */ ([]), hoaName = '', name = '', home = '' } = {}) {
+  if (!worries.includes('shell')) return null;
+  const sign = [name, home].filter(Boolean);
+  return {
+    title: 'To your own insurance agent: does my policy cover the building itself?',
+    recipient: 'Your own insurance agent or company',
+    subject: 'Please confirm: does my policy cover the roof and outside walls?',
+    watch: false,
+    body: [
+      `My home is attached to other homes${hoaName ? ` in ${t(hoaName)}` : ' in an owners\' association'}. The association may not insure the buildings, and I have asked it in writing. Please answer these in writing:`, '',
+      '1. Does my policy cover the whole building of my home: roof, outside walls, shared walls and foundation? Or only the inside, as a condominium unit policy does?',
+      '2. Is the limit enough to rebuild all of it at today\'s prices, and does it pay replacement cost for the roof or a depreciated amount?',
+      '3. If the association turns out to insure the building, what should change so that I do not pay twice? If it does not, is anything missing today?',
+      '4. If a fire starts next door and that owner has no insurance, what does my policy pay?',
+      '5. Do I have loss assessment coverage, and what is the limit?', '',
+      'Please do not reduce or cancel anything until I have the association\'s answer and have written to you again.',
+      ...(sign.length ? ['', ...sign] : []),
+    ].join('\n'),
+  };
+}
 
 export function insuranceRequestLetter({ worries = /** @type {string[]} */ ([]), renewal = '', premium = '', needBy = '', lender = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, INSURANCE_DAYS);
@@ -56,6 +91,7 @@ export function insuranceRequestLetter({ worries = /** @type {string[]} */ ([]),
     has('premium') && 'the insurance share of our assessments has risen sharply',
     has('deductible') && 'I do not know how the deductible is divided among owners',
     has('inside') && 'I cannot tell from the governing documents what the association\'s policy covers inside my unit',
+    has('shell') && 'I cannot tell who has to insure the roof and outside walls of my home',
     has('claim') && 'a claim was denied or attributed to my unit',
     has('lapse') && 'I understand the policy may lapse, be cancelled or not be renewed',
     has('lapsed') && 'I understand the policy lapsed, was cancelled or was reduced, and I was not told',
@@ -65,9 +101,11 @@ export function insuranceRequestLetter({ worries = /** @type {string[]} */ ([]),
   ].filter(Boolean);
   const gap = has('lapsed') || has('cashvalue');
   // 只问断保、折旧价时，不搭上自负额和单元内部那两条。
-  const terms = !gap || worries.some((k) => k !== 'lapsed' && k !== 'cashvalue' && k !== 'lapse');
+  const terms = !(gap || has('shell')) || worries.some((k) => !['lapsed', 'cashvalue', 'lapse', 'shell'].includes(k));
+  const shell = has('shell') ? SHELL_ASKS : [];
   const law = coverLaw(state, { gone: has('lapsed') || has('lapse'), reduced: has('cashvalue') });
   const asks = [
+    ...shell,
     ...coverAsks({ gone: has('lapsed'), reduced: has('cashvalue') }),
     'A copy of the declarations page of the association\'s master property policy and of its general liability policy, showing the insurer, the policy period, the coverage limits and the deductibles.',
     'A current certificate of insurance for each policy.',
