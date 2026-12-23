@@ -226,3 +226,26 @@ console.log('account-dispute court papers tests passed');
   assert.match(out, /Show me how and on what date the notice of the new amount/);
   assert.doesNotMatch(letterText({ state: 'Illinois', problems: ['fees'], details: 'I paid two days late once.' }), /Show me how and on what date/);
 }
+
+// 2026-12-23 读帖 q6am6h：房子已卖，自动扣款又交了一笔会费
+{
+  const { letterText: l, newOwnersNote, followUpEmail, PROBLEMS: P } = await import('./account-dispute.mjs');
+  assert.ok(P.sold);
+  // 网站 AI 当时连“正要过户”“交不进钱”一起勾上：信里不能写暂扣、不能写我准备付清欠款
+  const p = { state: 'California', kind: 'hoa', problems: ['closing', 'misapplied', 'nopay', 'sold'], details: 'Our bank autopay paid $150 in dues after the closing', soldOn: 'May 20, 2026', amount: '$150', home: '12 Oak Lane', hoaName: 'Oak HOA', name: 'Lee Poe' };
+  const x = l(p);
+  assert.match(x, /I sold 12 Oak Lane\. The sale closed on May 20, 2026\. After the sale, \$150 in dues still came out/);
+  assert.match(x, /Return that payment[\s\S]*credited it to the new owners[\s\S]*attached page of my closing papers[\s\S]*small claims court/);
+  assert.doesNotMatch(x, /escrow|ready to pay|sale is closing|itemized|no lien|§/i);
+  // 没填也通顺，不留空格子
+  for (const t of [l({ state: 'Ohio', problems: ['sold'] }), newOwnersNote({}), newOwnersNote(p), x]) assert.doesNotMatch(t, /undefined|\[|\.\.| {2}|FretGone|—/);
+  assert.match(newOwnersNote(p), /paid \$150 of dues[\s\S]*nobody pays twice[\s\S]*Lee Poe$/);
+  // 还有滞纳金之类别的问题：走原来那封，另加一条
+  assert.match(l({ state: 'Ohio', problems: ['fees', 'sold'] }), /itemized statement[\s\S]*I have sold this home\./);
+  const f = followUpEmail('ab12cd34', { problems: ['sold'], letter_sent_on: '2026-12-23', state: 'Ohio', kind: 'hoa', home: '12 Oak Lane' }).body;
+  assert.match(f, /after I sold 12 Oak Lane[\s\S]*within 10 days/);
+  assert.doesNotMatch(f, /undefined|itemized statement|no lien/i);
+  // 收信程序从信里认得出是这一类
+  assert.match(x, /credited (it )?to the new owners/i);
+  console.log('sold-home refund tests passed');
+}

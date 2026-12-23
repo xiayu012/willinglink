@@ -496,6 +496,10 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(billedForOtherUnit("The HOA is repairing the downstairs unit and will bill me for my heater's share"), true);
   assert.equal(billedForOtherUnit("The HOA charged me $400 for a gate my car hit"), false);
   assert.equal(billedForOtherUnit("Water from my unit reached the unit below"), false);
+  const { paidAfterSale } = await import("./brain");
+  assert.equal(paidAfterSale("My husband and I sold our house a month ago. We forgot one auto-pay, so they got $150 in dues. Will they refund it?"), true);
+  assert.equal(paidAfterSale("We are selling our house and the HOA added a $900 charge at closing"), false);
+  assert.equal(paidAfterSale("The HOA sold the house next door and will not refund my overpayment"), false);
 }
 
 {

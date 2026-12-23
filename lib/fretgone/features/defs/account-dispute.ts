@@ -1,4 +1,4 @@
-import { ACCOUNT_STATES, KIND_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, letterText } from "@/workers/gmail/account-dispute.mjs";
+import { ACCOUNT_STATES, KIND_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, letterText, newOwnersNote } from "@/workers/gmail/account-dispute.mjs";
 import { STATE } from "../common";
 import { type Answers, choicesOf, lists, SIGN, texts, type FeatureField, type FeatureManifest } from "../types";
 
@@ -13,7 +13,7 @@ export const accountDispute: FeatureManifest = {
   id: "account-dispute",
   pickNote: "Not for a fine given for breaking a rule; that is a fine dispute. When a lien is already recorded on a home in Florida or Indiana, offer contest-lien too.",
   title: "Dispute an HOA bill",
-  what: "Something on the account is wrong: a payment they say they never got, a payment put on the wrong charge, late fees, a repair charge, a new fee, years of dues never billed, the previous owner's debt, a disputed charge at closing, they claim your home belongs to the HOA and you do not believe it does, money of yours they are holding (a credit balance, an overpayment or a deposit), or it went to collection or court. Ask for an itemized statement, the correction, or a payment plan.",
+  what: "Something on the account is wrong: a payment they say they never got, a payment put on the wrong charge, late fees, a repair charge, a new fee, years of dues never billed, the previous owner's debt, a disputed charge at closing, they claim your home belongs to the HOA and you do not believe it does, money of yours they are holding (a credit balance, an overpayment or a deposit), dues they took after you sold the home, or it went to collection or court. Ask for an itemized statement, the correction, or a payment plan.",
   example: "My name is Kevin Alvarez, and I live at 5530 Desert Iris Way in Henderson, Nevada, in the Desert Iris HOA. The association charged me a $75 late fee in August even though I paid my $420 dues on August 1, and now I've received a collection notice. I need to dispute these charges and get my account corrected.",
   audience: "owner",
   order: 60,
@@ -21,10 +21,11 @@ export const accountDispute: FeatureManifest = {
   steps: (a) => {
     const facts = typeof a.state === "string" ? (accountLawLines(a.state, kindOf(a)) as string[]) : [];
     return [
+      ...(has(a, "sold") ? [{ title: "Stop the automatic payment today", text: "Do it at your bank and on the association's payment site, so next month's dues stay with you." }] : []),
       { title: "Say what is wrong", text: `Tick everything that fits and give the amounts and dates.${has(a, "chargeback") ? " Photograph the spot today, with the date." : ""}` },
-      { title: "Send it to the board and the manager", text: "Attach the receipt or the notice if you have one. Keep paying what you don't dispute." },
+      { title: "Send it to the board and the manager", text: has(a, "sold") ? "Attach the page of your closing papers that shows the sale and its date. Cover any account numbers." : "Attach the receipt or the notice if you have one. Keep paying what you don't dispute." },
       ...(has(a, "collection", "lawsuit") ? [{ title: "Write to the collector too", text: "Choose the collector below for a second letter that asks them to prove the debt. Send it within 30 days of their first notice." }] : []),
-      { title: "If nobody answers", text: "Keep the copy to contact@fretgone.com on your email. No answer in 30 days, and we send you a follow-up." },
+      { title: "If nobody answers", text: `Keep the copy to contact@fretgone.com on your email. No answer in ${has(a, "sold") ? "15" : "30"} days, and we send you a follow-up.` },
       ...(facts.length ? [{ title: `In ${a.state}`, text: facts.join(" ") }] : []),
     ];
   },
@@ -35,6 +36,8 @@ export const accountDispute: FeatureManifest = {
     { key: "problems", kind: "choices", label: "What is wrong?", about: "what is wrong with the account, every one that applies; always include collection when a law firm or collection company has written to them, so the second letter to the collector is offered", options: choicesOf(PROBLEMS as Record<string, string>) },
     { key: "sendTo", kind: "choice", when: (a) => has(a, "collection", "lawsuit"), label: "Who is this letter for?", about: "collector only when the person wants the letter to the collection agency or the law firm; otherwise leave out", options: [{ id: "board", label: "The board and the manager" }, { id: "collector", label: "The collection agency or law firm" }] },
     { key: "details", kind: "text", long: true, label: "What is wrong (amounts and dates)", about: "what is wrong on the account, with the amounts and dates the person gave", required: true, ask: "Which charge is wrong, how much is it, and when did it show up?" },
+    { key: "soldOn", kind: "text", when: (a) => has(a, "sold"), label: "Date the sale closed", about: "Date the sale closed" },
+    { key: "amount", kind: "text", when: (a) => has(a, "sold"), label: "Amount taken after the sale", about: "Amount taken after the sale" },
     ...SIGN,
   ],
   // 格式由收信程序认（parseDirectAccountSubject），别改。
@@ -42,15 +45,17 @@ export const accountDispute: FeatureManifest = {
   cc: "contact@fretgone.com",
   watch: (a) => toCollector(a),
   // 收到法院文书时，最要紧的是答辩期限，不是这封信。
-  note: (a) => (has(a, "lawsuit") && typeof a.state === "string" ? (courtWarning(a.state) as string[]).join(" ") : has(a, "closing") ? "Send this one to the title or closing agent too." : has(a, "prior") ? "Tell the title or closing company that handled your purchase now too. They worked from the association's payoff statement, and they may have to deal with this." : null),
+  note: (a) => (has(a, "lawsuit") && typeof a.state === "string" ? (courtWarning(a.state) as string[]).join(" ") : has(a, "sold") ? "Stop the automatic payment today and attach the closing page that shows the sale date. A bank dispute is meant for payments you did not authorize, and you set this one up, so ask for the refund first." : has(a, "closing") ? "Send this one to the title or closing agent too." : has(a, "prior") ? "Tell the title or closing company that handled your purchase now too. They worked from the association's payoff statement, and they may have to deal with this." : null),
   // 律所或催收公司已经来信：真正在收钱的是它，30 天内书面异议它就得先停手（2026-12-23 康州帖：网站只给了董事会那封，最要紧的一封没出）。
   second: (a) => {
+    /* 房子已卖：第二封给新业主，这笔会费本来是他们那段时间的，免得同一个月付两遍。 */
+    if (has(a, "sold") && !has(a, "collection", "lawsuit")) return { title: "To the new owners: a dues payment for your home", recipient: "The new owners, or the agent who can pass it on", subject: "A dues payment I made for your home by mistake", body: newOwnersNote(texts(a, "home", "name", "amount")), watch: false };
     if (!has(a, "collection", "lawsuit") || toCollector(a)) return null;
     const v = texts(a, "state", "details", "hoaName", "home", "name");
     return { title: "To the law firm or collector: prove the debt (send within 30 days of their first notice)", recipient: "The law firm or collection agency", subject: "Debt verification request", body: collectorLetter({ ...v, kind: kindOf(a), problems: lists(a, "problems").problems }) };
   },
   letter: (a) => {
-    const v = texts(a, "state", "details", "hoaName", "home", "name");
+    const v = texts(a, "state", "details", "hoaName", "home", "name", "soldOn", "amount");
     const p = { ...v, details: v.details.replace(/\s+/g, " ").trim(), kind: kindOf(a), problems: lists(a, "problems").problems };
     return toCollector(a) ? collectorLetter(p) : letterText(p);
   },
