@@ -25,6 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npx -y pnpm@9.12.3 install --frozen-lockfile --ignore-scripts
       - run: |
           IFS='|' read -ra P <<< "$PLACES"
           node scripts/court-trip-look.mjs "$KIND" "${P[@]}"

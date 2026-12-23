@@ -22,12 +22,12 @@ const run = async (name, body, ok) => {
     return seen;
   }
 };
-const official = (t, host) => officialUrls(t).some((u) => host.test(u));
+const official = (t, host) => officialUrls(t, [], kind).some((u) => host.test(u));
 const a = await run('search', (x) => searchBody(x.state, x.place, kind), official);
 const b = await run('second', (x) => secondBody(x.state, x.place, kind), official);
 for (const x of items) {
   const found = `${a[id(x)] || ''}\n${b[id(x)] || ''}`;
-  x.urls = officialUrls(found);
+  x.urls = officialUrls(found, [], kind);
   x.raw = [...new Set(found.match(/https?:\/\/[^\s)\]>"']+/g) || [])];
   x.log = [];
   const request = async (...r) => { try { const res = await fetch(...r); x.log.push(`${res.status} ${r[0]}`); return res; } catch (e) { x.log.push(`${e.name} ${r[0]}`); throw e; } };

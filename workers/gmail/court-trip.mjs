@@ -31,7 +31,7 @@ export const ITEMS = {
   forms: 'Which forms to fill in for this request.',
 };
 const YES_NO = new Set(['online', 'person', 'mail']);
-const ABSENT = /\b(do(es)? not|don't|doesn't|not|never) (say|state|specif|identif|confirm|mention|list|make|clear|require notar)|not (confirmed|stated|specified|listed|clear)|no (information|mention)|check with|if unsure/i;
+const ABSENT = /\b(do(es)? not|don't|doesn't|not|never) (say|state|specif|identif|confirm|mention|list|make|clear|require notar)|not (confirmed|stated|specified|listed|clear)|no (information|mention)|\bno\b.{0,40}\b(is|are) (given|stated|listed|provided)|check with|if unsure/i;
 const NEEDS_PAGE = new Set(['address', 'phone', 'hours', 'arrive', 'fee', 'mail']);
 const orderName = (state, kind) => urgent(kind) ? URGENT_NAME : (HARASSMENT_ORDERS[state]?.order || 'a civil court order against harassment or stalking').replace(/^an? /, '');
 
@@ -41,7 +41,7 @@ export const searchBody = (state, place, kind) => ({
   max_tokens: 700,
   messages: [
     { role: 'system', content: 'Find official court, clerk, prosecutor or state court pages. Prefer the local court\'s own page for this exact kind of request. Start your answer with the full https:// address of each official page you used, one per line, written out in plain text, up to six, the most local and specific first. Never write only a page title or a number in brackets.' },
-    { role: 'user', content: urgent(kind) ? `In ${place}, ${state}: how is a ${URGENT_NAME} requested in the trial court that hears lawsuits over property and homeowners associations? The local rules or court page on emergency, ex parte or temporary restraining order applications: which clerk, department or judge takes it, address and room, hours and cut-off time, how the other side must be told, whether papers are filed online or in person, and the fee.` : `In ${place}, ${state}: how does a person file for ${orderName(state)} against a neighbor (not family, not a partner)? Which office takes it, its address and room, hours, whether it can be filed online, by email or by mail or only in person, what to bring, notarization and fee.` },
+    { role: 'user', content: urgent(kind) ? `In ${place}, ${state}: how is a ${URGENT_NAME} requested in the trial court that hears lawsuits over property and homeowners associations? The court's local rules (a PDF is fine) or its page on emergency, ex parte or temporary restraining order applications: which clerk, department or judge takes it, address and room, hours and cut-off time, how the other side must be told, whether papers are filed online or in person, and the fee.` : `In ${place}, ${state}: how does a person file for ${orderName(state)} against a neighbor (not family, not a partner)? Which office takes it, its address and room, hours, whether it can be filed online, by email or by mail or only in person, what to bring, notarization and fee.` },
   ],
 });
 
@@ -51,18 +51,19 @@ export const secondBody = (state, place, kind) => ({
   max_tokens: 500,
   messages: [
     { role: 'system', content: 'Answer only with full https:// addresses in plain text, one per line, up to six, official court, clerk, sheriff or prosecutor pages only. The most specific page first.' },
-    { role: 'user', content: urgent(kind) ? `The page of the court or civil clerk in ${place}, ${state} titled something like "ex parte applications", "temporary restraining orders", "emergency motions" or "civil division" that explains how to bring an emergency request in a civil case (hours, department, notice, e-filing, fee), and the ${state} state courts page on temporary restraining orders in civil cases.` : `The page of the court or clerk in ${place}, ${state} titled something like "protective orders", "restraining orders", "stalking orders" or "harassment orders" that explains how to file (in person, e-filing, hours, room, what to bring), and the ${state} state courts page on how to file for ${orderName(state)}.` },
+    { role: 'user', content: urgent(kind) ? `The page of the court or civil clerk in ${place}, ${state} or the chapter of its local rules (a PDF is fine) titled something like "ex parte applications", "temporary restraining orders", "emergency motions" or "civil division" that explains how to bring an emergency request in a civil case (hours, department, notice, e-filing, fee), and the ${state} state courts page on temporary restraining orders in civil cases.` : `The page of the court or clerk in ${place}, ${state} titled something like "protective orders", "restraining orders", "stalking orders" or "harassment orders" that explains how to file (in person, e-filing, hours, room, what to bring), and the ${state} state courts page on how to file for ${orderName(state)}.` },
   ],
 });
 
 /** 这一页讲的是不是这类申请。总机页、大楼介绍页上的地址和电话常常不是收申请的窗口，不能用。 */
 export const onTopic = (text, kind) => (urgent(kind) ? /restraining order|injuncti(on|ve)|ex parte|emergency (motion|application|hearing|request)|order to show cause/i : /stalk|harass|protecti(ve|on) order|restraining order|peace order|no.contact order|injunction (for|against)/i).test(text) && /\bfil(e|ing)\b|petition|apply|application/i.test(text);
 
-/** 官方网页：政府和法院的域名在前，律师和表格公司的不要。 */
-export function officialUrls(text, citations = []) {
+/** 官方网页：政府和法院的域名在前，律师和表格公司的不要。justex.net 是休斯顿地区法院自己的网站。
+ *  叫停工程的规定多半写在法院本地规则的 PDF 里（2026-12-23 上线后洛杉矶、奥克兰什么都查不到，就是 PDF 被丢了），所以这一种要 PDF。 */
+export function officialUrls(text, citations = [], kind = 'harassment') {
   const all = [...citations, ...(String(text).match(/https?:\/\/[^\s)\]>"']+/g) || [])].map((u) => u.replace(/[.,;]+$/, '').replace(/^http:/, 'https:'));
-  const good = (u) => { try { const h = new URL(u).hostname; return /\.gov$|\.us$|\.mil$|court|clerk|\.k12/i.test(h) && !/(^|\.)(leg|le|legislature|ncleg|codes?|statutes|law|legis|ilga|malegislature|flsenate)\.|courtfiling|courtlistener|lawyer|attorney|justia|findlaw|courtreference|countyoffice/i.test(h); } catch { return false; } };
-  return [...new Set(all.filter(good))].filter((u) => !/\.(pdf|docx?|xlsx?)(\?|$)/i.test(u)).slice(0, 8);
+  const good = (u) => { try { const h = new URL(u).hostname; return /\.gov$|\.us$|\.mil$|court|clerk|\.k12|(^|\.)justex\.net$/i.test(h) && !/(^|\.)(leg|le|legislature|ncleg|codes?|statutes|law|legis|ilga|malegislature|flsenate)\.|courtfiling|courtlistener|lawyer|attorney|justia|findlaw|courtreference|countyoffice/i.test(h); } catch { return false; } };
+  return [...new Set(all.filter(good))].filter((u) => !(urgent(kind) ? /\.(docx?|xlsx?)(\?|$)/i : /\.(pdf|docx?|xlsx?)(\?|$)/i).test(u)).slice(0, 8);
 }
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[‐-―]/g, '-').replace(/[^a-z0-9$@.:/-]+/g, ' ').trim();
@@ -105,7 +106,7 @@ export function verify(answer, pages) {
   for (const key of Object.keys(ITEMS)) {
     const x = got[key];
     const page = pages[Number(x?.page) - 1];
-    const quote = norm(x?.quote);
+    const quote = norm(x?.quote).replace(/[ .:-]+$/, ''); // 模型爱在句尾补一个句号，网页上没有，整条就被冤枉丢掉（2026-12-23 西雅图）
     const value = String(x?.value || '').replace(/\s+/g, ' ').trim().slice(0, 240);
     if (!page || !value || quote.split(' ').length < 3 || !norm(page.text).includes(quote)) continue;
     // “网页没说能网上交”不等于“不能网上交”：这种一律当没查到（2026-12-22 芝加哥考题就是这样说反的）。
@@ -169,6 +170,20 @@ export function tripSheet({ state, place, items, checked, kind = 'harassment' })
   };
 }
 
+const PDF_MAX = 15_000_000;
+/** PDF 里讲这件事的几页：本地规则常有上百页，只留提到最多的四页，按原来的顺序。 */
+export async function pdfText(bytes) {
+  const { getDocumentProxy } = await import('unpdf');
+  const doc = await getDocumentProxy(new Uint8Array(bytes));
+  const pages = [];
+  for (let n = 1; n <= Math.min(doc.numPages, 250); n++) {
+    const { items } = await (await doc.getPage(n)).getTextContent();
+    const text = items.map((i) => (typeof i.str === 'string' ? `${i.str}${i.hasEOL ? '\n' : ''}` : '')).join('');
+    pages.push({ n, text, hits: (text.match(/restraining order|ex parte|emergency (motion|application|hearing)|injuncti/gi) || []).length });
+  }
+  return pages.filter((p) => p.hits).sort((a, b) => b.hits - a.hits || a.n - b.n).slice(0, 4).sort((a, b) => a.n - b.n).map((p) => p.text).join('\n');
+}
+
 /** 打开这些网页；页上有“保护令 / 骚扰 / 递交”之类的站内链接就再跟一层（规定常在下一层，2026-12-22 亚特兰大就是）。 */
 export async function readPages(urls, request = fetch, kind = 'harassment') {
   const follow = urgent(kind) ? /restraining|injunction|ex.?parte|emergency|civil/i : /protective|protection order|restrain|stalk|harass|peace order|injunction|violence resource/i;
@@ -176,9 +191,11 @@ export async function readPages(urls, request = fetch, kind = 'harassment') {
   const read = async (url) => {
     seen.add(url);
     let html = '';
+    let pdf = null;
     const keep = async (...a) => {
       const res = await request(...a);
       if (!html && res.ok && /text\/html/i.test(res.headers.get('content-type') || '')) html = await res.clone().text().catch(() => '');
+      if (!pdf && res.ok && urgent(kind) && /application\/pdf/i.test(res.headers.get('content-type') || '') && Number(res.headers.get('content-length') || 0) <= PDF_MAX) pdf = await res.clone().arrayBuffer().catch(() => null);
       return res;
     };
     let text = '';
@@ -187,13 +204,14 @@ export async function readPages(urls, request = fetch, kind = 'harassment') {
       text += `${t.replace(/\n\[more: call again[^\]]*\]$/, '')}\n`;
       if (!/\[more: call again/.test(t)) break;
     }
+    if (pdf && pdf.byteLength <= PDF_MAX) text = await pdfText(pdf).catch(() => '');
     const links = [...html.matchAll(/<a\b[^>]*href="([^"#]+)"[^>]*>([\s\S]{0,300}?)<\/a>/gi)]
       .filter(([, href, label]) => follow.test(`${href} ${label.replace(/<[^>]*>/g, ' ')}`))
       .flatMap(([, href]) => { try { const u = new URL(href.replace(/&amp;/g, '&'), url); return u.hostname === new URL(url).hostname ? [u.href.replace(/^http:/, 'https:')] : []; } catch { return []; } });
     return { url, text: onTopic(text, kind) ? windowOf(text) : '', links };
   };
   const first = await Promise.all(urls.map(read));
-  const more = officialUrls([...new Set(first.flatMap((p) => p.links))].filter((u) => !seen.has(u)).join('\n')).slice(0, 5);
+  const more = officialUrls([...new Set(first.flatMap((p) => p.links))].filter((u) => !seen.has(u)).join('\n'), [], kind).slice(0, 5);
   const second = await Promise.all(more.map(read));
   return [...first, ...second].filter((p) => p.text.length > 200).slice(0, 9).map(({ url, text }) => ({ url, text }));
 }
@@ -201,7 +219,7 @@ export async function readPages(urls, request = fetch, kind = 'harassment') {
 /** 整个流程。chat(body) 调模型返回 { text }。 */
 export async function lookUpCourt({ state, place, chat, request = fetch, kind = 'harassment' }) {
   const found = await Promise.all([chat(searchBody(state, place, kind)), chat(secondBody(state, place, kind))]);
-  const pages = await readPages(officialUrls(found.map((f) => f.text).join('\n')), request, kind);
+  const pages = await readPages(officialUrls(found.map((f) => f.text).join('\n'), [], kind), request, kind);
   pages.push({ url: '', text: found[0].text.replace(/https?:\S+/g, ' ').slice(0, 4000) });
   return verify((await chat(readBody(state, place, pages, kind))).text, pages);
 }
