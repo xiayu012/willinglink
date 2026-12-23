@@ -376,6 +376,8 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const made = await talk(undefined, "We are renting a house in an HOA in Nevada and got fined for a dying bush", { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: {} }), call("draft_letter", { id: "fine-dispute", facts: { state: "Nevada", fines: "a dying bush" } })] }, { content: "Ready." }) });
   assert.equal(made?.drafts.some((x) => x.id === "authority-request"), false);
   assert.match(made?.drafts.find((x) => x.id === "fine-dispute")?.body ?? "", /I rent this home\. I am not its owner\./);
+  // 下一轮浏览器带回来时，这一项还在
+  assert.equal(cleanBrainState(JSON.parse(JSON.stringify(made?.state)))?.drafts.find((x) => x.id === "fine-dispute")?.values.renter, true);
 }
 {
   const { keepAsks } = await import("./also-ask");

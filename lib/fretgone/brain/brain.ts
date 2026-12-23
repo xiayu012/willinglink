@@ -771,7 +771,9 @@ const cleanDrafts = (raw: unknown): Draft[] =>
   (Array.isArray(raw) ? raw : []).flatMap((d) => {
     const f = listed.find((x) => x.id === d?.id);
     const form = f && formOf(f.id);
-    return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
+    // 代码自己认出来的两项（独栋还是公寓、是不是租客）不是栏位，clean 会丢掉：带上，不然下一轮页面重排信时又变回业主的说法。
+    const kept = { ...(/^(hoa|condo)$/.test(String(d?.values?.homeKind)) ? { homeKind: String(d.values.homeKind) } : {}), ...(d?.values?.renter === true ? { renter: true } : {}) };
+    return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? { ...clean(form, (d.values ?? {}) as Record<string, unknown>), ...kept } : {}, missing: [] }] : [];
   });
 /** 只有以前写过的信、没有对话原文的一段（邮件第二封来时用）。 */
 export const stateFromLetters = (letters: unknown): BrainState | undefined => {
