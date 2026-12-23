@@ -886,6 +886,14 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   assert.equal(alsoReady("Your letter is ready.", four.slice(0, 1)), "");
   assert.equal(alsoReady("They are all on your screen.", four), "");
 }
+// 2026-12-23 读帖 x4kyaz：业主会人数不够，董事会说自己可以定，问归谁定，另给全体业主一封凑人数
+{
+  const said = "I'm in a condo in Washington state. At our annual meeting there was no quorum. The board says they can just pass the new rules and the budget on their own.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "rules-vote", facts: { state: "Washington", condo: true, problems: ["novote"], rule: "the new rules and the budget" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "rules-vote");
+  assert.match(d?.body ?? "", /who decides it: the owners or the board/);
+  assert.match((await import("../features/registry")).manifestById("rules-vote")?.second?.(d?.values as never)?.body ?? "", /Too few of us came/);
+}
 // 2026-12-23 读帖 k6a5z2、1qzue6i：信里已经要“哪一条，没有就书面确认”，补问又来一遍
 {
   const { keepAsks } = await import("./also-ask");

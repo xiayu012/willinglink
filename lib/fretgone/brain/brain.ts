@@ -37,6 +37,7 @@ import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { leftClosedSession } from "./first-step";
+import { boardAfterNoQuorum } from "@/workers/gmail/no-quorum.mjs";
 import { notInMyPapers } from "@/workers/gmail/bought-papers.mjs";
 import { hoaStartedLater, nobodyVoted, notInRegister, onlyRestrictions, paidDues, saidNeverSetUp } from "@/workers/gmail/authority-request.mjs";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
@@ -647,6 +648,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 自己花钱请的公司被要求退掉：没有“怎么通过的规则”可问，改问哪一条管得到业主自己家（2026-12-23 俄亥俄公寓帖，1atib6i）。
   // 买房时给的文件里没有这条规矩（2026-12-23，wrjehy）：宠物的另有一封。
   if (id === "rules-vote" && notInMyPapers(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "papers"])];
+  // 业主会人数不够，董事会说自己可以定（2026-12-23，x4kyaz）：不再问“怎么通过的”，改问归谁定，并补开一次会。
+  if (id === "rules-vote" && boardAfterNoQuorum(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "noquorum"])];
   if (id === "rules-vote" && got.service === undefined && old?.values.service === undefined && ownCompany(said)) got.service = true;
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
