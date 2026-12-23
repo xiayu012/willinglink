@@ -265,7 +265,7 @@ async function withLawNote<T extends { error?: string }>(out: T, state: BrainSta
   const body = m.letter({ ...m.defaults, ...draft.values });
   if (/§/.test(body)) return out;
   const f = listed.find((x) => x.id === id);
-  const note = await legalBasis(st, `${f?.title ?? id}: ${f?.what ?? ""}`, async (system, user) => String((await call({ system, note: "", messages: [{ role: "user", content: user }], tools: [], timeout: 25_000, maxTokens: 500 }))?.message.content ?? ""));
+  const note = await legalBasis(st, `${f?.title ?? id}: ${f?.what ?? ""}`, async (system, user) => String((await call({ system, note: "", messages: [{ role: "user", content: user }], tools: [], timeout: 25_000, maxTokens: 500 }))?.message.content ?? ""), undefined, draft.values.homeKind);
   if (note) draft.lawNote = note;
   return out;
 }

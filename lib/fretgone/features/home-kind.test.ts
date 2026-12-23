@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { openMeetingsLetter } from "@/workers/gmail/open-meetings.mjs";
-import { homeKind, isRenter, onlyTheirKind } from "./home-kind";
+import { homeKind, isRenter, lawFits, onlyTheirKind } from "./home-kind";
 
 assert.equal(homeKind("We are a single family HOA in North Carolina"), "hoa");
 assert.equal(homeKind("my condo board"), "condo");
@@ -11,6 +11,14 @@ assert.doesNotMatch(onlyTheirKind(body, "hoa"), /47C|condominium/i);
 assert.doesNotMatch(onlyTheirKind(body, "condo"), /47F|If instead/);
 assert.match(onlyTheirKind(body, "condo"), /Please send me/);
 assert.equal(onlyTheirKind(body, ""), body);
+const NC47F = "https://www.hopb.co/north-carolina-hoa-laws-planned-community-act-chapter-47f";
+const NC47C = "https://www.hopb.co/north-carolina-hoa-laws-condominium-act-chapter-47c";
+assert.ok(!lawFits(NC47F, "condo") && lawFits(NC47C, "condo"));
+assert.ok(lawFits(NC47F, "hoa") && !lawFits(NC47C, "hoa"));
+assert.ok(lawFits(NC47F, "") && lawFits(NC47C, undefined));
+for (const both of ["https://www.hopb.co/nevada-uniform-common-interest-ownership-act-chapter-116", "https://www.hopb.co/california-davis-stirling-common-interest-development-act"]) assert.ok(lawFits(both, "condo") && lawFits(both, "hoa"));
+assert.ok(!lawFits("https://www.hopb.co/illinois-common-interest-community-association-act-765-ilcs-160", "condo"));
+assert.ok(lawFits("https://www.hopb.co/illinois-condominium-property-act-765-ilcs-605", "condo"));
 console.log("home kind ok");
 
 // 租客（2026-12-23）

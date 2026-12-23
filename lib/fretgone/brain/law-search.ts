@@ -1,6 +1,7 @@
 // 问到时现查本州法条（2026-12-21 jimmy 同意）：全部州的法条段落建一次语义索引放在 fretgone.law_passage，
 // 用问的话和“法条腔”两种问法各找几段。考题（含例外推翻一般规定的刁钻题）见本地工具目录 lawindex.mjs 那一套。
 import postgres from "postgres";
+import { lawFits } from "@/lib/fretgone/features/home-kind";
 
 const MODEL = "alibaba/qwen3-embedding-8b";
 const DIM = 512;
@@ -69,8 +70,8 @@ export async function searchSamples(state: string, questions: string[]): Promise
 const norm = (s: string) => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
 
 /** 信里没有法律依据时，现查本州条文补一句：引的原句必须逐字在条文里，对不上就不放（2026-12-21 jimmy：现查要进功能流程）。 */
-export async function legalBasis(state: string, about: string, ask: (system: string, user: string) => Promise<string>, search: typeof searchLaw = searchLaw): Promise<string | null> {
-  const passages = await search(state, [about, `${about}. What the statute requires of the association or gives the owner, any deadline, and exceptions.`]).catch(() => []);
+export async function legalBasis(state: string, about: string, ask: (system: string, user: string) => Promise<string>, search: typeof searchLaw = searchLaw, kind?: unknown): Promise<string | null> {
+  const passages = (await search(state, [about, `${about}. What the statute requires of the association or gives the owner, any deadline, and exceptions.`]).catch(() => [])).filter((p) => lawFits(p.url, kind));
   if (!passages.length) return null;
   const raw = await ask(
     'From the statute passages, pick the one sentence or clause that most directly gives this owner a right, or puts a duty or deadline on the association, for the matter described. Answer only JSON: {"cite":"the section number as written in the passage","quote":"that sentence copied exactly, at most 300 characters"}. If no passage says so plainly, answer {"cite":"","quote":""}. Skip passages that are summaries or commentary.',
