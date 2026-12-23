@@ -994,5 +994,14 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   const made = await talk(undefined, said, { call: script({ content: "Yes, bring it up, without names." }) });
   assert.ok(JSON.stringify(made?.offers ?? made).includes("dues-for-all"));
 }
+// 一投诉就发通知、从不核实，邻居还进后院（2026-12-23，wynsao）：它只填了事由，代码照原话补勾，另出一张给邻居
+{
+  const said = "We're in Kansas. Our neighbor is trespassing in our backyard, which has a gated privacy fence; I caught them on camera. The manager keeps issuing violations about weeds after complaints, without proof. They told me it was too late to dispute.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "violation-response", facts: { about: "weeds", stance: "disagree", state: "Kansas" } })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "violation-response");
+  assert.match(d?.body ?? "", /I am not asking who complained[\s\S]*sets a deadline to dispute[\s\S]*taken inside my fence[\s\S]*58-4608\(c\)/);
+  const { manifestById } = await import("../features/registry");
+  assert.match(manifestById("violation-response")?.second?.({ ...d?.values } as never)?.body ?? "", /do not come onto my property again/);
+}
 console.log("brain ok");
 })();
