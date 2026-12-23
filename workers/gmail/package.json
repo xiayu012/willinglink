@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node reply.test.mjs && node sender-names.test.mjs && node gmail-send.test.mjs && node apps-script.test.mjs && node apps-script-source.test.mjs && node financial-records.test.mjs && node financial-discussion.test.mjs && node board-review.test.mjs && node court-records.test.mjs && node court-forms.test.mjs && node injunctive-relief.test.mjs && node owner-powers.test.mjs"
+    "test": "node reply.test.mjs && node sender-names.test.mjs && node gmail-send.test.mjs && node apps-script.test.mjs && node apps-script-source.test.mjs && node financial-records.test.mjs && node read-document.test.mjs && node received-records.test.mjs && node financial-discussion.test.mjs && node board-review.test.mjs && node court-records.test.mjs && node court-forms.test.mjs && node injunctive-relief.test.mjs && node owner-powers.test.mjs"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.0.13",
     "exceljs": "4.4.0",
     "google-auth-library": "^9.15.1",
+    "jszip": "^3.10.1",
     "pdfjs-dist": "6.5.438",
     "postgres": "^3.4.5"
   },
