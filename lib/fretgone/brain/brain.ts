@@ -507,6 +507,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "records" && notInRegister(theirWords(state)) && !state.drafts.some((d) => d.id === "records")) return { error: "They could not find the association in the state's register, and this letter relies on it being one. Draft authority-request with unregistered true: it asks how the association was set up and what the dues paid for, and a second letter asks the other owners." };
   // 几户邻居后来自己成立的协会：回它的违规通知、请它改规矩，都等于先认了它管得着。通知在“凭什么管我”那封里一起争（2026-12-23，wh8w0q）。已经开了罚款的罚款异议照写。
   if (["vehicle-rule", "violation-response", "change-request", "exception-request"].includes(id) && hoaStartedLater(theirWords(state)) && !state.drafts.some((d) => d.id === id)) return { error: "Neighbors set this association up after they bought, and whether it has any power over their home is the question. This letter would accept its rules. Draft authority-request instead and put what the notice is about in rule, and how long it has been that way in since: it disputes the notice too." };
+  // 上门的是“他们的一个会员”，信里却写成“董事会的一位董事”（2026-12-23，x8b8ar，线上实测）。没说过对方是董事的，不写这一封。
+  if (id === "board-conduct" && onlyMember(theirWords(state))) return { error: "They said a member of the association did this, not a director, and this letter calls that person a director. Do not draft it. If they dispute that the association has power over their home, draft authority-request; for conduct toward them, harassment-order." };
   // 协会早解散了，通知是县里寄的：原来写出一封“致董事会，请不要罚我”（2026-12-23，x84y4t，线上实测）。能结案的只有县里。
   if (["violation-response", "fine-dispute", "vehicle-rule", "authority-request", "equal-enforcement"].includes(id) && hoaGone(theirWords(state)) && reportedToCounty(theirWords(state)) && !state.drafts.some((d) => d.id === id)) return { error: "The association was dissolved and the notices come from the county or city, so there is no board to write to. Draft county-complaints instead, with exHoa true." };
   // 对方认了错、答应赔、他也接受了：再写“停工、出示授权、否则上法院”就把谈成的事推翻了（2026-12-23，1cwvxm7）。
@@ -824,6 +826,8 @@ export function letterPromised(text: string) {
     || /\b(I'll|I will|I can|want me to|shall I)\b[^.!?\n]{0,30}\b(write|draft|prepare)\b/i.test(text)
     || /(再|接着|然后|可以|要)[^。！？\n]{0,20}(发|寄|写)[^。！？\n]{0,20}(信|书面|函|通知)/.test(text);
 }
+/** 做这件事的人只说是协会的会员，没说是董事、主席或物业。 */
+export const onlyMember = (said: string) => /\b(?:one of (?:the|their|its) (?:\w+ )?members|(?:an? |the )?hoa members?|members? of (?:the|their) (?:hoa|association))\b/i.test(said) && !/\b(?:directors?|presidents?|treasurers?|secretar(?:y|ies)|chair\w*|board|officers? of|managers?|management)\b/i.test(said);
 /** 让人“回个 yes 我再写”：他来就是要这封信，多跑一趟是劳动（2026-12-21 邮件实测：另写了滞纳金信，该回董事会的那封却让人先回 yes）。 */
 export const askedForYes = (text: string) => /\b(reply|say|answer|write back)\s+(with\s+)?["'“]?yes["'”]?\b[^.!?\n]{0,60}\b(write|draft|prepare)/i.test(text) || /回(复|个)[^。！？\n]{0,6}[“"]?(要|好|是|yes)[”"]?[^。！？\n]{0,20}(写|起草)/.test(text);
 /** 回话里已经把整段要发的文字给出来了，就别再催它另起一封（2026-12-21 邮件实测：给了原话又附一封重复的旧信，看的人不知道发哪封）。 */

@@ -902,6 +902,15 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   assert.match(made?.drafts[0]?.body ?? "", /written result|the result/);
   assert.equal(made?.drafts[0]?.values.exHoa, true);
 }
+// 2026-12-23 读帖 x8b8ar：问用户的话不进信；对方只是会员的，不写“一位董事”那封
+{
+  const { keepAsks } = await import("./also-ask");
+  assert.deepEqual(keepAsks(["Which state is your home in?", "What state is the property in?", "Tell me which section allows this charge on my lot."], { said: "", read: "", body: "1. A copy of the declaration." }), ["Tell me which section allows this charge on my lot."]);
+  const { onlyMember } = await import("./brain");
+  assert.equal(onlyMember("An HOA that isn't in my deed. On Sunday one of their members came onto my property and argued with me."), true);
+  assert.equal(onlyMember("One of the board members came to my house and yelled."), false);
+  assert.equal(onlyMember("The president screamed at one of the members."), false);
+}
 // 2026-12-23 读帖 k6a5z2、1qzue6i：信里已经要“哪一条，没有就书面确认”，补问又来一遍
 {
   const { keepAsks } = await import("./also-ask");
