@@ -8,6 +8,7 @@ import { commonUse } from './common-use.mjs';
 import { vehicleLawFor } from './work-vehicle.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
+import { petBoughtJointItems, petBoughtLetter } from './pet-bought.mjs';
 
 export const HOME_RULES_DAYS = 14;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
@@ -17,6 +18,7 @@ const sign = (name, home) => ([name, home].filter(Boolean).length ? ['', ...[nam
 
 export const PET_ISSUES = {
   stay: 'Let the pets already here stay',
+  bought: 'My papers said pets are allowed, then I was told they are banned',
   limit: 'A breed, size or number limit',
   complaint: 'A complaint about my pet (barking, leash, waste)',
   remove: 'I was told to remove my pet',
@@ -148,6 +150,7 @@ function petWalkLetter({ where = '', story = '', others = '', offer = '', state 
 
 /** 同一件事请邻居联署：走现成的联名信流程 [FG-SM]（special-meeting.mjs），这里只出要求清单。每项不超过 300 字，不带冒号（收信程序会当成标签）。 */
 export function petJointItems({ issue = '', state = '', where = '', today = fineToday() }) {
+  if (issue === 'bought') return petBoughtJointItems(today);
   if (issue === 'walk') return [
     `Let dogs be walked on ${placeOf(where)}, on a leash and with waste picked up at once, under one rule for every resident`,
     'Pause the current rule on where dogs may be walked, and send no fine under it, until the board has decided',
@@ -162,10 +165,11 @@ export function petJointItems({ issue = '', state = '', where = '', today = fine
   ];
 }
 
-export function petRuleLetter(/** @type {{ issue?: string, where?: string, whose?: string, ruleWhen?: string, pet?: string, since?: string, story?: string, others?: string, offer?: string, state?: string, condo?: boolean, nyc?: boolean, senior?: boolean, hoaName?: string, name?: string, home?: string, today?: string }} */ a) {
+export function petRuleLetter(/** @type {{ issue?: string, where?: string, whose?: string, ruleWhen?: string, pet?: string, since?: string, story?: string, others?: string, offer?: string, state?: string, condo?: boolean, nyc?: boolean, senior?: boolean, hoaName?: string, boughtWhen?: string, documents?: string, told?: string, name?: string, home?: string, today?: string }} */ a) {
   const { issue = '', ruleWhen = '', pet = '', since = '', story = '', others = '', offer = '', state = '', condo = false, nyc = false, senior = false, hoaName = '', name = '', home = '', today = fineToday() } = a;
   if (issue === 'stay') return petStayLetter({ ...a, today });
   if (issue === 'walk') return petWalkLetter({ ...a, today });
+  if (issue === 'bought') return petBoughtLetter({ ...a, today });
   const due = addDays(today, HOME_RULES_DAYS);
   const law = issue === 'limit' || issue === 'remove' ? petLaw({ state, condo, ruleWhen, nyc, senior }) : '';
   return [
