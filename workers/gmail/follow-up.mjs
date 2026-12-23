@@ -11,7 +11,7 @@
 // 对外以「某某业主的助理」说话，不报 FretGone 的名字（我们是业主手里的工具）。
 import { human } from './dates.mjs';
 import { everyHomeUrl } from './every-home-link.mjs';
-import { typesAsked } from './received-records.mjs';
+import { typesInAsk } from './received-records.mjs';
 import { addDays, stripForward } from './fine-dispute.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
 const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
@@ -174,7 +174,7 @@ export function relayToOwner(ref, text) {
 /** 问的是文件、对方一直没给：给他一个填好的页面，把“我问过、还没收到”发给每一户（2026-12-23）。问别的事（修东西、约时间）不加，
  *  电话里已经答了话的也不加：那时说“还没收到”会把人家冤枉了。 */
 const everyHome = (ref, c) => {
-  const url = typesAsked(c.need || '').length ? everyHomeUrl(`FU:${ref}`) : '';
+  const url = typesInAsk(c.need).length ? everyHomeUrl(`FU:${ref}`) : '';
   return url ? ['', 'If this concerns the other owners too, ask every home. This page is filled in with what you asked for and when. You choose the question, and nothing goes out until you send it:', url] : [];
 };
 
