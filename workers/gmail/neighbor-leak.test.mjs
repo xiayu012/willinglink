@@ -22,10 +22,10 @@ assert.match(full, /copy to the board of Bay Vista HOA/);
 assert.match(full, /\n\nAna Ruiz\nUnit 3B$/);
 assert.doesNotMatch(full, /\.\./);
 
-const il = neighborBoardLetter({ state: 'Illinois', condo: true, today: '2026-12-16' });
-assert.match(il, /765 ILCS 605\/18\.4\(j\)/);
-assert.doesNotMatch(neighborBoardLetter({ state: 'Illinois', condo: false, today: '2026-12-16' }), /ILCS/);
-assert.doesNotMatch(neighborBoardLetter({ state: 'Texas', condo: true, today: '2026-12-16' }), /ILCS/);
+const il = neighborBoardLetter({ state: 'Illinois', today: '2026-12-16' });
+assert.match(il, /If our building is covered by 765 ILCS 605\/18\.4\(j\)/);
+assert.doesNotMatch(neighborBoardLetter({ state: 'Texas', today: '2026-12-16' }), /ILCS/);
+assert.doesNotMatch(neighborBoardLetter({ state: 'Michigan', today: '2026-12-16' }), /§/);
 assert.doesNotMatch(il, /\[/);
 assert.match(il, /by December 23, 2026/);
 // 1pcf8kk：水从隔壁墙里来、五个月前就停了。不许写“楼上”，不许写“仍在进水”，“on about” 要顺过来。
@@ -36,4 +36,24 @@ const boardPast = neighborBoardLetter({ state: 'Georgia', symptoms: 'a stain by 
 assert.doesNotMatch(boardPast, /still entering|above mine/);
 assert.match(boardPast, /I have not had an answer\. What I see: a stain by the front door\./);
 assert.match(neighborBoardLetter({ state: 'Georgia', urgent: true, today: '2026-12-23' }), /and the water is still entering my unit\./);
+// 1lvmwoz：水管工已查明是隔壁淋浴管漏、物业经理不回、协会不管、托梁烂了。
+const known = { unit: 'next door', firstNoticed: 'three weeks ago', found: 'a slow leak in the shower plumbing of your unit', noAnswer: true, shared: 'the floor joists and the wall between us', today: '2026-12-23' };
+const traced = neighborLeakLetter({ ...known, state: 'California' });
+assert.match(traced, /^To the owner of the home next door,/);
+assert.doesNotMatch(traced, /do not know yet/);
+assert.match(traced, /found so far: a slow leak in the shower plumbing/);
+assert.match(traced, /written permission for my plumber/);
+assert.match(traced, /pass this to the owner today/);
+assert.doesNotMatch(traced, /§/); // 加州没有业主之间互相让路的条文
+assert.match(neighborLeakLetter({ ...known, state: 'Colorado' }), /If our building is covered by C\.R\.S\. §38-33\.3-307/);
+assert.doesNotMatch(neighborLeakLetter({ ...known, state: 'Florida' }), /§/); // 佛州只给协会进门权，不对邻居说
+const boardToo = neighborBoardLetter({ ...known, state: 'California' });
+assert.match(boardToo, /3\. Inspect the damage to the floor joists and the wall between our two units/);
+assert.match(boardToo, /^To the Board of Directors\n\nI have tried to reach the owner of the home next door about water/);
+assert.match(boardToo, /shower plumbing of their unit/);
+assert.match(neighborBoardLetter({ ...known, firstWritten: 'three weeks ago' }), /^To the Board of Directors\n\nI wrote to the owner of the home next door three weeks ago about/);
+assert.match(boardToo, /§4775\(a\)\(1\) makes the association responsible/);
+assert.match(boardToo, /4\. Tell me whether the association has reported/);
+assert.doesNotMatch(neighborBoardLetter({ state: 'California', today: '2026-12-23' }), /4775|common area/);
+assert.match(neighborLeakLetter({ unit: 'Unit B' }), /^To the owner of Unit B,/);
 console.log('neighbor-leak tests passed');
