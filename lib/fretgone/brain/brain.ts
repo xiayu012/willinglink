@@ -1,6 +1,7 @@
 import { BASICS } from "./basics";
 import { changeSaid } from "@/workers/gmail/change-request.mjs";
 import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
+import { changeSaid, cityWantsLetter, developerDecides } from "@/workers/gmail/change-request.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
 import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
 import { keepAsks, withAlsoAsk } from "./also-ask";
@@ -440,6 +441,11 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "change-request" && !got.change && !old?.values.change && changeSaid(said)) got.change = changeSaid(said);
   // 二十年没开年会、章程里找不到罚款，他都说了，它一项没勾：从原话里补（2026-12-23，s4nbwy）。
   if (id === "open-meetings" && meetingProblemsSaid(said).length) got.problems = [...new Set([...((Array.isArray(got.problems) ? got.problems : Array.isArray(old?.values.problems) ? old?.values.problems : []) as string[]), ...meetingProblemsSaid(said)])] as string[];
+  // 市里要协会的信、小区还在开发商手里：他说过就勾上，信才会要那封信、才会写给开发商（2026-12-23，1ezdxww）。
+  if (id === "change-request" && got.permit === undefined && old?.values.permit === undefined && cityWantsLetter(said)) got.permit = true;
+  if (id === "change-request" && got.developer === undefined && old?.values.developer === undefined && developerDecides(said)) got.developer = true;
+  // 他让我们“留空”，它就在话里塞“(section blank: ____)”，信里照印：括号里的空白去掉（同一帖）。
+  for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /_{2,}/.test(x)) got[k] = x.replace(/\s*\([^()]*_{2,}[^()]*\)/g, "").trim();
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
   // 罚款已经开了，信里不能还写“请先别罚我”（2026-12-23，inrqty）。
   if (id === "violation-response" && !got.fine && !old?.values.fine) { const x = finedAmount(said); if (x) got.fine = x; }
