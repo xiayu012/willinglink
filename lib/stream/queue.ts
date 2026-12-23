@@ -4,12 +4,11 @@ import "server-only";
 // 判断只负责往队列里排单（enqueueBatch），这里按类型、公平地把单子做掉。
 // 每个工厂有自己的一条道，交给谁做写在它自己的登记里（record/workflows.ts），这里不认识任何具体工厂。
 
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import postgres from "postgres";
 import { settleScene } from "./credit";
-import { freshLatent, LATENT_FACTORY } from "./latent/genome";
 import { lookLater } from "./moderate/look";
-import { imagesToday, SOURCE_SINCE, saveImage } from "./recipe/store";
+import { imagesToday, saveImage } from "./recipe/store";
 import { describeWork } from "./record";
 import { type Maker, SubmitError } from "./record/format";
 import { WORKFLOWS } from "./record/workflows";
@@ -159,23 +158,6 @@ async function finish(id: string, ok: boolean, attempts: number) {
   }
 }
 
-/** 这张的下一代已经在排队或在做了吗。 */
-export async function childrenQueued(
-  visitor: string,
-  head: string
-): Promise<boolean> {
-  const sql = db();
-  try {
-    const [row] = await sql<{ n: number }[]>`
-      select count(*)::int n from stream.job j join stream.artifact a on a.id = j.artifact_id
-      where j.visitor = ${visitor} and j.status in ('queued', 'running', 'done')
-        and ${head}::uuid = any(a.parents)`;
-    return (row?.n ?? 0) > 0;
-  } finally {
-    await sql.end();
-  }
-}
-
 // ── 投递 ────────────────────────────────────────────────
 // 我们的队列只管“先做什么”（优先级、每人轮流）；做交给各工厂自己的服务，投递就走，
 // 不在请求里守着等。做好了对方回调 /api/stream/done，存好后再投下一批。
@@ -203,7 +185,6 @@ function publicBase(): string {
 
 /** 每条道各投各的：一条道出问题，不耽误别的道。 */
 export async function dispatch(): Promise<number> {
-  // 公共库存不再自动补（老板 2026-12-22：再也不要生成了）。topUpStock 留着不调用。
   const sent = await Promise.all(
     (await lanes())
       .filter(({ maker }) => maker.ready())
@@ -418,86 +399,7 @@ export async function completeJobs(
 }
 
 // ── 公共库存 ────────────────────────────────────────────────
-// 新来的人、刷得快的人，不能一下刷到旧图：平时就按全世界的底分预先画好一批新图摆着。
-// 库存的单子优先级最低，只用别人用剩的 GPU；画多少有上限，不浪费；三天没人刷的会过期。
+// 以前没人留下图时会按全世界的底分自动补一批新图（topUpStock）。老板 2026-12-22：再也不要自动生成，
+// 代码撤掉了。批量导入的提示词（../produce/import.ts）还用这个身份排单。
 
 export const STOCK_OWNER = "__stock";
-
-function stockTarget(): number {
-  // 150 → 60（老板 2026-12-14 同意的省钱第 1 条：少画没人看的图）
-  const n = Number(process.env.STREAM_STOCK_TARGET ?? 60);
-  return Number.isFinite(n) && n >= 0 ? n : 60;
-}
-
-/** 公共库存不够就补一批（排进队列，优先级 0）。 */
-export async function topUpStock(): Promise<number> {
-  const target = stockTarget();
-  const maker = await WORKFLOWS[LATENT_FACTORY].make?.maker();
-  if (target === 0 || !maker?.ready()) {
-    return 0;
-  }
-  const sql = db();
-  let have = 0;
-  let queued = 0;
-  try {
-    // 最近 15 分钟没有真人在刷，就不补：没人看的图不画。
-    const [active] = await sql<{ n: number }[]>`
-      select count(*)::int n from stream.served
-      where created_at > now() - interval '15 minutes'
-        and visitor not like 'robot%' and visitor <> ${STOCK_OWNER}`;
-    if ((active?.n ?? 0) === 0) {
-      // 一张图都没有时，没有图发给谁，也就没有“真人在刷”的记录：照补，不然永远空着。
-      const [any] = await sql`select 1 from stream.image limit 1`;
-      if (any) {
-        return 0;
-      }
-    }
-    // 好几张图同时画完时，回调会同时来补库存，各补一批就超过排队上限、互相挤掉（白建单）。
-    // 20 秒内补过就不再补。
-    const [recent] = await sql<{ n: number }[]>`
-      select count(*)::int n from stream.job
-      where visitor = ${STOCK_OWNER} and created_at > now() - interval '20 seconds'`;
-    if ((recent?.n ?? 0) > 0) {
-      return 0;
-    }
-    // 库存够不够，要看正在刷的人还有多少张没见过，不是池子里一共有多少张：
-    // 以前按总数算，他刷过的也算库存，于是“库存是满的”、一张不补，他那边却早就刷完了（2026-12-15）。
-    // 几个人同时在刷，按最缺的那个人算。再加上排队和在画的。
-    const [row] = await sql<{ n: number }[]>`
-      with viewer as (
-        select visitor from stream.served
-        where created_at > now() - interval '15 minutes'
-          and visitor not like 'robot%' and visitor <> ${STOCK_OWNER}
-        group by visitor order by max(created_at) desc limit 10),
-      stock as (
-        select a.id from stream.artifact a join stream.image i on i.artifact_id = a.id
-        where a.owner = ${STOCK_OWNER} and a.created_at > ${SOURCE_SINCE}::timestamptz
-          and a.created_at > now() - interval '3 days')
-      select (
-        (select count(*) from stream.job where visitor = ${STOCK_OWNER} and status in ('queued', 'running'))
-        + coalesce((select min(n) from (
-            select (select count(*) from stock where not exists (
-              select 1 from stream.served s where s.visitor = v.visitor and s.artifact_id = stock.id)) as n
-            from viewer v) unseen), 0))::int as n`;
-    have = row?.n ?? 0;
-    const [q] = await sql<{ n: number }[]>`
-      select count(*)::int n from stream.job where visitor = ${STOCK_OWNER} and status = 'queued'`;
-    queued = q?.n ?? 0;
-  } finally {
-    await sql.end();
-  }
-  // 一次最多补到排队上限，超出的会被挤掉。
-  const need = Math.min(queueLimit(STOCK_OWNER) - queued, target - have);
-  if (need <= 0) {
-    return 0;
-  }
-  const items = Array.from({ length: need }, () => ({
-    id: randomUUID(),
-    genome: freshLatent(Math.random) as unknown,
-    arm: "control" as const,
-    maker: null,
-    parents: [] as string[],
-  }));
-  await enqueueBatch(STOCK_OWNER, LATENT_FACTORY, items);
-  return need;
-}
