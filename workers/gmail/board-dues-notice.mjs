@@ -5,6 +5,7 @@
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { amountText, greeting, human } from './dates.mjs';
 import { duesLawLines, duesRule } from './dues-notice-rules.mjs';
+import { collectionCosts, costNote } from './collection-costs.mjs';
 
 export const DUES_DAYS = 14;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -70,7 +71,7 @@ export function secondDuesNotice(p) {
     '',
     'If something makes this hard right now, tell us. A family member or anyone you trust can contact us for you, if you tell us in writing that they may.',
     '',
-    `If we hear nothing by then, the board will decide on the next step that our documents and the law allow. That can be a claim in court or handing the account to a lawyer. The cost may be added to what you owe where the documents or the law allow it. We would rather agree on a plan.`,
+    `If we hear nothing by then, the board will decide on the next step that our documents and the law allow. That can be a claim in court or handing the account to a collection agency or a lawyer. ${collectionCosts(state, kind)?.says || 'The cost may be added to what you owe where the documents or the law allow it.'} We would rather agree on a plan.`,
     ...(law.length ? ['', ...law] : []),
     ...(contact ? ['', `Contact: ${t(contact)}.`] : []),
     ...(from ? ['', from] : []),
@@ -122,6 +123,66 @@ export function paymentAgreement({ owner = '', unit = '', amount = '', made = ''
     '',
     `For the association${name || role ? ` (${[name, role].filter(Boolean).join(', ')})` : ''}: ____________________   Date: __________`,
     ...(contact ? ['', `Questions: ${t(contact)}.`] : []),
+  ].join('\n');
+}
+
+// 第二封也过了日子（2026-12-23，r/HOA 12hsqcd：西雅图 12 户自管公寓，想把欠费交给催收公司，规矩是先比三家）。
+// 原来到这里只剩一句“董事会投票决定下一步”。现在给两样：一份能直接表决的动议，一封给每家催收公司或律师的同样的问题。
+// 动议替欠费的人守住几条：随时可以付清或谈分期；没有董事会投票，不起诉、不上留置权、不报信用记录；谁晚交都走同样几步，董事也一样。
+/** 交给催收公司或律师的动议。 @param {Record<string, any>} p */
+export function collectorMotion({ unit = '', amount = '', made = '', sent = '', agency = '', state = '', kind = 'hoa', hoaName = '', name = '', role = '' }) {
+  const amt = money(amount) || amountText(amount);
+  const parts = String(made).split(/\s*[;\n]\s*/).map(t).filter(Boolean);
+  const who = t(agency) || 'the collection agency or lawyer named below';
+  const from = [t(name), t(role)].filter(Boolean).join(', ');
+  return [
+    `To the Board of Directors${hoaName ? `, ${t(hoaName)}` : ''}`,
+    '',
+    `For our vote: hand over the unpaid account${unit ? ` of ${t(unit)}` : ''}`,
+    'Please keep this among the directors. It is about one owner\'s account.',
+    '',
+    `The account: ${amt || 'the total on the attached ledger'}${parts.length ? `, made of ${parts.join('; ')}` : ''}.`,
+    `What we did: ${t(sent) || 'a reminder and a formal second notice with a payment plan, copies attached'}. The date in the second notice passed with no payment, no plan and no written objection.`,
+    `Who pays the cost: ${costNote(state, kind)}`,
+    '',
+    'The motion:',
+    `1. The board hands this account to ${who}.`,
+    '2. Only a new vote of the board allows a lawsuit, a lien, a foreclosure or a report to a credit bureau.',
+    '3. The owner may still pay in full or agree on a payment plan at any time, and the collection then stops while payments arrive on time.',
+    '4. If the owner disputes the amount in writing, the account comes back to the board, which answers before collection goes on.',
+    '5. Only costs that our documents or the law allow go on the owner\'s account, each on its own line with the invoice.',
+    '6. Every account that is this late gets the same steps, directors\' accounts included.',
+    '',
+    ...(t(agency) ? [] : ['Agency or lawyer: _______________________________', '']),
+    'Votes: ____ yes   ____ no   ____ not voting      Date: ______________',
+    '',
+    'A director who owes money to the association, or is related to this owner, says so and does not vote.',
+    ...(from ? ['', from] : []),
+  ].join('\n');
+}
+
+/** 给每家催收公司或律师的同样几个问题，好放在一起比。不写哪一户欠钱。 @param {Record<string, any>} p */
+export function collectorQuestions({ state = '', kind = 'hoa', homes = '', hoaName = '', name = '', role = '', contact = '', today = fineToday() }) {
+  const n = String(homes).match(/\d+/)?.[0];
+  const texas = collectionCosts(state, kind)?.mode === 'notice';
+  const from = [t(name), t(role)].filter(Boolean).join(', ');
+  return [
+    'Hello,',
+    '',
+    `The board of ${t(hoaName) || 'our association'}${n ? `, ${n} homes` : ''}${state ? ` in ${state}` : ''}, is choosing who will collect unpaid assessments. We are sending the same questions to each firm. Please answer in writing by ${human(addDays(today, DUES_DAYS))}, with the same numbers:`,
+    `1. What do you charge, for each step, and who pays it if you collect nothing? ${texas ? 'Is any part of your fee contingent on what you recover, and does the association owe all of it?' : 'If you keep a share of what you collect, how much?'}`,
+    '2. Which of your charges do you add to the owner\'s account, and which law or document allows each one?',
+    `3. Are you licensed to collect debts${state ? ` in ${state}` : ' in our state'}? Please give the license number, or say why you do not need one.`,
+    '4. How many homeowners or condominium associations of our size do you work for? Please give two we can call.',
+    '5. Please send the first letter an owner would get from you. How do you handle a written dispute or a request for a payment plan?',
+    '6. Will you agree not to sue, record a lien or report to a credit bureau without our board\'s written approval?',
+    '7. How are the owners\' payments held, and how often do you pay us and send a report?',
+    '8. Do you carry liability insurance, and will you cover the association if an owner claims that you broke a debt collection law?',
+    '9. How do we end the agreement, and what do we owe if we do?',
+    '',
+    'We will compare the answers side by side before the board votes. Please do not contact any owner yet.',
+    ...(contact ? ['', `Reply to: ${t(contact)}.`] : []),
+    ...(from ? ['', from] : []),
   ].join('\n');
 }
 
