@@ -34,8 +34,8 @@ for (const x of items) {
   x.pages = await readPages(x.urls, request, kind);
   x.pages.push({ url: '', text: (a[id(x)] || '').replace(/https?:\S+/g, ' ').slice(0, 4000) });
 }
-// 至少要有一条带原句、来自法院自己网页的答案。
-const c = await run('read', (x) => readBody(x.state, x.place, x.pages, kind), (t, _host, x) => Object.values(verify(t, x.pages)).some((v) => v.url));
+// 洛杉矶、西雅图至少要有一条带原句、来自法院自己网页的答案；奥克兰的规则里没写这件事，不许编出“必须本人去”。
+const c = await run('read', (x) => readBody(x.state, x.place, x.pages, kind), (t, _host, x) => { const v = verify(t, x.pages); return x.place === 'Alameda County' ? !/^yes/i.test(v.person?.value || '') : Object.values(v).some((i) => i.url); });
 for (const x of items) {
   const answer = c[id(x)] || '';
   const kept = verify(answer, x.pages);

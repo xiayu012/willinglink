@@ -47,7 +47,7 @@ const big = await PDFDocument.create();
 const f2 = await big.embedFont(StandardFonts.Helvetica);
 const pg = big.addPage();
 for (let i = 0; i < 6; i++) pg.drawText(`Ex parte applications must be filed by 10:00 a.m. in room ${i}. The application goes to the clerk.`, { x: 20, y: 700 - i * 20, size: 8, font: f2 });
-const read = await readPages([pdfUrl], async () => new Response(await big.save(), { headers: { 'content-type': 'application/pdf' } }), 'urgent-stop');
+const read = await readPages([pdfUrl], async (_u, init) => (!/application\/pdf/.test(init.headers.accept) ? new Response('', { status: 406 }) : new Response(await big.save(), { headers: { 'content-type': 'application/pdf' } })), 'urgent-stop');
 assert.match(read[0].text, /room 5/);
 assert.deepEqual(Object.keys(verify(say({ person: { value: 'Yes, go in person.', quote: 'You must file your forms in person in the Civil Division office).', page: 1 } }), pages)), ['person']); // 句尾多一个句号不算错
 console.log('court trip tests passed');

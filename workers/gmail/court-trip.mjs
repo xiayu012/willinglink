@@ -31,7 +31,7 @@ export const ITEMS = {
   forms: 'Which forms to fill in for this request.',
 };
 const YES_NO = new Set(['online', 'person', 'mail']);
-const ABSENT = /\b(do(es)? not|don't|doesn't|not|never) (say|state|specif|identif|confirm|mention|list|make|clear|require notar)|not (confirmed|stated|specified|listed|clear)|no (information|mention)|\bno\b.{0,40}\b(is|are) (given|stated|listed|provided)|check with|if unsure/i;
+const ABSENT = /\b(do(es)? not|don't|doesn't|not|never) (say|state|specif|establish|identif|confirm|mention|list|make|clear|require notar)|not (confirmed|stated|specified|listed|clear)|no (information|mention)|\bno\b.{0,40}\b(is|are) (given|stated|listed|provided)|check with|if unsure/i;
 const NEEDS_PAGE = new Set(['address', 'phone', 'hours', 'arrive', 'fee', 'mail']);
 const orderName = (state, kind) => urgent(kind) ? URGENT_NAME : (HARASSMENT_ORDERS[state]?.order || 'a civil court order against harassment or stalking').replace(/^an? /, '');
 
@@ -192,8 +192,9 @@ export async function readPages(urls, request = fetch, kind = 'harassment') {
     seen.add(url);
     let html = '';
     let pdf = null;
-    const keep = async (...a) => {
-      const res = await request(...a);
+    const keep = async (to, init) => {
+      // 不说自己收 PDF，洛杉矶、休斯顿、华盛顿州的法院就回 406（2026-12-23）。
+      const res = await request(to, urgent(kind) ? { ...init, headers: { ...init?.headers, accept: 'text/html,text/plain,application/json,application/pdf' } } : init);
       if (!html && res.ok && /text\/html/i.test(res.headers.get('content-type') || '')) html = await res.clone().text().catch(() => '');
       if (!pdf && res.ok && urgent(kind) && /application\/pdf/i.test(res.headers.get('content-type') || '') && Number(res.headers.get('content-length') || 0) <= PDF_MAX) pdf = await res.clone().arrayBuffer().catch(() => null);
       return res;
