@@ -192,6 +192,16 @@ export function courtWarning(state) {
   ];
 }
 
+// 有人上门送传票，法院却查不到案子（读帖 2026-12-23，科罗拉多 1s98fvk）：业主认定官司是假的，只跟律所争账。
+// 科罗拉多县法院规则 303(a)：“The complaint must be filed within 14 days of the service of the summons.” 送达就能起头，法院那时还没有记录。
+// 别的州没有逐州读，只说“可能还没登上去”，不说一定。躲着不收，最后缺席判决吃亏的是业主。
+const SERVE = /\bprocess server\b|\bserv(?:e|ed|ing)\b[^.]{0,60}\b(?:summons|complaint|court papers|lawsuit)\b|\bsummons\b/i;
+/** 经过里有人来送传票，而业主没说自己已经收到法院文书。 @param {string} state @param {string} details */
+export function summonsWarning(state, details) {
+  if (!SERVE.test(String(details || ''))) return null;
+  return `Someone trying to give you a summons can mean a real case, even if the court has no record of it yet.${state === 'Colorado' ? ' In a Colorado county court a case can begin when the papers are handed to you, and the complaint may be filed up to 14 days after that (Colorado Rules of County Court Civil Procedure, Rule 303(a)).' : ''} Take the papers when they come. They show the court and your deadline to answer, and disputing the bill does not stop that deadline.`;
+}
+
 const TAG = /\[FG-AC-([a-z0-9]{6,12})\]/i;
 
 export function accountDisputeReference(subject) {
