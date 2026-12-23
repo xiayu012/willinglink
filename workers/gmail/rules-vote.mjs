@@ -25,7 +25,8 @@ export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @typ
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
-    `I am asking how ${rule ? t(rule) : 'the new rule'} was adopted${adoptedOn ? `, which I understand was around ${t(adoptedOn)}` : ''}${raised.length ? `: ${raised.join('; ')}` : ''}.`,
+    // 规则这一栏常是一整句话：放在冒号后面，怎么写都通顺（2026-12-22 两次印出拼坏的开头）。
+    `I am asking how this rule was adopted: ${rule ? t(rule) : 'the new rule'}.${adoptedOn ? ` I understand that was around ${t(adoptedOn)}.` : ''}${raised.length ? ` ${raised.join('; ').replace(/^./, (c) => c.toUpperCase())}.` : ''}`,
     '',
     `Please send me, by ${human(due)}:`,
     '1. The full text of the rule or amendment as adopted.',
