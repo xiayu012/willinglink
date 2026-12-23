@@ -33,13 +33,36 @@ async function fill(lib: PdfJs, f: CourtForm) {
   }
 }
 
+/** 法院给了开庭日期：发一封信给我们，后面一直提醒。urgent = 请法院暂停协会工程的那种（编号以 stop 开头，提醒的话不同）。 */
+export function CourtDateFollow({ zh = false, urgent = false }: { zh?: boolean; urgent?: boolean }) {
+  const [day, setDay] = useState("");
+  const [caseRef] = useState(() => `${urgent ? "stop" : ""}${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}`);
+  const dayText = day ? new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }) : "";
+  return (
+    <details>
+      <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer" }}>{zh ? "法院给了开庭日期？后面我们一直提醒你" : "Got a court date? We follow it with you to the end"}</summary>
+      <p>
+        {urgent
+          ? zh
+            ? "填上日期，把这封邮件发给我们。我们会提醒你：文件要送到谁手里、担保金、开庭带什么、命令哪天到期。邮件里不要写案情，我们只要日期。"
+            : "Pick the date and send us this email. We write to you about who must get the papers, the deposit, what to bring, and before the order runs out. Do not write about the case; we only need the date."
+          : zh
+          ? "填上日期，把这封邮件发给我们。我们会提醒你：哪天前要把文件送到对方手里、没送到怎么办、开庭带什么、拿到命令后做什么、什么时候可以续期。邮件里不要写发生了什么，我们只要日期。"
+          : "Pick the date and send us this email. We write to you before each deadline: when the papers must be handed over, what to do if they could not be, what to bring, what to do once you have the order, and when you can renew it. Do not write what happened; we only need the date."}
+      </p>
+      <label>
+        <span>{zh ? "开庭日期" : "Court date"}</span>
+        <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+      </label>
+      {day && <DraftLinks zh={zh} className={styles.idrOpenMail} to="contact@fretgone.com" subject={`Court date [FG-CD-${caseRef}]`} body={`DATE ${dayText}`} />}
+    </details>
+  );
+}
+
 export function CourtForms({ forms, blanks, filing, zh = false, onFill }: { forms: CourtForm[]; blanks: string[]; filing?: { href: string; title: string; text: string } | null; zh?: boolean; onFill?: () => void }) {
   const key = JSON.stringify(forms);
   const [made, setMade] = useState<{ key: string; urls: string[] } | null>(null);
   const [state, setState] = useState<"" | "busy" | "failed">("");
-  const [day, setDay] = useState("");
-  const [caseRef] = useState(() => Math.random().toString(36).slice(2, 10).padEnd(8, "0"));
-  const dayText = day ? new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }) : "";
   useEffect(() => () => made?.urls.forEach((u) => URL.revokeObjectURL(u)), [made]);
   if (!forms.length) return null;
   const ready = made?.key === key ? made.urls : null; // 答案改了，旧的表就不再给他
@@ -91,19 +114,7 @@ export function CourtForms({ forms, blanks, filing, zh = false, onFill }: { form
         </div>
       )}
       {state === "failed" && <p role="alert">{zh ? "表格没填成，请再点一次。" : "The forms could not be filled in. Please try again."}</p>}
-      <details>
-        <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer" }}>{zh ? "法院给了开庭日期？后面我们一直提醒你" : "Got a court date? We follow it with you to the end"}</summary>
-        <p>
-          {zh
-            ? "填上日期，把这封邮件发给我们。我们会提醒你：哪天前要把文件送到对方手里、没送到怎么办、开庭带什么、拿到命令后做什么、什么时候可以续期。邮件里不要写发生了什么，我们只要日期。"
-            : "Pick the date and send us this email. We write to you before each deadline: when the papers must be handed over, what to do if they could not be, what to bring, what to do once you have the order, and when you can renew it. Do not write what happened; we only need the date."}
-        </p>
-        <label>
-          <span>{zh ? "开庭日期" : "Court date"}</span>
-          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
-        </label>
-        {day && <DraftLinks zh={zh} className={styles.idrOpenMail} to="contact@fretgone.com" subject={`Court date [FG-CD-${caseRef}]`} body={`DATE ${dayText}`} />}
-      </details>
+      <CourtDateFollow zh={zh} />
     </div>
   );
 }

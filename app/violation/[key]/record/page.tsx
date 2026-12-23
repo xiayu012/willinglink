@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { loadEvidence } from "@/lib/fretgone/violation/evidence";
 import { loadView } from "@/lib/fretgone/violation/view";
+import { EvidenceBook } from "./evidence-book";
 import { PrintButton } from "./print-button";
 import styles from "../violation.module.css";
 
@@ -10,6 +12,8 @@ export const dynamic = "force-dynamic";
 // 整个案子一张可打印的记录：给律师、给法院带去、给下一届董事会。不是起诉状。只有董事能开。
 export default async function Page({ params }: { params: Promise<{ key: string }> }) {
   const key = decodeURIComponent((await params).key);
+  const book = await loadEvidence(key).catch(() => null);
+  if (book?.role === "asker") return <EvidenceBook k={key} v={book} />;
   const v = await loadView(key).catch(() => null);
   if (!v || v.role !== "board") notFound();
   const h = v.hearing;

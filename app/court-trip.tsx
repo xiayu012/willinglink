@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { INFLOW } from "./court-forms";
+import { CourtDateFollow, INFLOW } from "./court-forms";
 import styles from "./home.module.css";
 
 // “去法院那一趟”（2026-12-22 jimmy：先做好去窗口那一趟，全国通用；当场查；IP 只用来猜，不用来定）。
@@ -46,7 +46,7 @@ function print(s: Sheet, statement: string) {
   w.print();
 }
 
-export function CourtTrip({ state, place: known = "", statement = "", zh = false }: { state: string; place?: string; statement?: string; zh?: boolean }) {
+export function CourtTrip({ state, place: known = "", statement = "", zh = false, kind }: { kind?: "urgent-stop"; state: string; place?: string; statement?: string; zh?: boolean }) {
   const [place, setPlace] = useState(known);
   const [guess, setGuess] = useState("");
   const [sheet, setSheet] = useState<(Sheet & { for: string }) | null>(null);
@@ -64,7 +64,7 @@ export function CourtTrip({ state, place: known = "", statement = "", zh = false
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/open/court-trip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ state, place: where }) });
+      const res = await fetch("/api/open/court-trip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ state, place: where, kind }) });
       const x = (await res.json()) as Sheet;
       if (!res.ok || x.error) throw new Error(x.error || "");
       setSheet({ ...x, for: `${state}|${where}` });
@@ -114,6 +114,7 @@ export function CourtTrip({ state, place: known = "", statement = "", zh = false
           <button type="button" onClick={() => print(shown, statement)} style={{ minHeight: 44 }}>{statement ? (zh ? "打印这张清单和我的陈述" : "Print this list and my statement") : zh ? "打印这张清单" : "Print this list"}</button>
         </div>
       )}
+      {kind === "urgent-stop" && <CourtDateFollow zh={zh} urgent />}
     </div>
   );
 }

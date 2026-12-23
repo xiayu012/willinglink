@@ -10,6 +10,7 @@ import { addDays } from "@/workers/gmail/fine-dispute.mjs";
 import { approvalsNeeded, boardMail, deciderMail, directorMail, ledger, neighborMail, startMail, tally, usd } from "@/workers/gmail/violation-case.mjs";
 import { newCaseRef } from "@/workers/gmail/violation-link.mjs";
 import { fineProblem, hearingRule } from "@/workers/gmail/violation-rules.mjs";
+import { askerAct, witnessAct } from "./evidence";
 import { decisionOn, render } from "./letters";
 import { addPerson, type Case, hearingNow, type Letter, mail, moneyOf, newId, note, overLimit, patchCase, people, type Person, personOf, type Sql, today, votesOf, withDb } from "./store";
 
@@ -376,6 +377,8 @@ export async function act(key: string, body: Body) {
     if (await overLimit(sql, `act:${who.me.id}`, 150)) throw new Refused("Please try again tomorrow.");
     if (who.me.role === "board") return boardAct(sql, who.c, who.me, body);
     if (who.me.role === "owner") return ownerAct(sql, who.c, who.me, body);
+    if (who.me.role === "asker") return askerAct(sql, who.c, who.me, body);
+    if (who.me.role === "witness") return witnessAct(sql, who.c, who.me, body);
     if (who.me.role === "decider" && body.action === "vote") return vote(sql, who.c, who.me, body);
     throw new Refused("Unknown action.");
   });

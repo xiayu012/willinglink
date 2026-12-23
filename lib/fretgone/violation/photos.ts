@@ -3,6 +3,7 @@ import "server-only";
 import { imageSha256, isAllowedImageMime, readImageDimensions } from "@/lib/fretgone/inspection/image";
 import { INSPECTION_LIMITS } from "@/lib/fretgone/inspection/limits";
 import { boardMail } from "@/workers/gmail/violation-case.mjs";
+import { evidenceMail } from "@/workers/gmail/urgent-stop-mail.mjs";
 import { Refused } from "./actions";
 import { type PhotoReading, readingText, readPhoto } from "./photo-check";
 import { type Case, mail, maySee, newId, note, overLimit, patchCase, people, type Person, personOf, today, withDb } from "./store";
@@ -19,18 +20,28 @@ export async function savePhoto(key: string, base64: string, mime: string, words
     const { me, c } = who;
     if (c.stage === "closed") throw new Refused("This matter is closed.");
     if (await overLimit(sql, `photo:${me.id}`, 30)) throw new Refused("Please try again tomorrow.");
-    const purpose = me.role === "owner" ? "fixed" : c.stage === "draft" || me.role === "neighbor" ? "evidence" : "review";
+    const purpose = me.role === "owner" ? "fixed" : c.stage === "draft" || ["neighbor", "asker", "witness"].includes(me.role) ? "evidence" : "review";
     const id = newId();
     await sql`insert into fretgone.violation_photo (id, ref, person_id, role, purpose, bytes, mime, sha256, width, height, note)
       values (${id}, ${c.ref}, ${me.id}, ${me.role}, ${purpose}, ${bytes}, ${mime}, ${imageSha256(bytes)}, ${size.width}, ${size.height}, ${words || null})`;
     if (me.role === "owner") await patchCase(sql, c.ref, { fixedPhoto: id, fixedPhotoOn: today() });
-    await note(sql, c.ref, "photo", me.role === "owner" ? "Sent a photo of the repair" : me.role === "neighbor" ? "A neighbor sent a photo" : "Added a photo", me.role === "owner", me.id);
+    await note(sql, c.ref, "photo", me.role === "owner" ? "Sent a photo of the repair" : me.role === "neighbor" || me.role === "witness" ? "A neighbor sent a photo" : "Added a photo", me.role === "owner", me.id);
     return { id, me, c, bytes, mime };
   });
 }
 
 /** 交完以后在后台做：看照片，告诉董事。交的人不用等。 */
 export async function afterPhoto(p: { id: string; me: Person; c: Case; bytes: Buffer; mime: string }) {
+  // 要交给法院的照片不送去给 AI 看（免费档可能拿去改进产品），只告诉要去法院的那位业主；半小时内只说一次。
+  if (p.me.role === "asker") return;
+  if (p.me.role === "witness") {
+    await withDb(async (sql) => {
+      const [first] = await sql<{ n: number }[]>`select count(*)::int as n from fretgone.violation_photo where person_id=${p.me.id} and id <> ${p.id} and at > now() - interval '30 minutes'`;
+      if (first.n > 0) return;
+      for (const a of await people(sql, p.c.ref, "asker")) if (a.email) await mail(a.email, evidenceMail(p.c, a.id, "A neighbor sent a photo", [`${p.me.name || p.me.email || "A neighbor"} sent a photo. It is in your evidence book, with the time and the sender.`]));
+    });
+    return;
+  }
   const before = p.me.role !== "owner" ? null : await withDb(async (sql) => {
     const [b] = await sql<{ bytes: Buffer; mime: string }[]>`select bytes, mime from fretgone.violation_photo where ref=${p.c.ref} and role <> 'owner' and id <> ${p.id} order by shared desc, at desc limit 1`;
     return b ?? null;

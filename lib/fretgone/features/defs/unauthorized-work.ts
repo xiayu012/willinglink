@@ -6,7 +6,7 @@ import { checks, type FeatureManifest, SIGN, texts } from "../types";
 // 只有加州、且议程没列这件事时引 Civ. Code §4930 和 §4955（见 unauthorized-work.mjs）。
 export const unauthorizedWork: FeatureManifest = {
   id: "unauthorized-work",
-  pickNote: "When the association or a director is doing or did work without consent, on their own property or on common property (trees being cut, something torn out), and they want it stopped; not for accidental damage when what they want is to be paid. If more of it is about to happen and cannot be undone, write this letter today and offer injunctive-relief too: do not tell them mediation has to come first; some states that require it make an exception for urgent orders, so say a lawyer can ask a court for a temporary order.",
+  pickNote: "When the association or a director is doing or did work without consent, on their own property or on common property (trees being cut, something torn out), and they want it stopped; not for accidental damage when what they want is to be paid. If more of it is about to happen and cannot be undone, write this letter today with the ongoing box ticked (it asks for an answer by tomorrow) and offer urgent-stop in the same answer, which prepares the court papers. Do not tell them mediation has to come first; some states that require it make an exception for urgent orders.",
   title: "Stop work the board ordered without asking",
   what: "A director or the board had a contractor work on your property or changed your home or yard without permission: ask in writing to stop, to see the written authority, who did it and who pays for the damage.",
   example: "On Thursday, March 13, 2025, a contractor brought in by board member Ed Sorensen cut down two trees in my backyard and tore out part of my fence, saying the board had approved it. I was never asked, and the damage to the fence and trees is about $3,200 so far. I want to see the written authority for this work, know who arranged it, and have it stopped, with the cost of the damage covered. My name is Ana Bello, 77 Quail Run, Nevada, Sagebrush Meadows HOA.",
@@ -21,6 +21,8 @@ export const unauthorizedWork: FeatureManifest = {
   fields: [
     { key: "state", kind: "state", label: "Select your state", about: "US state of the home, full name", states: MEETING_STATES },
     { key: "shared", kind: "check", label: "It is on common property, not on my own lot.", about: "true if the work is on common or shared property" },
+    { key: "ongoing", kind: "check", label: "More work is coming in the next few days.", about: "true if the work is still going on or more of it is expected within days" },
+    { key: "next", kind: "text", label: "When the next work is expected (e.g. on Monday at 7 am)", about: "when the next work is expected, as a phrase that fits after 'more work is planned'", when: (a) => a.ongoing === true },
     { key: "unlisted", kind: "check", label: "The meeting agenda did not list this work.", about: "true if the agenda or notice did not list this decision, or described it as something else" },
     { key: "agenda", kind: "text", label: "What the agenda said, if anything", about: "the exact words the agenda used, if they gave them" },
     { key: "what", kind: "text", label: "What was done (one short line)", about: "what was done, one short line", required: true, ask: "What was done to your property, and where?" },
@@ -32,6 +34,6 @@ export const unauthorizedWork: FeatureManifest = {
     ...SIGN,
   ],
   subject: "Request: stop work and show the authority for it",
-  note: (a) => (a.state === "California" && a.unlisted === true ? "California does not let a board act at an ordinary meeting on something its agenda did not list (Civ. Code §4930). A member can ask a court to stop it, so if more work is coming, do not wait for mediation before asking a lawyer about a temporary order." : null),
-  letter: (a) => unauthorizedWorkLetter({ ...texts(a, "what", "where", "when", "who", "contractor", "damage", "state", "agenda", "name", "home", "hoaName"), ...checks(a, "shared", "unlisted") }),
+  note: (a) => (a.ongoing === true ? "The letter asks for an answer by tomorrow. Do not wait for it: open Ask a court to pause work that cannot be undone and get the papers ready today." : a.state === "California" && a.unlisted === true ? "California does not let a board act at an ordinary meeting on something its agenda did not list (Civ. Code §4930). A member can ask a court to stop it, so if more work is coming, do not wait for mediation before asking a lawyer about a temporary order." : null),
+  letter: (a) => unauthorizedWorkLetter({ ...texts(a, "what", "where", "when", "who", "contractor", "damage", "state", "agenda", "next", "name", "home", "hoaName"), ...checks(a, "shared", "unlisted", "ongoing") }),
 };

@@ -95,6 +95,8 @@ export type FeatureManifest = {
   forms?: (a: Answers) => CourtForm[];
   /** 要去法院（或检察官办公室）递交的功能：页面给“查我的法院”，当场查那个地方怎么递交。 */
   courtTrip?: boolean;
+  /** 查法院时查哪一种申请；不写就是防骚扰的禁止令。 */
+  courtKind?: "urgent-stop";
   /** 表填好之后去哪递交（today 是 YYYY-MM-DD）。 */
   filing?: (a: Answers, today: string) => { href: string; title: string; text: string } | null;
   /** 由填好的内容生成信。没填的内容整句省掉，信里不留方括号。 */

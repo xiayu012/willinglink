@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
-import { lookUpCourt, PLACE, tripSheet } from "@/workers/gmail/court-trip.mjs";
+import { KINDS, lookUpCourt, PLACE, tripSheet } from "@/workers/gmail/court-trip.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 
 // “去法院那一趟”：收州名和县名（或城市名），当场去法院官网查怎么递交（2026-12-22，做法见 workers/gmail/court-trip.mjs）。
@@ -35,7 +35,7 @@ type Items = Parameters<typeof tripSheet>[0]["items"];
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { state?: unknown; place?: unknown };
+  let body: { state?: unknown; place?: unknown; kind?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -44,14 +44,16 @@ export async function POST(request: Request) {
   const state = typeof body.state === "string" ? body.state : "";
   const place = typeof body.place === "string" ? body.place.trim().replace(/\s+/g, " ") : "";
   if (!(MEETING_STATES as readonly string[]).includes(state) || !PLACE.test(place)) return Response.json({ error: "Please give a state and a county or city name." }, { status: 400 });
+  const kind = typeof body.kind === "string" && KINDS.includes(body.kind) ? body.kind : "harassment";
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
-  const key = place.toLowerCase().replace(/\bcounty\b/g, "county").trim();
+  // 同一个县、不同的申请各存一份；防骚扰那种沿用原来的键。地名里不会有冒号，不会撞。
+  const key = `${kind === "harassment" ? "" : `${kind}: `}${place.toLowerCase().replace(/\bcounty\b/g, "county").trim()}`;
   const url = process.env.POSTGRES_URL?.trim();
   const sql = url ? postgres(url, { max: 1, idle_timeout: 5 }) : null;
   try {
     const [old] = sql ? await sql`select items, to_char(checked_on, 'YYYY-MM-DD') as day from fretgone.court_trip where state = ${state} and place = ${key}
       and checked_on > current_date - (case when items = '{}'::jsonb then 1 else 30 end)::int`.catch(() => []) : [];
-    if (old) return Response.json(tripSheet({ state, place, items: old.items as Items, checked: old.day }));
+    if (old) return Response.json(tripSheet({ state, place, items: old.items as Items, checked: old.day, kind }));
     const token = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
     if (!token) return Response.json({ error: "The court lookup is not available right now." }, { status: 503 });
     let usd = 0;
@@ -63,10 +65,10 @@ export async function POST(request: Request) {
       usd += Number(j.usage?.cost ?? 0);
       return { text: String(j.choices?.[0]?.message?.content ?? "") };
     };
-    const items = (await lookUpCourt({ state, place, chat })) as Items;
+    const items = (await lookUpCourt({ state, place, chat, kind })) as Items;
     if (sql) await sql`insert into fretgone.court_trip (state, place, items, checked_on) values (${state}, ${key}, ${sql.json(items as never)}, ${today})
       on conflict (state, place) do update set items = excluded.items, checked_on = excluded.checked_on`.catch((e) => console.warn("court trip not saved", String(e?.message).slice(0, 120)));
-    return Response.json(tripSheet({ state, place, items, checked: today }));
+    return Response.json(tripSheet({ state, place, items, checked: today, kind }));
   } catch (e) {
     console.warn("court trip failed", e instanceof Error ? e.message.slice(0, 160) : "unknown");
     return Response.json({ error: "We could not look up that court just now. Please try again in a minute, or call the court clerk." }, { status: 502 });
