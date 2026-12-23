@@ -493,6 +493,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
   assert.match(made?.drafts.find((x) => x.id === "pet-rule")?.body ?? "", /walk their dogs on the sidewalks[\s\S]*§46:8B-6/);
 }
+// 协会剪走 Spectrum 的线：信里点出那家公司，并有写给它的第二封（2026-12-23，1cuqgx4）
+{
+  const said = "The HOA had someone get on our roof and cut our Spectrum internet wire, and they took it. New wire goes in Monday.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "unauthorized-work", facts: { what: "cut and took the internet wire", where: "our roof", newLine: "Monday" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "unauthorized-work");
+  assert.match(d?.body ?? "", /belongs to Spectrum[^\n]*installed on Monday/);
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  assert.match(manifestById("unauthorized-work")?.second?.(d?.values as never)?.body ?? "", /^To Spectrum\n/);
+}
 // 三户公寓，一户不回话：全体通知之外另写一封给他；董事会写给全体业主的信不接“请书面确认章程哪一条”（2026-12-23，13or285）
 {
   const said = "3-unit condo near Boston. The roof leaks. The third owner balked at the cost and now won't talk at all.";
@@ -523,15 +532,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(made?.drafts[0]?.values.stage, "contract");
   assert.match(made?.drafts[0]?.body ?? "", /What is in the reserve fund today/);
   assert.doesNotMatch(made?.drafts[0]?.body ?? "", /I am an owner/);
-}
-// 协会剪走 Spectrum 的线：信里点出那家公司，并有写给它的第二封（2026-12-23，1cuqgx4）
-{
-  const said = "The HOA had someone get on our roof and cut our Spectrum internet wire, and they took it. New wire goes in Monday.";
-  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "unauthorized-work", facts: { what: "cut and took the internet wire", where: "our roof", newLine: "Monday" } })] }, { content: "Ready." }) });
-  const d = made?.drafts.find((x) => x.id === "unauthorized-work");
-  assert.match(d?.body ?? "", /belongs to Spectrum[^\n]*installed on Monday/);
-  const { manifestById } = await import("@/lib/fretgone/features/registry");
-  assert.match(manifestById("unauthorized-work")?.second?.(d?.values as never)?.body ?? "", /^To Spectrum\n/);
 }
 // “全部帮我办”时，排第一的罢免页由代码备好并点名；没说全办就不动（2026-12-23，13ll87n）
 {
