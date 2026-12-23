@@ -44,7 +44,8 @@ const TOPICS = {
   maintenance_duty: { kw: /(maint|repair|upkeep|replac)[^.]{0,200}(common (element|area)|limited common|unit)|(leak|water damage)[^.]{0,200}(liab|responsib|repair)/gi, ask: 'who must maintain, repair and replace the common elements, limited common elements and units (the association or the unit owner), and who is liable for damage such as water leaks coming from the common elements or another unit. Include a sentence only if it assigns such a maintenance, repair or damage responsibility.' },
   foreclosure: { kw: /foreclos/gi, ask: 'conditions or limits on an HOA or condominium association foreclosing its assessment lien: a minimum amount owed, a minimum number of months or days overdue, a required board vote, required prior notices or waiting periods, a ban on foreclosing for fines or late fees only, or required court action. Include a sentence only if it states such a condition or limit.' },
 };
-const norm = (s) => s.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+// 网页里没解开的空格符号（&#8194;）和认不出的字符，模型摘句时会自然写成空格，两边都当空格比（2026-12-23 内华达 118A.260 考题因此挂过）。
+const norm = (s) => s.replace(/&#(?:8194|8195|8201|160|x2002|x2003|x2009|xa0);|\uFFFD/gi, ' ').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
 function filesFor(name) {
   const ab = ST[name]; const slug = name.toLowerCase().replace(/[. ]+/g, '-').replace('u-s-', '');
   const out = [];
