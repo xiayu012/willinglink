@@ -159,7 +159,13 @@ export const CA_NEXT = 'If this is not resolved, I will pay the disputed amounts
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 
-/** @param {{ state: string, kind: string, fines?: string[], ruleText?: string, hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean, say?: string[], asks?: string[], hearing?: string, heardOn?: string, refusal?: string, taken?: boolean, renter?: boolean, since?: string }} p */
+/** 已经听证过的，法条那一段不能再写“我要求听证”（2026-12-23，r/fuckHOA 1xp25j0：说完就被请出去，回来才知道罚 1000 元）。 @param {string} basis */
+export const heardBasis = (basis) => basis
+  .replace(/, I request an? (?:informal )?hearing before the board(?: to dispute these fines)?\./, ', an owner is entitled to a hearing before the board.')
+  .replace(/ I request (?:that|a) hearing\.$/, '')
+  .replace(/ The association may not collect the fine until the hearing is held\./, '');
+
+/** @param {{ state: string, kind: string, plan?: string, open?: boolean, fines?: string[], ruleText?: string, hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean, say?: string[], asks?: string[], hearing?: string, heardOn?: string, refusal?: string, taken?: boolean, renter?: boolean, since?: string }} p */
 // hearing（读帖 2026-12-19）：missed = 通知来晚了或没收到，没能到场（15gnw32 信在听证后才到，500 美元直接从自动扣款里扣了）；
 //   done = 到场说过了，还是罚，或者一直没给答复（15struu 照片里不是他的车，照罚 1000；15kqdjf；1wja5jj；1fmriw2）。这时再要“给我听证”就不对了。
 // renter（读帖 2026-12-23，内华达四个室友租房，草木和停车连罚三笔）：写信的是租客，不是协会成员。照实说明，问清罚的是谁、业主收到通知没有；
@@ -167,10 +173,11 @@ const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 // say / asks：业主自己的说法和这种说法该多问的事（2026-12-19：以前这封信没有地方写“不是我”“你们批过”“买房时就这样”）。
 // others：别的住户也有同样的情况却没被罚（2026-12-16，jimmy 提出的“选择性执法”）。不引任何判例，只要求协会书面说明这条规则的执法记录。
 // noticeOnly：只收到违规通知、还没被罚（覆盖地图第二张：违规通知约 600 帖）。信里换成“我对通知有异议”，只要依据、证据、听证，并要求在这之前不罚、不收滞纳金。
-export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]), hearing = '', heardOn = '', refusal = '', taken = false, renter = false, since = '', ruleText = '', today = fineToday() }) {
+export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]), hearing = '', heardOn = '', refusal = '', taken = false, renter = false, since = '', ruleText = '', plan = '', open = false, today = fineToday() }) {
   const rule = fineRule(state, kind);
   const perDay = Boolean(rule.daily) && !noticeOnly && /\b(per|a|each|every) day\b|\bdaily\b|\/ ?day\b/i.test([...fines, ...say].join(' '));
   const day = /\d/.test(heardOn) && heardOn.trim().length <= 40 ? heardOn.trim().replace(/^on /i, '').replace(/[.\s]+$/, '') : '';
+  const fix = plan.trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '').replace(/^I('ll| will) /i, '');
   const role = signingAs && !/^owner$/i.test(signingAs) ? signingAs : '';
   // 对方已经说不开听证（2026-12-21 邮件实测）：再发一封“请给我听证”等于没回话，要引对方原话、要求撤销。
   const said = refusal.trim().replace(/^["“\s]+|["”\s]+$/g, '').slice(0, 300);
@@ -183,13 +190,15 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
       ? (fines.length ? ['I dispute these violation notices:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the violation notice I received.'])
       : fines.length ? [renter ? 'I dispute these fines:' : 'I dispute these fines on my account:', '', ...fines.map(f => `- ${f}`)] : [renter ? 'I dispute the fines I received.' : 'I dispute the fines on my account.']),
     ...(say.length ? ['', say.join(' ')] : []),
+    // 罚款是为了把事情改好：他说了怎么改、哪天改完，就摆出来换一个暂停（1xp25j0）。
+    ...(fix ? ['', `What I will do: ${fix}. I will send dated photos when it is done.`] : []),
     // 规则他自己念得出来、字面上就许可（1vorf0r：章程准放“保养良好、压得住风的庭院家具”，石桌却被罚）：把那句话摆进信里，请对方说清是哪几个字没做到。
     ...(quote ? ['', `The rule I have reads: "${quote}"`] : []),
     // 听证给了，却说开会前罚款照算（同一帖）。
     ...(hearing === 'later' ? ['', `I asked for a hearing and you agreed to one${day ? ` on ${day}` : ''}, but the fine was charged first.`] : []),
     ...(hearing === 'refused' ? ['', said ? `You have refused to hold a hearing. Your words were: "${said}"` : 'I have not been given a hearing.'] : []),
     // 有的州只有公寓有这条法：没有法可引时整句省掉。
-    ...(rule.basis && !rule.none ? ['', rule.basis] : []),
+    ...(rule.basis && !rule.none ? ['', hearing === 'done' ? heardBasis(rule.basis) : rule.basis] : []),
     // 协会罚租客之前要不要通知租客本人（renter-law.mjs，2026-12-23）。
     ...(renter ? renterFineLines(state, kind === 'condo', noticeOnly) : []),
     // 罚得超过本州上限：写明数字，要他们说清或改掉（fine-cap.mjs）。按天累计的已经有上面那段。
@@ -224,10 +233,13 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
         : hearing === 'missed'
         ? [`Set a new hearing and send me the notice early enough to attend.${day ? ` The one on ${day} took place without me because I did not get the notice in time.` : ' The last one took place without me because I did not get the notice in time.'} Send me proof of when and how that notice was sent.`]
         : hearing === 'done'
-          ? [`Send me the written decision from my hearing${day ? ` on ${day}` : ''}: what was decided, the evidence it relies on, and how the amount was set.`, 'Tell me how to ask the board to reconsider, and put my request on the agenda of the next meeting.']
+          ? [`Send me the written decision from my hearing${day ? ` on ${day}` : ''}: what was decided, the evidence it relies on, and how the amount was set, with the schedule of fines in force on the date of the notice. If I was told before the hearing how high the fine could be, show me where.`, 'Tell me how to ask the board to reconsider, and put my request on the agenda of the next meeting.']
           : hearing === 'refused'
             ? ['Withdraw this. If you will not, set a hearing, send me written notice of it before anything is charged or collected, and name the rule or law you rely on to refuse one.']
             : ['Give me written notice of a hearing where I can respond.']),
+      ...(fix ? [noticeOnly ? 'Confirm that there will be no fine if I do this by then.' : 'Put the fine on hold while I do this, and cancel it when I send the photos. If the board will not cancel all of it, tell me how much is left and why.']
+        // 事情还没改好、又没说哪天改：请董事会说出改到什么程度就撤。
+        : open && hearing === 'done' ? ['Tell me what I have to fix, and by what date, for the board to cancel or lower this fine. A fine should get the problem fixed, and I would rather spend the money on that.'] : []),
       ...(noticeOnly
         ? ['Do not impose a fine, late fee or collection while this is open.']
         : [
