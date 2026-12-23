@@ -28,6 +28,7 @@ import { assessmentClock, assessmentReference, handleAssessmentMail } from './sp
 import { handleViolationMail, violationClock, violationReference } from './violation-case.mjs';
 import { consentClock, boardConsentReference, handleConsentMail } from './board-consent.mjs';
 import { handleSurveyMail, surveyClock, surveyReference } from './owner-survey.mjs';
+import { answerIfSilent } from './unanswered-mail.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
@@ -616,19 +617,22 @@ async function saveMessage(db, id, enableReply = false) {
   // 特别摊派 [FG-SA]：业主直接回信 → 记下来，转给董事；邮件里说同意不算票，告诉他去哪投。
   if (assessmentReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
-    await handleAssessmentMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }).catch(e => console.error('Special assessment mail failed:', e.message));
+    await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
+      handle: (send) => handleAssessmentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Special assessment mail failed:', e.message));
     return null;
   }
   // 董事书面同意 [FG-BC]：董事回邮件 → 转给其他董事，告诉他回信不是签名。
   if (boardConsentReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
-    await handleConsentMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }).catch(e => console.error('Board consent mail failed:', e.message));
+    await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
+      handle: (send) => handleConsentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Board consent mail failed:', e.message));
     return null;
   }
   // 征求业主意见 [FG-OS]：业主回邮件 → 转给董事，告诉他去自己的页面选。
   if (surveyReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
-    await handleSurveyMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }).catch(e => console.error('Owner survey mail failed:', e.message));
+    await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
+      handle: (send) => handleSurveyMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Owner survey mail failed:', e.message));
     return null;
   }
   // 大家一起 [FG-GA]：业主给邻居的邀请抄送我们 → 记个案；邻居回复全部 → 记答案；7 天后把统计发给发起人。
@@ -636,7 +640,8 @@ async function saveMessage(db, id, enableReply = false) {
   if (gaRef) {
     if (!enableReply || !inserted.length) return null;
     const recips = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
-    await handleGroupMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday() }).catch(e => console.error('Group mail failed:', e.message));
+    await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
+      handle: (send) => handleGroupMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday() }) }).catch(e => console.error('Group mail failed:', e.message));
     return null;
   }
   // 升级接力 [FG-ES]：业主发出的信抄送我们 → 记个案，14 天后给他一封写好的第二封；业主回 DONE 就停。
