@@ -8,6 +8,7 @@
 import { whereElse } from './state-offices.mjs';
 import { addDays, fineToday, parseDate, stripForward, protestLines, CA_NEXT } from './fine-dispute.mjs';
 import { MEETING_STATES } from './special-meeting-states.mjs';
+import { claimsExempt, exemptionAsk } from './small-community-exemption.mjs';
 import { LATE_FEE_SPLIT, lateFeeAsk, lateFeeRule } from './late-fee-limits.mjs';
 
 export const ACCOUNT_STATES = MEETING_STATES;
@@ -113,6 +114,8 @@ export function tidyDetails(text, name = '') {
 const FORECLOSE = {
   Arizona: { hoa: 'Ariz. Rev. Stat. §33-1807(A) allows foreclosure of the association\'s lien only if the owner has been and remains delinquent for a period of eighteen months or in the amount of $10,000 or more, whichever occurs first, and the board must first make reasonable efforts to offer a payment plan.', condo: 'Ariz. Rev. Stat. §33-1256(A) allows foreclosure of the association\'s lien only if the unit owner has been and remains delinquent for a period of one year or in the amount of $1,200 or more, whichever occurs first, and the board must first make reasonable efforts to offer a payment plan.' },
   California: 'Cal. Civ. Code §5720(b) bars foreclosure, judicial or nonjudicial, to collect delinquent assessments of less than $1,800, not counting late charges, fees, collection costs, attorney\'s fees or interest, unless the assessments are more than 12 months delinquent (§5720(c)(1)).',
+  // 科罗拉多 2026-12-23 读原文补：“any legal action filed without evidence of the recorded vote authorizing the action must be dismissed”。
+  Colorado: 'C.R.S. §38-33.3-316(11) allows foreclosure of the association\'s lien only if the balance equals or exceeds six months of common expense assessments and the board has resolved, by a recorded vote, to file a legal action against the specific unit. The board may not delegate that decision to an attorney or a manager, and an action filed without evidence of that vote must be dismissed.',
   Connecticut: 'Conn. Gen. Stat. §47-258(m) bars an action to foreclose the lien unless the unit owner owes a sum equal to at least two months of common expense assessments.',
   Delaware: '25 Del. C. §81-316(m) bars a foreclosure action unless the unit owner owes at least 3 months of common expense assessments and the executive board expressly votes to commence the action against that unit.',
   Georgia: 'O.C.G.A. §44-3-109(c) and §44-3-232(c) bar a foreclosure action on an assessment lien unless the amount of the lien is at least $2,000.00.',
@@ -126,6 +129,20 @@ export function foreclosureConditions(state, kind = 'hoa') {
   const v = FORECLOSE[state];
   const text = typeof v === 'string' ? v : v?.[kind === 'condo' ? 'condo' : 'hoa'];
   return text ? `If the association is seeking to foreclose on its lien: ${text} Please confirm in writing that it has met that condition.` : '';
+}
+
+// 把账户交给律师、催收公司，或登记留置权，要不要董事会先投票（读帖 2026-12-23，科罗拉多 16zcs2y：物业把 108 户交给律师，董事们在会上说不知情，还要物业当晚停下）。
+// 这一步是董事会的权力。投过票，纪要里就有；没投过，董事会自己就能收回来，比跟律师争有用。只写读过原句的两州，其余州只请董事会拿出决定、排进下次会议。
+const BOARD_VOTE = {
+  Colorado: 'Under C.R.S. §38-33.3-209.5(1.7)(a)(II), a delinquent account may be referred to a collection agency or attorney only if a majority of the board votes to refer it in a recorded vote at a meeting, and a management company may not refer it without that vote.',
+  California: 'Under Civil Code §5673, the decision to record a lien for delinquent assessments may be made only by the board, by a majority vote in an open meeting, and may not be delegated to an agent of the association.',
+};
+/** 催收或起诉时的两条：拿出董事会的投票；排进下次董事会会议，由董事们决定要不要撤回。 */
+export function boardVoteAsks(state) {
+  return [
+    `Send me the minutes that show when the board voted to send my account to a collector or lawyer${state === 'California' ? ' or to record a lien' : ''}, and how each director voted.${BOARD_VOTE[state] ? ` ${BOARD_VOTE[state]} If there was no such vote, please withdraw that step and remove the fees that came from it.` : ' If there was no vote, tell me who decided it and under what written authority.'}`,
+    'To the directors: this decision is yours, not the manager\'s or the lawyer\'s. Please put my account on the agenda of the next board meeting, tell me the date, and vote on whether to continue. Until then, please tell the lawyer or collector in writing to pause.',
+  ];
 }
 
 export const PROBLEMS = {
@@ -259,6 +276,38 @@ export function newOwnersNote(p) {
   ].join('\n');
 }
 
+/**
+ * 过户前冒出一笔争议款：给过户公司的一页（读帖 1bec1co，2026-12-23）。只在给协会的信里说一句“请先扣着”不够，
+ * 过户公司要的是各方能签的条件：扣多少、为什么、什么时候放、剩下的归谁。
+ * 过户公司是中立的，不能只听卖家的，所以写成请它发给协会和买家一起签；谁都不因此认账。60 天是给各方改的起点，不是法律期限。
+ */
+export function escrowNote({ details = '', hoaName = '', home = '', name = '' } = {}) {
+  const what = String(details).replace(/\s+/g, ' ').trim();
+  const hoa = hoaName || 'the association';
+  return [
+    'To the title or closing agent',
+    '',
+    `${home ? `I am the seller of ${home}.` : 'I am the seller.'} ${hoaName || 'The association'} says an amount must be paid or held at closing, and I dispute it. I want to close on time.`,
+    ...(what ? ['', `What happened: ${/[.!?]$/.test(what) ? what : `${what}.`}`] : []),
+    '',
+    'Please:',
+    '1. Tell me whether you found a recorded lien for this amount. If you did, send me a copy. If the amount appears only on the association\'s payoff statement or estoppel certificate, please tell me that.',
+    `2. Unless ${hoa} withdraws the amount before closing, ask it and the buyer to agree to hold the amount in your escrow account, so that the sale can close. Tell me today if you, the buyer or the lender need anything else for that.`,
+    '',
+    'Terms I would sign. Please put them in your own form:',
+    '- Amount held: $______, from my proceeds. This is the most that can be taken for this item.',
+    '- What it is for: ____________________',
+    `- It stays with you. It is not paid to ${hoa} at closing.`,
+    `- You pay ${hoa} only what I approve in writing after seeing the invoice and the provision that makes me responsible, or what a court orders.`,
+    `- If ${hoa} has not sent those papers within 60 days after closing, the money comes back to me. Anything left over also comes back to me.`,
+    `- ${hoaName || 'The association'} confirms in writing that nothing else is owed for the home at closing, or lists it.`,
+    '- Signing this does not mean that I owe the amount, or that the association gives up its claim.',
+    '',
+    'Please do not pay the disputed amount out of my proceeds without my written approval.',
+    ...(name ? ['', name] : []),
+  ].join('\n');
+}
+
 export function letterText(p) {
   if (soldOnly(p.problems)) return soldLetter(p);
   const law = accountLaw(p.state, p.kind) || {};
@@ -308,6 +357,7 @@ export function letterText(p) {
   if (problems.includes('collection')) asks.push('Send me a written payoff statement: the total that closes my account, with every attorney fee and cost listed separately, and a written confirmation that paying it ends the collection.');
   if (problems.includes('lawsuit')) asks.push('A court case has been filed. Show how every payment I made was credited, and tell me in writing what you will file to end the case and to release any lien or lis pendens once the correct amount is paid.');
   if (problems.includes('lawsuit') && foreclosureConditions(p.state, p.kind)) asks.push(foreclosureConditions(p.state, p.kind));
+  if (problems.includes('collection') || problems.includes('lawsuit')) asks.push(...boardVoteAsks(p.state));
   // 2026-12-18 整堆读欠费被起诉 38 帖：很多人是想交而交不进去（网站封了、主席不收、律师不回电话）。
   if (problems.includes('nopay')) asks.push('I am ready to pay what I owe. Within 7 days, tell me in writing the exact payoff figure and how and to whom to pay it. If you will not accept a payment, say so in writing and give the reason.');
   // 2026-12-19 整篇读“过户前冒出争议款项”14 帖：卖家要按时过户又不想认账。把过户公司拉进来：争议款暂扣，不直接付给协会。
@@ -322,6 +372,7 @@ export function letterText(p) {
     'Until you have sent it, please do not bill, fine, refer to collection or record a lien against me. I am checking the county records and my title documents.',
   );
   if (problems.includes('sold')) asks.push('I have sold this home. Return the payment you took after the sale within 14 days, or tell me in writing that it was credited to the new owners, with the amount and the period. The attached page of my closing papers shows the date of the sale.');
+  if (claimsExempt(p.exempt, p.details)) asks.push(exemptionAsk(p.state, p.kind));
   // jimmy 2026-12-11：不填也能直接发，信里不留 [方括号]，没填就整句省掉。
   return [
     p.hoaName ? `To the Board of Directors and the manager, ${p.hoaName}` : 'To the Board of Directors and the manager',

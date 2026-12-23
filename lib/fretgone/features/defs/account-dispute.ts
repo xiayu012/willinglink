@@ -1,4 +1,4 @@
-import { ACCOUNT_STATES, KIND_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, letterText, newOwnersNote } from "@/workers/gmail/account-dispute.mjs";
+import { ACCOUNT_STATES, KIND_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, escrowNote, letterText, newOwnersNote } from "@/workers/gmail/account-dispute.mjs";
 import { STATE } from "../common";
 import { type Answers, choicesOf, lists, SIGN, texts, type FeatureField, type FeatureManifest } from "../types";
 
@@ -36,6 +36,7 @@ export const accountDispute: FeatureManifest = {
     { key: "problems", kind: "choices", label: "What is wrong?", about: "what is wrong with the account, every one that applies; always include collection when a law firm or collection company has written to them, so the second letter to the collector is offered", options: choicesOf(PROBLEMS as Record<string, string>) },
     { key: "sendTo", kind: "choice", when: (a) => has(a, "collection", "lawsuit"), label: "Who is this letter for?", about: "collector only when the person wants the letter to the collection agency or the law firm; otherwise leave out", options: [{ id: "board", label: "The board and the manager" }, { id: "collector", label: "The collection agency or law firm" }] },
     { key: "details", kind: "text", long: true, label: "What is wrong (amounts and dates)", about: "what is wrong on the account, with the amounts and dates the person gave", required: true, ask: "Which charge is wrong, how much is it, and when did it show up?" },
+    { key: "exempt", kind: "check", label: "They say the association is exempt from the state's HOA law.", about: "true only if the association, its manager or its lawyer says the state's HOA law does not apply to it (too small, or dues too low)" },
     { key: "soldOn", kind: "text", when: (a) => has(a, "sold"), label: "Date the sale closed", about: "Date the sale closed" },
     { key: "amount", kind: "text", when: (a) => has(a, "sold"), label: "Amount taken after the sale", about: "Amount taken after the sale" },
     ...SIGN,
@@ -50,13 +51,15 @@ export const accountDispute: FeatureManifest = {
   second: (a) => {
     /* 房子已卖：第二封给新业主，这笔会费本来是他们那段时间的，免得同一个月付两遍。 */
     if (has(a, "sold") && !has(a, "collection", "lawsuit")) return { title: "To the new owners: a dues payment for your home", recipient: "The new owners, or the agent who can pass it on", subject: "A dues payment I made for your home by mistake", body: newOwnersNote(texts(a, "home", "name", "amount")), watch: false };
+    /* 过户在即：第二封给过户公司，带各方能签的暂扣条件（2026-12-23 读帖 1bec1co）。已有律所的，那一封更要紧。 */
+    if (has(a, "closing") && !has(a, "collection", "lawsuit")) return { title: "To the title or closing agent: hold the amount so the sale can close", recipient: "Your title or closing agent", subject: "Disputed association amount: please hold it in escrow at closing", body: escrowNote(texts(a, "details", "home", "hoaName", "name")), watch: false };
     if (!has(a, "collection", "lawsuit") || toCollector(a)) return null;
     const v = texts(a, "state", "details", "hoaName", "home", "name");
     return { title: "To the law firm or collector: prove the debt (send within 30 days of their first notice)", recipient: "The law firm or collection agency", subject: "Debt verification request", body: collectorLetter({ ...v, kind: kindOf(a), problems: lists(a, "problems").problems }) };
   },
   letter: (a) => {
     const v = texts(a, "state", "details", "hoaName", "home", "name", "soldOn", "amount");
-    const p = { ...v, details: v.details.replace(/\s+/g, " ").trim(), kind: kindOf(a), problems: lists(a, "problems").problems };
+    const p = { ...v, details: v.details.replace(/\s+/g, " ").trim(), kind: kindOf(a), exempt: a.exempt === true, problems: lists(a, "problems").problems };
     return toCollector(a) ? collectorLetter(p) : letterText(p);
   },
 };
