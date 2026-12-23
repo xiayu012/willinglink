@@ -188,7 +188,7 @@ export function fillWorkflow(
     const before = flow[node]?.inputs[input];
     put(
       recipe.negative,
-      typeof before === "string" && before.trim()
+      !genome.replaceNegative && typeof before === "string" && before.trim()
         ? `${before.trim()}, ${genome.negative.trim()}`
         : genome.negative.trim()
     );

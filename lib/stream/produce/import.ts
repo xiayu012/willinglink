@@ -56,7 +56,14 @@ export type Row = { positive?: unknown; negative?: unknown };
 /** 第 from 到 to 条（从 1 数）。go = false 只检查、报数，不排单、不花出图的钱。 */
 export async function importPrompts(
   rows: Row[],
-  options: { from: number; to: number; go: boolean; flow?: string }
+  options: {
+    from: number;
+    to: number;
+    go: boolean;
+    flow?: string;
+    /** 用文件里的反向词换掉工作流自带的（默认接在后面） */
+    replaceNegative?: boolean;
+  }
 ) {
   const flow = options.flow ?? COMFY_FLOWS.anime;
   const picked = rows.slice(Math.max(0, options.from - 1), options.to);
@@ -97,7 +104,12 @@ export async function importPrompts(
       genome: {
         ...freshComfy(positive, Math.random),
         flow,
-        ...(negative ? { negative: negative.slice(0, 2000) } : {}),
+        ...(negative
+          ? {
+              negative: negative.slice(0, 2000),
+              ...(options.replaceNegative ? { replaceNegative: true } : {}),
+            }
+          : {}),
       },
       arm: "control" as const,
       maker: null,

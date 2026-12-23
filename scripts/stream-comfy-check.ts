@@ -269,6 +269,15 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
     fillWorkflow(
       withNeg,
       { ...recipe, negative: ["99", "negative"] },
+      { ...neg, replaceNegative: true },
+      "x.png"
+    )["99"].inputs.negative,
+    "text, watermark"
+  );
+  assert.equal(
+    fillWorkflow(
+      withNeg,
+      { ...recipe, negative: ["99", "negative"] },
       work.genome,
       "x.png"
     )["99"].inputs.negative,
