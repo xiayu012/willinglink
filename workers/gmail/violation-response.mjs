@@ -111,6 +111,25 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
   const holds = stance !== 'approved' && /\b(I|we) (hold|have|keep|still have) [^.]{0,60}(certificate of compliance|written approval|approval (letter|email))/i.test(s);
   const partly = stance === 'disagree' && PARTLY.test(s);
   const amount = fineOf(fine);
+  // 他认了、也说了会做，没有罚款、没有别的争点（2026-12-23，153dcfd 外墙要冲洗）：再要证据、要听证、要登记日期，只会把一件小事拖长。
+  // 问清截止日、按时做完不罚、做完书面结案就够；还要一条依据，因为连排屋的外墙有时归协会管。
+  const agreed = stance === 'time' && !amount && !c && !heard && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
+  if (agreed) return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `I am replying to the notice${d ? ` dated ${d}` : ' I received'}${a ? ` about ${a}` : ''}.`,
+    s,
+    ...(t(plan) ? [`${sentence(plan)}`] : []),
+    '',
+    `Please tell me, by ${due}:`,
+    '1. The date by which it has to be done, and that there is no fine if it is done by then.',
+    '2. Which section of the governing documents makes this the owner\'s job, and its wording.',
+    '3. That you will close the notice in writing once I send you dated photos.',
+    ...curedLines(state, condo),
+    '',
+    'Please reply to this email so that we both have a record.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
   const mine = stanceParts({ stance: partly ? '' : stance, bought, approvedOn });
   const rule = state ? fineRule(state, condo ? 'condo' : 'hoa') : null;
   const law = rule && !rule.none && rule.law ? rule.law : '';

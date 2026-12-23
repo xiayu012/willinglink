@@ -1,6 +1,7 @@
 import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
 import { outsidersUse } from "@/workers/gmail/pool-keys.mjs";
 import { candidatesIn, electionFacts } from "@/workers/gmail/election-calendar.mjs";
+import { SERVICE_ITEM, servicePaidNotDone } from "@/workers/gmail/paid-service.mjs";
 import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
@@ -467,6 +468,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "authority-request" && onlyStreetQuestion(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They question the association's power over a street, not whether their home belongs to it. Draft street-parking." };
   // 搬走的、不交钱的人用旧钥匙进泳池：收信的是管泳池的那一方，先收回、先数清，不写成给自己董事会的泛泛提案（2026-12-23，1lnss16）。
   if (id === "board-proposal" && outsidersUse(theirWords(state))) return { error: "Draft pool-keys instead: it goes to the board that runs the place, asks for the free steps first and for prices side by side, and comes with a note to the family that moved away." };
+  // 会费里包的日常服务没做，不是坏了一样东西：不写成报修（2026-12-23，153dcfd）。
+  if (id === "repair" && servicePaidNotDone(theirWords(state)) && SERVICE_ITEM.test(String(given.problem ?? ""))) return { error: "This is a regular service their dues pay for, not something broken. Draft paid-service instead." };
   // 施工前要住户搬空储物间，胳膊过几周会好：不写成残疾通融，也不写成“要改我家”（2026-12-23，q89jtk）。
   if (id === "change-request" && mustClearSpace(theirWords(state)) && healing(theirWords(state))) return { error: "They must move their things out so the association can do work, and the injury will heal. That is not a request to change the home or a disability request. Draft entry-notice with kind clear, and put the injury in help." };
   // 董事替另一户说话，却写成“请批准我家的一处改动”（2026-12-23，1swwc65）：那不是他家。
