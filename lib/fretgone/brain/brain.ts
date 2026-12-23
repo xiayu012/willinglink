@@ -265,6 +265,7 @@ export function dropBlanks(x: string): string {
     .replace(/\b(on|dated|at|around|since) (\[[^\]]*\]|«[^»]*»),? ?/gi, "")
     .replace(/ ?\(?(\[[^\]$]*\]|«[^»]*»)\)?(?=[.!?:]|$)/g, (m, _b, at: number, all: string) => (/(\$|\bof|\bby|\bis) ?$/i.test(all.slice(0, at)) ? m : ""))
     .replace(/[,;]?[^,;.!?]*(\[[^\]]*\]|«[^»]*»)[^,;.!?]*/g, "")
+    .replace(/[^.!?:]*:\s*(?=\.|$)\.?/g, "")
     .replace(/\s+([.,;])/g, "$1")
     .replace(/^[\s,;:.-]+/, "")
     .replace(/\s{2,}/g, " ")
