@@ -16,6 +16,9 @@ async function find(sql: Sql, key: string) {
   return c ?? null;
 }
 
+/** 链接是哪次索取；链接不对是空的。 */
+export const recordsCase = (key: string) => (key ? caseFromKey(key) ?? "" : "");
+
 export async function recordsDraft(key: string): Promise<RecordsDraft | null> {
   if (!caseFromKey(key)) return null;
   return withDb(async (sql) => {

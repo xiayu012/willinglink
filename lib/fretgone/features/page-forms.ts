@@ -84,6 +84,23 @@ const GUIDE_FORMS: Form[] = [
     ],
     build: pageOnly,
   },
+  // 一起定会费（读帖 2026-12-23，r/HOA 1pec54b）：他把金额都说了，页面却全空。金额按他说的填，按年说的由代码换成按月（workers/gmail/dues-prefill.mjs）。
+  {
+    id: "set-monthly-dues",
+    title: "Set the monthly dues together with your neighbors",
+    fields: [
+      { key: "now", about: "what each home pays now, the number exactly as the person said it (480)", kind: "string" },
+      { key: "per", about: "year if the person gave the dues by the year, month if by the month; all amounts use the same one", kind: "enum", options: ["month", "year"] },
+      { key: "amounts", free: true, long: true, about: "the amounts owners will pick from, separated by semicolons, each written as amount | what it pays for | what it leaves undone, for example 480 | mowing and small repairs | the roofs and the road; include what homes pay today; only amounts the person said, in the same period as now", kind: "string" },
+      { key: "background", free: true, long: true, about: "the facts owners need before choosing, two or three neutral sentences without blaming anyone, such as what the reserve study says", kind: "string" },
+      { key: "by", about: "board if the person is a director or the manager, owner otherwise", kind: "enum", options: ["board", "owner"] },
+      { key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES },
+      kindField,
+      { key: "hoaName", about: "name of the HOA or association", kind: "string" },
+      { key: "name", about: "the sender's name", kind: "string" },
+    ],
+    build: pageOnly,
+  },
   {
     id: "who-handles",
     title: "Get everyone to say who handles what",
