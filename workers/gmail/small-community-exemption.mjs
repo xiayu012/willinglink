@@ -18,6 +18,7 @@ const RULES = {
   'North Carolina': { law: 'the North Carolina Planned Community Act', cite: 'N.C. Gen. Stat. §47F-1-102', size: 'the number of lots and the date the community was created' },
   Illinois: { law: 'the Illinois Common Interest Community Association Act', cite: '765 ILCS 160/1-75', size: 'the number of units, the total yearly budgeted assessments, and whether the association is incorporated under the General Not For Profit Corporation Act' },
   Oregon: { law: 'the Oregon Planned Community Act', cite: 'ORS 94.550 and 94.570', size: 'the date the community was created, the number of lots, and the estimated yearly assessment for all lots' },
+  Pennsylvania: { law: 'the Pennsylvania Uniform Planned Community Act', cite: '68 Pa.C.S. §5102', size: 'the number of units, the date the community was created, and any right to add units' },
   Kansas: { law: 'the Kansas Uniform Common Interest Owners Bill of Rights Act', cite: 'K.S.A. 58-4605 and 58-4606', size: 'the number of units' },
   Minnesota: { law: 'the Minnesota Common Interest Ownership Act', cite: 'Minn. Stat. §515B.1-102', size: 'the number of units and the date the community was created' },
 };
@@ -34,4 +35,18 @@ export function exemptionAsk(state, kind = 'hoa', forRecords = false) {
   if (r?.limit) return `You have said the association is exempt from ${r.law}. Low dues alone do not decide that: the exemption for low dues depends on a yearly limit written in the declaration (${r.cite}). Send me the recorded page that sets that limit, with its recording date and number, and the limit as adjusted for this year. If you rely on the number of units instead, tell me the number and the date the community was created. ${either}`;
   if (r) return `You have said the association is exempt from ${r.law}. Send me the facts that decide it under ${r.cite}: ${r.size}. ${either}`;
   return `You have said the association is exempt from the state's ${kind === 'condo' ? 'condominium' : 'homeowners association'} law. Tell me the section of the law that exempts it, and send me the recorded page or the figures that meet that section. ${either}`;
+}
+
+// 只有几户的小区（读帖 2026-12-23，r/HOA 1qcz3vj：西弗吉尼亚八户，信里把 §36B-3-118 当成现成的查账权引了，可 §36B-1-203 写明
+// 12 户以内、没有续建权的规划小区基本不受那部法管）。协会自己没说豁免，业主先引错法，对方一查就不理。
+// 数字是各州条文里的户数上限；有的还要看建成年份或是否注册，信里拿不准，所以低于上限就不把那部法写成他现成的权利，只写“如果适用”。
+// 公寓不在内，只有特拉华连小公寓也免。内华达 6 户以内才免掉查账那几条。
+const SMALL = { Colorado: 20, Delaware: 20, Illinois: 10, Kansas: 11, Minnesota: 12, Nevada: 6, 'North Carolina': 20, Pennsylvania: 12, Vermont: 24, 'West Virginia': 12 };
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+/** 小区户数低于该州门槛，州里那部业主协会法可能管不到它。 @param {string} state @param {unknown} homes @param {boolean} [condo] */
+export function tooSmallForAct(state, homes, condo = false) {
+  const s = String(homes ?? '').toLowerCase().replace(/,/g, '');
+  const n = Number(s.match(/\d+/)?.[0] ?? (WORDS.findIndex((w) => new RegExp(`\\b${w}\\b`).test(s))));
+  const max = SMALL[/** @type {keyof typeof SMALL} */ (state)];
+  return !!max && n > 0 && n <= max && (!condo || state === 'Delaware');
 }
