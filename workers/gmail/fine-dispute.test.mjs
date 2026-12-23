@@ -156,6 +156,12 @@ console.log('fine-dispute tests passed');
   assert.doesNotMatch(letterText({ state: 'Texas', kind: 'hoa' }), /5915/);
   assert.match(followUpEmail('abc', { state: 'California', kind: 'hoa', letter_sent_on: '2026-12-01' }).body, /meet and confer under Civil Code §5915/);
 }
+// 规则字面就许可、听证前先罚（1vorf0r）
+{
+  const { letterText: l } = await import('./fine-dispute.mjs');
+  const x = l({ state: 'Oregon', kind: 'condo', fines: ['$100 for a stone table'], hearing: 'later', ruleText: '"Patio furniture that is well-maintained"' });
+  for (const y of ['The rule I have reads: "Patio furniture that is well-maintained"', 'the fine was charged first', 'Which words'.toLowerCase(), 'until the hearing has been held']) if (!x.includes(y)) throw new Error(y);
+}
 console.log('fine follow-up tests passed');
 }
 {
