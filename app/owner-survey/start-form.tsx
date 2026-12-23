@@ -5,7 +5,7 @@ import { usePrefill } from "../use-prefill";
 import styles from "../violation/[key]/violation.module.css";
 import { type Content, ContentFields, inDays, payload } from "./content-fields";
 
-const EMPTY: Content = { question: "", background: "", choices: [{ id: 1, text: "", cost: "", per: "year" }, { id: 2, text: "", cost: "", per: "year" }], day: "" };
+const EMPTY: Content = { question: "", background: "", choices: [{ id: 1, text: "", cost: "", per: "year" }, { id: 2, text: "", cost: "", per: "year" }], many: false, day: "" };
 
 export function StartForm() {
   const [content, setContent] = useState<Content>(EMPTY);
