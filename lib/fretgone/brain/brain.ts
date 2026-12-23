@@ -8,6 +8,7 @@ import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
+import { claimFeeSaid } from "@/workers/gmail/claim-fee.mjs";
 import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
 import { changeSaid, workUnderway, cityWantsLetter, developerDecides } from "@/workers/gmail/change-request.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
@@ -570,6 +571,9 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /_{2,}/.test(x)) got[k] = x.replace(/\s*\([^()]*_{2,}[^()]*\)/g, "").trim();
   // 只是在想要不要换管理公司、怎么挑：没决定就不发不续约通知（2026-12-23，1kgy1yi）。
   if (id === "board-manager" && got.kind === "nonrenew" && !endingDecided(said)) got.kind = "considering";
+  // 物业要抽理赔款的几成：不是“没做好”，要问合同依据、价钱和执照（2026-12-23，1hr8db6）。
+  if (id === "board-manager" && got.kind === "notice" && !old?.values.kind && claimFeeSaid(said)) got.kind = "fee";
+  if (id === "board-manager" && (got.kind ?? old?.values.kind) === "fee" && got.claim === undefined && old?.values.claim === undefined && claimFeeSaid(said)) got.claim = true;
   if (id === "entry-notice" && !old?.values.kind && got.kind !== "happened" && mustClearSpace(said)) got.kind = "clear";
   if (id === "entry-notice" && (got.kind ?? old?.values.kind) === "clear" && isRenter(said)) got.rents = true;
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
