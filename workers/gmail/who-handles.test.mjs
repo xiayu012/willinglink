@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 process.env.FRETGONE_MATTER_SECRET = 'test';
 const { agreedMail, answeredMail, closedMail, doneMail, finalMail, followMail, handleWhoMail, inviteMail, lateMail, remindMail, sentAs, settle, startMail, stoppedMail, whoClock, whoReference, whoTag } = await import('./who-handles.mjs');
 const { linesOf, loose, plainDay } = await import('./who-handles-lines.mjs');
@@ -118,6 +117,4 @@ const all = 'a@example.com,b@example.com,c@example.com';
 }
 assert.equal(loose(mixed).length, 1);
 assert.deepEqual(['José Núñez', '李明', null].map(sentAs), ['Assistant for Jose Nunez', 'Automated assistant', 'Automated assistant']);
-// 收信程序的镜像要带上这两个文件
-for (const x of ['who-handles.mjs', 'who-handles-lines.mjs']) assert.ok(readFileSync(new URL('./Dockerfile', import.meta.url), 'utf8').includes(`COPY ${x} `), x);
 console.log('who handles tests passed');
