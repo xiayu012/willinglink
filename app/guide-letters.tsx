@@ -78,7 +78,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
     if (!m) return [];
     const answers: Answers = { ...m.defaults, ...item.values };
     // 信随州变的功能：还没问到州就先不出信。
-    const gate = m.fields.find((f) => f.kind === "state" && (f.required || f.gate));
+    const gate = m.fields.find((f) => f.kind === "state" && ((f.required && (!f.requiredWhen || f.requiredWhen(answers))) || f.gate));
     if (gate && !answers[gate.key]) return [];
     const body = withAlsoAsk(onlyTheirKind(m.letter(answers), answers.homeKind), item.alsoAsk) + (item.lawNote ? `\n\n${item.lawNote}` : "");
     if (!body) return [];

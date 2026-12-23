@@ -594,6 +594,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const bye = await talk(undefined, "I'm on the board in Ohio. I want to resign when my term ends in May 2027.", { call: script({ tool_calls: [call("draft_letter", { id: "board-role", facts: { mode: "leave" } })] }, { content: "Ready." }) });
   assert.match(bye?.drafts[0].body ?? "", /resignation as of that day/);
 }
+// 修喷淋前要大家搬空储物笼，租客一只手臂还没好（2026-12-23，q89jtk）：不写成残疾通融，写请协会统一安排，另一封给租赁公司
+{
+  const said = "I rent a condo on the 4th floor through a property management company. The HOA is updating the sprinkler system and about 50 of us have to empty our storage lockers. I can't use one arm until it heals.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "change-request", facts: { change: "service", disability: true } })] }, { tool_calls: [call("draft_letter", { id: "entry-notice", facts: { kind: "planned", where: "my storage locker", help: "I cannot use one arm until it heals" } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["entry-notice"]);
+  assert.match(made?.drafts[0].body ?? "", /what really has to be clear[\s\S]*one locked place/);
+  assert.equal(made?.drafts[0].values.rents, true);
+}
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
@@ -634,6 +642,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.doesNotMatch(d?.body ?? "", /Confirm in writing|\$0/);
   const { manifestById } = await import("@/lib/fretgone/features/registry");
   assert.match(manifestById("special-assessment-vote")?.second?.(d?.values as never)?.body ?? "", /Send a contractor you trust/);
+}
+// 董事会要出租的业主押一个月租金：不知道州也写得出，并有写给其他业主的第二封（2026-12-23，jvkswg）
+{
+  const said = "Our condo board passed a motion that owners who lease their units must give the association a deposit equal to one month's rent. We get it back only when we move in or sell.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "rental-request", facts: { place: "The board wants a deposit from owners who lease" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "rental-request");
+  assert.match(d?.body ?? "", /a deposit equal to one month's rent\.[\s\S]*which account it is held in/);
+  assert.doesNotMatch(d?.body ?? "", /waiting list/);
+  assert.deepEqual(d?.missing, []);
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  assert.match(manifestById("rental-request")?.second?.(d?.values as never)?.body ?? "", /^Dear neighbors[\s\S]*no deposit, with the owner billed/);
 }
 // “我交 $93，多数人交 $83”不是涨价（2026-12-23，zljky4）
 {

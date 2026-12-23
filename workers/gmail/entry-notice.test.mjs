@@ -3,7 +3,7 @@ import { entryNoticeLetter } from './entry-notice.mjs';
 
 const blank = entryNoticeLetter({ today: '2026-12-18' });
 assert.doesNotMatch(blank, /\[|\.\.|§/);
-assert.match(blank, /^To the Board of Directors and the manager\n\nI am writing about the association's request to enter my home\.\n\nPlease send me, by 2026-12-25:/);
+assert.match(blank, /^To the Board of Directors and the manager\n\nI am writing about the association's request to enter my home\.\n\nPlease send me, by December 25, 2026:/);
 assert.match(blank, /2\. Written notice of the date, the time window and the purpose/);
 assert.doesNotMatch(blank, /purpose I was given|Times that work|do not fine me/);
 
