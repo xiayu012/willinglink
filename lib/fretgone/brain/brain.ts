@@ -259,6 +259,19 @@ async function withLawNote<T extends { error?: string }>(out: T, state: BrainSta
   return out;
 }
 
+/** 抠掉一段话里的方括号空格子：时间类连介词一起抠；句尾的直接抠；其余的连所在的那半句一起拿掉，免得剩下 “$ per unit, payable by,”。 */
+export function dropBlanks(x: string): string {
+  return x
+    .replace(/\b(on|dated|at|around|since) (\[[^\]]*\]|«[^»]*»),? ?/gi, "")
+    .replace(/ ?\(?(\[[^\]$]*\]|«[^»]*»)\)?(?=[.!?:]|$)/g, (m, _b, at: number, all: string) => (/(\$|\bof|\bby|\bis) ?$/i.test(all.slice(0, at)) ? m : ""))
+    .replace(/[,;]?[^,;.!?]*(\[[^\]]*\]|«[^»]*»)[^,;.!?]*/g, "")
+    .replace(/\s+([.,;])/g, "$1")
+    .replace(/^[\s,;:.-]+/, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .replace(/(^|[.!?] )([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase());
+}
+
 /** 用户自己打了引号的话里，有没有这一句：有才算对方原话。 */
 export function quotedBy(said: string, words: string): boolean {
   const flat = (t: string) => t.replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{N}' ]+/gu, " ").replace(/\s+/g, " ").trim().toLowerCase();
@@ -286,7 +299,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 方括号空格子对所有信都不收（2026-12-22 打果树帖：停工信里印出 [exact date]）。
   // 短栏位（日期、名字）带空格子就整栏不收；一整段经过里只抠掉空格子，别把经过丢了（2026-12-22：便条因此只剩空壳）。
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /\[[^\]]+\]|«|»/.test(x)) {
-    const rest = x.replace(/[ (]*(\b(on|dated|at|around|since) )?(\[[^\]]*\]|«[^»]*»)\)?:?/gi, "").replace(/\s+([.,;])/g, "$1").replace(/^[\s,;:.-]+/, "").replace(/\s{2,}/g, " ").trim().replace(/(^|[.!?] )([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase());
+    const rest = dropBlanks(x);
     if (x.length > 80 && rest.length > 60) got[k] = rest;
     else { blanks.push(k); delete got[k]; }
   }
