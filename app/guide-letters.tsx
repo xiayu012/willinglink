@@ -88,7 +88,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
     if (!body) return [];
     // 第二封（寄给另一方）：紧跟在后面，收件人、标题各用自己的。
     const second = m.second?.(answers);
-    return [{ m, item, answers, body, second: null as null | { recipient: string; subject: string } }, ...(second ? [{ m, item: { ...item, id: `${item.id}:second`, title: second.title }, answers, body: second.body, second }] : [])];
+    return [{ m, item, answers, body, second: null as null | { recipient: string; subject: string; watch?: boolean } }, ...(second ? [{ m, item: { ...item, id: `${item.id}:second`, title: second.title }, answers, body: second.body, second }] : [])];
   });
   const pages = items.filter((i) => !MANIFESTS.some((x) => x.id === i.id) && PAGES[slugOf(i.href)]);
   // 单独页面的功能（/amendment、/settlement、/inspection）：给个按钮过去，答案先存好。
@@ -107,7 +107,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
             <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{second ? `Ready: ${item.title}` : zh ? `写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Ready: ${item.title}`}</summary>
             {mailable && <input type="email" multiple className={styles.idrTo} placeholder={second ? second.recipient : zh ? "收信人邮箱" : m.recipient} aria-label={second ? second.recipient : m.recipient} value={sendTo} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />}
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
-            {mailable && <DraftLinks zh={zh} watch={second ? true : typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={second ? second.subject : typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />}
+            {mailable && <DraftLinks zh={zh} watch={second ? second.watch !== false : typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={second ? second.subject : typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />}
             {m.joint && <JointLetter zh={zh} items={m.joint(answers)} answers={answers} onOpen={() => onOpen(item.id)} />}
             {item.id === "developer-turnover" && <OwnerSeatsStart zh={zh} answers={answers} />}
             {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} />}

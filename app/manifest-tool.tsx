@@ -31,6 +31,21 @@ const beacon = (flow: string, step: string, ref: string, detail?: string) => {
   }
 };
 
+/** 同一件事寄给另一方的第二封信。聊天里早就有，功能页上原来不出（2026-12-23 读帖自查）。答案变了就按新信重来，和第一封一样。 */
+function SecondLetter({ letter, cc, onOpen }: { letter: NonNullable<ReturnType<NonNullable<(typeof MANIFESTS)[number]["second"]>>>; cc?: string; onOpen: () => void }) {
+  const [to, setTo] = useState("");
+  const [edit, setEdit] = useState({ from: "", text: "" });
+  const text = edit.from === letter.body ? edit.text : letter.body;
+  return (
+    <div className={styles.idrDraftWrap}>
+      <h3>{letter.title}</h3>
+      <input type="email" multiple className={styles.idrTo} placeholder={letter.recipient} aria-label={letter.recipient} value={to} onChange={(e) => setTo(e.target.value)} />
+      <textarea className={styles.idrDraft} aria-label={`Editable letter: ${letter.title}`} rows={12} value={text} onChange={(e) => setEdit({ from: letter.body, text: e.target.value })} />
+      <DraftLinks watch={letter.watch !== false} cc={cc} className={styles.idrOpenMail} to={to} subject={letter.subject} body={text} onOpen={onOpen} />
+    </div>
+  );
+}
+
 type Pick = Extract<FeatureField, { kind: "choice" | "choices" | "check" | "state" }>;
 
 export function ManifestTool({ id }: { id: string }) {
@@ -64,6 +79,7 @@ export function ManifestTool({ id }: { id: string }) {
   const texts = Object.fromEntries(Object.entries(answers).filter(([, v]) => typeof v === "string")) as Record<string, string>;
   const subject = typeof m.subject === "string" ? m.subject : m.subject(answers, reference);
   const note = m.note?.(answers);
+  const second = m.second?.(answers);
   // 收件人和能不能发邮件由功能自己定的（例如举报给哪个部门）。
   const sendTo = to || (m.sendTo?.(answers) ?? "");
   const mailable = m.mailable?.(answers) ?? true;
@@ -149,6 +165,7 @@ export function ManifestTool({ id }: { id: string }) {
         <textarea className={styles.idrDraft} aria-label={`Editable letter: ${m.title}`} rows={16} value={draft} onChange={(e) => setDraft(e.target.value)} />
         {mailable && <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />}
       </div>}
+      {second && <SecondLetter letter={second} cc={m.cc} onOpen={() => beacon(flow, "second_click", reference, stateOf)} />}
       {id === "urgent-stop" && <EvidenceStart answers={answers} />}
       {id === "special-assessment-vote" && <AssessmentStart answers={answers} />}
       {id === "harassment-order" && <EvidenceStart kind="harassment" answers={answers} />}

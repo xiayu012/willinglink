@@ -66,6 +66,7 @@ COPY account-dispute.mjs ./
 COPY late-fee-limits.mjs ./
 COPY buyer-assessment.mjs ./
 COPY rules-recorded.mjs ./
+COPY good-standing.mjs ./
 COPY fee-before-hearing.mjs ./
 COPY security-camera.mjs ./
 COPY work-vehicle.mjs ./

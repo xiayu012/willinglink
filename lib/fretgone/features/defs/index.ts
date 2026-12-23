@@ -42,6 +42,7 @@ import { exceptionRequest } from "./exception-request";
 import { expenseDiscussion } from "./expense-discussion";
 import { financialObligations } from "./financial-obligations";
 import { fineDispute } from "./fine-dispute";
+import { goodStanding } from "./good-standing";
 import { groupAction } from "./group-action";
 import { harassmentOrder } from "./harassment-order";
 import { hoaAudit } from "./hoa-audit";
@@ -125,6 +126,7 @@ export const MANIFEST_BY_ID = {
   "ev-charger": evCharger,
   "exception-request": exceptionRequest,
   "fine-dispute": fineDispute,
+  "good-standing": goodStanding,
   "harassment-order": harassmentOrder,
   "home-business": homeBusiness,
   "insurance-request": insuranceRequest,
