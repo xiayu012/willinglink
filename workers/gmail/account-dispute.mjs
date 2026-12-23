@@ -6,6 +6,7 @@
 // 要分期。业主从首页发来带 [FG-AC-xxxx] 的邮件 → 回一封写好的信（业主自己从自己邮箱发给董事会/物业）
 // → SENT [日期] → 30 天没回音发跟进信 → DONE 结案。全部确定性模板，不调模型、不替业主给 HOA 发信。
 import { fineDebt, fineDebtAsks, fineDebtCollector, lienTalk } from './fine-debt.mjs';
+import { oldDuesAsks } from './old-dues.mjs';
 import { clearedLetter } from './account-cleared.mjs';
 import { whereElse } from './state-offices.mjs';
 import { addDays, fineToday, parseDate, stripForward, protestLines, CA_NEXT } from './fine-dispute.mjs';
@@ -338,7 +339,8 @@ export function letterText(p) {
   );
   // 付款没收到时，滞纳金在上面那条里已经请他去掉了，不重复说。
   // 读帖 2026-12-19：几年没寄过账单，忽然要一大笔（13w66ph 子协会从来不收，换人后要几千；18xphdz 燃气费两年没寄账单；13y35u0、18z7fb）。会费本身照付，只请免掉没通知那段时间的费用、分期。
-  if (problems.includes('unbilled')) asks.push('Send me each bill or notice for these amounts, with the date and the address it was sent to. Where none was sent, please remove the late fees, interest and legal costs for that time, and let me pay the dues themselves in installments.');
+  // 从没寄过账单的旧会费（old-dues.mjs，2026-12-23 读帖 1pxf09r）：先要每一年的预算和表决，再看太久以前的还能不能追。
+  if (problems.includes('unbilled')) asks.push(...oldDuesAsks({ state: p.state, condo: p.kind === 'condo' || p.home_kind === 'condo', today: p.today }));
   // 前任业主的欠款（158lguw、ovwu7f、1dnyb5c、1wyka2a 拿我的付款去冲、15ifd3y 过户时弄错）。新业主要不要付，各州各章程不同，没读到依据，不写“我不用付”；请它拿出过户时给的结清单。
   if (problems.includes('prior')) asks.push(
     'Show me which of these amounts are from before I owned the home, and stop applying my payments to them.',
