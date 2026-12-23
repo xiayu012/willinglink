@@ -1,0 +1,56 @@
+import "../../../scripts/fresh-feature-index.mjs";
+import assert from "node:assert/strict";
+import { citations, onlyRead, readGate, sentences, UNREAD, UNREAD_ZH, unread } from "./cited";
+import { talk } from "./brain";
+import type { gateway, GatewayMessage } from "./gateway";
+
+// 线上真出过的那一句：条号和期限哪儿都没读到。
+const florida = "Don't let them in yet. Fla. Stat. 83.53 requires at least 12 hours' notice, and a note on the door doesn't count. Ask them for a time that works for you.";
+assert.deepEqual(unread(florida, "They left a note saying the adjuster comes Friday with a locksmith. Florida."), ["Fla. Stat. 83.53", "12 hours"]);
+const held = onlyRead(florida, "");
+assert.equal(held, `Don't let them in yet. ${UNREAD} Ask them for a time that works for you.`);
+assert.equal(onlyRead("佛州租客法 83.53 要求至少提前 12 小时通知。先别开门。", ""), `${UNREAD_ZH}先别开门。`);
+
+// 正常一：读到过的条文原样通过（材料写法不同也认：带款项、用文字写数字、网址里的前导零）。
+const read1 = 'F.S. § 83.53(2): "reasonable notice" means at least twenty-four (24) hours. https://x.gov/0083/Sections/0083.53.html';
+const good1 = "Under Fla. Stat. § 83.53(2) your landlord must give at least 24 hours' notice before entry.";
+assert.equal(onlyRead(good1, read1), good1);
+assert.equal(onlyRead("根据第 83.53 条，房东必须提前 24 小时通知。", read1), "根据第 83.53 条，房东必须提前 24 小时通知。");
+// 正常二：信里写过的条号和期限；对方自己说的天数；没有法律意味的时间。
+const read2 = "Under Tex. Prop. Code § 209.006 the association must give notice. You have 30 days to ask for a hearing. It has been 70 days since I applied.";
+const good2 = "Your letter is ready. Section 209.006 gives you a 30-day window to ask for a hearing, so send it today. It has been 70 days.\nPlease ask them to answer within 14 days.";
+assert.equal(onlyRead(good2, read2), good2);
+for (const t of ["Section 8 tenants and zip code 33101 are fine.", "That is $83.53 on your ledger.", "I paid on March 3 and waited two weeks."]) assert.equal(onlyRead(t, ""), t);
+// 不许把相近的号当成读到了。
+for (const near of ["§ 183.53", "§ 83.535", "§ 83.5"]) assert.equal(unread("See § 83.53.", near).length, 1);
+assert.deepEqual(citations("See 765 ILCS 160/1-30 and RSA 356-B:40.").map((r) => r.num), ["160/1-30", "356-B:40"]);
+assert.equal(sentences(florida).join(""), florida);
+assert.equal(sentences(florida).length, 3);
+
+// 边写边给人看的那一路：过不了的那句一个字都不放出去。
+let shown = "";
+const gate = readGate((p) => { shown += p; }, () => "");
+for (const c of florida) gate.push(c);
+gate.flush();
+assert.equal(shown, "Don't let them in yet.");
+
+// 整条路：它没查就引条文，发出去的和记进会话的都换掉；查过条文的原样发。
+const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async ({ onText }) => {
+  const m = { role: "assistant" as const, content: null, ...replies.shift() };
+  if (m.content) onText?.(m.content);
+  return { usd: 0, message: m };
+};
+(async () => {
+  let heard = "";
+  const bad = await talk(undefined, "I rent in Florida. A note on my door says an adjuster comes Friday with a locksmith.", { onText: (p) => { heard += p; }, call: script({ content: florida }) });
+  assert.equal(bad?.text, held);
+  assert.doesNotMatch(heard, /83\.53|12 hours/);
+  assert.doesNotMatch(JSON.stringify(bad?.state.messages), /83\.53|12 hours/);
+  const tow = { id: "c1", type: "function" as const, function: { name: "draft_letter", arguments: JSON.stringify({ id: "tow-notice", facts: { state: "Texas", amount: "$480" } }) } };
+  const written = await talk(undefined, "They towed my car in Texas, $480", { call: script({ tool_calls: [tow] }, { content: "Ready." }) });
+  const cite = written!.drafts[0].body!.match(/§\s?[\d.]+\d/)![0];
+  const quoting = `Your letter is ready. It relies on ${cite}.`;
+  const again = await talk(written!.state, "What law is that?", { call: script({ content: quoting }) });
+  assert.equal(again?.text, quoting);
+  console.log("cited ok");
+})();

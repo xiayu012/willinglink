@@ -8,6 +8,7 @@ import { SERVICE_ITEM, servicePaidNotDone } from "@/workers/gmail/paid-service.m
 import { finesWithoutPower } from "@/workers/gmail/fining-power.mjs";
 import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
+import { onlyRead, readGate, unread } from "./cited";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
 import { claimFeeSaid } from "@/workers/gmail/claim-fee.mjs";
@@ -922,6 +923,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let spoken = "";
   let searches = 0;
   let ownLawShown = false;
+  // 这一轮它实际读到的材料：回话里的条号和期限只许从这里来（cited.ts）。自己记的笔记、交出去的话不算读到。
+  const toolRead: string[] = [];
+  let shown = "";
   const sampled = (args: Record<string, unknown>) => searchSamples(String(args.state ?? ""), [String(args.question ?? ""), String(args.document_wording ?? args.legal_wording ?? "")]).catch((e) => { console.warn("sample documents failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return [] as Awaited<ReturnType<typeof searchSamples>>; });
   // 和挑功能同时跑，不多等。
   const close = engine && !outsider && channel !== "sms" ? sampled({ state: stateNamed(theirWords(state))[0] ?? "", question: text }) : Promise.resolve([]);
@@ -1049,6 +1053,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       } else if (name === "read_letter") out = readLetter(state, id);
       else if (name === "draft_letter" && gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state)) out = { error: gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state) };
       else if (name === "draft_letter") out = await withLawNote(draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel, args.alsoAsk ?? (args.facts as Record<string, unknown> | undefined)?.alsoAsk), state, id, channel, call);
+      // 读法里被划掉的那几行带着没核到的条号，不算读到。
+      if (!/^(update_case_file|save_move|hand_to_dev|leave_feedback|pass_on)$/.test(name)) toolRead.push(JSON.stringify(out).replace(/\[not in the text we hold, do not state: .*?\.\.\.\]/g, " ").replace(/\\[nrt]/g, " "));
       return out;
   };
   // 网页上先由 Jev 挑功能放进购物车，再让聊天的 AI 照着车里的讲（2026-12-21 jimmy）。
@@ -1131,16 +1137,40 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (offers.length) cartNote += ` Their cart, shown under your reply, already holds: ${offers.map((o) => (zh && o.zh?.title) || o.title).join("; ")}. Each card says what it does and has a Start button, so do not list, describe or announce the cards, do not call offer_feature for them, and do not suggest they write these themselves.`;
     cartNote += " Reply in the language of their latest message (a letter to their association stays in English). Ask one question at most: a single fact, never two joined by and or or. Do not open by restating their situation. Never say how many things are in the cart, and do not repeat what a letter on screen or your earlier reply already says. Advice you already gave in this conversation (such as taking photos) is not given again. A question they left unanswered is not asked a second time: say what you can do without it and move on.";
   }
+  const material = () => [BASICS, soFar, theirWords(state), shown, ...toolRead,
+    ...state.drafts.flatMap((d) => {
+      const m = manifestById(d.id);
+      let letter = d.body ?? "";
+      let note = "";
+      try {
+        const answers = m && { ...m.defaults, ...d.values };
+        if (m && answers) { letter ||= m.letter(answers); note = m.note?.(answers) ?? ""; }
+      } catch {}
+      return [letter, note, d.lawNote ?? ""];
+    })].join("\n");
+  /** 发出去之前：没读到的条号和期限连句子一起换掉。 */
+  const checked = (reply: string) => {
+    const read = material();
+    const missing = unread(reply, read);
+    if (!missing.length) return reply;
+    steps.push(`unread:${missing.join("+").slice(0, 120)}`);
+    console.warn("unread citation held back", missing.join(", ").slice(0, 200));
+    return onlyRead(reply, read);
+  };
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {
     const near = (await close).filter((x) => x.d < NEAR).slice(0, 5);
     const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
-    const got = await engine({ model: testModel, system: outsider ? OUTSIDER : lite ? SYSTEM_LITE : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: channel === "web" && !lite ? onText : undefined,
+    shown = `${nearNote}\n${cartNote}`;
+    const gate = onText && channel === "web" && !lite ? readGate(onText, material) : undefined;
+    const got = await engine({ model: testModel, system: outsider ? OUTSIDER : lite ? SYSTEM_LITE : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: gate?.push,
       unfinished: !outsider && channel !== "sms" ? async (t) => { const base = (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } } : undefined }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });
     if (got?.text) {
+      gate?.flush();
+      got.text = checked(got.text);
       // “全部帮我办”，排在最前的却是联名、罢免、开会那一页，而它没动：代码备好并点名，不留在购物车里等他发现。
       const mode = channel === "web" && !outsider && offers[0]?.id === "petition" && asksForAll(text) ? petitionMode(theirWords(state)) : null;
       const home = MEETING_STATES.find((x) => x === knownFacts(state.drafts).state || stateNamed(theirWords(state)).includes(x.toLowerCase()));
@@ -1163,14 +1193,16 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     }
     usd += got?.usd ?? 0;
   }
+  const gate = onText && readGate(onText, material);
+  const first = state.messages.length;
   for (let i = 0; i < MAX_STEPS; i++) {
     const enough = i === MAX_STEPS - 1 || Date.now() - began > ANSWER_BY_MS;
     let begun = false;
-    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" ? undefined : "high", onText: onText && ((piece) => {
+    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" ? undefined : "high", onText: gate && ((piece) => {
       // 一轮里分几次说的话，中间空一行。
-      if (!begun && spoken) onText("\n\n");
+      if (!begun && spoken) gate.push("\n\n");
       begun = true;
-      onText(piece);
+      gate.push(piece);
     }) });
     // 后面的步子出错时，已经说给人听的话照样算数。
     if (!got) {
@@ -1187,6 +1219,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       state.messages.push({ role: "user", content: NUDGE });
       continue;
     }
+    gate?.flush();
     state.messages.push(got.message);
     const said = String(got.message.content ?? "").trim();
     // 网页上边想边说，人看着字出来；邮件和短信是一次送到的，只留最后那段完整的话。
@@ -1208,6 +1241,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const { reasoning_details: _, ...kept } = m as GatewayMessage;
     return bulky.has(kept.tool_call_id ?? "") && (kept.content?.length ?? 0) > 1500 ? { ...kept, content: `${kept.content?.slice(0, 1500)} …(cut)` } : kept;
   });
+  // 记进会话的也是查过的那版，下一轮不带着没读到的条号走。
+  state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: onlyRead(m.content, material()) } : m));
+  spoken = checked(spoken);
   const more = outsider || !spoken ? "" : nuisanceAsk(spoken, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
   if (more) {
     spoken += `\n\n${more}`;
