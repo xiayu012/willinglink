@@ -1,103 +1,111 @@
-/* 罚款滚成了留置权，律师说要拍卖房子（2026-12-23，r/fuckHOA 1xt8kcc：人行道缝里一根草被罚，听证那天在生孩子，
- * 产后没顾上，罚款加利息滚到 4000 美元，登记了留置权还说要止赎。向律师要来通知、罚款表和日期，一对就对出好几处错，罚款和利息撤了，只付剩下的）。
- * 原来两封信都不够：罚款异议信只向董事会要再听证，不提留置；账单那封只要明细，不问罚款是怎么来的、罚款能不能拿来拍卖房子。
- * 两边都要照顾：真欠的会费照付，协会拿不出依据的罚款才请它撤；付清后请它登记解除，双方都了结。
- * 法条：2026-12-23 在法条库里逐州读原文，56 个辖区见 law-sweeps/fine-lien.mjs。没有专门规定的州一句不写，只请对方说出凭哪一条。 */
-import { human } from './dates.mjs';
-import { addDays, fineToday } from './fine-dispute.mjs';
+// 罚款已经变成留置权、律师来信威胁止赎（读帖 2026-12-23，1piiowe 和 1pij8ka 是同一家：北卡联排，外墙一侧发霉，
+// 每天 100 美元罚到 12,297，通知只挂在业主网站上，他看到时已经是律师的信，信里说可能拍卖房子）。
+// 他以为“人家完全有权这么做”。其实要先看三件事：有没有开过听证、通知寄到了哪里、只为罚款的留置权能走到哪一步。证据都在协会手里，所以信里逐项要。
+// 也站协会那边想：霉确实在，规矩也该守。所以不说罚款全无效，只请董事会拿出那次听证的决定；拿不出就撤，拿得出就按已经改好了来谈。
+// 律师是替董事会办事的，能喊停的是董事会：第一封给董事会，第二封让律师知道有争议。不请律师“放弃”，只请他先等董事会答复。
+// 各州对“只为罚款的留置权”的限制（56 个辖区查过，见 law-sweeps/fine-only-lien.mjs），只写读到原句的。
+//  - 北卡不是不能止赎，是只能走法院（以前页面上写成“不能止赎”，错了，已改）。
+//  - 佐治亚的新句子 2027-01-01 才生效（2026 年 SB 406 第 9 条），写明日期。
+//  - 路易斯安那只说 250 美元以上的罚款才有优先权，单笔还是合计没写清；明尼苏达只对少数几种罚款放行，要对照违规种类：这两州不写进信。
+import { duesRule } from './dues-notice-rules.mjs';
 
-export const FOUND_DAYS = 14;
-const t = (/** @type {unknown} */ x) => String(x ?? '').trim().replace(/\s+/g, ' ').replace(/[.;,\s]+$/, '');
+const t = (/** @type {unknown} */ x) => String(x ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
 
-const NC = 'a lien for a debt made up only of fines, the interest on them and the attorney\'s fees tied to them "may only be enforced by judicial foreclosure," which means in court.';
-const HI = 'an association may not use nonjudicial or power of sale foreclosure for a lien that "arises solely from fines, penalties, legal fees, or late fees." That foreclosure has to be filed in court.';
-const UT = 'an association may not use nonjudicial foreclosure to enforce a lien if the lien includes a fine.';
-/** @type {Record<string, { hoa?: string, condo?: string }>} */
-const LAW = {
+/** law：信里那一句；worst：页面上“不交会怎样”，没写就用原来的。
+ * @type {Record<string, { hoa?: string, condo?: string, worst?: string }>} */
+const LIMITS = {
   Arizona: {
-    hoa: 'Under A.R.S. §33-1807(B), member expenses, which §33-1802 defines to include monetary penalties, "are not enforceable as common expense liens." The association needs a court judgment for them, and that judgment lien "may not be foreclosed."',
-    condo: 'Under A.R.S. §33-1256(B), unit owner expenses, which §33-1202 defines to include monetary penalties, "are not enforceable as common expense liens." The association needs a court judgment for them, and that judgment lien "may not be foreclosed."',
+    hoa: 'Under A.R.S. §33-1807(B), monetary penalties are not enforceable as a common expense lien. The association has a lien for them only after it wins a judgment in a civil suit and records it, and that judgment lien may not be foreclosed.',
+    condo: 'Under A.R.S. §33-1256(B), monetary penalties are not enforceable as a common expense lien. The association has a lien for them only after it wins a judgment in a civil suit and records it, and that judgment lien may not be foreclosed.',
+    worst: 'In Arizona, the association gets a lien for a fine only after it wins a lawsuit and records the judgment, and that lien may not be foreclosed.',
   },
-  California: both('Under Civil Code §5725(b), a monetary penalty for not following the governing documents, except for late payments, may not be treated as an assessment that may become a lien enforceable by a nonjudicial sale of the home.'),
-  Colorado: both('Under C.R.S. §38-33.3-209.5(8)(c), an association may not foreclose on an assessment lien if the debt consists only of fines, or of collection costs or attorney\'s fees tied only to fines.'),
-  Delaware: both('Under 25 Del. C. §81-316, if the only sums due are fines and related sums, a foreclosure action may not be commenced unless the association has first secured a judgment for those fines and has perfected a judgment lien.'),
-  Florida: {
-    hoa: 'Under Florida Statutes §720.305(2), "a fine of less than $1,000 may not become a lien against a parcel."',
-    condo: 'Under Florida Statutes §718.303(3), "a fine may not become a lien against a unit."',
+  California: { hoa: 'Under Civil Code §5725(b), a monetary penalty for breaking a rule may not be treated as an assessment that may become a lien enforceable by a trustee\'s sale.', condo: '=' },
+  Colorado: { hoa: 'Under C.R.S. §38-33.3-209.5(8)(c), the association may not foreclose on a lien if the debt consists only of fines, or of collection costs or attorney fees that are only associated with fines.', condo: '=' },
+  Delaware: {
+    hoa: 'Under 25 Del. C. §81-316, if the only sums due are fines and related sums, a foreclosure action may not be commenced unless the association has first secured a judgment for those fines and perfected a judgment lien.', condo: '=',
+    worst: 'In Delaware, the association cannot start a foreclosure over fines alone unless it first wins a judgment for them.',
   },
-  Hawaii: { hoa: `Under HRS §421J-10.5(a), ${HI}`, condo: `Under HRS §514B-146(a), ${HI}` },
-  Illinois: both('For a master association or a common interest community association, 765 ILCS 605/18.5(c)(7) lets the board levy reasonable fines, and says that nothing in it "shall give rise to a statutory lien for unpaid fines." If you rely on another source for this lien, please name it.'),
-  Maryland: both('Under Md. Code, Real Prop. §14-204(d)(2), a governing body may foreclose on a lien only if the sums it secures do not include fines, or the attorney\'s fees or costs of recovering fines.'),
-  Minnesota: both('Under Minn. Stat. §515B.3-116(h), an association may not commence foreclosure over fines unless they meet the conditions for exception to the limit in §515B.3-102(a)(11) and are delinquent for more than three months.'),
-  Nevada: both('Under NRS 116.31162, an association may not foreclose a lien by sale based on a fine or penalty, unless the violation poses an imminent threat of a substantial adverse effect on health, safety or welfare, or the penalty is for missing a construction schedule under NRS 116.310305.'),
-  'North Carolina': { hoa: `Under N.C. Gen. Stat. §47F-3-116(h), ${NC}`, condo: `Under N.C. Gen. Stat. §47C-3-116(h), ${NC}` },
-  Texas: { hoa: 'Under Texas Property Code §209.009, a property owners\' association may not foreclose its assessment lien if the debt consists solely of fines, or of attorney\'s fees tied solely to fines.' },
-  Utah: { hoa: `Under Utah Code §57-8a-303(3)(c), ${UT}`, condo: `Under Utah Code §57-8-46(3)(c), ${UT}` },
-  Washington: both('RCW 64.90.485(22) sets how much must be owed before a foreclosure action, and counts only assessments, "not including fines, late charges, interest, attorneys\' fees, or costs" of collection.'),
+  Florida: { hoa: 'Under Fla. Stat. §720.305(2), a fine of less than $1,000 may not become a lien against a parcel.', condo: 'Under Fla. Stat. §718.303(3), a fine may not become a lien against a unit.' },
+  Georgia: { hoa: 'If this community is under the Georgia Property Owners\' Association Act: from January 1, 2027, O.C.G.A. §44-3-232 as amended by Senate Bill 406 (2026) does not allow any fine or fee to be counted toward the minimum amount a lien must reach before foreclosure.' },
+  Hawaii: {
+    hoa: 'Under HRS §421J-10.5(a), a lien that arises solely from fines, penalties, legal fees or late fees may not be foreclosed by the nonjudicial or power of sale process. It must be filed in court.',
+    condo: 'Under HRS §514B-146(a), a lien that arises solely from fines, penalties, legal fees or late fees may not be foreclosed by the nonjudicial or power of sale process. It must be filed in court.',
+    worst: 'In Hawaii, a lien made up only of fines and related fees can be foreclosed only through a court case.',
+  },
+  Maryland: {
+    hoa: 'Under Md. Code, Real Prop. §14-204(d)(2), the association may foreclose on a lien only if the amounts it secures do not include fines, or attorney\'s fees or costs related to recovering fines.', condo: '=',
+    worst: 'In Maryland, the association may not foreclose on a lien that includes fines. It can still use other means to collect.',
+  },
+  Nevada: { hoa: 'Under NRS 116.31162(6), the association may not foreclose a lien by sale based on a fine unless the violation poses an imminent threat of a substantial adverse effect on health, safety or welfare, or the penalty is for missing a construction or landscaping schedule set under NRS 116.310305.', condo: '=' },
+  'North Carolina': {
+    hoa: 'Under N.C.G.S. §47F-3-116(h), a lien for a debt made up only of fines, interest on fines and attorneys\' fees for those fines may be enforced only by judicial foreclosure, which means a court case and not a trustee\'s sale.',
+    condo: 'Under N.C.G.S. §47C-3-116(h), a lien for a debt made up only of fines, interest on fines and attorneys\' fees for those fines may be enforced only by judicial foreclosure, which means a court case and not a trustee\'s sale.',
+    worst: 'In North Carolina, unpaid fines can become a lien. A lien made up only of fines can be foreclosed only through a court case, not by a trustee\'s sale without one.',
+  },
+  Texas: { hoa: 'Under Texas Property Code §209.009, the association may not foreclose its lien if the debt consists solely of fines or attorney\'s fees associated only with fines.', condo: 'Under Texas Property Code §82.113(e), the association may not foreclose a lien for assessments consisting solely of fines.' },
+  Utah: { hoa: 'Under Utah Code §57-8a-303(3)(c), the association may not use a nonjudicial foreclosure to enforce a lien that includes a fine.', condo: 'Under Utah Code §57-8-46(3)(c), the association may not use a nonjudicial foreclosure to enforce a lien that includes a fine.' },
+  Washington: {
+    hoa: 'The association may not start a foreclosure unless the owner owes at least the greater of three months of assessments or $2,000 of assessments, and fines, late charges, interest and attorneys\' fees do not count toward that amount (RCW 64.38.100(2) or RCW 64.90.485(22), whichever governs this community).', condo: '=',
+    worst: 'In Washington, fines do not count toward the amount of unpaid assessments that must be owed before the association may start a foreclosure.',
+  },
 };
-/** @param {string} s */
-function both(s) { return { hoa: s, condo: s }; }
-/* 佐治亚 2026 年 S.B. 406 第 5 节改了 §44-3-232，2027-01-01 起施行，没到日子不写。 */
-const GEORGIA = 'If this community is governed by the Georgia Property Owners\' Association Act, O.C.G.A. §44-3-232, as amended from January 1, 2027, requires a minimum amount before foreclosure and says that no fine or fee is included in calculating it.';
+export const FINE_LIEN_STATES = Object.keys(LIMITS);
+const pick = (/** @type {string} */ state, condo = false) => { const r = Object.hasOwn(LIMITS, state) ? LIMITS[state] : null; return (condo ? (r?.condo === '=' ? r.hoa : r?.condo) : r?.hoa) || ''; };
 
-export const FINE_LIEN_STATES = Object.keys(LAW);
-/** 光凭罚款能不能留置、拍卖：该州读到的那一句，没有就是空。 */
-export const fineLienLaw = (/** @type {string} */ state, condo = false, today = fineToday()) =>
-  state === 'Georgia' && !condo ? (today >= '2027-01-01' ? GEORGIA : '') : LAW[state]?.[condo ? 'condo' : 'hoa'] ?? '';
+/** 页面上“不交会怎样”。 */
+export const fineLienWorst = (/** @type {string} */ state, condo = false) => (pick(state, condo) && LIMITS[state].worst) || '';
 
-/** 欠的钱里有协会的罚款（“fine with me”“I'm fine”不算；“没有罚款”不算）。 */
-export const fineDebt = (/** @type {string} */ said) =>
-  /(?:\b(?:fined|fines|(?:a|the|this|that|each|every|my|one|violation|unpaid|original) fine)|\d fine)\b(?! with| by me| print)/i.test(String(said ?? '').replace(/\bno (?:fines?|fined)\b/gi, ''));
-/** 已经走到留置、止赎或律师。 */
-export const lienTalk = (/** @type {string} */ said) => /\b(liens?|foreclos\w*)\b/i.test(String(said ?? '').replace(/\bno liens?\b/gi, ''));
-/** 听证没去成是他自己有事，不是通知来晚了。 */
-export const ownReason = (/** @type {string} */ said) => {
-  const s = String(said ?? '');
-  return /\b(giving birth|gave birth|in labor|newborn|hospital\w*|surgery|sick|ill|illness|depress\w*|funeral|passed away|death in|out of town|travel\w*|deployed|at work|working|forgot|couldn'?t (?:go|attend|make it)|could not (?:go|attend|make it))\b/i.test(s)
-    && !/\b(notice|letter|mail)\b[^.]{0,60}\b(late|after|never|not (?:get|receive|arrive))\b|\b(never|didn'?t|did not) (?:get|got|receive\w*)\b[^.]{0,40}\b(notice|letter|mail)\b/i.test(s);
+/** 董事会信里的法条段。 */
+export const fineLienLines = (/** @type {string} */ state, condo = false) => {
+  const law = pick(state, condo);
+  return law ? ['', law] : [];
 };
 
-const PAPERS = 'each violation notice with its date, the photo and the wording of the rule; each hearing notice, with how and when it was sent; the written decision; and the schedule of fines in force on that date';
+/** 律师费要先寄过通知的州（条文见 dues-notice-rules.mjs，读过原文）：只有北卡这条把“先寄到房子和登记地址、给 15 天”写成业主付律师费的前提。 */
+const feeNotice = (/** @type {string} */ state, condo = false) => (state === 'North Carolina'
+  ? `Send me the notice of attorneys' fees that ${duesRule(state, condo ? 'condo' : 'hoa')?.cite}(e) requires to be mailed first, and proof of the date and addresses it was mailed to. The law says I may not be required to pay those fees until that notice is given.`
+  : 'Tell me which attorney\'s fees and costs are on the account, for what work, and under which written provision.');
 
-/** 给董事会那封里多出来的几条。 @param {{ state?: string, condo?: boolean, details?: string, today?: string }} p */
-export function fineLienAsks({ state = '', condo = false, details = '', today = fineToday() }) {
-  const law = fineLienLaw(state, condo, today);
+/** 给董事会的几条。 @param {{ state: string, condo?: boolean, notice?: string, fixed?: boolean }} a */
+export function fineLienAsks({ state, condo = false, notice = '', fixed = false }) {
   return [
-    `For the fines in this balance, send me ${PAPERS}. Remove any fine these papers do not support, with the interest and legal costs that came from it.`,
-    `Split the balance, and any lien, into dues, fines, interest and legal costs, and name the provision or law that lets each part be secured by a lien.${law ? ` ${law} Please confirm in writing that the association will follow this, and take no foreclosure step while this is open.` : ' Please do not start a foreclosure over the fines while this is open.'}`,
-    ...(/\b(missed|couldn'?t|could not|did not|didn'?t|unable)\b[^.]{0,40}\bhearing\b/i.test(details) ? ['I was not at the hearing. Please reopen that decision and let me respond in writing or at the next board meeting.'] : []),
-    'Once I have paid what is properly owed, record a release of any lien and send me the recorded copy.',
+    `Send me each notice and hearing notice for this matter, with the date, the address and the way it was sent, and proof of mailing.${state === 'North Carolina' ? ` Include the statement that ${condo ? 'N.C. Gen. Stat. §47C-3-116' : 'N.C. Gen. Stat. §47F-3-116'}(b) requires to be mailed to my home at least 15 days before the lien is filed.` : ''}${t(notice) ? ` This is how it reached me: ${t(notice)}.` : ''}`,
+    'Send me the written decision from the hearing that set this fine. If there was no hearing, withdraw the fine, record a release of the lien, and remove the attorney\'s fees that came from it.',
+    'Send me a copy of the recorded lien and a statement that lists assessments, fines, interest and attorney\'s fees separately.',
+    feeNotice(state, condo),
+    'Tell the attorney or collector in writing to pause until the board has answered this letter.',
+    ...(fixed ? ['The violation is corrected, and I can send dated photos and the invoice. Put this on the agenda of the next board meeting, tell me the date, and vote on closing it without the daily charges.'] : []),
   ];
 }
 
-/** 给律所或催收方那封里多出来的两条。 @param {{ state?: string, condo?: boolean, today?: string }} p */
-export function fineLienCollector({ state = '', condo = false, today = fineToday() }) {
-  const law = fineLienLaw(state, condo, today);
-  return [`5. The papers behind each fine: ${PAPERS}.`, '6. A copy of any recorded lien, showing how much of it is dues, fines, interest and legal costs.', ...(law ? ['', law] : [])];
+/** 给来信的律师或催收公司。 @param {{ state: string, condo?: boolean, hoaName?: string, name?: string, home?: string }} a */
+export function fineLienCounselLetter({ state, condo = false, hoaName = '', name = '', home = '' }) {
+  return [
+    `To the attorney or collector for ${t(hoaName) || 'my homeowners association'}`,
+    '',
+    `Re: ${t(home) || 'the lien on my home'}`,
+    '',
+    'I dispute the fines behind this claim and its amount. I have written to the board and asked for the hearing decision and proof of notice.',
+    ...fineLienLines(state, condo),
+    '',
+    'Please:',
+    '1. Send me an itemized statement that lists assessments, fines, interest and attorney\'s fees separately.',
+    '2. Send me the recorded lien, each notice you rely on, and proof of when and where each was mailed.',
+    '3. Tell me what you plan to file, if anything, and in which court.',
+    '4. Take no further step until the board has answered me.',
+    '',
+    'If you are collecting a debt covered by the Fair Debt Collection Practices Act, this is my written dispute and my request for verification under 15 U.S.C. §1692g(b).',
+    '',
+    'This letter is not an answer to any court papers. Please reply in writing.',
+    ...[name, home].map(t).filter(Boolean).length ? ['', ...[name, home].map(t).filter(Boolean)] : [],
+  ].join('\n');
 }
 
-/** 文件寄来了，他对出了不符的地方：第二封，一条条摆出来，请对方改账、给出最后的数、付清就解除。
- * @param {{ found?: string, state?: string, condo?: boolean, fines?: boolean, hoaName?: string, home?: string, name?: string, today?: string }} p */
-export function foundLetter({ found = '', state = '', condo = false, fines = false, hoaName = '', home = '', name = '', today = fineToday() }) {
-  const items = String(found).split(/\n|;/).map((x) => t(x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, ''))).filter(Boolean);
-  const law = fines ? fineLienLaw(state, condo, today) : '';
+/** 页面上先说的几步。 */
+export function fineLienSteps(/** @type {string} */ state) {
   return [
-    `To the Board of Directors and to the lawyer or collector for ${t(hoaName) || 'the association'}`,
-    '',
-    `Thank you for sending the papers on my account${t(home) ? ` for ${t(home)}` : ''}. I compared them with each other and with the amounts you are asking for. These do not match:`,
-    '',
-    ...items.map((x) => `- ${x[0].toUpperCase()}${x.slice(1)}.`),
-    '',
-    `Please, by ${human(addDays(today, FOUND_DAYS))}:`,
-    '1. Correct each item, or show me the page that supports it.',
-    `2. Remove ${fines ? 'any fine or other charge' : 'any charge'} you cannot support, with the interest, late fees and legal costs that came from it.`,
-    '3. Send me a corrected statement with one final amount, and how to pay it. I will pay what is properly owed.',
-    '4. Confirm that this payment closes the account, and that a release of any lien will be recorded and a copy sent to me.',
-    '',
-    `Until then, please take no further collection step${fines ? ' or foreclosure step' : ''}, and add no fees.`,
-    ...(law ? ['', law] : []),
-    '',
-    'Please reply in writing.',
-    ...(t(name) ? ['', t(name)] : []),
-  ].join('\n');
+    { title: 'Open the mail and watch for court papers', text: `If court papers come, they have their own deadline and these letters do not stop it: answer in time.${state === 'North Carolina' ? ' In North Carolina, whoever wins a court case over the debt can recover attorney\'s fees from the other side, so talk to a local lawyer before one starts.' : ' With a lien on your home, an hour with a local lawyer before then is worth it.'}` },
+    { title: 'Fix the problem and prove the date', text: 'Take dated photos before and after, and keep the invoice. A daily fine can only run while the problem is there.' },
+    { title: 'Send both letters the same day', text: 'The board can call off its attorney. The attorney needs to know the amount is disputed. Keep paying your regular assessments, so the debt stays about the fines only.' },
+  ];
 }

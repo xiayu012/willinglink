@@ -1,4 +1,5 @@
 import { repairInsurerLetter, repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
+import { hasLawyer, isShellLeak, LAWYER_NOTE, SHELL_STEPS } from "@/workers/gmail/shell-leak.mjs";
 import { isRoad, ROAD_STEPS, townshipLetter } from "@/workers/gmail/road-repair.mjs";
 import { STATE_NOT_ASKED } from "../common";
 import { type Answers, checks, SIGN, texts, type FeatureManifest } from "../types";
@@ -20,6 +21,7 @@ export const repair: FeatureManifest = {
   card: { group: "repairs", button: "Get a repair done", text: "Asked for months and still waiting? Send the board a written repair request with every date you already asked and a date to answer by. If it stays silent, we send you the next step." },
   steps: (a) => {
     if (road(a)) return ROAD_STEPS;
+    if (a.urgent !== true && isShellLeak(texts(a, "problem", "where", "others"))) return SHELL_STEPS;
     const state = a.state;
     const urgent = a.urgent === true;
     // 协会不修、又拖着不许业主自己修（1k6e51k）。
@@ -76,6 +78,7 @@ export const repair: FeatureManifest = {
   watch: false,
   // 别家也有同样问题的，信下面出“请邻居一起签”（2026-12-23）：一栋楼的阳台、水管，一家催不动，几家一起要的是同一张排期表。
   joint: (a) => repairJointItems(texts(a, "problem", "others", "doneAt", "where", "paidFor")),
+  note: (a) => (hasLawyer(a.history) ? LAWYER_NOTE : null),
   letter: (a) => repairLetter(facts(a)),
   // 业主自己的保险常在等协会的日期（2026-12-23 bx25n1）：同一天把这份也发给它。
   second: (a) => {

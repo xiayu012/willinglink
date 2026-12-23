@@ -1,5 +1,5 @@
 import { ACCOUNT_STATES, KIND_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, escrowNote, letterText, newOwnersNote } from "@/workers/gmail/account-dispute.mjs";
-import { fineDebt, foundLetter } from "@/workers/gmail/fine-lien.mjs";
+import { fineDebt, foundLetter } from "@/workers/gmail/fine-debt.mjs";
 import { collectorPaidLetter } from "@/workers/gmail/account-cleared.mjs";
 import { STATE } from "../common";
 import { type Answers, choicesOf, lists, SIGN, texts, type FeatureField, type FeatureManifest } from "../types";

@@ -1,7 +1,7 @@
-import { collectorLetter } from "@/workers/gmail/account-dispute.mjs";
-import { lienTalk, ownReason } from "@/workers/gmail/fine-lien.mjs";
 import { FINE_STATES, fineRule, hasSeparateCondoRule } from "@/workers/gmail/fine-dispute-states.mjs";
 import { letterText } from "@/workers/gmail/fine-dispute.mjs";
+import { fineLienCounselLetter, fineLienSteps } from "@/workers/gmail/fine-lien.mjs";
+import { lienTalk, ownReason } from "@/workers/gmail/fine-debt.mjs";
 import { reopenedParts, stanceParts, VIOLATION_STANCES } from "@/workers/gmail/violation-response.mjs";
 import { noiseAsks, noiseMatter, noiseNeighborNote } from "@/workers/gmail/noise-accused.mjs";
 import { sinceAsk, sinceSay, tooLateLines, tooLateStep } from "@/workers/gmail/too-late.mjs";
@@ -22,6 +22,15 @@ const oldOf = (a: Answers) => { const v = texts(a, "since", "bought", "stance");
 /* 能修好的东西才问“改到什么程度就撤”；停车、吵闹这类过去的事不问。 */
 const FIXABLE = /\b(grass|lawn|weeds?|yard|garden|landscap\w+|siding|paint\w*|fence|roof|gutters?|driveway|mold|mildew|dirty|shutters?|mailbox|trees?|shrubs?|bush(es)?)\b/i;
 const { time: _time, theirs: _theirs, bigger: _bigger, ...SIDES } = VIOLATION_STANCES as Record<string, string>;
+
+// 罚款已经成了留置权，或律师来信（fine-lien.mjs，2026-12-23 读帖 1piiowe）：第二封给律师，比给邻居的字条要紧。
+// 没勾，但他自己写了留置或止赎，也算（1xt8kcc）。
+const hasLien = (a: Answers) => (a.lien === true || lienTalk(`${a.fines ?? ""} ${a.side ?? ""}`)) && a.noticeOnly !== true;
+const counselLetter = (a: Answers) => {
+  const { state, kind } = ruleOf(a);
+  const v = texts(a, "hoaName", "name", "home");
+  return { title: "To the attorney or collector: the fines are disputed", recipient: "The attorney's or collector's email", subject: "Disputed fines and lien", body: fineLienCounselLetter({ ...v, state, condo: kind === "condo" }), watch: false };
+};
 
 // 罚的是吵：给楼下（投诉的那一户）一张字条（noise-accused.mjs）。
 const noiseNote = (a: Answers) => {
@@ -45,10 +54,12 @@ export const fineDispute: FeatureManifest = {
   steps: (a) => {
     const { rule, lawful } = ruleOf(a);
     if (!rule || !lawful) return [
+      ...(hasLien(a) ? fineLienSteps("") : []),
       { title: "Dispute it in writing", text: "List each fine with its date and reason, and say your side in a sentence or two." },
       { title: "Ask for the rule, the evidence and a hearing", text: "The letter asks for all three, and for no late fees or collection while it is open." },
     ];
     return [
+      ...(hasLien(a) ? fineLienSteps(a.state as string) : []),
       ...tooLateStep({ state: typeof a.state === "string" ? a.state : "", since: oldOf(a), about: `${a.fines ?? ""}. ${a.side ?? ""}` }),
       { title: "Notice and hearing", text: rule.hearing },
       { title: "Deadline", text: rule.ask },
@@ -67,6 +78,8 @@ export const fineDispute: FeatureManifest = {
     { key: "fines", kind: "text", long: true, label: "Each fine or notice: amount (if any), date, reason (one per line)", about: "each fine or violation notice as one phrase with commas (a $1,000 fine for parking on grass, May 4); leave out what is not known; put a semicolon only between two different fines", required: true, ask: "What is the fine or notice for, how much is it, and what date is on it?" },
     { key: "noticeOnly", kind: "check", label: "I only got a violation notice so far. No fine yet.", about: "true only if the person said it is a warning or notice so far with no fine charged yet" },
     { key: "taken", kind: "check", label: "They already took the money (for example with my autopay).", about: "true only if the fine was already collected, for example through autopay or out of a dues payment", when: (a) => a.noticeOnly !== true },
+    { key: "lien", kind: "check", label: "A lien was recorded over these fines, or a lawyer or collector wrote to me.", about: "true if a lien for the fines was recorded on the home, or an attorney or collection company wrote about them or threatened foreclosure", when: (a) => a.noticeOnly !== true },
+    { key: "notice", kind: "text", long: true, label: "How did you learn about the notices? (e.g. They were only posted on the owner website and nothing came by mail)", about: "how and when the violation or fine notices reached them, in the person's own words as one sentence, only if they said a notice did not come by mail, came late or was only posted online", when: hasLien },
     { key: "stance", kind: "choice", label: "What do you think of it?", about: "notme if someone else did it or the notice has the wrong person or home; disagree if they think they broke no rule; fixed if they already fixed it; approved if the association approved it earlier; before if it was already there when they bought the home; unclear only if they said the notice does not say what they did; leave out when none of these is what they said", options: choicesOf(SIDES) },
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said; leave out who else did it" },
     { key: "plan", kind: "text", long: true, label: "What you will do to fix it, and by when (e.g. reseed the front lawn by April 30)", about: "how and by when they will fix it, if said", when: (a) => !["notme", "disagree", "approved", "fixed"].includes(String(a.stance ?? "")) },
@@ -91,12 +104,7 @@ export const fineDispute: FeatureManifest = {
   watch: (a) => !ruleOf(a).lawful || a.hearing === "done",
   // 期限放在最显眼处（2026-12-21 线上实测）：俄亥俄收到通知 10 天内不要求听证就失去这个权利，AI 写信时没说，要等对方拒绝了才问。
   note: (a) => { const { rule, lawful } = ruleOf(a); return rule ? ([rule.windowDays && `Deadline to ask for the hearing (${rule.law}): ${rule.ask}`, !lawful && rule.note].filter(Boolean).join(" ") || null) : null; },
-  /* 罚款已经成了留置、到了律师手里：第二封给收钱的那一方，要它拿出依据（2026-12-23 读帖 1xt8kcc）。 */
-  second: (a) => {
-    const { state, kind } = ruleOf(a), v = texts(a, "fines", "side", "hoaName", "home", "name");
-    if (!lienTalk(`${v.fines} ${v.side}`)) return noiseNote(a);
-    return { title: "To the law firm or collector, if one wrote to you: prove the debt (send within 30 days of their first notice)", recipient: "The law firm or collection agency", subject: "Debt verification request", body: collectorLetter({ ...v, state, kind, details: `a fine: ${v.fines}`, problems: ["collection"] }), watch: false };
-  },
+  second: (a) => (hasLien(a) ? counselLetter(a) : noiseNote(a)),
   letter: (a) => {
     const { state, kind } = ruleOf(a);
     const v = texts(a, "fines", "others", "hoaName", "name", "home", "side", "stance", "bought", "approvedOn", "since", "resolvedOn", "nowAbout");
@@ -107,6 +115,7 @@ export const fineDispute: FeatureManifest = {
       state: state || states[0], kind, noticeOnly: a.noticeOnly === true, hoaName: v.hoaName, name: v.name, home: v.home, others: v.others,
       // 一笔罚款被写成“$1,000; 日期; 原因”时别拆成三笔：只有一个金额、又没有换行，就当一笔。
       taken: a.taken === true,
+      lien: hasLien(a), notice: typeof a.notice === "string" ? a.notice : "", fixed: a.stance === "fixed",
       // 聊天里他自己说了是租客（由代码认，见 home-kind.ts 的 isRenter）。
       renter: a.renter === true,
       fines: ((v.fines.match(/\$/g) ?? []).length === 1 && !v.fines.includes("\n") ? [v.fines.split(";").map((x) => x.trim()).filter((x) => x && !/^(date|reason)?\s*(not (provided|given|known|stated)|unknown)$/i.test(x)).join(", ")] : v.fines.split(/\n|;/)).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim())

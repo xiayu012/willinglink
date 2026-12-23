@@ -1,5 +1,5 @@
 import { noiseAsks, noiseMatter, noiseNeighborNote } from "@/workers/gmail/noise-accused.mjs";
-import { biggerJointItems, closingLetter, opinionLetter, VIOLATION_STANCES, violationResponseLetter } from "@/workers/gmail/violation-response.mjs";
+import { biggerJointItems, closingLetter, leftByLetter, opinionLetter, VIOLATION_STANCES, violationResponseLetter } from "@/workers/gmail/violation-response.mjs";
 import { STAY_OUT_STEPS, stayOutNotice } from "@/workers/gmail/unproven-notices.mjs";
 import { tooLateStep } from "@/workers/gmail/too-late.mjs";
 import { STATE } from "../common";
@@ -61,8 +61,11 @@ export const violationResponse: FeatureManifest = {
     { key: "enters", kind: "check", more: true, label: "A neighbor has come into my yard without permission.", about: "true only if the person says a neighbor came onto their property without permission; not the association or its workers" },
     { key: "enteredWhen", kind: "text", more: true, label: "When that happened (e.g. December 20, on my camera)", about: "the date the neighbor came in and whether a camera shows it, a short phrase that fits in parentheses", when: (a) => a.enters === true },
     { key: "heard", kind: "check", label: "They held a hearing without telling me first which incident it was about.", about: "true if the person was called to a hearing, panel or review and was not told beforehand what incident or complaint it was about, or was told only there that it was about something else" },
+    { key: "allows", kind: "text", long: true, label: "Optional: what your documents say that allows it (e.g. section 2.9 allows shrubs in the front yard)", about: "a provision in the declaration, bylaws or rules that the person says allows the thing in the notice, with the section if given and their wording; only what they said", when: (a) => a.stance !== "fixed" && a.stance !== "time" },
     { key: "inside", kind: "check", label: "It is about something inside my home that shows through a window (lights, a lamp, furniture).", about: "true if the notice is about something inside the home that is only visible from outside through a window or door" },
     { key: "restore", kind: "check", more: true, label: "They want me to build something back to the original design.", about: "true if the notice tells the owner to build, install or restore something that was supposedly there originally (a wall, a gate), not only to remove or fix something", when: (a) => a.stance !== "fixed" },
+    { key: "loose", kind: "check", label: "It stands on its own. Nothing is attached to the building or the ground.", about: "true if the thing in the notice is freestanding and movable (string lights on poles in planters, an umbrella, a screen on feet) and the association calls it a structural or architectural change" },
+    { key: "leftBy", kind: "text", label: "If the seller or builder left it like this: who? (e.g. Lakeview Homes, the builder)", about: "the seller or builder who made the change or left it undone before the person bought the home, by name or as the seller or the builder; only when the person says so", when: (a) => a.stance === "before" || a.stance === "time" || a.stance === "fixed" },
     { key: "vendor", kind: "check", more: true, label: "The notice came with ads, coupons or names of contractors.", about: "true only if the association's letter named, advertised or enclosed coupons for companies to do the work" },
     { key: "resolvedOn", kind: "text", more: true, label: "If they closed this once and opened it again: when did they close it? (e.g. May 12)", about: "when the association marked this same matter resolved or closed before opening it again, as a date or month; write yes if it was closed and no date is known; leave out if it was never closed" },
     { key: "nowAbout", kind: "text", more: true, label: "If they now talk about something else under the same notice: what? (e.g. the trim paint)", about: "a different matter the association now raises under the same notice, in a few words; leave out if it is the same matter" },
@@ -80,9 +83,11 @@ export const violationResponse: FeatureManifest = {
     const body = closingLetter(texts(a, "closing", "about", "stance", "name", "home"));
     const opinion = body ? null : opinionLetter(texts(a, "stance", "about", "others", "name", "home"));
     if (opinion) return { title: "To a contractor you choose: a written opinion", recipient: "Email of a licensed contractor you choose, not the one the association sent", subject: "Written opinion needed: repair or replace", body: opinion, watch: false };
+    const left = body ? null : leftByLetter(texts(a, "leftBy", "about", "bought", "name", "home"));
+    if (left) return { title: "To the seller or builder who left it like this", recipient: "Email of the seller, their agent or the builder", subject: "A notice about work done before I bought the home", body: left, watch: false };
     return body ? { title: "To the closing agent, the agents and the lender", recipient: "Emails of your closing agent, both real estate agents and the buyer's lender", subject: "Open association notice before our closing", body, watch: false } : stayOut(a) ?? noiseNote(a);
   },
-  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard", "knowsNeighbor", "claim", "inside", "vendor", "restore", "earlierOwner", "reapplied", "ordered", "complaints", "closedOff", "enters") }),
+  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard", "knowsNeighbor", "claim", "inside", "vendor", "restore", "loose", "earlierOwner", "reapplied", "ordered", "complaints", "closedOff", "enters") }),
   // 几家都被要求整个换的，信下面出“请邻居一起签”。
   joint: (a) => biggerJointItems(texts(a, "stance", "about", "others")),
   // 信里已经逐项要了的，它换个说法再要一遍就不收（2026-12-23 实测：规则和证据各要了两遍）。要对方留住录像的不算重复。
