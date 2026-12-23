@@ -27,6 +27,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
+import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
@@ -448,6 +449,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     if (worriedAboutMoney(said)) got.money = true;
     if (!got.stage && !old?.values.stage && /under contract|earnest money/i.test(said)) got.stage = "contract";
   }
+  // 被起诉了没勾，“法院文书有自己的期限”那句提醒就不出来（2026-12-23，1jlftp9）。
+  if (id === "account-dispute" && isSued(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "lawsuit"])];
   // 没提过听证，它却选了“对方拒绝听证”，信里就印出一句他没说过的“没有给我听证”（2026-12-23 亚利桑那街道停车帖）。
   if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
   // 来信的是协会的律师：收件人里要有他。
@@ -463,6 +466,10 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   for (const f2 of manifestById(id)?.fields ?? []) if (f2.quoted && got[f2.key] && !quotedBy(said, String(got[f2.key]))) delete got[f2.key];
   const known = knownFacts(state.drafts);
   const values: Values = { ...Object.fromEntries(ownKeys(id).filter((k) => known[k]).map((k) => [k, known[k]])), ...old?.values, ...got };
+  if (id === "account-dispute" && !values.details) { const x = moneyStory(said); if (x) values.details = x; }
+  if (id === "violation-response" && !values.side) { const x = fineStory(said); if (x) values.side = x; }
+  const whose = id === "change-request" ? recordsWanted(said) : "";
+  if (whose) { values.records = true; values.disability = true; if (whose !== "me") values.person = whose; if (!values.details && (!values.change || values.change === "other")) values.change = "service"; }
   const m = manifestById(id);
   const gaps = form ? missing(form, values).map((x) => x.key) : [];
   // 信随州变的功能，页面在知道州之前不出信：这里也当作缺，免得它说“信在屏幕上了”而屏幕上没有。

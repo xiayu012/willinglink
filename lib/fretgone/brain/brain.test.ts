@@ -1,5 +1,6 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
+import "./own-facts.test"; // CI 只跑本文件，这一份跟着跑，不用另改工作流
 import { lettersIn, sameNetworkFits } from "./plate";
 import { ourLaw } from "./our-law";
 import { pickFeatures } from "./picker";
@@ -523,6 +524,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(made?.drafts[0]?.values.stage, "contract");
   assert.match(made?.drafts[0]?.body ?? "", /What is in the reserve fund today/);
   assert.doesNotMatch(made?.drafts[0]?.body ?? "", /I am an owner/);
+}
+// AI 归纳的经过被拦掉时，用他自己的原话补；被起诉要出期限提醒；要的是儿子的病历（2026-12-23，1jlftp9）
+{
+  const said = "Oklahoma condo. They placed a lien on my condo and are suing me for $6k. In November it was only $3,900. They fined me for having 4 dogs, which I don't. They also want my son's medical records.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "account-dispute", facts: { state: "Oklahoma" } }), call("draft_letter", { id: "violation-response", facts: { state: "Oklahoma" } }), call("draft_letter", { id: "change-request", facts: { state: "Oklahoma", change: "other", disability: true } })] }, { content: "Ready." }) });
+  const body = (id: string) => made?.drafts.find((x) => x.id === id)?.body ?? "";
+  assert.match(body("account-dispute"), /The association placed a lien on my condo and is suing me for \$6k\. In November it was only \$3,900\.[\s\S]*A court case has been filed/);
+  assert.match(body("violation-response"), /The association fined me for having 4 dogs/);
+  assert.match(body("change-request"), /my son's medical records/);
+  assert.equal(made?.drafts.find((x) => x.id === "change-request")?.subject, "Your request for medical records");
 }
 // “全部帮我办”时，排第一的罢免页由代码备好并点名；没说全办就不动（2026-12-23，13ll87n）
 {
