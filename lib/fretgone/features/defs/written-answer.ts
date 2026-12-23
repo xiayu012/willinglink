@@ -1,10 +1,14 @@
 import { ANSWER_KINDS, writtenAnswerLetter } from "@/workers/gmail/written-answer.mjs";
 import { INQUIRY_STATES, inquiryRule, mustCertify } from "@/workers/gmail/owner-inquiry.mjs";
-import { checks, choicesOf, SIGN, type Answers, type FeatureManifest } from "../types";
+import { ROAD_STEPS, roadContractorNote, roadJob } from "@/workers/gmail/road-care.mjs";
+import { checks, choicesOf, SIGN, texts, type Answers, type FeatureManifest } from "../types";
 
 // 请董事会把答复写下来（2026-12-18，车轮找到的最大一类缺口）：规则什么意思、适不适用于我、归谁管、做之前能不能做。
 // 2026-12-23（1q6wn3x）：董事会从来不回信的，按州引“必须书面答复”的法条（全美查过，见 owner-inquiry.mjs）；佛州公寓和华盛顿要寄挂号信才开始计时。
 const where = (a: Answers) => ({ state: typeof a.state === "string" ? a.state : "", notCondo: a.notCondo === true || a.homeKind === "hoa" });
+
+// 问的是施工大车压坏路谁赔（road-care.mjs，2026-12-23 读帖 1xujhw9）：多一张给自己承包商的条子。
+const road = (a: Answers) => roadJob(`${a.question ?? ""} ${a.told ?? ""}`);
 
 export const writtenAnswer: FeatureManifest = {
   id: "written-answer",
@@ -24,6 +28,7 @@ export const writtenAnswer: FeatureManifest = {
     return [
     { title: "Ask one clear question", text: "Say what you need to know: what the rule means, whether it applies to you, who is responsible, or whether you may do something." },
     { title: "Ask for the provision", text: "The letter asks for the answer, the exact document and section it relies on, and whether the board or the manager is answering." },
+    ...(road(a) ? ROAD_STEPS : []),
     { title: "Keep the reply", text: "A written answer is something you can rely on later. The letter accuses no one." },
     ];
   },
@@ -40,5 +45,6 @@ export const writtenAnswer: FeatureManifest = {
     ...SIGN,
   ],
   subject: "Request: a written answer from the association",
+  second: (a) => (road(a) ? { title: "To your own roofer or mover, before the delivery date is set", recipient: "Your contractor", subject: "Before we schedule the delivery", body: roadContractorNote(texts(a, "name", "home")), watch: false } : null),
   letter: (a) => writtenAnswerLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "hold", "silent"), ...where(a) }),
 };
