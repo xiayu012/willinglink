@@ -524,6 +524,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(made?.drafts[0]?.body ?? "", /What is in the reserve fund today/);
   assert.doesNotMatch(made?.drafts[0]?.body ?? "", /I am an owner/);
 }
+// “我交 $93，多数人交 $83”不是涨价（2026-12-23，zljky4）
+{
+  const said = "Oregon. I pay $93 a month, most pay $83. The reserve was $46,000 in 2021 and is over $100,000 now. I can't follow the budget.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "assessment-increase", facts: { state: "Oregon", kind: "regular", oldAmount: "$83", newAmount: "$93", period: "a month" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "assessment-increase");
+  assert.match(d?.body ?? "", /how the reserve is shown in our budget/);
+  assert.doesNotMatch(d?.body ?? "", /increase|12%|\$83/);
+}
 // “全部帮我办”时，排第一的罢免页由代码备好并点名；没说全办就不动（2026-12-23，13ll87n）
 {
   const cart = async () => ({ ok: true, ids: ["petition", "records"], usd: 0, top: "petition" });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assessmentIncreaseLetter, increasePercent } from './assessment-increase.mjs';
+import { budgetTableLetter, othersPay, assessmentIncreaseLetter, increasePercent } from './assessment-increase.mjs';
 import { DUES } from './dues-rules.mjs';
 
 assert.equal(increasePercent('$300', '$390'), 30);
@@ -76,3 +76,16 @@ assert.equal(increasePercent('$300 a month', '390 per month'), 30);
 assert.equal(increasePercent('$300/month', '$390 monthly.'), 30);
 assert.equal(increasePercent('about 6k', '390'), null);
 console.log('assessment-increase tests passed');
+
+// 看不懂账，不是涨价（2026-12-23，zljky4）
+{
+  const said = 'I pay $93 a month, most pay $83. In 2019 that was in the budget.';
+  assert.equal(othersPay(said, '$83'), true);
+  assert.equal(othersPay(said, '93'), false);
+  assert.equal(othersPay('Our dues went from $285 to $410. Most owners pay on time.', '285'), false);
+  assert.equal(othersPay('Other homeowners pay only $250.', '250'), true);
+  const out = budgetTableLetter({ facts: 'The reserve was $46,000 in 2021 and is over $100,000 now', today: '2026-12-23' });
+  assert.match(out, /not disputing a charge\.\nThe reserve was \$46,000[^\n]*now\.\n[\s\S]*1\. A short table for each of the last five years[\s\S]*4\. The latest reserve study/);
+  assert.doesNotMatch(out, /increase|§|undefined/);
+  assert.match(assessmentIncreaseLetter({ oldAmount: '285', newAmount: '410', period: 'a month', state: 'Ohio' }), /to \$410 per month, which/);
+}
