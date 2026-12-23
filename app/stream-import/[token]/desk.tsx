@@ -418,11 +418,8 @@ export function ImportDesk({ token }: { token: string }) {
       <section className={styles.card}>
         <h2>1. 选文件</h2>
         <label className={styles.file}>
-          <input
-            accept=".txt,.jsonl,.json"
-            onChange={(e) => pickFile(e.target.files?.[0])}
-            type="file"
-          />
+          {/* 不写 accept：苹果手机不认识 .jsonl，写了就会把这种文件变灰、点不了。读不出的行页面会说 */}
+          <input onChange={(e) => pickFile(e.target.files?.[0])} type="file" />
           {file ? file.name : "点这里选一个 txt / jsonl 文件"}
         </label>
         {file ? (
