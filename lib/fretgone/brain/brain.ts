@@ -291,6 +291,12 @@ export function quotedBy(said: string, words: string): boolean {
   return Boolean(want) && [...said.matchAll(/["\u201c\u300c]([^"\u201c\u201d\u300c\u300d]+)["\u201d\u300d]/g)].some((m) => flat(m[1]).includes(want));
 }
 
+/** 只有他说了有人进来过，信里才能写“进了我家”（2026-12-23：律师只是威胁要进，信却写成已经进了）。 */
+export function someoneEntered(said: string): boolean {
+  const clauses = said.split(/[.!?。！？;；\n]+/);
+  return clauses.some((c) => /\b(entered|came (?:in|into|inside)|went (?:in|into|inside)|walked (?:in|into)|was (?:in|inside) (?:my|our)|were (?:in|inside) (?:my|our)|let (?:themselves|himself|herself) in|broke in(?:to)?|placed|put .{0,40}(?:on|over) .{0,20}?(?:my|our)|removed .{0,40}from (?:my|our)|came (?:on|onto) (?:my|our)|on my property)\b|进了|进来了|闯进/i.test(c) && !/\b(will|would|threaten|may|might|could|plan(?:s|ning)? to|going to)\b|威胁|要进/i.test(c));
+}
+
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
@@ -316,6 +322,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     else { blanks.push(k); delete got[k]; }
   }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = dropInventedDates(x, said); if (y) got[k] = y; else delete got[k]; }
+  if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];

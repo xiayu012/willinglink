@@ -343,5 +343,12 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(nuisanceAsk("x", { ...o, tools: ["records"] }), "");
   assert.match(nuisanceAsk("x", { ...o, theirs: "邻居天天贴条" }), /滋扰/);
 }
+{
+  const { someoneEntered } = await import("./brain");
+  assert.equal(someoneEntered("Three board members showed up at my door. The HOA lawyer threatens fines and says they will come onto my property to correct violations."), false);
+  assert.equal(someoneEntered("The manager entered my unit on Tuesday without telling me."), true);
+  assert.equal(someoneEntered("Contractors came and put plastic over two of my doors."), true);
+  assert.equal(someoneEntered("他们昨天进了我的院子"), true);
+}
 console.log("brain ok");
 })();
