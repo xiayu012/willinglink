@@ -65,7 +65,8 @@ async function searchAll(need, topic) {
   const ex = examOf(SPEC);
   // 考的是搜索真正的用处：给出读过的条号，要能找回含那一条的网页网址（回答里有条号、有网址）。
   // 2026-12-21 原来考“泛问一句，回答里要出现那条的条号”，换了 yes 辖区后三道全错：泛问时搜索常点名同州别的条文，考的不是找原文的本事。
-  const exam = Object.entries(ex.yes).map(([n, sec]) => ({ item: { name: n, k: 'sec', q: secQuery(n, [sec]) }, want: sec, ok: (t) => squash(t).includes(squash(sec)) && /https?:\/\//.test(t) }));
+  // 全美只有一两个辖区有的手段凑不满三道：exam.search 补几条读过原文的相近条文（考的只是“给条号找网址”，不当作本主题的“有”）。
+  const exam = Object.entries({ ...ex.yes, ...(SPEC.exam?.search || {}) }).map(([n, sec]) => ({ item: { name: n, k: 'sec', q: secQuery(n, [sec]) }, want: sec, ok: (t) => squash(t).includes(squash(sec)) && /https?:\/\//.test(t) }));
   const res = await batch({ name: 'law-search-' + topicKey, items, id: (x) => `${x.name}#${x.k}`, body: searchBody, exam, redo: items.filter((x) => REDO.includes(x.name)).map((x) => `${x.name}#${x.k}`) });
   console.log(`search ${topicKey}: ${items.length} questions for ${need.length} jurisdictions (reused ${res.reused}, asked ${res.asked}, $${res.usd.toFixed(3)})`);
   /** @type {Record<string, {q: string, text: string}[]>} */

@@ -8,6 +8,7 @@ import { CourtTrip } from "./court-trip";
 import { EvidenceStart } from "./evidence-start";
 import { FillIn, type Field } from "./fill-in";
 import { JointLetter } from "./joint-letter";
+import { LienDeadline } from "./lien-deadline";
 import { MailOptions } from "./mail-options";
 import styles from "./home.module.css";
 import { usePrefill } from "./use-prefill";
@@ -145,6 +146,7 @@ export function ManifestTool({ id }: { id: string }) {
       {m.forms && <CourtForms forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} onFill={() => beacon(flow, "forms_filled", reference, stateOf)} />}
       {m.courtTrip && stateOf && <CourtTrip kind={m.courtKind} state={stateOf} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).length ? "" : draft} />}
       {(typeof m.paper === "function" ? m.paper(answers) : m.paper) && draft && <MailOptions letter={draft} onPick={(step) => beacon(flow, step, reference, stateOf)} />}
+      {id === "contest-lien" && <LienDeadline answers={answers} notice={draft} printable={stateOf !== "Indiana"} />}
     </div>
   );
 }

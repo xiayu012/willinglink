@@ -470,5 +470,26 @@
         "Atlantis"
       ]
     }
+  },
+  "lien_contest": {
+    "key": "业主发一份通知，协会就必须在限期内起诉或止赎，否则留置权作废",
+    "label": "owner notice that forces suit on the lien",
+    "has": "(contests? (of|the) (claim of )?lien|provides written notice[^.]{0,120}to file an action to foreclose|(owner|person)[^.]{0,200}(notice|demand|request)[^.]{0,200}(commence|bring|institute|file|enforce)[^.]{0,200}lien[^.]{0,300}(void|releas|extinguish|discharg|forfeit|lapse))",
+    "ask": "that after a condominium or homeowners association has recorded a lien for unpaid assessments, the OWNER may give or record a notice (for example a notice of contest of lien, or a written demand to foreclose) that forces the association to file suit within a stated number of days or the lien becomes void (not a deadline that runs by itself, not a mechanics' or construction lien statute, not a lawsuit the owner files)",
+    "comment": "有：条文写明业主单方发出或登记一份通知，协会须在限期内起诉，否则留置权作废。自动到期的年限、协会发给业主的通知、业主自己去法院起诉撤销（俄亥俄、新泽西有）、工程留置权都不算。没有：没摘到。起因：r/HOA 1vkt4o2，付清网站显示的欠款后仍被登记留置权。",
+    "exam": {
+      "yes": {
+        "Florida": "718.116",
+        "Indiana": "32-28-14-9"
+      },
+      "no": [
+        "California",
+        "Atlantis"
+      ],
+      "search": {
+        "Ohio": "5311.18",
+        "Hawaii": "514B-146"
+      }
+    }
   }
 }

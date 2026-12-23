@@ -19,6 +19,7 @@ import { InjunctiveReliefPreview } from "./injunctive-relief-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
 import { JointLetter } from "./joint-letter";
+import { LienDeadline } from "./lien-deadline";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
@@ -100,6 +101,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
             {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} />}
             {m.courtTrip && typeof answers.state === "string" && <CourtTrip kind={m.courtKind} zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).length ? "" : text} />}
             {item.id === "urgent-stop" && <EvidenceStart zh={zh} answers={answers} />}
+            {item.id === "contest-lien" && <LienDeadline zh={zh} answers={answers} notice={text} />}
           </details>
         );
       })}

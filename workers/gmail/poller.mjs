@@ -16,6 +16,7 @@ import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
 import { dropoffClock } from './dropoff.mjs';
 import { alertUrgent, collectEmail, dailyReview } from './intake.mjs';
 import { featureRequestClock, featureRequestReference } from './feature-pipeline.mjs';
+import { handleLienMail, lienClock, lienReference } from './contest-lien.mjs';
 import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
 import { escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
@@ -409,6 +410,7 @@ async function escalationClockTick() {
   if (Date.now() - lastEscalationClock < 600_000) return;
   lastEscalationClock = Date.now();
   await courtDateClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Court date clock failed:', e.message));
+  await lienClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Lien clock failed:', e.message));
   await escalationClock({ db: sql, send: sendPlain, today: fineToday() });
   await groupClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Group clock failed:', e.message));
   await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
@@ -497,6 +499,12 @@ async function saveMessage(db, id, enableReply = false) {
   if (cdRef) {
     if (!enableReply || !inserted.length) return null;
     await handleCourtDateMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, today: fineToday() }).catch(e => console.error('Court date mail failed:', e.message));
+    return null;
+  }
+  // 留置权异议的期限 [FG-LN]：业主把送达日期发来，到期前后提醒，没起诉就给下一份文书。
+  if (lienReference(h.get('subject'))) {
+    if (!enableReply || !inserted.length) return null;
+    await handleLienMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, today: fineToday() }).catch(e => console.error('Lien mail failed:', e.message));
     return null;
   }
   // 加州"靠法院要记录"：首页浮层发来的 [FG-CR-…] 邮件，回一份材料包。
