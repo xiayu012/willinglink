@@ -944,5 +944,13 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   assert.deepEqual(made?.drafts.map((x) => x.id), ["amendment-vote"]);
   assert.match(made?.drafts[0].body ?? "", /written document signed[\s\S]*Add a cap on dues increases[\s\S]*67%/);
 }
+// 小区自己的私家路，镇里不接管（2026-12-23，u2sr8w）：他说过的那一句由代码放进给镇里的信
+{
+  const said = "I live in an HOA in Pennsylvania with 5 miles of private roads and more than 75 potholes. The township will not take over the roads until they are up to code.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "repair", facts: { state: "Pennsylvania", problem: "more than 75 potholes on our private roads" } })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "repair");
+  assert.match(d?.body ?? "", /road base and the drainage/);
+  assert.match(JSON.stringify(d), /The township will not take over the roads until they are up to code/);
+}
 console.log("brain ok");
 })();

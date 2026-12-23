@@ -78,3 +78,16 @@ console.log('board-proposal tests passed');
   assert.match(boardProposalLetter({ kind: 'decide', director: true, proposal: 'Hire an engineer' }), /3\. If you would change something in it, tell me before the meeting/);
   assert.match(boardProposalLetter({ kind: 'decide', proposal: 'Hire an engineer' }), /3\. Tell me the result in writing/);
 }
+
+// 会长一个人交违规单，另两位董事不同意（2026-12-23，r/HOA 1xgbvrs）：先定一把尺子，再告诉每一户
+{
+  const { ownersNotice, proposalJointItems } = await import('./board-proposal.mjs');
+  const p = { kind: 'standard', rules: 'mowing, edging, weeds in beds and dead plants', why: 'Enforcement was light before the builder left', director: true, hoaName: 'Cedar Run', name: 'Ana', today: '2026-12-23' };
+  const l = boardProposalLetter(p);
+  assert.match(l, /^To the directors, Cedar Run[\s\S]*1\. What we check: mowing, edging, weeds in beds and dead plants\. [\s\S]*every home including ours[\s\S]*5\. Reports of this kind already sent in wait[\s\S]*January 6, 2027[\s\S]*Ana$/);
+  const n = ownersNotice({ ...p, start: 'on February 1' });
+  assert.match(n.body, /^To every home in Cedar Run[\s\S]*first check is on February 1\.[\s\S]*14 days[\s\S]*For the board$/);
+  assert.equal(n.watch, false);
+  assert.deepEqual(proposalJointItems({ kind: 'standard', proposal: 'Check every home' }), []);
+  for (const t of [l, n.body, boardProposalLetter({ kind: 'standard' }), ownersNotice({ kind: 'standard' }).body]) assert.doesNotMatch(t, /undefined|null|\[|\.\.|FretGone|—|§| {2}/);
+}
