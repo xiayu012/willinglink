@@ -310,6 +310,14 @@ export function askedRecords(said: string): boolean {
   return /\b(asked|asking|requested|requests?|requesting|emailed|e-mailed|messaged|wrote|written to|contacted|reached out|demanded|ignor\w+|never (answer|respond|repl|got|sent|gave)\w*|no (reply|answer|response)|(won't|didn't|don't|not) (answer|respond|reply|give|send|share)\w*)\b|要过|问过|发过|写过|没回|不给|拒绝|不理/i.test(said.replace(/\u2019/g, "'"));
 }
 
+/** 对方答应给、却一直没给（2026-12-23 印第安纳帖：要了两个月，答应了没发，信里一个字没提）。 */
+export function promisedRecords(said: string): boolean {
+  const s = said.replace(/\u2019/g, "'");
+  return askedRecords(s) && s.split(/[.!?。！？\n]+/).some((c) => /\b(promis\w+|(said|told)\b.{0,40}\b(would|will|'d|'ll) (send|be sent|share|provide|get))\b|答应/i.test(c)
+    && /\b(never (sent|came|got|arrived|received)|(not|n't) (been )?(sent|send|come|arrived?|received?|seen)|still (waiting|nothing))\b|没发|没给|还没/i.test(c)
+    && /\b(budgets?|financials?|records?|documents?|statements?|minutes|contracts?|invoices?|receipts?|bylaws|cc&rs?|copies)\b|账|预算|记录|文件|合同/i.test(c));
+}
+
 /** 只有他说了有人进来过，信里才能写“进了我家”（2026-12-23：律师只是威胁要进，信却写成已经进了）。 */
 export function someoneEntered(said: string): boolean {
   const clauses = said.split(/[.!?。！？;；\n]+/);
@@ -394,6 +402,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "pet-rule" && !["stay", "remove", "walk"].includes(String(got.issue ?? old?.values.issue ?? "")) && aboutDogWalking(said)) got.issue = "walk";
   // 没说过要过记录，信里就不能写“我没有得到答复”；以前还得叫他自己删掉（2026-12-23 迈阿密海滩帖）。
   if (id === "records" && got.answer === "none" && !askedRecords(said)) delete got.answer;
+  if (id === "records" && !got.answer && !old?.values.answer && promisedRecords(said)) got.answer = "promised";
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];

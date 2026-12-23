@@ -36,5 +36,5 @@ export const records: FeatureManifest = {
   subject: (a) => (Array.isArray(a.need) && a.need.includes("utilities") ? "Utility bills and high-use alerts" : Array.isArray(a.need) && a.need.includes("openitems") ? "Our open issues list" : "HOA records request"),
   note: (a) => noteOf(a) ?? null,
   paper: (a) => !!noteOf(a)?.includes("certified mail"),
-  letter: (a) => recordsRequestLetter({ ...a, ...lists(a, "need"), condo: condoOf(a), court: typeof a.state === "string" && !!courtRoute(a.state) }),
+  letter: (a) => recordsRequestLetter({ ...a, ...lists(a, "need"), condo: condoOf(a), house: a.homeKind === "hoa", court: typeof a.state === "string" && !!courtRoute(a.state) }),
 };

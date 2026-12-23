@@ -6,6 +6,8 @@ assert.equal(homeKind("We are a single family HOA in North Carolina"), "hoa");
 assert.equal(homeKind("my condo board"), "condo");
 assert.equal(homeKind("a planned community with houses in Texas"), "hoa");
 assert.equal(homeKind("our board"), "");
+assert.equal(homeKind("a new subdivision of houses in Indiana"), "hoa");
+assert.equal(homeKind("a condo in a subdivision"), "condo");
 assert.equal(homeKind("a tiny five-unit townhouse condominium in Miami Beach"), "condo");
 assert.equal(homeKind("a townhouse development, run by a condominium association"), "condo");
 assert.equal(homeKind("townhomes, and there are condos next door"), "");

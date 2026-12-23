@@ -16,9 +16,12 @@ export const RECORDS_LAWS = {
   Guam: { citation: "21 GCA §45121", note: "Condominiums (Horizontal Property Act)" },
   "U.S. Virgin Islands": { citation: "28 V.I.C. §919", note: "Condominiums" },
   "Northern Mariana Islands": { citation: "2 CMC §6316", note: "Condominiums" },
+  // 2026-12-23（读帖 ck9er4）：亚拉巴马、密歇根、田纳西这一格原来放的是公寓法，独栋小区的信也引它；印第安纳漏了专管业主协会的那条。
+  // 逐条读原文后改，和协会回信那边的表（records-reply-rules.mjs）对齐，测试会比对两张表。
+  // 亚拉巴马 §35-20-13：收到书面申请后 30 天内；§35-20-3 只管 2016-01-01 以后登记的声明书，或多数业主选了适用的旧协会。
   Alabama: {
-    citation: "Ala. Code §35-8A-318",
-    note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
+    citation: "Ala. Code §10A-3-2.32 or §35-20-13",
+    note: "The first applies when the association is a nonprofit corporation; the second when its declaration was recorded in 2016 or later, or its members chose to be covered, and it gives the association up to 30 days.",
   },
   Alaska: {
     citation: "Alaska Stat. §34.08.490",
@@ -59,8 +62,9 @@ export const RECORDS_LAWS = {
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
   Indiana: {
-    citation: "Ind. Code §23-17-27-2",
-    note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
+    // §32-25.5-1-1(b)：第 3-3 条 (e) 到 (o) 款管所有业主协会，不论哪年成立。
+    citation: "Ind. Code §32-25.5-3-3(g)",
+    note: "Name the records you want. The association may leave out records more than two years old, and may not charge you for finding or copying the rest.",
   },
   Iowa: {
     citation: "Iowa Code §504.1602",
@@ -81,7 +85,7 @@ export const RECORDS_LAWS = {
     citation: "Mass. Gen. Laws ch. 183A, §10(c)",
     note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
   },
-  Michigan: { citation: "MCL §559.157", note: "Condominiums" },
+  Michigan: { citation: "MCL §450.2487", note: "The cited provision applies when the association is a nonprofit corporation. It asks the owner to name the records and the reason for wanting them." },
   Minnesota: {
     citation: "Minn. Stat. §515B.3-118",
     note: "The cited provision applies to communities under the Minnesota Common Interest Ownership Act.",
@@ -142,8 +146,8 @@ export const RECORDS_LAWS = {
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
   Tennessee: {
-    citation: "Tenn. Code §66-27-417",
-    note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
+    citation: "Tenn. Code §48-66-102",
+    note: "The cited provision applies when the association is a nonprofit corporation. For accounting records it asks the owner to name the records and the reason for wanting them.",
   },
   Texas: {
     citation: "Texas Property Code §209.005",
@@ -173,6 +177,9 @@ export const RECORDS_LAWS = {
 /** @type {Record<string, { citation: string; note?: string }>} */
 export const CONDO_RECORDS_LAWS = {
   // 这八个州原来两条并在上面一格里，说了是公寓的信也印着业主协会法（2026-12-23 读帖 1e9pupt，迈阿密海滩公寓）。
+  Alabama: { citation: "Ala. Code §35-8A-318" },
+  Michigan: { citation: "MCL §559.157" },
+  Tennessee: { citation: "Tenn. Code §66-27-417" },
   Arizona: { citation: "A.R.S. §33-1258" },
   Florida: {
     citation: "Florida Statutes §718.111(12)",
@@ -187,7 +194,7 @@ export const CONDO_RECORDS_LAWS = {
   Arkansas: { citation: "Ark. Code §18-13-110", note: "The condominium law opens the book of receipts and expenses and its vouchers to every owner." },
   Hawaii: { citation: "Haw. Rev. Stat. §514B-154.5" },
   Indiana: { citation: "Ind. Code §32-25-8-8", note: "The condominium law opens the expense records and the vouchers behind the payments." },
-  Iowa: { citation: "Iowa Code §499B.15" },
+  Iowa: { citation: "Iowa Code §§499B.15 and 499C.2" },
   Kentucky: { citation: "KRS §381.9197" },
   Louisiana: { citation: "La. R.S. §9:1123.108" },
   Maryland: { citation: "Md. Code, Real Prop. §11-116" },
@@ -207,11 +214,12 @@ export const CONDO_RECORDS_LAWS = {
 };
 
 /** 信里引的条文：公寓只引公寓法；没说是哪类就两条都写，各注明管谁。 */
-export function recordsLaw(state = '', condo = false) {
+export function recordsLaw(state = '', condo = false, house = false) {
   const own = RECORDS_LAWS[state]?.citation;
   const unit = CONDO_RECORDS_LAWS[state]?.citation;
   if (!unit) return own;
-  return condo ? unit : `${own} (homeowners associations) or ${unit} (condominiums)`;
+  // 他说了是独栋小区，就不再把公寓法也印上（2026-12-23）。
+  return condo ? unit : house ? own : `${own} (homeowners associations) or ${unit} (condominiums)`;
 }
 /** 页面和 AI 看到的提醒。 */
 export function recordsNote(state = '', condo = false) {
@@ -237,7 +245,8 @@ export const RECORDS_PENALTY = {
   'North Dakota': "Under N.D.C.C. §10-33-80, a member wrongfully denied access to or copies of these records may sue for injunctive relief, damages, costs and reasonable attorney's fees.",
   Michigan: "If the association is a nonprofit corporation and does not permit the inspection within 5 business days after my demand, I may ask the circuit court to compel it, and a court that orders the inspection must also order the corporation to pay my costs, including reasonable attorney fees, unless it proves it refused in good faith (MCL 450.2487).",
   Georgia: "If the association is a nonprofit corporation and refuses, a court that orders the inspection must also order it to pay my costs, including reasonable attorney's fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (O.C.G.A. §14-3-1604).",
-  Indiana: "If the association is a nonprofit corporation and refuses, a court that orders the inspection must also order it to pay my costs, including reasonable attorney's fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (Ind. Code §23-17-27-4).",
+  // 印第安纳 §32-25.5-3-3(g)、(k)(5)、(m)，§32-25.5-4-1(4)：违反 3-3 条，州检察长可以起诉董事会或董事个人。
+  Indiana: 'For a homeowners association, Ind. Code §32-25.5-3-3 says contracts, invoices, receipts and bank records from the last two years must be open to each member on written request, without a charge for the search or the copies. The Indiana attorney general may bring an action over a violation of that section (Ind. Code §32-25.5-4-1). If the association is a nonprofit corporation, a court that orders the inspection must also order it to pay my costs, including reasonable attorney\'s fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (Ind. Code §23-17-27-4).',
   Iowa: "If the association is a nonprofit corporation and refuses, a court that orders the inspection must also order it to pay my costs, including reasonable attorney's fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (Iowa Code §504.1604).",
   Maine: "If the association is a nonprofit corporation and refuses, a court that orders the inspection must also order it to pay my costs, including reasonable attorney's fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (13-B M.R.S. §715).",
   Mississippi: "If the association is a nonprofit corporation and refuses, a court that orders the inspection must also order it to pay my costs, including reasonable attorney's fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (Miss. Code §79-11-289).",
@@ -257,6 +266,7 @@ export const RECORDS_PENALTY = {
 
 // 上面这两州的句子把两部法写在一起；说了是公寓就只留公寓那一半（同一条文，字句照上面的，2026-12-23）。
 const CONDO_PENALTY = {
+  Indiana: "If the association is a nonprofit corporation and refuses, a court that orders the inspection must also order it to pay my costs, including reasonable attorney's fees, unless it proves it refused in good faith with a reasonable doubt about my right to the records (Ind. Code §23-17-27-4).",
   Florida: 'If the association willfully fails to provide access, an owner may recover actual damages or minimum damages of $50 a calendar day for up to 10 days, beginning on the 11th business day after the written request is received (Fla. Stat. §718.111(12)). Certified mail, return receipt requested, strengthens the request.',
   Utah: 'Under Utah Code §57-8-17(5), an association that fails to comply must pay the cost of inspecting and copying, $25 a day for its governing documents, latest approved minutes and latest budget and financial statement starting the eleventh business day after my request, and my reasonable attorney fees.',
 };
@@ -284,6 +294,7 @@ export const RECORDS = {
 };
 export const RECORDS_ANSWERS = {
   none: 'Nothing. They have not answered',
+  promised: 'They said they would send them, and have not',
   summary: 'Only a summary, not the documents behind it',
   cannot: 'They say they cannot or will not share them',
   inperson: 'I have to come and look in person',
@@ -320,6 +331,7 @@ const NAMED = {
 
 const ANSWER = {
   none: 'I have not had an answer.',
+  promised: 'I was told they would be sent. They have not come.',
   summary: 'I was given a summary. It does not show who was paid, for what, or when, so I am asking for the documents behind it.',
   cannot: 'I was told these records cannot be shared. Please tell me the exact provision that prevents it, and send everything it does not cover. Account numbers and other owners\' personal details can be blacked out.',
   inperson: 'I was told I have to come and look in person. That is hard for me. Please send electronic copies instead, or tell me the provision that does not allow it.',
@@ -332,11 +344,11 @@ const MANAGER = {
   openitems: 'On behalf of the board: we want nothing to get lost when staff change. Could you send us one list of every open issue and project, with these for each?\n- what it is\n- who has it now\n- the last step and its date\n- the next step and when it is due\n\nPlease update it before each board meeting.',
 };
 
-export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', condo = false, purpose = '', court = false, hoaName = '', name = '', home = '' }) {
+export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), which = '', asked = '', answer = '', state = '', condo = false, house = false, purpose = '', court = false, hoaName = '', name = '', home = '' }) {
   const sign = [name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [];
   const toManager = need.filter((k) => k in MANAGER);
   if (toManager.length) return ['Hi,', '', ...toManager.map((k) => MANAGER[/** @type {keyof typeof MANAGER} */ (k)]).join('\n\n').split('\n'), '', 'Please reply to all. Thank you.', ...sign].join('\n');
-  const law = recordsLaw(state, condo);
+  const law = recordsLaw(state, condo, house);
   const all = ASKS(state === 'California');
   const picked = need.filter((k) => k in all && !NAMED[/** @type {keyof typeof NAMED} */ (k)]?.test(t(which)));
   const lines = (picked.length || which ? picked : ['financial']).flatMap((k) => all[/** @type {keyof typeof all} */ (k)]);
