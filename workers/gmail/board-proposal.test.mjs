@@ -25,6 +25,13 @@ assert.match(boardProposalLetter({ kind: 'drop', director: true }), /\n\nAs a me
   assert.equal(proposalJointItems(a).length, 3);
   assert.equal(votersNotice({ ...a, ownersVote: false }), null);
 }
+// 建筑委员会成员请董事会把标准写下来（1wit8d3）
+{
+  const { boardProposalLetter: b } = await import('./board-proposal.mjs');
+  const x = b({ kind: 'adopt', committee: true, proposal: 'Say where a second gate may go when a neighbor faces that side' });
+  if (!/As a member of the architectural committee, I am asking[\s\S]*not asking to change any approval[\s\S]*members disagree/.test(x)) throw new Error(x);
+  if (/committee/.test(b({ kind: 'adopt', proposal: 'x' }))) throw new Error('committee');
+}
 console.log('board-proposal tests passed');
 {
   const v = boardProposalLetter({ kind: 'volunteer', proposal: 'weed and replant the bed at the entrance', offer: 'a Saturday of work and $400', today: '2026-12-19' });
