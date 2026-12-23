@@ -1,5 +1,6 @@
 // 章程样本建索引（2026-12-22）：和法条库同一种切法（约 1500 字一段）、同一个编码模型，送进网站数据库。只在 GitHub 上跑，不经过任何人的电脑。
 // 已经入库的文件跳过；网关拒绝就停。日志只报数，不打印内容。
+import { embeddings } from "../paid-batch.mjs";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -32,13 +33,8 @@ async function main() {
     }
   };
   const embed = async (input) => {
-    for (let tries = 0; ; tries++) {
-      const res = await fetch("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${process.env.AI_GATEWAY_API_KEY}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input }), signal: AbortSignal.timeout(90_000) }).catch(() => null);
-      if (res && [401, 402, 403].includes(res.status)) throw new Error(`gateway refused ${res.status}, stopping`);
-      if (res?.ok) { const j = await res.json(); return { v: j.data.map((d) => { const v = d.embedding.slice(0, DIM), n = Math.hypot(...v) || 1; return v.map((x) => +(x / n).toFixed(4)); }), usd: Number(j.usage?.cost ?? 0) }; }
-      if (tries >= 3) throw new Error(`gateway ${res?.status ?? "no answer"}`);
-      await new Promise((r) => setTimeout(r, 3000 * (tries + 1)));
-    }
+    const j = await embeddings(input, { model: MODEL });
+    return { v: j.data.map((d) => { const v = d.embedding.slice(0, DIM), n = Math.hypot(...v) || 1; return v.map((x) => +(x / n).toFixed(4)); }), usd: Number(j.usage?.cost ?? 0) };
   };
   const docs = fs.readFileSync(path.join(DIR, "manifest.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const { docs: had } = await post({ have: true });
