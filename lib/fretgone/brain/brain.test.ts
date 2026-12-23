@@ -585,6 +585,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(made?.drafts.map((x) => x.id), ["rules-vote"]);
   assert.match(made?.drafts[0].body ?? "", /Send every home one corrected notice/);
 }
+// 没人肯接、任期满才走（2026-12-23，1wu0ry6）：不替他当场辞职，招人的信不等“还剩几位董事”
+{
+  const said = "I'm the treasurer of an HOA in South Carolina and really the only board member who does anything. Nobody will volunteer. My term ends next year and I'm not running again.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-role", facts: { mode: "leave", role: "treasurer" } }), call("draft_letter", { id: "board-seats", facts: { who: "director", state: "South Carolina", leaving: "when my term ends next year", money: "each home needs about $100 more in 2028" } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["board-seats"]);
+  assert.match(made?.drafts[0].body ?? "", /I am leaving the board when my term ends next year\.[\s\S]*1\. A board seat/);
+  const bye = await talk(undefined, "I'm on the board in Ohio. I want to resign when my term ends in May 2027.", { call: script({ tool_calls: [call("draft_letter", { id: "board-role", facts: { mode: "leave" } })] }, { content: "Ready." }) });
+  assert.match(bye?.drafts[0].body ?? "", /resignation as of that day/);
+}
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });

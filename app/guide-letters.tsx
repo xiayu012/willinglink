@@ -11,7 +11,6 @@ import { CourtTrip } from "./court-trip";
 import { AssessmentStart } from "./assessment-start";
 import { EvidenceStart } from "./evidence-start";
 import styles from "./home.module.css";
-import { BoardSeatsPreview } from "./board-seats-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { GroupActionPreview } from "./group-action-preview";
@@ -33,7 +32,6 @@ import { DraftLinks } from "./webmail-links";
 
 // 手写页面的功能：原样搬进对话里，答案经 use-prefill 自己填上。页面本身没有 id，放两份不打架。
 const PAGES: Record<string, () => React.ReactNode> = {
-  "board-seats": () => <BoardSeatsPreview />,
   "court-records": () => <CourtRecordsPreview />,
   "financial-obligations": () => <FinancialObligationsPreview />,
   "group-action": () => <GroupActionPreview />,

@@ -1,4 +1,5 @@
-import { boardRoleJointItems, boardRoleLetter } from "@/workers/gmail/board-role.mjs";
+import { boardRoleJointItems, boardRoleLetter, roleNote } from "@/workers/gmail/board-role.mjs";
+import { STATE } from "../common";
 import { SIGN, texts, type Answers, type FeatureManifest } from "../types";
 
 const leaving = (a: Answers) => a.mode === "leave";
@@ -26,7 +27,9 @@ export const boardRole: FeatureManifest = {
     { key: "told", kind: "text", long: true, label: "What they told you (e.g. all owners have to take turns)", about: "what the person was told about having to serve, as a short plain sentence", when: (a) => !leaving(a) },
     { key: "when", kind: "text", label: "The day they told you (e.g. December 22)", about: "the date the person was told, only if they gave one", when: (a) => !leaving(a) },
     { key: "role", kind: "text", label: "Your role (e.g. president)", about: "the person's current board role", when: leaving },
-    { key: "last", kind: "text", label: "Your last day (e.g. January 31)", about: "the date the resignation takes effect, only if they gave one", when: leaving },
+    { key: "term", kind: "check", label: "I am staying until my term ends.", about: "true if the person will leave when the term ends or will not run again, rather than resign before that", when: leaving },
+    { key: "last", kind: "text", label: "Your last day (e.g. January 31, or now)", labelFor: (a) => (a.term === true ? "The day your term ends, if you know it (e.g. May 1, 2027)" : "Your last day (e.g. January 31, or now)"), about: "the date the person's time on the board ends, only if they gave one; now if they said they are leaving at once", when: leaving, required: true, requiredWhen: (a) => leaving(a) && a.term !== true, ask: "What is your last day, or are you leaving now?" },
+    { ...STATE, required: false, ask: undefined, label: "Your state (what happens when a term ends)", when: (a) => leaving(a) && a.term === true },
     { key: "handover", kind: "text", label: "What you will hand over (e.g. the check book, the insurance file, the mailbox key)", about: "the association's records, accounts or keys the person holds, if said", when: leaving },
     { key: "next", kind: "text", label: "Who could take it over, if you know", about: "the person who could take over, only if they named someone", when: leaving },
     // 家里、身体上的事不必告诉全小区：只有本人要写才写。
@@ -35,5 +38,6 @@ export const boardRole: FeatureManifest = {
   ],
   subject: (a) => (leaving(a) ? "I am stepping down from the board" : "I have not agreed to run the association"),
   joint: (a) => (leaving(a) ? [] : boardRoleJointItems()),
-  letter: (a) => boardRoleLetter(texts(a, "mode", "told", "when", "why", "role", "last", "handover", "next", "hoaName", "name", "home")),
+  note: (a) => (leaving(a) ? roleNote({ term: a.term === true, state: String(a.state ?? "") }) : null),
+  letter: (a) => boardRoleLetter({ term: a.term === true, ...texts(a, "mode", "told", "when", "why", "role", "last", "handover", "next", "hoaName", "name", "home") }),
 };
