@@ -82,9 +82,19 @@ export const SOLAR_LIMITS = {
   Hawaii: 'Under Haw. Rev. Stat. §196-7, no covenant may prevent solar on a single-family home or townhouse you own, rules may not cut efficiency by more than 25% or add more than 15% to the cost, and no fee may be charged for placing it.',
 };
 
+// 董事会要在公开会上表决（law-sweeps.mjs 的董事会公开开会一条已查过各州）。这里只用直接说到“执法”或“一切事项”的两州原句：
+// 德州 §209.0051(h)：罚款、发起执法行动，不在事先通知过业主的公开会上不得审议或表决（2026-12-23 读原句）；加州 §4910(a)。
+export const OPEN_VOTE = {
+  Texas: 'If this association is a property owners\' association governed by Texas Property Code chapter 209, §209.0051(h) says the board may not consider or vote on fines or on starting an enforcement action except in an open meeting for which owners were given prior notice (with an exception for temporary restraining orders and threats to health or safety).',
+  California: 'Under California Civil Code §4910(a), the board may not take action on any item of business outside of a board meeting.',
+};
+const isDate = (x) => /^.{0,40}$/.test(t(x)) && /\d/.test(t(x));
+// 只有他说过是书面的，信里才写“书面批准”。只给日期的，栏位问的就是书面批准的日子。
+const inWriting = (x) => isDate(x) || /writ|email|e-mail|letter|form|signed|minutes|书面|邮件/i.test(t(x));
+
 const NO_RECORD = /no (record|evidence|approval)|can(not|'t|’t) find|never approved|not approved|no such approval|official (copy|version|minutes)|没有(记录|批准)|查不到/i;
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
@@ -133,6 +143,43 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ].join('\n');
   }
   const approved = Boolean(t(approval)) && !denied;
+  // 批准过、也做完了，这届董事会要他拆（读帖 2026-12-23，1er04dy 花园、xs8ju8 窗户、115og8l 后门、m5b2xm 围栏）。
+  // 以前会写成“请批准我家的一处改动”，等于承认还没批准。这里只说批准过、照批准做完了，请对方说清依据、公开表决。
+  // 地是公共区域时不跟董事会争怎么打理：它可以表决改，但那是协会自己的工程、协会自己的钱。不写“你无权”，没有读到这样的条文。
+  if (t(takeBack) && t(approval)) {
+    const shared = common || /common (area|element|ground|property)/i.test(details);
+    const want = t(takeBack).replace(/^(that i |me to |i must |i have to |i should |to )/i, '');
+    const vote = OPEN_VOTE[state] || '';
+    return [
+      hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+      '',
+      `The association approved ${change === 'other' ? 'a change' : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}${shared ? ' on the common area' : ''}, and I did the work relying on that approval. I understand the board may now want me to undo it.`,
+      ...(details ? [`What was approved: ${t(details)}.`] : []),
+      isDate(approval) ? `When it was approved: ${t(approval)}.` : `${t(approval)}.`,
+      `What I am told the board now wants: ${want}.`,
+      '',
+      shared
+        ? 'I do not dispute that the board looks after the common area. I ask that the approval stand, and that I not be asked to undo, or pay to undo, work the association approved.'
+        : 'I ask that the approval stand. A change of directors is not, by itself, a reason to undo work the association approved.',
+      '',
+      `Please, by ${due}:`,
+      ...[
+        'Confirm in writing that the approval stands.',
+        'Send me the minutes, emails and forms that record it, and keep them in the association\'s records.',
+        'If the board believes it can take the approval back, tell me the provision it relies on, and what is wrong with the work as approved.',
+        'If the board wants to decide this, put it on the agenda of a board meeting that owners are told about, and let me and other owners speak before the vote.',
+        ...(shared ? ['If the board votes to change the area, confirm that the association will do that work at its own cost, and tell me the cost before the vote.'] : []),
+        ...(interim ? [/^(please|let|tell|whether|can|could|may|i|we|the|my)\b/i.test(t(interim)) ? `Until then, I would also like an answer on this: ${t(interim)}.` : `Until then, tell me whether I may ${t(interim)}.`] : []),
+        'Until this is settled, please leave the work in place and charge no fine for it.',
+      ].map((a, i) => `${i + 1}. ${a}`),
+      ...(vote ? ['', vote] : []),
+      '',
+      'If something about it is a real problem, tell me what it is. I will meet with the board to work it out.',
+      '',
+      'Please reply to this email.',
+      ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+    ].join('\n');
+  }
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
@@ -142,7 +189,7 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ...(interior && t(sound) ? [`Sound: ${t(sound)}. I can send the test report.`] : []),
     ...(urgent ? [`This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
     ...(applied ? [`I applied on ${t(applied)}.`] : []),
-    ...(approval ? [/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? `The association approved this in writing on ${t(approval)}.` : `The association approved this in writing. ${t(approval)}.`] : []),
+    ...(approval ? [/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? `The association approved this in writing on ${t(approval)}.` : `The association approved this${inWriting(approval) ? ' in writing' : ''}. ${t(approval)}.`] : []),
     // 2026-12-23，r/fuckHOA 10lyef3：佛州公寓的阳台纱窗 2019 年批过，换了董事，物业叫他重新申请。批准是协会给的，不是那几位董事给的。
     // 所以请它确认，不是从头再批；原来还一起要审批程序、不批的理由，等于自己承认要重来。
     ...(approved ? ['Board members may have changed since then, but the approval came from the association. I attach a copy.'] : []),
