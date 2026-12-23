@@ -8,7 +8,6 @@ import {
 } from "@/lib/stream/produce/batch-plan";
 import {
   applyGpu,
-  batchAction,
   checkRows,
   createBatch,
   gpuSetting,
@@ -90,15 +89,6 @@ export async function POST(request: Request) {
         break;
       }
       return NextResponse.json({ queued: await startRows(batch, rows) });
-    case "pause":
-    case "resume":
-    case "cancel":
-    case "takedown":
-      if (!batch) {
-        break;
-      }
-      await batchAction(batch, body.action);
-      return NextResponse.json({ ok: true });
   }
   return NextResponse.json({ error: "bad request" }, { status: 400 });
 }

@@ -1,9 +1,12 @@
+import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
+import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
 import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
 import { changeSaid, cityWantsLetter, developerDecides } from "@/workers/gmail/change-request.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
+import { feeOnMyAccount, payTerms } from "@/workers/gmail/pay-terms.mjs";
 import { paidCollector } from "@/workers/gmail/account-cleared.mjs";
 import { petAllowedWhenBought } from "@/workers/gmail/pet-bought.mjs";
 import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
@@ -16,6 +19,7 @@ import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
+import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
 import { finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
@@ -24,6 +28,7 @@ import { notInRegister, onlyRestrictions, paidDues, saidNeverSetUp } from "@/wor
 import { courtStep } from "@/workers/gmail/court-step.mjs";
 import { lineOwner } from "@/workers/gmail/unauthorized-work.mjs";
 import { stateOffice } from "@/workers/gmail/state-office.mjs";
+import { rentalChargeSaid } from "@/workers/gmail/rental-deposit.mjs";
 import { othersPay } from "@/workers/gmail/assessment-increase.mjs";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";
 import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
@@ -39,6 +44,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { reminderIgnored } from "@/workers/gmail/board-dues-notice.mjs";
+import { figureInDoubt, outvotedDirector } from "@/workers/gmail/director-duty.mjs";
 import { ownCompany } from "@/workers/gmail/home-choice.mjs";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
@@ -297,7 +303,7 @@ async function withLawNote<T extends { error?: string }>(out: T, state: BrainSta
 export function dropBlanks(x: string): string {
   return x
     .replace(/\b(on|dated|at|around|since) (\[[^\]]*\]|«[^»]*»),? ?/gi, "")
-    .replace(/ ?\(?(\[[^\]$]*\]|«[^»]*»)\)?(?=[.!?:]|$)/g, (m, _b, at: number, all: string) => (/(\$|\bof|\bby|\bis) ?$/i.test(all.slice(0, at)) ? m : ""))
+    .replace(/ ?\(?(\[[^\]$]*\]|«[^»]*»)\)?(?=[.!?:]|$)/g, (m, _b, at: number, all: string) => (/(\$|\bof|\bby|\bis|\bas|\bwas|\bto|\bfrom|\bfor|\bwith) ?$/i.test(all.slice(0, at)) ? m : ""))
     .replace(/[,;]?[^,;.!?]*(\[[^\]]*\]|«[^»]*»)[^,;.!?]*/g, "")
     .replace(/[^.!?:]*:\s*(?=\.|$)\.?/g, "")
     .replace(/\s+([.,;])/g, "$1")
@@ -408,6 +414,11 @@ export function ordinaryVehicle(said: string): boolean {
     && /\b(?:passenger (?:van|vehicle|car|truck)|(?:not|isn['\u2019]t) (?:a |an )?(?:commercial|work|recreational|rv)\b|personal (?:vehicle|van|truck|car|use))/i.test(said)
     && !/\b(?:my (?:work|company) (?:truck|van|vehicle|car)|company logo|for my (?:job|business)|on call|(?:drive|use) it for work)\b/i.test(said);
 }
+/** 每一处提到罚款都是以后的事，没有一处说已经罚了（2026-12-23，tscc6y）。 */
+export function fineOnlyThreatened(said: string): boolean {
+  const about = said.split(/(?<=[.!?])\s+|\n+/).filter((x) => /\bfin(?:e|es|ed|ing)\b/i.test(x) && !/\b(?:am|is|are|was|were|i['\u2019]m) fine\b|\bfine with\b/i.test(x));
+  return about.length > 0 && about.every((x) => /\b(?:will|would|going to|threaten\w*|after that|next (?:month|step|renewal)|if (?:we|i)|may|could|start(?:ing)?)\b/i.test(x) && !/\b(?:fined (?:me|us)|(?:have|has|had|been|was|were|got|already) (?:been )?(?:fined|charged)|i owe|we owe|i got|we got|(?:they|board|hoa|association) (?:charged|fined|added)|keep fining|on (?:my|our) account)\b/i.test(x));
+}
 /** 叫去听证却没先说是哪件事：要本人说过才写进信。“没说律师会来”不算（2026-12-23，1i3q4ts）。 */
 export function hearingUnexplained(said: string): boolean {
   return /\b(?:hearing|panel|review|meeting|called (?:me )?in)\b/i.test(said)
@@ -439,10 +450,14 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 只有通知、还没罚款，已经有一封回复通知的信：再写一封罚款异议，就是同一件事向同一个董事会说两遍（2026-12-23，17t465i：一次写了四封）。
   if (id === "fine-dispute" && given.noticeOnly === true && !given.fines && state.drafts.some((d) => d.id === "violation-response")) return { error: "The reply to the notice (violation-response) already disputes it and asks for the rule, the evidence and a hearing. No fine has been charged, so this would be a second letter to the same board about the same notice." };
   if (id === "authority-request" && onlyStreetQuestion(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They question the association's power over a street, not whether their home belongs to it. Draft street-parking." };
+  // 施工前要住户搬空储物间，胳膊过几周会好：不写成残疾通融，也不写成“要改我家”（2026-12-23，q89jtk）。
+  if (id === "change-request" && mustClearSpace(theirWords(state)) && healing(theirWords(state))) return { error: "They must move their things out so the association can do work, and the injury will heal. That is not a request to change the home or a disability request. Draft entry-notice with kind clear, and put the injury in help." };
   // 董事替另一户说话，却写成“请批准我家的一处改动”（2026-12-23，1swwc65）：那不是他家。
   if ((id === "change-request" || id === "exception-request") && forAnotherHome(theirWords(state))) return { error: "They are a director writing about another owner's notice, so this letter, about the sender's own home, does not fit. Draft director-record with resident true: it asks the board to decide that notice, and the letter the owner or family sends in their own name appears below it." };
   // 同一份通知已经写了回复，再写一封泛泛的宠物信，董事会收到两封要同样东西的信（2026-12-23，1fw6dvl）。只拦“投诉”和没说是哪种的；数量限制、收费、申请留下、遛狗的路、被要求送走，是另一件事，照写。
   if (id === "pet-rule" && ["", "complaint"].includes(String(given.issue ?? "")) && state.drafts.some((d) => d.id === "violation-response") && !state.drafts.some((d) => d.id === "pet-rule")) return { error: "The reply to the violation notice already asks the board for the rule and the evidence, so a second letter would repeat it. Put anything missing into that one." };
+  // 交费日改了、本人还没被收滞纳金：没有账可对，再写账单异议就是同一件事向同一个董事会说两遍（2026-12-23，1mq4xyu）。
+  if (id === "account-dispute" && payTerms(theirWords(state)) && !feeOnMyAccount(theirWords(state)) && !isSued(theirWords(state)) && !collectorWrote(theirWords(state))) return { error: "No late fee has reached their account, so there is no bill to dispute. rules-vote covers a moved due date or an earlier late fee and asks for one corrected notice to every home." };
   // “买房文件说能养，搬来才说禁养”的那封已经要了规定、票数和登记件，再写“规则怎么通过的”就是第二封（2026-12-23，1dxv3mp）。
   if (id === "rules-vote" && /\b(pets?|dogs?|cats?|animals?)\b/i.test(String(given.rule ?? "")) && state.drafts.some((d) => d.id === "pet-rule" && d.values.issue === "bought")) return { error: "The pet-rule letter already asks this board for the text of the ban, the vote and the recorded copy. Put anything missing into that one." };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
@@ -485,6 +500,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /_{2,}/.test(x)) got[k] = x.replace(/\s*\([^()]*_{2,}[^()]*\)/g, "").trim();
   // 只是在想要不要换管理公司、怎么挑：没决定就不发不续约通知（2026-12-23，1kgy1yi）。
   if (id === "board-manager" && got.kind === "nonrenew" && !endingDecided(said)) got.kind = "considering";
+  if (id === "entry-notice" && !old?.values.kind && got.kind !== "happened" && mustClearSpace(said)) got.kind = "clear";
+  if (id === "entry-notice" && (got.kind ?? old?.values.kind) === "clear" && isRenter(said)) got.rents = true;
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
   // 罚款已经开了，信里不能还写“请先别罚我”（2026-12-23，inrqty）。
   if (id === "violation-response" && !got.fine && !old?.values.fine) { const x = finedAmount(said); if (x) got.fine = x; }
@@ -503,6 +520,11 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 别户交多少被当成“以前交多少”，信里就凭空涨了价（2026-12-23，zljky4）。拿掉；他也没说涨到多少的，改成请对方把账讲清楚。
   if (id === "assessment-increase" && othersPay(said, got.oldAmount)) { delete got.oldAmount; if (got.kind !== "special" && got.kind !== "share") got.kind = "explain"; }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && saysUnknown(x)) delete got[k];
+  // 协会要出租的业主押钱，它把整件事塞进了“候补名单”那一栏（2026-12-23，jvkswg）。
+  if (id === "rental-request" && !got.charge && !old?.values.charge && !isRenter(said) && rentalChargeSaid(said)) got.charge = rentalChargeSaid(said);
+  if (id === "rental-request" && (got.charge || old?.values.charge) && typeof got.place === "string" && !/\b(?:list|number \d|spot|turn)\b/i.test(got.place)) delete got.place;
+  // 会费的几档只留他说过的金额，不替董事会定价（2026-12-23，1pec54b）。
+  if (id === "set-monthly-dues" && typeof got.amounts === "string") { const x = saidAmounts(got.amounts, said); if (x) got.amounts = x; else delete got.amounts; }
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
   // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。
   if (id === "unauthorized-work" && !got.utility && !old?.values.utility && lineOwner(said)) got.utility = lineOwner(said);
@@ -548,6 +570,14 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   }
   // 被请出闭门会的董事：备忘录里要问清主题和谁决定的（2026-12-23，18df650）。
   if (id === "director-record" && got.sendTo !== "owners" && leftClosedSession(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), "closed"])];
+  // 一位董事，别的董事不理他：给物业的信不能写“代表董事会”；数字对不上就要那张纸，异议要留记录（2026-12-23 科罗拉多公寓帖，1psig51）。
+  if (id === "board-manager" && got.alone === undefined && old?.values.alone === undefined && outvotedDirector(said)) got.alone = true;
+  if (id === "board-manager" && got.alone === true && got.kind === "nonrenew") got.kind = "considering";
+  if (id === "director-record" && got.sendTo !== "owners" && (got.resident ?? old?.values.resident) !== true && outvotedDirector(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), ...(figureInDoubt(said) ? ["figures"] : []), "minutes"])];
+  // 租了多年才听说有旧禁令：不是“拒绝了我选的租客”（2026-12-23，tscc6y）。
+  if (id === "rental-request" && longRentedThenBan(said) && !/\b(?:reject|den|refus|turned down)\w*\b[^.!?\n]{0,40}\b(?:tenant|applicant)/i.test(said)) { got.already = true; delete got.rejected; }
+  // 只说以后要罚、还没罚：按“还没有罚款”写。
+  if (id === "fine-dispute" && got.noticeOnly === undefined && old?.values.noticeOnly === undefined && fineOnlyThreatened(said)) got.noticeOnly = true;
   // 普通客车被当成商用车：信不能写成“改规矩让工作车留下”，那等于承认了。
   if (id === "vehicle-rule" && (!got.kind || got.kind === "other" || got.kind === "work") && !["rv", "boat", "inoperable"].includes(String(old?.values.kind ?? "")) && ordinaryVehicle(said)) got.kind = "mistaken";
   if (id === "vehicle-rule" && (got.kind ?? old?.values.kind) === "mistaken" && got.ruled === undefined && /\bhearing\b/i.test(said) && /\b(?:ruled|decided|told me|found)\b/i.test(said)) got.ruled = true;

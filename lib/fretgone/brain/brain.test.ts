@@ -433,7 +433,12 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(someoneEntered("他们昨天进了我的院子"), true);
 }
 {
-  const { holdsApproval, approvalTakenBack, ordinaryVehicle, hearingUnexplained } = await import("./brain");
+  const { holdsApproval, approvalTakenBack, ordinaryVehicle, hearingUnexplained, fineOnlyThreatened, dropBlanks } = await import("./brain");
+  assert.equal(fineOnlyThreatened("Tenants must leave at the next renewal, and after that there is a $100 monthly fine that goes up each month."), true);
+  assert.equal(fineOnlyThreatened("They fined me $100 and will add another $100 next month."), false);
+  assert.equal(fineOnlyThreatened("I got a $50 fine. They say it will double."), false);
+  assert.equal(fineOnlyThreatened("My neighbor is nice."), false);
+  assert.doesNotMatch(dropBlanks("A $100 monthly fine for rental, increasing by $100 each month, with the first charge as [date]"), /first charge/);
   assert.equal(ordinaryVehicle("They told me my tall passenger van is a commercial vehicle. No signs, no tools."), true);
   assert.equal(ordinaryVehicle("My Ford F-250 with my company logo is a commercial vehicle and I am on call for my job"), false);
   assert.equal(ordinaryVehicle("They say my RV cannot stay in the driveway"), false);
@@ -546,6 +551,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(body, /§7211\(a\)\(1\)[\s\S]*I will send the notice for the meeting myself/);
   assert.match(body, /About the closed session I was asked to leave/);
 }
+// 科罗拉多的少数派董事：给物业的信不冒充董事会；备忘录要那张纸、把话附进会议记录，不说“年会没开法院介入”（2026-12-23，1psig51）
+{
+  const said = "I'm on the board of a condo association in Colorado. The other board members defer to the manager on everything. The minutes only say I raised concerns. This week the manager emailed that there is suddenly a $25,000 deficit: the insurance line was raised over what we agreed. I asked the board to meet and got no reply.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "director-record", facts: { state: "Colorado", issue: "The insurance line was raised about $25,000 over what we agreed", asks: ["meeting"] } }), call("draft_letter", { id: "board-manager", facts: { kind: "notice", problems: "The insurance line was raised about $25,000" } })] }, { content: "Ready." }) });
+  const memo = made?.drafts.find((x) => x.id === "director-record");
+  assert.match(memo?.body ?? "", /broker's written quote[\s\S]*Attach this memo to the minutes[\s\S]*§7-128-401\(3\)/);
+  assert.doesNotMatch(memo?.body ?? "", /annual meeting/);
+  assert.match((await import("../features/registry")).manifestById("director-record")?.second?.(memo?.values as never)?.body ?? "", /enter my dissent/);
+  assert.match(made?.drafts.find((x) => x.id === "board-manager")?.body ?? "", /I am writing in that role only/);
+}
 // 已经付给催收公司（2026-12-23，n4d9x4）：不再请协会找付款、叫停催收，改要两边的结清证明
 {
   const said = "Two HOAs billed us in Texas. The second payment did not go through and it went to a collection agency, so I paid the agency. I paid the collection agency the assessment plus their fee.";
@@ -570,6 +585,21 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(no?.drafts.some((x) => x.id === "unauthorized-work"), false);
   const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "confirm-agreement", facts: { agreed: "the association pays Spectrum for the repair\ntwo months of my dues are waived", payee: "Spectrum" } })] }, { content: "Ready." }) });
   assert.match(made?.drafts.find((x) => x.id === "confirm-agreement")?.body ?? "", /- The association pays Spectrum for the repair\.\n- Two months of my dues are waived\./);
+}
+// 交费日提前、还没人被罚（2026-12-23，1mq4xyu）：只写一封，要的是给每一户一份说清楚的通知
+{
+  const said = "North Carolina HOA. The $75 has always been due on the 30th. They emailed that it is due the 25th and any payment after that gets a $15 late fee, no notice of a change. Our CC&Rs say 30 days.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "account-dispute", facts: { state: "North Carolina", problems: ["fees"], details: "the due date moved" } }), call("draft_letter", { id: "rules-vote", facts: { state: "North Carolina", problems: ["nonotice"], rule: "The due date for the $75 payment moved from the 30th to the 25th, with a $15 late fee after that" } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["rules-vote"]);
+  assert.match(made?.drafts[0].body ?? "", /Send every home one corrected notice/);
+}
+// 修喷淋前要大家搬空储物笼，租客一只手臂还没好（2026-12-23，q89jtk）：不写成残疾通融，写请协会统一安排，另一封给租赁公司
+{
+  const said = "I rent a condo on the 4th floor through a property management company. The HOA is updating the sprinkler system and about 50 of us have to empty our storage lockers. I can't use one arm until it heals.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "change-request", facts: { change: "service", disability: true } })] }, { tool_calls: [call("draft_letter", { id: "entry-notice", facts: { kind: "planned", where: "my storage locker", help: "I cannot use one arm until it heals" } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["entry-notice"]);
+  assert.match(made?.drafts[0].body ?? "", /what really has to be clear[\s\S]*one locked place/);
+  assert.equal(made?.drafts[0].values.rents, true);
 }
 // 不许在人行道遛狗（2026-12-23）：它填成“投诉”，代码改回“在哪里遛狗”
 {
@@ -611,6 +641,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.doesNotMatch(d?.body ?? "", /Confirm in writing|\$0/);
   const { manifestById } = await import("@/lib/fretgone/features/registry");
   assert.match(manifestById("special-assessment-vote")?.second?.(d?.values as never)?.body ?? "", /Send a contractor you trust/);
+}
+// 董事会要出租的业主押一个月租金：不知道州也写得出，并有写给其他业主的第二封（2026-12-23，jvkswg）
+{
+  const said = "Our condo board passed a motion that owners who lease their units must give the association a deposit equal to one month's rent. We get it back only when we move in or sell.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "rental-request", facts: { place: "The board wants a deposit from owners who lease" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "rental-request");
+  assert.match(d?.body ?? "", /a deposit equal to one month's rent\.[\s\S]*which account it is held in/);
+  assert.doesNotMatch(d?.body ?? "", /waiting list/);
+  assert.deepEqual(d?.missing, []);
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  assert.match(manifestById("rental-request")?.second?.(d?.values as never)?.body ?? "", /^Dear neighbors[\s\S]*no deposit, with the owner billed/);
 }
 // “我交 $93，多数人交 $83”不是涨价（2026-12-23，zljky4）
 {

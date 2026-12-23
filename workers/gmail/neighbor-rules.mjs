@@ -4,9 +4,10 @@
 //   加州 Civil Code §5975(a)（leginfo.legislature.ca.gov）：除非章程另有规定，章程里的约束可以由任何业主或协会执行；(c) 胜诉方得律师费；
 //   起诉前必须先尝试 ADR：§5930（leginfo.legislature.ca.gov）。
 //   佛州 Fla. Stat. §718.303(1)（flsenate.gov 2025 版，仅公寓）：协会或业主可以对违规的业主、租客和访客提起诉讼，胜诉方得律师费。
-// 别的州一律不写条文号（没读过）。
+// 业主自己也能要求执行的各州条文在 owner-enforces.mjs（2026-12-23 查遍 56 辖区）；没读到的州不写条文号。
 import { greeting, human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { ownerEnforcesLine } from './owner-enforces.mjs';
 
 export const NEIGHBOR_RULES_DAYS = 7;
 export const PROBLEMS = {
@@ -206,11 +207,8 @@ export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '',
     `Please answer each point in writing by ${due}. If a step needs a board decision, put it on the agenda of the next open board meeting and tell me the date.`,
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
   ].join('\n');
-  const law = state === 'California'
-    ? 'Under California Civil Code §5975(a), unless the declaration says otherwise, the covenants and restrictions may be enforced by any owner or by the association. I would rather the association act.'
-    : state === 'Florida' && condo
-      ? 'Under Fla. Stat. §718.303(1), the association or a unit owner may bring an action against a unit owner, tenant or other invitee who does not comply with the declaration and the association documents.'
-      : '';
+  // 虫鼠和进我院子拍照这两样，对方不是在违反章程，不写这一句。
+  const law = ['pests', 'entering'].includes(problem) ? '' : ownerEnforcesLine(state, condo);
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',

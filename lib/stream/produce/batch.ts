@@ -212,31 +212,49 @@ export async function checkRows(batchId: string, rows: Row[]) {
     const prints = items.map((r) => fingerprint(r.positive, r.negative));
     const known = new Map(
       (
-        await sql<{ fingerprint: string; mine: boolean; verdict: string }[]>`
-          select fingerprint, batch_id = ${batchId} as mine, verdict
+        await sql<
+          {
+            fingerprint: string;
+            mine: boolean;
+            verdict: string;
+            queued: boolean;
+          }[]
+        >`
+          select fingerprint, batch_id = ${batchId} as mine, verdict,
+            artifact_id is not null as queued
           from stream.import_item where fingerprint = any(${prints})`
       ).map((r) => [r.fingerprint, r])
     );
     const seen = new Set<string>();
     const fresh: { print: string; positive: string; negative: string }[] = [];
+    const moved: string[] = [];
     items.forEach((item, i) => {
       const had = known.get(prints[i]);
       if (!item.positive) {
         tally.empty += 1;
       } else if (seen.has(prints[i])) {
         tally.duplicate += 1;
-      } else if (had?.mine) {
-        // 这一批自己以前查过的（再点一次检查）：照旧算进能画 / 没过，不重新花钱
-        seen.add(prints[i]);
-        tally[had.verdict === "draw" ? "draw" : "skip"] += 1;
-      } else if (had) {
+      } else if (had?.queued) {
+        // 已经排过单、画过的：不再画第二遍
         seen.add(prints[i]);
         tally.duplicate += 1;
+      } else if (had) {
+        // 以前查过、还没画（这一批或别的批）：沿用上次的结果，不重新花钱；
+        // 通过的挪到这一批名下，点“开始”就能画（2026-12-23 修：以前别的批查过的会被算成重复、画不了）
+        seen.add(prints[i]);
+        tally[had.verdict === "draw" ? "draw" : "skip"] += 1;
+        if (!had.mine && had.verdict === "draw") {
+          moved.push(prints[i]);
+        }
       } else {
         seen.add(prints[i]);
         fresh.push({ print: prints[i], ...item });
       }
     });
+    if (moved.length > 0) {
+      await sql`update stream.import_item set batch_id = ${batchId}
+        where fingerprint = any(${moved}) and artifact_id is null`;
+    }
     const verdicts = await Promise.all(
       fresh.map(async (f) => {
         let v = await screenPrompt(f.positive, f.negative);
@@ -331,73 +349,7 @@ export async function startRows(batchId: string, rows: Row[]) {
   return picked.length;
 }
 
-export async function batchAction(
-  batchId: string,
-  action: "pause" | "resume" | "cancel" | "takedown"
-) {
-  const sql = db();
-  try {
-    const jobs = sql`select a.artifact_id from stream.import_item a where a.batch_id = ${batchId} and a.artifact_id is not null`;
-    if (action === "pause") {
-      await sql`update stream.import_batch set paused = true where id = ${batchId}`;
-      await sql`update stream.job set status = 'paused'
-        where status = 'queued' and artifact_id in (${jobs})`;
-    } else if (action === "resume") {
-      await sql`update stream.import_batch set paused = false where id = ${batchId}`;
-      await sql`update stream.job set status = 'queued'
-        where status = 'paused' and artifact_id in (${jobs})`;
-    } else if (action === "cancel") {
-      await sql`update stream.job set status = 'dropped', finished_at = now()
-        where status in ('queued', 'paused') and artifact_id in (${jobs})`;
-    } else {
-      // 整批撤下：已经画好的从信息流里拿掉（跟举报下架同一个办法，图留着，审核页能放回）
-      await sql`update stream.job set status = 'dropped', finished_at = now()
-        where status in ('queued', 'paused') and artifact_id in (${jobs})`;
-      await sql`
-        insert into stream.moderation (artifact_id, reason, hidden_at)
-        select i.artifact_id, 'other', now() from stream.import_item i
-        join stream.image im on im.artifact_id = i.artifact_id
-        where i.batch_id = ${batchId}
-        on conflict (artifact_id) do update set hidden_at = coalesce(stream.moderation.hidden_at, now())`;
-    }
-  } finally {
-    await sql.end();
-  }
-  if (action === "resume") {
-    await dispatch().catch((error) => console.error("[stream/batch]", error));
-  }
-}
-
 // ── 页面上看的数 ───────────────────────────────────────────
-
-export type Batch = {
-  id: string;
-  file: string;
-  first_row: number;
-  last_row: number;
-  created_at: Date;
-  paused: boolean;
-  passed: number;
-  skipped: number;
-  not_started: number;
-  queued: number;
-  paused_jobs: number;
-  drawing: number;
-  stuck: number;
-  in_feed: number;
-  locked: number;
-  taken_down: number;
-  failed: number;
-  dropped: number;
-  retried: number;
-  avg_exec_ms: number | null;
-  avg_delay_ms: number | null;
-  first_done: Date | null;
-  last_done: Date | null;
-  reasons: { why: string; n: number }[];
-  thumbs: string[] | null;
-  gpus: string[] | null;
-};
 
 export async function overview() {
   const sql = db();
@@ -428,40 +380,6 @@ export async function overview() {
       )} else ${GPUS[0].hourly / 3600} end), 0) as usd
       from stream.job j where j.kind = 'comfy' and j.status = 'done'
         and j.finished_at > now() - interval '1 day' and j.exec_ms is not null`;
-    // 每一批卡在哪一步：只按库里的状态推断，不额外去刷信息流验证。
-    // 进了公共信息流 = 图存好了、没被撤下（导入的图不用点发布，画好就在公共池）。
-    const batches = await sql<Batch[]>`
-      select b.id, b.file, b.first_row, b.last_row, b.created_at, b.paused,
-        count(i.*) filter (where i.verdict = 'draw')::int passed,
-        count(i.*) filter (where i.verdict = 'skip')::int skipped,
-        count(i.*) filter (where i.verdict = 'draw' and i.artifact_id is null)::int not_started,
-        count(j.*) filter (where j.status = 'queued')::int queued,
-        count(j.*) filter (where j.status = 'paused')::int paused_jobs,
-        count(j.*) filter (where j.status = 'running' and j.started_at > now() - interval '20 minutes')::int drawing,
-        count(j.*) filter (where j.status = 'running' and j.started_at <= now() - interval '20 minutes')::int stuck,
-        count(j.*) filter (where j.status = 'done' and im.artifact_id is not null and m.hidden_at is null)::int in_feed,
-        count(j.*) filter (where j.status = 'done' and m.hidden_at is not null and m.reason <> 'other')::int locked,
-        count(j.*) filter (where j.status = 'done' and m.hidden_at is not null and m.reason = 'other')::int taken_down,
-        count(j.*) filter (where j.status = 'failed')::int failed,
-        count(j.*) filter (where j.status = 'dropped')::int dropped,
-        count(j.*) filter (where j.attempts > 0)::int retried,
-        round(avg(j.exec_ms) filter (where j.status = 'done'))::int avg_exec_ms,
-        round(avg(j.delay_ms) filter (where j.status = 'done'))::int avg_delay_ms,
-        min(j.finished_at) filter (where j.status = 'done') first_done,
-        max(j.finished_at) filter (where j.status = 'done') last_done,
-        (select coalesce(jsonb_agg(jsonb_build_object('why', why, 'n', n)), '[]') from (
-          select coalesce(j2.error, '没写原因') why, count(*)::int n
-          from stream.import_item i2 join stream.job j2 on j2.artifact_id = i2.artifact_id
-          where i2.batch_id = b.id and j2.status = 'failed' group by 1 order by 2 desc) r) reasons,
-        (array_agg(i.artifact_id::text order by j.finished_at desc)
-          filter (where j.status = 'done' and im.artifact_id is not null and m.hidden_at is null))[1:12] thumbs,
-        array_agg(distinct j.gpu) filter (where j.gpu is not null) gpus
-      from stream.import_batch b
-      left join stream.import_item i on i.batch_id = b.id
-      left join stream.job j on j.artifact_id = i.artifact_id
-      left join stream.image im on im.artifact_id = i.artifact_id
-      left join stream.moderation m on m.artifact_id = i.artifact_id
-      group by b.id order by b.created_at desc limit 30`;
     const [refusal] = await sql<{ value: { status: number; at: string } }[]>`
       select value from stream.setting where key = 'comfy_refusal'
         and updated_at > now() - interval '2 hours'`;
@@ -478,7 +396,6 @@ export async function overview() {
       paused: today.paused,
       failedToday: today.failed,
       refusal: refusal?.value ?? null,
-      batches,
     };
   } finally {
     await sql.end();
