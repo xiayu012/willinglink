@@ -389,6 +389,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(d?.body ?? "", /\d\. Tell me whether the roof is a common element under the declaration\./);
   assert.doesNotMatch(d?.body ?? "", /sue you/);
 }
+// 给法院的陈述里，编号清单是请法院下的命令：AI 想到的问题不许接进去（2026-12-23 俄勒冈帖）
+{
+  const made = await talk(undefined, "My Oregon neighbor follows me and threatened me", { call: script({ tool_calls: [call("draft_letter", { id: "harassment-order", facts: { state: "Oregon", incidents: "My neighbor follows me and threatened me" }, alsoAsk: ["What is the full name and address of the neighbor?"] })] }, { content: "Here it is." }) });
+  const d = made?.drafts.find((x) => x.id === "harassment-order");
+  assert.match(d?.body ?? "", /I ask the court to order this person to:/);
+  assert.doesNotMatch(d?.body ?? "", /full name and address/);
+}
 // 租客（2026-12-23 内华达帖）：不给业主那封“我的房子归不归协会”；罚款信按租客写。
 {
   const made = await talk(undefined, "We are renting a house in an HOA in Nevada and got fined for a dying bush", { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: {} }), call("draft_letter", { id: "fine-dispute", facts: { state: "Nevada", fines: "a dying bush" } })] }, { content: "Ready." }) });

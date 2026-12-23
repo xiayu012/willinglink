@@ -97,6 +97,8 @@ export type FeatureManifest = {
   watch?: boolean | ((a: Answers) => boolean | "group");
   /** 收件人上面的一行提示，随答案算出来（例如“涨了 30%”）；没有就返回 null。 */
   note?: (a: Answers) => string | null;
+  /** 信里的编号清单不是在向对方提问（给法院的陈述、董事会定的规矩）：网站 AI 另想到的问题不接进去。 */
+  noAsks?: boolean;
   /** 同一件事还要寄给另一方的第二封信（例：欠费被转给律所，除了给董事会，还要在 30 天内要律所核实）。聊天里紧跟在第一封后面出。 */
   second?: (a: Answers) => { title: string; recipient: string; subject: string; body: string } | null;
   /** 这封信必须寄纸质件：页面给“自己寄”和“我们代寄”两个选项。 */
