@@ -6,7 +6,7 @@ import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
-import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode } from "./first-step";
+import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
@@ -27,7 +27,7 @@ import { runEngine, type Timing } from "./engine";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { stateNamed } from "./states";
 import { homeKind, isRenter, onlyTheirKind } from "@/lib/fretgone/features/home-kind";
-import { legalBasis, searchLaw, searchSamples } from "./law-search";
+import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
 import { ourLaw } from "./our-law";
 import { type BuildRef, signedBuild } from "./builds";
 import { type ShelfRef, cleanShelf, shelfSearch } from "./shelf";
@@ -271,7 +271,8 @@ async function withLawNote<T extends { error?: string }>(out: T, state: BrainSta
   if (/§|\b(?:ORS|RCW|NRS|HRS|KRS|RSMo|MCL|NMSA|ILCS|RSA|N\.D\.C\.C\.|C\.R\.S\.|A\.R\.S\.|G\.S\.)\s+(?:§+\s*)?\d/.test(body)) return out;
   const f = listed.find((x) => x.id === id);
   const note = await legalBasis(st, `${f?.title ?? id}: ${f?.what ?? ""}`, async (system, user) => String((await call({ system, note: "", messages: [{ role: "user", content: user }], tools: [], timeout: 25_000, maxTokens: 500 }))?.message.content ?? ""), undefined, draft.values.homeKind);
-  if (note) draft.lawNote = note;
+  // 只比他的话和功能名：信里固定的“请不要罚款”会让讲罚款的条文混过去。
+  if (note && !offTopic(note, `${theirWords(state)}\n${f?.title ?? ""}`)) draft.lawNote = note;
   return out;
 }
 
@@ -364,6 +365,11 @@ export function holdsApproval(said: string): boolean {
   return /certificate of compliance|written approval|approval (letter|email)s?|\b(was|were|been|board|committee|developer|arc|acc) approved\b|approved (it|this|them|my|our|the)\b|批准过|合规证书/i.test(said) && !/\b(exception|variance|waiver)\b|通融|豁免/i.test(said);
 }
 
+/** 它不知道时会往栏位里填 “Unknown; …”，信里就成了 “arranged by Unknown”（2026-12-23 得州水压帖）。“Unknown men came in” 是事实，留着。 */
+export function saysUnknown(x: string): boolean {
+  return /^\s*(unknown|not (known|sure|stated|specified|provided)|unsure|unclear|n\/a|tbd)\s*($|[;,.:(\u2013\u2014-]|to (me|us)\b|at this (time|point)\b)/i.test(x);
+}
+
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
@@ -372,6 +378,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "exception-request" && holdsApproval(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They hold an approval, so this letter would concede the rule. Draft violation-response or change-request instead." };
   // 租客问不出“我的房子归不归协会、我该不该交会费”：那是业主的信（2026-12-23 内华达租客帖：聊天里说的是问街道停车的权限，写出来却是这一封）。
   if (id === "authority-request" && isRenter(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They rent the home, so this owner's letter is not theirs to send. For parking on the street, draft street-parking." };
+  // 活是在别人院子里干的，“没有我同意不得动我的地方、明天不停就上法院”对不上（2026-12-23 得州水压帖）。
+  if (id === "unauthorized-work" && workWasElsewhere(theirWords(state))) return { error: `The work was on someone else's lot, so this letter does not fit. ${lostPressure(theirWords(state)) ? "Draft repair to get their water back." : "Draft repair if it broke something of theirs, or records to see who approved it."}` };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
   const facts = Object.fromEntries(Object.entries(given).map(([k, x]) => [k, typeof x === "string" && form?.fields.some((f2) => f2.key === k && f2.kind === "list") ? x.split(/[,;]/).map((y) => y.trim()).filter(Boolean) : x]));
   const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
@@ -405,6 +413,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 没说过要过记录，信里就不能写“我没有得到答复”；以前还得叫他自己删掉（2026-12-23 迈阿密海滩帖）。
   if (id === "records" && got.answer === "none" && !askedRecords(said)) delete got.answer;
   if (id === "records" && !got.answer && !old?.values.answer && promisedRecords(said)) got.answer = "promised";
+  for (const [k, x] of Object.entries(got)) if (typeof x === "string" && saysUnknown(x)) delete got[k];
+  if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
@@ -765,6 +775,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 租客夹在房东和协会中间的，也由代码放上去。
     const wanted: [string, boolean][] = [
       [WHO_ID, needsWhoHandles(theirWords(state))],
+      [REPAIR_ID, needsPressureRepair(theirWords(state))],
       [PRESUIT_ID, needsPresuitOffer(theirWords(state), state.drafts.map((d) => d.values?.state))],
       [HAZARD_ID, needsHazardReport(theirWords(state), state.drafts.map((d) => d.values?.state))],
     ];

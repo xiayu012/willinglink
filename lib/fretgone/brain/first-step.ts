@@ -36,6 +36,25 @@ export function petitionMode(said: string): "remove" | "meeting" | null {
   if (REMOVE.test(said) && OWNERS_ACTED.test(said)) return "remove";
   return /\b(call|demand|request|force|hold)\w* (a |an )?(special|owners'?|members'?|membership) meeting\b|开业主大会/i.test(said) ? "meeting" : null;
 }
+// 协会叫人动了水管以后水压掉了：最要紧的是把水弄回来，也就是报修信（2026-12-23，起因帖 1du70tr：只写了停工信和投诉信，水还是一滴一滴的）。
+export const REPAIR_ID = "repair";
+const LOW_WATER = /\b(low|lower|lowered|lowering|weak|reduced|dropped|poor|bad|no|less) (the |our |my )?water pressure\b|\bwater pressure\b.{0,60}\b(low|lower\w*|weak|drop\w*|bad|terrible|gone|trickle|reduced|worse)\b|\b(just|only|barely|down to) (a )?trickle\b|水压.{0,8}(低|小|不足|没了)/i;
+const WATER = /\b(water|shower|tap|faucet|bath)\b|水/i;
+/** 他抱怨的是自己家的水压，不是别人抱怨、协会去修的那次。 */
+const MY_WATER = /\b(my|our|upstairs|everyone'?s|we|whole)\b|我|家/i;
+export function lostPressure(said: string): boolean {
+  return said.split(/(?<=[.!?。！？])\s*|\n+/).some((s) => LOW_WATER.test(s) && WATER.test(`${s} ${said}`) && MY_WATER.test(s) && !/\b(complain\w*|report\w*) (about|of) (a |the )?(low|weak|bad|poor) water pressure\b/i.test(s));
+}
+export function needsPressureRepair(said: string): boolean {
+  return ASSOCIATION.test(said) && lostPressure(said);
+}
+
+/** 动的是别人家的地方或街上，他自己的院子和共用地方没被动：停工信（“没有我的书面同意不得在我的地方施工”）对不上。 */
+const DUG_ELSEWHERE = /\b(digging|dug|working|work(ed)?|excavat\w+|construction)\b[^.!?\n]{0,60}\b(in|on|at) (someone(?: else)?'?s|somebody'?s|a neighbou?r'?s|another (?:owner|neighbou?r|home)(?:'?s)?|the neighbou?r'?s|their (?:own )?)\s*(front |back)?(yard|lot|property|lawn|house|home)\b/i;
+const DUG_HERE = /\b(in|on|at|into|across|onto|entered|damaged|tore up|dug up|cut)\b[^.!?\n]{0,30}\b(my|our) (own )?(front |back |side )?(yard|lot|property|lawn|land|garden|driveway|patio|fence|trees?|backyard)\b|\b(common (area|property|element|land)s?|shared (area|property|land)|greenbelt|clubhouse)\b/i;
+export function workWasElsewhere(said: string): boolean {
+  return DUG_ELSEWHERE.test(said) && !DUG_HERE.test(said);
+}
 
 // 停水、污水、消防、建筑危险，而且协会不管（或本来就是它弄坏的）：直接带上向监管部门举报（2026-12-23，起因帖 1trgbiq）。
 // 协会还没被告知、也不严重的小毛病归报修信，这里不抢。

@@ -160,3 +160,9 @@ assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my ba
   assert.ok(items.every((x) => !/\.$|drywall/.test(x)));
   assert.deepEqual(repairJointItems({ problem: 'x' }), []);
 }
+// 水压掉了（2026-12-23，1du70tr）：请水管工量、查阀门、问同一条管上的邻居；别的报修不带
+{
+  const w = repairLetter({ problem: 'very low water pressure, only a trickle upstairs', urgent: true, today: '2026-12-23' });
+  assert.match(w, /5\. Have a licensed plumber[^\n]*every valve that was closed is fully open again[^\n]*homes on the same line/);
+  assert.doesNotMatch(blank, /licensed plumber/);
+}
