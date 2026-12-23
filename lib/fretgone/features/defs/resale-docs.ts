@@ -1,4 +1,4 @@
-import { blockedLoanLetter, DOCS, REFUSALS, resaleDocsLetter } from "@/workers/gmail/resale-docs.mjs";
+import { blockedLoanLetter, COVER_PROBLEMS, DOCS, REFUSALS, resaleDocsLetter } from "@/workers/gmail/resale-docs.mjs";
 import { STATE } from "../common";
 import { checks, choicesOf, lists, SIGN, type FeatureManifest } from "../types";
 
@@ -28,6 +28,7 @@ export const resaleDocs: FeatureManifest = {
       return [
         { title: "Get the refusal in writing", text: "Ask the lender to name the exact requirement the association fails. That sentence is what the board has to fix." },
         { title: "Send it to the board and every owner", text: "One lender refusing one loan means the next seller or refinancer is stuck too. Add the owners' addresses; we count who replies." },
+        ...(a.refused === "insurance" ? [{ title: "Get the insurance agent's answer in writing", text: "Whether it was the market or a gap in coverage, the agent's records settle it: who was asked, who declined and why, and the earliest date replacement cost coverage can start. Give that page to your buyer's lender." }] : []),
       ];
     return [
       { title: "Ask in writing, before closing", text: "Your buyer, lender and title company need the HOA's documents and a statement of what you owe." },
@@ -40,6 +41,7 @@ export const resaleDocs: FeatureManifest = {
     { key: "condo", kind: "check", label: "My home is in a condominium (not a townhome HOA).", labelFor: (a) => (a.state === "Texas" ? "My home is in a condominium (not a property owners' association)." : "My home is in a condominium (not a townhome HOA)."), about: "true if the home is a condominium", when: (a) => ["Florida", "Illinois", "Texas"].includes(String(a.state)) },
     { key: "docs", kind: "choices", label: "What do you need?", about: "which documents the seller wants", options: choicesOf(Object.fromEntries(Object.keys(DOCS as Record<string, string>).map((k) => [k, LABELS[k] ?? k]))) },
     { key: "refused", kind: "choice", label: "Did a lender refuse the loan because of the association? (optional)", about: "only if they told you a lender already refused or will not fund a loan (a warning that it might happen does not count) and it is because of something about the association: reserves, delinquency, insurance, lawsuit, questionnaire, repairs, fha, or list when the building is on a Fannie Mae, Freddie Mac or lender ineligible list and the reason is not known", options: choicesOf(Object.fromEntries(Object.entries(REFUSALS as Record<string, string[]>).map(([k, v]) => [k, v[0]]))) },
+    { key: "cover", kind: "choice", label: "What is wrong with the association's insurance, if you know?", about: "only if a lender refused because of the association's insurance and they said what is wrong with it: cashvalue when it pays only actual cash value or is not replacement cost, lapsed when it was not in force for a time, both when both; leave empty otherwise", options: choicesOf(COVER_PROBLEMS as Record<string, string>), when: (a) => a.refused === "insurance" },
     { key: "property", kind: "text", exact: true, label: "The home you are selling (address)", about: "the property address" },
     { key: "closingDate", kind: "text", label: "Closing date (e.g. January 15)", about: "the closing date" },
     { key: "buyerName", kind: "text", exact: true, label: "Buyer's name, if you want it in the letter", about: "the buyer's name" },

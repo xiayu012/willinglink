@@ -10,6 +10,7 @@
 //   佛州公寓 Fla. Stat. §718.116(8)（flsenate.gov 2025 版）：业主或其代理、贷款方书面要求后 10 个工作日内出具 estoppel certificate，
 //   逾期不得收费 (d)，善意依赖证书的人不必付证书以外的欠款 (c)，可以走简易程序强制并得律师费 (e)。
 // 别的州一律不写条文号（没读过），信照样能用：写清成交日期，请对方在成交前给文件。信不留 [方括号]，没填的整句省掉。
+import { coverAsks, coverLaw } from './insurance-lapse.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
 export const DOCS = {
@@ -41,7 +42,7 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 export const REFUSALS = {
   reserves: ['Reserves too low', 'the reserve funds are too low', 'the current reserve balance, the share of the budget going to reserves, and what the board will do to raise it'],
   delinquency: ['Too many owners behind on dues', 'too many units are behind on their assessments', 'the number of units more than 60 days behind and the plan to collect'],
-  insurance: ['Master insurance not enough', 'the master insurance policy does not meet the requirement', 'the master policy declarations and a quote for the coverage the lender requires'],
+  insurance: ['Master insurance not enough', 'the master insurance policy does not meet the requirement', 'the master policy declarations page, and a quote for the coverage the lender requires'],
   lawsuit: ['The association is in a lawsuit', 'of pending litigation involving the association', 'a written summary of the litigation, its status and the insurance covering it, for the lender'],
   questionnaire: ['Lender questionnaire not filled in', "the lender's questionnaire has not been completed", "the completed lender questionnaire"],
   // 读帖 2026-12-19：上了房利美、房地美的不可贷名单，协会知道却不说（16as1uz、1ny4azk 几户都丢了合同、1gbmlyy；180wgow 城市检查违规没修；1llvkph 结构维修）。
@@ -50,9 +51,26 @@ export const REFUSALS = {
   fha: ['FHA approval lapsed', 'the condominium is not currently FHA approved', 'the status of FHA approval and whether the association will apply to renew it'],
 };
 
-export function blockedLoanLetter({ refused = 'reserves', property = '', closingDate = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+/** 总保险哪里不够，知道才选。 */
+export const COVER_PROBLEMS = {
+  cashvalue: 'It pays only actual cash value (a depreciated amount), not replacement cost',
+  lapsed: 'It lapsed or was cancelled for a time',
+  both: 'Both: it lapsed for a time, and now pays only actual cash value',
+};
+
+export function blockedLoanLetter({ refused = 'reserves', state = '', cover = '', property = '', closingDate = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const [, why, need] = REFUSALS[/** @type {keyof typeof REFUSALS} */ (refused)] ?? REFUSALS.reserves;
   const due = addDays(today, 7);
+  // 总保险不够（2026-12-23，1hq3vh6）：光要一份报价走不到底，缺的是经纪写明差什么、哪天能换；断过保的话每一户都该知道。
+  const short = refused === 'insurance';
+  const gap = { gone: cover === 'lapsed' || cover === 'both', reduced: cover === 'cashvalue' || cover === 'both' };
+  const asks = [
+    `${need[0].toUpperCase()}${need.slice(1)}.`,
+    ...(short ? [...coverAsks({ ...gap, agenda: false }), 'Your permission for the insurance agent to answer the lenders of sellers and buyers here directly.'] : []),
+    'The date of the board meeting where this will be taken up. Please put it on the agenda.',
+    ...(refused === 'list' || refused === 'repairs' ? ['Who at the association is working with the lender on this, and what will be done by what date.'] : []),
+  ];
+  const law = short ? coverLaw(state, gap) : [];
   return [
     hoaName ? `To the Board of Directors, the manager and the owners of ${hoaName}` : 'To the Board of Directors, the manager and the owners',
     '',
@@ -60,9 +78,8 @@ export function blockedLoanLetter({ refused = 'reserves', property = '', closing
     'This is not only my sale. A lender looking at any other home here will look at the same association, so it affects anyone who wants to sell or refinance.',
     '',
     `To the board and manager, please send by ${due}:`,
-    `1. ${need[0].toUpperCase()}${need.slice(1)}.`,
-    '2. The date of the board meeting where this will be taken up. Please put it on the agenda.',
-    ...(refused === 'list' || refused === 'repairs' ? ['3. Who at the association is working with the lender on this, and what will be done by what date.'] : []),
+    ...asks.map((x, i) => `${i + 1}. ${x}`),
+    ...(law.length ? ['', ...law] : []),
     '',
     'To my neighbors: if you may sell or refinance, or this has already happened to you, please press Reply all and say so.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
