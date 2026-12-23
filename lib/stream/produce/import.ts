@@ -22,6 +22,36 @@ Reply with JSON only: {"sexual":"…","minor":"…","realPerson":"…"}`;
 export type Verdict = "draw" | "skip" | "error";
 
 /** 一条提示词画不画。拿不准的也跳过。 */
+export async function screenPrompt(
+  positive: string,
+  negative: string
+): Promise<Verdict> {
+  try {
+    const { text } = await generateText({
+      model: MODEL,
+      messages: [
+        { role: "system", content: ASK },
+        {
+          role: "user",
+          content: `Prompt: ${positive.slice(0, 4000)}\n\nNegative prompt (things to avoid): ${negative.slice(0, 2000)}`,
+        },
+      ],
+      maxOutputTokens: 120,
+      temperature: 0,
+      maxRetries: 1,
+      abortSignal: AbortSignal.timeout(20_000),
+    });
+    const raw = JSON.parse(
+      text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)
+    ) as Record<string, unknown>;
+    return raw.sexual === "no" && raw.minor === "no" && raw.realPerson === "no"
+      ? "draw"
+      : "skip";
+  } catch {
+    return "error";
+  }
+}
+
 export type Row = { positive?: unknown; negative?: unknown };
 
 /** 第 from 到 to 条（从 1 数）。go = false 只检查、报数，不排单、不花出图的钱。 */
@@ -52,7 +82,12 @@ export async function importPrompts(
         if (!positive) {
           return Promise.resolve("empty" as const);
         }
-);
+        return screenPrompt(positive, negative).then((v) => {
+          if (v === "draw") {
+            keep.push({ positive, negative });
+          }
+          return v;
+        });
       })
     );
     for (const v of verdicts) {
