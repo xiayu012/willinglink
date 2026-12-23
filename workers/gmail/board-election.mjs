@@ -18,6 +18,7 @@ export const ELECTION_PROBLEMS = {
   ballots: 'I question how ballots or proxies were counted',
   records: 'The board will not share election records',
   recall: 'A vote to remove directors is coming and nobody will say who runs it',
+  tossed: 'Votes were thrown out, or the result was set aside or will be run again',
   standing: 'They say I cannot run or vote because of open violations or a balance',
 };
 /** 本州的选举条文，按 HOA / 公寓只留对得上的那段。 @param {string} state @param {string} kind */
@@ -77,7 +78,44 @@ export function standingLetter({ when = '', bar = '', open = '', done = '', item
   ].join('\n');
 }
 
-export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', bar = '', open = '', done = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+// 读帖 2026-12-23（r/HOA 16ppslg，加州 683 户）：写入候选人约 170 票对 40 票，监票人当场说“没人在会上提名，写入的不算”，票作废，也不肯报数；
+// 选举规则第 5.4 条却明写允许写入候选人。后来改成重选，理由换了好几次。原来的信只会说“我对计票有疑问”，最硬的两样（自己的规则原文、票数）都没写进去。
+// 所以单写一封：先保住选票，再要每个候选人的票数（作废的也要），再请他们拿规则原文解释。参加重选不等于承认第一次作废。
+// 不说监票人或董事会是故意的，也不替他宣布谁当选；加州能去小额法庭（同一条第三款，2026-12-23 读过原文），写在 law-notes.mjs 那段里。
+const QUOTES = /^["“”\s]+|["“”\s]+$/g;
+export function tossedLetter({ item = '', when = '', votes = '', claimed = '', rule = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = human(addDays(today, 7));
+  const day = /\d/.test(when) && t(when).length <= 40 ? t(when).replace(/^on /i, '') : '';
+  const words = String(rule || '').trim().replace(QUOTES, '');
+  const law = electionLaw(state, kind);
+  return [
+    hoaName ? `To the Board of Directors, the manager and the inspector of elections, ${hoaName}` : 'To the Board of Directors, the manager and the inspector of elections',
+    '',
+    'Votes cast in our election of directors were not counted, or the result was set aside. I am asking for the count and for the rule behind that decision.',
+    ...(t(votes) ? ['', `What owners understand the vote to have been: ${t(votes)}.`] : []),
+    ...(t(claimed) ? [`The reason we were given: ${t(claimed)}.`] : []),
+    ...(words ? [`Our own rules say: “${words}”`] : []),
+    ...(law ? ['', law] : []),
+    '',
+    `Please, by ${due}:`,
+    ...[
+      'Keep every ballot, envelope, proxy, voter list and tally from that election, including the ones set aside, in the custody of the inspector of elections, and confirm in writing that nothing has been discarded.',
+      'Send me the number of votes for each candidate, with the votes that were set aside shown separately.',
+      `Send me the exact provision used to set votes aside, and tell me who decided it and when.${words ? ' If the provision quoted above allows those votes, please have the inspector count them and report the result.' : ''}`,
+      'Give me a date and place to inspect the ballots, with secrecy kept.',
+      `If a repeat election is held${day ? ` on ${day}` : ''}: send every owner a ballot listing every candidate, tell owners which proxies or links are valid and which are not, give all candidates the same space in anything the association sends, and publish the count for each candidate the same day.`,
+      ...(t(item) ? [`Answer in writing: ${t(item)}.`] : []),
+    ].map((a, i) => `${i + 1}. ${a}`),
+    '',
+    'Taking part in a repeat election does not mean I accept that the first one was void.',
+    '',
+    'Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}
+
+export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', bar = '', open = '', done = '', votes = '', claimed = '', rule = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  if (problems.includes('tossed')) return tossedLetter({ item, when, votes, claimed, rule, state, kind, hoaName, name, home, today });
   if (problems.includes('standing')) return standingLetter({ when, bar, open, done, item, state, kind, hoaName, name, home, today });
   const due = addDays(today, ELECTION_DAYS);
   const has = (k) => problems.includes(k);
