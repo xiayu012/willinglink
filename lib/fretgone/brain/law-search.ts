@@ -15,6 +15,17 @@ const BILL = "/bills?/|billtext|billstatus|legiscan";
 const CODE_ANYWAY = "/mca/";
 export const isBill = (url: string) => new RegExp(BILL, "i").test(url) && !new RegExp(CODE_ANYWAY, "i").test(url);
 
+/** 法适用于哪些小区的原句，语义检索常常只捞到其中一半（2026-12-23，1clx7hz：堪萨斯只读到 58-4605 的“生效后设立”，
+ *  回答说老小区大多不适用；58-4606(a) 其实把 2011 年前设立的也管进来了）。原文逐字摘录，固定放在最前面。 */
+const SCOPE: Record<string, { url: string; text: string }> = {
+  KS: {
+    url: "https://www.hopb.co/kansas-uniform-common-interest-owners-bill-of-rights-act-chapter-58-article-46",
+    text: "K.S.A. 58-4605(a): This act, and amendments thereto, apply to all common interest communities that contain 12 or more units that may be used for residential purposes and are created within this state after the effective date of this act. K.S.A. 58-4606(a): This act, and amendments thereto, apply to all common interest communities that contain 12 or more units that may be used for residential purposes created in this state before the effective date of this act; but this act, and amendments thereto, do not apply with respect to actions or decisions of an association or its board of directors concerning events and circumstances occurring before the effective date of this act. K.S.A. 58-4605(b): This section shall take effect on and after January 1, 2011.",
+  },
+};
+
+export const withScope = (code: string, found: { url: string; text: string }[]) => (found.length && SCOPE[code] ? [SCOPE[code], ...found] : found);
+
 let db: ReturnType<typeof postgres> | undefined;
 
 export async function searchLaw(state: string, questions: string[]): Promise<{ url: string; text: string }[]> {
@@ -43,7 +54,7 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
     const rows = [...byVec, ...byWord.slice(0, 3)];
     for (const r of rows) found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800) });
   }
-  return [...found.values()];
+  return withScope(code, [...found.values()]);
 }
 
 /** 别的小区的章程样本（2026-12-22 jimmy：“就跟那些法律法条一样”接上）。同州几段、外州几段，一份文件最多一段，免得一家的写法占满。 */
