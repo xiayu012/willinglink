@@ -347,6 +347,18 @@ export default function Home() {
               </div>
               <div className={styles.recordsEntry}>
                 <div>
+                  <h2>Get everyone to say who handles what</h2>
+                  <p>Landlord, association, neighbor, insurer: each says it is the other’s job. Put them on one list where every line is taken or refused with a reason.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="/who-handles"
+                >
+                  Start the list <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              <div className={styles.recordsEntry}>
+                <div>
                   <h2>Set the monthly dues together</h2>
                   <p>Every home picks an amount and sees what it fixes. The one with the most support goes through your state’s step and then applies to everyone.</p>
                 </div>

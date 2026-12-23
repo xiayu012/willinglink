@@ -91,6 +91,7 @@ import { vehicleRule } from "./vehicle-rule";
 import { violationResponse } from "./violation-response";
 import { virginiaRecords } from "./virginia-records";
 import { waterStart } from "./water-start";
+import { whoHandles } from "./who-handles";
 import { writtenAnswer } from "./written-answer";
 
 /** 说明书功能：页面、栏位、信都由说明书生成。按编号索引，新增文件后自动出现在这里。 */
@@ -190,6 +191,7 @@ export const LISTED_BY_ID = {
   "reverse-rule": reverseRule,
   "set-monthly-dues": setMonthlyDues,
   "water-start": waterStart,
+  "who-handles": whoHandles,
 } satisfies Record<string, ListedFeature>;
 
 export type ManifestId = keyof typeof MANIFEST_BY_ID;

@@ -41,6 +41,8 @@ COPY board-consent.mjs ./
 COPY board-consent-states.mjs ./
 COPY owner-survey.mjs ./
 COPY owner-survey-count.mjs ./
+COPY who-handles.mjs ./
+COPY who-handles-lines.mjs ./
 COPY dues-rules.mjs ./
 COPY unanswered-mail.mjs ./
 COPY violation-link.mjs ./

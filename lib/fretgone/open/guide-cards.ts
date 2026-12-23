@@ -53,6 +53,11 @@ export const CARDS: Record<string, Card> = {
     avoid: "Not for getting back money already spent: owners usually are not repaid without written approval. Not for a neighbor's own property.",
     cannot: "Does not tell them to stop paying dues, and they should not.",
   },
+  "who-handles": {
+    use: "Two or more sides each say it is someone else's job: a tenant between the landlord or leasing company and the association, or a leak where the neighbor, the association and the insurers point at each other. One list, one link for each side; each line is taken with a date or refused with a reason, and all of them see it. Good when the person does not know who the owner is: the leasing company can add the owner. If fines are involved, ask what they remember their lease saying about association fines and put it in the background.",
+    avoid: "Not when only one side is involved and silent (write to that side), and not as a reason to miss a deadline: a tenant or owner who has a fine notice with a hearing date still answers it.",
+    cannot: "Does not decide who is responsible and cites no law. No one is forced to answer, but silence is shown to everyone. Nobody is contacted until the person sends it from their own page.",
+  },
   "neighbor-rules": {
     use: "A neighbor breaks noise, smoke, hours, rental or trash rules, or rats or insects keep coming from an attached home whose owner will not treat it (asks the board to check the shared walls and treat the connected homes together). Has a note to the neighbor, a letter to the board, and a report to a public office that can come out on its own.",
     avoid: "If they are afraid of the neighbor or already complained repeatedly, do not push the note to the neighbor: say they can skip it, write to the board (they can ask that their name be withheld) or report to the public office.",

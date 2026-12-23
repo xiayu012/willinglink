@@ -75,6 +75,19 @@ const GUIDE_FORMS: Form[] = [
     ],
     build: pageOnly,
   },
+  {
+    id: "who-handles",
+    title: "Get everyone to say who handles what",
+    fields: [
+      { key: "matters", free: true, long: true, about: "each separate thing that has to be handled, one short line each, separated by semicolons", kind: "string", required: true, ask: "What are the separate things that need someone to handle them?" },
+      { key: "others", free: true, about: "who the other sides are, such as the leasing company; the homeowners association; the owner upstairs, separated by semicolons; not the person themselves", kind: "string", required: true, ask: "Who has been telling you it is someone else's job?" },
+      { key: "part", free: true, about: "who the person is in this, such as the tenant or the owner downstairs", kind: "string" },
+      { key: "background", free: true, long: true, about: "what happened and what each side has said so far, and what the lease or the rules say about it if they told you, written as I", kind: "string" },
+      { key: "place", about: "the address or unit it is about", kind: "string" },
+      { key: "name", about: "the sender's name", kind: "string" },
+    ],
+    build: pageOnly,
+  },
   // 2026-12-18 第三批：IDR / ADR 的页面只需要州；修改章程、损坏索赔在各自的页面上（表单按 name 填）。
   { id: "idr", title: "Start IDR", fields: [{ key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES, required: true, ask: "Which state is the home in?" }], build: pageOnly },
   { id: "adr", title: "Start ADR", fields: [{ key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES, required: true, ask: "Which state is the home in?" }], build: pageOnly },

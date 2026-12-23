@@ -1,6 +1,6 @@
 // 要打官司之前，法律先要求的那份书面要约，由代码放进购物车（2026-12-23；jimmy 2026-12-22：“多写代码，轻易的不要塞入提示词”）。
 // 不写进给模型看的说明：只看本人自己的话。想告协会、州对得上、还没被告，就带上；收到对方那份要约的人也带上。
-import { homeKind } from "@/lib/fretgone/features/home-kind";
+import { homeKind, isRenter } from "@/lib/fretgone/features/home-kind";
 import { MOLD_LAW } from "@/workers/gmail/mold-law.mjs";
 import { PRESUIT_STATES } from "@/workers/gmail/presuit-offer.mjs";
 import { stateNamed } from "./states";
@@ -49,3 +49,9 @@ export function needsHazardReport(said: string, noted: unknown[] = []): boolean 
   if (NOT_THIS.test(said)) return false;
   return [NO_WATER, SEWAGE, FIRE, FAILING].some((re) => re.test(said)) && STUCK.test(said);
 }
+
+// 租客夹在房东（租赁公司）和协会中间：两边都在他话里出现、又有罚款或推来推去的，由代码把“让各方说清各办哪件”放进车里（2026-12-23，r/HOA ytjx1y：网站只给协会写信，房东和业主一封没有）。
+export const WHO_ID = "who-handles";
+const LANDLORD = /\b(landlord|lessor|leasing (company|agent|office)|rental (company|agency)|property manager|property management|owner of (the|our|my) (house|home|unit|condo))\b|房东|租赁公司/i;
+const PASSED_ON = /\b(fin(e|es|ed|ing)|violations?|responsib\w+|not (their|our|his|her) (job|problem)|says? (it'?s|to|that|we|i)|told (me|us)|blam\w+|point\w* (at|to|fingers)|back and forth|won'?t|refus\w+|ignor\w+)\b|罚款|违规|推来推去|不管|让我找/i;
+export const needsWhoHandles = (said: string): boolean => isRenter(said) && LANDLORD.test(said) && ASSOCIATION.test(said) && PASSED_ON.test(said);
