@@ -11,7 +11,7 @@ import { COMFY_FACTORY, COMFY_FLOWS, freshComfy } from "../comfy/genome";
 import { db } from "../person";
 import { dispatch, enqueueBatch, IMPORT_OWNER } from "../queue";
 import { type Gpu, GPUS, MAX_WORKERS } from "./batch-plan";
-import { forgetGpuSetting, type GpuSetting } from "./gpu-setting";
+import { forgetGpuSetting, type GpuSetting, gpuSetting } from "./gpu-setting";
 import { screenPrompt } from "./import";
 export { gpuSetting } from "./gpu-setting";
 
@@ -90,6 +90,10 @@ export async function readEndpoint(): Promise<{
 }
 
 /** 换卡型、改最多几台。RunPod 不让改就把原因带回去，页面照实说。 */
+/**
+ * 台数只靠网站自己“同时派几单”控制，直接存下，不用改 RunPod（RunPod 那边最多台数已经放到 5）。
+ * 只有换卡型才去改 RunPod 的服务设置；改不成只影响卡型，照实说原因，台数照样生效。
+ */
 export async function applyGpu(
   setting: GpuSetting
 ): Promise<{ ok: true } | { ok: false; why: string }> {
@@ -101,8 +105,32 @@ export async function applyGpu(
   if (!gpu) {
     return { ok: false, why: "没有这种显卡" };
   }
+  const now = await gpuSetting();
+  let card = now.gpu;
+  let why: string | null = null;
+  if (gpu.key !== now.gpu) {
+    why = await patchCard(gpu);
+    if (!why) {
+      card = gpu.key;
+    }
+  }
+  const sql = db();
+  try {
+    const value = { gpu: card, workers };
+    await sql`
+      insert into stream.setting (key, value) values ('comfy_gpu', ${sql.json(value)})
+      on conflict (key) do update set value = excluded.value, updated_at = now()`;
+    forgetGpuSetting();
+  } finally {
+    await sql.end();
+  }
+  return why ? { ok: false, why } : { ok: true };
+}
+
+/** 改 RunPod 服务的卡型。成了返回 null，不成返回人话原因。 */
+async function patchCard(gpu: Gpu): Promise<string | null> {
   if (!runpodKey() || !endpointId()) {
-    return { ok: false, why: "网站上没有配 RunPod 的钥匙或服务编号" };
+    return "网站上没有配 RunPod 的钥匙或服务编号";
   }
   try {
     const response = await fetch(
@@ -113,39 +141,20 @@ export async function applyGpu(
           authorization: `Bearer ${runpodKey()}`,
           "content-type": "application/json",
         },
-        // 最少 0 台：没活就全关，不花钱
-        body: JSON.stringify({
-          gpuTypeIds: gpu.ids,
-          workersMin: 0,
-          workersMax: workers,
-        }),
+        body: JSON.stringify({ gpuTypeIds: gpu.ids }),
         signal: AbortSignal.timeout(15_000),
       }
     );
     if (!response.ok) {
       const text = (await response.text().catch(() => "")).slice(0, 200);
-      return {
-        ok: false,
-        why:
-          response.status === 401 || response.status === 403
-            ? "RunPod 的钥匙没有改服务设置的权限"
-            : `RunPod 回了 ${response.status} ${text}`,
-      };
+      return response.status === 401 || response.status === 403
+        ? "RunPod 的钥匙没有改服务设置的权限"
+        : `RunPod 回了 ${response.status} ${text}`;
     }
+    return null;
   } catch {
-    return { ok: false, why: "连不上 RunPod" };
+    return "连不上 RunPod";
   }
-  const sql = db();
-  try {
-    const value = { gpu: gpu.key, workers };
-    await sql`
-      insert into stream.setting (key, value) values ('comfy_gpu', ${sql.json(value)})
-      on conflict (key) do update set value = excluded.value, updated_at = now()`;
-    forgetGpuSetting();
-  } finally {
-    await sql.end();
-  }
-  return { ok: true };
 }
 
 /** 每种卡实测画一张几秒（最近 50 张），没跑过的用估计值。 */
