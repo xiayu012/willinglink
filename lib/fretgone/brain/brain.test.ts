@@ -663,7 +663,7 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   const d = made?.drafts.find((x) => x.id === "board-dues-notice");
   assert.equal(d?.values.stage, "second");
   assert.match(d?.body ?? "", /Second notice: unpaid assessments[\s\S]*\$6,806\.48 unpaid\.[\s\S]*2\. Ask for a payment plan/);
-  assert.doesNotMatch(d?.body ?? "", /Which bank|sixty|183A/);
+  assert.doesNotMatch(d?.body ?? "", /Which bank|sixty|This notice is given under/);
 }
 // 自己签的回收公司，董事会要退掉：问哪一条管得到自己家，并给公司一封要团体价的信（2026-12-23，1atib6i）
 {
