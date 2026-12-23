@@ -143,6 +143,7 @@ assert.deepEqual(coverage, [], `tools not connected to the AI:\n${coverage.join(
 {
   const { flowText } = require("../open/guide-flows") as typeof import("../open/guide-flows");
   assert(flowText("ask-owners").includes("give owners more time"), "ask-owners: the AI cannot read what the board can do after sending");
+  assert(flowText("decide-without-meeting").includes("stop it on your page and start again"), "decide-without-meeting: the AI cannot read what the director can change");
   for (const f of LISTED) for (const s of f.steps ?? []) assert(flowText(f.id).includes(s.text), `${f.id}: the AI does not get the step "${s.title}"`);
 }
 console.log(`feature list ok: ${MANIFESTS.length} manifests + ${LISTED.length} with their own page`);
