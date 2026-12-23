@@ -72,8 +72,6 @@ export function stanceParts({ stance = '', bought = '', approvedOn = '' }) {
   };
 }
 
-export function violationResponseLetter({ stance = '', about = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, plan = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
-}
 // 一张通知列了好几件，业主认几件、不认几件（2026-12-23，r/fuckHOA inrqty：沙袋已修、拴狗愿意改，喂野生动物和烟头不是她家的；网站却替她写“我没有违反规定”）。
 // 他自己的说法里已经认了一部分，就不再写那句总的否认，前后矛盾会让整封信不可信。
 const PARTLY = /\b(?:(?:I|we)(?:['’]ve| have|['’]ll| will)?(?: already| now| since)? (?:fixed|corrected|replaced|repaired|removed|cleaned|moved|comply|follow|stop)|(?:has|have) been (?:fixed|corrected|replaced|removed)|will (?:comply|follow|stop))\b/i;
@@ -86,7 +84,7 @@ export function finedAmount(said) {
   return m ? m[1] : '';
 }
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', noticeDate = '', side = '', bought = '', approvedOn = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ fine = '', stance = '', about = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, plan = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, VIOLATION_DAYS));
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
   const d = String(noticeDate ?? '').trim().replace(/[.\s]+$/, '');
@@ -120,9 +118,9 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', no
         'A copy of any video, photo or statement before anything is decided, and a new date when I can answer it. If nothing shows the incident happened, please close the matter in writing.',
         'How the hearing works: who decides, how long I have, whether I may bring a witness, and when I will get the decision and its reasons in writing.',
       ] : []),
+      ...(amount ? [`Waive the ${amount} fine. If the board will not, show how much of it is for each item, take off any item you cannot connect to my home${partly || fixed ? ' or that has been corrected' : ''}, and tell me how to ask for a hearing on the rest.`] : []),
       ...(t(plan) ? ['Whether the steps above settle the concern. If not, what else the board would need to close the matter.'] : []),
     ].map((x, n) => `${(fixed ? 4 : 5) + n}. ${x}`),
-    ...[...mine.asks, ...(amount ? [`Waive the ${amount} fine. If the board will not, show how much of it is for each item, take off any item you cannot connect to my home${partly || fixed ? ' or that has been corrected' : ''}, and tell me how to ask for a hearing on the rest.`] : [])].map((x, n) => `${(fixed ? 4 : 5) + n}. ${x}`),
     // 亚利桑那 planned community（非公寓）有专门针对违规通知的条文 §33-1803(C)(D)(E)：比只点法名更有用，替换掉那一句。信要按该条用挂号信寄才触发 10 个工作日的答复期，页面步骤里说明。
     ...(state === 'Arizona' && !fixed ? ['', condo ? VIOLATION_AZ_CONDO : VIOLATION_AZ] : []),
     // 有的州规则要先登记（得州、南卡、马里兰）或先发给业主才算数：请对方给出日期和登记号（rules-recorded.mjs）。
