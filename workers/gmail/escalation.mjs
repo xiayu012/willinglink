@@ -5,35 +5,18 @@
 // 写明不回就请求排进下次公开董事会议议程并抄送每位董事），带“用邮箱发出”的链接。
 // 业主回一个 DONE 就停。每个个案最多提醒一次，不自动对董事会发任何东西（发信的永远是业主自己）。
 // 不引法条，不威胁：第二封只说“请求排议程”“抄送每位董事”，都是业主本来就能做的事。
-import { addDays, fineToday, stripForward } from './fine-dispute.mjs';
+import { addDays, fineToday } from './fine-dispute.mjs';
 import { matterLine } from './matter-link.mjs';
+import { cleanSubject, mailtoHref, parseSentLetter, stripQuoted } from './sent-letter.mjs';
+export { cleanSubject, mailtoHref, parseSentLetter };
 
 export const ESCALATION_DAYS = 14;
 export const SECOND_DEADLINE_DAYS = 7;
 const TAG = /\[FG-ES-([a-z0-9]{6,12})\]/i;
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 export const escalationReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
 export { escalationTag, newEscalationRef } from './thread-tags.mjs';
 import { escalationTag, groupTag, newGroupRef } from './thread-tags.mjs';
-/** 主题里去掉前缀（Fwd/Re）和标签，剩下的是业主写的主题。 */
-export const cleanSubject = (subject) => stripForward(String(subject || '')).replace(TAG, '').replace(/\s+/g, ' ').trim().slice(0, 140);
-
-const stripQuoted = (body) => {
-  const lines = String(body || '').replace(/\r\n?/g, '\n').split('\n');
-  const cut = lines.findIndex((l) => /^\s*>|^On .+ wrote:\s*$|^-{2,}\s*Forwarded message|^From:\s.+@/i.test(l) && lines.indexOf(l) > 3);
-  return (cut > 0 ? lines.slice(0, cut) : lines).join('\n').trim();
-};
-
-/** 业主发出的第一封信：收信人（去掉发件人和我们）、主题、正文。 */
-export function parseSentLetter({ subject, body, sender, recipients = /** @type {string[]} */ ([]), mailbox = 'contact@fretgone.com' }) {
-  const own = new Set([String(sender || '').toLowerCase(), String(mailbox).toLowerCase()]);
-  const fromHeaders = recipients.flatMap((r) => String(r).match(EMAIL) || []).map((x) => x.toLowerCase());
-  const fromForward = (String(body || '').match(/^\s*To:\s*(.+)$/im)?.[1]?.match(EMAIL) || []).map((x) => x.toLowerCase());
-  const to = [...new Set([...fromHeaders, ...fromForward].filter((x) => !own.has(x)))].slice(0, 6);
-  return { to, subject: cleanSubject(subject), letter: stripQuoted(body).slice(0, 6000) };
-}
-
 const longDate = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 /** 第二封：引用第一封原文，期限 7 天，不回就请求排议程并抄送每位董事。 */
@@ -50,10 +33,6 @@ export function secondLetter({ letter, sentOn, subject = '', today = fineToday()
     '',
     String(letter || '').split('\n').map((l) => `> ${l}`).join('\n'),
   ].join('\n');
-}
-
-export function mailtoHref({ to = /** @type {string[]} */ ([]), cc = 'contact@fretgone.com', subject, body }) {
-  return `mailto:${to.join(',')}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 /** 业主发出信之后，我们回他的一句话。 */
