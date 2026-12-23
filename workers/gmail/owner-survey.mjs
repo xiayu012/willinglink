@@ -11,7 +11,9 @@
     所以任何业主都能发起，不必等董事会：列两三档，写清每档修什么、不修什么，每户选一个，取过半数撑得起的那一档（duesPick）；
     再由董事接着走本州法定的那一步（special-assessment 那套通知、会议、计票，规则在 dues-rules.mjs），定下来才对每户有效。
     业主发起的，信里照实说是哪位业主在问，不冒充董事会；他和页面上的董事看得到每户选了什么，也先告诉大家。
-    会费案子多一行 owner_dues，s.dues 就是它；没有的就是普通征询，一字不变。
+    会费案子多一行 owner_dues，s.dues 就是它；没有的就是普通征询。
+ 8) 普通征询也可以由业主发起（2026-12-23，r/fuckHOA 1uy40cr：每户要摊 18500 美元，业主想一起选一次交清还是协会贷款分月还，可只有董事会能发）：
+    同样写他的名字、不冒充董事会，再由他把董事拉进来看结果；董事会不理，就用业主召集会议那条路。发起人也记在 owner_dues 那一行，只有 by 和 name，没有 now，s.asker 就是它。
 不引任何州法：征询没有法律效力，也不需要达到哪一条的门槛。
 网页那边在 lib/fretgone/owner-survey；这里是信、收信和时钟。 */
 import { costText, countHomes, DUES_NOT_YET, duesPick, end, homesOf, NONE, NOT_A_VOTE, pickLine, resultLine, resultLines, t, tierCost, usd } from './owner-survey-count.mjs';
@@ -27,15 +29,22 @@ const the = (x) => t(x).replace(/^the /i, 'the ');
 const short = (x) => t(x).replace(/\s+/g, ' ').slice(0, 90);
 const hello = (p) => (t(p.name) ? `Hello ${t(p.name)},` : 'Hello,');
 const letter = (s, id, subject, lines) => ({ subject: `${subject} ${surveyTag(s.ref)}`, body: [...lines, '', surveyUrl(id)].join('\n') });
-/** 谁在问：会费可以由一位业主发起，那就写他的名字，不冒充董事会。 */
-const byOwner = (s) => s.dues?.by === 'owner';
-export const whoAsks = (s) => (byOwner(s) ? t(s.dues.name) : 'the board');
-const Asker = (s) => (byOwner(s) ? `${t(s.dues.name)}, an owner in ${the(s.hoa_name)},` : `The board of ${the(s.hoa_name)}`);
-const Who = (s) => (byOwner(s) ? t(s.dues.name) : 'The board');
-export const seenBy = (s) => (byOwner(s) ? `${t(s.dues.name)} and the directors who join this page see your answer and your comment. Other neighbors only ever see the totals.` : PRIVATE);
+/** 谁在问：业主也可以发起，那就写他的名字，不冒充董事会。 */
+const asker = (s) => s.dues ?? s.asker;
+export const byOwner = (s) => asker(s)?.by === 'owner';
+export const whoAsks = (s) => (byOwner(s) ? t(asker(s).name) : 'the board');
+const Asker = (s) => (byOwner(s) ? `${whoAsks(s)}, an owner in ${the(s.hoa_name)},` : `The board of ${the(s.hoa_name)}`);
+const Who = (s) => (byOwner(s) ? whoAsks(s) : 'The board');
+export const seenBy = (s) => (byOwner(s) ? `${whoAsks(s)} and the directors who join this page see your answer and your comment. Other neighbors only ever see the totals.` : PRIVATE);
 const notYet = (s) => (s.dues ? DUES_NOT_YET : NOT_A_VOTE);
-/** 会费案子的那一行；普通征询没有。 */
-export const withDues = async (db, s) => { if (s) s.dues = (await db`select data from fretgone.owner_dues where ref=${s.ref}`)[0]?.data ?? null; return s; };
+/** 有 now 的是会费案子；没有的只记着是哪位业主发起的。董事发起的普通征询没有这一行。 */
+export const withDues = async (db, s) => {
+  if (!s) return s;
+  const data = (await db`select data from fretgone.owner_dues where ref=${s.ref}`)[0]?.data ?? null;
+  s.dues = data?.now ? data : null;
+  s.asker = data && !data.now ? data : null;
+  return s;
+};
 const choices = (s, homes, home) => [...s.options.map((o, i) => { if (s.dues) return `${i + 1}. ${end(tierCost(o.cost, s.dues.weights, home))} ${o.text}`; const cost = costText(o, homes); return `${i + 1}. ${end(o.text)}${cost ? ` ${end(cost)}` : ''}`; }), `Or: ${NONE.toLowerCase()}.`];
 const PRIVATE = 'The board sees your answer and your comment. Your neighbors only ever see the totals.';
 
@@ -46,22 +55,24 @@ export const surveyStartMail = (s, p) => letter(s, p.id, 'Read your survey, then
 
 /** 董事在自己页面上看到的预览也是这一封。 */
 export const inviteMail = (s, p, starter, homes) => letter(s, p.id, `Your opinion, please: ${short(s.question)}`, [
-  hello(p), '', s.dues ? `${Asker(s)} is asking every home to settle the monthly dues together.${s.dues.now ? ` They are ${usd(s.dues.now)} a month today.` : ''}` : `The board of ${the(s.hoa_name)} wants to hear from every home before it decides.`, '', end(s.question),
+  hello(p), '', s.dues ? `${Asker(s)} is asking every home to settle the monthly dues together.${s.dues.now ? ` They are ${usd(s.dues.now)} a month today.` : ''}` : byOwner(s) ? `${Asker(s)} is asking every home what it prefers, so the board can see where owners stand.` : `The board of ${the(s.hoa_name)} wants to hear from every home before it decides.`, '', end(s.question),
   ...(t(s.background) ? ['', t(s.background)] : []), '', 'The choices:', ...choices(s, homes, p.home), '', ...(s.dues ? ['The amount more than half of the homes stand behind goes to the board. Once the board completes the step our state and documents require, every home pays it, until owners settle on another amount.', ''] : []),
   `Please choose on your page by ${s.close_text}. One answer counts per home, and you can change it until then.`, '', notYet(s), '', seenBy(s), '',
-  ...(byOwner(s) ? [t(s.dues.name)] : t(starter?.name) ? [`${t(starter.name)}, for the board`] : ['The board']), '', 'Your page (it is only for your home, so please do not forward it):']);
+  ...(byOwner(s) ? [whoAsks(s)] : t(starter?.name) ? [`${t(starter.name)}, for the board`] : ['The board']), '', 'Your page (it is only for your home, so please do not forward it):']);
 
-export const directorMail = (s, p, starter) => (byOwner(s) ? letter(s, p.id, 'Your owners are settling the monthly dues', [
-  hello(p), '', `${t(s.dues.name)}, an owner, asked every home in ${the(s.hoa_name)} what the monthly dues should be, and put you on the page as a director.`, '', `It closes ${s.close_text}. You will get the result, and your page then has the step that makes the amount the rule in your state, ready to start. Your page shows the answers as they come in:`]) : letter(s, p.id, `Survey sent to all owners: ${short(s.question)}`, [
+export const directorMail = (s, p, starter) => (byOwner(s) && !s.dues ? letter(s, p.id, `Your owners are answering: ${short(s.question)}`, [
+  hello(p), '', `${whoAsks(s)}, an owner, asked every home in ${the(s.hoa_name)} this question, and put you on the page as a director:`, '', end(s.question), '', `It closes ${s.close_text}. You will get the result then. Your page shows the answers as they come in:`]) : byOwner(s) ? letter(s, p.id, 'Your owners are settling the monthly dues', [
+  hello(p), '', `${whoAsks(s)}, an owner, asked every home in ${the(s.hoa_name)} what the monthly dues should be, and put you on the page as a director.`, '', `It closes ${s.close_text}. You will get the result, and your page then has the step that makes the amount the rule in your state, ready to start. Your page shows the answers as they come in:`]) : letter(s, p.id, `Survey sent to all owners: ${short(s.question)}`, [
   hello(p), '', `${t(starter?.name) || 'A director'} sent the owners this question for the board of ${the(s.hoa_name)}:`, '', end(s.question), '', `It closes ${s.close_text}. You will get the result then. Your page shows the answers as they come in:`]));
 
 export const surveyRemindMail = (s, p, last) => letter(s, p.id, `${last ? 'Last day' : 'Still time'} to give your opinion: ${short(s.question)}`, [
-  hello(p), '', s.dues ? `Your home has not picked an amount yet. ${Asker(s)} asked, and the answer counts for what every home pays.` : `The board of ${the(s.hoa_name)} has no answer from your home yet.`, '', end(s.question), '', `The survey closes ${s.close_text}. Choose on your page:`]);
+  hello(p), '', s.dues ? `Your home has not picked an amount yet. ${Asker(s)} asked, and the answer counts for what every home pays.` : `${Asker(s)} has no answer from your home yet.`, '', end(s.question), '', `The survey closes ${s.close_text}. Choose on your page:`]);
 
 export const surveyResultMail = (s, p, count) => letter(s, p.id, `The owners have answered: ${short(s.question)}`, [
   ...(s.dues ? [hello(p), '', pickLine(duesPick(s.options, count)), '', ...resultLines(count), '', byOwner(s) && p.starter
     ? 'Next, bring it to the board: enter a director’s email on your page, and they get the result with the next step ready.'
     : 'Next, a director starts the step that makes it the rule in your state. It is ready on your page.', '', 'Your page:'] : [hello(p), '', resultLine(count), '', ...resultLines(count), '', 'This is what owners prefer. It is not a vote. If the choice changes your governing documents or charges owners, it still needs whatever vote your documents and state law require.', '',
+  ...(byOwner(s) && p.starter ? ['Next, bring it to the board. Any director you add by email on your page gets this result and the comments.', ''] : []),
   'Your page has every answer and comment, a copy to print for the meeting, and a button to send the totals to all owners:'])]);
 
 export const sharedMail = (s, p, count) => letter(s, p.id, `What owners said: ${short(s.question)}`, [

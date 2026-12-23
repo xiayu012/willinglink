@@ -8,6 +8,7 @@ import { mail, type Sql } from "@/lib/fretgone/violation/store";
 import { human } from "@/workers/gmail/dates.mjs";
 import { stepLine } from "@/workers/gmail/dues-rules.mjs";
 import { addDays } from "@/workers/gmail/fine-dispute.mjs";
+import { byOwner } from "@/workers/gmail/owner-survey.mjs";
 import { countHomes, duesPick, homesOf, usd } from "@/workers/gmail/owner-survey-count.mjs";
 import { planOf, startMail } from "@/workers/gmail/special-assessment.mjs";
 import { assessmentUrl, newCaseRef } from "@/workers/gmail/special-assessment-link.mjs";
@@ -18,7 +19,7 @@ import type { Person, Survey } from "./actions";
  * 不另起一套：开一件 special_assessment 案子，data.dues 有值就按会费写信、按会费的州规则走。名单和份额从征询直接带过去，董事不用再填。 */
 
 /** 业主发起的那位有管理页，但不是董事，不能替董事会走这一步。 */
-export const isDirector = (s: Survey, me: Person) => me.role === "board" && !(me.starter && s.dues?.by === "owner");
+export const isDirector = (s: Survey, me: Person) => me.role === "board" && !(me.starter && byOwner(s));
 
 type Docs = Pick<CaseData, "docs" | "docsPct" | "docsBase" | "quorumPct">;
 const SILENT: Docs = { docs: "silent", docsPct: 50, docsBase: "all", quorumPct: 0 };
