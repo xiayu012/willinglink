@@ -1,6 +1,9 @@
-import { repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
+import { repairInsurerLetter, repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
 import { STATE_NOT_ASKED } from "../common";
-import { checks, SIGN, texts, type FeatureManifest } from "../types";
+import { type Answers, checks, SIGN, texts, type FeatureManifest } from "../types";
+
+/** 勾了公寓，或聊天里他自己说了是公寓（homeKind 由代码认）。漏水火灾时信里多一段“协会必须投保的部分由协会修”，见 insured-loss.mjs。 */
+const facts = (a: Answers) => ({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo", "selling", "redo", "unseen"), condo: a.condo === true || a.homeKind === "condo" });
 
 // 把维修办下来（2026-12-11，CA 阳台门漏水三年、CT 公共门坏了没人排期）。业主写给董事会和物业，抄送我们记期限。
 export const repair: FeatureManifest = {
@@ -26,6 +29,7 @@ export const repair: FeatureManifest = {
     // 信本身不随州变，聊天里不问州；页面上先选州，是因为下一步（没回音怎么办）各州不一样，邮件标题里也带州。
     STATE_NOT_ASKED,
     { key: "urgent", kind: "check", label: "It's urgent: sewage, no water, no heat, or an active leak. The board gets 2 days instead of 14.", about: "decide this every time from what they described, they will not use the word: true if water is coming in or leaking now, or it is getting worse quickly or is unsafe, such as sewage or sewer gas, no water, no heat, no power or a fire risk. Leaving it out gives the board two weeks instead of two days" },
+    { key: "condo", kind: "check", label: "My home is a condominium.", about: "My home is a condominium." },
     { key: "problem", kind: "text", label: "What needs fixing (e.g. rain comes in at the balcony door)", about: "what needs repairing", required: true, ask: "What needs to be repaired, and where?" },
     { key: "where", kind: "text", label: "Where (e.g. Unit 3B balcony)", about: "where it is" },
     { key: "cannot", kind: "text", label: "What you can't do because of it (e.g. I can't use any water)", about: "what the person said they cannot do because of the problem, as a clause that starts with I can't; leave out if they did not say", when: (a) => a.urgent === true },
@@ -53,5 +57,10 @@ export const repair: FeatureManifest = {
   watch: false,
   // 别家也有同样问题的，信下面出“请邻居一起签”（2026-12-23）：一栋楼的阳台、水管，一家催不动，几家一起要的是同一张排期表。
   joint: (a) => repairJointItems(texts(a, "problem", "others", "doneAt")),
-  letter: (a) => repairLetter({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo", "selling", "redo", "unseen") }),
+  letter: (a) => repairLetter(facts(a)),
+  // 业主自己的保险常在等协会的日期（2026-12-23 bx25n1）：同一天把这份也发给它。
+  second: (a) => {
+    const body = repairInsurerLetter(facts(a));
+    return body ? { title: "To your own insurer: notice of the damage, so it does not wait for the board", recipient: "Your own insurer or adjuster", subject: "Claim notice: damage to my condominium unit", body, watch: false } : null;
+  },
 };

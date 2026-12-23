@@ -64,6 +64,7 @@ COPY election-votes.mjs ./
 COPY signed-forms.mjs ./
 COPY account-dispute.mjs ./
 COPY late-fee-limits.mjs ./
+COPY insured-loss.mjs ./
 COPY buyer-assessment.mjs ./
 COPY rules-recorded.mjs ./
 COPY good-standing.mjs ./
