@@ -10,6 +10,7 @@ import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { groupTag, newGroupRef } from './thread-tags.mjs';
 import { lossKind, lossLawLines, masterPolicyAsk, ownInsurerLetter } from './insured-loss.mjs';
+import { isMissingPart, missingPartLetter } from './missing-part.mjs';
 import { isDryerVent, throughAsks, throughNotice } from './through-home.mjs';
 import { utilityLawLines, utilityStartAsk } from './utility-restore.mjs';
 import { fireAccessLines, harmKind, isRoad, onRoad, roadAsks, roadConsequence, roadDueLines, roadJointItems } from './road-repair.mjs';
@@ -130,7 +131,7 @@ function letMeRepair({ due, problem, where, firstReported, timeline, damage, put
   ].join('\n');
 }
 
-export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', putOff = '', crew = '', today = fineToday() }) {
+export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', putOff = '', crew = '', plat = '', earlier = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -145,6 +146,8 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
   const vent = isDryerVent(`${problem} ${where}`) && /\b(clog\w*|block\w*|lint|back\w*|fire|smok\w*|hot|overheat\w*|clean\w*)\b/i.test(`${problem} ${where} ${damage}`);
   const service = { state, condo, said: [t(problem), t(cannot)] };
   const timeline = String(history || '').split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
+  // 少了一样东西，不是坏了（2026-12-23，1lb0uqh）：先查图纸和以前的工程，再说谁出钱。
+  if (!urgent && !t(through) && !(selfDo && t(putOff)) && isMissingPart(t(problem))) return missingPartLetter({ problem: t(problem), where, plat, earlier, damage, others, timeline, firstReported, access, state, condo, due, name, home, hoaName });
   if (selfDo && t(putOff) && !t(through)) return letMeRepair({ due: human(due), problem: t(problem) || 'the damage', where: t(where), firstReported: t(firstReported), timeline, damage: t(damage), putOff: low(t(putOff)).replace(/^(It|They|He|She|We|This|That|There|Wait|No|Not)\b/, (m) => m.toLowerCase()), crew: t(crew), doneAt: t(doneAt), name, home, hoaName });
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',

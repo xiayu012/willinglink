@@ -25,6 +25,7 @@ import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
+import { earlierWorkSaid, isMissingPart } from "@/workers/gmail/missing-part.mjs";
 import { throughSaid } from "@/workers/gmail/through-home.mjs";
 import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
@@ -616,6 +617,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 镇里不接管小区的路：他说过的那一句直接进给镇里的信（2026-12-23，u2sr8w）。
   if (id === "repair" && !got.takeover && !old?.values.takeover && isRoad(String(got.problem ?? old?.values.problem ?? ""), String(got.where ?? old?.values.where ?? "")) && takeoverSaid(said)) got.takeover = takeoverSaid(said);
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
+  // 少了保温棉这类：协会以前在那里动过工，是最要紧的线索，模型没填就由代码补（2026-12-23，1lb0uqh）。
+  if (id === "repair" && !got.earlier && !old?.values.earlier && isMissingPart(String(got.problem ?? old?.values.problem ?? "")) && earlierWorkSaid(said)) got.earlier = earlierWorkSaid(said);
   // 活只能从楼上、隔壁屋里干，协会却叫他自己去问：信请协会去约那一户（2026-12-23，1l88w3y）。
   if (id === "repair" && !got.through && !old?.values.through && throughSaid(said)) got.through = throughSaid(said);
   // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。

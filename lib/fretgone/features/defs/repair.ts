@@ -1,4 +1,5 @@
 import { repairInsurerLetter, repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
+import { isMissingPart, MISSING_STEPS } from "@/workers/gmail/missing-part.mjs";
 import { isRoad, ROAD_STEPS, townshipLetter } from "@/workers/gmail/road-repair.mjs";
 import { STATE_NOT_ASKED } from "../common";
 import { type Answers, checks, SIGN, texts, type FeatureManifest } from "../types";
@@ -9,6 +10,9 @@ const facts = (a: Answers) => ({ ...a, ...checks(a, "urgent", "noFunds", "waitin
 // 把维修办下来（2026-12-11，CA 阳台门漏水三年、CT 公共门坏了没人排期）。业主写给董事会和物业，抄送我们记期限。
 // 修的是小区自己的路（2026-12-23，u2sr8w）：信、联署、步骤和到期跟进都换成修路的写法，见 road-repair.mjs。
 const road = (a: Answers) => { const x = texts(a, "problem", "where"); return isRoad(x.problem, x.where); };
+
+// 少了保温棉这类，不是坏了（2026-12-23，1lb0uqh），见 missing-part.mjs。
+const missing = (a: Answers) => isMissingPart(texts(a, "problem").problem);
 
 export const repair: FeatureManifest = {
   id: "repair",
@@ -22,6 +26,7 @@ export const repair: FeatureManifest = {
     if (road(a)) return ROAD_STEPS;
     const state = a.state;
     const urgent = a.urgent === true;
+    if (!urgent && !a.through && missing(a) && !(a.selfDo === true && a.putOff)) return MISSING_STEPS;
     // 协会不修、又拖着不许业主自己修（1k6e51k）。
     if (a.selfDo === true && a.putOff) return [
       { title: "Ask for permission the board can give in one line", text: "The letter has the exact words to send back. You pay for now, a licensed contractor matches what is there, and neither side gives up its position on who pays in the end." },
@@ -67,6 +72,8 @@ export const repair: FeatureManifest = {
     // 活只能从别人家里干（2026-12-23，1l88w3y）：请协会去约那一户，信后面附一张能直接转发的通知。
     { key: "through", kind: "text", label: "It can only be fixed from inside another home (e.g. the unit above mine)", about: "It can only be fixed from inside another home (e.g. the unit above mine)" },
     { key: "visit", kind: "text", label: "When your own technician is coming, if booked (e.g. Thursday morning)", about: "When your own technician is coming, if booked (e.g. Thursday morning)", when: (a) => !!a.through },
+    { key: "plat", kind: "text", label: "What your documents or drawings show there (e.g. the ceiling is marked as a common element)", about: "What your documents or drawings show there (e.g. the ceiling is marked as a common element)", when: missing },
+    { key: "earlier", kind: "text", label: "Work the association already did there (e.g. water damage repair last year)", about: "Work the association already did there (e.g. water damage repair last year)", when: missing },
     { key: "access", kind: "text", label: "When they can get in (e.g. weekdays after 5 p.m.)", about: "the days or hours the HOA or its contractor can get into the home, only if they gave them" },
     ...SIGN,
   ],
