@@ -407,6 +407,17 @@ export function letterPromised(text: string) {
 export const askedForYes = (text: string) => /\b(reply|say|answer|write back)\s+(with\s+)?["'“]?yes["'”]?\b[^.!?\n]{0,60}\b(write|draft|prepare)/i.test(text) || /回(复|个)[^。！？\n]{0,6}[“"]?(要|好|是|yes)[”"]?[^。！？\n]{0,20}(写|起草)/.test(text);
 /** 回话里已经把整段要发的文字给出来了，就别再催它另起一封（2026-12-21 邮件实测：给了原话又附一封重复的旧信，看的人不知道发哪封）。 */
 export const wroteItHere = (text: string) => /["“][^"“”]{250,}["”]/.test(text) || /^(To the |Dear )/m.test(text);
+const NEIGHBOR_TOOLS = ["harassment-order", "neighbor-letter", "neighbor-rules"];
+const NUISANCE_ASK = "Do your CC&Rs say anything about nuisance or annoying neighbors? Just tell me what you remember.";
+const NUISANCE_ASK_ZH = "你们的章程里有没有“不得滋扰邻居”之类的条款？记得什么说什么就行。";
+/** 事情是邻居在烦人、他还没提过滋扰条款时，固定问一句（2026-12-23 老板批准；问一句就行，不要求上传章程，问过不再问）。 */
+export function nuisanceAsk(reply: string, o: { tools: string[]; theirs: string; earlier: string[] }): string {
+  if (!o.tools.some((t) => NEIGHBOR_TOOLS.includes(t))) return "";
+  if (/nuisance|annoy|noxious|offensive activit|滋扰|妨害/i.test(o.theirs) || /\bno (hoa|homeowners.? association)\b|没有(业主)?协会/i.test(o.theirs)) return "";
+  if ([reply, ...o.earlier].some((t) => t.includes(NUISANCE_ASK) || t.includes(NUISANCE_ASK_ZH) || /(cc&rs?|bylaws|declaration|rules|章程)[^.?!。？]{0,80}(nuisance|annoy|滋扰)[^.?!。？]*[?？]/i.test(t))) return "";
+  return /[\u4e00-\u9fff]/.test(o.theirs) ? NUISANCE_ASK_ZH : NUISANCE_ASK;
+}
+
 /** 嘴上说“我可以帮你写”却没亮按钮（2026-12-21 线上：涨会费、要账目两题都只有话没有按钮，人没处点）。 */
 export const offeredToWrite = (text: string) => /\bI (can|could|will|'ll) (also )?(draft|write|prepare|send (this|it|that|them) as)\b|\bthe letter (would|will)\b|我(可以|能)(帮您?你?)?(起草|写)|按钮|\bbutton\b|(功能|流程)[^。\n]{0,12}(帮你|帮您|会)|(走|启动|开始)[^。\n]{0,12}(功能|流程)/i.test(text);
 // 死代码闸（2026-12-21 jimmy：别只靠提示词劝）：检测到下面三种毛病就打回让它重写一次。
@@ -659,6 +670,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       return null;
     });
     if (got?.text) {
+      const more = outsider ? "" : nuisanceAsk(got.text, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
+      if (more) { got.text += `\n\n${more}`; if (channel === "web" && !lite) onText?.(`\n\n${more}`); }
       state.messages.push({ role: "assistant", content: got.text });
       return { text: got.text, offer, offers, whole, drafts: state.drafts, state, steps, usd: usd + got.usd, timing: got.timing, ...(build ? { build } : {}) };
     }
@@ -709,6 +722,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const { reasoning_details: _, ...kept } = m as GatewayMessage;
     return bulky.has(kept.tool_call_id ?? "") && (kept.content?.length ?? 0) > 1500 ? { ...kept, content: `${kept.content?.slice(0, 1500)} …(cut)` } : kept;
   });
+  const more = outsider || !spoken ? "" : nuisanceAsk(spoken, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
+  if (more) {
+    spoken += `\n\n${more}`;
+    state.messages.push({ role: "assistant", content: more });
+    if (channel === "web") onText?.(`\n\n${more}`);
+  }
   return { text: spoken, offer, offers, whole, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}) };
 }
 
