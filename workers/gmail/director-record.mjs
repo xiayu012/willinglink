@@ -4,6 +4,7 @@
 // 2026-12-19 读会议选举的帖子：董事自己想开会开不成（11b8du9 五位董事里三位要开、主席和财务不回；124tps7 三年没开过董事会，全靠邮件，要给业主听证却没有会；
 // 10ffoe9 加州新董事，非紧急的事全用邮件表决）。加一项“开董事会”：提一个日期，不行请给两个别的；写了章程哪条允许董事召集才提那一步，不说主席违规。
 // 2026-12-19 jimmy：光请大家定日期太弱。要开会的备忘录写明开不成的法律后果（court-step.mjs），过期就发给全体业主。
+import { callersNeeded, callStep } from './board-call.mjs';
 import { courtStep } from './court-step.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
@@ -13,6 +14,7 @@ export const DIRECTOR_ASKS = {
   documents: 'Send me the documents',
   access: 'Give me the same access as other directors',
   minutes: 'Record my objection in the minutes',
+  closed: 'Explain the closed session I was kept out of',
 };
 const DIRECTOR_RIGHT = {
   'Washington': { cite: 'Wash. Rev. Code §24.03A.235', says: 'a director of a nonprofit corporation may inspect and copy the books, records, and documents of the corporation at any reasonable time to the extent reasonably related to the performance of the director\'s duties' },
@@ -42,7 +44,7 @@ export const DIRECTOR_DAYS = 10;
 export const MEETING_DAYS = 5;
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function directorRecordLetter({ issue = '', asks = [], documents = '', position = '', when = '', agenda = '', bylaw = '', state = '', hoaName = '', name = '', role = '', today = fineToday() }) {
+export function directorRecordLetter({ issue = '', asks = [], documents = '', position = '', when = '', agenda = '', bylaw = '', seats = '', joined = '', state = '', hoaName = '', name = '', role = '', today = fineToday() }) {
   const picked = (Array.isArray(asks) ? asks : []).filter((k) => k in DIRECTOR_ASKS);
   const list = picked.length ? picked : ['vote', 'minutes'];
   const due = addDays(today, list.includes('meeting') ? MEETING_DAYS : DIRECTOR_DAYS);
@@ -52,6 +54,8 @@ export function directorRecordLetter({ issue = '', asks = [], documents = '', po
     vote: `Place this matter on the agenda of the next board meeting, or call a meeting for it, so that it is decided by a vote of the board and the vote is recorded.${list.includes('minutes') ? ' Until then, please take no further step on it.' : ''}`,
     documents: `Send every director${sentence(documents) ? ` the following: ${sentence(documents)}` : ' the contracts, invoices, bank statements, legal correspondence and other records that bear on this matter.'}`,
     access: 'Give me the same access as the other directors to the association\'s records, accounts, the manager and the association\'s attorney, or state in writing the provision of the bylaws under which it is withheld.',
+    // 被请出闭门会（2026-12-23，18df650）：谈的是他本人，回避可能有道理，所以不说违规；只要主题、谁决定的、有没有表决。谈话细节不要，别让别的董事为难。
+    closed: 'About the closed session I was asked to leave: tell me the general subject, who decided that I should leave and under which rule, and whether the board voted on anything about me. Note the general subject in the minutes of the next open meeting. I will step out when the board discusses its legal position toward me, and I ask to be heard before it decides anything about me.',
     minutes: 'Record in the minutes of the next meeting that I raised this in writing on this date, and record my vote and my objection if the board proceeds.',
   };
   const sign = [name, role ? role : 'Director', hoaName].filter(Boolean);
@@ -64,6 +68,7 @@ export function directorRecordLetter({ issue = '', asks = [], documents = '', po
     `I ask the board, by ${due}, to:`,
     ...list.map((k, i) => `${i + 1}. ${lines[/** @type {keyof typeof lines} */ (k)]}`),
     ...((list.includes('documents') || list.includes('access')) && directorRight(state) ? ['', directorRight(state)] : []),
+    ...((list.includes('meeting') || list.includes('vote')) && callersNeeded({ state, role, seats, joined }) !== undefined ? ['', ...callStep({ state, role, seats, joined }, due)] : []),
     ...(list.includes('meeting') && courtStep(state).length ? [
       '',
       'What it costs if we do not:',

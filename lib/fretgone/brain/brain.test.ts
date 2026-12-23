@@ -524,6 +524,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(made?.drafts[0]?.body ?? "", /What is in the reserve fund today/);
   assert.doesNotMatch(made?.drafts[0]?.body ?? "", /I am an owner/);
 }
+// 加州董事兼秘书：议题被挡，自己就能召集；被请出闭门会要问清（2026-12-23，18df650）
+{
+  const said = "I'm the Secretary on an HOA board in California. The President refused my two agenda items. At the next meeting she made me leave the executive session so they could discuss me.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "director-record", facts: { state: "California", role: "Secretary", issue: "The President refused my two agenda items", asks: ["vote"] } })] }, { content: "Ready." }) });
+  const body = made?.drafts.find((x) => x.id === "director-record")?.body ?? "";
+  assert.match(body, /§7211\(a\)\(1\)[\s\S]*I will send the notice for the meeting myself/);
+  assert.match(body, /About the closed session I was asked to leave/);
+}
 // “全部帮我办”时，排第一的罢免页由代码备好并点名；没说全办就不动（2026-12-23，13ll87n）
 {
   const cart = async () => ({ ok: true, ids: ["petition", "records"], usd: 0, top: "petition" });

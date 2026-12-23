@@ -8,7 +8,7 @@ import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
-import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
+import { leftClosedSession, asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
@@ -448,6 +448,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     if (worriedAboutMoney(said)) got.money = true;
     if (!got.stage && !old?.values.stage && /under contract|earnest money/i.test(said)) got.stage = "contract";
   }
+  // 被请出闭门会的董事：备忘录里要问清主题和谁决定的（2026-12-23，18df650）。
+  if (id === "director-record" && got.sendTo !== "owners" && leftClosedSession(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), "closed"])];
   // 没提过听证，它却选了“对方拒绝听证”，信里就印出一句他没说过的“没有给我听证”（2026-12-23 亚利桑那街道停车帖）。
   if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
   // 来信的是协会的律师：收件人里要有他。
