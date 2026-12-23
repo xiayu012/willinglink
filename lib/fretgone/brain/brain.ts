@@ -440,7 +440,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 2026-12-23 实测：“这位邻居叫什么”被接在“请法院命令对方”的清单后面，成了请法院下的命令。
   if (draft.body && !m?.noAsks) {
     const read = state.messages.filter((x) => x.role === "tool").map((x) => String(x.content ?? "")).join("\n");
-    const asks = m?.noAsks ? [] : alsoAsk === undefined ? old?.alsoAsk ?? [] : keepAsks(alsoAsk, { said, read, body: draft.body });
+    const asks = alsoAsk === undefined ? old?.alsoAsk ?? [] : keepAsks(alsoAsk, { said, read, body: draft.body });
     if (asks.length) { draft.alsoAsk = asks; draft.body = withAlsoAsk(draft.body, asks); }
   }
   state.drafts = [...state.drafts.filter((d) => d.id !== id), draft];

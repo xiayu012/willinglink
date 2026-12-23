@@ -1,10 +1,13 @@
 import { STANDING_SIDES, STANDING_STATES, standingLetter, standingNote, standingReply, standingSubject } from "@/workers/gmail/good-standing.mjs";
-import { type Answers, checks, choicesOf, type FeatureManifest, texts } from "../types";
+import { type Answers, checks, choicesOf, type FeatureField, type FeatureManifest, texts } from "../types";
 
-// 协会在州里的公司登记失效（没交年报被解散、撤销、停权）：董事和业主两边都用（2026-12-23，r/HOA 1mdmtgg，同类帖子另有约 15 个）。
-// 多数州补交后追溯到解散那天，期间的合同有效；不能对用户说“补交只管以后”，也不能说以前的会费作废。查遍 56 个辖区，规则在 good-standing.mjs。
-// 例外：阿拉斯加的非营利公司不能恢复，要重新成立；加州是停权不是解散；北达科他一年内补，中间那段的权利责任不变；没查到法条的辖区信里不引。
-// 董事这一边先请其他董事授权一个人去补交（不开会就签字，用 decide-without-meeting），同时答复提出这事的业主；业主这一边写给董事会，两周没有答复就把州里的公开记录发给其他业主并要求进议程。
+/* 注释不用 // 开头：// 会收给网站 AI 读，这些没给 jimmy 看过；栏位的 about 也只用页面上的标签，同一个道理。
+协会在州里的公司登记失效（没交年报被解散、撤销、停权）：董事和业主两边都用（2026-12-23，r/HOA 1mdmtgg，同类帖子另有约 15 个）。
+多数州补交后追溯到解散那天，期间的合同有效；不能对用户说“补交只管以后”，也不能说以前的会费作废。查遍 56 个辖区，规则在 good-standing.mjs。
+例外：阿拉斯加的非营利公司不能恢复，要重新成立；加州是停权不是解散；北达科他一年内补，中间那段的权利责任不变；没查到法条的辖区信里不引。
+董事这一边先请其他董事授权一个人去补交（不开会就签字，用 decide-without-meeting），同时答复提出这事的业主；业主这一边写给董事会，两周没有答复就把州里的公开记录发给其他业主并要求进议程。 */
+type Row = FeatureField extends infer F ? (F extends FeatureField ? Omit<F, "about"> : never) : never;
+const field = (f: Row) => ({ ...f, about: f.label }) as FeatureField;
 const facts = (a: Answers) => ({ ...texts(a, "side", "state", "status", "filer", "agent", "asker", "hoaName", "name", "home", "role"), ...checks(a, "told") });
 const board = (a: Answers) => a.side === "board";
 
@@ -30,17 +33,17 @@ export const goodStanding: FeatureManifest = {
   /* 给业主的信要跟进；写给自己董事会同事的不用我们催，签字走 decide-without-meeting。 */
   watch: (a) => !board(a),
   fields: [
-    { key: "state", kind: "state", label: "Select your state", about: "the state the community is in", states: STANDING_STATES, required: true, ask: "Which state is the community in?" },
-    { key: "side", kind: "choice", label: "Who are you?", about: "board if the person is a director, officer or manager; owner otherwise", options: choicesOf(STANDING_SIDES) },
-    { key: "status", kind: "text", label: "What the state record says (e.g. dissolved in 2008)", about: "what the state's record says about the association and since when, a few words, e.g. dissolved in 2008" },
-    { key: "filer", kind: "text", exact: true, label: "Who will do the filing (optional)", about: "name of the person who will file for the association, only if said", when: board },
-    { key: "agent", kind: "text", exact: true, more: true, label: "Registered agent (optional)", about: "name of the association's registered agent, only if said", when: board },
-    { key: "told", kind: "check", label: "An owner raised this. Write them an answer too.", about: "true if the person is on the board and an owner raised or complained about the registration", when: board },
-    { key: "asker", kind: "text", exact: true, label: "The owner's name (optional)", about: "name of the owner who raised it, only if said", when: (a) => board(a) && a.told === true },
-    { key: "hoaName", kind: "text", exact: true, label: "HOA name", about: "name of the HOA or association" },
-    { key: "name", kind: "text", exact: true, label: "Your name", about: "the sender's name" },
-    { key: "role", kind: "text", label: "Your role (e.g. Secretary)", about: "the sender's role on the board", when: board },
-    { key: "home", kind: "text", exact: true, label: "Your address or unit", about: "the sender's street address or unit", when: (a) => !board(a) },
+    field({ key: "state", kind: "state", label: "Select your state", states: STANDING_STATES, required: true, ask: "Which state is the community in?" }),
+    field({ key: "side", kind: "choice", label: "Who are you?", options: choicesOf(STANDING_SIDES) }),
+    field({ key: "status", kind: "text", label: "What the state record says (e.g. dissolved in 2008)" }),
+    field({ key: "filer", kind: "text", exact: true, label: "Who will do the filing (optional)", when: board }),
+    field({ key: "agent", kind: "text", exact: true, more: true, label: "Registered agent (optional)", when: board }),
+    field({ key: "told", kind: "check", label: "An owner raised this. Write them an answer too.", when: board }),
+    field({ key: "asker", kind: "text", exact: true, label: "The owner's name (optional)", when: (a) => board(a) && a.told === true }),
+    field({ key: "hoaName", kind: "text", exact: true, label: "HOA name" }),
+    field({ key: "name", kind: "text", exact: true, label: "Your name" }),
+    field({ key: "role", kind: "text", label: "Your role (e.g. Secretary)", when: board }),
+    field({ key: "home", kind: "text", exact: true, label: "Your address or unit", when: (a) => !board(a) }),
   ],
   defaults: { side: "owner" },
   subject: (a) => standingSubject(a.side),

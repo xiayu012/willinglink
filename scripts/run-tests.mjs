@@ -12,6 +12,7 @@ const TESTS = [
   'workers/gmail/virginia-records.test.mjs',
   'workers/gmail/law-sweeps.test.mjs',
   'workers/gmail/entry-request.test.mjs',
+  'workers/gmail/board-proposal.test.mjs',
   'workers/gmail/read-files.test.mjs',
   'workers/gmail/model-cost.test.mjs',
   'workers/gmail/records-request.test.mjs',
