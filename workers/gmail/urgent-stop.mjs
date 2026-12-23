@@ -44,11 +44,43 @@ export function lastsText(state) {
 export const adrText = (state) => urgentRule(state)?.adr || 'Some states and many declarations ask for mediation before a lawsuit. Send the lawyer your declaration and ask whether an urgent request can go first.';
 export const feeText = (state) => urgentRule(state)?.fee || "In some states, or under some declarations, the side that loses pays the other side's lawyer. Ask what yours says before you file.";
 
+/**
+ * 法院有自己的表的州：按表上的题号把答案排好，照着抄（2026-12-23 读过两张表）。
+ * 不能像加州表那样直接填进 PDF：犹他 1401GE 是平面打印件，没有可填的格；新泽西的网站不让程序下载原件。
+ * 问“凭什么会赢”的那一题留给律师，不替他写。
+ */
+function formPart(state, d) {
+  const or = (x, blank = LINE) => (t(x) ? para(x) : blank);
+  if (state === 'Utah') return [
+    'PART 7. YOUR ANSWERS FOR UTAH FORM 1401GE, BY QUESTION NUMBER',
+    `Question 1, harm that cannot be undone: ${[d.act && `This is about to happen: ${para(d.act)}`, d.next && `The next work is expected ${bare(d.next)}.`, d.harm && para(d.harm)].filter(Boolean).join(' ') || LINE}`,
+    `Question 2, why that is worse than what the other side would suffer: ${or(d.wait)}`,
+    `Question 3, the public interest: ${LINE}`,
+    'Question 4, why you are likely to win: the lawyer writes this one.',
+    `Question 5, notice to the other side: ${or(d.told, 'say how and when you told them, from Part 3.')}`,
+    'Question 6, children: leave blank.',
+    'Question 7, other issues: copy the list in Part 4.',
+    'Question 8, deposit: ask the lawyer which box to check. The judge can go without one for a substantial reason.',
+    'The form is signed under criminal penalty, so correct anything that is not exactly right. The judge fills in the order, form 1402GE.',
+  ];
+  if (state === 'New Jersey') return [
+    'PART 7. FOR NEW JERSEY FORM CN 10308 (ORDER TO SHOW CAUSE WITH TEMPORARY RESTRAINTS)',
+    `Plaintiff: ${bare(d.name) || LINE}`,
+    `Defendant: ${bare(d.hoaName) || LINE}`,
+    `County: ${bare(d.place) || LINE}`,
+    `Notice box: ${t(d.told) ? `the defendant has notice. ${para(d.told)}` : 'check the one that is true: they had notice, they consent, or the harm is immediate and cannot be undone.'}`,
+    'Temporary restraints, items A, B and C: copy the list in Part 4.',
+    'Final relief, items A, B and C: the lawyer writes these.',
+    'Leave the dates, fees and judge blank; the court fills them in. A complaint you have sworn to must go with it.',
+  ];
+  return [];
+}
+
 const list = (xs) => xs.map((x, i) => `${i + 1}. ${x}`);
 const sign = (name, extra = []) => ['', 'I declare under penalty of perjury that what I wrote above is true and correct.', '', `Date: ${LINE}`, `Signature: ${LINE}`, `Name: ${bare(name) || LINE}`, ...extra];
 
 /** 整套材料，一份能改的文字。没说过的事整句省掉。 */
-export function urgentStopPacket({ state = '', place = '', act = '', next = '', facts = '', harm = '', reasons = '', asked = '', expert = '', rule = '', witnesses = '', proof = '', contractor = '', told = '', contact = '', pauses = [], hoaName = '', name = '', home = '' }) {
+export function urgentStopPacket({ state = '', place = '', act = '', next = '', facts = '', harm = '', reasons = '', asked = '', expert = '', rule = '', witnesses = '', proof = '', wait = '', contractor = '', told = '', contact = '', pauses = [], hoaName = '', name = '', home = '' }) {
   const r = urgentRule(state);
   const hoa = bare(hoaName) || 'the association';
   const The = hoa === 'the association' ? 'The association' : hoa;
@@ -92,6 +124,7 @@ export function urgentStopPacket({ state = '', place = '', act = '', next = '', 
     ...(t(next) ? [`When: ${para(next)}`] : []),
     ...(t(contractor) ? [`Who is doing the work: ${para(contractor)}`] : []),
     ...(t(harm) ? ['', `Why it cannot be undone: ${para(harm)}`] : []),
+    ...(t(wait) ? ['', `What a short wait would cost the association: ${para(wait)}`] : []),
     ...(t(expert) ? ['', `What an expert said: ${para(expert)}`] : []),
     ...(t(asked) ? ['', `What I asked the association to do, and the answer: ${para(asked)}`] : []),
     ...(t(reasons) ? ['', `The reason the association gives: ${para(reasons)}`] : []),
@@ -124,6 +157,8 @@ export function urgentStopPacket({ state = '', place = '', act = '', next = '', 
     `I saw or heard: ${LINE}`,
     'I took these photos myself, and they show what I saw: ____ yes  ____ no',
     ...sign(''),
+    '',
+    ...formPart(state, { act, next, harm, wait, told, name, hoaName, place }),
   ];
-  return lines.join('\n').replace(/\n{3,}/g, '\n\n');
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd();
 }

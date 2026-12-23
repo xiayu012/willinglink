@@ -21,7 +21,7 @@ export const urgentStop: FeatureManifest = {
       { title: "Today: ask the board in writing to stop", text: "Use our stop-work letter first and give them until tomorrow. A board that agrees in writing to pause saves you the court. If it does not, the letter shows the judge you asked." },
       { title: "Before you decide: what it can cost", text: `${bondText(s)} ${feeText(s)}` },
       { title: "Call a lawyer today and send this packet", text: `Look for one who does HOA or real estate court cases, and ask for a price for this step alone. The lawyer writes the complaint and the legal argument. ${adrText(s)}` },
-      ...(r?.form ? [{ title: "Your state has its own form", text: `Ask the lawyer or the clerk whether it fits: ${r.form.title}. It is here: ${r.form.url} . Part 2 and Part 4 below hold what it asks for. You still need a complaint on file.` }] : []),
+      ...(r?.form ? [{ title: "Your state has its own form", text: `Ask the lawyer or the clerk whether it fits: ${r.form.title}. It is here: ${r.form.url} . Part 7 below has your answers in the form's own order, ready to copy. You still need a complaint on file.` }] : []),
       { title: "Tell the other side, then go", text: `${r?.note ? `${r.note} ` : "Judges usually want to know the other side was told, or why they could not be. "}Part 3 is the message to send and the paper that says how you told them. Bring everyone who saw it.` },
       { title: "What you get", text: `${lastsText(s)}${r ? ` The rule is ${r.rule}.` : ""} It is a pause, not a win: the judge can refuse, and the main case still goes on.` },
     ];
@@ -35,6 +35,7 @@ export const urgentStop: FeatureManifest = {
     { key: "harm", kind: "text", long: true, label: "Why it cannot be put back afterwards", about: "why the result cannot be undone, only as they said it" },
     { key: "asked", kind: "text", long: true, label: "What you asked the board to do, when, and what it answered", about: "what they asked the board, when, and the answer, written as I" },
     { key: "reasons", kind: "text", long: true, label: "The reason the board gives (the judge will hear it anyway)", about: "the board's stated reasons for the work, fairly put, as the person reported them" },
+    { key: "wait", kind: "text", long: true, label: "What a short wait would cost the association, as far as you know", about: "what pausing for a few days would cost or risk for the association, only as they said it" },
     { key: "expert", kind: "text", long: true, label: "What an expert said, who, and when", about: "an expert's opinion such as an arborist or engineer: who, when and what they said" },
     { key: "rule", kind: "text", long: true, label: "The rule or law you think covers it, if you know", about: "a rule in the governing documents or a law the person named; never add one" },
     { key: "proof", kind: "text", long: true, label: "What you can show, one per line (photos, agenda, minutes, emails)", about: "documents and photos they have, one per line" },
@@ -53,5 +54,5 @@ export const urgentStop: FeatureManifest = {
   defaults: { pauses: ["work", "contract", "evidence"] },
   subject: (a) => `Urgent: court order to pause work${typeof a.next === "string" && a.next.trim() ? `, next work ${a.next.trim().slice(0, 60)}` : ""}`,
   watch: false,
-  letter: (a) => urgentStopPacket({ ...texts(a, "state", "place", "act", "next", "facts", "harm", "asked", "reasons", "expert", "rule", "proof", "witnesses", "contractor", "contact", "told", "hoaName", "name", "home"), ...lists(a, "pauses") }),
+  letter: (a) => urgentStopPacket({ ...texts(a, "state", "place", "act", "next", "facts", "harm", "asked", "wait", "reasons", "expert", "rule", "proof", "witnesses", "contractor", "contact", "told", "hoaName", "name", "home"), ...lists(a, "pauses") }),
 };

@@ -35,6 +35,13 @@ assert.match(full, /not asking for money/);
 assert.match(full, /Would you write the complaint and the legal argument/);
 assert.doesNotMatch(full, /illegal|unlawful|violated|\.\.|Still missing, I will send it:\n1\. The day/);
 
+// 有官方表的两个州多一节，按题号排好；“凭什么会赢”留给律师；别的州没有这一节。
+const ut = urgentStopPacket({ state: 'Utah', act: 'Cutting trees', next: 'on Monday', wait: 'The crew can come a week later' });
+assert.match(ut, /Question 2[^\n]*The crew can come a week later\./);
+assert.match(ut, /Question 4[^\n]*lawyer writes/);
+assert.match(urgentStopPacket({ state: 'New Jersey', hoaName: 'Fernhill' }), /Defendant: Fernhill/);
+assert.ok(!full.includes('PART 7') && !/undefined|\[/.test(ut));
+
 // 叫停信：还在动工就要明天答复；不勾就和原来一样。
 const go = { what: 'cutting trees', shared: true, state: 'Texas', today: '2027-05-04' };
 assert.match(unauthorizedWorkLetter({ ...go, ongoing: true, next: 'on Monday' }), /by May 5, 2027[\s\S]*pausing it until both sides are heard|more work is planned on Monday[\s\S]*May 5, 2027/);
