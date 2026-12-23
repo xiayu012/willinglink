@@ -14,6 +14,7 @@ import { finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
+import { lineOwner } from "@/workers/gmail/unauthorized-work.mjs";
 import { stateOffice } from "@/workers/gmail/state-office.mjs";
 import { othersPay } from "@/workers/gmail/assessment-increase.mjs";
 import { NOTES } from "@/lib/fretgone/open/guide-notes";
@@ -445,6 +446,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "assessment-increase" && othersPay(said, got.oldAmount)) { delete got.oldAmount; if (got.kind !== "special" && got.kind !== "share") got.kind = "explain"; }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && saysUnknown(x)) delete got[k];
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
+  // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。
+  if (id === "unauthorized-work" && !got.utility && !old?.values.utility && lineOwner(said)) got.utility = lineOwner(said);
   // 主席自己要收钱当物业：关系明摆着，不再问“有没有利益关系”，改写表决前要谈好的几件事（2026-12-23，evmgzz）。
   if (id === "conflict-notice" && got.self === undefined && old?.values.self === undefined && directorAsManager(said)) got.self = true;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
