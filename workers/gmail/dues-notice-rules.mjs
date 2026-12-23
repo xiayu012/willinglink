@@ -63,11 +63,6 @@ export const DUES_RULES = {
     says: () => ['You have 30 days from the day you receive this notice to pay before the association may seek attorney fees.'],
     board: 'The association can collect attorney fees only after this notice. This law covers communities that chose the Georgia Property Owners\' Association Act: check your declaration.',
   } },
-  Louisiana: { hoa: {
-    cite: 'La. R.S. 9:1146', days: 30, mail: '',
-    says: () => ['This is the association\'s written demand for the past due amount. You have thirty days after it to pay.'],
-    board: 'Mail it to the address the owner gave you. After the 30 days the association may file a sworn statement of privilege (a lien) in the parish records.',
-  } },
   Massachusetts: { condo: sixty('M.G.L. c. 183A, §6(c)', 'told') },
   Minnesota: { hoa: minnesota, condo: minnesota },
   Nevada: { hoa: nevada, condo: nevada },
