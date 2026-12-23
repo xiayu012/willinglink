@@ -83,6 +83,7 @@ export async function legalBasis(state: string, about: string, ask: (system: str
   try { o = JSON.parse(j); } catch { return null; }
   const quote = String(o.quote ?? "").trim().slice(0, 320);
   const cite = String(o.cite ?? "").trim().slice(0, 60);
-  if (quote.length < 30 || !cite) return null;
+  // 以冒号结尾的只是清单的开头，后面的内容没有了，引出来不成话。
+  if (quote.length < 30 || !cite || /[:：]$/.test(quote)) return null;
   return passages.some((p) => norm(p.text).includes(norm(quote))) ? `The statute I am relying on (${cite}): "${quote}"` : null;
 }

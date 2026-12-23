@@ -32,6 +32,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(a.drafts.length, 0);
   assert.match(String(a.state.messages.find((m) => m.role === "tool")?.content), /The letter it writes/);
 
+  // 它放进购物车的，没写成信就留到下一轮；写成信就撤；认不得的编号带不进来
+  assert.deepEqual(cleanBrainState({ ...a.state, cart: ["tow-notice", "nope"] })?.cart, ["tow-notice"]);
+  const stays = await talk(a.state, "What else?", { call: script({ content: "Tell me the date." }) });
+  assert.ok(stays?.offers?.some((o) => o.id === "tow-notice"));
+  const wrote = await talk(a.state, "Write it", { call: script({ tool_calls: [call("draft_letter", { id: "tow-notice", facts: { state: "Texas", amount: "$480" } })] }, { content: "Ready." }) });
+  assert.ok(!(await talk(wrote?.state, "Thanks", { call: script({ content: "Sure." }) }))?.offers?.some((o) => o.id === "tow-notice"));
+  const { fineDispute } = await import("../features/defs/fine-dispute");
+  const notice = fineDispute.letter({ state: "Oregon", noticeOnly: true, fines: "no fine charged yet; a violation notice by email about a second car in our driveway" });
+  assert.match(notice, /- a violation notice by email/);
+  assert.doesNotMatch(notice, /no fine charged/);
+
   // 聊天里交开发：当场拿到凭条记在会话里，对话照常；同时只做一件；没签名的凭条进不来
   let filed = 0;
   const make = async () => ({ id: ++filed, key: "k", what: "x", at: 0 });
