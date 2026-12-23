@@ -331,5 +331,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(dropInventedDates("on December 3", "last week, on December 3, they came"), "on December 3");
   assert.equal(dropInventedDates("December 22, 2026", "late last night he came"), "");
 }
+// 邻居烦人的事固定问一句章程的滋扰条款；说过、问过、没有协会、别的事都不问
+{
+  const { nuisanceAsk } = await import("./brain");
+  const o = { tools: ["neighbor-letter"], theirs: "my neighbor leaves notes on our cars", earlier: [] as string[] };
+  const q = nuisanceAsk("Start with a note.", o);
+  assert.match(q, /nuisance or annoying neighbors\?/);
+  assert.equal(nuisanceAsk("x", { ...o, earlier: [q] }), "");
+  assert.equal(nuisanceAsk("x", { ...o, theirs: "our rules have a nuisance clause" }), "");
+  assert.equal(nuisanceAsk("x", { ...o, theirs: "no HOA here, just a neighbor" }), "");
+  assert.equal(nuisanceAsk("x", { ...o, tools: ["records"] }), "");
+  assert.match(nuisanceAsk("x", { ...o, theirs: "邻居天天贴条" }), /滋扰/);
+}
 console.log("brain ok");
 })();
