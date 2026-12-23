@@ -16,6 +16,11 @@ export const PROBLEMS = {
   tenants: { label: 'The people renting a unit', phrase: 'the conduct of the people living in your unit' },
   trash: { label: 'Trash or items in shared areas', phrase: 'trash or belongings left in a shared area' },
   parking: { label: 'Parking', phrase: 'a vehicle parked where the community rules do not allow' },
+  // 读帖 2026-12-23（1938t2m，佛州公寓）：一辆有住户贴纸的皮卡贴着停，车门打不开，一天多用不了车。
+  // 归到“停车”时，信里请董事会一周内书面答复，等于让人一周没车。这件事缺的不是执行规则，是一个电话：
+  // 贴纸对应哪一户只有协会查得到。所以只要今天做的事：查出是谁、打电话请他挪；找不到人，告诉我谁能决定拖车。
+  // 对方多半是没停好，不说他故意，也不教人自己叫拖车（位子不是他的，各州规矩不同，这里没读过条文）。
+  car_blocked_now: { label: 'A vehicle is blocking mine right now', phrase: 'a vehicle parked so that I cannot use mine' },
   pets: { label: 'Pets', phrase: 'a pet that does not follow the community rules' },
   yard: { label: 'Overgrown yard or run-down exterior', phrase: 'the upkeep of the yard or the outside of the home, which the community rules ask owners to maintain' },
   unsafe: { label: 'A hazard next door', phrase: 'a condition at your home that looks unsafe, such as a damaged fence, a dangerous tree or accumulated junk' },
@@ -45,12 +50,22 @@ const SHARED = /\b(common|shared|walkways?|sidewalks?|paths?|hallways?|corridors
 /** 说的是没报批就动工，却被归成院子没打理或其他的，也改过来。 */
 const NOT_APPROVED = /\b(without|no|not|never|didn['’]?t|hasn['’]?t|haven['’]?t|wasn['’]?t|weren['’]?t|unapproved)\b[^.;]{0,50}\b(approv\w*|permission)\b|\bunapproved\b/i;
 const CHANGE = /\b(plant(ed|ing|s)?|built|build(ing)?|install(ed|ing)?|put (in|up)|paint(ed|ing)?|added|adding|erected|fences?|sheds?|decks?|patios?|(spot|flood)?lights?|lighting|trees?|palms?|hedges?)\b/i;
+/** 现在就动不了车：打不开门、开不出来。说的是以前或经常的，仍按平常的停车投诉写。 */
+const STUCK = /\b(can(?:['’]?t|not)|could(?: not|n['’]?t)|unable to|not able to)\b[^.;]{0,40}\b(open|get (?:in|into|out|my (?:car|truck|vehicle))|move my|use my|leave|back out|pull out|drive)\b|\b(blocked|boxed) (?:me |us )?in\b|\bblock(?:ing|s) (?:me|us|my (?:car|truck|vehicle|driveway|garage)|our (?:car|driveway|garage))\b/i;
+const OVER = /\b(every (?:day|night|week|weekend|morning|evening)|most (?:days|nights|weekends)|often|keeps?|constantly|regularly|repeatedly|again and again|last (?:week|month|year)|several times|sometimes|used to|always)\b/i;
+/** 挑选的 AI 有时把“州：佛罗里达。物业：公寓。请董事会执行规则”也塞进经过里（同一帖）；这些不是发生了什么，信里别处已经写了。 */
+const plain = (x) => {
+  const all = String(x || '').trim().split(/(?<=[.!?])\s+/);
+  const kept = all.filter((s) => !/^(state|property|vehicle|home type|location)\s*:/i.test(s) && !/^(please )?ask the (board|association|hoa|manager)\b/i.test(s));
+  return (kept.length ? kept : all).join(' ');
+};
 const LIGHTS = /\b((spot|flood|landscape )?lights?|lighting|leds?)\b/i;
 const PLANTS = /\b(trees?|palms?|hedges?|bushes|shrubs|bamboo|plants)\b/i;
 const SHORTCUT = /\b(short ?-?cuts?|cut(s|ting)? (through|across)(?! (\w+ )?(\w+ )?(fences?|walls?|wires?|pipes?|cables?|roots?|branch\w*|trees?|hedges?)\b)|foot ?paths?|walk(s|ing)? (through|across) (my|our|people['’]s|private|the) (\w+ )?(yards?|lots?|property|properties|lawns?))\b/i;
 const PLACE = /\b(schools?|church|temple|mosque|stores?|shops?|clinic|office|college|campus|gym|daycare)\b/i;
 /** 说的明明是放在公共地方的东西，却被归成隐患、噪音、垃圾或其他的，由代码改过来。 */
 export const problemKind = (problem, what = '') => (['unsafe', 'noise', 'trash', 'smoke', 'pets', 'other', ''].includes(problem) && DEVICE.test(what) && SHARED.test(what) ? 'item_placed_in_shared_area'
+  : ['parking', 'other', ''].includes(problem) && STUCK.test(what) && !OVER.test(what) ? 'car_blocked_now'
   : ['entering', 'other', ''].includes(problem) && SHORTCUT.test(what) ? 'people_cutting_through'
   : ['yard', 'other', ''].includes(problem) && NOT_APPROVED.test(what) && CHANGE.test(what) ? 'changed_without_approval' : problem);
 const HIGH = /\b(ultrasonic|(?:high|ultra)[- ]frequency|high[- ]pitched|(?:sound|noise) (?:device|machine|emitter))\b/i;
@@ -81,13 +96,22 @@ export function neighborRulesJointItems({ problem = '', what = '' }) {
 }
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-/** 写给董事会那封的标题：抄近路不是请它执行规则。 */
-export const boardSubject = (problem, what = '') => (problemKind(problem, what) === 'people_cutting_through' ? 'People cutting through our yards: five requests' : 'Please enforce the community rules');
+/** 写给董事会那封的标题：抄近路不是请它执行规则；车被堵住要让人扫一眼就知道今天要动。 */
+export const boardSubject = (problem, what = '') => (problemKind(problem, what) === 'people_cutting_through' ? 'People cutting through our yards: five requests' : problemKind(problem, what) === 'car_blocked_now' ? 'Please call today: a vehicle is blocking mine' : 'Please enforce the community rules');
 
-export function neighborRulesLetter({ problem: asked = 'noise', neighbor = '', unit = '', what = '', when = '', rule = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function neighborRulesLetter({ problem: asked = 'noise', neighbor = '', unit = '', what: told = '', when = '', rule = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const what = plain(told);
   const due = human(addDays(today, NEIGHBOR_RULES_DAYS));
   const problem = problemKind(asked, what);
   const shared = problem === 'item_placed_in_shared_area';
+  // 夹在雨刷下的字条，不是信：不提董事会，不留底，留个电话就行。
+  if (problem === 'car_blocked_now') return [
+    'Hello,', '',
+    'Your vehicle is parked so close to mine that I cannot use my car. Could you please move it as soon as you see this?',
+    'If something keeps you from moving it, call or text me and we will work it out.',
+    '', 'Thank you.',
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
   // 抄近路的多半不是某一户，这封写给他们要去的地方（学校、教堂、商店），一封管住所有人。
   if (problem === 'people_cutting_through') return [
     neighbor ? greeting(t(neighbor)) : PLACE.test(what) ? 'To the principal or manager,' : 'Hello neighbors,',
@@ -147,10 +171,26 @@ const reportedLine = (x) => {
   return 'I have already reported this to the association. Nothing has changed.';
 };
 
-export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '', condo = false, unit = '', what = '', when = '', rule = '', firstWritten = '', reported = '', keepPrivate = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '', condo = false, unit = '', what: told = '', when = '', rule = '', firstWritten = '', reported = '', keepPrivate = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+  const what = plain(told);
   const due = human(addDays(today, NEIGHBOR_RULES_DAYS));
   const problem = problemKind(asked, what);
   const shared = problem === 'item_placed_in_shared_area';
+  if (problem === 'car_blocked_now') return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `A vehicle is parked so that I cannot use mine${unit ? ` (${t(unit)})` : ''}. I need your help today.`,
+    ...(what ? [`What happened: ${t(what)}.`] : []),
+    ...(when ? [`Since: ${t(when).replace(/^since /i, '')}.`] : []),
+    '',
+    'Please, today:',
+    `1. Look up the vehicle by its resident sticker or plate, and call the owner to move it. ${keepPrivate ? 'Please do not give the owner my name.' : 'You can give the owner my contact details.'}`,
+    '2. If you cannot reach the owner, tell me who can decide to have it moved, and which towing company the association uses.',
+    '3. Reply to me today with what you have done, even if it is only that you left a message.',
+    '',
+    `Once it is moved, that settles it for me. A reminder to the owner about parking inside the lines${rule ? ` (${t(rule)})` : ''} would be enough.`,
+    ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+  ].join('\n');
   if (problem === 'people_cutting_through') return [
     hoaName ? `To the Board of Directors and the manager, ${t(hoaName)}` : 'To the Board of Directors and the manager',
     '',

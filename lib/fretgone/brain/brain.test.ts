@@ -442,6 +442,20 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(holdsApproval("The board approved it, but I would like a variance for the height"), false);
   assert.equal(holdsApproval("My fence is too tall and they sent a notice"), false);
 }
+// 董事替临终老人问一棵树：备忘录说清是什么事，改建申请不许写成“我家”（2026-12-23，1swwc65）
+{
+  const said = "I'm on the board of my HOA in Arizona. We have a 94-year-old resident who is on hospice. She got a landscaping violation letter for missing a tree. She has 16 shrubs and 1 tree. Her daughter asked me for help. The president said if I won't help he'll plant it himself. He is also paid by the HOA to maintain the lakes.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "director-record", facts: { state: "Arizona" } }), call("draft_letter", { id: "change-request", facts: { change: "other" } }), call("draft_letter", { id: "conflict-notice", facts: { state: "Arizona", connection: "The president is paid by the HOA to maintain the lakes, and he has directed the manager on a violation affecting a homeowner" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "director-record");
+  assert.match(d?.body ?? "", /missing a tree[\s\S]*I suggest we accept/);
+  assert.doesNotMatch(d?.body ?? "", /hospice|94/);
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  assert.match(manifestById("director-record")?.second?.(d?.values as never)?.body ?? "", /my mother needs because of a disability/);
+  assert.equal(made?.drafts.some((x) => x.id === "change-request"), false);
+  const c = made?.drafts.find((x) => x.id === "conflict-notice")?.body ?? "";
+  assert.match(c, /maintain the lakes\./);
+  assert.doesNotMatch(c, /homeowner\.|send this letter to the other owners/);
+}
 // 答应给对方看的清单后面不接追问（2026-12-23 线上实测：查账答复里多出一条“Date the owner's written request was received.”）
 {
   const made = await talk(undefined, "I am on the board of a Michigan condo. An owner asked for bank statements on December 14, 2026", { call: script({ tool_calls: [call("draft_letter", { id: "records-reply", facts: { state: "Michigan", received: "December 14, 2026", need: ["bank"] }, alsoAsk: ["Date the owner's written request was received."] })] }, { content: "Ready." }) });
@@ -473,6 +487,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(d?.alsoAsk, ["Tell me whether the roof is a common element under the declaration."]);
   assert.match(d?.body ?? "", /\d\. Tell me whether the roof is a common element under the declaration\./);
   assert.doesNotMatch(d?.body ?? "", /sue you/);
+}
+// 新房围栏没人答：市里要的信、开发商、去掉“____”（2026-12-23，1ezdxww）
+{
+  const said = "New construction, the neighborhood isn't finished yet. I want a fence and concrete pads. The city needs a letter from the HOA before it gives a permit. I applied June 27. The CC&Rs say if the Declarant doesn't approve or disapprove within 30 days they are deemed disapproved.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "change-request", facts: { change: "fence", details: "a fence and concrete pads", applied: "June 27", silent: true, limit: "if the Declarant does not approve or disapprove within 30 days they are deemed disapproved (section blank: ____)" } })] }, { content: "Ready." }) });
+  const body = made?.drafts.find((x) => x.id === "change-request")?.body ?? "";
+  assert.match(body, /^To the Declarant[\s\S]*they give 30 days to decide[\s\S]*permit office/);
+  assert.doesNotMatch(body, /____|deemed/);
 }
 // 给法院的陈述里，编号清单是请法院下的命令：AI 想到的问题不许接进去（2026-12-23 俄勒冈帖）
 {
@@ -530,6 +552,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
   assert.match(made?.drafts.find((x) => x.id === "pet-rule")?.body ?? "", /walk their dogs on the sidewalks[\s\S]*§46:8B-6/);
 }
+// 欠费的业主提醒过也不回：直接出第二封正式通知，三条出路后面不接别的追问（2026-12-23，14shrmz）
+{
+  const said = "I'm a trustee of a 3-unit condo in Boston. One owner owes $6,806.48. We offered installments and she doesn't answer anything.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "board-dues-notice", facts: { amount: "$6,806.48", state: "Massachusetts", condo: true }, alsoAsk: ["Which bank do you use?"] })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "board-dues-notice");
+  assert.equal(d?.values.stage, "second");
+  assert.match(d?.body ?? "", /Second notice: unpaid assessments[\s\S]*\$6,806\.48 unpaid\.[\s\S]*2\. Ask for a payment plan/);
+  assert.doesNotMatch(d?.body ?? "", /Which bank|sixty|183A/);
+}
 // 自己签的回收公司，董事会要退掉：问哪一条管得到自己家，并给公司一封要团体价的信（2026-12-23，1atib6i）
 {
   const said = "Ohio condo. Some of us signed up on our own with a different company for trash and recycling. The board is pressuring us to cancel and use the existing trash vendor.";
@@ -581,6 +612,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const body = made?.drafts.find((x) => x.id === "violation-response")?.body ?? "";
   assert.match(body, /Waive the \$50 fine[\s\S]*hold the \$50 fine/);
   assert.doesNotMatch(body, /do not believe I have broken|do not fine me/);
+}
+// 查不到登记的协会：不写“从没成立过”，不按公司法要记录，另有一封给邻居（2026-12-23，14wwzv0）
+{
+  const said = "I can't find the HOA on the state's business website. The recorded document only has building restrictions. I wrote the dues check for $50 to the HOA's name.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: { informal: true, amount: "$50" } }), call("draft_letter", { id: "records", facts: { state: "Michigan", which: "the articles" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "authority-request");
+  assert.match(d?.body ?? "", /did not find it[\s\S]*good neighbors/);
+  assert.doesNotMatch(d?.body ?? "", /ever set up/);
+  assert.equal(made?.drafts.some((x) => x.id === "records"), false);
 }
 // 还没成交的买家担心储备金：不写“我是业主”的查账信，改问协会，另请经纪人延期（2026-12-23，1dvnhi5）
 {
@@ -706,6 +746,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(of("fine-dispute")?.body ?? "", /§33-1818/);
   assert.match(of("street-parking")?.body ?? "", /and to the association's attorney/);
   const { withAlsoAsk } = await import("./also-ask");
+  assert.match(withAlsoAsk("Please:\n1. Send me the rule.", ["When will the work be finished?"]), /2\. When will the work be finished\?/);
   assert.match(withAlsoAsk("Please:\n1. Send me the rule.", ["Whether the street is public."]), /2\. Tell me whether the street is public\./);
   assert.match(withAlsoAsk("Please:\n1. Take a vote on it.", ["The last day of the current contract.", "A copy of the contract."]), /2\. Tell me the last day of the current contract\.\n3\. Send me a copy of the contract\./);
   assert.match(withAlsoAsk("Please send me:\n1. The rule.", ["Whether the street is public."]), /2\. Whether the street is public\./);

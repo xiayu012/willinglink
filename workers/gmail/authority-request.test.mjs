@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { authorityHolderLetter, authorityRequestLetter } from './authority-request.mjs';
+import { authorityHolderLetter, authorityRequestLetter, neighborsLetter, notInRegister, onlyRestrictions, paidDues, saidNeverSetUp } from './authority-request.mjs';
 
 const blank = authorityRequestLetter({ today: '2026-12-17' });
 assert.doesNotMatch(blank, /\[/);
@@ -33,4 +33,17 @@ assert.match(dev, /^Dear Ridge Land Co\.,\n\nI own 12 Elm St in/);
 assert.match(dev, /3\. Do you approve a privacy fence on my lot/);
 assert.doesNotMatch(authorityHolderLetter({ today: '2026-12-23' }), /undefined|\[|I plan|approve a |§|FretGone/);
 for (const [x, y] of [['new deck', 'a new deck'], ['solar panels', 'solar panels'], ['Addition', 'an addition'], ['my shed.', 'a shed']]) assert.ok(authorityHolderLetter({ plan: x }).includes(`put up ${y},`), x);
+// r/HOA 14wwzv0：州的登记里查不到，登记的文件只有建房限制，已经交了 50 块
+const said = "I'm starting to think the HOA isn't even a legal entity. I can't find the HOA on the state's business website. There is one official document recorded with the county but all it has are building restrictions. I wrote the dues check to the HOA's name.";
+assert.ok(notInRegister(said) && onlyRestrictions(said) && paidDues(said));
+assert.ok(!saidNeverSetUp(said));
+assert.ok(saidNeverSetUp('The minutes say no HOA was ever established here.'));
+assert.ok(!notInRegister("I can't find the rule about fences on the HOA website."));
+assert.ok(!paidDues('They sent us a bill for dues.'));
+const mi = authorityRequestLetter({ amount: '$50', unregistered: true, noDues: true, paid: true, today: '2026-12-23' });
+assert.match(mi, /sets building restrictions and says nothing[\s\S]*never registered[\s\S]*last three years[\s\S]*voluntary[\s\S]*good neighbors/);
+assert.doesNotMatch(mi, /ever set up|record a lien|itemized|\.\./);
+const nb = neighborsLetter({ amount: '$50' });
+assert.match(nb, /Do you pay the \$50/);
+assert.doesNotMatch(nb, /undefined|\[|§|\.\./);
 console.log('authority-request tests passed');
