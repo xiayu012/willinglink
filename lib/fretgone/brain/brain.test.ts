@@ -638,6 +638,14 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   assert.match(made?.drafts[0].body ?? "", /what really has to be clear[\s\S]*one locked place/);
   assert.equal(made?.drafts[0].values.rents, true);
 }
+// 替楼上邻居问轮椅能不能放楼下（2026-12-23，1la2iwr）：写成替她开口，先有一张问她的条子
+{
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  const said = "Illinois condo. My neighbor is close to 70 and lives with her 100 year old mother. She carries the wheelchair up the stairs every day. There is an empty alcove, completely out of the way. Can she leave the wheelchair downstairs?";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "change-request", facts: { state: "Illinois", change: "service", person: "my neighbor's mother", details: "leave the wheelchair in the empty alcove next to the stairs" } })] }, { content: "Ready." }) });
+  assert.match(made?.drafts[0].body ?? "", /my neighbor's mother needs[\s\S]*with their permission[\s\S]*ask the fire department/);
+  assert.match(manifestById("change-request")?.second?.(made?.drafts[0].values as never)?.body ?? "", /I will not send anything unless you say yes/);
+}
 // 搬走的人留着泳池钥匙（2026-12-23，1lnss16）：写给管泳池的董事会，换锁的报价不能写成门禁卡的
 {
   const said = "I'm a director in Kansas. We share a pool with the HOA next door. A family that moved away kept their key and others who don't pay use it. They say rekeying costs $5,600. I want fobs.";
