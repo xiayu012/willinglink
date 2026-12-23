@@ -13,6 +13,7 @@ import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
+import { leftClosedSession } from "./first-step";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
 import { lineOwner } from "@/workers/gmail/unauthorized-work.mjs";
 import { stateOffice } from "@/workers/gmail/state-office.mjs";
@@ -464,6 +465,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "fine-dispute" && got.hearing === "refused" && !hearingRefused(said)) delete got.hearing;
   // 来信的是协会的律师：收件人里要有他。
   if (id === "street-parking" && collectorWrote(said)) got.lawyer = true;
+  // 被请出闭门会的董事：备忘录里要问清主题和谁决定的（2026-12-23，18df650）。
+  if (id === "director-record" && got.sendTo !== "owners" && leftClosedSession(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), "closed"])];
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];
