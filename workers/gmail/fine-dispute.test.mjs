@@ -188,3 +188,11 @@ console.log('fine follow-up tests passed');
   assert.doesNotMatch(t, /notice of a hearing where I can respond/);
   assert.match(r({ state: 'Ohio', kind: 'hoa', hearing: 'refused' }), /I have not been given a hearing\./);
 }
+
+{
+  const { letterText } = await import('./fine-dispute.mjs');
+  const out = letterText({ state: 'North Carolina', kind: 'hoa', fines: ['$50 per day, $6,000 in total, for a visible trash can and weeds'], hearing: 'done' });
+  assert.match(out, /only for each day, more than five days after the decision, that the violation occurs/);
+  assert.match(out, /show that the violation existed on each day charged/);
+  assert.doesNotMatch(letterText({ state: 'North Carolina', kind: 'hoa', fines: ['$100 for trash cans'] }), /each day charged/);
+}
