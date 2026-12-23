@@ -50,4 +50,21 @@ await say('DONE', '2029-10-25'); assert.equal(rows.get('abc12345').stage, 'close
 const n = out.length; await tick('2031-01-01'); assert.equal(out.length, n);
 for (const m of out) assert.doesNotMatch(`${m.subject}${m.body}`, /undefined|NaN|harass(?!ment\.)|—/i, m.subject);
 for (const s of ['serve', 'unserved', 'ready', 'after', 'renew']) assert.ok(stepMail('abc12345', s, '2027-01-20').body.length > 100);
+// 答辩期限（编号 answ 开头）：同一张表，步子不同，FILED 结案；别人停不了，旧的开庭那套词不会混进来
+{
+  const from = out.length;
+  const ans = (body, today, sender = 'lan@example.com') => handleCourtDateMail({ db, send, subject: 'Answer deadline [FG-CD-answabc12345]', body, sender, today });
+  await ans('DATE December 30, 2026', '2026-12-31'); assert.match(out.at(-1).subject, /Which day is your answer due/);
+  await ans('DATE January 15, 2027', '2026-12-31'); assert.match(out.at(-1).body, /January 15, 2027/);
+  assert.equal(rows.get('answabc12345').next_on, '2027-01-05');
+  await tick('2027-01-05'); assert.match(out.at(-1).subject, /Get your answer ready: due January 15, 2027/);
+  await ans('SERVED', '2027-01-06'); assert.match(out.at(-1).body, /FILED/); assert.equal(rows.get('answabc12345').served, false);
+  await tick('2027-01-12'); assert.match(out.at(-1).subject, /File it now/);
+  await tick('2027-01-14'); assert.match(out.at(-1).subject, /Last call/);
+  await tick('2027-01-16'); assert.match(out.at(-1).body, /default/);
+  await ans('FILED', '2027-01-16', 'x@else.com'); assert.equal(rows.get('answabc12345').stage, 'open');
+  await ans('FILED', '2027-01-16'); assert.equal(rows.get('answabc12345').stage, 'closed');
+  assert.equal(storedBody('FILED today, my father is ill'), 'FILED');
+  for (const m of out.slice(from)) assert.doesNotMatch(`${m.subject}${m.body}`, /undefined|NaN|harass|CH-\d|hearing is|—/i, m.subject);
+}
 console.log('court date tests passed');

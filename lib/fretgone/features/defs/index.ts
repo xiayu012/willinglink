@@ -5,6 +5,7 @@ import { accessCutoff } from "./access-cutoff";
 import { accountDispute } from "./account-dispute";
 import { adr } from "./adr";
 import { amendment } from "./amendment";
+import { answerLawsuit } from "./answer-lawsuit";
 import { assessmentIncrease } from "./assessment-increase";
 import { authorityRequest } from "./authority-request";
 import { bankAccess } from "./bank-access";
@@ -91,6 +92,7 @@ import { writtenAnswer } from "./written-answer";
 export const MANIFEST_BY_ID = {
   "access-cutoff": accessCutoff,
   "account-dispute": accountDispute,
+  "answer-lawsuit": answerLawsuit,
   "assessment-increase": assessmentIncrease,
   "authority-request": authorityRequest,
   "board-conduct": boardConduct,

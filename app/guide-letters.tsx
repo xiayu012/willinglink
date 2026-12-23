@@ -22,6 +22,7 @@ import { NeighborRulesPreview } from "./neighbor-rules-preview";
 import { JointLetter } from "./joint-letter";
 import { LienDeadline } from "./lien-deadline";
 import { PresuitDeadline } from "./presuit-deadline";
+import { AnswerLawsuit } from "./answer-lawsuit";
 import { PublicRecordsDate } from "./public-records-date";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { WaterStartPreview } from "./water-start-preview";
@@ -107,6 +108,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
             {item.id === "special-assessment-vote" && <AssessmentStart answers={answers} />}
             {item.id === "harassment-order" && <EvidenceStart kind="harassment" zh={zh} answers={answers} />}
             {item.id === "contest-lien" && <LienDeadline zh={zh} answers={answers} notice={text} />}
+            {item.id === "answer-lawsuit" && <AnswerLawsuit zh={zh} answers={answers} draft={text} />}
             {item.id === "public-records" && <PublicRecordsDate zh={zh} answers={answers} letter={text} />}
             {item.id === "presuit-offer" && <PresuitDeadline zh={zh} answers={answers} paper={text} />}
           </details>

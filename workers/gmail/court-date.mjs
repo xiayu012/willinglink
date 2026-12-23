@@ -11,6 +11,8 @@ const TAG = /\[FG-CD-([a-z0-9]{6,12})\]/i;
 export const courtDateReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
 // 编号是 stop 加 8 位的（2026-12-23）：请法院暂停协会工程的那种开庭，日子近、要送的人多、有担保金，提醒的话和加州防骚扰表那套不一样。
 export const isUrgentStop = (ref) => /^stop[a-z0-9]{8}$/.test(String(ref || ''));
+/* 编号是 answ 加 8 位的（2026-12-23）：被协会起诉后交答辩状的最后一天，不是开庭日。同一张表、同一个钟，只是步子和话不同；FILED 就结案。 */
+export const isAnswer = (ref) => /^answ[a-z0-9]{8}$/.test(String(ref || ''));
 const tag = (ref) => `[FG-CD-${ref}]`;
 const form = (n) => `https://www.courts.ca.gov/documents/${n}.pdf`;
 
@@ -33,7 +35,7 @@ export function parseDate(text) {
 /** 来信里的一句指令。只看自己写的第一行非空文字，引用的旧邮件不看。 */
 export function command(body) {
   const line = String(body || '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('>')) || '';
-  const kind = /^date\b/i.test(line) ? 'date' : /^(papers )?served\b/i.test(line) ? 'served' : /^(no order|denied)\b/i.test(line) ? 'denied' : /^order\b/i.test(line) ? 'order' : /^(done|stop)\b/i.test(line) ? 'done' : 'other';
+  const kind = /^date\b/i.test(line) ? 'date' : /^(papers )?served\b/i.test(line) ? 'served' : /^filed\b/i.test(line) ? 'filed' : /^(no order|denied)\b/i.test(line) ? 'denied' : /^order\b/i.test(line) ? 'order' : /^(done|stop)\b/i.test(line) ? 'done' : 'other';
   return { kind, date: kind === 'date' || kind === 'order' ? parseDate(line) : null };
 }
 
@@ -45,9 +47,10 @@ export const storedBody = (body) => {
 
 const STEPS = [['serve', -8], ['unserved', -4], ['ready', -2], ['after', 1]];
 const URGENT_STEPS = [['serve', -5], ['ready', -2], ['after', 1]];
+const ANSWER_STEPS = [['file10', -10], ['file3', -3], ['file1', -1], ['after', 1]];
 /** 下一次提醒是哪一步、哪一天；已经过去的不补发，只有“结果怎样”总会问。 */
-export function nextStep({ hearing, served = false, after = '', urgent = false }, today) {
-  const steps = urgent ? URGENT_STEPS : STEPS;
+export function nextStep({ hearing, served = false, after = '', urgent = false, answer = false }, today) {
+  const steps = answer ? ANSWER_STEPS : urgent ? URGENT_STEPS : STEPS;
   const from = after ? steps.findIndex(([s]) => s === after) + 1 : 0;
   for (const [step, offset] of steps.slice(from)) {
     if (served && (step === 'serve' || step === 'unserved')) continue;
@@ -102,7 +105,59 @@ function urgentStep(ref, step, hearing) {
   return mail(ref, `The pause ends on ${human(hearing)}`, [`The order ends on ${human(hearing)}. If the matter is not settled, ask your lawyer today about asking the court to extend it. That has to happen before it ends.`, '', 'If it was extended, reply ORDER and the new end date. Reply DONE and we stop.']);
 }
 
+/* ---------------- 答辩期限 ---------------- */
+
+const answerHow = [
+  '1. Call legal aid or a lawyer and say your deadline first. In most places you can dial 211 to find one.',
+  '2. Read your draft against the complaint. Everyone named as a defendant signs for themselves.',
+  '3. File it with the court clerk, keep a stamped copy, and send a copy to the association\'s lawyer the same day.',
+];
+const answerStop = 'Reply FILED when the court has it, or DONE to stop these emails.';
+function answerAck(ref, day) {
+  return mail(ref, `Your answer is due ${human(day)}`, [
+    `We have your deadline: ${human(day)}. We will write to you before it.`,
+    '',
+    'Your summons and the court clerk control. If the clerk gives you another day, reply DATE and that day, such as DATE January 20, 2027.',
+    '',
+    ...answerHow,
+    '',
+    'Calling or paying the association does not stop the deadline.',
+    answerStop,
+    '',
+    'We only need the date here, so please do not write about the case.',
+  ]);
+}
+function answerStep(ref, step, day) {
+  if (step === 'after') return mail(ref, 'Did you file your answer?', [
+    `Your answer was due ${human(day)}. If the court has it, reply FILED.`,
+    '',
+    'If not, file it today anyway. Ask the clerk whether a default has been entered. If it has, call a lawyer or legal aid today and ask how to undo it. The sooner you ask, the better.',
+    '',
+    'If the court gave you more time, reply DATE and the new day.',
+    answerStop,
+  ]);
+  /* 不写“还有几天”：钟停过几天再补发时，那句话就是错的。 */
+  return mail(ref, `${step === 'file1' ? 'Last call' : step === 'file3' ? 'File it now' : 'Get your answer ready'}: due ${human(day)}`, [
+    `The court must have your answer by ${human(day)}. If it does not, the association can ask to win without you being heard.`,
+    '',
+    ...answerHow,
+    '',
+    ...(step === 'file1' ? ['File online or in person now. If you mail it, it may arrive too late.'] : ['If you need more time, ask before the deadline. A lawyer or the clerk can tell you how. Do not count on it until you have it in writing.']),
+    answerStop,
+  ]);
+}
+const answerFiled = (ref) => mail(ref, 'Good. What comes next', [
+  '1. Keep the stamped copy, and proof that you sent one to the association\'s lawyer.',
+  '2. Open every letter from the court and from their lawyer. Written questions, requests and motions have their own deadlines.',
+  '3. Go to every hearing, even if you think it is settled. If you need an interpreter, tell the clerk now.',
+  '4. If you change your address, tell the court in writing.',
+  '5. If you settle, get it in writing, signed, and make sure the case is dismissed.',
+  '',
+  'We have stopped the reminders.',
+]);
+
 export function dateAck(ref, hearing, served, today) {
+  if (isAnswer(ref)) return answerAck(ref, hearing);
   if (isUrgentStop(ref)) return urgentAck(ref, hearing, served);
   const serveBy = addDays(hearing, -5);
   return mail(ref, `Your court date, ${human(hearing)}`, [
@@ -121,6 +176,7 @@ export function dateAck(ref, hearing, served, today) {
 }
 
 export function stepMail(ref, step, hearing) {
+  if (isAnswer(ref)) return answerStep(ref, step, hearing);
   if (isUrgentStop(ref)) return urgentStep(ref, step, hearing);
   if (step === 'serve') return mail(ref, `Have the papers been handed over? Deadline ${human(addDays(hearing, -5))}`, [
     `Your court date is ${human(hearing)}. The other person must get the papers by ${human(addDays(hearing, -5))}, unless the court gave you a different time.`,
@@ -204,20 +260,29 @@ export async function handleCourtDateMail({ db, send, subject, body, sender, mai
   if (c && c.owner_email !== sender) return true; // 只认本人
   const { kind, date } = command(body);
   const urgent = isUrgentStop(ref);
+  const answer = isAnswer(ref);
   const reply = (m) => send(sender, m).catch((e) => console.error('Court date mail failed:', ref, e.message));
   if (!c || kind === 'date') {
     if (kind !== 'date' && kind !== 'other') return true;
     if (!date || date < today) {
-      await reply(mail(ref, 'Which day is your court date?', ['We could not read a coming date with a year. Reply with one line, such as:', '', 'DATE January 20, 2027', '', keep]));
+      if (answer) await reply(mail(ref, 'Which day is your answer due?', ['We could not read a coming date with a year. Reply with one line, such as:', '', 'DATE January 20, 2027', '', 'If the day has passed, file your answer today anyway and call a lawyer or legal aid.']));
+      else await reply(mail(ref, 'Which day is your court date?', ['We could not read a coming date with a year. Reply with one line, such as:', '', 'DATE January 20, 2027', '', keep]));
       return true;
     }
     const served = c?.stage === 'open' ? c.served : false;
-    const n = nextStep({ hearing: date, served, urgent }, today);
+    const n = nextStep({ hearing: date, served, urgent, answer }, today);
     await db`insert into fretgone.court_date_case (reference, owner_email, hearing_on, served, stage, next_step, next_on)
       values (${ref}, ${sender}, ${date}, ${served}, 'open', ${n.step}, ${n.on})
       on conflict (reference) do update set hearing_on=excluded.hearing_on, served=excluded.served, stage='open', next_step=excluded.next_step, next_on=excluded.next_on, updated_at=now()`;
     await reply(dateAck(ref, date, served, today));
     await db`insert into fretgone.funnel_event (flow, step, ref) values ('court_date', 'date_set', ${ref})`.catch(() => {});
+    return true;
+  }
+  if (answer && kind !== 'done') {
+    if (kind === 'filed') {
+      await db`update fretgone.court_date_case set stage='closed', next_step=null, next_on=null, updated_at=now() where reference=${ref}`;
+      await reply(answerFiled(ref));
+    } else if (c.stage !== 'closed') await reply(mail(ref, 'Please answer with one line', ['We only read one-line answers here: FILED, DATE and the date, or DONE.', '', 'We do not keep anything else written here.', '', `Your answer is due ${human(c.hearing)}.`]));
     return true;
   }
   if (kind === 'served' && c.stage === 'open') {
@@ -250,7 +315,7 @@ export async function handleCourtDateMail({ db, send, subject, body, sender, mai
 export async function courtDateClock({ db, send, today = fineToday() }) {
   const due = await db`select reference, owner_email, served, stage, next_step, to_char(hearing_on,'YYYY-MM-DD') as hearing from fretgone.court_date_case where next_on <= ${today} and stage <> 'closed'`;
   for (const c of due) {
-    const n = c.stage === 'open' ? nextStep({ hearing: c.hearing, served: c.served, after: c.next_step, urgent: isUrgentStop(c.reference) }, today) : null;
+    const n = c.stage === 'open' ? nextStep({ hearing: c.hearing, served: c.served, after: c.next_step, urgent: isUrgentStop(c.reference), answer: isAnswer(c.reference) }, today) : null;
     const [mine] = await db`update fretgone.court_date_case set next_step=${n?.step ?? null}, next_on=${n?.on ?? null}, updated_at=now()
       where reference=${c.reference} and next_step=${c.next_step} returning reference`;
     if (!mine) continue;
