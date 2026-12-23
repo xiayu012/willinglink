@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { repairInsurerNote, twoHomeRepairLetter } from './two-home-repair.mjs';
+const p = { what: 'The door from the garage to the back yard', problem: 'the wood is rotting, it does not close, and a test found lead in the paint', cost: '$2,000', approval: 'both homes must approve a repair over $500', asked: 'March 3', pay: 'mine', interim: 'Put a cover and a second lock on it', name: 'Dana Li', home: 'Unit 1', today: '2026-12-23' };
+const l = twoHomeRepairLetter(p);
+assert.match(l, /about the door from the garage/);
+assert.match(l, /We last talked about it on March 3/);
+assert.match(l, /January 2, 2027/);
+assert.match(l, /costs you nothing/);
+assert.match(l, /It does not change how later costs are shared/);
+assert.match(l, /neutral mediator/);
+assert.doesNotMatch(l, /undefined|\[|board/i);
+assert.match(twoHomeRepairLetter({ pay: 'advance' }), /by ____________/);
+assert.match(repairInsurerNote(p), /This is not a claim/);
+if (process.argv.includes('--print')) console.log(l, '\n=====\n', repairInsurerNote(p));
+console.log('two-home repair tests passed');

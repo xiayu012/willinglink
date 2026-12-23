@@ -393,6 +393,11 @@ console.log('urgent approval tests passed');
   assert.match(u, /weathertight/);
   if (process.argv.includes('--print')) console.log('#####', b, '\n====\n', w, '\n====\n', u);
 }
+{
+  const { changeRequestLetter: c } = await import('./change-request.mjs');
+  assert.match(c({ change: 'exterior', denied: 'yes', anyOk: true, today: '2026-12-23' }), /Name one color or product/);
+  assert.match(c({ change: 'interior', built: true, badTest: 'the test was for a concrete floor', today: '2026-12-23' }), /does not fit our building[\s\S]*compare like with like/);
+}
 console.log('approval taken back tests passed');
 
 // 师傅已经在等（2026-12-23，1kjbds8）：另写一封给他，不让他先开工，不许诺日期。

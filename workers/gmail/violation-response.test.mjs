@@ -97,6 +97,13 @@ assert.match(violationResponseLetter({ stance: 'notme', state: 'Arizona' }), /Th
   const { violationResponseLetter: v } = await import('./violation-response.mjs');
   assert.match(v({ stance: 'time', about: 'roof shingles', defer: 'The next roof replacement or the sale of the home', today: '2026-12-23' }), /may stay until the next roof replacement/);
 }
+{
+  const { violationResponseLetter: v } = await import('./violation-response.mjs');
+  const today = '2026-12-23';
+  assert.match(v({ stance: 'disagree', about: 'a roof repair', likeKind: true, today }), /same material and color as before[\s\S]*treat this letter/);
+  assert.match(v({ stance: 'disagree', about: 'my door lock', toldOk: 'the building superintendent said yes in January', today }), /I asked before I did it[\s\S]*who repairs the original/);
+  assert.match(v({ stance: 'time', about: 'the shed color', anyOk: true, today }), /One color or product you would accept/);
+}
 console.log('violation-response tests passed');
 assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to maintain[\s\S]*5\. The provision of the governing documents that makes this my responsibility/);
 

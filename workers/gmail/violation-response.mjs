@@ -73,8 +73,15 @@ const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' ');
  *    但晚上整面窗发蓝光，邻居不舒服也是真的，所以问清是亮度、颜色还是时间，拉帘子或调暗能不能算完。不引公寓室内装修的法条：引了等于承认换灯泡是改造。
  *  vendor（awqqha：说要重刷外墙，信里夹着当地装修公司的优惠券）：只问能不能自己挑人、有没有利益关系，不说谁拿了好处。
  *  unclear（awqqha：“外观材料、颜色、维护、整体美观”一口气全写上）：说不清就请他当面指，或在照片上圈出来；也许只是灰，冲一冲就好。 */
-export function noticeAsks({ stance = '', inside = false, vendor = false, restore = false, loose = false, defer = '' }) {
+export function noticeAsks({ stance = '', inside = false, vendor = false, restore = false, loose = false, defer = '', likeKind = false, toldOk = '', anyOk = false }) {
   return [
+    // 2026-12-23（r/HOA vta8ml：屋顶补了两小块，同样的瓦，协会说凡是外面的修理都算改造，要先批）：只问哪几个字这么写；真要批，这封就当补交，不另开一轮。
+    ...(likeKind ? ['The words that make a repair in the same material and color an improvement that needs approval. If there are none, please close the notice in writing.', 'If the board does want an application for this, please treat this letter and the attached photos as one, and tell me which repairs need one in future.'] : []),
+    // 2026-12-23（r/fuckHOA wpfvkl，旧金山公寓：锁卡了，问过大楼主管，说可以换智能锁；换好以后管理处说门是公共部分，要换回去）：主管的一句话不等于批准，
+    // 但他是照着做的。门既然归协会，旧锁坏了本来也归它修。请它给一个两边都行的收场：里面留新锁，外面的把手跟别家一样。
+    ...(t(toldOk) ? ['Whether the board will take into account that I asked first and did what I was told. Please ask the person I spoke with.', 'What would make it match from the outside, such as the same handle, plate or color, so that the working part can stay. If it belongs to the association, tell me who repairs the original, who pays, and by when.'] : []),
+    // 2026-12-23（r/fuckHOA teef2o：棚子颜色开了三次单，没人说过什么颜色可以）。
+    ...(anyOk ? ['One color or product you would accept today. I will use it. Please count my time to finish from the day you tell me, and put any fine on hold until then.'] : []),
     // 2026-12-23（r/HOA pgtfsv，佐治亚：冰雹后换了屋顶，颜色照邻居配的，不知道要指定的牌子；换一次一万五，正在离婚、准备卖房）：标准守得住，钱也不用现在白花一遍。
     ...(t(defer) ? [`Whether it may stay until ${low(t(defer))}, with no fine meanwhile. I will sign that the next one will meet the standard, and that this is not a precedent for other homes.`, 'What a person standing on the street would see that is different. If a smaller step would settle it, tell me what it is.'] : []),
     // 2026-12-23（r/HOA i8p1g9，加州联排：花盆里插木杆挂灯串，什么都没钉在墙上，用了两年，物业只会说“建筑改动要批”）：请它答为什么算建筑，再问高度和时间能不能谈。
@@ -188,7 +195,7 @@ function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
   return before && before > today && before < usual ? before : usual;
 }
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, loose = false, defer = '', allows = '', complaints = false, closedOff = false, enters = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, loose = false, defer = '', likeKind = false, toldOk = '', anyOk = false, allows = '', complaints = false, closedOff = false, enters = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(dueBefore(closing, today));
   const c = t(closing);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
@@ -201,7 +208,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
   const amount = fineOf(fine);
   // 他认了、也说了会做，没有罚款、没有别的争点（2026-12-23，153dcfd 外墙要冲洗）：再要证据、要听证、要登记日期，只会把一件小事拖长。
   // 问清截止日、按时做完不罚、做完书面结案就够；还要一条依据，因为连排屋的外墙有时归协会管。
-  const agreed = stance === 'time' && !amount && !c && !heard && !t(resolvedOn) && !t(nowAbout) && !inside && !vendor && !t(defer) && !t(allows) && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
+  const agreed = stance === 'time' && !amount && !c && !heard && !t(resolvedOn) && !t(nowAbout) && !inside && !vendor && !t(defer) && !likeKind && !t(toldOk) && !anyOk && !t(allows) && /\b(I|we)('ll| will| agree| plan to| am going to| intend to| accept)\b/i.test(s) && !/\b(disagree|not fair|unfair|will not|won't|do(n't| not) agree)\b/i.test(s);
   if (agreed) return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
@@ -232,6 +239,8 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     ...mine.say,
     ...again.say,
     ...(t(allows) ? [`This is what I found in our documents that allows it: ${t(allows)}.`] : []),
+    ...(likeKind ? ['This was a repair with the same material and color as before.'] : []),
+    ...(t(toldOk) ? [`I asked before I did it: ${t(toldOk)}. I do not have that in writing.`] : []),
     ...(t(since) && old ? sinceSay(old) : []),
     ...(s ? [s] : []),
     ...(heard ? ['I was called to a hearing without being told beforehand which incident it was about, so I could not answer it.'] : []),
@@ -251,7 +260,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
       ...again.asks,
       // 2026-12-23（r/fuckHOA dymoh5：门前种了灌木，通知引的是“建筑物”那一条，另一条明写前院可以种灌木）：两条并排，请它答。
       ...(t(allows) ? ['Whether the provision I name above covers this. If it does, please withdraw the notice in writing. If you believe another provision comes first, tell me which one and why.'] : []),
-      ...noticeAsks({ stance: partly ? '' : stance, inside, vendor, restore, loose, defer }),
+      ...noticeAsks({ stance: partly ? '' : stance, inside, vendor, restore, loose, defer, likeKind, toldOk, anyOk }),
       ...(unproven?.asks ?? []),
       ...(stance === 'before' ? [] : sinceAsk(old)),
       ...(c ? [
