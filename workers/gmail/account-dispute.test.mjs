@@ -196,3 +196,10 @@ console.log('account-dispute court papers tests passed');
   assert.doesNotMatch(l2({ state: 'Georgia', kind: 'hoa', problems: ['fees'] }), /foreclose on its lien/);
   assert.doesNotMatch(l2({ state: 'Ohio', kind: 'hoa', problems: ['lawsuit'] }), /foreclose on its lien/);
 }
+
+{
+  const { letterText } = await import('./account-dispute.mjs');
+  const out = letterText({ state: 'Illinois', problems: ['fees'], details: 'The assessment went up in 2022. We never received a notice of the increase.' });
+  assert.match(out, /Show me how and on what date the notice of the new amount/);
+  assert.doesNotMatch(letterText({ state: 'Illinois', problems: ['fees'], details: 'I paid two days late once.' }), /Show me how and on what date/);
+}
