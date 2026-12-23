@@ -22,6 +22,13 @@ export const repair: FeatureManifest = {
     if (road(a)) return ROAD_STEPS;
     const state = a.state;
     const urgent = a.urgent === true;
+    // 协会不修、又拖着不许业主自己修（1k6e51k）。
+    if (a.selfDo === true && a.putOff) return [
+      { title: "Ask for permission the board can give in one line", text: "The letter has the exact words to send back. You pay for now, a licensed contractor matches what is there, and neither side gives up its position on who pays in the end." },
+      { title: "Keep water out now", text: "The letter asks for a yes or no on a temporary cover. Take dated photos before and after, and keep the receipts. Tell your own insurer about the damage soon, because it expects you to limit it." },
+      { title: "No answer by the date", text: "Ask other owners to sign a request for a special meeting. Your governing documents or state law say how many it takes." },
+      { title: "Do not start permanent work without it", text: "If the association maintains that part, work without permission can bring a fine and can cost you the claim to be paid back." },
+    ];
     return [
       { title: "Send a written repair request", text: "With the dates you already asked, and a date to answer by." },
       { title: urgent ? "No answer in 2 days" : "No answer in 14 days", text: state === "California" ? "We send you a meet-and-confer request. The board can't refuse it." : "We send you a follow-up letter." },
@@ -54,6 +61,8 @@ export const repair: FeatureManifest = {
     { key: "admitted", kind: "text", more: true, label: "When and how they said it was theirs to fix (e.g. the manager's email of May 3)", about: "only if the HOA or manager earlier said in writing that this is the association's responsibility: who, when and their words if given" },
     { key: "selling", kind: "check", more: true, label: "I am selling or refinancing, and this is holding it up.", about: "true only if the owner said they are selling, planning to sell soon, or refinancing" },
     { key: "selfDo", kind: "check", more: true, label: "If they cannot do it soon, I am willing to have it done myself.", about: "true only if the owner offered or wants to do the work or hire someone themselves" },
+    { key: "putOff", kind: "text", more: true, label: "What they said when you offered to do it yourself (e.g. wait for the June meeting, after the election)", about: "only if the owner already offered to do or pay for the repair and the HOA refused or put it off: what it said, as a short clause without I or my", when: (a) => a.selfDo === true },
+    { key: "crew", kind: "text", more: true, label: "The contractor you would use (e.g. the roofer the association already uses)", about: "the contractor the owner would hire, a short noun phrase, if said", when: (a) => a.selfDo === true },
     { key: "waiting", kind: "check", more: true, label: "They say it has to wait for a bigger project or for bids.", about: "true only if the HOA or manager said this waits for a larger project, a replacement program, a vendor or bids" },
     // 活只能从别人家里干（2026-12-23，1l88w3y）：请协会去约那一户，信后面附一张能直接转发的通知。
     { key: "through", kind: "text", label: "It can only be fixed from inside another home (e.g. the unit above mine)", about: "It can only be fixed from inside another home (e.g. the unit above mine)" },
