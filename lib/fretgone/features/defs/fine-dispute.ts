@@ -1,6 +1,7 @@
 import { FINE_STATES, fineRule, hasSeparateCondoRule } from "@/workers/gmail/fine-dispute-states.mjs";
 import { letterText } from "@/workers/gmail/fine-dispute.mjs";
 import { fineLienCounselLetter, fineLienSteps } from "@/workers/gmail/fine-lien.mjs";
+import { lienTalk, ownReason } from "@/workers/gmail/fine-debt.mjs";
 import { reopenedParts, stanceParts, VIOLATION_STANCES } from "@/workers/gmail/violation-response.mjs";
 import { noiseAsks, noiseMatter, noiseNeighborNote } from "@/workers/gmail/noise-accused.mjs";
 import { sinceAsk, sinceSay, tooLateLines, tooLateStep } from "@/workers/gmail/too-late.mjs";
@@ -23,7 +24,8 @@ const FIXABLE = /\b(grass|lawn|weeds?|yard|garden|landscap\w+|siding|paint\w*|fe
 const { time: _time, theirs: _theirs, bigger: _bigger, ...SIDES } = VIOLATION_STANCES as Record<string, string>;
 
 // 罚款已经成了留置权，或律师来信（fine-lien.mjs，2026-12-23 读帖 1piiowe）：第二封给律师，比给邻居的字条要紧。
-const hasLien = (a: Answers) => a.lien === true && a.noticeOnly !== true;
+// 没勾，但他自己写了留置或止赎，也算（1xt8kcc）。
+const hasLien = (a: Answers) => (a.lien === true || lienTalk(`${a.fines ?? ""} ${a.side ?? ""}`)) && a.noticeOnly !== true;
 const counselLetter = (a: Answers) => {
   const { state, kind } = ruleOf(a);
   const v = texts(a, "hoaName", "name", "home");
@@ -81,9 +83,9 @@ export const fineDispute: FeatureManifest = {
     { key: "stance", kind: "choice", label: "What do you think of it?", about: "notme if someone else did it or the notice has the wrong person or home; disagree if they think they broke no rule; fixed if they already fixed it; approved if the association approved it earlier; before if it was already there when they bought the home; unclear only if they said the notice does not say what they did; leave out when none of these is what they said", options: choicesOf(SIDES) },
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said; leave out who else did it" },
     { key: "plan", kind: "text", long: true, label: "What you will do to fix it, and by when (e.g. reseed the front lawn by April 30)", about: "how and by when they will fix it, if said", when: (a) => !["notme", "disagree", "approved", "fixed"].includes(String(a.stance ?? "")) },
-    { key: "hearing", kind: "choice", more: true, label: "About the hearing: did they refuse, or was there one already?", about: "refused if the board said it will not hold a hearing; later if a hearing is promised or set but the fine was charged or runs before it; missed if a hearing was held without them because the notice came late or never came; done if they were heard and were fined anyway or got no decision; leave out only if there has been no hearing and nobody has refused one", options: [{ id: "refused", label: "They say they will not hold one" }, { id: "later", label: "They will hold one, but the fine already counts" }, { id: "missed", label: "Yes, but I got the notice too late or not at all" }, { id: "done", label: "Yes, I was heard, and they fined me anyway or never answered" }] },
+    { key: "hearing", kind: "choice", more: true, label: "About the hearing: did they refuse, or was there one already?", about: "refused if the board said it will not hold a hearing; later if a hearing is promised or set but the fine was charged or runs before it; missed if a hearing was held without them because the notice came late or never came; done if they were heard and were fined anyway or got no decision; leave out only if there has been no hearing and nobody has refused one", options: [{ id: "refused", label: "They say they will not hold one" }, { id: "later", label: "They will hold one, but the fine already counts" }, { id: "missed", label: "Yes, but I got the notice too late or not at all" }, { id: "couldnotgo", label: "Yes, I knew about it but could not go" }, { id: "done", label: "Yes, I was heard, and they fined me anyway or never answered" }] },
     { key: "refusal", kind: "text", more: true, label: "Their words refusing a hearing (optional)", quoted: true, about: "the exact words the board or manager used to refuse a hearing, only if the person put them in quotation marks; leave out when they tell it in their own words", when: (a) => a.hearing === "refused" },
-    { key: "heardOn", kind: "text", more: true, label: "Date of that hearing (e.g. July 3)", about: "only the calendar date of the hearing that already happened or is set, if said", when: (a) => a.hearing === "later" || a.hearing === "missed" || a.hearing === "done" },
+    { key: "heardOn", kind: "text", more: true, label: "Date of that hearing (e.g. July 3)", about: "only the calendar date of the hearing that already happened or is set, if said", when: (a) => a.hearing === "later" || a.hearing === "couldnotgo" || a.hearing === "missed" || a.hearing === "done" },
     { key: "resolvedOn", kind: "text", more: true, label: "If they closed this once and opened it again: when did they close it? (e.g. May 12)", about: "when the association marked this same matter resolved or closed before opening it again, as a date or month; write yes if it was closed and no date is known; leave out if it was never closed" },
     { key: "nowAbout", kind: "text", more: true, label: "If they now talk about something else under the same notice: what? (e.g. the trim paint)", about: "a different matter the association now raises under the same notice, in a few words; leave out if it is the same matter" },
     { key: "ruleText", kind: "text", long: true, more: true, label: "What the rule says, word for word, if you have it", about: "the exact wording of the association's rule, only the part about this item and only if the person pasted or quoted it" },
@@ -121,7 +123,8 @@ export const fineDispute: FeatureManifest = {
         .filter((l) => l && !/^no (?:fines?|money|amount)\b[^,;]*$/i.test(l)),
       since: oldOf(a),
       say: [...mine.say, ...again.say, ...(v.since && oldOf(a) ? sinceSay(v.since) : []), ...(side ? [/[.!?]$/.test(side) ? side : `${side}.`] : [])],
-      hearing: typeof a.hearing === "string" ? a.hearing : "",
+      /* 自己有事没去成的，不能写成“通知来晚了”（2026-12-23 读帖 1xt8kcc：听证那天在生孩子）。 */
+      hearing: a.hearing === "missed" && ownReason(`${v.fines} ${side}`) ? "couldnotgo" : typeof a.hearing === "string" ? a.hearing : "",
       heardOn: typeof a.heardOn === "string" ? a.heardOn : "",
       plan: ["notme", "disagree", "approved", "fixed"].includes(v.stance) ? "" : texts(a, "plan").plan,
       open: ["", "unclear"].includes(v.stance) && !v.others.trim() && FIXABLE.test(`${v.fines} ${v.side}`),
