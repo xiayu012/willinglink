@@ -8,18 +8,23 @@
 // 读帖 2026-12-23（1y6k7mi：董事会发出节日装饰规定的草稿，还没表决；声明书里没有这一条，改声明书要 75%）：
 // 原来只能写成“请董事会通过一条规则”，等于替董事会提它自己的草稿，还请它表决。草稿这一种改成：表决前先改这几处、说明凭哪条能定、改好的文字先发给业主。
 // 不说董事会无权：权力范围要看声明书和各州法，没有逐州读过。
+/* 读帖 2026-12-23（r/HOA bx3856：草稿要业主在年会上表决，室内刷漆换地板都要全体业主同意；多数业主住在外州）：
+ * 原来的信当成董事会自己表决，问“凭哪条能定，没有就交业主投票”，这里本来就是业主投票；能决定结果的其他业主一封信也没有。
+ * 写了投票时间（vote）就换成：把这一条拆出来单独投、把全文和不到场怎么投告诉每位业主；第二封写给其他业主，请他们读全文、投票。
+ * 只引他抄来的原句和他自己的理由，不点名是谁提的，不说草稿违法。限制到自己家里面（inside）时加该州公寓法那一句。 */
 /* 读帖 2026-12-23（r/HOA 1qnk9l1：新董事想在换屋顶、修外墙、摊派之前先告诉全体业主，不知道怎么跟其他董事开口）：
  * 原来董事发给同事的信和业主写的一样，要“书面告诉我结果和理由”；请大家点头的那份告知信也没有，点头以后还得自己从头写。
  * 加一种 inform：给董事的信请大家同意两件事（先发告知信、开一次说明会），第二封就是给全体业主的告知信，同意后直接发。
  * 告知信只写已知的和还没定的，不说是谁失职，不写没定的价钱；写明这次会不表决，免得业主以为自己能否决或已经同意。 */
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
+import { insideLines } from './inside-unit.mjs';
 
 export const PROPOSAL_DAYS = 14;
 export const PROPOSAL_KINDS = {
   adopt: 'Adopt a new rule or policy',
   change: 'Change an existing rule or policy',
-  draft: 'Change a draft rule before the board votes on it',
+  draft: 'Change a draft rule or bylaw before the vote',
   drop: 'Drop a rule or a plan',
   decide: 'Decide on something the community needs',
   inform: 'Tell all owners about big work before they get the bill',
@@ -37,19 +42,23 @@ const ASK = {
 // 填进来的话有时尾巴带分号、句号打了两个（2026-12-23 线上实测：“committee;.”“palettes.. Owners”），收干净再放进信里。
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' ').replace(/(?<!\.)\.\.(?!\.)/g, '.').replace(/[;,:\s]+$/, ''); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 
-export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, work = '', meeting = '', assessment = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardProposalLetter({ kind = '', proposal = '', why = '', support = '', offer = '', speak = false, director = false, state = '', inside = false, clause = '', vote = '', wrongDate = '', work = '', meeting = '', assessment = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(addDays(today, PROPOSAL_DAYS));
   const draft = kind === 'draft';
   if (kind === 'inform') return informLetter({ work, why, meeting, assessment, hoaName, name, due });
+  const [v, c, d] = [draft ? phrase(vote) : '', draft ? quoted(clause) : '', draft ? sentence(wrongDate) : ''];
   const [p, y, s, o] = [sentence(proposal), sentence(why), sentence(support), sentence(offer)];
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    `${director ? 'As a member of the board, ' : ''}${(ASK[/** @type {keyof typeof ASK} */ (kind)] ?? 'I am asking the board to consider a proposal.')}`,
+    v ? `I am writing about the change to our documents that owners will vote on (${v}). Please change it before the vote.` : `${director ? 'As a member of the board, ' : ''}${(ASK[/** @type {keyof typeof ASK} */ (kind)] ?? 'I am asking the board to consider a proposal.')}`,
+    ...(c ? ['', `The part I mean: "${c}"`] : []),
     ...(p ? ['', `${draft ? 'What I ask to change' : 'The proposal'}: ${p}`] : []),
     ...(y ? [`Why: ${y}`] : []),
     ...(s ? [`Who supports it: ${s}`] : []),
     ...(o ? [`What we offer to put in: ${o}`] : []),
+    ...(draft && inside ? ['', ...insideLines(state), 'If the concern is noise, please write a rule about noise: a sound rating for new hard floors, the same for every home, and a written answer from the board by a set date.'] : []),
+    ...(d ? ['', `About the meeting: ${d}`] : []),
     ...(kind === 'volunteer' ? [
       '',
       'We will not start without written approval. The area stays the association\'s, and the board can set the conditions, for example:',
@@ -60,7 +69,15 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
     ] : []),
     '',
     'Please:',
-    ...(draft ? [
+    ...(draft && v ? [
+      '1. Put this part to its own vote, so that owners can accept the rest without it.',
+      '2. Send every owner the full text, with the wording it replaces, before the vote.',
+      '3. Tell every owner how to vote without attending (proxy, mail or online) and by when, and send the form with the text.',
+      `4. Tell me how many votes this change needs, and which section of our documents says so${speak ? ', and let me speak before the vote' : ''}.`,
+      ...(d ? ['5. Set a date that our documents allow and that owners who work can attend, and send every owner a new notice.'] : []),
+      '',
+      `Please reply to this email by ${due}, and before the vote.`,
+    ] : draft ? [
       `1. Tell me the date of the open meeting where the board will take up the draft${speak ? ', and let me speak before the vote' : ''}.`,
       '2. Tell me which provision of the governing documents lets the board adopt this rule itself. If there is none, please put it to a vote of the owners.',
       '3. Send owners the revised text before the vote, so they can read what is being decided.',
@@ -81,10 +98,15 @@ export function boardProposalLetter({ kind = '', proposal = '', why = '', suppor
 /** 请邻居一起签的要求（2026-12-23，r/HOA 1vnmxt9：想联名请董事会不续约物业，又怕签名的人惹上官司）。
  * 只放请求，不放对谁的指责，签名页也没有留言栏，签的人只对这几句负责；理由留在他自己那封信里。
  * 提案写成“我要……”的不能替别人说，不给联署。
- * @param {{ kind?: string, proposal?: string, director?: boolean }} a @returns {string[]} */
-export function proposalJointItems({ kind = '', proposal = '', director = false }) {
+ * @param {{ kind?: string, proposal?: string, director?: boolean, vote?: string }} a @returns {string[]} */
+export function proposalJointItems({ kind = '', proposal = '', director = false, vote = '' }) {
   const p = String(proposal ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
   if (!p || director || kind === 'inform' || /\b(I|I'm|I'd|me|my|mine)\b/.test(p)) return [];
+  if (kind === 'draft' && phrase(vote)) return [
+    `Before owners vote, change the draft: ${p}`,
+    'Put the disputed part to its own vote, so that owners can accept the rest without it',
+    'Send every owner the full text and the form for voting without attending, before the vote',
+  ];
   if (kind === 'draft') return [
     `Change the draft rule before any vote: ${p}`,
     'Send every owner the revised text and the date of the open meeting where it will be voted on, and let owners speak before the vote',
@@ -94,6 +116,37 @@ export function proposalJointItems({ kind = '', proposal = '', director = false 
     'Tell every owner the date of that meeting in advance, and let owners speak before the vote',
     'Send every owner the result in writing, with the reason if the answer is no',
   ];
+}
+
+/** 抄来的原句：去掉外面的引号。 @param {unknown} s */
+const quoted = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').replace(/^["“”']+|["“”']+$/g, '').replace(/["“”]/g, "'");
+
+/** 业主要表决的草稿：写给其他业主的一封。 */
+export function votersNotice({ kind = '', vote = '', inside = false, clause = '', proposal = '', why = '', wrongDate = '', hoaName = '', name = '', home = '' }) {
+  const v = phrase(vote);
+  if (kind !== 'draft' || !v) return null;
+  const [c, p, y, d] = [quoted(clause), sentence(proposal), sentence(why), sentence(wrongDate)];
+  return {
+    title: 'For the other owners: they decide the vote',
+    recipient: 'Other owners\' emails',
+    subject: 'Please read this before you vote on the change to our documents',
+    watch: false,
+    body: [
+      hoaName ? `To the owners of ${hoaName}` : 'To my fellow owners', '',
+      `We are being asked to vote on a change to our documents (${v}).${inside ? ' It limits what each of us may do inside our own home, whether we live in it or rent it out.' : ''}`,
+      ...(c ? ['', 'This is the part to read closely:', `"${c}"`] : []),
+      ...(y ? ['', `What worries me: ${y}`] : []),
+      ...(p ? ['', `What I asked the board to change: ${p}`] : []),
+      ...(d ? ['', `About the meeting: ${d}`] : []),
+      '',
+      'Please:',
+      '- Ask the board or the manager for the full text, and read it before you vote.',
+      '- Vote, even if you live elsewhere or cannot come. Ask them now how to vote by proxy, by mail or online, and by when.',
+      '- If you want this part changed or voted on separately, tell the board before the meeting.',
+      '- Reply to me with what you think, also if you disagree.',
+      ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+    ].join('\n'),
+  };
 }
 
 const phrase = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').replace(/[.!?;,\s]+$/, '');
