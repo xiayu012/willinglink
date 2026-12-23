@@ -610,6 +610,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(of("fine-dispute")?.body ?? "", /§33-1818/);
   assert.match(of("street-parking")?.body ?? "", /and to the association's attorney/);
   const { withAlsoAsk } = await import("./also-ask");
+  assert.match(withAlsoAsk("Please:\n1. Send me the rule.", ["When will the work be finished?"]), /2\. When will the work be finished\?/);
   assert.match(withAlsoAsk("Please:\n1. Send me the rule.", ["Whether the street is public."]), /2\. Tell me whether the street is public\./);
   assert.match(withAlsoAsk("Please:\n1. Take a vote on it.", ["The last day of the current contract.", "A copy of the contract."]), /2\. Tell me the last day of the current contract\.\n3\. Send me a copy of the contract\./);
   assert.match(withAlsoAsk("Please send me:\n1. The rule.", ["Whether the street is public."]), /2\. Whether the street is public\./);

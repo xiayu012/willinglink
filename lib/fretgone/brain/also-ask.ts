@@ -21,6 +21,8 @@ const CONCEPTS: [ask: RegExp, inLetter: RegExp][] = [
   [/\b(one|single) (written )?(contact|person|point of contact)\b/i, /\b(one|single) (written )?(contact|person|point of contact)\b/i],
   [/^(did|was|has|have|whether|tell me whether)\b.{0,80}\bboard('s)? (vote|voted|approve[d]?|decide[d]?|decision)\b/i, /\bwhether the board (decided|voted|approved)\b/i],
   [/\b(stop|no|halt) (any |all )?(further|more|additional) (work|digging)\b/i, /\bno (further|more) work\b/i],
+  // 今天就要挪车的信里已经请他们查车主、打电话、当天回话（2026-12-23，1938t2m：同一件事又问了三遍）。
+  [/\b(who will (tell|contact|call|ask)|when will)\b.*\b(truck|car|vehicle|pickup|van|suv)\b/i, /\bcall the owner to move it\b/i],
   // “写明是哪一条，没有就书面确认没有”：信里已经分成两条要了（2026-12-23 读帖 1qzue6i、k6a5z2，连着两次重复）。
   [/\b(provision|section|rule)\b.*\bor (confirm|state|say)\b.*\b(none|no such|not exist)/i, /\b(exact )?provision, with its section number\b/i],
 ];
@@ -57,7 +59,9 @@ export function keepAsks(raw: unknown, { said, read, body, covered = [] }: { sai
 
 /** 接在“Send me… / Tell me…”这类要求后面的，“Whether the street…”单独成句读不通：补上动词（2026-12-23 亚利桑那街道停车帖）。清单本身就是名词的不动。 */
 const LOOSE = /^(Whether|What|When|Who|Why|How|Which|The|A|An|Any|Each|Every|All|Written|Copies|Proof|Evidence)\b/;
-const asOrder = (x: string, before: string) => (LOOSE.test(x) && !LOOSE.test(before.replace(/^\d+\.\s+/, "")) ? `${/^(A copy|An? |Copies|Any (record|document|photo)|Written|Proof|Evidence)/.test(x) ? "Send me" : "Tell me"} ${x[0].toLowerCase()}${x.slice(1)}`.replace(/\?$/, ".") : x);
+// “When will the pickup be moved?”接上 Tell me 就成了“Tell me when will the pickup be moved”：倒装的问句本身通顺，照原样留着（2026-12-23，1938t2m）。
+const ASKED = /^(What|When|Who|Why|How|Where) (will|is|are|was|were|can|could|did|does|do|has|have|should|would)\b.*\?$/;
+const asOrder = (x: string, before: string) => (!ASKED.test(x) && LOOSE.test(x) && !LOOSE.test(before.replace(/^\d+\.\s+/, "")) ? `${/^(A copy|An? |Copies|Any (record|document|photo)|Written|Proof|Evidence)/.test(x) ? "Send me" : "Tell me"} ${x[0].toLowerCase()}${x.slice(1)}`.replace(/\?$/, ".") : x);
 
 /** 排进信里：有编号清单就接在最后一组后面续号；没有就在收尾那句之前单列。 */
 export function withAlsoAsk(body: string, asks: string[] | undefined): string {

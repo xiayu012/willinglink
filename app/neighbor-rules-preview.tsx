@@ -6,7 +6,7 @@ import { DraftLinks } from "./webmail-links";
 import { JointLetter } from "./joint-letter";
 import { FillIn, type Field } from "./fill-in";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
-import { PROBLEMS, californiaAdrNote, neighborReport, neighborRulesBoardLetter, neighborRulesJointItems, neighborRulesLetter } from "@/workers/gmail/neighbor-rules.mjs";
+import { PROBLEMS, californiaAdrNote, neighborReport, neighborRulesBoardLetter, neighborRulesJointItems, neighborRulesLetter, neighborRulesSubject, problemKind } from "@/workers/gmail/neighbor-rules.mjs";
 import styles from "./home.module.css";
 
 // 首页浮层：邻居不守规矩（2026-12-16，覆盖地图第一大缺口：噪音、烟味、施工时间、租客、垃圾）。
@@ -54,6 +54,7 @@ export function NeighborRulesPreview() {
     setBoardDraft(neighborRulesBoardLetter({ ...values, problem, state, condo, keepPrivate }));
   }, [state, values, problem, condo, keepPrivate]);
   // 报给有权上门的机关的那份，随页面上填的内容走；停车、烟味等没有对口机关的问题不显示。
+  const blocked = problemKind(problem, values.what) === "car_blocked_now";
   const report = state ? neighborReport({ ...values, problem }) : "";
   return (
     <div className={styles.idrFields}>
@@ -76,12 +77,12 @@ export function NeighborRulesPreview() {
         <>
           <ol className={styles.processList}>
             <li>
-              <h3>Write to your neighbor</h3>
-              <p>A calm note that says what you notice, when, and asks for a change by a date.</p>
+              <h3>{blocked ? "Leave a note on the vehicle" : "Write to your neighbor"}</h3>
+              <p>{blocked ? "Print it or copy it by hand, and add your phone number." : "A calm note that says what you notice, when, and asks for a change by a date."}</p>
             </li>
             <li>
-              <h3>It continues? Write to the board</h3>
-              <p>Ask the board to send the owner a written notice and to tell you in writing what it will do.</p>
+              <h3>{blocked ? "At the same time, write to the board and the manager" : "It continues? Write to the board"}</h3>
+              <p>{blocked ? "They can look up the owner by the resident sticker or plate and call today. Call the manager too if you have the number. A locksmith or roadside service may also be able to open another door for you." : "Ask the board to send the owner a written notice and to tell you in writing what it will do."}</p>
             </li>
           </ol>
           <div className={styles.recordsNote}>
@@ -108,10 +109,11 @@ export function NeighborRulesPreview() {
           <FillIn fields={FIELDS} values={values} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
           <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable letter to your neighbor" rows={13} value={draft} onChange={(event) => setDraft(event.target.value)} />
-            <DraftLinks className={styles.idrOpenMail} to={neighborEmail} subject="A note about the community rules" body={draft} onOpen={() => send("draft_click", reference, state)} />
+            <DraftLinks className={styles.idrOpenMail} to={neighborEmail} subject={blocked ? "Your vehicle is blocking mine" : "A note about the community rules"} body={draft} onOpen={() => send("draft_click", reference, state)} />
           </div>
           <div className={styles.recordsNote}>
-            <h3>It continues after 7 days?</h3>
+            <h3>{blocked ? "The letter to the board and the manager" : "It continues after 7 days?"}</h3>
+            {!blocked && (<>
             <label>
               <span>When you first wrote to your neighbor (e.g. December 16)</span>
               <input type="text" value={values.firstWritten ?? ""} onChange={(event) => setValues((x) => ({ ...x, firstWritten: event.target.value }))} />
@@ -124,10 +126,11 @@ export function NeighborRulesPreview() {
               <input type="checkbox" checked={keepPrivate} onChange={(event) => setKeepPrivate(event.target.checked)} style={{ width: 20, height: 20 }} />
               <span>Ask the board not to give my name to the neighbor.</span>
             </label>
+            </>)}
           </div>
           <div className={styles.idrDraftWrap}>
             <textarea className={styles.idrDraft} aria-label="Editable letter to your board" rows={14} value={boardDraft} onChange={(event) => setBoardDraft(event.target.value)} />
-            <DraftLinks watch className={styles.idrOpenMail} to={boardEmail} subject="Please enforce the community rules" body={boardDraft} onOpen={() => send("draft_click", reference, `${state} board`)} />
+            <DraftLinks watch className={styles.idrOpenMail} to={boardEmail} subject={blocked ? neighborRulesSubject({ problem, what: values.what }) : "Please enforce the community rules"} body={boardDraft} onOpen={() => send("draft_click", reference, `${state} board`)} />
           </div>
           <JointLetter items={neighborRulesJointItems({ problem, what: values.what })} answers={{ ...values, state }} onOpen={() => send("draft_click", reference, `${state} joint`)} />
           {report && (
