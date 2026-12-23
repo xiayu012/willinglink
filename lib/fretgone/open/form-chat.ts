@@ -60,7 +60,7 @@ export const FORMS: Form[] = [
       { key: "what", free: true, about: "what happens, short", kind: "string" },
       { key: "when", free: true, about: "when or how often", kind: "string" },
       { key: "rule", free: true, about: "the rule being broken, if the person names it", kind: "string" },
-      { key: "reported", about: "when the person already reported this to the board or manager, if they did and nothing changed", kind: "string" },
+      { key: "reported", about: "only the date or time (March 3, last month) when the person already reported this to the board or manager and nothing changed; yes if they reported it but gave no date", kind: "string" },
       { key: "keepPrivate", about: "true if the person does not want the neighbor to learn who complained, or fears retaliation", kind: "boolean" },
       ...PEOPLE,
     ],

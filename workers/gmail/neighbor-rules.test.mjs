@@ -61,3 +61,10 @@ console.log('neighbor-rules tests passed');
   assert.match(board, /health department/);
   assert.doesNotMatch(board, /written notice that the rule applies/);
 }
+
+// 报过但没给日期的，不拼出坏句子（2026-12-22）
+{
+  const { neighborRulesBoardLetter: l } = await import('./neighbor-rules.mjs');
+  if (!l({ reported: 'Management sent warnings' }).includes('I have already reported this to the association.')) throw new Error('reported');
+  if (!l({ reported: 'March 3' }).includes('on March 3.')) throw new Error('reported date');
+}
