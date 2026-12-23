@@ -39,6 +39,7 @@ export const recordsReply: FeatureManifest = {
   /* 期限由 [FG-BR] 按州法算，不套通用的 14 天跟进。 */
   watch: false,
   lawSwept: true,
+  noAsks: true,
   fields: [
     { key: "state", kind: "state", label: "Select your state", about: "Select your state", states: REPLY_STATES, required: true, ask: "Which state is the community in?" },
     field({ key: "condo", kind: "check", label: "The community is a condominium", when: (a) => condoMatters(String(a.state)) }),

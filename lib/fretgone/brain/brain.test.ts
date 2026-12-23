@@ -384,6 +384,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(holdsApproval("The board approved it, but I would like a variance for the height"), false);
   assert.equal(holdsApproval("My fence is too tall and they sent a notice"), false);
 }
+// 答应给对方看的清单后面不接追问（2026-12-23 线上实测：查账答复里多出一条“Date the owner's written request was received.”）
+{
+  const made = await talk(undefined, "I am on the board of a Michigan condo. An owner asked for bank statements on December 14, 2026", { call: script({ tool_calls: [call("draft_letter", { id: "records-reply", facts: { state: "Michigan", received: "December 14, 2026", need: ["bank"] }, alsoAsk: ["Date the owner's written request was received."] })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "records-reply");
+  assert.ok(d?.body?.includes("Bank statements"));
+  assert.equal(d?.alsoAsk, undefined);
+  assert.doesNotMatch(d?.body ?? "", /written request was received/);
+}
 {
   const { keepAsks, withAlsoAsk } = await import("./also-ask");
   const ctx = { said: "They charged me $1,000 in late fees and I never got a notice", read: "765 ILCS 605/18(a)(8) ... Section 18.4 of the Act", body: "To the Board\n\nPlease:\n1. Send me an itemized statement.\n2. Reverse the late fees.\n\nPlease reply in writing." };
