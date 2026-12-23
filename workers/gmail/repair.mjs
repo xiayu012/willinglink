@@ -12,6 +12,7 @@ import { groupTag, newGroupRef } from './thread-tags.mjs';
 import { lossKind, lossLawLines, masterPolicyAsk, ownInsurerLetter } from './insured-loss.mjs';
 import { isDryerVent, throughAsks, throughNotice } from './through-home.mjs';
 import { utilityLawLines, utilityStartAsk } from './utility-restore.mjs';
+import { fireAccessLines, harmKind, isRoad, onRoad, roadAsks, roadConsequence, roadDueLines, roadJointItems } from './road-repair.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
 const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10));
 
@@ -78,7 +79,7 @@ const low = (/** @type {string} */ x) => x.replace(/^(The|My|Our|Their|A|An|Othe
 // 地点原话可能自带介词或大写（"By my driveway"、"The hallway"），直接接 at 会变成 "at By my driveway"（2026-12-19 实跑两次）。
 const place = (w) => {
   const x = w.replace(/^(The|My|Our|In|On|At|By|Near|Behind|Under|Next|Between|Outside|Inside|Above|Below|Facing|Along|Across|Beside|Around)\b/, (m) => m.toLowerCase());
-  return /^(in|on|at|by|near|behind|under|next to|between|outside|inside|above|below|facing|along|across|beside|around)\b/.test(x) ? x : `at ${x}`;
+  return /^(in|on|at|by|near|behind|under|next to|between|outside|inside|above|below|facing|along|across|beside|around)\b/.test(x) ? x : `${onRoad(x) ? 'on' : 'at'} ${x}`;
 };
 
 // 栏位问的是“你做不了什么”，常只填动词（“Use the kitchen”），直接接上去不通（2026-12-21 线上抽查）。
@@ -89,6 +90,8 @@ export const insuredLoss = ({ condo = false, problem = '', damage = '', history 
 
 /** 同一件事给业主自己保险公司的一份；不是公寓的漏水火灾就没有。 */
 export const repairInsurerLetter = (/** @type {any} */ a) => (insuredLoss(a) ? ownInsurerLetter({ ...a, cannot: a.urgent && a.cannot ? canNot(t0(a.cannot)) : '', loss: insuredLoss(a) }) : null);
+const HOUSE = /\b(ceilings?|walls?|floors?|flooring|drywall|carpets?|furniture|roof|cabinets?|mold|basement|kitchen|bathroom)\b/i;
+const HURT_ASK = (/** @type {number} */ n) => `${n}. I am giving notice that this has affected my health. Please send this letter to the association's liability insurer and tell me the date it was sent.`;
 const t0 = (/** @type {string} */ x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
 export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', today = fineToday() }) {
@@ -97,7 +100,10 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
   const pest = PEST.test(String(problem));
   const loss = insuredLoss({ condo, problem, damage, history });
-  const insurerAsks = loss ? (/** @type {number} */ n) => masterPolicyAsk(state, loss)(n).map((x, i) => (i ? x : x + KEEP_ASK)) : damage && INSURER_ASK;
+  const road = isRoad(problem, where);
+  // 伤的是人、不是房子：自己的房屋保险不管，信里不能说“会报给我的房屋保险”（2026-12-23，u2sr8w 颠到脖子疼）。
+  const hurt = harmKind(damage) === 'body' && !HOUSE.test(String(damage));
+  const insurerAsks = road ? null : hurt ? HURT_ASK : loss ? (/** @type {number} */ n) => masterPolicyAsk(state, loss)(n).map((x, i) => (i ? x : x + KEEP_ASK)) : damage && INSURER_ASK;
   const pressure = PRESSURE.test(`${problem} ${damage}`);
   const other = throughAsks({ through, visit, state, condo, problem, where }).map((x) => (/** @type {number} */ n) => `${n}. ${x}`);
   const vent = isDryerVent(`${problem} ${where}`) && /\b(clog\w*|block\w*|lint|back\w*|fire|smok\w*|hot|overheat\w*|clean\w*)\b/i.test(`${problem} ${where} ${damage}`);
@@ -110,12 +116,12 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
     problem && /[.!?]\s/.test(t(problem)) ? `I am asking in writing for a repair${where ? ` ${place(t(where))}` : ''}. The problem: ${t(problem)}.` : problem && where && t(problem).length > 90 ? `I am asking in writing for a repair: ${low(t(problem))}.\nWhere: ${low(t(where))}.` : problem ? `I am asking in writing for a repair: ${low(t(problem))}${where ? `, ${place(t(where))}` : ''}.` : `I am asking in writing for a repair${where ? ` ${place(t(where))}` : ''}.`,
     ...(firstReported ? [`First reported: ${t(firstReported)}.`] : []),
     ...(timeline.length ? ['', 'Since then:', ...timeline.map(t => `- ${t}`)] : []),
-    ...(damage ? ['', `It is already causing damage: ${t(damage)}.`] : []),
+    ...(damage ? ['', `It is already causing ${harmKind(damage) === 'body' && !HOUSE.test(damage) ? 'harm' : 'damage'}: ${t(damage)}.`] : []),
     ...(others ? ['', SENTENCE.test(t(others)) ? `This is not only my home: ${low(t(others))}.` : `This is not only my home. Also affected: ${t(others)}.`] : []),
     ...(urgent ? ['', `This is urgent.${cannot ? ` Because of it, ${canNot(t(cannot))}.` : ''}`] : []),
     '',
     'Please:',
-    ...(urgent
+    ...(urgent && !road
       ? [
           `1. Tell me by ${due} the date work will start and who will do it.`,
           // 活在别人家里，他自己请的人进不去：只问从我这边能做的。
@@ -125,11 +131,11 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
           ...[...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]
       : [
-          `1. Tell me in writing, by ${due}, when the repair will be done.`,
-          '2. Tell me who will do it.',
+          road ? `1. Tell me in writing, by ${due}, who on the board or at the management company is in charge of the roads.` : `1. Tell me in writing, by ${due}, when the repair will be done.`,
+          road ? '2. Tell me what road work is planned now, with its dates and contractor. If none is, please say so.' : '2. Tell me who will do it.',
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[...(road ? roadAsks({ redo, damage, due }) : []), ...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && !road && REDO_ASK, unseen && !road && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]),
     ...utilityLawLines(service),
     ...(loss ? lossLawLines(state, loss) : []),
@@ -140,8 +146,10 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
     // 2026-12-18 jimmy：信里写明后果和手段。只在有损害或紧急时写，免得为一个坏掉的小物件搬出查验员和保险。
     ...(vent
       ? ['', `If I have no date by ${due}, I will ask the city or county fire marshal to look at the vent${damage ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : ''}.`]
+      : road
+      ? ['', roadConsequence(due)]
       : damage || urgent || pest
-      ? ['', `If I have no date by ${due}, I will ask ${pest ? 'the city or county health department' : 'city or county code enforcement'} to inspect${loss ? '. My own insurer may also seek recovery from the association' : damage ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : pest ? '' : '. If my home is damaged, I will also report it to my own home insurer'}.`]
+      ? ['', `If I have no date by ${due}, I will ask ${pest ? 'the city or county health department' : 'city or county code enforcement'} to inspect${loss ? '. My own insurer may also seek recovery from the association' : damage && !hurt ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : pest || hurt ? '' : '. If my home is damaged, I will also report it to my own home insurer'}.`]
       // 读帖 2026-12-19：蟑螂、大门坏、井盖异响这类没写“损害”的，以前信里没有任何后果。
       : ['', `If I have no date by ${due}, I will send this request to the other owners and ask that it be put on the agenda of the next board meeting.`]),
     '',
@@ -152,7 +160,8 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
 }
 
 /** 不止一家有这个问题时，请邻居联署的几条（走现成的联名信 [FG-SM]）；没说有别家就不出按钮。只写大家共有的，不带这一家的损失。 */
-export function repairJointItems({ problem = '', others = '', doneAt = '' }) {
+export function repairJointItems({ problem = '', others = '', doneAt = '', where = '', paidFor = '' }) {
+  if (isRoad(problem, where)) return roadJointItems({ problem, paidFor });
   const t = (/** @type {string} */ x) => String(x || '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
   if (!t(others) || !t(problem)) return [];
   return [
@@ -166,6 +175,8 @@ export function repairJointItems({ problem = '', others = '', doneAt = '' }) {
 const TAG = /\[FG-RP-([a-z0-9]{6,12})\]/i;
 export const repairReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
 /** 首页草稿主题："Repair request — California [FG-RP-…]"。 */
+// 修路的案子在标题的州名后带 “(roads)”，到期那封才知道该写路的下一步。
+export const repairIsRoad = (/** @type {string} */ state) => / \(roads\)$/.test(String(state || ''));
 export const repairState = (subject) => String(subject || '').trim().match(/^(?:Urgent )?repair request\s*[—–-]\s*(.+?)\s*\[FG-RP-[a-z0-9]{6,12}\]\s*$/i)?.[1]?.trim() || null;
 export const isUrgentRepair = (subject) => /^\s*urgent repair request/i.test(String(subject || ''));
 const subj = (ref, what) => `${what} [FG-RP-${ref}]`;
@@ -181,9 +192,13 @@ export function repairAck(ref, due) {
 // 让业主直接触发后果；两方以上用我们协作同一件事就行）。读 24 个拖了几个月的维修帖：房子受损的还能走自家保险
 // （保险公司赔了会向协会追），受影响的不止一家时邻居一起上。邻居那封带 [FG-GA]，回复全部由我们计数。
 const oneTap = (subject, body) => `mailto:?cc=${encodeURIComponent('contact@fretgone.com')}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-export function bringOthersIn(sentOn, groupRef = newGroupRef()) {
+export function bringOthersIn(sentOn, groupRef = newGroupRef(), road = false) {
   const neighbors = oneTap(`Is this happening to you too? ${groupTag(groupRef)}`, `On ${sentOn} I asked our board in writing for a repair and have had no answer. If you have the same problem, or a repair of your own that is still waiting, please press Reply all and say which home and since when.`);
   const insurer = oneTap('Claim notice: damage to my home', `On ${sentOn} I asked my association in writing for a repair and have had no answer. My home has been damaged. Please open a claim under my policy and tell me what you need from me. If the association or its insurer is responsible, please pursue them.`);
+  if (road) {
+    const drivers = oneTap(`The condition of our roads ${groupTag(groupRef)}`, `On ${sentOn} I asked our board in writing for a lasting repair of our roads, with dates, bids and costs, and have had no answer. If you want the same, please press Reply all, say so, and tell us which spot is worst for you.`);
+    return ['Bring in the other owners. One tap, sent by you:', `Add their addresses; we count the replies and send you the total in 7 days: ${drivers}`];
+  }
   return [
     'Bring others into it. Each is one tap, sent by you:',
     `1. Your neighbors. Add their addresses; we count the replies and send you the total in 7 days: ${neighbors}`,
@@ -209,7 +224,9 @@ export function inspectorReport(sentOn) {
 export function repairDueEmail(ref, c) {
   // 要放进一键邮件的链接里，发信出口改不到，所以这里就写成人看的日期。
   const sentOn = human(ymd(c.sent_on));
-  const ca = c.state === 'California';
+  const road = repairIsRoad(c.state);
+  const state = String(c.state || '').replace(/ \(roads\)$/, '');
+  const ca = state === 'California';
   return {
     subject: subj(ref, 'No answer yet: next step'),
     body: [
@@ -225,19 +242,21 @@ export function repairDueEmail(ref, c) {
         : ['Send this from your own email:']),
       '',
       '---',
-      ca
+      road
+        ? `${roadDueLines(sentOn)[0]}${ca ? ' Under Civil Code §5915, I also request to meet and confer about it. Please name the director who will meet with me and propose a time within 10 days.' : ''}`
+        : ca
         ? `On ${sentOn} I asked in writing for a repair and have had no answer. Under Civil Code §5915, I request to meet and confer about it. Please name the director who will meet with me and propose a time within 10 days. If nothing is scheduled, I will ask code enforcement to inspect the condition.`
         : `On ${sentOn} I asked in writing for a repair and have had no answer. Please tell me within 7 days when it will be done and who will do it. Please also put it on the agenda of the next board meeting and tell me the date of that meeting. If there is no date, I will ask code enforcement to inspect the condition.`,
       '---',
       'Send it to every director, not only the manager.',
       '',
-      ...inspectorReport(sentOn),
+      ...(road ? fireAccessLines() : inspectorReport(sentOn)),
       '',
-      ...bringOthersIn(sentOn),
+      ...bringOthersIn(sentOn, undefined, road),
       '',
       // 免费 IDR 只在这两个州能用，别的州原来也指过去（2026-12-21）。
-      ...(['California', 'Delaware'].includes(c.state) ? ['If that goes nowhere, our free IDR service can take it from there: https://fretgone.com/#idr-preview', ''] : []),
-      ...whereElse(c.state, 'repair'),
+      ...(['California', 'Delaware'].includes(state) ? ['If that goes nowhere, our free IDR service can take it from there: https://fretgone.com/#idr-preview', ''] : []),
+      ...whereElse(state, 'repair'),
       '',
       'FretGone',
     ].join('\n'),

@@ -1,4 +1,5 @@
 import { repairInsurerLetter, repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
+import { isRoad, ROAD_STEPS, townshipLetter } from "@/workers/gmail/road-repair.mjs";
 import { STATE_NOT_ASKED } from "../common";
 import { type Answers, checks, SIGN, texts, type FeatureManifest } from "../types";
 
@@ -6,6 +7,9 @@ import { type Answers, checks, SIGN, texts, type FeatureManifest } from "../type
 const facts = (a: Answers) => ({ ...a, ...checks(a, "urgent", "noFunds", "waiting", "selfDo", "selling", "redo", "unseen"), condo: a.condo === true || a.homeKind === "condo" });
 
 // 把维修办下来（2026-12-11，CA 阳台门漏水三年、CT 公共门坏了没人排期）。业主写给董事会和物业，抄送我们记期限。
+// 修的是小区自己的路（2026-12-23，u2sr8w）：信、联署、步骤和到期跟进都换成修路的写法，见 road-repair.mjs。
+const road = (a: Answers) => { const x = texts(a, "problem", "where"); return isRoad(x.problem, x.where); };
+
 export const repair: FeatureManifest = {
   id: "repair",
   title: "Get a repair done",
@@ -15,6 +19,7 @@ export const repair: FeatureManifest = {
   audience: "owner",
   card: { group: "repairs", button: "Get a repair done", text: "Asked for months and still waiting? Send the board a written repair request with every date you already asked and a date to answer by. If it stays silent, we send you the next step." },
   steps: (a) => {
+    if (road(a)) return ROAD_STEPS;
     const state = a.state;
     const urgent = a.urgent === true;
     return [
@@ -45,6 +50,7 @@ export const repair: FeatureManifest = {
     { key: "passedTo", kind: "text", more: true, label: "Who else says it is not theirs to fix? (e.g. the city and the builder)", about: "who else the owner asked that said it is not theirs to fix: the city, the county, the builder, another association, a utility; names only, such as: the city and the builder" },
     { key: "doneAt", kind: "text", more: true, label: "Where the same work was already done (e.g. Buildings A and B)", about: "homes or buildings where the HOA already did the same kind of work while the owner is still waiting; places only, no accusations about who lives there" },
     { key: "paidFor", kind: "text", more: true, label: "What owners already paid for this work (e.g. a special assessment in March 2024)", about: "a special assessment or other charge owners already paid for this same work that has not been done: what and when, a short phrase" },
+    { key: "takeover", kind: "text", label: "Has the town or county been asked to take over the roads? What did it say?", about: "Has the town or county been asked to take over the roads? What did it say?", when: road },
     { key: "admitted", kind: "text", more: true, label: "When and how they said it was theirs to fix (e.g. the manager's email of May 3)", about: "only if the HOA or manager earlier said in writing that this is the association's responsibility: who, when and their words if given" },
     { key: "selling", kind: "check", more: true, label: "I am selling or refinancing, and this is holding it up.", about: "true only if the owner said they are selling, planning to sell soon, or refinancing" },
     { key: "selfDo", kind: "check", more: true, label: "If they cannot do it soon, I am willing to have it done myself.", about: "true only if the owner offered or wants to do the work or hire someone themselves" },
@@ -56,14 +62,16 @@ export const repair: FeatureManifest = {
     ...SIGN,
   ],
   // 页面上的标题带州和追踪编号，并抄送给我们：到期没回音由我们跟进（meet-and-confer 或第二封信）。聊天里生成的信没有编号。
-  subject: (a, ref) => `${a.urgent === true ? "Urgent repair request" : "Repair request"}${ref && a.state ? ` — ${a.state} [FG-RP-${ref}]` : ""}`,
+  subject: (a, ref) => `${a.urgent === true ? "Urgent repair request" : "Repair request"}${ref && a.state ? ` — ${a.state}${road(a) ? " (roads)" : ""} [FG-RP-${ref}]` : ""}`,
   cc: "contact@fretgone.com",
   watch: false,
   // 别家也有同样问题的，信下面出“请邻居一起签”（2026-12-23）：一栋楼的阳台、水管，一家催不动，几家一起要的是同一张排期表。
-  joint: (a) => repairJointItems(texts(a, "problem", "others", "doneAt")),
+  joint: (a) => repairJointItems(texts(a, "problem", "others", "doneAt", "where", "paidFor")),
   letter: (a) => repairLetter(facts(a)),
   // 业主自己的保险常在等协会的日期（2026-12-23 bx25n1）：同一天把这份也发给它。
   second: (a) => {
+    const town = road(a) ? townshipLetter(texts(a, "takeover", "where", "name", "home", "hoaName")) : null;
+    if (town) return { title: "To the town or county: what our roads need before it will take them over", recipient: "Town or county road department", subject: "Standards for accepting private roads", body: town, watch: false };
     const body = repairInsurerLetter(facts(a));
     return body ? { title: "To your own insurer: notice of the damage, so it does not wait for the board", recipient: "Your own insurer or adjuster", subject: "Claim notice: damage to my condominium unit", body, watch: false } : null;
   },
