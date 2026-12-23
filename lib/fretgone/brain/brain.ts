@@ -26,6 +26,7 @@ import { recallMoves, saveMove } from "./moves";
 import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
+import { ownCompany } from "@/workers/gmail/home-choice.mjs";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { stateNamed } from "./states";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
@@ -442,6 +443,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "conflict-notice" && got.self === undefined && old?.values.self === undefined && directorAsManager(said)) got.self = true;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
   if (id === "account-dispute" && paidAfterSale(said)) got.problems = [...new Set([...((Array.isArray(got.problems) ? got.problems : Array.isArray(old?.values.problems) ? old?.values.problems : []) as string[]).filter((x) => !["closing", "nopay", "misapplied", "missing", "owed"].includes(x)), "sold"])];
+  // 自己花钱请的公司被要求退掉：没有“怎么通过的规则”可问，改问哪一条管得到业主自己家（2026-12-23 俄亥俄公寓帖，1atib6i）。
+  if (id === "rules-vote" && got.service === undefined && old?.values.service === undefined && ownCompany(said)) got.service = true;
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
   if (id === BUY_ID && isBuyer(said)) {

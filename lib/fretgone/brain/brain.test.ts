@@ -493,6 +493,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
   assert.match(made?.drafts.find((x) => x.id === "pet-rule")?.body ?? "", /walk their dogs on the sidewalks[\s\S]*§46:8B-6/);
 }
+// 自己签的回收公司，董事会要退掉：问哪一条管得到自己家，并给公司一封要团体价的信（2026-12-23，1atib6i）
+{
+  const said = "Ohio condo. Some of us signed up on our own with a different company for trash and recycling. The board is pressuring us to cancel and use the existing trash vendor.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "rules-vote", facts: { state: "Ohio", condo: true, problems: ["unclear"], rule: "we must cancel our own trash company" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "rules-vote");
+  assert.equal(d?.values.service, true);
+  assert.match(d?.body ?? "", /stops an owner from choosing and paying a company[\s\S]*§5311\.081/);
+}
 // 三户公寓，一户不回话：全体通知之外另写一封给他；董事会写给全体业主的信不接“请书面确认章程哪一条”（2026-12-23，13or285）
 {
   const said = "3-unit condo near Boston. The roof leaks. The third owner balked at the cost and now won't talk at all.";
