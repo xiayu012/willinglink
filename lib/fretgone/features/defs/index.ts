@@ -65,6 +65,7 @@ import { presuitOffer } from "./presuit-offer";
 import { projectOversight } from "./project-oversight";
 import { publicRecords } from "./public-records";
 import { receiverNotice } from "./receiver-notice";
+import { recordsReply } from "./records-reply";
 import { records } from "./records";
 import { rejectBudget } from "./reject-budget";
 import { rentalRequest } from "./rental-request";
@@ -131,6 +132,7 @@ export const MANIFEST_BY_ID = {
   "project-oversight": projectOversight,
   "public-records": publicRecords,
   "receiver-notice": receiverNotice,
+  "records-reply": recordsReply,
   "records": records,
   "rental-request": rentalRequest,
   "repair": repair,

@@ -103,7 +103,7 @@ export const RECORDS_LAWS = {
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
   "New Hampshire": {
-    citation: "N.H. Rev. Stat. §356-B:37",
+    citation: "N.H. Rev. Stat. §356-B:37-e",
     note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
   },
   "New Jersey": {
@@ -138,11 +138,11 @@ export const RECORDS_LAWS = {
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
   "South Dakota": {
-    citation: "S.D. Codified Laws §47-28-20",
+    citation: "S.D. Codified Laws §47-24-2",
     note: "The nonprofit-corporation provision applies when the HOA is a nonprofit corporation and the homeowner is a member.",
   },
   Tennessee: {
-    citation: "Tenn. Code §66-27-512",
+    citation: "Tenn. Code §66-27-417",
     note: "The cited provision applies to condominiums; other HOAs may be covered by different law or governing documents.",
   },
   Texas: {

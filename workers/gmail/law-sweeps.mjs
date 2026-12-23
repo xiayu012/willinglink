@@ -2,6 +2,7 @@
 // 比如说波多黎各。反正只要是美国，都要查阅法律”）。写在记忆里的原则没有被执行（当天合并 78 次，总纲只打开过 1 次），所以由测试强制：
 // 代码里每出现一条新的法条引用，这里必须有一条记录，把下面 56 个辖区逐个交代清楚，否则 law-sweeps.test.mjs 失败。
 import { hazardOffice } from './hazard-offices.mjs';
+import { REPLY_LAW } from './records-reply-rules.mjs';
 import { MEETING_STATES } from './special-meeting-states.mjs';
 
 export const JURISDICTIONS = MEETING_STATES;
@@ -318,8 +319,8 @@ export const SWEEPS = [
       'Oklahoma': { has: 'tit. 18 §1065；公寓 tit. 60 §521', url: 'https://www.hopb.co/oklahoma' },
       'Pennsylvania': { has: '68 Pa.C.S. §§3316 and 5316', url: 'https://www.hopb.co/pennsylvania' },
       'South Carolina': { has: '§33-31-1602；公寓 §27-31-180', url: 'https://www.hopb.co/south-carolina' },
-      'South Dakota': { has: 'S.D. Codified Laws §47-28-20', url: 'https://www.hopb.co/south-dakota' },
-      'Tennessee': { has: 'Tenn. Code §66-27-512', url: 'https://www.hopb.co/tennessee' },
+      'South Dakota': { has: 'S.D. Codified Laws §47-24-2', url: 'https://sdlegislature.gov/api/Statutes/47-24-2.html' },
+      'Tennessee': { has: 'Tenn. Code §66-27-417', url: 'https://www.hopb.co/tennessee' },
       'Virginia': { has: '§55.1-1815；公寓 §55.1-1945', url: 'https://www.hopb.co/virginia' },
       'Wisconsin': { has: '§181.1602；公寓 §703.20', url: 'https://www.hopb.co/wisconsin' },
       'Rhode Island': { has: 'R.I. Gen. Laws §34-36.1-3.18', url: 'https://www.hopb.co/rhode-island' },
@@ -329,7 +330,7 @@ export const SWEEPS = [
       'Montana': { has: 'Mont. Code Ann. §35-2-907', url: 'https://www.hopb.co/montana' },
       'New York': { has: 'N-PCL §621；公寓 RPL §339-w', url: 'https://www.hopb.co/new-york' },
       'New Mexico': { has: 'NMSA §47-16-5；公寓 §47-7C-18', url: 'https://www.hopb.co/new-mexico' },
-      'New Hampshire': { has: 'N.H. Rev. Stat. §356-B:37', url: 'https://www.hopb.co/new-hampshire' },
+      'New Hampshire': { has: 'N.H. Rev. Stat. §356-B:37-e', url: 'https://www.hopb.co/new-hampshire' },
       'District of Columbia': { has: 'D.C. Code §42-1903.14', url: 'https://code.dccouncil.gov/us/dc/council/code/sections/42-1903.14' },
       'Puerto Rico': { has: 'Ley 129-2020 (Ley de Condominios), art. 53', url: 'https://www.lexjuris.com/lexlex/leyes2020/lexl2020129.htm' },
       'Guam': { has: '21 GCA §45121', url: 'https://col.guamcourts.gov/sites/default/files/21gc045.pdf' },
@@ -2789,6 +2790,16 @@ export const SWEEPS = [
       const water = hazardOffice(s, 'water');
       const sewage = hazardOffice(s, 'sewage');
       return [s, { has: water.name === sewage.name ? water.name : `${water.name}（水）; ${sewage.name}（污水）`, url: water.url }];
+    })),
+  },
+  {
+    topic: '董事会答复查账请求：期限、收费上限、哪些依法可以不给、能不能问理由（records-reply，规则在 records-reply-rules.mjs）',
+    checked: '2026-12-23',
+    // 每条都读过条文。读到的是哪部法、网址、天数、可扣的几类都在规则表里；美属萨摩亚没有管业主协会的查阅条文，只有一般公司股东查账。
+    citations: ['§100.480', '§10A-3-2.32', '§116.31175', '§14-3-1602', '§32-25.5-3-3', '§33-1258', '§33-1805', '§356-B:37-e', '§450.2487', '§47-24-2', '§47C-3-118', '§47F-3-118', '§48-66-102', '§499C.2', '§514B-154', '§5215(d)', '§5316', '§57-8-17', '§57-8a-227', '§66-27-417', '§720.303', '§94.670'],
+    where: Object.fromEntries(MEETING_STATES.map((s) => {
+      const { hoa, condo } = REPLY_LAW[s];
+      return [s, hoa.none ? { none: true, url: hoa.url } : { has: condo ? `${hoa.cite}；公寓 ${condo.cite}` : hoa.cite, url: hoa.url, read: '2026-12-23 人读过原文' }];
     })),
   },
 ];

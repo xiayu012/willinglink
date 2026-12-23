@@ -32,6 +32,7 @@ const TESTS = [
   'workers/gmail/contest-lien.test.mjs',
   'workers/gmail/presuit-offer.test.mjs',
   'workers/gmail/public-records.test.mjs',
+  'workers/gmail/records-reply.test.mjs',
   'scripts/client-bundle.test.mjs',
   'workers/gmail/received-records.test.mjs',
   'workers/gmail/report-hazard.test.mjs',
