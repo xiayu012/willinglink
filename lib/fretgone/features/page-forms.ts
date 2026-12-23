@@ -33,17 +33,6 @@ const GUIDE_FORMS: Form[] = [
     build: pageOnly,
   },
   {
-    id: "board-seats",
-    title: "Fill empty board seats",
-    fields: [
-      { key: "state", about: "US state of the home, full name", kind: "enum", options: MEETING_STATES },
-      { key: "directors", free: true, about: "how many directors are left on the board, a number", kind: "string", required: true, ask: "How many directors are left on the board?" },
-      { key: "waiting", free: true, about: "repairs or decisions that are stuck because the board is short of people", kind: "string" },
-      { key: "reserves", about: "how well the reserves are funded, as a percentage, only if the person said it", kind: "string" },
-    ],
-    build: pageOnly,
-  },
-  {
     id: "petition",
     title: "Remove directors or call a vote",
     fields: [

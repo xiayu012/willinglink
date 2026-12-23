@@ -9,6 +9,7 @@ import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
 import { changeSaid, cityWantsLetter, developerDecides } from "@/workers/gmail/change-request.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
 import { feeOnMyAccount, payTerms } from "@/workers/gmail/pay-terms.mjs";
+import { asksToResign, leavesAtTermEnd, wantsPeople } from "@/workers/gmail/board-seats.mjs";
 import { paidCollector } from "@/workers/gmail/account-cleared.mjs";
 import { petAllowedWhenBought } from "@/workers/gmail/pet-bought.mjs";
 import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
@@ -462,6 +463,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "pet-rule" && ["", "complaint"].includes(String(given.issue ?? "")) && state.drafts.some((d) => d.id === "violation-response") && !state.drafts.some((d) => d.id === "pet-rule")) return { error: "The reply to the violation notice already asks the board for the rule and the evidence, so a second letter would repeat it. Put anything missing into that one." };
   // 交费日改了、本人还没被收滞纳金：没有账可对，再写账单异议就是同一件事向同一个董事会说两遍（2026-12-23，1mq4xyu）。
   if (id === "account-dispute" && payTerms(theirWords(state)) && !feeOnMyAccount(theirWords(state)) && !isSued(theirWords(state)) && !collectorWrote(theirWords(state))) return { error: "No late fee has reached their account, so there is no bill to dispute. rules-vote covers a moved due date or an earlier late fee and asks for one corrected notice to every home." };
+  // 任期满才走、要的是有人接：给全体业主的信里已经写了他哪天走，再写一封辞职信就是第二封（2026-12-23，1wu0ry6）。他自己说要辞职的照写。
+  if (id === "board-role" && given.mode !== "refuse" && leavesAtTermEnd(theirWords(state)) && wantsPeople(theirWords(state)) && !asksToResign(theirWords(state))) return { error: "They stay until their term ends and want someone to take over, so a resignation letter now is not what they asked for. Draft board-seats with who director and leaving filled in: it tells every owner when they leave and lets each pick a seat or a job." };
   // “买房文件说能养，搬来才说禁养”的那封已经要了规定、票数和登记件，再写“规则怎么通过的”就是第二封（2026-12-23，1dxv3mp）。
   if (id === "rules-vote" && /\b(pets?|dogs?|cats?|animals?)\b/i.test(String(given.rule ?? "")) && state.drafts.some((d) => d.id === "pet-rule" && d.values.issue === "bought")) return { error: "The pet-rule letter already asks this board for the text of the ban, the vote and the recorded copy. Put anything missing into that one." };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
@@ -582,6 +585,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "director-record" && got.sendTo !== "owners" && (got.resident ?? old?.values.resident) !== true && outvotedDirector(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), ...(figureInDoubt(said) ? ["figures"] : []), "minutes"])];
   // 租了多年才听说有旧禁令：不是“拒绝了我选的租客”（2026-12-23，tscc6y）。
   if (id === "rental-request" && longRentedThenBan(said) && !/\b(?:reject|den|refus|turned down)\w*\b[^.!?\n]{0,40}\b(?:tenant|applicant)/i.test(said)) { got.already = true; delete got.rejected; }
+  // 说的是任期满再走，信不能写成收到就生效（2026-12-23，1wu0ry6）。
+  if (id === "board-role" && (got.mode ?? old?.values.mode) === "leave" && got.term === undefined && old?.values.term === undefined && leavesAtTermEnd(said)) got.term = true;
   // 只说以后要罚、还没罚：按“还没有罚款”写。
   if (id === "fine-dispute" && got.noticeOnly === undefined && old?.values.noticeOnly === undefined && fineOnlyThreatened(said)) got.noticeOnly = true;
   // 普通客车被当成商用车：信不能写成“改规矩让工作车留下”，那等于承认了。
