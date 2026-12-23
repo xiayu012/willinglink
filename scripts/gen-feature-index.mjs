@@ -1,9 +1,9 @@
 // 功能名单自动生成（2026-12-18 jimmy：平时开发新功能，就是自动往名单里加；名单是按名字索引的列表）。
 // 扫 lib/fretgone/features/defs/ 里的每个说明书文件，写出 index.ts：按名字索引的 MANIFEST_BY_ID（说明书功能）和 LISTED_BY_ID（专用页面的功能），以及对应的两个列表。
-// 开发（pnpm dev）和构建（pnpm build）开头都会跑它，所以新增一个说明书文件就自动进名单，不用手工登记。
+// 写出来的 index.ts 和 guide-notes.ts 不进仓库（2026-12-23：几个分支同时加功能，天天撞在这两个文件上）。
+// 装依赖（postinstall）、pnpm dev、pnpm build 和用到它们的测试都会先跑它，所以新增一个说明书文件就自动进名单，不用手工登记。
 // 文件名必须是 <编号>.ts，里面必须有且只有一个 `export const xxx: FeatureManifest`（或 `ListedFeature`），编号要和文件名一致；不对就报错停下。
-// 用法：node scripts/gen-feature-index.mjs          写文件
-//       node scripts/gen-feature-index.mjs --check  只检查磁盘上的 index.ts 是不是最新（测试里用）
+// 用法：node scripts/gen-feature-index.mjs（刚合进别人的改动、编辑器说找不到名单时，手工跑一下）
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,7 @@ export function generate() {
     return { id, name: names[0], file: file.slice(0, -3), listed };
   });
   return `// 自动生成，不要手改。来源：这个文件夹里的每个说明书文件。重新生成：node scripts/gen-feature-index.mjs
-// （pnpm dev 和 pnpm build 开头会自动跑；测试会检查它是不是最新。）
+// （装依赖、pnpm dev、pnpm build 和测试都会自动跑；这个文件不进仓库。）
 import { type FeatureManifest, type ListedFeature, withPlainDates } from "../types";
 ${rows.map((r) => `import { ${r.name} } from "./${r.file}";`).join("\n")}
 
@@ -62,31 +62,13 @@ ${rows.join("\n")}
 `;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const next = generate();
-  const file = path.join(dir, "index.ts");
-  const now = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n") : "";
-  if (process.argv.includes("--check")) {
-    if (now !== next) {
-      console.error("lib/fretgone/features/defs/index.ts is out of date. Run: node scripts/gen-feature-index.mjs");
-      process.exit(1);
-    }
-    const notesNow = fs.existsSync(notesFile) ? fs.readFileSync(notesFile, "utf8").replace(/\r\n/g, "\n") : "";
-    if (notesNow !== generateNotes()) {
-      console.error("lib/fretgone/open/guide-notes.ts is out of date. Run: node scripts/gen-feature-index.mjs");
-      process.exit(1);
-    }
-    console.log("feature index is up to date");
-  } else if (now !== next) {
+// 内容没变就不写，免得开发服务器白白重编译。
+export function write() {
+  for (const [file, next] of [[path.join(dir, "index.ts"), generate()], [notesFile, generateNotes()]]) {
+    if (fs.existsSync(file) && fs.readFileSync(file, "utf8") === next) continue;
     fs.writeFileSync(file, next);
-    console.log("feature index written");
-  }
-  if (!process.argv.includes("--check")) {
-    const notes = generateNotes();
-    const old = fs.existsSync(notesFile) ? fs.readFileSync(notesFile, "utf8").replace(/\r\n/g, "\n") : "";
-    if (old !== notes) {
-      fs.writeFileSync(notesFile, notes);
-      console.log("guide notes written");
-    }
+    console.log(`${path.relative(root, file)} written`);
   }
 }
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) write();

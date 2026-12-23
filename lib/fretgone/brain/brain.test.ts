@@ -1,3 +1,4 @@
+import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import { lettersIn, sameNetworkFits } from "./plate";
 import { ourLaw } from "./our-law";

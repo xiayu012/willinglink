@@ -2,7 +2,7 @@
 // 用法：node scripts/review-web-build.mjs <base>；退出码 0 = 通过。
 import { execFileSync } from 'node:child_process';
 
-const diff = execFileSync('git', ['diff', `${process.argv[2] || 'origin/main'}...HEAD`, '--', '.', ':!lib/fretgone/open/guide-notes.ts'], { encoding: 'utf8' });
+const diff = execFileSync('git', ['diff', `${process.argv[2] || 'origin/main'}...HEAD`], { encoding: 'utf8' });
 if (diff.length > 120_000) { console.error('REJECT: too large to review'); process.exit(1); }
 const res = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
   method: 'POST',
