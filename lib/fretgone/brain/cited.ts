@@ -74,41 +74,57 @@ export function unread(text: string, read: string): string[] {
   });
 }
 
-// 只说“条号和期限”没读到：前后句可能已经讲了大方向，说成“这一点我没读过法律”会自相矛盾（2026-12-23 德州罚款题）。
-export const UNREAD = "I have not read the text for the exact section or time limit here, so I am not stating it. Ask me to look it up and I will read it first.";
-export const UNREAD_ZH = "具体条号和期限我没读到原文，先不说。您让我查法条，我读到再告诉您。";
-
 const quoted = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const isDuration = (said: string) => durations(said).some((d) => d.said === said);
 
-/** 只摘掉句子里的条号、期限，意思留着：括号里的出处、“under …”“within …”这类能整段拿走的。摘完还有对不上的，返回空。 */
-function trimmed(sentence: string, read: string): string {
-  let out = sentence;
-  for (const said of unread(sentence, read)) {
-    const x = `${quoted(said)}(?:\\([\\w]+\\))*`;
+/** 从一句话里只拿掉一个没读到的条号或天数，别的字原样留着。 */
+function without(sentence: string, said: string): string {
+  const x = `${quoted(said)}(?:\\([\\w]+\\))*`;
+  // 括号里的出处整个拿走。
+  let out = sentence.replace(new RegExp(`\\s*[(（](?:[^()（）]|\\([^()]*\\))*?${quoted(said)}(?:[^()（）]|\\([^()]*\\))*[)）]`, "g"), "");
+  const zh = /[\u4e00-\u9fff]/.test(sentence);
+  if (isDuration(said)) {
     out = out
-      .replace(new RegExp(`\\s*[(（](?:[^()（）]|\\([^()]*\\))*?${quoted(said)}(?:[^()（）]|\\([^()]*\\))*[)）]`, "g"), "")
-      .replace(new RegExp(`,?\\s*\\b(?:within|under|pursuant to|per)\\s+(?:the )?(?:[A-Z][\\w.]*\\s+){0,4}${x}(?:\\s+(?:of|after|from)\\s+(?:(?:the|a|an|your)\\s+)?(?:incident|notice|date|event|violation|decision|it happen(?:ed|s)))?`, "gi"), "")
-      .replace(new RegExp(`在?${x}(?:之)?(?:以)?内`, "g"), "");
+      .replace(new RegExp(`,?\\s*\\bwithin\\s+(?:the )?${x}(?:\\s+(?:of|after|from)\\s+(?:(?:the|a|an|your)\\s+)?(?:incident|notice|date|event|violation|decision|it happen(?:ed|s)))?`, "gi"), "")
+      .replace(new RegExp(`(?:\\bat least\\s+)?${x}(?:['’]s?)?\\s+(?:(?:advance|prior|written)\\s+)*notice`, "gi"), "advance notice")
+      .replace(new RegExp(`${x}[- ](?=(?:window|period|deadline|notice|wait|limit)\\b)`, "gi"), "")
+      .replace(new RegExp(`(?:\\bat least\\s+)?${x}\\s+(before|in advance)\\b`, "gi"), "$1")
+      .replace(new RegExp(`在?${x}(?:之)?(?:以)?内`, "g"), "")
+      .replace(new RegExp(`(提前)(?:至少)?\\s*${x}`, "g"), "$1")
+      .replace(new RegExp(`(?:\\bat least\\s+)?${x}`, "gi"), zh ? "一定时间" : "a set time");
+  } else {
+    out = out
+      .replace(new RegExp(`,?\\s*\\b(?:under|pursuant to|per)\\s+(?:the )?(?:[A-Z][\\w.]*\\s+){0,4}${x}`, "gi"), "")
+      .replace(new RegExp(`第\\s*${x}\\s*[条章节]`, "g"), "相关条文")
+      .replace(new RegExp(`(\\b(?:the|a|an)\\s+)?${x}`, "gi"), (_m, article?: string) => (zh ? "相关条文" : `${article ?? "the "}statute`));
   }
-  if (out === sentence || unread(out, read).length) return "";
-  out = out.replace(/^(\s*),\s*/, "$1").replace(/ +([,.;!?])/g, "$1");
+  out = out.replace(/^(\s*),\s*/, "$1").replace(/ +([,.;!?，。；])/g, "$1").replace(/(\S) {2,}/g, "$1 ");
   return out.replace(/^(\s*(?:[-•]\s*|\d+[.)]\s+)?)([a-z])/, (_m, a: string, b: string) => a + b.toUpperCase());
 }
 
-/** 没读到的条号或期限拿掉（摘得干净就只摘它，摘不干净整句拿掉），原地放一句固定的话（只放一次）。 */
+// 固定的话只在回话末尾说一次，说清是哪一样没读到。
+export const footer = (zh: boolean, section: boolean, time: boolean) => zh
+  ? `（${[section ? "具体条号" : "", time ? "具体期限" : ""].filter(Boolean).join("和")}我没读到原文，上面就没写。您让我查，我读到再告诉您。）`
+  : `I left out ${[section ? "the exact section number" : "", time ? "the exact time limit" : ""].filter(Boolean).join(" and ")} because I have not read the text for it. Ask me to look it up and I will.`;
+
+/** 只把没读到的条号和天数拿掉，意思留着（2026-12-23：整句换掉时，连“这可能是种族歧视”也一起没了，比多引一个条号害处大）。 */
 export function onlyRead(text: string, read: string): string {
-  let said = false;
-  const zh = /[\u4e00-\u9fff]/.test(text);
-  return sentences(text).map((s) => {
-    if (!unread(s, read).length) return s;
-    const lead = s.match(/^\s*(?:[-•]\s*|\d+[.)]\s+)?/)![0];
+  let section = false;
+  let time = false;
+  const out = sentences(text).map((s) => {
+    const bad = unread(s, read);
+    if (!bad.length) return s;
     const tail = s.match(/\s*$/)![0];
-    const kept = trimmed(s, read).replace(/\s+$/, "");
-    const fixed = said ? "" : zh ? UNREAD_ZH : UNREAD;
-    said = true;
-    if (kept) return `${kept}${fixed && !zh ? " " : ""}${fixed}${tail}`;
-    return fixed ? `${lead}${fixed}${tail}` : tail.includes("\n") ? tail : "";
-  }).join("").replace(/\n{3,}/g, "\n\n").trim();
+    let kept = s.slice(0, s.length - tail.length);
+    for (const said of bad) {
+      if (isDuration(said)) time = true;
+      else section = true;
+      kept = without(kept, said);
+    }
+    return kept + tail;
+  }).join("").trim();
+  if (!section && !time) return text;
+  return `${out}\n\n${footer(/[\u4e00-\u9fff]/.test(text), section, time)}`;
 }
 
 /** 边写边给人看的那一路：攒够整句、查过了才放出去；碰到过不了的就停，整段由最后的成品换上。 */
