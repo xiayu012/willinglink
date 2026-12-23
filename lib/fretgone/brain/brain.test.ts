@@ -413,5 +413,14 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(m.second?.({ state: "Connecticut", problems: ["fees"], details: "x" }), null);
   assert.equal(m.second?.({ state: "Connecticut", problems: ["collection"], sendTo: "collector", details: "x" }), null);
 }
+{
+  const { alsoReady } = await import("./brain");
+  const d = (id: string, title: string, subject: string, body = "x") => ({ id, title, subject, body, missing: [] as string[] });
+  const four = [d("reserve-study", "The board will not plan for big repairs", "Request: the reserve study, funding plan and budget"), d("records", "Get HOA financial records", "HOA records request"), d("petition", "Remove directors or call a vote", "", "")];
+  assert.equal(alsoReady("The reserve study letter is ready on screen.", four), "Also ready below: Get HOA financial records. Also below, to open when you are ready: Remove directors or call a vote.");
+  assert.equal(alsoReady("The reserve letter, the records request and the page to remove directors are ready.", four), "");
+  assert.equal(alsoReady("Your letter is ready.", four.slice(0, 1)), "");
+  assert.equal(alsoReady("They are all on your screen.", four), "");
+}
 console.log("brain ok");
 })();

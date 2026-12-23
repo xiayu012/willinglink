@@ -316,6 +316,26 @@ export function collectorWrote(said: string): boolean {
   return /\b(attorney|lawyer|law firm|law office|collection (agency|company|agent)|debt collector|collections)\b[^.]{0,80}\b(sent|send|wrote|letter|demand|notice|says|saying|claims?)\b|\b(demand|collection) (letter|notice)\b[^.]{0,60}\b(attorney|lawyer|law firm|collection)|律师函|催收(公司|函)/i.test(said);
 }
 
+/** 一轮里写好几封，它常只说其中一封（2026-12-23 加州公寓帖：查账信也写好了，话里只提储备金那封，罢免那页提都没提）。没提到的由代码补一句。
+ * drafts 只传这一轮写的。标题或主题里有实词出现在话里，就算提过。 */
+export function alsoReady(text: string, drafts: Pick<Draft, "id" | "title" | "subject" | "body" | "missing">[]): string {
+  const said = text.toLowerCase();
+  const words = (x: string) => (x.toLowerCase().match(/[a-z]{5,}/g) ?? []).filter((w) => !/^(association|board|letter|request|ready|about|their|these|write|owner|owners|homeowner|homeowners|state|california|before|answer)$/.test(w));
+  const zh = /[\u4e00-\u9fff]/.test(text);
+  const title = (d: { id: string; title: string }) => (zh && cardText(d.id, d.title, "").zh?.title) || d.title;
+  const named = (d: (typeof drafts)[number]) => (zh ? said.includes(title(d)) : words(`${d.title} ${d.subject ?? ""}`).some((w) => said.includes(w)));
+  if (drafts.length < 2) return "";
+  const left = drafts.filter((d) => !named(d));
+  // 一封都对不上时它多半用了自己的说法，全列一遍会重复：只在至少认出一封、又漏了别的时候补。
+  if (!left.length || left.length === drafts.length) return "";
+  const ready = left.filter((d) => d.body).map(title);
+  const open = left.filter((d) => !d.body && !d.missing.length).map(title);
+  return [
+    ready.length ? (zh ? `下面还写好了：${ready.join("；")}。` : `Also ready below: ${ready.join("; ")}.`) : "",
+    open.length ? (zh ? `还有一页等您打开：${open.join("；")}。` : `Also below, to open when you are ready: ${open.join("; ")}.`) : "",
+  ].filter(Boolean).join(zh ? "" : " ");
+}
+
 export function holdsApproval(said: string): boolean {
   return /certificate of compliance|written approval|approval (letter|email)s?|\b(was|were|been|board|committee|developer|arc|acc) approved\b|approved (it|this|them|my|our|the)\b|批准过|合规证书/i.test(said) && !/\b(exception|variance|waiver)\b|通融|豁免/i.test(said);
 }
@@ -730,6 +750,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       return null;
     });
     if (got?.text) {
+      const wroteNow = new Set(steps.filter((x) => x.startsWith("draft_letter:")).map((x) => x.slice(13)));
+      const rest = outsider || channel !== "web" ? "" : alsoReady(got.text, state.drafts.filter((d) => wroteNow.has(d.id)));
+      if (rest) { got.text += `\n\n${rest}`; if (!lite) onText?.(`\n\n${rest}`); }
       const more = outsider ? "" : nuisanceAsk(got.text, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
       if (more) { got.text += `\n\n${more}`; if (channel === "web" && !lite) onText?.(`\n\n${more}`); }
       state.messages.push({ role: "assistant", content: got.text });
