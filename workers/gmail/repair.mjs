@@ -94,7 +94,43 @@ const HOUSE = /\b(ceilings?|walls?|floors?|flooring|drywall|carpets?|furniture|r
 const HURT_ASK = (/** @type {number} */ n) => `${n}. I am giving notice that this has affected my health. Please send this letter to the association's liability insurer and tell me the date it was sent.`;
 const t0 = (/** @type {string} */ x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
-export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', today = fineToday() }) {
+/**
+ * 协会不修，业主愿意自己出钱修，协会又拖着不许（2026-12-23，1k6e51k：连排屋一月冰坝漏水，董事会说只漏过一次不修；她要自己出钱、用协会用过的承包商，
+ * 会长说五月要换两位董事，推到六月底再说，夏天的雨会先来）。
+ * 再问一遍“哪天修”没有用，董事会已经答了。它怕的是担责任和开先例，所以把一段现成的许可摆在它面前：同样材料、有执照有保险、眼下不花协会的钱、谁该付钱两边都不让步，回一句同意就行。
+ * 不说“等选举就是不对”，也不说现任一定能定：请它写出是哪一条不让它现在定。没有许可就动公共部分会惹麻烦，所以只先要一个临时遮盖的许可。
+ */
+function letMeRepair({ due, problem, where, firstReported, timeline, damage, putOff, crew, doneAt, name, home, hoaName }) {
+  const what = low(problem);
+  const wait = /\b(election|elected|new (?:board|directors?|members?)|seats?|term)\b/i.test(putOff);
+  return [
+    hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors', '',
+    `I am asking for written permission to have a repair done at my own cost for now. The problem: ${what}${where ? `, ${place(where)}` : ''}.`,
+    ...(firstReported ? [`First reported: ${firstReported}.`] : []),
+    ...(timeline.length ? ['', 'Since then:', ...timeline.map((/** @type {string} */ x) => `- ${x}`)] : []),
+    ...(damage ? ['', `The damage so far: ${damage}.`] : []),
+    '', `When I offered to do this, I was told: ${putOff}.`,
+    '', 'If the board agrees, a reply with these words is enough:', '',
+    `"The association permits the owner${home ? ` of ${home}` : ''} to have this repaired: ${what}. A licensed and insured contractor${crew ? ` (${crew})` : ''} will do the work, with materials that match what is there. The owner pays for now. Neither the owner nor the association gives up its position on who has to pay in the end."`,
+    '', 'Please:',
+    ...[
+      `Decide this by ${due}, at a special meeting or in another way the governing documents allow.`,
+      ...(wait ? ['If the board believes it cannot decide before new directors take their seats, quote the provision that says so.'] : []),
+      'Until you decide, allow a temporary cover that keeps water and weather out and can be removed. Please answer yes or no.',
+      'If you want conditions (insurance papers, hours, an inspection afterward), list all of them in one reply.',
+      'If the answer is no, give me the reasons in writing, what the association will do instead and when, and who will pay if my home is damaged while we wait.',
+      'Send me any inspection report, photos or bids for this, and the minutes of any vote on it.',
+      ...(doneAt ? [`The association already agreed to the same kind of work elsewhere: ${low(doneAt)}. Tell me what was different.`] : []),
+      "Send this request to every board member, and keep it in the association's records.",
+    ].map((x, i) => `${i + 1}. ${x}`),
+    '', 'I will not start permanent work on anything the association maintains without your written answer.',
+    '', `If I have no answer by ${due}, I will ask the other owners to join me in asking for a special meeting on it${damage ? ', and I will report the damage to my own home insurer' : ''}.`,
+    '', 'Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}
+
+export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', putOff = '', crew = '', today = fineToday() }) {
   const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
@@ -109,6 +145,7 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
   const vent = isDryerVent(`${problem} ${where}`) && /\b(clog\w*|block\w*|lint|back\w*|fire|smok\w*|hot|overheat\w*|clean\w*)\b/i.test(`${problem} ${where} ${damage}`);
   const service = { state, condo, said: [t(problem), t(cannot)] };
   const timeline = String(history || '').split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
+  if (selfDo && t(putOff) && !t(through)) return letMeRepair({ due: human(due), problem: t(problem) || 'the damage', where: t(where), firstReported: t(firstReported), timeline, damage: t(damage), putOff: low(t(putOff)).replace(/^(It|They|He|She|We|This|That|There|Wait|No|Not)\b/, (m) => m.toLowerCase()), crew: t(crew), doneAt: t(doneAt), name, home, hoaName });
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',

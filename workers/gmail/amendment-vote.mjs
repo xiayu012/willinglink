@@ -38,7 +38,7 @@ const num = (/** @type {unknown} */ x) => Number(String(x ?? '').replace(/[%,\s]
 const to = (/** @type {string} */ hoaName) => (t(hoaName) ? `To every owner in ${t(hoaName)}` : 'To every owner');
 const signed = (/** @type {string} */ name, /** @type {string} */ role) => ['', ...([t(name), t(role)].filter(Boolean).length ? [[t(name), t(role)].filter(Boolean).join(', ')] : []), 'For the board'];
 
-/** @typedef {{ stage?: string, changes?: string, reason?: string, rental?: boolean, shortAll?: boolean, rented?: string, homes?: string, docsPct?: string, voteBy?: string, replyTo?: string, results?: string, recorded?: string, starts?: string, state?: string, condo?: boolean, hoaName?: string, name?: string, role?: string, today?: string }} VoteFacts */
+/** @typedef {{ stage?: string, changes?: string, reason?: string, rental?: boolean, shortAll?: boolean, rented?: string, homes?: string, docsPct?: string, voteBy?: string, replyTo?: string, results?: string, recorded?: string, starts?: string, state?: string, condo?: boolean, written?: boolean, hoaName?: string, name?: string, role?: string, today?: string }} VoteFacts */
 
 const shareOf = (/** @type {VoteFacts} */ a) => amendmentShare({ state: a.state, condo: a.condo, docs: num(a.docsPct), homes: num(a.homes), rental: a.rental });
 /** 要多少票的一句。 */
@@ -62,7 +62,47 @@ const rentalLines = (/** @type {VoteFacts} */ a) => {
 
 const counted = (/** @type {unknown} */ x) => (t(x) ? ` We count the ballots on ${t(x).replace(/^(?:on|by) /i, '')}.` : '');
 
+// 章程写明“签了字的书面文件也能修改”的（2026-12-23，r/HOA 10s72ec 佛州）：签字本身就是通过，不是请董事会付表决的联署。
+// 每户一张同意书，逐条勾；没交的算不同意。不引新法条，只按他们章程自己的话。
+/** 用户原话里章程是否允许书面签署通过。 */
+export const writtenRoute = (/** @type {string} */ said) => /\bwritten (?:instrument|consent|agreement)\b[^.?!]{0,60}\bsigned\b|\bsigned (?:by )?[^.?!]{0,40}\bwritten (?:instrument|consent)\b|\bby written consent\b/i.test(said);
+
+function consentLetter(/** @type {VoteFacts} */ a) {
+  const items = itemsOf(a.changes);
+  const s = shareOf(a);
+  const share = s ? `homes holding ${s.words} of all the votes` : 'the share of owners that our declaration requires';
+  const homes = s?.homes ? `, which with one vote for each home is ${s.homes} of our ${num(a.homes)} homes` : '';
+  return [
+    to(a.hoaName ?? ''), '',
+    `We are asking you to sign for ${items.length === 1 ? 'a change' : 'changes'} to our declaration. Our declaration lets it be changed by a written document signed by the required share of owners, so no meeting is needed this way.`, '',
+    ...numbered(items), '',
+    ...(sentence(a.reason) ? [`Why: ${sentence(a.reason)}`, ''] : []),
+    'The exact text that would be recorded is attached. If a line above and the attached text differ, the attached text counts.',
+    ...rentalLines(a), '',
+    `${items.length === 1 ? 'The change is' : 'Each change is'} adopted only if ${share} sign for it${homes}. A home that does not sign counts the same as a no.`, '',
+    `Please read the text, mark the consent form, have the owner or owners on the deed sign it, and return it${t(a.replyTo) ? ` to ${t(a.replyTo)}` : ''}${t(a.voteBy) ? ` by ${t(a.voteBy).replace(/^(?:on|by) /i, '')}` : ''}. If you do not agree, a reply saying so helps us too.`, '',
+    'Nothing changes until enough signed forms are in and the signed amendment is recorded with the county. You will hear the result either way.',
+    '', ...[t(a.name), t(a.role)].filter(Boolean).join(', ').split('\n'),
+  ].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** 一户一张的书面同意书。 */
+function consentForm(/** @type {VoteFacts} */ a) {
+  return [
+    `Written consent to amend the declaration${t(a.hoaName) ? ` of ${t(a.hoaName)}` : ''}`,
+    ...(t(a.replyTo) ? [`Return to: ${t(a.replyTo)}`] : []), '',
+    'I am an owner of the home below. I have read the attached text of the amendment. My signature on this written document adopts each change I mark “I approve”.', '',
+    ...itemsOf(a.changes).flatMap((x, i) => [`${i + 1}. ${sentence(x)}`, '   ( ) I approve     ( ) I do not approve', '']),
+    'Address of the home: ______________________________',
+    'Owner’s name, printed: ______________________________',
+    'Signature: ______________________________   Date: ______________',
+    'Second owner’s name, printed: ______________________________',
+    'Signature: ______________________________   Date: ______________',
+  ].join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
 export function amendmentVoteLetter(/** @type {VoteFacts} */ a = {}) {
+  if (a.written && a.stage !== 'done') return consentLetter(a);
   const items = itemsOf(a.changes);
   const one = items.length === 1;
   const today = a.today ?? fineToday();
@@ -113,6 +153,7 @@ export function amendmentVoteLetter(/** @type {VoteFacts} */ a = {}) {
 
 /** 表决那一步附的选票：一户一张，每条单独勾。 */
 export function amendmentBallot(/** @type {VoteFacts} */ a = {}) {
+  if (a.written) return consentForm(a);
   return [
     `Ballot${t(a.hoaName) ? `, ${t(a.hoaName)}` : ''}: changes to the declaration`,
     ...(t(a.voteBy) ? [counted(a.voteBy).trim()] : []),
