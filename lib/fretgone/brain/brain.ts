@@ -22,7 +22,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
 import { stateNamed } from "./states";
-import { homeKind, onlyTheirKind } from "@/lib/fretgone/features/home-kind";
+import { homeKind, isRenter, onlyTheirKind } from "@/lib/fretgone/features/home-kind";
 import { legalBasis, searchLaw, searchSamples } from "./law-search";
 import { ourLaw } from "./our-law";
 import { type BuildRef, signedBuild } from "./builds";
@@ -298,6 +298,11 @@ export function someoneEntered(said: string): boolean {
   return clauses.some((c) => /\b(entered|came (?:in|into|inside)|went (?:in|into|inside)|walked (?:in|into)|was (?:in|inside) (?:my|our)|were (?:in|inside) (?:my|our)|let (?:themselves|himself|herself) in|broke in(?:to)?|placed|put .{0,40}(?:on|over) .{0,20}?(?:my|our)|removed .{0,40}from (?:my|our)|came (?:on|onto) (?:my|our)|on my property)\b|进了|进来了|闯进/i.test(c) && !/\b(will|would|threaten|may|might|could|plan(?:s|ning)? to|going to)\b|威胁|要进/i.test(c));
 }
 
+/** 他说的是不是“协会要我付楼下（别人屋里）的修理费”。只在已勾“损坏或修理扣款”时用来补勾更准的那一项。 */
+export function billedForOtherUnit(said: string): boolean {
+  return /\b(downstairs|unit below|below (me|mine|us)|(neighbor|neighbour)['’]?s (unit|condo|home|apartment)|(another|other) owner['’]?s (unit|condo|home))\b|楼下/i.test(said) && /\b(bill|bills|billed|billing|charge|charges|charged|charging|invoice|pay for)\b|收(我)?(的)?(钱|费)|账单|要我(付|出)/i.test(said);
+}
+
 export function collectorWrote(said: string): boolean {
   return /\b(attorney|lawyer|law firm|law office|collection (agency|company|agent)|debt collector|collections)\b[^.]{0,80}\b(sent|send|wrote|letter|demand|notice|says|saying|claims?)\b|\b(demand|collection) (letter|notice)\b[^.]{0,60}\b(attorney|lawyer|law firm|collection)|律师函|催收(公司|函)/i.test(said);
 }
@@ -312,6 +317,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const form = formOf(id);
   // 手里有批准的人不写“请通融一次”：那封信开头就认了规矩适用于他（2026-12-23 丙烷罐帖：有开发商合规证书，网站却替他求通融）。他自己要通融才写。
   if (id === "exception-request" && holdsApproval(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They hold an approval, so this letter would concede the rule. Draft violation-response or change-request instead." };
+  // 租客问不出“我的房子归不归协会、我该不该交会费”：那是业主的信（2026-12-23 内华达租客帖：聊天里说的是问街道停车的权限，写出来却是这一封）。
+  if (id === "authority-request" && isRenter(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They rent the home, so this owner's letter is not theirs to send. For parking on the street, draft street-parking." };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
   const facts = Object.fromEntries(Object.entries(given).map(([k, x]) => [k, typeof x === "string" && form?.fields.some((f2) => f2.key === k && f2.kind === "list") ? x.split(/[,;]/).map((y) => y.trim()).filter(Boolean) : x]));
   const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
@@ -334,6 +341,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = dropInventedDates(x, said); if (y) got[k] = y; else delete got[k]; }
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
+  if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
   const added: Record<string, string[]> = {};
@@ -353,6 +361,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (m?.fields.some((x) => x.kind === "state" && x.gate) && !values.state && !gaps.includes("state")) gaps.push("state");
   const kind = homeKind(said);
   if (kind) values.homeKind = kind;
+  // 罚款信按租客写：不说“我的账户”，问清罚的是谁、业主收到通知没有（页面按同一份答案重排，所以存进答案里）。
+  if (id === "fine-dispute" && isRenter(said)) values.renter = true;
   const answers = { ...m?.defaults, ...values };
   const draft: Draft = { id, title: f.title, href: f.href, values, missing: gaps };
   if (m && !gaps.includes("state")) {
@@ -767,7 +777,9 @@ const cleanDrafts = (raw: unknown): Draft[] =>
   (Array.isArray(raw) ? raw : []).flatMap((d) => {
     const f = listed.find((x) => x.id === d?.id);
     const form = f && formOf(f.id);
-    return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? clean(form, (d.values ?? {}) as Record<string, unknown>) : {}, missing: [] }] : [];
+    // 代码自己认出来的两项（独栋还是公寓、是不是租客）不是栏位，clean 会丢掉：带上，不然下一轮页面重排信时又变回业主的说法。
+    const kept = { ...(/^(hoa|condo)$/.test(String(d?.values?.homeKind)) ? { homeKind: String(d.values.homeKind) } : {}), ...(d?.values?.renter === true ? { renter: true } : {}) };
+    return f ? [{ id: f.id, title: f.title, href: f.href, values: form ? { ...clean(form, (d.values ?? {}) as Record<string, unknown>), ...kept } : {}, missing: [] }] : [];
   });
 /** 只有以前写过的信、没有对话原文的一段（邮件第二封来时用）。 */
 export const stateFromLetters = (letters: unknown): BrainState | undefined => {

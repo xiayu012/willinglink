@@ -371,11 +371,26 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(d?.body ?? "", /\d\. Tell me whether the roof is a common element under the declaration\./);
   assert.doesNotMatch(d?.body ?? "", /sue you/);
 }
+// 租客（2026-12-23 内华达帖）：不给业主那封“我的房子归不归协会”；罚款信按租客写。
+{
+  const made = await talk(undefined, "We are renting a house in an HOA in Nevada and got fined for a dying bush", { call: script({ tool_calls: [call("draft_letter", { id: "authority-request", facts: {} }), call("draft_letter", { id: "fine-dispute", facts: { state: "Nevada", fines: "a dying bush" } })] }, { content: "Ready." }) });
+  assert.equal(made?.drafts.some((x) => x.id === "authority-request"), false);
+  assert.match(made?.drafts.find((x) => x.id === "fine-dispute")?.body ?? "", /I rent this home\. I am not its owner\./);
+  // 下一轮浏览器带回来时，这一项还在
+  assert.equal(cleanBrainState(JSON.parse(JSON.stringify(made?.state)))?.drafts.find((x) => x.id === "fine-dispute")?.values.renter, true);
+}
 {
   const { keepAsks } = await import("./also-ask");
   const body = "Please:\n1. Send me an itemized statement for the last 24 months. Show every charge, every payment, and how each payment was applied.\n2. Reverse the late fees.";
   assert.deepEqual(keepAsks(["Provide an itemized statement of every late fee charged, its date and the amount of the payment it was based on.", "Identify the document that governs the auto-draft system and the bank recurring payment."], { said: "", read: "", body }), ["Identify the document that governs the auto-draft system and the bank recurring payment."]);
 }
+{
+  const { billedForOtherUnit } = await import("./brain");
+  assert.equal(billedForOtherUnit("The HOA is repairing the downstairs unit and will bill me for my heater's share"), true);
+  assert.equal(billedForOtherUnit("The HOA charged me $400 for a gate my car hit"), false);
+  assert.equal(billedForOtherUnit("Water from my unit reached the unit below"), false);
+}
+
 {
   const { collectorWrote } = await import("./brain");
   assert.equal(collectorWrote("The association attorney just sent me a demand letter saying I owe $2,130"), true);

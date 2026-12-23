@@ -4,7 +4,9 @@
 // 全部是确定性模板，只填业主自己写的内容，不调模型、不替业主给 HOA 发信。
 import { whereElse } from './state-offices.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
+import { feeLines } from './fee-before-hearing.mjs';
 import { ruleFilingLines } from './rules-recorded.mjs';
+import { cameraLines } from './security-camera.mjs';
 
 const TAG = /\[FG-FN-([a-z0-9]{6,12})\]/i;
 
@@ -151,13 +153,15 @@ export const CA_NEXT = 'If this is not resolved, I will pay the disputed amounts
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;
 
-/** @param {{ state: string, kind: string, fines?: string[], hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean, say?: string[], asks?: string[], hearing?: string, heardOn?: string, refusal?: string, taken?: boolean }} p */
+/** @param {{ state: string, kind: string, fines?: string[], hoaName?: string, name?: string, signingAs?: string, home?: string, others?: string, noticeOnly?: boolean, say?: string[], asks?: string[], hearing?: string, heardOn?: string, refusal?: string, taken?: boolean, renter?: boolean }} p */
 // hearing（读帖 2026-12-19）：missed = 通知来晚了或没收到，没能到场（15gnw32 信在听证后才到，500 美元直接从自动扣款里扣了）；
 //   done = 到场说过了，还是罚，或者一直没给答复（15struu 照片里不是他的车，照罚 1000；15kqdjf；1wja5jj；1fmriw2）。这时再要“给我听证”就不对了。
+// renter（读帖 2026-12-23，内华达四个室友租房，草木和停车连罚三笔）：写信的是租客，不是协会成员。照实说明，问清罚的是谁、业主收到通知没有；
+//   不说谁该付（要看租约），也不要转售文件（那是业主的事）。不引法条。
 // say / asks：业主自己的说法和这种说法该多问的事（2026-12-19：以前这封信没有地方写“不是我”“你们批过”“买房时就这样”）。
 // others：别的住户也有同样的情况却没被罚（2026-12-16，jimmy 提出的“选择性执法”）。不引任何判例，只要求协会书面说明这条规则的执法记录。
 // noticeOnly：只收到违规通知、还没被罚（覆盖地图第二张：违规通知约 600 帖）。信里换成“我对通知有异议”，只要依据、证据、听证，并要求在这之前不罚、不收滞纳金。
-export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]), hearing = '', heardOn = '', refusal = '', taken = false }) {
+export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), hoaName = '', name = '', signingAs = '', home = '', others = '', noticeOnly = false, say = /** @type {string[]} */ ([]), asks = /** @type {string[]} */ ([]), hearing = '', heardOn = '', refusal = '', taken = false, renter = false }) {
   const rule = fineRule(state, kind);
   const perDay = Boolean(rule.daily) && !noticeOnly && /\b(per|a|each|every) day\b|\bdaily\b|\/ ?day\b/i.test([...fines, ...say].join(' '));
   const day = /\d/.test(heardOn) && heardOn.trim().length <= 40 ? heardOn.trim().replace(/^on /i, '').replace(/[.\s]+$/, '') : '';
@@ -167,9 +171,10 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
+    ...(renter ? ['I rent this home. I am not its owner.', ''] : []),
     ...(noticeOnly
       ? (fines.length ? ['I dispute these violation notices:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the violation notice I received.'])
-      : fines.length ? ['I dispute these fines on my account:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the fines on my account.']),
+      : fines.length ? [renter ? 'I dispute these fines:' : 'I dispute these fines on my account:', '', ...fines.map(f => `- ${f}`)] : [renter ? 'I dispute the fines I received.' : 'I dispute the fines on my account.']),
     ...(say.length ? ['', say.join(' ')] : []),
     ...(hearing === 'refused' ? ['', said ? `You have refused to hold a hearing. Your words were: "${said}"` : 'I have not been given a hearing.'] : []),
     // 有的州只有公寓有这条法：没有法可引时整句省掉。
@@ -177,12 +182,15 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...(perDay ? ['', rule.daily] : []),
     // 规则要先登记或先发给业主才算数的州：多问一句日期和登记号（2026-12-23）。
     ...ruleFilingLines(state, kind === 'condo', noticeOnly ? 'the rule the notice relies on' : 'the rule each fine is based on'),
+    ...cameraLines(state, kind === 'condo', ...fines),
+    ...(hearing === 'done' ? [] : feeLines(state, kind === 'condo')),
     ...(others ? ['', `Other homes in the community have the same issue and have not been cited: ${String(others).trim().replace(/[.\s]+$/, '')}.`] : []),
     '',
     'Until this is resolved, please:',
     ...[
       'Tell me in writing which rule each fine is based on.',
       'Send me the date of each violation and the evidence, including who reported it.',
+      ...(renter ? [`Tell me whether ${noticeOnly ? 'each notice is addressed' : 'each fine was charged'} to the owner or to me, and when and where the owner was sent notice of it.`, 'Send the owner a copy of your reply, and tell me which of these items the association expects the owner to take care of and which it expects of me.'] : []),
       // 按天累计的罚款（2026-12-23 北卡帖：听证后以为改好了，四个月后一次算出 6000）：每一天都要有依据。
       ...(perDay ? ['For each daily fine, tell me which hearing decision it rests on and the date of that decision, and show that the violation existed on each day charged.', 'If a daily fine is for something other than the charge decided at that hearing, tell me when notice and a hearing were given for it.'] : []),
       ...(others ? ['Tell me in writing whether this rule has been enforced against other owners in the past two years, and how many notices were sent and when. Names can be left out.'] : []),
@@ -199,11 +207,12 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
         : [
             ...(taken ? ['This amount was already taken with my regular payment. Credit it back to my account while this is open, and show me how the payment was applied.'] : []),
             'Treat these amounts as disputed. No late fees, interest or collection while this is open.',
-            'List them as disputed on any resale or payoff statement.',
+            ...(renter ? [] : ['List them as disputed on any resale or payoff statement.']),
           ]),
     ].map((a, i) => `${i + 1}. ${a}`),
     // 2026-12-18 jimmy：别只做请求。加州这一条协会不能拒绝（§5915(b)(2)，读过原文），第一封信就用。
-    ...(state === 'California' ? ['', CA_IDR, ...(noticeOnly || taken ? [] : ['', CA_NEXT])] : []),
+    // §5915 说的是协会和“会员”之间的争议，租客不是会员，这两段不给租客。
+    ...(state === 'California' && !renter ? ['', CA_IDR, ...(noticeOnly || taken ? [] : ['', CA_NEXT])] : []),
     '',
     'Please reply in writing to this email.',
     ...[name, role, home].filter(Boolean).length ? ['', ...[name, role, home].filter(Boolean)] : [],

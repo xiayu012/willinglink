@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { openMeetingsLetter } from "@/workers/gmail/open-meetings.mjs";
-import { homeKind, onlyTheirKind } from "./home-kind";
+import { homeKind, isRenter, onlyTheirKind } from "./home-kind";
 
 assert.equal(homeKind("We are a single family HOA in North Carolina"), "hoa");
 assert.equal(homeKind("my condo board"), "condo");
@@ -12,3 +12,7 @@ assert.doesNotMatch(onlyTheirKind(body, "condo"), /47F|If instead/);
 assert.match(onlyTheirKind(body, "condo"), /Please send me/);
 assert.equal(onlyTheirKind(body, ""), body);
 console.log("home kind ok");
+
+// 租客（2026-12-23）
+for (const x of ["My three roommates and I are renting a house in an HOA", "We rent a townhome in SoCal", "I'm a tenant in an HOA in Washington state", "I rent from a leasing company", "our landlord forwarded a fine", "我们是租客", "We are renting through a large home rental company", "I rent a condo in a building in Chicago", "Good neighborhood. We rent, and the HOA manages the pool", "The house belongs to an investor and we signed the lease in July"]) assert.equal(isRenter(x), true, x);
+for (const x of ["I want to rent out my condo", "The HOA capped rentals and we are renting our house to a family; my tenant was refused", "I am the owner and I rent a parking space", "We rented the clubhouse for a party", "I own the house and my tenant parks on the street", "The renters next door are loud", "I rent a dumpster for my remodel", "My wife and I are renting our house and moving away", "We are renting the property out", "We rented our house for 9 years before we bought it", "I rented my condo and the tenants car does not fit"]) assert.equal(isRenter(x), false, x);
