@@ -117,11 +117,14 @@ export function reopenedParts({ resolvedOn = '', nowAbout = '' }) {
 }
 
 /** 业主的说法，和这种说法该多问的事。通知（这里）和罚款（defs/fine-dispute.ts）两封信共用，只写这一处。 */
-export function stanceParts({ stance = '', bought = '', approvedOn = '', claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false }) {
+export function stanceParts({ stance = '', bought = '', approvedOn = '', claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, deemed = false }) {
   const when = (/** @type {string} */ x) => t(x).replace(/^(in|on) /i, '');
   const at = (/** @type {string} */ x) => `${/^(?:[a-z]+\.?,? )?\d{4}$/i.test(when(x)) ? 'in' : 'on'} ${when(x)}`;
   const passed = stance === 'approved' && earlierOwner;
-  const say = passed ? 'The association approved this for an earlier owner. It was already in place when I bought the home, and I did not put it up.' : SIDE[/** @type {keyof typeof SIDE} */ (stance)];
+  // 2026-12-23（r/HOA y8na6x，得州：章程写四十五天不书面答复就算批准；刷到一半物业打电话说早就拒了，他没有收到过）：
+  // 没有人批过，写“协会批准了”就是假话。照实说没有收到答复、按哪一条算批准；球在协会：要是答过，拿出哪天、怎么寄的。
+  const lapsed = stance === 'approved' && deemed && !passed;
+  const say = lapsed ? 'I asked for approval first and received no answer in the time our documents allow. They say that a request not answered in time counts as approved.' : passed ? 'The association approved this for an earlier owner. It was already in place when I bought the home, and I did not put it up.' : SIDE[/** @type {keyof typeof SIDE} */ (stance)];
   const asks = /** @type {Record<string, string[]>} */ ({
     theirs: ['The provision of the governing documents that makes this my responsibility. If it is the association\'s, please withdraw the notice and tell me when the association will fix it.'],
     notme: ['How this was connected to my home. Please keep any video or photos from that date. If nothing shows it was my home, please withdraw the notice in writing and remove any charge for it.'],
@@ -141,11 +144,15 @@ export function stanceParts({ stance = '', bought = '', approvedOn = '', claim =
     say: [
       ...(say ? [say] : []),
       ...((stance === 'before' || passed) && t(bought) ? [`I bought it ${at(bought)}.`] : []),
-      ...(stance === 'approved' && t(approvedOn) ? [`The approval is dated ${when(approvedOn)}. I attach a copy, in case it is not in your files.`] : []),
+      ...(stance === 'approved' && !lapsed && t(approvedOn) ? [`The approval is dated ${when(approvedOn)}. I attach a copy, in case it is not in your files.`] : []),
       ...(passed && reapplied ? ['I filed a new application only because the association asked me to. I did not mean by it that the first approval was missing or had ended.'] : []),
     ],
     asks: [
-      ...(passed ? asks.approved.map((x) => x.replace(/can take the approval back, /, 'can take the approval back, or that it ended when the home was sold, ')) : asks[stance] ?? []),
+      ...(lapsed ? [
+        'The date you received my request, and the last day for an answer under our documents.',
+        'If the association answered before that day, a copy of the answer and what shows when and how it was sent to me. If it did not, please confirm in writing that the request counts as approved, and withdraw the notice and any charge for it.',
+        'If something about the work itself is a real problem, what it is. I will meet with the board to work it out.',
+      ] : passed ? asks.approved.map((x) => x.replace(/can take the approval back, /, 'can take the approval back, or that it ended when the home was sold, ')) : asks[stance] ?? []),
       ...(passed ? [
         'Correct the record for this address: it should not say that I made this change without permission.',
         ...(ordered ? ['Put the order to remove it on hold, and put it back before the board together with the earlier approval. Tell me whether the board had that approval in front of it when it decided.'] : []),
@@ -195,7 +202,7 @@ function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
   return before && before > today && before < usual ? before : usual;
 }
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, loose = false, defer = '', likeKind = false, toldOk = '', anyOk = false, allows = '', complaints = false, closedOff = false, enters = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, deemed = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, loose = false, defer = '', likeKind = false, toldOk = '', anyOk = false, allows = '', complaints = false, closedOff = false, enters = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(dueBefore(closing, today));
   const c = t(closing);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
@@ -225,7 +232,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     'Please reply to this email so that we both have a record.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
-  const mine = stanceParts({ stance: partly ? '' : stance, bought, approvedOn, claim, others, earlierOwner, reapplied, ordered });
+  const mine = stanceParts({ stance: partly ? '' : stance, bought, approvedOn, claim, others, earlierOwner, reapplied, ordered, deemed });
   const again = reopenedParts({ resolvedOn, nowAbout });
   const bigger = stance === 'bigger';
   // 一投诉就发通知、从不核实（unproven-notices.mjs）：不问是谁说的，问谁去看过、站在哪里看的。

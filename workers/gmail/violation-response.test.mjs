@@ -104,6 +104,12 @@ assert.match(violationResponseLetter({ stance: 'notme', state: 'Arizona' }), /Th
   assert.match(v({ stance: 'disagree', about: 'my door lock', toldOk: 'the building superintendent said yes in January', today }), /I asked before I did it[\s\S]*who repairs the original/);
   assert.match(v({ stance: 'time', about: 'the shed color', anyOk: true, today }), /One color or product you would accept/);
 }
+{
+  const { violationResponseLetter: v } = await import('./violation-response.mjs');
+  const x = v({ stance: 'approved', about: 'painting my house', deemed: true, state: 'Texas', today: '2026-12-23' });
+  assert.match(x, /received no answer[\s\S]*counts as approved[\s\S]*what shows when and how it was sent/);
+  assert.doesNotMatch(x, /The association approved this/);
+}
 console.log('violation-response tests passed');
 assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to maintain[\s\S]*5\. The provision of the governing documents that makes this my responsibility/);
 
