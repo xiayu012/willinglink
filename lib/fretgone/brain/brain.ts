@@ -368,6 +368,12 @@ export function alsoReady(text: string, drafts: Pick<Draft, "id" | "title" | "su
   ].filter(Boolean).join(zh ? "" : " ");
 }
 
+/** 说的只是停车和街道，没有质疑自己该不该属于协会、该不该交会费（2026-12-23 宾州工作车帖：网站写了“请证明我的房子归协会、我该交会费”）。 */
+export function onlyStreetQuestion(said: string): boolean {
+  return /\b(street|road)s?\b/i.test(said) && /\bpark(ed|ing|s)?\b/i.test(said)
+    && !/\b(dues|assessments?|deed|membership|members?|join(ed)?|belong|valid|legit(imate)?|voluntary|opt out|withdraw|dissolve|never (agreed|signed)|leave the (hoa|association)|developer|started after|have to pay)\b|会费|加入|退出/i.test(said);
+}
+
 export function holdsApproval(said: string): boolean {
   return /certificate of compliance|written approval|approval (letter|email)s?|\b(was|were|been|board|committee|developer|arc|acc) approved\b|approved (it|this|them|my|our|the)\b|批准过|合规证书/i.test(said) && !/\b(exception|variance|waiver)\b|通融|豁免/i.test(said);
 }
@@ -375,12 +381,6 @@ export function holdsApproval(said: string): boolean {
 /** 它不知道时会往栏位里填 “Unknown; …”，信里就成了 “arranged by Unknown”（2026-12-23 得州水压帖）。“Unknown men came in” 是事实，留着。 */
 export function saysUnknown(x: string): boolean {
   return /^\s*(unknown|not (known|sure|stated|specified|provided)|unsure|unclear|n\/a|tbd)\s*($|[;,.:(\u2013\u2014-]|to (me|us)\b|at this (time|point)\b)/i.test(x);
-}
-
-/** 说的只是停车和街道，没有质疑自己该不该属于协会、该不该交会费（2026-12-23 宾州工作车帖：网站写了“请证明我的房子归协会、我该交会费”）。 */
-export function onlyStreetQuestion(said: string): boolean {
-  return /\b(street|road)s?\b/i.test(said) && /\bpark(ed|ing|s)?\b/i.test(said)
-    && !/\b(dues|assessments?|deed|membership|members?|join(ed)?|belong|valid|legit(imate)?|voluntary|opt out|withdraw|dissolve|never (agreed|signed)|leave the (hoa|association)|developer|started after|have to pay)\b|会费|加入|退出/i.test(said);
 }
 
 function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
