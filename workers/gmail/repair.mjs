@@ -12,7 +12,7 @@ import { groupTag, newGroupRef } from './thread-tags.mjs';
 import { lossKind, lossLawLines, masterPolicyAsk, ownInsurerLetter } from './insured-loss.mjs';
 import { isMissingPart, missingPartLetter } from './missing-part.mjs';
 import { isDryerVent, throughAsks, throughNotice } from './through-home.mjs';
-import { utilityLawLines, utilityStartAsk } from './utility-restore.mjs';
+import { utilityLawLines, utilityStartAsk, LOW_PRESSURE } from './utility-restore.mjs';
 import { whoseJointItems, whoseLines } from './unit-line.mjs';
 import { isShellLeak, shellAsks, shellFirst, shellJointItems } from './shell-leak.mjs';
 import { fireAccessLines, harmKind, isRoad, onRoad, roadAsks, roadConsequence, roadDueLines, roadJointItems } from './road-repair.mjs';
@@ -32,7 +32,7 @@ const REPORT_ASK = (n) => `${n}. If anyone has already inspected or looked at th
 const PEST = /\b(rats?|mouse|mice|rodents?|(?:cock)?roach(?:es)?|bed ?bugs?|termites?|bats?|squirrels?|raccoons?|opossums?|possums?|wasps?|hornets?|fleas?|pests?|infestation)\b/i;
 // 读帖 2026-12-23（1du70tr 得州：协会叫人挖了水管，之后全家水压只剩一点）：多半是阀门没开回去，或减压阀被动过，花不了多少钱。
 // 请持证水管工量一次、查阀门，也问问同一条管上的邻居：几家都低就是总管的事，只有一家低才查这一家。不说谁故意调低。
-const PRESSURE = /\bwater pressure\b|\btrickle\b|\bno water\b/i;
+const PRESSURE = new RegExp(`${LOW_PRESSURE}|\\btrickle\\b|\\bno water\\b`, 'i');
 // 公寓没有自家的外墙龙头，也常只是一根立管堵了（读帖 2026-12-23，1g8rzqc）：量出问题的那个龙头，查同一根立管。
 const RISER_ASK = (n) => `${n}. Have a licensed plumber measure the pressure and flow at the tap with the problem, check the valves and the shared pipe that feeds it, and ask the homes on the same pipe whether theirs dropped too. Please send me the findings.`;
 const PRESSURE_ASK = (n) => `${n}. Have a licensed plumber or the water company measure the pressure at an outside tap at my home, check that every valve that was closed is fully open again, and check any pressure regulator that was changed. Please ask the homes on the same line whether theirs dropped too, and send me the readings.`;
