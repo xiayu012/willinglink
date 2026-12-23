@@ -52,6 +52,7 @@ const TESTS = [
   'workers/gmail/neighbor-rules.test.mjs',
   'workers/gmail/resale-docs.test.mjs',
   'workers/gmail/change-request.test.mjs',
+  'workers/gmail/before-you-buy.test.mjs',
   'workers/gmail/conflict-notice.test.mjs',
   'workers/gmail/rental-request.test.mjs',
   'workers/gmail/assessment-increase.test.mjs',

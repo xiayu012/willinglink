@@ -147,4 +147,9 @@ assert.deepEqual(coverage, [], `tools not connected to the AI:\n${coverage.join(
   assert(flowText("decide-without-meeting").includes("stop it on your page and start again"), "decide-without-meeting: the AI cannot read what the director can change");
   for (const f of LISTED) for (const s of f.steps ?? []) assert(flowText(f.id).includes(s.text), `${f.id}: the AI does not get the step "${s.title}"`);
 }
+// 没说要改什么时，不许替用户挑一样（2026-12-23 实测：想挂灯串的人拿到一封申请空调的信）
+{
+  const m = MANIFESTS.find((f) => f.id === "change-request");
+  assert(m && !/air conditioner/i.test(m.letter({ ...m.defaults })), "change-request: the letter asks for an air conditioner nobody mentioned");
+}
 console.log(`feature list ok: ${MANIFESTS.length} manifests + ${LISTED.length} with their own page`);

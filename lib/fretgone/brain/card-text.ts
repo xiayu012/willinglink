@@ -71,6 +71,7 @@ const ZH: Record<string, [string, string]> = {
   "home-business": ["说你不能在家办公", "要确切条款，提出限制条件。"],
   "insurance-request": ["看协会的保险", "索要保单、免赔额和续保情况。"],
   "management-company": ["物业公司不办事", "向董事会要合同和账目，列入议程。"],
+  "before-you-buy": ["买房前先让协会书面答复", "养宠物、停工作车、改房子行不行，成交前先问清、先批好。"],
   "bought-before-assessment": ["刚买房就被摊派", "查清该你担还是卖方担：要转售文件和通过日期，再写对应的信。"],
   "new-owner": ["刚买房连不上协会", "一封信要齐账户、钥匙、门禁和规定。"],
   "open-meetings": ["董事会不开会或不通知", "要下次会议议程和过去的纪要。"],

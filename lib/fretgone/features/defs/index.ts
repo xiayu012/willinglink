@@ -9,6 +9,7 @@ import { askOwners } from "./ask-owners";
 import { assessmentIncrease } from "./assessment-increase";
 import { authorityRequest } from "./authority-request";
 import { bankAccess } from "./bank-access";
+import { beforeYouBuy } from "./before-you-buy";
 import { bindingOrder } from "./binding-order";
 import { boardConduct } from "./board-conduct";
 import { boardDuesNotice } from "./board-dues-notice";
@@ -98,6 +99,7 @@ export const MANIFEST_BY_ID = {
   "account-dispute": accountDispute,
   "assessment-increase": assessmentIncrease,
   "authority-request": authorityRequest,
+  "before-you-buy": beforeYouBuy,
   "board-conduct": boardConduct,
   "board-dues-notice": boardDuesNotice,
   "board-election": boardElection,
