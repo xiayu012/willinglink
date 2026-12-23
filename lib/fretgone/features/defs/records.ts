@@ -1,9 +1,11 @@
 import { courtRoute } from "@/lib/fretgone/court-records/states";
 import { RECORDS, RECORDS_ANSWERS, CONDO_RECORDS_LAWS, recordsNote, recordsRequestLetter } from "@/workers/gmail/records-request.mjs";
 import { STATE } from "../common";
-import { type Answers, checks, choicesOf, lists, SIGN, type FeatureManifest } from "../types";
+import { type Answers, choicesOf, lists, SIGN, type FeatureManifest } from "../types";
 
-const noteOf = (a: Answers) => (typeof a.state === "string" ? recordsNote(a.state, a.condo === true) : undefined);
+/** 勾了公寓，或聊天里他自己说了是公寓。 */
+const condoOf = (a: Answers) => a.condo === true || a.homeKind === "condo";
+const noteOf = (a: Answers) => (typeof a.state === "string" ? recordsNote(a.state, condoOf(a)) : undefined);
 
 // 要文件、要账目。各州条文和信在 records-request.mjs；14 天没回，升级接力给业主下一步（court-records 的各州路线）。
 export const records: FeatureManifest = {
@@ -34,5 +36,5 @@ export const records: FeatureManifest = {
   subject: (a) => (Array.isArray(a.need) && a.need.includes("utilities") ? "Utility bills and high-use alerts" : Array.isArray(a.need) && a.need.includes("openitems") ? "Our open issues list" : "HOA records request"),
   note: (a) => noteOf(a) ?? null,
   paper: (a) => !!noteOf(a)?.includes("certified mail"),
-  letter: (a) => recordsRequestLetter({ ...a, ...lists(a, "need"), ...checks(a, "condo"), court: typeof a.state === "string" && !!courtRoute(a.state) }),
+  letter: (a) => recordsRequestLetter({ ...a, ...lists(a, "need"), condo: condoOf(a), court: typeof a.state === "string" && !!courtRoute(a.state) }),
 };

@@ -6,6 +6,7 @@
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 import { LAW_NOTES } from './law-notes.mjs';
+import { standingLaw } from './election-standing.mjs';
 
 // 2026-12-23（Reddit 1fs6vw1）：通知发了、但卡着最短天数寄、只剩一天报名，信里却写“几乎没有通知”，和事实对不上，董事会一句“我们发了”就能顶回来。所以分成 notice（没通知）和 late（通知太晚）。
 //   佛州、俄州的 HOA 和公寓是两部法。用户说了是哪一种（kind），就只印那一部；没说才两段都印。
@@ -17,6 +18,7 @@ export const ELECTION_PROBLEMS = {
   ballots: 'I question how ballots or proxies were counted',
   records: 'The board will not share election records',
   recall: 'A vote to remove directors is coming and nobody will say who runs it',
+  standing: 'They say I cannot run or vote because of open violations or a balance',
 };
 /** 本州的选举条文，按 HOA / 公寓只留对得上的那段。 @param {string} state @param {string} kind */
 export function electionLaw(state, kind = '') {
@@ -26,8 +28,57 @@ export function electionLaw(state, kind = '') {
   return kind === 'hoa' ? hoa : `If this is a condominium${condo}`;
 }
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
+const cap = (x) => { const s = t(x); return s ? `${s[0].toUpperCase()}${s.slice(1)}.` : ''; };
 
-export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+/** 答复日：平常 7 天；会期更近就提前到开会前 3 天（已经不到 3 天就写“开会之前”）。day 不是能认的日子就按 7 天。 */
+export function standingDue(day, today) {
+  const usual = addDays(today, 7);
+  const m = String(day).match(/^([A-Z][a-z]+)\.? (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?$/);
+  if (!m) return human(usual);
+  const at = (y) => { const d = new Date(`${m[1]} ${m[2]}, ${y} 12:00 UTC`); return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10); };
+  const year = Number(today.slice(0, 4));
+  const meeting = m[3] ? at(m[3]) : [at(year), at(year + 1)].find((d) => d && d >= today) || '';
+  if (!meeting || meeting < today) return human(usual);
+  const before = addDays(meeting, -3);
+  return before <= today ? '' : human(before < usual ? before : usual);
+}
+
+// 读帖 2026-12-23（r/fuckHOA jkabef）：选举前董事会给每个想参选的人开几页违规单，“有未整改的就不能参选、不能投票”；当场又说整改照片还没来得及看。
+// 那位业主靠寄件回执和在场律师才上了选票。所以开会前就把“整改完了、凭哪条、谁来认定、没空看怎么算、有争议的票怎么放”写清。
+// 本州条文在 election-standing.mjs；没有对得上的就不写法律。不说董事会是故意的。
+export function standingLetter({ when = '', bar = '', open = '', done = '', item = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const day = /\d/.test(when) && t(when).length <= 40 ? t(when).replace(/^on /i, '') : '';
+  const money = bar === 'money';
+  const due = standingDue(day, today);
+  const law = standingLaw(state, kind).map((x) => x.law);
+  return [
+    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `I want to run and vote in the election of directors${day ? ` on ${day}` : ''}. I have been told that ${money ? 'an unpaid balance' : 'open violations'} may keep me from doing so. Please settle this with me in writing before the meeting, not at it.`,
+    ...(t(open) ? ['', `What was listed: ${cap(open)}`] : []),
+    ...(t(done) ? [`What I have done: ${cap(done)}${money ? '' : ' I attach photos of the finished work.'}`] : []),
+    ...(law.length ? ['', law.join('\n\n')] : []),
+    '',
+    `Please, ${due ? `by ${due}` : 'before the meeting'}:`,
+    ...[
+      'Confirm in writing that I may run and vote, and that my name will be on the ballot.',
+      money
+        ? 'If you say a balance still stands in the way, send me the itemized amount, what each charge is for, and exactly what I must pay and by when.'
+        : 'If you say an item is still open, tell me which one, the rule and section it comes from, exactly what is left to do, and when you will look at it again before the meeting.',
+      `Send me the provision that keeps an owner with ${money ? 'an unpaid balance' : 'an open violation'} from running or voting, and tell me who decides that and as of what date.`,
+      'Use the same standard for every owner, including the current directors, and tell each owner you find ineligible, with the reason, before the meeting.',
+      'If a question about anyone is still open on the day, let that person run and vote, write the objection in the minutes, and keep those ballots apart so the result can be checked either way.',
+      ...(t(item) ? [`Answer in writing: ${t(item)}.`] : []),
+    ].map((a, i) => `${i + 1}. ${a}`),
+    ...(money ? [] : ['', 'If there is no time to review the finished work before the meeting, please treat it as done for this election. An owner should not lose a vote because a review is late.']),
+    '',
+    'Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}
+
+export function boardElectionLetter({ problems = /** @type {string[]} */ ([]), item = '', when = '', bar = '', open = '', done = '', state = '', kind = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  if (problems.includes('standing')) return standingLetter({ when, bar, open, done, item, state, kind, hoaName, name, home, today });
   const due = addDays(today, ELECTION_DAYS);
   const has = (k) => problems.includes(k);
   // 只认真的日子（“April 19”）；AI 有时把一整句塞进来（“The recall meeting is in two weeks”），那就当没填。

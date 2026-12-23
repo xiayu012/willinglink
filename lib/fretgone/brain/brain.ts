@@ -6,7 +6,8 @@ import { pickFeatures } from "./picker";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
-import { HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID } from "./first-step";
+import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode } from "./first-step";
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { courtStep } from "@/workers/gmail/court-step.mjs";
@@ -304,6 +305,11 @@ export function quotedBy(said: string, words: string): boolean {
   return Boolean(want) && [...said.matchAll(/["\u201c\u300c]([^"\u201c\u201d\u300c\u300d]+)["\u201d\u300d]/g)].some((m) => flat(m[1]).includes(want));
 }
 
+/** 他说过自己去要过、问过、写过信没有：没说过就不能替他写“没有得到答复”。 */
+export function askedRecords(said: string): boolean {
+  return /\b(asked|asking|requested|requests?|requesting|emailed|e-mailed|messaged|wrote|written to|contacted|reached out|demanded|ignor\w+|never (answer|respond|repl|got|sent|gave)\w*|no (reply|answer|response)|(won't|didn't|don't|not) (answer|respond|reply|give|send|share)\w*)\b|要过|问过|发过|写过|没回|不给|拒绝|不理/i.test(said.replace(/\u2019/g, "'"));
+}
+
 /** 只有他说了有人进来过，信里才能写“进了我家”（2026-12-23：律师只是威胁要进，信却写成已经进了）。 */
 export function someoneEntered(said: string): boolean {
   const clauses = said.split(/[.!?。！？;；\n]+/);
@@ -386,6 +392,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
   // 规矩管的是在哪里遛狗，它却当成“对我家狗的投诉”，信里就没有要回人行道（2026-12-23，16skwok）。
   if (id === "pet-rule" && !["stay", "remove", "walk"].includes(String(got.issue ?? old?.values.issue ?? "")) && aboutDogWalking(said)) got.issue = "walk";
+  // 没说过要过记录，信里就不能写“我没有得到答复”；以前还得叫他自己删掉（2026-12-23 迈阿密海滩帖）。
+  if (id === "records" && got.answer === "none" && !askedRecords(said)) delete got.answer;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
@@ -777,6 +785,18 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       return null;
     });
     if (got?.text) {
+      // “全部帮我办”，排在最前的却是联名、罢免、开会那一页，而它没动：代码备好并点名，不留在购物车里等他发现。
+      const mode = channel === "web" && !outsider && offers[0]?.id === "petition" && asksForAll(text) ? petitionMode(theirWords(state)) : null;
+      const home = MEETING_STATES.find((x) => x === knownFacts(state.drafts).state || stateNamed(theirWords(state)).includes(x.toLowerCase()));
+      if (mode && home && !state.drafts.some((d) => d.id === "petition") && !(draftLetter(state, "petition", { mode, state: home }, channel) as { error?: string }).error) {
+        const main = offers.shift();
+        offer = offers[0]?.id;
+        steps.push("start:petition");
+        const zhTitle = /[\u4e00-\u9fff]/.test(got.text) && main?.zh?.title;
+        const line = zhTitle ? `最要紧的一步也备好了，在下面打开：${zhTitle}。` : `The step that decides this is also below, to open when you are ready: ${main?.title}.`;
+        got.text += `\n\n${line}`;
+        if (!lite) onText?.(`\n\n${line}`);
+      }
       const wroteNow = new Set(steps.filter((x) => x.startsWith("draft_letter:")).map((x) => x.slice(13)));
       const rest = outsider || channel !== "web" ? "" : alsoReady(got.text, state.drafts.filter((d) => wroteNow.has(d.id)));
       if (rest) { got.text += `\n\n${rest}`; if (!lite) onText?.(`\n\n${rest}`); }

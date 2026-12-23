@@ -6,6 +6,8 @@ export function homeKind(said: string): HomeKind {
   const not = /\b(not|isn'?t|aren'?t|no) (in )?(an? )?(condo(minium)?s?|town ?ho(me|use)s?|single[- ]family)\b|(不是|非)(公寓|独栋|联排)/gi;
   const denied = said.match(not)?.join(" ") ?? "";
   said = said.replace(not, " ");
+  // 联排样子的公寓（“five-unit townhouse condominium”、“townhouse … condominium association”）：产权是公寓就归公寓法管（2026-12-23 迈阿密海滩帖）。
+  if (/\btown ?ho(me|use)s? (style )?condo(s|minium|miniums)?\b|联排公寓/i.test(said) || (/\btown ?ho(me|use)/i.test(said) && /\bcondo(minium)? association\b/i.test(said))) return "condo";
   const condo = /\bcondo(s|minium|miniums)?\b|公寓/i.test(said);
   const house = (!condo && /condo|公寓/i.test(denied) && /\bhouses?\b/i.test(said)) || /single[- ]family|\bSFH\b|town ?ho(me|use)|planned communit(y|ies)|独栋|联排/i.test(said);
   return condo === house ? "" : condo ? "condo" : "hoa";

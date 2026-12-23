@@ -377,6 +377,15 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
 }
 {
   const { someoneEntered } = await import("./brain");
+  const { askedRecords } = await import("./brain");
+  assert.equal(askedRecords("The board hired a company for $21,000 without any notice or meeting. Dues are heading to $1,500."), false);
+  assert.equal(askedRecords("I emailed the manager for the budget twice"), true);
+  assert.equal(askedRecords("They didn’t respond"), true);
+  const ask = (said: string) => talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "records", facts: { state: "Florida", which: "the management contract", answer: "none" } })] }, { content: "Ready." }) });
+  const fresh = (await ask("Florida, a five-unit townhouse condominium. The board hired a $21,000 manager."))?.drafts[0].body ?? "";
+  assert.match(fresh, /under Florida Statutes §718\.111\(12\), as applicable/);
+  assert.doesNotMatch(fresh, /have not had an answer|under[^.]*720\.303\(4\)/);
+  assert.match((await ask("Florida condo. I asked for the management contract in May."))?.drafts[0].body ?? "", /have not had an answer/);
   assert.equal(someoneEntered("Three board members showed up at my door. The HOA lawyer threatens fines and says they will come onto my property to correct violations."), false);
   assert.equal(someoneEntered("The manager entered my unit on Tuesday without telling me."), true);
   assert.equal(someoneEntered("Contractors came and put plastic over two of my doors."), true);
@@ -437,6 +446,19 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
 {
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
   assert.match(made?.drafts.find((x) => x.id === "pet-rule")?.body ?? "", /walk their dogs on the sidewalks[\s\S]*§46:8B-6/);
+}
+// “全部帮我办”时，排第一的罢免页由代码备好并点名；没说全办就不动（2026-12-23，13ll87n）
+{
+  const cart = async () => ({ ok: true, ids: ["petition", "records"], usd: 0, top: "petition" });
+  const reply = async () => ({ text: "Both letters are ready to review.", usd: 0 });
+  const said = "New Mexico condo. Over half the owners signed a petition for the president to step down, and the vote was cancelled for lack of quorum.";
+  const run = (text: string) => talk(undefined, text, { pick: cart as never, engine: reply as never });
+  const all = await run(`${said} Handle all of it.`);
+  assert.equal(all?.drafts.find((d) => d.id === "petition")?.values.mode, "remove");
+  assert.equal(all?.drafts.find((d) => d.id === "petition")?.values.state, "New Mexico");
+  assert.match(all?.text ?? "", /The step that decides this is also below[^\n]*Remove directors or call a vote\./);
+  assert.equal(all?.offers?.some((o) => o.id === "petition"), false);
+  assert.equal((await run(said))?.drafts.length, 0);
 }
 {
   const { billedForOtherUnit } = await import("./brain");

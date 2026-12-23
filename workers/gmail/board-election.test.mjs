@@ -47,4 +47,25 @@ assert.doesNotMatch(boardElectionLetter({ state: 'Ohio', kind: 'hoa' }), /condom
 assert.doesNotMatch(boardElectionLetter({ state: 'Ohio', kind: 'condo' }), /5312/);
 assert.match(boardElectionLetter({ state: 'Texas', kind: 'condo' }), /209\.00593/);
 assert.doesNotMatch(boardElectionLetter({ problems: ['notice', 'late'] }), /little or no notice/);
+// 2026-12-23：选举前拿未整改的违规挡人
+{
+  const { standingDue } = await import('./board-election.mjs');
+  const pa = boardElectionLetter({ problems: ['standing'], when: 'January 20', open: 'a scrape on the garage door; moss behind a bush', done: 'I repainted the door on January 9 and cleaned the siding', item: 'whether each director is an owner of record', state: 'Pennsylvania', kind: 'hoa', name: 'Ana', today: '2027-01-10' });
+  assert.match(pa, /directors on January 20\. I have been told that open violations may/);
+  assert.match(pa, /What I have done: I repainted[^\n]*siding\. I attach photos/);
+  assert.match(pa, /§5302\(a\)\(11\)[^\n]*only for a period during which[^\n]*remain uncured/);
+  assert.doesNotMatch(pa, /§3302|\[|\.\.|not given a fair way/);
+  assert.match(pa, /Please, by January 17, 2027:/);
+  assert.match(pa, /6\. Answer in writing: whether each director/);
+  assert.match(pa, /treat it as done for this election/);
+  // 没说做完了，就不说有照片
+  assert.doesNotMatch(boardElectionLetter({ problems: ['standing'] }), /photos|§|What was listed/);
+  const mo = boardElectionLetter({ problems: ['standing'], bar: 'money', done: 'I paid the March dues', state: 'Minnesota' });
+  assert.match(mo, /an unpaid balance may keep me/);
+  assert.doesNotMatch(mo, /photos|finished work|open violation/);
+  assert.match(mo, /§515B\.3-110\(a\) makes void/);
+  assert.equal(standingDue('January 20', '2026-12-23'), 'December 30, 2026');
+  assert.equal(standingDue('January 5, 2027', '2027-01-04'), '');
+  assert.equal(standingDue('sometime', '2027-01-04'), 'January 11, 2027');
+}
 console.log('board-election tests passed');
