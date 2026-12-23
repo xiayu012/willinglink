@@ -106,7 +106,7 @@ const STATES = {
     ? { mode: 'approve', pct: 100, base: 'all', min: 10, law: 'Act 129-2020', says: 'improvement works paid for by a special assessment need the unanimous vote of the Council of Owners' }
     : { mode: 'approve', pct: MAJORITY, base: 'voting', min: 1, named: false, law: 'Act 129-2020', says: 'special and urgent works are authorized by a majority of the Council of Owners at a special meeting' } },
   'Rhode Island': { rule: (x) => x.kind === 'condo' ? veto('R.I. Gen. Laws § 34-36.1-3.03(c)', 14, 30) : null },
-  'South Carolina': { rule: (x) => x.kind === 'hoa' ? board('S.C. Code § 27-30-140', 2, 'owners get at least 48 hours’ notice of a meeting that raises the yearly budget') : null },
+  'South Carolina': { rule: (x) => x.kind === 'hoa' ? { ...board('S.C. Code § 27-30-140', 2, 'owners get at least 48 hours’ notice of a meeting that raises the yearly budget'), named: false } : null },
   Tennessee: { rule: (x) => x.improvement ? { mode: 'approve', pct: TWO_THIRDS, base: 'all', min: 10, law: 'Tenn. Code § 66-27-706', says: 'a special assessment for a nonessential amenity needs two-thirds of all members, and owners must be offered a payment plan' } : null },
   Texas: { rule: (x) => x.kind === 'hoa' ? board('Tex. Prop. Code § 209.0051', 10, 'the board votes on a special assessment only in an open meeting that owners were told about beforehand') : null },
   Vermont: {
@@ -124,6 +124,8 @@ const STATES = {
 export const budgetQuestion = (state) => STATES[state]?.budget ?? '';
 /** 本州对这笔特别摊派的规定；金额、预算不知道时按要多走一步的算。没读到返回 null。 */
 export const specialRule = (state, x) => STATES[state]?.rule?.(x) ?? null;
+/** 本州的紧急例外（条文点名的）；condo / hoa 标了只管一种的，对不上就没有。 @returns {Emergency | null} */
+export const emergencyRule = (state, homeKind = '') => { const e = STATES[state]?.emergency; return !e || (e.condo && homeKind === 'hoa') || (e.hoa && homeKind === 'condo') ? null : e; };
 export const hasStateRule = (state) => Boolean(STATES[state]?.rule);
 
 /** x 占 base 的比例够不够 pct；50 的意思是“过半数”，刚好一半不算。 */

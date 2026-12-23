@@ -36,3 +36,10 @@ assert.match(nj, /Our documents say: "The foundation is part of the common eleme
 assert.doesNotMatch(nj, /Who is responsible|temporary cover/);
 // 同一句话管着每一家，邻居可以一起要答复
 assert.match(repairJointItems({ problem: 'shed wall', theirWords: shed.theirWords })[0], /which the association repairs/);
+
+// 坏的是管子：不引讲墙面的法，不问哪一层，不问盖不盖（2026-12-23，1lfokxn）
+const pipe = { state: 'California', condo: true, theirWords: 'utility systems located wholly within the boundaries of a Unit and which service only that Unit', readIt: 'the leak is outside my walls', today: '2026-12-23' };
+const wet = repairLetter({ ...pipe, problem: 'The water supply line to my unit is leaking under the sidewalk' });
+assert.match(wet, /which length of the pipe or line[\s\S]*which side of my shutoff valve/);
+assert.doesNotMatch(wet, /4185|finished surface|which layer|temporary cover/);
+assert.match(repairLetter({ ...pipe, problem: 'The outside wall is rotten next to a drain pipe' }), /4185\(b\)[\s\S]*which layers[\s\S]*temporary cover/);
