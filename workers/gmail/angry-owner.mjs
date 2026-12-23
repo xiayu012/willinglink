@@ -41,3 +41,52 @@ export function officialAddressNotice({ lookalike = '', contact = '', hoaName = 
     'The Board of Directors',
   ].join('\n');
 }
+
+/**
+ * 被骂的是邻居和访客，不是董事会（2026-12-23，r/HOA 8jzowi：九户小区，新业主的母亲说公共街道上的车位是她的，骂停在那里的人，留纸条，还说种族歧视的话）。
+ * 先说清那个地方归谁用，再说收到了什么，请整户人停下；对方有凭据就拿出来，背后有难处也说出来。
+ * 信写给业主，做事的人可以是同住的家人。不罚款，不引法条，不替邻居决定要不要报警或上法院。
+ */
+export function neighborTargetedLetter({ owner = '', place = '', whyOpen = '', reported = '', touched = false, bias = false, contact = '', hoaName = '', name = '', role = '' }) {
+  const asks = [
+    `Let neighbors and their guests use ${t(place) ? 'it' : 'the shared spaces'} without shouting at them, leaving notes or threatening to have a car towed.`,
+    ...(touched ? ['Do not touch anyone else\'s car or belongings.'] : []),
+    ...(bias ? ['Make no remarks about anyone\'s race, religion, origin or disability. Every neighbor has the same right to live here in peace.'] : []),
+    `If you think someone is breaking a rule, write to us at ${t(contact) || 'the association\'s regular contact address'} instead of confronting them.`,
+  ];
+  return [
+    t(owner) ? `Dear ${t(owner)},` : 'Dear neighbor,',
+    '',
+    'The board is writing about how neighbors and their guests are being treated.',
+    ...(t(place) ? ['', `${sentence(place).slice(0, -1)} is not reserved for any one home.${t(whyOpen) ? ` ${sentence(whyOpen)}` : ''} If you have a deed, plat or permit that says otherwise, please send us a copy and we will look at it.`] : []),
+    '',
+    ...(t(reported) ? [`What has been reported to us: ${sentence(reported)} If it did not happen that way, tell us what did.`, ''] : []),
+    'We ask everyone in your home, and your guests, to do the following:',
+    ...asks.map((x, i) => `${i + 1}. ${x}`),
+    '',
+    'If there is a need behind this, such as trouble using your own driveway, tell us. We would like to help find something that works.',
+    '',
+    'This is not a violation notice, and there is no fine. Please reply within 14 days so we know this is settled.',
+    '',
+    `The Board of Directors${t(hoaName) ? `, ${t(hoaName)}` : ''}`,
+    ...(t(name) ? [`Sent for the board by ${[t(name), t(role)].filter(Boolean).join(', ')}`] : []),
+  ].join('\n');
+}
+
+/** 同时给每一户的说明：那个地方谁都能用，遇到事怎么办。不点名，不说是哪一户。 */
+export function sharedPlaceNotice({ place = '', whyOpen = '', contact = '', hoaName = '' }) {
+  if (!t(place)) return '';
+  return [
+    `To every home${t(hoaName) ? ` in ${t(hoaName)}` : ''}`,
+    '',
+    `${sentence(place).slice(0, -1)} is not reserved for any one home.${t(whyOpen) ? ` ${sentence(whyOpen)}` : ''} You and your guests may use it within the posted and local rules.`,
+    '',
+    'If someone tells you otherwise:',
+    '1. You do not have to argue. You can show them this notice.',
+    '2. Write down the date, the time and what was said or done, and keep any note or photo.',
+    `3. Send it to the board at ${t(contact) || 'the association\'s regular contact address'}.`,
+    '4. If someone threatens you or damages your car, call the police. That is your decision, and you do not need the board\'s permission.',
+    '',
+    'The Board of Directors',
+  ].join('\n');
+}
