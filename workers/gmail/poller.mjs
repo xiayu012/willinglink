@@ -42,18 +42,14 @@ import { pickSenderName, validateSenderName } from './sender-names.mjs';
 import { buildBoardReviewReply, classifyAttachment, detectState, isBoardReviewRequest } from './board-review.mjs';
 import { replyText, tag, certifyRequestEmail, meetingDirectors, meetingReference, mimeWithPdf, openingEmail, outcomeOf, papersEmail, parseCertify, parseMeetingTime, parseVote, parseWillingness, resultEmail, willingnessAck } from './board-meeting.mjs';
 import { discussionMessage, discussionReference, homeownerContributions, isDiscussionRequest, summarizeDiscussion } from './financial-discussion.mjs';
+import { readDocument } from './read-document.mjs';
+import { noteReceived, receivedClock, recordsTag } from './received-records.mjs';
 import {
   analyzeFinancialText,
-  buildPrivateFinancialReport,
   collectAttachmentParts,
   extractFinancialAttachment,
-  findFinancialRequestOrigin,
-  FINANCIAL_ANALYSIS_PROMPT_VERSION,
-  isFinancialAttachmentCandidate,
-  matchAttachmentPart,
   parseAddressList,
   parseMailboxAddress,
-  MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS_PER_MESSAGE,
 } from './financial-records.mjs';
 
@@ -82,20 +78,18 @@ try {
     );
   }
 }
-let financialAnalysisEnabled = process.env.FRETGONE_FINANCIAL_ANALYSIS_ENABLED === '1'
-  && Boolean(process.env.AI_GATEWAY_API_KEY?.trim());
-if (financialAnalysisEnabled) {
+// 收回来的材料先读一遍（received-records.mjs）。表没建或没有模型钥匙就不读，收信照常。
+let receivedEnabled = Boolean(process.env.AI_GATEWAY_API_KEY?.trim());
+if (receivedEnabled) {
   try {
-    await sql`select id, analysis from fretgone.financial_records_attachment limit 0`;
-    await sql`select id, homeowner_email from fretgone.financial_records_case limit 0`;
-    await sql`select id, status from fretgone.financial_records_report_delivery limit 0`;
-  } catch (error) {
-    financialAnalysisEnabled = false;
-    console.error('Financial records analysis disabled: its additive database migration is missing or unavailable');
+    await sql`select id from fretgone.received_file limit 0`;
+    await sql`select gmail_message_id from fretgone.received_report limit 0`;
+  } catch {
+    receivedEnabled = false;
+    console.error('Reading received records is off: apply lib/db/migrations/manual/fretgone-received-records.sql and restart');
   }
-} else if (process.env.FRETGONE_FINANCIAL_ANALYSIS_ENABLED === '1') {
-  console.error('Financial records analysis disabled: AI_GATEWAY_API_KEY is missing');
-}
+} else console.error('Reading received records is off: AI_GATEWAY_API_KEY is missing');
+const financialAnalysisEnabled = process.env.FRETGONE_FINANCIAL_ANALYSIS_ENABLED === '1' && Boolean(process.env.AI_GATEWAY_API_KEY?.trim());
 let stopping = false;
 let settlementEnabled = true;
 try {
@@ -181,56 +175,11 @@ function headerMap(message) {
   return new Map((message.payload?.headers || []).map((item) => [String(item.name || '').toLowerCase(), String(item.value || '')]));
 }
 
-async function financialCaseForThread(db, message, subject, body) {
-  if (!financialAnalysisEnabled || !message.threadId) return null;
-  const existing = await db`select id, homeowner_email from fretgone.financial_records_case where gmail_thread_id=${message.threadId} limit 1`;
-  if (existing.length) return existing[0];
-
-  const directRequest = /\b(financial records?|financial statements?|current budget|reserve (?:fund|account|study|records?)|accounting records?|bank statements?|general ledger|transaction records?)\b/i.test(`${subject}\n${body}`);
-  const hasFiles = collectAttachmentParts(message.payload).length > 0;
-  if (!directRequest && !hasFiles) return null;
-
-  const thread = await api(`/threads/${encodeURIComponent(message.threadId)}?format=full`);
-  const entries = await Promise.all((thread.messages || []).map(async (item) => ({
-    ...item,
-    bodyText: await bodyOf(item.payload, item.id),
-  })));
-  const origin = findFinancialRequestOrigin(entries, mailbox);
-  if (!origin) return null;
-  await db`insert into fretgone.financial_records_case (gmail_thread_id, source_gmail_message_id, homeowner_email)
-    values (${origin.threadId}, ${origin.messageId}, ${origin.sender}) on conflict (gmail_thread_id) do nothing`;
-  const rows = await db`select id, homeowner_email from fretgone.financial_records_case where gmail_thread_id=${message.threadId} limit 1`;
-  return rows[0] || null;
-}
-
-async function storeFinancialAttachments(db, message, subject, body) {
-  if (!financialAnalysisEnabled || !message.threadId) return;
-  const allParts = collectAttachmentParts(message.payload);
-  const parts = allParts.slice(0, MAX_ATTACHMENTS_PER_MESSAGE);
-  if (!parts.length) {
-    if (/\b(financial records?|financial statements?|current budget|reserve (?:fund|account|study|records?)|accounting records?|bank statements?|general ledger|transaction records?)\b/i.test(`${subject}\n${body}`)) {
-      await financialCaseForThread(db, message, subject, body);
-    }
-    return;
-  }
-  const financeCase = await financialCaseForThread(db, message, subject, body);
-  for (const [index, part] of allParts.entries()) {
-    const attachedToCase = Boolean(financeCase);
-    const candidate = isFinancialAttachmentCandidate(part, subject, body);
-    if (!attachedToCase && !candidate) continue;
-    const tooMany = index >= MAX_ATTACHMENTS_PER_MESSAGE;
-    const tooLarge = attachedToCase && part.declaredSize > MAX_ATTACHMENT_BYTES;
-    const status = !attachedToCase ? 'unlinked' : tooMany || tooLarge ? 'too_large' : 'pending';
-    const errorCode = !attachedToCase ? 'no_verified_request_thread' : tooMany ? 'attachment_count_limit' : tooLarge ? 'byte_limit' : null;
-    await db`insert into fretgone.financial_records_attachment (
-      case_id, gmail_message_id, gmail_thread_id, gmail_attachment_id,
-      filename, mime_type, byte_size, status, error_code
-    ) values (
-      ${financeCase?.id || null}, ${message.id}, ${message.threadId}, ${part.attachmentId},
-      ${part.filename}, ${part.mimeType}, ${part.declaredSize || 0},
-      ${status}, ${errorCode}
-    ) on conflict (gmail_message_id, gmail_attachment_id) do nothing`;
-  }
+/** 有人交来了要过的材料：登记下来，读在收信事务外面做。放进单独的保存点，出错只丢这一步，不连累整轮收信。 */
+async function noteReceivedMail(db, m, h, body) {
+  const thread = async () => Promise.all(((await api(`/threads/${encodeURIComponent(m.threadId)}?format=full`)).messages || []).map(async (item) => ({ ...item, bodyText: await bodyOf(item.payload, item.id) })));
+  await db.savepoint((sp) => noteReceived({ db: sp, message: m, subject: h.get('subject') || '', body, sender: parseMailboxAddress(h.get('from')), to: h.get('to'), cc: h.get('cc'), mailbox, thread, today: fineToday() }))
+    .catch(e => console.error('Received records not noted:', e.message));
 }
 
 // 发起人从自己邮箱发出的会议邮件（抄送 contact@）。邮件本身就证明了发起人身份，
@@ -509,6 +458,8 @@ async function saveMessage(db, id, enableReply = false) {
     await handleCourtDateMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, today: fineToday() }).catch(e => console.error('Court date mail failed:', e.message));
     return null;
   }
+  // 带编号的索取（要记录、工程文件、公开记录……）有了回信：附件先替业主读一遍。各自的流程照走。
+  if (receivedEnabled && enableReply && inserted.length && recordsTag(h.get('subject'))) await noteReceivedMail(db, m, h, body);
   // 留置权异议的期限 [FG-LN]：业主把送达日期发来，到期前后提醒，没起诉就给下一份文书。
   if (lienReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
@@ -806,7 +757,8 @@ async function saveMessage(db, id, enableReply = false) {
       }
     }
   }
-  await storeFinancialAttachments(db, m, h.get('subject') || '', body);
+  // 没带编号的邮件线：线上有人要过文件、现在有人把文件交来了。
+  if (receivedEnabled && enableReply && inserted.length) await noteReceivedMail(db, m, h, body);
   if (!enableReply || !isIdrRequest(body)) return null;
   const reply = buildIdrReply(m, mailbox);
   if (!reply) return null;
@@ -850,142 +802,20 @@ async function profile() {
   return p.historyId;
 }
 
-function safeProcessingError(error) {
-  const message = String(error instanceof Error ? error.message : error);
-  const known = message.match(/^(?:ai_gateway_http_\d+|missing_ai_gateway_key|ai_gateway_empty_output|invalid_model_json|invalid_model_shape|document_parse_failed|no_selectable_text|unsupported_file_type|byte_limit|page_limit|invalid_pdf_signature|invalid_xlsx_signature|empty_spreadsheet)$/);
-  return known?.[0] || 'processing_failed';
+/** 按登记时的次序取回附件；同一封信的附件次序不变，编号会变，所以不用编号。 */
+async function receivedPart(messageId, part) {
+  const message = await api(`/messages/${encodeURIComponent(messageId)}?format=full`);
+  const p = collectAttachmentParts(message.payload)[part];
+  if (!p) throw new Error('attachment missing');
+  const data = p.inlineData || (await api(`/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(p.attachmentId)}`)).data;
+  return Buffer.from(data || '', 'base64url');
 }
-
-async function claimFinancialAttachment() {
-  return sql.begin(async db => {
-    await db`update fretgone.financial_records_attachment set status='pending', updated_at=now()
-      where status='processing' and updated_at < now() - interval '15 minutes' and attempt_count < 3`;
-    await db`update fretgone.financial_records_attachment set status='failed', error_code='worker_interrupted', updated_at=now()
-      where status='processing' and updated_at < now() - interval '15 minutes' and attempt_count >= 3`;
-    const rows = await db`update fretgone.financial_records_attachment
-      set status='processing', attempt_count=attempt_count + 1, updated_at=now()
-      where id=(select id from fretgone.financial_records_attachment where status='pending' and attempt_count < 3 order by created_at for update skip locked limit 1)
-      returning id, case_id, gmail_message_id, gmail_thread_id, gmail_attachment_id, filename, mime_type, byte_size, attempt_count`;
-    return rows[0] || null;
-  });
-}
-
-async function sendFinancialReportForMessage(messageId) {
-  const cases = await sql`select c.id, c.homeowner_email from fretgone.financial_records_case c
-    join fretgone.financial_records_attachment a on a.case_id=c.id
-    where a.gmail_message_id=${messageId} limit 1`;
-  if (!cases.length) return;
-  const financeCase = cases[0];
-  const rows = await sql`select id, filename, status, error_code as "errorCode", analysis from fretgone.financial_records_attachment
-    where case_id=${financeCase.id} and gmail_message_id=${messageId} order by id`;
-  if (!rows.length || rows.some(row => ['pending', 'processing'].includes(row.status))) return;
-  const claimed = await sql`insert into fretgone.financial_records_report_delivery (case_id, gmail_message_id, recipient_email, status)
-    values (${financeCase.id}, ${messageId}, ${financeCase.homeowner_email}, 'sending') on conflict (case_id, gmail_message_id) do nothing returning id`;
-  if (!claimed.length) return;
-
-  const body = buildPrivateFinancialReport({ caseNumber: financeCase.id, attachments: rows });
-  try {
-    const sent = await sendFinancialReportViaGmailApi({
-      mailbox,
-      recipient: financeCase.homeowner_email,
-      subject: `HOA records review — case ${financeCase.id}`,
-      body,
-    }, { accessToken, request: fetch });
-    await sql`update fretgone.financial_records_report_delivery
-      set status='sent', sent_message_id=${sent.gmailMessageId}, updated_at=now() where id=${claimed[0].id}`;
-  } catch (error) {
-    const status = error?.outcome === 'rejected' ? 'failed' : 'unknown';
-    await sql`update fretgone.financial_records_report_delivery set status=${status}, updated_at=now() where id=${claimed[0].id}`;
-    console.error(`Financial report delivery ${status}; no automatic resend (case ${financeCase.id})`);
-  }
-}
-
-async function sendReadyFinancialReports() {
-  // A process may stop after claiming a delivery but before recording Gmail's
-  // response. Mark stale claims unknown; never retry them automatically since
-  // Gmail may already have accepted the message.
-  await sql`update fretgone.financial_records_report_delivery
-    set status='unknown', updated_at=now()
-    where status='sending' and updated_at < now() - interval '15 minutes'`;
-  const ready = await sql`select distinct a.gmail_message_id
-    from fretgone.financial_records_attachment a
-    where a.case_id is not null
-      and a.status not in ('pending', 'processing')
-      and not exists (
-        select 1 from fretgone.financial_records_attachment pending
-        where pending.gmail_message_id=a.gmail_message_id and pending.status in ('pending', 'processing')
-      )
-      and not exists (
-        select 1 from fretgone.financial_records_report_delivery d
-        where d.case_id=a.case_id and d.gmail_message_id=a.gmail_message_id
-      )
-    order by a.gmail_message_id limit 20`;
-  for (const row of ready) await sendFinancialReportForMessage(row.gmail_message_id);
-}
-
-async function finishFinancialAttachment(task, update) {
-  await sql`update fretgone.financial_records_attachment set
-      status=${update.status}, byte_size=${update.byteSize ?? 0}, sha256=${update.sha256 ?? null},
-      error_code=${update.errorCode ?? null}, analysis=${sql.json(update.analysis ?? null)},
-      model_id=${update.modelId ?? null}, prompt_version=${update.promptVersion ?? null},
-      analyzed_at=${update.status === 'analyzed' ? new Date() : null}, updated_at=now()
-    where id=${task.id}`;
-  await sendFinancialReportForMessage(task.gmail_message_id);
-}
-
-async function processFinancialAttachments() {
-  if (!financialAnalysisEnabled) return;
-  for (let count = 0; count < 10 && !stopping; count++) {
-    const task = await claimFinancialAttachment();
-    if (!task) break;
-    try {
-      const message = await api(`/messages/${encodeURIComponent(task.gmail_message_id)}?format=full`);
-      const attachment = matchAttachmentPart(collectAttachmentParts(message.payload), {
-        attachmentId: task.gmail_attachment_id,
-        filename: task.filename,
-        mimeType: task.mime_type,
-      });
-      if (!attachment) {
-        await finishFinancialAttachment(task, { status: 'failed', errorCode: 'attachment_missing' });
-        continue;
-      }
-      if (attachment.attachmentId !== task.gmail_attachment_id) {
-        await sql`update fretgone.financial_records_attachment set gmail_attachment_id=${attachment.attachmentId}, updated_at=now() where id=${task.id}`;
-      }
-      if (Number(task.byte_size) > MAX_ATTACHMENT_BYTES) {
-        await finishFinancialAttachment(task, { status: 'too_large', byteSize: task.byte_size, errorCode: 'byte_limit' });
-        continue;
-      }
-      const downloaded = attachment.inlineData
-        ? { data: attachment.inlineData }
-        : await api(`/messages/${encodeURIComponent(task.gmail_message_id)}/attachments/${encodeURIComponent(attachment.attachmentId)}`);
-      const extracted = await extractFinancialAttachment({
-        filename: task.filename,
-        mimeType: task.mime_type || attachment.mimeType,
-        base64url: downloaded.data,
-      });
-      if (extracted.status !== 'ok') {
-        await finishFinancialAttachment(task, { ...extracted, status: extracted.status });
-        continue;
-      }
-      const analysis = await analyzeFinancialText({ text: extracted.text, filename: task.filename, apiKey: process.env.AI_GATEWAY_API_KEY });
-      await finishFinancialAttachment(task, {
-        ...extracted,
-        status: 'analyzed',
-        analysis,
-        modelId: 'openai/gpt-4.1-mini',
-        promptVersion: FINANCIAL_ANALYSIS_PROMPT_VERSION,
-      });
-    } catch (error) {
-      const errorCode = safeProcessingError(error);
-      const retry = task.attempt_count < 3;
-      await sql`update fretgone.financial_records_attachment set status=${retry ? 'pending' : 'failed'}, error_code=${errorCode}, updated_at=now() where id=${task.id}`;
-      if (!retry) await sendFinancialReportForMessage(task.gmail_message_id);
-      console.error(`Financial attachment processing ${retry ? 'will retry' : 'failed'} (${errorCode})`);
-    }
-  }
-  await sendReadyFinancialReports();
-}
+const readReceived = () => receivedClock({
+  sql, today: fineToday(), fetchPart: receivedPart, send: sendPlain,
+  read: (f) => readDocument({ ...f, apiKey: process.env.AI_GATEWAY_API_KEY?.trim() }),
+  // 账目核对的提示词只管账目，所以别的文件不送；别的文件怎么读的提示词要 jimmy 先批。
+  check: ({ text, filename, money }) => (money ? analyzeFinancialText({ text, filename, apiKey: process.env.AI_GATEWAY_API_KEY?.trim() }) : null),
+});
 
 const discussionRetryAfter = new Map();
 async function updateDiscussionSummaries() {
@@ -1158,7 +988,6 @@ async function tick() {
   await confirmPendingMeetings();
   await finishCertified().catch(e => console.error('Certify failed:', e.message));
   for (const reply of replies) await sendIdrReply(reply);
-  await processFinancialAttachments();
   await processBoardReviews();
   await updateDiscussionSummaries();
   await sendDiscussionSummaries();
@@ -1194,6 +1023,7 @@ async function watchdog() {
 }
 
 let emailAiBusy = false;
+let readingBusy = false;
 let memoryBusy = false;
 let notesBusy = false, notesAt = 0;
 while (!stopping) {
@@ -1210,6 +1040,11 @@ while (!stopping) {
     emailAiBusy = true;
     void emailAiClock({ sql, api, bodyOf, send: sendPlain, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), mailbox })
       .catch(e => console.error('Email AI failed:', e.message)).finally(() => { emailAiBusy = false; });
+  }
+  // 读收回来的材料：几十页扫描件要一两分钟，和收信分开跑。
+  if (receivedEnabled && !readingBusy) {
+    readingBusy = true;
+    void readReceived().catch(e => console.error('Reading received records failed:', e.message)).finally(() => { readingBusy = false; });
   }
   // 事后更正：写给邮件和短信用户的，在这里发出去。
   await correctionClock({ sql, send: sendPlain, text: sendOwnerText }).catch(e => console.error('Correction clock failed:', e.message));

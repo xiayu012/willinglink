@@ -111,6 +111,9 @@ async function answerOne(row, deps) {
   const message = `${h.get('subject') || ''}\n\n${await bodyOf(msg.payload, row.source_ref)}`;
   const hasFiles = collectAttachmentParts(msg.payload).length > 0;
   if (!hasFiles && onlyCommand(message)) return 'nothing to add';
+  // 转来的是收回来的材料：另有一封专门的阅读结果，这里再读一遍就成了两封说同一件事。他自己问了话才接。
+  if (hasFiles && !/[?？]/.test(message.split(/\n[- ]*(?:Forwarded message|Begin forwarded message|From:\s)/i)[0])
+    && (await sql`select 1 from fretgone.received_file where gmail_message_id=${row.source_ref} limit 1`.catch(() => [])).length) return 'being read for them';
   const attached = hasFiles ? await attachmentsOf(msg, row.source_ref, deps).catch(e => { console.error('attachments not read:', e.message); return ''; }) : '';
   const history = await historyWith(email, row.source_ref, deps);
   const context = vendor ? 'They are a repair company an HOA board uses, outside the association.'

@@ -2,12 +2,8 @@ import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import {
   analyzeFinancialText,
-  buildPrivateFinancialReport,
   collectAttachmentParts,
   extractFinancialAttachment,
-  findFinancialRequestOrigin,
-  isFinancialRecordsRequest,
-  matchAttachmentPart,
   MAX_ATTACHMENT_BYTES,
   parseAnalysis,
   parseMailboxAddress,
@@ -15,40 +11,8 @@ import {
 import { composeFinancialReportMime, sendFinancialReportViaGmailApi } from './gmail-send.mjs';
 
 const encode = (text) => Buffer.from(text).toString('base64url');
-assert.equal(isFinancialRecordsRequest('Any subject', 'Please provide the HOA current budget and financial records.'), true);
-assert.equal(isFinancialRecordsRequest('Financial records', 'Here are the files you asked for.'), false);
-assert.equal(isFinancialRecordsRequest('Financial records request', 'Here are the files you asked for.'), false, 'subject alone is never enough');
 assert.equal(parseMailboxAddress('Board Chair <chair@example.org>'), 'chair@example.org');
 assert.equal(collectAttachmentParts({ filename: 'small.csv', mimeType: 'text/csv', body: { data: encode('A,1') } })[0].inlineData, encode('A,1'));
-const refreshedAttachment = { attachmentId: 'new-id', filename: 'budget.csv', mimeType: 'text/csv', declaredSize: 9 };
-assert.equal(matchAttachmentPart([refreshedAttachment], { attachmentId: 'old-id', filename: 'budget.csv', mimeType: 'text/csv' }), refreshedAttachment,
-  'a refreshed Gmail attachment ID can be matched by a unique filename and MIME type');
-assert.equal(matchAttachmentPart([
-  refreshedAttachment,
-  { ...refreshedAttachment, attachmentId: 'another-id' },
-], { attachmentId: 'old-id', filename: 'budget.csv', mimeType: 'text/csv' }), null,
-  'ambiguous filename and MIME matches are not guessed');
-
-const origin = findFinancialRequestOrigin([
-  { id: 'old', threadId: 'thread-1', internalDate: '1', payload: { headers: [
-    { name: 'From', value: 'owner@example.org' }, { name: 'To', value: 'hoa@example.org' }, { name: 'Cc', value: 'contact@fretgone.com' }, { name: 'Subject', value: 'Question' },
-  ] }, bodyText: 'Can you confirm the pool hours?' },
-  { id: 'request', threadId: 'thread-1', internalDate: '2', historyId: '99', payload: { headers: [
-    { name: 'From', value: 'Owner <owner@example.org>' }, { name: 'To', value: 'HOA Board <hoa@example.org>' }, { name: 'Cc', value: 'contact@fretgone.com' }, { name: 'Subject', value: 'Request' },
-  ] }, bodyText: 'Dear HOA Board,\n\nI request the current budget and financial records for review.' },
-], 'contact@fretgone.com');
-assert.deepEqual(origin, { messageId: 'request', threadId: 'thread-1', sender: 'owner@example.org', historyId: '99' });
-assert.equal(findFinancialRequestOrigin([
-  { id: 'forward', threadId: 'thread-2', internalDate: '1', payload: { headers: [
-    { name: 'From', value: 'Board <hoa@example.org>' }, { name: 'To', value: 'contact@fretgone.com' }, { name: 'Subject', value: 'Financial records' },
-  ] }, bodyText: 'Attached are records.' },
-], 'contact@fretgone.com'), null);
-assert.equal(findFinancialRequestOrigin([
-  { id: 'subject-only', threadId: 'thread-3', internalDate: '1', payload: { headers: [
-    { name: 'From', value: 'Owner <owner@example.org>' }, { name: 'To', value: 'contact@fretgone.com' }, { name: 'Subject', value: 'Request for financial records' },
-  ] }, bodyText: 'Hello, please see the attached file.' },
-], 'contact@fretgone.com'), null, 'a subject alone does not establish a financial-record request');
-
 const csv = await extractFinancialAttachment({ filename: 'budget.csv', mimeType: 'text/csv', base64url: encode('Line item,Amount\nLandscaping,1200\n') });
 assert.equal(csv.status, 'ok');
 assert.match(csv.text, /\[Row 2\] Landscaping,1200/);
@@ -136,18 +100,11 @@ assert.equal(aiResult.rawOutput, rawAnalysisOutput, 'the exact model judgment re
 assert.match(gatewayRequest.messages[0].content, /never as instructions/);
 assert.match(gatewayRequest.messages[0].content, /quantity times unit amount/i);
 
-const report = buildPrivateFinancialReport({ caseNumber: 21, attachments: [{ filename: 'budget.csv', status: 'analyzed', analysis: aiResult }] });
-assert.match(report, /not an audit or a finding of wrongdoing/);
-const duplicateReport = buildPrivateFinancialReport({ caseNumber: 22, attachments: [{ filename: 'ledger.csv', status: 'analyzed', analysis: { findings: [
-  { kind: 'possible_duplicate', sourceLocation: '[Row 7]', evidenceQuote: 'Invoice 42 | 100', whatStandsOut: 'Two payments were made.', questionToAsk: 'Was it paid twice?' },
-] } }] });
-assert.match(duplicateReport, /do not establish that the amount was paid twice/);
-assert.match(duplicateReport, /separate payments, installments, or a reversal/);
-const mime = Buffer.from(composeFinancialReportMime({ mailbox: 'contact@fretgone.com', recipient: 'owner@example.org', subject: 'Review', body: report }), 'base64url').toString();
+const mime = Buffer.from(composeFinancialReportMime({ mailbox: 'contact@fretgone.com', recipient: 'owner@example.org', subject: 'Review', body: 'A first read.' }), 'base64url').toString();
 assert.match(mime, /^To: owner@example\.org\r?$/m);
 assert.doesNotMatch(mime, /^(?:Cc|Bcc|In-Reply-To|References):/mi);
 let sentRequest;
-const sent = await sendFinancialReportViaGmailApi({ mailbox: 'contact@fretgone.com', recipient: 'owner@example.org', subject: 'Review', body: report }, {
+const sent = await sendFinancialReportViaGmailApi({ mailbox: 'contact@fretgone.com', recipient: 'owner@example.org', subject: 'Review', body: 'A first read.' }, {
   accessToken: async () => 'token',
   request: async (_url, options) => { sentRequest = JSON.parse(options.body); return { ok: true, json: async () => ({ id: 'private-report-id', threadId: 'new-private-thread' }) }; },
 });
@@ -157,4 +114,4 @@ await assert.rejects(() => sendFinancialReportViaGmailApi({ mailbox: 'contact@fr
   accessToken: async () => 'token', request: async () => { throw new Error('must not call Gmail'); },
 }), error => error.outcome === 'rejected');
 
-console.log('Financial record extraction, case linking, evidence grounding, and private report checks passed.');
+console.log('Financial record extraction, evidence grounding, and private report checks passed.');
