@@ -240,11 +240,51 @@ export function displayLetter({ item = '', where = '', duration = '', told = '',
   ].join('\n');
 }
 
-export const TREE_WHERE = { common: 'On the common area', neighbor: "On a neighbor's lot", unsure: 'I am not sure whose land it is on' };
+export const TREE_WHERE = { common: 'On the common area', neighbor: "On a neighbor's lot", unsure: 'I am not sure whose land it is on', road: 'Over a road, walkway or street sign in the community' };
 // 只是枝子伸过来占了院子、没说有危险也没造成损坏的（2026-12-23，idqdnt）：不替用户说“这棵树危险”，不要求请树艺师，也不提保险，只请修剪和同样执行。
 const OVERHANG = /overhang|hang(s|ing)? over|reach(es|ing)? (over|into)|over (my|our) (yard|fence|lot|property)|encroach/i;
 const DANGER = /dead|dying|lean|rot|crack|split|fall|fell|drop|broken|broke|unsafe|danger|hazard|roof|diseas|root|storm|power line/i;
+// 枝子压在小区路上、挡住路牌（2026-12-23，1xkf3px）：多高才算够，董事会、物业和邻居各说各的，所以请消防给一个数，修树的单子照这个数开、修完量一次。
+// 不替他说“违反消防法”：各地采用的高度不同，没有逐地读过。
+/** @param {{ what?: string, damage?: string, hoaName?: string, name?: string, home?: string, today?: string }} a */
+function treeRoadLetter({ what = '', damage = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const due = human(addDays(today, HOME_RULES_DAYS));
+  return [
+    head(hoaName), '',
+    'I am writing about tree branches over a road, walkway or street sign in our community.',
+    ...(sentence(what) ? [`What I see: ${sentence(what)}`] : []),
+    ...(sentence(damage) ? [`What has happened so far: ${sentence(damage)}`] : []),
+    '',
+    `Please, by ${due}:`,
+    '1. Tell me who is responsible for this tree and this road: the association, an owner, or the city or county.',
+    '2. Tell me what height the association asks its tree company to keep clear over the road and the walkway, and whether street signs are part of the job. If no height is written down, please ask the local fire department what its trucks need and use that number.',
+    '3. If the association is responsible, have the manager put that height in the work order, give me the date of the work, and have the clearance measured when it is done.',
+    '4. Keep this letter and the photos in the association\'s records as notice of the condition.',
+    '',
+    'I am not asking for work the tree company was not hired to do, and I will not direct its crew myself. I am asking for one measured number, so that nobody has to argue about how low is too low.',
+    '',
+    'I am keeping dated photos. Please reply to this email.',
+    ...sign(name, home),
+  ].join('\n');
+}
+/** 问消防：只问大车过不过得去、要多高，不告状。寄给小区以外的人，不提我们。 @param {{ what?: string, name?: string, home?: string, hoaName?: string }} a */
+export function treeRoadFireLetter({ what = '', name = '', home = '', hoaName = '' }) {
+  return [
+    'To the fire marshal or fire prevention office', '',
+    `I live in a community${t(hoaName) ? ` managed by ${t(hoaName)}` : ' managed by a homeowners association'}, where tree branches hang over a road, walkway or street sign.`,
+    ...(sentence(what) ? [`What I see: ${sentence(what)}`] : []),
+    '',
+    'Please tell me:',
+    '1. What clear height and width do your trucks and ambulances need on a road like this?',
+    '2. From the photos, does this place look like a problem, or would you need to come and look?',
+    '3. If it needs trimming, whom should the notice go to?',
+    '',
+    'I would like to share your answer with the board, so that the tree company can be given an exact height. I have attached dated photos with the location.',
+    ...sign(name, home),
+  ].join('\n');
+}
 export function treeHazardLetter({ where = '', what = '', damage = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  if (where === 'road') return treeRoadLetter({ what, damage, hoaName, name, home, today });
   const due = addDays(today, HOME_RULES_DAYS);
   const place = where === 'neighbor' ? "on a neighboring lot" : where === 'unsure' ? 'next to my home' : 'on the common area';
   if (OVERHANG.test(what) && !DANGER.test(`${what} ${damage}`) && !t(damage)) return [
