@@ -35,3 +35,9 @@ export const greeting = (who) => (/^the /i.test(who) ? `To the ${who.slice(4)},`
  * @param {unknown} text
  */
 export const mailDates = (text) => String(text ?? '').replace(/(?<!\b(?:SENT|HEARING|MEETING|DEADLINE)\s)(?<![\w=/&.?-])20\d\d-\d\d-\d\d\b(?![\w/-])/g, (d) => human(d));
+
+/** 时间前面要不要加 on：“今早”“昨晚”“上周”这类照原话写，不加（2026-12-22 印出过 “on this morning”）。 */
+export const onWhen = (x) => {
+  const s = String(x || '').trim().replace(/[.\s]+$/, '').replace(/^on /i, '');
+  return !s ? '' : /^(this|last|yesterday|today|tonight|since|earlier|recently|a |several|in |over |during )/i.test(s) ? ` ${s}` : ` on ${s}`;
+};

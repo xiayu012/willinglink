@@ -3,6 +3,7 @@
 //   法院下令开会或选举：owner-powers.mjs 里 hold-meeting 的各州条文（德州那条是业主自己组织选举，不是法院，不算）；
 //   董事空缺到凑不齐法定人数时法院派接管人：FL §720.3053/§718.1124、OR ORS 94.642/100.418、MD RP §11B-111.5（HOA）/§11-109.3（共管）。原文核对见 receiver-notice.mjs 和 docs/research/BOARD_VACANCY_LAW_2026-12-13.md。
 // 费用写成“从我们大家的会费里出”，这是事实，不是威胁某个人。
+import { onWhen } from './dates.mjs';
 import { POWERS } from './owner-powers.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
@@ -51,7 +52,7 @@ export function ownersTurnoutLetter({ issue = '', when = '', state = '', hoaName
     ...(step.length ? ['', ...step.flatMap((x) => [x, '']).slice(0, -1)] : []),
     '',
     `Staying home is the expensive choice. Please reply to all by ${due} with one line:`,
-    `1. I will attend${t(when) ? ` on ${t(when).replace(/^on /i, '')}` : ' the meeting'}.`,
+    `1. I will attend${onWhen(when) || ' the meeting'}.`,
     '2. I cannot attend, and I will send a proxy or a written ballot if our documents allow it.',
     '3. I am willing to serve on the board.',
     '',

@@ -2,6 +2,7 @@
 // 不引法条（各州对停用共有设施使用权的条件、通知和听证要求不同，没读过）。信只要求协会书面出示：停用的条款依据、
 // 事先通知和听证的安排、明细账（有争议的部分单列）、并先恢复进出自己住处所必需的通道（楼门、车库、信箱），
 // 不替业主下“不用交”的结论。信不留 [方括号]，没填的整句省掉。
+import { onWhen } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 
@@ -56,7 +57,7 @@ export function accessCutoffLetter({ what = /** @type {string[]} */ ([]), cutOn 
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
-    `My access to ${cut.length ? cut.join(', ') : 'parts of the community'} has been shut off${cutOn ? ` on ${t(cutOn)}` : ''}${reason ? `, which I understand is because ${t(reason)}` : ''}.`,
+    `My access to ${cut.length ? cut.join(', ') : 'parts of the community'} has been shut off${onWhen(cutOn)}${reason ? `, which I understand is because ${t(reason)}` : ''}.`,
     '',
     ...(essential ? [`I ask you to restore the access I need to get into my home, by ${human(due)} at the latest, while we sort out the rest.`, ''] : []),
     `Please send me, by ${human(due)}:`,
