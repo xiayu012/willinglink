@@ -6,7 +6,7 @@
 //   只在选了“美国国旗”时带上，而且把 §4 的限制一起写出，不替业主下结论。宠物那封另引几个州和纽约市保护原有宠物的法条（见 PET_LAW）。其余不引法条。信不留 [方括号]，没填的整句省掉。
 import { commonUse } from './common-use.mjs';
 import { vehicleLawFor } from './work-vehicle.mjs';
-import { addDays, fineToday } from './fine-dispute.mjs';
+import { addDays, CA_IDR, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 import { petBoughtJointItems, petBoughtLetter } from './pet-bought.mjs';
 
@@ -286,14 +286,50 @@ export const VEHICLE_KINDS = {
   rv: 'An RV or camper',
   boat: 'A boat or trailer',
   inoperable: 'A car that does not run or is unregistered',
+  mistaken: 'An ordinary vehicle they call commercial, an RV or oversized',
   other: 'Another vehicle',
 };
 const VEH = { work: 'my work vehicle', rv: 'my RV', boat: 'my boat or trailer', inoperable: 'a vehicle of mine that the association calls inoperable', other: 'my vehicle' };
+// 普通客车被当成商用车（读帖 2026-12-23，1i3q4ts）：客运面包车，行驶证和保险都写客用，没有标识和工具，董事会听证时不看材料就说是商用车，车从此停在小区外。
+// 那件事办完的样子：董事会看过车和证件，按规矩的原文写下是或不是；是的话说清哪一处像商用、改掉什么就行；车在那之前照旧停。
+// 不能请它“改规矩让工作用车留下”，那等于承认是工作车。规矩若写的是“看起来像商用”，董事会有判断余地，所以不说它无权，只请它说出看到了什么。
+// 以后别的住户买高顶车、露营车也会碰上：请它把判断标准写下来，提前告诉每一户。
+// 加州已经听证过还不改的：§5915 可以要求坐下来谈，协会不能拒绝（和罚款信同一句，读过原文）。别的州没有查，不写法条。
+function mistakenVehicleLetter({ vehicle, place, why, offer, tolerated, calledAs, proof, ruled, state, hoaName, name, home, due }) {
+  const called = t(calledAs) || 'a commercial vehicle';
+  const asks = [
+    'Have a director look at the vehicle with me, together with its title and insurance. I will make time to show them.',
+    `Then decide again, in writing: is it ${called} under the rule or not? Quote the rule, with its section and the date it was adopted. If the rule goes by how a vehicle looks, name what a person sees on mine. If it goes by size, give the measurement in the rule.`,
+    'If one feature is the problem, tell me which one and what change would settle it.',
+    'Tell me whether other vans, pickups and SUVs of a similar size are parked in the community now, and how the board told them apart from mine.',
+    `Put a short written test for "${called.replace(/^an? /i, '')}" on the agenda of the next board meeting, and send it to every home, so that owners know before they buy a vehicle.`,
+    `Until the new decision, let the vehicle stay ${place || 'where it was parked'}, with no fine and no tow.`,
+  ];
+  return [
+    head(hoaName), '',
+    `The association ${ruled ? 'has decided' : 'says'} that my vehicle is ${called}. I believe that is a mistake, and I ask the board to ${ruled ? 'look at it again' : 'look at it before deciding'}.`,
+    ...(t(vehicle) ? [`The vehicle: ${t(vehicle)}.`] : []),
+    ...(sentence(proof) ? [`What shows it: ${sentence(proof)}`] : []),
+    ...(sentence(why) ? [`Why I park it here: ${sentence(why)}`] : []),
+    ...(t(tolerated) ? [`How long it has been this way: ${sentence(tolerated)}`] : []),
+    '',
+    `Please, by ${human(due)}:`,
+    ...asks.map((x, i) => `${i + 1}. ${x}`),
+    ...(ruled && state === 'California' ? ['', CA_IDR] : []),
+    ...(sentence(offer) ? ['', `What I propose: ${sentence(offer)}`] : []),
+    '',
+    `If I have no answer by ${human(due)}, I will ask the other owners who drive vans, pickups and large SUVs to sign a request for that written test, and we will bring it to the next meeting.`,
+    '',
+    'Please reply to this email.',
+    ...sign(name, home),
+  ].join('\n');
+}
 // 2026-12-23（r/fuckHOA zmpdss）：有的州不许协会禁普通工作车或警车一类（work-vehicle.mjs）。用得上时先请对方撤销，
 // 并请它一起告诉收到同样通知的邻居；规则怎么定义、怎么对别人执行，只在它不撤销时才要。
-export function vehicleRuleLetter({ kind = '', vehicle = '', where = '', why = '', offer = '', tolerated = '', state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function vehicleRuleLetter({ kind = '', vehicle = '', where = '', why = '', offer = '', tolerated = '', calledAs = '', proof = '', ruled = false, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, HOME_RULES_DAYS);
   const place = t(where) ? `parked ${/^(in|on|at|by|next|behind|beside)\b/i.test(t(where)) ? '' : 'at '}${t(where)}` : '';
+  if (kind === 'mistaken') return mistakenVehicleLetter({ vehicle, place, why, offer, tolerated, calledAs, proof, ruled, state, hoaName, name, home, due });
   const law = vehicleLawFor({ state, condo, kind, said: [t(vehicle), place, t(why)].join('. ') });
   return [
     head(hoaName), '',
@@ -318,7 +354,7 @@ export function vehicleRuleLetter({ kind = '', vehicle = '', where = '', why = '
       // 不写“多年不管就等于放弃了这条规矩”：各州说法不一，没查过，规矩本身可能仍然有效。
       ...(t(tolerated) ? [
         '5. When the board decided to start enforcing this rule, and how owners were told.',
-        '6. Put a change to this rule on the agenda of the next board meeting: let a resident park at home the one vehicle their job requires, up to a size the owners agree on. If the change needs a vote of the owners, tell me the vote it needs.',
+        `6. Put a change to this rule on the agenda of the next board meeting: ${kind === 'work' ? 'let a resident park at home the one vehicle their job requires, up to a size the owners agree on' : 'let a vehicle like mine stay, with the limits on size and place the owners agree on'}. If the change needs a vote of the owners, tell me the vote it needs.`,
         '7. Until that is decided, send no more notices and charge no fine for this vehicle.',
       ] : []),
     ]),

@@ -1,5 +1,6 @@
 import { BASICS } from "./basics";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
+import { endingDecided } from "@/workers/gmail/board-manager.mjs";
 import { meetingProblemsSaid } from "@/workers/gmail/open-meetings.mjs";
 import { changeSaid, cityWantsLetter, developerDecides } from "@/workers/gmail/change-request.mjs";
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
@@ -399,6 +400,17 @@ export function saysUnknown(x: string): boolean {
 const OWNERS_ONLY = new Set(["records", "court-records", "reserve-study", "financial-obligations", "hoa-audit", "assessment-increase", "expense-discussion"]);
 const BUY_ID = "before-you-buy";
 
+/** 普通客车被说成商用车、房车或超大车：本人说了是客用的，也没说拿它干活（2026-12-23，1i3q4ts）。 */
+export function ordinaryVehicle(said: string): boolean {
+  return /\b(?:commercial|oversized?|recreational|rv)\b/i.test(said)
+    && /\b(?:passenger (?:van|vehicle|car|truck)|(?:not|isn['\u2019]t) (?:a |an )?(?:commercial|work|recreational|rv)\b|personal (?:vehicle|van|truck|car|use))/i.test(said)
+    && !/\b(?:my (?:work|company) (?:truck|van|vehicle|car)|company logo|for my (?:job|business)|on call|(?:drive|use) it for work)\b/i.test(said);
+}
+/** 叫去听证却没先说是哪件事：要本人说过才写进信。“没说律师会来”不算（2026-12-23，1i3q4ts）。 */
+export function hearingUnexplained(said: string): boolean {
+  return /\b(?:hearing|panel|review|meeting|called (?:me )?in)\b/i.test(said)
+    && /(?:\b(?:not|never|without|no one|nobody|didn['\u2019]t|wouldn['\u2019]t|refused to|had no idea)\b[^.!?\n]{0,60}\b(?:what|which|why|the (?:reason|incident|complaint|charge|subject)|about)\b|\b(?:found out|learned|turned out)\b[^.!?\n]{0,40}\b(?:only )?(?:there|at the (?:hearing|meeting)|when I (?:arrived|got there))\b|\bonly (?:then|there|at the (?:hearing|meeting))\b)/i.test(said);
+}
 /** 批准过的东西，现在的董事会要他拆掉或恢复原样（2026-12-23 德州花园帖：信写成了“请批准”，等于承认没批准过）。返回对方要他做的事，没有就是空。 */
 export function approvalTakenBack(said: string): string {
   if (!holdsApproval(said)) return "";
@@ -465,6 +477,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "change-request" && got.developer === undefined && old?.values.developer === undefined && developerDecides(said)) got.developer = true;
   // 他让我们“留空”，它就在话里塞“(section blank: ____)”，信里照印：括号里的空白去掉（同一帖）。
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /_{2,}/.test(x)) got[k] = x.replace(/\s*\([^()]*_{2,}[^()]*\)/g, "").trim();
+  // 只是在想要不要换管理公司、怎么挑：没决定就不发不续约通知（2026-12-23，1kgy1yi）。
+  if (id === "board-manager" && got.kind === "nonrenew" && !endingDecided(said)) got.kind = "considering";
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
   // 罚款已经开了，信里不能还写“请先别罚我”（2026-12-23，inrqty）。
   if (id === "violation-response" && !got.fine && !old?.values.fine) { const x = finedAmount(said); if (x) got.fine = x; }
@@ -526,6 +540,10 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   }
   // 被请出闭门会的董事：备忘录里要问清主题和谁决定的（2026-12-23，18df650）。
   if (id === "director-record" && got.sendTo !== "owners" && leftClosedSession(said)) got.asks = [...new Set([...(Array.isArray(got.asks) ? (got.asks as string[]) : Array.isArray(old?.values.asks) ? (old?.values.asks as string[]) : ["vote"]), "closed"])];
+  // 普通客车被当成商用车：信不能写成“改规矩让工作车留下”，那等于承认了。
+  if (id === "vehicle-rule" && (!got.kind || got.kind === "other" || got.kind === "work") && !["rv", "boat", "inoperable"].includes(String(old?.values.kind ?? "")) && ordinaryVehicle(said)) got.kind = "mistaken";
+  if (id === "vehicle-rule" && (got.kind ?? old?.values.kind) === "mistaken" && got.ruled === undefined && /\bhearing\b/i.test(said) && /\b(?:ruled|decided|told me|found)\b/i.test(said)) got.ruled = true;
+  if (id === "violation-response" && got.heard === true && !hearingUnexplained(said)) delete got.heard;
   // 批准过又要他拆，它常常只填了批准、没填对方要什么：信就成了重新申请。看本人原话补上。
   if (id === "change-request" && !got.takeBack && !old?.values.takeBack && (got.approval || old?.values.approval) && approvalTakenBack(said)) got.takeBack = approvalTakenBack(said);
   const added: Record<string, string[]> = {};

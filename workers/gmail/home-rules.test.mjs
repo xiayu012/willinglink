@@ -119,3 +119,18 @@ console.log('home-rules tests passed');
   assert.equal(displayJointItems({ item: 'flag' }).length, 3);
   assert.deepEqual(displayJointItems({ item: 'sale' }), []);
 }
+
+// 普通客车被当成商用车（2026-12-23，1i3q4ts）
+{
+  const o = { kind: 'mistaken', vehicle: 'my Mercedes passenger van', where: 'in the resident overnight stalls', proof: 'the title says passenger, it seats five and has no signs or tools', tolerated: 'I parked it here for a year', ruled: true, state: 'California', today: '2026-12-23' };
+  const x = vehicleRuleLetter(o);
+  assert.match(x, /has decided that my vehicle is a commercial vehicle\. I believe that is a mistake/);
+  assert.match(x, /What shows it: the title says passenger/);
+  assert.match(x, /name what a person sees on mine[\s\S]*what change would settle it[\s\S]*stay parked in the resident overnight stalls, with no fine and no tow/);
+  assert.match(x, /§5915/);
+  assert.doesNotMatch(x, /their job requires|undefined|\.\./);
+  assert.doesNotMatch(vehicleRuleLetter({ ...o, ruled: false }), /§|look at it again/);
+  assert.doesNotMatch(vehicleRuleLetter({ ...o, state: 'Texas', calledAs: 'an RV' }), /§|commercial/);
+  assert.match(vehicleRuleLetter({ kind: 'rv', tolerated: 'ten years', today: '2026-12-23' }), /let a vehicle like mine stay/);
+  assert.match(vehicleRuleLetter({ kind: 'work', tolerated: 'ten years', today: '2026-12-23' }), /the one vehicle their job requires/);
+}
