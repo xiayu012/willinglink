@@ -604,6 +604,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const { manifestById } = await import("@/lib/fretgone/features/registry");
   assert.match(manifestById("special-assessment-vote")?.second?.(d?.values as never)?.body ?? "", /Send a contractor you trust/);
 }
+// 董事会要出租的业主押一个月租金：不知道州也写得出，并有写给其他业主的第二封（2026-12-23，jvkswg）
+{
+  const said = "Our condo board passed a motion that owners who lease their units must give the association a deposit equal to one month's rent. We get it back only when we move in or sell.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "rental-request", facts: { place: "The board wants a deposit from owners who lease" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "rental-request");
+  assert.match(d?.body ?? "", /a deposit equal to one month's rent\.[\s\S]*which account it is held in/);
+  assert.doesNotMatch(d?.body ?? "", /waiting list/);
+  assert.deepEqual(d?.missing, []);
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  assert.match(manifestById("rental-request")?.second?.(d?.values as never)?.body ?? "", /^Dear neighbors[\s\S]*no deposit, with the owner billed/);
+}
 // “我交 $93，多数人交 $83”不是涨价（2026-12-23，zljky4）
 {
   const said = "Oregon. I pay $93 a month, most pay $83. The reserve was $46,000 in 2021 and is over $100,000 now. I can't follow the budget.";

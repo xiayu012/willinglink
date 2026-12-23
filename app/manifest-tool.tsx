@@ -65,12 +65,12 @@ export function ManifestTool({ id }: { id: string }) {
   });
   useEffect(() => {
     if (!m) return;
-    const g = m.fields.find((f) => f.kind === "state" && (f.required || f.gate));
+    const g = m.fields.find((f) => f.kind === "state" && ((f.required && (!f.requiredWhen || f.requiredWhen(answers))) || f.gate));
     if (!g || answers[g.key]) setDraft(m.letter(answers));
   }, [m, answers]);
 
   // 必须先选州的功能（各州的信不一样）：没选州之前只显示选州这一栏，信也不生成。
-  const gate = m?.fields.find((f) => f.kind === "state" && (f.required || f.gate));
+  const gate = m?.fields.find((f) => f.kind === "state" && ((f.required && (!f.requiredWhen || f.requiredWhen(answers))) || f.gate));
   const open = !gate || (typeof answers[gate.key] === "string" && answers[gate.key] !== "");
   const shown = (m?.fields ?? []).filter((f) => !f.when || f.when(answers));
   const textFields = useMemo<Field[]>(() => (m?.fields ?? []).filter((f) => f.kind === "text").map((f) => ({ key: f.key, label: f.label, multiline: f.kind === "text" && f.long })), [m]);
