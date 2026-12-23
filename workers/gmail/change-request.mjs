@@ -82,10 +82,42 @@ export const SOLAR_LIMITS = {
   Hawaii: 'Under Haw. Rev. Stat. §196-7, no covenant may prevent solar on a single-family home or townhouse you own, rules may not cut efficiency by more than 25% or add more than 15% to the cost, and no fee may be charged for placing it.',
 };
 
+// 董事会要在公开会上表决（law-sweeps.mjs 的董事会公开开会一条已查过各州）。这里只用直接说到“执法”或“一切事项”的两州原句：
+// 德州 §209.0051(h)：罚款、发起执法行动，不在事先通知过业主的公开会上不得审议或表决（2026-12-23 读原句）；加州 §4910(a)。
+export const OPEN_VOTE = {
+  Texas: 'If this association is a property owners\' association governed by Texas Property Code chapter 209, §209.0051(h) says the board may not consider or vote on fines or on starting an enforcement action except in an open meeting for which owners were given prior notice (with an exception for temporary restraining orders and threats to health or safety).',
+  California: 'Under California Civil Code §4910(a), the board may not take action on any item of business outside of a board meeting.',
+};
+const isDate = (x) => /^.{0,40}$/.test(t(x)) && /\d/.test(t(x));
+// 只有他说过是书面的，信里才写“书面批准”。只给日期的，栏位问的就是书面批准的日子。
+const inWriting = (x) => isDate(x) || /writ|email|e-mail|letter|form|signed|minutes|书面|邮件/i.test(t(x));
+
 const NO_RECORD = /no (record|evidence|approval)|can(not|'t|’t) find|never approved|not approved|no such approval|official (copy|version|minutes)|没有(记录|批准)|查不到/i;
 
-export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
-  const due = human(addDays(today, urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
+// 读帖 2026-12-23（r/fuckHOA 1ezdxww）：新房要围栏，交了 57 天没人答。章程写 30 天、逾期“视为不批”，市里又要协会的信才发许可。
+// 一、章程写的是“视为不批”，信里就不能请他们“确认已视为批准”，也不替对方把那句话念出来：只写天数，请他们真的定一次，
+//     要是他们当作没批，就拿同一套图纸请求重审，不用重交。
+const DEEMED_NO = /\b(?:deemed|considered|treated as|automatically|presumed)\b[^.;]{0,30}\b(?:disapproved|denied|rejected|refused|not approved)\b/i;
+export const deemedNo = (/** @type {unknown} */ limit) => DEEMED_NO.test(String(limit ?? ''));
+const daysIn = (/** @type {string} */ x) => (x.match(/\b(\d{1,3}|ten|fifteen|twenty|thirty|forty-five|sixty|ninety)(?: \(\d+\))?[- ](?:calendar |business |working )?days?\b/i) ?? [''])[0].replace(/-(days?)$/i, ' $1');
+// 二、等的是工期，不是东西坏了：不写“先准做止损的临时工程”，也不要求三天内答复。
+const BROKEN = /\b(leak\w*|water|flood\w*|broken?|cool\w*|heat\w*|hot|cold|freez\w*|mold|damag\w*|rot\w*|unsafe|danger\w*|storm|rain|degrees|collaps\w*|fail\w*|fell|falling|crack\w*)\b/i;
+const SCHEDULE = /\b(contractor|crew|dates?|schedul\w*|permit|quote|price|deposit)\b/i;
+export const SCHEDULE_CHANGE_DAYS = 7;
+
+/** 他的话里有没有：市里要协会的批准信才发许可；小区还在开发商手里（新房、还没建完、章程写由 Declarant 批）。 */
+export const cityWantsLetter = (/** @type {string} */ said) => /\b(?:city|county|town|township|village|permit(?:ting)?(?: office)?|building department)\b[^.!?\n]{0,60}\b(?:needs?|wants?|requires?|asks? for|without)\b[^.!?\n]{0,40}\b(?:letter|approval)\b[^.!?\n]{0,30}\b(?:hoa|association|board)\b|\b(?:hoa|association)(?:['’]s)? (?:approval )?letter\b[^.!?\n]{0,40}\b(?:permit|city|county|town)\b/i.test(said);
+export const developerDecides = (/** @type {string} */ said) => /\b(?:declarant|developer|builder)\b[^.!?\n]{0,60}\b(?:approv\w*|controls?|decides?|runs?|still (?:owns?|has)|in charge)\b|\b(?:neighborhood|community|subdivision|development)\b[^.!?\n]{0,30}\b(?:is not|isn['’]?t|not) (?:yet )?(?:finished|complete|completed|built out)\b|\bstill (?:being built|under construction)\b/i.test(said);
+
+export function changeRequestLetter({ change = 'other', details = '', disability: disabilityIn = false, applied = '', approval = '', denied = '', silent = false, interim = '', urgent = '', noStandards = false, similar = '', limit = '', noRule = false, built = false, sound = '', records = false, person = '', fee = '', fined = false, why = '', answer = '', told = '', takeBack = '', common = false, permit = false, developer = false, toldTime = '', state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+  const waiting = Boolean(urgent) && SCHEDULE.test(urgent) && !BROKEN.test(urgent);
+  const due = human(addDays(today, waiting ? SCHEDULE_CHANGE_DAYS : urgent ? URGENT_CHANGE_DAYS : CHANGE_DAYS));
+  const no = deemedNo(limit) && !denied && !approval;
+  const days = daysIn(t(limit));
+  // 小区还在开发商手里时，批不批是开发商定的，只写给董事会等于没写给能定的人。
+  const board = developer ? 'To the Declarant (developer), the Board of Directors and the manager' : 'To the Board of Directors and the manager';
+  // 围栏之外还有水泥地：开头那句不能只要围栏。
+  const more = change === 'fence' && /\b(concrete|pads?|patio|driveway|walkway|deck|shed|pergola)\b/i.test(t(details));
   const ca = state === 'California';
   // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
   const disability = disabilityIn || change === 'animal' || change === 'service';
@@ -133,21 +165,61 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ].join('\n');
   }
   const approved = Boolean(t(approval)) && !denied;
+  // 批准过、也做完了，这届董事会要他拆（读帖 2026-12-23，1er04dy 花园、xs8ju8 窗户、115og8l 后门、m5b2xm 围栏）。
+  // 以前会写成“请批准我家的一处改动”，等于承认还没批准。这里只说批准过、照批准做完了，请对方说清依据、公开表决。
+  // 地是公共区域时不跟董事会争怎么打理：它可以表决改，但那是协会自己的工程、协会自己的钱。不写“你无权”，没有读到这样的条文。
+  if (t(takeBack) && t(approval)) {
+    const shared = common || /common (area|element|ground|property)/i.test(details);
+    const want = t(takeBack).replace(/^(that i |me to |i must |i have to |i should |to )/i, '');
+    const vote = OPEN_VOTE[state] || '';
+    return [
+      hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+      '',
+      `The association approved ${change === 'other' ? 'a change' : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}${shared ? ' on the common area' : ''}, and I did the work relying on that approval. I understand the board may now want me to undo it.`,
+      ...(details ? [`What was approved: ${t(details)}.`] : []),
+      isDate(approval) ? `When it was approved: ${t(approval)}.` : `${t(approval)}.`,
+      `What I am told the board now wants: ${want}.`,
+      '',
+      shared
+        ? 'I do not dispute that the board looks after the common area. I ask that the approval stand, and that I not be asked to undo, or pay to undo, work the association approved.'
+        : 'I ask that the approval stand. A change of directors is not, by itself, a reason to undo work the association approved.',
+      '',
+      `Please, by ${due}:`,
+      ...[
+        'Confirm in writing that the approval stands.',
+        'Send me the minutes, emails and forms that record it, and keep them in the association\'s records.',
+        'If the board believes it can take the approval back, tell me the provision it relies on, and what is wrong with the work as approved.',
+        'If the board wants to decide this, put it on the agenda of a board meeting that owners are told about, and let me and other owners speak before the vote.',
+        ...(shared ? ['If the board votes to change the area, confirm that the association will do that work at its own cost, and tell me the cost before the vote.'] : []),
+        ...(interim ? [/^(please|let|tell|whether|can|could|may|i|we|the|my)\b/i.test(t(interim)) ? `Until then, I would also like an answer on this: ${t(interim)}.` : `Until then, tell me whether I may ${t(interim)}.`] : []),
+        'Until this is settled, please leave the work in place and charge no fine for it.',
+      ].map((a, i) => `${i + 1}. ${a}`),
+      ...(vote ? ['', vote] : []),
+      '',
+      'If something about it is a real problem, tell me what it is. I will meet with the board to work it out.',
+      '',
+      'Please reply to this email.',
+      ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
+    ].join('\n');
+  }
   return [
-    hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
+    hoaName ? `${board}, ${hoaName}` : board,
     '',
     // 车轮 2026-12-18：办成一半的帖子里反复出现两种情况——被拒了想要求复议、交了申请没人回（很多章程写着逾期视为批准）。
-    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : who && change === 'service' ? CHANGES.service.replace('I need', `${who} needs`) : CHANGES[change] || CHANGES.other}${home ? ` at ${t(home)}` : ''}.`,
+    `I am asking the board to ${denied ? 'reconsider its denial of my request for' : approval ? 'confirm its approval of' : 'approve'} ${change === 'screens' && /\b(porch|patio|lanai|balcony|enclosure)\b/i.test(t(details)) ? 'a porch or patio screen' : who && change === 'service' ? CHANGES.service.replace('I need', `${who} needs`) : CHANGES[change] || CHANGES.other}${more ? ' and the other work described below' : ''}${home ? ` at ${t(home)}` : ''}.`,
     ...(details ? [`${change === 'service' ? 'What I need' : built && !approval ? 'What was done' : 'What I plan to do'}: ${t(details)}.`] : []),
     ...(interior && t(sound) ? [`Sound: ${t(sound)}. I can send the test report.`] : []),
-    ...(urgent ? [`This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
+    ...(urgent ? [waiting ? `${t(urgent)[0].toUpperCase()}${t(urgent).slice(1)}.` : `This cannot wait for the usual timeline: ${t(urgent)}.`] : []),
     ...(applied ? [`I applied on ${t(applied)}.`] : []),
-    ...(approval ? [/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? `The association approved this in writing on ${t(approval)}.` : `The association approved this in writing. ${t(approval)}.`] : []),
+    ...(approval ? [/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? `The association approved this in writing on ${t(approval)}.` : `The association approved this${inWriting(approval) ? ' in writing' : ''}. ${t(approval)}.`] : []),
     // 2026-12-23，r/fuckHOA 10lyef3：佛州公寓的阳台纱窗 2019 年批过，换了董事，物业叫他重新申请。批准是协会给的，不是那几位董事给的。
     // 所以请它确认，不是从头再批；原来还一起要审批程序、不批的理由，等于自己承认要重来。
     ...(approved ? ['Board members may have changed since then, but the approval came from the association. I attach a copy.'] : []),
     ...(denied ? [/^(yes|true|denied)$/i.test(t(denied)) ? 'My request was denied.' : `The request was denied on ${t(denied)}.`] : []),
     ...(silent && !denied && !approval && !built ? ['I have not received a decision.'] : []),
+    ...(no && days ? [`As I read the governing documents, they give ${days} to decide.`] : []),
+    ...(t(toldTime) && !approval && !denied ? [`What I have been told about the time: ${t(toldTime)}.`] : []),
+    ...(permit && !approved && !built ? ['The permit office will not issue a permit until it has the association\'s written approval, so I cannot start before you decide.'] : []),
     // 读帖 2026-12-19：拒批时给了理由，业主要对着理由说（12laitn 一楼的地板说声音往上传；127cckf 说外墙不许打孔，其实装在后院看不见；12i0nu3、107ta7y、13mqy1u）。
     // 分开写：对方的理由、我的回答。有回答才请它重新看，没有就请它说明怎样改能批。
     ...(denied && t(why) ? [`The reason I was given: ${t(why)}.`] : []),
@@ -178,9 +250,12 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       ] : []),
       ...(disability && t(fee) ? ['Confirm in writing that there is no charge for this accommodation.'] : []),
       ...(disability && fined ? ['Hold the fines on this matter while you decide, add no new ones, and reverse those that came from the disability-related need described above.'] : []),
-      ...(change === 'service' ? ['If you believe you cannot do exactly this, tell me what other arrangement would meet the same need, so we can discuss it. The joint statement (question 15) says an undue delay in responding may be treated as a refusal.'] : []),
+      ...(change === 'service' ? ['If you believe you cannot do exactly this, tell me what other arrangement would meet the same need, so we can discuss it. The joint statement of HUD and the Department of Justice on reasonable accommodations (May 2004, question 15) says an undue delay in responding may be treated as a refusal.'] : []),
       `Tell me in writing, by ${due}, whether the board ${approval ? 'confirms its approval' : denied ? 'now approves, with the reasons if it does not' : 'approves'}.`,
-      ...(silent && !denied && !approval ? ['If the governing documents treat a request as approved when no decision is made within the time they allow, confirm in writing that my request is approved.'] : []),
+      ...(permit ? ['With the approval, send me a signed letter on the association\'s letterhead that I can give to the permit office. It should name my address and the work approved.'] : []),
+      ...(permit && !built ? ['Count my start and finish dates from the day I have both the approval and the permit, not from the dates on my form.'] : []),
+      ...(no ? ['If your file shows this as anything other than open, treat this letter as my request to reconsider on the same plans, tell me the reasons, and do not make me start a new application.'] : []),
+      ...(silent && !denied && !approval && !no ? ['If the governing documents treat a request as approved when no decision is made within the time they allow, confirm in writing that my request is approved.'] : []),
       // 读帖 2026-12-19（12mie30 地板、15wk1kv 温室要拿到年会投票、164pd6i 种花、15m1j6u）：业主翻过文件，没找到禁止的条文。
       // 只说“我没找到”，请对方指出来；不说“所以我有权做”，很多章程笼统写着外观改动都要批。被拒的信里已经问了依据哪条。
       ...(noRule && !denied ? ['If a rule limits this, or requires approval or a vote for it, tell me the document and the section.'] : []),
@@ -193,22 +268,23 @@ export function changeRequestLetter({ change = 'other', details = '', disability
       // 2026-12-23（107ta7y）：以前的批准不一定约束现在的董事会，标准也可能改过。所以先问那几家是怎么批的，再问差别。
       ...(similar && !(approved && /\bapprov\w*/i.test(similar)) ? [`Similar changes are already in place here: ${t(similar)}. Please tell me whether those were approved, when, and under which standard or variance. If mine is treated differently, tell me what the difference is.${denied && !disability ? ' If they were not approved, tell me what the board requires of those homes, and by when.' : ''}`] : []),
       ...(urgent && !denied && !approval ? [
-        'If anything is missing from my application (a permit, a certificate of insurance, a bid, a drawing), list all of it in one reply, so I can send everything at once.',
+        `If anything is missing from my application (${permit ? '' : 'a permit, '}a certificate of insurance, a bid, a drawing), list all of it in one reply, so I can send everything at once.`,
         'If this would wait for the next meeting, tell me who can decide sooner, or whether the board can decide between meetings.',
-        ...(interim ? [] : ['Until you decide, please allow temporary work that stops the damage and can be removed later.']),
+        ...(interim || waiting ? [] : ['Until you decide, please allow temporary work that stops the damage and can be removed later.']),
       ] : []),
       // 读帖 2026-12-19（12xmisf 写明一周、13oq6qa 60 天、13wa8br 30 天又用一个图上早写清的问题重新计时）：
       // 业主自己查到了期限就直接引，请对方说从哪天算起；不替他断言“已经算批准”，各家章程写法不同。
+      ...(!limit && t(toldTime) && !approval && !denied ? ['Tell me the section that sets that time, and the date you count from.'] : []),
       ...(limit ? [
-        `The time the board has to decide, as I read it: ${t(limit)}. Tell me the date you count from and the date it ends.`,
-        'If you say a later question restarted that time, tell me what was missing from my application.',
+        no ? 'Tell me the date you received my plans, and the section that sets any longer time to decide.' : `The time the board has to decide, as I read it: ${t(limit)}. Tell me the date you count from and the date it ends.`,
+        ...(no ? [] : ['If you say a later question restarted that time, tell me what was missing from my application.']),
         'Send me the procedure for deciding requests like this.',
       ] : approved ? [] : ['Send me the procedure and the time limit for deciding requests like this under the governing documents.']),
       ...(denied || approved ? [] : ['If you disapprove, give me the reasons in writing and tell me how to ask the board to reconsider.']),
       ...(built && !approval ? ['Review it as you would have before the work. If something does not meet the standard, tell me what to change so that it can stay, and allow reasonable time.', 'Please hold any fine while you review this.'] : []),
       ...(interim ? [/^(please|let|tell|whether|can|could|may|i|we|the|my)\b/i.test(t(interim)) ? `Until you decide, I would also like an answer on this: ${t(interim)}.` : `Until you decide, tell me whether I may ${t(interim)}.`] : []),
       ...(approval ? [`If the board believes ${approved ? 'the approval has expired or can be withdrawn' : 'it can withdraw its written approval'}, tell me the provision it relies on and why.`] : []),
-      ...(applied && !limit && !approved ? ['Tell me how many days the governing documents give the board to decide, and the date that period started.'] : []),
+      ...(applied && !limit && !t(toldTime) && !approved ? ['Tell me how many days the governing documents give the board to decide, and the date that period started.'] : []),
     ].map((a, i) => `${i + 1}. ${a}`),
     // 业主自己的摄像头（得州、犹他）：先写最对口的那条。这里不知道是不是公寓，条文自带适用范围。
     ...(rule ? [] : cameraLines(state, null, details)),

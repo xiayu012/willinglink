@@ -7,6 +7,7 @@ import styles from "../../violation/[key]/violation.module.css";
 import { closeAt, type Content, ContentFields, dayOf, payload } from "../content-fields";
 import { DuesFields, duesPayload, type DuesContent } from "../dues-fields";
 import { Adopt, BringBoard, Slips } from "./dues-cards";
+import { PassOn } from "./pass-on";
 import { Results } from "./results";
 
 export type Send = (action: string, data?: Record<string, unknown>) => Promise<boolean>;
@@ -103,7 +104,7 @@ function Owner({ v, send }: { v: OwnerView; send: Send }) {
         ) : <p>{mine.length ? `Your home chose: ${mine.join("; ")}` : "Your home did not answer."}</p>}
       </section>
       {v.turnout && isOpen(v) && <section className={styles.card}><h2>{v.turnout.in} of {v.turnout.of} homes have answered</h2><p>The more homes answer, the {v.dues ? "fairer the amount" : "harder it is to ignore"}. Ask your neighbors to look for their own link in their email.</p></section>}
-      {v.result && <section className={styles.card}><h2>The totals</h2>{v.dues && <p><strong>{v.result.line}</strong></p>}<Results r={v.result} choices={v.choices} />{v.note && <><h3>From {v.who}</h3><p className={styles.pre}>{v.note}</p></>}</section>}
+      {v.result && <section className={styles.card}><h2>The totals</h2>{v.dues && <p><strong>{v.result.line}</strong></p>}<Results r={v.result} choices={v.choices} />{v.linkNote && <p className={styles.muted}>{v.linkNote}</p>}{v.note && <><h3>From {v.who}</h3><p className={styles.pre}>{v.note}</p></>}</section>}
     </>
   );
 }
@@ -120,10 +121,12 @@ function Board({ k, v, send }: { k: string; v: BoardView; send: Send }) {
       <section className={styles.card}>
         <Question v={v} />
         <Results r={v.result} choices={v.choices} />
+        {v.linkNote && <p className={styles.muted}>{v.linkNote}</p>}
         {v.waiting > 0 && <p className={styles.muted}>{v.waiting === 1 ? "1 email is" : `${v.waiting} emails are`} still going out. We send the rest within ten minutes.</p>}
         {v.bad.length > 0 && <p className={styles.error}>We could not confirm delivery to {v.bad.join(", ")}. Check the address below, or ask them in person.</p>}
         {!open && v.stage === "closed" && <a className={styles.primary} href={`/owner-survey/${encodeURIComponent(k)}/record`}>Print it for the meeting</a>}
       </section>
+      {v.pass && <PassOn pass={v.pass} />}
       {v.adopt && v.director && <Adopt v={v} a={v.adopt} send={send} />}
       {v.byOwner && !v.director && !v.adopt?.started && <BringBoard v={v} send={send} />}
       {v.dues && !v.director && v.adopt?.started && <Adopt v={v} a={v.adopt} send={send} />}
@@ -156,6 +159,7 @@ function Draft({ v, send }: { v: BoardView; send: Send }) {
   const [editing, setEditing] = useState(false);
   const [content, setContent] = useState<Content>(() => contentOf(v));
   const missing = v.homes.filter((h) => !h.email);
+  const alone = v.byOwner && !v.dues && v.homes.length < 2;
   if (editing) return (
     <section className={styles.card}>
       <h2>Change the survey</h2>
@@ -171,10 +175,10 @@ function Draft({ v, send }: { v: BoardView; send: Send }) {
         <h2>What owners will get</h2>
         <div className={styles.letter}>{v.preview}</div>
         {v.choices.some((c) => c.pic) && <><h3>The pictures on their page</h3>{v.choices.filter((c) => c.pic).map((c) => <figure key={c.n} style={{ margin: "0 0 12px" }}><Pic c={c} /><figcaption>{c.text}</figcaption></figure>)}</>}
-        <p>It goes to {v.emails} email {v.emails === 1 ? "address" : "addresses"} for {v.reachable} of {v.homes.length} homes{v.directors > 1 ? ", and the other directors are told" : ""}.</p>
+        {alone ? <p>Only your own home is on the list. Once it is open you get one link to pass on, and neighbors add their homes to it.</p> : <p>It goes to {v.emails} email {v.emails === 1 ? "address" : "addresses"} for {v.reachable} of {v.homes.length} homes{v.directors > 1 ? ", and the other directors are told" : ""}.</p>}
         {missing.length > 0 && <p>No email on your list: {missing.map((h) => h.unit).join(", ")}. {v.dues || v.byOwner ? "Once it is sent you can print a note for each of them with its own link, or add an email below." : "Ask them in person and enter their answer here, or add an email below."}</p>}
         <div className={styles.actions}>
-          <button type="button" className={styles.primary} onClick={() => send("send")}>Send it to all owners</button>
+          <button type="button" className={styles.primary} onClick={() => send("send")}>{alone ? "Open it" : "Send it to all owners"}</button>
           <button type="button" className={styles.secondary} onClick={() => setEditing(true)}>Change the survey</button>
         </div>
       </section>

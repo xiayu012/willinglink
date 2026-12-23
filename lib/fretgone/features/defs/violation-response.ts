@@ -1,6 +1,6 @@
-import { VIOLATION_STANCES, violationResponseLetter } from "@/workers/gmail/violation-response.mjs";
+import { closingLetter, VIOLATION_STANCES, violationResponseLetter } from "@/workers/gmail/violation-response.mjs";
 import { STATE } from "../common";
-import { checks, choicesOf, SIGN, type FeatureManifest } from "../types";
+import { checks, choicesOf, SIGN, texts, type FeatureManifest } from "../types";
 
 // 回应一封违规通知或警告（2026-12-18，车轮：这个功能的说明碾过帖子，最像的 900 个里完全办成 273 个，185 个没有别的功能管）。
 // 任何州都能用；填了州且该州有“罚款前通知与听证”的法（fine-dispute-states.mjs 已核对的表），信里点出法名；业主从自己的邮箱发出。已经开了罚款、且所在州有听证法律的，走“罚款异议”。
@@ -30,16 +30,23 @@ export const violationResponse: FeatureManifest = {
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said" },
     { key: "heard", kind: "check", label: "They held a hearing without telling me first which incident it was about.", about: "true if the person was called to a hearing, panel or review and was not told beforehand what incident or complaint it was about, or was told only there that it was about something else" },
     { key: "plan", kind: "text", long: true, label: "What you will do so it does not happen again (e.g. only an adult walks the dog, on a short leash)", about: "steps the person says they have taken or will take so it does not happen again; only what they said or agreed to" },
+    { key: "closing", kind: "text", label: "Selling? Your closing date (e.g. August 1)", about: "the closing date, only if the person is selling this home and the notice is still open" },
     { ...STATE, required: false, ask: undefined, label: "Your state (optional; we name your state's notice and hearing law if it has one)" },
     { key: "condo", kind: "check", label: "My home is a condominium.", about: "true if the home is a condominium or condo unit" },
     ...SIGN,
   ],
-  subject: "Reply to a violation notice",
+  subject: (a) => (a.closing ? "Violation notice to settle before my closing" : "Reply to a violation notice"),
+  note: (a) => (a.closing ? "Send both letters today. The lender decides what it accepts, not the association, so ask it now. When the notice is closed, send that answer to the closing agent." : null),
+  second: (a) => {
+    const body = closingLetter(texts(a, "closing", "about", "stance", "name", "home"));
+    return body ? { title: "To the closing agent, the agents and the lender", recipient: "Emails of your closing agent, both real estate agents and the buyer's lender", subject: "Open association notice before our closing", body, watch: false } : null;
+  },
   letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard") }),
   // 信里已经逐项要了的，它换个说法再要一遍就不收（2026-12-23 实测：规则和证据各要了两遍）。要对方留住录像的不算重复。
   covers: (a) => [
     /^(?!.*\b(?:keep|preserve|save)\b).*\bexact (?:rule|section|provision)\b/i,
     /^(?!.*\b(?:keep|preserve|save)\b).*\b(?:written complaint|all evidence|any evidence|the evidence)\b/i,
+    ...(a.closing ? [/\b(?:hearing|resolved?|closed?|settled?)\b[^.]{0,80}\bbefore\b[^.]{0,40}\bclosing\b/i, /\b(?:re-?inspect\w*|new inspection|inspection date)\b/i, /\bwhat photo\b/i] : []),
     ...(a.heard === true ? [/\bno (?:fine|decision|further action)\b[^.]{0,120}\b(?:hearing|respond|answer)\b/i] : []),
   ],
 };

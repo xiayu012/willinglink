@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CHANGES, changeRequestJointItems, changeRequestLetter, changeSaid } from './change-request.mjs';
+import { CHANGES, changeRequestJointItems, changeRequestLetter, changeSaid, cityWantsLetter, developerDecides } from './change-request.mjs';
 
 const blank = changeRequestLetter({ today: '2026-12-16' });
 assert.doesNotMatch(blank, /\[/);
@@ -226,3 +226,40 @@ console.log('urgent approval tests passed');
   assert.equal(changeSaid('We asked to put up a metal shop in the same color as the house'), 'shed');
   assert.equal(changeSaid('My shed was damaged by the roofers'), '');
 }
+// 2026-12-23 读帖 1ezdxww：新房围栏，57 天没回音，章程写逾期视为不批，市里要协会的信
+{
+  const base = { change: 'fence', details: 'a fence and concrete pads', applied: 'June 27', silent: true, today: '2026-12-23' };
+  const l = changeRequestLetter({ ...base, urgent: 'my contractor is waiting and the dates are passing', limit: 'if the Declarant does not approve or disapprove within 30 days after receiving the plans, they are deemed disapproved', toldTime: 'the board has 60 days', permit: true, developer: true });
+  assert.match(l, /^To the Declarant \(developer\), the Board of Directors and the manager\n/);
+  assert.match(l, /approve a fence and the other work described below\./);
+  assert.match(l, /by December 30, 2026/);
+  assert.match(l, /they give 30 days to decide\./);
+  assert.match(l, /letterhead that I can give to the permit office/);
+  assert.match(l, /reconsider on the same plans/);
+  assert.doesNotMatch(l, /deemed|treat a request as approved|temporary work|cannot wait/);
+  const other = changeRequestLetter({ ...base, urgent: 'the roof leaks and the contractor is waiting', limit: '30 days, then deemed approved' });
+  assert.match(other, /by December 26, 2026[\s\S]*treat a request as approved[\s\S]*temporary work[\s\S]*then deemed approved/);
+  assert.match(other, /^To the Board of Directors and the manager\n/);
+  assert.ok(cityWantsLetter('the city needs a letter from the HOA before it gives a permit'));
+  assert.ok(!cityWantsLetter('The city sent me a letter about my grass. The HOA fined me.'));
+  assert.ok(developerDecides("the neighborhood isn't finished yet"));
+  assert.ok(!developerDecides('My builder left a crack in the wall. The HOA said no.'));
+}
+// 批准过又要拆（读帖 2026-12-23，1er04dy）
+{
+  const g = { change: 'other', details: 'plant a garden with seating on about 500 square feet of common area', approval: 'The board and the architectural committee approved my request three years ago', takeBack: 'return it to how it was', state: 'Texas', today: '2026-12-23' };
+  const out = changeRequestLetter(g);
+  assert.match(out, /The association approved a change on the common area, and I did the work relying on that approval/);
+  assert.match(out, /do that work at its own cost/);
+  assert.match(out, /§209\.0051\(h\)/);
+  assert.doesNotMatch(out, /I am asking the board to approve|in writing\. The board|§209\.00505|\.\.|\[/);
+  const own = changeRequestLetter({ ...g, change: 'fence', details: 'a six foot fence', takeBack: 'to remove the fence', approval: 'May 3, 2024', state: 'Ohio' });
+  assert.match(own, /approved a fence, and I did/);
+  assert.match(own, /now wants: remove the fence\./);
+  assert.doesNotMatch(own, /common area|at its own cost|§/);
+  // 没批准过，这一栏不改变普通的信
+  assert.match(changeRequestLetter({ change: 'fence', takeBack: 'remove it' }), /asking the board to approve/);
+  // 没说是书面的，不写成书面
+  assert.doesNotMatch(changeRequestLetter({ approval: 'The board approved it at a meeting last spring' }), /approved this in writing|written approval/);
+}
+console.log('approval taken back tests passed');

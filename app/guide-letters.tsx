@@ -13,7 +13,6 @@ import { EvidenceStart } from "./evidence-start";
 import styles from "./home.module.css";
 import { BoardSeatsPreview } from "./board-seats-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
-import { FinancialDiscussionPreview } from "./financial-discussion-preview";
 import { FinancialObligationsPreview } from "./financial-obligations-preview";
 import { GroupActionPreview } from "./group-action-preview";
 import { IdrIntakePreview } from "./idr-intake-preview";
@@ -36,7 +35,6 @@ import { DraftLinks } from "./webmail-links";
 const PAGES: Record<string, () => React.ReactNode> = {
   "board-seats": () => <BoardSeatsPreview />,
   "court-records": () => <CourtRecordsPreview />,
-  "financial-discussion": () => <FinancialDiscussionPreview />,
   "financial-obligations": () => <FinancialObligationsPreview />,
   "group-action": () => <GroupActionPreview />,
   idr: () => <IdrIntakePreview subject="Formal IDR Request" />,

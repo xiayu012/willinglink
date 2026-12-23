@@ -31,7 +31,7 @@ for (const s of JURISDICTIONS) for (const condo of [false, true]) {
   assert.ok(vr.includes(`${f.law} Please tell me ${f.ask('the rule the notice relies on')}.`), s);
   assert.ok(rv.includes(f.law) && rv.toLowerCase().includes(f.ask('this rule').toLowerCase()), s);
   if (fd) assert.ok(fd.includes(`${f.law} Please tell me ${f.ask('the rule each fine is based on')}.`), s);
-  assert.doesNotMatch(violationResponseLetter({ state: s, condo, stance: 'fixed', today }), new RegExp(f.law.slice(0, 40)), s);
+  assert.ok(!violationResponseLetter({ state: s, condo, stance: 'fixed', today }).includes(f.law), s);
 }
 
 // 起因那个帖子：得州

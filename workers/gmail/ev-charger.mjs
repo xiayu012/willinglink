@@ -14,15 +14,55 @@ const ymd = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d 
 /** 有答复期限的州。only：'condo' 表示只读到公寓法。deemed=false 是“必须批”而不是“逾期视为批准”。 */
 const EV_DEADLINE = {
   Connecticut: { law: 'Conn. Gen. Stat. §47-90h', only: 'condo', deemed: true },
-  Illinois: { law: '765 ILCS 1085/30', deemed: true },
+  // 2026-12-23 复核：第 10 条说这部法只管生效（2024-01-01）以后建的房子，老楼不能写“60 天视为批准”而不说明。
+  Illinois: { law: '765 ILCS 1085/30', deemed: true, note: ' (homes built after January 1, 2024)' },
   Maine: { law: '33 M.R.S. §576-A', only: 'condo', deemed: true },
   Maryland: { law: 'Md. Code, Real Prop. §11B-111.8', condoLaw: 'Md. Code, Real Prop. §11-111.4', deemed: true },
   Massachusetts: { law: 'M.G.L. c. 183A §10A', only: 'condo', deemed: true },
   'New Jersey': { law: 'N.J.S.A. §45:22A-48.4', deemed: true },
   'New York': { law: 'N.Y. Real Prop. Law §339-ll', only: 'condo', deemed: true },
-  Oregon: { law: 'ORS 94.762', deemed: false },
+  Oregon: { law: 'ORS 94.762', condoLaw: 'ORS 100.627', deemed: false },
   Washington: { law: 'RCW 64.90.513', deemed: true, note: ' (communities governed by chapter 64.90)' },
 };
+
+// 读帖 2026-12-23（1kcxnme，加州 165 户公寓）：董事会 2014 年签了一家充电桩公司，业主只能用它，装一个要六千到一万，是别家的三倍；
+//   另收 200 块，说是分摊一个小配电箱，可那个箱子不供他的车位。规定没有成文，都在物业的邮件里。二十来个开电车的，十个因为贵放弃了。
+//   协会有一半道理：大家共用一路电，充电桩之间要能互相让电，不能各装各的。所以不争“我想用谁就用谁”，
+//   而是请协会写明装的人要达到什么要求，业主拿一份达到要求的报价来；这样电安全，价钱也有得比。
+//   不说会长当年是为了自己装才选的这家：没有凭据，说了只会让他更不肯动。
+// 法条：下面这些州写明，限制不能明显抬高充电桩的成本。56 个辖区查过（law-sweeps/ev-charger-cost.mjs）；没写这一句的州，信里只问，不引。
+const COST_CAP = {
+  California: { law: 'California Civil Code §4745(b)' },
+  Connecticut: { law: 'Conn. Gen. Stat. §47-261g', condoLaw: 'Conn. Gen. Stat. §47-90h or §47-261g, depending on when the community was created' },
+  // 佛州只管“外观、位置、尺寸”那类标准，不是所有限制，照原文写窄。
+  Florida: { law: 'Florida Statutes §718.113(8)(h)', only: 'condo', says: "an association's architectural standards for a charger may not substantially increase its cost" },
+  Illinois: { law: '765 ILCS 1085/15 and 1085/30', note: ' (homes built after January 1, 2024)' },
+  Maine: { law: '33 M.R.S. §576-A', only: 'condo', note: ' (condominiums under the Unit Ownership Act)' },
+  Massachusetts: { law: 'M.G.L. c. 183A §10A', only: 'condo' },
+  'New Jersey': { law: 'N.J.S.A. §45:22A-48.4' },
+  'New York': { law: 'N.Y. Real Prop. Law §339-ll', only: 'condo' },
+  'North Dakota': { law: 'N.D.C.C. §47-04.1-16', only: 'condo' },
+  Oregon: { law: 'ORS 94.762', condoLaw: 'ORS 100.627' },
+  Utah: { law: 'Utah Code §57-8a-802', condoLaw: 'Utah Code §57-8-8.2' },
+  Washington: { law: 'RCW 64.90.513', note: ' (communities governed by chapter 64.90)' },
+};
+/** 这个州写明限制不能明显抬高成本时的那一句；公共车位各州另有规定，不引。 */
+export function evCostLaw(state, kind, where) {
+  const c = /** @type {Record<string, any>} */ (COST_CAP)[state];
+  if (!c || where === 'common' || (c.only && c.only !== kind)) return '';
+  return `Under ${kind === 'condo' && c.condoLaw ? c.condoLaw : c.law}, ${c.says || "a reasonable restriction on a charger is one that does not significantly increase its cost or significantly decrease its efficiency or performance"}${c.note || ''}.`;
+}
+const clean = (x) => String(x || '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '');
+/** 指定了公司或另收费时，别的开电车的邻居可以一起签的那几条。定的是全小区以后怎么装，所以要董事会在公开的会上比价、写成文。 */
+export function evJointItems({ vendor = '', fee = '' }) {
+  if (!clean(vendor) && !clean(fee)) return [];
+  return [
+    'Put the charging rules in writing: what any installer must meet to share the building\'s power safely, and every fee with what it pays for',
+    'Get written quotes from at least two companies that meet those requirements, the present company included, and share the comparison with owners at an open board meeting',
+    'Tell owners how many more chargers the building can support today, and the plan for the homes that come after that',
+    'Keep the chargers already installed working on their present terms',
+  ];
+}
 
 export const EV_STATES = ['California', 'Florida', 'Virginia', ...Object.keys(EV_DEADLINE)];
 
@@ -53,7 +93,9 @@ export function evRule(state, kind, where) {
   if (d && where !== 'common' && (!d.only || d.only === kind)) {
     const law = kind === 'condo' && d.condoLaw ? d.condoLaw : d.law;
     return {
-      law, days: 60, deemed: d.deemed,
+      law, days: 60, deemed: d.deemed, covers: d.note || '',
+      // 不知道房子哪年建的，不写“这部法适用”；期限那一句带着范围说明。
+      ...(state === 'Illinois' ? { cite: false } : {}),
       can: d.deemed ? `If the association does not deny the application in writing within 60 days, it is deemed approved${d.note || ''}. A reasonable request for more information pauses this.` : 'The association must approve a completed application within 60 days when you meet the statute\'s conditions.',
       answer: d.deemed
         ? `Under ${law}, a request not denied in writing within 60 days is deemed approved${d.note || ''}, unless the delay comes from a reasonable request for more information.`
@@ -70,7 +112,7 @@ const WHERE = {
 };
 
 /** 给董事会的信：主动答应法律允许协会要求的全部条件，请书面答复。 */
-export function evLetter({ state, kind, where, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function evLetter({ state, kind, where, vendor = '', price = '', fee = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const rule = evRule(state, kind, where);
   const due = addDays(today, rule.days);
   const conditions = [
@@ -93,6 +135,23 @@ export function evLetter({ state, kind, where, hoaName = '', name = '', home = '
     'I agree to these conditions:',
     ...conditions.map((c, i) => `${i + 1}. ${c}`),
     '',
+    ...(clean(vendor) || clean(fee) ? [
+      ...(clean(vendor) ? [`I was told I must use one company: ${clean(vendor)}.${clean(price) ? ` What I know about the price: ${clean(price)}.` : ''}`] : []),
+      ...(clean(fee) ? [`I was also told to pay: ${clean(fee)}.`] : []),
+      ...[evCostLaw(state, kind, where)].filter(Boolean),
+      ...(clean(vendor) ? ['Chargers that share one power supply may need to work together, so I am asking for the requirements, not for an exception to them.'] : []),
+      '',
+      'With your answer, please send me:',
+      ...[
+        ...(clean(vendor) ? [
+          'The written rule or board decision that requires this company, its date, and the contract.',
+          'What an installer must meet to share the building\'s power safely. I will bring you a quote from a licensed company that meets it.',
+          'How many more chargers the present electrical system can support.',
+        ] : []),
+        ...(clean(fee) ? ['What this payment is for, how the amount was set, and whether the equipment it paid for serves my parking space.'] : []),
+      ].map((x, i) => `${i + 1}. ${x}`),
+      '',
+    ] : []),
     rule.deemed
       ? `Please answer in writing by ${due}.\n${rule.answer || 'Under California Civil Code §4745(e), a request not denied in writing within 60 days is approved.'}`
       : `Please answer in writing by ${due}.\n${rule.answer || 'If you deny it, please tell me why and what would make it acceptable.'}`,
@@ -141,11 +200,12 @@ export function evDueEmail(ref, c) {
       body: [
         `It has been 60 days since you sent your charger request on ${sentOn}.`,
         '',
-        'Before you start any work, check two things:',
+        `Before you start any work, check ${rule.covers ? 'three' : 'two'} things:`,
         '1. Did the board deny it in writing?',
         '2. Did the board ask you for more information? A reasonable request pauses the 60 days.',
+        ...(rule.covers ? [`3. Does this law cover your home? It covers only${rule.covers}.`.replace('only (', 'only ').replace(/\)\.$/, '.')] : []),
         '',
-        `If neither happened, ${rule.law === 'California Civil Code §4745' ? 'California Civil Code §4745(e)' : rule.law} treats the request as approved. The 60 days count from the day the board received it, so use that date if it was later than ${sentOn}.`,
+        `If neither happened${rule.covers ? ' and your home is covered' : ''}, ${rule.law === 'California Civil Code §4745' ? 'California Civil Code §4745(e)' : rule.law} treats the request as approved. The 60 days count from the day the board received it, so use that date if it was later than ${sentOn}.`,
         '',
         'Then send this to your board, and wait a week before starting:',
         '',

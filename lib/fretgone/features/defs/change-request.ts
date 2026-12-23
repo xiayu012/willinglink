@@ -1,4 +1,4 @@
-import { CHANGES, changeRequestJointItems, changeRequestLetter } from "@/workers/gmail/change-request.mjs";
+import { CHANGES, changeRequestJointItems, changeRequestLetter, deemedNo } from "@/workers/gmail/change-request.mjs";
 import { STATE } from "../common";
 import { checks, choicesOf, SIGN, texts, type FeatureManifest } from "../types";
 
@@ -23,9 +23,9 @@ const LABELS: Record<string, string> = {
 export const changeRequest: FeatureManifest = {
   id: "change-request",
   title: "Get a change to your home approved",
-  what: "Ask the board to approve (or to reconsider a denial of, or to answer a request it has ignored for) a fence, a shed or workshop, an exterior change, floors or other work inside the home, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens or an assistance animal, including when something is broken and cannot wait. Also when a disability means a rule must bend or a service must change (trash bins, a parking space, more time), or the HOA fines or charges for that.",
+  what: "Ask the board to approve (or to reconsider a denial of, to answer a request it has ignored, or to stand by an approval an earlier board gave) a fence, a shed or workshop, an exterior change, floors or other work inside the home, an air conditioner, solar panels, a dryer vent, an internet line, a roof, security screens or an assistance animal, including when something is broken and cannot wait. Also when a disability means a rule must bend or a service must change (trash bins, a parking space, more time), or the HOA fines or charges for that.",
   example: "I'd like approval to install a 2-ton ductless mini-split condenser on the back wall of my home at 55 Sunset Ridge in Fairhope, Alabama. I applied on March 3 and haven't received a decision yet. Until the board decides, I'd like to use a window unit in the back bedroom, which I can remove within 24 hours if needed. My name is Patrice Greene, 55 Sunset Ridge, Sunset Ridge Homeowners Association.",
-  pickNote: "Only for a change they want to make now or a request now pending or just denied; a long history of past refusals or uneven treatment with nothing pending is records (the written standards) or equal-enforcement, not this.",
+  pickNote: "Only for a change they want to make now or a request now pending or just denied, or work the association approved and a new board wants removed; a long history of past refusals or uneven treatment with nothing pending is records (the written standards) or equal-enforcement, not this.",
   audience: "owner",
   order: 210,
   card: { group: "approvals", button: "Get a change approved", text: "A fence, an air conditioner, solar panels, a dryer vent, an assistance animal? Ask the board in writing, and ask for a decision with reasons by a date. If you need it because of a disability, we add the accommodation request the Fair Housing Act covers." },
@@ -39,6 +39,8 @@ export const changeRequest: FeatureManifest = {
   covers: (a) => [
     ...(a.approval && !a.denied ? [/\bapprov\w*[^.]{0,90}\b(?:valid|stands?|still|honou?r\w*|in effect|expired?|withdraw\w*)\b/i, /\bhonou?r\w*[^.]{0,60}\bapprov/i] : []),
     // 被拒的信第一条就问依据哪条、哪里不合，也已经要书面决定和理由、别家怎么批的；网站再想到就不重复（1fsl4a0 同一封信各要了两遍）。
+    ...(deemedNo(a.limit) ? [/\b(?:deemed|treated as|considered|pending)\b/i] : []),
+    ...(a.permit === true ? [/\b(?:city|county|permit)\b[^.]{0,60}\bletter\b|\bletter\b[^.]{0,60}\b(?:city|county|permit)\b/i] : []),
     ...(a.denied ? [/^(?:please |tell (?:me|us) )?(?:which|what) (?:exact )?(?:section|rule|provision|guideline)\b/i, /\bwhy (?:was|were|did|is)\b[^.]{0,60}\b(?:denied|den(?:y|ial)|refused?|rejected)\b/i, /\bwritten (?:decision|denial|answer)\b/i] : []),
     ...(a.noStandards === true ? [/^(?!.*\bcontractors?\b).*\b(?:specifications?|standards|guidelines)\b/i] : []),
   ],
@@ -53,6 +55,8 @@ export const changeRequest: FeatureManifest = {
     { key: "sound", kind: "text", label: "For a hard floor: what its sound test shows (e.g. IIC 60 with the underlay)", about: "For a hard floor: what its sound test shows (e.g. IIC 60 with the underlay)", when: (a) => a.change === "interior" },
     { key: "applied", kind: "text", label: "Optional: when you applied (e.g. October 2)", about: "when the owner applied, if said" },
     { key: "approval", kind: "text", label: "Optional: when they approved it in writing, if they did (e.g. October 20)", about: "when the association approved it in writing, if it did" },
+    { key: "takeBack", kind: "text", label: "If they approved it and now want it undone: what do they want? (e.g. remove the garden)", about: "If they approved it and now want it undone: what do they want? (e.g. remove the garden)", when: (a) => typeof a.approval === "string" && a.approval !== "" },
+    { key: "common", kind: "check", label: "It is on the common area, not on my own lot.", about: "It is on the common area, not on my own lot.", when: (a) => typeof a.takeBack === "string" && a.takeBack !== "" },
     { key: "silent", kind: "check", label: "I applied and have had no decision.", about: "true if the owner applied and the board or committee has not answered" },
     { key: "denied", kind: "text", label: "Optional: when they denied it, if they did (e.g. November 20)", about: "the date the association denied the request; if it was denied and no date is known, write yes; leave out if it was not denied" },
     { key: "why", kind: "text", label: "The reason they gave for saying no (e.g. nothing new may be visible outside)", about: "the reason the association gave for the denial, in a few words; leave out if none was given", when: (a) => typeof a.denied === "string" && a.denied !== "" },
@@ -67,16 +71,19 @@ export const changeRequest: FeatureManifest = {
     { key: "noRule", kind: "check", more: true, label: "I read our documents and found no rule against it.", about: "true if the owner says they read the CC&Rs, bylaws or rules and nothing in them bans or mentions this change" },
     { key: "similar", kind: "text", more: true, label: "Similar changes others already have (e.g. the same unit at 12 and 18 Elm Street)", about: "similar changes that other homes in the community already have, with addresses if given" },
     { key: "limit", kind: "text", more: true, label: "The time your documents give them to decide (e.g. 30 days after a complete application, section 7.2)", about: "the time limit for deciding that the owner found in the governing documents or on the application form, with the section if given; leave out if they have not found one" },
+    { key: "toldTime", kind: "text", label: "Optional: what they told you about the time (e.g. the board has 60 days)", about: "what the association or manager said about how long the decision takes, in a few words (the board has 60 days); leave out if they said nothing", when: (a) => !a.denied && !a.approval },
+    { key: "permit", kind: "check", label: "The city or county needs the association's approval letter before it gives me a permit.", about: "true if a permit office will not issue the permit without a letter or approval from the association" },
+    { key: "developer", kind: "check", label: "The developer or builder still controls the association, or the neighborhood is not finished.", about: "true if homes are still being built or the documents say the Declarant or developer approves plans" },
     { key: "interim", kind: "text", label: "Optional: what you want to do until they decide (e.g. keep my window unit in my bedroom)", about: "what the owner wants to do until the board decides, if said: a short phrase that completes 'whether I may ...', starting with a verb (use a portable unit in the bedroom)" },
     ...SIGN,
   ],
   // 先开工的，拆掉重做比等更贵；几个州的法要知道州才写得进信。
   note: (a) => {
-    const said = [a.denied && !a.built && !a.approval ? "Do not let a contractor start until the board approves in writing." : "", a.told && !a.approval ? "One director's message is usually not an approval by itself. Attach it to the letter anyway." : "", a.similar && !a.disability ? "The homes you list may get letters too. Tell those neighbors first, or describe the work without addresses." : "", a.state ? "" : "California, Florida and Texas have laws on how these requests are decided: choose your state and the letter adds what applies."].filter(Boolean);
+    const said = [a.denied && !a.built && !a.approval ? "Do not let a contractor start until the board approves in writing." : "", a.told && !a.approval ? "One director's message is usually not an approval by itself. Attach it to the letter anyway." : "", a.similar && !a.disability ? "The homes you list may get letters too. Tell those neighbors first, or describe the work without addresses." : "", a.developer && !a.approval ? "While the developer still controls the association, the developer usually decides. Send this to the builder's sales office as well as the manager." : "", deemedNo(a.limit) && !a.denied && !a.approval ? "Your documents count silence as a no. The letter does not repeat that line; it asks for a real decision and, if they already count it as a no, a second look at the same plans." : "", a.state ? "" : "California, Florida and Texas have laws on how these requests are decided: choose your state and the letter adds what applies."].filter(Boolean);
     return said.length ? said.join(" ") : null;
   },
   joint: (a) => changeRequestJointItems({ ...texts(a, "change", "similar"), ...checks(a, "noStandards", "disability"), denied: Boolean(a.denied) }),
-  subject: (a) => a.records === true && !a.details && (a.change === "service" || !a.change || a.change === "other") ? "Your request for medical records" : "Request to approve a change to my home",
+  subject: (a) => a.takeBack && a.approval ? "Request: confirm the approval already given" : a.records === true && !a.details && (a.change === "service" || !a.change || a.change === "other") ? "Your request for medical records" : "Request to approve a change to my home",
   // 不设默认选项：原来默认“空调”，用户没说要改什么时，网站 AI 会替他向董事会申请空调（2026-12-23 实测）。没选就写“我家的一处改动”。
-  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built", "records", "fined") }),
+  letter: (a) => changeRequestLetter({ ...a, change: typeof a.change === "string" && a.change ? a.change : "other", ...checks(a, "disability", "silent", "noStandards", "noRule", "built", "records", "fined", "common", "permit", "developer") }),
 };

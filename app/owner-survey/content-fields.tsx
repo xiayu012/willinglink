@@ -36,7 +36,7 @@ export function ContentFields({ value, onChange, homes = 0 }: { value: Content; 
   return (
     <>
       <label>The question<input required maxLength={300} value={value.question} onChange={(e) => set({ question: e.target.value })} placeholder="Who should take care of the brick wall around the neighborhood?" /></label>
-      <label>What owners need to know first (optional)<textarea rows={4} maxLength={4000} value={value.background} onChange={(e) => set({ background: e.target.value })} placeholder="The association has always repaired and insured the wall. We found the original plat, and it says each owner is responsible for the part on their lot." /></label>
+      <label>What owners need to know first (optional)<textarea rows={value.background.length > 400 ? 14 : 4} maxLength={4000} value={value.background} onChange={(e) => set({ background: e.target.value })} placeholder="The association has always repaired and insured the wall. We found the original plat, and it says each owner is responsible for the part on their lot." /></label>
       {value.choices.map((c, i) => {
         const n = Number(c.cost.replace(/[$,\s]/g, ""));
         const said = c.cost.trim() && Number.isFinite(n) ? costText({ cost: n, per: c.per }, homes) : "";
