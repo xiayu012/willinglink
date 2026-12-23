@@ -79,7 +79,7 @@ export function violationResponseLetter({ stance = '', about = '', noticeDate = 
     '',
     `Please send me, by ${due}:`,
     '1. The exact rule the notice relies on: the document, the section number and its wording.',
-    '2. The evidence: any photo, the date and time it was observed, and who observed it or made the complaint (a name may be left out, but please say whether it was a board member, the manager, an inspector or another owner).',
+    '2. The evidence: any photo, the date and time it was observed, and who observed it or made the complaint ' + (state === 'Arizona' && !condo ? '(by first and last name, as A.R.S. §33-1803(D) requires).' : '(a name may be left out, but please say whether it was a board member, the manager, an inspector or another owner).'),
     fixed ? '3. Written confirmation that the matter is closed and that no fine or charge has been or will be added to my account.' : '3. Exactly what I am expected to do, and by what date.',
     ...(fixed ? [] : ['4. What happens next under the association\'s enforcement policy, including any hearing I am entitled to before a fine.']),
     ...mine.asks.map((x, n) => `${(fixed ? 4 : 5) + n}. ${x}`),
