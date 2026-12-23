@@ -298,6 +298,10 @@ export function someoneEntered(said: string): boolean {
   return clauses.some((c) => /\b(entered|came (?:in|into|inside)|went (?:in|into|inside)|walked (?:in|into)|was (?:in|inside) (?:my|our)|were (?:in|inside) (?:my|our)|let (?:themselves|himself|herself) in|broke in(?:to)?|placed|put .{0,40}(?:on|over) .{0,20}?(?:my|our)|removed .{0,40}from (?:my|our)|came (?:on|onto) (?:my|our)|on my property)\b|进了|进来了|闯进/i.test(c) && !/\b(will|would|threaten|may|might|could|plan(?:s|ning)? to|going to)\b|威胁|要进/i.test(c));
 }
 
+export function collectorWrote(said: string): boolean {
+  return /\b(attorney|lawyer|law firm|law office|collection (agency|company|agent)|debt collector|collections)\b[^.]{0,80}\b(sent|send|wrote|letter|demand|notice|says|saying|claims?)\b|\b(demand|collection) (letter|notice)\b[^.]{0,60}\b(attorney|lawyer|law firm|collection)|律师函|催收(公司|函)/i.test(said);
+}
+
 export function holdsApproval(said: string): boolean {
   return /certificate of compliance|written approval|approval (letter|email)s?|\b(was|were|been|board|committee|developer|arc|acc) approved\b|approved (it|this|them|my|our|the)\b|批准过|合规证书/i.test(said) && !/\b(exception|variance|waiver)\b|通融|豁免/i.test(said);
 }
@@ -330,6 +334,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = dropInventedDates(x, said); if (y) got[k] = y; else delete got[k]; }
   if (id === "entry-notice" && got.kind === "happened" && !someoneEntered(said)) got.kind = "refused";
+  // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
+  if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
   const added: Record<string, string[]> = {};
   for (const f2 of form?.fields ?? []) {
     const x = got[f2.key];

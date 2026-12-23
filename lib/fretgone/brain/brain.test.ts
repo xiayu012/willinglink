@@ -376,5 +376,17 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const body = "Please:\n1. Send me an itemized statement for the last 24 months. Show every charge, every payment, and how each payment was applied.\n2. Reverse the late fees.";
   assert.deepEqual(keepAsks(["Provide an itemized statement of every late fee charged, its date and the amount of the payment it was based on.", "Identify the document that governs the auto-draft system and the bank recurring payment."], { said: "", read: "", body }), ["Identify the document that governs the auto-draft system and the bank recurring payment."]);
 }
+{
+  const { collectorWrote } = await import("./brain");
+  assert.equal(collectorWrote("The association attorney just sent me a demand letter saying I owe $2,130"), true);
+  assert.equal(collectorWrote("I got a collection letter from a law firm"), true);
+  assert.equal(collectorWrote("I am thinking of hiring a lawyer about my late fees"), false);
+  const { MANIFESTS } = await import("../features/defs");
+  const m = MANIFESTS.find((x) => x.id === "account-dispute")!;
+  const two = m.second?.({ state: "Connecticut", problems: ["fees", "collection"], details: "The attorney says I owe $2,130" });
+  assert.match(two?.body ?? "", /I dispute this debt and request verification under 15 U\.S\.C\. §1692g\(b\)/);
+  assert.equal(m.second?.({ state: "Connecticut", problems: ["fees"], details: "x" }), null);
+  assert.equal(m.second?.({ state: "Connecticut", problems: ["collection"], sendTo: "collector", details: "x" }), null);
+}
 console.log("brain ok");
 })();

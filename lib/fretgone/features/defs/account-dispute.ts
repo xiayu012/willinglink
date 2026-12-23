@@ -43,6 +43,12 @@ export const accountDispute: FeatureManifest = {
   watch: (a) => toCollector(a),
   // 收到法院文书时，最要紧的是答辩期限，不是这封信。
   note: (a) => (has(a, "lawsuit") && typeof a.state === "string" ? (courtWarning(a.state) as string[]).join(" ") : has(a, "closing") ? "Send this one to the title or closing agent too." : has(a, "prior") ? "Tell the title or closing company that handled your purchase now too. They worked from the association's payoff statement, and they may have to deal with this." : null),
+  // 律所或催收公司已经来信：真正在收钱的是它，30 天内书面异议它就得先停手（2026-12-23 康州帖：网站只给了董事会那封，最要紧的一封没出）。
+  second: (a) => {
+    if (!has(a, "collection", "lawsuit") || toCollector(a)) return null;
+    const v = texts(a, "state", "details", "hoaName", "home", "name");
+    return { title: "To the law firm or collector: prove the debt (send within 30 days of their first notice)", recipient: "The law firm or collection agency", subject: "Debt verification request", body: collectorLetter({ ...v, kind: kindOf(a), problems: lists(a, "problems").problems }) };
+  },
   letter: (a) => {
     const v = texts(a, "state", "details", "hoaName", "home", "name");
     const p = { ...v, details: v.details.replace(/\s+/g, " ").trim(), kind: kindOf(a), problems: lists(a, "problems").problems };
