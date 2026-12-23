@@ -937,5 +937,12 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
   const d = made?.drafts.find((x) => x.id === "good-standing");
   assert.match(d?.body ?? "", /^To every owner[\s\S]*administratively dissolved 20 years ago[\s\S]*One investor owns 13 homes, so/);
 }
+// 章程允许签字的书面文件通过（2026-12-23，10s72ec）：它挑了业主联署，代码改成每户一张同意书
+{
+  const said = "Florida HOA. Our committee rewrote parts of the CC&Rs. They may be amended by a vote of 67% OR by a written instrument signed by 67%.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "amendment", facts: { state: "Florida", title: "Cap dues increases", proposal: "Add a cap on dues increases. Rewrite what needs architectural approval." } })] }, { content: "Ready." }) });
+  assert.deepEqual(made?.drafts.map((x) => x.id), ["amendment-vote"]);
+  assert.match(made?.drafts[0].body ?? "", /written document signed[\s\S]*Add a cap on dues increases[\s\S]*67%/);
+}
 console.log("brain ok");
 })();

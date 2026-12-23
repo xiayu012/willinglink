@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { amendmentBallot, amendmentVoteLetter as L, bansShort, itemsOf, rentedHomesLetter, shareLine, voteNotes } from './amendment-vote.mjs';
+import { amendmentBallot, amendmentVoteLetter as L, bansShort, itemsOf, rentedHomesLetter, shareLine, voteNotes, writtenRoute } from './amendment-vote.mjs';
 import { amendmentShare, rentalReach } from './amendment-vote-law.mjs';
 
 const a = { state: 'North Carolina', homes: '200', changes: '1. No rentals shorter than 30 days\n- No more than 20% of homes rented at once', reason: 'neighbors complain about noise', rental: true, rented: 'sale', hoaName: 'Maple Glen', name: 'Ana Reyes', role: 'President', replyTo: 'board@x.example', today: '2026-12-23' };
@@ -35,5 +35,14 @@ assert.match(voteNotes(a).recorded, /47F-2-117\(c\)/);
 for (const stage of ['ask', 'vote', 'done']) for (const x of [{}, a, { ...a, rental: false, changes: 'One change' }]) {
   const y = L({ ...x, stage });
   assert.doesNotMatch(y, /\[|undefined|\.\.|null| {2}|\n\n\n|FretGone/, y);
+}
+// 章程允许书面签署通过：信和同意书，不说开会投票
+{
+  const w = { ...a, stage: 'vote', written: true, state: 'Florida', docsPct: '67', homes: '100' };
+  assert.match(L(w), /sign for[^]*67 of our 100 homes/);
+  assert.match(amendmentBallot(w), /^Written consent[^]*Signature/);
+  assert.doesNotMatch(L(w), /ballot|For the board/i);
+  assert.equal(writtenRoute('may be amended by a vote of 67% OR by a written instrument signed by 67%'), true);
+  assert.equal(writtenRoute('we want a written answer from the board'), false);
 }
 console.log('amendment-vote tests passed');
