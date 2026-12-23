@@ -142,8 +142,13 @@ function AutoGrow({ className, label, value, onChange }: { className: string; la
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight + 2}px`;
+    const fit = () => { el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; };
+    fit();
+    // 宽度变了（卡片刚展开、转屏）就重新量，不然框底下空一截（2026-12-23 手机挑刺）。
+    let width = el.clientWidth;
+    const watch = new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; fit(); } });
+    watch.observe(el);
+    return () => watch.disconnect();
   }, [value]);
   return <textarea ref={ref} className={className} aria-label={label} rows={8} value={value} onChange={(e) => onChange(e.target.value)} style={{ overflow: "hidden", resize: "none" }} />;
 }

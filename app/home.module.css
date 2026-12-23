@@ -1707,6 +1707,9 @@ a.brand {
 .letterCard textarea {
   font-family: inherit;
 }
+.letterCard input::placeholder {
+  color: #5d6b60;
+}
 .letterCard > summary::after {
   content: "";
   flex: none;
