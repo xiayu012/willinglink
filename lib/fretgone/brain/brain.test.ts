@@ -629,6 +629,9 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
 assert.match(withScope("KS", [{ url: "u", text: "t" }])[0].text, /created in this state before the effective date of this act/);
 assert.equal(withScope("GA", [{ url: "u", text: "t" }]).length, 1);
 assert.equal(withScope("KS", []).length, 0);
+// 北卡：1999 年前设立的小区，法定人数减半那一条（47F-3-109）不在适用清单里。
+assert.match(withScope("NC", [{ url: "u", text: "t" }])[0].text, /before January 1, 1999/);
+assert.doesNotMatch(withScope("NC", [{ url: "u", text: "t" }])[0].text, /47F-3-109/);
 // 没人肯接、任期满才走（2026-12-23，1wu0ry6）：不替他当场辞职，招人的信不等“还剩几位董事”
 {
   const said = "I'm the treasurer of an HOA in South Carolina and really the only board member who does anything. Nobody will volunteer. My term ends next year and I'm not running again.";
