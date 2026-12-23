@@ -11,6 +11,7 @@ import { ruleFilingLines } from './rules-recorded.mjs';
 import { cameraLines } from './security-camera.mjs';
 import { vehicleLawLines } from './work-vehicle.mjs';
 import { finingPowerLaw } from './fining-power.mjs';
+import { fineLienLaw, lienTalk } from './fine-lien.mjs';
 import { streetLines } from './street-authority.mjs';
 import { tooLateLines } from './too-late.mjs';
 
@@ -199,6 +200,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...(hearing === 'refused' ? ['', said ? `You have refused to hold a hearing. Your words were: "${said}"` : 'I have not been given a hearing.'] : []),
     // 有的州只有公寓有这条法：没有法可引时整句省掉。
     ...(rule.basis && !rule.none ? ['', hearing === 'done' ? heardBasis(rule.basis) : rule.basis] : []),
+    // 罚款已经成了留置或要止赎：引本州对这一步的限制（fine-lien.mjs，2026-12-23）。
+    ...(lienTalk([...fines, ...say].join(' ')) && fineLienLaw(state, kind === 'condo') ? ['', `${fineLienLaw(state, kind === 'condo')} Please confirm in writing that the association will follow this, and tell me how to have any recorded lien released.`] : []),
     // 协会罚租客之前要不要通知租客本人（renter-law.mjs，2026-12-23）。
     ...(renter ? renterFineLines(state, kind === 'condo', noticeOnly) : []),
     // 罚得超过本州上限：写明数字，要他们说清或改掉（fine-cap.mjs）。按天累计的已经有上面那段。
@@ -230,6 +233,8 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
       ...asks,
       ...(hearing === 'later'
         ? ['Take the fine off my account until the hearing has been held and the board has decided. If the next meeting is weeks away, that is no reason to charge it first.', 'Tell me the date of the hearing, and send me the fine schedule and the written procedure for fines and appeals.']
+        : hearing === 'couldnotgo'
+          ? [`Set a new hearing, or decide this again after reading this letter. I could not attend the ${day ? `one on ${day}` : 'last one'}. Send me the notice of it, the written decision, and the schedule of fines the amount comes from.`]
         : hearing === 'missed'
         ? [`Set a new hearing and send me the notice early enough to attend.${day ? ` The one on ${day} took place without me because I did not get the notice in time.` : ' The last one took place without me because I did not get the notice in time.'} Send me proof of when and how that notice was sent.`]
         : hearing === 'done'

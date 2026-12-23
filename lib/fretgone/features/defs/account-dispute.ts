@@ -1,10 +1,13 @@
 import { ACCOUNT_STATES, KIND_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, escrowNote, letterText, newOwnersNote } from "@/workers/gmail/account-dispute.mjs";
+import { fineDebt, foundLetter } from "@/workers/gmail/fine-lien.mjs";
 import { collectorPaidLetter } from "@/workers/gmail/account-cleared.mjs";
 import { STATE } from "../common";
 import { type Answers, choicesOf, lists, SIGN, texts, type FeatureField, type FeatureManifest } from "../types";
 
 const has = (a: Answers, ...ids: string[]) => Array.isArray(a.problems) && ids.some((p) => (a.problems as string[]).includes(p));
 const toCollector = (a: Answers) => a.sendTo === "collector" && has(a, "collection", "lawsuit") && !(has(a, "cleared") && !has(a, "lawsuit"));
+/* 文件已经寄来、他对出了不符的地方：写第二封（2026-12-23 读帖 1xt8kcc，那位业主就是靠这一封把罚款撤掉的）。 */
+const foundOf = (a: Answers) => (has(a, "collection", "lawsuit") && !cleared(a) ? texts(a, "found").found.trim() : "");
 const cleared = (a: Answers) => has(a, "cleared") && !has(a, "lawsuit");
 const asksKind = (a: Answers) => typeof a.state === "string" && (KIND_STATES as string[]).includes(a.state);
 // 聊天里说了是公寓的（homeKind），哪个州都按公寓算：俄亥俄公寓的信引过只管独栋小区的 §5312.10（2026-12-23 读帖 15kqdjf）。
@@ -31,6 +34,7 @@ export const accountDispute: FeatureManifest = {
       ...(has(a, "blamed") ? [{ title: "Ask anyone who saw it for one line", text: "A neighbor who saw what happened, or who knows you were not there, can write one sentence with the date and sign it. Attach it with any message or photo you have from that day." }] : []),
       { title: "Send it to the board and the manager", text: has(a, "sold") ? "Attach the page of your closing papers that shows the sale and its date. Cover any account numbers." : "Attach the receipt or the notice if you have one. Keep paying what you don't dispute." },
       ...(cleared(a) ? [{ title: "Get the paid letter from the collector", text: "The second letter below asks the collection agency to confirm in writing that the account is paid and closed. Attach your receipt, and keep its answer: you may need it when you sell or refinance." }] : has(a, "collection", "lawsuit") ? [{ title: "Write to the collector too", text: "Choose the collector below for a second letter that asks them to prove the debt. Send it within 30 days of their first notice." }] : []),
+      ...(has(a, "collection", "lawsuit") && !cleared(a) && !foundOf(a) ? [{ title: "When their papers arrive, compare them", text: "Check that each notice is dated before the hearing or the charge it is about, that the rule and the photo match what they say, that each fine is on the schedule in force that day, that the interest adds up, and that every payment you made is there. Come back with what does not match, one per line, and this page writes the letter that asks them to correct it." }] : []),
       { title: "If nobody answers", text: `Keep the copy to contact@fretgone.com on your email. No answer in ${has(a, "sold", "blamed") ? "15" : "30"} days, and we send you a follow-up.` },
       ...(facts.length ? [{ title: `In ${a.state}`, text: facts.join(" ") }] : []),
     ];
@@ -42,15 +46,16 @@ export const accountDispute: FeatureManifest = {
     { key: "problems", kind: "choices", label: "What is wrong?", about: "what is wrong with the account, every one that applies; blamed when they say the damage, dumping or mess they are charged for was not theirs, whatever the HOA calls the charge; always include collection when a law firm or collection company has written to them, so the second letter to the collector is offered; cleared when they already paid the collector in full and only need it confirmed, not when more is still being asked for", options: choicesOf(PROBLEMS as Record<string, string>) },
     { key: "sendTo", kind: "choice", when: (a) => has(a, "collection", "lawsuit") && !cleared(a), label: "Who is this letter for?", about: "collector only when the person wants the letter to the collection agency or the law firm; otherwise leave out", options: [{ id: "board", label: "The board and the manager" }, { id: "collector", label: "The collection agency or law firm" }] },
     { key: "details", kind: "text", long: true, label: "What is wrong (amounts and dates)", about: "what is wrong on the account, with the amounts and dates the person gave", required: true, ask: "Which charge is wrong, how much is it, and when did it show up?" },
+    { key: "found", kind: "text", long: true, more: true, when: (a) => has(a, "collection", "lawsuit") && !cleared(a), label: "If they already sent you the papers: what does not match? One per line (e.g. The hearing notice is dated after the hearing)", about: "what does not match in the papers they were sent, if said" },
     { key: "exempt", kind: "check", label: "They say the association is exempt from the state's HOA law.", about: "true only if the association, its manager or its lawyer says the state's HOA law does not apply to it (too small, or dues too low)" },
     { key: "soldOn", kind: "text", when: (a) => has(a, "sold"), label: "Date the sale closed", about: "Date the sale closed" },
     { key: "amount", kind: "text", when: (a) => has(a, "sold"), label: "Amount taken after the sale", about: "Amount taken after the sale" },
     ...SIGN,
   ],
   // 格式由收信程序认（parseDirectAccountSubject），别改。
-  subject: (a, ref) => (toCollector(a) ? "Debt verification request" : ref && a.state ? `Account dispute — ${a.state} ${kindOf(a) === "condo" ? "condo" : "HOA"} [FG-AC-${ref}]` : "Account dispute"),
+  subject: (a, ref) => (foundOf(a) ? "Errors in my account: please correct and send a final amount" : toCollector(a) ? "Debt verification request" : ref && a.state ? `Account dispute — ${a.state} ${kindOf(a) === "condo" ? "condo" : "HOA"} [FG-AC-${ref}]` : "Account dispute"),
   cc: "contact@fretgone.com",
-  watch: (a) => toCollector(a),
+  watch: (a) => toCollector(a) || !!foundOf(a),
   // 收到法院文书时，最要紧的是答辩期限，不是这封信。
   note: (a) => (has(a, "lawsuit") && typeof a.state === "string" ? (courtWarning(a.state) as string[]).join(" ") : has(a, "sold") ? "Stop the automatic payment today and attach the closing page that shows the sale date. A bank dispute is meant for payments you did not authorize, and you set this one up, so ask for the refund first." : has(a, "closing") ? "Send this one to the title or closing agent too." : has(a, "prior") ? "Tell the title or closing company that handled your purchase now too. They worked from the association's payoff statement, and they may have to deal with this." : null),
   // 律所或催收公司已经来信：真正在收钱的是它，30 天内书面异议它就得先停手（2026-12-23 康州帖：网站只给了董事会那封，最要紧的一封没出）。
@@ -60,13 +65,14 @@ export const accountDispute: FeatureManifest = {
     if (has(a, "sold") && !has(a, "collection", "lawsuit")) return { title: "To the new owners: a dues payment for your home", recipient: "The new owners, or the agent who can pass it on", subject: "A dues payment I made for your home by mistake", body: newOwnersNote(texts(a, "home", "name", "amount")), watch: false };
     /* 过户在即：第二封给过户公司，带各方能签的暂扣条件（2026-12-23 读帖 1bec1co）。已有律所的，那一封更要紧。 */
     if (has(a, "closing") && !has(a, "collection", "lawsuit")) return { title: "To the title or closing agent: hold the amount so the sale can close", recipient: "Your title or closing agent", subject: "Disputed association amount: please hold it in escrow at closing", body: escrowNote(texts(a, "details", "home", "hoaName", "name")), watch: false };
-    if (!has(a, "collection", "lawsuit") || toCollector(a)) return null;
+    if (!has(a, "collection", "lawsuit") || toCollector(a) || foundOf(a)) return null;
     const v = texts(a, "state", "details", "hoaName", "home", "name");
     return { title: "To the law firm or collector: prove the debt (send within 30 days of their first notice)", recipient: "The law firm or collection agency", subject: "Debt verification request", body: collectorLetter({ ...v, kind: kindOf(a), problems: lists(a, "problems").problems }) };
   },
   letter: (a) => {
     const v = texts(a, "state", "details", "hoaName", "home", "name", "soldOn", "amount");
     const p = { ...v, details: v.details.replace(/\s+/g, " ").trim(), kind: kindOf(a), exempt: a.exempt === true, home_kind: a.condo === true ? "condo" : typeof a.homeKind === "string" ? a.homeKind : "", problems: lists(a, "problems").problems };
+    if (foundOf(a)) return foundLetter({ ...v, found: foundOf(a), condo: p.kind === "condo", fines: fineDebt(`${v.details} ${foundOf(a)}`) });
     return toCollector(a) ? collectorLetter(p) : letterText(p);
   },
 };

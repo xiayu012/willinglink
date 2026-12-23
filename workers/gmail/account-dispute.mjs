@@ -5,6 +5,7 @@
 // 都是"账户上有一笔不该这样记的钱"：要明细账、要按法律顺序入账、退滞纳金、赔偿扣款先给证据和申辩、
 // 要分期。业主从首页发来带 [FG-AC-xxxx] 的邮件 → 回一封写好的信（业主自己从自己邮箱发给董事会/物业）
 // → SENT [日期] → 30 天没回音发跟进信 → DONE 结案。全部确定性模板，不调模型、不替业主给 HOA 发信。
+import { fineDebt, fineLienAsks, fineLienCollector, lienTalk } from './fine-lien.mjs';
 import { clearedLetter } from './account-cleared.mjs';
 import { whereElse } from './state-offices.mjs';
 import { addDays, fineToday, parseDate, stripForward, protestLines, CA_NEXT } from './fine-dispute.mjs';
@@ -313,6 +314,9 @@ export function escrowNote({ details = '', hoaName = '', home = '', name = '' } 
   ].join('\n');
 }
 
+/** 账上有罚款，又已经到了催收、法院或留置。 @param {{ problems: string[], details?: string }} p */
+export const finesOwed = (p) => fineDebt(p.details) && !p.problems.includes('sold') && (p.problems.includes('collection') || p.problems.includes('lawsuit') || lienTalk(p.details));
+
 export function letterText(p) {
   if (soldOnly(p.problems)) return soldLetter(p);
   const law = accountLaw(p.state, p.kind) || {};
@@ -370,6 +374,8 @@ export function letterText(p) {
   if (problems.includes('collection')) asks.push('Send me a written payoff statement: the total that closes my account, with every attorney fee and cost listed separately, and a written confirmation that paying it ends the collection.');
   if (problems.includes('lawsuit')) asks.push('A court case has been filed. Show how every payment I made was credited, and tell me in writing what you will file to end the case and to release any lien or lis pendens once the correct amount is paid.');
   if (problems.includes('lawsuit') && foreclosureConditions(p.state, p.kind)) asks.push(foreclosureConditions(p.state, p.kind));
+  // 欠的里头有罚款，又走到律师、留置或法院：罚款是怎么来的、能不能拿来拍卖房子，一并问清（fine-lien.mjs，2026-12-23 读帖 1xt8kcc）。
+  if (finesOwed(p)) asks.push(...fineLienAsks({ state: p.state, condo: p.kind === 'condo', details: p.details }));
   if (problems.includes('collection') || problems.includes('lawsuit')) asks.push(...boardVoteAsks(p.state));
   // 2026-12-18 整堆读欠费被起诉 38 帖：很多人是想交而交不进去（网站封了、主席不收、律师不回电话）。
   if (problems.includes('nopay')) asks.push('I am ready to pay what I owe. Within 7 days, tell me in writing the exact payoff figure and how and to whom to pay it. If you will not accept a payment, say so in writing and give the reason.');
@@ -429,6 +435,7 @@ export function collectorLetter(p) {
     '2. Assessments listed apart from late fees, interest, collection costs and attorney fees.',
     '3. The name of the creditor, and your authorization to collect for it.',
     '4. Any notice the association sent me before referring the account to you.',
+    ...(finesOwed(p) ? fineLienCollector({ state: p.state, condo: p.kind === 'condo' }) : []),
     '',
     'Until you mail me verification, please stop collection, as the law requires after a timely dispute.',
     'Do not report this debt as undisputed or record a lien in the meantime.',
