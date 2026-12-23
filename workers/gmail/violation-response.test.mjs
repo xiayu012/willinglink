@@ -77,6 +77,22 @@ assert.match(violationResponseLetter({ stance: 'notme', state: 'Arizona' }), /Th
   const { violationResponseLetter: v } = await import('./violation-response.mjs');
   if (!/original plan or photo/.test(v({ about: 'the wood fence under my carport', stance: 'before', restore: true, today: '2026-12-23' }))) throw new Error('restore');
 }
+// 另一条明写可以种（dymoh5）
+{
+  const { violationResponseLetter: v } = await import('./violation-response.mjs');
+  const x = v({ about: 'shrubs in my front yard', stance: 'disagree', allows: 'section 2.9 allows shrubbery in the front', today: '2026-12-23' });
+  if (!/section 2\.9[\s\S]*withdraw the notice in writing/.test(x)) throw new Error(x);
+}
+// 开发商留下的（i486hj）、什么都没固定的（i8p1g9）
+{
+  const { leftByLetter, violationResponseLetter: v } = await import('./violation-response.mjs');
+  const l = leftByLetter({ leftBy: 'The builder', about: 'an unstained fence', bought: 'March 2026', today: '2026-12-23' });
+  assert.match(l, /^To the builder\n/);
+  assert.match(l, /bought in March 2026/);
+  assert.match(l, /pay what the correction costs/);
+  assert.equal(leftByLetter({ about: 'x' }), null);
+  assert.match(v({ stance: 'unclear', about: 'string lights in planters', loose: true, today: '2026-12-23' }), /attached to nothing/);
+}
 console.log('violation-response tests passed');
 assert.match(violationResponseLetter({ stance: 'theirs' }), /association's to maintain[\s\S]*5\. The provision of the governing documents that makes this my responsibility/);
 
