@@ -41,5 +41,13 @@ for (const x of [
   "There is no water in my kitchen sink", // 自己家，没提协会
   "The HOA reported me to the city for an unsafe deck",
 ]) assert.equal(needsHazardReport(x), false, x);
+// 霉菌、潮湿：只在读到规定的州带出来（起因帖 1qv0x2d）
+const MOLDY = "end unit in our co-op, mold for over a year. The board won't inspect and says to open a window. The sprinklers hit the wall at night.";
+assert.equal(needsHazardReport(`I live in California, ${MOLDY}`), true);
+assert.equal(needsHazardReport(MOLDY, ["Massachusetts"]), true);
+assert.equal(needsHazardReport(MOLDY), false); // 还不知道哪个州
+assert.equal(needsHazardReport(`I live in Texas, ${MOLDY}`), false);
+assert.equal(needsHazardReport("California. The HOA reported me to the city for mold on my deck since May"), false);
+assert.equal(needsHazardReport("California HOA wants me to repaint my door"), false);
 assert.ok(MANIFEST_BY_ID[HAZARD_ID]);
 console.log("first step ok");

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { fireMarshal, HAZARD_STATES, hazardOffice } from './hazard-offices.mjs';
-import { JURISDICTIONS } from './law-sweeps.mjs';
+import { JURISDICTIONS, SWEEPS } from './law-sweeps.mjs';
+import { MOLD_LAW } from './mold-law.mjs';
 import { OPERATOR_LAW } from './operator-law.mjs';
-import { byEmail, handleHazardMail, hazardClock, hazardCommand, hazardEmail, hazardFiledMail, hazardLetter, hazardReference, hazardRoute, hazardSubject, HAZARDS, parseHazard } from './report-hazard.mjs';
+import { byEmail, handleHazardMail, hazardClock, hazardCommand, hazardEmail, hazardFiledMail, hazardLetter, hazardReference, hazardRoute, hazardSubject, hazardUpMail, HAZARDS, noMoldRule, parseHazard } from './report-hazard.mjs';
 
 // 名单：56 个辖区，水和污水都有部门；每个部门至少给一条能联系上的路。
 assert.deepEqual([...HAZARD_STATES].sort(), [...JURISDICTIONS].sort());
@@ -23,9 +24,16 @@ assert.match(letter, /Problem: Sewage and wastewater\nPlace: 4 Mill Road, Ashe C
 assert.match(letter, /certified operator that N\.C\.G\.S\. 90A-44 calls for/);
 assert.doesNotMatch(letter, /undefined|\[|\bFretGone\b|141\.202/);
 assert.match(hazardLetter({ ...NC, kind: 'water' }), /safe to drink[\s\S]*24 hours/);
-// 只填了州和哪类事，信也要通顺；56 个辖区四类事都走一遍。
+// 只填了州和哪类事，信也要通顺；56 个辖区每类事都走一遍（没有霉菌规定的地方不出信）。
 for (const state of JURISDICTIONS) for (const kind of Object.keys(HAZARDS)) {
   const l = hazardLetter({ state, kind });
+  if (noMoldRule({ state, kind })) {
+    assert.equal(l, '', state);
+    assert.equal(byEmail({ state, kind }), false);
+    assert.equal(hazardEmail({ state, kind }), '');
+    assert.equal(parseHazard(`State: ${state}\nProblem: Mold and damp`), null);
+    continue;
+  }
   assert.match(l, new RegExp(`State: ${state.replace(/\./g, '\\.')}`));
   assert.doesNotMatch(l, /undefined|null|NaN|  |To the the/, `${state} ${kind}`);
   assert.deepEqual({ ...parseHazard(l), facts: null }, { state, kind, facts: null });
@@ -41,6 +49,21 @@ assert.equal(byEmail({ state: 'Illinois', kind: 'fire' }), true);
 assert.equal(byEmail({ state: 'North Carolina', kind: 'sewage' }), true); // 只给电话的：问到地址再发
 assert.match(hazardRoute({ state: 'Illinois', kind: 'fire', place: 'Peoria' }).office.name, /^Peoria fire marshal$/);
 assert.equal(hazardReference(hazardSubject(NC, 'abc12345')), 'abc12345');
+
+// 霉菌、潮湿：引的是那个州的条文，请检查员找水源，不替他断定责任
+const moldSweep = SWEEPS.find((s) => s.topic.includes('mold-law.mjs'));
+assert.deepEqual(Object.keys(MOLD_LAW).sort(), JURISDICTIONS.filter((s) => moldSweep.where[s].has).sort());
+for (const [s, m] of Object.entries(MOLD_LAW)) {
+  assert.ok(JURISDICTIONS.includes(s) && (m.office || m.state) && !m.cite.includes('§'), s);
+  const c = { state: s, kind: 'mold', facts: { place: 'Salem' }, date: '2026-12-23', due: '2027-01-07', reference: 'abc12345' };
+  assert.doesNotMatch(hazardUpMail(c).body, /undefined|building department/, s);
+}
+const CA = hazardLetter({ state: 'California', kind: 'mold', place: 'Long Beach', what: 'Black mold on the end wall for over a year, worse in winter', told: 'It said to open a window after showers' });
+assert.match(CA, /^To the Long Beach code enforcement office:/);
+assert.match(CA, /17920\.3[\s\S]*where the water comes from[\s\S]*sprinklers/);
+assert.match(hazardLetter({ state: 'Massachusetts', kind: 'mold', place: 'Salem' }), /^To the Salem board of health:/);
+assert.equal(hazardEmail({ state: 'New Jersey', kind: 'mold' }), 'BHIInspections@dca.nj.gov');
+assert.equal(hazardLetter({ state: 'Texas', kind: 'mold' }), '');
 
 assert.equal(hazardCommand('Number: 2026-118').number, '2026-118');
 assert.equal(hazardCommand('NUMBER WQ-77\n> number 1').number, 'WQ-77');

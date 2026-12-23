@@ -1,6 +1,7 @@
 // 要打官司之前，法律先要求的那份书面要约，由代码放进购物车（2026-12-23；jimmy 2026-12-22：“多写代码，轻易的不要塞入提示词”）。
 // 不写进给模型看的说明：只看本人自己的话。想告协会、州对得上、还没被告，就带上；收到对方那份要约的人也带上。
 import { homeKind } from "@/lib/fretgone/features/home-kind";
+import { MOLD_LAW } from "@/workers/gmail/mold-law.mjs";
 import { PRESUIT_STATES } from "@/workers/gmail/presuit-offer.mjs";
 import { stateNamed } from "./states";
 
@@ -31,12 +32,20 @@ const NO_WATER = /\b(no|without|lost|losing|cut off|shut off|turned off) (any |o
 const SEWAGE = /\b(raw |untreated )?sewage\b|\b(wastewater|sewer|septic) (operator|plant|system|line)?s?\b.{0,60}\b(fail\w*|broke\w*|leak\w*|overflow\w*|back\w* up|burn\w*|fired|let go|quit)\b|污水/i;
 const FIRE = /\b(fire (alarms?|sprinklers?|exits?|escape|code|watch|hazard|doors?)|sprinkler system|smoke detectors?)\b|消防|火灾隐患|烟雾报警/i;
 const FAILING = /\b(balcon(y|ies)|stair(s|case|way)?|deck|retaining wall|roof|foundation|structur\w+|garage|walkway)\b.{0,80}\b(collaps\w*|unsafe|failing|fall(ing)? (down|apart|off)|rott(ed|en|ing)|crumbl\w*|condemned|dangerous)\b|\b(structurally unsafe|unsafe structure)\b|(阳台|楼梯|外墙|屋顶|结构).{0,12}(塌|危险|开裂|腐烂)/i;
+/** 反复发霉、返潮。只在读到规定的州带出来（mold-law.mjs）；别的州这一页帮不上，不推。洒水器、漏水常常就是起因，所以不套下面那条排除。 */
+const MOLD = /\b(mou?ld(y)?|mildew|damp(ness)?)\b|发霉|霉菌|返潮|潮湿/i;
+const MOLD_STATES = Object.keys(MOLD_LAW).map((s) => s.toLowerCase());
 /** 协会已经知道、不管，或者他就是在问找谁管。 */
 const STUCK = /\b(refus\w*|ignor\w*|won'?t|will not|nothing|never|no (response|answer|reply)|don'?t care|do(es)? ?n'?t (care|respond|answer|fix)|denies|blam\w+|fired|let .{0,30} go|for (days|weeks|months|years)|since)\b|\b(report|complain|call|contact|inspect\w*|who can|fire marshal|health department|code enforcement|the (state|city|county))\b|不管|不理|不修|举报|投诉|找谁/i;
 /** 房子里自己的水管、屋顶漏水，或反过来是他被举报。 */
 const NOT_THIS = /\b(roof leak|water damage|water bill|fire (sale|pit)|sprinklers? (on|for|in) (my|the) (lawn|yard|grass)|irrigation|reported (me|us))\b|水费|草坪/i;
 
-export function needsHazardReport(said: string): boolean {
-  if (!ASSOCIATION.test(said) || NOT_THIS.test(said)) return false;
+export function needsHazardReport(said: string, noted: unknown[] = []): boolean {
+  if (!ASSOCIATION.test(said)) return false;
+  if (MOLD.test(said) && STUCK.test(said) && !/\breported (me|us)\b/i.test(said)) {
+    const states = [...stateNamed(said), ...noted.flatMap((x) => (typeof x === "string" && x ? [x.toLowerCase()] : []))];
+    if (states.some((s) => MOLD_STATES.includes(s))) return true;
+  }
+  if (NOT_THIS.test(said)) return false;
   return [NO_WATER, SEWAGE, FIRE, FAILING].some((re) => re.test(said)) && STUCK.test(said);
 }

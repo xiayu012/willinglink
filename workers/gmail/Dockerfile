@@ -33,6 +33,7 @@ COPY read-document.mjs ./
 COPY report-hazard.mjs ./
 COPY hazard-offices.mjs ./
 COPY operator-law.mjs ./
+COPY mold-law.mjs ./
 COPY resale-docs.mjs ./
 COPY group-tally.mjs ./
 COPY violation-case.mjs ./
