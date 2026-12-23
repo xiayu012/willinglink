@@ -7,6 +7,9 @@ export const MAX_ALSO_ASK = 3;
 const MAX_LEN = 320;
 const THREAT = /\b(sue|suing|lawsuit|legal action|litigat\w*|attorney|lawyer|court|damages|compensat\w*|police|report you|criminal|or else|pay me|reimburse me)\b|起诉|律师|法院|赔偿|报警/i;
 const CITE = /§+\s*[\w.\-:()]+|\b(?:section|sec\.|chapter|article|statutes?|code|act)\s+[\w.\-:()]*\d[\w.\-:()]*/gi;
+/** 实词的前五个字母：用来看两句话是不是在要同一样东西。 */
+const stems = (x: string) => new Set((x.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).filter((w) => !/^(that|this|with|from|have|were|been|each|every|please|which|their|them|your|will|what|when|show|send|provide|tell|give|state)$/.test(w)).map((w) => w.slice(0, 5)));
+const same = (a: string, b: string) => { const x = stems(a); if (x.size < 4) return false; const y = stems(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n / x.size >= 0.45; };
 const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 /** @param raw 模型交来的；said 用户自己说过的话；read 这段对话里工具返回过的原文（法条等）；body 代码写好的信。 */
@@ -29,6 +32,8 @@ export function keepAsks(raw: unknown, { said, read, body }: { said: string; rea
     // 信里已经有的不重复。
     const key = flat(t).slice(0, 48);
     if (has.includes(key) || out.some((o) => flat(o).slice(0, 48) === key)) continue;
+    // 意思和信里某一项请求、或前面收下的一条大半重合的也不要（2026-12-23 线上实测：它又要了一遍逐项账单）。
+    if (body.split("\n").filter((l) => /^\d+\.\s/.test(l)).some((l) => same(t, l)) || out.some((o) => same(t, o))) continue;
     out.push(t);
     if (out.length === MAX_ALSO_ASK) break;
   }
