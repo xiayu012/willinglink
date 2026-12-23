@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { OWNER_ASK, ownerLine } from "@/workers/gmail/renter-law.mjs";
 import { closeAt, inDays } from "../owner-survey/content-fields";
 import styles from "../violation/[key]/violation.module.css";
 
@@ -15,8 +18,27 @@ export const payload = (l: List) => ({
   items: l.items.map((i) => { const at = l.others.findIndex((o) => String(o.id) === i.who); return { text: i.text, who: at < 0 ? null : at }; }),
 });
 
+/** 租客不知道业主是谁：选了州就加成单子上的一行，读过本州原文的带上那条法（workers/gmail/renter-law.mjs）。 */
+function OwnerUnknown({ state, onAdd }: { state: string; onAdd: (text: string) => void }) {
+  const [picked, setPicked] = useState("");
+  const now = picked || state;
+  return (
+    <div className={styles.form} role="group" aria-label="Who owns the home">
+      <p><strong>Were you never told who owns the home?</strong> Add a line that asks for it. In many states the landlord has to tell you in writing. Where we have read that law, the line names it.</p>
+      <label>State<select value={now} onChange={(e) => setPicked(e.target.value)}><option value="">Choose a state</option>{MEETING_STATES.map((s: string) => <option key={s}>{s}</option>)}</select></label>
+      <button type="button" className={styles.secondary} disabled={!now} onClick={() => onAdd(ownerLine(now))}>Add this line</button>
+    </div>
+  );
+}
+
 /** 哪里、哪几方、哪几件事、哪天前回。发起页和草稿页共用。 */
-export function ListFields({ value, onChange }: { value: List; onChange: (l: List) => void }) {
+export function ListFields({ value, onChange, me = "", state = "" }: { value: List; onChange: (l: List) => void; me?: string; state?: string }) {
+  // 单子上有空行就填进去，没有就加一行；觉得该谁办，先选租房给他的那一方。
+  const askOwner = (text: string) => {
+    const who = String(value.others.find((o) => /landlord|leas|rental|realt/i.test(o.part))?.id ?? "");
+    const empty = value.items.find((i) => !i.text.trim());
+    set({ items: empty ? value.items.map((i) => (i === empty ? { ...i, text, who } : i)) : [...value.items, { id: nextId(value.items), text, who }] });
+  };
   const set = (x: Partial<List>) => onChange({ ...value, ...x });
   const other = (id: number, x: Partial<Other>) => set({ others: value.others.map((o) => (o.id === id ? { ...o, ...x } : o)) });
   const item = (id: number, x: Partial<Matter>) => set({ items: value.items.map((i) => (i.id === id ? { ...i, ...x } : i)) });
@@ -46,6 +68,7 @@ export function ListFields({ value, onChange }: { value: List; onChange: (l: Lis
           </div>
         ))}
         {value.items.length < 12 && <button type="button" className={styles.secondary} onClick={() => set({ items: [...value.items, { id: nextId(value.items), text: "", who: "" }] })}>Add another matter</button>}
+        {/\b(tenant|renter|rent|lease)/i.test(me) && value.items.length < 12 && !value.items.some((i) => i.text.startsWith(OWNER_ASK)) && <OwnerUnknown state={state} onAdd={askOwner} />}
         <label>What they need to know first (optional)<textarea rows={4} maxLength={3000} value={value.background} onChange={(e) => set({ background: e.target.value })} placeholder="What happened, and what your lease or the rules say about it, in the words you remember." /></label>
         <label>Last day to answer<input type="date" required value={value.day} min={inDays(3)} max={inDays(60)} onChange={(e) => set({ day: e.target.value })} /></label>
       </section>

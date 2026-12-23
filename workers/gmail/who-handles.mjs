@@ -10,7 +10,7 @@
  5) 真正该答的人不在场（管房子的租赁公司背后的业主）：在场的任何一方都能把他加进来，他至少有四天时间。
  6) 对方多半是小区以外的人：信里和页面上不提我们的牌子，只说是发起人用的自动助理。
  7) 回邮件不算回答：转给发起人，并告诉他去自己的页面选。
-不引任何法条：这里只是问清谁办。
+本身不引法条：这里只是问清谁办。唯一的例外是租客不知道业主是谁：发起人可以点一下，加一行请对方书面告知，读过本州原文的带上那条法（renter-law.mjs）。
 网页那边在 lib/fretgone/who-handles；这里是信、收信和时钟。 */
 import { end, t } from './owner-survey-count.mjs';
 import { cap, label, linesOf, loose, plainDay } from './who-handles-lines.mjs';

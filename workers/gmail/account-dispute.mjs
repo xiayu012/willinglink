@@ -143,6 +143,7 @@ export const PROBLEMS = {
   nopay: 'They will not take my payment or tell me what I owe',
   closing: 'A disputed charge is on my closing statement or holding up a sale',
   notmember: 'They say my home is in the HOA and I do not believe it is',
+  sold: 'I sold the home and they took a payment after that',
   owed: 'They hold money of mine and have not returned it (credit, overpayment, deposit)',
 };
 
@@ -219,7 +220,47 @@ const subjectFor = (ref, what) => `${what} [FG-AC-${ref}]`;
 
 const NO_NOTICE = /never (received|got|saw|were given|was given)|no notice|not notified|without (any )?notice|were not told|was not told|nobody told|没(有)?收到通知/i;
 
+// 房子已经卖了，自动扣款没停，会费又被扣走一笔（2026-12-23 读帖 q6am6h；另有 1ss7arc）。
+// 协会说没有过户文件，先扣着钱不退。它要一份证明并不过分，所以信里直接附上写着成交日期的那一页，请它要别的就点名。
+// 这个月的会费本来该新业主交：钱要么退给我，要么记在新业主名下并书面告诉我，我去和新业主结。两边都不吃亏。
+// 不引法条；以前网站把这件事当成“正要过户、账目有争议”，信里写成“请过户公司暂扣”“我准备付清欠款”，全不对。
+const AFTER_SALE = ['closing', 'nopay', 'misapplied', 'missing', 'owed'];
+const soldOnly = (problems) => problems.includes('sold') && problems.every((x) => x === 'sold' || AFTER_SALE.includes(x));
+
+export function soldLetter(p) {
+  const home = p.home || 'my home in the community';
+  return [
+    p.hoaName ? `To the Board of Directors and the manager, ${p.hoaName}` : 'To the Board of Directors and the manager',
+    '',
+    `I sold ${home}${p.soldOn ? `. The sale closed on ${p.soldOn}` : ''}. After the sale, ${p.amount ? `${p.amount} in dues` : 'a dues payment'} still came out of my account by mistake.`,
+    ...(p.details ? ['', `What happened: ${tidyDetails(p.details, p.name)}`] : []),
+    '',
+    'Please:',
+    '1. Return that payment to me within 14 days. If you have already credited it to the new owners, tell me in writing the amount and the period it covers, so that I can settle it with them.',
+    '2. Use the attached page of my closing papers as proof of the sale and its date. If you need another document before you can refund me, tell me which one.',
+    '3. Take no more payments from my account for this home, and confirm that no dues after the sale will be charged to me.',
+    '',
+    'If the payment is neither returned nor credited, I may ask a small claims court to order its return.',
+    ...(p.name ? ['', p.name] : []),
+  ].join('\n');
+}
+
+/** 给新业主的便条：同一个月的会费别付两遍；协会要是记在他名下，请他把这笔还给我。 */
+export function newOwnersNote(p) {
+  return [
+    'Hello,',
+    '',
+    `I am the previous owner of ${p.home || 'your home'}. My old automatic payment still went through after the sale, so I paid ${p.amount ? `${p.amount} of dues` : 'a dues payment'} for a time when the home was already yours.`,
+    '',
+    'I have asked the association to return it to me. If it credits the payment to your account instead, could you please send me that amount? If it asks you for the same dues, you can tell it about this payment, so that nobody pays twice.',
+    '',
+    'Thank you.',
+    ...(p.name ? ['', p.name] : []),
+  ].join('\n');
+}
+
 export function letterText(p) {
+  if (soldOnly(p.problems)) return soldLetter(p);
   const law = accountLaw(p.state, p.kind) || {};
   const problems = p.problems.length ? p.problems : ['fees'];
   const details = tidyDetails(p.details, p.name);
@@ -280,6 +321,7 @@ export function letterText(p) {
     'Send me the recorded document that makes my property subject to the association: the declaration or supplement that covers my lot, with its recording date and number, and the page that names or maps my lot.',
     'Until you have sent it, please do not bill, fine, refer to collection or record a lien against me. I am checking the county records and my title documents.',
   );
+  if (problems.includes('sold')) asks.push('I have sold this home. Return the payment you took after the sale within 14 days, or tell me in writing that it was credited to the new owners, with the amount and the period. The attached page of my closing papers shows the date of the sale.');
   // jimmy 2026-12-11：不填也能直接发，信里不留 [方括号]，没填就整句省掉。
   return [
     p.hoaName ? `To the Board of Directors and the manager, ${p.hoaName}` : 'To the Board of Directors and the manager',
@@ -405,6 +447,29 @@ export function lenderLetter(c) {
 }
 
 export function followUpEmail(ref, c) {
+  if (soldOnly(c.problems || [])) return {
+    subject: subjectFor(ref, 'No refund yet: send this follow-up'),
+    body: [
+      `You asked for your payment back on ${c.letter_sent_on}. If you have it, or the new owners settled it with you, reply DONE.`,
+      '',
+      'If not, send this today, with the page of your closing papers attached again:',
+      '',
+      '---',
+      c.hoa_name ? `To the Board of Directors and the manager, ${c.hoa_name}` : 'To the Board of Directors and the manager',
+      '',
+      `On ${c.letter_sent_on} I asked you to return a dues payment taken from my account after I sold ${c.home || 'my home'}. I sent proof of the sale. I have no refund and no answer.`,
+      '',
+      'Please return the payment within 10 days, or tell me in writing that it was credited to the new owners, with the amount and the period. After that, I may file a small claims case for it.',
+      ...(c.owner_name ? ['', c.owner_name] : []),
+      '---',
+      '',
+      'Keep both letters, your bank record of the payment and the closing page. They are what a small claims court would ask to see.',
+      '',
+      ...whereElse(c.state, 'account'),
+      '',
+      'FretGone',
+    ].join('\n'),
+  };
   const otherUnit = (c.problems || []).includes('otherunit');
   const law = accountLaw(c.state, c.kind) || {};
   return {
@@ -459,8 +524,8 @@ export async function handleAccountDisputeMail({ ref, subject, body, sender }, {
   if (direct) {
     const today = fineToday();
     // 直接发出去的信里认出是哪类事，跟进时用得上；交不进钱的 10 天就跟进。
-    const problems = [['fees', /Reverse\s+(the|any)\s+late\s+fees\s+and\s+interest/i], ['collection', /written payoff statement/i], ['lawsuit', /court case has been filed/i], ['nopay', /ready to pay what I owe/i], ['closing', /a sale is closing/i], ['otherunit', /charge me for repairs inside another owner's unit/i]].filter(([, re]) => re.test(String(body))).map(([k]) => k);
-    const due = addDays(today, problems.includes('closing') ? 4 : problems.includes('nopay') ? 10 : 30);
+    const problems = [['fees', /Reverse\s+(the|any)\s+late\s+fees\s+and\s+interest/i], ['collection', /written payoff statement/i], ['lawsuit', /court case has been filed/i], ['nopay', /ready to pay what I owe/i], ['closing', /a sale is closing/i], ['sold', /credited (it )?to the new owners/i], ['otherunit', /charge me for repairs inside another owner's unit/i]].filter(([, re]) => re.test(String(body))).map(([k]) => k);
+    const due = addDays(today, problems.includes('closing') ? 4 : problems.includes('nopay') ? 10 : problems.includes('sold') ? 15 : 30);
     const hoa = String(body || '').match(/^\s*To the Board of Directors and the manager,\s*(.+)$/im)?.[1]?.trim() || '';
     const created = await db`insert into fretgone.account_dispute_case (reference, owner_email, state, kind, hoa_name, problems, stage, letter_sent_on, follow_due)
       values (${ref}, ${sender}, ${direct.state}, ${direct.kind}, ${/^\[.*\]$/.test(hoa) ? null : hoa.slice(0, 120) || null}, ${db.array(problems)}::text[], 'waiting', ${today}, ${due})

@@ -210,6 +210,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   }
   {
     const none = { stateKnown: false, letterThisTurn: false, earlier: [] as string[] };
+    // 调过写信但缺州、没有正文的，不算写成：不能把它自己写的那封换成“信在屏幕上了”（2026-12-23 读帖 107ta7y）
+    const { letterDone } = await import("./brain");
+    const step = ["pick:x", "draft_letter:change-request"];
+    assert.equal(letterDone(step, [{ id: "change-request", missing: ["state"] }]), false);
+    assert.equal(letterDone(step, [{ id: "change-request", missing: [], body: "To the Board" }]), true);
+    assert.equal(letterDone(step, [{ id: "group-action", missing: [] }]), false);
+    assert.equal(letterDone(["draft_letter:group-action"], [{ id: "group-action", missing: [] }]), true);
     assert.ok(guardReply("Under Cal. Civil Code §4765 you may ask.", none), "没说州不许引法条");
     assert.equal(guardReply("Under Cal. Civil Code §4765 you may ask.", { ...none, stateKnown: true }), undefined);
     assert.ok(guardReply("x".repeat(500), { ...none, letterThisTurn: true }), "信出了回复要短");
@@ -527,6 +534,10 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(billedForOtherUnit("The HOA is repairing the downstairs unit and will bill me for my heater's share"), true);
   assert.equal(billedForOtherUnit("The HOA charged me $400 for a gate my car hit"), false);
   assert.equal(billedForOtherUnit("Water from my unit reached the unit below"), false);
+  const { paidAfterSale } = await import("./brain");
+  assert.equal(paidAfterSale("My husband and I sold our house a month ago. We forgot one auto-pay, so they got $150 in dues. Will they refund it?"), true);
+  assert.equal(paidAfterSale("We are selling our house and the HOA added a $900 charge at closing"), false);
+  assert.equal(paidAfterSale("The HOA sold the house next door and will not refund my overpayment"), false);
 }
 
 {
