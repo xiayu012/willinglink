@@ -1,5 +1,6 @@
 // 要打官司之前，法律先要求的那份书面要约，由代码放进购物车（2026-12-23；jimmy 2026-12-22：“多写代码，轻易的不要塞入提示词”）。
 // 不写进给模型看的说明：只看本人自己的话。想告协会、州对得上、还没被告，就带上；收到对方那份要约的人也带上。
+import { manyUnpaid } from "@/workers/gmail/dues-for-all.mjs";
 import { homeKind, isRenter } from "@/lib/fretgone/features/home-kind";
 import { MOLD_LAW } from "@/workers/gmail/mold-law.mjs";
 import { PRESUIT_STATES } from "@/workers/gmail/presuit-offer.mjs";
@@ -27,6 +28,10 @@ export function needsPresuitOffer(said: string, noted: unknown[] = []): boolean 
   if (GOT_ONE.test(said)) return true;
   return (SUING.test(said) || SUING_ZH.test(said)) && !OTHER.test(said);
 }
+
+/** 好几户不交会费、协会不管：放进购物车的是“对每一户同一套办法”（2026-12-23，u9fidx）。 */
+export const DUES_ALL_ID = "dues-for-all";
+export const needsDuesPlan = (said: string): boolean => manyUnpaid(said) && !isRenter(said);
 
 export const STANDING_ID = "good-standing";
 export const needsRestart = (said: string): boolean => restartingHoa(said) && !isRenter(said);
