@@ -333,6 +333,12 @@ export function billedForOtherUnit(said: string): boolean {
   return /\b(downstairs|unit below|below (me|mine|us)|(neighbor|neighbour)['’]?s (unit|condo|home|apartment)|(another|other) owner['’]?s (unit|condo|home))\b|楼下/i.test(said) && /\b(bill|bills|billed|billing|charge|charges|charged|charging|invoice|pay for)\b|收(我)?(的)?(钱|费)|账单|要我(付|出)/i.test(said);
 }
 
+/** 房子已经卖掉，协会又扣了一笔会费：是要回这笔钱，不是“正要过户、账目有争议”。 */
+export function paidAfterSale(said: string): boolean {
+  const sold = /\b(we|i|(my|our) (husband|wife|spouse|partner) and i)('ve| have| had)? (just |recently |already )?sold (my|our|the|that) (house|home|condo|unit|townhouse|townhome|place)\b|\bdon'?t (live|own)( it| there)? (there )?any ?more\b|房子(已经)?卖(了|掉)/i.test(said.replace(/[’‘]/g, "'"));
+  return sold && /\b(auto-?\s?pay\w*|automatic (payment|withdrawal|draft)\w*|refund\w*|(still|accidentally) (paid|charged|took|pay)\w*|after (the )?(sale|closing))\b|自动扣|退(款|钱|给)/i.test(said);
+}
+
 /** 他说过对方不给听证、或没听证就罚了。没说过就不许信里写“没有给我听证”。 */
 export function hearingRefused(said: string): boolean {
   return said.split(/[.!?。！？;；\n]+/).some((c) => /\bhearing\b/i.test(c) && /\b(no|not|never|without|refus\w*|den(?:y|ied|ies)|declin\w*|reject\w*|ignor\w*|won'?t|cancel\w*|didn'?t|haven'?t|wasn'?t|don'?t|doesn'?t|isn'?t|can'?t)\b/i.test(c.replace(/[’‘]/g, "'"))) || /(没|不|拒绝|未)[^。，\n]{0,8}听证|听证[^。，\n]{0,6}(没|不|拒绝)/.test(said);
@@ -419,6 +425,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && saysUnknown(x)) delete got[k];
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
+  if (id === "account-dispute" && paidAfterSale(said)) got.problems = [...new Set([...((Array.isArray(got.problems) ? got.problems : Array.isArray(old?.values.problems) ? old?.values.problems : []) as string[]).filter((x) => !["closing", "nopay", "misapplied", "missing", "owed"].includes(x)), "sold"])];
   // 律所或催收公司已经来信，它却常常没勾“已转催收”：第二封（要对方核实债务）就出不来。看本人原话补上（2026-12-23 康州帖）。
   if (id === "account-dispute" && collectorWrote(said)) got.problems = [...new Set([...(Array.isArray(got.problems) ? (got.problems as string[]) : Array.isArray(old?.values.problems) ? (old?.values.problems as string[]) : []), "collection"])];
   // 没提过听证，它却选了“对方拒绝听证”，信里就印出一句他没说过的“没有给我听证”（2026-12-23 亚利桑那街道停车帖）。
