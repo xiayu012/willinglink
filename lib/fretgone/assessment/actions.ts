@@ -21,16 +21,16 @@ const DAY = /^20\d\d-\d\d-\d\d$/;
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim().slice(0, max) : "");
 const must = (v: string, say: string) => { if (!v) throw new Refused(say); return v; };
 const okEmail = (e: string) => EMAIL.test(e) && e.length <= 254 && e !== mailbox.toLowerCase();
-const day = (v: unknown, say: string) => { const d = text(v, 10); if (!DAY.test(d) || Number.isNaN(Date.parse(`${d}T12:00:00Z`))) throw new Refused(say); return d; };
+export const day = (v: unknown, say: string) => { const d = text(v, 10); if (!DAY.test(d) || Number.isNaN(Date.parse(`${d}T12:00:00Z`))) throw new Refused(say); return d; };
 /** "$9,000" → 9000；没填 → 0；填了看不懂 → 报错，不猜。 */
-const amount = (v: unknown, say: string) => {
+export const amount = (v: unknown, say: string) => {
   const s = text(typeof v === "number" ? String(v) : v, 40).replace(/[$,\s]/g, "");
   if (!s) return 0;
   const n = Number(s);
   if (!Number.isFinite(n) || n < 0 || n > 1e9) throw new Refused(say);
   return Math.round(n * 100) / 100;
 };
-const percent = (v: unknown) => { const n = Number(text(v, 12).replace(/[%\s]/g, "")); return Number.isFinite(n) && n > 0 && n <= 100 ? n : 0; };
+export const percent = (v: unknown) => { const n = Number(text(v, 12).replace(/[%\s]/g, "")); return Number.isFinite(n) && n > 0 && n <= 100 ? n : 0; };
 const nameOf = (p: Person) => p.name || p.email || "A director";
 
 /** 业主名单，一行一位：单元、名字、邮箱、份额，用逗号或制表符隔开。份额要带 %，免得和单元号混。 */
@@ -60,7 +60,7 @@ export function readOwners(raw: string) {
 }
 
 type AnyPlan = ReturnType<typeof planOf>;
-async function room(at: unknown, zone: unknown): Promise<Meeting> {
+export async function room(at: unknown, zone: unknown): Promise<Meeting> {
   const when = new Date(text(at, 40));
   const tz = text(zone, 60) || "America/Los_Angeles";
   if (Number.isNaN(when.getTime())) throw new Refused("Pick the date and time of the meeting.");
@@ -69,7 +69,7 @@ async function room(at: unknown, zone: unknown): Promise<Meeting> {
   const r = await newMeetingLink();
   return { at: when.toISOString(), tz, when: formatWhen(when, tz), url: r.url, ...(r.phone ? { phone: r.phone } : {}) };
 }
-function checkMeeting(plan: AnyPlan, m: Meeting | undefined) {
+export function checkMeeting(plan: AnyPlan, m: Meeting | undefined) {
   if (!m) throw new Refused("Set the meeting first.");
   const lead = Math.floor((new Date(m.at).getTime() - Date.now()) / 864e5);
   if (lead < plan.noticeMin) throw new Refused(`Owners need at least ${plan.noticeMin} days’ notice${plan.noticeStated ? ` (${plan.law})` : ""}. Pick a later meeting.`);
@@ -147,7 +147,7 @@ async function load(sql: Sql, c: Case) {
   return { board: everyone.filter((p) => p.role === "board"), owners, homes, plan: planOf(c, homes.length) };
 }
 
-async function draft(sql: Sql, c: Case, kind: string, meta: Record<string, unknown> = {}) {
+export async function draft(sql: Sql, c: Case, kind: string, meta: Record<string, unknown> = {}) {
   const { board, homes, plan } = await load(sql, c);
   sharedBody(kind, c, plan, voteHomes(c, homes), meta); // 先确认写得出来
   await sql`update fretgone.special_assessment_letter set status='dropped' where ref=${c.ref} and status='draft'`; // 一次只等一封
@@ -171,13 +171,13 @@ async function approve(sql: Sql, c: Case, me: Person, id: string) {
   const [l] = await sql<Letter[]>`update fretgone.special_assessment_letter set approved = case when ${me.id} = any(approved) then approved else array_append(approved, ${me.id}) end where id=${id} and status='draft' returning id, kind, meta, edited, needs, approved`;
   if (!l) throw new Refused("This letter has already been handled.");
   if (l.approved.length < l.needs) {
-    if (l.approved.length === 1) await tellBoard(sql, c, "Your approval is needed", [`${nameOf(me)} approved the payment letter for ${c.data.project}. It goes to the owners once ${l.needs} of ${board.length} directors approve. That is the board’s vote, so read it first.`], me.id);
+    if (l.approved.length === 1) await tellBoard(sql, c, "Your approval is needed", [`${nameOf(me)} approved the letter to the owners about ${c.data.dues ? "the new monthly dues" : c.data.project}. It goes to the owners once ${l.needs} of ${board.length} directors approve. That is the board’s vote, so read it first.`], me.id);
     return { waiting: l.needs - l.approved.length };
   }
   const set: Record<string, unknown> = l.kind === "notice" ? { noticedOn: now } : l.kind === "levy" || l.kind === "emergency" ? { leviedOn: now } : {};
   // 还有人欠着就先不结案，提醒接着走。
   const owing = l.kind === "final" && raise(c.data) - (await moneyOf(sql, c.ref)).reduce((x, m) => x + m.amount, 0) > 0.004;
-  const stage = owing ? null : { notice: "voting", levy: "levied", emergency: "levied", failed: "failed", withdrawn: "closed", final: "closed" }[l.kind] ?? null;
+  const stage = owing ? null : { notice: "voting", levy: c.data.dues ? "closed" : "levied", emergency: "levied", failed: "failed", withdrawn: "closed", final: "closed" }[l.kind] ?? null;
   await sql.begin(async (tx) => {
     const db = tx as unknown as Sql;
     const [won] = await db`update fretgone.special_assessment_letter set status='sent', sent_at=now() where id=${id} and status='draft' returning id`;
@@ -187,16 +187,17 @@ async function approve(sql: Sql, c: Case, me: Person, id: string) {
       await db`insert into fretgone.special_assessment_mail (ref, letter_id, person_id, email, subject, body, status) values (${c.ref}, ${id}, ${p.id}, ${p.email}, ${m.subject}, ${m.body}, ${p.email ? "queued" : "paper"}) on conflict do nothing`;
     }
     await patchCase(db, c.ref, set, stage);
-    await note(db, c.ref, "sent", `${TITLE[l.kind]} approved for ${owners.length} owner${owners.length === 1 ? "" : "s"}`, me.id);
+    await note(db, c.ref, "sent", `${titleOf(l.kind, Boolean(c.data.dues))} approved for ${owners.length} owner${owners.length === 1 ? "" : "s"}`, me.id);
   });
   // 这里先寄 35 秒，剩下的由收信程序的时钟接着寄；先抢到再寄，不会寄两遍。
   await sendQueued({ db: sql, send: mail, ref: c.ref, until: Date.now() + 35_000 });
-  if (l.kind === "notice") for (const p of board) if (p.id !== me.id && p.email) await mail(p.email, boardMail(c, p.id, "The notice has gone to the owners", [`${nameOf(me)} sent it. This is your own page: the votes, the payments and the letters that need your approval.`]));
+  if (l.kind === "notice") for (const p of board) if (p.id !== me.id && p.email) await mail(p.email, boardMail(c, p.id, "The notice has gone to the owners", [`${nameOf(me)} sent it. This is your own page: the votes, ${c.data.dues ? "" : "the payments "}and the letters that need your approval.`]));
   await recordStep("special_assessment", `sent_${l.kind}`, c.ref, c.state);
   return { sent: true, paper: owners.filter((p) => !p.email).length };
 }
 
 export const TITLE: Record<string, string> = { notice: "Notice to the owners", levy: "Payment letter", emergency: "Emergency notice", failed: "Letter: it did not pass", withdrawn: "Letter: withdrawn", final: "Closing letter" };
+export const titleOf = (kind: string, dues: boolean) => (dues && kind === "levy" ? "Letter: the new dues" : TITLE[kind]);
 
 async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
   const id = text(b.id, 40);
@@ -234,7 +235,7 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
     case "dates": {
       at("draft", "voting");
       const dueOn = day(b.dueOn, "Pick the date of the first payment.");
-      const installments = Math.min(60, Math.max(1, Math.round(Number(b.installments) || 1)));
+      const installments = d.dues ? 1 : Math.min(60, Math.max(1, Math.round(Number(b.installments) || 1)));
       if (dueOn <= today() || (d.meeting && dueOn <= d.meeting.at.slice(0, 10))) throw new Refused("Pick a date after the meeting.");
       await patchCase(sql, c.ref, { dueOn, installments });
       await reset();
@@ -291,7 +292,7 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
       await patchCase(sql, c.ref, { result, ...(totals ? { totals } : {}) });
       await draft(sql, { ...c, data: { ...d, result } }, passed ? "levy" : "failed");
       await note(sql, c.ref, "result", `${nameOf(me)} closed it: ${passed ? "it goes ahead" : "it does not go ahead"}${count ? ` (${count})` : ""}`, me.id);
-      await tellBoard(sql, c, passed ? "It goes ahead. The payment letter needs you" : "It did not pass", [count ? `The count: ${count}.` : "", "", passed ? "The payment letter goes to the owners once more than half of the directors approve it." : "The letter that tells the owners is ready to read."], me.id);
+      await tellBoard(sql, c, passed ? `It goes ahead. The ${d.dues ? "letter to the owners" : "payment letter"} needs you` : "It did not pass", [count ? `The count: ${count}.` : "", "", passed ? "The letter goes to the owners once more than half of the directors approve it." : "The letter that tells the owners is ready to read."], me.id);
       return {};
     }
     case "money": {
@@ -357,7 +358,7 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
       const p = await addPerson(sql, c.ref, { role: "board", email: e });
       // 董事多了一位，等着点头的那封要几位也跟着变。
       for (const l of await sql<{ id: string; kind: string }[]>`select id, kind from fretgone.special_assessment_letter where ref=${c.ref} and status='draft'`) await sql`update fretgone.special_assessment_letter set needs=${approvalsNeeded(l.kind, board.length + 1, plan.emergency?.needs)} where id=${l.id}`;
-      await mail(e, boardMail(c, p, "A special assessment your board is handling", [`${nameOf(me)} added you. This is your own page: the votes, the payments and the letters that need your approval.`]));
+      await mail(e, boardMail(c, p, d.dues ? "The monthly dues your board is settling" : "A special assessment your board is handling", [`${nameOf(me)} added you. This is your own page: the votes, ${d.dues ? "" : "the payments "}and the letters that need your approval.`]));
       return {};
     }
     case "withdraw": at("voting"); await draft(sql, c, "withdrawn", { next: text(b.text, 1000) }); return {};

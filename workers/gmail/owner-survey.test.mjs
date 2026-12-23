@@ -54,6 +54,7 @@ function fake(survey, answers = []) {
     const q = st.join('?').replace(/\s+/g, ' ').trim();
     if (q.startsWith('update fretgone.owner_survey_mail set status=\'unsure\'')) return [];
     if (q.startsWith('select * from fretgone.owner_survey where')) return [{ ...s }];
+    if (q.startsWith('select data from fretgone.owner_dues')) return [];
     if (q.startsWith('select id, role')) return people;
     if (q.startsWith('select home, choice')) return answers.map(([home, choice]) => ({ home, choice }));
     if (q.includes('array_append(marks')) { if (s.marks.includes(v[0])) return []; s.marks.push(v[0]); return [{ ref: s.ref }]; }

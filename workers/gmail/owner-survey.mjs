@@ -7,9 +7,14 @@
  4) 一户一份，后答的盖掉先答的。没回的户单列，不算任何一边。董事替人记的，不能盖掉业主自己答的。
  5) 谁选了什么、写了什么，只给董事会看；邻居只看得到总数，而且要等结束，免得跟风。这一条在业主答之前就告诉他。
  6) 回邮件不算回答：转给董事，并告诉他去自己的页面选。
+ 7) 每月会费（2026-12-23，r/fuckHOA 6m1qph：老住户怕涨会费，小区越来越烂，想修的人单打独斗推不动）：jimmy 说关键是把群体的意志统一成规矩，由不得谁吝啬不吝啬。
+    所以任何业主都能发起，不必等董事会：列两三档，写清每档修什么、不修什么，每户选一个，取过半数撑得起的那一档（duesPick）；
+    再由董事接着走本州法定的那一步（special-assessment 那套通知、会议、计票，规则在 dues-rules.mjs），定下来才对每户有效。
+    业主发起的，信里照实说是哪位业主在问，不冒充董事会；他和页面上的董事看得到每户选了什么，也先告诉大家。
+    会费案子多一行 owner_dues，s.dues 就是它；没有的就是普通征询，一字不变。
 不引任何州法：征询没有法律效力，也不需要达到哪一条的门槛。
 网页那边在 lib/fretgone/owner-survey；这里是信、收信和时钟。 */
-import { costText, countHomes, end, homesOf, NONE, NOT_A_VOTE, resultLine, resultLines, t } from './owner-survey-count.mjs';
+import { costText, countHomes, DUES_NOT_YET, duesPick, end, homesOf, NONE, NOT_A_VOTE, pickLine, resultLine, resultLines, t, tierCost, usd } from './owner-survey-count.mjs';
 import { personKey } from './violation-link.mjs';
 
 const TAG = /\[FG-OS-([a-z0-9]{10})\]/i;
@@ -22,35 +27,47 @@ const the = (x) => t(x).replace(/^the /i, 'the ');
 const short = (x) => t(x).replace(/\s+/g, ' ').slice(0, 90);
 const hello = (p) => (t(p.name) ? `Hello ${t(p.name)},` : 'Hello,');
 const letter = (s, id, subject, lines) => ({ subject: `${subject} ${surveyTag(s.ref)}`, body: [...lines, '', surveyUrl(id)].join('\n') });
-const choices = (s, homes) => [...s.options.map((o, i) => { const cost = costText(o, homes); return `${i + 1}. ${end(o.text)}${cost ? ` ${end(cost)}` : ''}`; }), `Or: ${NONE.toLowerCase()}.`];
+/** 谁在问：会费可以由一位业主发起，那就写他的名字，不冒充董事会。 */
+const byOwner = (s) => s.dues?.by === 'owner';
+export const whoAsks = (s) => (byOwner(s) ? t(s.dues.name) : 'the board');
+const Asker = (s) => (byOwner(s) ? `${t(s.dues.name)}, an owner in ${the(s.hoa_name)},` : `The board of ${the(s.hoa_name)}`);
+const Who = (s) => (byOwner(s) ? t(s.dues.name) : 'The board');
+export const seenBy = (s) => (byOwner(s) ? `${t(s.dues.name)} and the directors who join this page see your answer and your comment. Other neighbors only ever see the totals.` : PRIVATE);
+const notYet = (s) => (s.dues ? DUES_NOT_YET : NOT_A_VOTE);
+/** 会费案子的那一行；普通征询没有。 */
+export const withDues = async (db, s) => { if (s) s.dues = (await db`select data from fretgone.owner_dues where ref=${s.ref}`)[0]?.data ?? null; return s; };
+const choices = (s, homes, home) => [...s.options.map((o, i) => { if (s.dues) return `${i + 1}. ${end(tierCost(o.cost, s.dues.weights, home))} ${o.text}`; const cost = costText(o, homes); return `${i + 1}. ${end(o.text)}${cost ? ` ${end(cost)}` : ''}`; }), `Or: ${NONE.toLowerCase()}.`];
 const PRIVATE = 'The board sees your answer and your comment. Your neighbors only ever see the totals.';
 
 // ---- 信 ----
 export const surveyStartMail = (s, p) => letter(s, p.id, 'Read your survey, then send it to the owners', [
-  'Your survey is ready. No owner has been contacted yet.', '', 'Open your page, check the wording, and send it. Our AI assistant then reminds the homes that have not answered, counts one answer per home, and gives the board the result.', '',
+  'Your survey is ready. No owner has been contacted yet.', '', 'Open your page, check the wording, and send it. Our AI assistant then reminds the homes that have not answered, counts one answer per home, and sends you the result.', '',
   'If you did not ask for this, ignore this email and nothing happens. This link is yours alone, so please do not forward it.']);
 
 /** 董事在自己页面上看到的预览也是这一封。 */
 export const inviteMail = (s, p, starter, homes) => letter(s, p.id, `Your opinion, please: ${short(s.question)}`, [
-  hello(p), '', `The board of ${the(s.hoa_name)} wants to hear from every home before it decides.`, '', end(s.question),
-  ...(t(s.background) ? ['', t(s.background)] : []), '', 'The choices:', ...choices(s, homes), '',
-  `Please choose on your page by ${s.close_text}. One answer counts per home, and you can change it until then.`, '', NOT_A_VOTE, '', PRIVATE, '',
-  ...(t(starter?.name) ? [`${t(starter.name)}, for the board`] : ['The board']), '', 'Your page (it is only for your home, so please do not forward it):']);
+  hello(p), '', s.dues ? `${Asker(s)} is asking every home to settle the monthly dues together.${s.dues.now ? ` They are ${usd(s.dues.now)} a month today.` : ''}` : `The board of ${the(s.hoa_name)} wants to hear from every home before it decides.`, '', end(s.question),
+  ...(t(s.background) ? ['', t(s.background)] : []), '', 'The choices:', ...choices(s, homes, p.home), '', ...(s.dues ? ['The amount more than half of the homes stand behind goes to the board. Once the board completes the step our state and documents require, every home pays it, until owners settle on another amount.', ''] : []),
+  `Please choose on your page by ${s.close_text}. One answer counts per home, and you can change it until then.`, '', notYet(s), '', seenBy(s), '',
+  ...(byOwner(s) ? [t(s.dues.name)] : t(starter?.name) ? [`${t(starter.name)}, for the board`] : ['The board']), '', 'Your page (it is only for your home, so please do not forward it):']);
 
-export const directorMail = (s, p, starter) => letter(s, p.id, `Survey sent to all owners: ${short(s.question)}`, [
-  hello(p), '', `${t(starter?.name) || 'A director'} sent the owners this question for the board of ${the(s.hoa_name)}:`, '', end(s.question), '', `It closes ${s.close_text}. You will get the result then. Your page shows the answers as they come in:`]);
+export const directorMail = (s, p, starter) => (byOwner(s) ? letter(s, p.id, 'Your owners are settling the monthly dues', [
+  hello(p), '', `${t(s.dues.name)}, an owner, asked every home in ${the(s.hoa_name)} what the monthly dues should be, and put you on the page as a director.`, '', `It closes ${s.close_text}. You will get the result, and your page then has the step that makes the amount the rule in your state, ready to start. Your page shows the answers as they come in:`]) : letter(s, p.id, `Survey sent to all owners: ${short(s.question)}`, [
+  hello(p), '', `${t(starter?.name) || 'A director'} sent the owners this question for the board of ${the(s.hoa_name)}:`, '', end(s.question), '', `It closes ${s.close_text}. You will get the result then. Your page shows the answers as they come in:`]));
 
 export const surveyRemindMail = (s, p, last) => letter(s, p.id, `${last ? 'Last day' : 'Still time'} to give your opinion: ${short(s.question)}`, [
-  hello(p), '', `The board of ${the(s.hoa_name)} has no answer from your home yet.`, '', end(s.question), '', `The survey closes ${s.close_text}. Choose on your page:`]);
+  hello(p), '', s.dues ? `Your home has not picked an amount yet. ${Asker(s)} asked, and the answer counts for what every home pays.` : `The board of ${the(s.hoa_name)} has no answer from your home yet.`, '', end(s.question), '', `The survey closes ${s.close_text}. Choose on your page:`]);
 
 export const surveyResultMail = (s, p, count) => letter(s, p.id, `The owners have answered: ${short(s.question)}`, [
-  hello(p), '', resultLine(count), '', ...resultLines(count), '', 'This is what owners prefer. It is not a vote. If the choice changes your governing documents or charges owners, it still needs whatever vote your documents and state law require.', '',
-  'Your page has every answer and comment, a copy to print for the meeting, and a button to send the totals to all owners:']);
+  ...(s.dues ? [hello(p), '', pickLine(duesPick(s.options, count)), '', ...resultLines(count), '', byOwner(s) && p.starter
+    ? 'Next, bring it to the board: enter a director’s email on your page, and they get the result with the next step ready.'
+    : 'Next, a director starts the step that makes it the rule in your state. It is ready on your page.', '', 'Your page:'] : [hello(p), '', resultLine(count), '', ...resultLines(count), '', 'This is what owners prefer. It is not a vote. If the choice changes your governing documents or charges owners, it still needs whatever vote your documents and state law require.', '',
+  'Your page has every answer and comment, a copy to print for the meeting, and a button to send the totals to all owners:'])]);
 
 export const sharedMail = (s, p, count) => letter(s, p.id, `What owners said: ${short(s.question)}`, [
-  hello(p), '', `The board of ${the(s.hoa_name)} asked every home: ${end(s.question)}`, '', ...resultLines(count), ...(t(s.share_note) ? ['', 'From the board:', t(s.share_note)] : []), '', NOT_A_VOTE, '', 'Your page:']);
+  hello(p), '', `${Asker(s)} asked every home: ${end(s.question)}`, '', ...(s.dues ? [pickLine(duesPick(s.options, count)), ''] : []), ...resultLines(count), ...(t(s.share_note) ? ['', `From ${whoAsks(s)}:`, t(s.share_note)] : []), '', notYet(s), '', 'Your page:']);
 
-export const withdrawnMail = (s, p) => letter(s, p.id, `Survey withdrawn: ${short(s.question)}`, [hello(p), '', `The board of ${the(s.hoa_name)} has withdrawn this survey. There is nothing more for you to do.`]);
+export const withdrawnMail = (s, p) => letter(s, p.id, `Survey withdrawn: ${short(s.question)}`, [hello(p), '', `${Asker(s)} has withdrawn this survey. There is nothing more for you to do.`]);
 
 // ---- 排队寄信 ----
 /** 同一个事务里排好队，寄信另做：六十户一封封寄要半分钟，网页不等它。 */
@@ -78,6 +95,7 @@ export async function closeSurvey({ db, ref }) {
   return db.begin(async (tx) => {
     const [s] = await tx`update fretgone.owner_survey set stage='closed', closed_at=now() where ref=${ref} and stage='open' returning *`;
     if (!s) return false;
+    await withDues(tx, s);
     // 还没寄出的邀请和提醒作废：收到时已经答不了了。
     await tx`delete from fretgone.owner_survey_mail where ref=${ref} and status='queued'`;
     const people = await peopleOf(tx, ref);
@@ -104,6 +122,7 @@ export async function surveyClock({ db, send, now = new Date() }) {
     });
   }
   async function tick(s) {
+    await withDues(db, s);
     const hours = (d) => (new Date(d).getTime() - now.getTime()) / 36e5;
     const people = await peopleOf(db, s.ref);
     const board = people.filter((p) => p.role === 'board');
@@ -112,7 +131,7 @@ export async function surveyClock({ db, send, now = new Date() }) {
       return;
     }
     if (s.stage === 'closed') {
-      if (hours(s.closed_at) < -72) await once(s.ref, 'share', board.filter((p) => p.starter).map((p) => ({ p, m: letter(s, p.id, 'Tell the owners what you heard', ['Owners took the time to answer and have not seen the result. One button on your page sends them the totals, with a line from the board about what happens next:']) })));
+      if (hours(s.closed_at) < -72) await once(s.ref, 'share', board.filter((p) => p.starter).map((p) => ({ p, m: letter(s, p.id, 'Tell the owners what you heard', ['Owners took the time to answer and have not seen the result. One button on your page sends them the totals, with a line from you about what happens next:']) })));
       return;
     }
     if (hours(s.close_at) <= 0) { await closeSurvey({ db, ref: s.ref }); return; }
@@ -144,6 +163,7 @@ export async function handleSurveyMail({ db, send, subject, body, sender, mailbo
   const [s] = await db`select * from fretgone.owner_survey where ref=${ref}`;
   const text = own(body);
   if (!s || s.stage === 'draft' || !text) return null;
+  await withDues(db, s);
   const people = await peopleOf(db, ref);
   const mine = people.filter((p) => p.email?.toLowerCase() === from);
   const me = mine.find((p) => p.role === 'owner') ?? mine[0];
@@ -152,7 +172,7 @@ export async function handleSurveyMail({ db, send, subject, body, sender, mailbo
   if (me?.role === 'owner' && s.stage === 'open') {
     const answered = (await answersOf(db, ref)).some((a) => a.home === me.home);
     const first = !answered && (await db`update fretgone.owner_survey set marks=array_append(marks, ${`mail:${me.id}`}) where ref=${ref} and not (${`mail:${me.id}`} = any(marks)) returning ref`).length > 0;
-    if (first) await send(from, letter(s, me.id, 'One more step to count your answer', ['The board has your message. To count your home’s answer, choose on your page:'])).catch(() => {});
+    if (first) await send(from, letter(s, me.id, 'One more step to count your answer', [`${Who(s)} has your message. To count your home’s answer, choose on your page:`])).catch(() => {});
   }
   return me ? me.role : 'stranger';
 }

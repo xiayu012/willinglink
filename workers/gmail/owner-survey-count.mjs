@@ -47,7 +47,7 @@ export function countHomes(options, homes, answers) {
   const known = new Set(homes.map((h) => h.home));
   const real = answers.filter((a) => known.has(a.home) && a.choice >= 0 && a.choice <= options.length);
   const count = (n) => real.filter((a) => a.choice === n).length;
-  const rows = [...options.map((o, i) => ({ n: i + 1, text: t(o.text), count: count(i + 1) })), { n: 0, text: NONE, count: count(0) }];
+  const rows = [...options.map((o, i) => ({ n: i + 1, text: o.does ? `${usd(o.cost)} a month. ${t(o.text)}` : t(o.text), count: count(i + 1) })), { n: 0, text: NONE, count: count(0) }];
   return { rows, answered: real.length, homes: homes.length, missing: homes.length - real.length };
 }
 
@@ -63,6 +63,42 @@ export function resultLine(c) {
   return `${best * 2 > c.answered ? 'Most' : best * 2 === c.answered ? 'Half' : 'The largest group, but less than half,'} chose “${top[0].text}”: ${best} ${of}.`;
 }
 /** 贴进信里、打印件里的结果几行。 */
-export const resultLines = (c) => [...c.rows.map((r) => `${r.text}: ${r.count}`), `Did not answer: ${c.missing}`, '', `${c.answered} of ${homesWord(c.homes)} answered.`];
+export const resultLines = (c) => [...c.rows.map((r) => `${r.text.replace(/\.$/, '')}: ${r.count}`), `Did not answer: ${c.missing}`, '', `${c.answered} of ${homesWord(c.homes)} answered.`];
+
+// ---- 每月会费那一种（2026-12-23）：各户选一个金额，规矩见 owner-survey.mjs 开头第 7 条 ----
+export const DUES_QUESTION = 'What should each home pay in monthly dues?';
+export const DUES_STEPS = [
+  { title: 'Offer two or three amounts', text: 'For each monthly amount, say what it pays for and what it leaves undone. Any owner or director can start. We email you one link, and nothing goes to the other homes until you send it.' },
+  { title: 'Every home chooses', text: 'Each home picks an amount on its own page. We remind the ones who have not answered. For a home without an email, print a note with its own link and leave it at the door.' },
+  { title: 'We find the amount most homes stand behind', text: 'It is the highest amount that more than half of the homes that picked one chose, or went above. Everyone who answered counts, so a few loud voices do not decide it.' },
+  { title: 'The board makes it the rule', text: 'A director opens the page and starts the step your state requires: a meeting where owners can reject the amount, an owner vote, or a board vote at an open meeting. We write the notice, count the votes and tell every home the result.' },
+  { title: 'Then it applies to everyone', text: 'Once adopted, the amount applies to every home, and unpaid dues are handled the usual way. If owners later want more done, ask again and set a new amount.' },
+];
+
+/** 选项文字：交多少在费用那一行，这里只写修什么、不修什么。 */
+export const tierText = (o) => [`Pays for ${t(o.does).replace(/[.\s]+$/, '')}.`, t(o.leaves) ? `Leaves undone: ${t(o.leaves).replace(/[.\s]+$/, '')}.` : ''].filter(Boolean).join(' ');
+/** 大家撑得起的那一档：选了某一档的户里，过半数选了它或更高的，取最高的一档。这样不会因为票分散在三档就定不下来，也不会让最想多交或最想少交的一头说了算。
+ *  过半数选了“都不选”就没有结果。@returns {{ n: number, cost: number, atLeast: number, picked: number, top: boolean } | null} */
+export function duesPick(options, count) {
+  const none = count.rows.find((r) => r.n === 0)?.count ?? 0;
+  const picked = count.answered - none;
+  if (!picked || none * 2 >= count.answered) return null;
+  const tiers = options.map((o, i) => ({ n: i + 1, cost: Number(o.cost) || 0 })).sort((a, b) => b.cost - a.cost);
+  let atLeast = 0;
+  for (const x of tiers) {
+    atLeast += count.rows.find((r) => r.n === x.n)?.count ?? 0;
+    if (atLeast * 2 > picked) return { ...x, atLeast, picked, top: x.n === tiers[0].n };
+  }
+  return null;
+}
+export const pickLine = (p) => (p ? `${usd(p.cost)} a month has the most support: ${p.atLeast} of the ${homesWord(p.picked)} that picked an amount chose it${p.top ? '' : ' or a higher one'}.` : 'No amount has enough support yet. Ask again with other amounts.');
+/** 各户份额不同时，这一户在某一档实际交多少；weights 没有就是人人一样。 */
+export function homeDues(cost, weights, home) {
+  const all = weights ? Object.values(weights) : [];
+  if (!all.length || !weights[home]) return cost;
+  return Math.round(((cost * all.length * weights[home]) / all.reduce((a, b) => a + b, 0)) * 100) / 100;
+}
+export const tierCost = (cost, weights, home) => (weights?.[home] ? `${usd(homeDues(cost, weights, home))} a month for your home (${usd(cost)} on average)` : `${usd(cost)} a month`);
+export const DUES_NOT_YET = 'This count does not change what anyone owes. Dues change only when the board completes the step that state law and the governing documents require, and every home is told first.';
 
 export const NOT_A_VOTE = 'This is a survey, not a vote. It does not change the governing documents, what anyone owes, or who is responsible for what.';

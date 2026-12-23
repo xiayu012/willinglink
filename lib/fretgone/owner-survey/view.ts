@@ -2,9 +2,10 @@ import "server-only";
 
 import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { withDb } from "@/lib/fretgone/violation/store";
-import { inviteMail } from "@/workers/gmail/owner-survey.mjs";
-import { costText, countHomes, homesOf, NONE, resultLine } from "@/workers/gmail/owner-survey-count.mjs";
+import { inviteMail, seenBy, whoAsks } from "@/workers/gmail/owner-survey.mjs";
+import { costText, countHomes, DUES_NOT_YET, duesPick, homesOf, NONE, NOT_A_VOTE, pickLine, resultLine, tierCost } from "@/workers/gmail/owner-survey-count.mjs";
 import { type Answer, load, type Person } from "./actions";
+import { adoptView, isDirector } from "./dues";
 
 type Home = { home: string; unit: string; people: Person[] };
 
@@ -16,11 +17,12 @@ export async function loadSurvey(key: string) {
     const { s, me, people, answers } = x;
     const homes = homesOf(people) as Home[];
     const count = countHomes(s.options, homes, answers);
-    const choices = [...s.options.map((o, i) => ({ n: i + 1, text: o.text, cost: costText(o, homes.length) })), { n: 0, text: NONE, cost: "" }];
+    const choices = [...s.options.map((o, i) => ({ n: i + 1, text: o.text, cost: s.dues ? tierCost(Number(o.cost), s.dues.weights, me.home ?? "") : costText(o, homes.length) })), { n: 0, text: NONE, cost: "" }];
     const late = s.stage === "open" && new Date(s.close_at) <= new Date();
     const shared = Boolean(s.shared_at);
-    const base = { hoa: s.hoa_name, question: s.question, background: s.background, stage: s.stage, late, closes: s.close_text, closeAt: new Date(s.close_at).toISOString(), choices, shared, note: s.share_note || "" };
-    const result = { rows: count.rows, answered: count.answered, homes: count.homes, missing: count.missing, line: resultLine(count) };
+    const base = { hoa: s.hoa_name, question: s.question, background: s.background, stage: s.stage, late, closes: s.close_text, closeAt: new Date(s.close_at).toISOString(), choices, shared, note: s.share_note || "",
+      who: whoAsks(s), private: seenBy(s), notYet: s.dues ? DUES_NOT_YET : NOT_A_VOTE, dues: s.dues ? { now: s.dues.now, in: count.answered, of: count.homes } : null };
+    const result = { rows: count.rows, answered: count.answered, homes: count.homes, missing: count.missing, line: s.dues ? pickLine(duesPick(s.options, count)) : resultLine(count) };
     if (me.role === "owner") {
       const mine = answers.find((a) => a.home === me.home);
       const by = mine && !mine.by_board && mine.person_id !== me.id ? people.find((p) => p.id === mine.person_id)?.name || "another owner of your home" : "";
@@ -35,7 +37,10 @@ export async function loadSurvey(key: string) {
       return { home: h.home, unit: h.unit, names: h.people.map((p) => p.name).filter(Boolean).join(", "), email: h.people.some((p) => p.email), choice: a ? a.choice : null, comment: a?.comment || "", byBoard: Boolean(a?.by_board), at: a ? formatWhen(new Date(a.at), s.tz) : "" };
     };
     return {
-      ...base, role: "board" as const, starter: me.starter, result, waiting, bad: bad.map((r) => r.email),
+      ...base, role: "board" as const, starter: me.starter, director: isDirector(s, me),
+      adopt: s.dues && s.stage === "closed" ? await adoptView(sql, s, me, people, count) : null,
+      // 没有邮箱的户：一户一张纸条，带它自己的链接，贴门上或当面给。
+      slips: s.dues && s.stage === "open" && !late ? homes.filter((h) => !h.people.some((p) => p.email) && !answers.some((a) => a.home === h.home)).map((h) => inviteMail(s, h.people[0], starter, homes.length).body) : [], result, waiting, bad: bad.map((r) => r.email),
       options: s.options, homes: homes.map(row), directors: people.filter((p) => p.role === "board").length,
       reachable: homes.filter((h) => h.people.some((p) => p.email)).length,
       emails: new Set(people.filter((p) => p.role === "owner" && p.email).map((p) => p.email)).size,

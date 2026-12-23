@@ -4,7 +4,7 @@ import { readTeam } from "@/lib/fretgone/visit";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-/** 董事写好问题和方案：只给他自己发信，业主要等他在自己的页面上点发出。 */
+/** 董事写好问题和方案（或任何业主写好几档会费）：只给他自己发信，别的业主要等他在自己的页面上点发出。 */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return Response.json({ error: "Please try again." }, { status: 400 });

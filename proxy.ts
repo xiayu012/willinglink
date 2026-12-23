@@ -155,7 +155,7 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   }
 
   // 征求业主意见：发起页公开，董事和业主各靠自己的链接进来，不登录（2026-12-23）。
-  if (pathname === "/owner-survey" || pathname.startsWith("/owner-survey/") || pathname.startsWith("/api/fretgone/owner-survey/")) {
+  if (pathname === "/owner-survey" || pathname === "/set-dues" || pathname.startsWith("/owner-survey/") || pathname.startsWith("/api/fretgone/owner-survey/")) {
     return NextResponse.next();
   }
 

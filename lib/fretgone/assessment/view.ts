@@ -4,7 +4,7 @@ import { human } from "@/workers/gmail/dates.mjs";
 import { nextStep, planOf } from "@/workers/gmail/special-assessment.mjs";
 import { ballotText, cap, countText, homeAccount, homesOf, raise, rowsOf, sharedBody, tally, thresholdLines, usd, voteHomes } from "@/workers/gmail/special-assessment-letter.mjs";
 import { planNotes } from "@/workers/gmail/special-assessment-rules.mjs";
-import { TITLE } from "./actions";
+import { titleOf } from "./actions";
 import { eventsOf, lettersOf, moneyOf, people, personOf, today, votesOf, withDb } from "./store";
 
 // 每个人打开自己链接看到的东西。业主只看得到总数和自己那户；谁投了什么、谁欠多少，只有董事看得到。
@@ -37,6 +37,7 @@ export async function loadAssessment(key: string) {
     const over = d.meeting ? Date.now() > new Date(d.meeting.at).getTime() : false;
     const base = {
       role: me.role, stage: c.stage, today: now, hoa: c.hoa_name || "The association", project: cap(d.project), reason: cap(d.reason), total: usd(d.total), reserves: d.reserves ? usd(d.reserves) : "", raise: usd(raise(d)),
+      dues: d.dues ? { now: d.dues.now ? usd(d.dues.now) : "", monthly: usd(d.dues.monthly), from: human(d.dueOn), lines: d.dues.lines, settled: Boolean(d.leviedOn) } : null,
       emergency: Boolean(d.emergency), mode: plan.mode, secret: plan.secret, online: d.online, howToPay: d.howToPay,
       threshold: d.emergency ? [] : thresholdLines(plan, vh), result: d.result ? { passed: d.result.passed, text: d.result.text } : null,
       meeting: d.meeting && !d.emergency ? { ...d.meeting, over } : null, voting,
@@ -71,8 +72,8 @@ export async function loadAssessment(key: string) {
         notes: planNotes({ ...d, state: c.state }, plan), noticeMin: plan.noticeMin, noticeMax: plan.noticeMax, mayEmergency: Boolean(plan.emergency) && ["draft", "voting"].includes(c.stage) && !d.emergency && !d.result,
         emergencyRule: plan.emergency ? `${plan.emergency.law ? `${plan.emergency.law} allows it${plan.emergency.only ? ` for ${plan.emergency.only}` : ""}.` : "No statute we read covers this, so rely on your documents."} ${plan.emergency.needs === "all" ? "Every director must approve." : plan.emergency.needs === "two-thirds" ? "Two-thirds of the directors must approve." : "More than half of the directors must approve."}` : "",
         dueOn: d.dueOn, installments: d.installments, dues: letterDue,
-        drafts: letters.filter((l) => l.status === "draft").map((l) => ({ id: l.id, kind: l.kind, title: TITLE[l.kind], body: l.edited ?? sharedBody(l.kind, c, plan, vh, l.meta), needs: l.needs, approved: l.approved.length, mine: l.approved.includes(me.id) })),
-        sent: letters.filter((l) => l.status === "sent").map((l) => { const m = mails.filter((x) => x.letter_id === l.id); const n = (s: string) => m.filter((x) => x.status === s).length; return { id: l.id, title: TITLE[l.kind], on: l.sent_at ? stamp(l.sent_at) : "", sent: n("sent"), waiting: n("queued") + n("sending"), trouble: m.filter((x) => x.status === "failed" || x.status === "unsure").map((x) => x.email ?? ""), paper: m.filter((x) => x.status === "paper").map((x) => x.body), proof: m.map((x) => `${owners.find((p) => p.id === x.person_id)?.unit ?? ""}: ${x.status === "paper" ? "on paper" : `${x.email}, ${x.status}, ${stamp(x.at)}`}`) }; }),
+        drafts: letters.filter((l) => l.status === "draft").map((l) => ({ id: l.id, kind: l.kind, title: titleOf(l.kind, Boolean(d.dues)), body: l.edited ?? sharedBody(l.kind, c, plan, vh, l.meta), needs: l.needs, approved: l.approved.length, mine: l.approved.includes(me.id) })),
+        sent: letters.filter((l) => l.status === "sent").map((l) => { const m = mails.filter((x) => x.letter_id === l.id); const n = (s: string) => m.filter((x) => x.status === s).length; return { id: l.id, title: titleOf(l.kind, Boolean(d.dues)), on: l.sent_at ? stamp(l.sent_at) : "", sent: n("sent"), waiting: n("queued") + n("sending"), trouble: m.filter((x) => x.status === "failed" || x.status === "unsure").map((x) => x.email ?? ""), paper: m.filter((x) => x.status === "paper").map((x) => x.body), proof: m.map((x) => `${owners.find((p) => p.id === x.person_id)?.unit ?? ""}: ${x.status === "paper" ? "on paper" : `${x.email}, ${x.status}, ${stamp(x.at)}`}`) }; }),
         homes: rows, collected: usd(collected), outstanding: usd(Math.max(0, raise(d) - collected)), lateCount: rows.filter((r) => r.late).length,
         directors: everyone.filter((p) => p.role === "board").map((p) => p.name || p.email || ""),
         talk: events.filter((e) => ["owner", "ask_plan", "says_paid", "email"].includes(e.kind) && owners.some((p) => p.id === e.person_id)).reverse().map((e) => { const p = owners.find((x) => x.id === e.person_id); return { id: e.id, person: p?.id ?? "", home: p?.home ?? "", from: [p?.unit, p?.name].filter(Boolean).join(", "), kind: e.kind, text: e.text, on: stamp(e.at), answered: events.some((x) => x.kind === `answer:${p?.id}` && new Date(x.at) > new Date(e.at)) }; }),
