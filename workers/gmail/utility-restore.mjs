@@ -5,10 +5,13 @@
 //   波多黎各 2020 年第 129 号法（公寓）：恢复水电这类必要服务的工程算“紧急工程”，储备金可以用，要业主大会过半数同意，大会最快 24 小时后就能开。
 // 水小得几乎没有，算不算“中断”条文没说：不替他断定，请对方不同意就书面说明理由。
 const SERVICE = '(?:(?:hot|cold|running|kitchen|drinking) )*(?:water|heat|heating|power|electricity|electric|gas)';
+// 水压只认“低”的：压力过高（r/HOA 1men94z：减压阀坏了，100 PSI）不是停水，不能引停水的法、也不该问邻居是不是也变小了（2026-12-23）。
+export const LOW_PRESSURE = "(?:\\b(?:low|no|weak|poor|reduced|losing|lost|little|not much)|n't (?:have |had |get |got )?(?:much|any)) water pressure\\b|\\bwater pressure\\b[^.!?\\n]{0,60}?\\b(?:low|weak|poor|drop(?:s|ped|ping)?|gone|half|nothing|trickle)\\b";
 const OUT = new RegExp([
   `\\b(?:no|without|lost|losing|low|lack of|out of) (?:any |our |my |the |working |full |normal )*${SERVICE}\\b(?! (?:damage|bill|meter|heater|leak))`,
-  `\\b${SERVICE}\\b[^.!?\\n]{0,60}(?:trickle|dribble|(?:went|is|has been|been|was) (?:out|off)|shut off|cut off|(?:not|n\'t) work(?:ing)?|barely|interrupted|outage)\\b`,
-  '\\b(?:water pressure|power outage|boiler (?:is |has been )?(?:out|broken|down))\\b',
+  `\\b${SERVICE}\\b(?! (?:pressure|heater)\\b)[^.!?\\n]{0,60}(?:trickle|dribble|(?:went|is|has been|been|was) (?:out|off)|shut off|cut off|(?:not|n\'t) work(?:ing)?|barely|interrupted|outage)\\b`,
+  LOW_PRESSURE,
+  '\\b(?:power outage|boiler (?:is |has been )?(?:out|broken|down))\\b',
 ].join('|'), 'i');
 
 /** 说的是水、暖、电、气停了或几乎没有；漏水、进水不算。 */
