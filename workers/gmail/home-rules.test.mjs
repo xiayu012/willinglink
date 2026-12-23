@@ -87,3 +87,11 @@ console.log('home-rules tests passed');
   assert.equal(aboutDogWalking("They say my dog is over the weight limit. I walk every day on the sidewalk"), false);
   assert.equal(aboutDogWalking('A neighbor complained that my dog barks when I walk him'), false);
 }
+
+// 枝子伸过来、没危险：不说是隐患（2026-12-23）
+{
+  const o = treeHazardLetter({ where: 'neighbor', what: 'A tree on the neighboring lot hangs over about 300 square feet of my yard', today: '2026-12-23' });
+  assert.match(o, /that grows over my lot\.[\s\S]*by December 30, 2026:|that grows over my lot\./);
+  assert.doesNotMatch(o, /hazard|arborist|insurer/);
+  assert.match(treeHazardLetter({ where: 'neighbor', what: 'a dead limb hangs over my yard' }), /hazard to my home/);
+}

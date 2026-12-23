@@ -114,14 +114,15 @@ export function changeRequestLetter({ change = 'other', details = '', disability
     ...(applied ? [`I applied on ${t(applied)}.`] : []),
     ...(approval ? [/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? `The association approved this in writing on ${t(approval)}.` : `The association approved this in writing. ${t(approval)}.`] : []),
     ...(denied ? [/^(yes|true|denied)$/i.test(t(denied)) ? 'My request was denied.' : `The request was denied on ${t(denied)}.`] : []),
-    ...(silent && !denied && !approval ? ['I have not received a decision.'] : []),
+    ...(silent && !denied && !approval && !built ? ['I have not received a decision.'] : []),
     // 读帖 2026-12-19：拒批时给了理由，业主要对着理由说（12laitn 一楼的地板说声音往上传；127cckf 说外墙不许打孔，其实装在后院看不见；12i0nu3、107ta7y、13mqy1u）。
     // 分开写：对方的理由、我的回答。有回答才请它重新看，没有就请它说明怎样改能批。
     ...(denied && t(why) ? [`The reason I was given: ${t(why)}.`] : []),
     ...(denied && t(answer) ? [`My answer to that: ${t(answer)}.`] : []),
     // 读帖 2026-12-19：先做了才发现要批（10wm6me 搬家太赶忘了申请、16nbw5p 狗栏建了三年、18u4a5s 承包商说好去办批准却没办、1bvy2zt 围栏、1bpbmbx）。
     // 如实说没先拿到批准，不辩解；请对方照平常的标准审，不合的地方说清怎么改。
-    ...(built && !approval ? ['The work is already done. I did not have the board\'s approval first, and I am asking for it now.'] : []),
+    // 2026-12-23（idqdnt）：先问过、没人回才搭的棚子，信里却只写“没先拿到批准”，对自己不公道。问过就说问过。
+    ...(built && !approval ? [silent && !denied ? 'The work is already done. I asked for approval and have not received a decision, so I am asking for one now.' : 'The work is already done. I did not have the board\'s approval first, and I am asking for it now.'] : []),
     ...(noRule ? ['I read our governing documents and did not find a rule against this.'] : []),
     ...(disability ? ['', 'I need this because of a disability. I ask you to treat this as a request for a reasonable accommodation, and a reasonable modification where it applies, under the Fair Housing Act, 42 U.S.C. §3604(f)(3). I can give you a letter from my health care provider that confirms the need.'] : []),
     // 读帖 2026-12-19（1acqcq7、1ayjjrv：不交病历就法律行动）。HUD 与司法部 2004-05 联合声明第 17、18 问，当天读过原文：

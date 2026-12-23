@@ -353,6 +353,9 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
   const picked = need.filter((k) => k in all && !NAMED[/** @type {keyof typeof NAMED} */ (k)]?.test(t(which)));
   const lines = (picked.length || which ? picked : ['financial']).flatMap((k) => all[/** @type {keyof typeof all} */ (k)]);
   const before = t(asked);
+  // 问过的经过里已经说了没人回，就不再说一遍（2026-12-23 线上实测连写两句）。
+  const told = answer === 'none' && /\b(no|not|never|without)\b.{0,30}\b(answer|answered|reply|replied|respon\w+|heard)|ignor/i.test(before);
+  const got = told ? '' : ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] || '';
   return [
     hoaName ? `To the Board of Directors and the manager, ${t(hoaName)}` : 'To the Board of Directors and the manager',
     '',
@@ -361,7 +364,7 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     ...lines.map((x) => `- ${x}`),
     // 弗吉尼亚和示范非营利法都要业主说明用途；只写用户自己说的理由，不替他编。
     ...(t(purpose) ? ['', `Why I am asking: ${t(purpose)}.`] : []),
-    ...(before || ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] ? ['', [before ? `I have asked before: ${before}.` : '', ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] || ''].filter(Boolean).join(' ')] : []),
+    ...(before || got ? ['', [before ? `I have asked before: ${before}.` : '', got].filter(Boolean).join(' ')] : []),
     '',
     'Please:',
     // 德州要求申请里写明是先看还是直接要副本（§82.1141(d)）。

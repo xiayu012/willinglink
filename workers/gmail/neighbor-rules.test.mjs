@@ -87,3 +87,11 @@ console.log('neighbor-rules tests passed');
   // 写给董事会时说的是别人家
   assert.doesNotMatch(neighborRulesBoardLetter({ problem: 'unsafe', today: '2026-12-23' }), /your home/);
 }
+// 邻居进我家院子拍照（2026-12-23）：编号接得上，不写“规则适用”，不追问是谁拍的
+{
+  const { neighborRulesBoardLetter: b, neighborRulesLetter: n } = await import('./neighbor-rules.mjs');
+  const to = n({ problem: 'entering', what: 'you walked past the no trespassing sign to take photos', today: '2026-12-23' });
+  if (!/1\. Ask me first before coming[\s\S]*\n2\. Tell me directly[\s\S]*\n3\. Tell me a good time/.test(to) || !to.includes('police non-emergency line')) throw new Error(to);
+  const board = b({ problem: 'entering', today: '2026-12-23' });
+  if (!board.includes('people coming onto my lot without asking me.') || !board.includes('from the street or their own lot') || board.includes('the rule applies')) throw new Error(board);
+}

@@ -27,6 +27,9 @@ export const PROBLEMS = {
   // 车轮 2026-12-19：1aguykw、1dbvovb、1ea5fkv——连排房里老鼠从邻居家过来，自己家治了又来，邻居不治，协会说是民事。
   // 抓手：虫鼠走的是共用的墙和屋顶，只治一户没用；请协会查共用部分、一次治完相连的几户。是不是邻居的错说不准，所以不怪他。
   pests: { label: 'Rats, mice or insects coming from next door', phrase: 'rats, mice or insects that seem to be moving between our homes' },
+  // 读帖 2026-12-23（idqdnt，德州）：隔壁夫妇绕过“禁止入内”的牌子进院子拍照，再拿去协会举报几十次。
+  // 不说对方举报得不对，只请他别进来、有事先说；给协会那封请它让举报的人站在外面拍，一样看得清规则管的东西。不引法条。
+  entering: { label: 'Coming onto my yard or lot', phrase: 'people coming onto my lot without asking me' },
   other: { label: 'Something else', phrase: 'a problem with the community rules' },
 };
 const DEVICE = /\b(spikes?|spike mats?|chil(?:l)?i(?: powder)?|pepper|mothballs?|ultrasonic|(?:high|ultra)[- ]frequency|high[- ]pitched|(?:sound|noise) (?:device|machine|emitter)|deterrents?|repell[ae]nts?|repellers?)\b/i;
@@ -65,8 +68,10 @@ export function neighborRulesLetter({ problem: asked = 'noise', neighbor = '', u
       ? [`1. Let a pest control company check your home by ${due} and close any openings it finds. We could book one visit for both homes; treating only one tends to send them back and forth.`]
       : shared
         ? [`1. Take it away or switch it off now, and please do not put something else there instead. Everyone who lives here can walk through this area.`]
-        : [`1. Change this by ${due}.`]),
-    shared ? '2. Tell me what problem you were trying to solve. If it is pets, noise or people gathering near your home, I would like to help ask the board for a better fix.' : '2. Tell me a good time to talk, or what would work for you.',
+        : problem === 'entering'
+          ? ['1. Ask me first before coming onto my lot.', '2. Tell me directly if something at my home bothers you. I would like the chance to fix it.']
+          : [`1. Change this by ${due}.`]),
+    shared ? '2. Tell me what problem you were trying to solve. If it is pets, noise or people gathering near your home, I would like to help ask the board for a better fix.' : `${problem === 'entering' ? 3 : 2}. Tell me a good time to talk, or what would work for you.`,
     '',
     `I am keeping a copy of this note${hoaName ? ` and, if it continues, I will ask the board of ${t(hoaName)} to step in` : '. If it continues, I will ask the board to step in'}.`,
     // 2026-12-18 jimmy：信里写明后面会怎么做。
@@ -112,6 +117,9 @@ export function neighborRulesBoardLetter({ problem: asked = 'noise', state = '',
         'Please also ask it for one price to treat all the connected homes together. Treating one home at a time lets the pests move next door and come back.']
       : shared
         ? ['1. Remove it or have it switched off now, and keep it with a photo and the date. The area is for everyone, so please do not wait for the next complaint or meeting.']
+        : problem === 'entering'
+        ? ['1. Ask anyone who reports a problem at my home to take photos from the street or their own lot, not from inside mine.',
+          'If the association already has photos taken from inside my lot, tell me the date of each one and which notice it was used for. I am not asking who took them.']
         : ['1. Send the owner a written notice that the rule applies.']),
     `2. Tell me in writing, by ${due}, what the association will do.`,
     '3. Tell me who handles complaints like this, so I can report each new incident to the right person.',
@@ -141,6 +149,7 @@ export const AGENCY = {
   unsafe: 'city or county code enforcement',
   item_placed_in_shared_area: 'the police non-emergency line',
   pests: 'the city or county health department',
+  entering: 'the police non-emergency line',
 };
 
 export function neighborReport({ problem: asked = 'noise', unit = '', what = '', when = '', name = '', home = '' }) {
