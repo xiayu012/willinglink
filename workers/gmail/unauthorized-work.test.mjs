@@ -27,4 +27,11 @@ assert.doesNotMatch(full, /\.\./);
   assert.doesNotMatch(w({ shared: true, state: 'Ohio', unlisted: true }), /§/);
   assert.doesNotMatch(w({ shared: true, state: 'California' }), /§/);
 }
+// 2026-12-23 线上实测：大写开头接进句子中间；和催维修的信不打架
+{
+  const x = unauthorizedWorkLetter({ what: 'An old tree in our front yard was cut down', where: 'Our front yard' });
+  assert.match(x, /work done at our front yard: an old tree in our front yard was cut down\./);
+  assert.match(x, /1\. Written confirmation that, apart from repairs I have asked for, no further work/);
+  assert.match(unauthorizedWorkLetter({ where: 'Elm Street' }), /at Elm Street\./);
+}
 console.log('unauthorized-work tests passed');

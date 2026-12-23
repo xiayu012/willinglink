@@ -19,12 +19,13 @@ export const human = (ymd) => {
 };
 
 // 金额和称呼（2026-12-21 线上抽查）：董事说“每月 $180”，AI 填了 "$180 each"，原来只认纯数字，整个金额就从催缴信里悄悄消失。
+// “150 dollars a month” 不写成 “$150 dollars a month”（2026-12-23 线上实测）。
 // 以数字开头的照原话留下；"about 6k"、"6k" 这类含糊的仍然当没填。
 /** @param {unknown} x */
 export const amountText = (x) => {
   const s = String(x ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
   const m = s.match(/^\$?\s?(\d[\d,]*(?:\.\d+)?)(?![\w.])(.*)$/);
-  return m && Number(m[1].replace(/,/g, '')) > 0 ? `$${m[1]}${m[2]}` : '';
+  return m && Number(m[1].replace(/,/g, '')) > 0 ? `$${m[1]}${m[2].replace(/^\s*dollars?\b/i, '')}` : '';
 };
 /** 收信的是一家人（the Changs）时，"Dear the Changs" 不通。 @param {string} who */
 export const greeting = (who) => (/^the /i.test(who) ? `To the ${who.slice(4)},` : `Dear ${who},`);
