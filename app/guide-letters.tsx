@@ -104,6 +104,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
             {m.courtTrip && typeof answers.state === "string" && <CourtTrip kind={m.courtKind} zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).length ? "" : text} />}
             {item.id === "urgent-stop" && <EvidenceStart zh={zh} answers={answers} />}
             {item.id === "special-assessment-vote" && <AssessmentStart answers={answers} />}
+            {item.id === "harassment-order" && <EvidenceStart kind="harassment" zh={zh} answers={answers} />}
             {item.id === "contest-lien" && <LienDeadline zh={zh} answers={answers} notice={text} />}
             {item.id === "presuit-offer" && <PresuitDeadline zh={zh} answers={answers} paper={text} />}
           </details>

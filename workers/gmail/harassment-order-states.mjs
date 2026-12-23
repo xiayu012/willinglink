@@ -1,5 +1,6 @@
 // 各州“普通邻居之间也能申请”的法院禁止令（2026-12-22 逐条读过；来源和没读到的辖区见 law-sweeps.mjs 同名一条）。
 // 只收不要求家庭、恋爱关系的那种。covers 照条文的意思写，不替用户断言够不够格。law 为空 = 只读到转述页，信和页面不写条号。
+// 内布拉斯加、北达科他、哥伦比亚特区 2026-12-23 补上：前两州 2025 年换了新法，读到了新条文和官方表格。
 // fee 只在条文写明不收费时才有；court 只在条文或转述页写明时才写。
 const S = 'stalking';
 export const HARASSMENT_ORDERS = {
@@ -8,6 +9,7 @@ export const HARASSMENT_ORDERS = {
   California: { order: 'a civil harassment restraining order', law: 'Code of Civil Procedure §527.6', court: 'the superior court', covers: 'unlawful violence, a credible threat of violence, or a course of conduct that seriously alarms, annoys or harasses you, serves no legitimate purpose and causes substantial emotional distress', fee: 'There is no filing fee when the petition says the person used or threatened violence, stalked you, or made you reasonably fear violence.' },
   Colorado: { order: 'a civil protection order', law: 'C.R.S. §13-14-104.5', court: 'the county court', covers: 'assaults, threatened bodily harm or stalking' },
   Connecticut: { order: 'a civil protection order', law: 'Conn. Gen. Stat. §46b-16a', court: 'the Superior Court', covers: S },
+  'District of Columbia': { order: 'an anti-stalking order', law: 'D.C. Code §16-1062', court: 'the Superior Court', covers: 'stalking, with at least one act in the last 90 days' },
   Florida: { order: 'an injunction for protection against stalking', law: 'Fla. Stat. §784.0485', court: 'the circuit court', covers: 'stalking, including cyberstalking', fee: 'There is no filing fee.' },
   Georgia: { order: 'a stalking protective order', law: 'O.C.G.A. §16-5-94', court: '', covers: S },
   Guam: { order: 'a stalking protection order', law: '', court: '', covers: S },
@@ -25,11 +27,13 @@ export const HARASSMENT_ORDERS = {
   Minnesota: { order: 'a harassment restraining order', law: 'Minn. Stat. §609.748', court: 'the district court', covers: 'a single physical assault, or repeated intrusive or unwanted acts, words or gestures that substantially affect your safety, security or privacy' },
   Missouri: { order: 'an order of protection for stalking', law: 'RSMo §455.020', court: '', covers: S },
   Montana: { order: 'an order of protection', law: 'MCA §40-15-102', court: '', covers: 'assault or stalking, whatever your relationship to the person' },
+  Nebraska: { order: 'a harassment protection order', law: 'Neb. Rev. Stat. §26-104', court: 'the clerk of the district court', covers: 'repeated acts that seriously terrify, threaten or intimidate you and serve no legitimate purpose', fee: 'There is no filing or service fee.' },
   Nevada: { order: 'an order against stalking or harassment', law: 'NRS §200.591', court: '', covers: 'the crimes of stalking or harassment' },
   'New Hampshire': { order: 'a civil stalking order', law: 'RSA §633:3-a', court: 'the district court where you or the other person lives', covers: S },
   'New Jersey': { order: 'a temporary protective order', law: 'N.J.S.A. §2C:14-14', court: 'the Superior Court', covers: 'stalking or cyber-harassment' },
   'New Mexico': { order: 'an order of protection for stalking', law: 'NMSA §40-13-2', court: '', covers: 'stalking, whether or not the person is a household member' },
   'North Carolina': { order: 'a civil no-contact order', law: 'N.C.G.S. §50C-2', court: 'the district court', covers: S, fee: 'No court costs are charged for filing or for serving it.' },
+  'North Dakota': { order: 'a civil protection order for disorderly conduct', law: 'N.D.C.C. §14-07.7-02', court: 'the district court', covers: 'disorderly conduct, whatever your relationship to the person', fee: 'There is no filing fee.' },
   Ohio: { order: 'a stalking protection order', law: 'R.C. §2903.214', court: 'the court of common pleas', covers: 'menacing by stalking', fee: 'There is no filing fee.' },
   Oklahoma: { order: 'a victim protective order', law: '', court: '', covers: 'violence by, or stalking by, someone who is not a partner' },
   Oregon: { order: "a court's stalking protective order", law: 'ORS §30.866', court: 'the circuit court', covers: 'repeated unwanted contact that alarms or coerces you and makes you reasonably fear for your safety' },
