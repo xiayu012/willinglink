@@ -276,6 +276,38 @@ export function newOwnersNote(p) {
   ].join('\n');
 }
 
+/**
+ * 过户前冒出一笔争议款：给过户公司的一页（读帖 1bec1co，2026-12-23）。只在给协会的信里说一句“请先扣着”不够，
+ * 过户公司要的是各方能签的条件：扣多少、为什么、什么时候放、剩下的归谁。
+ * 过户公司是中立的，不能只听卖家的，所以写成请它发给协会和买家一起签；谁都不因此认账。60 天是给各方改的起点，不是法律期限。
+ */
+export function escrowNote({ details = '', hoaName = '', home = '', name = '' } = {}) {
+  const what = String(details).replace(/\s+/g, ' ').trim();
+  const hoa = hoaName || 'the association';
+  return [
+    'To the title or closing agent',
+    '',
+    `${home ? `I am the seller of ${home}.` : 'I am the seller.'} ${hoaName || 'The association'} says an amount must be paid or held at closing, and I dispute it. I want to close on time.`,
+    ...(what ? ['', `What happened: ${/[.!?]$/.test(what) ? what : `${what}.`}`] : []),
+    '',
+    'Please:',
+    '1. Tell me whether you found a recorded lien for this amount. If you did, send me a copy. If the amount appears only on the association\'s payoff statement or estoppel certificate, please tell me that.',
+    `2. Unless ${hoa} withdraws the amount before closing, ask it and the buyer to agree to hold the amount in your escrow account, so that the sale can close. Tell me today if you, the buyer or the lender need anything else for that.`,
+    '',
+    'Terms I would sign. Please put them in your own form:',
+    '- Amount held: $______, from my proceeds. This is the most that can be taken for this item.',
+    '- What it is for: ____________________',
+    `- It stays with you. It is not paid to ${hoa} at closing.`,
+    `- You pay ${hoa} only what I approve in writing after seeing the invoice and the provision that makes me responsible, or what a court orders.`,
+    `- If ${hoa} has not sent those papers within 60 days after closing, the money comes back to me. Anything left over also comes back to me.`,
+    `- ${hoaName || 'The association'} confirms in writing that nothing else is owed for the home at closing, or lists it.`,
+    '- Signing this does not mean that I owe the amount, or that the association gives up its claim.',
+    '',
+    'Please do not pay the disputed amount out of my proceeds without my written approval.',
+    ...(name ? ['', name] : []),
+  ].join('\n');
+}
+
 export function letterText(p) {
   if (soldOnly(p.problems)) return soldLetter(p);
   const law = accountLaw(p.state, p.kind) || {};

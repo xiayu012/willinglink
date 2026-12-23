@@ -1,4 +1,4 @@
-import { ACCOUNT_STATES, KIND_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, letterText, newOwnersNote } from "@/workers/gmail/account-dispute.mjs";
+import { ACCOUNT_STATES, KIND_STATES, PROBLEMS, accountLawLines, collectorLetter, courtWarning, escrowNote, letterText, newOwnersNote } from "@/workers/gmail/account-dispute.mjs";
 import { STATE } from "../common";
 import { type Answers, choicesOf, lists, SIGN, texts, type FeatureField, type FeatureManifest } from "../types";
 
@@ -51,6 +51,8 @@ export const accountDispute: FeatureManifest = {
   second: (a) => {
     /* 房子已卖：第二封给新业主，这笔会费本来是他们那段时间的，免得同一个月付两遍。 */
     if (has(a, "sold") && !has(a, "collection", "lawsuit")) return { title: "To the new owners: a dues payment for your home", recipient: "The new owners, or the agent who can pass it on", subject: "A dues payment I made for your home by mistake", body: newOwnersNote(texts(a, "home", "name", "amount")), watch: false };
+    /* 过户在即：第二封给过户公司，带各方能签的暂扣条件（2026-12-23 读帖 1bec1co）。已有律所的，那一封更要紧。 */
+    if (has(a, "closing") && !has(a, "collection", "lawsuit")) return { title: "To the title or closing agent: hold the amount so the sale can close", recipient: "Your title or closing agent", subject: "Disputed association amount: please hold it in escrow at closing", body: escrowNote(texts(a, "details", "home", "hoaName", "name")), watch: false };
     if (!has(a, "collection", "lawsuit") || toCollector(a)) return null;
     const v = texts(a, "state", "details", "hoaName", "home", "name");
     return { title: "To the law firm or collector: prove the debt (send within 30 days of their first notice)", recipient: "The law firm or collection agency", subject: "Debt verification request", body: collectorLetter({ ...v, kind: kindOf(a), problems: lists(a, "problems").problems }) };

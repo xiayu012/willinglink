@@ -51,9 +51,10 @@ export function isRenter(said: string): boolean {
 }
 
 // 只管一种房子的法（按来源网址认）。两种都管的共同利益法（内华达 116、科罗拉多 38-33.3 等）不在里面，照用。
+// 佛州网址写成 _720.303、0720.303、Chapter720，\b 认不出来，所以只看前后是不是数字（2026-12-23 读帖 1bec1co：公寓的信引了第 720 章）。
 // 伊利诺伊 765 ILCS 160 名叫“共同利益社区”，但不管公寓。
-const HOA_LAW = /homeowner|planned-communit|property-owners-association|chapter_?47f|illinois-common-interest-community-association|421j|cite=64\.38|\b720\b/i;
-const CONDO_LAW = /condominium(?!-and-common)|horizontal-property|unit-ownership|apartment-ownership|unit-property|chapter_?47c|cite=64\.34|\b718\b/i;
+const HOA_LAW = /homeowner|planned-communit|property-owners-association|chapter_?47f|illinois-common-interest-community-association|421j|cite=64\.38|(?<!\d)0?720(?!\d)/i;
+const CONDO_LAW = /condominium(?!-and-common)|horizontal-property|unit-ownership|apartment-ownership|unit-property|chapter_?47c|cite=64\.34|(?<!\d)0?718(?!\d)/i;
 
 /** 这段条文管不管他那种房子（2026-12-23 读帖 bx25n1：北卡公寓的信引了只管独栋小区的 47F-3-107）。没说住哪种就都留。 */
 export function lawFits(url: string, kind: unknown) {
