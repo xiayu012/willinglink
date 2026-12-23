@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/app/violation/[key]/record/print-button";
 import { loadSurvey } from "@/lib/fretgone/owner-survey/view";
-import { NOT_A_VOTE } from "@/workers/gmail/owner-survey-count.mjs";
 import styles from "../../../violation/[key]/violation.module.css";
 import { Results } from "../results";
 
@@ -19,12 +18,12 @@ export default async function Page({ params }: { params: Promise<{ key: string }
       <section className={styles.card} style={{ marginTop: 16 }}>
         <h1 style={{ fontSize: "1.5rem" }}>{v.question}</h1>
         {v.background && <p className={styles.pre}>{v.background}</p>}
-        <ul>{v.choices.filter((c) => c.cost).map((c) => <li key={c.n}>{c.text}: {c.cost}</li>)}</ul>
+        {!v.dues && <ul>{v.choices.filter((c) => c.cost).map((c) => <li key={c.n}>{c.text}: {c.cost}</li>)}</ul>}
         <h2>What owners said</h2>
         <p>{v.result.line}</p>
         <Results r={v.result} />
       </section>
-      <p className={styles.muted}>{v.hoa}. One answer per home. {NOT_A_VOTE} Printed {v.printed}.</p>
+      <p className={styles.muted}>{v.hoa}. One answer per home. {v.notYet} Printed {v.printed}.</p>
     </main>
   );
 }

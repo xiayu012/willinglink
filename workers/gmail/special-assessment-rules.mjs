@@ -6,8 +6,10 @@
 // 很多州的法条只说“预算”要给业主否决的机会，没点名特别摊派（named: false）：我们照样走那个会，最稳，也照实说。
 // 文件要求更严就按文件；只有加州超过 5% 的摊派和肯塔基，法条明说压过文件。
 // 这个文件网页和收信程序都用，不碰网络和数据库。
+// 每月会费（a.dues）走同一套，规则换成 dues-rules.mjs 那张表（2026-12-23）。
+import { DUES, riseOf, summaryNote } from './dues-rules.mjs';
 
-/** @typedef {{ mode: 'approve' | 'reject' | 'board', pct?: number, base?: 'all' | 'voting', quorumPct?: number, min?: number, max?: number, law: string, says: string, named?: boolean, overrides?: boolean, secret?: boolean }} StateRule */
+/** @typedef {{ mode: 'approve' | 'reject' | 'board', pct?: number, base?: 'all' | 'voting', quorumPct?: number, min?: number, max?: number, law: string, says: string, named?: boolean, overrides?: boolean, secret?: boolean, after?: string, petition?: { pct: number, days: number } }} StateRule */
 /** @typedef {{ needs: 'majority' | 'two-thirds' | 'all', law: string, only?: string }} Emergency */
 
 const TWO_THIRDS = 200 / 3;
@@ -128,11 +130,11 @@ const stricter = (a, b) => (a.base === b.base ? a.pct > b.pct : a.base === 'all'
 /**
  * 这一次摊派该怎么走。
  * docs：'vote' 文件要求业主投票（docsPct、docsBase）；'none' 文件写了但不要投票；'silent' 没写或不确定。
- * @param {{ state: string, kind: 'condo' | 'hoa', total: number, other?: number, budget?: number, homes: number, improvement?: boolean, docs?: string, docsPct?: number, docsBase?: string, quorumPct?: number, docsEmergency?: boolean }} a
+ * @param {{ state: string, kind: 'condo' | 'hoa', total: number, other?: number, budget?: number, homes: number, improvement?: boolean, docs?: string, docsPct?: number, docsBase?: string, quorumPct?: number, docsEmergency?: boolean, dues?: { now: number, monthly: number } }} a
  */
 export function assessmentPlan(a) {
-  const s = STATES[a.state] || {};
-  const x = { ...a, other: a.other || 0, budget: a.budget || 0, improvement: Boolean(a.improvement), docs: a.docs === 'vote' || a.docs === 'none' };
+  const s = (a.dues ? DUES : STATES)[a.state] || {};
+  const x = { up: a.dues ? riseOf(a.dues.now, a.dues.monthly) : 0, ...a, other: a.other || 0, budget: a.budget || 0, improvement: Boolean(a.improvement), docs: a.docs === 'vote' || a.docs === 'none' };
   /** @type {StateRule | null} */
   const st = s.rule?.(x) ?? null;
   const doc = a.docs === 'vote' ? { mode: /** @type {const} */ ('approve'), pct: a.docsPct || MAJORITY, base: a.docsBase === 'voting' ? /** @type {const} */ ('voting') : /** @type {const} */ ('all'), quorumPct: a.quorumPct || undefined } : null;
@@ -143,14 +145,14 @@ export function assessmentPlan(a) {
   const applies = (e) => e && (!e.condo || a.kind === 'condo') && (!e.hoa || a.kind === 'hoa');
   const e = applies(s.emergency) ? s.emergency : null;
   // 本来就由董事会定的，紧急时也能定；别的情形要法条或文件给了口子。
-  const emergency = e ? { needs: e.needs, law: e.law, only: e.only ?? '' } : a.docsEmergency || mode === 'board' ? { needs: 'majority', law: '', only: '' } : null;
+  const emergency = a.dues ? null : e ? { needs: e.needs, law: e.law, only: e.only ?? '' } : a.docsEmergency || mode === 'board' ? { needs: 'majority', law: '', only: '' } : null;
   const d = applies(s.due) ? s.due : null;
   return {
     mode, pct: rule?.pct ?? 0, base: rule?.base ?? 'all', quorumPct: rule?.quorumPct ?? 0,
     noticeMin: Math.max(st?.min ?? 0, st?.min ? 0 : 14, fromDocs ? 10 : 0), noticeStated: Boolean(st?.min) && !fromDocs, noticeMax: st?.max ?? 60,
     law: st?.law ?? '', says: st?.says ?? '', named: st?.named !== false, fromDocs, overrides: Boolean(st?.overrides),
     secret: Boolean(st?.secret) && !fromDocs, emergency,
-    petition: !fromDocs && mode === 'board' ? s.petition?.(x) ?? null : null,
+    petition: !fromDocs && mode === 'board' ? st?.petition ?? s.petition?.(x) ?? null : null, after: fromDocs ? '' : st?.after ?? '', dues: Boolean(a.dues),
     dueMin: d?.min ?? 0, dueMax: d?.max ?? 0, dueLump: Boolean(d?.lump), dueLaw: d?.law ?? '',
   };
 }
@@ -162,12 +164,15 @@ export function planNotes(a, p) {
   if (p.fromDocs) out.push(`Your documents ask for ${pctText(p.pct)} of ${p.base === 'all' ? 'all homes, so a home that does not vote counts against it' : 'the votes cast, so homes that do not vote are not counted'}.`);
   if (a.docs === 'vote') out.push('Read the exact words again before you send. “Of the owners”, “of the total votes” or “of the membership” means every home. “Of those present” or “of the votes cast” means only those who vote.');
   if (p.law) out.push(`State law (${p.law}): ${p.says}.${p.named ? '' : ' It does not name special assessments, so we use the same meeting because it is the safest route.'}`);
-  if (!p.law) out.push(`We found no state law that sets an owner vote for this in ${a.state || 'your state'}, so your governing documents decide.`);
-  if (p.fromDocs && a.state === 'Illinois' && p.law && !a.improvement) out.push('Illinois law lets the board adopt this itself, so ask a lawyer whether the vote in your documents still binds you. Until then we run the vote they ask for.');
+  if (!p.law) out.push(`We found no state law that sets ${p.dues ? 'an owner vote on dues or a limit on raising them' : 'an owner vote for this'} in ${a.state || 'your state'}, so your governing documents decide.`);
+  if (p.fromDocs && a.state === 'Illinois' && p.law && !a.improvement && !p.dues) out.push('Illinois law lets the board adopt this itself, so ask a lawyer whether the vote in your documents still binds you. Until then we run the vote they ask for.');
   if (p.overrides && a.docs === 'vote') out.push('The statute says it applies even where the documents are stricter.');
   if (p.secret) out.push('California requires a secret ballot run by an independent inspector (Civil Code § 5100(a)). Your inspector sends and counts the ballots, and you enter the totals here.');
   if (p.petition) out.push(`Owners with ${p.petition.pct} percent of the votes may ask in writing for a vote within ${p.petition.days} days after the board acts. The letter tells them so.`);
   if (a.state === 'Hawaii' && p.mode === 'approve') out.push('Without that majority, the emergency route needs a written board resolution that explains why, sent with the notice.');
-  if (hasStateRule(a.state)) out.push('Some of these laws leave out older or very small communities. If yours is one, your documents decide.');
+  if (p.after) out.push(p.after);
+  if (p.dues && p.dueMin) out.push(`The letter with the new amount goes out at least ${p.dueMin} days${p.dueMax ? ` and no more than ${p.dueMax} days` : ''} before the first payment (${p.dueLaw}).`);
+  if (p.dues) out.push(summaryNote(a.state));
+  if (p.dues ? DUES[a.state] : hasStateRule(a.state)) out.push('Some of these laws leave out older or very small communities. If yours is one, your documents decide.');
   return out;
 }

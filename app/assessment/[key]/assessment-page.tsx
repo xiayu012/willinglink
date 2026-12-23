@@ -43,7 +43,7 @@ export function AssessmentPage({ k, v }: { k: string; v: View }) {
   }, [live, router]);
   return (
     <main className={styles.page}>
-      <h1>{v.board ? v.project : `${v.hoa}: ${v.emergency ? "emergency special assessment" : "special assessment"}`}</h1>
+      <h1>{v.dues ? `${v.hoa}: monthly dues` : v.board ? v.project : `${v.hoa}: ${v.emergency ? "emergency special assessment" : "special assessment"}`}</h1>
       <p className={styles.next}>{v.board ? v.board.next : v.owner ? ownerLine(v, v.owner) : ""}</p>
       <p role="status" aria-live="polite" className={styles.muted}>{said}</p>
       {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -56,11 +56,14 @@ export function AssessmentPage({ k, v }: { k: string; v: View }) {
 }
 
 function ownerLine(v: View, o: OwnerView) {
+  if (v.dues?.settled) return `Dues are ${o.share} a month for your home from ${v.dues.from}.`;
+  if (v.dues && (v.stage === "failed" || v.stage === "closed" || (v.result && !v.result.passed))) return "Dues stay as they are.";
+  if (v.dues && !v.voting) return "The result is on its way. Dues stay as they are until then.";
   if (v.stage === "closed") return "This is closed.";
   if (v.stage === "failed" || (v.result && !v.result.passed)) return "It did not pass. You owe nothing for this.";
   if (o.levied) return !o.owes ? "Your home has paid in full. Thank you." : o.overdue ? `${o.overdue} is past due.` : `Your home owes ${o.balance}. The dates are below.`;
   if (v.voting && v.mode !== "board" && !v.secret) return o.vote?.counted ? "Your home’s vote is in." : "Your home has not voted yet.";
-  if (v.voting) return `The meeting is on ${v.meeting?.when}. Nothing is owed yet.`;
+  if (v.voting) return `The meeting is on ${v.meeting?.when}. ${v.dues ? "Dues stay as they are until then." : "Nothing is owed yet."}`;
   return "The result is on its way. Nothing is owed yet.";
 }
 
@@ -103,9 +106,9 @@ function print(texts: string[]) {
 
 function About({ v }: { v: View }) {
   return (
-    <Card title={v.board ? "The numbers" : v.project}>
+    <Card title={v.dues ? "The proposal" : v.board ? "The numbers" : v.project}>
       {v.reason && <p>{v.reason}</p>}
-      <p>Cost: {v.total}.{v.reserves ? ` From reserves: ${v.reserves}. From owners: ${v.raise}.` : ""}</p>
+      {v.dues ? <><p>{v.dues.monthly} a month from {v.dues.from}.{v.dues.now && ` Before that: ${v.dues.now}.`}</p>{v.dues.lines && <p className={styles.pre}>{v.dues.lines}</p>}</> : <p>Cost: {v.total}.{v.reserves ? ` From reserves: ${v.reserves}. From owners: ${v.raise}.` : ""}</p>}
       {v.threshold.map((t) => <p key={t}>{t}</p>)}
       {v.meeting && v.voting && (
         <>
@@ -123,7 +126,7 @@ function Owner({ v, o, send }: { v: View; o: OwnerView; send: Send }) {
   const mayVote = v.voting && v.mode !== "board" && !v.secret && !(o.vote && ["paper", "meeting"].includes(o.vote.method));
   const [yes, setYes] = useState(o.vote ? (o.vote.yes ? "yes" : "no") : "");
   const said = v.mode === "reject" ? { yes: "Let it stand", no: "Reject it" } : { yes: "Approve", no: "Do not approve" };
-  const dead = v.stage === "failed" || v.stage === "closed" || (v.result && !v.result.passed);
+  const dead = v.stage === "failed" || (v.stage === "closed" && !v.dues?.settled) || (v.result && !v.result.passed);
   return (
     <>
       {mayVote && (
@@ -142,7 +145,7 @@ function Owner({ v, o, send }: { v: View; o: OwnerView; send: Send }) {
         </Card>
       )}
       {v.voting && o.vote && !mayVote && <Card title="Your vote"><p>The board has recorded your home’s vote: {o.vote.yes ? said.yes.toLowerCase() : said.no.toLowerCase()}.</p></Card>}
-      {!dead && (
+      {!dead && !v.dues && (
         <Card title={o.levied ? "Your account" : "Your home’s share"}>
           <p>{o.unit ? `${o.unit}: ` : ""}<strong>{o.share}</strong>{o.levied ? "" : " if it goes ahead"}</p>
           <div className={styles.money}>
@@ -159,6 +162,7 @@ function Owner({ v, o, send }: { v: View; o: OwnerView; send: Send }) {
           )}
         </Card>
       )}
+      {!dead && v.dues && <Card title="Your home"><p>{o.unit ? `${o.unit}: ` : ""}<strong>{o.share} a month</strong>{v.dues.settled ? ` from ${v.dues.from}` : ` from ${v.dues.from}, if it goes ahead`}</p>{v.howToPay && <p>How to pay: {v.howToPay}</p>}</Card>}
       <About v={v} />
       {(v.stage !== "closed" || o.talk.length > 0) && (
         <Card title="You and the board">
@@ -178,7 +182,7 @@ function Draft({ d, v, b, send }: { d: BoardView["drafts"][number]; v: View; b: 
   return (
     <section className={styles.card}>
       <h2>{d.title}</h2>
-      <p className={styles.muted}>Goes to {people} owner{people === 1 ? "" : "s"}. Under this text each one also gets their own share, dates and link.{money ? ` It needs ${d.needs} of ${b.directors.length} director${b.directors.length === 1 ? "" : "s"}: ${d.approved} so far. Your approval is your vote as a director, and it also approves the reminders before and after each payment date.` : d.kind === "notice" && v.mode !== "board" && !v.secret ? " Approving also approves one reminder to homes that have not voted." : ""}</p>
+      <p className={styles.muted}>Goes to {people} owner{people === 1 ? "" : "s"}. Under this text each one also gets {v.dues ? "their own amount and link" : "their own share, dates and link"}.{money ? ` It needs ${d.needs} of ${b.directors.length} director${b.directors.length === 1 ? "" : "s"}: ${d.approved} so far. Your approval is your vote as a director, ${v.dues ? "and with a majority the new dues are adopted." : "and it also approves the reminders before and after each payment date."}` : d.kind === "notice" && v.mode !== "board" && !v.secret ? " Approving also approves one reminder to homes that have not voted." : ""}</p>
       {edit === null ? <p className={styles.letter}>{d.body}</p> : <label>Edit the letter<textarea rows={18} value={edit} onChange={(e) => setEdit(e.target.value)} /></label>}
       <div className={styles.actions}>
         {edit === null ? (
@@ -220,7 +224,7 @@ function CloseVote({ v, b, send }: { v: View; b: BoardView; send: Send }) {
 
 function Board({ v, b, send }: { v: View; b: BoardView; send: Send }) {
   const [all, setAll] = useState(false);
-  const levied = v.stage === "levied" || (v.stage === "closed" && b.homes.some((h) => h.paid !== "$0"));
+  const levied = !v.dues && (v.stage === "levied" || v.stage === "closed" && b.homes.some((h) => h.paid !== "$0"));
   const waiting = b.talk.filter((t) => !t.answered);
   const shown = all ? b.homes : b.homes.slice(0, 12);
   const votes = v.voting && v.mode !== "board" && !v.secret;
@@ -284,6 +288,12 @@ function Board({ v, b, send }: { v: View; b: BoardView; send: Send }) {
           ))}
         </Card>
       )}
+      {v.dues && ["failed", "closed"].includes(v.stage) && (
+        <Card title={v.dues.settled ? "From here on" : "Next"}>
+          <p>{v.dues.settled ? "This amount applies to every home until owners settle on another one. If a home does not pay, start with a reminder." : "Dues stay as they are. You can ask every home again, with other amounts."}</p>
+          <div className={styles.actions}>{v.dues.settled && <a className={styles.secondary} href="/#board-dues-notice-preview">Remind an owner about unpaid dues</a>}<a className={styles.secondary} href="/set-dues">Ask every home again</a></div>
+        </Card>
+      )}
       <Card title="The rules we follow here"><ul>{b.notes.map((n) => <li key={n}>{n}</li>)}</ul></Card>
       {["draft", "voting", "levied"].includes(v.stage) && (
         <Card title="What you can do">
@@ -292,7 +302,7 @@ function Board({ v, b, send }: { v: View; b: BoardView; send: Send }) {
               <label>Date and time, {b.noticeMin} to {b.noticeMax} days from now<input type="datetime-local" name="at" required /></label>
             </Ask>
           )}
-          {v.stage !== "levied" && <Ask title="Change the payment dates" button="Save" onSend={(d) => send("dates", d)}><DateIn name="dueOn" label="First payment due" value={b.dueOn} min={v.today} /><label>Monthly payments<input type="number" name="installments" min={1} max={60} defaultValue={b.installments} required /></label></Ask>}
+          {v.stage !== "levied" && <Ask title={v.dues ? "Change the start date" : "Change the payment dates"} button="Save" onSend={(d) => send("dates", d)}><DateIn name="dueOn" label={v.dues ? "New dues start" : "First payment due"} value={b.dueOn} min={v.today} />{!v.dues && <label>Monthly payments<input type="number" name="installments" min={1} max={60} defaultValue={b.installments} required /></label>}</Ask>}
           {b.mayEmergency && <Ask title="It cannot wait for the vote" button="Write the emergency notice" onSend={(d) => send("emergency", d)}><p>{b.emergencyRule}</p><Area name="text" label="Why it cannot wait, and why it was not foreseen. Name the professional who said so." required rows={5} /><Tick name="sure">This is true, and we will use the money only for this.</Tick></Ask>}
           {v.stage === "voting" && <Ask title="Withdraw it" button="Write the letter" onSend={(d) => send("withdraw", d)}><Area name="text" label="What happens next (optional)" /></Ask>}
           {v.stage === "levied" && <Ask title="The work is done" button="Write the closing letter" onSend={(d) => send("final", d)}><Money name="spent" label="What it cost in the end" /><Area name="leftUse" label="If money is left, what happens to it" /></Ask>}

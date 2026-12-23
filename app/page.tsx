@@ -347,6 +347,18 @@ export default function Home() {
               </div>
               <div className={styles.recordsEntry}>
                 <div>
+                  <h2>Set the monthly dues together</h2>
+                  <p>Every home picks an amount and sees what it fixes. The one with the most support goes through your state’s step and then applies to everyone.</p>
+                </div>
+                <a
+                  className={`${styles.serviceButton} ${styles.recordsStart}`}
+                  href="/set-dues"
+                >
+                  Set the dues together <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </div>
+              <div className={styles.recordsEntry}>
+                <div>
                   <h2>Get bank access back</h2>
                   <p>Our AI secretary runs a short online board meeting and prepares the bank papers.</p>
                 </div>

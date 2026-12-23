@@ -102,9 +102,47 @@ export const payLine = (d) => (d.howToPay ? [`How to pay: ${end(d.howToPay)}`] :
 export const split1 = (rows) => (rows.length === 1 ? [`${usd(rows[0].amount)}, due ${human(rows[0].due)}`] : rows.map((r, i) => `${i + 1}. ${usd(r.amount)}, due ${human(r.due)}`));
 const LATE = 'If a payment is missed, the board may add the late charges, collection costs and lien that our governing documents and state law allow, and the unpaid part falls on the other homes until it is paid. A written payment plan before the date avoids that.';
 
+/** 每月会费（d.dues = { now, monthly, lines }，2026-12-23）：信里怎么叫这件事。 */
+export const topicOf = (d) => (d.dues ? 'the monthly dues' : `the special assessment for ${bare(d.project)}`);
+const meetingLines = (mt) => (mt ? [`Meeting: ${mt.when}`, ...(mt.url ? [`Join: ${mt.url}`] : []), ...(mt.phone ? [`By phone: ${mt.phone}`] : []), ''] : []);
+const DUES_LATE = 'These dues apply to every home, whether or not it agreed with the amount. If a home does not pay, the board follows the same steps as for any unpaid dues, with the late charges, collection costs and lien that our governing documents and state law allow. Anyone who has trouble paying should write to the board before the due date.';
+
+/** 会费的几封信。不通过就照旧交原来的数：这是法条说的“上次批准的预算接着用”，没读到法条的州也是同一个结果，因为新数没定下来。 */
+function duesBody(kind, c, plan, homes, m) {
+  const d = c.data;
+  const { now, monthly, lines } = d.dues;
+  const change = `${usd(monthly)} a month${d.byWeight ? ' on average' : ' for each home'}`;
+  const was = now > 0 ? `${usd(now)} a month` : '';
+  const budget = lines ? ['The yearly budget behind it:', t(lines), ''] : [];
+  const share = d.byWeight ? 'Each home pays by its share of the whole, and yours is shown below.' : '';
+  switch (kind) {
+    case 'notice': return [
+      `The board proposes monthly dues of ${change}, starting ${human(d.dueOn)}.${was ? ` They are ${was} today.` : ''}${share ? ` ${share}` : ''}`, '',
+      ...(d.reason ? [end(cap(d.reason)), ''] : []), ...(d.ifNot ? [end(cap(d.ifNot)), ''] : []), ...budget,
+      ...thresholdLines(plan, homes), ...(plan.after ? [plan.after] : []), '', ...meetingLines(d.meeting),
+      ...(plan.mode !== 'board' && plan.secret ? ['Voting is by secret ballot. The independent inspector of elections sends your ballot and instructions separately.', ''] : []),
+      `If it ${plan.mode === 'approve' ? 'passes' : plan.mode === 'reject' ? 'stands' : 'is adopted'}, this is the amount every home pays until it is changed the same way. If it ${plan.mode === 'approve' ? 'does not pass' : plan.mode === 'reject' ? 'is rejected' : 'is not adopted'}, dues stay as they are.`,
+    ].join('\n').trim();
+    case 'levy': return [
+      `${plan.mode === 'board' ? 'The board has adopted the new monthly dues.' : plan.mode === 'reject' ? 'The new monthly dues stand. Owners did not reject them.' : 'Owners approved the new monthly dues.'}${d.result?.text ? ` The count: ${d.result.text}.` : ''}`, '',
+      `From ${human(d.dueOn)}, dues are ${change}.${was ? ` Until then they stay at ${was}.` : ''}${share ? ` ${share}` : ''}`, '', DUES_LATE,
+      ...(plan.petition ? ['', `Owners with ${plan.petition.pct} percent of the votes may ask in writing for an owner vote within ${plan.petition.days} days after the board acted (${plan.law}).`] : []),
+      ...(plan.after && c.state === 'Utah' ? ['', plan.after] : []),
+    ].join('\n');
+    case 'failed': return [
+      `The new monthly dues were not adopted.${d.result?.text ? ` The count: ${d.result.text}.` : ''}`, '',
+      `Dues stay ${was ? `at ${was}` : 'as they are'}, and the association can do only what that pays for.${d.ifNot ? ` ${end(cap(d.ifNot))}` : ''}`, '',
+      m.next ? end(m.next) : 'Owners can take this up again at any time. If you voted no, or did not vote, please tell the board what amount you would support. Your page has a place for it.',
+    ].join('\n');
+    case 'withdrawn': return [`The board has withdrawn the proposed change to the monthly dues.`, '', `Dues stay as they are and there is no vote.${m.next ? ` ${end(cap(m.next))}` : ''}`].join('\n');
+    default: throw new Error(`unknown dues letter ${kind}`);
+  }
+}
+
 /** 信的正文（全体一样，董事能改）。每户自己那几行由 personal() 接在后面。 */
 export function sharedBody(kind, c, plan, homes, m = {}) {
   const d = c.data;
+  if (d.dues) return duesBody(kind, c, plan, homes, m);
   const what = bare(d.project);
   const why = [`${d.reason ? `${end(cap(d.reason))} ` : ''}${costLine(d)}`];
   switch (kind) {
@@ -153,7 +191,9 @@ export function sharedBody(kind, c, plan, homes, m = {}) {
 export function ballotText(c, plan, p, share) {
   const reject = plan.mode === 'reject';
   return [
-    bare(c.hoa_name) || 'The association', 'Ballot: special assessment', '', `For: ${bare(c.data.project)}`, `Total from owners: ${usd(raise(c.data))}`, `This home’s share: ${usd(share)}`, '',
+    bare(c.hoa_name) || 'The association', ...(c.data.dues
+      ? ['Ballot: monthly dues', '', `Proposed: ${usd(c.data.dues.monthly)} a month, from ${human(c.data.dueOn)}`, ...(c.data.dues.now ? [`Today: ${usd(c.data.dues.now)} a month`] : []), `This home would pay: ${usd(share)} a month`, '']
+      : ['Ballot: special assessment', '', `For: ${bare(c.data.project)}`, `Total from owners: ${usd(raise(c.data))}`, `This home’s share: ${usd(share)}`, '']),
     `Home: ${bare(p.unit)}`, '', reject ? '[  ] I let it stand      [  ] I reject it' : '[  ] I approve      [  ] I do not approve', '',
     'Owner’s name: ______________________________', '', 'Signature: _________________________________   Date: ______________', '',
     `Return it to the board${c.data.meeting ? ` before the end of the meeting on ${c.data.meeting.when}` : ''}. One ballot per home.`,

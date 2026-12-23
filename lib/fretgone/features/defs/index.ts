@@ -77,6 +77,7 @@ import { resaleDocs } from "./resale-docs";
 import { reserveStudy } from "./reserve-study";
 import { reverseRule } from "./reverse-rule";
 import { rulesVote } from "./rules-vote";
+import { setMonthlyDues } from "./set-monthly-dues";
 import { sharedBill } from "./shared-bill";
 import { shortTermRental } from "./short-term-rental";
 import { specialAssessmentVote } from "./special-assessment-vote";
@@ -185,6 +186,7 @@ export const LISTED_BY_ID = {
   "petition": petition,
   "reject-budget": rejectBudget,
   "reverse-rule": reverseRule,
+  "set-monthly-dues": setMonthlyDues,
   "water-start": waterStart,
 } satisfies Record<string, ListedFeature>;
 
