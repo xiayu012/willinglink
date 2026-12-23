@@ -3,6 +3,7 @@
 import { homeKind, isRenter } from "@/lib/fretgone/features/home-kind";
 import { MOLD_LAW } from "@/workers/gmail/mold-law.mjs";
 import { PRESUIT_STATES } from "@/workers/gmail/presuit-offer.mjs";
+import { restartingHoa } from "@/workers/gmail/hoa-restart.mjs";
 import { boardNeverAnswers } from "@/workers/gmail/owner-inquiry.mjs";
 import { stateNamed } from "./states";
 
@@ -25,6 +26,9 @@ export function needsPresuitOffer(said: string, noted: unknown[] = []): boolean 
   if (GOT_ONE.test(said)) return true;
   return (SUING.test(said) || SUING_ZH.test(said)) && !OTHER.test(said);
 }
+
+export const STANDING_ID = "good-standing";
+export const needsRestart = (said: string): boolean => restartingHoa(said) && !isRenter(said);
 
 /** 写信从来没人回，而州法给了董事会答复期限的（佛州公寓、华盛顿）：挂号信那封由代码放进购物车（2026-12-23，1q6wn3x）。 */
 export const INQUIRY_ID = "written-answer";

@@ -17,7 +17,7 @@ const ruleOf = (a: Answers) => {
 };
 // 早就在那里的东西（too-late.mjs）：已经改好的不争期限；买来就这样的，至少从买房那天算起。
 const oldOf = (a: Answers) => { const v = texts(a, "since", "bought", "stance"); return v.stance === "fixed" ? "" : v.since || (v.stance === "before" ? v.bought : ""); };
-const { time: _time, theirs: _theirs, ...SIDES } = VIOLATION_STANCES as Record<string, string>;
+const { time: _time, theirs: _theirs, bigger: _bigger, ...SIDES } = VIOLATION_STANCES as Record<string, string>;
 
 // 罚的是吵：给楼下（投诉的那一户）一张字条（noise-accused.mjs）。
 const noiseNote = (a: Answers) => {

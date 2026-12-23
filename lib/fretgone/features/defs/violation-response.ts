@@ -1,5 +1,5 @@
 import { noiseAsks, noiseMatter, noiseNeighborNote } from "@/workers/gmail/noise-accused.mjs";
-import { closingLetter, VIOLATION_STANCES, violationResponseLetter } from "@/workers/gmail/violation-response.mjs";
+import { biggerJointItems, closingLetter, opinionLetter, VIOLATION_STANCES, violationResponseLetter } from "@/workers/gmail/violation-response.mjs";
 import { tooLateStep } from "@/workers/gmail/too-late.mjs";
 import { STATE } from "../common";
 import { checks, choicesOf, SIGN, texts, type Answers, type FeatureManifest } from "../types";
@@ -16,12 +16,17 @@ const noiseNote = (a: Answers) => {
 export const violationResponse: FeatureManifest = {
   id: "violation-response",
   title: "Answer a violation notice",
-  what: "Got a violation letter, a warning or an accusation from the HOA or the manager, in any state: reply in writing, ask for the exact rule, the evidence (photo, date, who saw it), what you must fix and by when, give your side, and ask them not to fine you until they answer.",
+  what: "Got a violation letter, a warning or an accusation from the HOA or the manager, in any state: reply in writing, ask for the exact rule, the evidence (photo, date, who saw it), what you must fix and by when, give your side, and ask them not to fine you until they answer. Also when they want your whole roof, siding, windows or driveway replaced and you think a repair may be enough: a second letter gets you a contractor's written opinion.",
   example: "I got a violation letter dated December 3 from my HOA saying I have weeds in my front yard, but those are native wildflowers I planted in the flower bed. The letter has no photo and does not say which rule. I don't think I broke any rule. I'm Ana Reyes, 12 Elm Street, Oak Hollow HOA.",
-  pickNote: "Only when the person actually received a violation letter, warning, notice or accusation and wants to answer or contest it, in any state. When what they want is to keep or get approval for a change to the home (a fence, camera, blinds, paint, a structure), the approval tool comes first and alone, even if a notice was sent. If a fine has already been charged and the home is in a state the fine tool works in, use the fine tool instead. If the point is that neighbors do the same and are not cited, the uneven enforcement tool comes first.",
+  pickNote: "Only when the person actually received a violation letter, warning, notice or accusation and wants to answer or contest it, in any state. A demand made at a meeting or by email to replace part of their own home (roof, siding, windows, driveway), or to make an insurance claim for it, counts too: set stance bigger. When what they want is to keep or get approval for a change to the home (a fence, camera, blinds, paint, a structure), the approval tool comes first and alone, even if a notice was sent. If a fine has already been charged and the home is in a state the fine tool works in, use the fine tool instead. If the point is that neighbors do the same and are not cited, the uneven enforcement tool comes first.",
   audience: "owner",
   card: { group: "approvals", button: "Answer the notice", text: "A violation letter or a warning, maybe a vague one? Reply in writing: ask for the exact rule, the evidence, what to fix and by when, and for no fine until they answer." },
-  steps: (a) => [
+  steps: (a) => a.stance === "bigger" ? [
+    { title: "Offer the repair, ask for the report", text: "The letter says you will fix what is damaged. It asks for the marked photos, who inspected, and the section that lets the board require a full replacement." },
+    { title: "Get your own written opinion", text: "The second letter asks a contractor you choose: repair or replace, how many years are left, what caused it, and a price for each. Forward the answer to the board." },
+    { title: "Before any insurance claim", text: "Home insurance usually pays for sudden damage such as a storm, not for age. The claim is yours to make, so report only what you know. Ask your agent first what a claim could do to your policy." },
+    { title: "If it does need replacing", text: "Come back and we ask the board for more time or a payment plan, and for one price for all the homes that need it." },
+  ] : [
     a.state === "Arizona"
       ? { title: "Arizona: send it by certified mail within 21 days", text: "Arizona law gives you 21 days from the date on the notice to answer by certified mail. The association then has 10 business days to tell you the rule, the date, who observed it and how to contest it and, unless the notice already told you how to contest it, may not enforce in the meantime. Email this letter too, but mail it certified to the address on the notice. We cite the law." }
       : { title: "Reply in writing, early", text: "A written reply puts your side on record before any fine. Say in one or two sentences what you think of the notice." },
@@ -32,12 +37,14 @@ export const violationResponse: FeatureManifest = {
   recipient: "Board and manager emails",
   fields: [
     { key: "about", kind: "text", label: "What the notice is about (e.g. weeds in my front yard)", about: "what the notice is about, as a noun phrase that fits after the word about (the color of my roof shingles), never a full sentence", required: true, ask: "What is the notice about?" },
-    { key: "stance", kind: "choice", label: "What do you think of it?", about: "unclear if the notice is vague about what was done or what to fix; disagree if the person thinks they broke no rule; notme if they say someone else did it or the notice has the wrong person or home (a dog they do not have); fixed if they already fixed it; before if it was already there when they bought the home or a previous owner did it; approved if the association approved it earlier; theirs if it is the association's to maintain or its contractor or common area caused it; time if they will fix it and need a clear deadline", options: choicesOf(VIOLATION_STANCES as Record<string, string>) },
+    { key: "stance", kind: "choice", label: "What do you think of it?", about: "unclear if the notice is vague about what was done or what to fix; disagree if the person thinks they broke no rule; notme if they say someone else did it or the notice has the wrong person or home (a dog they do not have); fixed if they already fixed it; before if it was already there when they bought the home or a previous owner did it; approved if the association approved it earlier; theirs if it is the association's to maintain or its contractor or common area caused it; time if they will fix it and need a clear deadline; bigger if the association wants the whole thing replaced (a roof, siding, windows) and the person thinks repairing the damaged part may be enough or doubts it is needed", options: choicesOf(VIOLATION_STANCES as Record<string, string>) },
     { key: "fine", kind: "text", exact: true, label: "Fine already charged, if any (e.g. 50)", about: "the dollar amount of a fine already charged for this notice, a plain number; leave out if they only warned of one" },
     { key: "noticeDate", kind: "text", label: "Date on the notice (optional)", about: "the date of the notice, if said" },
     { key: "since", kind: "text", label: "How long has it been there or like this? (e.g. 2014, or about 12 years)", about: "when the thing in the notice was built, put up or changed, or how long it has been that way, as a year or a number of years (2014, about 12 years), only if the person said so; leave out for conduct such as parking, trash or noise" },
     { key: "bought", kind: "text", more: true, label: "When you bought the home, if it was already like this (e.g. March 2021)", about: "when the person bought the home, only if the condition was there before they owned it" },
     { key: "approvedOn", kind: "text", more: true, label: "Date of the approval, if the association approved it (e.g. June 4, 2024)", about: "the date of the association's written approval, only if they have one in writing" },
+    { key: "claim", kind: "check", label: "They want me to make an insurance claim for it.", about: "true if the association told the person to file a claim with their own insurer for this work", when: (a) => a.stance === "bigger" },
+    { key: "others", kind: "text", label: "Other homes that got the same request (e.g. several townhouses in our row)", about: "other homes the association told to do the same replacement, a short noun phrase, only if said", when: (a) => a.stance === "bigger" },
     { key: "side", kind: "text", long: true, label: "Your side, in one or two sentences (optional)", about: "the person's own explanation of the facts, if said" },
     { key: "heard", kind: "check", label: "They held a hearing without telling me first which incident it was about.", about: "true if the person was called to a hearing, panel or review and was not told beforehand what incident or complaint it was about, or was told only there that it was about something else" },
     { key: "plan", kind: "text", long: true, label: "What you will do so it does not happen again (e.g. only an adult walks the dog, on a short leash)", about: "steps the person says they have taken or will take so it does not happen again; only what they said or agreed to" },
@@ -48,18 +55,23 @@ export const violationResponse: FeatureManifest = {
     { key: "neighbor", kind: "text", exact: true, more: true, label: "That neighbor's name (optional)", about: "the name of the neighbor who complained about the noise, if said", when: (a) => a.knowsNeighbor === true && noiseMatter(a.about, a.side) },
     ...SIGN,
   ],
-  subject: (a) => (a.closing ? "Violation notice to settle before my closing" : "Reply to a violation notice"),
+  subject: (a) => (a.closing ? "Violation notice to settle before my closing" : a.stance === "bigger" ? "Repair or full replacement: please send the report" : "Reply to a violation notice"),
   note: (a) => (a.closing ? "Send both letters today. The lender decides what it accepts, not the association, so ask it now. When the notice is closed, send that answer to the closing agent." : null),
   second: (a) => {
     const body = closingLetter(texts(a, "closing", "about", "stance", "name", "home"));
+    const opinion = body ? null : opinionLetter(texts(a, "stance", "about", "others", "name", "home"));
+    if (opinion) return { title: "To a contractor you choose: a written opinion", recipient: "Email of a licensed contractor you choose, not the one the association sent", subject: "Written opinion needed: repair or replace", body: opinion, watch: false };
     return body ? { title: "To the closing agent, the agents and the lender", recipient: "Emails of your closing agent, both real estate agents and the buyer's lender", subject: "Open association notice before our closing", body, watch: false } : noiseNote(a);
   },
-  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard", "knowsNeighbor") }),
+  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard", "knowsNeighbor", "claim") }),
+  // 几家都被要求整个换的，信下面出“请邻居一起签”。
+  joint: (a) => biggerJointItems(texts(a, "stance", "about", "others")),
   // 信里已经逐项要了的，它换个说法再要一遍就不收（2026-12-23 实测：规则和证据各要了两遍）。要对方留住录像的不算重复。
   covers: (a) => [
     /^(?!.*\b(?:keep|preserve|save)\b).*\bexact (?:rule|section|provision)\b/i,
     /^(?!.*\b(?:keep|preserve|save)\b).*\b(?:written complaint|all evidence|any evidence|the evidence)\b/i,
     ...(a.closing ? [/\b(?:hearing|resolved?|closed?|settled?)\b[^.]{0,80}\bbefore\b[^.]{0,40}\bclosing\b/i, /\b(?:re-?inspect\w*|new inspection|inspection date)\b/i, /\bwhat photo\b/i] : []),
+    ...(a.stance === "bigger" ? [/\b(?:inspection report|inspector|marked photos?)\b/i, /\b(?:date|cause)\b[^.?]{0,40}\b(?:damage|loss|event)\b/i, /\brepair\b[^.?]{0,60}\b(?:instead|enough|accept)/i] : []),
     ...(a.heard === true ? [/\bno (?:fine|decision|further action)\b[^.]{0,120}\b(?:hearing|respond|answer)\b/i] : []),
   ],
 };

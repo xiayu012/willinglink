@@ -36,7 +36,7 @@ export default {
     'Nebraska': { has: '76-861(c)', url: 'https://nebraskalegislature.gov/laws/laws-index/chap76-full.html' },  // 2026-12-23 读原文确认
     'Nevada': { has: 'NRS 116B.600', url: 'https://www.hopb.co/nevada-condominium-hotel-act-chapter-116b' },
     'New Hampshire': { has: '356-B:40-c', url: 'https://www.hopb.co/new-hampshire-condominium-act-title-xxxi-chapter-356b' },
-    'New Jersey': { has: 'special assessments', url: 'https://www.hopb.co/new-jersey-condominium-act-chapter-46-8b' },
+    'New Jersey': { has: '45:22A-45a（只管主承重结构的维修；别的摊派没读到要业主投票的条文）', quote: 'the executive board may, without the consent of the owners or approval of a developer selling units in the planned real estate development, adopt an assessment payable by the owners over one or more fiscal years', url: 'https://www.hopb.co/new-jersey-planned-real-estate-development-full-disclosure-act-predfda-chapter-45-22a-21' },
     'New Mexico': { has: '47-7C-3(C)', url: 'https://codes.findlaw.com/nm/chapter-47-property-law/nm-st-sect-47-7c-3/' },  // 2026-12-23 读原文确认
     'New York': { has: '339-mm', url: 'https://newyork.public.law/laws/n.y._real_property_law_section_339-d' },  // 存疑项由 verify.mjs 读点名条文确认
     'North Carolina': { has: '47F-3-103(c), 47C-3-103(c)', url: 'https://house.ncleg.gov/Laws/GeneralStatuteSections/Chapter47C' },  // 2026-12-23 读原文确认

@@ -13,6 +13,7 @@ export const boardRole: FeatureManifest = {
   example: "I bought a townhome in Mill Row HOA in November. Yesterday the couple who run it told me it is my turn to take over and I can't say no because all owners take turns. I work two jobs and never agreed. I'm afraid they'll give my name to the city and I'll get all the bills. I'm Ana Reyes, Unit 4.",
   pickNote: "For a person pushed to become a director, president or manager who does not want to, or a director or officer who wants to resign. Not for removing someone else (petition), not for filling seats when others are willing (board-seats), and not when every director has already left (no-board-meeting).",
   audience: "both",
+  lawSwept: true,
   card: { group: "board", button: "Say no, or step down", text: "Told it is your turn to run the HOA, or want to leave the board? We write one letter to all owners that settles it, keeps your name off the accounts, and gives them ways to share the work." },
   steps: (a) => [
     leaving(a)

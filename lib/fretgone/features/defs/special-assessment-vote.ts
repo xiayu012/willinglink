@@ -1,7 +1,7 @@
 import { assessmentPlan, budgetQuestion, planNotes } from "@/workers/gmail/special-assessment-rules.mjs";
 import { addDays, fineToday } from "@/workers/gmail/fine-dispute.mjs";
 import { human } from "@/workers/gmail/dates.mjs";
-import { assessmentNoticeLetter, quietOwnerLetter } from "@/workers/gmail/special-assessment-letter.mjs";
+import { assessmentNoticeLetter, engineerLetter, quietOwnerLetter } from "@/workers/gmail/special-assessment-letter.mjs";
 import { loanNotes } from "@/workers/gmail/loan-rules.mjs";
 import { STATE } from "../common";
 import { type Answers, checks, type FeatureManifest, SIGN, texts } from "../types";
@@ -19,7 +19,7 @@ const loanVote = (a: Answers) => loan(a) && a.loanDocs === "vote";
 const loanMonths = (a: Answers) => Math.min(360, Math.max(12, Math.round((n(a, "loanYears") || 10) * 12)));
 export const planFor = (a: Answers) => assessmentPlan({
   state: String(a.state ?? ""), kind: a.condo === true ? "condo" : "hoa", total: n(a, "total"), other: n(a, "other"), budget: n(a, "budget"), homes: n(a, "homes"),
-  improvement: a.improvement === true, docs: String(a.docs ?? ""), docsPct: n(a, "docsPct"), docsBase: String(a.docsBase ?? ""), quorumPct: n(a, "quorum"), docsEmergency: a.docsEmergency === true,
+  improvement: a.improvement === true, docs: String(a.docs ?? ""), docsPct: n(a, "docsPct"), docsBase: String(a.docsBase ?? ""), quorumPct: n(a, "quorum"), docsEmergency: a.docsEmergency === true, docsNotice: n(a, "docsNotice"), structure: a.structure === true,
   reserves: n(a, "reserves"), ...(loan(a) ? { loan: { rate: n(a, "loanRate"), months: loanMonths(a) }, loanDocs: String(a.loanDocs ?? ""), loanPct: n(a, "loanPct"), loanBase: String(a.loanBase ?? "") } : {}),
 });
 const vote = (a: Answers) => a.docs === "vote";
@@ -44,6 +44,7 @@ export const specialAssessmentVote: FeatureManifest = {
     const pct = p.mode === "board" ? "The board decides, after telling the owners" : p.mode === "approve" ? "Owners have to approve it" : "Owners can reject it";
     return [
       { title: pct, text: planNotes({ ...a, state: String(a.state ?? "") }, p).slice(0, 3).join(" ") },
+      ...(a.engineer === true || a.emergency === true ? [{ title: "Split what cannot wait from the rest", text: "Ask the engineer or contractor for a short signed letter that names each urgent item and what happens if it waits. Put only those items and their cost in the emergency notice. Send the rest to all owners as a second assessment under the normal rule. If owners doubt the firm, ask a second engineer the same questions and share both answers." }] : []),
       { title: "Tell every home its own number", text: `Owners say yes to a share, a date and a reason, not to a total. Give at least ${p.noticeMin} days before the meeting${p.noticeStated ? `, which ${p.law} sets` : ""}.${p.mode === "approve" && p.base === "all" ? " Homes that do not vote count against you, so the real work is reaching them. We remind them and show you who is missing." : ""}` },
       { title: "If it cannot wait", text: p.emergency ? `${p.emergency.law ? `${p.emergency.law} lets the board act without the vote${p.emergency.only ? ` for ${p.emergency.only}` : " in an emergency"}.` : "The board may act first if your documents allow it."} Get an engineer or contractor to say so in writing, and use the money only for that.` : "We found no emergency shortcut in your state’s law. Check whether your documents have one, and get the danger in writing from an engineer." },
       { title: "Then collect it", text: "The payment letter goes out after more than half of the directors approve it. We remind each home before its dates, offer a payment plan before any late step, and keep the account. We do not hold the money." },
@@ -70,12 +71,15 @@ export const specialAssessmentVote: FeatureManifest = {
     { key: "docsPct", kind: "text", exact: true, label: "The percentage they ask for (e.g. 67). Leave empty for a simple majority", when: vote, about: "the percentage of owners or votes the documents require, a plain number" },
     { key: "docsBase", kind: "choice", label: "Counted against", when: vote, options: [{ id: "all", label: "All homes (“of the owners”, “of the total votes”)" }, { id: "voting", label: "Only those who vote (“of those present”, “of the votes cast”)" }], about: "all if the clause says of the owners, of the total votes, of the membership or of the ownership; voting if it says of those present, of votes cast or at a meeting with a quorum. Leave empty if they did not give the words" },
     { key: "quorum", kind: "text", exact: true, more: true, label: "Percentage of votes needed for a quorum, if your documents set one", when: vote, about: "quorum percentage from the documents, if said" },
+    { key: "docsNotice", kind: "text", exact: true, more: true, label: "Days of notice your documents require before the owners’ meeting (e.g. 30)", about: "the number of days' notice the documents require for an owners' meeting on an assessment, a plain number, if said" },
     { key: "budget", kind: "text", exact: true, label: "The association’s yearly budget", labelFor: (a) => `The association’s total yearly budget. ${budgetQuestion(String(a.state ?? ""))}`, when: (a) => Boolean(budgetQuestion(String(a.state ?? ""))), about: "the association's total yearly budget or total yearly assessments in dollars, if said" },
     { key: "other", kind: "text", exact: true, more: true, label: "Other special assessments already charged this year, in total", about: "total dollars of other special assessments this year, if said" },
     { key: "improvement", kind: "check", more: true, label: "This adds something new or an upgrade. It is not a repair or replacement.", about: "true only if the work adds something that was not there or is an upgrade, not a repair" },
     { key: "emergency", kind: "check", more: true, label: "This is an emergency that cannot wait for a vote.", when: (a) => !loan(a), about: "true only if they said it is an emergency or a professional said there is an immediate danger" },
     { key: "emergencyWhy", kind: "text", long: true, more: true, label: "Why it cannot wait, why it was not foreseen, and which professional said so", when: (a) => a.emergency === true && !loan(a), about: "the facts that make it an emergency, only what they said" },
     { key: "docsEmergency", kind: "check", more: true, label: "Our governing documents let the board act alone in an emergency.", when: (a) => a.emergency === true && !loan(a), about: "true only if they said their documents have an emergency power" },
+    { key: "structure", kind: "check", more: true, label: "A licensed engineer or architect has reported in writing that the building’s main load-bearing structure needs this work and what happens if it is put off.", when: (a) => a.emergency === true && a.state === "New Jersey" && !loan(a), about: "true only if they already have a written report from a licensed engineer or architect saying the load-bearing structure needs this work; never for leaks alone" },
+    { key: "engineer", kind: "check", label: "An engineer or contractor has not yet said in writing what cannot wait. Ask them.", when: (a) => !loan(a), about: "true if an engineer, contractor or inspector has looked at the work and it is still unclear or disputed whether it is an emergency, or their written opinion on that is missing" },
     { key: "dueText", kind: "text", label: "First payment due (e.g. March 1, 2027)", about: "when the first payment is due, if said" },
     { key: "installments", kind: "text", exact: true, label: "Number of monthly payments (blank: one payment)", when: (a) => !loan(a), about: "number of monthly installments as a digit, if said" },
     { key: "howToPay", kind: "text", label: "How to pay (e.g. a check to the treasurer)", about: "how owners pay, if said" },
@@ -90,6 +94,9 @@ export const specialAssessmentVote: FeatureManifest = {
   second: (a) => a.quiet === true ? {
     title: "To the owner who has not answered", recipient: "That owner", subject: "Your share of the repair: can we talk?", watch: false,
     body: quietOwnerLetter({ ...texts(a, "project", "reason", "contact", "hoaName", "name", "role"), ...checks(a, "fronts"), total: n(a, "total"), reserves: n(a, "reserves"), homes: n(a, "homes") }, human(addDays(fineToday(), 14))),
+  } : a.engineer === true && !loan(a) ? {
+    title: "To the engineer: what cannot wait?", recipient: "The engineer or contractor who looked at it", subject: "Which work cannot wait? A short signed letter, please", watch: false,
+    body: engineerLetter({ ...texts(a, "project", "reason", "contact", "hoaName", "name", "role", "state"), total: n(a, "total") }, human(addDays(fineToday(), 10))),
   } : null,
   subject: "Proposed special assessment",
   lawSwept: true,
