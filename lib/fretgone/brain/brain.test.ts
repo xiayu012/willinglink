@@ -442,6 +442,20 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(holdsApproval("The board approved it, but I would like a variance for the height"), false);
   assert.equal(holdsApproval("My fence is too tall and they sent a notice"), false);
 }
+// 董事替临终老人问一棵树：备忘录说清是什么事，改建申请不许写成“我家”（2026-12-23，1swwc65）
+{
+  const said = "I'm on the board of my HOA in Arizona. We have a 94-year-old resident who is on hospice. She got a landscaping violation letter for missing a tree. She has 16 shrubs and 1 tree. Her daughter asked me for help. The president said if I won't help he'll plant it himself. He is also paid by the HOA to maintain the lakes.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "director-record", facts: { state: "Arizona" } }), call("draft_letter", { id: "change-request", facts: { change: "other" } }), call("draft_letter", { id: "conflict-notice", facts: { state: "Arizona", connection: "The president is paid by the HOA to maintain the lakes, and he has directed the manager on a violation affecting a homeowner" } })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "director-record");
+  assert.match(d?.body ?? "", /missing a tree[\s\S]*I suggest we accept/);
+  assert.doesNotMatch(d?.body ?? "", /hospice|94/);
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  assert.match(manifestById("director-record")?.second?.(d?.values as never)?.body ?? "", /my mother needs because of a disability/);
+  assert.equal(made?.drafts.some((x) => x.id === "change-request"), false);
+  const c = made?.drafts.find((x) => x.id === "conflict-notice")?.body ?? "";
+  assert.match(c, /maintain the lakes\./);
+  assert.doesNotMatch(c, /homeowner\.|send this letter to the other owners/);
+}
 // 答应给对方看的清单后面不接追问（2026-12-23 线上实测：查账答复里多出一条“Date the owner's written request was received.”）
 {
   const made = await talk(undefined, "I am on the board of a Michigan condo. An owner asked for bank statements on December 14, 2026", { call: script({ tool_calls: [call("draft_letter", { id: "records-reply", facts: { state: "Michigan", received: "December 14, 2026", need: ["bank"] }, alsoAsk: ["Date the owner's written request was received."] })] }, { content: "Ready." }) });

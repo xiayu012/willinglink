@@ -25,6 +25,7 @@ import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/worker
 import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmail/financial-obligations.mjs";
 import { neighborRulesJointItems } from "@/workers/gmail/neighbor-rules.mjs";
 import type { Answers } from "@/lib/fretgone/features/types";
+import { familyCalls, forAnotherHome, helpOffered, noticeSaid, residentFrail, sitsOnBoard } from "@/workers/gmail/resident-notice.mjs";
 import { gateway, type GatewayMessage } from "./gateway";
 import { openFile, searchProject } from "./project";
 import { searchWeb } from "./web";
@@ -417,6 +418,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 只有通知、还没罚款，已经有一封回复通知的信：再写一封罚款异议，就是同一件事向同一个董事会说两遍（2026-12-23，17t465i：一次写了四封）。
   if (id === "fine-dispute" && given.noticeOnly === true && !given.fines && state.drafts.some((d) => d.id === "violation-response")) return { error: "The reply to the notice (violation-response) already disputes it and asks for the rule, the evidence and a hearing. No fine has been charged, so this would be a second letter to the same board about the same notice." };
   if (id === "authority-request" && onlyStreetQuestion(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They question the association's power over a street, not whether their home belongs to it. Draft street-parking." };
+  // 董事替另一户说话，却写成“请批准我家的一处改动”（2026-12-23，1swwc65）：那不是他家。
+  if ((id === "change-request" || id === "exception-request") && forAnotherHome(theirWords(state))) return { error: "They are a director writing about another owner's notice, so this letter, about the sender's own home, does not fit. Draft director-record with resident true: it asks the board to decide that notice, and the letter the owner or family sends in their own name appears below it." };
   // 同一份通知已经写了回复，再写一封泛泛的宠物信，董事会收到两封要同样东西的信（2026-12-23，1fw6dvl）。只拦“投诉”和没说是哪种的；数量限制、收费、申请留下、遛狗的路、被要求送走，是另一件事，照写。
   if (id === "pet-rule" && ["", "complaint"].includes(String(given.issue ?? "")) && state.drafts.some((d) => d.id === "violation-response") && !state.drafts.some((d) => d.id === "pet-rule")) return { error: "The reply to the violation notice already asks the board for the rule and the evidence, so a second letter would repeat it. Put anything missing into that one." };
   // 可多选的栏位，它常常只给一个词（"meeting"）而不是列表：接住，别整栏丢掉（2026-12-19 实跑：要开会的备忘录写成了别的要求，它来回改了四遍）。
@@ -474,6 +477,17 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "repair" && got.urgent === undefined && old?.values.urgent === undefined && lostPressure(said)) got.urgent = true;
   // 剪走的是网络公司的线：信里点出那家公司，第二封才出得来（2026-12-23，1cuqgx4）。
   if (id === "unauthorized-work" && !got.utility && !old?.values.utility && lineOwner(said)) got.utility = lineOwner(said);
+  // 董事替另一户说话：他说过的几件事代码直接填，不让信里只剩“这件事”（2026-12-23，1swwc65）。
+  if (id === "director-record" && got.sendTo !== "owners" && (got.resident ?? old?.values.resident) === undefined && forAnotherHome(said)) got.resident = true;
+  if (id === "director-record" && (got.resident ?? old?.values.resident) === true) {
+    if (!got.issue && !old?.values.issue && noticeSaid(said)) got.issue = noticeSaid(said);
+    if ((got.helper ?? old?.values.helper) === undefined && helpOffered(said)) got.helper = true;
+    if ((got.frail ?? old?.values.frail) === undefined && residentFrail(said)) got.frail = true;
+    if (!got.person && !old?.values.person && familyCalls(said)) got.person = familyCalls(said);
+  }
+  if (id === "conflict-notice" && (got.director ?? old?.values.director) === undefined && sitsOnBoard(said)) got.director = true;
+  // 说的是另一件事（他怎么处理某户的通知），不混进利益冲突信。
+  if (id === "conflict-notice" && typeof got.connection === "string" && forAnotherHome(said)) got.connection = got.connection.replace(/,? and (?:he|she|they)\b[^.]*\b(?:violation|notice|tree|homeowner|resident)\b.*$/i, "");
   // 主席自己要收钱当物业：关系明摆着，不再问“有没有利益关系”，改写表决前要谈好的几件事（2026-12-23，evmgzz）。
   if (id === "conflict-notice" && got.self === undefined && old?.values.self === undefined && directorAsManager(said)) got.self = true;
   if (id === "account-dispute" && Array.isArray(got.problems) && (got.problems as string[]).includes("chargeback") && billedForOtherUnit(said)) got.problems = [...new Set([...(got.problems as string[]), "otherunit"])];
