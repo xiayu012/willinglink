@@ -42,3 +42,9 @@ console.log('board-proposal tests passed');
   assert.deepEqual(proposalJointItems({}), []);
   assert.match(proposalJointItems({ kind: 'draft', proposal: 'say when decorations may go up' })[0], /^Change the draft rule before any vote: say when/);
 }
+
+// 2026-12-23 线上实测：填进来的话尾巴带分号、句号打了两个。
+{
+  const t = boardProposalLetter({ kind: 'adopt', proposal: 'Offer 3 to 5 palettes', support: 'Volunteer members of the committee;', offer: 'We draft the palettes.. Owners choose one', today: '2026-12-23' });
+  assert.match(t, /Who supports it: Volunteer members of the committee\.\nWhat we offer to put in: We draft the palettes\. Owners choose one\./);
+}

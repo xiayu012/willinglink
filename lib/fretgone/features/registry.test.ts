@@ -100,7 +100,6 @@ const NOTHING_TO_ASK: Record<string, string> = {
   inspection: "a camera page; nothing to fill in",
   letters: "a link to the letters page, not a tool with fields",
   "decide-without-meeting": "the director lists the items on the page itself",
-  "ask-owners": "the director writes the question and the choices on the page itself",
   "set-monthly-dues": "the owner or director writes the amounts on the page itself",
 };
 // 页面用变量接答案的（源码里搜不到带编号的那一行）：写明是哪个文件。
