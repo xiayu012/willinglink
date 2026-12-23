@@ -34,6 +34,10 @@ export const changeRequest: FeatureManifest = {
       { title: state === "California" ? "A written decision, with reasons" : state === "Florida" ? "Florida: a denial must name the rule" : state === "Texas" ? "Texas: a denial can be appealed to the board" : "If it says no", text: state === "Texas" ? "For a property owners' association of more than 40 lots (Property Code chapter 209): a denial must come in writing with its basis in reasonable detail, you can ask for a hearing within 30 days, and the board must hold it within 30 days of your request. We cite it." : state === "Florida" ? "For a homeowners' association (chapter 720): the committee can only review what the declaration or published guidelines let it review, must apply the standards equally, and a denial must say in writing which rule it relied on and which part of your plan does not conform. We cite it. Condominiums fall under a different chapter that we have not cited." : state === "California" ? "California requires the board to decide in good faith, in writing, with reasons, and to reconsider at an open meeting if you ask." : "Ask for the reasons in writing and how to ask the board to reconsider." },
     ];
   },
+  covers: (a) => [
+    ...(a.approval && !a.denied ? [/\bapprov\w*[^.]{0,90}\b(?:valid|stands?|still|honou?r\w*|in effect|expired?|withdraw\w*)\b/i, /\bhonou?r\w*[^.]{0,60}\bapprov/i] : []),
+    ...(a.noStandards === true ? [/^(?!.*\bcontractors?\b).*\b(?:specifications?|standards|guidelines)\b/i] : []),
+  ],
   recipient: "Board and manager emails",
   fields: [
     STATE,

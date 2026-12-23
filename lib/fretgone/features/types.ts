@@ -101,8 +101,10 @@ export type FeatureManifest = {
   note?: (a: Answers) => string | null;
   /** 信里的编号清单不是在向对方提问（给法院的陈述、董事会定的规矩、查账答复里我们答应给的东西）：网站 AI 另想到的问题不接进去。 */
   noAsks?: boolean;
+  /** 信里已经问过的事：网站 AI 换个说法又提的同一问不再接进去（2026-12-23，10lyef3：批准还算不算数问了两遍，标准也要了两遍）。 */
+  covers?: (a: Answers) => RegExp[];
   /** 同一件事还要寄给另一方的第二封信（例：欠费被转给律所，除了给董事会，还要在 30 天内要律所核实）。聊天里紧跟在第一封后面出。 */
-  second?: (a: Answers) => { title: string; recipient: string; subject: string; body: string; /** 不用催回音的（例如只是告知）写 false：不抄送我们、不出跟进信。 */ watch?: boolean } | null;
+  second?: (a: Answers) => { title: string; recipient: string; subject: string; body: string; /** 不用催回音的（例如只是告知），或收信的是小区以外的人（修理工等）写 false：不抄送我们、不出跟进信。 */ watch?: boolean } | null;
   /** 这封信必须寄纸质件：页面给“自己寄”和“我们代寄”两个选项。 */
   paper?: boolean | ((a: Answers) => boolean);
   /** 挂号信以外还要怎么寄的一句话（例如法条要求加寄一份平信）；没有就返回 null。 */

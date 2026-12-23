@@ -7,16 +7,18 @@
 import { onWhen } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
+import { accessLine } from './unit-access-damage.mjs';
 
+// 为修公共部位（屋顶、水管、外墙）进来弄坏的（entry，2026-12-23）：28 个辖区写明协会有责任的要及时修好，见 unit-access-damage.mjs。只在有损坏时写。
 export const UNAUTH_DAYS = 7;
 export const ONGOING_DAYS = 1;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 // 放进句子中间的话，开头的 Our、An 改小写（2026-12-23 线上实测：“work done at Our front yard: An old tree…”）。专有名字不动。
 const mid = (x) => t(x).replace(/^(Our|My|The|An?|All|Some|Two|Three|Several|One)\b/, (w) => w.toLowerCase());
 
-export function unauthorizedWorkLetter({ what = '', where = '', when = '', who = '', contractor = '', damage = '', shared = false, ongoing = false, next = '', state = '', unlisted = false, agenda = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function unauthorizedWorkLetter({ what = '', where = '', when = '', who = '', contractor = '', damage = '', shared = false, ongoing = false, next = '', state = '', unlisted = false, agenda = '', entry = false, condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, ongoing ? ONGOING_DAYS : UNAUTH_DAYS);
-  const nextLine = ongoing && next ? [`I understand more work is planned ${t(next)}.`] : [];
+  const nextLine = ongoing && next ? [`I understand more work is planned${/^(on|in|at|by|before|after|this|next|tomorrow|today|tonight|within|over|starting|from|every|later|soon)\b/i.test(t(next)) ? ' ' : ': '}${t(next)}.`] : [];
   const court = `Work like this cannot be undone afterwards. If I do not have written confirmation by the end of ${human(due)} that it has stopped, I intend to ask a court for a temporary order pausing it until both sides are heard. If you agree in writing to pause, that will not be needed.`;
   const intro = `I am writing about work done${where ? ` at ${mid(where)}` : ' on my property'}${onWhen(when)}${what ? `: ${mid(what)}` : ''}. I did not give permission for it.`;
   const meeting = state === 'California' && unlisted ? [
@@ -51,6 +53,7 @@ export function unauthorizedWorkLetter({ what = '', where = '', when = '', who =
     ...(who ? [`I understand it was arranged by ${t(who)}.`] : []),
     ...(contractor ? [`The work was done by ${t(contractor)}.`] : []),
     ...(damage ? [`The result: ${t(damage)}.`] : []),
+    ...(damage && entry && accessLine(state, condo) ? [accessLine(state, condo)] : []),
     ...nextLine,
     ...meeting,
     '',

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePrefill } from "./use-prefill";
 import { DraftLinks } from "./webmail-links";
-import { MEETING_STATES, RECALL_GUIDE_FL, REMOVAL_FACTS, budgetTool, developerTool, floridaRecallInvite, hasSeparateCondoMeetingRule, meetingRule, petitionNeedLine, ruleFor } from "@/workers/gmail/special-meeting-states.mjs";
+import { MEETING_STATES, RECALL_GUIDE_FL, REMOVAL_FACTS, budgetTool, developerTool, floridaRecallInvite, hasSeparateCondoMeetingRule, meetingRule, petitionDraft, petitionNeedLine, ruleFor } from "@/workers/gmail/special-meeting-states.mjs";
 import { electionMethod, electionRule, quorumLine, splitElectionRule } from "@/workers/gmail/proxy-rules.mjs";
 import { FIELD_LABELS } from "@/workers/gmail/owner-powers.mjs";
 import styles from "./home.module.css";
@@ -43,22 +43,6 @@ const electionTemplate = (seed: Record<string, string>) =>
     `Your home (address or unit): ${seed.home ?? ""}`,
   ].join("\n");
 
-const template = (bylaws: boolean, mode: Mode) =>
-  mode === "letter"
-    ? ["Hello FretGone,", "", "Community name: ", "What we ask the board (one per line):", "- ", "", "Deliver by (for example the date of the board vote, if any): ", "", "Your name: ", "Your home (address or unit): "].join("\n")
-    : [
-        "Hello FretGone,",
-        "",
-        "Community name: ",
-        "Number of homes (units or lots): ",
-        "What the meeting should decide (one per line):",
-        mode === "remove" ? REMOVE_ITEM : "- ",
-        "",
-        "Your name: ",
-        "Your home (address or unit): ",
-        ...(bylaws ? ["Percentage your bylaws require to call a special meeting (if you know): "] : []),
-      ].join("\n");
-
 export function SpecialMeetingPreview() {
   const [state, setState] = useState("");
   const [kind, setKind] = useState<Kind>("hoa");
@@ -79,9 +63,11 @@ export function SpecialMeetingPreview() {
   const facts: Facts | null = removing && !(split && kind === "condo") ? ((REMOVAL_FACTS as unknown as Record<string, Facts>)[state] ?? null) : null;
   // 佛州的书面罢免要用州里的表：不走邮件联名，只给邻居邀请。
   const floridaRecall = removing && state === "Florida" && Boolean(facts);
-  const [draft, setDraft] = useState(template(true, "meeting"));
+  const [draft, setDraft] = useState(petitionDraft("meeting", { bylaws: true }));
   const needsBylaws = !rule?.pct;
-  useEffect(() => setDraft(floridaRecall ? floridaRecallInvite() : election ? electionTemplate(seed) : template(needsBylaws, mode)), [needsBylaws, mode, floridaRecall, election, seed]);
+  // 只有模板的字真变了才重铺：换州、重复收到同样的预填，都不冲掉用户在框里改过的字。
+  const base = floridaRecall ? floridaRecallInvite() : election ? electionTemplate(seed) : petitionDraft(mode, { bylaws: needsBylaws, state, seed });
+  useEffect(() => setDraft(base), [base]);
   const vote = { state, kind: split ? kind : ("hoa" as Kind) };
   const byBallot = election && state ? electionMethod(vote).by === "ballot" : false;
   const voteRule = election && state ? electionRule(vote.state, vote.kind) : null;

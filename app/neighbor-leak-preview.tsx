@@ -22,7 +22,9 @@ const FIELDS: Field[] = [
   { key: "unit", label: "Their unit (e.g. Unit 4B)" },
   { key: "firstNoticed", label: "When you first noticed the water (e.g. December 10)" },
   { key: "symptoms", label: "What you see (e.g. a wet stain on the bathroom ceiling)" },
+  { key: "found", label: "What a plumber has found, if anyone has looked (e.g. a slow leak in your shower plumbing)" },
   { key: "damage", label: "Damage so far (e.g. peeling paint, a soaked rug)" },
+  { key: "shared", label: "Damaged parts both homes rely on (e.g. floor joists, the wall between us)" },
   { key: "evidence", label: "What you have kept (e.g. dated photos, a moisture reading, receipts)" },
   { key: "access", label: "When they can reach you (e.g. weekdays after 5 p.m.)" },
   { key: "hoaName", label: "HOA name" },
@@ -41,19 +43,20 @@ export function NeighborLeakPreview() {
     if (v.state) setState(v.state);
     if (typeof all.ownInsurer === "boolean") setOwnInsurer(all.ownInsurer);
     if (typeof all.urgent === "boolean") setUrgent(all.urgent);
+    if (typeof all.noAnswer === "boolean") setNoAnswer(all.noAnswer);
   });
   const [urgent, setUrgent] = useState(false);
   const [ownInsurer, setOwnInsurer] = useState(false);
   const [copyBoard, setCopyBoard] = useState(true);
-  const [condo, setCondo] = useState(false);
+  const [noAnswer, setNoAnswer] = useState(false);
   const [draft, setDraft] = useState("");
   const [boardDraft, setBoardDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   useEffect(() => {
     if (!state) return;
-    setDraft(neighborLeakLetter({ ...values, urgent, ownInsurer, copyBoard }));
-    setBoardDraft(neighborBoardLetter({ ...values, state, condo, urgent, firstWritten: values.firstWritten }));
-  }, [state, values, urgent, ownInsurer, copyBoard, condo]);
+    setDraft(neighborLeakLetter({ ...values, state, urgent, ownInsurer, copyBoard, noAnswer }));
+    setBoardDraft(neighborBoardLetter({ ...values, state, urgent, noAnswer }));
+  }, [state, values, urgent, ownInsurer, copyBoard, noAnswer]);
   return (
     <div className={styles.idrFields}>
       <div className={styles.recordsNote}>
@@ -79,7 +82,7 @@ export function NeighborLeakPreview() {
               <p>A calm written note with your dates, a request to find the source, and their insurer&apos;s name and claim number.</p>
             </li>
             <li>
-              <h3>No answer in 7 days</h3>
+              <h3>{noAnswer ? "Write to the board today" : "No answer in 7 days"}</h3>
               <p>Send the second letter below to the board and ask whether it will use the association&apos;s right to enter a unit.</p>
             </li>
           </ol>
@@ -103,6 +106,10 @@ export function NeighborLeakPreview() {
             <span>I have told my own insurance company.</span>
           </label>
           <label className={styles.recordsNote} style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+            <input type="checkbox" checked={noAnswer} onChange={(event) => setNoAnswer(event.target.checked)} style={{ width: 20, height: 20 }} />
+            <span>I already tried to reach them and got no answer.</span>
+          </label>
+          <label className={styles.recordsNote} style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
             <input type="checkbox" checked={copyBoard} onChange={(event) => setCopyBoard(event.target.checked)} style={{ width: 20, height: 20 }} />
             <span>Send a copy to the board, so there is a record.</span>
           </label>
@@ -112,13 +119,7 @@ export function NeighborLeakPreview() {
             <DraftLinks className={styles.idrOpenMail} to={neighborEmail} cc={copyBoard ? boardEmail : ""} subject="Water coming into my home from your unit" body={draft} onOpen={() => send("draft_click", reference, state)} />
           </div>
           <div className={styles.recordsNote}>
-            <h3>No answer after 7 days?</h3>
-            {state === "Illinois" && (
-              <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
-                <input type="checkbox" checked={condo} onChange={(event) => setCondo(event.target.checked)} style={{ width: 20, height: 20 }} />
-                <span>My building is a condominium (not a townhome HOA).</span>
-              </label>
-            )}
+            <h3>{noAnswer ? "They already did not answer: send this to the board too" : "No answer after 7 days?"}</h3>
             <label>
               <span>When you first wrote to your neighbor (e.g. December 16)</span>
               <input type="text" value={values.firstWritten ?? ""} onChange={(event) => setValues((x) => ({ ...x, firstWritten: event.target.value }))} />

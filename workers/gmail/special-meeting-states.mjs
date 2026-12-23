@@ -247,3 +247,46 @@ export function floridaRecallInvite() {
     'Can you sign? Reply and I will bring it to you.',
   ].join('\n');
 }
+
+// 首页那封发起信的草稿（2026-12-23，读帖 r/fuckHOA 1xjvt1i：田纳西 45 户联排，要罢免全部五名董事、同一场会补选、再撤掉禁摄像头的规则。
+// 他在聊天里都说清了，打开页面却全是空格）。标签要和 special-meeting.mjs 的 parseSpecialMeetingBody 认的一致。
+// 那一帖的章程：罢免后的空缺“可以”由留任董事指定。只写罢免、不写补选，换下三个，剩下两个就能再指三个自己人；会上通常也只能表决通知里写明的事。
+// 所以罢免时补选单独列一项。加州、亚利桑那、内华达的罢免和选举各有法定步骤，不写死“同一场会”。
+const REPLACE_ITEM = 'If any director is removed, owners elect a replacement for each open seat';
+const OWN_ELECTION_STEPS = ['California', 'Arizona', 'Nevada'];
+const isRemoval = (x) => /^\W*(remov\w*|recall\w*|vot\w+ out)\b/i.test(x) && aboutRemoval([x]);
+const isReplacing = (x) => /\b(elect\w*|replac\w*|fill\w*|successors?)\b/i.test(x) && /\b(directors?|board|seats?|vacanc\w+|successors?|replacements?)\b/i.test(x);
+
+/** 收信程序每项只收 300 字：过长的切在词边界。 */
+const shortItem = (x) => (x.length <= 280 ? x : x.slice(0, 280).replace(/\s+\S*$/, ''));
+
+export function petitionItems(mode, seed = {}, state = '') {
+  const items = String(seed.items || '').split(/\s*[;\n]\s*/).map(x => shortItem(x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())).filter(Boolean);
+  if (mode !== 'remove') return items.slice(0, 10);
+  const named = String(seed.directors || '').trim();
+  const removals = named ? [shortItem(`Remove director(s): ${named}`)] : items.filter(isRemoval);
+  const rest = items.filter(x => !isRemoval(x));
+  const replacing = rest.some(isReplacing) ? [] : [`${REPLACE_ITEM}${OWN_ELECTION_STEPS.includes(state) ? '' : ', at the same meeting'}`];
+  return [...(removals.length ? removals : ['Remove director(s): ']), ...replacing, ...rest].slice(0, 10);
+}
+
+/** mode：meeting / letter / remove。bylaws：州法没给比例，要他填章程里的。 */
+export function petitionDraft(mode, { bylaws = false, state = '', seed = {} } = {}) {
+  const items = petitionItems(mode, seed, state);
+  const list = (items.length ? items : ['']).map(x => `- ${x}`);
+  const who = [`Your name: ${seed.name || ''}`, `Your home (address or unit): ${seed.home || ''}`];
+  if (mode === 'letter') {
+    return ['Hello FretGone,', '', `Community name: ${seed.hoaName || ''}`, 'What we ask the board (one per line):', ...list, '', 'Deliver by (for example the date of the board vote, if any): ', '', ...who].join('\n');
+  }
+  return [
+    'Hello FretGone,',
+    '',
+    `Community name: ${seed.hoaName || ''}`,
+    `Number of homes (units or lots): ${seed.homes || ''}`,
+    'What the meeting should decide (one per line):',
+    ...list,
+    '',
+    ...who,
+    ...(bylaws ? [`Percentage your bylaws require to call a special meeting (if you know): ${seed.bylawsPct || ''}`] : []),
+  ].join('\n');
+}
