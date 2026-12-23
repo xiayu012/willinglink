@@ -8,7 +8,7 @@ export const holdElection: ListedFeature = {
   what: POWERS["hold-election"].blurb,
   example: "I'm a homeowner in Colorado, and our board seats haven't been put to a vote in over three years, even though the terms expired last March. I want to know how to force an election before the next meeting on June 12. I'm Dana Whitfield at 88 Larkspur Court, Pinecrest HOA.",
   href: "/#hold-election-preview",
-  pickNote: "When seats have not been put to a vote; for doubts about how an election was run use board-election.",
+  pickNote: "When an election was held and broke the rules, or they want only the state law. When terms have run out with no election, or only some seats are offered, use board-election (overdue). For doubts about how an election was run use board-election.",
   audience: "owner",
   order: 330,
 };
