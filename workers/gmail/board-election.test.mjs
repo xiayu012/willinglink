@@ -68,4 +68,16 @@ assert.doesNotMatch(boardElectionLetter({ problems: ['notice', 'late'] }), /litt
   assert.equal(standingDue('January 5, 2027', '2027-01-04'), '');
   assert.equal(standingDue('sometime', '2027-01-04'), 'January 11, 2027');
 }
+// 16ppslg：写入候选人的票被作废，规则却允许。
+const tossed = boardElectionLetter({ problems: ['ballots', 'tossed'], state: 'California', votes: 'about 170 for the two write-in candidates, 40 for the president', claimed: 'nobody nominated them from the floor', rule: '"Write-in candidates are permitted, provided they meet the required Candidate Qualification."', when: 'October 11', today: '2026-12-23' });
+assert.match(tossed, /^To the Board of Directors, the manager and the inspector of elections\n/);
+assert.match(tossed, /about 170 for the two write-in candidates, 40 for the president\./);
+assert.match(tossed, /Our own rules say: “Write-in candidates are permitted, .*Qualification\.”\n/);
+assert.match(tossed, /small claims court/);
+assert.match(tossed, /1\. Keep every ballot/);
+assert.match(tossed, /have the inspector count them/);
+assert.match(tossed, /repeat election is held on October 11:/);
+assert.match(tossed, /by December 30, 2026/);
+const plain = boardElectionLetter({ problems: ['tossed'], state: 'Ohio', kind: 'hoa', today: '2026-12-23' });
+assert.doesNotMatch(plain, /quoted above|Our own rules say|\[|undefined/);
 console.log('board-election tests passed');

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { addMonths, assessmentNoticeLetter, ballotText, countText, homeAccount, homesOf, loanOf, owed, rowsOf, schedule, split, tally, thresholdLines, voteHomes } from './special-assessment-letter.mjs';
+import { addMonths, assessmentNoticeLetter, hasQuietOwner, quietOwnerLetter, ballotText, countText, homeAccount, homesOf, loanOf, owed, rowsOf, schedule, split, tally, thresholdLines, voteHomes } from './special-assessment-letter.mjs';
 import { HALF, loanCost, loanLaw } from './loan-rules.mjs';
 import { assessmentUrl, newPersonId, personFromKey } from './special-assessment-link.mjs';
 import { assessmentPlan, homesNeeded, planNotes } from './special-assessment-rules.mjs';
@@ -187,4 +187,23 @@ function fake(over = {}) {
   assert.deepEqual(f.sent.map((x) => x[0]), ['pat@example.com']);
   assert.equal(await handleAssessmentMail({ db: f.db, send: f.send, subject: 'hello', body: 'x', sender: 'x@example.com', mailbox: 'c@example.com' }), null);
 }
+// 一户不回话、也不肯出钱（2026-12-23，13or285）
+{
+  const story = "The second-floor owner agrees. The third owner hasn't lived there for two years, balked at the cost, turned down my offer to have a contractor of their choice look at it, and now won't talk at all.";
+  assert.ok(hasQuietOwner(story));
+  assert.ok(hasQuietOwner('One of the owners ignores our emails about the roof.'));
+  assert.ok(!hasQuietOwner('The other owner agrees and paid. The roofer has not called back yet.\nWe need a vote.'));
+  assert.ok(!hasQuietOwner('We are 8 units and need $9,000 for tuck-pointing.'));
+  const d = { project: 'replacing the shared roof', total: 30000, homes: 3, fronts: true };
+  const ma = quietOwnerLetter(d, 'January 6, 2027');
+  assert.match(ma, /share would be \$10,000[\s\S]*Send a contractor you trust[\s\S]*pay your share to the contractor first[\s\S]*agree on a plan/);
+  const other = quietOwnerLetter({ ...d, total: 0, fronts: false }, 'January 6, 2027');
+  assert.match(other, /\$____________/);
+  assert.doesNotMatch(other, /§|\$0|contractor first|FretGone/);
+  const plan = assessmentPlan({ state: 'Massachusetts', kind: 'condo', total: 0, homes: 3 });
+  const notice = assessmentNoticeLetter({ project: 'the roof', total: 0, homes: 3, ifNot: 'The roof keeps leaking' }, plan);
+  assert.match(notice, /The cost is \$____________\.[\s\S]*If the work is not done: the roof keeps leaking\./);
+  assert.doesNotMatch(notice, /\$0/);
+}
+
 console.log('special assessment ok');

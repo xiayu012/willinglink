@@ -318,6 +318,10 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(stateNamed("[IN] [SFH] utility bills"), ["indiana"]);
   assert.deepEqual(stateNamed("Is it in OR out? OK, tell ME. HOA board in LA. in PM hours, hi"), []);
   assert.deepEqual(stateNamed("in Ohio, [OH]"), ["ohio"]);
+  assert.deepEqual(stateNamed("I own the third floor of a 3-unit condo near Boston."), ["massachusetts"]);
+  assert.deepEqual(stateNamed("We live in Chicago."), ["illinois"]);
+  assert.deepEqual(stateNamed("The absent owner moved to a place in Miami and the owner works in Denver."), []);
+  assert.deepEqual(stateNamed("Our condo near Boston is just over the line in New Hampshire."), ["new hampshire"]);
 }
 // AI 写经过、代码写法条的信（2026-12-22）：填之前看得到整封信，写完直接给它读，空格子不进信
 {
@@ -464,6 +468,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
 {
   const made = await talk(undefined, "New Jersey condo. The HOA says dogs can't be walked on the sidewalk, only on the driveway where cars pass", { call: script({ tool_calls: [call("draft_letter", { id: "pet-rule", facts: { state: "New Jersey", condo: true, issue: "complaint", where: "the sidewalks" } })] }, { content: "Ready." }) });
   assert.match(made?.drafts.find((x) => x.id === "pet-rule")?.body ?? "", /walk their dogs on the sidewalks[\s\S]*§46:8B-6/);
+}
+// 三户公寓，一户不回话：全体通知之外另写一封给他；董事会写给全体业主的信不接“请书面确认章程哪一条”（2026-12-23，13or285）
+{
+  const said = "3-unit condo near Boston. The roof leaks. The third owner balked at the cost and now won't talk at all.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "special-assessment-vote", facts: { state: "Massachusetts", condo: true, project: "the shared roof" }, alsoAsk: ["Confirm in writing which bylaw allows this."] })] }, { content: "Ready." }) });
+  const d = made?.drafts.find((x) => x.id === "special-assessment-vote");
+  assert.equal(d?.values.quiet, true);
+  assert.doesNotMatch(d?.body ?? "", /Confirm in writing|\$0/);
+  const { manifestById } = await import("@/lib/fretgone/features/registry");
+  assert.match(manifestById("special-assessment-vote")?.second?.(d?.values as never)?.body ?? "", /Send a contractor you trust/);
 }
 // “全部帮我办”时，排第一的罢免页由代码备好并点名；没说全办就不动（2026-12-23，13ll87n）
 {

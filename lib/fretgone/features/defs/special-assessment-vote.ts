@@ -1,5 +1,7 @@
 import { assessmentPlan, budgetQuestion, planNotes } from "@/workers/gmail/special-assessment-rules.mjs";
-import { assessmentNoticeLetter } from "@/workers/gmail/special-assessment-letter.mjs";
+import { addDays, fineToday } from "@/workers/gmail/fine-dispute.mjs";
+import { human } from "@/workers/gmail/dates.mjs";
+import { assessmentNoticeLetter, quietOwnerLetter } from "@/workers/gmail/special-assessment-letter.mjs";
 import { loanNotes } from "@/workers/gmail/loan-rules.mjs";
 import { STATE } from "../common";
 import { type Answers, checks, type FeatureManifest, SIGN, texts } from "../types";
@@ -79,8 +81,16 @@ export const specialAssessmentVote: FeatureManifest = {
     { key: "howToPay", kind: "text", label: "How to pay (e.g. a check to the treasurer)", about: "how owners pay, if said" },
     { key: "contact", kind: "text", exact: true, label: "How owners can reach you", about: "an email or phone for questions, if said" },
     { key: "role", kind: "text", label: "Your role (e.g. President)", about: "the sender's role, if said" },
+    { key: "quiet", kind: "check", label: "One owner does not answer or will not pay. Write to them separately.", about: "true if they said one owner is silent, cannot be reached or refuses to pay" },
+    { key: "fronts", kind: "check", label: "The association can pay that owner’s share first.", when: (a) => a.quiet === true, about: "true only if they said the association has enough to cover that owner's share for now" },
     ...SIGN.filter((f) => f.key !== "home"),
   ],
+  // 通知是写给全体业主的，AI 想到的“请书面确认章程哪一条”是问董事会自己的，不接进去（2026-12-23，13or285 实测）。
+  noAsks: true,
+  second: (a) => a.quiet === true ? {
+    title: "To the owner who has not answered", recipient: "That owner", subject: "Your share of the repair: can we talk?", watch: false,
+    body: quietOwnerLetter({ ...texts(a, "project", "reason", "contact", "hoaName", "name", "role"), ...checks(a, "fronts"), total: n(a, "total"), reserves: n(a, "reserves"), homes: n(a, "homes") }, human(addDays(fineToday(), 14))),
+  } : null,
   subject: "Proposed special assessment",
   lawSwept: true,
   watch: false,

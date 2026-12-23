@@ -36,6 +36,8 @@ const HEARING = {
   Ohio: { hoa: OH, condo: OH },
   Maryland: { hoa: MD, condo: MD },
   Colorado: { hoa: { minCure: 30, totalMax: 500, daily: false, paper: true, curedStops: true, notes: ['Two 30-day periods to fix it come before any lawsuit, and fines for one violation stop at $500. A threat to safety has a 72-hour period instead.', 'If the owner sends a photo showing it is fixed, it counts as fixed on that date. Without a photo, the association inspects.', 'The people deciding must be impartial.'] } },
+  Minnesota: { hoa: { notes: ['From January 1, 2027, a single violation can be fined at most $100 unless owners holding a majority of the votes approved more at a board meeting. A repeat of the same conduct, a serious health or safety effect, physical damage, or use for financial gain can be fined more.'] } },
+  Utah: { condo: { notes: ['Fines for violations of the same rule stop at $500 in any one calendar month.'] } },
   'Puerto Rico': { condo: { perMax: 100, dailyMax: null, daily: false, notes: ['$200 is the most when the violation is by a short-term rental occupant.'] } },
 };
 

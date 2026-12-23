@@ -98,7 +98,8 @@ export function thresholdLines(plan, homes) {
 export const greet = (p) => (p.name ? `Dear ${bare(p.name)},` : 'Dear owner,');
 export const signOff = (c) => { const d = c.data; return ['', 'Sincerely,', ...[d.name && `${bare(d.name)}${d.role ? `, ${bare(d.role)}` : ''}`, `For the board of ${bare(c.hoa_name) || 'the association'}`].filter(Boolean)]; };
 export const raise = (d) => Math.max(0, d.total - (d.reserves || 0));
-const costLine = (d) => `The cost is ${usd(d.total)}.${d.reserves ? ` ${usd(d.reserves)} comes from reserves, so owners are asked for ${usd(raise(d))} together.` : ''}`;
+/** 还没报总价时留空给他填，不写“$0”（2026-12-23，13or285 线上实测）。 */
+const costLine = (d) => !(d.total > 0) ? 'The cost is $____________.' : `The cost is ${usd(d.total)}.${d.reserves ? ` ${usd(d.reserves)} comes from reserves, so owners are asked for ${usd(raise(d))} together.` : ''}`;
 /**
  * 协会贷款（d.loan = { rate, months, spend }，2026-12-23）：协会借 raise(d)，各户按月还。月供先按份额分到各户再乘期数，所以每个月一样多、分文不差。
  * 信里把利息和总共要还多少写出来，业主才知道分月还比一次交清多花多少。
@@ -166,6 +167,9 @@ function duesBody(kind, c, plan, homes, m) {
   }
 }
 
+/** 董事会自己就能定时，前面没有“没通过就怎样”那句，光一句“屋顶会继续漏”接在付款后面看不懂。 */
+const ifNotText = (x, vote) => (!t(x) ? '' : vote || /^(if|without|unless)\b/i.test(t(x)) ? ` ${end(cap(x))}` : ` If the work is not done: ${end(t(x).replace(/^(The|It|We|Our|A|An)\b/, (m) => m.toLowerCase()))}`);
+
 /** 信的正文（全体一样，董事能改）。每户自己那几行由 personal() 接在后面。 */
 export function sharedBody(kind, c, plan, homes, m = {}) {
   const d = c.data;
@@ -183,7 +187,7 @@ export function sharedBody(kind, c, plan, homes, m = {}) {
         ...thresholdLines(plan, homes), '',
         ...(mt ? [`Meeting: ${mt.when}`, ...(mt.url ? [`Join: ${mt.url}`] : []), ...(mt.phone ? [`By phone: ${mt.phone}`] : []), ''] : []),
         ...(vote && plan.secret ? ['Voting is by secret ballot. The independent inspector of elections sends your ballot and instructions separately.', ''] : []),
-        `If it ${plan.mode === 'approve' ? 'passes' : plan.mode === 'reject' ? 'stands' : 'is adopted'}, ${d.loan ? 'each home pays the monthly amount shown below' : 'each home owes the share shown below, on the dates shown'}.${vote ? ` If it ${plan.mode === 'approve' ? 'does not pass' : 'is rejected'}, nothing is charged, and the problem remains.` : ''}${d.ifNot ? ` ${end(cap(d.ifNot))}` : ''}`,
+        `If it ${plan.mode === 'approve' ? 'passes' : plan.mode === 'reject' ? 'stands' : 'is adopted'}, ${d.loan ? 'each home pays the monthly amount shown below' : 'each home owes the share shown below, on the dates shown'}.${vote ? ` If it ${plan.mode === 'approve' ? 'does not pass' : 'is rejected'}, nothing is charged, and the problem remains.` : ''}${ifNotText(d.ifNot, vote)}`,
       ].join('\n').trim();
     }
     case 'levy': {
@@ -257,4 +261,37 @@ export function assessmentNoticeLetter(a, plan) {
     ...(l && Number(a.homes) > 0 ? [`Each home, split equally: about ${usd(split(l.monthly, homes.map(() => 1))[0])} a month for ${termText(l.months)}. Its share of the work alone is ${usd(share)}.`] : raise(a) > 0 && Number(a.homes) > 0 ? [`Each home’s share, split equally: ${usd(share)}${k > 1 ? `, in ${k} monthly payments` : ''}`] : []),
     ...(a.dueText ? [`${k > 1 || l ? 'First payment due' : 'Due'}: ${bare(a.dueText)}`] : []), ...payLine(a),
     ...(a.contact ? [`Questions: ${bare(a.contact)}`] : []), ...signOff(c)].join('\n');
+}
+
+// ---- 单独写给一直不回话的那一户 ----
+// 2026-12-23，r/HOA 13or285：波士顿一栋三户小楼，两户已经要出钱修漏水的屋顶，第三户两年没住、嫌贵、再也不回话。发帖人不想闹僵，又准备先由协会垫。
+// 全体通知讲的是规矩，这一封讲三条容易走的路：自己找人看一次、说出数字哪里不对、分期付。不回话会怎样只说事实，不吓人。
+// 不引条文：各州催缴通知的规矩没逐州读过，只说文件和州法允许的步骤。
+/** @param {any} a @param {string} due */
+export function quietOwnerLetter(a, due) {
+  const n = Number(a.homes) || 0;
+  const share = raise(a) > 0 && n > 0 ? usd(split(raise(a), Array.from({ length: n }, () => 1))[0]) : '$____________';
+  const what = bare(a.project) || 'the repair';
+  return [
+    'Hello,', '',
+    `We have not been able to reach you about ${what}, and we do not want to settle it without hearing from you.`, '',
+    ...(a.reason ? [end(cap(a.reason)), ''] : []),
+    `Split equally, your home’s share would be ${share}. If our governing documents divide costs another way, that division applies.`, '',
+    `Please choose whichever suits you and answer by ${due}:`,
+    '1. Send a contractor you trust to look at it. We will give them access and read what they write before the work is ordered.',
+    '2. Tell us which number or which part of the work you disagree with, and we will answer in writing.',
+    '3. Tell us what you can pay each month, and we will put a payment plan in writing.',
+    '4. If none of these fits, call or write and tell us what would.', '',
+    'We are glad to send you the quotes and photos. Please also confirm the mailing address, email and phone number you want us to use.', '',
+    `If we do not hear from you, the decision will still be made in the way our governing documents require, and the assessment will apply to every home.${a.fronts ? ' The association may pay your share to the contractor first so the repair is not held up. You would then owe that amount to the association.' : ''}`,
+    'An unpaid share can lead to the late charges, collection costs and lien that our governing documents and state law allow. We would much rather agree on a plan with you now.',
+    ...(a.contact ? ['', `You can reach us at ${bare(a.contact)}.`] : []), ...signOff({ hoa_name: a.hoaName, data: a }),
+  ].join('\n');
+}
+
+/** 他说了有一户不理人、又不肯出钱（代码判断，AI 填不填都算）。 */
+export function hasQuietOwner(said) {
+  const x = String(said ?? '');
+  const who = '(?:(?:third|second|first|other|one|absent|absentee|remaining|last)(?: \\w+)?(?:[- ]floor)? (?:unit )?(?:owner|neighbor)|one of the owners|unit owner)';
+  return new RegExp(`\\b${who}\\b[^\\n]{0,260}\\b(?:won['’]?t (?:even )?(?:talk|answer|respond|reply|return|speak)|will not (?:talk|answer|respond|reply|speak)|(?:is|has been|has gone|went|gone|been) (?:silent|quiet|radio silent|unresponsive)|unresponsive|(?:doesn['’]?t|does not|hasn['’]?t|has not|didn['’]?t|did not|never|stopped|not) (?:answer|respond|reply|return)\\w*|ignor(?:es|ed|ing) (?:us|our|my|every|all|calls|emails)|no (?:reply|response)|can(?:no|['’])t reach)\\b`, 'i').test(x);
 }

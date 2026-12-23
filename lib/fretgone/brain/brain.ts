@@ -23,6 +23,7 @@ import { recallMoves, saveMove } from "./moves";
 import { scrub } from "@/workers/gmail/brain.mjs";
 import { openPageFast } from "./pages";
 import { runEngine, type Timing } from "./engine";
+import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { stateNamed } from "./states";
 import { homeKind, isRenter, onlyTheirKind } from "@/lib/fretgone/features/home-kind";
 import { legalBasis, searchLaw, searchSamples } from "./law-search";
@@ -429,6 +430,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (kind) values.homeKind = kind;
   // 罚款信按租客写：不说“我的账户”，问清罚的是谁、业主收到通知没有（页面按同一份答案重排，所以存进答案里）。
   if (id === "fine-dispute" && isRenter(said)) values.renter = true;
+  // 有一户不回话也不肯出钱：另写一封给他本人（2026-12-23，13or285）。
+  if (id === "special-assessment-vote" && hasQuietOwner(said)) values.quiet = true;
   const answers = { ...m?.defaults, ...values };
   const draft: Draft = { id, title: f.title, href: f.href, values, missing: gaps };
   if (m && !gaps.includes("state")) {
