@@ -2,7 +2,7 @@ export default {
   topic: '协会为欠费止赎前必须满足的条件（最低欠款或月数、董事会投票、固定通知期、仅罚款不得止赎、先取得判决等）',
   checked: '2026-12-21',
   // 有：条文写明至少一条止赎前置条件；没有：只写“可像抵押一样止赎”和时效。摘句由 Luna 摘出，程序核对逐字存在于原文。
-  citations: ['§33-1807', '§33-1256', '§5720(b)', '§5720(c)(1)', '§47-258(m)', '§81-316(m)', '§44-3-109(c)', '§44-3-232(c)', '§14-204(d)(2)', '§3-116(m)', '§47F-3-116(f)', '§47C-3-116(f)'],
+  citations: ['§33-1807', '§33-1256', '§5720(b)', '§5720(c)(1)', '§47-258(m)', '§38-33.3-316(11)', '§81-316(m)', '§44-3-109(c)', '§44-3-232(c)', '§14-204(d)(2)', '§3-116(m)', '§47F-3-116(f)', '§47C-3-116(f)'],
   where: {
     'Alabama': { blocked: '存疑：本地和联网下载的条文里没摘到，但独立的联网搜索称该州有（§ 35-8A-316(a), § 35-20-12(d), § 35-8A-316:, § 35-20-12, 35-20-12），程序读了点名条文本身也没摘到这句，但一次没摘到不能证明没有，不能记没有', url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20', tried: ['https://alaleg.gov/code-of-alabama?section=35-8-3', 'https://alaleg.gov/code-of-alabama?section=35-8A-102', 'https://alaleg.gov/code-of-alabama?section=35-20-10', 'https://alaleg.gov/code-of-alabama?section=35-20-1', 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20', 'https://alison.legislature.state.al.us/code-of-alabama?section=35-8-3'] },
     'Alaska': { none: true, url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07' },
@@ -10,7 +10,7 @@ export default {
     'Arizona': { has: '§ 33-1256', url: 'https://www.hopb.co/arizona-condominium-act-33-1201' },
     'Arkansas': { none: true, url: 'https://www.hopb.co/arkansas-horizontal-property-act-title-18-subtitle-2-chapter-13' },
     'California': { has: '5660', url: 'https://www.hopb.co/california-davis-stirling-common-interest-development-act' },
-    'Colorado': { has: '38-33.3-316.3(3.5)', url: 'https://www.hopb.co/colorado-common-interest-ownership-act-article-33-3' },
+    'Colorado': { has: '38-33.3-316(11)、316.3(3.5)', url: 'https://www.hopb.co/colorado-common-interest-ownership-act-article-33-3' },
     'Connecticut': { has: '47-258', url: 'https://www.hopb.co/connecticut-common-interest-ownership-act-title-47-chapter-828' },
     'Delaware': { has: 'foreclosure', url: 'https://www.hopb.co/delaware-uniform-common-interest-ownership-act-title-25-chapter-81' },
     'District of Columbia': { has: '§ 42–1903.13', url: 'https://code.dccouncil.gov/us/dc/council/code/titles/42/chapters/19' },
