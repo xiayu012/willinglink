@@ -82,3 +82,6 @@ assert.equal(petitionMode("They want me to remove my fence before the board meet
   assert.equal(workWasElsewhere("Crews are digging in the common area and in a neighbor's yard"), false);
 }
 console.log("first step ok");
+// 年会选举在即、自己这边有人参选，是去赢选举，不是罢免（si745k）
+assert.equal(petitionMode("We want to vote out the whole board at the annual meeting on March 3. We have five candidates and are collecting proxies"), "election");
+assert.equal(petitionMode("We want to recall the board. We signed a petition and collected proxies before the annual meeting"), "remove");
