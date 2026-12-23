@@ -1,4 +1,4 @@
-import { MANIFESTS } from "@/lib/fretgone/features/defs";
+import { LISTED, MANIFESTS } from "@/lib/fretgone/features/defs";
 import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 
 // 一个功能实际会做什么：几步说明 + 它写出来的信（2026-12-19 jimmy：导购推荐时“是没有阅读帖子呢，还是没有阅读我们的功能代码流程”——
@@ -10,6 +10,8 @@ export function flowText(id: string, state = ""): string {
       const steps = typeof m.steps === "function" ? m.steps({}) : m.steps;
       return [`Steps: ${steps.map((s) => `${s.title}. ${s.text}`).join(" ")}`, `The letter it writes: ${m.letter({ ...m.defaults, ...(state ? { state } : {}) })}`].join("\n").slice(0, 2400);
     }
+    const own = LISTED.find((x) => x.id === id)?.steps;
+    if (own) return `Steps: ${own.map((s) => `${s.title}. ${s.text}`).join(" ")}`.slice(0, 2400);
     const p = (POWERS as Record<string, { blurb?: string; general?: { intro?: string; asks?: { text: string }[] } }>)[id];
     if (p?.general) return [`Steps: ${p.general.intro ?? ""}`, `The letter it writes asks the board to: ${(p.general.asks ?? []).map((a) => a.text).join("; ")}`].join("\n").slice(0, 2400);
   } catch (error) {

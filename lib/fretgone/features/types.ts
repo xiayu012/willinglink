@@ -144,6 +144,8 @@ export type ListedFeature = {
   states?: readonly string[];
   /** 打开它的链接：首页弹层写 /#xxx-preview，独立页面写 /路径 */
   href: string;
+  /** 页面上给人看的几步。网站 AI 读功能时（guide-flows.ts）看到的也是这一份，不另写一套。 */
+  steps?: Step[];
   pickNote?: string;
   /** 不再由搜索框导购提供（2026-12-18 jimmy：自由写信要撤掉、由导购替代）。页面和聊天里的老用法暂时还在，等换掉后整个删除。 */
   hidden?: boolean;

@@ -11,17 +11,18 @@ import { boardConsentReference, consentUrl } from './board-consent.mjs';
 import { NOT_A_PERSON } from './email-ai.mjs';
 import { groupReference } from './group-tally.mjs';
 import { surveyReference, surveyUrl } from './owner-survey.mjs';
+import { boardCan } from './owner-survey-count.mjs';
 import { assessmentUrl } from './special-assessment-link.mjs';
 import { assessmentReference } from './special-assessment.mjs';
 
 const DAILY = 3;
 const ASK = 'If you have a question, reply to this email. Our AI assistant will read it.';
 
-/** 每个功能：编号、来信不算什么、这个人自己的页面。 */
+/** 每个功能：编号、来信不算什么、这个人自己的页面、他在页面上能做什么（没写就不说）。 */
 const FEATURES = [
-  { of: surveyReference, isNot: 'an answer to the survey', page: async (db, ref, from) => (await db`select id from fretgone.owner_survey_person where ref=${ref} and active and lower(email)=${from} limit 1`).map((p) => surveyUrl(p.id))[0] },
-  { of: assessmentReference, isNot: 'a vote', page: async (db, ref, from) => (await db`select id from fretgone.special_assessment_person where ref=${ref} and active and lower(email)=${from} limit 1`).map((p) => assessmentUrl(p.id))[0] },
-  { of: boardConsentReference, isNot: 'a signature', page: async (db, ref, from) => (await db`select id from fretgone.board_consent_person where ref=${ref} and active and lower(email)=${from} limit 1`).map((p) => consentUrl(p.id))[0] },
+  { of: surveyReference, isNot: 'an answer to the survey', page: async (db, ref, from) => (await db`select p.id, p.role, s.stage from fretgone.owner_survey_person p join fretgone.owner_survey s on s.ref = p.ref where p.ref=${ref} and p.active and lower(p.email)=${from} order by p.role limit 1`).map((p) => ({ url: surveyUrl(p.id), can: p.role === 'board' ? boardCan(p.stage) : '' }))[0] },
+  { of: assessmentReference, isNot: 'a vote', page: async (db, ref, from) => (await db`select id from fretgone.special_assessment_person where ref=${ref} and active and lower(email)=${from} limit 1`).map((p) => ({ url: assessmentUrl(p.id) }))[0] },
+  { of: boardConsentReference, isNot: 'a signature', page: async (db, ref, from) => (await db`select id from fretgone.board_consent_person where ref=${ref} and active and lower(email)=${from} limit 1`).map((p) => ({ url: consentUrl(p.id) }))[0] },
 ];
 
 const automated = (h) => (h.get('auto-submitted') || 'no').toLowerCase() !== 'no' || h.has('list-id') || h.has('x-autoreply') || /bulk|list|junk|auto_reply/i.test(h.get('precedence') || '');
@@ -32,14 +33,15 @@ const wrote = (body) => {
   return (cut >= 0 ? lines.slice(0, cut) : lines).join('').trim() !== '';
 };
 
-export function notPassedOn({ isNot, page = '', text = true }) {
+/** @param {{ isNot: string, page?: { url: string, can?: string }, text?: boolean }} o */
+export function notPassedOn({ isNot, page, text = true }) {
   return {
     subject: 'Your email was not passed on',
     body: [
       text ? `We received your email but did not send it to anyone else. It does not count as ${isNot}, and nothing has changed.`
         : `Your email had no message we could read. We pass on text only, not attachments, so no one else received it. It does not count as ${isNot}. If you meant it for someone, please send it to them directly.`,
       '',
-      ...(page ? ['Everything on this matter is done on your own page:', page]
+      ...(page ? [page.can || 'Everything on this matter is done on your own page.', '', 'Your page:', page.url]
         : ['Your address is not on the list for this matter. If you are part of it, write again from the address the board has for you, or contact the board directly.']),
       '', ASK].join('\n'),
   };

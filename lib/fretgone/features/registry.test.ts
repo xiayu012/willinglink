@@ -139,4 +139,10 @@ assert.deepEqual(coverage, [], `tools not connected to the AI:\n${coverage.join(
     assert(!(CARDS[f.id] && OLD.includes(f.id)), `${f.id}: it has a note now, remove it from the OLD list here`);
   }
 }
+// 专用页面写了步骤的，网站 AI 读得到同一份（2026-12-23：AI 说征询发出后不能延期，其实可以）
+{
+  const { flowText } = require("../open/guide-flows") as typeof import("../open/guide-flows");
+  assert(flowText("ask-owners").includes("give owners more time"), "ask-owners: the AI cannot read what the board can do after sending");
+  for (const f of LISTED) for (const s of f.steps ?? []) assert(flowText(f.id).includes(s.text), `${f.id}: the AI does not get the step "${s.title}"`);
+}
 console.log(`feature list ok: ${MANIFESTS.length} manifests + ${LISTED.length} with their own page`);
