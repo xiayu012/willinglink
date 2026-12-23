@@ -204,6 +204,15 @@ export function wrongState(only: readonly string[] | undefined, said: string, no
   return `This feature is only for ${only.join(", ")}. They have not said which state the home is in: ask that first. If they already told you in another language, call again with state set.`;
 }
 const theirWords = (state: BrainState) => state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
+/** 他讲过的经过，原话：去掉点按钮的那句、问句和向我们求助的话。太短或不是英文的不用（法院的表要英文）。 */
+export function ownStory(messages: { role: string; content?: unknown }[]): string {
+  const told = messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).filter((t) => !/^(好，加上：|Yes, please: )/.test(t)).join("\n");
+  if (/[\u0400-\u04ff\u0600-\u06ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(told)) return "";
+  const kept = (told.replace(/\s+/g, " ").match(/[^.!?]+(?:[.!?]+["”']?|$)/g) ?? []).map((x) => x.trim())
+    .filter((x) => x && !/\?["”']?$/.test(x) && !/^(?:(?:so|and|ok|okay|also|please|just),? )*(?:help me|handle (?:it|all|this)|write (?:it|whatever|me|the|a)|draft|thanks?\b|any advice)/i.test(x) && !/\b(?:think(?:ing)? (?:about|of)|consider(?:ing)?|want(?: to)?|would like|need|looking (?:into|at|for)|going to)\b[^.]{0,40}\b(?:restraining|protective|protection|harassment) order/i.test(x) && !/\b(?:CC&Rs?|bylaws)(?![a-z])|\b(?:it's|it is|is) an? (?:[a-z-]+ ){0,2}(?:hoa|condo)/i.test(x));
+  const text = kept.join(" ");
+  return text.split(" ").length >= 25 ? text : "";
+}
 const gateFor = (state: BrainState, id: string, given?: unknown) => wrongState(listed.find((x) => x.id === id)?.states, theirWords(state), state.drafts.map((d) => d.values?.state), given);
 
 /** 整封信的样子，每个文字栏位用 «key» 占着：AI 填之前看得到自己的话会落在哪一句里。 */
@@ -329,14 +338,17 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     const x = facts[f2.key];
     if (f2.kind !== "string" || typeof x !== "string" || typeof got[f2.key] !== "string" || x.trim().length <= 160) continue;
     const t = x.replace(/\s+/g, " ").trim();
-    got[f2.key] = t.length <= 900 ? t : t.slice(0, 900).replace(/(?<=[.!?。！？])[^.!?。！？]*$/, "").trim();
+    const most = f2.long ? 3000 : 900;
+    got[f2.key] = t.length <= most ? t : t.slice(0, most).replace(/(?<=[.!?。！？])[^.!?。！？]*$/, "").trim();
   }
   const blanks: string[] = [];
   // 方括号空格子对所有信都不收（2026-12-22 打果树帖：停工信里印出 [exact date]）。
   // 短栏位（日期、名字）带空格子就整栏不收；一整段经过里只抠掉空格子，别把经过丢了（2026-12-22：便条因此只剩空壳）。
   for (const [k, x] of Object.entries(got)) if (typeof x === "string" && /\[[^\]]+\]|«|»/.test(x)) {
     const rest = dropBlanks(x);
-    if (x.length > 80 && rest.length > 60) got[k] = rest;
+    // 讲经过的栏位短一点也留下没有空格子的那几句。
+    const tells = form?.fields.some((y) => y.key === k && y.free);
+    if (x.length > 80 && rest.length > 60 || tells && rest.split(" ").length >= 5) got[k] = rest;
     else { blanks.push(k); delete got[k]; }
   }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = dropInventedDates(x, said); if (y) got[k] = y; else delete got[k]; }
@@ -663,7 +675,13 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const clicked = text.match(/^(?:好，加上：|Yes, please: )(.+)$/s)?.[1]?.trim();
     const f = clicked ? listed.find((x) => x.title === clicked || cardText(x.id, x.title, x.what).zh?.title === clicked) : undefined;
     if (f && !gateFor(state, f.id)) {
-      const r = draftLetter(state, f.id, {}, channel) as { error?: string };
+      const story = manifestById(f.id)?.fields.find((x) => x.story)?.key;
+      const told = story && !state.drafts.find((x) => x.id === f.id)?.values[story] ? ownStory(state.messages) : "";
+      // 州也一样：他只说过一个州，就填上，不再问。
+      const where = manifestById(f.id)?.fields.find((x) => x.kind === "state");
+      const named = [...new Set(stateNamed(theirWords(state)))];
+      const place = where?.kind === "state" && named.length === 1 && !knownFacts(state.drafts).state ? where.states.find((x) => x.toLowerCase() === named[0]) : undefined;
+      const r = draftLetter(state, f.id, { ...(story && told ? { [story]: told } : {}), ...(where && place ? { [where.key]: place } : {}) }, channel) as { error?: string };
       const d = state.drafts.find((x) => x.id === f.id);
       steps.push(`draft_letter:${f.id}`);
       if (!r.error && d) cartNote = d.missing.length

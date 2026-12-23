@@ -26,8 +26,8 @@ export function harassmentStatement({ state = '', other = '', relation = '', inc
     `Person the order is against: ${t(other) || 'I do not know the name.'}`,
     '',
     ...(relation ? [`How I know ${who}: ${para(relation)}`, ''] : []),
-    'What happened:',
-    para(incidents),
+    // 还没讲经过时不印一个空标题。
+    ...(incidents.trim() ? ['What happened:', para(incidents)] : []),
     ...(latest ? ['', `The most recent time: ${para(latest)}`] : []),
     ...(fear ? ['', `How this has affected me: ${para(fear)}`] : []),
     ...(told ? ['', `What I did to make it stop: ${para(told)}`] : []),

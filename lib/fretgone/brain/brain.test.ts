@@ -4,7 +4,7 @@ import { ourLaw } from "./our-law";
 import { pickFeatures } from "./picker";
 import { guardReply, sameQuestion } from "./brain";
 import { legalBasis } from "./law-search";
-import { offeredToWrite, askedForYes, wroteItHere, cleanBrainState, stateFromLetters, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
+import { offeredToWrite, askedForYes, wroteItHere, cleanBrainState, stateFromLetters, ownStory, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, replacesReply, streamer, alreadySaid, unsaid, plain, record } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
@@ -49,6 +49,16 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(b.drafts[0].values.amount, "$480");
   assert.equal(b.drafts[0].values.name, undefined);
   assert.match(b.drafts[0].body ?? "", /\$480/);
+
+  // 经过早就讲完了的人点“开始”：代码把他自己的话放进法院陈述，不再问一遍；求助的话和问句不进去
+  const tale = "The former HOA president yells at me from her stoop when I leave for work. She reached into our car and took my placard, and police took her to jail. He would write me letters saying \"leave now\". I'm thinking about a restraining order. Can I get one?";
+  const order = await talk(undefined, tale, { call: script({ content: "A court can order that." }) });
+  const start = await talk(order?.state, "Tennessee, it's a single-family HOA. I think the CC&Rs cover dogs. Handle all of it.", { call: script({ content: "Ok." }) });
+  const court = (await talk(start?.state, "Yes, please: Someone threatens or harasses you: ask a court to order them to stop", { call: script({ content: "Ready." }) }))?.drafts.find((x) => x.id === "harassment-order");
+  assert.deepEqual(court?.missing, []);
+  assert.match(court?.body ?? "", /What happened:\n.*took my placard.*write me letters saying "leave now"/);
+  assert.doesNotMatch(court?.body ?? "", /thinking about|Can I get|CC&R|Handle all|Yes, please|single-family/);
+  assert.equal(ownStory([{ role: "user", content: "She threatened me. Yes." }]), "");
 
   // 反馈：渠道能存才存得了；他没打过的邮箱不带上
   const kept: { message: string; contact?: string }[] = [];

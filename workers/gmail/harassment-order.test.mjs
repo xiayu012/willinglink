@@ -14,6 +14,8 @@ assert.equal(orderFor('New York'), null);
 assert.match(bare, /court order to stop threats/);
 assert.doesNotMatch(bare, /Police|undefined|saw or heard|\.\./);
 assert.ok(bare.includes(ASKS.contact) && bare.includes(ASKS.away));
+// 经过还没填时，不留一个空标题。
+assert.doesNotMatch(harassmentStatement({ state: 'Tennessee' }), /What happened:/);
 // 表里的州和 56 辖区扫查记录必须一致。
 const sweep = SWEEPS.find((s) => s.topic.startsWith('没有家庭关系的人'));
 for (const j of JURISDICTIONS) assert.equal(!!HARASSMENT_ORDERS[j], !!sweep.where[j].has, j);
