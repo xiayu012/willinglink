@@ -34,16 +34,18 @@ export const HAZARDS = {
   fire: 'Fire danger: alarms, sprinklers, exits or wiring',
   building: 'Part of the building may fail: balcony, stairs, wall or roof',
   mold: 'Mold or damp that keeps coming back',
+  // 小区泳池不安全归当地卫生部门，不归饮用水部门（2026-12-23，r/HOA 1mtrstn：县里关过的泳池，协会没修就重开）。
+  pool: 'Shared swimming pool that is not safe to use',
 };
 /** 信里的说法，也是跟进邮件认回来的依据：改字要两边一起想。 */
-const PROBLEM = { water: 'Drinking water', sewage: 'Sewage and wastewater', fire: 'Fire safety', building: 'Building safety', mold: 'Mold and damp' };
+const PROBLEM = { water: 'Drinking water', sewage: 'Sewage and wastewater', fire: 'Fire safety', building: 'Building safety', mold: 'Mold and damp', pool: 'Swimming pool safety' };
 export const RUNS = { association: 'The association', company: 'A private utility company', public: 'The city, county or a public district', unsure: 'I do not know' };
 export const OPERATOR = { gone: 'They left or were let go', here: 'There is one', unsure: 'I do not know' };
 
 const isWater = (kind) => kind === 'water' || kind === 'sewage';
 /** 这个州没有读到管得到自住业主的霉菌、潮湿规定：不出信，也不指部门。 */
 export const noMoldRule = (p) => p.kind === 'mold' && HAZARD_STATES.includes(p.state) && !MOLD_LAW[p.state];
-const local = (kind, state) => (kind === 'mold' ? MOLD_LAW[state].office : kind === 'fire' ? 'fire marshal' : 'building department');
+const local = (kind, state) => (kind === 'mold' ? MOLD_LAW[state].office : kind === 'fire' ? 'fire marshal' : kind === 'pool' ? 'health department' : 'building department');
 
 /**
  * 举报给谁：水和污水是州里的部门；消防、建筑和多数地方的霉菌是当地的，above 是上一级。
@@ -51,7 +53,7 @@ const local = (kind, state) => (kind === 'mold' ? MOLD_LAW[state].office : kind 
  * @returns {{ office: import('./hazard-offices.mjs').Office, local: boolean, above?: { name: string, tel: string, url: string } | null }}
  */
 export function hazardRoute(p) {
-  const office = p.kind === 'mold' ? MOLD_LAW[p.state]?.state : hazardOffice(p.state, p.kind);
+  const office = p.kind === 'mold' ? MOLD_LAW[p.state]?.state : p.kind === 'pool' ? null : hazardOffice(p.state, p.kind);
   if (office) return { office, local: false };
   // 还没说是哪类事：先不指部门
   if (!PROBLEM[p.kind] || (p.kind === 'mold' && !MOLD_LAW[p.state])) return { office: { name: 'office in charge', url: '' }, local: false };
@@ -86,6 +88,7 @@ function requests(p) {
     ...(p.kind === 'sewage' ? ['Please check whether untreated sewage is reaching the ground, a stream or a well.'] : []),
     ...(p.kind === 'fire' ? ['Please check the alarms, sprinklers, exits and wiring that serve this building, and the records of their last inspection.'] : []),
     ...(p.kind === 'building' ? ['Please tell us whether the area has to be closed until it is repaired.'] : []),
+    ...(p.kind === 'pool' ? ['Please check the water, the pump and filter, the fence and gates and the other safety equipment, and tell me whether the pool may stay open. If it was closed by an inspector before, please check what was required to reopen it and whether that was done.'] : []),
     ...(mold ? [
       `Please check this against ${mold.cite}. ${mold.says}`,
       'Please look for where the water comes from: the roof, the outside walls, drainage, sprinklers that hit the building, pipes inside shared walls, or another unit.',
@@ -176,7 +179,7 @@ export function hazardNext(c, after, today) {
 
 const mail = (ref, subject, lines) => ({ subject: `${subject} ${hazardTag(ref)}`, body: [...lines, '', 'FretGone'].join('\n') });
 const STOP = 'Reply DONE at any time and we stop.';
-const DANGER = { water: 'If anyone is sick, call a doctor. If the water looks or smells wrong, do not drink it until the office says it is safe.', sewage: 'Keep children and pets away from it.', fire: 'If there is smoke, fire or a gas smell, leave and call 911.', building: 'If it moves, cracks or sags, stay off it and call 911.', mold: 'If it makes breathing harder, stay out of that room and call a doctor. Take photos before you clean anything.' };
+const DANGER = { water: 'If anyone is sick, call a doctor. If the water looks or smells wrong, do not drink it until the office says it is safe.', sewage: 'Keep children and pets away from it.', fire: 'If there is smoke, fire or a gas smell, leave and call 911.', building: 'If it moves, cracks or sags, stay off it and call 911.', pool: 'Until the office says it is safe, keep children and others out of the pool.', mold: 'If it makes breathing harder, stay out of that room and call a doctor. Take photos before you clean anything.' };
 /** 怎么联系这个部门。 */
 function reach(c) {
   const { office, local: near } = officeOf(c);
