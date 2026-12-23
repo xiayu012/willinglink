@@ -5,7 +5,7 @@ import { type Answers, checks, choicesOf, type FeatureField, type FeatureManifes
 /* 注释不用 // 开头：// 会收给网站 AI 读，这些没给 jimmy 看过。
 董事会答复业主的查账请求（2026-12-23）。起因 r/HOA 1no2kgr：宾州董事会问给什么、能不能拍照、要不要律师。
 一份说明书写两封信：给请求人的答复，和发给物业的备料单。法律判断都在 workers/gmail/records-reply-rules.mjs，期限由 [FG-BR] 跟。
-hidden：名字、简介、什么时候推荐、按钮的字还没给 jimmy 批，网站 AI 先看不见，首页卡片照常。 */
+名字、简介、什么时候推荐、按钮的字 jimmy 2026-12-23 点头，网站 AI 可以推荐。 */
 type Row = FeatureField extends infer F ? (F extends FeatureField ? Omit<F, "about"> : never) : never;
 const field = (f: Row) => ({ ...f, about: f.label }) as FeatureField;
 const manager = (a: Answers) => a.reader === "manager";
@@ -20,7 +20,7 @@ export const recordsReply: FeatureManifest = {
   id: "records-reply",
   title: "You are on the board: answer an owner's records request",
   what: "An owner asked your board for records. We write the answer your state's law calls for: what they can see, when, what copies cost and what you may hold back. We also write the list for your manager and remind you before the deadline.",
-  hidden: true,
+  pickNote: "Only for a board member or manager who received a records request. An owner who wants records uses the records request.",
   states: REPLY_STATES,
   audience: "board",
   card: { group: "board", button: "Answer a records request" },
