@@ -45,7 +45,10 @@ export function estimate(n: number, gpu: Gpu, workers: number, cap: number) {
   const days = Math.max(1, Math.ceil(n / perDay));
   const firstDay = Math.min(n, perDay);
   const hours =
-    (COLD_START_SECONDS + Math.ceil(firstDay / workers) * gpu.seconds) / 3600;
+    (COLD_START_SECONDS +
+      // 开几台，批量最多用台数减一（留一台给场记板），只有一台时就用这一台
+      Math.ceil(firstDay / Math.max(1, workers - 1)) * gpu.seconds) /
+    3600;
   return {
     each: Math.round(each * 1000) / 1000,
     total: Math.round(total * 100) / 100,

@@ -232,7 +232,11 @@ export function ImportDesk({ token }: { token: string }) {
     if (!status || goal === "manual" || count <= 0) {
       return;
     }
-    const pick = choose(goal, count, status.gpus);
+    // 换不了卡型时只在现在这张卡上挑台数
+    const gpus = status.endpoint
+      ? status.gpus
+      : status.gpus.filter((g) => g.key === status.setting.gpu);
+    const pick = choose(goal, count, gpus.length ? gpus : status.gpus);
     setGpu(pick.gpu);
     setWorkers(pick.workers);
   }, [goal, count, status]);
@@ -327,7 +331,7 @@ export function ImportDesk({ token }: { token: string }) {
           workers,
         });
         if (!applied.ok) {
-          setNote(`显卡没改成：${applied.why}。这一批按原来的设置画。`);
+          setNote(`卡型没换成：${applied.why}。台数已改，这一批用原来的卡画。`);
         }
       }
       const rows = file.rows.slice(from - 1, to);
@@ -499,16 +503,21 @@ export function ImportDesk({ token }: { token: string }) {
           </div>
           {goal === "manual" ? (
             <div className={styles.manual}>
-              {status.gpus.map((g) => (
-                <button
-                  className={gpu === g.key ? styles.on : ""}
-                  key={g.key}
-                  onClick={() => setGpu(g.key)}
-                  type="button"
-                >
-                  {g.name}
-                </button>
-              ))}
+              {status.gpus.map((g) => {
+                const locked = !status.endpoint && g.key !== status.setting.gpu;
+                return (
+                  <button
+                    className={gpu === g.key ? styles.on : ""}
+                    disabled={locked}
+                    key={g.key}
+                    onClick={() => setGpu(g.key)}
+                    type="button"
+                  >
+                    {g.name}
+                    {locked ? "（暂不能换）" : ""}
+                  </button>
+                );
+              })}
               <div className={styles.workers}>
                 同时开
                 <button
@@ -551,11 +560,10 @@ export function ImportDesk({ token }: { token: string }) {
             </p>
           ) : null}
           <p className={styles.muted}>
-            现在 RunPod 上：
             {status.endpoint
-              ? `${status.endpoint.gpuTypeIds.join("、") || "没写卡型"}，最多 ${status.endpoint.workersMax} 台`
-              : "读不到（不影响用）"}
-            。换卡会同时影响场记板，场记板的单子永远先画。
+              ? `现在 RunPod 上：${status.endpoint.gpuTypeIds.join("、") || "没写卡型"}。换卡会同时影响场记板。`
+              : "网站读不到 RunPod 的服务设置，卡型暂不能换，台数照样能改。"}
+            场记板的单子永远先画。
           </p>
         </section>
       ) : null}
