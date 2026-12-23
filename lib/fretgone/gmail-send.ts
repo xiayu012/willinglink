@@ -79,7 +79,7 @@ export function composeGmailMessage(message: GmailOutgoingMessage): string {
   return Buffer.from(mime, "utf8").toString("base64url");
 }
 
-async function accessToken(): Promise<string> {
+export async function accessToken(): Promise<string> {
   const { GOOGLE_GMAIL_CLIENT_ID: id, GOOGLE_GMAIL_CLIENT_SECRET: secret, GOOGLE_GMAIL_REFRESH_TOKEN: refresh } = process.env;
   if (!id?.trim() || !secret?.trim() || !refresh?.trim()) throw new Error("Gmail OAuth credentials are not configured");
   const oauth = new OAuth2Client(id.trim(), secret.trim());

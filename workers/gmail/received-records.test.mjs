@@ -217,10 +217,10 @@ for (const [attempts, status] of [[1, 'pending'], [3, 'unread']]) {
   assert.match(partly, /\(1988 bylaws\.pdf; only part of it, not seen: [^)]*declaration/, '只来了章程，不能对邻居说声明和规则也到了');
   assert.match(partly, /Could not tell from the files whether these came:\n- the names of the current directors/);
   const quiet = everyHomeDraft({ ...c, hoa: 'Elm Condo' }, [], '2026-12-15');
-  assert.match(quiet.background, /^On December 1, 2026 I asked in writing for these records:\n- [^]*As of December 15, 2026 I have not had an answer\.$/);
+  assert.match(quiet.background, /^On December 1, 2026 I asked in writing for these records:\n- [^]*As of December 15, 2026 I have not received them\.$/);
   assert.equal(quiet.hoaName, 'Elm Condo');
   const long = await row('long.pdf', doc(Array.from({ length: 9 }, (_, i) => page(i + 1, `MINUTES\nThe owner must respond within ${i + 10} days ${'about the hearing '.repeat(9)}.`))));
-  assert.ok(everyHomeDraft(c, Array.from({ length: 12 }, () => long), TODAY).background.endsWith('I will send them.'), '放不下时少放要点，不截断结尾');
+  assert.ok(everyHomeDraft(c, Array.from({ length: 12 }, () => long), TODAY).background.endsWith('I will send it.'), '放不下时少放要点，不截断结尾');
   delete process.env.FRETGONE_MATTER_SECRET;
 }
 assert.ok(publicRecordsLetter({ state: 'Virginia', stage: 'first' }).length);

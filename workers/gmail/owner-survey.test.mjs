@@ -145,4 +145,11 @@ const tick = async (f, at) => { const out = []; await surveyClock({ db: f.db, se
   assert.equal((await get('contact@fretgone.com'))[0], null);
   assert.equal((await get('c@example.com', fake({ stage: 'draft' })))[0], null);
 }
+{ // 发起人给出了原件：邀请信里说一声，没给就不提
+  const asker = { by: 'owner', name: 'Ann Lee', records: 'ES:abc12345' };
+  const say = (files) => inviteMail({ ...base, dues: null, asker: { ...asker, files } }, { id: 'p1', name: 'Ben', home: '3a' }, { name: 'Ann Lee' }, 3).body;
+  assert.match(say(['1', '2']), /You can open the 2 files themselves on your page\./);
+  assert.match(say(['1']), /You can open the file itself on your page\./);
+  assert.doesNotMatch(say([]) + say(undefined), /open the/);
+}
 console.log('owner survey tests passed');
