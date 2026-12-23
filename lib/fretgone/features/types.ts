@@ -43,7 +43,7 @@ export type FeatureField =
 /** 首页上的分组（和 app/page.tsx 里的四个标题对应）。 */
 export type CardGroup = "money" | "repairs" | "board" | "approvals";
 
-export type Step = { title: string; text: string };
+export type Step = { title: string; text: string; /** 这一步要打开的官方页面。 */ href?: string };
 
 /** 一张要替用户填好的法院官方表格：file 在 public/forms 里，values 是“格子名 → 内容”，true 是打勾。 */
 export type CourtForm = { file: string; name: string; title: string; values: Record<string, string | boolean> };
