@@ -1,7 +1,7 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import { MANIFEST_BY_ID } from "@/lib/fretgone/features/defs";
-import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, workWasElsewhere } from "./first-step";
+import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, workWasElsewhere, directorTools } from "./first-step";
 
 const yes = [
   "I'm in Florida and our HOA keeps denying my patio cover. I want to sue them.",
@@ -90,3 +90,7 @@ console.log("first step ok");
 // 年会选举在即、自己这边有人参选，是去赢选举，不是罢免（si745k）
 assert.equal(petitionMode("We want to vote out the whole board at the annual meeting on March 3. We have five candidates and are collecting proxies"), "election");
 assert.equal(petitionMode("We want to recall the board. We signed a petition and collected proxies before the annual meeting"), "remove");
+// 董事账乱缺人放现成那几样（缺口清单第 26 条，uz6do5 原话）
+assert.deepEqual(directorTools("I'm currently on an NC HOA Condo Board. The president resigned. We are finding money taken from wrong accounts, only 3 of us left now."), ["bank-access", "board-manager", "board-seats"]);
+assert.deepEqual(directorTools("The HOA president spent money without board approval and I am just an owner."), []);
+assert.deepEqual(directorTools("I am on the board of my condo and a neighbor parks in my spot."), []);
