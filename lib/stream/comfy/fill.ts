@@ -46,7 +46,7 @@ export type Recipe = {
     /** 那一步时图有多大 */
     size: [width: number, height: number];
     /** 每种改法各用哪一小段工作流 */
-    parts: Record<SpotHow, PartFlow>;
+    parts: Record<Exclude<SpotHow, "area">, PartFlow> & { area?: PartFlow };
   };
 };
 
@@ -94,13 +94,33 @@ function slashes(value: unknown): unknown {
   return value;
 }
 
-/** 整个框重画时，最前面那样东西说重一点：不然背景太强，画出来只有背景（2026-12-24 试画时人没了） */
-const strong = (draw: string) => {
-  const [first, ...rest] = draw.split(",");
-  return /[()]/.test(first)
-    ? draw
-    : [`(${first.trim()}:1.3)`, ...rest].join(",");
+/**
+ * 整个框重画时，那样东西本身的词说重一点，最后两个是背景、不加重。
+ * 2026-12-24 试画：不加重，画出来只有背景，人没了；整栋房子也只冒一点火。
+ */
+export const strong = (draw: string) => {
+  const tags = draw
+    .replace(/[()]/g, "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const main = tags.slice(0, Math.max(1, tags.length - 2));
+  return [`(${main.join(", ")}:1.3)`, ...tags.slice(main.length)].join(", ");
 };
+
+/** 整个框重画：给的框总是偏小，火和人放不下。放大这么多倍，每边至少占整张这么多（同一天试的） */
+const AREA_GROW = 1.3;
+const AREA_MIN = 0.24;
+export function roomy([l, t, r, b]: Spot["box"]): Spot["box"] {
+  const side = (from: number, to: number): [number, number] => {
+    const size = Math.min(1, Math.max(AREA_MIN, (to - from) * AREA_GROW));
+    const start = Math.max(0, Math.min(1 - size, (from + to - size) / 2));
+    return [start, start + size];
+  };
+  const [left, right] = side(l, r);
+  const [top, bottom] = side(t, b);
+  return [left, top, right, bottom];
+}
 
 /** 给的框不会刚刚好，四边各多留这么多 */
 const SPOT_MARGIN = 0.06;
@@ -128,13 +148,14 @@ function redraw(
     const id = (what: string) => `spot${i}-${what}`;
     // 整个框重画：交整张图，画的时候看得见四周，光线和大小才接得上。别的改法只交裁下来的那块。
     const whole = spot.how === "area";
-    const left = at(spot.box[0], width);
-    const top = at(spot.box[1], height);
+    const area = roomy(spot.box);
+    const left = at(area[0], width);
+    const top = at(area[1], height);
     const box: Record<string, number> = {
       "@left": left,
       "@top": top,
-      "@width": Math.max(64, at(spot.box[2], width) - left),
-      "@height": Math.max(64, at(spot.box[3], height) - top),
+      "@width": Math.max(64, at(area[2], width) - left),
+      "@height": Math.max(64, at(area[3], height) - top),
     };
     const part = plan.parts[spot.how];
     if (!part) {
