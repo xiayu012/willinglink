@@ -317,3 +317,15 @@ assert.match(reminderEmail('abc12345', { subject: '', letter: 'x'.repeat(50), se
   assert.match(mails[0].subject, /in 30 days/);
   assert.match(mails[0].body, /December 31, 2026/);
 }
+
+// 到期天数不是 14 的也叫 AI 走一步，天数用实际过的。
+{
+  const { db, events, taps } = fakeDb();
+  const send = async () => {};
+  await handleEscalationMail({ db, send, subject: 'Fence request [FG-ES-dated002]', body: body.replace('Please reply in writing.', 'Please reply in writing by December 8.'), sender: 'ana@example.com', recipients: ['board@oak.org', 'contact@fretgone.com'], today: '2026-12-01' });
+  taps.push({ ref: 'dated002', vid: 'v1' });
+  const ran = [];
+  await escalationClock({ db, send, today: '2026-12-08', step: async (due) => { ran.push(due); } });
+  assert.equal(ran.length, 1);
+  assert.equal(JSON.parse(events.find((v) => v[0] === 'web:v1')[1]).days, 7);
+}

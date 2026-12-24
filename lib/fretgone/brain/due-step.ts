@@ -2,14 +2,15 @@
 // 只做到“得出这句话”并写进发件表 fretgone.outbox：走哪个渠道送出去归送达层（jimmy 2026-12-24：不能只走网页，用户回了话才算送达）。
 // 默认只有团队测试生效（?bare=1 加团队 cookie 的对话在服务器上存底稿），没有底稿就不调模型；真用户见下面的 FRETGONE_DUE_LIVE（默认开）。
 // 借用 fretgone.funnel_event，step 都是 web:<浏览器号>：
-//   flow='due_step'：ref 是 waiting（待走）/ told（正在走）/ said（话得出来了），detail 是 {case, letter, words?}。
+//   flow='due_step'：ref 是 waiting（待走）/ told（正在走）/ said（话得出来了），detail 是 {case, letter, days?, words?}。
 //   flow='trial_state' / 'trial_state_live'：团队测试 / 真用户对话的底稿（整段 state）。
 import postgres from "postgres";
 import { ownLetter } from "./own-letter";
 
-/** 给模型读的唯一一句话。jimmy 2026-12-24 点赞批准的原话：一个字不改、不加；后面接信的原文。 */
-export const DUE_NOTICE = "This is an automatic notice, not typed by the person: 14 days have passed since they sent the letter below.";
-export const dueWords = (letter: string) => `${DUE_NOTICE}\n\n${letter}`;
+/** 给模型读的唯一一句话。jimmy 2026-12-24 批准的原话，一个字不改、不加；同日他又回“行”：只把 14 换成实际过了几天。后面接信的原文。 */
+export const dueNotice = (days = 14) => `This is an automatic notice, not typed by the person: ${days} days have passed since they sent the letter below.`;
+export const DUE_NOTICE = dueNotice();
+export const dueWords = (letter: string, days?: number) => `${dueNotice(days)}\n\n${letter}`;
 
 /** 对方回信到了的那一步给模型读的两行。jimmy 2026-12-24 点赞批准的原话：一个字不改、不加。排法：第一行、原信、第二行、回信。 */
 export const REPLY_NOTICE = "This is an automatic notice, not typed by the person: someone they sent the letter below to has replied.";
@@ -71,10 +72,10 @@ export const trialState = (key: string, letter: string) =>
 
 /** 认领一条（只认这个浏览器自己的，同时只走一次），返回信的原文；回信那一步连回信一起。 */
 export const claimDue = (key: string, id: number) =>
-  withDb({ letter: "", reply: "" }, async (sql) => {
+  withDb({ letter: "", reply: "", days: 14 }, async (sql) => {
     const [r] = await sql`update fretgone.funnel_event set ref = 'told' where flow = 'due_step' and step = ${key} and ref = 'waiting' and id = ${id} returning detail`;
-    const got = parse<{ letter: string; reply: string }>(r?.detail);
-    return { letter: String(got.letter ?? ""), reply: String(got.reply ?? "") };
+    const got = parse<{ letter: string; reply: string; days: number }>(r?.detail);
+    return { letter: String(got.letter ?? ""), reply: String(got.reply ?? ""), days: Number(got.days) || 14 };
   });
 
 /** 话得出来了就记下；没答上来放回去。 */

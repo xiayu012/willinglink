@@ -303,9 +303,9 @@ export async function escalationClock({ db, send, today = fineToday(), step = /*
     await noteEvent(db, 'follow_due', c.reference, { sent_on: c.sent_on, to: c.recipients || [], subject: c.subject, replied: !!answered }, tap ? `web:${tap.vid}` : null);
     // 认得出对话的记一条待办，叫网站让 AI 在原对话里走一步、得出要说的话（lib/fretgone/brain/due-step.ts，目前只对团队测试生效）。
     // 不等它答完：收信程序别被一次长回答卡住。
-    // 叫 AI 走一步时递给模型的那一句写死了“14 days”（due-step.ts DUE_NOTICE，jimmy 批的原句）：到期天数不是 14 的不叫它，只发提醒信。
-    if (tap && (!c.follow_due || daysBetween(c.sent_on, c.follow_due) === ESCALATION_DAYS)) {
-      const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${`web:${tap.vid}`}, 'waiting', ${JSON.stringify({ case: c.reference, letter: c.letter })}) returning id::int as id`.catch((e) => { console.error('Due step not noted:', c.reference, e.message); return []; });
+    // 叫 AI 走一步时递给模型的那一句里的天数用实际过了几天（due-step.ts dueNotice）。
+    if (tap) {
+      const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${`web:${tap.vid}`}, 'waiting', ${JSON.stringify({ case: c.reference, letter: c.letter, days: daysBetween(c.sent_on, today) })}) returning id::int as id`.catch((e) => { console.error('Due step not noted:', c.reference, e.message); return []; });
       if (made && step) void step({ vid: tap.vid, id: made.id }).catch((e) => console.error('Due step not run:', c.reference, e.message));
     }
     await countNode(db, 'letter/second', 'reached', c.reference);

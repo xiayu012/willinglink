@@ -139,7 +139,7 @@ export async function POST(request: Request) {
       };
       // 到期那一步：认领待办，用服务器上存的那段对话底稿。没有底稿不调模型。
       const dueKey = due && vid && channel === "web" ? `web:${vid}` : "";
-      const claimed = dueKey ? await claimDue(dueKey, due) : { letter: "", reply: "" };
+      const claimed = dueKey ? await claimDue(dueKey, due) : { letter: "", reply: "", days: 14 };
       // 回信那一步：关了开关就放回去、不叫模型。
       const off = Boolean(claimed.reply) && !replyLive();
       const letter = off ? "" : claimed.letter;
@@ -188,7 +188,7 @@ export async function POST(request: Request) {
       const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
       // 和开发好了的通知一样：不是他说的话，不找记录、不记进他的记录。
       const notice = Boolean(done) || Boolean(letter);
-      const said = letter ? (theirs ? replyWords(letter, theirs) : dueWords(letter)) : words;
+      const said = letter ? (theirs ? replyWords(letter, theirs) : dueWords(letter, claimed.days)) : words;
       const known = notice || resumed ? "" : await recall(key, said, where, channel, !before, on);
       // 网页默认走新路（web-path.ts）。到期那一步的请求带团队标记（due-step-call.mjs）。
       const bare = webBare(channel, team, body);
