@@ -10,8 +10,11 @@ export { SELF_LINE };
 
 type Reply = NonNullable<Awaited<ReturnType<typeof talk>>>;
 
-/** 回话里已经是一封成段的信：有称呼或主题行，并且有落款或够长。 */
-export const holdsLetter = (text: string) => LETTER_STARTS.test(text) && (/^\s*(?:sincerely|thank you|thanks|regards|best|respectfully)\b[,.]?\s*$/im.test(text) || text.length > 500);
+/** 全大写标题的联名书（“PETITION TO CALL …”）没有称呼，也算写出来了。 */
+const PETITION = /^[ \t>*#]*(?:[A-Z]+ )?PETITION\b/m;
+
+/** 回话里已经是一封成段的信：有称呼、抬头（To: / Re:）、主题行或联名书标题，并且有落款或够长。 */
+export const holdsLetter = (text: string) => (LETTER_STARTS.test(text) || PETITION.test(text)) && (/^\s*(?:sincerely|thank you|thanks|regards|best|respectfully)\b[,.]?\s*$/im.test(text) || text.length > 500);
 
 /** 缺了就写不了的问题：以问句收尾，而且这一轮没读过法条。 */
 const stillAsking = (r: Reply) => /[?？]["'”’）)]*\s*$/.test(r.text.trim()) && !r.steps.some((s) => s.startsWith("read_law:"));

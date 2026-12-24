@@ -54,7 +54,7 @@ export function StartForm({ draft = null }: { draft?: RecordsDraft | null }) {
     <form className={styles.form} onSubmit={submit}>
       <section className={styles.card}>
         <h2>What to ask</h2>
-        {draft && <p className={styles.muted}>Filled in from your records request. Change anything. Take out other owners’ names and account numbers before it goes out.</p>}
+        {draft && <p className={styles.muted}>Filled in from your {draft.own ? "letter" : "records request"}. Change anything. Take out other owners’ names and account numbers before it goes out.</p>}
         <ContentFields value={content} onChange={setContent} homes={lines > 1 ? lines : 0} />
       </section>
       <section className={styles.card}>

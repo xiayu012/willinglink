@@ -4,7 +4,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const secret = () => process.env.FRETGONE_MATTER_SECRET?.trim() || process.env.GOOGLE_GMAIL_CLIENT_SECRET?.trim() || '';
-const CASE = /^(?:ES|PR|FU|CR|TH):[A-Za-z0-9]{6,40}$/;
+const CASE = /^(?:ES|PR|FU|CR|TH|OL):[A-Za-z0-9]{6,40}$/;
 
 export function everyHomeKey(caseKey) {
   const key = secret();

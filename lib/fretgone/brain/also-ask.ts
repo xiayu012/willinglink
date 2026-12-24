@@ -10,6 +10,8 @@ const THREAT = /\b(sue|suing|lawsuit|legal action|litigat\w*|attorney|lawyer|cou
 // “你家在哪个州？”也印进过寄给协会的信（2026-12-23，x8b8ar 线上实测）。
 const TO_USER = /^which state\b|\b(?:which|what) state (?:is|are|do) (?:your|you|the) (?:home|house|property|unit|condo|hoa|community|association|live)\b|\b(?:the|this|your) letter (?:can|could|may|will) be (?:finished|completed|sent)\b|\b(?:finish|complete|finali[sz]e) (?:the|this|your) letter\b|\bwhat is (?:the|your) (?:hoa|association|community)(?:'s|’s)? name\b|\bname of your (?:hoa|association|community)\b|\bwhat (?:date|deadline) does (?:the|your) (?:\w+ )?(?:letter|notice) (?:give|say|set)\b/i;
 const CITE = /§+\s*[\w.\-:()]+|\b(?:section|sec\.|chapter|article|statutes?|code|act)\s+[\w.\-:()]*\d[\w.\-:()]*/gi;
+// 说的是“我们查过/读过”的话是对用户讲的，印进他寄给协会的信里就怪了（2026-12-24 线上实测：“…is not something the law we read requires”）。
+const OUR_VOICE = /\b(?:we|i)(?:['’]ve| have)? (?:read|checked|searched)\b|\b(?:we|i)(?:['’]ve| have)? found no\b/i;
 /** 实词的前五个字母：用来看两句话是不是在要同一样东西。 */
 const stems = (x: string) => new Set((x.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).filter((w) => !/^(that|this|with|from|have|were|been|each|every|please|which|their|them|your|will|what|when|show|send|provide|tell|give|state)$/.test(w)).map((w) => w.slice(0, 5)));
 const same = (a: string, b: string) => { const x = stems(a); if (x.size < 4) return false; const y = stems(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n / x.size >= 0.45; };
@@ -40,7 +42,7 @@ export function keepAsks(raw: unknown, { said, read, body, covered = [] }: { sai
     if (typeof x !== "string") continue;
     let t = x.replace(/\s+/g, " ").replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim();
     if (t.length < 12 || t.length > MAX_LEN) continue;
-    if (/\[[^\]]*\]|«|»|_{3,}/.test(t) || THREAT.test(t) || TO_USER.test(t)) continue;
+    if (/\[[^\]]*\]|«|»|_{3,}/.test(t) || THREAT.test(t) || TO_USER.test(t) || OUR_VOICE.test(t)) continue;
     // 法条：只收读过原文的。认不出来源就整条不要，不替它留半句。
     if ((t.match(CITE) ?? []).some((c) => !known.includes(flat(c)))) continue;
     // 金额：只收他自己说过的数。
