@@ -44,3 +44,21 @@ console.log('exception-request tests passed');
   assert.equal(exceptionJointItems({ kind: 'variance', what: 'let a friend stay.' }).length, 3);
   assert.deepEqual(exceptionJointItems({ kind: 'plan', what: 'pay over time' }), []);
 }
+
+// 一时付不出（2026-12-24，1mjph77）
+{
+  const { exceptionAboutMoney, exceptionRequestLetter: w } = await import('./exception-request.mjs');
+  const t = w({ kind: 'time', what: 'one more week to pay the $85,000 special assessment', why: 'the money arrives next week', today: '2026-12-24' });
+  assert.match(t, /^To the Board of Directors\n\nI am asking the board for more time to pay\./);
+  assert.match(t, /waive it this one time/);
+  assert.match(t, /what happens if this is paid late/);
+  assert.match(t, /not asking for better terms than another owner/);
+  assert.match(t, /Please reply to this email\.$/);
+  assert.doesNotMatch(t, /not disputing|this one case|§/);
+  assert.match(w({ kind: 'plan', state: 'Texas' }), /§209\.0062[^]*waive it this one time/);
+  // 要时间修东西、理由里提到钱，不是缓交。
+  const f = w({ kind: 'time', what: 'until spring to repaint the fence', why: 'I cannot pay the painter yet' });
+  assert.match(f, /more time to comply/);
+  assert.doesNotMatch(f, /late fee|paid late/);
+  assert.equal(exceptionAboutMoney({ kind: 'variance', what: 'pay nothing for guest parking' }), false);
+}
