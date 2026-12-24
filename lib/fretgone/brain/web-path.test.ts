@@ -11,9 +11,9 @@ assert.ok(webBare("web", true, { test: true, bare: true }, "0"));
 assert.ok(!webBare("web", true, { test: true, lite: true }, undefined));
 assert.ok(!webBare("email", false, {}, undefined) && !webBare("sms", true, { test: true, bare: true }, undefined));
 
-assert.ok(mailBare("email", true, { test: true, bare: true }, undefined));
-assert.ok(!mailBare("email", false, { test: true, bare: true }, undefined), "现在真来信不走");
-assert.ok(!mailBare("email", true, { test: true, bare: true, outsider: true }, undefined) && !mailBare("email", true, { test: true, bare: true }, "0"));
+assert.ok(mailBare("email", false, {}, undefined));
+assert.ok(mailBare("email", false, { old: true }, undefined) && !mailBare("email", true, { old: true }, undefined), "访客带 old 没用");
+assert.ok(!mailBare("email", false, { outsider: true }, undefined) && !mailBare("email", false, {}, "0") && !mailBare("web", false, {}, undefined));
 
 const post = "My HOA turned off my gate fob and nobody answers my emails.";
 assert.ok(maySelfstep(undefined, post, 5_000));
