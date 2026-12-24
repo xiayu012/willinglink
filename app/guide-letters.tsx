@@ -162,7 +162,7 @@ export function OwnLetter({ subject, body, blanks = 0, check = [], unchecked = f
       {check.filter((x) => text.includes(x)).length > 0 && (
         <div style={{ margin: "6px 0 0", fontSize: 15 }}>
           <p style={{ margin: 0, fontWeight: 700 }}>{zh ? "寄出前请核对信里这几句。这些您没有跟我们说过，不对的请改掉或删掉：" : "Before you send it, please check these lines in the letter. You did not tell us them, so change or delete any that are not true:"}</p>
-          <ul style={{ margin: "4px 0 0", paddingLeft: 20 }}>{check.filter((x) => text.includes(x)).map((x) => <li key={x}>{x}</li>)}</ul>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 22, listStyle: "disc" }}>{check.filter((x) => text.includes(x)).map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
       )}
       {left > 0 && <p style={{ margin: "6px 0 0", fontSize: 15 }}>{zh ? `信里还有 ${left} 处 [ ] 要您按实际情况填，用不上的整行删掉。` : `The letter still has ${left} blank${left > 1 ? "s" : ""} in [ ]. Fill in what is true, or delete the line.`}</p>}
