@@ -100,12 +100,12 @@ function gateText(text: string, said: string, law: string): { text: string; blan
   // 钱按数值比：他贴的通知写 $100.00、他说 $100，是同一笔。
   const amounts = new Set((said.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((x) => Number(x.replace(/,/g, ""))));
   // 他说的总数对半、三人四人分出来的数照留（$640 两户各 $320）。
-  const shared = (s: string, m: string) => /\b(?:half|halves|share[ds]?|each|split|third|quarter)\b/i.test(s) && [...amounts].some((x) => [2, 3, 4].some((n) => Math.abs(x / n - value(m)) < 0.01));
+  const shared = (m: string) => /\b(?:half|halves|share[ds]?|each|split|third|quarter)\b/i.test(text) && [...amounts].some((x) => [2, 3, 4].some((n) => Math.abs(x / n - value(m)) < 0.01));
   let blanks = 0;
   const blank = (mark: string) => { blanks++; return mark; };
   const facts = (s: string) => s
     .replace(DATE, (m) => (theyWrote(m) || theyWrote(m.replace(/,? \d{4}$/, "")) ? m : blank("[date]")))
-    .replace(MONEY, (m) => (amounts.has(value(m)) || fromLaw(s, m) || shared(s, m) ? m : blank("[amount]")))
+    .replace(MONEY, (m) => (amounts.has(value(m)) || fromLaw(s, m) || shared(m) ? m : blank("[amount]")))
     .replace(EMAIL, (m) => (theyWrote(m) ? m : blank("[email]")))
     .replace(PHONE, (m) => (digits(said).includes(digits(m)) ? m : blank("[phone]")))
     .replace(STREET, (m) => (theyWrote(m.replace(/\.$/, "")) ? m : blank("[address]")))
