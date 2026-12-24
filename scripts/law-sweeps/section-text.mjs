@@ -42,7 +42,7 @@ function sectionIn(raw, number, about, deep) {
 }
 
 // 只管一部分房子的法：它自己的适用条款原句放在最前面，免得被当成全州通用（2026-12-24 线上把只管 1994 年前公寓的 §81.204 当成德州公寓法讲）。
-const SCOPE = { maintenance: { Texas: 'Sec. 81.0011. APPLICABILITY. (a) This chapter applies only to a condominium regime created before January 1, 1994. A condominium regime created on or after January 1, 1994, is governed by Chapter 82 . ' } };
+const SCOPE = { maintenance: { Minnesota: 'Sec. 515B.2-109(c) (which part of a pipe belongs to whom): Unless otherwise provided in the declaration, if any chute, flue, duct, wire, pipe, conduit, bearing wall, bearing column, or other fixture or improvement: (i) serves one or more but fewer than all units and is located wholly or partially outside the unit boundaries, it is a limited common element allocated solely to the unit or units served; (ii) serves all units or any portion of the common elements, it is a part of the common elements; or (iii) serves only the unit and is located wholly within the unit boundaries, it is a part of the unit. Sec. 515B.3-115(e)(1) (who is charged): Unless otherwise required by the declaration: any common expense associated with the maintenance, repair, or replacement of a limited common element shall be assessed against the units to which that limited common element is assigned, equally, or in any other proportion the declaration provides. ', Texas: 'Sec. 81.0011. APPLICABILITY. (a) This chapter applies only to a condominium regime created before January 1, 1994. A condominium regime created on or after January 1, 1994, is governed by Chapter 82 . ' } };
 const out = {};
 for (const t of TOPICS) {
   const sweep = SWEEPS.find((s) => t.topic.test(s.topic));
