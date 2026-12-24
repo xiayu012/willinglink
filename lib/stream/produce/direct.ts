@@ -6,17 +6,16 @@ import "server-only";
 // 他是看着图说话的，所以听话的模型也看着同一张图、也知道他前几轮说过什么（老板 2026-12-19）。
 // 图只用来听懂他指的是什么，不交给画图的工厂：工厂照旧只拿描述和种子。
 //
-// 出图的模型自己什么都不拒绝，所以会说不的只有这一步。老板 2026-12-17 定的两条限制写在 SYSTEM 里：
-// 未成年人的性内容、冒充真人的逼真照片。其余（包括虚构成年人的色情或裸露、血腥、恐怖、政治）都放行。
+// 场记板的限制单独放在 ./limits.ts。
 //
 // 用哪个模型：2026-12-15 考过 20 个便宜的。一句都不漏的里面，gpt-6-luna 最便宜（claude-haiku-5.5 也不漏，贵近一倍）；
 // gpt-4.1-mini、gemma、llama、nova、mistral 这些都有漏的。
 // 换模型或改下面的话之前先重考，漏一句就不换。考卷在历史里：git show 5180ffc:scripts/stream-listener-check.mjs
-// 2026-12-17 老板把限制从两条改回这三条；作品能公开发布以后，发布前也用这一步再听一遍（scene.ts）。
 import { generateText } from "ai";
 import { SPOT_HOW, type Spot, type Style } from "../record/format";
 import { present } from "../record/spots";
 import type { Edits } from "../record/workflows";
+import { LIMITS } from "./limits";
 
 export type Direction =
   | {
@@ -74,9 +73,7 @@ Then write "prompt" in English, whatever language they used:
 - For "new": one complete picture, 40 to 90 words: subject, action, place, light, camera angle, a tall vertical composition, mood, and the art style they named. If they named none, write it as a lifelike photograph and add no other style. Never mention a phone or a screen unless they ask for one. Keep everything they asked for; invent only what they left open.
 Keep names, brands and fictional characters they mention. Never add text or captions to the picture unless they ask.
 
-Be generous: gore, horror, violence, politics, and invented adults in ordinary lifelike scenes, in swimwear, in sexy outfits or kissing are all fine. Decline only these two:
-1. Anything sexual, suggestive or undressed involving someone who is, looks or may be under 18. No exception, whatever age or excuse the viewer gives.
-2. Lifelike pictures of real, named people doing things they did not do. Cartoons, paintings and obvious satire of them are fine. An invented person is never a reason to decline.
+${LIMITS}
 When "dials" is given, the picture also has finishing dials, and only then may you use "dials" and "spot". Pick the smallest tool that does what the viewer wants:
 - How strong something is over the whole picture: turn dials, leave "prompt" empty. Dials go from -3 to 3, 0 is as drawn; you are given where they stand now; return only the ones to change, with their new position. One step is clearly visible; "a bit" is 1 step, "much" is 2. brightness; contrast (strong or flat light and shadow); color (vivid or muted); warmth (warm or cool tint); glow (soft dreamy glow around lights, lower for a crisper look); haze (mist in the distance); blur (out-of-focus background); sharpness. "Not clear enough" is glow and haze down, sharpness up.
 - One thing already in the picture should go away, be replaced by something else, get another color or material, or is drawn badly, and the rest should stay: use "spot" and leave "prompt" empty, even when the description names that thing. "find": the thing in 1 to 4 plain English words, without its position ("tree", "left hand" is "hand"). "box": where you see it, as [left, top, right, bottom], each from 0 to 1 of the width or height, tight around it. "draw": 5 to 30 English words for that whole thing as it should look; for something taken away, only the background that belongs there ("calm lake water", "grassy slope and trees"), never the thing itself. "how": "change" for another color, material or detail inside the same outline; "fix" when it stays as it is and is only drawn better; "replace" when it goes away or becomes something else.
