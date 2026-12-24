@@ -1,4 +1,4 @@
-import { ASKS, harassmentStatement, orderFor } from "@/workers/gmail/harassment-order.mjs";
+import { ASKS, harassmentStatement, orderFor, PARTNER_NOTE, partnerCase } from "@/workers/gmail/harassment-order.mjs";
 import { formFor } from "@/workers/gmail/harassment-forms.mjs";
 import { harassmentPdf } from "@/workers/gmail/harassment-pdf.mjs";
 import { californiaForms } from "@/workers/gmail/court-ch100.mjs";
@@ -13,6 +13,7 @@ type Form = { form: string; url: string; sign: string; note?: string; fee?: stri
 const formOf = (a: Answers) => formFor(typeof a.state === "string" ? a.state : "") as Form | null;
 
 const CA = (a: Answers) => a.state === "California";
+const partner = (a: Answers) => partnerCase(String(a.relation ?? ""), String(a.incidents ?? ""));
 const YN = [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }];
 
 // 被邻居、董事或住户威胁、跟踪、反复骚扰：向法院申请禁止令（2026-12-22，亲自读帖找到的缺口）。
@@ -31,10 +32,12 @@ export const harassmentOrder: FeatureManifest = {
     const f = CA(a) ? null : formOf(a);
     return [
       { title: "In danger now? Call 911", text: "Report threats, break-ins and damage to the police too, even if they did not act the first time. Write down the report number: the court will want it." },
-      o
+      partner(a)
+        ? { title: "Ask for the domestic violence order instead", text: PARTNER_NOTE }
+        : o
         ? { title: `Ask for ${o.order}`, text: `It covers ${o.covers}. File at ${o.court || "your local courthouse; the clerk will tell you which court takes it"}.${o.law ? ` The law is ${o.law}.` : ""} ${o.fee || formOf(a)?.fee || "Ask the clerk whether there is a fee and how to have it waived."} You do not need the HOA's permission.` }
         : { title: "Ask the court clerk which order fits", text: a.state ? `We could not confirm an order in ${a.state} that is open to people who are not family or partners. Ask the court clerk or the police what applies to a neighbor, and bring this statement.` : "Pick your state and we name the order." },
-      ...(CA(a) ? [
+      ...(partner(a) ? [] : CA(a) ? [
         { title: "We fill in the court's forms, you check and sign", text: "Press the button below and we fill in the official California forms with what you told us. You sign CH-100 under penalty of perjury, so correct anything that is not exactly right. The other person gets a copy of everything except CLETS-001, so use a different mailing address if your home address should stay private." },
         { title: "File them, then have someone else hand over the papers", text: "Pick your county and we give you that court's filing page, under the forms. If you ask for protection right away, the court decides within 24 hours. A sheriff or any adult who is not protected by the order must then hand the papers to the other person at least five days before the hearing, unless the court sets a different time, and fill in CH-200 for you to file." },
       ] : f ? [
@@ -89,10 +92,11 @@ export const harassmentOrder: FeatureManifest = {
     { key: "email", kind: "text", exact: true, more: true, when: CA, label: "Your email (optional; the other person will see it)", about: "email, only if given for the court papers" },
   ],
   // 加州表格另外要的（2026-12-22）：每一项都对应 CH-100 上的一格；没说过就在表上留空，不替他勾“否”。
-  forms: (a) => (CA(a) ? (californiaForms({ ...texts(a, "name", "other", "relation", "incidents", "latest", "fear", "told", "police", "witnesses", "proof", "county", "venue", "street", "city", "zip", "phone", "email", "age", "otherAddress", "otherAge", "otherRace", "otherGender", "latestWhen", "before", "weapon", "weaponHow", "harm", "harmHow", "cameOut", "others", "othersWhy", "yards", "guns", "gunsWhat", "warned", "warnedWhy"), ...checks(a, "now", "violent"), ...lists(a, "asks") }) as CourtForm[]) : (harassmentPdf(typeof a.state === "string" ? a.state : "", { ...texts(a, "name", "other", "relation", "incidents", "latest", "fear", "told", "police", "witnesses", "proof"), ...lists(a, "asks") }) as CourtForm[])),
+  note: (a) => (partner(a) ? PARTNER_NOTE : null),
+  forms: (a) => (partner(a) ? [] : CA(a) ? (californiaForms({ ...texts(a, "name", "other", "relation", "incidents", "latest", "fear", "told", "police", "witnesses", "proof", "county", "venue", "street", "city", "zip", "phone", "email", "age", "otherAddress", "otherAge", "otherRace", "otherGender", "latestWhen", "before", "weapon", "weaponHow", "harm", "harmHow", "cameOut", "others", "othersWhy", "yards", "guns", "gunsWhat", "warned", "warnedWhy"), ...checks(a, "now", "violent"), ...lists(a, "asks") }) as CourtForm[]) : (harassmentPdf(typeof a.state === "string" ? a.state : "", { ...texts(a, "name", "other", "relation", "incidents", "latest", "fear", "told", "police", "witnesses", "proof"), ...lists(a, "asks") }) as CourtForm[])),
   courtTrip: true,
   noAsks: true,
-  filing: (a, today) => (CA(a) && typeof a.county === "string" ? filingStep(a.county, today) : null),
+  filing: (a, today) => (CA(a) && !partner(a) && typeof a.county === "string" ? filingStep(a.county, today) : null),
   defaults: { asks: ["contact", "away"] },
   subject: "My statement for the court",
   watch: false,

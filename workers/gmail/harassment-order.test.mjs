@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ASKS, harassmentStatement, orderFor } from './harassment-order.mjs';
+import { ASKS, harassmentStatement, orderFor, partnerCase } from './harassment-order.mjs';
 import { HARASSMENT_FORMS } from './harassment-forms.mjs';
 import { harassmentStartMail, harassmentWitnessMail } from './harassment-mail.mjs';
 import { HARASSMENT_ORDERS } from './harassment-order-states.mjs';
@@ -48,3 +48,11 @@ assert.match(w.body, /did not write it/);
 assert.doesNotMatch(w.body, /harass|undefined|lawyer|association/i);
 assert.match(harassmentStartMail(c, 'b'.repeat(20)).body, /Nobody else has been contacted/);
 console.log('harassment-order tests passed');
+
+// 前任、伴侣走家暴保护令（读帖 y24loy）。
+assert.ok(partnerCase('my daughter\'s ex-boyfriend', ''));
+assert.ok(partnerCase('', 'My ex came to the gate at 3am'));
+assert.ok(partnerCase('husband', ''));
+assert.ok(!partnerCase("the HOA president's wife", 'He yelled at my husband'));
+assert.ok(!partnerCase('ex-president of the board', 'my ex neighbor keeps filming'));
+assert.ok(!partnerCase('neighbor', 'He is the ex-treasurer'));
