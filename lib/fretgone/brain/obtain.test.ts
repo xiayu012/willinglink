@@ -51,6 +51,9 @@ assert.equal(roadHandoff("If the street is public, you are fine.", { theirs: "Th
 assert.equal(roadHandoff("Is the street public?", { theirs: boat, earlier: [road.line] }), null);
 assert.equal(roadHandoff("Public streets are maintained by the city.", { theirs: "The HOA towed my car from the street.", earlier: [] }), null);
 
+// 二十生帖：不想让协会知道的、协会就两户的，不递这一步。
+for (const theirs of ["The HOA so far has no idea that I own pets. I plan to let sleeping dogs lie.", "We are in a two-unit townhouse, an HOA of just two of us."]) assert.equal(recordsHandoff("Does your declaration say anything about it?", ctx(theirs)), null, theirs);
+
 assert.ok(ALL_FEATURES.some((f) => f.id === "records"));
 assert.ok(ALL_FEATURES.some((f) => f.id === "street-parking"));
 console.log("obtain ok");
