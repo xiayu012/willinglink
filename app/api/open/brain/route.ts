@@ -2,7 +2,7 @@ import { after } from "next/server";
 import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
-import { gateReply, maySelfstep, webBare } from "@/lib/fretgone/brain/web-path";
+import { gateReply, mailBare, maySelfstep, webBare } from "@/lib/fretgone/brain/web-path";
 import { letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
@@ -184,7 +184,7 @@ export async function POST(request: Request) {
       const known = notice || resumed ? "" : await recall(key, said, where, channel, !before, on);
       // 网页默认走新路（web-path.ts）。到期那一步的请求带团队标记（due-step-call.mjs）。
       const bare = webBare(channel, team, body);
-      const options: Parameters<typeof talk>[2] = { status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } };
+      const options: Parameters<typeof talk>[2] = { status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: bare || mailBare(channel, team, body), mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } };
       const start = before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined);
       const began = Date.now();
       let reply = await talk(start, said, options).catch(() => null);
