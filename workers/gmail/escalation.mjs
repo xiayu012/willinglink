@@ -203,10 +203,10 @@ const isReopen = (body) => /^\s*reopen\b/i.test(stripQuoted(body).split('\n').fi
 const isDone = (body) => /^\s*done\b/i.test(stripQuoted(body).split('\n').find((l) => l.trim()) || '');
 
 /** 收到带标签的邮件：业主发出的信 → 记个案；业主回 DONE → 关。返回 true 表示这封邮件归我们处理。 */
-export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday(), signed = false }) {
+export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday(), signed = false, step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   const ref = escalationReference(subject);
   if (!ref || !sender || sender === mailbox) return false;
-  const [existing] = await db`select reference, owner_email, stage, recipients, subject from fretgone.escalation_case where reference=${ref}`;
+  const [existing] = await db`select reference, owner_email, stage, recipients, subject, letter from fretgone.escalation_case where reference=${ref}`;
   if (existing) {
     // 线上有人回复全部（带着我们的地址和标签）：每个人第一次回复时告诉业主一声。
     // 不自动停提醒：邻居、律师也在线上，我们分不出“这是不是董事会的答复”，由业主回 DONE 来停。
@@ -215,6 +215,7 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
       const auto = isAutoReply(body);
       await noteEvent(db, 'reply_received', ref, { from: sender, addressee: fromAddressee, auto, kind: fromAddressee && !auto ? replyKind(body) : '', stage: existing.stage, subject: existing.subject || '', text: ownWords(body).slice(0, 2000) });
       if (existing.stage === 'waiting' || existing.stage === 'reminded') {
+        if (signed && fromAddressee && !auto) await replyStep(db, existing, sender, ownWords(body).slice(0, 2000), step);
         const [seen] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${ref} and detail=${sender}`;
         if (!seen) {
           await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'reply', ${ref}, ${sender})`.catch(() => {});
@@ -264,6 +265,28 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
   return true;
 }
 
+/** 这封信是在哪段网页对话里点出去的。取最早那一次：案号印在标题上，收信人之后也看得到，后来的点击不能把对话认到别人头上。 */
+async function tappedFrom(db, ref) {
+  const [tap] = await db`select vid from fretgone.funnel_event where flow='letter_ref' and ref=${ref} and vid is not null order by id limit 1`.catch(() => []);
+  return tap;
+}
+
+/**
+ * 对方回信到了：和到期走同一条路（lib/fretgone/brain/due-step.ts）。只认收信人本人、不是自动回复、发信域名核验过的；
+ * 认得出网页对话才记待办。同一案同一回信人只记一次，单独判重：自动回复不占这一次。FRETGONE_REPLY_LIVE=0 关。
+ * 收信在一个事务里，网站读不到还没提交的待办，所以 step 只把它交给收信程序，提交以后再叫网站。
+ */
+async function replyStep(db, c, sender, reply, step) {
+  if (process.env.FRETGONE_REPLY_LIVE === '0' || !reply) return;
+  const tap = await tappedFrom(db, c.reference);
+  if (!tap) return;
+  const [seen] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply_ai' and ref=${c.reference} and detail=${sender}`;
+  if (seen) return;
+  await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'reply_ai', ${c.reference}, ${sender})`;
+  const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${`web:${tap.vid}`}, 'waiting', ${JSON.stringify({ case: c.reference, letter: c.letter, reply })}) returning id::int as id`;
+  step?.({ vid: tap.vid, id: made.id });
+}
+
 /** 到期的个案：先改状态再发，绝不重复发。 */
 export async function escalationClock({ db, send, today = fineToday(), step = /** @type {((due: { vid: string, id: number }) => Promise<unknown>) | undefined} */ (undefined) }) {
   const due = await db`update fretgone.escalation_case set stage='reminded', updated_at=now()
@@ -276,8 +299,7 @@ export async function escalationClock({ db, send, today = fineToday(), step = /*
     // 业主没回 DONE，也可能是对方回了、他还没说：有别人回过信的，不算不理。
     const [answered] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${c.reference} limit 1`.catch(() => [true]);
     if (!answered) await countNode(db, 'letter/first', 'ignored', c.reference);
-    // 这封信是在哪段网页对话里点出去的。取最早那一次：案号印在标题上，收信人之后也看得到，后来的点击不能把对话认到别人头上。
-    const [tap] = await db`select vid from fretgone.funnel_event where flow='letter_ref' and ref=${c.reference} and vid is not null order by id limit 1`.catch(() => []);
+    const tap = await tappedFrom(db, c.reference);
     await noteEvent(db, 'follow_due', c.reference, { sent_on: c.sent_on, to: c.recipients || [], subject: c.subject, replied: !!answered }, tap ? `web:${tap.vid}` : null);
     // 认得出对话的记一条待办，叫网站让 AI 在原对话里走一步、得出要说的话（lib/fretgone/brain/due-step.ts，目前只对团队测试生效）。
     // 不等它答完：收信程序别被一次长回答卡住。

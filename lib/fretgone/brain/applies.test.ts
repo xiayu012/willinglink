@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { onlyHis, misapplied, leftOut } from "@/lib/fretgone/brain/applies";
+import { onlyHis, misapplied, leftOut, rightSection } from "@/lib/fretgone/brain/applies";
 import { otherHasLawyer, quorumKept } from "@/lib/fretgone/features/home-kind";
 import { shelve } from "@/lib/fretgone/card/shelve";
 const said = "Florida HOA board will screen buyers without a vote. Needs 75% approval of members quorum.";
@@ -42,3 +42,19 @@ assert.equal(onlyHis(chat, two), [
 assert.equal(onlyHis(onlyHis(chat, two), two), onlyHis(chat, two));
 assert.equal(onlyHis(chat, "I own a condo in Massachusetts."), chat);
 console.log("applies fragments ok");
+
+// 2026-12-24 新路轻测三处引错。
+const ma = "Townhouse in Massachusetts, two units, the other owner will not pay for plowing.";
+assert.ok(misapplied("If it is a homeowners association under Chapter 183B, the board can bill him.", ma));
+assert.ok(!misapplied("Condominiums are under Chapter 183A.", ma));
+assert.ok(!misapplied("Chapter 183B covers time-shares only.", ma));
+assert.equal(rightSection("Under Texas Property Code §209.0056, board meetings must be open."), "Under Texas Property Code §209.0051, board meetings must be open.");
+assert.equal(rightSection("§209.0056 covers notice of a members' vote, not board meetings."), "§209.0056 covers notice of a members' vote, not board meetings.");
+assert.equal(rightSection("Board meetings are §209.0051; §209.0056 is something else."), "Board meetings are §209.0051; §209.0056 is something else.");
+const nc = "I manage an HOA in North Carolina. An owner disputes a towing fine.";
+assert.equal(onlyHis("North Carolina requires a hearing before a fine.", nc), "North Carolina requires a hearing before a fine (unless the declaration sets out its own procedure for this, which then applies).");
+const covered = "A hearing is required before a fine unless your declaration has its own procedure.";
+assert.equal(onlyHis(covered, nc), covered);
+assert.equal(onlyHis("Florida requires a hearing before a fine.", "my HOA in Florida"), "Florida requires a hearing before a fine.");
+assert.equal(onlyHis("North Carolina does not require a hearing for late fees or fines.", nc), "North Carolina does not require a hearing for late fees or fines.");
+console.log("applies said-wrong ok");
