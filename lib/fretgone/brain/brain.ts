@@ -12,6 +12,7 @@ import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { onlyRead, readGate, redoNote, unread } from "./cited";
 import { misapplied, onlyHis, rightSection } from "./applies";
+import { typedOffers } from "./typed-calls";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
 import { claimFeeSaid } from "@/workers/gmail/claim-fee.mjs";
@@ -1428,6 +1429,15 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   };
   /** 这一句发出去会错：说的是别人那部法，或章节号张冠李戴。 */
   const wrongSentence = (s: string) => misapplied(s, theirWords(state)) || rightSection(s) !== s;
+  /** 写成了字的工具调用（typed-calls.ts）：字拿掉，按钮照样递上。 */
+  const runTyped = async (said: string) => {
+    const { text: cut, ids } = typedOffers(said);
+    for (const id of ids) {
+      steps.push(`typed-offer:${id}`);
+      if (!byCard) await useTool("offer_feature", { id });
+    }
+    return cut;
+  };
   /** 发出去之前：没读到的条号和期限摘掉。 */
   const checked = (said: string) => {
     // 先拿掉说的是别人那部法的句子（applies.ts），再核条号和期限。
@@ -1555,7 +1565,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         got.text = (await answerAgain(redo)) || got.text;
         steps.push(`redo-ms:${Date.now() - from}`);
       }
-      got.text = checked(got.text);
+      got.text = checked(await runTyped(got.text));
       // “全部帮我办”，排在最前的却是联名、罢免、开会那一页，而它没动：代码备好并点名，不留在购物车里等他发现。
       const mode = !stripped && channel === "web" && !outsider && offers[0]?.id === "petition" && asksForAll(text) ? petitionMode(theirWords(state)) : null;
       const home = MEETING_STATES.find((x) => x === knownFacts(state.drafts).state || stateNamed(theirWords(state)).includes(x.toLowerCase()));
@@ -1615,7 +1625,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     }
     gate?.flush();
     state.messages.push(got.message);
-    const said = String(got.message.content ?? "").trim();
+    const said = await runTyped(String(got.message.content ?? "").trim());
+    if (got.message.content) got.message.content = said;
     const redo = !got.message.tool_calls?.length && !enough ? redoFor(said) : undefined;
     if (redo) {
       // 这一版不算数：从会话里和要发的话里都拿掉；重答什么也没写时才拿回来（照样过下面的闸）。

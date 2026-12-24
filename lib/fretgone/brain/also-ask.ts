@@ -7,8 +7,9 @@ export const MAX_ALSO_ASK = 3;
 const MAX_LEN = 320;
 const THREAT = /\b(sue|suing|lawsuit|legal action|litigat\w*|attorney|lawyer|court|damages|compensat\w*|police|report you|criminal|or else|pay me|reimburse me)\b|起诉|律师|法院|赔偿|报警/i;
 // 问用户自己的话（“你们协会叫什么，信好写完”）混进来过，结果印在寄给董事会的信里（2026-12-23 线上实测）。
+// “What is the name of the HOA and your name?”成了董事备忘录的第 3 项（2026-12-24 线上实测，18n2fyg）。
 // “你家在哪个州？”也印进过寄给协会的信（2026-12-23，x8b8ar 线上实测）。
-const TO_USER = /^which state\b|\b(?:which|what) state (?:is|are|do) (?:your|you|the) (?:home|house|property|unit|condo|hoa|community|association|live)\b|\b(?:the|this|your) letter (?:can|could|may|will) be (?:finished|completed|sent)\b|\b(?:finish|complete|finali[sz]e) (?:the|this|your) letter\b|\bwhat is (?:the|your) (?:hoa|association|community)(?:'s|’s)? name\b|\bname of your (?:hoa|association|community)\b|\bwhat (?:date|deadline) does (?:the|your) (?:\w+ )?(?:letter|notice) (?:give|say|set)\b/i;
+const TO_USER = /^which state\b|\b(?:which|what) state (?:is|are|do) (?:your|you|the) (?:home|house|property|unit|condo|hoa|community|association|live)\b|\b(?:the|this|your) letter (?:can|could|may|will) be (?:finished|completed|sent)\b|\b(?:finish|complete|finali[sz]e) (?:the|this|your) letter\b|\bwhat is (?:the|your) (?:hoa|association|community)(?:'s|’s)? name\b|\bname of your (?:hoa|association|community)\b|\bwhat (?:date|deadline) does (?:the|your) (?:\w+ )?(?:letter|notice) (?:give|say|set)\b|\bwhat(?:['’]s| is) the name of (?:the|your) (?:hoa|association|community|condo)\b(?!['’]s)|(?:\bwhat(?:['’]s| is| are)|\btell me|\band) your (?:full )?(?:name|address|unit number|lot number)\b/i;
 const CITE = /§+\s*[\w.\-:()]+|\b(?:section|sec\.|chapter|article|statutes?|code|act)\s+[\w.\-:()]*\d[\w.\-:()]*/gi;
 // 说的是“我们查过/读过”的话是对用户讲的，印进他寄给协会的信里就怪了（2026-12-24 线上实测：“…is not something the law we read requires”）。
 const OUR_VOICE = /\b(?:we|i)(?:['’]ve| have)? (?:read|checked|searched)\b|\b(?:we|i)(?:['’]ve| have)? found no\b/i;
