@@ -4,7 +4,7 @@ import type { BrainState } from "./brain";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
 import { personTurns } from "./own-words";
-import { isPleading, letterSpan, ownLetter } from "./own-letter";
+import { isPleading, letterSpan, letterWatch, ownLetter } from "./own-letter";
 import { holdsLetter } from "./selfstep";
 
 type Flags = { test?: unknown; old?: unknown; bare?: unknown; lite?: unknown; form?: unknown; slim?: unknown };
@@ -102,4 +102,12 @@ export async function gateReply<R extends { text: string; state: BrainState; ste
   // 提示放在信前面，免得被当成信的一部分带走。
   const shown = unchecked ? `${/[\u4e00-\u9fff]/.test(said) ? UNCHECKED.zh : UNCHECKED.en}\n\n${text}` : text;
   return { reply: { ...reply, text: shown, steps, usd: (reply.usd ?? 0) + verdict.usd }, blanks, unchecked, check };
+}
+
+/** 邮件里的自写信常常没有称呼行，收信人写在信外面那句“Send this to your manager”里（上线抽问）。
+ *  信里认不出是给谁的，就看那一句：是董事会、经理、管理公司才带追踪编号；提到外人的不带。 */
+export function mailWatch(body: string, talk: string, other?: string): true | "remind" {
+  if (/^[ \t>*]*(?:dear\b|to\b|hello\b|hi\b|attn|attention)/im.test(body)) return letterWatch(body, other);
+  const line = /\b(?:send|email|copy)\b[^.!?\n]{0,80}\b(?:board|manager|management|president)\b[^.!?\n]{0,40}/i.exec(talk)?.[0];
+  return line ? letterWatch(`To ${line}`, other) : letterWatch(body, other);
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { ownWords, withSelfLine } from "./own-words";
 import { SELF_LINE } from "./selfstep";
-import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, wroteThemselves } from "./web-path";
+import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, mailWatch, wroteThemselves } from "./web-path";
 
 // 真用户默认走新路；回退开关和 old 各管各的；邮件短信不动。
 assert.ok(webBare("web", false, {}, undefined));
@@ -28,6 +28,11 @@ assert.deepEqual(mailLetter("Send this.\n\nSubject: Gate fob\n\nDear Board,\nPle
 // 上线抽问的那种：只有主题行，没有称呼和落款，后面问他一句。
 assert.deepEqual(mailLetter("Send this to the manager:\n\nSubject: Gate fob for unit 12\n\nMy gate fob stopped working. Please restore it.\n\nWas it turned off over a fine?"), { own: { subject: "Gate fob for unit 12", body: "My gate fob stopped working. Please restore it." }, talk: "Send this to the manager:\n\nWas it turned off over a fine?" });
 assert.deepEqual(mailLetter("Ask the board in writing."), { talk: "Ask the board in writing." });
+
+assert.equal(mailWatch("My fob stopped.", "Send it with that subject line and copy the board president."), true);
+assert.equal(mailWatch("My tree fell.", "Send this to your neighbor, and copy no one."), "remind");
+assert.equal(mailWatch("My fob stopped.", "Keep a copy."), "remind");
+assert.equal(mailWatch("Dear Neighbor,\nHi.", "Copy the board."), "remind");
 
 const post = "My HOA turned off my gate fob and nobody answers my emails.";
 assert.ok(maySelfstep(undefined, post, 5_000));
