@@ -1,5 +1,6 @@
-// 填卡这一步（2026-12-24）：给模型的参数结构、填回来的校验、接到购物车。还没接线：
-// 模型读到的那句说明要 jimmy 点头，这里故意不写；接的时候把它和 CARD_SCHEMA 一起做成一个工具，填回来交给 cartFromFill。
+// 填卡这一步（2026-12-24 接线）：网页聊天每轮另调一次小模型填卡，代码校验后走 cartFor，把该有的步放进购物车。
+// 模型读到的只有下面那一句（jimmy 2026-12-24 批的原句，一个字不加）、格子名、选项和他本人说的话。不动大脑总说明和别的工具。
+import { gateway, type GatewayMessage } from "@/lib/fretgone/brain/gateway";
 import { CARD_CELLS, CARD_HAS, CARD_STATES, checkCards, type Card } from "./card";
 import { cartFor, MOST } from "./cart";
 
@@ -31,4 +32,32 @@ export function cartFromFill(raw: unknown): { cards: Card[]; now: string[]; late
   const now = takeTurns(carts.map((c) => c.now)).slice(0, MOST);
   const later = takeTurns(carts.map((c) => c.later)).filter((id) => !now.includes(id)).slice(0, MOST - now.length);
   return { cards: read.cards, now, later };
+}
+
+const TOOL = { type: "function" as const, function: { name: "record_matter", description: "Record the facts of this person's matter in the fixed slots. Fill only what they have said. Use unknown for anything they have not said.", parameters: CARD_SCHEMA } };
+
+// 那一句叫它没说到的填 unknown，多数格子的选项里没有 unknown：代码归到 other（“填不进”），不因此整张作废。
+function settle(raw: unknown) {
+  const cards = (raw as { cards?: unknown } | null)?.cards;
+  if (!Array.isArray(cards)) return raw;
+  return { cards: cards.map((c) => {
+    if (!c || typeof c !== "object") return c;
+    const out = { ...(c as Record<string, unknown>) };
+    for (const [cell, values] of Object.entries(CARD_CELLS)) if (out[cell] === "unknown" && !(values as readonly string[]).includes("unknown")) out[cell] = "other";
+    if (Array.isArray(out.has)) { const has = out.has.filter((h) => h !== "unknown"); out.has = has.length ? has : ["none"]; }
+    if (Array.isArray(out.also)) out.also = out.also.filter((h) => h !== "unknown");
+    return out;
+  }) };
+}
+
+/** said：他本人说过的话，一句一条。调不通、没填或不合格都回空车，聊天照旧。 */
+export async function fillCard(said: string[], { call = gateway } = {}): Promise<{ cards: Card[] | null; now: string[]; usd: number; ms: number }> {
+  const began = Date.now();
+  const messages: GatewayMessage[] = said.filter((s) => s.trim()).map((s) => ({ role: "user", content: s.slice(-6000) }));
+  const got = messages.length ? await call({ system: "", note: "", messages, tools: [TOOL], toolChoice: TOOL.function.name, timeout: 8000, maxTokens: 1500 }) : null;
+  let raw: unknown = null;
+  try { raw = JSON.parse(got?.message.tool_calls?.[0]?.function.arguments ?? "null"); } catch {}
+  const read = raw ? cartFromFill(settle(raw)) : null;
+  if (read && !read.cards) console.warn("card rejected", read.problems.join("; ").slice(0, 300));
+  return { cards: read?.cards ?? null, now: read?.cards ? read.now : [], usd: got?.usd ?? 0, ms: Date.now() - began };
 }

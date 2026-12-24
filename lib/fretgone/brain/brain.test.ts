@@ -1068,3 +1068,15 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
 }
 console.log("brain ok");
 })();
+
+// 卡上查出来的步进车：挑得最准的那一样在前，接着是卡的，最多三样。
+(async () => {
+  const r = await talk(undefined, "My Texas HOA will not fix the roof leak", {
+    call: script({ content: "I hear you." }),
+    pick: (async () => ({ ok: true, ids: ["repair", "public-records", "ask-owners"], top: "", usd: 0 })) as never,
+    fill: (async () => ({ cards: [{}], now: ["written-answer", "no-such-feature", "repair"], usd: 0.001, ms: 5 })) as never,
+  });
+  assert.deepEqual(r!.offers!.slice(0, 3).map((o) => o.id), ["repair", "written-answer", "public-records"]);
+  assert.equal(r!.offers!.length, 3);
+  console.log("ok: card cart merged");
+})();

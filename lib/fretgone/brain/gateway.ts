@@ -12,7 +12,7 @@ type Usage = { cost?: number };
 type Chunk = { choices?: { delta?: { reasoning_details?: { index?: number; type?: string; text?: string; signature?: string; data?: string }[]; content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[]; usage?: Usage; error?: { message?: string } };
 
 /** 逐字流回：onText 每收到一小段就叫一次，人不用对着空白等。 */
-export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText, urgent = false, json = false, timeout = 50_000, maxTokens = 4000, effort }: { /** 思考力度。 */ effort?: string; urgent?: boolean; json?: boolean; timeout?: number; maxTokens?: number; system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void }): Promise<{ message: GatewayMessage; usd: number } | null> {
+export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText, urgent = false, json = false, timeout = 50_000, maxTokens = 4000, effort, toolChoice }: { /** 思考力度。 */ effort?: string; urgent?: boolean; json?: boolean; timeout?: number; maxTokens?: number; system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void; /** 指定必须调的那个工具。 */ toolChoice?: string }): Promise<{ message: GatewayMessage; usd: number } | null> {
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   if (!key) return null;
   try {
@@ -26,9 +26,10 @@ export async function gateway({ system, note, messages, tools, model = BRAIN_MOD
         stream: true,
         stream_options: { include_usage: true },
         // 系统提示拆成两段时缓存不生效（2026-12-19 实测写入 0）：所以日期和渠道放进第一句用户消息，系统提示一字不变。
-        messages: [{ role: "system", content: system }, ...messages.map((m, i) => (i === 0 && note ? { ...m, content: `[${note}]\n${m.content}` } : m))],
+        messages: [...(system ? [{ role: "system", content: system }] : []), ...messages.map((m, i) => (i === 0 && note ? { ...m, content: `[${note}]\n${m.content}` } : m))],
         providerOptions: { gateway: { caching: "auto" } },
         ...(tools.length ? { tools } : {}),
+        ...(toolChoice ? { tool_choice: { type: "function", function: { name: toolChoice } } } : {}),
         ...(effort ? { reasoning: { effort } } : {}),
       }),
       signal: AbortSignal.timeout(timeout),
