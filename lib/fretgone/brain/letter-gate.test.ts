@@ -68,5 +68,6 @@ assert.equal(run("Your half is $320.", "Total is about $640 over four storms.").
 assert.ok(run("Your half is $350.", "Total is about $640.").text.includes("[amount]"));
 assert.ok(run("We paid the plow company:", "My neighbor will not split plowing.").text.includes("We paid the plow company:"));
 assert.deepEqual(gateLetters(wrap("The same section limits fines to $100 per violation."), "I got a $250 fine.", "a fine may not exceed $100 per violation").blanks, 0);
+assert.equal(run("Your half comes to $320.\nPlease pay me $320 by Friday.", "Total is about $640 over four storms.").blanks, 0);
 console.log("ok: letter-gate");
 process.exit(0);
