@@ -25,5 +25,11 @@ assert.ok(law.text.includes("§720.303(4)") && law.text.includes("Section [numbe
 const quoted = gateLetters("I sent nothing yet.\n\n> Dear Board,\n> I was told the board voted to fine me.\n> Thank you,", "My fob is off.");
 assert.ok(quoted.text.startsWith("I sent nothing yet.\n\n> Dear Board,\n> " + HAPPENED), quoted.text);
 assert.ok(ownLetter(quoted.text));
+// 线上实测查出的三处误抹（2026-12-24）：分位、“Under Fla.”、部门名里的 Mobile Homes。
+{
+  const letter = (s: string) => gateLetters(`Subject: x\n\nDear Board,\n\n${s}\n\nSincerely,\n[Your name]`, "I got a $100 fine. I am in Florida.").text.split("\n")[4];
+  for (const s of ["Please withdraw the $100.00 fine.", "Under Fla. Stat. §718.111(12), records are open.", "Send it to the Division of Condominiums, Timeshares, and Mobile Homes."]) assert.equal(letter(s), s);
+  assert.equal(letter("Please refund the $250.00 charge."), "Please refund the [amount] charge.");
+}
 console.log("ok: letter-gate");
 process.exit(0);

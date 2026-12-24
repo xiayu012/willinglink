@@ -20,7 +20,7 @@ const OFFICERS = "President|Vice President|Treasurer|Secretary|Chairman|Chairwom
 const TITLED = new RegExp(`\\b(?:(${OFFICERS})|Mr\\.|Mrs\\.|Ms\\.|Dr\\.) ((?:[A-Z][a-z'-]+(?: [A-Z][a-z'-]+)?)|\\[[^\\]\\n]*\\])`, "g");
 const OFFICER_ALONE = /\b(president|treasurer|chairman|chairwoman|chairperson)\b/gi;
 /** 大写但不是人名的词。 */
-const NOT_A_NAME = new Set(("Board Directors Director Association Owners Owner Homeowners Homeowner Manager Management Property Community Condominium Committee Architectural Review Statutes Statute Code Civil Revised Act Fair Housing Department Urban Development Attorney General Court Small Claims United States Postal Service Certified Mail Return Receipt Dear Sir Madam To The Of Re Subject Section Article Rule Declaration Bylaws Rules Regulations Covenants Restrictions Governing Documents Sincerely Thank Thanks Regards Best Kind Warm Respectfully Cordially Hello Hi Please If I We You My Our Your This That Florida California Texas Virginia Washington Arizona Nevada Colorado Carolina North South New York Jersey Illinois Georgia Massachusetts Maryland Oregon Ohio Michigan Pennsylvania Hawaii Utah Tennessee Alabama County City Disabilities Americans Federal Law Annual Special Meeting Email Phone Address Name Date January February March April May June July August September October November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday HOA").split(" "));
+const NOT_A_NAME = new Set(("Under Fla Mobile Homes Timeshares Division Board Directors Director Association Owners Owner Homeowners Homeowner Manager Management Property Community Condominium Committee Architectural Review Statutes Statute Code Civil Revised Act Fair Housing Department Urban Development Attorney General Court Small Claims United States Postal Service Certified Mail Return Receipt Dear Sir Madam To The Of Re Subject Section Article Rule Declaration Bylaws Rules Regulations Covenants Restrictions Governing Documents Sincerely Thank Thanks Regards Best Kind Warm Respectfully Cordially Hello Hi Please If I We You My Our Your This That Florida California Texas Virginia Washington Arizona Nevada Colorado Carolina North South New York Jersey Illinois Georgia Massachusetts Maryland Oregon Ohio Michigan Pennsylvania Hawaii Utah Tennessee Alabama County City Disabilities Americans Federal Law Annual Special Meeting Email Phone Address Name Date January February March April May June July August September October November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday HOA").split(" "));
 const FULL_NAME = /\b([A-Z][a-z'-]+) (?:[A-Z]\. )?([A-Z][a-z'-]+)\b/g;
 
 /** 说错一个就害人的词：他没提过，带着它说“我”“您那份”的句子整句换掉。同一行算一个意思。 */
@@ -60,11 +60,13 @@ function gateText(text: string, said: string): { text: string; blanks: number } 
   const theirs = new Set(contentWords(said));
   const theyWrote = (x: string) => low.includes(x.toLowerCase());
   const numbers = new Set((said.match(/\d[\d,]*/g) ?? []).map(digits));
+  // 钱按数值比：他贴的通知写 $100.00、他说 $100，是同一笔。
+  const amounts = new Set((said.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((x) => Number(x.replace(/,/g, ""))));
   let blanks = 0;
   const blank = (mark: string) => { blanks++; return mark; };
   const facts = (s: string) => s
     .replace(DATE, (m) => (theyWrote(m) || theyWrote(m.replace(/,? \d{4}$/, "")) ? m : blank("[date]")))
-    .replace(MONEY, (m) => (numbers.has(digits(m)) ? m : blank("[amount]")))
+    .replace(MONEY, (m) => (amounts.has(Number(m.replace(/[^\d.]/g, ""))) ? m : blank("[amount]")))
     .replace(EMAIL, (m) => (theyWrote(m) ? m : blank("[email]")))
     .replace(PHONE, (m) => (digits(said).includes(digits(m)) ? m : blank("[phone]")))
     .replace(STREET, (m) => (theyWrote(m.replace(/\.$/, "")) ? m : blank("[address]")))
