@@ -12,6 +12,9 @@ import { readAloud, useMic } from "./use-mic";
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
 // 页面只管显示，说什么、推荐什么、问什么全由 AI 定（lib/fretgone/brain）。
 type Line = { who: "you" | "ai"; text: string };
+// 团队自己看“减到底”测试模式用：网址带 ?bare=1 时请求带上测试开关。服务器只认团队 cookie，普通访客带了也无效。
+const trial = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("bare") === "1";
+
 type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信（只有团队测试请求会带回）。 */ own?: { subject: string; body: string }; hotline?: string };
 const KEY = "fg-brain";
 // 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
@@ -133,7 +136,7 @@ export function BrainChat() {
     setDoing("");
     setChat({ ...before, lines, offer: undefined });
     try {
-      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending, ready }) });
+      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending, ready, ...(trial() ? { test: true, bare: true, selfstep: true } : {}) }) });
       if (!res.ok || !res.body) throw new Error(String(res.status));
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
