@@ -67,7 +67,7 @@ function push(f: string): K[] {
   const watch = typeof m.watch === "function" ? m.watch(a) : m.watch !== false;
   if (!watch) return [];
   if (watch === "group") return ["homes"];
-  if (watch === "bcc") return [...reach(f), "them"];
+  if (watch === "remind") return [...reach(f), "them"];
   const subject = typeof m.subject === "string" ? m.subject : m.subject(a, "");
   return ["them", "meet", "homes", ...(/court/i.test(nextSteps(subject, "x", "g").join("\n")) ? (["court"] as K[]) : [])];
 }

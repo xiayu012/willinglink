@@ -32,7 +32,7 @@ export function ThirdPartyForm() {
         <h2>Your letter</h2>
         <p><strong>{letter.subject}</strong></p>
         <p className={styles.pre}>{letter.body}</p>
-        <DraftLinks watch="bcc" className={styles.primary} to={to} subject={letter.subject} body={letter.body} />
+        <DraftLinks watch="remind" className={styles.primary} to={to} subject={letter.subject} body={letter.body} />
         <button type="button" className={styles.secondary} onClick={() => { void navigator.clipboard.writeText(`${letter.subject}\n\n${letter.body}`).then(() => setCopied(true)).catch(() => {}); }}>{copied ? "Copied" : "Copy the letter"}</button>
       </section>
     </>

@@ -189,8 +189,9 @@ main().catch((e) => { console.error(e); process.exit(1); });
   const body = r(out, { ...c, subject: 'Your work near my home' }).body;
   assert.doesNotMatch(body, /board meeting|each director|FG-GA-/);
   assert.match(body, /let the board know/);
-  assert.match(body, /Send it in one tap: mailto:a@b\.com\?cc=&[^ \n]*&bcc=contact%40fretgone\.com/);
+  assert.match(body, /Send it in one tap: mailto:a@b\.com\?cc=&subject=Second%20request[^&\s]*&body=/);
+  assert.doesNotMatch(body.match(/Send it in one tap: (\S+)/)[1], /contact%40|FG-ES/);
   assert.match(r(out, { ...c, subject: 'Final request: refund owed to our association' }).body, /Tell the other directors/);
-  assert.match(sentAck(out, { sentOn: '2026-12-01', due: '2026-12-15', hasRecipients: true }).body, /blind copy/);
+  assert.match(sentAck(out, { sentOn: '2026-12-01', due: '2026-12-15', hasRecipients: true }).body, /You told us you sent/);
   console.log('ok: outsider follow-up');
 }

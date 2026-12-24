@@ -9,7 +9,7 @@ import { escalationTag, groupTag, newEscalationRef, newGroupRef, newOutsideRef }
 // 只给“业主写给对方、对方该回话”的信打开；罚款、账单有自己的跟进，不开。发信的永远是业主自己。
 export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled: off, watch = false, zh = false }: {
   zh?: boolean;
-  to?: string; cc?: string; subject: string; body: string; className: string; onOpen?: () => void; disabled?: boolean; watch?: boolean | "group" | "bcc";
+  to?: string; cc?: string; subject: string; body: string; className: string; onOpen?: () => void; disabled?: boolean; watch?: boolean | "group" | "remind";
 }) {
   const e = encodeURIComponent;
   // 首页是部署时生成好的静态页：服务器那份链接里的追踪编号人人相同，日期也停在部署那天，而 React 接管页面时不会改已有的 href。
@@ -17,23 +17,29 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const disabled = off || !ready;
-  const [ref] = useState(() => (watch === "group" ? newGroupRef() : watch === "bcc" ? newOutsideRef() : newEscalationRef()));
-  // "bcc"：收信的是小区以外的人，只密送我们，对方看不到我们的地址。
-  const bcc = watch === "bcc" ? "contact@fretgone.com" : "";
-  const bccQ = bcc ? `&bcc=${e(bcc)}` : "";
-  const cc = watch && !bcc ? [...new Set([ccIn, "contact@fretgone.com"].filter(Boolean))].join(",") : ccIn;
+  const [ref] = useState(() => (watch === "group" ? newGroupRef() : watch === "remind" ? newOutsideRef() : newEscalationRef()));
+  // "remind"：收信的是小区以外的人，信里没有我们。业主寄出后点一下，从自己邮箱发一封只给我们的“寄了”。
+  const remind = watch === "remind";
+  if (remind) watch = false;
+  const cc = watch ? [...new Set([ccIn, "contact@fretgone.com"].filter(Boolean))].join(",") : ccIn;
   const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
   const note = watch ? (
     <details style={{ margin: "6px 0 0", fontSize: 14 }}>
-      <summary style={{ cursor: "pointer", color: "#3f4a43", minHeight: 44, display: "flex", alignItems: "center", fontSize: 15 }}>{watch === "bcc" ? (zh ? "为什么密送 contact@fretgone.com" : "Why this blind copies contact@fretgone.com") : zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
+      <summary style={{ cursor: "pointer", color: "#3f4a43", minHeight: 44, display: "flex", alignItems: "center", fontSize: 15 }}>{zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
       <p style={{ margin: "6px 0 0" }}>
-      {watch === "bcc"
-        ? zh ? "信会密送 contact@fretgone.com，对方看不到。14 天后我们给您写好第二封；对方回了就回一个 DONE。不想要就删掉密送。" : "Your email blind copies contact@fretgone.com; the other side does not see it. In 14 days we write you a second letter; reply DONE to us if they have answered. Remove the blind copy if you do not want that."
-        : watch === "group"
+      {watch === "group"
         ? zh ? "信会抄送 contact@fretgone.com。请邻居点“回复全部”，7 天后我们把回复数发给您。不想要就删掉抄送。" : "Your email copies contact@fretgone.com. Ask neighbors to Reply all and we email you the totals in 7 days. Remove the copy if you do not want that."
         : zh ? "信会抄送 contact@fretgone.com：14 天没人回，我们给您写好第二封。不想要就删掉抄送。" : "Your email copies contact@fretgone.com: if no one answers in 14 days we send you a second letter. Remove the copy if you do not want that."}
       </p>
     </details>
+  ) : remind ? (
+    <p style={{ margin: "6px 0 0", fontSize: 15 }}>
+      {zh ? "信里没有我们。寄出以后，" : "We are not on this letter. After you send it, "}
+      <a style={{ textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 44 }}
+        href={disabled ? undefined : `mailto:contact@fretgone.com?subject=${e(`${subjectIn} ${escalationTag(ref)}`)}&body=${e(`${to ? `To: ${to}\n\n` : ""}${body}`)}`}>
+        {zh ? "告诉我们一声，14 天后提醒您" : "tell us, and we remind you in 14 days"}
+      </a>
+    </p>
   ) : null;
   // 手机上 mailto 会打开自带邮件 App，最顺手，放第一个；电脑上先给网页版。
   const [mobile, setMobile] = useState(false);
@@ -45,11 +51,11 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   }, []);
   // 2026-12-11 jimmy：手机上点 Gmail 竟然打开网页版。手机上改成直接打开 Gmail / Outlook App；
   // 没装 App 时（页面 1.5 秒后还在前台）退回网页版。电脑照旧开网页版。
-  const mailto = `${e(to)}?cc=${e(cc)}${bccQ}&subject=${e(subject)}&body=${e(body)}`;
+  const mailto = `${e(to)}?cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`;
   const appHref = (app: "gmail" | "outlook", web: string) => {
     if (os === "ios") return app === "gmail"
-      ? `googlegmail://co?to=${e(to)}&cc=${e(cc)}${bccQ}&subject=${e(subject)}&body=${e(body)}`
-      : `ms-outlook://compose?to=${e(to)}&cc=${e(cc)}${bccQ}&subject=${e(subject)}&body=${e(body)}`;
+      ? `googlegmail://co?to=${e(to)}&cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`
+      : `ms-outlook://compose?to=${e(to)}&cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`;
     if (os === "android") return `intent:${mailto}#Intent;scheme=mailto;package=${app === "gmail" ? "com.google.android.gm" : "com.microsoft.office.outlook"};S.browser_fallback_url=${e(web)};end`;
     return web;
   };
@@ -64,9 +70,9 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     window.location.href = href;
   };
   const links = [
-    { label: "Open in Gmail", href: `https://mail.google.com/mail/?view=cm&fs=1&to=${e(to)}&cc=${e(cc)}${bccQ}&su=${e(subject)}&body=${e(body)}`, web: true },
-    { label: "Open in Outlook", href: `https://outlook.live.com/mail/0/deeplink/compose?to=${e(to)}&cc=${e(cc)}${bccQ}&subject=${e(subject)}&body=${e(body)}`, web: true },
-    { label: "Other email app", href: `mailto:${e(to)}?cc=${e(cc)}${bccQ}&subject=${e(subject)}&body=${e(body)}`, web: false },
+    { label: "Open in Gmail", href: `https://mail.google.com/mail/?view=cm&fs=1&to=${e(to)}&cc=${e(cc)}&su=${e(subject)}&body=${e(body)}`, web: true },
+    { label: "Open in Outlook", href: `https://outlook.live.com/mail/0/deeplink/compose?to=${e(to)}&cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`, web: true },
+    { label: "Other email app", href: `mailto:${e(to)}?cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`, web: false },
   ];
   if (mobile) links.unshift({ ...links.pop()!, label: zh ? "打开邮件发送" : "Open email app" });
   if (mobile) {

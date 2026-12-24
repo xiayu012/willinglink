@@ -44,7 +44,7 @@ export function sentAck(ref, { sentOn, due, hasRecipients }) {
   if (isOutside(ref)) return {
     subject: `We will check on your letter in ${ESCALATION_DAYS} days ${escalationTag(ref)}`,
     body: [
-      `We got your blind copy of the letter you sent on ${longDate(sentOn)}. The other side does not see our address.`,
+      `You told us you sent your letter on ${longDate(sentOn)}. The other side never sees us.`,
       '',
       `On ${longDate(due)} we will email you a second letter that is already written, for you to send yourself. We never send anything to them for you.`,
       '',
@@ -138,8 +138,8 @@ export function reminderEmail(ref, c) {
   const subject = `Second request — ${c.subject || 'my earlier letter'} ${escalationTag(ref)}`;
   const outside = isOutside(ref);
   const body = secondLetter({ letter: c.letter, sentOn: c.sent_on, subject: c.subject, today: c.today, outside });
-  // 小区以外的收信人：第二封也只密送我们。
-  const href = outside ? `${mailtoHref({ to: c.to || [], cc: '', subject, body })}&bcc=${encodeURIComponent('contact@fretgone.com')}` : mailtoHref({ to: c.to || [], subject, body });
+  // 小区以外的收信人：第二封里没有我们，主题也不带编号。
+  const href = mailtoHref(outside ? { to: c.to || [], cc: '', subject: subject.replace(` ${escalationTag(ref)}`, ''), body } : { to: c.to || [], subject, body });
   const steps = outside ? tellYourSide(String(c.subject || ''), longDate(c.sent_on))
     : nextSteps(c.subject, longDate(c.sent_on), newGroupRef(), asksForRecords(c.letter) ? everyHomeUrl(`ES:${ref}`) : '')
   if (!steps.length) steps.push(...otherHomes(longDate(c.sent_on), newGroupRef()));
@@ -205,6 +205,7 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
     return true;
   }
   const sent = parseSentLetter({ subject, body, sender, recipients, mailbox });
+  if (isOutside(ref)) sent.letter = sent.letter.replace(/^\s*To:.*\n+/, ''); // “寄了”那封开头的 To: 行只是告诉我们寄给了谁
   if (sent.letter.length < 40) return true; // 不是一封信（空的、只有一句），不记
   const due = addDays(today, ESCALATION_DAYS);
   const created = await db`insert into fretgone.escalation_case (reference, owner_email, recipients, subject, letter, stage, sent_on, follow_due)

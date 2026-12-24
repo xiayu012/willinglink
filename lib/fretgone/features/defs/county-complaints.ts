@@ -13,7 +13,7 @@ export const countyComplaints: FeatureManifest = {
   card: { group: "money", button: "Ask for a written result", text: "The county keeps sending notices because someone keeps complaining? Ask for a written result on each one, and for the next complaint to be checked against it first." },
   steps: (a) => countySteps(facts(a)),
   recipient: "The code enforcement office's email",
-  watch: "bcc",
+  watch: "remind",
   // 收信的是县市，不是协会：不让程序往信里补一句管协会的法。各地执法条例没有查，信里不引。
   lawSwept: true,
   fields: [

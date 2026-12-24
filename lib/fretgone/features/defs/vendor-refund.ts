@@ -36,7 +36,7 @@ export const vendorRefund: FeatureManifest = {
     { key: "role", kind: "text", label: "Your role (e.g. President)", about: "the sender's role, if said" },
   ],
   // 收信的是供应商和政府部门，不是协会：信里的编号是三条出路，不接别的追问，也不出写给协会的跟进信。
-  watch: "bcc",
+  watch: "remind",
   noAsks: true,
   subject: "Final request: refund owed to our association",
   second: (a) => ({ title: "To the office that licenses the trade", recipient: "Your state’s licensing office for this trade", subject: "Question about a licensed company: complaint and bond", body: vendorLicenseInquiry(facts(a)), watch: false }),
