@@ -3,7 +3,7 @@
 import type { BrainState } from "./brain";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
-import { personTurns } from "./own-words";
+import { eventFacts, personTurns } from "./own-words";
 import { isPleading, letterSpan, letterWatch, ownLetter } from "./own-letter";
 import { holdsLetter } from "./selfstep";
 
@@ -39,7 +39,7 @@ export function maySelfstep(before: BrainState | undefined, words: string, spent
 export const UNCHECKED = { en: "I could not check the facts in the letter below this time. Please read them over before you send it.", zh: "下面这封信里的事实这次没能核对，寄出前请您自己看一遍。" };
 
 /** 把关时认的证据：他自己打的话和传的文件。代码替他说的那句、系统通知都不算。 */
-export const hisWords = (state: BrainState) => personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n");
+export const hisWords = (state: BrainState) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages)].join("\n\n");
 
 const MARK = "\nWhat they just wrote:\n";
 

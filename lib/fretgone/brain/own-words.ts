@@ -13,7 +13,22 @@ export const ownWords = (content: unknown) => { const x = String(content ?? "");
 
 const NOTICE = /^(\[Notice from our system|This is an automatic notice, not typed by the person:)/;
 
+/** 通知里原信后面那一段真材料的开头行（due-step.ts 用同一份）。原句都是 jimmy 批过的。 */
+export const REPLY_LABEL = "Their reply, as received:";
+export const PHOTO_LABEL = "Their photo record, times in US Pacific:";
+export const ANSWERS_LABEL = "The answers, counted:";
+
 type Message = { role: string; content?: unknown };
+
+/** 通知带来的真材料：对方的回信、照片记录、各户计票。出信把关把它们当证据（2026-12-24 四件事连走：信里写“15 户要求重开”被当成他没说过）。
+ *  通知里附的那封原信是 AI 写的，不算。只有回信那种是别人写的，也只证明“对方这样说过”。 */
+export const eventFacts = (messages: Message[]): string[] =>
+  messages.flatMap((m) => {
+    if (m.role !== "user" || !isNotice(m.content)) return [];
+    const text = String(m.content ?? "");
+    const at = Math.max(...[REPLY_LABEL, PHOTO_LABEL, ANSWERS_LABEL].map((l) => text.lastIndexOf(`\n\n${l}\n\n`)));
+    return at < 0 ? [] : [text.slice(at).trim()];
+  });
 
 /** 会话里的这条用户消息是不是系统通知（邮件渠道前面垫了往来背景，通知在“他刚写的”后面）。 */
 export const isNotice = (content: unknown) => NOTICE.test(String(content ?? "").split("\nWhat they just wrote:\n").at(-1) ?? "");

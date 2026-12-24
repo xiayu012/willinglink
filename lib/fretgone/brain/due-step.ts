@@ -6,6 +6,9 @@
 //   flow='trial_state' / 'trial_state_live'：团队测试 / 真用户对话的底稿（整段 state）。
 import postgres from "postgres";
 import { ownLetter } from "./own-letter";
+import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL } from "./own-words";
+
+export { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL };
 
 /** 给模型读的唯一一句话。jimmy 2026-12-24 批准的原话，一个字不改、不加；同日他又回“行”：只把 14 换成实际过了几天。后面接信的原文。 */
 export const dueNotice = (days = 14) => `This is an automatic notice, not typed by the person: ${days} days have passed since they sent the letter below.`;
@@ -14,15 +17,12 @@ export const dueWords = (letter: string, days?: number) => `${dueNotice(days)}\n
 
 /** 对方回信到了的那一步给模型读的两行。jimmy 2026-12-24 点赞批准的原话：一个字不改、不加。排法：第一行、原信、第二行、回信。 */
 export const REPLY_NOTICE = "This is an automatic notice, not typed by the person: someone they sent the letter below to has replied.";
-export const REPLY_LABEL = "Their reply, as received:";
 export const replyWords = (letter: string, reply: string) => `${REPLY_NOTICE}\n\n${letter}\n\n${REPLY_LABEL}\n\n${reply.slice(0, 2000)}`;
 /** 照片记录添了照片那一步给模型读的两行。jimmy 2026-12-24 20:32 回“行”批准的原句：一个字不改、不加。排法：第一行、原信、第二行、照片记录。 */
 export const PHOTO_NOTICE = "This is an automatic notice, not typed by the person: they have added photos to their photo record. The letter from this conversation and the record are below.";
-export const PHOTO_LABEL = "Their photo record, times in US Pacific:";
 export const photoWords = (letter: string, photos: string) => `${PHOTO_NOTICE}\n\n${letter}\n\n${PHOTO_LABEL}\n\n${photos.slice(0, 2000)}`;
-/** 每户表态收齐或到期那一步给模型读的两行（新字，等 jimmy 批）。排法：第一行、原信、第二行、每个选项一行票数。 */
+/** 每户表态收齐或到期那一步给模型读的两行。jimmy 2026-12-24 20:32 回“行”批准的原句：一个字不改、不加。排法：第一行、原信、第二行、每个选项一行票数。 */
 export const ANSWERS_NOTICE = "This is an automatic notice, not typed by the person: the homes they asked have answered, or the time to answer has ended. The letter from this conversation and the answers are below.";
-export const ANSWERS_LABEL = "The answers, counted:";
 export const answersWords = (letter: string, answers: string) => `${ANSWERS_NOTICE}\n\n${letter}\n\n${ANSWERS_LABEL}\n\n${answers.slice(0, 2000)}`;
 /** 这段对话里它最近写的那封信；没有就是空的。 */
 export function lastLetter(messages: { role: string; content?: unknown }[]) {

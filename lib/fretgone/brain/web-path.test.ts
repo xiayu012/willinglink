@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { ownWords, withSelfLine } from "./own-words";
+import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ownWords, withSelfLine } from "./own-words";
+import { gateLetters } from "./letter-gate";
 import { SELF_LINE } from "./selfstep";
 import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, mailWatch, wroteThemselves } from "./web-path";
 
@@ -52,6 +53,11 @@ assert.equal(hisWords(state), post);
 assert.equal(hisWords({ drafts: [], messages: [{ role: "user", content: withSelfLine(post) }] }), post);
 assert.equal(ownWords(`${post}\n\n${SELF_LINE}`), post);
 assert.equal(ownWords(post), post);
+// 照片、表态、回信那几步：通知后半段的真材料算证据，附的那封原信不算。
+const told = (label: string, facts: string) => ({ role: "user" as const, content: `This is an automatic notice, not typed by the person: something came in.\n\nDear Board,\nI always pay on time.\n\n${label}\n\n${facts}` });
+const seen = hisWords({ drafts: [], messages: [{ role: "user", content: post }, told(PHOTO_LABEL, "1. Dec 24, 2026, 1:40 PM: padlock"), told(ANSWERS_LABEL, "Reopen: 15"), told(REPLY_LABEL, "The board meets January 19.")] });
+assert.ok(seen.startsWith(post) && seen.includes("padlock") && seen.includes("Reopen: 15") && seen.includes("January 19") && !seen.includes("always pay"));
+assert.equal(gateLetters("Dear Board,\nThe door was locked on December 24, 2026. You meet on January 19.\n\nThank you,\n[Your name]", seen).blanks, 0);
 const flag = async (said: string, list: string[]) => { assert.equal(said, post); return { flagged: new Set(list.filter((x) => x.includes("violation"))), usd: 0.001, ok: true }; };
 const fail = async () => ({ flagged: new Set<string>(), usd: 0, ok: false });
 (async () => {

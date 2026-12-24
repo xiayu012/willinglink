@@ -70,10 +70,13 @@ function lineParts(line: string): { lead: string; rest: string; judged: string[]
 }
 const asked = (s: string) => /[A-Za-z\u4e00-\u9fff]/.test(s.replace(/\[[^\]\n]*\]/g, ""));
 
+/** “dec 24”和“december 24”是同一天（照片记录的时间用缩写）。 */
+const longMonths = (s: string) => s.replace(/\b(jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.? (?=\d)/g, (_, m: string) => `${EN_MONTHS.find((x) => x.toLowerCase().startsWith(m.slice(0, 3)))!.toLowerCase()} `);
+
 /** 一段信：逐行逐句看。judge 说他没说过的句子记进 check，一个字不动；代码核不上的日期、钱、称呼只换那个词。 */
 function gateText(text: string, said: string, law: string, flagged: Set<string>): { text: string; blanks: number; check: string[] } {
-  const low = said.toLowerCase();
-  const theyWrote = (x: string) => low.includes(x.toLowerCase());
+  const low = longMonths(said.toLowerCase());
+  const theyWrote = (x: string) => low.includes(longMonths(x.toLowerCase()));
   const numbers = new Set((said.match(/\d[\d,]*/g) ?? []).map(digits));
   const value = (x: string) => Number(x.replace(/[^\d.]/g, ""));
   const lawSums = new Set((law.match(MONEY) ?? []).map(value));
