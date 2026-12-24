@@ -3,7 +3,7 @@
 // 这个人（含 fretgone.binding 里绑定的键）在发出以后从任何渠道来过话才记 replied；等够了没动静就换一条没试过的；都试完记 failed；记了 failed 以后才回话的，还是改记 replied（回晚了也是回），看 30 天。
 // 发的时候就出错的那一次，sent_at 记成空：没发出去的话，对方之后说什么都不算回它。
 // 走哪条、等多久由 Luna 判断（2026-12-24 jimmy 口头同意用它和 ASK 那句话）；出任何岔子都退回代码默认 pick()。
-// 第一版只有团队测试路径会往表里写行，并且邮件只发 AgentMail 测试信箱，短信整条关着。
+// 第一版只有团队测试路径会往表里写行，邮件默认只发 AgentMail 测试信箱（见 available），短信整条关着。
 
 import { spendDay } from './brain.mjs';
 import { pathSteps } from './path-run.mjs';
@@ -58,7 +58,13 @@ async function boundTo(sql, key) {
 export async function available(sql, key) {
   const channel = channelOf(key);
   if (channel === 'web') return true;
-  if (channel === 'email') return TEST_MAILBOX.test(addressOf(key));
+  if (channel === 'email') {
+    if (TEST_MAILBOX.test(addressOf(key))) return true;
+    // 真用户的邮箱默认发不了。开了 FRETGONE_OUTBOX_LIVE=1（要 jimmy 点头）才发，且只发给 binding 里有凭证的地址。
+    if (process.env.FRETGONE_OUTBOX_LIVE !== '1') return false;
+    const [bound] = await sql`select 1 from fretgone.binding where (a = ${key} or b = ${key}) and proof <> '' limit 1`;
+    return !!bound;
+  }
   if (channel !== 'sms' || !SMS_OPEN) return false;
   const [texted] = await sql`select 1 from fretgone.intake_message where channel = 'sms' and sender = ${addressOf(key)} limit 1`;
   return !!texted;
