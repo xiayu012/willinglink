@@ -2,7 +2,7 @@ export default {
   topic: '公用部分和单元的维修责任归谁（含漏水造成的损坏由谁负责）',
   checked: '2026-12-21',
   // 有：条文写明公用部分、限用公用部分或单元由协会还是业主维修、更换，或漏水等损坏由谁负责；没有：本地和联网都没摘到。起因：5.5 万帖里“漏水和谁负责修”3535 帖，最多（jimmy 2026-12-21 “动手”）。
-  citations: ['§515B.3-107', '§515B.1-102(b)(2)', '§515B.3-113', '§4775(a)(4)'],
+  citations: ['§515B.3-107', '§515B.1-102(b)(2)', '§515B.3-113', '§4775(a)(4)', '§46:8B-14(a)'],
   where: {
     'Alabama': { has: '35-8A-307', url: 'https://www.hopb.co/alabama-uniform-condominium-act-of-1991-chapter-8a' },
     'Alaska': { has: '34.08.380', url: 'https://www.hopb.co/alaska-uniform-common-interest-ownership-act-title-34-chapter-08' },
