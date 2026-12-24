@@ -16,6 +16,13 @@ export function webBare(channel: string, team: boolean, body: Flags, env = proce
   return env !== "0";
 }
 
+/** 邮件读入走不走新路（只换目录和工具，见 brain.ts 的 leanMail；不开追问、自写信）。小区外的人不走。
+ * 现在默认关，只有团队测试带 bare 走得到；FRETGONE_EMAIL_BARE=0 整个关掉。 */
+export function mailBare(channel: string, team: boolean, body: Flags & { outsider?: unknown }, env = process.env.FRETGONE_EMAIL_BARE): boolean {
+  if (channel !== "email" || body.outsider === true || env === "0") return false;
+  return team && body.test === true && body.bare === true;
+}
+
 /** 要不要替他追加那一句：打招呼和短应答不追加；这段对话里已经出过信的不再追加；第一轮已经很久的不追加（整个请求有时限）。 */
 export function maySelfstep(before: BrainState | undefined, words: string, spentMs: number): boolean {
   // 中文一个字顶好几个字母：二十来个字就能把事说清，按另一个门槛算。
