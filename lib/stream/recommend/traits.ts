@@ -1,4 +1,5 @@
 // 推荐的一个输入：作品的通用生产记录（../record）。先拿一小部分批次并排试。
+import { COMFY_FACTORY, isComfyGenome } from "../comfy/genome";
 import { LATENT_FACTORY } from "../latent/genome";
 import { storedRecords } from "../recipe/store";
 import { recordOf } from "../record";
@@ -32,7 +33,7 @@ export async function loadTraits(
         ? null
         : recordOf({
             id,
-            factory: LATENT_FACTORY,
+            factory: isComfyGenome(genome) ? COMFY_FACTORY : LATENT_FACTORY,
             genome,
             parents: [],
             record: stored.get(id),

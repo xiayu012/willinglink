@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { preload } from "react-dom";
+import { COMFY_FACTORY } from "@/lib/stream/comfy/genome";
 import { LATENT_FACTORY } from "@/lib/stream/latent/genome";
 import { hostedUrl } from "@/lib/stream/recipe/image-host";
 import { openingCards } from "@/lib/stream/recipe/store";
@@ -31,11 +32,22 @@ export const viewport: Viewport = {
 export const dynamic = "force-dynamic";
 
 export default async function StreamPage() {
-  const cards = await openingCards(LATENT_FACTORY, 4).catch(() => []);
+  // 小模型的旧图和工作流画的图都可以当开头几张（2026-12-24 以前只拿小模型的，工作流的图开头刷不到）。
+  // 提示词不发给手机（genome 为空）：手机用不上，也免得别人从网页里扒走提示词。
+  const [latent, comfy] = await Promise.all([
+    openingCards(LATENT_FACTORY, 4).catch(() => []),
+    openingCards(COMFY_FACTORY, 4).catch(() => []),
+  ]);
+  const cards = [
+    ...comfy.map((c) => ({ ...c, factory: COMFY_FACTORY })),
+    ...latent.map((c) => ({ ...c, factory: LATENT_FACTORY })),
+  ]
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 4);
   const initial = cards.map((c) => ({
     id: c.artifactId,
-    factory: LATENT_FACTORY,
-    genome: c.genome,
+    factory: c.factory,
+    genome: null,
     src: hostedUrl(c.artifactId) ?? `/api/stream/img/${c.artifactId}`,
   }));
   if (initial[0]) {

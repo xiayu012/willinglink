@@ -345,9 +345,9 @@ export async function openingCards<G>(
         and not exists (select 1 from stream.scene sc where sc.id = a.id and sc.published_at is null)
         and a.created_at > '2026-12-14T11:15:00Z'
         and a.genome::text not like '%Vertical 9:16 composition%'
-        -- 早先两张图合成的、几句话混成的不再发
-        and jsonb_array_length(a.genome->'text') = 1
-        and coalesce(jsonb_array_length(a.genome->'refs'), 0) < 2
+        -- 早先两张图合成的、几句话混成的不再发（只有小模型的作品有这两样；工作流画的没有）
+        and (${factory} <> 'latent-v1' or (jsonb_array_length(a.genome->'text') = 1
+          and coalesce(jsonb_array_length(a.genome->'refs'), 0) < 2))
         and a.owner not like 'robot%' and a.owner not like 'claude-%'
         and coalesce(a.maker, '') not like 'robot%' and coalesce(a.maker, '') not like 'claude-%'
       order by (a.created_at > ${SOURCE_SINCE}::timestamptz) desc, (a.maker is not null) desc, i.created_at desc

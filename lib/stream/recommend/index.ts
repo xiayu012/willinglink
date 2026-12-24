@@ -16,6 +16,11 @@ import {
   mainPrompt,
 } from "../latent/genome";
 import { closeness, makeIdf, type Trace, traceOf } from "../latent/similar";
+import {
+  COMFY_FACTORY,
+  type ComfyGenome,
+  isComfyGenome,
+} from "../comfy/genome";
 import { hostedUrl } from "../recipe/image-host";
 import {
   type ArtifactStats,
@@ -32,11 +37,29 @@ import { makeLikeness } from "../record/traits";
 import { splitPhrases } from "../slots/phrases";
 import { loadTraits, recordShare } from "./traits";
 
+/**
+ * 两种作品都进同一个池子：小模型画的（latent，已经不再画了）和老板 ComfyUI 工作流画的
+ * （场记板发布的、批量出图网页排的）。2026-12-24 以前这里只读小模型那种，工作流画的图刷不到。
+ * 比“是不是同一类”时，工作流的图当成只有一句提示词、一个种子来看。
+ */
+type Genome = LatentGenome | ComfyGenome;
+const asLatent = (g: Genome): LatentGenome =>
+  isComfyGenome(g)
+    ? ({
+        text: [{ prompt: g.prompt, w: 1 }],
+        noise: [{ seed: g.seed, w: 1 }],
+      } as unknown as LatentGenome)
+    : g;
+const factoryOf = (g: Genome) =>
+  isComfyGenome(g) ? COMFY_FACTORY : LATENT_FACTORY;
+const isGenome = (g: unknown): g is Genome =>
+  isComfyGenome(g) || isLatentGenome(g);
+
 /** 认得出是哪一类的东西。 */
 type Kin = { id: string; root: string; subject: string; t: Trace };
 type Cand = Kin & {
   id: string;
-  genome: LatentGenome;
+  genome: Genome;
   arm: Arm;
   score: number;
   /** 他刚才对同一类有过多少反应（越近越多算） */
@@ -61,15 +84,15 @@ const EXPLORE = 0.1;
 export type Card = {
   id: string;
   factory: string;
-  genome: LatentGenome;
+  genome: null;
   src: string;
 };
 
-const kin = (id: string, g: LatentGenome, roots: Map<string, string>): Kin => ({
+const kin = (id: string, g: Genome, roots: Map<string, string>): Kin => ({
   id,
   root: roots.get(id) ?? id,
-  subject: (splitPhrases(mainPrompt(g))[0] ?? "").toLowerCase(),
-  t: traceOf(g),
+  subject: (splitPhrases(mainPrompt(asLatent(g)))[0] ?? "").toLowerCase(),
+  t: traceOf(asLatent(g)),
 });
 
 function shuffled<T>(list: T[]): T[] {
@@ -88,18 +111,19 @@ export async function recommend(
   if (want <= 0) {
     return [];
   }
-  const usable = (g: unknown): g is LatentGenome =>
-    isLatentGenome(g) && !isMixed(g);
+  const usable = (g: unknown): g is Genome =>
+    isComfyGenome(g) || (isLatentGenome(g) && !isMixed(g));
 
   // ── 候选 ── 池子里他没看过的。旧提示词来源画的、存档里的旧图排在新图后面。
-  const [shelfAll, reactionsAll, servedAll] = await Promise.all([
-    shelfFor<LatentGenome>(visitor, LATENT_FACTORY, 400),
-    recentReactions<LatentGenome>(visitor),
-    recentServed<LatentGenome>(visitor, KIND_GAP),
+  const [latentShelf, comfyShelf, reactionsAll, servedAll] = await Promise.all([
+    shelfFor<Genome>(visitor, LATENT_FACTORY, 400),
+    shelfFor<Genome>(visitor, COMFY_FACTORY, 400),
+    recentReactions<Genome>(visitor),
+    recentServed<Genome>(visitor, KIND_GAP),
   ]);
-  const shelf = shelfAll.filter((s) => usable(s.genome));
-  const reactions = reactionsAll.filter((r) => isLatentGenome(r.genome));
-  const served = servedAll.filter((r) => isLatentGenome(r.genome));
+  const shelf = [...latentShelf, ...comfyShelf].filter((s) => usable(s.genome));
+  const reactions = reactionsAll.filter((r) => isGenome(r.genome));
+  const served = servedAll.filter((r) => isGenome(r.genome));
   // 一小部分批次多看一样东西：两份生产记录有多像（traits.ts）。其它步骤一模一样。
   const share = recordShare();
   const trial = Math.random() < share;
@@ -194,7 +218,7 @@ export async function recommend(
 
   // ── 打散 ── 同一类的隔开，按最近发过的 KIND_GAP 张算，不只看这一批。
   const line: Kin[] = served.map((r) => kin(r.id, r.genome, roots)).reverse();
-  const chosen: { id: string; genome: LatentGenome; arm: Arm }[] = [];
+  const chosen: { id: string; genome: Genome; arm: Arm }[] = [];
   const apart = (c: Kin) =>
     !line
       .slice(-KIND_GAP)
@@ -223,7 +247,10 @@ export async function recommend(
 
   // ── 不断档 ── 隔得开的都发完了：先重放他以前没划走的，还不够才按分数放宽。
   if (chosen.length < want) {
-    const again = await replayFor<LatentGenome>(visitor, LATENT_FACTORY, 60);
+    const again = [
+      ...(await replayFor<Genome>(visitor, LATENT_FACTORY, 60)),
+      ...(await replayFor<Genome>(visitor, COMFY_FACTORY, 60)),
+    ];
     const more = again.filter((r) => usable(r.genome));
     const theirs = await rootsOf(more.map((r) => r.artifactId));
     for (const r of more) {
@@ -249,8 +276,9 @@ export async function recommend(
   );
   return chosen.map((c) => ({
     id: c.id,
-    factory: LATENT_FACTORY,
-    genome: c.genome,
+    factory: factoryOf(c.genome),
+    // 提示词不发给手机：手机只要图，发了等于把提示词给所有人看
+    genome: null,
     src: hostedUrl(c.id) ?? `/api/stream/img/${c.id}`,
   }));
 }
