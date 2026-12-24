@@ -17,6 +17,9 @@ for (const reply of [
   assert.match(got.line, /management contract/);
   assert.match(got.line, /10 business days/);
 }
+// 瘦环境版 stxs1z：讲了物业之后只说 “the contract”，接的那句也要点合同。
+assert.match(recordsHandoff("The manager works under the board's contract. Check the contract before you promise to change that. Does your declaration say \"shall\"?", ctx(owner))!.line, /management contract/);
+
 // 公寓和别的州：只递步骤，不写天数。
 assert.doesNotMatch(recordsHandoff("Does your declaration say anything about patrols?", ctx("My condo association in Florida is patrolling."))!.line, /business days/);
 assert.doesNotMatch(recordsHandoff("Does your declaration say anything about patrols?", ctx("My HOA in Ohio is patrolling."))!.line, /business days|§/);
