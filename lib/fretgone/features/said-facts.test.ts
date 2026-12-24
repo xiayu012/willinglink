@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { approvalSaid, closingSaid, reachedSaid, paidSaid, askedSaid } from "./said-facts";
+import { approvalSaid, closingSaid, reachedSaid, paidSaid, askedSaid, evidenceSaid } from "./said-facts";
 import { MANIFESTS } from "./defs";
 
 assert.equal(paidSaid("I paid $300 on May 2, but they still show it."), "$300 on May 2");
@@ -43,4 +43,7 @@ extra(["fine-dispute"], { approvalSaid: "yes" }, "I have an approval for this");
 assert.equal(askedSaid("I emailed the board on March 3 and they never replied."), "March 3");
 for (const no of ["I emailed the board on March 3", "They never replied", "My neighbor emailed them on March 3, no answer"]) assert.equal(askedSaid(no), "", no);
 extra(["account-dispute", "assessment-increase", "rules-vote", "exception-request", "fine-dispute"], { askedSaid: "March 3" }, "I asked about this before");
+assert.equal(evidenceSaid("I have dated photos of the leak"), "photos");
+for (const no of ["I have no photos", "They have pictures", "Do I need photos?"]) assert.equal(evidenceSaid(no), "", no);
+extra(["violation-response", "fine-dispute", "repair", "account-dispute"], { evidenceSaid: "photos" }, "I have photos and can send copies");
 console.log("said-facts ok");
