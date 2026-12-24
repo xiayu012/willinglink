@@ -1,5 +1,5 @@
 import { noiseAsks, noiseMatter, noiseNeighborNote } from "@/workers/gmail/noise-accused.mjs";
-import { biggerJointItems, closingLetter, leftByLetter, opinionLetter, VIOLATION_STANCES, violationResponseLetter } from "@/workers/gmail/violation-response.mjs";
+import { biggerJointItems, closingLetter, leftByLetter, opinionLetter, VIOLATION_STANCES, violationResponseLetter, childRule } from "@/workers/gmail/violation-response.mjs";
 import { STAY_OUT_STEPS, stayOutNotice } from "@/workers/gmail/unproven-notices.mjs";
 import { tooLateStep } from "@/workers/gmail/too-late.mjs";
 import { STATE } from "../common";
@@ -83,7 +83,7 @@ export const violationResponse: FeatureManifest = {
     ...SIGN,
   ],
   subject: (a) => (a.closing ? "Violation notice to settle before my closing" : a.stance === "bigger" ? "Repair or full replacement: please send the report" : "Reply to a violation notice"),
-  note: (a) => (a.closing ? "Send both letters today. The lender decides what it accepts, not the association, so ask it now. When the notice is closed, send that answer to the closing agent." : null),
+  note: (a) => (a.closing ? "Send both letters today. The lender decides what it accepts, not the association, so ask it now. When the notice is closed, send that answer to the closing agent." : childRule(`${a.about ?? ""}. ${a.side ?? ""}`) ? "A rule that limits only children, such as where they may play, may be housing discrimination against families with children under the federal Fair Housing Act (42 U.S.C. §3604). A free complaint can be filed with HUD within one year (42 U.S.C. §3610)." : null),
   second: (a) => {
     const body = closingLetter(texts(a, "closing", "about", "stance", "name", "home"));
     const opinion = body ? null : opinionLetter(texts(a, "stance", "about", "others", "name", "home"));

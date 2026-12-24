@@ -61,3 +61,9 @@ console.log('owner-inquiry tests passed');
   assert.doesNotMatch(f({ cited: 'I was told to remove my fence' }), /notice about I /);
   assert.match(f({ cited: 'my trash cans being visible' }), /notice about my trash cans being visible\./);
 }
+// 只限制孩子的规定：信里点出家庭状况歧视；只说玩具乱放的不点。
+{
+  const { violationResponseLetter: f } = await import('./violation-response.mjs');
+  assert.match(f({ about: 'my children playing in the front yard', stance: 'disagree' }), /§3604/);
+  assert.doesNotMatch(f({ about: "my kids' toys left in front", stance: 'disagree' }), /§3604/);
+}
