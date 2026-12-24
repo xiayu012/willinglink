@@ -405,6 +405,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const q = nuisanceAsk("Start with a note.", o);
   assert.match(q, /nuisance or annoying neighbors\?/);
   assert.equal(nuisanceAsk("x", { ...o, earlier: [q] }), "");
+  assert.equal(nuisanceAsk("Does your covenant have a general clause saying nothing may be done that is a nuisance or annoyance to other owners?", o), ""); // 读帖 r3o5uc：自己问过了就别再问一遍
   assert.equal(nuisanceAsk("x", { ...o, theirs: "our rules have a nuisance clause" }), "");
   assert.equal(nuisanceAsk("x", { ...o, theirs: "no HOA here, just a neighbor" }), "");
   assert.equal(nuisanceAsk("x", { ...o, tools: ["records"] }), "");

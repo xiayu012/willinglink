@@ -881,7 +881,7 @@ export function nuisanceAsk(reply: string, o: { tools: string[]; theirs: string;
   // 车里同时有出租受限卡：他问的是自己能不能出租，邻居卡是“租客”二字带进来的（读帖 1epbkvp，纽约限租被多问了邻居滋扰）。
   if (o.tools.includes("rental-request")) return "";
   if (/nuisance|annoy|noxious|offensive activit|滋扰|妨害/i.test(o.theirs) || /\bno (hoa|homeowners.? association)\b|没有(业主)?协会/i.test(o.theirs)) return "";
-  if ([reply, ...o.earlier].some((t) => t.includes(NUISANCE_ASK) || t.includes(NUISANCE_ASK_ZH) || /(cc&rs?|bylaws|declaration|rules|章程)[^.?!。？]{0,80}(nuisance|annoy|滋扰)[^.?!。？]*[?？]/i.test(t))) return "";
+  if ([reply, ...o.earlier].some((t) => t.includes(NUISANCE_ASK) || t.includes(NUISANCE_ASK_ZH) || /(cc&rs?|covenants?|bylaws|declaration|rules|章程)[^.?!。？]{0,80}(nuisance|annoy|滋扰)[^.?!。？]*[?？]/i.test(t))) return "";
   return /[\u4e00-\u9fff]/.test(o.theirs) ? NUISANCE_ASK_ZH : NUISANCE_ASK;
 }
 
