@@ -8,6 +8,7 @@
 // 信里不说谁贪了钱，说不准；只把“汇总看过了，要的是底下的单据”说清楚。没读过的条文不写时限天数，只说“法律允许的时间内”。
 
 import { claimsExempt, exemptionAsk, tooSmallForAct } from './small-community-exemption.mjs';
+import { replyRule } from './records-reply-rules.mjs';
 
 /** 各州的业主查阅权条文。note：只管哪类小区，或法律要求怎么寄。 */
 /** @type {Record<string, { citation: string; note?: string }>} */
@@ -392,6 +393,7 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
   if (offList && !lines.length) lines.push('the minutes of the board and committee meetings where this was discussed or decided');
   const before = t(asked);
   // 问过的经过里已经说了没人回，就不再说一遍（2026-12-23 线上实测连写两句）。
+  const penalty = !small && RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) && !(!condo && CONDO_ONLY_PENALTY.has(state)) ? (condo && CONDO_PENALTY[/** @type {keyof typeof CONDO_PENALTY} */ (state)]) || RECORDS_PENALTY[state] : '';
   const told = answer === 'none' && /\b(no|not|never|without)\b.{0,30}\b(answer|answered|reply|replied|respon\w+|heard)|ignor/i.test(before);
   const got = told ? '' : ANSWER[/** @type {keyof typeof ANSWER} */ (answer)] || '';
   return [
@@ -402,7 +404,8 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     ...lines.map((x) => `- ${x}`),
     ...(offList ? ['', `I also ask you to share the following. I do not claim it is on the statute’s list of association records: ${t(which)}.`] : []),
     // 弗吉尼亚和示范非营利法都要业主说明用途；只写用户自己说的理由，不替他编。
-    ...(t(purpose) ? ['', `Why I am asking: ${t(purpose)}.`] : []),
+    // 法条要申请里写明用途的州（records-reply-rules.mjs 里 purpose 为 'state'）：他没说就留一格，不替他编（2026-12-24 线上实测：回话说信里有空格，其实没有，照发就缺一项）。
+    ...(t(purpose) ? ['', `Why I am asking: ${t(purpose)}.`] : !small && replyRule(state, condo).purpose === 'state' ? ['', 'Why I am asking: [your reason, for example to see how dues are spent].'] : []),
     ...(before || got ? ['', [before ? `I have asked before: ${before}.` : '', got].filter(Boolean).join(' ')] : []),
     // 纽约 N-PCL §621(e-1)（2026-12-24 读自 nysenate.gov，1n5voi1）：房主协会会员还能看账单、账户和合同。
     ...(state === 'New York' && !condo && (picked.includes('financial') || (!picked.length && !which) || /invoice|contract|bank|ledger|money|spend|budget|dues/i.test(which)) ? ['', 'If our association is incorporated under New York’s Not-for-Profit Corporation Law, §621(e-1) also lets members of a homeowners association review, on request to the board, invoices, ledgers, bank accounts, reconciliations, contracts and any documents related to the spending of dues. Please include these.'] : []),
@@ -421,9 +424,10 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
       ...(claimsExempt(exempt, `${asked} ${purpose}`) ? [exemptionAsk(state, condo ? 'condo' : 'hoa', true)] : []),
     ].map((x, i) => `${4 + i}. ${x}`),
     ...(small ? ['', `State law treats some very small communities differently. If ${law} or the law on nonprofit corporations applies to us, please also treat this as my request under it. If nothing like that applies, I still ask that everyone who pays can see what the money was spent on.`] : []),
-    ...(!small && RECORDS_PENALTY[state] && !(condo && HOA_ONLY_PENALTY.has(state)) && !(!condo && CONDO_ONLY_PENALTY.has(state)) ? ['', (condo && CONDO_PENALTY[/** @type {keyof typeof CONDO_PENALTY} */ (state)]) || RECORDS_PENALTY[state]] : []),
+    ...(penalty ? ['', penalty] : []),
     // 2026-12-18 jimmy：信里写明后果。只有查得到法院路线的州才写。
-    ...(court && !small ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
+    // 上一段已经写了法院能怎么办的，不再把“去请法院下令”说第二遍（弗州两段开头一字不差）。
+    ...(court && !small && !/court/i.test(penalty) ? ['', 'If the records are not provided in the time the law allows, I may ask the court or the enforcing agency to order them, with whatever the law provides.'] : []),
     ...(roster ? ['', ...ROSTER(false)] : []),
     '',
     // 要走挂号信的州，纸信上不能写“回复这封邮件”。

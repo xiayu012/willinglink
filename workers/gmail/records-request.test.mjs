@@ -67,7 +67,8 @@ console.log('records request tests passed');
   assert.doesNotMatch(w({ state: 'New Mexico', condo: true }), /\$50/);
   assert.match(w({ state: 'Nevada', condo: true }), /116\.31175/);
   assert.match(w({ state: 'Virginia', condo: true, purpose: 'to see what the dues increase pays for.' }), /Why I am asking: to see what the dues increase pays for\.\n/);
-  assert.doesNotMatch(w({ state: 'Virginia', condo: true }), /Why I am asking/);
+  // 弗州要写用途：他没说就留一格，不替他编（2026-12-24 改：原来整行不写，回话却说留了空）。
+  assert.match(w({ state: 'Virginia', condo: true }), /Why I am asking: \[your reason/);
 }
 {
   // 业主要记录的信和协会回信那边是两张表：同一个州、同一种房子，条号必须是同一条（2026-12-23：四个州对不上，独栋的信引了公寓法）。
@@ -120,3 +121,10 @@ assert.match(recordsRequestLetter({ asked: 'by email on March 3', answer: 'none'
   assert.doesNotMatch(recordsRequestLetter({ need: ['financial'], state: 'New York', condo: true }), /621\(e-1\)/);
   assert.doesNotMatch(recordsRequestLetter({ need: ['financial'], state: 'Ohio' }), /621/);
 }
+
+// 2026-12-24 线上实测：弗州查账信里“记录逾期不给……”连着两段；回话说信里给用途留了空，其实没有。
+const va = recordsRequestLetter({ need: ['financial'], state: 'Virginia', court: true });
+assert.equal(va.match(/If the records are not provided/g).length, 1);
+assert.match(va, /Why I am asking: \[your reason/);
+assert.match(recordsRequestLetter({ need: ['financial'], state: 'Virginia', purpose: 'to see where dues go' }), /Why I am asking: to see where dues go\./);
+assert.doesNotMatch(recordsRequestLetter({ need: ['financial'], state: 'Texas' }), /Why I am asking/);
