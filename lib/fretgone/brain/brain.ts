@@ -41,6 +41,7 @@ import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { leftClosedSession } from "./first-step";
 import { needsEveryHome } from "./every-home";
+import { needsTheRule } from "./show-rule";
 import { boardAfterNoQuorum } from "@/workers/gmail/no-quorum.mjs";
 import { planBroken } from "@/workers/gmail/account-dispute.mjs";
 import { hoaGone, reportedToCounty } from "@/workers/gmail/county-complaints.mjs";
@@ -1081,6 +1082,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (f && !gateFor(state, f.id)) {
       const every = needsEveryHome(theirWords(state));
       if (every?.add === f.id) steps.push(`forkstart:${every.fork}`);
+      const rule = needsTheRule(theirWords(state));
+      if (rule && (rule.add === f.id || f.id === "violation-response")) steps.push(`forkstart:${rule.fork}`);
       const story = manifestById(f.id)?.fields.find((x) => x.story)?.key;
       const told = story && !state.drafts.find((x) => x.id === f.id)?.values[story] ? ownStory(state.messages) : "";
       // 州也一样：他只说过一个州，就填上，不再问。
@@ -1138,6 +1141,17 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       const at = offers.findIndex((o) => o.id === id);
       if (at >= 0) offers.unshift(...offers.splice(at, 1));
       else offers.unshift({ id, ...cardText(id, first.title, first.what) });
+    }
+    // 对方找上他、车里却没有回这一下的信：放在最前面；上面代码点名放的几样仍排它前头（show-rule.ts）。
+    const rule = buyer || newGroup ? null : needsTheRule(theirWords(state));
+    if (rule && !rule.has.some((id) => done.has(id) || offers.some((o) => o.id === id)) && !(county && hoaGone(theirWords(state)))) {
+      // 罚款那一封只认写进功能里的州，没说州或不在里面就用回违规通知那一封。
+      const f = listed.find((x) => x.id === (gateFor(state, rule.add) ? "violation-response" : rule.add));
+      if (f) {
+        const named = wanted.some(([id, yes]) => yes && offers[0]?.id === id);
+        offers.splice(named ? 1 : 0, 0, { id: f.id, ...cardText(f.id, f.title, f.what) });
+        steps.push(`fork:${rule.fork}`);
+      }
     }
     // 该到每一户的事，车里却没有那一步：补在他自己那封信后面（every-home.ts）。
     const every = buyer ? null : needsEveryHome(theirWords(state));
