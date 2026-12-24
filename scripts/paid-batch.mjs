@@ -43,13 +43,14 @@ const textOf = (j) => {
  * @param {string[]} [o.redo] 点名要重问的编号
  * @param {number} [o.maxUsd] 这一批最多花多少；默认不限（老板 2026-12-21 取消了 2 美元先问的上限），需要时由调用方给
  * @param {number} [o.concurrency]
+ * @param {number} [o.timeoutMs] 单条最多等多久；推理模型写长答案要放宽
  * @param {string} [o.dir] 缓存目录
  * @param {string} [o.token]
  * @param {typeof fetch} [o.request]
  * @param {(s: string) => void} [o.log]
  * @returns {Promise<{ answers: Record<string, string>, asked: number, reused: number, failed: string[], usd: number }>}
  */
-export async function paidBatch({ name, items, id, body, exam, redo = [], maxUsd = Number.POSITIVE_INFINITY, concurrency = 8, dir = process.env.PAID_BATCH_DIR || '.paid-batch', token = process.env.AI_GATEWAY_API_KEY || '', request = fetch, log = console.log }) {
+export async function paidBatch({ name, items, id, body, exam, redo = [], maxUsd = Number.POSITIVE_INFINITY, concurrency = 8, timeoutMs = 90_000, dir = process.env.PAID_BATCH_DIR || '.paid-batch', token = process.env.AI_GATEWAY_API_KEY || '', request = fetch, log = console.log }) {
   if (!Array.isArray(exam) || exam.length < 3 || new Set(exam.map((e) => e.want)).size < 2) throw new Stop(`${name}: 考题至少 3 道，并且正例反例都要有`);
   const box = path.join(dir, name.replace(/[^\w.-]+/g, '_'));
   fs.mkdirSync(box, { recursive: true });
@@ -77,7 +78,7 @@ export async function paidBatch({ name, items, id, body, exam, redo = [], maxUsd
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify(b),
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (r.status === 401 || r.status === 402) throw new Stop(`${name}: 网关拒绝（${r.status}），全部停下`);
     if (!r.ok) throw new Error(`gateway ${r.status}`);
