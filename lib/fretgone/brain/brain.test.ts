@@ -14,6 +14,7 @@ import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { ownerWords } from "./owner-words";
 import { openFile, searchProject } from "./project";
+import { ALL_FEATURES } from "@/lib/fretgone/features/registry";
 
 // 假模型按剧本回：测的是循环和硬约束，不是它会不会说话。
 const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async ({ onText }) => {
@@ -74,6 +75,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(court?.body ?? "", /What happened:\n.*took my placard.*write me letters saying "leave now"/);
   assert.doesNotMatch(court?.body ?? "", /thinking about|Can I get|CC&R|Handle all|Yes, please|single-family/);
   assert.equal(ownStory([{ role: "user", content: "She threatened me. Yes." }]), "");
+
+  // 网页新路点“开始”：写信类的代码不起模板信，交给 AI；自带页面的功能照旧递出页面
+  const press = async (title: string) => (await talk(a.state, `Yes, please: ${title}`, { bare: true, call: script({ content: "Ok." }) }))!;
+  const typed = await press(ALL_FEATURES.find((f) => f.id === "tow-notice")!.title);
+  assert.ok(typed.steps.includes("cartstart:tow-notice"));
+  assert.equal(typed.drafts.length, 0);
+  assert.equal((await press(ALL_FEATURES.find((f) => f.id === "petition")!.title)).drafts[0]?.id, "petition");
 
   // 反馈：渠道能存才存得了；他没打过的邮箱不带上
   const kept: { message: string; contact?: string }[] = [];
