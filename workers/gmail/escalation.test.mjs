@@ -33,11 +33,13 @@ assert.ok(href.startsWith('mailto:board@oak.org?cc=contact%40fretgone.com&subjec
 
 // 假数据库：按语句里的关键字走
 function fakeDb() {
-  const cases = []; const events = []; const replies = []; const noted = []; const taps = [];
+  const cases = []; const events = []; const replies = []; const noted = []; const taps = []; const asked = [];
   const db = async (strings, ...values) => {
     const q = strings.join('?').replace(/\s+/g, ' ');
+    if (/step='reply_ai'/.test(q) && /^select/.test(q)) return asked.some((r) => r.ref === values[0] && r.detail === values[1]) ? [{ seen: 1 }] : [];
+    if (/'reply_ai'/.test(q)) { asked.push({ ref: values[0], detail: values[1] }); return []; }
     if (/^select 1 as seen/.test(q)) return replies.some((r) => r.ref === values[0] && r.detail === values[1]) ? [{ seen: 1 }] : [];
-    if (/^select reference, owner_email, stage/.test(q)) return cases.filter((c) => c.reference === values[0]).map((c) => ({ reference: c.reference, owner_email: c.owner_email, stage: c.stage, recipients: c.recipients, subject: c.subject }));
+    if (/^select reference, owner_email, stage/.test(q)) return cases.filter((c) => c.reference === values[0]).map((c) => ({ reference: c.reference, owner_email: c.owner_email, stage: c.stage, recipients: c.recipients, subject: c.subject, letter: c.letter }));
     if (/^insert into fretgone.escalation_case/.test(q)) {
       const [reference, owner_email, recipients, subject, letter, sent_on, follow_due] = values;
       if (cases.some((c) => c.reference === reference)) return [];
@@ -59,10 +61,42 @@ function fakeDb() {
     throw new Error('unexpected query: ' + q);
   };
   db.array = (x) => x;
-  return { db, cases, events, noted, taps };
+  return { db, cases, events, noted, taps, asked };
+}
+
+/* 对方回信到了：和到期走同一条路。只认收信人本人、非自动回复、发信域名核验过的；同一回信人一次，自动回复不占这一次。 */
+async function replies() {
+  const x = fakeDb();
+  const send = async () => {};
+  const base = { db: x.db, send, subject: 'Fence request [FG-ES-rep12345]', today: '2026-12-01' };
+  await handleEscalationMail({ ...base, body, sender: 'ana@example.com', recipients: ['board@oak.org', 'contact@fretgone.com'] });
+  x.taps.push({ ref: 'rep12345', vid: 'vid-1' });
+  const stepped = [];
+  const answer = (sender, text, signed = true) => handleEscalationMail({ ...base, body: text, sender, recipients: ['ana@example.com', 'contact@fretgone.com'], signed, step: (due) => stepped.push(due) });
+  const rows = () => x.events.filter((e) => e[0] === 'web:vid-1');
+  await answer('neighbor@oak.org', 'I agree with her.');
+  await answer('board@oak.org', 'I am out of the office until Monday.');
+  await answer('board@oak.org', 'The board denies your request.', false);
+  assert.equal(stepped.length, 0);
+  await answer('board@oak.org', 'The board denies your request.\n\nOn Mon, Dec 1, 2026 Ana wrote:\n> Dear Board,');
+  assert.deepEqual(stepped, [{ vid: 'vid-1', id: 7 }]);
+  const detail = JSON.parse(rows()[0][1]);
+  assert.equal(detail.case, 'rep12345');
+  assert.equal(detail.reply, 'The board denies your request.');
+  assert.match(detail.letter, /fence denial/);
+  await answer('board@oak.org', 'One more thing.');
+  assert.equal(stepped.length, 1);
+  const off = fakeDb();
+  off.cases.push({ reference: 'rep12345', owner_email: 'ana@example.com', recipients: ['board@oak.org'], subject: 's', letter: 'l', stage: 'waiting' });
+  off.taps.push({ ref: 'rep12345', vid: 'vid-1' });
+  process.env.FRETGONE_REPLY_LIVE = '0';
+  await handleEscalationMail({ ...base, db: off.db, body: 'No.', sender: 'board@oak.org', recipients: [], signed: true, step: (due) => stepped.push(due) });
+  delete process.env.FRETGONE_REPLY_LIVE;
+  assert.equal(stepped.length, 1);
 }
 
 async function main() {
+  await replies();
   const { db, cases, events, noted } = fakeDb();
   const mails = [];
   const send = async (to, mail) => { mails.push({ to, ...mail }); };

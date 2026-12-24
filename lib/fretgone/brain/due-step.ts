@@ -11,6 +11,13 @@ import { ownLetter } from "./own-letter";
 export const DUE_NOTICE = "This is an automatic notice, not typed by the person: 14 days have passed since they sent the letter below.";
 export const dueWords = (letter: string) => `${DUE_NOTICE}\n\n${letter}`;
 
+/** 对方回信到了的那一步给模型读的两行。jimmy 2026-12-24 点赞批准的原话：一个字不改、不加。排法：第一行、原信、第二行、回信。 */
+export const REPLY_NOTICE = "This is an automatic notice, not typed by the person: someone they sent the letter below to has replied.";
+export const REPLY_LABEL = "Their reply, as received:";
+export const replyWords = (letter: string, reply: string) => `${REPLY_NOTICE}\n\n${letter}\n\n${REPLY_LABEL}\n\n${reply.slice(0, 2000)}`;
+/** 回信接着走的开关（默认开，FRETGONE_REPLY_LIVE=0 关）。 */
+export const replyLive = () => process.env.FRETGONE_REPLY_LIVE !== "0";
+
 type Sql = ReturnType<typeof postgres>;
 const parse = <T>(text: unknown): Partial<T> => {
   try {
@@ -62,11 +69,12 @@ export const trialState = (key: string, letter: string) =>
   withDb<unknown>(undefined, async (sql) =>
     pickState((await sql`select detail from fretgone.funnel_event where flow in ${sql(stateFlows())} and step = ${key} and created_at > now() - interval '60 days' order by id desc limit 8`).map((r) => r.detail), letter));
 
-/** 认领一条（只认这个浏览器自己的，同时只走一次），返回信的原文。 */
+/** 认领一条（只认这个浏览器自己的，同时只走一次），返回信的原文；回信那一步连回信一起。 */
 export const claimDue = (key: string, id: number) =>
-  withDb("", async (sql) => {
+  withDb({ letter: "", reply: "" }, async (sql) => {
     const [r] = await sql`update fretgone.funnel_event set ref = 'told' where flow = 'due_step' and step = ${key} and ref = 'waiting' and id = ${id} returning detail`;
-    return r ? String(parse<{ letter: string }>(r.detail).letter ?? "") : "";
+    const got = parse<{ letter: string; reply: string }>(r?.detail);
+    return { letter: String(got.letter ?? ""), reply: String(got.reply ?? "") };
   });
 
 /** 话得出来了就记下；没答上来放回去。 */
@@ -74,10 +82,10 @@ export const finishDue = (key: string, id: number, words: string) =>
   withDb<string | undefined>(undefined, async (sql) => {
     const [r] = await sql`select detail from fretgone.funnel_event where flow = 'due_step' and step = ${key} and id = ${id}`;
     if (!r) return undefined;
-    const about = parse<{ case: string }>(r.detail).case;
+    const { case: about, reply } = parse<{ case: string; reply: string }>(r.detail);
     await sql`update fretgone.funnel_event set ref = ${words ? "said" : "waiting"}, detail = ${JSON.stringify({ ...parse(r.detail), ...(words ? { words } : {}) })} where id = ${id}`;
     // 交给送达层（fretgone.outbox：挑渠道、发、用户回了话才算送达）。这里只记要说的话，不发。同一件事对同一个人只记一条。
-    if (words) await sql`insert into fretgone.outbox (person_key, body, event) values (${key}, ${words}, ${`follow_due:${about ?? id}`}) on conflict do nothing`;
+    if (words) await sql`insert into fretgone.outbox (person_key, body, event) values (${key}, ${words}, ${reply ? `reply_received:${about ?? id}:${id}` : `follow_due:${about ?? id}`}) on conflict do nothing`;
     return about;
   });
 

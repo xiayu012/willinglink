@@ -6,7 +6,7 @@ import { gateReply, mailBare, maySelfstep, webBare } from "@/lib/fretgone/brain/
 import { letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
-import { claimDue, dueWords, finishDue, keepsLive, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
+import { claimDue, dueWords, finishDue, keepsLive, replyLive, replyWords, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, letterDone, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
@@ -136,7 +136,12 @@ export async function POST(request: Request) {
       };
       // 到期那一步：认领待办，用服务器上存的那段对话底稿。没有底稿不调模型。
       const dueKey = due && vid && channel === "web" ? `web:${vid}` : "";
-      const letter = dueKey ? await claimDue(dueKey, due) : "";
+      const claimed = dueKey ? await claimDue(dueKey, due) : { letter: "", reply: "" };
+      // 回信那一步：关了开关就放回去、不叫模型。
+      const off = Boolean(claimed.reply) && !replyLive();
+      const letter = off ? "" : claimed.letter;
+      const theirs = letter ? claimed.reply : "";
+      if (off) await finishDue(dueKey, due, "");
       // 邮件来话回的是发件表里另一段对话发出的话：接回那段对话（只有团队测试有底稿，别人照旧）。
       const mailFrom = channel === "email" && typeof body.who === "string" && body.outsider !== true && body.whoSig === signWho(body.who.toLowerCase().slice(0, 200)) ? body.who.toLowerCase().slice(0, 200) : "";
       const found = mailFrom ? await resumeFor(`email:${mailFrom}`) : undefined;
@@ -180,11 +185,11 @@ export async function POST(request: Request) {
       const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
       // 和开发好了的通知一样：不是他说的话，不找记录、不记进他的记录。
       const notice = Boolean(done) || Boolean(letter);
-      const said = letter ? dueWords(letter) : words;
+      const said = letter ? (theirs ? replyWords(letter, theirs) : dueWords(letter)) : words;
       const known = notice || resumed ? "" : await recall(key, said, where, channel, !before, on);
       // 网页默认走新路（web-path.ts）。到期那一步的请求带团队标记（due-step-call.mjs）。
       const bare = webBare(channel, team, body);
-      const options: Parameters<typeof talk>[2] = { status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: bare || mailBare(channel, team, body), mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } };
+      const options: Parameters<typeof talk>[2] = { status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), inbound: Boolean(theirs), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: bare || mailBare(channel, team, body), mayBuild: !theirs && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
       const start = before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined);
       const began = Date.now();
       let reply = await talk(start, said, options).catch(() => null);
@@ -215,7 +220,7 @@ export async function POST(request: Request) {
       // 团队测试把这一轮发生的事记一笔（workers/gmail/path-run.mjs）。换渠道回来的记在原对话那一行。
       const path = resumed ? resumed.origin : vid && channel === "web" && team && body.test === true && body.bare === true ? `web:${vid}` : "";
       if (reply && path) {
-        const happened = turnSteps({ channel, said: !notice, ...(letter ? { due: { case: dueCase ?? "" } } : {}), text: reply.text, steps: reply.steps, tools: reply.timing?.tools });
+        const happened = turnSteps({ channel, said: !notice, ...(letter ? { due: { case: dueCase ?? "", reply: Boolean(theirs) } } : {}), text: reply.text, steps: reply.steps, tools: reply.timing?.tools });
         // 只有团队测试本人的一轮开新行；到期那一步和换渠道回话只往已有的行追加（它们也可能是真用户的）。
         const target = { conversation: path, cid: reply.state.cid, open: !letter && !resumed, ...(dueCase ? { ref: dueCase } : {}) };
         const messages = reply.state.messages;
