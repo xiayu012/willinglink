@@ -197,5 +197,7 @@ assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my ba
   assert.match(mn, /§515B\.3-107\(a\) makes the association responsible/);
   assert.match(mn, /for communities created on or after August 1, 2017/);
   assert.match(mn, /preventative maintenance plan.*§515B\.3-107\(b\)/s);
+  assert.match(repairLetter({ state: 'Oregon', condo: true, problem: 'the roof leaks' }), /ORS 100\.175\(4\)/);
+  assert.match(repairLetter({ state: 'Oregon', problem: 'the roof leaks' }), /ORS 94\.595\(4\)/);
   assert.doesNotMatch(repairLetter({ state: 'Ohio', condo: true, problem: 'water comes through the outside wall' }), /515B/);
 }
