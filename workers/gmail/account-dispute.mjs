@@ -20,12 +20,11 @@ import { LATE_FEE_SPLIT, lateFeeAsk, lateFeeRule } from './late-fee-limits.mjs';
 export const ACCOUNT_STATES = MEETING_STATES;
 
 // 只写 2026-12-10 核对过的条文；没有核对的州不写州法句子，信照样能用（要明细、要证据、要申辩是通用要求）。
-// order = 法律规定的付款入账顺序；plan = 分期还款；dispute = 书面异议；chargeback = 赔偿扣款前的程序。
+// order = 法律规定的付款入账顺序；plan = 分期还款；chargeback = 赔偿扣款前的程序。
 const LAW = {
   California: {
     order: 'Under Civil Code §5655(a), a payment must be applied to assessments owed first, and only then to collection costs, attorney fees, late charges or interest.',
     plan: 'Under Civil Code §5665, I may ask to meet with the board to discuss a payment plan, and I ask for that meeting.',
-    dispute: 'Under Civil Code §5658, I may dispute this debt in writing, and I ask the board to respond in writing.',
     chargeback: 'Under Civil Code §5855, before the board imposes a charge to reimburse the association for repairing damage to the common area, I must get written notice at least 10 days before the meeting and a chance to be heard, and the board must tell me its decision in writing within 14 days. Under §5855(g), the charge is not effective against me unless the board has done all of this. If we still disagree after the meeting, I may request internal dispute resolution under §5910. Under §5725(a), a charge like this can become a lien only if the governing documents authorize it.',
   },
   Texas: {
@@ -57,7 +56,7 @@ export function accountLaw(state, kind = 'hoa') {
 const FACTS = {
   California: [
     'Payments go to assessments first, before fees, late charges or interest (Civ. Code §5655).',
-    'You can dispute the debt in writing, and the board must answer in writing (§5658).',
+    'If you cannot agree on a charge, you can pay it and everything else levied under protest and ask small claims court to decide, if the disputed amount is within the court\'s limit (§5658(a)).',
     'You can ask to meet the board about a payment plan (§5665).',
     'A repair charge needs 10 days\' notice and a hearing first (§5855).',
   ],
@@ -449,7 +448,7 @@ export function letterText(p) {
       problems.includes('lawsuit') ? '- No further collection steps while you check the account.' : '- No collection and no lien.',
       '- List them as disputed on any resale or payoff statement.',
     ]),
-    ...((law.dispute || law.collection) && !problems.every((x) => x === 'notmember') ? ['', `${law.dispute || ''}${law.dispute && law.collection ? ' ' : ''}${law.collection || ''}`] : []),
+    ...(law.collection && !problems.every((x) => x === 'notmember') ? ['', law.collection] : []),
     '',
     // 加州：下一步不用对方配合，写进信里。
     ...(p.state === 'California' ? [CA_NEXT, ''] : []),
