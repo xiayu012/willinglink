@@ -67,10 +67,15 @@ let db: ReturnType<typeof postgres> | undefined;
 const PLAIN_WORDS = /^(association|associations|homeowners?|owners?|property|community|communities|condominium|texas|florida|state|statute|what|when|which|where|whether|does|this|that|their|they|them|with|from|have|apply|applies|about|under|must|shall|exceptions?|including|there|would|could)$/;
 export const headWords = (question: string) => [...new Set(question.toLowerCase().match(/[a-z]{4,}/g) ?? [])].filter((w) => !PLAIN_WORDS.test(w)).slice(0, 16);
 
+const sectionAt = (text: string) => text.match(/^\s*(?:Sec(?:tion|\.)?|§)?\s*(\d[\w.\-:]*?)[.:]?\s/)?.[1];
+
+/** 记进步骤：这次取到了哪几条（段首认得出条号的）。带 * 的是原来的语义、词面两路也取到的，不带的只靠对标题。 */
+export const gotSections = (passages: { text: string; head?: boolean; old?: boolean }[]) => [...new Set(passages.flatMap((p) => { const n = sectionAt(p.text); return n ? [`${n}${!p.head || p.old ? "*" : ""}`] : []; }))].join(",").slice(0, 600);
+
 /** 读法里没提到、标题却对得上的那几条（原文照给）。条号从段首的 “Sec. 22.211.” 这类抬头认。 */
 export function unmentioned(passages: { text: string; head?: boolean }[], reading: string): string[] {
   return passages.filter((p) => p.head).filter((p) => {
-    const num = p.text.match(/^\s*(?:Sec(?:tion|\.)?|§)?\s*(\d[\w.\-:]*?)[.:]?\s/)?.[1];
+    const num = sectionAt(p.text);
     return num && !reading.includes(num);
   }).slice(0, 4).map((p) => p.text.slice(0, 1000));
 }
@@ -87,7 +92,7 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
   if (!res.ok) throw new Error(`law embed ${res.status}`);
   const { data } = (await res.json()) as { data: { embedding: number[] }[] };
   db ??= postgres(url, { max: 1, idle_timeout: 5, prepare: false });
-  const found = new Map<string, { url: string; text: string; head?: boolean }>();
+  const found = new Map<string, { url: string; text: string; head?: boolean; old?: boolean }>();
   // 标题一路，排在最前（2026-12-24 线上罢免：读法说“没有这条法”，库里有 Bus. Orgs. Code §22.211 REMOVAL OF DIRECTOR，
   // 按全文词面它排第 60）。只看段首是条号抬头的段落，问法里的词对前 90 个字符。
   for (const q of asked.slice(0, 2)) {
@@ -110,7 +115,11 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
       byWord = await db`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and to_tsvector('english', body) @@ to_tsquery('english', ${tq}) order by ts_rank_cd(to_tsvector('english', body), to_tsquery('english', ${tq})) desc limit 12`.catch(() => [] as never);
     }
     const rows = [...byVec, ...byWord.slice(0, 3)];
-    for (const r of rows) if (!found.has(r.id as string)) found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800) });
+    for (const r of rows) {
+      const had = found.get(r.id as string);
+      if (had) had.old = true;
+      else found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800) });
+    }
   }
   return withScope(code, [...found.values()]);
 }
