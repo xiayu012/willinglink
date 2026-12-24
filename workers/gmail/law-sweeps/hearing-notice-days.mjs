@@ -52,7 +52,7 @@ export default {
     "South Carolina": { none: true, url: "https://www.scstatehouse.gov/code/t27c031" },
     "South Dakota": { none: true, url: "https://sdlegislature.gov/api/Statutes/43-15A.html?all=true" },
     "Tennessee": { none: true, url: "https://www.hopb.co/tennessee-condominium-act-of-2008-title-66-chapter-27-parts-2-to-5" },
-    "Texas": { has: "Tex. Prop. Code §209.006(b)、§209.007(e)：寄出通知后 30 天内可申请听证", quote: "may request a hearing under Section 209.007 on or before the 30th day after the date the notice was mailed to the owner", url: "https://statutes.capitol.texas.gov/docviewer/?docName=PR.209.htm" },
+    "Texas": { has: "Tex. Prop. Code §209.006(b)、§209.007(e)：寄出通知后 30 天内可申请听证", quote: "may request a hearing under Section 209.007 on or before the 30th day after the date the notice was mailed to the owner", url: "https://statutes.capitol.texas.gov/Docs/PR/htm/PR.209.htm" },
     "U.S. Virgin Islands": { blocked: "没读到公寓法正文", url: "https://laws.gov.vg/", tried: ["https://laws.gov.vg/", "https://us.vlex.com/source/14819/chapter/nonprofit-corporation-act-407063012", "https://www.stbor.com/wp-content/uploads/2023/05/VI-Zoning-Subdivision-Code.pdf", "https://usvipublicrecords.com/law/code/title-28"] },
     "Utah": { has: "Utah Code §57-8a-208、§57-8-37：持续性违规的书面警告至少给 48 小时改正", quote: "states a time that is not less than 48 hours after the day on which the board gives the lot owner the written warning by which the lot owner shall cure the violation.", url: "https://le.utah.gov/xcode/Title57/Chapter8A/C57-8a_1800010118000101.pdf" },
     "Vermont": { none: true, url: "https://legislature.vermont.gov/statutes/fullchapter/27A/003" },
