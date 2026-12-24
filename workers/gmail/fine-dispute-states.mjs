@@ -241,7 +241,7 @@ export const FINE_RULES = {
     hoa: {
       law: 'NRS 116.31031',
       hearing: 'Yes. Written notice and a hearing before the board can fine you.',
-      ask: 'You must get written notice at least 30 days before the hearing.',
+      ask: 'The notice must give the date, time and place of the hearing and a reasonable chance to prepare. The law sets no number of days. The rule itself must have reached you in writing at least 30 days before the violation.',
       who: 'The board.',
       cap: '$100 for each violation or $1,000 in total per hearing, unless it is an imminent health or safety threat.',
       worst: 'In Nevada, the HOA generally cannot foreclose over fines unless the violation threatens health, safety, or welfare.',
