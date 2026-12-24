@@ -1080,3 +1080,15 @@ console.log("brain ok");
   assert.equal(r!.offers!.length, 3);
   console.log("ok: card cart merged");
 })();
+
+// 连问三轮：车里的东西位置不变，新的排后面，写成信的才离开。
+(async () => {
+  const turn = (ids: string[]) => ({ call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids, top: "", usd: 0 })) as never, fill: (async () => ({ cards: null, now: [], usd: 0, ms: 0 })) as never });
+  const one = await talk(undefined, "My Texas HOA fined me $100", turn(["fine-dispute", "photo-log"]));
+  assert.deepEqual(one!.offers!.map((o) => o.id), ["fine-dispute", "photo-log"]);
+  const two = await talk(cleanBrainState(one!.state), "What else?", turn(["violation-response", "photo-log"]));
+  assert.deepEqual(two!.offers!.map((o) => o.id), ["fine-dispute", "photo-log", "violation-response"]);
+  const three = await talk(cleanBrainState(two!.state), "Anything more?", turn(["idr", "violation-response", "fine-dispute"]));
+  assert.deepEqual(three!.offers!.map((o) => o.id), ["fine-dispute", "photo-log", "violation-response"]);
+  console.log("ok: cart order stable");
+})();
