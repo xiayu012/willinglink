@@ -340,6 +340,9 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(stateNamed("in Ohio, [OH]"), ["ohio"]);
   assert.deepEqual(stateNamed("I own the third floor of a 3-unit condo near Boston."), ["massachusetts"]);
   assert.deepEqual(stateNamed("We live in Chicago."), ["illinois"]);
+  assert.deepEqual(stateNamed("I live in a Chicago condo built long ago."), ["illinois"]);
+  assert.deepEqual(stateNamed("Our Seattle townhouse has a leak."), ["washington"]);
+  assert.deepEqual(stateNamed("Another owner moved to a Miami condo."), []);
   assert.deepEqual(stateNamed("The absent owner moved to a place in Miami and the owner works in Denver."), []);
   assert.deepEqual(stateNamed("Our condo near Boston is just over the line in New Hampshire."), ["new hampshire"]);
 }
