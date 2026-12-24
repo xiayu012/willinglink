@@ -41,13 +41,13 @@ export async function fillSituation(sql: postgres.Sql, { conversation, cid }: { 
   return card.usd;
 }
 
-export async function notePath(target: { conversation: string; cid?: string; open?: boolean; ref?: string }, steps: Step[], messages?: { role: string; content?: unknown }[]) {
+export async function notePath(target: { conversation: string; cid?: string; open?: boolean; ref?: string }, steps: Step[], messages?: { role: string; content?: unknown }[], fill?: typeof fillCard) {
   const url = process.env.POSTGRES_URL?.trim();
   if (!url) return;
   const sql = postgres(url, { max: 1, idle_timeout: 5 });
   try {
     await pathSteps(sql, target, steps);
-    if (messages && target.open && steps.some((s) => s.t === "own_letter" || s.t === "feature_letter")) await recordPaid("path_card", await fillSituation(sql, { conversation: target.conversation, cid: target.cid ?? "" }, theirLines(messages)));
+    if (messages && target.open && steps.some((s) => s.t === "own_letter" || s.t === "feature_letter")) await recordPaid("path_card", await fillSituation(sql, { conversation: target.conversation, cid: target.cid ?? "" }, theirLines(messages), fill));
   } catch (e) {
     console.warn("path situation failed", e instanceof Error ? e.message.slice(0, 160) : "unknown");
   } finally {
