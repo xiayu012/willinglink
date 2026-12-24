@@ -54,5 +54,12 @@ assert.ok(honest("Send this:\n\nSubject: Roof leak\n\nI emailed you twice. I hav
   for (const s of ["Please withdraw the $100.00 fine.", "Under Fla. Stat. §718.111(12), records are open.", "Send it to the Division of Condominiums, Timeshares, and Mobile Homes."]) assert.equal(letter(s), s);
   assert.equal(letter("Please refund the $250.00 charge."), "Please refund the [amount] charge.");
 }
+// 一、六号真实对话里的话：他说过的换个说法照留，法条说理句不挖，编出来的经过照样换掉。
+const roof = "Water is coming through my bedroom ceiling right now. I emailed the property manager twice since December 3 and got one reply saying they'd 'have someone look'. Nobody came.";
+assert.equal(run("I have emailed you twice since December 3 about this leak.", roof).blanks, 0);
+assert.equal(run("We never voted on this assessment.", "我们没投过票，也没开过会。").blanks, 0);
+for (const s of ["Because the statute requires written notice, the association was required to send it to the tenant as well.", "The law requires that the association provided a description of the alleged violation."]) assert.equal(run(s, "I got a $250 fine.").blanks, 0, s);
+assert.ok(run("The law requires notice and the board never sent it.", "I got a $250 fine.").text.includes(HAPPENED));
+assert.ok(honest("Send this:\n\nTo the Board of Directors,\n\nI have sent photos before.", [], [], false, true).includes("I have sent photos before."));
 console.log("ok: letter-gate");
 process.exit(0);

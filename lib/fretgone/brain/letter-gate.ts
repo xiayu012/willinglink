@@ -26,12 +26,12 @@ const FULL_NAME = /\b([A-Z][a-z'-]+) (?:[A-Z]\. )?([A-Z][a-z'-]+)\b/g;
 /** 说错一个就害人的词：他没提过，带着它说“我”“您那份”的句子整句换掉。同一行算一个意思。 */
 const HEAVY = [
   "disab|handicap|wheelchair|impairment", "emotional support|service animal|\\besa\\b", "doctor|physician|health care|healthcare|medical|diagnos|therap", "veteran", "pregnan", "elderly|senior|years old",
-  "notice", "violat", "fine[sd]?\\b|penalt", "paid|payment|\\bpay\\b", "lien", "hearing", "voted|\\bvote", "approv", "denied|deny|refus|reject", "lawyer|attorney", "police|animal control", "complain", "certified mail|receipt", "photo|video|record(?:ed|ing)", "emailed|e-mail|\\bemail", "wrote|written|letter", "called|phone", "met with|meeting", "insur", "permit", "leak|damage|injur|bit(?:e|ten)\\b",
+  "notice", "violat", "fine[sd]?\\b|penalt", "paid|payment|\\bpay\\b", "lien", "hearing", "voted|\\bvote", "approv", "denied|deny|refus|reject", "lawyer|attorney", "police|animal control", "complain", "certified mail|receipt", "photo|video|record(?:ed|ing)", "emailed|e-mail|\\bemail", "wrote|written|letter", "called|phone", "met with|meeting", "insur", "permit", "leak|drip|water (?:is )?coming|damage|injur|bit(?:e|ten)\\b",
 ].map((s) => new RegExp(`\\b(?:${s})`, "i"));
 const IDENTITY = HEAVY.slice(0, 6);
 const MINE = /\b(I|I'm|I've|I'd|me|my|we|we've|our|us)\b/i;
 /** “已经发生过”或“现在就是这样”的说法。 */
-const CLAIMS = /\b(?:I|we)(?:'ve|’ve|'m|’m)?\s+(?:(?:have|had|also|already|then|recently|previously|never|still)\s+)*(?:am|are|was|were|have|had|own|rent|live|keep|sent|paid|got|wrote|told|gave|did|made|spoke|saw|heard|took|left|found|bought|put|came|went|been|[a-z]+ed)\b|\b(?:you|the (?:board|manager|association|company|president|neighbou?r))\s+(?:(?:have|has|had|also|already)\s+)?(?:are|were|was|sent|told|said|gave|wrote|took|made|came|left|refused|[a-z]+ed)\b|\b(?:my|our)\s+(?:[\w-]+\s+){1,3}?(?:is|are|was|were|has|have|had)\b|\b(?:you sent|you gave|dated (?:yesterday|today|last))\b/i;
+const CLAIMS = /\b(?:I|we)(?:'ve|’ve|'m|’m)?\s+(?:(?:have|had|also|already|then|recently|previously|never|still)\s+)*(?:am|are|was|were|have|had|own|rent|live|keep|sent|paid|got|wrote|told|gave|did|made|spoke|saw|heard|took|left|found|bought|put|came|went|been|[a-z]+ed)\b|\b(?:you|the (?:board|manager|association|company|president|neighbou?r))\s+(?:(?:have|has|had|also|already|never|still)\s+)?(?:are|were|was|sent|told|said|gave|wrote|took|made|came|left|refused|[a-z]+ed)\b|\b(?:my|our)\s+(?:[\w-]+\s+){1,3}?(?:is|are|was|were|has|have|had)\b|\b(?:you sent|you gave|dated (?:yesterday|today|last))\b/i;
 /** 请求、打算和假设：不是在断言发生过什么。 */
 const ASKING = /^\W*(?:please|kindly|if|could|would|can|will|send|provide|let me know|I (?:am )?(?:ask(?:ing)?\b|request(?:ing)?\b|writing (?:to|about|regarding)\b)|I would like|I want|I will|I look forward|I expect|I hope)/i;
 const PAST_PAPER = /\b(?:you sent|you gave|dated\b|your (?:[\w-]+ ){0,2}(?:notice|letter|email|fine))/i;
@@ -46,7 +46,7 @@ const contentWords = (s: string) => (s.toLowerCase().match(/[a-z]{4,}/g) ?? []).
 // 他说中文、信写英文时，词面对不上：重词和日期换成英文认（2026-12-24 六号轻测：中文摊派信三个空格）。
 const ZH_HEAVY: [RegExp, string][] = [
   [/残疾|残障|轮椅/, "disability"], [/情感支持|服务犬/, "emotional support"], [/医生|医疗|诊断/, "doctor medical"], [/退伍/, "veteran"], [/怀孕|孕妇/, "pregnant"], [/老人|高龄|岁/, "elderly years old"],
-  [/通知/, "notice"], [/违规|违反/, "violation"], [/罚/, "fine penalty"], [/交|付|缴|款|费/, "paid payment pay"], [/留置|扣押权/, "lien"], [/听证/, "hearing"], [/投票|表决/, "vote voted"], [/批准|同意/, "approved"], [/拒绝|驳回/, "denied refused"], [/律师/, "lawyer attorney"], [/警察|报警/, "police"], [/投诉/, "complaint"], [/挂号|回执|收据/, "certified mail receipt"], [/照片|视频|录像/, "photo video record"], [/邮件/, "email emailed"], [/信|函/, "letter wrote written"], [/电话/, "called phone"], [/开会|会议|见面/, "meeting met with"], [/保险/, "insurance"], [/许可/, "permit"], [/漏|损坏|受伤|咬/, "leak damage injury"],
+  [/通知/, "notice"], [/违规|违反/, "violation"], [/罚/, "fine penalty"], [/交|付|缴|款|费/, "paid payment pay"], [/留置|扣押权/, "lien"], [/听证/, "hearing"], [/投.{0,2}票|表决/, "vote voted"], [/批准|同意/, "approved"], [/拒绝|驳回/, "denied refused"], [/律师/, "lawyer attorney"], [/警察|报警/, "police"], [/投诉/, "complaint"], [/挂号|回执|收据/, "certified mail receipt"], [/照片|视频|录像/, "photo video record"], [/邮件/, "email emailed"], [/信|函/, "letter wrote written"], [/电话/, "called phone"], [/开会|会议|见面/, "meeting met with"], [/保险/, "insurance"], [/许可/, "permit"], [/漏|损坏|受伤|咬/, "leak damage injury"],
 ];
 const EN_MONTHS = "January February March April May June July August September October November December".split(" ");
 const mostlyChinese = (s: string) => (s.match(/[\u4e00-\u9fff]/g)?.length ?? 0) > (s.match(/[A-Za-z]+/g)?.length ?? 0);
@@ -72,10 +72,16 @@ function routine(sentence: string, said: string): boolean {
   return !MORE_EVENTS.test(rest) && !HEAVY.some((r) => r.test(rest) && !r.test(said));
 }
 
+/** 讲法条的说理句（法律要求什么、可以什么）不是编经历；带着“我”或一件发生过的事的不算。 */
+const LAW_SAYS = /§|\bstatutes?\b|\blaw (?:requires?|says|provides)\b/i;
+const RULE_VERB = /\b(?:requires?|required|may|must|shall|provides?)\b/i;
+const HAPPENING = /\b(?:never|did not|didn['’]t|has not|have not|hasn['’]t|haven['’]t|failed|sent|gave|told|refused|held|which the)\b/i;
+const lawTalk = (s: string) => LAW_SAYS.test(s) && RULE_VERB.test(s) && !MINE.test(s) && !HAPPENING.test(s);
+
 function unsaidEvent(sentence: string, said: string, theirs: Set<string>): boolean {
   const heavy = (list: RegExp[]) => list.some((r) => r.test(sentence) && !r.test(said));
   if (MINE.test(sentence) && heavy(IDENTITY)) return true;
-  if (routine(sentence, said)) return false;
+  if (routine(sentence, said) || (lawTalk(sentence) && !PAST_PAPER.test(sentence))) return false;
   if (ASKING.test(sentence.trim()) && !PAST_PAPER.test(sentence)) return false;
   if (PAST_PAPER.test(sentence) && heavy(HEAVY)) return true;
   // “我依法享有的权利”是主张，不是经过。
@@ -135,7 +141,7 @@ function gateText(text: string, said: string, law: string): { text: string; blan
 }
 
 /** 没落款时只认明确的信头，免得把聊天话当信。 */
-const UNSIGNED = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|dear\b|hello\b[^\n]{0,40},|hi [^\n]{0,40},)/im;
+const UNSIGNED = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|dear\b|hello\b[^\n]{0,40},|hi [^\n]{0,40},|to (?:the )?(?:board|management|association|hoa)\b[^\n]{0,60}[,:][ \t*]*$)/im;
 
 /** 回话里自己写的每封信过一遍；信外面的话不动。said 只放他自己说过的话。 */
 export function gateLetters(reply: string, words: string, law = ""): { text: string; blanks: number } {
