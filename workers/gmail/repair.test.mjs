@@ -214,3 +214,10 @@ assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my ba
   assert.match(repairLetter({ state: 'Oregon', problem: 'the roof leaks' }), /ORS 94\.595\(4\)/);
   assert.doesNotMatch(repairLetter({ state: 'Ohio', condo: true, problem: 'water comes through the outside wall' }), /515B/);
 }
+
+// 加州阳台：引 §4775(a)；与阳台无关、或别的州不带。
+{
+  assert.match(repairLetter({ state: 'California', condo: true, problem: 'the balcony waterproofing has failed' }), /§4775\(a\), unless the declaration/);
+  assert.doesNotMatch(repairLetter({ state: 'California', problem: 'the roof leaks' }), /4775/);
+  assert.doesNotMatch(repairLetter({ state: 'Oregon', problem: 'the balcony is rotting' }), /4775/);
+}

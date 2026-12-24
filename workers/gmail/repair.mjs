@@ -152,6 +152,11 @@ const PLAN_LAW = {
 };
 const planAsk = (/** @type {string} */ state, /** @type {boolean} */ condo) => (state === 'Minnesota' || state === 'Oregon') && ((/** @type {number} */ n) => [`${n}. ${PLAN_LAW[state](condo)}`]);
 
+// 加州 §4775(a)(4)（2026-12-24 读帖 15285z1，原句读自法条库里的 Davis-Stirling Act）：专用公共部分（阳台、露台），除非声明另有规定，业主做保养，协会负责修理和更换。
+export const caExclusiveUseLaw = (/** @type {string} */ state, /** @type {string} */ said) => (state === 'California' && /balcon|\bdecks?\b|\bpatios?\b|exclusive[- ]use|阳台|露台/i.test(said)
+  ? 'Under California Civil Code §4775(a), unless the declaration provides otherwise, the owner maintains an exclusive use common area that belongs with their home, such as a balcony or patio, but the association is responsible for repairing and replacing it.'
+  : '');
+
 export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', putOff = '', crew = '', plat = '', earlier = '', theirWords = '', readIt = '', ourWords = '', today = fineToday() }) {
   // 拖了几个月、几年的事，又没说生活用不了：标了急也给一周，两天太赶（2026-12-24 二十帖 1li6f3n）。
   const due = addDays(today, repairDays({ urgent, cannot, history, damage }));
@@ -202,6 +207,7 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
         ]),
     ...utilityLawLines(service),
     ...(state === 'Minnesota' && !road ? ['', mnUpkeepLaw(damage)] : []),
+    ...(!road && caExclusiveUseLaw(state, `${problem} ${where}`) ? ['', caExclusiveUseLaw(state, `${problem} ${where}`)] : []),
     ...(loss ? lossLawLines(state, loss) : []),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',
