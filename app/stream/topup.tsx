@@ -414,7 +414,10 @@ export function TopUp({
             ))}
           </div>
           <p className={styles.fine}>
-            You add {dollars(TOP_UP)}. The payment company may keep a small fee.
+            You add {dollars(TOP_UP)}. The payment company may keep a small fee.{" "}
+            <a href="/picture-terms" rel="noopener" target="_blank">
+              Terms and refunds
+            </a>
             {simple
               ? " Your money stays in this browser. If you clear it, the money is gone."
               : null}

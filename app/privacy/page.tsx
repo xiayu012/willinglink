@@ -281,6 +281,7 @@ export default function PrivacyPage() {
 
       <h2 className="mt-4 font-semibold text-lg">Company</h2>
       <p>FretGone LLC — WillingLink</p>
+      <p>16192 Coastal Highway, Lewes, DE 19958</p>
     </main>
   );
 }
