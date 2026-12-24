@@ -73,6 +73,7 @@ export const nobodyVoted = (/** @type {string} */ said) => /\bself[- ]appointed\
 export function neighborsLetter({ newGroup = false, rule = '', forWhat = '', amount = '', hoaName = '', name = '', home = '' }) {
   const amt = money(amount) || amountText(amount).replace(/(?:\s+in)?\s+(?:dues|fees?|assessments?)$/i, '');
   if (newGroup) {
+    rule = ruleAtHome(rule);
     const asks = [...(amt ? [`asks every home for ${amt}${clean(forWhat) ? ` for ${clean(forWhat)}` : ''}`] : []), ...(clean(rule) ? [`has written to me about ${clean(rule)}`] : [])];
     return [
       'To the other owners in our neighborhood', '',
@@ -100,11 +101,14 @@ export function neighborsLetter({ newGroup = false, rule = '', forWhat = '', amo
   ].join('\n');
 }
 
+// rule 要的是家里被说不许的那样东西（a boat in my driveway）。填成修正案、表决、会费、入会时，套进“不许……的条款”不成句，整条不用。
+export const ruleAtHome = (rule) => (/\b(?:amend\w*|vot(?:e|es|ed|ing)|annual meeting|dues|assessments?|join(?:ing)?|membership|prox(?:y|ies))\b/i.test(rule ?? '') ? '' : rule ?? '');
+
 export function authorityRequestLetter({ selfAppointed = false, rule = '', since = '', forWhat = '', unregistered = false, noDues = false, paid = false, amount = '', informal = false, developerHolds = false, plan = '', noDeed = false, newlyFormed = false, leave = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   // “$100 a year dues”接在“the … it has asked for”后面不通，去掉尾巴上的 dues。
   const amt = money(amount) || amountText(amount).replace(/(?:\s+in)?\s+(?:dues|fees?|assessments?)$/i, '');
   const what = noun(plan);
-  const cited = clean(rule);
+  const cited = clean(ruleAtHome(rule));
   const long = clean(since).replace(/^(?:for|since) (?=\d|about|over|more|almost|nearly)/i, '');
   const items = [
     noDues
