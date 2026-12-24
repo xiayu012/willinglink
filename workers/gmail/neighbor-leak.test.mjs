@@ -57,3 +57,14 @@ assert.match(boardToo, /4\. Tell me whether the association has reported/);
 assert.doesNotMatch(neighborBoardLetter({ state: 'California', today: '2026-12-23' }), /4775|common area/);
 assert.match(neighborLeakLetter({ unit: 'Unit B' }), /^To the owner of Unit B,/);
 console.log('neighbor-leak tests passed');
+
+// 漏点已经修好（2026-12-24 读帖 17q8xpp）：不再请对方让水管工进来、关水，问损坏怎么赔。
+const done = neighborLeakLetter({ found: 'a burst pipe inside your wall, which has since been repaired', damage: 'my kitchen ceiling', state: 'Florida', today: '2026-12-24' });
+assert.match(done, /2\. Tell me how you want to handle the damage/);
+assert.match(done, /3\. Tell me the name of your insurance company/);
+assert.doesNotMatch(done, /plumber to|let a plumber|keep the water off|Stop the source|enter/i);
+const notYet = neighborLeakLetter({ found: 'the valve has not been replaced', today: '2026-12-24' });
+assert.match(notYet, /my plumber to go in/);
+assert.doesNotMatch(neighborBoardLetter({ found: 'the pipe was repaired', today: '2026-12-24' }), /ask for access|right to enter/);
+assert.match(neighborBoardLetter({ found: 'a slow leak', today: '2026-12-24' }), /1\. Contact the owner and ask for access/);
+console.log('neighbor leak fixed-source ok');
