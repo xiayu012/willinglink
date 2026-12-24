@@ -42,6 +42,7 @@ import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { leftClosedSession } from "./first-step";
 import { needsEveryHome } from "./every-home";
 import { needsTheRule } from "./show-rule";
+import { needsChase } from "./no-answer";
 import { boardAfterNoQuorum } from "@/workers/gmail/no-quorum.mjs";
 import { planBroken } from "@/workers/gmail/account-dispute.mjs";
 import { hoaGone, reportedToCounty } from "@/workers/gmail/county-complaints.mjs";
@@ -1084,6 +1085,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (every?.add === f.id) steps.push(`forkstart:${every.fork}`);
       const rule = needsTheRule(theirWords(state));
       if (rule && (rule.add === f.id || f.id === "violation-response")) steps.push(`forkstart:${rule.fork}`);
+      const chase = needsChase(theirWords(state));
+      if (chase && (chase.add as readonly string[]).includes(f.id)) steps.push(`forkstart:${chase.fork}`);
       const story = manifestById(f.id)?.fields.find((x) => x.story)?.key;
       const told = story && !state.drafts.find((x) => x.id === f.id)?.values[story] ? ownStory(state.messages) : "";
       // 州也一样：他只说过一个州，就填上，不再问。
@@ -1160,6 +1163,15 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (f) {
         offers.splice(Math.min(1, offers.length), 0, { id: f.id, ...cardText(f.id, f.title, f.what) });
         steps.push(`fork:${every.fork}`);
+      }
+    }
+    // 写过信没人回：下一步补在他自己那封后面（no-answer.ts）。
+    const chase = buyer || county ? null : needsChase(theirWords(state));
+    if (chase && !chase.has.some((id) => done.has(id) || offers.some((o) => o.id === id))) {
+      const f = chase.add.map((id) => listed.find((x) => x.id === id)).find((x) => x && !gateFor(state, x.id));
+      if (f) {
+        offers.splice(Math.min(1, offers.length), 0, { id: f.id, ...cardText(f.id, f.title, f.what) });
+        steps.push(`fork:${chase.fork}`);
       }
     }
     offer = offers[0]?.id;
