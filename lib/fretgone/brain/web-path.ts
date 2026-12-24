@@ -78,14 +78,23 @@ export function mailLetter(text: string): { own?: { subject: string; body: strin
   if (isPleading(text)) return { talk: text };
   const at = letterSpan(text), found = ownLetter(text);
   if (at && found) return { own: found, talk: tidy(`${text.slice(0, at.start)}${text.slice(at.end)}`) };
-  const head = /^[ \t>*]*subject\*{0,2}[ \t]*:\*{0,2}[ \t]*(.*?)\*{0,2}[ \t]*$/im.exec(text);
+  const subject = /^[ \t>*]*subject\*{0,2}[ \t]*:\*{0,2}[ \t]*(.*?)\*{0,2}[ \t]*$/im.exec(text);
+  // 没有主题行、落款只是姓名房号的（2026-12-24 上线抽问：“To the Board of Directors” 起头，前后用 --- 隔开）：从称呼行认起。
+  const head = subject ?? /^[ \t>*]*(?:dear\b|to (?:the |my |\[))[^\n]{0,80}(?<![.!?])$/im.exec(text);
   if (!head) return { talk: text };
-  const parts = text.slice(head.index + head[0].length).trim().split(/\n[ \t]*\n|\n[ \t]*-{3,}[ \t]*\n/);
+  let rest = text.slice(subject ? head.index + head[0].length : head.index).trim();
+  let tail = "";
+  const rule = subject ? null : /\n[ \t]*-{3,}[ \t]*(?=\n|$)/.exec(rest);
+  if (rule) [rest, tail] = [rest.slice(0, rule.index), rest.slice(rule.index + rule[0].length)];
+  const parts = rest.split(/\n[ \t]*\n|\n[ \t]*-{3,}[ \t]*\n/);
   const signed = parts.findIndex((p) => SIGNED.test(p.trim()));
   const after: string[] = signed >= 0 ? parts.splice(signed + 1) : [];
   while (parts.length && TO_HIM.test(parts.at(-1)!.trim())) after.unshift(parts.pop()!);
   const body = parts.join("\n\n").trim();
-  return body && head[1] ? { own: { subject: head[1], body }, talk: tidy([text.slice(0, head.index), ...after].join("\n\n")) } : { talk: text };
+  // 信上面那句“主题写……”里的主题。
+  const title = subject ? subject[1] : (/\bsubject\b[^"“\n]{0,20}["“]([^"”\n]+?)[.,]?["”]/i.exec(text.slice(0, head.index))?.[1] ?? "A written request");
+  const before = text.slice(0, head.index).replace(/\n[ \t]*-{3,}[ \t]*\s*$/, "");
+  return body && title ? { own: { subject: title, body }, talk: tidy([before, ...after, tail].join("\n\n")) } : { talk: text };
 }
 
 /** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。
