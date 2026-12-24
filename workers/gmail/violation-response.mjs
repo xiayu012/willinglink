@@ -118,6 +118,25 @@ export function reopenedParts({ resolvedOn = '', nowAbout = '' }) {
   };
 }
 
+// “买房时就这样”这一类，信里固定有一句（加“哪年买的”）。他自己的说法里整句只是再说一遍的，不再写第二遍（2026-12-24 邮件实测）。
+// 只删整句没有别的内容的；带别的事实（谁装的、什么颜色、哪年不一样）的照留。
+const WHEN_BOUGHT = String.raw`(?:when|before) (?:i|we) (?:bought|purchased|moved in(?:to)?)(?: (?:it|(?:the|my|our|this) (?:house|home|unit|place|condo|townhouse|property)))?(?: (?:in|on) (?:[a-z]+\.? )?\d{4})?`;
+const THERE = String.raw`(?:it|they|(?:the|this|that|my) (?:[\w'’-]+ ){0,3}[\w'’-]+) (?:was|were) (?:already )?(?:there|here|like this|like that|that way|this way|in place|installed|built|up)(?: already)?`;
+const NOT_ME = String.raw`(?:i|we) (?:did not|didn['’]t|never) (?:make|made|change[d]?|buil[dt]|put|install(?:ed)?)(?: (?:it|this|that)(?: change| up| there)?| any changes?| the change)?`;
+const RETOLD = [`${THERE},? ${WHEN_BOUGHT}(?:,? (?:and )?${NOT_ME})?`, `${WHEN_BOUGHT},? ${THERE}`, NOT_ME].map((x) => new RegExp(`^${x}[.!]*$`, 'i'));
+const years = (/** @type {string} */ x) => x.match(/\b(?:19|20)\d\d\b/g) ?? [];
+/** @param {{ stance?: string, bought?: unknown, side?: unknown, since?: unknown }} p */
+export function unretold({ stance = '', bought = '', side = '', since = '' }) {
+  const [b, s, n] = [t(bought), t(side) ? String(side).trim() : '', t(since)];
+  if (stance !== 'before') return { side: s, since: n };
+  const known = years(b);
+  return {
+    side: s.split(/(?<=[.!?])\s+/).filter((x) => !(RETOLD.some((r) => r.test(x.trim())) && years(x).every((y) => known.includes(y)))).join(' '),
+    // “从 2021 年起就这样”和“2021 年买的”是一回事。
+    since: /^(?:since )?(?:19|20)\d\d$/i.test(n) && known.includes(years(n)[0]) ? '' : n,
+  };
+}
+
 /** 业主的说法，和这种说法该多问的事。通知（这里）和罚款（defs/fine-dispute.ts）两封信共用，只写这一处。 */
 export function stanceParts({ stance = '', bought = '', approvedOn = '', claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, deemed = false }) {
   const when = (/** @type {string} */ x) => t(x).replace(/^(in|on) /i, '');
@@ -238,6 +257,7 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
   ].join('\n');
   const mine = stanceParts({ stance: partly ? '' : stance, bought, approvedOn, claim, others, earlierOwner, reapplied, ordered, deemed });
   const again = reopenedParts({ resolvedOn, nowAbout });
+  const once = unretold({ stance: partly ? '' : stance, bought, side: s, since });
   const bigger = stance === 'bigger';
   // 一投诉就发通知、从不核实（unproven-notices.mjs）：不问是谁说的，问谁去看过、站在哪里看的。
   const unproven = complaints && !bigger ? unprovenParts({ about: `${a}. ${s}`, closedOff, entered: enters }) : null;
@@ -252,8 +272,8 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     ...(t(allows) ? [`This is what I found in our documents that allows it: ${t(allows)}.`] : []),
     ...(likeKind ? ['This was a repair with the same material and color as before.'] : []),
     ...(t(toldOk) ? [`I asked before I did it: ${t(toldOk)}. I do not have that in writing.`] : []),
-    ...(t(since) && old ? sinceSay(old) : []),
-    ...(s ? [s] : []),
+    ...(once.since && old ? sinceSay(old) : []),
+    ...(once.side ? [sentence(once.side)] : []),
     ...(heard ? ['I was called to a hearing without being told beforehand which incident it was about, so I could not answer it.'] : []),
     ...(t(plan) ? [`So that the concern does not come up again: ${low(t(plan))}.`] : []),
     // 2026-12-23（14yb2zk）：过户前来的通知，听证排在过户以后，贷款方不接受没结的违规。协会不必让步，只要早几天去看一眼。

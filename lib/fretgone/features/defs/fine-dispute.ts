@@ -2,7 +2,7 @@ import { FINE_STATES, fineRule, hasSeparateCondoRule } from "@/workers/gmail/fin
 import { letterText } from "@/workers/gmail/fine-dispute.mjs";
 import { fineLienCounselLetter, fineLienSteps } from "@/workers/gmail/fine-lien.mjs";
 import { lienTalk, ownReason } from "@/workers/gmail/fine-debt.mjs";
-import { reopenedParts, stanceParts, VIOLATION_STANCES } from "@/workers/gmail/violation-response.mjs";
+import { reopenedParts, stanceParts, unretold, VIOLATION_STANCES } from "@/workers/gmail/violation-response.mjs";
 import { noiseAsks, noiseMatter, noiseNeighborNote } from "@/workers/gmail/noise-accused.mjs";
 import { sinceAsk, sinceSay, tooLateLines, tooLateStep } from "@/workers/gmail/too-late.mjs";
 import { STATE } from "../common";
@@ -110,7 +110,8 @@ export const fineDispute: FeatureManifest = {
     const v = texts(a, "fines", "others", "hoaName", "name", "home", "side", "stance", "bought", "approvedOn", "since", "resolvedOn", "nowAbout");
     const again = reopenedParts(v);
     const mine = stanceParts(v);
-    const side = v.side.trim();
+    const once = unretold({ stance: v.stance, bought: v.bought, side: v.side, since: v.since });
+    const side = once.side;
     return letterText({
       state: state || states[0], kind, noticeOnly: a.noticeOnly === true, hoaName: v.hoaName, name: v.name, home: v.home, others: v.others,
       // 一笔罚款被写成“$1,000; 日期; 原因”时别拆成三笔：只有一个金额、又没有换行，就当一笔。
@@ -122,7 +123,7 @@ export const fineDispute: FeatureManifest = {
         // “还没有罚款”不是一条通知，不能列进“我对这些有异议”（2026-12-23 读帖 1e6l498）。
         .filter((l) => l && !/^no (?:fines?|money|amount)\b[^,;]*$/i.test(l)),
       since: oldOf(a),
-      say: [...mine.say, ...again.say, ...(v.since && oldOf(a) ? sinceSay(v.since) : []), ...(side ? [/[.!?]$/.test(side) ? side : `${side}.`] : [])],
+      say: [...mine.say, ...again.say, ...(once.since && oldOf(a) ? sinceSay(v.since) : []), ...(side ? [/[.!?]$/.test(side) ? side : `${side}.`] : [])],
       /* 自己有事没去成的，不能写成“通知来晚了”（2026-12-23 读帖 1xt8kcc：听证那天在生孩子）。 */
       hearing: a.hearing === "missed" && ownReason(`${v.fines} ${side}`) ? "couldnotgo" : typeof a.hearing === "string" ? a.hearing : "",
       heardOn: typeof a.heardOn === "string" ? a.heardOn : "",
