@@ -18,7 +18,7 @@ function world({ rows, bindings = [], heard = [], turns = [] }) {
   const sql = async (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ').trim();
     if (q.startsWith('channel')) return { q, v };
-    if (q.startsWith('select * from fretgone.outbox')) return structuredClone(rows.filter((r) => ['waiting', 'sent'].includes(r.status)));
+    if (q.startsWith('select * from fretgone.outbox')) return structuredClone(rows.filter((r) => (q.includes("status = 'failed'") ? r.status === 'failed' && r.created_at > v[0] : ['waiting', 'sent'].includes(r.status))));
     if (q.startsWith('select a, b')) return bindings.filter((b) => b.a === v[0] || b.b === v[0]);
     if (q.includes('from fretgone.intake_message where ?')) {
       const f = await v[0], to = f.v[0].replace(/^vid:/, '');
@@ -31,7 +31,7 @@ function world({ rows, bindings = [], heard = [], turns = [] }) {
     if (q.includes("status = 'replied'")) Object.assign(row, { status: 'replied', replied_at: v[0] });
     else if (q.includes("status = 'failed'")) row.status = 'failed';
     else if (q.includes('attempts = attempts + 1')) { row.status = 'sent'; row.attempts++; row.tried.push(v[0]); row.sent_at.push(v[1]); }
-    else row.status = 'waiting';
+    else { row.status = 'waiting'; row.sent_at[row.sent_at.length - 1] = null; }
     return [{ id: row.id }];
   };
   return { sql, out, send: async (to, mail) => out.mail.push({ to, ...mail }), text: async () => assert.fail('texting is closed') };
@@ -76,6 +76,16 @@ const bindings = [{ a: 'email:t@agentmail.to', b: 'web:v1' }];
   assert.deepEqual(await outboxClock({ ...w, send: async () => { throw new Error('down'); }, now: at(5001), choose: () => 'email:t@agentmail.to' }), ['send failed']);
   assert.equal(rows2[0].status, 'waiting');
   assert.deepEqual(await outboxClock({ ...w, now: at(5003) }), ['sent']);
+  assert.equal(rows2[0].sent_at[0], null);
   assert.equal(rows2[0].tried.at(-1), 'web:v1');
+}
+// failed 以后才回话，照样记 replied；没发出去过的不算。
+{
+  const rows = [row({ status: 'failed', tried: ['web:v1'], sent_at: [at(6000)], attempts: 1, created_at: at(6000) })];
+  assert.deepEqual(await outboxClock({ ...world({ rows }), now: at(6100) }), ['no late reply']);
+  assert.deepEqual(await outboxClock({ ...world({ rows, turns: [{ key: 'web:v1', created_at: at(6200) }] }), now: at(6201) }), ['replied']);
+  assert.equal(rows[0].replied_at.getTime(), at(6200).getTime());
+  const unsent = [row({ status: 'failed', tried: ['web:v1'], sent_at: [new Date(NaN)], attempts: 1, created_at: at(7000) })];
+  assert.deepEqual(await outboxClock({ ...world({ rows: unsent, turns: [{ key: 'web:v1', created_at: at(7001) }] }), now: at(7002) }), ['no late reply']);
 }
 console.log('outbox ok');

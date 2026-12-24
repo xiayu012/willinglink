@@ -1,6 +1,7 @@
 // 送达层（2026-12-24 jimmy：“用户有很多渠道，挑一个常识上对的去发；成功得到用户的回复才算送达，不能自己认为发送成功”）。
 // 要主动说的话写一行 fretgone.outbox（status=waiting）；收信程序的 outboxClock 挑渠道发出去记 sent；
-// 这个人（含 fretgone.binding 里绑定的键）在发出以后从任何渠道来过话才记 replied；等够了没动静就换一条没试过的；都试完记 failed。
+// 这个人（含 fretgone.binding 里绑定的键）在发出以后从任何渠道来过话才记 replied；等够了没动静就换一条没试过的；都试完记 failed；记了 failed 以后才回话的，还是改记 replied（回晚了也是回），看 30 天。
+// 发的时候就出错的那一次，sent_at 记成空：没发出去的话，对方之后说什么都不算回它。
 // 第一版只有团队测试路径会往表里写行，并且邮件只发 AgentMail 测试信箱，短信整条关着。
 
 export const MAX_SENDS = 3;
@@ -8,6 +9,7 @@ export const MAX_SENDS = 3;
 const SMS_OPEN = false;
 const TEST_MAILBOX = /@agentmail\.to$/;
 const GIVE_UP_DAYS = 7;
+const LATE_REPLY_DAYS = 30;
 export const WAIT_MINUTES = { web: 10, email: 24 * 60, sms: 60 };
 const SUBJECT = 'A follow-up from our last conversation';
 
@@ -71,13 +73,16 @@ async function deliver({ sql, send, text }, key, row) {
 async function step(deps, row, now, choose) {
   const { sql } = deps;
   const keys = await keysOf(sql, row.person_key);
-  if (row.sent_at.length) {
-    const said = (await Promise.all(keys.map((k) => lastSaid(sql, k, new Date(row.sent_at[0]))))).filter(Boolean);
+  // 空的那格，数据库驱动读回来是 Invalid Date，不是 null。
+  const firstSent = row.sent_at.find((d) => d && !Number.isNaN(new Date(d).getTime()));
+  if (firstSent) {
+    const said = (await Promise.all(keys.map((k) => lastSaid(sql, k, new Date(firstSent))))).filter(Boolean);
     if (said.length) {
       await sql`update fretgone.outbox set status = 'replied', replied_at = ${new Date(Math.min(...said.map((d) => d.getTime())))} where id = ${row.id} and status = ${row.status}`;
       return 'replied';
     }
   }
+  if (row.status === 'failed') return 'no late reply';
   if (row.status === 'sent' && now - new Date(row.sent_at.at(-1)) < WAIT_MINUTES[channelOf(row.tried.at(-1))] * 60_000) return 'waiting for a reply';
   const candidates = [];
   if (row.attempts < MAX_SENDS && now - new Date(row.created_at) < GIVE_UP_DAYS * 864e5) {
@@ -97,7 +102,7 @@ async function step(deps, row, now, choose) {
     await deliver(deps, key, row);
   } catch (e) {
     console.error('outbox send failed:', row.id, channelOf(key), e.message);
-    await sql`update fretgone.outbox set status = 'waiting' where id = ${row.id}`;
+    await sql`update fretgone.outbox set status = 'waiting', sent_at[array_length(sent_at, 1)] = null where id = ${row.id}`;
     return 'send failed';
   }
   return 'sent';
@@ -109,7 +114,11 @@ export async function outboxClock({ now = new Date(), choose = pick, ...deps }) 
   if (now.getTime() - ran < 60_000) return [];
   ran = now.getTime();
   // 表还没建时静静跳过。
-  const rows = await deps.sql`select * from fretgone.outbox where status in ('waiting', 'sent') order by id limit 50`.catch((e) => { if (e.code === '42P01') return []; throw e; });
+  const missing = (e) => { if (e.code === '42P01') return []; throw e; };
+  const open = await deps.sql`select * from fretgone.outbox where status in ('waiting', 'sent') order by id limit 50`.catch(missing);
+  // 单独查，记了 failed 的再多也不占还没办完的名额。
+  const late = await deps.sql`select * from fretgone.outbox where status = 'failed' and created_at > ${new Date(now - LATE_REPLY_DAYS * 864e5)} order by id desc limit 50`.catch(missing);
+  const rows = [...open, ...late];
   const done = [];
   for (const row of rows) done.push(await step(deps, row, now, choose).catch((e) => { console.error('outbox row failed:', row.id, e.message); return 'error'; }));
   return done;
