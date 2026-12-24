@@ -75,7 +75,8 @@ export function isSpot(value: unknown): value is Spot {
     s.box.length === 4 &&
     s.box.every((n) => Number.isFinite(n) && n >= 0 && n <= 1) &&
     s.box[2] > s.box[0] &&
-    s.box[3] > s.box[1]
+    s.box[3] > s.box[1] &&
+    (s.look === undefined || isSpot(s.look))
   );
 }
 

@@ -15,6 +15,7 @@ import "server-only";
 // 2026-12-17 老板把限制从两条改回这三条；作品能公开发布以后，发布前也用这一步再听一遍（scene.ts）。
 import { generateText } from "ai";
 import { SPOT_HOW, type Spot, type Style } from "../record/format";
+import { present } from "../record/spots";
 import type { Edits } from "../record/workflows";
 
 export type Direction =
@@ -98,7 +99,7 @@ const shown = ({ dials, spots }: Edits) => ({
           number: i + 1,
           find: s.find,
           box: s.box,
-          draw: s.draw,
+          draw: present(s),
         })),
       }
     : {}),
