@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { honest } from "./claimed";
-import { gateLetters, HAPPENED, letterSentences } from "./letter-gate";
+import { gateLetters, letterSentences } from "./letter-gate";
 import cases from "./letter-judge.cases.json";
 import { judgeSentences } from "./letter-judge";
 import { ownLetter } from "./own-letter";
@@ -8,12 +8,12 @@ import { ownLetter } from "./own-letter";
 const wrap = (body: string) => `Here is the message.\n\nSubject: About our home\n\nDear Board,\n${body}\n\nThank you,\n[Your name]`;
 const run = (body: string, said: string, law = "", flagged: string[] = []) => gateLetters(wrap(body), said, law, new Set(flagged));
 
-// 判断模型说他没说过的整句换提示；同一段只剩提示就连段删。
+// 判断模型说他没说过的句子留在信里，一个字不动，列出来请他核对。
 const made = "I sent the board a certified letter in October.";
 const half = run(`${made} Please reply.`, "My fence.", "", [made]);
-assert.deepEqual([half.text, half.blanks], [wrap(`${HAPPENED} Please reply.`), 1]);
-const whole = run(`Please reply.\n\n${made}\n\nPlease send the file.`, "My fence.", "", [made]);
-assert.deepEqual([whole.text, whole.blanks], [wrap("Please reply.\n\nPlease send the file."), 0]);
+assert.deepEqual(half, { text: wrap(`${made} Please reply.`), blanks: 0, check: [made] });
+const two = run(`${made} Please reply.\n\nI have always paid on time.\n\n${made}`, "My fence.", "", ["I have always paid on time.", made]);
+assert.deepEqual(two.check, [made, "I have always paid on time."], "按信里的先后，不重复");
 // 信外面的话不动、不问。
 const outside = `I sent nothing yet.\n\n> Dear Board,\n> ${made} Please reply.\n> Thank you,`;
 assert.ok(!letterSentences(outside).includes("I sent nothing yet."));
@@ -25,14 +25,19 @@ assert.deepEqual(letterSentences("No letter here. I paid $5."), []);
 const claim = "I am a person with a disability.";
 const bare = `To the Board of Directors and the manager\n\n${claim} Please reply.\n\n[Your name, address, date]`;
 assert.ok(letterSentences(bare).includes(claim));
-assert.ok(!gateLetters(bare, "My HOA wants my dog gone.", "", new Set([claim])).text.includes(claim));
+assert.deepEqual(gateLetters(bare, "My HOA wants my dog gone.", "", new Set([claim])).check, [claim]);
 assert.deepEqual(letterSentences("To the board this would be a surprise. Send it anyway."), []);
 
-// 日期、钱、名字仍由代码核对，只换那个词。
+// 主题行和机构名里连着的大写词不是人名（同 10 帖误伤 10 处）；他说的 $10k 就是 $10,000。
+const caps = "Subject: Request for Reasonable Accommodation\n\nDear Board,\nI will write to the Department of Business and Professional Regulation about the $10,000.\n\nThank you,\n[Your name]";
+assert.deepEqual(gateLetters(caps, "They want roughly $10k from me.", ""), { text: caps, blanks: 0, check: [] });
+assert.equal(run("Please answer within [14/30] days.", "x").blanks, 0, "方括号里的空不动");
+
+// 日期、钱、带头衔的名字仍由代码核对，只换那个词。
 const three = run("President Smith told me the fee is $1,000.\nPlease ask the president to answer by January 7, 2027.", "I am the new treasurer.");
 assert.ok(!/Smith|1,000|January|resident\b/.test(three.text.replace(/\[[^\]]*\]/g, "")), three.text);
 const paid = "I paid the $250 fine on March 3.\nPlease send me a receipt for Unit 12.";
-assert.deepEqual(run(paid, "I paid a $250 fine on March 3. I am in unit 12."), { text: wrap(paid), blanks: 0 });
+assert.deepEqual(run(paid, "I paid a $250 fine on March 3. I am in unit 12."), { text: wrap(paid), blanks: 0, check: [] });
 const law = run("Please follow Fla. Stat. §720.303(4).\nPlease follow Section 4.2 of the CC&Rs.", "Florida HOA.");
 assert.ok(law.text.includes("§720.303(4)") && law.text.includes("Section [number] of the CC&Rs"), law.text);
 // 法定上限：读到的材料里有这个数才留。

@@ -31,7 +31,9 @@ const fail = async () => ({ flagged: new Set<string>(), usd: 0, ok: false });
   const unsure = await gateReply({ text: state.messages[2].content, state: structuredClone(state), steps: [] }, 1, fail);
   assert.ok(unsure.unchecked && unsure.reply.text.startsWith(UNCHECKED.en) && unsure.reply.text.endsWith(state.messages[2].content));
   const got = await gateReply({ text: state.messages[2].content, state, steps: [], usd: 0.01 }, 1, flag);
-  assert.ok(!got.reply.text.includes("violation") && !String(got.reply.state.messages[2].content).includes("violation"));
+  // 他没说过的句子留在信里，交给页面请他核对。
+  assert.ok(got.reply.text.includes("violation") && (got.reply.steps as string[]).includes("letter-check:1"));
+  assert.deepEqual(got.check, ["You sent me a violation notice."]);
   assert.ok(!got.unchecked && Math.abs(got.reply.usd! - 0.011) < 1e-9);
   console.log("ok: web-path");
   process.exit(0);
