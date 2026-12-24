@@ -148,12 +148,15 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
 export function OwnLetter({ subject, body, blanks = 0, check = [], unchecked = false, watch = "remind", zh = false, onOpen }: { subject: string; body: string; blanks?: number; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
   const [text, setText] = useState(body);
   const [to, setTo] = useState("");
+  // 标题里常带 [unit number] 这类空，给他改（2026-12-24 走查）。
+  const [title, setTitle] = useState(subject);
   // 信里还剩几处方括号，按他改到现在的字数（原来只报代码换掉的几处，信里实际十几处）。
   const left = Math.max(blanks > 0 ? 1 : 0, (text.match(/\[[^\]\n]*\]/g) ?? []).length);
   return (
     <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open>
       <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}>{zh ? "写好了：您的信" : "Ready: your letter"}</summary>
       <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : "Who it goes to (email)"} aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
+      <input type="text" className={styles.idrTo} aria-label={zh ? "邮件标题" : "Email subject"} placeholder={zh ? "邮件标题" : "Email subject"} value={title} onChange={(e) => setTitle(e.target.value)} />
       <AutoGrow className={styles.idrDraft} label="Editable letter" value={text} onChange={setText} />
       {unchecked && <p style={{ margin: "6px 0 0", fontSize: 15, fontWeight: 700 }}>{zh ? "这封信里的事实这次没能核对，寄出前请您自己看一遍。" : "We could not check the facts in this letter this time. Please read them over before you send it."}</p>}
       {check.filter((x) => text.includes(x)).length > 0 && (
@@ -163,7 +166,7 @@ export function OwnLetter({ subject, body, blanks = 0, check = [], unchecked = f
         </div>
       )}
       {left > 0 && <p style={{ margin: "6px 0 0", fontSize: 15 }}>{zh ? `信里还有 ${left} 处 [ ] 要您按实际情况填，用不上的整行删掉。` : `The letter still has ${left} blank${left > 1 ? "s" : ""} in [ ]. Fill in what is true, or delete the line.`}</p>}
-      <DraftLinks zh={zh} watch={watch} className={styles.idrOpenMail} to={to} subject={subject} body={text} onOpen={onOpen} />
+      <DraftLinks zh={zh} watch={watch} className={styles.idrOpenMail} to={to} subject={title} body={text} onOpen={onOpen} />
       <MailOptions selfOnly letter={text} onPick={onOpen} />
     </details>
   );

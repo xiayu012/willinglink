@@ -2,6 +2,7 @@
 // 回话说“I've put a letter in your cart / put in a request”，车里只有功能卡，信一个字没写）。
 // 用代码认这种句子：没有对应草稿就换成实话，不靠提示词劝。
 import { letterOrHead } from "./letter-gate";
+import { ownLetter } from "./own-letter";
 
 export type Card = { id: string; title: string; zh?: { title: string } };
 export type Written = { id: string; body?: string; missing: string[] };
@@ -45,32 +46,34 @@ function meant(sentence: string, cards: Card[]) {
 const complete = (d: Written) => Boolean(d.body) || !d.missing.length;
 
 /** 没有草稿撑着的那些句子。 */
-export function unbacked(reply: string, cards: Card[], drafts: Written[], passedOn = false) {
+export function unbacked(reply: string, cards: Card[], drafts: Written[], passedOn = false, own = false) {
   return split(reply).flatMap((s) => {
     const claim = claimOf(s);
     if (!claim || (claim === "sent" && passedOn)) return [];
     const card = meant(s, cards);
-    const backed = claim === "written" && (card ? drafts.some((d) => d.id === card.id && complete(d)) : drafts.some(complete));
+    const backed = claim === "written" && (own || (card ? drafts.some((d) => d.id === card.id && complete(d)) : drafts.some(complete)));
     return backed ? [] : [{ sentence: s, claim, card: card ?? cards[0] }];
   });
 }
 
 /** 发出去之前：说过头的句子换成实话。 */
-export function honest(reply: string, cards: Card[], drafts: Written[], passedOn = false, keepLetter = false): string {
+export function honest(reply: string, cards: Card[], drafts: Written[], passedOn = false, keepLetter = false, /** 删掉或换掉的原句。 */ cut: string[] = [], own = keepLetter && Boolean(ownLetter(reply))): string {
   // keepLetter 只在瘦身测试里开，真用户照旧。
   // 回话里自己写的信原样留着：信里“我发过邮件”是业主在说话（2026-12-24 二号笔记）。只查信外面的。
   const at = keepLetter ? letterOrHead(reply) : undefined;
   if (at) {
-    const outside = (t: string) => (t.trim() ? honest(t, cards, drafts, passedOn) : "");
+    const outside = (t: string) => (t.trim() ? honest(t, cards, drafts, passedOn, false, cut, own) : "");
     return [outside(reply.slice(0, at.start)), reply.slice(at.start, at.end).trim(), outside(reply.slice(at.end))].filter(Boolean).join("\n\n");
   }
-  const bad = new Map(unbacked(reply, cards, drafts, passedOn).map((x) => [x.sentence, x]));
+  // own：这一轮回话里就写着一封信，说“信写好了”是真的（2026-12-24 德州帖开头一句被删，剩下没头的半截话）。
+  const bad = new Map(unbacked(reply, cards, drafts, passedOn, own).map((x) => [x.sentence, x]));
   if (!bad.size) return reply;
   const zh = /[\u4e00-\u9fff]/.test(reply);
   const used = new Set<string>();
   return split(reply).map((s) => {
     const x = bad.get(s);
     if (!x) return s;
+    cut.push(s.trim());
     const lead = s.match(/^\s*/)![0];
     let line = "";
     if (x.claim === "sent") line = zh ? "现在还什么都没有发出去，发不发由你点。" : "Nothing has been sent yet; you send it yourself.";
