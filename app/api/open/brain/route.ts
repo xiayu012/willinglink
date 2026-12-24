@@ -5,6 +5,7 @@ import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { gateReply, mailBare, maySelfstep, webBare } from "@/lib/fretgone/brain/web-path";
 import { letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
+import { needsRecall } from "@/lib/fretgone/brain/first-step";
 import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
 import { ownSurveyHref } from "@/lib/fretgone/owner-survey/own-draft";
 import { urgentHandoff } from "@/lib/fretgone/brain/urgent";
@@ -196,7 +197,9 @@ export async function POST(request: Request) {
       const began = Date.now();
       let reply = await talk(start, said, options).catch(() => null);
       // 没出信就替他追加一句再走一轮（selfstep.ts）。追加的那句不是他说的：这一轮不下开发单、不记反馈。
-      if (reply && !notice && bare && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
+      // 罢免董事要的是签名链接（下面 linkwheel 递上），不用替他再追加一轮写信：那一轮几乎把用时翻倍（2026-12-24 线上第一轮 171 秒），写出来的还常是没要的信。
+      const signing = process.env.FRETGONE_LINKWHEEL !== "0" && needsRecall(said);
+      if (reply && !notice && bare && !signing && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0;
       if (reply && bare) ({ reply, blanks } = gateReply(reply, start?.messages.length ?? 0));
@@ -205,7 +208,7 @@ export async function POST(request: Request) {
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
       // 新路里默认开（FRETGONE_LINKWHEEL=0 可关）：这一轮出了信就补填一次处境，多户的事把“问每一户”放进车里（lib/fretgone/brain/linkwheel.ts）。
       let filled: Awaited<ReturnType<typeof linkwheel>>["card"] | undefined;
-      if (reply && bare && process.env.FRETGONE_LINKWHEEL !== "0" && (ownFound || letterDone(reply.steps, reply.drafts))) ({ reply, card: filled } = await linkwheel(reply, theirLines(reply.state.messages)));
+      if (reply && bare && process.env.FRETGONE_LINKWHEEL !== "0" && (signing || ownFound || letterDone(reply.steps, reply.drafts))) ({ reply, card: filled } = await linkwheel(reply, theirLines(reply.state.messages)));
       // 这一轮递上了“问每一户”、又有自写信：按钮直接打开按信的主题预填好的发起页。
       if (reply && ownFound && reply.steps.includes("linkwheel:ask-owners")) {
         const href = await ownSurveyHref(ownFound.subject);
