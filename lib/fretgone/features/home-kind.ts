@@ -64,6 +64,37 @@ export function lawFits(url: string, kind: unknown) {
 }
 
 /**
+ * 说话的自己就是董事（2026-12-24 读帖 uz6do5：“I'm currently on an NC HOA Condo Board”，车里却是叫业主逼董事会的那几样）。
+ * 只认他明说现在在董事会里；“以前当过”“不在董事会”的不算。
+ */
+const DIRECTOR = [
+  /\b(?:i(?: am|'m|m| have been|'ve been| serve| sit)|as)\s+(?:(?:currently|also|now|newly|recently)\s+)?(?:serving\s+)?(?:on|a member of|a director (?:on|of))\s+(?:the|my|our|an?)\s+(?:(?!architectural\b|review\b|school\b|zoning\b)[\w-]+(?:'s)?\s+){0,3}board\b/i,
+  /\b(?:i(?: am|'m|m)|as)\s+(?:(?:currently|also|now|newly|recently)\s+)?(?:an?|the|our)\s+(?:new(?:er)?\s+)?(?:(?:hoa|condo|association|board)\s+){0,2}(?:board member|director|president|vice[- ]president|treasurer|secretary)\b(?! of (?:a|an|my|the) (?:company|firm|business))/i,
+  /^\W*new board member here\b/i,
+  /(?:^|[.!?\n]\s*|\bi(?: have|'ve)?\s+)(?:(?:recently|just|finally)\s+)?(?:joined|got elected to|was elected to|was appointed to)\s+(?:a|the|my|our)\s+(?:(?:hoa|condo|association)\s+)?board\b/i,
+  /我(?:现在)?是.{0,4}(?:董事|理事|业委会)/,
+];
+/** 同一届里的人冲着他来：把他排除在外、背着他办、不给他看。这时他和业主一样，要能逼董事会。 */
+const AGAINST_HIM = [
+  /\b(?:outvoted|the only (?:one|director|board member))\b|\b(?:against me|behind my back|without (?:me|my))\b|\b(?:fin|cit|su|threaten)(?:e|es|ed|ing|s)? me\b/i,
+  /\b(?:other (?:directors|board members)|rest of the board|majority|president|treasurer|board|they)\b[^.!?\n]{0,80}(?:\bwithout (?:a|any) (?:board )?vote\b|\b(?:exclud\w+|lock\w* out|shut\w* out|cut\w* out|leav\w* out|left out) (?:of |from )?me\b|\b(?:exclud\w+|lock\w*|shut\w*|cut\w*|leav\w*|left|keep\w*|kept) me\b|\b(?:hid\w*|withh\w+|keep\w*|kept)\b[^.!?\n]{0,40}\bfrom me\b|\b(?:refus\w+ to|won't|will not) (?:(?:show|give|send|share with|tell|let) me\b|meet\b|(?:hold|call) (?:a|the) (?:meeting|election)\b))/i,
+  /排挤我|瞒着我|不让我(?:看|参加)|针对我/,
+];
+export function directorUnopposed(said: string): boolean {
+  const s = said.replace(/\u2019/g, "'");
+  return DIRECTOR.some((r) => r.test(s)) && !AGAINST_HIM.some((r) => r.test(s));
+}
+
+/** 董事没被同事为难时不放进车里的：业主用来逼自己董事会的几样，和“少数派董事”那一样。 */
+const AT_OWN_BOARD = new Set(["court-records", "binding-order", "injunctive-relief", "hold-meeting", "hold-election", "open-meetings", "director-record"]);
+/** 这一样是给“看出有人拿协会的钱付私账”的董事的：他没说过这种事就不放。 */
+const PRIVATE_SPENDING = /\b(?:personal|private)(?:-looking)? (?:expenses?|charges?|payments?|purchases?|bills?|use)\b|\b(?:embezzl\w*|stole|stolen|stealing|theft|subscriptions?|cash withdrawals?|his own|her own|their own (?:car|house|bills?))\b|私人|挪用|贪/i;
+export function notForDirector(id: string, said: string): boolean {
+  if (!directorUnopposed(said)) return false;
+  return AT_OWN_BOARD.has(id) || (id === "missing-money" && !PRIVATE_SPENDING.test(said));
+}
+
+/**
  * 还没成交的买家（2026-12-23，1dvnhi5：合同签了、明天前可以退，网站却替他写“我是业主”的查账信）。
  * 查账、要储备金研究都是业主的权利，他用不了；卖房的人、已经住进来的人不算。拿不准就当业主。
  */

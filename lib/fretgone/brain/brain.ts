@@ -85,7 +85,7 @@ import { stateNamed } from "./states";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
 import { ASK_OWNER, PAID_LINE, COLLECTOR_LINE, EVIDENCE_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
 import { closingSaid, reachedSaid, approvalSaid, askedSaid, evidenceSaid, collectorSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
-import { homeKind, isBuyer, isRenter, onlyTheirKind, otherHasLawyer, quorumKept, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
+import { homeKind, isBuyer, isRenter, onlyTheirKind, otherHasLawyer, quorumKept, worriedAboutMoney, notForDirector } from "@/lib/fretgone/features/home-kind";
 import { ourLaw } from "./our-law";
 import { FAIR_HOUSING_FEATURES, FHA_COMPLAINT } from "./federal-law";
 import { type BuildRef, signedBuild } from "./builds";
@@ -1114,6 +1114,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (channel !== "web" || outsider) return;
     // 对方已经请了律师：直接写给对方本人的信不进车（2026-12-24 二十帖 1kv5qlg）。
     if (otherHasLawyer(theirWords(state))) offers.splice(0, offers.length, ...offers.filter((o) => o.id !== "neighbor-letter"));
+    // 董事不该拿到对付自己董事会的那几样（home-kind.ts）。
+    offers.splice(0, offers.length, ...offers.filter((o) => !notForDirector(o.id, theirWords(state))));
+    if (offer && !offers.some((o) => o.id === offer)) offer = offers[0]?.id;
     const { shown: keep, held } = shelve(offers.map((o) => o.id), before?.shown, state.drafts.map((d) => d.id), added, asked);
     state.shown = keep;
     const byId = new Map(offers.map((o) => [o.id, o]));
@@ -1177,7 +1180,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const askPick = () => pick(state.messages.filter((m) => m.role === "user").slice(-4).map((m) => String(m.content ?? "")).join("\n\nThen they said:\n"), listed.filter((f) => f.id !== "letters"));
     const askFill = () => fill(state.messages.filter((m) => m.role === "user").slice(-6).map((m) => String(m.content ?? "")));
     const cardFirst = process.env.FRETGONE_CARD_FIRST === "1";
-    const usable = (id: string) => listed.some((x) => x.id === id) && !done.has(id) && !gateFor(state, id);
+    const usable = (id: string) => listed.some((x) => x.id === id) && !done.has(id) && !gateFor(state, id) && !notForDirector(id, theirWords(state));
     // 旧办法两个同时跑；卡做默认时先填卡，卡什么都没给才去挑。
     let picked: Awaited<ReturnType<typeof pickFeatures>>;
     let card: Awaited<ReturnType<typeof fillCard>>;
@@ -1378,7 +1381,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // 表填出来了：车照表装（老办法挑功能不跑，聊天 AI 也不往车里加），然后这一轮照常办：读功能、查法条、写信都在。
   // 走老循环而不是引擎：引擎里没法把一次现成的工具调用接进会话。模型、系统提示、给它的备注和引擎那条路一样。
   if (filled.length) {
-    const done = takeOver(filled, (id) => listed.some((f) => f.id === id) && !gateFor(state, id));
+    const done = takeOver(filled, (id) => listed.some((f) => f.id === id) && !gateFor(state, id) && !notForDirector(id, theirWords(state)));
     const items = done.ids.map((id) => { const f = listed.find((x) => x.id === id)!; return { id, ...cardText(id, f.title, f.what) }; });
     offers.push(...items.slice(0, 3));
     offer = offers[0]?.id;
