@@ -18,7 +18,9 @@ export function webBare(channel: string, team: boolean, body: Flags, env = proce
 
 /** 要不要替他追加那一句：打招呼和短应答不追加；这段对话里已经出过信的不再追加；第一轮已经很久的不追加（整个请求有时限）。 */
 export function maySelfstep(before: BrainState | undefined, words: string, spentMs: number): boolean {
-  if (words.trim().length < 40 || spentMs > 120_000) return false;
+  // 中文一个字顶好几个字母：二十来个字就能把事说清，按另一个门槛算。
+  const enough = /[\u4e00-\u9fff]/.test(words) ? 12 : 40;
+  if (words.trim().length < enough || spentMs > 120_000) return false;
   if (before?.drafts?.length) return false;
   return !before?.messages.some((m) => m.role === "assistant" && holdsLetter(String(m.content ?? "")));
 }

@@ -14,6 +14,8 @@ assert.ok(!webBare("email", false, {}, undefined) && !webBare("sms", true, { tes
 const post = "My HOA turned off my gate fob and nobody answers my emails.";
 assert.ok(maySelfstep(undefined, post, 5_000));
 assert.ok(!maySelfstep(undefined, "thanks!", 5_000));
+assert.ok(maySelfstep(undefined, "物业三个月不修屋顶漏水，帮我给董事会写封信", 5_000));
+assert.ok(!maySelfstep(undefined, "好的，谢谢你！", 5_000));
 assert.ok(!maySelfstep(undefined, post, 150_000));
 assert.ok(!maySelfstep({ drafts: [], messages: [{ role: "assistant", content: "Dear Board,\nPlease.\n\nThank you," }] }, post, 1));
 
