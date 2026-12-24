@@ -107,5 +107,6 @@ const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async 
   assert.equal(sentBack.length, 4);
   assert.ok(!JSON.stringify(sentBack).includes(bad));
   assert.equal(redone?.text, "Ask for written notice first.");
+  assert.equal(redone?.redone, true);
   console.log("redo ok");
 })();
