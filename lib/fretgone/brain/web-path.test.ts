@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { SELF_LINE } from "./selfstep";
-import { gateReply, hisWords, mailBare, maySelfstep, webBare } from "./web-path";
+import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, webBare } from "./web-path";
 
 // 真用户默认走新路；回退开关和 old 各管各的；邮件短信不动。
 assert.ok(webBare("web", false, {}, undefined));
@@ -25,9 +25,14 @@ assert.ok(!maySelfstep({ drafts: [], messages: [{ role: "assistant", content: "D
 
 const state = { drafts: [], messages: [{ role: "user" as const, content: post }, { role: "user" as const, content: SELF_LINE }, { role: "assistant" as const, content: "Dear Board,\nYou sent me a violation notice.\n\nThank you," }] };
 assert.equal(hisWords(state), post);
-const got = gateReply({ text: state.messages[2].content, state, steps: [] }, 1);
-assert.equal(got.blanks, 1);
-assert.ok(!got.reply.text.includes("violation") && !String(got.reply.state.messages[2].content).includes("violation"));
-assert.deepEqual(got.reply.steps, ["letter-gate:1"]);
-console.log("ok: web-path");
-process.exit(0);
+const flag = async (said: string, list: string[]) => { assert.equal(said, post); return { flagged: new Set(list.filter((x) => x.includes("violation"))), usd: 0.001, ok: true }; };
+const fail = async () => ({ flagged: new Set<string>(), usd: 0, ok: false });
+(async () => {
+  const unsure = await gateReply({ text: state.messages[2].content, state: structuredClone(state), steps: [] }, 1, fail);
+  assert.ok(unsure.unchecked && unsure.reply.text.startsWith(UNCHECKED.en) && unsure.reply.text.endsWith(state.messages[2].content));
+  const got = await gateReply({ text: state.messages[2].content, state, steps: [], usd: 0.01 }, 1, flag);
+  assert.ok(!got.reply.text.includes("violation") && !String(got.reply.state.messages[2].content).includes("violation"));
+  assert.ok(!got.unchecked && Math.abs(got.reply.usd! - 0.011) < 1e-9);
+  console.log("ok: web-path");
+  process.exit(0);
+})();
