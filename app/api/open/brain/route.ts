@@ -7,6 +7,7 @@ import { buildNote, buildStatuses, signedBuild, startBuild } from "@/lib/fretgon
 import { logOpen } from "@/app/open/log";
 import { recordFork, recordStep } from "@/lib/fretgone/funnel";
 import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
+import { scrub } from "@/workers/gmail/brain.mjs";
 import { logIntake } from "@/lib/fretgone/intake";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
@@ -84,7 +85,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; files?: unknown; attached?: unknown; ready?: unknown; who?: unknown; whoSig?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; files?: unknown; attached?: unknown; ready?: unknown; who?: unknown; whoSig?: unknown; form?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -154,7 +155,7 @@ export async function POST(request: Request) {
       const where = channel === "web" && !(team && body.test === true) ? hashIp(ip) : "";
       const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
       const known = done ? "" : await recall(key, words, where, channel, !before, on);
-      const reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, lite, ...(shelf ? { shelf } : {}), testModel: team && body.test === true && typeof body.model === "string" && /^(anthropic\/claude-(sonnet|opus)-5(\.\d)?|openai\/gpt-6(\.\d)?-(sol|terra|luna))$/.test(body.model) ? body.model : undefined, outsider: channel === "email" && body.outsider === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
+      const reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, lite, ...(shelf ? { shelf } : {}), testModel: team && body.test === true && typeof body.model === "string" && /^(anthropic\/claude-(sonnet|opus)-5(\.\d)?|openai\/gpt-6(\.\d)?-(sol|terra|luna))$/.test(body.model) ? body.model : undefined, outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd;
       down = !reply;
       if (reply) {
@@ -166,6 +167,8 @@ export async function POST(request: Request) {
         const { cid, turns, cost } = s;
         note = async () => {
           await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
+          // 表里填了 missing 的地方记成开发清单。开表的只有我们自己的测试，所以这里不按 team 跳过。
+          for (const x of reply.steps) if (x.startsWith("missing:")) { const [where, what] = x.slice(8).split("|"); await recordStep("form", "missing", cid, `${where}|${scrub(what ?? "").slice(0, 200)}`); }
           // 我们自己的抽查不记。
           // 车走的哪条路、放了什么、点了哪一样开始（flow='cart'，同一段对话用 cid 串；点开写好的信记在 ask_search/chat_letter，用浏览器号对上）。
           // 看数：select step, count(*) from fretgone.funnel_event where flow = 'cart' group by 1;
@@ -184,7 +187,7 @@ export async function POST(request: Request) {
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
       }
-      send(reply ? { t: "done", text: reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd } : {}) } : { t: "failed" });
+      send(reply ? { t: "done", text: reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd, ...(reply.form ? { form: reply.form } : {}) } : {}) } : { t: "failed" });
       try {
         controller.close();
       } catch {}
