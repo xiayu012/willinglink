@@ -106,7 +106,7 @@ export type Draft = { id: string; title: string; href: string; values: Values; m
 export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** 案卷：只给精简版用，AI 自己边聊边写的笔记（已知事实、对方做了什么、试过什么、下一步）。 */ file?: string; /** 用户自己的资料架（章程、细则）的凭条，见 shelf.ts。 */ shelf?: ShelfRef; /** AI 亲手放进购物车、还没写成信的功能编号。 */ cart?: string[]; /** 上一轮车里摆出来的那几样，按摆的顺序：下一轮位置不变。 */ shown?: string[] };
 export type Build = { request: string; slug: string };
 export type CartItem = { id: string; title: string; what: string; /** 有现成预填好的页面时，“开始”直接打开它。 */ href?: string; zh?: { title: string; what: string } };
-export type BrainReply = { text: string; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build; timing?: Timing; /** 只有开了表的测试请求有：模型填回来的几件事。 */ form?: Matter[] };
+export type BrainReply = { text: string; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; /** 这一轮读到的材料，给信出口把关核金额用；不发给网页。 */ law?: string; build?: Build; timing?: Timing; /** 只有开了表的测试请求有：模型填回来的几件事。 */ form?: Matter[] };
 
 const MAX_STEPS = 24;
 const NUDGE = "[Notice from our system, not typed by the person: nothing has reached them yet. What you think is not shown to them. Write your whole reply to them now, in their language.]";
@@ -1530,7 +1530,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       }
       got.text = trueToDrafts(got.text);
       state.messages.push({ role: "assistant", content: got.text });
-      return { text: got.text, offer, offers, whole, drafts: state.drafts, state, steps, usd: usd + got.usd, timing: got.timing, ...(build ? { build } : {}) };
+      return { text: got.text, offer, offers, whole, drafts: state.drafts, state, steps, usd: usd + got.usd, law: material(), timing: got.timing, ...(build ? { build } : {}) };
     }
     usd += got?.usd ?? 0;
   }
@@ -1617,7 +1617,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   if (!stripped) keepDrafted();
   spoken = trueToDrafts(spoken);
   state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: trueToDrafts(m.content) } : m));
-  return { text: spoken, offer, offers, whole, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}), ...(filled.length ? { form: filled } : {}) };
+  return { text: spoken, offer, offers, whole, drafts: state.drafts, state, steps, usd, law: material(), ...(build ? { build } : {}), ...(filled.length ? { form: filled } : {}) };
 }
 
 const cleanDrafts = (raw: unknown): Draft[] =>
