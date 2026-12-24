@@ -73,7 +73,8 @@ function push(f: string): K[] {
 }
 function plan(c: Card) {
   const cart = cartFor(c);
-  const items = [...cart.now, ...cart.later];
+  // LIVE=1：线上真实口径，购物车里只有 now 那几样（later 现在没有地方递出来），加信寄出后系统自己递的步。
+  const items = process.env.LIVE ? cart.now : [...cart.now, ...cart.later];
   return { items, first: new Set(cart.now.flatMap(reach)), all: new Set(items.flatMap((f) => [...reach(f), ...push(f)])) };
 }
 // 读帖人写格子时不完全照选项写，同义的归回来；仍认不出的卡不计。
