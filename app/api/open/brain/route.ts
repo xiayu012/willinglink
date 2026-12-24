@@ -2,7 +2,7 @@ import { after } from "next/server";
 import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
-import { gateLetters } from "@/lib/fretgone/brain/letter-gate";
+import { gateReply, maySelfstep, webBare } from "@/lib/fretgone/brain/web-path";
 import { ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { claimDue, dueWords, finishDue, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
@@ -91,7 +91,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -181,20 +181,18 @@ export async function POST(request: Request) {
       const notice = Boolean(done) || Boolean(letter);
       const said = letter ? dueWords(letter) : words;
       const known = notice || resumed ? "" : await recall(key, said, where, channel, !before, on);
-      const options: Parameters<typeof talk>[2] = { status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: team && body.test === true && body.bare === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } };
-      let reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), said, options).catch(() => null);
-      // 只给团队测试：没出信就替用户追加一句再走一轮（lib/fretgone/brain/selfstep.ts）。
-      if (reply && !letter && team && body.test === true && body.bare === true && body.selfstep === true) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, options).catch(() => null); });
-      // 瘦身测试里 AI 自己写的信：单独带给页面，让人能改、能发（lib/fretgone/brain/own-letter.ts）。不进对话状态，模型看不到。
-      // 信出口把关（letter-gate.ts）：只认他自己说过的事实。
+      // 网页默认走新路（web-path.ts）。到期那一步只有团队测试走得到。
+      const bare = webBare(channel, team, body);
+      const options: Parameters<typeof talk>[2] = { status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } };
+      const start = before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined);
+      const began = Date.now();
+      let reply = await talk(start, said, options).catch(() => null);
+      // 没出信就替他追加一句再走一轮（selfstep.ts）。追加的那句不是他说的：这一轮不下开发单、不记反馈。
+      if (reply && !notice && bare && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
+      // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0;
-      if (reply && team && body.test === true && body.bare === true) {
-        const theirs = reply.state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
-        const gated = gateLetters(reply.text, theirs);
-        blanks = gated.blanks;
-        if (blanks) reply = { ...reply, text: gated.text, steps: [...reply.steps, `letter-gate:${blanks}`] };
-      }
-      const ownFound = reply && team && body.test === true && body.bare === true && body.selfstep === true ? ownLetter(reply.text) : undefined;
+      if (reply && bare) ({ reply, blanks } = gateReply(reply, start?.messages.length ?? 0));
+      const ownFound = reply && bare ? ownLetter(reply.text) : undefined;
       const own = ownFound ? { ...ownFound, blanks } : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
@@ -244,7 +242,7 @@ export async function POST(request: Request) {
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
       }
-      send(reply ? { t: "done", text: reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd, ...(reply.form ? { form: reply.form } : {}), ...(own ? { own } : {}) } : {}) } : { t: "failed" });
+      send(reply ? { t: "done", text: reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd, ...(reply.form ? { form: reply.form } : {}) } : {}), ...(own ? { own } : {}) } : { t: "failed" });
       try {
         controller.close();
       } catch {}
