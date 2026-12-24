@@ -63,3 +63,13 @@ export function evidenceSaid(said: string): string {
   const what = m[1].toLowerCase();
   return /^(?:photo|picture)/.test(what) ? "photos" : what === "video" ? "video" : /^email/.test(what) ? "the emails" : /^receipt/.test(what) ? "the receipts" : what === "text messages" ? "the text messages" : "the bank records";
 }
+
+// 账已经到了催收公司或律师手里。
+const COLLECTOR = /\b(?:(?:sent|turned|referred|handed)(?: (?:it|this|me|my account))?(?: over)? to (?:a |an |their |the )?(collection agency|collections?|attorney|lawyer)|(?:got|received) a (?:letter|call|notice) from (?:a |an |their |the )?(collection agency|debt collector|hoa'?s? (?:attorney|lawyer)))\b/i;
+
+export function collectorSaid(said: string): string {
+  const s = said.replace(/\u2019/g, "'");
+  const m = s.match(COLLECTOR);
+  if (!m || /\b(?:will|going to|threaten\w*|might|may|would|unless|if)\b[^.!?\n]{0,40}\b(?:send|sent|turn|refer|hand)/i.test(s)) return "";
+  return /attorney|lawyer/i.test(m[1] || m[2]) ? "The association's attorney" : "A collection agency";
+}
