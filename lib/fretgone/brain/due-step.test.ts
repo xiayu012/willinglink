@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { answering, DUE_NOTICE, dueWords, pickState, testLetter, withSaid, type SentRow } from "./due-step";
+import { answering, DUE_NOTICE, dueLive, dueWords, keepsLive, stateFlows, pickState, testLetter, withSaid, type SentRow } from "./due-step";
 import { promptFor } from "./engine";
 import { askDueStep } from "@/workers/gmail/due-step-call.mjs";
 
@@ -49,3 +49,15 @@ async function main() {
   console.log("due-step ok");
 }
 main();
+
+// 开给真用户的开关默认关。
+delete process.env.FRETGONE_DUE_LIVE;
+assert.equal(dueLive(), false);
+assert.deepEqual(stateFlows(), ["trial_state"]);
+assert.equal(keepsLive("web", false, true), false);
+process.env.FRETGONE_DUE_LIVE = "1";
+assert.deepEqual(stateFlows(), ["trial_state", "trial_state_live"]);
+assert.equal(keepsLive("web", false, true), true);
+assert.equal(keepsLive("web", true, true), false);
+assert.equal(keepsLive("email", false, true), false);
+delete process.env.FRETGONE_DUE_LIVE;
