@@ -1,11 +1,52 @@
-// 认处境的考题：改了 signs.ts 的句子就跑一遍。跑法：npx tsx scripts/signs-exam.ts（要 AI_GATEWAY_API_KEY，几分钱以内）。
+// 认处境的新老对照：同一批句子，老正则和判断模型各答一遍。跑法：npx tsx scripts/signs-exam.ts（要 AI_GATEWAY_API_KEY，几分钱以内）。
 // 每句一次请求问完全部问话；答过的存在 .paid-batch/signs.json，问话或句子没变不再问；一次没问成就停。
 import "./fresh-feature-index.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { judge, JUDGE_MODEL } from "@/lib/fretgone/brain/judge";
 import { SIGNS, type Sign } from "@/lib/fretgone/brain/signs";
-// [问话, 应当成立的句子, 不应当成立的句子]。句子取自老正则的测试、电脑串的试验稿和线上复问。
+import { activeNow } from "@/lib/fretgone/brain/urgent";
+import * as F from "@/lib/fretgone/brain/first-step";
+import { needsTheRule } from "@/lib/fretgone/brain/show-rule";
+import { needsEveryHome } from "@/lib/fretgone/brain/every-home";
+import { needsChase } from "@/lib/fretgone/brain/no-answer";
+import { needsAnswer } from "@/lib/fretgone/brain/ask-rule";
+
+const OLD: Record<Sign, (s: string) => boolean> = {
+  repair_now: (s) => activeNow([s]),
+  remove_or_sign: (s) => F.needsRecall(s) || F.asksSignLink(s),
+  sign_link: F.asksSignLink,
+  sued: (s) => /\b(?:is|are|was|got|been|being) sued|sued (?:me|us)|served with|被告了|被起诉|传票/i.test(s),
+  wants_suit: (s) => F.needsPresuitOffer(s, ["Florida"]),
+  got_offer: (s) => /presuit mediation|pre-suit mediation|statutory offer|request for resolution|notice of claim|起诉前调解/i.test(s),
+  chase_dues: F.needsDuesChase,
+  no_meeting: F.needsOverdueMeeting,
+  hazard: (s) => F.needsHazardReport(s, ["California"]),
+  many_unpaid: F.needsDuesPlan,
+  revive: F.needsRestart,
+  no_reply: (s) => Boolean(needsChase(s)),
+  low_pressure: F.needsPressureRepair,
+  work_next_door: F.needsOtherHome,
+  renter_between: F.needsWhoHandles,
+  director_money: (s) => F.directorTools(s).includes("bank-access"),
+  empty_seats: (s) => F.directorTools(s).includes("board-seats"),
+  dug_elsewhere: F.workWasElsewhere,
+  shut_out: F.leftClosedSession,
+  do_it_all: F.asksForAll,
+  election: (s) => F.petitionMode(s) === "election",
+  removing: (s) => F.petitionMode(s) === "remove",
+  call_meeting: (s) => F.petitionMode(s) === "meeting",
+  fined: (s) => needsTheRule(s)?.add === "fine-dispute",
+  noticed: (s) => needsTheRule(s)?.add === "violation-response",
+  charged: (s) => needsTheRule(s)?.add === "account-dispute",
+  collecting_votes: (s) => needsEveryHome(s)?.add === "petition",
+  watch_count: (s) => needsEveryHome(s)?.add === "who-handles",
+  owners_not_asked: (s) => needsEveryHome(s)?.fork === "put-it-to-every-home",
+  others_too: (s) => needsEveryHome(s)?.fork === "others-have-it-too",
+  is_it_allowed: (s) => Boolean(needsAnswer(s)),
+};
+
+// [问话, 应当成立的句子, 不应当成立的句子]。句子取自现有测试、电脑串的试验稿和线上复问。
 const CASES: [Sign, string[], string[]][] = [
   ["repair_now", ["Water has been coming through my bedroom ceiling since this morning, condo in Arizona, HOA owns the roof.", "There is a steady drip from my light fixture and the bucket is almost full. HOA office is shut.", "我家天花板在滴水，桶都快满了，物业没人接电话。公寓。", "Our furnace room is run by the condo association and the building has been freezing since last night."], ["My condo roof leaked last spring and the HOA still has not repaid me for the drywall.", "How do emergency repairs work without a manager?"]],
   ["remove_or_sign", ["How do we get this whole HOA board out? They gave the landscaping job to a cousin.", "Most of us have lost faith in the five people running our HOA and would like new ones before their terms end.", "A bunch of us in the HOA want the whole board out.", "我们小区想把现在的业委会换掉，大家都同意，该怎么弄？"], ["My HOA fined me $50 because my trash can was out. Can they do that?", "I'm running for our HOA board next month. How do I collect proxies?"]],
@@ -49,8 +90,8 @@ const CASES: [Sign, string[], string[]][] = [
   const questions = keys.map((k) => SIGNS[k]);
   const file = ".paid-batch/signs.json";
   const cache: Record<string, number[]> = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
-  let usd = 0, n = 0, right = 0;
-  const wrong: string[] = [];
+  let usd = 0, n = 0, oldRight = 0, newRight = 0;
+  const wrong: Record<"old" | "new", string[]> = { old: [], new: [] };
   for (const [key, yes, no] of CASES) {
     for (const [s, want] of [...yes.map((s) => [s, true] as const), ...no.map((s) => [s, false] as const)]) {
       const input = `What the person said:\n${s}\n\nLatest message:\n${s}`;
@@ -65,10 +106,10 @@ const CASES: [Sign, string[], string[]][] = [
       }
       const p = cache[h][keys.indexOf(key)];
       n++;
-      if (p >= 0.5 === want) right++; else wrong.push(`${key} 应${want ? "是" : "否"} p=${p.toFixed(2)}: ${s.slice(0, 90)}`);
+      if (OLD[key](s) === want) oldRight++; else wrong.old.push(`${key} 应${want ? "是" : "否"}: ${s.slice(0, 90)}`);
+      if (p >= 0.5 === want) newRight++; else wrong.new.push(`${key} 应${want ? "是" : "否"} p=${p.toFixed(2)}: ${s.slice(0, 90)}`);
     }
   }
-  console.log(`共 ${n} 问：对 ${right}；花费 $${usd.toFixed(5)}`);
-  console.log(`错的:\n  ${wrong.join("\n  ")}`);
-  if (wrong.length) process.exitCode = 1;
+  console.log(`共 ${n} 问：老办法对 ${oldRight}，判断模型对 ${newRight}；花费 $${usd.toFixed(5)}`);
+  console.log(`老办法错的:\n  ${wrong.old.join("\n  ")}\n判断模型错的:\n  ${wrong.new.join("\n  ")}`);
 })();
