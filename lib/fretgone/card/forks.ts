@@ -41,7 +41,11 @@ export const FORKS: readonly Fork[] = [
   {
     id: "put-it-to-every-home",
     posts: 48,
-    when: [{ who: [...LIVES_THERE, "board_member"], decides: ["all_owners"], matter: ["special_assessment_or_reserves", "governing_documents_or_amendment", "dues_billing_or_late_fees"] }],
+    // 两种：本来就归全体定的；或要花大钱、改章程，却停在董事会手里的。单户的账单争议不算。
+    when: [
+      { who: [...LIVES_THERE, "board_member"], decides: ["all_owners"], matter: ["special_assessment_or_reserves", "governing_documents_or_amendment", "dues_billing_or_late_fees"] },
+      { who: [...LIVES_THERE, "board_member"], other: ["board", "fellow_directors", "all_owners"], decides: ["board", "unclear"], matter: ["special_assessment_or_reserves", "governing_documents_or_amendment"] },
+    ],
     missing: "把两三个方案和每户要出的钱、后果发到每一户，让全体表态或表决，再带结果回董事会",
     features: ["ask-owners", "rules-vote", "special-assessment-vote", "amendment-vote"],
     laws: ["special-assessments", "budget-no-quorum", "amendment-share"],
