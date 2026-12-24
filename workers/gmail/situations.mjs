@@ -134,3 +134,6 @@ export const ASKED_LINE = { ids: new Set(['account-dispute', 'assessment-increas
 
 /** 手里有证据：只说有。 */
 export const EVIDENCE_LINE = { ids: new Set(['violation-response', 'fine-dispute', 'repair', 'account-dispute']), text: (/** @type {string} */ what) => `I have ${what} and can send copies.`, dup: (/** @type {string} */ p) => /I have (?:dated )?(?:photos|pictures|video|the emails|the receipts)|can send (?:copies|photos)|I attach/i.test(p) };
+
+/** 进了催收：只照实说。 */
+export const COLLECTOR_LINE = { ids: new Set(['fine-dispute']), text: (/** @type {string} */ who) => `${who} has contacted me about these amounts.`, dup: (/** @type {string} */ p) => /collection agency|has contacted me/i.test(p) };
