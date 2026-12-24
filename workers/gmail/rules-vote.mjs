@@ -8,6 +8,7 @@ import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
 import { ruleFiling } from './rules-recorded.mjs';
 import { homeChoiceLaw } from './home-choice.mjs';
+import { petitionLaw } from './spending-notice.mjs';
 
 export const RULES_DAYS = 14;
 export const RULES_PROBLEMS = {
@@ -23,7 +24,9 @@ export const RULES_PROBLEMS = {
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
 /** @param {{ rule: string, facts: string, told: boolean, planned: boolean, law: string, hoaName: string, name: string, home: string, due: string, service: boolean, line: string }} o */
-function toldLetter({ rule, facts, told, planned, law, hoaName, name, home, due, service, line }) {
+function toldLetter({ rule, facts, told, planned, law, hoaName, name, home, due, service, line, state = '', condo = false }) {
+  // 还只是打算时，业主有一个逼它上议程的手段（佛州 20% 联名，2026-12-24 二十帖 997zis）。房子种类没认出是公寓时写明只管 720 章。
+  const petition = planned && !service ? petitionLaw({ state, condo }) : '';
   const asks = service ? SERVICE_ASKS : [
     ...(told ? [
       'Send me the exact provision, with its section number, that restricts this today.',
@@ -47,6 +50,7 @@ function toldLetter({ rule, facts, told, planned, law, hoaName, name, home, due,
     `Please, by ${due}:`,
     ...asks.map((x, i) => `${i + 1}. ${x}`),
     ...(law ? ['', law] : []),
+    ...(petition ? ['', `${condo ? '' : 'If we are a homeowners association under Florida Statutes chapter 720: '}${petition} If this is not answered, I will ask other owners to sign such a petition.`] : []),
     '',
     'I would like this letter placed in the records of the next board meeting. Please reply to this email.',
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
@@ -107,7 +111,7 @@ export function rulesVoteLetter({ rule = '', adoptedOn = '', problems = /** @typ
   const proof = filing ? filing.ask('this rule').replace(/^./, (c) => c.toUpperCase()) : '';
   // 自己请的公司或自己家里的事：讲的是协会的规矩能不能管到这里，不是规矩登没登记。
   const mine = homeChoiceLaw({ state, condo, service, inside });
-  if (service || has('told') || has('planned')) return toldLetter({ rule, facts, told: has('told'), planned: has('planned'), service, line, law: mine || (service ? '' : filing?.law ?? ''), hoaName, name, home, due: human(due) });
+  if (service || has('told') || has('planned')) return toldLetter({ rule, facts, told: has('told'), planned: has('planned'), service, line, state, condo, law: mine || (service ? '' : filing?.law ?? ''), hoaName, name, home, due: human(due) });
   const raised = [
     has('novote') && 'I do not know of any owner vote on it',
     has('nonotice') && 'owners were not told about it beforehand',
