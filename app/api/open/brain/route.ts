@@ -3,6 +3,7 @@ import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { ownLetter } from "@/lib/fretgone/brain/own-letter";
+import { notePath, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { claimDue, dueWords, finishDue, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
@@ -189,18 +190,27 @@ export async function POST(request: Request) {
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd;
       down = !reply;
-      if (letter) await finishDue(dueKey, due, reply?.text ?? "");
+      const dueCase = letter ? await finishDue(dueKey, due, reply?.text ?? "") : undefined;
+      // 这段对话的编号在存底稿之前定好：到期那一步、换渠道回话都接着记在同一行。
+      if (reply) reply.state.cid ??= crypto.randomUUID().replace(/-/g, "").slice(0, 12);
       // 团队测试的网页对话在服务器上留一份底稿，到期那一步要用。
       if (reply && vid && channel === "web" && team && body.test === true && body.bare === true) await saveTrialState(`web:${vid}`, reply.state);
       // 换渠道的这一轮也记回原对话，下一封接着它。
       if (reply && resumed) await saveTrialState(resumed.origin, reply.state);
+      // 团队测试把这一轮发生的事记一笔（workers/gmail/path-run.mjs）。换渠道回来的记在原对话那一行。
+      const path = resumed ? resumed.origin : vid && channel === "web" && team && body.test === true && body.bare === true ? `web:${vid}` : "";
+      if (reply && path) {
+        const happened = turnSteps({ channel, said: !notice, ...(letter ? { due: { case: dueCase ?? "" } } : {}), text: reply.text, steps: reply.steps, tools: reply.timing?.tools });
+        const target = { conversation: path, cid: reply.state.cid, open: true };
+        after(() => notePath(target, happened));
+      }
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
         const s = reply.state;
-        s.cid ??= crypto.randomUUID().replace(/-/g, "").slice(0, 12);
         s.turns = (s.turns ?? 0) + 1;
         s.cost = Math.round(((s.cost ?? 0) + usd) * 1e6) / 1e6;
-        const { cid, turns, cost } = s;
+        const { turns, cost } = s;
+        const cid = s.cid!;
         note = async () => {
           await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
           // 表里填了 missing 的地方记成开发清单。开表的只有我们自己的测试，所以这里不按 team 跳过。
