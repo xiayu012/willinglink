@@ -23,6 +23,8 @@ export function claimOf(sentence: string): Claim | undefined {
   if (DONE.test(sentence) || READY.test(sentence) || THERE.test(sentence) || (DONE_ZH.test(sentence) && DONE_ZH_WHAT.test(sentence))) return "written";
 }
 
+const LINK_PAGES = new Set(["petition", "ask-owners"]);
+
 const split = (text: string) => text.split(/(?<=[.!?])(?=\s)|(?<=[。！？\n])/);
 const COMMON = new Set(["letter", "request", "your", "board", "association", "written", "owner", "owners", "that", "with", "from", "about", "before"]);
 const wordsOf = (s: string) => new Set((s.toLowerCase().replace(/polic(?:y|ies)\b/g, "insurance").match(/[a-z]{4,}/g) ?? []).map((w) => w.replace(/(?:ies)$/, "y").replace(/s$/, "")).filter((w) => !COMMON.has(w)));
@@ -74,7 +76,9 @@ export function honest(reply: string, cards: Card[], drafts: Written[], passedOn
     if (x.claim === "sent") line = zh ? "现在还什么都没有发出去，发不发由你点。" : "Nothing has been sent yet; you send it yourself.";
     else if (x.card) {
       const title = (zh && x.card.zh?.title) || x.card.title;
-      line = drafts.some((d) => d.id === x.card!.id && complete(d))
+      // 签名链接和问卷是一页链接，不是信，不说“这封信还没写”。
+      line = LINK_PAGES.has(x.card.id) ? (zh ? `「${title}」在下面的购物车里。` : `"${title}" is in your cart below.`)
+        : drafts.some((d) => d.id === x.card!.id && complete(d))
         ? (zh ? `「${title}」这封信已经写好。` : `The "${title}" letter is written.`)
         : (zh ? `「${title}」在下面的购物车里，这封信还没写。` : `"${title}" is in your cart below; that letter is not written yet.`);
     }

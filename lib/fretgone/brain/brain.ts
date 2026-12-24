@@ -40,7 +40,7 @@ import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/o
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { earlierWorkSaid, isMissingPart } from "@/workers/gmail/missing-part.mjs";
 import { throughSaid } from "@/workers/gmail/through-home.mjs";
-import { needsRecall, needsDuesChase, needsOverdueMeeting, asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsDuesPlan, DUES_ALL_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
+import { asksSignLink, needsRecall, needsDuesChase, needsOverdueMeeting, asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsDuesPlan, DUES_ALL_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
@@ -1393,6 +1393,15 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // “信放进车里了”而信没写：换成实话（claimed.ts）。
   const trueToDrafts = (said: string) => {
     if (outsider) return said;
+    // 他要签名链接：这一轮车里一定有那个按钮。没有按钮时，下面的 honest 会把说“放进车里了”的整句删掉，只剩半截话。
+    const sign = channel === "web" && asksSignLink(text) && !gateFor(state, "petition") && !notForDirector("petition", theirWords(state)) && !offers.some((o) => o.id === "petition") ? listed.find((f) => f.id === "petition") : undefined;
+    if (sign) {
+      offers.unshift({ id: sign.id, ...cardText(sign.id, sign.title, sign.what) });
+      offers.splice(3);
+      offer = sign.id;
+      state.shown = [sign.id, ...(state.shown ?? []).filter((x) => x !== sign.id)].slice(0, 3);
+      steps.push("sign-link");
+    }
     const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && channel === "web");
     if (reply !== said && !steps.includes("overclaimed")) steps.push("overclaimed");
     return reply;
