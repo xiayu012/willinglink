@@ -227,7 +227,7 @@ const SECTIONS: [string, ReactNode][] = [
   [
     "Law, changes and contact",
     <p key="12">
-      California law applies. If we change these terms in a way that matters, we
+      Delaware law applies. If we change these terms in a way that matters, we
       will say so on the feed before the change applies. Questions: {mail}.
     </p>,
   ],
