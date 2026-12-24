@@ -61,6 +61,7 @@ void (async () => {
 // 他要签名链接，模型没放按钮就说放了：按钮由代码放上，句子不删成半截。
 void (async () => {
   const r = await talk(undefined, "Is there a link my neighbors can sign?", {
+    signs: async () => ({ found: ["sign_link"], usd: 0 }),
     pick: async () => ({ ok: true, ids: [], usd: 0 }),
     fill: async () => ({ now: [], usd: 0 }),
     engine: async () => ({ text: "Yes. I've put a petition in your cart. It gives neighbors a sign-up link.", usd: 0, timing: {} }),
