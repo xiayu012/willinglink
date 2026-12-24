@@ -13,6 +13,7 @@ import { addDays, fineToday } from './fine-dispute.mjs';
 import { MODIFICATION_CA, MODIFICATION_FL, MODIFICATION_TX, SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
 import { keepsAidDownstairs, needLines, SPOT_ASKS } from './shared-spot.mjs';
 import { changeAgreement } from './answer-change-request.mjs';
+import { sayEntries } from './knowledge.mjs';
 import { insideLines } from './inside-unit.mjs';
 import { cameraLines } from './security-camera.mjs';
 
@@ -93,6 +94,19 @@ export const OPEN_VOTE = {
   Texas: 'If this association is a property owners\' association governed by Texas Property Code chapter 209, §209.0051(h) says the board may not consider or vote on fines or on starting an enforcement action except in an open meeting for which owners were given prior notice (with an exception for temporary restraining orders and threats to health or safety).',
   California: 'Under California Civil Code §4910(a), the board may not take action on any item of business outside of a board meeting.',
 };
+const cited = (say) => (say.match(/§[\d.:-]+(?:\([\da-zA-Z]+\))*/) ?? say.match(/\d+ ILCS [\d/]+|NRS [\d.]+|RCW [\d.]+/))?.[0] ?? '';
+const law = (say, sweep) => ({ say, law: { cite: cited(say), sweep } });
+/** 知识条目：什么事实下多引哪一句（2026-12-24）。SOLAR_LIMITS、得州和佛州太阳能那两句还没有查遍记录，留在信里。
+ * @type {import('./knowledge.mjs').Entry[]} */
+export const CHANGE_ENTRIES = [
+  { slot: 'tx', when: { state: ['Texas'] }, not: { rule: true, interior: true }, ...law(MODIFICATION_TX, 'architectural') },
+  { slot: 'hearing', when: { state: ['Texas'], denied: true }, not: { rule: true, interior: true }, ...law('I request that hearing now, under §209.00505. Please send me its date, time and place.', 'architectural') },
+  { slot: 'fl', when: { state: ['Florida'] }, not: { rule: true, interior: true }, ...law(MODIFICATION_FL, 'architectural') },
+  ...Object.entries(SOLAR_DEADLINE).map(([state, say]) => /** @type {import('./knowledge.mjs').Entry} */ ({ slot: 'deadline', when: { change: ['solar'], state: [state] }, ...law(say, 'solar-deemed-approval') })),
+  { slot: 'ca', when: { state: ['California'] }, not: { change: ['service'] }, ...law(MODIFICATION_CA, 'architectural') },
+  { slot: 'ca', when: { state: ['California'], change: ['solar'] }, ...law(SOLAR_CA, 'solar-deemed-approval') },
+  { slot: 'ca', when: { state: ['California'], change: ['solar'] }, ...law(SOLAR_CA_DECIDE, 'solar-deemed-approval') },
+];
 const isDate = (x) => /^.{0,40}$/.test(t(x)) && /\d/.test(t(x));
 // 只有他说过是书面的，信里才写“书面批准”。只给日期的，栏位问的就是书面批准的日子。
 const inWriting = (x) => isDate(x) || /writ|email|e-mail|letter|form|signed|minutes|书面|邮件/i.test(t(x));
@@ -187,6 +201,7 @@ function changeRequestText({ forNeighbor = false, theirHome = '', change = 'othe
   const rule = change === 'animal' || change === 'service';
   // 替邻居写的（2026-12-23，1la2iwr）：说清是替谁、她同意了；没说是谁就写“我的邻居”。
   const helps = forNeighbor && disability;
+  const f = { state, change, denied: Boolean(denied), rule, interior, disability };
   const who = /^my [a-z][a-z '’-]{1,40}$/i.test(t(person)) ? t(person).toLowerCase() : helps ? 'my neighbor' : '';
   const aid = disability && rule && keepsAidDownstairs(details);
   const whose = who ? `${who}'s` : 'my';
@@ -499,24 +514,15 @@ function changeRequestText({ forNeighbor = false, theirHome = '', change = 'othe
     ] : []),
     // 佛州：对房屋外部的改动（不含助理动物，那不是“建筑或改良”）引 §720.3035。
     ...(interior && insideLines(state).length ? ['', ...insideLines(state, { notice: true })] : []),
-    ...(state === 'Texas' && !rule && !interior ? [
-      '',
-      MODIFICATION_TX,
-    ] : []),
+    // 各州对外观改动决定的要求、太阳能逾期后果：知识条目 CHANGE_ENTRIES（见下）。
+    ...sayEntries(CHANGE_ENTRIES, 'tx', f).flatMap((x) => ['', x]),
     // 2026-12-18：被拒了不只请求复议，直接要听证——董事会收到要求后必须在 30 天内开（§209.00505(e)）。
-    ...(denied && state === 'Texas' && !rule && !interior ? ['I request that hearing now, under §209.00505. Please send me its date, time and place.'] : []),
-    ...(state === 'Florida' && !rule && !interior ? [
-      '',
-      MODIFICATION_FL,
-    ] : []),
+    ...sayEntries(CHANGE_ENTRIES, 'hearing', f),
+    ...sayEntries(CHANGE_ENTRIES, 'fl', f).flatMap((x) => ['', x]),
     ...(change === 'solar' && SOLAR_LIMITS[state] ? ['', SOLAR_LIMITS[state]] : []),
-    ...(change === 'solar' && SOLAR_DEADLINE[state] ? ['', SOLAR_DEADLINE[state]] : []),
-    ...(ca && change !== 'service' ? [
-      '',
-      MODIFICATION_CA,
-      ...(change === 'solar' ? [SOLAR_CA, SOLAR_CA_DECIDE] : []),
-      ...(disability ? ['Under §4760(a)(2), the association may not deny approval of a modification for a person with a disability without good cause.'] : []),
-    ] : []),
+    ...sayEntries(CHANGE_ENTRIES, 'deadline', f).flatMap((x) => ['', x]),
+    ...(ca && change !== 'service' ? ['', ...sayEntries(CHANGE_ENTRIES, 'ca', f),
+      ...(disability ? ['Under §4760(a)(2), the association may not deny approval of a modification for a person with a disability without good cause.'] : [])] : []),
     // 残疾便利：写明后果（42 U.S.C. §3610(a)(1)(A)(i)、§3617，2026-12-19 读过条文）。
     ...(disability ? [
       '',

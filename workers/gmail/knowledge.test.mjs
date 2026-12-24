@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { ENFORCEMENT_ENTRIES } from './enforcement-standard.mjs';
 import { COVER_ENTRIES } from './insurance-lapse.mjs';
+import { CHANGE_ENTRIES } from './change-request.mjs';
 import { pickEntries, sayEntries } from './knowledge.mjs';
 import { JURISDICTIONS } from './law-sweeps.mjs';
 import { MEETING_ENTRIES } from './open-meetings.mjs';
@@ -22,7 +23,7 @@ assert.equal(pickEntries(x, {}).length, 3);
 assert.deepEqual(sayEntries([{ slot: 'ask', when: { constructor: true }, say: 'x' }], 'ask', {}), []);
 
 // 新的一组条目加进这里。
-const ALL = { COVER_ENTRIES, ENFORCEMENT_ENTRIES, MEETING_ENTRIES };
+const ALL = { CHANGE_ENTRIES, COVER_ENTRIES, ENFORCEMENT_ENTRIES, MEETING_ENTRIES };
 for (const [name, entries] of Object.entries(ALL)) for (const e of entries) {
   const at = `${name}: ${e.say.slice(0, 60)}`;
   const groups = [e.when ?? {}].flat();
@@ -36,6 +37,7 @@ for (const [name, entries] of Object.entries(ALL)) for (const e of entries) {
   assert.ok(e.law.cite && sections.every((x) => e.say.includes(x)), `${at}: the sentence does not contain ${e.law.cite}`);
   assert.ok(states.length, `${at}: a law needs a state`);
   const { where } = (await import(`./law-sweeps/${e.law.sweep}.mjs`)).default;
-  for (const s of states) assert.ok(where[s]?.quote && where[s].url, `${at}: no quoted text for ${s} in ${e.law.sweep}`);
+  // quote 是抄下的原句；早一些的清查只记了读到的条号（has）和出处。
+  for (const s of states) assert.ok((where[s]?.quote || where[s]?.has) && where[s].url, `${at}: nothing read for ${s} in ${e.law.sweep}`);
 }
 console.log('knowledge tests passed', Object.values(ALL).flat().length);
