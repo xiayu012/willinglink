@@ -22,7 +22,9 @@ export async function linkwheel<R extends Reply>(reply: R, said: string[], fill 
   const many = together.some((t) => MANY.has(t));
   // 联名罢免董事、大家一起反对摊派这类事，要的是签名链接，不是“挨家问情况”（2026-12-24 线上实测递错了）。
   // 罢免本来就得凑签名，他只说了自己也给；摊派和表决只在很多人一起时给。
-  const signing = needsRecall(said.join("\n")) || (many && cards.some((c) => SIGNING.has(c.matter)));
+  const signing = needsRecall(said.join("\n")) || (many && cards.some((c) => SIGNING.has(c.matter)))
+    // 反对摊派时他常只说“几个邻居和我”，卡填成 few_neighbors（线上 40 户那帖）：也给。
+    || cards.some((c) => c.together === "few_neighbors" && c.matter === "special_assessment_or_reserves");
   const feature = signing ? petition : askOwners;
   const id = feature.id;
   const drop = signing ? askOwners.id : "";

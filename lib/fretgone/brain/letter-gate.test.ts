@@ -61,5 +61,12 @@ assert.equal(run("We never voted on this assessment.", "我们没投过票，也
 for (const s of ["Because the statute requires written notice, the association was required to send it to the tenant as well.", "The law requires that the association provided a description of the alleged violation."]) assert.equal(run(s, "I got a $250 fine.").blanks, 0, s);
 assert.ok(run("The law requires notice and the board never sent it.", "I got a $250 fine.").text.includes(HAPPENED));
 assert.ok(honest("Send this:\n\nTo the Board of Directors,\n\nI have sent photos before.", [], [], false, true).includes("I have sent photos before."));
+// 2026-12-24 线上复问的原句：没有害人的重词就整句留着，只抠具体事实；引导句不换；对半的数照留。
+const boat = "A homeowner emailed that the board is singling her out on the trailer parking rule with no notice.";
+for (const s of ["The board has received it and is reviewing how the trailer and vehicle parking rule has been applied, including to the vehicle you mentioned and to other homes in the community.", "For that review we will look at the rule as written, the notices sent to owners about it, and the record of any action taken on the vehicle you raised.", "You are welcome to attend."]) assert.equal(run(s, boat).blanks, 0, s);
+assert.equal(run("Your half is $320.", "Total is about $640 over four storms.").blanks, 0);
+assert.ok(run("Your half is $350.", "Total is about $640.").text.includes("[amount]"));
+assert.ok(run("We paid the plow company:", "My neighbor will not split plowing.").text.includes("We paid the plow company:"));
+assert.deepEqual(gateLetters(wrap("The same section limits fines to $100 per violation."), "I got a $250 fine.", "a fine may not exceed $100 per violation").blanks, 0);
 console.log("ok: letter-gate");
 process.exit(0);
