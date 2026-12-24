@@ -36,7 +36,7 @@ function kind(wheel: string, to: string, who: string): K | null {
 const to = (k: K[], ...ids: string[]) => Object.fromEntries(ids.map((id) => [id, k]));
 const FEATURE: Record<string, K[]> = {
   ...to(["neighbor"], "neighbor-rules", "neighbor-letter", "neighbor-leak", "two-home-repair", "encroachment", "board-violation-notice", "entry-request"),
-  ...to(["homes"], "ask-owners", "group-action", "board-seats", "set-monthly-dues", "special-assessment-vote", "amendment", "amendment-vote", "owner-contact", "board-snow-plan"),
+  ...to(["homes"], "ask-owners", "group-action", "board-seats", "set-monthly-dues", "special-assessment-vote", "amendment", "amendment-vote", "owner-contact", "board-snow-plan", "every-home-note"),
   ...to(["claims"], "who-handles"),
   ...to(["homes", "meet"], "petition"),
   ...to(["meet", "them"], "idr"),

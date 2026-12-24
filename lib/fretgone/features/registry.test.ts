@@ -99,6 +99,7 @@ const NOTHING_TO_ASK: Record<string, string> = {
   inspection: "a camera page; nothing to fill in",
   "photo-log": "the page asks what it is about, state and email, then mails a private camera link",
   "third-party-note": "the page builds the letter from its own short form",
+  "every-home-note": "the page builds the note from its own short form",
   letters: "a link to the letters page, not a tool with fields",
   "decide-without-meeting": "the director lists the items on the page itself",
 };
