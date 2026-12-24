@@ -1,5 +1,5 @@
-import { Refused, startSurvey } from "@/lib/fretgone/owner-survey/actions";
-import { readTeam } from "@/lib/fretgone/visit";
+import { Refused, noteSurveyTap, startSurvey } from "@/lib/fretgone/owner-survey/actions";
+import { readTeam, readVid } from "@/lib/fretgone/visit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -10,7 +10,9 @@ export async function POST(request: Request) {
   if (!body || typeof body !== "object") return Response.json({ error: "Please try again." }, { status: 400 });
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   try {
-    await startSurvey(body, ip, readTeam(request.headers));
+    const ref = await startSurvey(body, ip, readTeam(request.headers));
+    const vid = readVid(request.headers);
+    if (vid) await noteSurveyTap(ref, vid);
     return Response.json({ ok: true }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof Refused) return Response.json({ error: error.message }, { status: 400 });

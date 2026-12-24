@@ -153,3 +153,25 @@ const tick = async (f, at) => { const out = []; await surveyClock({ db: f.db, se
   assert.doesNotMatch(say([]) + say(undefined), /open the/);
 }
 console.log('owner survey tests passed');
+
+// 收齐或结束记一条事件，一份只记一次（2026-12-24）。
+for (const [stage, answered, expected] of [['open', ['1', '2', '3', '4'], 1], ['open', ['1'], 0], ['closed', [], 1], ['draft', [], 0]]) {
+  const noted = [];
+  const marks = [];
+  const row = { ...base, stage, marks, closed_at: stage === 'closed' ? '2027-01-09T12:00:00Z' : null, shared_at: stage === 'closed' ? '2027-01-09T13:00:00Z' : null };
+  const db = async (st, ...v) => {
+    const q = st.join('?').replace(/\s+/g, ' ').trim();
+    if (q.startsWith('select * from fretgone.owner_survey where')) return [{ ...row }];
+    if (q.startsWith('select id, role')) return people;
+    if (q.startsWith('select home, choice')) return answered.map((home) => ({ home, choice: 1 }));
+    if (q.includes('array_append(marks')) { if (marks.includes(v[0])) return []; marks.push(v[0]); return [{ ref: row.ref }]; }
+    if (q.startsWith('select vid')) return [{ vid: 'team-vid-12345' }];
+    if (q.startsWith('insert into fretgone.case_event')) { noted.push(v); return []; }
+    return [];
+  };
+  db.begin = async (run) => run(db);
+  for (let i = 0; i < 2; i++) await surveyClock({ db, send: async () => {}, now: new Date('2027-01-10T12:00:00Z') });
+  assert.equal(noted.length, expected, `${stage} ${answered.length}`);
+  if (expected) { assert.equal(noted[0][0], 'survey_done'); assert.equal(noted[0][1], `OS:${row.ref}`); assert.equal(noted[0][3], 'web:team-vid-12345'); }
+}
+console.log('owner survey event tests passed');
