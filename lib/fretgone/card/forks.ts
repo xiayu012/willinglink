@@ -23,6 +23,15 @@ const WITH_NEIGHBORS = ["few_neighbors", "many_owners"] as const;
 
 export const FORKS: readonly Fork[] = [
   {
+    // 想弄清或想要对方做，第一步都是书面问清依据（2026-12-24 尺子第一轮：代码什么都不给的帖里这类最多）。排最前：发到各户、拉邻居都在它之后。
+    id: "ask-the-board",
+    posts: 790,
+    when: [{ who: LIVES_THERE, other: HOA, direction: ["i_want_to_know", "i_demand_of_them"], matter: ["rules_fines_or_selective_enforcement", "repair_or_maintenance_responsibility", "governing_documents_or_amendment", "dues_billing_or_late_fees", "board_misconduct_or_conflict_of_interest", "noise_or_neighbor_conduct", "parking_or_towing", "management_company", "special_assessment_or_reserves", "records_or_financial_transparency"] }],
+    missing: "书面问清依据哪一条、要对方书面答复，再谈下一步",
+    features: ["written-answer", "records"],
+    laws: ["records-inspection-right", "state-complaint-office"],
+  },
+  {
     id: "show-me-the-rule",
     posts: 52,
     when: [{ who: LIVES_THERE, other: [...HOA, "collector_or_law_firm"], direction: ["they_demand_of_me"] }],

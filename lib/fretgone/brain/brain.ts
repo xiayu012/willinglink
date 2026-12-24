@@ -40,6 +40,7 @@ import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { leftClosedSession } from "./first-step";
+import { needsAnswer } from "./ask-rule";
 import { needsEveryHome } from "./every-home";
 import { needsTheRule } from "./show-rule";
 import { needsChase } from "./no-answer";
@@ -1101,6 +1102,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (every?.add === f.id) steps.push(`forkstart:${every.fork}`);
       const rule = needsTheRule(theirWords(state));
       if (rule && (rule.add === f.id || f.id === "violation-response")) steps.push(`forkstart:${rule.fork}`);
+      if (needsAnswer(theirWords(state))?.add === f.id) steps.push("forkstart:ask-the-board");
       const chase = needsChase(theirWords(state));
       if (chase && (chase.add as readonly string[]).includes(f.id)) steps.push(`forkstart:${chase.fork}`);
       const story = manifestById(f.id)?.fields.find((x) => x.story)?.key;
@@ -1188,6 +1190,15 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (f) {
         offers.splice(Math.min(1, offers.length), 0, { id: f.id, ...cardText(f.id, f.title, f.what) });
         steps.push(`fork:${chase.fork}`);
+      }
+    }
+    // 问能不能、凭哪条，车里却是空的：放请协会书面答复那一样（ask-rule.ts）。
+    const ask = buyer || county || newGroup || offers.length || done.size || state.cart?.length ? null : needsAnswer(theirWords(state));
+    if (ask) {
+      const f = listed.find((x) => x.id === ask.add);
+      if (f && !gateFor(state, f.id)) {
+        offers.push({ id: f.id, ...cardText(f.id, f.title, f.what) });
+        steps.push(`fork:${ask.fork}`);
       }
     }
     offer = offers[0]?.id;
