@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { after } from "next/server";
 import { preload } from "react-dom";
 import { LATENT_FACTORY } from "@/lib/stream/latent/genome";
@@ -6,6 +7,8 @@ import { screenImports } from "@/lib/stream/produce/screened";
 import { hostedUrl } from "@/lib/stream/recipe/image-host";
 import { importCards } from "@/lib/stream/recipe/imports";
 import { openingCards } from "@/lib/stream/recipe/store";
+import { AGE_COOKIE } from "./age";
+import { AgeGate } from "./age-gate";
 import { StreamFeed } from "./stream-feed";
 
 // willinglink.com 首页：竖屏 AI 图片信息流。
@@ -51,10 +54,14 @@ export default async function StreamPage() {
   if (initial[0]) {
     preload(initial[0].src, { as: "image", fetchPriority: "high" });
   }
+  const adult = (await cookies()).get(AGE_COOKIE)?.value === "1";
   return (
-    <StreamFeed
-      dmcaEmail={process.env.STREAM_DMCA_EMAIL?.trim() || null}
-      initial={initial}
-    />
+    <>
+      {adult ? null : <AgeGate />}
+      <StreamFeed
+        dmcaEmail={process.env.STREAM_DMCA_EMAIL?.trim() || null}
+        initial={initial}
+      />
+    </>
   );
 }
