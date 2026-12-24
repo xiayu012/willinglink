@@ -6,7 +6,7 @@ const cards = [
   { id: "insurance-request", title: "Ask for the insurance policies" },
 ];
 // 二十帖里的原句
-for (const s of ["I've put a letter in your cart.", "I've also put in a request for the master policy papers, so you can see what is missing.", "I have put a fine dispute in your cart.", "I've added a records request to your cart.", "Your letter is ready on your screen.", "我已经把申请放进购物车了。", "Next step: the street-parking letter is in your cart.", "The conflict-of-interest letter in your cart asks for exactly this."]) assert.equal(claimOf(s), "written", s);
+for (const s of ["I've put a letter in your cart.", "I've also put in a request for the master policy papers, so you can see what is missing.", "I have put a fine dispute in your cart.", "I've added a records request to your cart.", "Your letter is ready on your screen.", "The note to every home is ready on your screen.", "我已经把申请放进购物车了。", "Next step: the street-parking letter is in your cart.", "The conflict-of-interest letter in your cart asks for exactly this."]) assert.equal(claimOf(s), "written", s);
 for (const s of ["I've emailed the board.", "我已经发给董事会了。"]) assert.equal(claimOf(s), "sent", s);
 for (const s of ["I have not verified that section.", "Once you tell me the state, I'll write the letter.", "A written request costs nothing.", "If you've sent a request already, keep it.", "The records request in your cart writes it for you."]) assert.equal(claimOf(s), undefined, s);
 
