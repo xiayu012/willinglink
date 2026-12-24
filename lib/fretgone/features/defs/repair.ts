@@ -1,7 +1,7 @@
 import { human } from "@/workers/gmail/dates.mjs";
 import { fineToday } from "@/workers/gmail/fine-dispute.mjs";
 import { landlordRepairNote } from "@/workers/gmail/situations.mjs";
-import { repairInsurerLetter, repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
+import { repairInsurerLetter, repairDays, repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
 import { isMissingPart, MISSING_STEPS } from "@/workers/gmail/missing-part.mjs";
 import { hasLawyer, isShellLeak, LAWYER_NOTE, SHELL_STEPS } from "@/workers/gmail/shell-leak.mjs";
 import { WHOSE_STEPS } from "@/workers/gmail/unit-line.mjs";
@@ -43,7 +43,7 @@ export const repair: FeatureManifest = {
     ];
     return [
       { title: "Send a written repair request", text: "With the dates you already asked, and a date to answer by." },
-      { title: urgent ? "No answer in 2 days" : "No answer in 14 days", text: state === "California" ? "We send you a meet-and-confer request. The board can't refuse it." : "We send you a follow-up letter." },
+      { title: `No answer in ${repairDays({ ...texts(a, "cannot", "history", "damage"), urgent })} days`, text: state === "California" ? "We send you a meet-and-confer request. The board can't refuse it." : "We send you a follow-up letter." },
       ...(a.through ? [{ title: "The board contacts the other owner, not you", text: "It has that owner's address. A notice it can forward is at the end of your letter. If that owner does not answer the board, the board can send the formal access notice.", href: "/#entry-request-preview" }] : []),
       { title: "Keep paying your dues", text: "Stopping payment usually brings late fees and collection, even when the repair is overdue. Pay, and say in writing that you are paying while you dispute the repair." },
       { title: "Get written approval before you fix it yourself", text: "If it is the association's to repair, hiring your own contractor and sending the bill usually is not paid back, and changing shared property without approval can bring a fine. Ask in writing first." },
@@ -53,7 +53,7 @@ export const repair: FeatureManifest = {
   fields: [
     // 信本身不随州变，聊天里不问州；页面上先选州，是因为下一步（没回音怎么办）各州不一样，邮件标题里也带州。
     STATE_NOT_ASKED,
-    { key: "urgent", kind: "check", label: "It's urgent: sewage, no water, no heat, or an active leak. The board gets 2 days instead of 14.", about: "decide this every time from what they described, they will not use the word: true if water is coming in or leaking now, or it is getting worse quickly or is unsafe, such as sewage or sewer gas, no water, no heat, no power or a fire risk. Leaving it out gives the board two weeks instead of two days" },
+    { key: "urgent", kind: "check", label: "It's urgent: sewage, no water, no heat, or an active leak. The board gets 2 days instead of 14 (7 if it has dragged on for months).", about: "decide this every time from what they described, they will not use the word: true if water is coming in or leaking now, or it is getting worse quickly or is unsafe, such as sewage or sewer gas, no water, no heat, no power or a fire risk. Leaving it out gives the board two weeks instead of two days" },
     { key: "condo", kind: "check", label: "My home is a condominium.", about: "My home is a condominium." },
     { key: "problem", kind: "text", label: "What needs fixing (e.g. rain comes in at the balcony door)", about: "what needs repairing", required: true, ask: "What needs to be repaired, and where?" },
     { key: "where", kind: "text", label: "Where (e.g. Unit 3B balcony)", about: "where it is" },
