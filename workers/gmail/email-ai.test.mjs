@@ -111,6 +111,23 @@ const { ownBlock, askTheBrain: ask } = await import('./email-ai.mjs');
 const toBoard = ownBlock({ subject: 'Gate fob', body: 'Dear Board,\nPlease turn it on.', watch: true, check: ['I paid on May 3.'] });
 assert.match(toBoard, /^Before you send it[\s\S]*- I paid on May 3\.\n\n----- Your letter -----\nSubject: Gate fob \[FG-ES-[a-z0-9]{8}\]\nCc: contact@fretgone\.com\n\nDear Board,/);
 assert.equal(ownBlock({ subject: 'Fence', body: 'Dear neighbor,\nHi.', watch: 'remind' }), '----- Your letter -----\nSubject: Fence\n\nDear neighbor,\nHi.');
+// 同一条往来里重出的信沿用第一封的主题和案号；改写给外人的不沿用。
+{
+  const prior = { subject: 'Pool gate latch', tag: '[FG-ES-w3k4rcw4]' };
+  const again = ownBlock({ subject: '[same subject as your earlier email]', body: 'To the Board,\nHi.', watch: true }, false, prior);
+  assert.match(again, /\nSubject: Pool gate latch \[FG-ES-w3k4rcw4\]\nCc: contact@fretgone\.com\n/);
+  assert.match(ownBlock({ subject: 'x', body: 'I ask again.', watch: 'remind' }, false, prior), /Pool gate latch \[FG-ES-w3k4rcw4\]/);
+  assert.equal(ownBlock({ subject: 'Noise', body: 'Dear neighbor,\nHi.', watch: 'remind' }, false, prior), '----- Your letter -----\nSubject: Noise\n\nDear neighbor,\nHi.');
+}
+// 从我们发过的那封里认主题和案号，只认同一条往来的。
+{
+  boxes.in1.threadId = 't1';
+  boxes.old = { ...mail('contact@fretgone.com', 'ana@x.com', 'Re: Gate', 'Here.\r\n\r\n----- Your letter -----\r\nSubject: Pool gate latch [FG-ES-w3k4rcw4]\r\nCc: contact@fretgone.com\r\n\r\nTo the Board', { sent: true, at: 2 }), threadId: 't1' };
+  const site = { text: 'Here it is.', own: { subject: 'other', body: 'To the Board,\nHi.', watch: true } };
+  assert.match((await run(['in1'], '', site)).sent[0].body, /Subject: Pool gate latch \[FG-ES-w3k4rcw4\]/);
+  boxes.old.threadId = 't2';
+  assert.match((await run(['in1'], '', site)).sent[0].body, /Subject: other \[FG-ES-(?!w3k4)/);
+}
 // 超时不重发；别的错照旧重试。
 let calls = 0;
 await ask({ text: 'x', background: '', waits: [0, 0, 0], request: async () => { calls++; throw Object.assign(new Error('slow'), { name: 'TimeoutError' }); } });

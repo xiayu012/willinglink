@@ -26,7 +26,7 @@ const SITE = 'https://fretgone.com';
 
 /** 和网站上是同一个 AI（2026-12-19 jimmy：“以后我包括电子邮件啊，各种渠道都会接上这个 AI”）：这里只把往来递过去、把话和信拿回来。
  *  网站正在部署或出错时隔一会儿再试；三次都不行就这封不补话（功能自己的回执照发）。 */
-export async function askTheBrain({ text, background, outsider = false, mayBuild = false, attached = '', who = '', request = fetch, waits = [0, 30_000, 90_000] }) {
+export async function askTheBrain({ text, background, outsider = false, mayBuild = false, attached = '', who = '', prior, request = fetch, waits = [0, 30_000, 90_000] }) {
   for (const wait of waits) try {
     if (wait) await new Promise(r => setTimeout(r, wait));
     const res = await request(`${SITE}/api/open/brain`, {
@@ -40,7 +40,7 @@ export async function askTheBrain({ text, background, outsider = false, mayBuild
     const letters = (done.drafts || []).map(d => (d.body
       ? `----- Letter: ${d.title} -----\nSubject: ${d.subject || d.title}${d.cc ? `\nCc: ${d.cc}` : ''}\n\n${d.body}`
       : `${d.title}: ${SITE}${d.href}`));
-    if (done.own?.body) letters.push(ownBlock(done.own, /[\u4e00-\u9fff]/.test(text)));
+    if (done.own?.body) letters.push(ownBlock(done.own, /[\u4e00-\u9fff]/.test(text), prior));
     return { reply: /^NOTHING\.?$/i.test(said) && !letters.length ? '' : said.replace(/\n*^NOTHING\.?$/im, '').trim(), letters, build: done.build };
   } catch (e) {
     console.error('site AI did not answer:', e.message);
@@ -52,10 +52,15 @@ export async function askTheBrain({ text, background, outsider = false, mayBuild
 
 /** AI 自己写的信（网页上是单独的信框）：邮件里放在署名后面。写给董事会、经理的，主题带追踪编号并抄送我们，
  *  和功能信一样接得上 14 天跟进；写给小区以外的人，信里没有我们。 */
-export function ownBlock({ subject, body, watch, check = [] }, zh = false) {
-  const track = watch === true;
+export function ownBlock({ subject, body, watch, check = [] }, zh = false, prior) {
+  // 同一条往来里重出的信沿用第一封的主题和案号，跟进不分成两头（2026-12-24 邮件实测：第二封主题是占位字、另开了案号）。
+  // 这一封改写给小区以外的人了，就不是同一封，照新的算。
+  const greeting = body.split('\n').find((l) => /^\s*(?:dear\b|to\b|hello\b|hi\b)/i.test(l)) ?? '';
+  const outsider = watch !== true && /neighbou?r|county|city of|insur|contractor|vendor|attorney|counsel|collection|department/i.test(greeting);
+  const same = prior && (prior.tag ? !outsider : watch !== true) ? prior : undefined;
+  const track = same ? Boolean(same.tag) : watch === true;
   const ask = check.length ? `${zh ? '寄出前请核对信里这几句。这些您没有跟我们说过，不对的请改掉或删掉：' : 'Before you send it, please check these lines. You did not tell us them, so change or delete any that are not true:'}\n${check.map((x) => `- ${x}`).join('\n')}\n\n` : '';
-  return `${ask}----- Your letter -----\nSubject: ${subject}${track ? ` ${escalationTag(newEscalationRef())}\nCc: contact@fretgone.com` : ''}\n\n${body}`;
+  return `${ask}----- Your letter -----\nSubject: ${same?.subject ?? subject}${track ? ` ${same?.tag ?? escalationTag(newEscalationRef())}\nCc: contact@fretgone.com` : ''}\n\n${body}`;
 }
 
 // 功能自己的案子（报修、罚款、催物业、联名……）都存在 fretgone 的表里，用户的邮箱在这几种列里。
@@ -79,8 +84,16 @@ export async function runningCases(sql, email) {
 const addressOf = (s) => (String(s || '').match(/[^\s<>,;"]+@[^\s<>,;"]+/) || [''])[0].toLowerCase();
 const headersOf = (msg) => new Map((msg.payload?.headers || []).map(x => [x.name.toLowerCase(), x.value]));
 
-/** 这个人最近和我们的往来，从旧到新。 */
-async function historyWith(email, currentId, { api, bodyOf }) {
+/** 我们发过的一封信里的主题和案号。 */
+function letterHead(body) {
+  const line = /\n----- Your letter -----\r?\nSubject: ([\s\S]*?)\r?\n(?:Cc:|\r?\n)/.exec(`\n${body}`)?.[1].replace(/\s+/g, ' ').trim();
+  if (!line) return undefined;
+  const tag = /\[FG-ES-[a-z0-9]+\]/i.exec(line)?.[0] ?? '';
+  return { subject: line.replace(tag, '').trim(), tag };
+}
+
+/** 这个人最近和我们的往来，从旧到新；prior 是这条邮件往来里我们给的第一封信。 */
+async function historyWith(email, currentId, threadId, { api, bodyOf }) {
   const q = encodeURIComponent(`{from:${email} to:${email}} newer_than:14d`);
   const list = (await api(`/messages?q=${q}&maxResults=10`)).messages || [];
   const out = [];
@@ -92,9 +105,11 @@ async function historyWith(email, currentId, { api, bodyOf }) {
     // 我们给过信的那封要整封带上：只留开头 600 字，下一封补了新情况时 AI 看不到原信，只能叫他自己往里插一段（2026-12-24 实测）。
     const body = String(await bodyOf(msg.payload, id)).split(/\n\s*On .{5,80}wrote:|\n>/)[0].trim();
     const keep = who === 'We sent' && /\n----- (?:Your letter|Letter: )/.test(body) ? 3500 : 600;
-    out.push({ at: Number(msg.internalDate || 0), line: `${who} (${headersOf(msg).get('subject') || 'no subject'}):\n${body.slice(0, keep)}` });
+    const letter = who === 'We sent' && threadId && msg.threadId === threadId ? letterHead(body) : undefined;
+    out.push({ at: Number(msg.internalDate || 0), letter, line: `${who} (${headersOf(msg).get('subject') || 'no subject'}):\n${body.slice(0, keep)}` });
   }
-  return out.sort((a, b) => a.at - b.at).map(x => x.line).join('\n---\n').slice(-6000);
+  out.sort((a, b) => a.at - b.at);
+  return { history: out.map(x => x.line).join('\n---\n').slice(-6000), prior: out.find(x => x.letter)?.letter };
 }
 
 const BY_NAME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain' };
@@ -153,14 +168,14 @@ async function answerOne(row, deps) {
   if (hasFiles && !/[?？]/.test(message.split(/\n[- ]*(?:Forwarded message|Begin forwarded message|From:\s)/i)[0])
     && (await sql`select 1 from fretgone.received_file where gmail_message_id=${row.source_ref} limit 1`.catch(() => [])).length) return 'being read for them';
   const attached = hasFiles ? await attachmentsOf(msg, row.source_ref, deps).catch(e => { console.error('attachments not read:', e.message); return ''; }) : '';
-  const history = await historyWith(email, row.source_ref, deps);
+  const { history, prior } = await historyWith(email, row.source_ref, msg.threadId, deps);
   const context = vendor ? 'They are a repair company an HOA board uses, outside the association.'
       : [await factsFor(sql, email), await findingsFor(sql, email).then(f => f && `What our own look into their community turned up (not told to them yet; mention only what helps): ${f}`), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n');
   const running = vendor ? '' : await runningCases(sql, email).catch(e => { console.error('running cases not read:', e.message); return ''; });
   // 认得出小区的人才给“交去开发”这个动作；正在做的也告诉 AI，免得同一件事建两张单子。
   const community = vendor ? null : await communityFor(sql, email).catch(() => null);
   const builds = community ? await buildsFor(sql, community).catch(() => '') : '';
-  const asked = await askTheBrain({ waits: deps.waits, who: email, mayBuild: !!community, attached, outsider: !!vendor, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
+  const asked = await askTheBrain({ waits: deps.waits, who: email, prior, mayBuild: !!community, attached, outsider: !!vendor, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
   if (!asked) return 'no answer';
   if (community && asked.build?.request) await requestBuild(sql, { community, requester: email, ...asked.build });
   const reply = guardReply(asked.reply, { said: message, history, outsider: !!vendor }) || (asked.letters.length ? 'Your letter is below.' : '');
