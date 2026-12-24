@@ -44,7 +44,8 @@ export const DIALS = [
 ] as const;
 export type Dial = (typeof DIALS)[number];
 export const MAX_DIAL = 3;
-export const MAX_SPOTS = 4;
+/** 同一张图能接连改几小块。每改一次都从原图重画、再把以前改过的照先后重做一遍，少记一块那次改动就没了 */
+export const MAX_SPOTS = 12;
 
 /** 把听来的档位并进原来的，不认得的名字丢掉，回到 0 的不记。 */
 export function turnDials(

@@ -249,6 +249,65 @@ assert.deepEqual(parts["spot1-out"].inputs, {
   prompt: "tree",
 });
 assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
+// 整个框重画：不裁，交整张图和框的位置大小；接在前面改过的后面。工作流没登记这种改法就不画
+{
+  const plan = able.spot as NonNullable<Recipe["spot"]>;
+  const area = { ...spot, how: "area" as const };
+  const g = { ...bright, dials: undefined, spots: [spot, area] };
+  const flow = fillWorkflow(
+    full,
+    {
+      ...able,
+      spot: {
+        ...plan,
+        parts: {
+          ...plan.parts,
+          area: {
+            "@out": {
+              class_type: "Paint",
+              inputs: {
+                image: "@image",
+                x: "@left",
+                y: "@top",
+                w: "@width",
+                h: "@height",
+                prompt: "@draw",
+              },
+            },
+          },
+        },
+      },
+    },
+    g,
+    "x.png"
+  );
+  const near = (n: number, size: number) => Math.round((n * size) / 8) * 8;
+  const [w, h] = plan.size;
+  assert.deepEqual(flow["spot1-out"].inputs, {
+    image: ["spot0-paste", 0],
+    x: near(area.box[0], w),
+    y: near(area.box[1], h),
+    w: Math.max(64, near(area.box[2], w) - near(area.box[0], w)),
+    h: Math.max(64, near(area.box[3], h) - near(area.box[1], h)),
+    prompt: `(${area.draw}:1.3)`,
+  });
+  assert.deepEqual(flow["12"].inputs.images, ["spot1-out", 0]);
+  assert.ok(!flow["spot1-crop"] && !flow["spot1-paste"]);
+  assert.throws(() => fillWorkflow(full, able, g, "x.png"));
+}
+// 接着改很多次：前面改过的一块都不丢
+{
+  let now: typeof work = work;
+  for (let n = 0; n < 10; n += 1) {
+    const genome = say(now, { spot: { ...spot, draw: `change ${n}` } });
+    assert.ok(isComfyGenome(genome));
+    now = { ...work, genome };
+  }
+  assert.deepEqual(
+    (now.genome as { spots?: { draw: string }[] }).spots?.map((s) => s.draw),
+    Array.from({ length: 10 }, (_, n) => `change ${n}`)
+  );
+}
 // 反向词：接在工作流原来的反向词后面；作品没带反向词就不动；没登记反向位置也不动
 {
   const withNeg = {

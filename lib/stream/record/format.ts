@@ -50,10 +50,10 @@ export type ProductionRecord = {
 /** 画法：写实（照片感）或动画 */
 export type Style = "photo" | "anime";
 
-export const SPOT_HOW = ["fix", "change", "replace"] as const;
+export const SPOT_HOW = ["fix", "change", "replace", "area"] as const;
 export type SpotHow = (typeof SPOT_HOW)[number];
 
-/** 一小块：在框里按文字找到那样东西，只重画它，别处一点不动。 */
+/** 一小块：在框里按文字找到那样东西，只重画它，别处一点不动。area 不找东西，整个框都重画。 */
 export type Spot = {
   /** 找什么（英文，一样东西） */
   find: string;
@@ -61,7 +61,8 @@ export type Spot = {
   draw: string;
   /** 大概在哪：左、上、右、下，占整张的比例 0 到 1 */
   box: [number, number, number, number];
-  /** 改多大：修好画坏的；同一样东西换颜色、材质；拿掉或换成别的 */
+  /** 改多大：修好画坏的；同一样东西换颜色、材质；拿掉或换成别的；
+   * 往画里添东西、或会漫出原来轮廓的（整栋房子着火）：整个框重画 */
   how: SpotHow;
 };
 
