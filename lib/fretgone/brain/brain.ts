@@ -86,7 +86,7 @@ import { ownCompany } from "@/workers/gmail/home-choice.mjs";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
-import { countyFooter, legalBasis, offTopic, searchLaw, searchSamples, unmentioned } from "./law-search";
+import { countyFooter, legalBasis, offTopic, searchLaw, searchSamples, unmentioned, gotSections } from "./law-search";
 import { ASK_OWNER, PAID_LINE, COLLECTOR_LINE, EVIDENCE_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
 import { closingSaid, reachedSaid, approvalSaid, askedSaid, evidenceSaid, collectorSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, otherHasLawyer, quorumKept, worriedAboutMoney, notForDirector } from "@/lib/fretgone/features/home-kind";
@@ -1099,6 +1099,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const held = passages.map((p) => p.text).join("\n");
         const unverified = [...new Set((reading.match(/§+\s?\d[\w.\-:]*/g) ?? []).map((x) => x.replace(/^§+\s?/, "").replace(/[.\-:]+$/, "")))].filter((n) => n.length >= 3 && !held.includes(n));
         if (unverified.length) reading = reading.split("\n").map((l) => (unverified.some((n) => l.includes(n)) ? `[not in the text we hold, do not state: ${l.slice(0, 60)}...]` : l)).join("\n");
+        if (passages.length) steps.push(`law-got:${gotSections(passages)}`);
         // 读法没提到、标题却对得上的条文原样附上：读短了也不至于说“没有这条法”。
         const aside = reading ? unmentioned(passages, reading) : [];
         if (aside.length) steps.push(`law-aside:${aside.map((t) => t.slice(0, 24).replace(/\s+/g, " ")).join("|")}`);
