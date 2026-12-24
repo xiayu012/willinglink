@@ -1071,6 +1071,7 @@ console.log("brain ok");
 
 // 卡什么都没给时照旧办法；卡认出来时车只按卡放，不问挑功能，聊天 AI 也加不进去。
 (async () => {
+  process.env.FRETGONE_CARD_FIRST = "1";
   let asked = 0;
   let toolNames: string[] = [];
   const spy = script({ content: "Ok.", tool_calls: [call("offer_feature", { id: "ask-owners" })] }, { content: "Done." });
@@ -1086,12 +1087,13 @@ console.log("brain ok");
   const empty = await talk(undefined, "HOA is too much", { call: script({ content: "What happened?" }), pick: (async () => ({ ok: true, ids: ["repair"], top: "", usd: 0 })) as never, fill: (async () => ({ cards: [{}], now: [], usd: 0, ms: 0 })) as never });
   assert.deepEqual(empty!.offers!.map((o) => o.id), ["repair"]);
   assert.ok(empty!.steps.includes("route:fallback"));
-  console.log("ok: card decides the cart, picker is the fallback");
+  delete process.env.FRETGONE_CARD_FIRST;
+  console.log("ok: card decides the cart when switched on");
 })();
 
-// 旧办法（开关关掉）：卡上查出来的步进车，最多三样；车里已有写给协会的具体请求信时，通用的书面答复不再放。
+// 旧办法（默认）：卡上查出来的步进车，最多三样；车里已有写给协会的具体请求信时，通用的书面答复不再放。
 (async () => {
-  process.env.FRETGONE_CARD_FIRST = "0";
+  delete process.env.FRETGONE_CARD_FIRST;
   const r = await talk(undefined, "My Texas HOA will not fix the roof leak", {
     call: script({ content: "I hear you." }),
     pick: (async () => ({ ok: true, ids: ["repair", "public-records", "ask-owners"], top: "", usd: 0 })) as never,
@@ -1100,7 +1102,7 @@ console.log("brain ok");
   assert.deepEqual(r!.offers!.slice(0, 3).map((o) => o.id), ["repair", "public-records", "ask-owners"]);
   assert.equal(r!.offers!.length, 3);
   delete process.env.FRETGONE_CARD_FIRST;
-  console.log("ok: card cart merged (switch off)");
+  console.log("ok: card cart merged (default)");
 })();
 
 // 连问三轮：车里的东西位置不变，新的排后面，写成信的才离开。

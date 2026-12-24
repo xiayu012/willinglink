@@ -1106,7 +1106,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let cartNote = "";
   let whole = false;
   // 卡做默认（2026-12-24 电脑串按对比数据定）：卡认出东西的这一轮，车只由 cartFor 和代码里点名必放的几样决定，
-  // 不问挑功能那一步，聊天 AI 也不往车里加。FRETGONE_CARD_FIRST=0 退回两套掺着的旧办法。
+  // 不问挑功能那一步，聊天 AI 也不往车里加。同日线上抽问四题挑错了主要那封信，默认退回两套掺着的旧办法；
+  // 只有 FRETGONE_CARD_FIRST=1 才走卡优先。
   let byCard = false;
   // 点了购物车的“开始”：页面发来的是“好，加上：标题 / Yes, please: 标题”。代码当场按已知的事实把那封信起草好（缺什么就报缺什么），
   // 不再让聊天的 AI 回一句“请点开始”绕回来（2026-12-21 挑刺：点开始后循环）。
@@ -1141,7 +1142,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 只看最近几句他说的话，后说的算数。
     const askPick = () => pick(state.messages.filter((m) => m.role === "user").slice(-4).map((m) => String(m.content ?? "")).join("\n\nThen they said:\n"), listed.filter((f) => f.id !== "letters"));
     const askFill = () => fill(state.messages.filter((m) => m.role === "user").slice(-6).map((m) => String(m.content ?? "")));
-    const cardFirst = process.env.FRETGONE_CARD_FIRST !== "0";
+    const cardFirst = process.env.FRETGONE_CARD_FIRST === "1";
     const usable = (id: string) => listed.some((x) => x.id === id) && !done.has(id) && !gateFor(state, id);
     // 旧办法两个同时跑；卡做默认时先填卡，卡什么都没给才去挑。
     let picked: Awaited<ReturnType<typeof pickFeatures>>;
