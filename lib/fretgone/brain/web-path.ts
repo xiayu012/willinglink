@@ -65,7 +65,10 @@ export const newInMail = (text: string) => unquoted(text.split("\n\n").slice(1).
 export const onlyThanks = (t: string) => t.length < 200 && !/[?？]/.test(t) && /\b(thanks?|thank you|got it|received|sounds good|will do|perfect|great|ok(ay)?)\b|谢谢|收到|好的/i.test(t) && !/\b(but|still|again|however|need|want|can you|please)\b|但是|还是|帮我/i.test(t);
 
 /** 信后面对他说的话：问他的、交代怎么寄的。不进信。 */
-const TO_HIM = /[?？]["'”’）)*]*$|^[ \t*]*(?:before you|send (?:this|it)|attach|keep a|if you\b|note:|next\b|once you|let me know)/i;
+const TO_HIM = /[?？]["'”’）)*]*$|^[ \t*]*(?:before you|send (?:this|it)|attach|keep a|if you\b|note:|next\b|once you|let me know|one question\b)|\bthe letter\b|\bI['’]ll\b/i;
+
+/** 署名那一段：信到这里为止，后面都是对他说的。 */
+const SIGNED = /\[your name\]|^[ \t]*(?:sincerely|thank you|thanks|regards|best|respectfully)\b[,.]?[ \t]*(?:\n|$)/i;
 
 /** 邮件里的自写信和剩下说给他的话：信要单独放在署名后面。网页认不出落款就当没有信；邮件里署名会落到信下面、也没有追踪编号
  *  （2026-12-24 上线后抽问：信只有主题行，没有称呼和落款），所以有主题行就从主题行认到末尾，末尾问他的话和交代除外。 */
@@ -78,7 +81,8 @@ export function mailLetter(text: string): { own?: { subject: string; body: strin
   const head = /^[ \t>*]*subject\*{0,2}[ \t]*:\*{0,2}[ \t]*(.*?)\*{0,2}[ \t]*$/im.exec(text);
   if (!head) return { talk: text };
   const parts = text.slice(head.index + head[0].length).trim().split(/\n[ \t]*\n|\n[ \t]*-{3,}[ \t]*\n/);
-  const after: string[] = [];
+  const signed = parts.findIndex((p) => SIGNED.test(p.trim()));
+  const after: string[] = signed >= 0 ? parts.splice(signed + 1) : [];
   while (parts.length && TO_HIM.test(parts.at(-1)!.trim())) after.unshift(parts.pop()!);
   const body = parts.join("\n\n").trim();
   return body && head[1] ? { own: { subject: head[1], body }, talk: tidy([text.slice(0, head.index), ...after].join("\n\n")) } : { talk: text };
