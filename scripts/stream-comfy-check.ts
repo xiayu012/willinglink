@@ -430,6 +430,15 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
     near,
     { ...crushed, find: "small cabin" },
   ]);
+  // 原图里的东西换形状：框不能比它原来的小
+  const wide: Spot = { ...fire, box: [0.4, 0.3, 0.8, 0.7] };
+  const sunk: Spot = { ...fire, how: "add", box: [0.55, 0.5, 0.75, 0.7] };
+  assert.deepEqual(listed([wide], sunk, 1)[0].box, [0.4, 0.3, 0.8, 0.7]);
+  // 躺在路上的人不为了让猫就抬到半空
+  assert.deepEqual(
+    aside([0.39, 0.49, 0.63, 0.87], [[0.43, 0.78, 0.59, 0.89]]),
+    [0.39, 0.49, 0.63, 0.87]
+  );
   // 修一修不算换样子，旧的那条还在
   assert.deepEqual(listed([fire], mend, 1), [fire, mend]);
   // 原图里的裙子换大衣，大衣再换蓝的：只留蓝大衣，找的还是裙子

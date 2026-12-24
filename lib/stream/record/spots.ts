@@ -46,8 +46,17 @@ function renewed(old: Spot, spot: Spot): Spot {
       how: how === "change" ? old.how : how,
     };
   }
-  return { ...spot, find: old.find };
+  // 原图里本来就有的东西换形状：新的框要盖住它原来的整个样子，不然剩半截
+  // （帆船沉了，框比船小，船身还留在水上，2026-12-24 试画）
+  return { ...spot, find: old.find, box: union(old.box, spot.box) };
 }
+
+const union = (a: Spot["box"], b: Spot["box"]): Spot["box"] => [
+  Math.min(a[0], b[0]),
+  Math.min(a[1], b[1]),
+  Math.max(a[2], b[2]),
+  Math.max(a[3], b[3]),
+];
 
 /** 照清单一下一下画：加进来又换过衣服的，先加、再换 */
 export const steps = (list: Spot[]): Spot[] =>
