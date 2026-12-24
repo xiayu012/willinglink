@@ -36,16 +36,19 @@ export function GroupActionPreview() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState("");
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
+  // 征询页带过来的各户经过（owner-survey/[key]/joint.tsx），只进给董事会的那封。
+  const [accounts, setAccounts] = useState("");
   // 聊天里已经问清的答案：目标、写给谁、各个填写项，自动填好。
   usePrefill("group-action", (v) => {
     if (v.goal && v.goal in GROUP_GOALS) setGoal(v.goal);
     if (v.audience && v.audience in GROUP_TO) setWho(v.audience);
     if (v.to) setTo(v.to);
+    if (v.accounts) setAccounts(v.accounts);
     setValues((x) => ({ ...x, ...Object.fromEntries(FIELDS.map((f) => [f.key, v[f.key]]).filter(([, val]) => val)) }));
   });
   useEffect(() => {
-    setDraft(groupActionLetter({ ...values, goal, to: who, counted: TALLY && who === "owners" }));
-  }, [values, goal, who]);
+    setDraft(groupActionLetter({ ...values, accounts, goal, to: who, counted: TALLY && who === "owners" }));
+  }, [values, accounts, goal, who]);
   return (
     <div className={styles.idrFields}>
       <ol className={styles.processList}>

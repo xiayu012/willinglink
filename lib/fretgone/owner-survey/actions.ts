@@ -5,7 +5,7 @@ import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { recordStep } from "@/lib/fretgone/funnel";
 import { emails, okEmail, text } from "@/lib/fretgone/violation/actions";
 import { mail, overLimit, type Sql, withDb } from "@/lib/fretgone/violation/store";
-import { answersOf, byLink, byOwner, closeSurvey, countOf, directorMail, inviteMail, manyOf, passOnMail, queueMail, sendSurveyMail, sharedMail, surveyResultMail, surveyStartMail, withdrawnMail, withDues } from "@/workers/gmail/owner-survey.mjs";
+import { answersOf, byLink, byOwner, canHold, closeSurvey, countOf, directorMail, inviteMail, manyOf, passOnMail, queueMail, sendSurveyMail, sharedMail, surveyResultMail, surveyStartMail, withdrawnMail, withDues } from "@/workers/gmail/owner-survey.mjs";
 import { DUES_QUESTION, homesOf, PER, tierText } from "@/workers/gmail/owner-survey-count.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { homeKey } from "@/workers/gmail/special-meeting.mjs";
@@ -23,7 +23,7 @@ export type Asker = { by?: "owner"; name?: string; many?: boolean; link?: boolea
 export type Dues = { by: "owner" | "board"; name: string; state: string; kind: "hoa" | "condo"; now: number; weights?: Record<string, number>; vote?: string };
 export type Survey = { ref: string; hoa_name: string; question: string; background: string; options: Option[]; stage: "draft" | "open" | "closed" | "cancelled"; close_at: Date; close_text: string; tz: string; sent_at: Date | null; closed_at: Date | null; shared_at: Date | null; share_note: string | null; dues?: Dues | null; asker?: Asker | null };
 export type Person = { id: string; role: "board" | "owner"; name: string | null; email: string | null; unit: string | null; home: string | null; starter: boolean };
-export type Answer = { home: string; choice: number; also: number[]; comment: string; person_id: string; by_board: boolean; at: Date };
+export type Answer = { home: string; choice: number; also: number[]; comment: string; person_id: string; by_board: boolean; held: boolean; at: Date };
 type Body = Record<string, unknown>;
 export { Refused };
 
@@ -176,9 +176,9 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
         const { home } = me;
         const { first, also } = pick();
         await tx(async (db) => {
-          const [ok] = await db`insert into fretgone.owner_survey_answer (ref, home, choice, comment, person_id)
-            select ref, ${home}, ${first}, ${text(b.comment, 2000)}, ${me.id} from fretgone.owner_survey where ref=${ref} and stage='open'
-            on conflict (ref, home) do update set choice=excluded.choice, comment=excluded.comment, person_id=excluded.person_id, by_board=false, at=now() returning home`;
+          const [ok] = await db`insert into fretgone.owner_survey_answer (ref, home, choice, comment, person_id, held)
+            select ref, ${home}, ${first}, ${text(b.comment, 2000)}, ${me.id}, ${canHold(s) && Boolean(b.hold)} from fretgone.owner_survey where ref=${ref} and stage='open'
+            on conflict (ref, home) do update set choice=excluded.choice, comment=excluded.comment, person_id=excluded.person_id, held=excluded.held, by_board=false, at=now() returning home`;
           if (!ok) throw new Refused("The survey has closed.");
           await saveAlso(db, home, also);
         });

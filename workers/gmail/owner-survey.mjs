@@ -18,7 +18,10 @@
     图只在页面上看，邮件里不带附件；选多个时结果说“多少户接受这一套”，一户对一个选项最多算一次，“都不选”不能和别的一起选。会费那一种不能选多个。
 10) 没有业主名单也能发到每一户（2026-12-23，r/HOA 15xszmo：500 多户要投票，材料只在一个人手里）：业主发起时名单上只有自己家也行，发出后给他一条可以转给邻居的链接，
     邻居自己填门牌和邮箱，我们把他那一户的链接发到那个邮箱，从邮箱进来才能答，所以替别人填邮箱答不了。已经在名单上的户不能再从这条链接加，免得有人冒名改答案。
-    这样来的户数不是全小区，结果里要写明（asker.link）。查账信发给了谁也记着（asker.board），结束时请董事进来那一格先填好。
+    这样来的户数不是全小区，结果里要写明（asker.link）。
+11) 怕的人先匿名，凑够再合成一份（2026-12-24）：业主发起的普通征询，每户可以写自家发生过什么，并让名字门牌先不跟着这段话，
+    满 HOLD 户写了才对页面上的人显示。“这户答过了”藏不住（户少时能排除出来），所以只承诺名字不和内容放在一起。
+    满 HOLD 户后发起人可以把这些话合成一封给董事会的联名信（group-action），信里不带门牌和名字，签不签各人自己定。查账信发给了谁也记着（asker.board），结束时请董事进来那一格先填好。
 不引任何州法：征询没有法律效力，也不需要达到哪一条的门槛。
 网页那边在 lib/fretgone/owner-survey；这里是信、收信和时钟。 */
 import { costText, countHomes, DUES_NOT_YET, duesPick, end, homesOf, NONE, NOT_A_VOTE, pickLine, resultLine, resultLines, t, tierCost, usd } from './owner-survey-count.mjs';
@@ -47,7 +50,11 @@ export const byLink = (s) => Boolean(!s.dues && s.asker?.link);
 export const LINK_NOTE = 'Homes added themselves through a link neighbors passed on, so this counts the homes it reached, not every home in the association.';
 const put = (s) => (byLink(s) ? `put this question to as many homes in ${the(s.hoa_name)} as neighbors could reach` : `asked every home in ${the(s.hoa_name)} this question`);
 const Who = (s) => (byOwner(s) ? whoAsks(s) : 'The board');
-export const seenBy = (s) => (byOwner(s) ? `${whoAsks(s)} and the directors who join this page see your answer and your comment. Other neighbors only ever see the totals.` : PRIVATE);
+export const HOLD = 3;
+export const canHold = (s) => byOwner(s) && !s.dues;
+export const wrote = (answers) => answers.filter((a) => t(a.comment)).length;
+const HOLD_NOTE = `You can keep your name off what you write until ${HOLD} homes have written.`;
+export const seenBy = (s) => (byOwner(s) ? `${whoAsks(s)} and the directors who join this page see your answer and your comment. Other neighbors only ever see the totals.${canHold(s) ? ` ${HOLD_NOTE}` : ''}` : PRIVATE);
 const notYet = (s) => (s.dues ? DUES_NOT_YET : NOT_A_VOTE);
 /** 可以选多个，也记在 owner_dues 那一行（many）；会费案子没有。 */
 export const manyOf = (s) => Boolean(!s.dues && s.asker?.many);
@@ -97,7 +104,7 @@ export const withdrawnMail = (s, p) => letter(s, p.id, `Survey withdrawn: ${shor
 
 /** 转给邻居的那段话：页面上可以复制，也寄给发起人一份好直接转发。里面不能有他自己的链接。 */
 export const passOnText = (s, starter) => ['Hello neighbors,', '', `I am asking every home in ${the(s.hoa_name)} one question, so the board can see where owners stand:`, '', end(s.question), '',
-  `${t(s.background) ? 'What I have found out so far and the choices are' : 'The choices are'} on this page. Add your home and you get your own page by email to answer on, by ${s.close_text}:`, joinUrl(starter.id), '', whoAsks(s)].join('\n');
+  `${t(s.background) ? 'What I have found out so far and the choices are' : 'The choices are'} on this page. Add your home and you get your own page by email to answer on, by ${s.close_text}:`, joinUrl(starter.id), ...(canHold(s) ? ['', `If something has happened at your home, you can write it there. ${HOLD_NOTE}`] : []), '', whoAsks(s)].join('\n');
 /** 不用 letter()：那会在末尾附上他自己的链接，一转发就等于把控制权交出去。 */
 export const passOnMail = (s, starter, again = null) => ({ subject: `Pass this on to your neighbors: ${short(s.question)} ${surveyTag(s.ref)}`, body: [
   ...(again ? [`${again.in} of the ${again.of} ${again.of === 1 ? 'home' : 'homes'} on the page have answered. Pass the note on again to reach more.`] : ['Your question is open. Homes that are not on your list can add themselves.']), '',
@@ -122,7 +129,7 @@ export async function sendSurveyMail({ db, send, ref = null, until = Infinity })
 }
 
 const peopleOf = (db, ref) => db`select id, role, name, email, unit, home, starter from fretgone.owner_survey_person where ref=${ref} and active order by created_at, id`;
-export const answersOf = (db, ref) => db`select home, choice, comment, person_id, by_board, at, (select coalesce(array_agg(x.choice order by x.choice), '{}') from fretgone.owner_survey_also x where x.ref=a.ref and x.home=a.home) as also from fretgone.owner_survey_answer a where a.ref=${ref}`;
+export const answersOf = (db, ref) => db`select home, choice, comment, person_id, by_board, held, at, (select coalesce(array_agg(x.choice order by x.choice), '{}') from fretgone.owner_survey_also x where x.ref=a.ref and x.home=a.home) as also from fretgone.owner_survey_answer a where a.ref=${ref}`;
 
 /** 结束：改状态和排结果信在同一个事务里，只会成一次。 */
 export async function closeSurvey({ db, ref }) {

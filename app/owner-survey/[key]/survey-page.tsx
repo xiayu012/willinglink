@@ -7,6 +7,7 @@ import styles from "../../violation/[key]/violation.module.css";
 import { closeAt, type Content, ContentFields, dayOf, payload } from "../content-fields";
 import { DuesFields, duesPayload, type DuesContent } from "../dues-fields";
 import { Adopt, BringBoard, Slips } from "./dues-cards";
+import { Joint } from "./joint";
 import { FileList, PickFiles } from "./files";
 import { PassOn } from "./pass-on";
 import { Results } from "./results";
@@ -98,7 +99,8 @@ function Owner({ v, send }: { v: OwnerView; send: Send }) {
             {v.mine?.byBoard && <p>{v.who === "the board" ? "The board" : v.who} entered this answer for your home. If it is wrong, change it.</p>}
             {v.mine?.by && <p>{v.mine.by} answered for your home. A new answer replaces it.</p>}
             <Radios choices={v.choices} start={v.mine?.picks} many={v.many} dues={Boolean(v.dues)} />
-            <label>{v.dues ? "Why, or what would change your answer (optional)" : `Anything ${v.who} should know (optional)`}<textarea name="comment" rows={3} maxLength={2000} defaultValue={v.mine?.comment} /></label>
+            <label>{v.dues ? "Why, or what would change your answer (optional)" : v.hold ? "What has happened at your home, and when (optional)" : `Anything ${v.who} should know (optional)`}<textarea name="comment" rows={3} maxLength={2000} defaultValue={v.mine?.comment} /></label>
+            {v.hold && <label className={styles.check}><input type="checkbox" name="hold" value="1" defaultChecked={v.mine?.held} /><span>Keep my name and unit off what I wrote until {v.hold.need} homes have written ({v.hold.wrote} so far). It still shows that my home answered.</span></label>}
             <button type="submit" className={styles.primary}>{v.mine ? "Change my answer" : "Send my answer"}</button>
             <p className={styles.muted}>One answer counts per home. {v.private}</p>
           </form>
@@ -128,6 +130,7 @@ function Board({ k, v, send }: { k: string; v: BoardView; send: Send }) {
         {!open && v.stage === "closed" && <a className={styles.primary} href={`/owner-survey/${encodeURIComponent(k)}/record`}>Print it for the meeting</a>}
       </section>
       <PickFiles v={v} send={send} />
+      {v.joint && <Joint v={v} joint={v.joint} />}
       {v.pass && <PassOn pass={v.pass} />}
       {v.adopt && v.director && <Adopt v={v} a={v.adopt} send={send} />}
       {v.byOwner && !v.director && !v.adopt?.started && <BringBoard v={v} send={send} />}

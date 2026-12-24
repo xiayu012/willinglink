@@ -18,7 +18,7 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 const COUNTED = 'I am copying FretGone, a service that keeps the count of replies for me, so please use Reply all. It only counts your answer and shares it with me.';
 const cap = (x) => { const v = t(x); return v ? v.charAt(0).toUpperCase() + v.slice(1) : ''; };
 
-export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', ask = '', signers = '', counted = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', ask = '', signers = '', accounts = '', counted = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, GROUP_DAYS);
   const what = GROUP_GOALS[goal] || GROUP_GOALS.dissolve;
   const community = hoaName ? t(hoaName) : 'our community';
@@ -48,6 +48,7 @@ export function groupActionLetter({ to = 'owners', goal = 'dissolve', why = '', 
       hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
       '',
       `We are owners in ${community}. Together we ask the board${wish ? ` to ${wish}` : ' to act on the request below'}${why ? `. ${cap(why)}` : ''}.`,
+      ...(t(accounts) ? ['', 'What homes have reported:', ...String(accounts).split('\n').map((x) => x.trim()).filter(Boolean).map((x) => `- ${x}`)] : []),
       '',
       `Please reply in writing, by ${human(due)}, to the first person who signed below, and tell us the date of the board meeting at which this will be discussed.`,
       '',
