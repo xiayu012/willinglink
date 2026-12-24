@@ -15,6 +15,9 @@ const empty = [boardElectionLetter({ problems: ['annual_meeting_coming_up'] }), 
 for (const x of [b, n, ...empty]) assert.doesNotMatch(x, /undefined|\[|\.\.| {2}|§|FretGone|rigged|fraud|—/);
 assert.match(empty[0], /annual meeting is coming up/);
 assert.equal(meetingAsks({}).length, 5);
+// 读帖 1n5voi1：整句不嵌进“tally from the …”
+assert.equal(meetingAsks({ past: "minutes of the prior meeting do not show how many proxies were filed with the board secretary" }).length, 5);
+assert.equal(meetingAsks({ past: "2025 vote on the covenants" }).length, 6);
 assert.match(boardElectionLetter({ problems: ['annual_meeting_coming_up'], item: 'who keeps the minutes' }), /6\. Answer in writing: who keeps the minutes\./);
 assert.match(boardElectionLetter({ problems: ['annual_meeting_coming_up'], day: 'The meeting is in a few weeks' }), /coming up/);
 // 票被作废、被挡参选的，照旧各走各的

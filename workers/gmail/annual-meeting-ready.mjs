@@ -7,7 +7,10 @@
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 const QUOTES = /^["“”\s]+|["“”\s]+$/g;
 const dayOf = (when) => { const d = t(when).replace(/^(on|this|next|coming) /i, ''); return d.length <= 40 && (/\d/.test(d) || /^(mon|tues|wednes|thurs|fri|satur|sun)day\b/i.test(d)) ? d : ''; };
-const facts = ({ day = '', past = '', seats = '', rule = '', running = '' }) => ({ day: dayOf(day), past: t(past).replace(/^the /i, ''), seats: t(seats), words: String(rule).trim().replace(QUOTES, ''), running: t(running).replace(/^(the|for) /i, '') });
+// past 要嵌进“the tally from the …”里，只能是一个短名称（2025 vote on the covenants）。
+// 二十帖 1n5voi1：模型填了整句“minutes of the prior meeting do not show …”，拼出一条读不通的要求；是句子就不嵌。
+const pastOf = (past) => { const p = t(past).replace(/^the /i, ''); return p.length <= 60 && !/\b(do|does|did|not|never|no|is|are|was|were|has|have|had|cannot)\b|n['’]t\b|[.;:]/i.test(p) ? p : ''; };
+const facts = ({ day = '', past = '', seats = '', rule = '', running = '' }) => ({ day: dayOf(day), past: pastOf(past), seats: t(seats), words: String(rule).trim().replace(QUOTES, ''), running: t(running).replace(/^(the|for) /i, '') });
 
 /** 会上要的几件事，两份文书和邻居联署用同一套。 */
 export function meetingAsks(p) {
