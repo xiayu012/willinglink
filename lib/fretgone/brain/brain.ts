@@ -75,8 +75,8 @@ import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
-import { ASK_OWNER, PAID_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
-import { closingSaid, reachedSaid, approvalSaid, askedSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
+import { ASK_OWNER, PAID_LINE, EVIDENCE_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
+import { closingSaid, reachedSaid, approvalSaid, askedSaid, evidenceSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
 import { ourLaw } from "./our-law";
 import { FAIR_HOUSING_FEATURES, FHA_COMPLAINT } from "./federal-law";
@@ -772,6 +772,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (APPROVED_LINE.ids.has(id) && approvalSaid(said)) values.approvalSaid = approvalSaid(said);
   // 他说了哪天问过、至今没回：信里照实写一句。
   if (ASKED_LINE.ids.has(id) && askedSaid(said)) values.askedSaid = askedSaid(said);
+  // 他说手里有照片、邮件、收据：信里写明可以寄复印件。
+  if (EVIDENCE_LINE.ids.has(id) && evidenceSaid(said)) values.evidenceSaid = evidenceSaid(said);
   // 有一户不回话也不肯出钱：另写一封给他本人（2026-12-23，13or285）。
   if (id === "special-assessment-vote" && hasQuietOwner(said)) values.quiet = true;
   const answers = { ...m?.defaults, ...values };

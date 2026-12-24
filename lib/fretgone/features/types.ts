@@ -1,6 +1,6 @@
 import { humanDates } from "@/workers/gmail/dates.mjs";
 import { withWashingtonScope } from "@/workers/gmail/washington-scope.mjs";
-import { ASK_OWNER, askOwnerLetter, PAID_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, withPara, RENTER_LINE, renterMayAskItself, withPaidLine, withRenterLine } from "@/workers/gmail/situations.mjs";
+import { ASK_OWNER, askOwnerLetter, PAID_LINE, EVIDENCE_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, withPara, RENTER_LINE, renterMayAskItself, withPaidLine, withRenterLine } from "@/workers/gmail/situations.mjs";
 
 // 一个功能一份“说明书”（2026-12-18 jimmy：以后功能越来越多，不能到处写死；加功能要能自动带上）。
 // 说明书是功能的唯一出处：功能清单、给 AI 看的目录、导购问什么、聊天助手怎么填、首页卡片、功能页上的填写表单和信，全部从它生成。
@@ -179,6 +179,7 @@ function withSaid(id: string, a: Answers, body: string) {
   if (typeof a.reachedSaid === "string" && a.reachedSaid && REACHED_LINE.ids.has(id)) body = withPara(body, REACHED_LINE.text(a.reachedSaid), REACHED_LINE.dup);
   if (typeof a.approvalSaid === "string" && a.approvalSaid && APPROVED_LINE.ids.has(id)) body = withPara(body, APPROVED_LINE.text(a.approvalSaid), APPROVED_LINE.dup);
   if (typeof a.askedSaid === "string" && a.askedSaid && ASKED_LINE.ids.has(id)) body = withPara(body, ASKED_LINE.text(a.askedSaid), ASKED_LINE.dup);
+  if (typeof a.evidenceSaid === "string" && a.evidenceSaid && EVIDENCE_LINE.ids.has(id)) body = withPara(body, EVIDENCE_LINE.text(a.evidenceSaid), EVIDENCE_LINE.dup);
   return body;
 }
 

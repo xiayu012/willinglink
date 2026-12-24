@@ -131,3 +131,6 @@ export const APPROVED_LINE = { ids: new Set(['fine-dispute']), text: (/** @type 
 
 /** 之前问过没回：只照实说。 */
 export const ASKED_LINE = { ids: new Set(['account-dispute', 'assessment-increase', 'rules-vote', 'exception-request', 'fine-dispute']), text: (/** @type {string} */ when) => `I asked about this before, on ${when}, and have not had an answer.`, dup: (/** @type {string} */ p) => /I asked|have not (?:had|received) (?:an?|any) (?:answer|reply|response)/i.test(p) };
+
+/** 手里有证据：只说有。 */
+export const EVIDENCE_LINE = { ids: new Set(['violation-response', 'fine-dispute', 'repair', 'account-dispute']), text: (/** @type {string} */ what) => `I have ${what} and can send copies.`, dup: (/** @type {string} */ p) => /I have (?:dated )?(?:photos|pictures|video|the emails|the receipts)|can send (?:copies|photos)|I attach/i.test(p) };

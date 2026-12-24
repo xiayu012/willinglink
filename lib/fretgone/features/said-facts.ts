@@ -53,3 +53,13 @@ export function askedSaid(said: string): string {
   const s = said.replace(/\u2019/g, "'");
   return SILENT.test(s) ? (s.match(ASKED)?.[1] ?? "") : "";
 }
+
+// 手里有照片、邮件、收据这类东西：只认“我有……”。
+const HAVE = /\b(?:i|we)(?: still| also| do)? have (?:(?:the|some|a few|dated|my|our|all the) )*(photos?|pictures?|video|emails?|text messages|receipts?|bank records)\b/i;
+
+export function evidenceSaid(said: string): string {
+  const m = said.replace(/\u2019/g, "'").match(HAVE);
+  if (!m) return "";
+  const what = m[1].toLowerCase();
+  return /^(?:photo|picture)/.test(what) ? "photos" : what === "video" ? "video" : /^email/.test(what) ? "the emails" : /^receipt/.test(what) ? "the receipts" : what === "text messages" ? "the text messages" : "the bank records";
+}
