@@ -202,7 +202,8 @@ export async function POST(request: Request) {
       if (reply && path) {
         const happened = turnSteps({ channel, said: !notice, ...(letter ? { due: { case: dueCase ?? "" } } : {}), text: reply.text, steps: reply.steps, tools: reply.timing?.tools });
         const target = { conversation: path, cid: reply.state.cid, open: true };
-        after(() => notePath(target, happened));
+        const messages = reply.state.messages;
+        after(() => notePath(target, happened, messages));
       }
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
