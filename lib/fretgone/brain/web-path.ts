@@ -18,10 +18,10 @@ export function webBare(channel: string, team: boolean, body: Flags, env = proce
 }
 
 /** 邮件读入走不走新路（只换目录和工具，见 brain.ts 的 leanMail；不开追问、自写信）。小区外的人不走。
- * 现在默认关，只有团队测试带 bare 走得到；FRETGONE_EMAIL_BARE=0 整个关掉。 */
+ * 默认开（2026-12-24 三封仿真来信新旧各跑一遍，功能都找对了）。FRETGONE_EMAIL_BARE=0 整个关掉；团队测试带 old 走原来的路。 */
 export function mailBare(channel: string, team: boolean, body: Flags & { outsider?: unknown }, env = process.env.FRETGONE_EMAIL_BARE): boolean {
   if (channel !== "email" || body.outsider === true || env === "0") return false;
-  return team && body.test === true && body.bare === true;
+  return !(team && body.old === true);
 }
 
 /** 要不要替他追加那一句：打招呼和短应答不追加；这段对话里已经出过信的不再追加；第一轮已经很久的不追加（整个请求有时限）。 */

@@ -105,7 +105,7 @@ export const PRICE = "Your first use of each feature is free. After that it stay
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 它在聊天里提出、对方必须回答的问题，已过 also-ask.ts 的把关；页面按它重排正文。 */ alsoAsk?: string[]; /** 信里原本没有法条时，现查本州条文补的一句（引文逐字核过）。 */ lawNote?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
 export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** 案卷：只给精简版用，AI 自己边聊边写的笔记（已知事实、对方做了什么、试过什么、下一步）。 */ file?: string; /** 用户自己的资料架（章程、细则）的凭条，见 shelf.ts。 */ shelf?: ShelfRef; /** AI 亲手放进购物车、还没写成信的功能编号。 */ cart?: string[]; /** 上一轮车里摆出来的那几样，按摆的顺序：下一轮位置不变。 */ shown?: string[] };
 export type Build = { request: string; slug: string };
-export type CartItem = { id: string; title: string; what: string; zh?: { title: string; what: string } };
+export type CartItem = { id: string; title: string; what: string; /** 有现成预填好的页面时，“开始”直接打开它。 */ href?: string; zh?: { title: string; what: string } };
 export type BrainReply = { text: string; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; build?: Build; timing?: Timing; /** 只有开了表的测试请求有：模型填回来的几件事。 */ form?: Matter[] };
 
 const MAX_STEPS = 24;
