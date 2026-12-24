@@ -117,3 +117,12 @@ export const WHO_ID = "who-handles";
 const LANDLORD = /\b(landlord|lessor|leasing (company|agent|office)|rental (company|agency)|property manager|property management|owner of (the|our|my) (house|home|unit|condo))\b|房东|租赁公司/i;
 const PASSED_ON = /\b(fin(e|es|ed|ing)|violations?|responsib\w+|not (their|our|his|her) (job|problem)|says? (it'?s|to|that|we|i)|told (me|us)|blam\w+|point\w* (at|to|fingers)|back and forth|won'?t|refus\w+|ignor\w+)\b|罚款|违规|推来推去|不管|让我找/i;
 export const needsWhoHandles = (said: string): boolean => isRenter(said) && LANDLORD.test(said) && ASSOCIATION.test(said) && PASSED_ON.test(said);
+
+// 下面三样（2026-12-24 线上二十题）：主要那封信挑功能和卡都可能漏掉，只看他本人的话，宁漏不错。
+const RECALL_BOARD = /\brecall(?:ed|ing)?\b[^.?!]{0,40}\b(board|president|directors?|treasurer|officers?)\b|\b(board|president|directors?)\b[^.?!]{0,20}\brecall(?:ed)?\b|\b(remov(?:e|ing)|get rid of|kick(?:ed|ing)? out|vot(?:e|ed|ing) out|oust\w*)\b[^.?!]{0,30}\b(board|president|directors?)\b|罢免/i;
+export const needsRecall = (said: string): boolean => RECALL_BOARD.test(said) && petitionMode(said) !== "election";
+const I_SERVE = /\b(i am|i'm|i’m|as)\s+(a |an |the )?([\w-]+ ){0,2}(director|board member|board president|president|treasurer|secretary)\b|\b(i am|i'm|i’m|i serve|i sit) on (the|our) ([\w-]+ )?board\b|我是.{0,6}(董事|理事|会长|财务)/i;
+const OWNER_OWES = /\b(owner|resident|neighbor|neighbour|homeowner|member|unit)s?\b[^.?!]{0,80}(\b(hasn'?t|haven'?t|hasn’t|has not|have not|not) (paid|been paying)\b|\bstopped paying\b|\b(behind|delinquent) (on|in|with)\b|\brefus\w+ to pay\b|\bowes?\b)|(业主|住户).{0,20}(欠|没交|不交|未交).{0,10}费/i;
+export const needsDuesChase = (said: string): boolean => I_SERVE.test(said) && OWNER_OWES.test(said) && /dues|assessment|fees?\b|费/i.test(said);
+const OVERDUE_MEETING = /\b(hasn'?t|haven'?t|hasn’t|has not|have not|never|not)\s+(held|had|called)\b[^.?!]{0,30}\b(annual (members?'? |owners?'? )?meeting|election)|\bno (annual meetings?|elections?)\b[^.?!]{0,40}\byears?\b|\byears?\b[^.?!]{0,30}\b(without|with no)\b[^.?!]{0,20}\b(annual meeting|election)|(四|三|两|多|几|好几)年.{0,8}(没|未|不)(开|召开|举行|办).{0,6}(年会|选举|业主大会)/i;
+export const needsOverdueMeeting = (said: string): boolean => OVERDUE_MEETING.test(said) && !I_SERVE.test(said);

@@ -23,7 +23,9 @@ const tier = (id: string) => (BACKUP.includes(id) ? 2 : EVIDENCE.includes(id) ? 
 export function shelve(ids: string[], before: string[] = [], drafted: string[] = []): { shown: string[]; held: string[] } {
   const specific = [...ids, ...drafted].some(asksTheAssociation);
   const firstGeneric = ids.find((id) => GENERIC.includes(id));
-  const kept = [...new Set(ids)].filter((id) => !GENERIC.includes(id) || (!specific && id === firstGeneric));
+  // “请书面答复”是万能项：车里有任何别的信就不放它，不许顶替或挤掉具体的信（2026-12-24 线上）。
+  const otherLetter = [...ids, ...drafted].some((id) => !GENERIC.includes(id) && !EVIDENCE.includes(id));
+  const kept = [...new Set(ids)].filter((id) => !GENERIC.includes(id) || (!specific && id === firstGeneric && !(id === "written-answer" && otherLetter)));
   const stay = before.filter((id) => kept.includes(id));
   const ordered = [...stay, ...kept.filter((id) => !stay.includes(id)).sort((a, b) => tier(a) - tier(b))];
   return { shown: ordered.slice(0, MOST), held: ordered.slice(MOST) };

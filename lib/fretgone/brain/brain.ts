@@ -27,12 +27,13 @@ import { cardText } from "./card-text";
 import { pickFeatures } from "./picker";
 import { fillCard } from "@/lib/fretgone/card/fill";
 import { shelve } from "@/lib/fretgone/card/shelve";
+import { splitCart } from "@/lib/fretgone/card/cart";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { earlierWorkSaid, isMissingPart } from "@/workers/gmail/missing-part.mjs";
 import { throughSaid } from "@/workers/gmail/through-home.mjs";
-import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsDuesPlan, DUES_ALL_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
+import { needsRecall, needsDuesChase, needsOverdueMeeting, asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsDuesPlan, DUES_ALL_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
@@ -1102,6 +1103,13 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (held.length) state.cart = [...(state.cart ?? []).filter((x) => !held.includes(x)), ...held].slice(-6);
     if (offer) offer = offers[0]?.id; // 本来没点亮按钮的，收口不替它点亮
   };
+  // 这一轮真起草了的那一样一定算在车里、排最前（2026-12-24 线上：太阳能那题信写了、车是空的）。页面上它显示成写好的信，不重复画卡。
+  const keepDrafted = () => {
+    if (channel !== "web" || outsider) return;
+    const wrote = steps.filter((x) => x.startsWith("draft_letter:")).map((x) => x.slice(13)).filter((id) => state.drafts.some((d) => d.id === id));
+    const items = [...new Set(wrote)].flatMap((id) => { const f = listed.find((x) => x.id === id); return f ? [{ id, ...cardText(id, f.title, f.what) }] : []; });
+    if (items.length) offers.splice(0, offers.length, ...[...items, ...offers.filter((o) => !items.some((i) => i.id === o.id))].slice(0, 3));
+  };
   // 网页上先由 Jev 挑功能放进购物车，再让聊天的 AI 照着车里的讲（2026-12-21 jimmy）。
   let cartNote = "";
   let whole = false;
@@ -1157,8 +1165,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     steps.push(`route:${byCard ? "card" : "fallback"}`);
     if (card.cards) steps.push(`card:${JSON.stringify(card.cards)}`, `cardcart:${card.now.join("+")}`);
     if (card.ms) steps.push(`cardcost:${card.usd.toFixed(5)}|${card.ms}`);
-    // 旧办法：挑得最准的那一样在前，接着是卡上查出来的步，再是其余。
-    for (const id of [...new Set([...picked.ids.slice(0, 1), ...card.now, ...picked.ids.slice(1)])]) {
+    // 分工（2026-12-24 电脑串定）：主要那一样听挑功能的第一名，卡和路只往上加信以外的步，空位用挑功能的第二、三名补（cart.ts splitCart）。
+    for (const id of [...new Set([...splitCart(picked.ids.filter(usable), card.now.filter(usable)), ...picked.ids.slice(1)])]) {
       const f = listed.find((x) => x.id === id);
       if (!f || !usable(id)) continue;
       offers.push({ id, ...cardText(id, f.title, f.what) });
@@ -1188,6 +1196,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       [DUES_ALL_ID, needsDuesPlan(theirWords(state))],
       [INQUIRY_ID, needsInquiry(theirWords(state)) && !done.has("board-conduct") && !offers.some((o) => o.id === "board-conduct")],
       [HAZARD_ID, needsHazardReport(theirWords(state), state.drafts.map((d) => d.values?.state))],
+      // 下面三样是线上二十题看到的：主要那封信没被挑中或排在后面（first-step.ts）。
+      ["petition", needsRecall(theirWords(state)) && !done.has("petition") && !gateFor(state, "petition")],
+      ["board-dues-notice", needsDuesChase(theirWords(state)) && !gateFor(state, "board-dues-notice")],
+      ["hold-meeting", needsOverdueMeeting(theirWords(state)) && !gateFor(state, "hold-meeting")],
       // 协会还没收到过一封说清“请你们去约那一户”的信，先写它，举报排在后面。
       [REPAIR_ID, needsOtherHome(theirWords(state))],
     ];
@@ -1236,6 +1248,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         steps.push(`fork:${ask.fork}`);
       }
     }
+    // 要罢免董事会的人不是在等接管：没提接管就不放接管通知（2026-12-24 线上）。
+    const noReceiver = !/receiver|接管/i.test(theirWords(state));
+    if (noReceiver) offers.splice(0, offers.length, ...offers.filter((o) => o.id !== "receiver-notice"));
     offer = offers[0]?.id;
     // AI 上一轮说“放进购物车了”的，没写成信就一直留着：每轮重挑时会把它冲掉（2026-12-23 读帖 1e6l498，“全办”那一轮，
     // 开会通知和公共部分维护两样从车里没了，信也没写）。
@@ -1243,7 +1258,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 卡做主的这一轮不带旧东西回来：车以这一次的卡为准（卡读的是他最近几句话，本身是连续的）。
     for (const id of byCard ? [] : [...(state.shown ?? []), ...(state.cart ?? [])]) {
       const f = listed.find((x) => x.id === id);
-      if (f && !done.has(id) && !(newGroup && ["vehicle-rule", "violation-response", "change-request", "exception-request"].includes(id)) && !(county && hoaGone(theirWords(state)) && ["violation-response", "vehicle-rule"].includes(id)) && !(buyer && OWNERS_ONLY.has(id)) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
+      if (f && !done.has(id) && !(noReceiver && id === "receiver-notice") && !(newGroup && ["vehicle-rule", "violation-response", "change-request", "exception-request"].includes(id)) && !(county && hoaGone(theirWords(state)) && ["violation-response", "vehicle-rule"].includes(id)) && !(buyer && OWNERS_ONLY.has(id)) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
     }
     if (picked.top) steps.push(`pick:${picked.top}`);
     fitCart();
@@ -1332,6 +1347,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (more) { got.text += `\n\n${more}`; if (channel === "web" && !lite) onText?.(`\n\n${more}`); }
       state.messages.push({ role: "assistant", content: got.text });
       fitCart();
+      keepDrafted();
       return { text: got.text, offer, offers, whole, drafts: state.drafts, state, steps, usd: usd + got.usd, timing: got.timing, ...(build ? { build } : {}) };
     }
     usd += got?.usd ?? 0;
@@ -1409,6 +1425,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (channel === "web") onText?.(`\n\n${more}`);
   }
   fitCart();
+  keepDrafted();
   return { text: spoken, offer, offers, whole, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}) };
 }
 
