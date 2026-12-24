@@ -43,3 +43,13 @@ export function approvalSaid(said: string): string {
   const s = said.replace(/\u2019/g, "'");
   return HELD.test(s) && !NOT.test(s) ? "yes" : "";
 }
+
+// 之前问过、对方没回：要同时说了哪天问的、和没有回音。
+const ASKED = new RegExp(String.raw`\b(?:i|we)(?: have| had)?(?: already| first)? (?:asked|emailed|wrote(?: to)?|messaged|sent (?:a |an )?(?:letter|email|request)(?: to)?)(?: (?:the )?(?:board|hoa|association|manager|management(?: company)?|them|him|her))?(?: about (?:this|it))? (?:on|back on) (${DATE})`, "i");
+const SILENT = /\b(?:no (?:answer|reply|response)|never (?:answered|replied|responded|got back)|(?:have not|haven't|has not|hasn't) (?:answered|replied|responded|heard|got(?:ten)? back)|heard nothing)\b/i;
+
+/** 返回问的那一天；没说对方没回、或说不清哪天的返回空。 */
+export function askedSaid(said: string): string {
+  const s = said.replace(/\u2019/g, "'");
+  return SILENT.test(s) ? (s.match(ASKED)?.[1] ?? "") : "";
+}
