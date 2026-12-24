@@ -2,7 +2,7 @@ import { after } from "next/server";
 import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
-import { gateReply, mailBare, maySelfstep, webBare, newInMail, onlyThanks, withoutLetter } from "@/lib/fretgone/brain/web-path";
+import { gateReply, mailBare, maySelfstep, webBare, newInMail, onlyThanks, mailLetter } from "@/lib/fretgone/brain/web-path";
 import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { needsRecall } from "@/lib/fretgone/brain/first-step";
@@ -210,7 +210,8 @@ export async function POST(request: Request) {
       let blanks = 0, unchecked = false, check: string[] = [];
       // 只有回话里真有信才会问判断模型。
       if (reply && (bare || mail)) ({ reply, blanks, unchecked, check } = await gateReply(reply, start?.messages.length ?? 0));
-      const ownFound = reply && (bare || mail) ? ownLetter(reply.text) : undefined;
+      const mailed = reply && mail ? mailLetter(reply.text) : undefined;
+      const ownFound = mailed ? mailed.own : reply && bare ? ownLetter(reply.text) : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
       // 新路里默认开（FRETGONE_LINKWHEEL=0 可关）：这一轮出了信就补填一次处境，多户的事把“问每一户”放进车里（lib/fretgone/brain/linkwheel.ts）。
@@ -277,7 +278,7 @@ export async function POST(request: Request) {
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
       }
-      send(reply ? { t: "done", text: mail && own ? withoutLetter(reply.text) : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: urgent || isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd, ...(reply.form ? { form: reply.form } : {}) } : {}), ...(own ? { own: { ...own, at: mail ? undefined : letterAt(reply.text) } } : {}) } : { t: "failed" });
+      send(reply ? { t: "done", text: mailed && own ? mailed.talk : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: urgent || isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd, ...(reply.form ? { form: reply.form } : {}) } : {}), ...(own ? { own: { ...own, at: mail ? undefined : letterAt(reply.text) } } : {}) } : { t: "failed" });
       try {
         controller.close();
       } catch {}

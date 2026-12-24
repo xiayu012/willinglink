@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { ownWords, withSelfLine } from "./own-words";
 import { SELF_LINE } from "./selfstep";
-import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, withoutLetter, wroteThemselves } from "./web-path";
+import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, wroteThemselves } from "./web-path";
 
 // 真用户默认走新路；回退开关和 old 各管各的；邮件短信不动。
 assert.ok(webBare("web", false, {}, undefined));
@@ -24,7 +24,10 @@ assert.equal(wroteThemselves("Water is leaking."), "Water is leaking.");
 assert.equal(newInMail("Re: your message about the gate fob that stopped working\n\nThanks!\n\n-- \nDana Reyes, 14 Elm Street\nOn Tue, Dec 22, FretGone wrote:\n> Here is your letter."), "Thanks!");
 assert.ok(onlyThanks("Thank you so much, that is very helpful, I will send it tonight!"));
 assert.ok(!onlyThanks("Thanks, but they still have not fixed it.") && !onlyThanks("Thanks. What do I do next?") && !onlyThanks("My gate fob was turned off and nobody answers."));
-assert.equal(withoutLetter("Send this.\n\nSubject: Gate fob\n\nDear Board,\nPlease turn it on.\n\nThank you,\n[Your name]\n\nKeep a copy."), "Send this.\n\nKeep a copy.");
+assert.deepEqual(mailLetter("Send this.\n\nSubject: Gate fob\n\nDear Board,\nPlease turn it on.\n\nThank you,\n[Your name]\n\nKeep a copy."), { own: { subject: "Gate fob", body: "Dear Board,\nPlease turn it on.\n\nThank you,\n[Your name]" }, talk: "Send this.\n\nKeep a copy." });
+// 上线抽问的那种：只有主题行，没有称呼和落款，后面问他一句。
+assert.deepEqual(mailLetter("Send this to the manager:\n\nSubject: Gate fob for unit 12\n\nMy gate fob stopped working. Please restore it.\n\nWas it turned off over a fine?"), { own: { subject: "Gate fob for unit 12", body: "My gate fob stopped working. Please restore it." }, talk: "Send this to the manager:\n\nWas it turned off over a fine?" });
+assert.deepEqual(mailLetter("Ask the board in writing."), { talk: "Ask the board in writing." });
 
 const post = "My HOA turned off my gate fob and nobody answers my emails.";
 assert.ok(maySelfstep(undefined, post, 5_000));
