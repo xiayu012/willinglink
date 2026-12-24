@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { holdsLetter, needsStep, SELF_LINE, selfstep } from "./selfstep";
+import { leftOut } from "./applies";
+import { holdsLetter, joinReplies, needsStep, SELF_LINE, selfstep } from "./selfstep";
 
 type R = Parameters<typeof needsStep>[0];
 const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], drafts: [], offers: [], state: { messages: [], drafts: [] }, usd: 0, ...more }) as unknown as R;
@@ -20,6 +21,18 @@ const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], draft
   assert.equal(SELF_LINE, "Write out the message I should send.");
   assert.ok(got.text.startsWith("Ask for the rule.\n\nHere is the message."));
   assert.deepEqual([got.offers?.map((o) => o.id), got.steps, got.usd], [["a", "b"], ["selfstep", "bare:6"], 3]);
+  const note = leftOut(false);
+  const one = `I'm sorry about your president. Ask for the rule.\n\n- Keep the photos.\n\n"Get HOA records" is in your cart below; that letter is not written yet.\n\n${note}`;
+  const two = `I'm sorry about your president. Here it is, citing Fla. Stat. §720.303.\n- Keep the photos.\n\nDear Board,\nAsk for the rule.\n- Keep the photos.\nThank you,\n\n${note}`;
+  const joined = joinReplies(one, two);
+  const count = (x: string) => joined.split(x).length - 1;
+  assert.deepEqual([count(note), count("I'm sorry about your president."), count("not written yet")], [1, 1, 0]);
+  assert.ok(joined.endsWith(note) && joined.includes("Here it is, citing Fla. Stat. §720.303."));
+  // 信里的句子和列表项原样留着。
+  assert.ok(joined.includes("Dear Board,\nAsk for the rule.\n- Keep the photos.\nThank you,"));
+  assert.equal(count("- Keep the photos."), 2);
+  // 第二段没有信：那句“信还没写”是真话，留着。
+  assert.ok(joinReplies(one, "Which date was the meeting?").includes("not written yet"));
   console.log("ok: selfstep");
   process.exit(0);
 })();
