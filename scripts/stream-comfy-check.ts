@@ -2,13 +2,17 @@
 // 制作方法能不能原样记下、还原，说话改图是不是只改提示词，填工作流时提示词、种子、尺寸图放对了地方，
 // 关掉的节点连带去掉，Windows 路径换成斜杠。
 //   npx tsx scripts/stream-comfy-check.ts
-import type { Style } from "../lib/stream/record/format";
+import type { Spot, Style } from "../lib/stream/record/format";
 import assert from "node:assert/strict";
 import {
   type ApiWorkflow,
   fillWorkflow,
   type Recipe,
+  already,
+  aside,
+  grow,
   roomy,
+  settle,
   strong,
 } from "../lib/stream/comfy/fill";
 import {
@@ -295,7 +299,7 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
     y: near(box[1], h),
     w: Math.max(64, near(box[2], w) - near(box[0], w)),
     h: Math.max(64, near(box[3], h) - near(box[1], h)),
-    prompt: `(${area.draw}:1.3)`,
+    prompt: `(${area.find}:1.4), (${area.draw}:1.3)`,
   });
   assert.deepEqual(flow["12"].inputs.images, ["spot1-out", 0]);
   assert.ok(!flow["spot1-crop"] && !flow["spot1-paste"]);
@@ -336,6 +340,70 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
     "(cat, sitting:1.3), path, leaves"
   );
   assert.equal(strong("cat"), "(cat:1.3)");
+  // 以前改过的东西，加新东西时不再说一遍；自己的名字和背景留着
+  const fire = {
+    find: "small cabin",
+    box: [0.47, 0.73, 0.64, 0.91] as [number, number, number, number],
+    how: "area" as const,
+    draw: "burning house, huge flames, fire, snowy ground, pine trees",
+  };
+  const man = {
+    ...fire,
+    find: "person",
+    how: "add" as const,
+    draw: "1person, solo, watching fire, snowy riverbank, burning cabin",
+  };
+  assert.equal(
+    strong(man.draw, already(man, [fire])),
+    "(1person, solo:1.3), snowy riverbank"
+  );
+  const cat = {
+    ...man,
+    find: "cat",
+    draw: "black cat, solo, sitting, path, leaves",
+  };
+  const jump = { ...cat, draw: "black cat, solo, jumping, path, leaves" };
+  assert.equal(
+    strong(jump.draw, already(jump, [cat])),
+    "(black cat, solo, jumping:1.3), path, leaves"
+  );
+  // 线上真出过的一串：人悬着、加猫、换红大衣、猫跳起来。旧猫不再画，人和大衣都在，新框让开人
+  const floater = {
+    ...man,
+    box: [0.4, 0.51, 0.6, 0.75] as Spot["box"],
+    draw: "1person, solo, floating, forest path, autumn forest",
+  };
+  const sat = { ...cat, box: [0.43, 0.77, 0.58, 0.89] as Spot["box"] };
+  const coat: Spot = {
+    find: "dress",
+    how: "replace",
+    box: [0.46, 0.61, 0.54, 0.71],
+    draw: "long red coat",
+  };
+  const leap = { ...jump, box: [0.47, 0.7, 0.6, 0.85] as Spot["box"] };
+  assert.deepEqual(settle([floater, sat, coat, leap]), [floater, coat, leap]);
+  assert.deepEqual(aside(leap.box, [floater.box]), [0.47, 0.75, 0.6, 0.85]);
+  // 挪动穿了大衣的人，大衣跟着走
+  const sit = {
+    ...floater,
+    find: "person",
+    draw: "1girl, solo, sitting, a, b",
+  };
+  assert.deepEqual(settle([floater, sat, coat, sit]), [
+    sat,
+    { ...sit, draw: "1girl, long red coat, solo, sitting, a, b" },
+  ]);
+  // 在别处再加一只猫：两只都画
+  const second = { ...cat, box: [0.1, 0.77, 0.25, 0.89] as Spot["box"] };
+  assert.equal(settle([sat, second]).length, 2);
+  // 给人戴帽子：框就在人身上，不让开
+  assert.deepEqual(
+    aside([0.45, 0.51, 0.55, 0.58], [floater.box]),
+    [0.45, 0.51, 0.55, 0.58]
+  );
+  // 小东西往外少放，大东西照旧
+  assert.equal(grow(86, 134), 10);
+  assert.equal(grow(600, 600), 36);
 }
 // 接着改很多次：前面改过的一块都不丢
 {
