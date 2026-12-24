@@ -293,7 +293,7 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   const [w, h] = plan.size;
   const box = roomy(area.box);
   assert.deepEqual(flow["spot1-out"].inputs, {
-    negative: "(nsfw, nude, nipples:1.4),  text",
+    negative: " text",
     image: ["spot0-paste", 0],
     x: near(box[0], w),
     y: near(box[1], h),

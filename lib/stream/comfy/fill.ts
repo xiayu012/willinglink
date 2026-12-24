@@ -174,15 +174,6 @@ const OTHERS =
 const others = (draw: string) => (/\bsolo\b/i.test(draw) ? OTHERS : "");
 
 /**
- * 没要裸体就写进反向词。“wooden pole, solo, partially submerged” 这种词，画图模型在云里画出过一个裸体的人
- *（2026-12-24 实测）。他自己要的不拦。
- */
-const bare = (draw: string) =>
-  /\b(nude|naked|nsfw|topless|nipples?)\b/i.test(draw)
-    ? ""
-    : "(nsfw, nude, nipples:1.4), ";
-
-/**
  * 整个框重画：给的框总是偏小，火和人放不下。放大这么多倍，每边至少占整张这么多（同一天试的）。
  * 高度只往上长：火和烟往上走，往下长会把房子画到下面的水里。
  */
@@ -325,12 +316,7 @@ function redraw(
       flow[id(name.slice(1))] = {
         class_type: node.class_type,
         inputs: Object.fromEntries(
-          Object.entries(node.inputs).map(([k, v]) => [
-            k,
-            k === "negative" && typeof v === "string"
-              ? `${bare(spot.draw)}${filled(v)}`
-              : filled(v),
-          ])
+          Object.entries(node.inputs).map(([k, v]) => [k, filled(v)])
         ),
       };
     }
