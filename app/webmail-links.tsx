@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
+import { escalationTag, groupTag, newEscalationRef, newGroupRef, newOutsideRef } from "@/workers/gmail/thread-tags.mjs";
 
 // 电脑上很多人没有默认邮件程序，mailto 会弹出"你要如何打开"。所以同时给 Gmail / Outlook 网页版写信入口。
 // watch：升级接力（workers/gmail/escalation.mjs）。信抄送 contact@、主题带标签，对方 14 天没回我们给业主发一封写好的第二封。
 // 只给“业主写给对方、对方该回话”的信打开；罚款、账单有自己的跟进，不开。发信的永远是业主自己。
 export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled: off, watch = false, zh = false }: {
   zh?: boolean;
-  to?: string; cc?: string; subject: string; body: string; className: string; onOpen?: () => void; disabled?: boolean; watch?: boolean | "group";
+  to?: string; cc?: string; subject: string; body: string; className: string; onOpen?: () => void; disabled?: boolean; watch?: boolean | "group" | "remind";
 }) {
   const e = encodeURIComponent;
   // 首页是部署时生成好的静态页：服务器那份链接里的追踪编号人人相同，日期也停在部署那天，而 React 接管页面时不会改已有的 href。
@@ -17,7 +17,10 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const disabled = off || !ready;
-  const [ref] = useState(() => (watch === "group" ? newGroupRef() : newEscalationRef()));
+  const [ref] = useState(() => (watch === "group" ? newGroupRef() : watch === "remind" ? newOutsideRef() : newEscalationRef()));
+  // "remind"：收信的是小区以外的人，信里没有我们。业主寄出后点一下，从自己邮箱发一封只给我们的“寄了”。
+  const remind = watch === "remind";
+  if (remind) watch = false;
   const cc = watch ? [...new Set([ccIn, "contact@fretgone.com"].filter(Boolean))].join(",") : ccIn;
   const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
   const note = watch ? (
@@ -29,6 +32,14 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
         : zh ? "信会抄送 contact@fretgone.com：14 天没人回，我们给您写好第二封。不想要就删掉抄送。" : "Your email copies contact@fretgone.com: if no one answers in 14 days we send you a second letter. Remove the copy if you do not want that."}
       </p>
     </details>
+  ) : remind ? (
+    <p style={{ margin: "6px 0 0", fontSize: 15 }}>
+      {zh ? "信里没有我们。寄出以后，" : "We are not on this letter. After you send it, "}
+      <a style={{ textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 44 }}
+        href={disabled ? undefined : `mailto:contact@fretgone.com?subject=${e(`${subjectIn} ${escalationTag(ref)}`)}&body=${e(`${to ? `To: ${to}\n\n` : ""}${body}`)}`}>
+        {zh ? "告诉我们一声，14 天后提醒您" : "tell us, and we remind you in 14 days"}
+      </a>
+    </p>
   ) : null;
   // 手机上 mailto 会打开自带邮件 App，最顺手，放第一个；电脑上先给网页版。
   const [mobile, setMobile] = useState(false);

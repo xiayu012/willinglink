@@ -7,6 +7,8 @@
 import fs from "node:fs";
 import { CARD_HAS, checkCard, type Card } from "@/lib/fretgone/card/card";
 import { cartFor } from "@/lib/fretgone/card/cart";
+import { manifestById } from "@/lib/fretgone/features/registry";
+import { nextSteps } from "@/workers/gmail/escalation.mjs";
 
 const raw = JSON.parse(fs.readFileSync(process.argv[2], "utf8")).data.rows[0].d as string;
 type K = "them" | "neighbor" | "homes" | "meet" | "gov" | "court" | "evidence" | "claims" | "other";
@@ -49,10 +51,30 @@ const FEATURE: Record<string, K[]> = {
 };
 
 const reach = (f: string): K[] => FEATURE[f] ?? ["them"];
+// 信寄出后系统自己会递出的步（到期没回时发给业主的那封邮件里写着的），后面的步按这个也算对上。
+// 只数邮件里真写了的：第二封（写给对方、要求排进议程）和附带的步骤。
+const PAGE_PUSH: Record<string, K[]> = {
+  "group-action": ["them", "meet", "homes"], "neighbor-rules": ["them", "meet", "homes"], // 页面上给董事会那封带跟进
+  "court-records": ["them", "court", "homes"], "fine-dispute": ["them", "meet"], // 各自的时钟：最后通知和起诉材料；跟进信和听证提醒
+  "third-party-note": ["other", "them"],
+};
+function push(f: string): K[] {
+  if (PAGE_PUSH[f]) return PAGE_PUSH[f];
+  const m = manifestById(f);
+  if (!m) return [];
+  const state = m.fields.find((x) => x.kind === "state");
+  const a = { ...m.defaults, ...(state && state.kind === "state" ? { state: state.states[0] } : {}) };
+  const watch = typeof m.watch === "function" ? m.watch(a) : m.watch !== false;
+  if (!watch) return [];
+  if (watch === "group") return ["homes"];
+  if (watch === "remind") return [...reach(f), "them"];
+  const subject = typeof m.subject === "string" ? m.subject : m.subject(a, "");
+  return ["them", "meet", "homes", ...(/court/i.test(nextSteps(subject, "x", "g").join("\n")) ? (["court"] as K[]) : [])];
+}
 function plan(c: Card) {
   const cart = cartFor(c);
   const items = [...cart.now, ...cart.later];
-  return { items, first: new Set(cart.now.flatMap(reach)), all: new Set(items.flatMap(reach)) };
+  return { items, first: new Set(cart.now.flatMap(reach)), all: new Set(items.flatMap((f) => [...reach(f), ...push(f)])) };
 }
 // 读帖人写格子时不完全照选项写，同义的归回来；仍认不出的卡不计。
 const SAME: Record<string, Record<string, string>> = {

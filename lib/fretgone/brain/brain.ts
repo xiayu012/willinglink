@@ -785,7 +785,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
     draft.subject = typeof m.subject === "string" ? m.subject : m.subject(answers, channel === "email" ? crypto.randomUUID().slice(0, 8) : "");
     // 邮件里没有网页那排发信按钮：主题的追踪编号和抄送由这里带上，和 app/webmail-links.tsx 一样，功能的跟进才接得上。
     if (channel === "email") {
-      const watch = typeof m.watch === "function" ? m.watch(answers) : m.watch !== false;
+      const w = typeof m.watch === "function" ? m.watch(answers) : m.watch !== false;
+      const watch = w === "remind" ? false : w; // 小区以外的收信人：不抄送、不编号
       if (watch) draft.subject += ` ${watch === "group" ? groupTag(newGroupRef()) : escalationTag(newEscalationRef())}`;
       if (watch || m.cc) draft.cc = [...new Set([m.cc, watch ? "contact@fretgone.com" : ""].filter(Boolean))].join(", ");
     }

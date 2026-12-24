@@ -174,7 +174,7 @@ export function ManifestTool({ id }: { id: string }) {
       {/* 没有信、也不能发邮件（例如这个州没有可用的规定）：不留一个空框。 */}
       {(draft || mailable) && <div className={styles.idrDraftWrap}>
         <textarea className={styles.idrDraft} aria-label={`Editable letter: ${m.title}`} rows={16} value={draft} onChange={(e) => setDraft(e.target.value)} />
-        {mailable && <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />}
+        {mailable && <DraftLinks watch={typeof m.watch === "function" ? m.watch(answers) : m.watch ?? true} cc={m.cc} className={styles.idrOpenMail} to={sendTo} subject={subject} body={draft} onOpen={() => beacon(flow, "draft_click", reference, stateOf)} />}
       </div>}
       {second && <SecondLetter letter={second} cc={m.cc} onOpen={() => beacon(flow, "second_click", reference, stateOf)} />}
       {id === "urgent-stop" && <EvidenceStart answers={answers} />}

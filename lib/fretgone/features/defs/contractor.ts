@@ -2,6 +2,7 @@ import { CONTRACTOR_SITUATIONS, CONTRACTOR_SUBJECTS, contractorLetter } from "@/
 import { choicesOf, lists, SIGN, type FeatureManifest } from "../types";
 
 // 没有后台流程：业主从自己的邮箱发给承包商（对方看到的是一位真实的业主），所以不带我们的抄送和追踪编号。
+// 2026-12-24：信本身照旧；业主寄出后自己告诉我们一声（只发给我们的另一封信），14 天后给业主第二封。
 export const contractor: FeatureManifest = {
   id: "contractor",
   title: "Stop a contractor bothering you",
@@ -23,6 +24,6 @@ export const contractor: FeatureManifest = {
     { key: "phone", kind: "text", exact: true, label: "Your phone", about: "the person's own phone number, only if they typed it" },
   ],
   subject: (a) => (Array.isArray(a.situations) && a.situations.length === 1 && (CONTRACTOR_SUBJECTS as Record<string, string>)[a.situations[0]]) || "Your work near my home",
-  watch: false,
+  watch: "remind",
   letter: (a) => contractorLetter({ ...a, situations: lists(a, "situations").situations }),
 };

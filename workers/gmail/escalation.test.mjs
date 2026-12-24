@@ -178,3 +178,20 @@ async function main() {
 console.log('escalation tests passed');
 }
 main().catch((e) => { console.error(e); process.exit(1); });
+
+// 没有专门步骤的事项：到期那封带“叫上别的住户”；小区以外的收信人（密送）不提董事会议程。
+{
+  const { reminderEmail: r, newOutsideRef, sentAck } = await import('./escalation.mjs');
+  const c = { subject: 'A note about the gate', letter: 'x'.repeat(50), sent_on: '2026-12-01', today: '2026-12-15', to: ['a@b.com'] };
+  assert.match(r('abc12345', c).body, /If other homes have the same question[\s\S]*FG-GA-/);
+  const out = newOutsideRef();
+  assert.match(out, /^x0x[a-z0-9]{6}$/);
+  const body = r(out, { ...c, subject: 'Your work near my home' }).body;
+  assert.doesNotMatch(body, /board meeting|each director|FG-GA-/);
+  assert.match(body, /let the board know/);
+  assert.match(body, /Send it in one tap: mailto:a@b\.com\?cc=&subject=Second%20request[^&\s]*&body=/);
+  assert.doesNotMatch(body.match(/Send it in one tap: (\S+)/)[1], /contact%40|FG-ES/);
+  assert.match(r(out, { ...c, subject: 'Final request: refund owed to our association' }).body, /Tell the other directors/);
+  assert.match(sentAck(out, { sentOn: '2026-12-01', due: '2026-12-15', hasRecipients: true }).body, /You told us you sent/);
+  console.log('ok: outsider follow-up');
+}
