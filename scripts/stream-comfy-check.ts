@@ -14,7 +14,7 @@ import {
   roomy,
   strong,
 } from "../lib/stream/comfy/fill";
-import { listed, present, steps } from "../lib/stream/record/spots";
+import { listed, present, relit, steps } from "../lib/stream/record/spots";
 import {
   COMFY_FACTORY,
   COMFY_FLOWS,
@@ -520,3 +520,10 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   );
 }
 console.log("ok: comfy factory record, edit and fill");
+
+{
+  const night = relit({ words: "night, moonlight", parts: ["sky", "road"] });
+  assert.equal(night.length, 2);
+  assert.ok(night.every((s) => s.light && s.how === "change"));
+  assert.deepEqual(night[0].box, [0, 0, 1, 1]);
+}

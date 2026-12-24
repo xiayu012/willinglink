@@ -125,6 +125,7 @@ export async function makeScene(ask: {
           again: told.again,
           dials: told.dials,
           spot: told.spot,
+          light: told.light,
           // 编号说的是眼前这张的清单；回到前面某一版时对不上
           of: front === here ? told.of : null,
           picture: told.picture,

@@ -251,7 +251,8 @@ function redraw(
     const id = (what: string) => `spot${i}-${what}`;
     // 整个框重画：交整张图，画的时候看得见四周，光线和大小才接得上。别的改法只交裁下来的那块。
     const whole = spot.how === "area" || spot.how === "add";
-    const taken = spots.slice(0, i).map((s) => s.box);
+    const earlier = spots.slice(0, i).filter((s) => !s.light);
+    const taken = earlier.map((s) => s.box);
     const area = roomy(
       spot.how === "add" ? aside(spot.box, taken) : spot.box,
       taken
@@ -288,7 +289,7 @@ function redraw(
     // 逗号、冒号在找东西的节点里另有意思
     const find = spot.find.replace(/[,:\n]+/g, " ").trim();
     const old =
-      spot.how === "add" ? already(spot, spots.slice(0, i)) : undefined;
+      spot.how === "add" ? already(spot, earlier) : undefined;
     // “solo” 是画人的词：沉船剩一根 “wooden pole, solo”，海里画出一个人（2026-12-24 试画两次）。
     // 不写进正向词；“只要一个”照旧靠反向词（others）。
     const skip = (tag: string) =>
