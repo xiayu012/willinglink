@@ -84,7 +84,7 @@ import { ownCompany } from "@/workers/gmail/home-choice.mjs";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
-import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
+import { countyFooter, legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
 import { ASK_OWNER, PAID_LINE, COLLECTOR_LINE, EVIDENCE_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
 import { closingSaid, reachedSaid, approvalSaid, askedSaid, evidenceSaid, collectorSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, otherHasLawyer, quorumKept, worriedAboutMoney, notForDirector } from "@/lib/fretgone/features/home-kind";
@@ -1398,13 +1398,13 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (asked !== said) steps.push("state-ask");
     const reply = onlyHis(asked, theirWords(state));
     if (reply !== asked) steps.push("misapplied");
-    if (!unread(reply, "").length) return reply;
+    if (!unread(reply, "").length) return countyFooter(reply);
     const read = material();
     const missing = unread(reply, read);
-    if (!missing.length) return reply;
+    if (!missing.length) return countyFooter(reply);
     steps.push(`unread:${missing.join("+").slice(0, 120)}`);
     console.warn("unread citation held back", missing.join(", ").slice(0, 200));
-    return onlyRead(reply, read);
+    return countyFooter(onlyRead(reply, read));
   };
   /** 回话里反问他一样自己拿得到的东西时，把拿它的那一步递出来并放进车（obtain.ts）。返回要接在回话后面的话。 */
   const handOver = (reply: string, fit: () => void) => {
