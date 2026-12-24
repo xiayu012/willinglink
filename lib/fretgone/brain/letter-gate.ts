@@ -25,9 +25,36 @@ const FULL_NAME = /\b([A-Z][a-z'-]+) (?:[A-Z]\. )?([A-Z][a-z'-]+)\b/g;
 
 const MINE = /\b(I|I'm|I've|I'd|me|my|we|we've|our|us)\b/i;
 
-// 他说“12 月 15 号”、信里写 December 15：日期换成英文认。
+// 他用中文写的日期和钱数换成信里的写法认（2026-12-24：“一万二”“十二月三号”被挖成 [amount] [date]）。
 const EN_MONTHS = "January February March April May June July August September October November December".split(" ");
-const zhDates = (said: string) => [said, ...[...said.matchAll(/(\d{1,2})\s*月\s*(\d{1,2})\s*[号日]/g)].map((m) => `${EN_MONTHS[Number(m[1]) - 1] ?? ""} ${Number(m[2])}`)].join("\n");
+const ZH_DIGIT: Record<string, number> = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+const ZH_UNIT: Record<string, number> = { 十: 10, 百: 100, 千: 1000 };
+/** “一万二”=12000，“四千五”=4500，“十二”=12，“廿三”不认。末尾单个数字顺着上一个单位往下一位。 */
+function zhNumber(x: string): number {
+  if (/^\d+(?:\.\d+)?$/.test(x)) return Number(x);
+  let total = 0, section = 0, digit = 0, last = 1;
+  for (const c of x) {
+    if (c in ZH_DIGIT) { digit = ZH_DIGIT[c]; if (c === "零") last = 1; continue; }
+    if (c === "万") { total += (section + digit || 1) * 10_000; section = digit = 0; last = 10_000; continue; }
+    const unit = ZH_UNIT[c];
+    section += (digit || 1) * unit;
+    digit = 0;
+    last = unit;
+  }
+  return total + section + (last >= 100 ? digit * (last / 10) : digit);
+}
+const NUM = "[零一二两三四五六七八九十百千万\\d]";
+const ZH_DATE = new RegExp(`(\\d{1,2}|[一二三四五六七八九十]{1,3})\\s*月\\s*(?:初\\s*([一二三四五六七八九十])|(\\d{1,2}|[一二三四五六七八九十]{1,3})\\s*[号日])`, "g");
+const ZH_SUM = new RegExp(`[一二两三四五六七八九十\\d.]+[万千]${NUM}*`, "g");
+function fromChinese(said: string): string {
+  if (!/[\u4e00-\u9fff]/.test(said)) return said;
+  const dates = [...said.matchAll(ZH_DATE)].map((m) => `${EN_MONTHS[zhNumber(m[1]) - 1] ?? ""} ${zhNumber(m[2] ?? m[3])}`);
+  const sums = [...said.matchAll(ZH_SUM)].map((m) => {
+    const [, head, tail] = /^(\d+\.\d+)([万千])/.exec(m[0]) ?? [];
+    return String(head ? Math.round(Number(head) * (tail === "万" ? 10_000 : 1000)) : zhNumber(m[0]));
+  });
+  return [said, ...dates, ...sums].join("\n");
+}
 
 const digits = (s: string) => s.replace(/[^\d]/g, "");
 
@@ -106,7 +133,7 @@ export const letterSentences = (reply: string): string[] =>
 
 /** 把关。words 只放他自己说过的话；flagged 是判断模型认定他没说过的句子（letter-judge.ts），没核对成就传空的。 */
 export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set()): { text: string; blanks: number } {
-  const said = zhDates(words);
+  const said = fromChinese(words);
   let text = reply, blanks = 0;
   for (const at of letters(reply).reverse()) {
     const got = gateText(reply.slice(at.start, at.end), said, law, flagged);

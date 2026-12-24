@@ -43,6 +43,11 @@ assert.equal(run("Your half comes to $320.\nPlease pay me $320.", "Total is abou
 assert.ok(run("Please withdraw the $100.00 fine.", "I got a $100 fine.").blanks === 0);
 assert.equal(run("The notice was mailed on December 15.", "通知是 12 月 15 号邮寄的。").blanks, 0);
 
+// 中文写的钱数和日期。
+const zh = "要交一万二，我十二月三号发过邮件，三月初五又发了一次，另一笔四千五，还有1.5万。";
+for (const x of ["$12,000", "$4,500", "$15,000", "December 3", "March 5"]) assert.equal(run(`The figure is ${x}.`, zh).blanks, 0, x);
+assert.equal(run("The figure is $12,500.", zh).blanks, 1);
+
 // 没核对过的信不因为“我发过”被改（claimed.ts 认信头）。
 for (const s of ["Send this:\n\nSubject: Roof leak\n\nI have sent photos before.", "Send this:\n\nTo the Board of Directors,\n\nI have sent photos before."]) assert.ok(honest(s, [], [], false, true).includes("I have sent photos before."));
 
