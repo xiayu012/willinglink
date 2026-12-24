@@ -2,13 +2,14 @@
 // 按已知事实拼成草稿。只有带 team 标记、test 和 autodraft 的请求走这里（route.ts），真用户不变。回话文字不动。
 import { draftLetter, type BrainState } from "./brain";
 import { gateway } from "./gateway";
+import { personSaid } from "./own-words";
 import { fillDetail, fillFields, stateFor, wired } from "./wiring";
 import { manifestById } from "@/lib/fretgone/features/registry";
 
 type Reply = { offers?: { id: string }[]; drafts: BrainState["drafts"]; state: BrainState; steps: string[]; usd: number };
 
 export async function autodraft(reply: Reply, channel: "web" | "email" | "sms", { call = gateway } = {}): Promise<void> {
-  const said = reply.state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
+  const said = personSaid(reply.state.messages);
   let cards: { matter?: string }[] = [];
   try {
     cards = JSON.parse(reply.steps.find((s) => s.startsWith("card:"))?.slice(5) ?? "[]");
