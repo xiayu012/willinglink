@@ -1,1 +1,1 @@
-export const zh: [string, string] = ["卖房要协会文件", "写明过户日和法定期限。"];
+export const zh: [string, string] = ["卖房或再贷款被卡", "向协会要文件，或让董事会和邻居解决拒贷原因。"];

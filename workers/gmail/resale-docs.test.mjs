@@ -56,4 +56,12 @@ assert.doesNotMatch(tx + il, /\[|\.\./);
   if (!/owners have not been told the reason\.[\s\S]*1\. When the association learned of this[\s\S]*3\. Who at the association/.test(w({ refused: 'list' }))) throw new Error(w({ refused: 'list' }));
   if (/3\. Who/.test(w({ refused: 'reserves' }))) throw new Error('reserves');
 }
+{
+  // 再贷款的人没有买家：信里不许说他在卖房。
+  const { blockedLoanLetter: w } = await import('./resale-docs.mjs');
+  const refi = w({ refused: 'insurance', state: 'California', property: '12 Oak Lane', closingDate: 'January 15', today: '2026-12-24' });
+  assert.match(refi, /A lender has refused a loan on my home at 12 Oak Lane because the master insurance policy/);
+  assert.doesNotMatch(refi, /sale of my home|my sale|sellers and buyers/);
+  assert.match(w({ refused: 'reserves', buyerName: 'Sam Lee', today: '2026-12-24' }), /The loan for the sale of my home to Sam Lee has been refused because/);
+}
 console.log('resale-docs tests passed');

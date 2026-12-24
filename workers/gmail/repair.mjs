@@ -140,6 +140,18 @@ export function repairDays({ urgent = false, cannot = '', history = '', damage =
   return longRunning ? 7 : URGENT_DAYS;
 }
 
+// 明尼苏达 §515B.3-107（2026-12-24 二十帖 1li6f3n；原文读自 revisor.mn.gov）。(a) 共用部分归协会修；(b) 董事会须批准书面预防性维护计划并发给全体业主。
+// 适用范围：515B 社区，以及 1994-06-01 前建的公寓（§515B.1-102(b)(2) 点名 3-107）。“没维护造成的损坏”只对 2017-08-01 及以后的社区写明，老社区只写 acts or omissions。
+export function mnUpkeepLaw(damage = '') {
+  return `Minnesota Statutes §515B.3-107(a) makes the association responsible for the maintenance, repair and replacement of the common elements, except as the declaration, that subsection or §515B.3-113 provides otherwise. It applies to communities under chapter 515B, and to condominiums created before June 1, 1994.${damage ? ' The same subsection puts damage caused by the association\'s acts or omissions on the association; for communities created on or after August 1, 2017, that expressly includes damage from a failure to maintain or to make necessary repairs.' : ''}`;
+}
+// 书面维护计划：明州、俄勒冈的条文要求董事会做（56 辖区见 law-sweeps/maintenance-plan.mjs）。俄勒冈 1999-10-23 前登记的要先经决议或请愿才适用。
+const PLAN_LAW = {
+  Minnesota: () => 'Send me the written preventative maintenance plan, maintenance schedule and maintenance budget for the common elements. Minnesota Statutes §515B.3-107(b) requires the board to approve them, and requires the association to give every unit owner a copy or electronic access.',
+  Oregon: (/** @type {boolean} */ condo) => `Send me the maintenance plan for the property the association is responsible for. ORS ${condo ? '100.175(4)' : '94.595(4)'} requires the board to prepare one (for communities recorded before October 23, 1999, this can depend on a board resolution or an owners' petition).`,
+};
+const planAsk = (/** @type {string} */ state, /** @type {boolean} */ condo) => (state === 'Minnesota' || state === 'Oregon') && ((/** @type {number} */ n) => [`${n}. ${PLAN_LAW[state](condo)}`]);
+
 export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', putOff = '', crew = '', plat = '', earlier = '', theirWords = '', readIt = '', ourWords = '', today = fineToday() }) {
   // 拖了几个月、几年的事，又没说生活用不了：标了急也给一周，两天太赶（2026-12-24 二十帖 1li6f3n）。
   const due = addDays(today, repairDays({ urgent, cannot, history, damage }));
@@ -179,16 +191,17 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
           `2. Until then, may I have ${other.length && !tempFix ? 'my own technician clear what can be reached from my side, at the association\'s cost? Please answer yes or no.' : `${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`}`,
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, !road && planAsk(state, condo), insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]
       : [
           road ? `1. Tell me in writing, by ${due}, who on the board or at the management company is in charge of the roads.` : shell ? shellFirst(human(due))[0] : `1. Tell me in writing, by ${due}, when the repair will be done.`,
           road ? '2. Tell me what road work is planned now, with its dates and contractor. If none is, please say so.' : shell ? shellFirst(human(due))[1] : '2. Tell me who will do it.',
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[...(road ? roadAsks({ redo, damage, due }) : []), ...(shell ? shellAsks(today) : []), ...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && !road && REDO_ASK, unseen && !road && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[...(road ? roadAsks({ redo, damage, due }) : []), ...(shell ? shellAsks(today) : []), ...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && !road && REDO_ASK, unseen && !road && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, !road && planAsk(state, condo), insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]),
     ...utilityLawLines(service),
+    ...(state === 'Minnesota' && !road ? ['', mnUpkeepLaw(damage)] : []),
     ...(loss ? lossLawLines(state, loss) : []),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',

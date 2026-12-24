@@ -203,3 +203,14 @@ assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my ba
   await m.handleRepairMail({ ref: 'cd34ef56', subject: 'Urgent repair request — Minnesota [FG-RP-cd34ef56]', body: letter, sender: 'ana@example.com' }, deps);
   assert.equal(rows.get('cd34ef56').due_on, '2026-12-18');
 }
+
+// 明尼苏达 515B.3-107：引责任条文并索要书面维护计划，别的州不出现（读帖 1li6f3n）。
+{
+  const mn = repairLetter({ state: 'Minnesota', condo: true, problem: 'water comes through the outside wall', damage: 'the drywall is stained' });
+  assert.match(mn, /§515B\.3-107\(a\) makes the association responsible/);
+  assert.match(mn, /for communities created on or after August 1, 2017/);
+  assert.match(mn, /preventative maintenance plan.*§515B\.3-107\(b\)/s);
+  assert.match(repairLetter({ state: 'Oregon', condo: true, problem: 'the roof leaks' }), /ORS 100\.175\(4\)/);
+  assert.match(repairLetter({ state: 'Oregon', problem: 'the roof leaks' }), /ORS 94\.595\(4\)/);
+  assert.doesNotMatch(repairLetter({ state: 'Ohio', condo: true, problem: 'water comes through the outside wall' }), /515B/);
+}
