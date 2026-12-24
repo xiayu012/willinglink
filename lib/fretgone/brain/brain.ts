@@ -439,6 +439,8 @@ export function saysUnknown(x: string): boolean {
 const OWNERS_ONLY = new Set(["records", "court-records", "reserve-study", "financial-obligations", "hoa-audit", "assessment-increase", "expense-discussion"]);
 const BUY_ID = "before-you-buy";
 
+export const complaintSaid = (said: string): boolean => /\bcomplain|\breport(?:ed|ing)?\b|\bneighbou?r|\btipped\b|\banonymous|\b(?:someone|somebody)\b.{0,30}\b(?:calls?|called|turn(?:s|ed)? (?:me|us) in)\b/i.test(said);
+
 /** 普通客车被说成商用车、房车或超大车：本人说了是客用的，也没说拿它干活（2026-12-23，1i3q4ts）。 */
 export function ordinaryVehicle(said: string): boolean {
   return /\b(?:commercial|oversized?|recreational|rv)\b/i.test(said)
@@ -722,6 +724,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (id === "vehicle-rule" && (!got.kind || got.kind === "other" || got.kind === "work") && !["rv", "boat", "inoperable"].includes(String(old?.values.kind ?? "")) && ordinaryVehicle(said)) got.kind = "mistaken";
   if (id === "vehicle-rule" && (got.kind ?? old?.values.kind) === "mistaken" && got.ruled === undefined && /\bhearing\b/i.test(said) && /\b(?:ruled|decided|told me|found)\b/i.test(said)) got.ruled = true;
   if (id === "violation-response" && got.heard === true && !hearingUnexplained(said)) delete got.heard;
+  // 没说过有人投诉，信里就不能写“这些通知是因投诉发的”（2026-12-24 线上实测，佛州花坛通知）。
+  if (id === "violation-response" && got.complaints === true && !complaintSaid(said)) { delete got.complaints; delete got.closedOff; }
   // 批准过又要他拆，它常常只填了批准、没填对方要什么：信就成了重新申请。看本人原话补上。
   if (id === "change-request" && !got.takeBack && !old?.values.takeBack && (got.approval || old?.values.approval) && approvalTakenBack(said)) got.takeBack = approvalTakenBack(said);
   const added: Record<string, string[]> = {};

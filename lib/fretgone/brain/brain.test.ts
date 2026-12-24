@@ -451,6 +451,10 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(hearingUnexplained("They called me to a hearing and ruled against me. They never told me a lawyer would be there."), false);
   assert.equal(hearingUnexplained("I was called to a hearing and they did not tell me what it was about."), true);
   assert.equal(hearingUnexplained("I found out only at the hearing that it was about the dog."), true);
+  const { complaintSaid } = await import("./brain");
+  assert.equal(complaintSaid("I got a second notice with no photo and the manager never calls back."), false);
+  assert.equal(complaintSaid("A neighbor keeps turning me in and nobody checks."), true);
+  assert.equal(complaintSaid("They send notices after complaints and show no proof."), true);
   assert.equal(approvalTakenBack("The committee approved my garden. The new directors say they will make me return it to how it was."), "return it to how it was");
   assert.equal(approvalTakenBack("They want me to remove my fence. I never asked."), "");
   assert.equal(approvalTakenBack("The board approved my fence last week."), "");
