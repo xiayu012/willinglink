@@ -128,8 +128,9 @@ const DIRECTORY = listed.map(directoryLine).join("\n");
 const SLIM_TOOLS = new Set(["read_feature", "read_law", "state_office", "offer_feature", "draft_letter", "pass_on"]);
 /** “减到底”（只给团队测试，2026-12-24 jimmy 点赞批的）：只拿掉东西。目录整段不放，工具只留要用时去拿的这几样（search_project 按词找功能）。 */
 const BARE_TOOLS = new Set(["read_feature", "read_law", "state_office", "offer_feature", "draft_letter", "search_project"]);
-/** 渠道给了才有的两样（存反馈、交开发单）：真用户照旧要能用。 */
-const BARE_KEPT = new Set(["leave_feedback", "hand_to_dev"]);
+/** 网页默认走新路后，真用户照旧要能用的：要用时自己去拿的几样（读写过的信、上网查、样本、招数库），和渠道给了才有的两样（反馈、开发单）。
+ * 减掉的是预先塞给它的目录和代码替它挑功能，不是它的手。他上传的文件本来就抄成文字接在他的话后面。 */
+const BARE_KEPT = new Set(["read_letter", "search_web", "open_page", "read_sample_documents", "recall_moves", "leave_feedback", "hand_to_dev"]);
 
 // 2026-12-21 jimmy 看过 8 题实答后定：用户是“一进一出”，回话只给结果和下一步，查到什么、怎么想的不说出来。
 // 原来的提示词在教它分析和讲解，所以它把过程全摆出来。改这里先拿同样的问题看实答，别靠读提示词判断。
