@@ -15,3 +15,5 @@ assert.equal(quorumKept("The Declaration requires 75% of members to amend it.", 
 assert.deepEqual(shelve(["records", "photo-log", "inspection", "board-manager"], [], [], [], ["board-manager"]).shown.slice(0, 2), ["records", "board-manager"]);
 assert.ok(shelve(["a", "b", "c", "board-manager"], ["a", "b", "c"], [], [], ["board-manager"]).shown.includes("board-manager"));
 console.log("applies ok");
+assert.ok(misapplied("Florida condo law makes an amendment count only when it is recorded.", "single family homes in Florida"));
+assert.ok(!misapplied("Florida condo law says so.", "our condo association in Florida"));

@@ -47,3 +47,8 @@ assert.equal(ownCompany('Some of us signed up on our own with a different compan
 assert.equal(ownCompany('The board hired a new trash company and raised our dues.'), false);
 assert.equal(ownCompany('My neighbor hired a contractor to build a fence and the HOA did nothing.'), false);
 console.log('rules-vote tests passed');
+
+// 佛州打算改规矩：信里带 20% 联名上议程；别的州不带。
+assert.match(rulesVoteLetter({ rule: 'background checks on buyers', problems: ['planned'], state: 'Florida' }), /§720\.303\(2\)\(d\)/);
+assert.match(rulesVoteLetter({ rule: 'background checks on buyers', problems: ['planned'], state: 'Florida', condo: true }), /§718\.112\(2\)\(c\)/);
+assert.doesNotMatch(rulesVoteLetter({ rule: 'x', problems: ['planned'], state: 'Ohio' }), /petition/);

@@ -20,6 +20,8 @@ const RULES: Rule[] = [
   // 只管一种房子的章节。
   { says: /§\s*718\.|\bchapter 718\b|\b718\.\d{3}\b/i, only: "condo" },
   { says: /§\s*720\.|\bchapter 720\b|\b720\.\d{3}\b/i, only: "hoa" },
+  // 没写条号、直接说“公寓法”的（2026-12-24 二十帖 997zis：独栋小区题回话说 Florida condo law）。
+  { says: /\bcondo(minium)? (law|act|statute)s?\b/i, only: "condo" },
   { says: /§\s*47C-|\bchapter 47C\b/i, only: "condo" },
   { says: /§\s*47F-|\bchapter 47F\b/i, only: "hoa" },
   { says: /§\s*(5311\.|515A\.|339-|55\.1-19)/i, only: "condo" },
