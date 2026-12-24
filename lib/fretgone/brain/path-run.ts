@@ -6,18 +6,18 @@ import { ownLetter } from "./own-letter";
 import { personTurns } from "./own-words";
 import { recordPaid } from "./spend";
 
-type Turn = { channel: string; said: boolean; due?: { case: string }; text: string; steps: string[]; tools?: string[] };
+type Turn = { channel: string; said: boolean; due?: { case: string; reply?: boolean }; text: string; steps: string[]; tools?: string[] };
 type Step = { t: string; [k: string]: unknown };
 
 const salutation = (body: string) => (body.split("\n").find((l) => /^\s*(?:Dear|Hello|Hi|To)\b/.test(l)) ?? body.split("\n")[0] ?? "").trim().slice(0, 80);
 
-/** said：这一轮是他本人说的话（不是系统通知）。due：这一轮是到期那一步。 */
+/** said：这一轮是他本人说的话（不是系统通知）。due：这一轮是到期那一步（reply：对方回信到了那一步）。 */
 export function turnSteps({ channel, said, due, text, steps, tools = [] }: Turn): Step[] {
   const own = ownLetter(text);
   if (due) {
     // 条号从它说出的话里取（steps 和 timing.tools 里只有查了什么，没有条号）。
     const sections = [...new Set((text.match(/§+\s?\d[\w.\-:()]*/g) ?? []).map((x) => x.replace(/[.\-:]+$/, "")))];
-    return [{ t: "due_step", case: due.case, new_letter: Boolean(own), ...(own ? { subject: own.subject, to: salutation(own.body), length: own.body.length } : {}), looked_up: tools.map((x) => x.split(" ")[0]).filter((x) => /^read_|^state_office|^search/.test(x)), sections }];
+    return [{ t: due.reply ? "reply_step" : "due_step", case: due.case, new_letter: Boolean(own), ...(own ? { subject: own.subject, to: salutation(own.body), length: own.body.length } : {}), looked_up: tools.map((x) => x.split(" ")[0]).filter((x) => /^read_|^state_office|^search/.test(x)), sections }];
   }
   return [
     ...(said ? [{ t: "user_said", channel }] : []),
