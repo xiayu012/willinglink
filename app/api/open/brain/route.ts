@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
+import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { cleanBrainState, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
@@ -86,7 +87,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; files?: unknown; attached?: unknown; ready?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -158,7 +159,10 @@ export async function POST(request: Request) {
       const where = channel === "web" && !(team && body.test === true) ? hashIp(ip) : "";
       const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
       const known = done ? "" : await recall(key, words, where, channel, !before, on);
-      const reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), words, { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, lite, ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: team && body.test === true && body.bare === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } }).catch(() => null);
+      const options: Parameters<typeof talk>[2] = { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, lite, ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: team && body.test === true && body.bare === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } };
+      let reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), words, options).catch(() => null);
+      // 只给团队测试：没出信就替用户追加一句再走一轮（lib/fretgone/brain/selfstep.ts）。
+      if (reply && team && body.test === true && body.bare === true && body.selfstep === true) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, options).catch(() => null); });
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd;
