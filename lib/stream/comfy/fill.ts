@@ -123,17 +123,36 @@ const others = (draw: string) => (/\bsolo\b/i.test(draw) ? OTHERS : "");
  */
 const AREA_GROW = 1.3;
 const AREA_MIN = 0.24;
-export function roomy([l, t, r, b]: Spot["box"]): Spot["box"] {
-  const side = (from: number, to: number): [number, number] => {
-    const size = Math.min(1, Math.max(AREA_MIN, (to - from) * AREA_GROW));
-    const start = Math.max(0, Math.min(1 - size, (from + to - size) / 2));
-    return [start, start + size];
-  };
-  const [left, right] = side(l, r);
+export function roomy(
+  given: Spot["box"],
+  /** 以前改过的那几块 */
+  taken: Spot["box"][] = []
+): Spot["box"] {
+  const [l, t, r, b] = given;
+  const wide = Math.min(1, Math.max(AREA_MIN, (r - l) * AREA_GROW));
   const tall = Math.min(1, Math.max(AREA_MIN, (b - t) * AREA_GROW));
+  const left = Math.max(0, Math.min(1 - wide, (l + r - wide) / 2));
   const top = Math.max(0, b - tall);
-  const bottom = top + tall;
-  return [left, top, right, bottom];
+  const box: Spot["box"] = [left, top, left + wide, top + tall];
+  const meet = (x: Spot["box"], y: Spot["box"]) =>
+    x[0] < y[2] && y[0] < x[2] && x[1] < y[3] && y[1] < x[3];
+  // 放大时别盖到以前改过的东西（加一只猫，把上面悬着的人抹掉了，2026-12-24）：撞上哪边就退回到哪边。
+  // 给的框自己就压着它的，是有意的，不管。
+  for (const old of taken) {
+    if (!meet(box, old) || meet(given, old)) {
+      continue;
+    }
+    if (old[3] <= t) {
+      box[1] = old[3];
+    } else if (old[1] >= b) {
+      box[3] = old[1];
+    } else if (old[2] <= l) {
+      box[0] = old[2];
+    } else {
+      box[2] = old[0];
+    }
+  }
+  return box;
 }
 
 /** 给的框不会刚刚好，四边各多留这么多 */
@@ -162,7 +181,10 @@ function redraw(
     const id = (what: string) => `spot${i}-${what}`;
     // 整个框重画：交整张图，画的时候看得见四周，光线和大小才接得上。别的改法只交裁下来的那块。
     const whole = spot.how === "area" || spot.how === "add";
-    const area = roomy(spot.box);
+    const area = roomy(
+      spot.box,
+      spots.slice(0, i).map((s) => s.box)
+    );
     const left = at(area[0], width);
     const top = at(area[1], height);
     const box: Record<string, number> = {
