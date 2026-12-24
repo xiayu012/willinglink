@@ -125,6 +125,23 @@ export const splitElectionRule = (state) => Boolean(ELECTION_VOTE_RULES[state]) 
 export const electionRule = (state, kind = 'hoa') => ELECTION_VOTE_RULES[state]?.[kind === 'condo' ? 'condo' : 'hoa'] || NONE;
 
 /**
+ * 对一项提案（涨会费、改章程）投票时，委托票的条文。2026-12-24 读过原文：
+ * ORS 94.660 / 100.427（俄勒冈议会官网）：章程没另定就可用委托票；董事会不得要求用它的表格；撤销只能实际通知主持人（书面投票代替开会时通知董事会）；传真、邮件副本有效。
+ * N.Y. N-PCL §609（纽约州参议院官网）：委托票随时可撤；十一个月失效。只套在非营利公司形式的 HOA 上，纽约公寓按另一部法，不套。
+ * 别的州没按提案表决读过，不引。
+ */
+const PROPOSAL_PROXY = {
+  Oregon: {
+    hoa: { cite: 'ORS §94.660', revoke: 'In Oregon a proxy is revoked only by actual notice to the person presiding over the meeting, or to the board if the vote is by written ballot instead of a meeting (ORS §94.660).', extra: 'The board may not require its own proxy form, and a copy sent by email or another electronic way the board uses is valid (ORS §94.660).' },
+    condo: { cite: 'ORS §100.427', revoke: 'In Oregon a proxy is revoked only by actual notice to the person presiding over the meeting, or to the board if the vote is by written ballot instead of a meeting (ORS §100.427).', extra: 'The board may not require its own proxy form, and a copy sent by email or another electronic way the board uses is valid (ORS §100.427).' },
+  },
+  'New York': {
+    hoa: { cite: 'N.Y. N-PCL §609', revoke: 'In a New York not-for-profit corporation, a member may revoke a proxy at any time, except as the law says otherwise (N.Y. N-PCL §609).', extra: '' },
+  },
+};
+export const proposalProxyRule = (state, kind = 'hoa') => PROPOSAL_PROXY[state]?.[kind === 'condo' ? 'condo' : 'hoa'] || null;
+
+/**
  * 这次选举用哪种办法凑票：proxy（委托票）或 ballot（寄选票）。发起人说了章程怎么写就听他的；
  * 州法明说选董事不许用委托票的，说了也不改。ask = 还得问章程允不允许委托票。
  */
@@ -132,6 +149,8 @@ export function electionMethod(p) {
   const rule = electionRule(p.state, p.kind);
   const said = p.proxies_ok ?? p.proxiesOk ?? null;
   if (rule.vote === 'ballot') return { by: 'ballot', ask: false, law: true };
+  // 对一项提案投票（proposal-vote.mjs）：上面的表是按选董事读的。只有读过“任何表决都能用委托票”原文的州直接发，别处先问文件许不许。
+  if (p.mode === 'vote' && said === null) return proposalProxyRule(p.state, p.kind) ? { by: 'proxy', ask: false, law: false } : { by: 'ballot', ask: true, law: false };
   if (said === false) return { by: 'ballot', ask: false, law: false };
   if (rule.vote === 'bylaws' && said !== true) return { by: 'ballot', ask: true, law: false };
   return { by: 'proxy', ask: false, law: false };

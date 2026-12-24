@@ -47,6 +47,7 @@ export const rulesVote: FeatureManifest = {
   ] : short(a) ? noQuorumSteps(about(a), stateOf(a), a.condo === true) : pays(a) ? PAY_TERMS_STEPS : cameras(a) ? CAMERA_STEPS : [
     { title: "Ask how the rule was adopted", text: "The letter asks for the full text, the date and the meeting or ballot, the notice owners were sent, the vote result and the number needed, and the recorded copy." },
     { title: "Ask to pause enforcement", text: "It asks the association not to enforce the rule against you until it shows how it was adopted, and for the provision of the governing documents that allows it. If your state says a rule must be recorded, or sent to owners, before it counts, and you pick the state, the letter names that law." },
+    ...(Array.isArray(a.problems) && a.problems.includes("planned") ? [{ title: "If it goes to a vote, count back from the date", text: "Open \u201cRemove directors or call a vote\u201d and choose \u201cCount votes on a proposal\u201d. With the meeting date you get the days to hand out proxy forms and chase them, a form that takes back an earlier proxy, and a count of the signed forms in hand." }] : []),
     { title: "Do it together", text: "A joint letter from several owners is harder to ignore: use the \"Do it together with your neighbors\" card. When the restriction is only planned, a button under the letter lets neighbors sign the same request. An amendment usually needs owners' votes, so in a small community a few signatures can decide it." },
   ],
   recipient: "Board and manager emails",

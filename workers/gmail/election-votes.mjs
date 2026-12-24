@@ -7,6 +7,7 @@
 // 确定性模板，不调模型。邻居的邮箱不给发起人，也不给董事会。
 import { addDays, fineToday, parseDate } from './fine-dispute.mjs';
 import { electionMethod, electionRule, needsFreshProxies, proxiesDue, quorumLine, quorumOf, turnoutLine } from './proxy-rules.mjs';
+import { voteCounts, voteInvitation, voteNeighborSteps, voteOpening, voteProxyForm, voteOrganizerMail } from './proposal-vote.mjs';
 import { CONTACT, field, homeKey, isWithdraw, listAfter, norm, parseSignature, signPage, subjectFor } from './special-meeting.mjs';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -43,6 +44,7 @@ export function parseElectionBody(body, today = fineToday()) {
     community: field(lines, 'Community name'),
     homes: homes && homes < 1e6 && Number.isInteger(homes) ? homes : null,
     items: listAfter(lines, 'Candidates'),
+    proposal: field(lines, 'Proposal[^:]*', 300),
     meetingText,
     meeting_on: meeting && meeting >= today ? meeting : null,
     meeting_place: field(lines, 'Meeting time and place[^:]*') || afterDate(meeting ? meetingText : ''),
@@ -76,7 +78,8 @@ export function tally(p, people) {
   const inHand = homes.filter((h) => h.rank === 3);
   const coming = homes.filter((h) => h.rank === 2);
   const promised = homes.filter((h) => h.rank === 1);
-  const need = quorumOf(p).homes;
+  // 对提案投票不算“够不够”：过几票各小区文件不同，拿选董事的开会人数去比会误导。
+  const need = p.mode === 'vote' ? null : quorumOf(p).homes;
   const sure = inHand.length + coming.length;
   return { inHand, coming, promised, sure, need, enough: Boolean(need && sure >= need) };
 }
@@ -85,6 +88,7 @@ const planWord = (p) => (electionMethod(p).by === 'ballot' ? 'mail a ballot' : '
 
 export function countLines(p, people) {
   const t = tally(p, people);
+  if (p.mode === 'vote') return voteCounts(p, t);
   const ballot = electionMethod(p).by === 'ballot';
   return [
     `${ballot ? 'Ballots mailed' : 'Signed proxies in hand'}: ${t.inHand.length}`,
@@ -109,6 +113,7 @@ export function rosterLines(p, people) {
 
 /** 转给邻居的那一段。 */
 export function electionInvitation(ref, p) {
+  if (p.mode === 'vote') return voteInvitation(ref, p);
   const { by } = electionMethod(p);
   return [
     `Neighbors at ${p.community || 'our community'},`,
@@ -143,6 +148,7 @@ export function declarationLines(p, name = '', home = '') {
 export function proxyForm(p) {
   const rule = electionRule(p.state, p.kind);
   const { by } = electionMethod(p);
+  if (p.mode === 'vote') return voteProxyForm(p);
   if (by !== 'proxy' || rule.boardForm) return null;
   const blank = '______________________________';
   return {
@@ -180,6 +186,7 @@ export function proxyForm(p) {
 
 /** 邻居现在该做什么：注册回信、日期变更、催交都用这一段。 */
 export function neighborSteps(ref, p, plan) {
+  if (p.mode === 'vote') return voteNeighborSteps(ref, p, plan);
   const rule = electionRule(p.state, p.kind);
   const { by } = electionMethod(p);
   if (plan === 'come') {
@@ -213,15 +220,16 @@ export function neighborSteps(ref, p, plan) {
 }
 
 export function neighborAck(ref, p, plan) {
-  return mail(ref, plan === 'come' ? 'See you at the board election' : 'Next step for your vote', [
-    ...neighborSteps(ref, p, plan), '', 'We share only your name, home and plan with the organizer, and email you only about this election. Reply WITHDRAW to stop.',
+  return mail(ref, plan === 'come' ? `See you at the ${p.mode === 'vote' ? 'vote' : 'board election'}` : 'Next step for your vote', [
+    ...neighborSteps(ref, p, plan), '', 'We share only your name, home and plan with the organizer, and email you only about this vote. Reply WITHDRAW to stop.',
   ]);
 }
 
 export function neighborUpdate(ref, p, s) {
   const again = s.plan !== 'come' && p.first_meeting_on && p.first_meeting_on !== p.meeting_on && electionMethod(p).by === 'proxy' && !s.proxy_on;
-  return mail(ref, p.meeting_on ? `Board election on ${p.meeting_on}` : 'Update on the board election', [
-    p.meeting_on ? `The meeting of ${p.community || 'your association'} is on ${meetingText(p)}.` : `Here is what changed for the election at ${p.community || 'your association'}.`,
+  const what = p.mode === 'vote' ? 'vote' : 'board election';
+  return mail(ref, p.meeting_on ? `${p.mode === 'vote' ? 'Vote' : 'Board election'} on ${p.meeting_on}` : `Update on the ${what}`, [
+    p.meeting_on ? `The meeting of ${p.community || 'your association'} is on ${meetingText(p)}.` : `Here is what changed for the ${what} at ${p.community || 'your association'}.`,
     ...(again ? ['', 'If you signed a form for an earlier date, please sign a new one.'] : []),
     '',
     ...(s.proxy_on ? [electionMethod(p).by === 'ballot' ? 'Your ballot is already in. If the association sends a new one, fill it out too.' : 'Your signed proxy is in. Nothing more to do.'] : neighborSteps(ref, p, s.plan)),
@@ -231,6 +239,7 @@ export function neighborUpdate(ref, p, s) {
 }
 
 export function openingEmail(ref, p) {
+  if (p.mode === 'vote') return voteOpening(ref, p, { invitation: electionInvitation(ref, p), meetingText: meetingText(p) });
   const rule = electionRule(p.state, p.kind);
   const m = electionMethod(p);
   const missing = [
@@ -274,7 +283,7 @@ export function openingEmail(ref, p) {
 
 export function electionStatus(ref, p, people, lead = []) {
   const t = tally(p, people);
-  return mail(ref, `Election count: ${t.sure}${t.need ? ` of ${t.need}` : ''} homes`, [
+  return mail(ref, `${p.mode === 'vote' ? 'Vote' : 'Election'} count: ${t.sure}${t.need ? ` of ${t.need}` : ''} homes`, [
     ...lead, ...(lead.length ? [''] : []), ...countLines(p, people), ...rosterLines(p, people),
     ...(electionMethod(p).by === 'proxy' ? ['', 'Got a signed proxy? Reply PROXY and the home, one per line. Marked one by mistake? Reply UNDO and the home.'] : []),
   ]);
@@ -297,6 +306,7 @@ export function organizerDue(p, today) {
 }
 
 export function organizerMail(ref, p, key, people) {
+  if (p.mode === 'vote') return voteOrganizerMail(ref, p, key, { counts: countLines(p, people), roster: rosterLines(p, people), meetingText: meetingText(p) });
   const rule = electionRule(p.state, p.kind);
   const ballot = electionMethod(p).by === 'ballot';
   const what = key.split(':')[0];
@@ -328,7 +338,7 @@ export function organizerMail(ref, p, key, people) {
   ]);
 }
 
-export const electionSignSubject = (ref) => `Vote: board election [FG-SM-${ref}]`;
+export const electionSignSubject = (ref, mode) => `Vote: ${mode === 'vote' ? 'owners\' meeting' : 'board election'} [FG-SM-${ref}]`;
 export const PLANS = { proxy: 'I will sign a proxy', ballot: 'I will mail my ballot', come: 'I will come to the meeting' };
 export const planOf = (text) => (/\bprox(y|ies)\b/i.test(text) ? 'proxy' : /\bballot\b/i.test(text) ? 'ballot' : /\b(come|attend|in person|be there)\b/i.test(text) ? 'come' : null);
 export const electionSignBody = (plan) => ['Name: ', 'Home (address or unit): ', `My plan: ${PLANS[plan]}`, '', plan === 'come' ? '' : `This email is not a ${plan === 'proxy' ? 'proxy' : 'vote'}. FretGone will send me the next step.`].join('\n').trimEnd();
@@ -350,14 +360,15 @@ export function homesIn(text, word) {
 
 export async function openElection({ ref, opening, body, sender }, { db, send, event }) {
   const p = { ...opening, ...parseElectionBody(body) };
+  if (p.mode === 'vote') p.items = p.proposal ? [p.proposal] : [];
   p.organizer_name = p.name || null;
   const created = await db`insert into fretgone.special_meeting_petition (reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct, mode, deadline, meeting_on, meeting_place, proxy_holder, proxies_ok)
-    values (${ref}, ${sender}, ${p.organizer_name}, ${p.state}, ${p.kind}, ${p.community || null}, ${p.homes}, ${db.array(p.items)}::text[], ${p.bylaws_pct}, 'election', ${p.deadline}, ${p.meeting_on}, ${p.meeting_place || null}, ${p.proxy_holder || null}, ${p.proxies_ok})
+    values (${ref}, ${sender}, ${p.organizer_name}, ${p.state}, ${p.kind}, ${p.community || null}, ${p.homes}, ${db.array(p.items)}::text[], ${p.bylaws_pct}, ${p.mode}, ${p.deadline}, ${p.meeting_on}, ${p.meeting_place || null}, ${p.proxy_holder || null}, ${p.proxies_ok})
     on conflict do nothing returning reference`;
   if (!created.length) return;
   if (p.name && homeKey(p.home)) await savePerson(db, ref, { email: sender, name: p.name, home: p.home, plan: 'come' });
   await send(sender, openingEmail(ref, p));
-  await event('invitation_emailed', `${p.state} ${p.kind} election`);
+  await event('invitation_emailed', `${p.state} ${p.kind} ${p.mode}`);
 }
 
 // 同一个人改主意（先说来、后说签委托票）只改计划；已经在手里的委托票不因此丢掉。
@@ -390,14 +401,14 @@ async function organizerReply({ ref, p, text, sender }, { db, send, event }) {
 
   if (/^(done|closed?|cancel|cancell?ed)\b/i.test(first)) {
     await db`update fretgone.special_meeting_petition set stage='closed', updated_at=now() where reference=${ref}`;
-    await say('Closed: board election', 'Closed. We will not email you or your neighbors about this election again.');
+    await say(`Closed: ${p.mode === 'vote' ? 'owner vote' : 'board election'}`, 'Closed. We will not email you or your neighbors about this vote again.');
     return event('reply_done');
   }
   const allow = first.match(/^prox(?:y|ies)\b[\s:,-]*(yes|no|allowed|not allowed)\b[.!]?\s*$/i);
   if (allow) {
     const ok = !/^no/i.test(allow[1]);
     const rule = electionRule(p.state, p.kind);
-    if (ok && rule.vote === 'ballot') return say('Proxies cannot be used here', `${rule.ballotNote} (${rule.cite}) We keep asking neighbors for their ballots.`);
+    if (ok && rule.vote === 'ballot') return say('Proxies cannot be used here', p.mode === 'vote' ? `We cannot collect proxies for a vote in ${p.state}. We keep asking neighbors for their ballots.` : `${rule.ballotNote} (${rule.cite}) We keep asking neighbors for their ballots.`);
     const before = electionMethod(p).by;
     const next = { ...p, proxies_ok: ok, notified_at: null };
     const by = electionMethod(next).by;
@@ -412,7 +423,7 @@ async function organizerReply({ ref, p, text, sender }, { db, send, event }) {
   const mark = first.match(/^(prox(?:y|ies)|undo)\b/i);
   if (mark) {
     const undo = /^undo/i.test(mark[1]);
-    if (!undo && electionMethod(p).by === 'ballot') return say('Proxies are not counted here', 'Proxies cannot be used in this election as far as we know. If your bylaws allow them, reply PROXIES YES.');
+    if (!undo && electionMethod(p).by === 'ballot') return say('Proxies are not counted here', 'We are not collecting proxies for this vote yet. If your documents allow them, reply PROXIES YES.');
     const homes = homesIn(text, undo ? 'undo' : 'prox(?:y|ie)');
     if (!homes.length) return say('Which home?', 'Reply PROXY and the home, one per line, like:', '', 'PROXY Unit 4B', 'Unit 5');
     const known = await people(db, ref);
@@ -443,7 +454,7 @@ async function organizerReply({ ref, p, text, sender }, { db, send, event }) {
     return event('ballot_mailed');
   }
   if (/^status\b/i.test(first)) { await status(p); return event('reply_status'); }
-  if (/^send\b/i.test(first)) {
+  if (/^send\b/i.test(first) && p.mode !== 'vote') {
     const emails = [...new Set((text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).map((e) => e.toLowerCase()))].slice(0, 15);
     if (!emails.length) return say('Which addresses?', 'Reply SEND and the email address of every director and the manager, like: SEND board@example.com, manager@example.com');
     const same = (a, b) => a.toLowerCase().replace(/[^a-z]/g, '').includes(b.toLowerCase().replace(/[^a-z]/g, ''));
@@ -462,6 +473,7 @@ async function organizerReply({ ref, p, text, sender }, { db, send, event }) {
   }
   const moved = first.match(/^meeting\b(?!\s+(?:date|time)[^:]*:)[\s:,-]*(.*)$/i);
   const fix = parseElectionBody(text, today);
+  if (p.mode === 'vote') fix.items = fix.proposal ? [fix.proposal] : [];
   const date = moved ? readDate(moved[1], today) : fix.meeting_on;
   if (moved && !(date && date >= today)) return say('Which date?', 'We could not read that as a coming date. Reply like: MEETING 2027-01-15, 7 PM, Clubhouse');
   const place = moved ? afterDate(moved[1]) : fix.meeting_place;
@@ -496,7 +508,7 @@ async function neighborReply({ ref, p, text, sender }, { db, send, event, signed
   const first = text.split('\n').map((l) => l.trim()).find(Boolean) || '';
   if (isWithdraw(text) || /^stop\b/i.test(first)) {
     const gone = await db`delete from fretgone.special_meeting_signature where reference=${ref} and email=${sender} returning email`;
-    if (gone.length) { await send(sender, mail(ref, 'You are off the list', ['Done. We will not email you about this election again.', '', 'If you already gave someone a signed proxy and want it back, tell that person and the board in writing before the meeting.'])); await event('signature_withdrawn'); }
+    if (gone.length) { await send(sender, mail(ref, 'You are off the list', ['Done. We will not email you about this vote again.', '', 'If you already gave someone a signed proxy and want it back, tell that person and the board in writing before the meeting.'])); await event('signature_withdrawn'); }
     return;
   }
   const { by } = electionMethod(p);
@@ -543,7 +555,7 @@ export async function electionClock({ sql, sendPlain }) {
   const list = await sql`select reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct, mode, meeting_place, proxy_holder, proxies_ok, sent_marks,
     to_char(deadline,'YYYY-MM-DD') as deadline, to_char(board_sent_on,'YYYY-MM-DD') as board_sent_on, to_char(board_due,'YYYY-MM-DD') as board_due,
     to_char(meeting_on,'YYYY-MM-DD') as meeting_on, to_char(first_meeting_on,'YYYY-MM-DD') as first_meeting_on
-    from fretgone.special_meeting_petition where mode='election' and stage <> 'closed' and (meeting_on is null or meeting_on >= ${addDays(today, -30)})`;
+    from fretgone.special_meeting_petition where mode in ('election','vote') and stage <> 'closed' and (meeting_on is null or meeting_on >= ${addDays(today, -30)})`;
   const post = (to, m, ref) => sendPlain(to, m).catch((e) => console.error('Election email failed:', ref, e.message));
   const log = (step, ref) => sql`insert into fretgone.funnel_event (flow, step, ref) values ('special_meeting', ${step}, ${ref})`.catch(() => {});
   let left = BATCH;

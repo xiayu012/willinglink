@@ -23,9 +23,9 @@ export function parseSpecialMeetingSubject(subject) {
   if (!specialMeetingReference(s)) return null;
   // 2026-12-10 重读案例：很多帖子要的不是开会，是一封很多户联名的信（投票前要求暂缓、公开合同、反对预算）。
   // 2026-12-23：第三种，董事会选举凑票（election-votes.mjs）。同一张表、同一套按户计数，目标换成开会最低人数。
-  const m = s.match(/^(Special meeting petition|Joint letter to the board|Board election votes)\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-SM-/i);
+  const m = s.match(/^(Special meeting petition|Joint letter to the board|Board election votes|Owner vote)\s*[—–-]\s*(.+?)\s+(condo|HOA)\s*\[FG-SM-/i);
   if (!m || !meetingRule(m[2].trim())) return null;
-  return { state: m[2].trim(), kind: m[3].toLowerCase() === 'condo' ? 'condo' : 'hoa', mode: /^joint/i.test(m[1]) ? 'letter' : /^board election/i.test(m[1]) ? 'election' : 'meeting' };
+  return { state: m[2].trim(), kind: m[3].toLowerCase() === 'condo' ? 'condo' : 'hoa', mode: /^joint/i.test(m[1]) ? 'letter' : /^board election/i.test(m[1]) ? 'election' : /^owner vote/i.test(m[1]) ? 'vote' : 'meeting' };
 }
 
 export const norm = (body) => String(body || '').replace(/\r\n?/g, '\n').split('\n');
@@ -543,7 +543,7 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('special_meeting', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   const send = (to, mail) => sendPlain(to, mail).catch(e => console.error('Special meeting email failed:', ref, e.message));
   const opening = parseSpecialMeetingSubject(subject);
-  if (opening?.mode === 'election') return openElection({ ref, opening, body, sender }, { db, send, event });
+  if (opening?.mode === 'election' || opening?.mode === 'vote') return openElection({ ref, opening, body, sender }, { db, send, event });
   if (opening) {
     const parsed = parseSpecialMeetingBody(body);
     const deadline = parsed.deadlineText ? parseDate(parsed.deadlineText, fineToday()) : null;
@@ -566,7 +566,7 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
   if (!p) return;
   const text = replyText(body);
   const today = fineToday();
-  if (p.mode === 'election') return handleElectionMail({ ref, p, text, sender }, { db, send, event, signedFiles });
+  if (p.mode === 'election' || p.mode === 'vote') return handleElectionMail({ ref, p, text, sender }, { db, send, event, signedFiles });
 
   if (sender === p.organizer_email) {
     // 发起人补资料（"Number of homes: 48" 这类）：有就更新，然后回最新计数。
@@ -651,7 +651,7 @@ export async function specialMeetingClock({ sql, sendPlain }) {
     to_char(deadline,'YYYY-MM-DD') as deadline, to_char(board_sent_on,'YYYY-MM-DD') as board_sent_on, to_char(meeting_on,'YYYY-MM-DD') as meeting_on`;
   // 联名信有"在某天之前送到"（比如董事会投票日）：提前两天提醒发起人投递，只提醒一次。
   const due = await sql`update fretgone.special_meeting_petition set deadline_reminded_at=now(), updated_at=now()
-    where mode <> 'election' and stage='collecting' and deadline is not null and deadline_reminded_at is null and deadline <= ${addDays(today, 2)} and deadline >= ${today} returning ${cols}`;
+    where mode not in ('election','vote') and stage='collecting' and deadline is not null and deadline_reminded_at is null and deadline <= ${addDays(today, 2)} and deadline >= ${today} returning ${cols}`;
   for (const p of due) {
     await sendPlain(p.organizer_email, deadlineReminder(p.reference, p)).catch(e => console.error('Joint letter reminder failed:', p.reference, e.message));
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('special_meeting', 'deadline_reminded', ${p.reference})`.catch(() => {});

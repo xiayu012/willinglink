@@ -2,6 +2,7 @@ import { packagePdf } from "@/lib/fretgone/bank-access/pdf";
 import { loadPublicPetition } from "@/lib/fretgone/special-meeting/store";
 import { human } from "@/workers/gmail/dates.mjs";
 import { declarationLines, proxyForm } from "@/workers/gmail/election-votes.mjs";
+import { revocationForm } from "@/workers/gmail/proposal-vote.mjs";
 
 export const runtime = "nodejs";
 
@@ -14,11 +15,14 @@ const LINE = "______________________________";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ ref: string; form: string }> }) {
   const { ref, form } = await params;
-  if (!/^[a-z0-9]{6,12}$/.test(ref) || (form !== "proxy" && form !== "candidate")) return new Response("Not found", { status: 404 });
+  if (!/^[a-z0-9]{6,12}$/.test(ref) || !["proxy", "candidate", "revoke"].includes(form)) return new Response("Not found", { status: 404 });
   const p = await loadPublicPetition(ref).catch(() => null);
-  if (!p || p.mode !== "election") return new Response("Not found", { status: 404 });
+  const fits = p && (p.mode === "vote" ? form !== "candidate" : p.mode === "election" && form !== "revoke");
+  if (!p || !fits) return new Response("Not found", { status: 404 });
   let sections: { title: string; lines: string[] }[];
-  if (form === "proxy") {
+  if (form === "revoke") {
+    sections = [revocationForm(p)];
+  } else if (form === "proxy") {
     const page = proxyForm(p);
     if (!page) return new Response("This election does not use a proxy form from us. Use the ballot or the form your board sent.", { status: 404 });
     sections = [page];
@@ -30,6 +34,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ref
   }
   const bytes = await packagePdf(sections.map((s) => ({ title: printable(s.title), lines: s.lines.map(printable) })), []);
   return new Response(Buffer.from(bytes), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${form === "proxy" ? "proxy" : "candidate"}-form.pdf"`, "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+    headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${form}-form.pdf"`, "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
   });
 }

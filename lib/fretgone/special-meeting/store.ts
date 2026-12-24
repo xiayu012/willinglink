@@ -4,7 +4,7 @@ import postgres from "postgres";
 
 // 邻居页只读：社区名、发起人名、要决定的事（选举时是候选人）、州、会期。没有任何人的邮箱。
 export type PublicPetition = {
-  reference: string; organizer_name: string | null; community: string | null; items: string[]; state: string; kind: "hoa" | "condo"; mode: "meeting" | "letter" | "election"; deadline: string | null;
+  reference: string; organizer_name: string | null; community: string | null; items: string[]; state: string; kind: "hoa" | "condo"; mode: "meeting" | "letter" | "election" | "vote"; deadline: string | null;
   homes: number | null; bylaws_pct: string | null; meeting_on: string | null; meeting_place: string | null; proxy_holder: string | null; proxies_ok: boolean | null;
 };
 
