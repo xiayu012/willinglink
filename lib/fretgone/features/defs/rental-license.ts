@@ -35,7 +35,7 @@ export const rentalLicense: FeatureManifest = {
     ...SIGN,
   ],
   // 收信的是政府部门：不抄送我们，跟进信的措辞也是写给协会的。
-  watch: false,
+  watch: "bcc",
   subject: "Please check: rental licenses for these addresses",
   second: (a) =>
     board(a)

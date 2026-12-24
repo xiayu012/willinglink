@@ -39,7 +39,7 @@ export const missingMoney: FeatureManifest = {
   ],
   subject: "Notice of a possible loss: crime or fidelity coverage",
   // 收信的是小区以外的保险代理人：不抄送我们。催它的办法写在步骤里。
-  watch: false,
+  watch: "bcc",
   note: () => "Save the bank statements before you send either letter. Send the first one to the insurance agent alone.",
   second: (a) => ({ title: "To every director: receipts, and five votes", recipient: "Every director", subject: "Payments we need to explain to owners", body: receiptsMemo(facts(a)) }),
   letter: (a) => lossNoticeLetter(facts(a)),

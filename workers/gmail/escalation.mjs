@@ -18,20 +18,21 @@ export const SECOND_DEADLINE_DAYS = 7;
 const TAG = /\[FG-ES-([a-z0-9]{6,12})\]/i;
 
 export const escalationReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
-export { escalationTag, newEscalationRef } from './thread-tags.mjs';
-import { escalationTag, groupTag, newGroupRef } from './thread-tags.mjs';
+export { escalationTag, newEscalationRef, newOutsideRef } from './thread-tags.mjs';
+import { escalationTag, groupTag, newGroupRef, OUTSIDE_PREFIX } from './thread-tags.mjs';
+const isOutside = (ref) => String(ref).startsWith(OUTSIDE_PREFIX);
 const longDate = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 /** 第二封：引用第一封原文，期限 7 天，不回就请求排议程并抄送每位董事。 */
-export function secondLetter({ letter, sentOn, subject = '', today = fineToday() }) {
+export function secondLetter({ letter, sentOn, subject = '', today = fineToday(), outside = false }) {
   const due = longDate(addDays(today, SECOND_DEADLINE_DAYS));
   return [
     `On ${longDate(sentOn)} I wrote to you about the matter below${subject ? ` (${subject})` : ''}. I have not received a written reply.`,
     '',
     `Please reply in writing by ${due}.`,
     '',
-    `If I do not hear from you by then, I will ask for this matter to be placed on the agenda of the next open board meeting, and I will send this correspondence to each director.`,
-    '',
+    // 小区以外的收信人没有“董事会议程”这回事，只约回信日期，不写后果。
+    ...(outside ? [] : [`If I do not hear from you by then, I will ask for this matter to be placed on the agenda of the next open board meeting, and I will send this correspondence to each director.`, '']),
     'My earlier letter follows.',
     '',
     String(letter || '').split('\n').map((l) => `> ${l}`).join('\n'),
@@ -40,6 +41,17 @@ export function secondLetter({ letter, sentOn, subject = '', today = fineToday()
 
 /** 业主发出信之后，我们回他的一句话。 */
 export function sentAck(ref, { sentOn, due, hasRecipients }) {
+  if (isOutside(ref)) return {
+    subject: `We will check on your letter in ${ESCALATION_DAYS} days ${escalationTag(ref)}`,
+    body: [
+      `We got your blind copy of the letter you sent on ${longDate(sentOn)}. The other side does not see our address.`,
+      '',
+      `On ${longDate(due)} we will email you a second letter that is already written, for you to send yourself. We never send anything to them for you.`,
+      '',
+      'We cannot see their answer. If they answer first, reply to this email with the single word DONE and we will stop.',
+      ...(matterLine(ref) ? ['', matterLine(ref)] : []),
+    ].join('\n'),
+  };
   return {
     subject: `We will check on your letter in ${ESCALATION_DAYS} days ${escalationTag(ref)}`,
     body: [
@@ -111,17 +123,30 @@ const NEXT_STEPS = [
     ],
   },
 ];
+// 没有专门步骤的事项（2026-12-24：读帖里写给董事会之后最常见的下一步是开会和叫上别的住户；开会已在第二封里）。
+const otherHomes = (sentOn, groupRef) => [
+  'If other homes have the same question or problem, bring them in. One tap, sent by you:',
+  `Add your neighbors' addresses; we count the replies and send you the total in 7 days: ${oneTap(`Do you have the same question? ${groupTag(groupRef)}`, `On ${sentOn} I wrote to our board about a matter and have had no written answer. If you have the same question or the same problem, please press Reply all with your home address.`)}`,
+];
+// 写给小区以外的人没回：自己这边的董事会（或其他董事）知道一声。
+const tellYourSide = (subject, sentOn) => /owed to our association/i.test(subject)
+  ? ['Tell the other directors that no answer has come:', oneTap('No answer yet on the refund', `On ${sentOn} I wrote asking for the refund owed to our association and have had no written answer. I am letting you know so we can decide the next step together.`)]
+  : ['If your home has an association, you can let the board know that no answer has come:', oneTap('No answer to a letter about my home', `On ${sentOn} I sent a letter about "${subject}" and have had no written answer. I am letting you know. If this is something the association handles, please tell me in writing.`)];
 export const nextSteps = (subject, sentOn, groupRef = newGroupRef(), every = '') => NEXT_STEPS.find((n) => n.when.test(String(subject || '')))?.steps(sentOn, groupRef, every) ?? [];
 
 export function reminderEmail(ref, c) {
   const subject = `Second request — ${c.subject || 'my earlier letter'} ${escalationTag(ref)}`;
-  const body = secondLetter({ letter: c.letter, sentOn: c.sent_on, subject: c.subject, today: c.today });
-  const href = mailtoHref({ to: c.to || [], subject, body });
-  const steps = nextSteps(c.subject, longDate(c.sent_on), newGroupRef(), asksForRecords(c.letter) ? everyHomeUrl(`ES:${ref}`) : '');
+  const outside = isOutside(ref);
+  const body = secondLetter({ letter: c.letter, sentOn: c.sent_on, subject: c.subject, today: c.today, outside });
+  // 小区以外的收信人：第二封也只密送我们。
+  const href = outside ? `${mailtoHref({ to: c.to || [], cc: '', subject, body })}&bcc=${encodeURIComponent('contact@fretgone.com')}` : mailtoHref({ to: c.to || [], subject, body });
+  const steps = outside ? tellYourSide(String(c.subject || ''), longDate(c.sent_on))
+    : nextSteps(c.subject, longDate(c.sent_on), newGroupRef(), asksForRecords(c.letter) ? everyHomeUrl(`ES:${ref}`) : '')
+  if (!steps.length) steps.push(...otherHomes(longDate(c.sent_on), newGroupRef()));
   return {
     subject: `${ESCALATION_DAYS} days have passed. Here is your second letter ${escalationTag(ref)}`,
     body: [
-      `It has been ${ESCALATION_DAYS} days since your letter of ${longDate(c.sent_on)}. If they have not answered, here is a second letter for you to send. It quotes your first letter, gives them 7 more days, and says you will ask for the matter to go on the agenda of the next open board meeting and send it to each director.`,
+      `It has been ${ESCALATION_DAYS} days since your letter of ${longDate(c.sent_on)}. If they have not answered, here is a second letter for you to send. It quotes your first letter${outside ? ' and gives them 7 more days.' : ', gives them 7 more days, and says you will ask for the matter to go on the agenda of the next open board meeting and send it to each director.'}`,
       '',
       `Send it in one tap: ${href}`,
       '',

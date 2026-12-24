@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PARTIES, thirdPartyLetter } from "@/workers/gmail/third-party.mjs";
 import styles from "../violation/[key]/violation.module.css";
+import { DraftLinks } from "@/app/webmail-links";
 
 type Party = keyof typeof PARTIES;
 const EMAIL = /^[^\s<>@,;?&]+@[^\s<>@,;?&]+\.[^\s<>@,;?&]+$/;
@@ -31,7 +32,7 @@ export function ThirdPartyForm() {
         <h2>Your letter</h2>
         <p><strong>{letter.subject}</strong></p>
         <p className={styles.pre}>{letter.body}</p>
-        <a className={styles.primary} href={`mailto:${to}?subject=${encodeURIComponent(letter.subject)}&body=${encodeURIComponent(letter.body)}`}>Open in my email</a>
+        <DraftLinks watch="bcc" className={styles.primary} to={to} subject={letter.subject} body={letter.body} />
         <button type="button" className={styles.secondary} onClick={() => { void navigator.clipboard.writeText(`${letter.subject}\n\n${letter.body}`).then(() => setCopied(true)).catch(() => {}); }}>{copied ? "Copied" : "Copy the letter"}</button>
       </section>
     </>

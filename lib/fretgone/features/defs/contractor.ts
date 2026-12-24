@@ -1,7 +1,8 @@
 import { CONTRACTOR_SITUATIONS, CONTRACTOR_SUBJECTS, contractorLetter } from "@/workers/gmail/contractor-letter.mjs";
 import { choicesOf, lists, SIGN, type FeatureManifest } from "../types";
 
-// 没有后台流程：业主从自己的邮箱发给承包商（对方看到的是一位真实的业主），所以不带我们的抄送和追踪编号。
+// 没有后台流程：业主从自己的邮箱发给承包商（对方看到的是一位真实的业主），所以不抄送我们。
+// 2026-12-24 起改为密送（对方看不到），主题带追踪编号，14 天没回给业主写好第二封。
 export const contractor: FeatureManifest = {
   id: "contractor",
   title: "Stop a contractor bothering you",
@@ -23,6 +24,6 @@ export const contractor: FeatureManifest = {
     { key: "phone", kind: "text", exact: true, label: "Your phone", about: "the person's own phone number, only if they typed it" },
   ],
   subject: (a) => (Array.isArray(a.situations) && a.situations.length === 1 && (CONTRACTOR_SUBJECTS as Record<string, string>)[a.situations[0]]) || "Your work near my home",
-  watch: false,
+  watch: "bcc",
   letter: (a) => contractorLetter({ ...a, situations: lists(a, "situations").situations }),
 };

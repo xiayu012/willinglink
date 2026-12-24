@@ -98,7 +98,8 @@ export type FeatureManifest = {
   cc?: string;
   /** 打开邮箱的按钮下面要不要带“没回音我们来跟进”那一项，默认要。 */
   /** 也可以按答案决定："group" = 邻居回复全部由我们计数。 */
-  watch?: boolean | ((a: Answers) => boolean | "group");
+  /** "bcc"：收信的是小区以外的人，只密送我们（对方看不到地址），到期照样给业主第二封。 */
+  watch?: boolean | "bcc" | ((a: Answers) => boolean | "group" | "bcc");
   /** 收件人上面的一行提示，随答案算出来（例如“涨了 30%”）；没有就返回 null。 */
   note?: (a: Answers) => string | null;
   /** 信里的编号清单不是在向对方提问（给法院的陈述、董事会定的规矩、查账答复里我们答应给的东西）：网站 AI 另想到的问题不接进去。 */
