@@ -27,7 +27,7 @@ import { cardText } from "./card-text";
 import { pickFeatures } from "./picker";
 import { fillCard } from "@/lib/fretgone/card/fill";
 import { shelve } from "@/lib/fretgone/card/shelve";
-import { splitCart } from "@/lib/fretgone/card/cart";
+import { ADDS, splitCart } from "@/lib/fretgone/card/cart";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
@@ -1096,7 +1096,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   /** 网页的车：最多三样、按直接程度排，多出来的记在 state.cart 里以后再递（card/shelve.ts）。 */
   const fitCart = () => {
     if (channel !== "web" || outsider) return;
-    const { shown: keep, held } = shelve(offers.map((o) => o.id), before?.shown, state.drafts.map((d) => d.id));
+    const { shown: keep, held } = shelve(offers.map((o) => o.id), before?.shown, state.drafts.map((d) => d.id), added);
     state.shown = keep;
     const byId = new Map(offers.map((o) => [o.id, o]));
     offers.splice(0, offers.length, ...keep.map((id) => byId.get(id)!));
@@ -1117,6 +1117,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // 不问挑功能那一步，聊天 AI 也不往车里加。同日线上抽问四题挑错了主要那封信，默认退回两套掺着的旧办法；
   // 只有 FRETGONE_CARD_FIRST=1 才走卡优先。
   let byCard = false;
+  let added: string[] = [];
   // 点了购物车的“开始”：页面发来的是“好，加上：标题 / Yes, please: 标题”。代码当场按已知的事实把那封信起草好（缺什么就报缺什么），
   // 不再让聊天的 AI 回一句“请点开始”绕回来（2026-12-21 挑刺：点开始后循环）。
   if (channel === "web" && !outsider) {
@@ -1166,7 +1167,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (card.cards) steps.push(`card:${JSON.stringify(card.cards)}`, `cardcart:${card.now.join("+")}`);
     if (card.ms) steps.push(`cardcost:${card.usd.toFixed(5)}|${card.ms}`);
     // 分工（2026-12-24 电脑串定）：主要那一样听挑功能的第一名，卡和路只往上加信以外的步，空位用挑功能的第二、三名补（cart.ts splitCart）。
-    for (const id of [...new Set([...splitCart(picked.ids.filter(usable), card.now.filter(usable)), ...picked.ids.slice(1)])]) {
+    // 他没提法院时，紧急叫停和禁令这两样不靠挑功能放进车（2026-12-24 线上屋顶漏水：写完维修信后车里摆着请法院下禁令）。
+    const courtAsked = /\bcourt\b|\bsu(e|ing)\b|lawsuit|\bjudge\b|injunction|restraining|法院|起诉|禁令/i.test(theirWords(state));
+    const calm = picked.ids.filter((id) => courtAsked || (id !== "injunctive-relief" && id !== "urgent-stop"));
+    const main = calm.length ? calm : picked.ids;
+    added = card.now.filter((id) => usable(id) && ADDS.has(id));
+    for (const id of [...new Set([...splitCart(main.filter(usable), card.now.filter(usable)), ...main.slice(1)])]) {
       const f = listed.find((x) => x.id === id);
       if (!f || !usable(id)) continue;
       offers.push({ id, ...cardText(id, f.title, f.what) });

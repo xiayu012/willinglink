@@ -20,13 +20,14 @@ function asksTheAssociation(id: string): boolean {
 const tier = (id: string) => (BACKUP.includes(id) ? 2 : EVIDENCE.includes(id) ? 1 : 0);
 
 // drafted：已经写成信、不在车里的几样。写过向协会提具体请求的信，通用的那封同样不再放（2026-12-24 线上屋顶题：维修信写好了，车里还摆着“请书面答复”）。
-export function shelve(ids: string[], before: string[] = [], drafted: string[] = []): { shown: string[]; held: string[] } {
+// adds：卡往上加的那几样（拍照取证等），和挑功能补位的第二、三名争位子时它们在前（2026-12-24 线上租客漏水：补位的挤掉了拍照）。
+export function shelve(ids: string[], before: string[] = [], drafted: string[] = [], adds: string[] = []): { shown: string[]; held: string[] } {
   const specific = [...ids, ...drafted].some(asksTheAssociation);
   const firstGeneric = ids.find((id) => GENERIC.includes(id));
   // “请书面答复”是万能项：车里有任何别的信就不放它，不许顶替或挤掉具体的信（2026-12-24 线上）。
   const otherLetter = [...ids, ...drafted].some((id) => !GENERIC.includes(id) && !EVIDENCE.includes(id));
   const kept = [...new Set(ids)].filter((id) => !GENERIC.includes(id) || (!specific && id === firstGeneric && !(id === "written-answer" && otherLetter)));
   const stay = before.filter((id) => kept.includes(id));
-  const ordered = [...stay, ...kept.filter((id) => !stay.includes(id)).sort((a, b) => tier(a) - tier(b))];
+  const ordered = [...stay, ...kept.filter((id) => !stay.includes(id)).sort((a, b) => (adds.includes(a) ? 0 : tier(a)) - (adds.includes(b) ? 0 : tier(b)))];
   return { shown: ordered.slice(0, MOST), held: ordered.slice(MOST) };
 }
