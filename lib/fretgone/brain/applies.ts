@@ -46,9 +46,44 @@ export function misapplied(sentence: string, said: string): boolean {
   });
 }
 
-/** 去掉说错对象的句子，别的原样留着。 */
+// 删一句不能留半截话（2026-12-24 二十帖 1irklhx：麻州公寓法那句删掉了，留下没头的 “Section 7 says…”，
+// 信里凭空冒出 “It also says…”，照寄对方一看就是拼的）。靠着被删那句才读得通的话一起拿掉，末尾用固定的话交代一次。
+/** 紧跟在被删句子后面、回指它的话。 */
+const LEANS = /^\W*(it|that|this|these|those|which|also|and|so)\b|\b(out of|from|under) (it|them|that)\b|\bconfirm (that|this)\b/i;
+/** 不管隔多远，指着那部已经删掉的法的话。 */
+const POINTS_BACK = /\b(that|this|the same) (law|act|statute|section|exception)\b|\bthe (law|act|statute) (says|requires|lets|gives|makes)\b|\bthe (one|only) exception\b/i;
+const BARE_SECTION = /(\bsection \d+\b(?! of\b)|§\s*\d+[A-Za-z]?\b)/i;
+const NAMES_LAW = /\b(c\.|ch\.|chapter|G\.L\.|Code|Stat|Act|Title|U\.S\.C)|\d+[.\-:]\d/;
+/** 只为引出下一句的话。 */
+const LEAD_IN = /:\s*$|^\W*(there is|there's|here is|here's) (a|one) (catch|point|thing)\b[^.]{0,20}\.\s*$/i;
+
+export const leftOut = (zh: boolean) => (zh
+  ? "（有一处我拿掉了：那条规矩不一定管您这种房子或身份。您让我查管您的是哪条，查到我再告诉您。）"
+  : "I left out part of this because the rule behind it may not cover your kind of home or your situation. Ask me to check which law covers yours and I will.");
+
+/** 去掉说错对象的句子和靠它才读得通的句子，别的原样留着。 */
 export function onlyHis(text: string, said: string): string {
-  const all = sentences(text);
-  const kept = all.filter((s) => !misapplied(s, said));
-  return kept.length === all.length ? text : kept.join("").trim();
+  const kept: string[] = [];
+  let dropped = false;
+  let justDropped = false; // 同一段里上一句刚删掉
+  for (const s of sentences(text)) {
+    const orphan = dropped && (POINTS_BACK.test(s) || (BARE_SECTION.test(s) && !NAMES_LAW.test(s)));
+    const wrong = misapplied(s, said);
+    const paragraphEnds = /\n\s*$/.test(s);
+    if (wrong || orphan || (justDropped && LEANS.test(s))) {
+      const last = kept[kept.length - 1];
+      if (last && !/\n\s*$/.test(last) && LEAD_IN.test(last)) kept.pop();
+      // 换行留着，段落和信的版式不塌。
+      if (paragraphEnds) kept.push(s.match(/\n\s*$/)![0]);
+      dropped = true;
+      justDropped = !paragraphEnds;
+      continue;
+    }
+    kept.push(s);
+    // 空行不算一句话。
+    if (s.trim()) justDropped = false;
+  }
+  if (!dropped) return text;
+  const rest = kept.join("").replace(/(^|\n) (?=\S)/g, "$1").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return `${rest}${rest ? "\n\n" : ""}${leftOut(/[\u4e00-\u9fff]/.test(text))}`;
 }
