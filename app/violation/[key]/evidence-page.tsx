@@ -40,7 +40,7 @@ export function EvidencePage({ k, v }: { k: string; v: EvidenceView }) {
         <figure key={p.id}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className={styles.photo} loading="lazy" src={`/api/fretgone/violation/photo?key=${encodeURIComponent(k)}&id=${p.id}`} alt={p.note || `From ${p.by}, ${p.on}`} />
-          <figcaption className={styles.muted}>{p.by}, {p.on}{p.note && <><br />{p.note}</>}</figcaption>
+          <figcaption className={styles.muted}>{p.by}, {p.on}{p.note && <><br />{p.note}</>}{v.record && <><br /><a href={`/api/fretgone/violation/photo?key=${encodeURIComponent(k)}&id=${p.id}`} download={`photo-${p.id}.jpg`}>Save this photo</a></>}</figcaption>
           {under?.(p)}
         </figure>
       ))}
@@ -58,9 +58,9 @@ export function EvidencePage({ k, v }: { k: string; v: EvidenceView }) {
         <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <section className={styles.card}>
             <a className={styles.primary} href={camera}>Take a photo</a>
-            <p className={styles.muted}>{asker ? v.harass ? "Photograph each note or mark where you find it, before you move it. You can also send screenshots of messages. Keep the paper itself in a clean envelope with the date on it, and the original photo on your phone." : "Photograph it from the same spot each day. We keep the time and a fingerprint of each file. Keep the originals on your phone too: the court may ask for them." : "Only from where you are normally allowed to be. Leave out faces and the inside of homes."}</p>
+            <p className={styles.muted}>{asker ? v.record ? "Photograph it when it happens, from the same spot if you can. We keep the time and a fingerprint of each file. Save a photo below to attach it to your own letter, and keep the originals on your phone." : v.harass ? "Photograph each note or mark where you find it, before you move it. You can also send screenshots of messages. Keep the paper itself in a clean envelope with the date on it, and the original photo on your phone." : "Photograph it from the same spot each day. We keep the time and a fingerprint of each file. Keep the originals on your phone too: the court may ask for them." : "Only from where you are normally allowed to be. Leave out faces and the inside of homes."}</p>
           </section>
-          {asker ? (
+          {asker && v.record ? null : asker ? (
             <section className={styles.card}>
               <h2>Ask neighbors who saw it</h2>
               <form onSubmit={send("witnesses", "Sent. Their answers will appear here.")} style={{ display: "grid", gap: 12 }}>
@@ -109,7 +109,7 @@ export function EvidencePage({ k, v }: { k: string; v: EvidenceView }) {
           ))}
         </section>
       )}
-      {asker && (v.photos.length > 0 || v.statements.length > 0) && <section className={styles.card}><a className={styles.primary} href={`/violation/${encodeURIComponent(k)}/record`}>Print the evidence book</a><p className={styles.muted}>Everything numbered as exhibits, with a signature line for each neighbor.</p></section>}
+      {asker && (v.photos.length > 0 || v.statements.length > 0) && <section className={styles.card}><a className={styles.primary} href={`/violation/${encodeURIComponent(k)}/record`}>Print the evidence book</a><p className={styles.muted}>Everything numbered as exhibits{v.record ? "" : ", with a signature line for each neighbor"}.</p></section>}
       {asker && !v.closed && (
         <details>
           <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer" }}>Finished with this?</summary>

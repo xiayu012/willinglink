@@ -11,10 +11,12 @@ const base = {
 };
 const card = checkCard(base).card!;
 const cart = cartFor(card);
-assert.ok(cart.now.includes("repair") && cart.now.includes("inspection"), cart.now.join());
-assert.ok(cart.later.length, "a path gives later steps");
+assert.ok(cart.now.includes("repair") && cart.now.includes("photo-log"), cart.now.join());
+assert.ok(cart.now.length + cart.later.length <= 3, "at most three");
 assert.ok(cartFor({ ...card, also: ["neighbor"] }).now.includes("neighbor-leak"));
-assert.ok(!cartFor({ ...card, matter: "parking_or_towing" }).now.includes("inspection"));
+assert.ok(cartFor({ ...card, matter: "parking_or_towing" }).now.includes("photo-log"));
+assert.ok(cartFor({ ...card, who: "tenant" }).now.includes("third-party-note"));
+assert.ok(!cartFor(card).now.includes("third-party-note"));
 
 // 每个格子、每个选项凑出来的卡：放进车里的都是真功能，一样不重两遍。
 const known = new Set(ALL_FEATURES.map((f) => f.id));
@@ -22,6 +24,7 @@ for (const [cell, values] of Object.entries(CARD_CELLS)) for (const v of values)
   const got = cartFor({ ...card, matter, [cell]: v, also: ["neighbor", "vendor", "insurer", "government"] });
   const all = [...got.now, ...got.later];
   assert.equal(new Set(all).size, all.length);
+  assert.ok(all.length <= 3, `${cell}=${v}: ${all.join()}`);
   for (const id of all) assert.ok(known.has(id), `${cell}=${v}: no feature ${id}`);
 }
 

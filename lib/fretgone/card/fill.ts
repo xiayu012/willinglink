@@ -1,7 +1,7 @@
 // 填卡这一步（2026-12-24）：给模型的参数结构、填回来的校验、接到购物车。还没接线：
 // 模型读到的那句说明要 jimmy 点头，这里故意不写；接的时候把它和 CARD_SCHEMA 一起做成一个工具，填回来交给 cartFromFill。
 import { CARD_CELLS, CARD_HAS, CARD_STATES, checkCards, type Card } from "./card";
-import { cartFor } from "./cart";
+import { cartFor, MOST } from "./cart";
 
 const oneOf = (values: readonly string[]) => ({ type: "string" as const, enum: [...values] });
 const many = (values: readonly string[]) => ({ type: "array" as const, items: oneOf(values) });
@@ -26,6 +26,9 @@ export function cartFromFill(raw: unknown): { cards: Card[]; now: string[]; late
   const read = checkCards((raw as { cards?: unknown } | null)?.cards);
   if (!read.cards) return { cards: null, problems: read.problems };
   const carts = read.cards.map(cartFor);
-  const now = [...new Set(carts.flatMap((c) => c.now))];
-  return { cards: read.cards, now, later: [...new Set(carts.flatMap((c) => c.later))].filter((id) => !now.includes(id)) };
+  // 几件事时轮着各拿一样（急的那件先拿），不让头一件把三个位子占满。
+  const takeTurns = (lists: string[][]) => [...new Set(lists[0].concat(...lists.slice(1)).map((_, i) => lists.map((l) => l[i])).flat().filter(Boolean))];
+  const now = takeTurns(carts.map((c) => c.now)).slice(0, MOST);
+  const later = takeTurns(carts.map((c) => c.later)).filter((id) => !now.includes(id)).slice(0, MOST - now.length);
+  return { cards: read.cards, now, later };
 }
