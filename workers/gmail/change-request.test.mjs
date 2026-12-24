@@ -417,3 +417,12 @@ console.log('approval taken back tests passed');
   assert.match(changeRequestLetter({ change: 'service', disability: true, details: 'a roommate who helps me bathe and dress', denied: 'yes' }), /disability/i);
   assert.match(changeRequestLetter({ change: 'service', disability: true, details: 'trash bins brought in', denied: 'yes' }), /disability/i);
 }
+
+// 动物：HUD 2026-05-22 只认受过训练的，信里改写法院两年（2026-12-24）。
+{
+  const { changeRequestLetter: w } = await import('./change-request.mjs');
+  const a = w({ change: 'animal', state: 'Ohio', today: '2026-12-24' });
+  assert.match(a, /civil action under the Fair Housing Act in federal or state court within two years \(42 U\.S\.C\. §3613\(a\)\(1\)\(A\)\)/);
+  assert.doesNotMatch(a, /HUD|Housing and Urban Development, which|§3610/);
+  assert.match(w({ change: 'service', disability: true, today: '2026-12-24' }), /within one year \(42 U\.S\.C\. §3610\)/);
+}
