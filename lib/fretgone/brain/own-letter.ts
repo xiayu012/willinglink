@@ -1,27 +1,58 @@
 // AI 自己在回话里写的信（2026-12-24 电脑串派活，二号笔记）：不是功能信，没有说明书，只能从文字里认。
 // 认得出头尾才算信：头是主题行或称呼，尾是落款。认不出落款就当没有信，免得把聊天话寄出去。
 
-export const LETTER_STARTS = /^[ \t]*(?:subject[ \t]*:|dear\b|to (?:the|my) |hello\b|hi [^\n]{0,40},)/im;
-const SUBJECT = /^[ \t]*subject[ \t]*:[ \t]*(.*)$/im;
-const SIGN_OFF = /^[ \t]*(?:sincerely(?: yours)?|(?:best|kind|warm) regards|regards|best|respectfully(?: submitted)?|cordially|thank you|thanks)[,.]?(?:[ \t]*\[[^\]\n]*\])?[ \t]*$/gim;
+export const LETTER_STARTS = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|dear\b|to (?:the|my) |hello\b|hi [^\n]{0,40},|\[[^\]\n]*\],[ \t]*$)/im;
+const SUBJECT = /^[ \t]*\*{0,2}subject\*{0,2}[ \t]*:\*{0,2}[ \t]*(.*?)\*{0,2}[ \t]*$/im;
+const SALUTATION = /^[ \t]*(?:dear\b|hello\b|hi [^\n]{0,40},|\[[^\]\n]*\],[ \t]*$)/i;
+const TO_THE = /^[ \t]*to (?:the|my) /i;
+const SIGN_OFF = /^[ \t]*(?:sincerely(?: yours)?|(?:best|kind|warm) regards|regards|best|respectfully(?: submitted)?|cordially|thank you|thanks)[,.]?(?:[ \t]*\[[^\]\n]*\])?[ \t]*$/i;
+/** 整行是方括号占位；连着两行以上也算落款。 */
+const PLACEHOLDER = /^[ \t]*(?:\[[^\]\n]*\][,.]?[ \t]*)+$/;
+/** 落款之后的分隔线和交代怎么寄的话。 */
+const AFTER = /^[ \t>*#]*(?:-{3,}|_{3,}|\*{3,}|[-•] |before you|send |attach |keep |note\b|next\b|if you\b)/i;
 /** 落款下面的署名行：短、不像一句话（名字、房号、电话、[Your name]）。 */
-const signature = (line: string) => line.trim().length <= 60 && (!/[.!?。！？:：]$/.test(line.trim()) || /^\[[^\]]*\]\.?$/.test(line.trim()));
+const signature = (line: string) => PLACEHOLDER.test(line) || (line.trim().length <= 60 && !/[.!?…。！？:：*]$/.test(line.trim()) && !AFTER.test(line));
 
-/** 信在回话里的起止位置。 */
-export function letterSpan(text: string): { start: number; end: number } | undefined {
-  const start = (SUBJECT.exec(text) ?? LETTER_STARTS.exec(text))?.index;
-  if (start === undefined) return;
-  const off = [...text.slice(start).matchAll(SIGN_OFF)].pop();
-  if (!off) return;
-  let end = start + off.index + off[0].length;
-  let blank = 0, names = 0;
-  for (const line of text.slice(end).split("\n").slice(1)) {
+type Span = { start: number; end: number };
+const linesOf = (text: string) => [...text.matchAll(/^.*$/gm)].map((m) => ({ text: m[0], start: m.index, end: m.index + m[0].length }));
+
+/** 整封放在 ``` 代码块或 markdown 引用里的：框就是头尾，不用认落款。取最后一个像信的框。 */
+function boxed(text: string): (Span & { inner: string }) | undefined {
+  const found = [
+    ...[...text.matchAll(/^[ \t]*```[^\n]*\n([\s\S]*?)^[ \t]*```[ \t]*$/gm)].map((m) => ({ start: m.index, end: m.index + m[0].length, inner: m[1] })),
+    ...[...text.matchAll(/(?:^[ \t]*>.*(?:\n|$))+/gm)].map((m) => ({ start: m.index, end: m.index + m[0].trimEnd().length, inner: m[0].replace(/^[ \t]*>[ \t]?/gm, "") })),
+  ].filter((b) => LETTER_STARTS.test(b.inner));
+  return found.sort((a, b) => a.start - b.start).pop();
+}
+
+/** 直接写在回话里的：最后一个落款往前找最近的那个头。 */
+function plain(text: string): Span | undefined {
+  const lines = linesOf(text);
+  const off = lines.findLastIndex((l, i) => SIGN_OFF.test(l.text) || (PLACEHOLDER.test(l.text) && !/,[ \t]*$/.test(l.text) && PLACEHOLDER.test(lines[i - 1]?.text ?? "")));
+  if (off < 0) return;
+  const before = lines.slice(0, off);
+  const subject = before.findLastIndex((l) => SUBJECT.test(l.text));
+  let greeting = before.findLastIndex((l) => SALUTATION.test(l.text));
+  if (greeting < 0 && subject < 0) greeting = before.findLastIndex((l) => TO_THE.test(l.text));
+  // 主题行和它下面几行内的称呼是同一封；隔得远的称呼是后面另一封。
+  const from = subject >= 0 && greeting - subject <= 5 ? subject : greeting;
+  if (from < 0) return;
+  let end = off, blank = 0, names = 0;
+  for (let i = off + 1; i < lines.length; i++) {
+    const line = lines[i].text;
     if (!line.trim()) { if (names || ++blank > 1) break; continue; }
     if (names >= 6 || !signature(line)) break;
-    end = text.indexOf(line, end) + line.length;
+    end = i;
     names++;
   }
-  return { start, end };
+  return { start: lines[from].start, end: lines[end].end };
+}
+
+/** 信在回话里的起止位置；有两封取后一封。 */
+export function letterSpan(text: string): Span | undefined {
+  const box = boxed(text), open = plain(text);
+  if (box && (!open || open.start < box.end)) return { start: box.start, end: box.end };
+  return open;
 }
 
 export type OwnLetter = { subject: string; body: string };
@@ -30,8 +61,11 @@ export type OwnLetter = { subject: string; body: string };
 export function ownLetter(text: string): OwnLetter | undefined {
   const at = letterSpan(text);
   if (!at) return;
-  const letter = text.slice(at.start, at.end);
-  const subject = SUBJECT.exec(letter)?.[1].trim();
+  const box = boxed(text);
+  const letter = box && box.start === at.start ? box.inner : text.slice(at.start, at.end);
+  // 主题行有时写在框外面、紧挨着框。
+  const above = box && box.start === at.start ? SUBJECT.exec(text.slice(0, at.start).trimEnd().split("\n").pop() ?? "") : null;
+  const subject = (SUBJECT.exec(letter) ?? above)?.[1].trim();
   const body = letter.replace(SUBJECT, "").trim();
   return body ? { subject: subject || "A written request", body } : undefined;
 }

@@ -23,5 +23,18 @@ assert.equal(tail?.body, "Dear Board,\nPlease send the records.\nThank you.\n\nS
 // 认不出落款就当没有信。
 assert.equal(ownLetter("Dear Board,\nPlease fix the gate. Let me know if you want changes."), undefined);
 assert.equal(ownLetter("Ask the board in writing. Thank you."), undefined);
+// 电脑串 12 个真实回话里取不到的几种写法。
+const body = "Dear Board,\nOn May 3 I emailed you about my gate fob.\n\nThank you,\n[Your name]";
+const quoted = `Send this:\n\n${"Subject: Gate fob\n\n" + body}`.replace(/^(?!Send this)/gm, "> ").replace("> \n", "") + "\n\nBefore you send:\n- Keep a copy.";
+assert.deepEqual(ownLetter(quoted), { subject: "Gate fob", body });
+assert.ok(honest(quoted, [], [], false, true).includes("> On May 3 I emailed you"));
+assert.deepEqual(ownLetter(`Copy this:\n\n\`\`\`\nSubject: Gate fob\n\n${body}\n\`\`\`\n\nSend it today.`), { subject: "Gate fob", body });
+const brackets = "Subject: Records\n\n[Owner's name],\nPlease send the records.\n\n[Your name]\n[Your unit address]\n[Phone and email]";
+assert.deepEqual(ownLetter(`${brackets}\n\n---\nSend it today…`), { subject: "Records", body: brackets.replace("Subject: Records\n\n", "") });
+// 两封取后一封。
+assert.equal(ownLetter(`Dear Board,\nOld one.\nThank you,\n\nOr send this instead.\n\nDear Manager,\nNew one.\n\nSincerely,\nJane\n---\nSend it today…`)?.body, "Dear Manager,\nNew one.\n\nSincerely,\nJane");
+assert.equal(ownLetter("Dear Board,\nPlease.\n\nThanks,\n---\nBefore you send:")?.body, "Dear Board,\nPlease.\n\nThanks,");
+// 引用的法条不是信。
+assert.equal(ownLetter("The statute says:\n> The association shall keep records."), undefined);
 console.log("ok: own-letter");
 process.exit(0);
