@@ -95,7 +95,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; hadLetter?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -197,14 +197,15 @@ export async function POST(request: Request) {
       const began = Date.now();
       // 罢免董事要的是签名链接（下面 linkwheel 递上），不替他追加那一句：写出来的常是没要的信。
       // 邮件也追问、也起自写信（小区外的人不走，mailBare 已经排除）。邮件没有购物车，签名链接那条只管网页。
+      // 邮件不因以前出过信就不追加：旧事的信挡掉了新事的信，回信里补了新情况也要重出整封（2026-12-24 邮件实测两封都只说不写）。只有道谢不追加。
       const mail = mailBare(channel, team, body);
       const signing = !mail && process.env.FRETGONE_LINKWHEEL !== "0" && needsRecall(said);
       // 替他追加的那一句跟这条话一起发，一轮答完（own-words.ts）。FRETGONE_SELF_TWICE=1 回到老办法：第一段没出信再另走一轮（selfstep.ts）。
       // 邮件只看这次新写的话；道谢不追问，这条线上已经给过信的也不追问。
       const fresh = mail ? newInMail(said) : said;
-      const mayStep = !notice && (bare || mail) && !signing && !(mail && (body.hadLetter === true || onlyThanks(fresh)));
+      const mayStep = !notice && (bare || mail) && !signing && !(mail && onlyThanks(fresh));
       const twice = process.env.FRETGONE_SELF_TWICE === "1";
-      let reply = await talk(start, said, { ...options, selfLine: mayStep && !twice && maySelfstep(start, fresh, 0) }).catch(() => null);
+      let reply = await talk(start, said, { ...options, selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
       if (reply && bare && mayStep && twice && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [];

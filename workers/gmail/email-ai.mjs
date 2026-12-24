@@ -18,12 +18,12 @@ const SITE = 'https://fretgone.com';
 
 /** 和网站上是同一个 AI（2026-12-19 jimmy：“以后我包括电子邮件啊，各种渠道都会接上这个 AI”）：这里只把往来递过去、把话和信拿回来。
  *  网站正在部署或出错时隔一会儿再试；三次都不行就这封不补话（功能自己的回执照发）。 */
-export async function askTheBrain({ text, background, outsider = false, mayBuild = false, attached = '', who = '', hadLetter = false, request = fetch, waits = [0, 30_000, 90_000] }) {
+export async function askTheBrain({ text, background, outsider = false, mayBuild = false, attached = '', who = '', request = fetch, waits = [0, 30_000, 90_000] }) {
   for (const wait of waits) try {
     if (wait) await new Promise(r => setTimeout(r, wait));
     const res = await request(`${SITE}/api/open/brain`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, background, outsider, mayBuild, attached, channel: 'email', who, whoSig: signWho(who), hadLetter }), signal: AbortSignal.timeout(305_000),
+      body: JSON.stringify({ text, background, outsider, mayBuild, attached, channel: 'email', who, whoSig: signWho(who) }), signal: AbortSignal.timeout(305_000),
     });
     if (!res.ok) throw new Error(`site ${res.status}`);
     const done = (await res.text()).trim().split('\n').map(l => JSON.parse(l)).find(x => x.t === 'done');
@@ -49,9 +49,6 @@ export function ownBlock({ subject, body, watch, check = [] }, zh = false) {
   const ask = check.length ? `${zh ? '寄出前请核对信里这几句。这些您没有跟我们说过，不对的请改掉或删掉：' : 'Before you send it, please check these lines. You did not tell us them, so change or delete any that are not true:'}\n${check.map((x) => `- ${x}`).join('\n')}\n\n` : '';
   return `${ask}----- Your letter -----\nSubject: ${subject}${track ? ` ${escalationTag(newEscalationRef())}\nCc: contact@fretgone.com` : ''}\n\n${body}`;
 }
-
-/** 这条往来里我们已经给过他一封信。 */
-const HAD_LETTER = /\n----- (?:Your letter|Letter: )/;
 
 // 功能自己的案子（报修、罚款、催物业、联名……）都存在 fretgone 的表里，用户的邮箱在这几种列里。
 // 按列名去找，不按功能写名单：以后新功能建了自己的表，AI 自动就看得到。
@@ -79,18 +76,15 @@ async function historyWith(email, currentId, { api, bodyOf }) {
   const q = encodeURIComponent(`{from:${email} to:${email}} newer_than:14d`);
   const list = (await api(`/messages?q=${q}&maxResults=10`)).messages || [];
   const out = [];
-  let hadLetter = false;
   for (const { id } of list) {
     if (id === currentId) continue;
     const msg = await api(`/messages/${encodeURIComponent(id)}?format=full`).catch(() => null);
     if (!msg || (msg.labelIds || []).includes('DRAFT')) continue;
     const who = (msg.labelIds || []).includes('SENT') ? 'We sent' : 'They wrote';
-    const whole = String(await bodyOf(msg.payload, id));
-    hadLetter ||= who === 'We sent' && HAD_LETTER.test(whole);
-    const body = whole.split(/\n\s*On .{5,80}wrote:|\n>/)[0].trim().slice(0, 600);
+    const body = String(await bodyOf(msg.payload, id)).split(/\n\s*On .{5,80}wrote:|\n>/)[0].trim().slice(0, 600);
     out.push({ at: Number(msg.internalDate || 0), line: `${who} (${headersOf(msg).get('subject') || 'no subject'}):\n${body}` });
   }
-  return { history: out.sort((a, b) => a.at - b.at).map(x => x.line).join('\n---\n').slice(-6000), hadLetter };
+  return out.sort((a, b) => a.at - b.at).map(x => x.line).join('\n---\n').slice(-6000);
 }
 
 const BY_NAME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain' };
@@ -142,14 +136,14 @@ async function answerOne(row, deps) {
   if (hasFiles && !/[?？]/.test(message.split(/\n[- ]*(?:Forwarded message|Begin forwarded message|From:\s)/i)[0])
     && (await sql`select 1 from fretgone.received_file where gmail_message_id=${row.source_ref} limit 1`.catch(() => [])).length) return 'being read for them';
   const attached = hasFiles ? await attachmentsOf(msg, row.source_ref, deps).catch(e => { console.error('attachments not read:', e.message); return ''; }) : '';
-  const { history, hadLetter } = await historyWith(email, row.source_ref, deps);
+  const history = await historyWith(email, row.source_ref, deps);
   const context = vendor ? 'They are a repair company an HOA board uses, outside the association.'
       : [await factsFor(sql, email), await findingsFor(sql, email).then(f => f && `What our own look into their community turned up (not told to them yet; mention only what helps): ${f}`), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n');
   const running = vendor ? '' : await runningCases(sql, email).catch(e => { console.error('running cases not read:', e.message); return ''; });
   // 认得出小区的人才给“交去开发”这个动作；正在做的也告诉 AI，免得同一件事建两张单子。
   const community = vendor ? null : await communityFor(sql, email).catch(() => null);
   const builds = community ? await buildsFor(sql, community).catch(() => '') : '';
-  const asked = await askTheBrain({ waits: deps.waits, who: email, hadLetter, mayBuild: !!community, attached, outsider: !!vendor, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
+  const asked = await askTheBrain({ waits: deps.waits, who: email, mayBuild: !!community, attached, outsider: !!vendor, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
   if (!asked) return 'no answer';
   if (community && asked.build?.request) await requestBuild(sql, { community, requester: email, ...asked.build });
   const reply = guardReply(asked.reply, { said: message, history, outsider: !!vendor }) || (asked.letters.length ? 'Your letter is below.' : '');
