@@ -7,6 +7,7 @@
 //  - 北卡不是不能止赎，是只能走法院（以前页面上写成“不能止赎”，错了，已改）。
 //  - 佐治亚的新句子 2027-01-01 才生效（2026 年 SB 406 第 9 条），写明日期。
 //  - 路易斯安那只说 250 美元以上的罚款才有优先权，单笔还是合计没写清；明尼苏达只对少数几种罚款放行，要对照违规种类：这两州不写进信。
+import { NOTICE } from './situations.mjs';
 import { duesRule } from './dues-notice-rules.mjs';
 
 const t = (/** @type {unknown} */ x) => String(x ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
@@ -69,7 +70,7 @@ const feeNotice = (/** @type {string} */ state, condo = false) => (state === 'No
 /** 给董事会的几条。 @param {{ state: string, condo?: boolean, notice?: string, fixed?: boolean }} a */
 export function fineLienAsks({ state, condo = false, notice = '', fixed = false }) {
   return [
-    `Send me each notice and hearing notice for this matter, with the date, the address and the way it was sent, and proof of mailing.${state === 'North Carolina' ? ` Include the statement that ${condo ? 'N.C. Gen. Stat. §47C-3-116' : 'N.C. Gen. Stat. §47F-3-116'}(b) requires to be mailed to my home at least 15 days before the lien is filed.` : ''}${t(notice) ? ` This is how it reached me: ${t(notice)}.` : ''}`,
+    `Send me each notice and hearing notice for this matter, with the date, the address and the way it was sent, and proof of mailing.${state === 'North Carolina' ? ` Include the statement that ${condo ? 'N.C. Gen. Stat. §47C-3-116' : 'N.C. Gen. Stat. §47F-3-116'}(b) requires to be mailed to my home at least 15 days before the lien is filed.` : ''}${t(notice) ? ` ${NOTICE.reached(t(notice))}` : ''}`,
     'Send me the written decision from the hearing that set this fine. If there was no hearing, withdraw the fine, record a release of the lien, and remove the attorney\'s fees that came from it.',
     'Send me a copy of the recorded lien and a statement that lists assessments, fines, interest and attorney\'s fees separately.',
     feeNotice(state, condo),

@@ -25,6 +25,7 @@
 //   “批准过”和“买来就这样”是同一件事的两半，原来只能选一个。合起来写：批给前任、我买来时就在、不是我装的。
 //   协会让他补申请，不等于他承认没批过；补的那份被驳回，也不能当成把老批准收回。
 //   董事会真在意的可能是材料或旧了：请它说出来，等下次更换时照新标准做。双方都有台阶，内部协商那天就能签字结案。
+import { APPROVAL } from './situations.mjs';
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { noiseAsks } from './noise-accused.mjs';
@@ -144,7 +145,7 @@ export function stanceParts({ stance = '', bought = '', approvedOn = '', claim =
     say: [
       ...(say ? [say] : []),
       ...((stance === 'before' || passed) && t(bought) ? [`I bought it ${at(bought)}.`] : []),
-      ...(stance === 'approved' && !lapsed && t(approvedOn) ? [`The approval is dated ${when(approvedOn)}. I attach a copy, in case it is not in your files.`] : []),
+      ...(stance === 'approved' && !lapsed && t(approvedOn) ? [APPROVAL.dated(when(approvedOn))] : []),
       ...(passed && reapplied ? ['I filed a new application only because the association asked me to. I did not mean by it that the first approval was missing or had ended.'] : []),
     ],
     asks: [

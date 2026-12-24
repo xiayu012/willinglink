@@ -2,6 +2,7 @@
 // 收信程序回一封写好的异议信（按州引法条，业主自己从自己邮箱发给董事会），然后按业主回信推进：
 // SENT [日期] → 等董事会回应；到期没回音就发一封跟进信 → HEARING [日期] → 听证前一天发准备清单 → DONE 结案。
 // 全部是确定性模板，只填业主自己写的内容，不调模型、不替业主给 HOA 发信。
+import { RENTER } from './situations.mjs';
 import { renterFineLines } from './renter-law.mjs';
 import { whereElse } from './state-offices.mjs';
 import { fineRule } from './fine-dispute-states.mjs';
@@ -187,7 +188,7 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
-    ...(renter ? ['I rent this home. I am not its owner.', ''] : []),
+    ...(renter ? [RENTER.who, ''] : []),
     ...(noticeOnly
       ? (fines.length ? ['I dispute these violation notices:', '', ...fines.map(f => `- ${f}`)] : ['I dispute the violation notice I received.'])
       : fines.length ? [renter ? 'I dispute these fines:' : 'I dispute these fines on my account:', '', ...fines.map(f => `- ${f}`)] : [renter ? 'I dispute the fines I received.' : 'I dispute the fines on my account.']),
@@ -225,7 +226,7 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     ...[
       'Tell me in writing which rule each fine is based on.',
       'Send me the date of each violation and the evidence, including who reported it.',
-      ...(renter ? [`Tell me whether ${noticeOnly ? 'each notice is addressed' : 'each fine was charged'} to the owner or to me, and when and where the owner was sent notice of it.`, 'Send the owner a copy of your reply, and tell me which of these items the association expects the owner to take care of and which it expects of me.'] : []),
+      ...(renter ? [RENTER.whose(noticeOnly ? 'each notice is addressed' : 'each fine was charged'), RENTER.copyOwner] : []),
       // 按天累计的罚款（2026-12-23 北卡帖：听证后以为改好了，四个月后一次算出 6000）：每一天都要有依据。
       // 已经上了留置权的，听证决定在下面单独要，这里只问每一天的依据，免得一封信问两遍。
       ...(perDay && lien ? ['For each daily fine, show that the violation existed on each day charged.'] : perDay ? ['For each daily fine, tell me which hearing decision it rests on and the date of that decision, and show that the violation existed on each day charged.', 'If a daily fine is for something other than the charge decided at that hearing, tell me when notice and a hearing were given for it.'] : []),

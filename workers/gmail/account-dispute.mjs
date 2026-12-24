@@ -5,6 +5,7 @@
 // 都是"账户上有一笔不该这样记的钱"：要明细账、要按法律顺序入账、退滞纳金、赔偿扣款先给证据和申辩、
 // 要分期。业主从首页发来带 [FG-AC-xxxx] 的邮件 → 回一封写好的信（业主自己从自己邮箱发给董事会/物业）
 // → SENT [日期] → 30 天没回音发跟进信 → DONE 结案。全部确定性模板，不调模型、不替业主给 HOA 发信。
+import { NOTICE, SALE } from './situations.mjs';
 import { fineDebt, fineDebtAsks, fineDebtCollector, lienTalk } from './fine-debt.mjs';
 import { oldDuesAsks } from './old-dues.mjs';
 import { clearedLetter } from './account-cleared.mjs';
@@ -366,7 +367,7 @@ export function letterText(p) {
   );
   if (problems.includes('fees') && !onlyBlamed && !problems.includes('missing') && !problems.includes('unbilled')) asks.push(p.details ? 'Reverse the late fees and interest described above, or show me the rule and the missed payment behind each one.' : 'Reverse any late fees and interest that are not supported, or show me the rule and the missed payment behind each one.');
   // 他说从没收到涨价或欠费的通知：滞纳金站不站得住，就看通知是怎么发的。证据在协会手里，请它拿出来（2026-12-23 伊州帖：通知只挂在网站里）。
-  if (problems.includes('fees') && NO_NOTICE.test(p.details || '')) asks.push('Show me how and on what date the notice of the new amount, and each notice that I was behind, was sent to me: by mail, by email or only on a website. If you rely on a website or email, show me where I agreed to get notices that way.');
+  if (problems.includes('fees') && NO_NOTICE.test(p.details || '')) asks.push(NOTICE.howSent);
   if (!onlyBlamed && lateAsk(p, problems)) asks.push(lateAsk(p, problems));
   // 读帖 ux6m5l（2026-12-23）：楼上热水器漏水，协会替楼下修了屋里，自己定了两家各担多少，要直接向楼上收钱。同类帖子约二十个。
   // 证据和修理记录在协会手里，又正在拆，所以先要依据、分摊的算法、留证据；真有责任的，请对方把索赔交过来，好转给保险公司。不说“我没有责任”。
@@ -409,7 +410,7 @@ export function letterText(p) {
   // 2026-12-18 整堆读欠费被起诉 38 帖：很多人是想交而交不进去（网站封了、主席不收、律师不回电话）。
   if (problems.includes('nopay')) asks.push('I am ready to pay what I owe. Within 7 days, tell me in writing the exact payoff figure and how and to whom to pay it. If you will not accept a payment, say so in writing and give the reason.');
   // 2026-12-19 整篇读“过户前冒出争议款项”14 帖：卖家要按时过户又不想认账。把过户公司拉进来：争议款暂扣，不直接付给协会。
-  if (problems.includes('closing')) asks.push('A sale is closing. Within 3 business days, give me and the closing agent an itemized payoff that shows the date, the rule and the notice for each charge.', 'To the title or closing agent, copied: if you are able to, please hold the disputed amount in escrow instead of paying it to the association, until the association shows the basis for it.');
+  if (problems.includes('closing')) asks.push(SALE.payoffAsk, 'To the title or closing agent, copied: if you are able to, please hold the disputed amount in escrow instead of paying it to the association, until the association shows the basis for it.');
   // 读帖 2026-12-20：协会拿着业主的钱不还——换物业后账上结余 4000 刀三个月不退（196zpyu）、装修押金被扣（1xchs52）、错罚的钱要退（1ae0pzt）。
   // 要结余来历、退款日期；扣着不退要说依据。小额法庭是业主自己能走的下一步，不保证结果。
   if (problems.includes('owed')) asks.push('Return the money of mine that you are holding within 14 days. Send with it a statement showing how the balance arose. If you keep any part of it, tell me the amount, the provision that allows it and the facts you rely on. If it is not returned, I may ask a small claims court to order it.');
