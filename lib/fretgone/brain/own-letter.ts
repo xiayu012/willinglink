@@ -60,11 +60,42 @@ function plain(text: string): Span | undefined {
   return { start: lines[from].start, end: lines[end].end };
 }
 
+/** 信后面对他说的话：问他的、交代怎么寄的。不进信。 */
+const TO_HIM = /[?？]["'”’）)*]*$|^[ \t*]*(?:before you|send (?:this|it)|attach|keep a|if you\b|note:|next\b|once you|let me know|one question\b)|\bthe letter\b|\bI['’]ll\b/i;
+/** 署名那一段：信到这里为止，后面都是对他说的。 */
+const SIGNED = /\[your name\]|^[ \t]*(?:sincerely|thank you|thanks|regards|best|respectfully)\b[,.]?[ \t]*(?:\n|$)/i;
+
+/** 认不出落款的信（2026-12-24 邮件抽问两种：只有主题行；“To the Board of Directors” 起头、落款只是姓名房号、前后用 --- 隔开）。
+ *  从主题行或称呼行认到末尾，末尾问他的话和交代除外。 */
+function unsigned(text: string): Span | undefined {
+  const subject = SUBJECT.exec(text);
+  const head = subject ?? /^[ \t>*]*(?:dear\b|to (?:the |my |\[))[^\n]{0,80}(?<![.!?])$/im.exec(text);
+  if (!head) return;
+  const from = head.index + (subject ? head[0].length : 0);
+  let rest = text.slice(from);
+  const rule = subject ? null : /\n[ \t]*-{3,}[ \t]*(?=\n|$)/.exec(rest);
+  if (rule) rest = rest.slice(0, rule.index);
+  const parts: { text: string; end: number }[] = [];
+  let at = 0;
+  for (const gap of [...rest.matchAll(/\n[ \t]*\n|\n[ \t]*-{3,}[ \t]*\n/g), { index: rest.length, 0: "" }]) {
+    const piece = rest.slice(at, gap.index);
+    if (piece.trim()) parts.push({ text: piece.trim(), end: from + at + piece.trimEnd().length });
+    at = gap.index! + gap[0].length;
+  }
+  const signed = parts.findIndex((p) => SIGNED.test(p.text));
+  if (signed >= 0) parts.splice(signed + 1);
+  // 只有称呼的：要有署名，或前后都用 --- 框住，不然分不出哪儿是信哪儿是聊天话。
+  const framed = rule && /\n[ \t]*-{3,}[ \t]*\s*$/.test(text.slice(0, head.index));
+  if (!subject && !framed && signed < 0) return;
+  while (parts.length && TO_HIM.test(parts.at(-1)!.text)) parts.pop();
+  return parts.length ? { start: head.index, end: parts.at(-1)!.end } : undefined;
+}
+
 /** 信在回话里的起止位置；有两封取后一封。 */
 export function letterSpan(text: string): Span | undefined {
   const box = boxed(text), open = plain(text);
   if (box && (!open || open.start < box.end)) return { start: box.start, end: box.end };
-  return open;
+  return open ?? unsigned(text);
 }
 
 export type OwnLetter = { subject: string; body: string };
@@ -125,7 +156,9 @@ export function ownLetter(text: string): OwnLetter | undefined {
   const above = box && box.start === at.start ? SUBJECT.exec(text.slice(0, at.start).trimEnd().split("\n").pop() ?? "") : null;
   const subject = (SUBJECT.exec(letter) ?? above)?.[1].trim();
   const body = letter.replace(SUBJECT, "").trim();
-  return body ? { subject: subject || RE_LINE.exec(letter)?.[1].trim() || "A written request", body } : undefined;
+  // 信上面那句“主题写……”里的主题。
+  const told = /\bsubject\b[^"“\n]{0,20}["“]([^"”\n]+?)[.,]?["”]/i.exec(text.slice(0, at.start))?.[1];
+  return body ? { subject: subject || RE_LINE.exec(letter)?.[1].trim() || told || "A written request", body } : undefined;
 }
 
 /** 收信的是小区里的人（董事会、经理、管理公司）：发信按钮直接抄送我们带案号（watch=true）。其余一律 "remind"，信里没有我们
