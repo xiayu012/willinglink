@@ -6,8 +6,8 @@ import { checks, SIGN, texts, type Answers, type FeatureManifest } from "../type
 // 并给开发商一封第二封信：要动工的人先请真正有权的人书面答复。开发商是小区外的人，那封不抄送我们。
 // 协会的权力转没转手，这封信只问；其他业主有时也能自己依登记的限制起诉，步骤里照实说。
 const facts = (a: Answers) => {
-  const t = texts(a, "holder", "plan", "rule", "since", "forWhat");
-  return { ...a, ...checks(a, "noDeed", "newlyFormed", "leave", "informal", "developerHolds", "unregistered", "noDues", "paid", "selfAppointed"), ...t, rule: ruleAtHome(t.rule) };
+  const f = { ...a, ...checks(a, "noDeed", "newlyFormed", "leave", "informal", "developerHolds", "unregistered", "noDues", "paid", "selfAppointed"), ...texts(a, "holder", "plan", "rule", "since", "forWhat") };
+  return Object.assign(f, { rule: ruleAtHome(f.rule as string | undefined) });
 };
 
 // 2026-12-23（r/fuckHOA wh8w0q）：几户邻居后来自己成立协会、没选举，又要钱又要罚。加 selfAppointed、rule、since、forWhat；违规通知在这一封里一起争，
