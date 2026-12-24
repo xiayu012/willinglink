@@ -35,7 +35,8 @@ assert.equal(run("Please answer within [14/30] days.", "x").blanks, 0, "方括�
 
 // 日期、钱、带头衔的名字仍由代码核对，只换那个词。
 const three = run("President Smith told me the fee is $1,000.\nPlease ask the president to answer by January 7, 2027.", "I am the new treasurer.");
-assert.ok(!/Smith|1,000|January|resident\b/.test(three.text.replace(/\[[^\]]*\]/g, "")), three.text);
+assert.ok(!/Smith|1,000|January/.test(three.text.replace(/\[[^\]]*\]/g, "")) && three.text.includes("ask the president"), three.text);
+assert.deepEqual(run("I paid on [date]. I always pay on time.", "x", "", ["I paid on [date].", "I always pay on time."]).check, ["I always pay on time."], "带空的句子不列");
 const paid = "I paid the $250 fine on March 3.\nPlease send me a receipt for Unit 12.";
 assert.deepEqual(run(paid, "I paid a $250 fine on March 3. I am in unit 12."), { text: wrap(paid), blanks: 0, check: [] });
 const law = run("Please follow Fla. Stat. §720.303(4).\nPlease follow Section 4.2 of the CC&Rs.", "Florida HOA.");
