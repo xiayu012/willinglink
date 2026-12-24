@@ -12,6 +12,7 @@
 import { human } from './dates.mjs';
 import { everyHomeUrl } from './every-home-link.mjs';
 import { countNode } from './path-node.mjs';
+import { replyKind, stepsAfterReply } from './reply-steps.mjs';
 import { typesInAsk } from './received-records.mjs';
 import { addDays, stripForward } from './fine-dispute.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
@@ -168,8 +169,9 @@ export function directAck(ref, c, missing) {
   };
 }
 
-export function relayToOwner(ref, text) {
-  return { subject: subj(ref, 'Your manager replied'), body: `Your manager replied:\n\n${String(text).slice(0, 3000)}\n\nReply DONE if this resolves it.\n\nFretGone` };
+export function relayToOwner(ref, text, c = /** @type {{ manager_email?: string }} */ ({})) {
+  const after = stepsAfterReply(replyKind(text), { to: c.manager_email ? [c.manager_email] : [] });
+  return { subject: subj(ref, 'Your manager replied'), body: `Your manager replied:\n\n${String(text).slice(0, 3000)}\n\n${after.length ? after.join('\n') : 'Reply DONE if this resolves it.'}\n\nFretGone` };
 }
 
 /** 问的是文件、对方一直没给：给他一个填好的页面，把“我问过、还没收到”发给每一户（2026-12-23）。问别的事（修东西、约时间）不加，
@@ -305,7 +307,7 @@ export async function handleFollowUpMail({ ref, subject, body, sender, recipient
   // 物业（或任何别人）回了这封信：停止催办电话；业主自己发的信，物业 Reply All 时业主已经收到了，不再转一遍。
   if (text) {
     await db`update fretgone.follow_up_case set stage='answered', replied_at=now() where reference=${ref}`;
-    if (!c.direct) await sendPlain(c.owner_email, relayToOwner(ref, text)).catch(() => {});
+    if (!c.direct) await sendPlain(c.owner_email, relayToOwner(ref, text, c)).catch(() => {});
     await event('manager_replied');
   }
 }

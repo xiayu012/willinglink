@@ -11,6 +11,7 @@ import { matterLine } from './matter-link.mjs';
 import { countNode } from './path-node.mjs';
 import { asksForRecords } from './received-records.mjs';
 import { cleanSubject, mailtoHref, parseSentLetter, stripQuoted } from './sent-letter.mjs';
+import { isAutoReply, ownWords, replyKind, stepsAfterReply } from './reply-steps.mjs';
 export { cleanSubject, mailtoHref, parseSentLetter };
 
 export const ESCALATION_DAYS = 14;
@@ -24,15 +25,15 @@ const isOutside = (ref) => String(ref).startsWith(OUTSIDE_PREFIX);
 const longDate = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 /** 第二封：引用第一封原文，期限 7 天，不回就请求排议程并抄送每位董事。 */
-export function secondLetter({ letter, sentOn, subject = '', today = fineToday(), outside = false }) {
+export function secondLetter({ letter, sentOn, subject = '', today = fineToday(), outside = false, answered = false }) {
   const due = longDate(addDays(today, SECOND_DEADLINE_DAYS));
   return [
-    `On ${longDate(sentOn)} I wrote to you about the matter below${subject ? ` (${subject})` : ''}. I have not received a written reply.`,
+    `On ${longDate(sentOn)} I wrote to you about the matter below${subject ? ` (${subject})` : ''}. ${answered ? 'I have your reply, and the matter is still open.' : 'I have not received a written reply.'}`,
     '',
-    `Please reply in writing by ${due}.`,
+    answered ? `Please tell me in writing by ${due} what will be done and by what date.` : `Please reply in writing by ${due}.`,
     '',
     // 小区以外的收信人没有“董事会议程”这回事，只约回信日期，不写后果。
-    ...(outside ? [] : [`If I do not hear from you by then, I will ask for this matter to be placed on the agenda of the next open board meeting, and I will send this correspondence to each director.`, '']),
+    ...(outside ? [] : [`${answered ? 'If it is still open then' : 'If I do not hear from you by then'}, I will ask for this matter to be placed on the agenda of the next open board meeting, and I will send this correspondence to each director.`, '']),
     'My earlier letter follows.',
     '',
     String(letter || '').split('\n').map((l) => `> ${l}`).join('\n'),
@@ -137,12 +138,31 @@ export const nextSteps = (subject, sentOn, groupRef = newGroupRef(), every = '')
 export function reminderEmail(ref, c) {
   const subject = `Second request — ${c.subject || 'my earlier letter'} ${escalationTag(ref)}`;
   const outside = isOutside(ref);
-  const body = secondLetter({ letter: c.letter, sentOn: c.sent_on, subject: c.subject, today: c.today, outside });
+  // 对方回过信（c.answered）：第二封不能再说“没收到回复”。
+  const body = secondLetter({ letter: c.letter, sentOn: c.sent_on, subject: c.subject, today: c.today, outside, answered: !!c.answered });
   // 小区以外的收信人：第二封里没有我们，主题也不带编号。
   const href = mailtoHref(outside ? { to: c.to || [], cc: '', subject: subject.replace(` ${escalationTag(ref)}`, ''), body } : { to: c.to || [], subject, body });
   const steps = outside ? tellYourSide(String(c.subject || ''), longDate(c.sent_on))
     : nextSteps(c.subject, longDate(c.sent_on), newGroupRef(), asksForRecords(c.letter) ? everyHomeUrl(`ES:${ref}`) : '')
   if (!steps.length) steps.push(...otherHomes(longDate(c.sent_on), newGroupRef()));
+  if (c.answered) {
+    const after = stepsAfterReply(c.kind, { to: c.to || [], subject: c.subject, every: asksForRecords(c.letter) ? everyHomeUrl(`ES:${ref}`) : '' });
+    return {
+      subject: `${ESCALATION_DAYS} days have passed. They replied: your next step ${escalationTag(ref)}`,
+      body: [
+        `It has been ${ESCALATION_DAYS} days since your letter of ${longDate(c.sent_on)}, and they have written back. If that settled it, reply with the single word DONE and we will close this.`,
+        '',
+        ...(after.length ? [...after, '', 'Or, if the matter is simply still open, send this second letter.'] : ['If the matter is still open, here is a second letter for you to send. It asks what will be done and by what date.']),
+        '',
+        `Send it in one tap: ${href}`,
+        '',
+        '----- the second letter -----',
+        body,
+        '----- end -----',
+        ...(matterLine(ref) ? ['', matterLine(ref)] : []),
+      ].join('\n'),
+    };
+  }
   return {
     subject: `${ESCALATION_DAYS} days have passed. Here is your second letter ${escalationTag(ref)}`,
     body: [
@@ -163,12 +183,13 @@ export function reminderEmail(ref, c) {
 
 export const doneAck = (ref) => ({ subject: `Closed ${escalationTag(ref)}`, body: 'Closed. We will not send anything else about this letter.' });
 
-export const answeredNote = (ref, from, today) => ({
+export const answeredNote = (ref, from, today, after = /** @type {string[]} */ ([])) => ({
   subject: `${String(from).slice(0, 80)} replied to your letter ${escalationTag(ref)}`,
   body: [
     `${String(from).slice(0, 120)} replied on the thread on ${longDate(today)} (we were copied).`,
     '',
-    'We cannot tell whether this settles it, so we have not stopped the reminder. If it does, reply to this email with the single word DONE and we will stop. If not, we will keep waiting and send your second letter on the date we told you.',
+    'We cannot tell whether this settles it, so we have not stopped the reminder. If it does, reply to this email with the single word DONE and we will stop. If not, we will keep waiting and send your next step on the date we told you.',
+    ...(after.length ? ['', ...after] : []),
     ...(matterLine(ref) ? ['', matterLine(ref)] : []),
   ].join('\n'),
 });
@@ -180,7 +201,7 @@ const isDone = (body) => /^\s*done\b/i.test(stripQuoted(body).split('\n').find((
 export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday() }) {
   const ref = escalationReference(subject);
   if (!ref || !sender || sender === mailbox) return false;
-  const [existing] = await db`select reference, owner_email, stage from fretgone.escalation_case where reference=${ref}`;
+  const [existing] = await db`select reference, owner_email, stage, recipients, subject from fretgone.escalation_case where reference=${ref}`;
   if (existing) {
     // 线上有人回复全部（带着我们的地址和标签）：每个人第一次回复时告诉业主一声。
     // 不自动停提醒：邻居、律师也在线上，我们分不出“这是不是董事会的答复”，由业主回 DONE 来停。
@@ -189,7 +210,12 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
         const [seen] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${ref} and detail=${sender}`;
         if (!seen) {
           await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'reply', ${ref}, ${sender})`.catch(() => {});
-          await send(existing.owner_email, answeredNote(ref, sender, today)).catch((e) => console.error('Escalation answered note failed:', e.message));
+          // 回信的是收信人本人（不是被抄进来的邻居）才按回法给下一步。
+          const addressee = (existing.recipients || []).includes(sender) && !isAutoReply(body);
+          const kind = addressee ? replyKind(body) : '';
+          if (addressee) await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'answered', ${ref}, ${kind})`.catch(() => {});
+          const after = stepsAfterReply(kind, { to: [sender], subject: existing.subject || '' });
+          await send(existing.owner_email, answeredNote(ref, sender, today, after)).catch((e) => console.error('Escalation answered note failed:', e.message));
         }
       }
       return true;
@@ -201,6 +227,15 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
     } else if (existing.stage === 'closed' && isReopen(body)) {
       await db`update fretgone.escalation_case set stage='waiting', follow_due=${addDays(today, ESCALATION_DAYS)}, updated_at=now() where reference=${ref}`;
       await send(sender, reopenAck(ref, addDays(today, ESCALATION_DAYS))).catch((e) => console.error('Escalation reopen ack failed:', e.message));
+    } else if (existing.stage !== 'closed' && !(recipients || []).some((r) => ![sender, mailbox].includes(String(r).toLowerCase())) && ownWords(body).length <= 600) {
+      // 只认单独发给我们的短回话：他写给对方的信（原信重投、第二封、回复全部）里也会有“拒绝”这样的字。
+      // 业主自己告诉我们对方怎么回的（对方没抄送我们时）：原来整封没人理。
+      const kind = replyKind(body);
+      const after = stepsAfterReply(kind, { to: existing.recipients || [], subject: existing.subject || '' });
+      if (after.length) {
+        await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'answered', ${ref}, ${kind})`.catch(() => {});
+        await send(sender, { subject: `Your next step ${escalationTag(ref)}`, body: after.join('\n') }).catch((e) => console.error('Escalation next step failed:', e.message));
+      }
     }
     return true;
   }
@@ -224,7 +259,8 @@ export async function escalationClock({ db, send, today = fineToday() }) {
     where stage='waiting' and follow_due <= ${today}
     returning reference, owner_email, recipients, subject, letter, to_char(sent_on,'YYYY-MM-DD') as sent_on`;
   for (const c of due) {
-    await send(c.owner_email, reminderEmail(c.reference, { ...c, to: c.recipients || [], today })).catch((e) => console.error('Escalation reminder failed:', c.reference, e.message));
+    const [got] = await db`select detail from fretgone.funnel_event where flow='escalation' and step='answered' and ref=${c.reference} order by created_at desc limit 1`.catch(() => []);
+    await send(c.owner_email, reminderEmail(c.reference, { ...c, to: c.recipients || [], today, answered: !!got, kind: got?.detail || '' })).catch((e) => console.error('Escalation reminder failed:', c.reference, e.message));
     await db`insert into fretgone.funnel_event (flow, step, ref) values ('escalation', 'reminded', ${c.reference})`.catch(() => {});
     // 业主没回 DONE，也可能是对方回了、他还没说：有别人回过信的，不算不理。
     const [answered] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${c.reference} limit 1`.catch(() => [true]);
