@@ -1,4 +1,4 @@
-import { petitionHomes, spendingJointItems, spendingLetter, spendingNotice } from "@/workers/gmail/spending-notice.mjs";
+import { petitionHomes, renterSpendingLetter, spendingJointItems, spendingLetter, spendingNotice } from "@/workers/gmail/spending-notice.mjs";
 import { GATE_FACTS, IDEA_STEPS, ideaJointItems, ideaLetter, ideaNotice, isGate } from "@/workers/gmail/owner-idea.mjs";
 import { STATE_NOT_ASKED } from "../common";
 import { type Answers, checks, SIGN, texts, type FeatureManifest } from "../types";
@@ -23,6 +23,10 @@ export const expenseDiscussion: FeatureManifest = {
   lawSwept: true,
   card: { group: "money", button: "Tell every owner first", text: "The board plans to spend on something most owners have not heard of. Ask it to wait for a meeting everyone knows about, tell your neighbors, and collect one signature per home." },
   steps: (a) => {
+    if (a.renter === true) return [
+      { title: "Write to the board", text: "Ask for the purchase to be discussed at an open meeting that residents and owners are told about, and for its date." },
+      { title: "Tell your landlord", text: "Signing and voting belong to owners. If a signed request would help, your landlord can start or join one." },
+    ];
     if (idea(a)) return gate(a) ? [IDEA_STEPS[0], ...GATE_FACTS, ...IDEA_STEPS.slice(1)] : IDEA_STEPS;
     const need = petitionHomes(a.homes);
     return [
@@ -54,7 +58,9 @@ export const expenseDiscussion: FeatureManifest = {
     ...SIGN,
   ],
   subject: (a) => (idea(a) ? "Before anything is ordered: the facts every owner needs" : "Please tell every owner before this purchase is decided"),
-  joint: (a) => (idea(a) ? ideaJointItems(ideaFacts(a)) : spendingJointItems(facts(a))),
-  letter: (a) => (idea(a) ? ideaLetter(ideaFacts(a)) : spendingLetter(facts(a))),
-  second: (a) => (idea(a) ? ideaNotice(ideaFacts(a)) : spendingNotice(facts(a))),
+  // 租客：不出联名链接和发给每一户的那一页（那是业主的事），只请他告诉房东。
+  note: (a) => (a.renter === true ? "You rent, so you cannot sign as an owner. If you want owners to sign a request, tell your landlord about this." : null),
+  joint: (a) => (a.renter === true ? [] : idea(a) ? ideaJointItems(ideaFacts(a)) : spendingJointItems(facts(a))),
+  letter: (a) => (a.renter === true ? renterSpendingLetter(texts(a, "expense", "hoaName", "name", "home")) : idea(a) ? ideaLetter(ideaFacts(a)) : spendingLetter(facts(a))),
+  second: (a) => (a.renter === true ? null : idea(a) ? ideaNotice(ideaFacts(a)) : spendingNotice(facts(a))),
 };
