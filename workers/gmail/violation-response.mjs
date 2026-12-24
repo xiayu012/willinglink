@@ -202,6 +202,8 @@ function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
   return before && before > today && before < usual ? before : usual;
 }
 
+export const childRule = (said = '') => /\b(children|kids?)\b.{0,60}\b(play|playing|ride|riding|swim|swimming|use|allowed|back ?yard)\b|\b(play|playing)\b.{0,60}\b(children|kids?)\b/i.test(said);
+
 export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, deemed = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, loose = false, defer = '', likeKind = false, toldOk = '', anyOk = false, allows = '', complaints = false, closedOff = false, enters = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = human(dueBefore(closing, today));
   const c = t(closing);
@@ -300,6 +302,8 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     ...(fixed ? [] : vehicleLawLines({ state, condo, said: `${a}. ${s}` })),
     // 通知说的是公共街道上停车：有的州协会管不着（street-authority.mjs）。
     ...(fixed ? [] : streetLines(state, condo, `${a}\n${s}`, today)),
+    // 只管孩子在哪玩、能不能用公共地方的规定，可能是对有孩子家庭的歧视（2026-12-23，u3pygj）。联邦 42 U.S.C. §3604 读过开头句和要点，24 CFR 100.65 的开头句也对得上。
+    ...(childRule(`${a}. ${s}`) ? ['', 'A restriction that applies only to children may be discrimination against families with children under the federal Fair Housing Act (42 U.S.C. §3604). Please tell me how this one is consistent with that law.'] : []),
     ...(law && !fixed && state !== 'Arizona' ? ['', `I understand that in ${state}, notice and a hearing before a fine are governed by ${law}. Please tell me how the association is following it in my case.`] : []),
     ...(hold ? ['', amount ? `Until I have this, please hold the ${amount} fine, add no late fee to it, and take no further action on this notice.` : c ? 'Please do not fine me for this while we settle it.' : `Until I have this, please do not fine me or take further action on ${unproven ? 'these notices' : `this ${bigger ? 'request' : 'notice'}`}.`] : []),
     '',
