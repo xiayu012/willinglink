@@ -100,7 +100,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
         const mailable = second ? true : m.mailable?.(answers) ?? true;
         return (
           <details key={item.id} className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={fresh && n === letters.length - 1}>
-            <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{second ? `Ready: ${item.title}` : zh ? `写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Ready: ${item.title}`}</summary>
+            <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{second ? `${zh ? "写好了：" : "Ready: "}${item.title}` : zh ? `写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Ready: ${item.title}`}</summary>
             {mailable && <input type="email" multiple className={styles.idrTo} placeholder={second ? second.recipient : zh ? "收信人邮箱" : m.recipient} aria-label={second ? second.recipient : m.recipient} value={sendTo} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />}
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
             {mailable && <DraftLinks zh={zh} watch={second ? second.watch !== false : typeof m.watch === "function" ? m.watch(answers) : m.watch !== false} cc={second?.watch === false ? undefined : m.cc} className={styles.idrOpenMail} to={sendTo} subject={second ? second.subject : typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />}
@@ -156,5 +156,5 @@ function AutoGrow({ className, label, value, onChange }: { className: string; la
     watch.observe(el);
     return () => watch.disconnect();
   }, [value]);
-  return <textarea ref={ref} className={className} aria-label={label} rows={8} value={value} onChange={(e) => onChange(e.target.value)} style={{ overflow: "hidden", resize: "none" }} />;
+  return <textarea ref={ref} className={className} aria-label={label} rows={1} value={value} onChange={(e) => onChange(e.target.value)} style={{ overflow: "hidden", resize: "none" }} />;
 }
