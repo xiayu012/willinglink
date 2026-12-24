@@ -27,9 +27,9 @@ import { talk } from "./brain";
   // 真用户渠道给了反馈和开发单这两样，新路里照旧在。
   await talk(undefined, post, { channel: "web", bare: true, engine, pick: never, fill: never, mayBuild: true, saveFeedback: async () => {} });
   assert.ok(["leave_feedback", "hand_to_dev"].every((t) => seen[2].tools.includes(t)) && seen[2].tools.length === 12);
-  // 邮件第一步：目录拿掉、工具照新路（邮件本来没有按钮那一样），照样能写信。
+  // 邮件第一步：目录拿掉、工具照新路（邮件本来没有按钮那一样），信同样由 AI 自己写。
   await talk(undefined, post, { channel: "email", bare: true, engine, pick: never, fill: never });
-  assert.ok(!seen[3].system.includes("<features>") && seen[3].tools.includes("draft_letter") && !seen[3].tools.includes("offer_feature") && !seen[3].tools.includes("open_file"));
+  assert.ok(!seen[3].system.includes("<features>") && !seen[3].tools.includes("draft_letter") && !seen[3].tools.includes("offer_feature") && !seen[3].tools.includes("open_file"));
   console.log("ok: bare", size(seen[0]), size(seen[1]));
   process.exit(0);
 })();
