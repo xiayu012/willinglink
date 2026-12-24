@@ -2,6 +2,7 @@
 // 哪个节点放提示词、哪些是种子、哪些要关掉，写在跟工作流一起存的说明（Recipe）里，
 // 是转换工作流时照着连线认出来的，这里不认识任何具体节点。
 import type { Spot, SpotHow } from "../record/format";
+import { settle, tagsOf, thing } from "../record/spots";
 import type { ComfyGenome, Dial } from "./genome";
 
 /** 节点编号 + 输入名 */
@@ -115,68 +116,6 @@ export const strong = (
   const back = tags.slice(cut).filter((t) => !skip(t));
   return [`(${main.join(", ")}:1.3)`, ...back].join(", ");
 };
-
-const tagsOf = (words: string) =>
-  words
-    .replace(/[()]/g, "")
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
-
-/** 一个词说的是什么东西：英文里最后一个字（“burning cabin” 是 cabin） */
-const thing = (tag: string) => tag.toLowerCase().split(/\s+/).at(-1) ?? "";
-
-/** 人有好几种说法（1girl、1person、man），当成一样东西 */
-const PERSON = /^(\d*(girl|boy|person|man|woman|other)s?|people|figure)$/;
-const kind = (tag: string) => {
-  const word = thing(tag);
-  return PERSON.test(word) ? "person" : word;
-};
-
-/**
- * 挪动以前加进来的东西（“让猫跳起来”）：每次都从原图重画，所以直接不画它原来那一下，
- * 只画新的样子，就不会留下旧的那只（2026-12-24 试画：跳起来的和坐着的各有一只）。
- * 后来在它身上改过的（红大衣）并进新的词里。再加一只猫不算：新的框没盖住原来那只。
- */
-export function settle(spots: Spot[]): Spot[] {
-  let done: Spot[] = [];
-  for (const spot of spots) {
-    if (spot.how !== "add") {
-      done.push(spot);
-      continue;
-    }
-    const names = new Set([spot.find, tagsOf(spot.draw)[0] ?? ""].map(kind));
-    const covers = (box: Spot["box"], by: Spot["box"]) => {
-      const x = (box[0] + box[2]) / 2;
-      const y = (box[1] + box[3]) / 2;
-      return x >= by[0] && x <= by[2] && y >= by[1] && y <= by[3];
-    };
-    const old = done.find(
-      (s) =>
-        s.how === "add" &&
-        names.has(kind(tagsOf(s.draw)[0] ?? "")) &&
-        covers(s.box, spot.box)
-    );
-    if (!old) {
-      done.push(spot);
-      continue;
-    }
-    const from = done.indexOf(old);
-    const worn = done.filter(
-      (s, i) =>
-        i > from &&
-        (s.how === "change" || s.how === "replace") &&
-        covers(s.box, old.box)
-    );
-    done = done.filter((s) => s !== old && !worn.includes(s));
-    const [first, ...rest] = tagsOf(spot.draw);
-    done.push({
-      ...spot,
-      draw: [first, ...worn.map((s) => s.draw), ...rest].join(", "),
-    });
-  }
-  return done;
-}
 
 /** 加新东西的框压到以前改过的一点边：往回缩一点让开。压得多就是有意的（给他戴帽子），不管 */
 const YIELD = 0.6;

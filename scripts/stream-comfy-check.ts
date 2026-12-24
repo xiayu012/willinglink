@@ -12,9 +12,9 @@ import {
   aside,
   grow,
   roomy,
-  settle,
   strong,
 } from "../lib/stream/comfy/fill";
+import { settle } from "../lib/stream/record/spots";
 import {
   COMFY_FACTORY,
   COMFY_FLOWS,
@@ -396,6 +396,44 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   // 在别处再加一只猫：两只都画
   const second = { ...cat, box: [0.1, 0.77, 0.25, 0.89] as Spot["box"] };
   assert.equal(settle([sat, second]).length, 2);
+  // 同一样东西换了状态是分支，不是累加：着火再压扁，着火那句不留；蓝屋顶不冲突，留着；救火时修过的跟着走
+  const roof: Spot = {
+    find: "roof",
+    how: "change",
+    box: [0.47, 0.7, 0.64, 0.78],
+    draw: "blue roof",
+  };
+  const mend: Spot = { ...roof, find: "window", how: "fix", draw: "window" };
+  const crushed: Spot = {
+    ...fire,
+    find: "house",
+    draw: "crushed house, giant boulder, flattened, rubble, snow, trees",
+  };
+  assert.deepEqual(settle([roof, fire, mend, crushed]), [roof, crushed]);
+  // 另一栋房子着火，不相干
+  const far = { ...crushed, box: [0.05, 0.4, 0.3, 0.8] as Spot["box"] };
+  assert.equal(settle([fire, far]).length, 2);
+  // 裙子换红大衣，大衣再换蓝的：只留蓝大衣，找的还是原图里的裙子
+  const blue: Spot = {
+    ...coat,
+    find: "coat",
+    how: "change",
+    draw: "blue coat",
+  };
+  assert.deepEqual(settle([floater, coat, blue]), [
+    floater,
+    { ...blue, find: "dress", how: "replace" },
+  ]);
+  // 换大衣不会被当成换人
+  const robot: Spot = {
+    ...floater,
+    find: "person",
+    how: "replace",
+    draw: "robot",
+  };
+  assert.deepEqual(settle([floater, robot]), [{ ...robot, how: "add" }]);
+  // 存进制作方法时就删掉了，不是画的时候才跳过
+  assert.deepEqual(settle(settle([roof, fire, crushed])), [roof, crushed]);
   // 给人戴帽子：框就在人身上，不让开
   assert.deepEqual(
     aside([0.45, 0.51, 0.55, 0.58], [floater.box]),
@@ -409,10 +447,17 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
 {
   let now: typeof work = work;
   for (let n = 0; n < 10; n += 1) {
-    const genome = say(now, { spot: { ...spot, draw: `change ${n}` } });
+    const genome = say(now, {
+      spot: { ...spot, find: `thing${n}`, draw: `change ${n}` },
+    });
     assert.ok(isComfyGenome(genome));
     now = { ...work, genome };
   }
+  // 同一样东西再改一次，换掉它自己那一下，不往上加
+  const again = say(now, { spot: { ...spot, find: "thing9", draw: "last" } });
+  assert.ok(isComfyGenome(again));
+  assert.equal(again.spots?.length, 10);
+  assert.equal(again.spots?.at(-1)?.draw, "last");
   assert.deepEqual(
     (now.genome as { spots?: { draw: string }[] }).spots?.map((s) => s.draw),
     Array.from({ length: 10 }, (_, n) => `change ${n}`)
