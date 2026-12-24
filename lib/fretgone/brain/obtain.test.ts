@@ -2,7 +2,7 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import { ALL_FEATURES } from "@/lib/fretgone/features/registry";
-import { recordsHandoff } from "./obtain";
+import { recordsHandoff, roadHandoff } from "./obtain";
 
 const ctx = (theirs: string, earlier: string[] = [], drafted: string[] = []) => ({ theirs, earlier, drafted });
 const owner = "Florida HOA: the new management company drives around looking for violations. Do they have to? I would like this on my platform if I ran for the board.";
@@ -37,5 +37,17 @@ const first = recordsHandoff(ask, ctx(owner))!;
 assert.equal(recordsHandoff(ask, ctx(owner, [first.line])), null);
 assert.equal(recordsHandoff(ask, ctx(owner, [], ["records"])), null);
 
+// 路是公是私（读帖 g70lg0）。
+const boat = "HOA wants me to move my boat from what I believe to be a public road, can they tow me? Located in Virginia.";
+const road = roadHandoff("In Virginia it matters who owns it.", { theirs: boat, earlier: [] });
+assert.equal(road?.id, "street-parking");
+assert.match(road.line, /parcel map/);
+assert.equal(roadHandoff("If the street is public, the association has less say.", { theirs: "The HOA fined me for leaving bins on the street.", earlier: [] })?.id, undefined);
+assert.ok(roadHandoff("Is the street public or private?", { theirs: "The HOA towed my car from the street.", earlier: [] }));
+assert.equal(roadHandoff("If the street is public, you are fine.", { theirs: "The city told me the street is public but the HOA fined me for parking.", earlier: [] }), null);
+assert.equal(roadHandoff("Is the street public?", { theirs: boat, earlier: [road.line] }), null);
+assert.equal(roadHandoff("Public streets are maintained by the city.", { theirs: "The HOA towed my car from the street.", earlier: [] }), null);
+
 assert.ok(ALL_FEATURES.some((f) => f.id === "records"));
+assert.ok(ALL_FEATURES.some((f) => f.id === "street-parking"));
 console.log("obtain ok");
