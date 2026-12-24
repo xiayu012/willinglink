@@ -3,6 +3,13 @@ import { honest } from "./claimed";
 import { letterAt, letterWatch, ownLetter } from "./own-letter";
 import { replyBy } from "@/workers/gmail/thread-tags.mjs";
 
+// 没有落款语的信，网页也认（和邮件同一处代码）。
+{
+  const reply = 'Send this with the subject "Fence fine".\n\n---\n\nTo the Board of Directors, [HOA name]\n\nI dispute the fine.\n\nSam Lee, 12 Palm Way\n\n---\n\nDid you get a notice?';
+  assert.deepEqual(ownLetter(reply), { subject: "Fence fine", body: "To the Board of Directors, [HOA name]\n\nI dispute the fine.\n\nSam Lee, 12 Palm Way" });
+  assert.equal(ownLetter("To the board you should write first."), undefined);
+}
+
 // 2026-12-24 手机走查的两封：信头要带上，主题从 “Re:” 行取。
 {
   const head = "[Your name]\n[Property address]\n[Date]\n\n\nTo the Board of Directors, [HOA name]\n[Association mailing address]\n\nRe: Request for hearing on $200 fine\n\nI request a hearing.\n\nSincerely,\n[Your name]";
