@@ -20,5 +20,6 @@ const at = (patch: object) => forksFor(checkCard({ ...base, ...patch }).card!).m
 assert.deepEqual(at({}), ["show-me-the-rule"]);
 assert.deepEqual(at({ who: "family_helper", stage: "refused", together: "many_owners" }), ["show-me-the-rule", "others-have-it-too", "they-did-not-answer"]);
 assert.deepEqual(at({ who: "board_member", other: "all_owners", direction: "we_decide_together", decides: "all_owners", matter: "special_assessment_or_reserves", stage: "nothing_sent" }), ["board-writes-it-down", "put-it-to-every-home"]);
-assert.deepEqual(at({ direction: "i_want_to_know", stage: "nothing_sent" }), []);
+assert.deepEqual(at({ direction: "i_want_to_know", stage: "nothing_sent" }), ["ask-the-board"]);
+assert.deepEqual(at({ direction: "i_want_to_know", other: "neighbor", stage: "nothing_sent" }), []);
 console.log("forks ok");

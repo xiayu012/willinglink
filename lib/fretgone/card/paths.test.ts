@@ -35,6 +35,12 @@ assert.equal(together.start({ ...card, also: ["neighbor"] }), "each-side-claims"
 assert.throws(() => nextStep(every, "nope", "done"));
 const rule = pathFor("show-me-the-rule")!;
 assert.equal(rule.start(card), "ask-for-the-rule");
+assert.equal(rule.start({ ...card, matter: "parking_or_towing" }), "take-photos");
+const ask = pathFor("ask-the-board")!;
+assert.equal(ask.start(card), "ask-in-writing");
+assert.equal(ask.start({ ...card, matter: "repair_or_maintenance_responsibility" }), "take-photos");
+assert.equal(nextStep(ask, "take-photos", "done")?.id, "ask-in-writing");
+assert.equal(nextStep(ask, "outside", "ignored")?.id, "court");
 assert.equal(rule.start({ ...card, stage: "refused" }), "chase");
 assert.equal(nextStep(rule, "ask-for-the-rule", "ignored")?.id, "chase");
 assert.equal(nextStep(rule, "chase", "ignored")?.id, "outside");
