@@ -6,6 +6,7 @@ import { boardMail } from "@/workers/gmail/violation-case.mjs";
 import { evidenceMail } from "@/workers/gmail/urgent-stop-mail.mjs";
 import { Refused } from "./actions";
 import { type PhotoReading, readingText, readPhoto } from "./photo-check";
+import { photoStep } from "./photo-step";
 import { type Case, mail, maySee, newId, note, overLimit, patchCase, people, type Person, personOf, today, withDb } from "./store";
 
 // 案子里的照片（2026-12-23）：点开链接就是取景框，按一下就交。原件、指纹、时间、谁交的都存下，谁能看由 maySee 定。
@@ -34,6 +35,7 @@ export async function savePhoto(key: string, base64: string, mime: string, words
 export async function afterPhoto(p: { id: string; me: Person; c: Case; bytes: Buffer; mime: string }) {
   // 要交给法院的照片不送去给 AI 看（免费档可能拿去改进产品），只告诉要去法院的那位业主；半小时内只说一次。
   if (p.me.role === "asker") return;
+  if (p.me.role === "owner" && p.c.data.evidenceFor === "record") await photoStep(p.c, p.me.id, p.id).catch((e) => console.warn("photo step failed", e instanceof Error ? e.message.slice(0, 160) : "unknown"));
   if (p.me.role === "witness") {
     await withDb(async (sql) => {
       const [first] = await sql<{ n: number }[]>`select count(*)::int as n from fretgone.violation_photo where person_id=${p.me.id} and id <> ${p.id} and at > now() - interval '30 minutes'`;
