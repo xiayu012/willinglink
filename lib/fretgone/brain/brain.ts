@@ -1416,7 +1416,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       state.shown = [sign.id, ...(state.shown ?? []).filter((x) => x !== sign.id)].slice(0, 3);
       steps.push("sign-link");
     }
-    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && (channel === "web" || channel === "email"));
+    const claims: string[] = [];
+    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && (channel === "web" || channel === "email"), claims);
+    for (const s of claims.map((c) => `cut-claim:${c.slice(0, 300)}`)) if (!steps.includes(s)) steps.push(s);
     if (reply !== said && !steps.includes("overclaimed")) steps.push("overclaimed");
     return reply;
   };

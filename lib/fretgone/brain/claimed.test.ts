@@ -10,6 +10,14 @@ for (const s of ["I've put a letter in your cart.", "I've also put in a request 
 for (const s of ["I've emailed the board.", "我已经发给董事会了。"]) assert.equal(claimOf(s), "sent", s);
 for (const s of ["I have not verified that section.", "Once you tell me the state, I'll write the letter.", "A written request costs nothing.", "If you've sent a request already, keep it.", "The records request in your cart writes it for you."]) assert.equal(claimOf(s), undefined, s);
 
+// 回话里有自己写的信：说“写好了”是真的，不删；“发出去了”照换，原句记下来。
+{
+  const own = "Your letter is ready below. I've sent it to the board.\n\nDear Board,\nPlease fix the gate.\n\nSincerely,\n[Your name]";
+  const cut: string[] = [];
+  const out = honest(own, cards, [], false, true, cut);
+  assert.ok(out.startsWith("Your letter is ready below.") && out.includes("Nothing has been sent yet"), out);
+  assert.deepEqual(cut, ["I've sent it to the board."]);
+}
 // 没有草稿：换成实话，别的话原样留着
 const out = honest("Not yet. I've put a letter in your cart. It asks the board for the vote count.", cards, []);
 assert.equal(out, 'Not yet. "Ask how a rule was adopted" is in your cart below; that letter is not written yet. It asks the board for the vote count.');
