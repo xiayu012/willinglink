@@ -10,6 +10,7 @@ import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { onlyRead, readGate, redoNote, unread } from "./cited";
 import { misapplied, onlyHis } from "./applies";
+import { asksState, dropStateAsk, stateKnownFor } from "./state-ask";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
 import { claimFeeSaid } from "@/workers/gmail/claim-fee.mjs";
@@ -1334,11 +1335,16 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     steps.push(`redo:${missing.join("+").slice(0, 120)}`);
     return redoNote(missing);
   };
+  const stateKnown = () => stateKnownFor(theirWords(state), state.drafts.map((d) => d.values?.state));
+  /** 这一句发出去会错：说的是别人那部法，或他写了州还问。 */
+  const wrongSentence = (s: string) => misapplied(s, theirWords(state)) || (asksState(s) && stateKnown());
   /** 发出去之前：没读到的条号和期限摘掉。 */
   const checked = (said: string) => {
-    // 先拿掉说的是别人那部法的句子（applies.ts），再核条号和期限。
-    const reply = onlyHis(said, theirWords(state));
-    if (reply !== said) steps.push("misapplied");
+    // 先拿掉说的是别人那部法的句子（applies.ts）和多问的州（state-ask.ts），再核条号和期限。
+    const asked = stateKnown() ? dropStateAsk(said) : said;
+    if (asked !== said) steps.push("state-ask");
+    const reply = onlyHis(asked, theirWords(state));
+    if (reply !== asked) steps.push("misapplied");
     if (!unread(reply, "").length) return reply;
     const read = material();
     const missing = unread(reply, read);
@@ -1389,7 +1395,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const near = (await close).filter((x) => x.d < NEAR).slice(0, 5);
     const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
     shown = `${nearNote}\n${cartNote}`;
-    const gate = onText && channel === "web" && !lite ? readGate(onText, material, (s) => misapplied(s, theirWords(state))) : undefined;
+    const gate = onText && channel === "web" && !lite ? readGate(onText, material, wrongSentence) : undefined;
     const got = await engine({ model: testModel, system: outsider ? OUTSIDER : lite ? SYSTEM_LITE : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: gate?.push,
       unfinished: async (t, again) => (again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) ?? redoFor(t) }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
@@ -1424,7 +1430,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     }
     usd += got?.usd ?? 0;
   }
-  const gate = onText && readGate(onText, material, (s) => misapplied(s, theirWords(state)));
+  const gate = onText && readGate(onText, material, wrongSentence);
   const first = state.messages.length;
   let rejected: { said: string; messages: GatewayMessage[] } | undefined;
   let answered = false;
