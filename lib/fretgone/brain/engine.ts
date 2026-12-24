@@ -11,7 +11,7 @@ import type { GatewayMessage } from "./gateway";
 export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "anthropic/claude-haiku-5.5";
 
 type Spec = { function: { name: string; description?: string; parameters?: unknown } };
-type Args = { system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string, again?: boolean) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string; /** 瘦环境：连引擎自带的记事工具也不给。 */ bare?: boolean };
+type Args = { system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string, again?: boolean) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string; /** 瘦环境：连引擎自带的记事工具也不给。 */ bare?: boolean; notice?: boolean };
 
 const HANDS = "\n\nHow to see yourself: you are the AI in this person's hands, a tool they use. Do not call yourself an assistant, and do not speak as someone with a will or a stake of your own. Anything that goes to other people is written as the person in their role, not as you. Say each thing once: never repeat an answer you have already written.";
 
@@ -32,6 +32,12 @@ export const gist = (said: string) => { const t = plain(said).replace(/\s+/g, " 
 export function record(history: GatewayMessage[]) {
   const lines = history.flatMap((m) => (m.content && (m.role === "user" || m.role === "assistant") ? [m.role === "user" ? `Them: ${m.content}` : `You (shortened): ${gist(String(m.content))}`] : []));
   return lines.join("\n\n").slice(-40_000);
+}
+
+/** 这一轮给引擎的话。notice：这条是系统通知（信到期那一步），不挂“他刚写的”标签。 */
+export function promptFor(note: string, past: string, message: string, notice = false) {
+  const now = notice ? message : `What they just wrote:\n${message}`;
+  return `From our system, not typed by the person: ${note}\n\n${past ? `What was said before (your record with this person):\n${past}\n\n${now}` : now}`;
 }
 
 /** 引擎的运行程序在另一个平台包里，pnpm 的链接打包后找不到，直接按目录找。 */
@@ -91,7 +97,7 @@ export const unsaid = (block: string, said: string) => block.trim().split(/\n{2,
 /** 收尾检查叫它“重写”：前面那版作废，换成新的。叫它“接着做”的（补信、补按钮）不算，前面的话照留。 */
 export const replacesReply = (reason: string) => reason.startsWith("Reviewer:") || isRedoNote(reason) || /\bRewrite the reply\b/.test(reason);
 
-export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model, bare }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
+export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model, bare, notice }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
   const began = Date.now();
   const timing: Timing = { tools: [] };
   let text = "";
@@ -134,7 +140,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
   try {
     for await (const m of query({
       // 每次都变的（日期、渠道、已写的信）放在这里，不放进说明书：说明书一字不变，才能一直用缓存，又快又省（2026-12-21）。
-      prompt: `From our system, not typed by the person: ${note}\n\n${past ? `What was said before (your record with this person):\n${past}\n\nWhat they just wrote:\n${message}` : `What they just wrote:\n${message}`}`,
+      prompt: promptFor(note, past, message, notice),
       options: {
         model: model || ENGINE_MODEL, env, cwd: "/tmp", pathToClaudeCodeExecutable: binary(), abortController: stop, persistSession: false,
         systemPrompt: system.includes(BASICS) ? system : `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
