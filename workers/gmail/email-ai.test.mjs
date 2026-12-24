@@ -14,12 +14,13 @@ const boxes = {
   viaService: mail('Ana <ana@x.com>', 'contact@fretgone.com', 'Question', 'Is there a fee?', { headers: [{ name: 'List-Unsubscribe', value: '<mailto:u@x.com>' }] }),
   promo: { ...mail('news@shop.com', 'contact@fretgone.com', 'Big sale', 'Hire now'), labelIds: ['CATEGORY_PROMOTIONS'] },
 };
-const run = async (ids, content, site = null, known = false) => {
+const run = async (ids, content, site = null, known = false, { n = 0, told = false } = {}) => {
   const sent = [], asked = [], logged = [], siteAsked = [], built = [];
   const sql = (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ');
     if (q.startsWith('update fretgone.intake_message')) return Promise.resolve(ids.map((id, i) => ({ id: i, source_ref: id, sender: boxes[id].payload.headers[0].value, created_at: new Date(i) })));
-    if (q.includes('count(*)::int as n')) return Promise.resolve([{ n: 0 }]);
+    if (q.includes('count(*)::int as n')) return Promise.resolve([{ n }]);
+    if (q.includes("step = 'over_limit'")) return Promise.resolve(told ? [{}] : []);
     if (q.startsWith('select 1 from fretgone.emergency_plan')) return Promise.resolve([]);
     if (q.includes('information_schema.columns')) return Promise.resolve([{ table_name: 'repair_case', column_name: 'owner_email' }]);
     if (q.includes('from fretgone.ai_spend')) return Promise.resolve([{ usd: 0 }]);
@@ -41,6 +42,21 @@ const run = async (ids, content, site = null, known = false) => {
   return { sent, asked, siteAsked, built };
 };
 
+// 到上限：当天第一次回固定短信、不问 AI；之后不再回。测试信箱只认确切地址，不受限。
+{
+  const first = await run(['in1'], '', { text: 'x' }, false, { n: 6 });
+  assert.equal(first.siteAsked.length, 0);
+  assert.equal(first.sent.length, 1);
+  assert.equal(first.sent[0].subject, 'Re: Question');
+  assert.match(first.sent[0].body, /^We have already answered six .*\(650\) 686-2424\.$/);
+  assert.equal((await run(['in1'], '', { text: 'x' }, false, { n: 6, told: true })).sent.length, 0);
+  boxes.zh = mail('Li <li@x.com>', 'contact@fretgone.com', '请问', '怎么收费？');
+  assert.match((await run(['zh'], '', { text: 'x' }, false, { n: 6 })).sent[0].body, /^今天我们已经回复过您六封邮件/);
+  boxes.t1 = mail('fg-owner1@agentmail.to', 'contact@fretgone.com', 'Question', 'Is there a fee?');
+  boxes.t2 = mail('fg-owner10@agentmail.to', 'contact@fretgone.com', 'Question', 'Is there a fee?');
+  assert.equal((await run(['t1'], '', { text: 'x' }, false, { n: 60 })).siteAsked.length, 1);
+  assert.equal((await run(['t2'], '', { text: 'x' }, false, { n: 6 })).siteAsked.length, 0);
+}
 // 网站答不了：这封不补话，也没有第二个脑子抢着答
 assert.equal((await run(['in1'], '')).sent.length, 0);
 // 自动回复、只抄送我们的不问 AI
