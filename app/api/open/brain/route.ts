@@ -211,7 +211,7 @@ export async function POST(request: Request) {
       if (reply && bare && process.env.FRETGONE_LINKWHEEL !== "0" && (signing || ownFound || letterDone(reply.steps, reply.drafts))) ({ reply, card: filled } = await linkwheel(reply, theirLines(reply.state.messages)));
       // 这一轮递上了“问每一户”、又有自写信：按钮直接打开按信的主题预填好的发起页。
       if (reply && ownFound && reply.steps.includes("linkwheel:ask-owners")) {
-        const href = await ownSurveyHref(ownFound.subject);
+        const href = await ownSurveyHref(ownFound.subject, ownFound.body);
         if (href) reply = { ...reply, offers: reply.offers?.map((o) => (o.id === "ask-owners" ? { ...o, href } : o)) };
       }
       // 自写信的发信按钮要不要直接抄送带案号：看称呼行和卡上的对方是谁。
