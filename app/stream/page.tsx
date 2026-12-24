@@ -6,6 +6,7 @@ import { screenImports } from "@/lib/stream/produce/screened";
 import { hostedUrl } from "@/lib/stream/recipe/image-host";
 import { importCards } from "@/lib/stream/recipe/imports";
 import { openingCards } from "@/lib/stream/recipe/store";
+import { AgeGate } from "./age-gate";
 import { StreamFeed } from "./stream-feed";
 
 // willinglink.com 首页：竖屏 AI 图片信息流。
@@ -52,9 +53,12 @@ export default async function StreamPage() {
     preload(initial[0].src, { as: "image", fetchPriority: "high" });
   }
   return (
-    <StreamFeed
-      dmcaEmail={process.env.STREAM_DMCA_EMAIL?.trim() || null}
-      initial={initial}
-    />
+    <>
+      <StreamFeed
+        dmcaEmail={process.env.STREAM_DMCA_EMAIL?.trim() || null}
+        initial={initial}
+      />
+      <AgeGate />
+    </>
   );
 }

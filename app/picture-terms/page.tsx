@@ -28,9 +28,9 @@ const SECTIONS: [string, ReactNode][] = [
   [
     "Who we are",
     <p key="1">
-      The WillingLink picture feed is run by FretGone LLC ("we"). These terms
-      are an agreement between you and us. If you don't agree to them, please
-      don't use the feed. Our{" "}
+      The WillingLink picture feed is run by FretGone LLC, 16192 Coastal
+      Highway, Lewes, DE 19958 ("we"). These terms are an agreement between you
+      and us. If you don't agree to them, please don't use the feed. Our{" "}
       <Link className="underline" href="/privacy">
         Privacy Policy
       </Link>{" "}
@@ -129,9 +129,9 @@ const SECTIONS: [string, ReactNode][] = [
         again, or a picture you made, is free while it is still available here.
       </p>
       <p className="mt-2">
-        Everyone starts with {dollars(GIFT)} from us. You can only spend it here.
-        It can't be exchanged for money, moved to someone else or paid out.
-        Creators earn nothing from downloads paid with it.
+        Everyone starts with {dollars(GIFT)} from us. You can only spend it
+        here. It can't be exchanged for money, moved to someone else or paid
+        out. Creators earn nothing from downloads paid with it.
       </p>
       <p className="mt-2">
         When it runs out, you pay from your own wallet. If the picture was made
@@ -171,9 +171,9 @@ const SECTIONS: [string, ReactNode][] = [
         wallet moves it somewhere safe.
       </p>
       <p className="mt-2">
-        Coinbase, Cash App, Robinhood and others who sell or exchange USDC have their own
-        terms, checks and fees. You are responsible for any tax on what you
-        earn.
+        Coinbase, Cash App, Robinhood and others who sell or exchange USDC have
+        their own terms, checks and fees. You are responsible for any tax on
+        what you earn.
       </p>
     </>,
   ],
@@ -242,7 +242,7 @@ export default function PictureTermsPage() {
       <h1 className="font-semibold text-2xl leading-tight">
         WillingLink picture terms
       </h1>
-      <p className="mt-1 text-sm opacity-70">Updated December 21, 2026</p>
+      <p className="mt-1 text-sm opacity-70">Updated December 24, 2026</p>
       {sections.map(([title, body], i) => (
         <section className="mt-7" key={title}>
           <h2 className="mb-1 font-semibold text-lg">

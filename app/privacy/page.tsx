@@ -261,7 +261,8 @@ export default function PrivacyPage() {
 
       <h2 className="mt-4 font-semibold text-lg">9. Contact Us</h2>
       <p>
-        For questions about this Privacy Policy, please contact:{" "}
+        FretGone LLC, 16192 Coastal Highway, Lewes, DE 19958. For questions
+        about this Privacy Policy, please contact:{" "}
         <a
           className="underline hover:text-foreground"
           href={`mailto:${CONTACT_EMAIL}`}
