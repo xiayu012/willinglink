@@ -2,6 +2,7 @@ import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import { dropStateAsk, stateKnownFor } from "./state-ask";
 import { stateNamed } from "./states";
+import { directorUnopposed, notForDirector } from "@/lib/fretgone/features/home-kind";
 import { MANIFEST_BY_ID } from "@/lib/fretgone/features/defs";
 import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, workWasElsewhere } from "./first-step";
 
@@ -103,6 +104,20 @@ assert.equal(dropStateAsk("先拍照。请问房子在哪个州？"), "先拍照
 assert.equal(dropStateAsk("Which state is your HOA in?"), "Which state is your HOA in?");
 assert.equal(dropStateAsk("What state is the roof in?"), "What state is the roof in?");
 assert.equal(dropStateAsk("Write to the state office. Which state agency has your records?"), "Write to the state office. Which state agency has your records?");
+
+// 董事不拿对付自己董事会的那几样（缺口第 45 条）。
+const UZ = "I'm currently on an NC HOA Condo Board. New Board President just resigned and was not following our Bylaws and kept major financials expenses hidden from our Board -- he resigned when he was confronted.";
+assert.equal(directorUnopposed(UZ), true);
+for (const id of ["director-record", "missing-money", "court-records", "hold-meeting"]) assert.equal(notForDirector(id, UZ), true, id);
+for (const id of ["records", "board-seats", "bank-access", "petition"]) assert.equal(notForDirector(id, UZ), false, id);
+assert.equal(notForDirector("missing-money", "I am the treasurer and found personal charges on the association card."), false);
+assert.equal(directorUnopposed("Recently joined a board (new to this)."), true);
+assert.equal(directorUnopposed("I am on a board. The president spends money without a board vote."), false);
+assert.equal(directorUnopposed("I'm on the board but the other directors keep me out of the accounts."), false);
+assert.equal(directorUnopposed("I'm a director and the president refuses to show me the bank statements."), false);
+assert.equal(directorUnopposed("I'm on the architectural review board."), false);
+assert.equal(directorUnopposed("I was on the board years ago."), false);
+assert.equal(directorUnopposed("I'm not on the board. The board will not hold a meeting."), false);
 
 console.log("first step ok");
 // 年会选举在即、自己这边有人参选，是去赢选举，不是罢免（si745k）
