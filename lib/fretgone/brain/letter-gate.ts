@@ -36,35 +36,77 @@ const CLAIMS = /\b(?:I|we)(?:'ve|’ve|'m|’m)?\s+(?:(?:have|had|also|already|t
 const ASKING = /^\W*(?:please|kindly|if|could|would|can|will|send|provide|let me know|I (?:am )?(?:ask(?:ing)?\b|request(?:ing)?\b|writing (?:to|about|regarding)\b)|I would like|I want|I will|I look forward|I expect|I hope)/i;
 const PAST_PAPER = /\b(?:you sent|you gave|dated\b|your (?:[\w-]+ ){0,2}(?:notice|letter|email|fine))/i;
 
-const STOP = new Set("about after again also because been before being board association could does from have having into just letter please request should that their them then there these they this those what when where which while will with would your yours writing asking regarding following".split(" "));
+const STOP = new Set("about after again also because been before being board association could does from have having into just letter receive received receiving impose imposed imposing increasing unit please request should that their them then there these they this those what when where which while will with would your yours writing asking regarding following".split(" "));
 const stem = (w: string) => w.replace(/(?:ing|ed|es|s)$/, "").slice(0, 6);
-const contentWords = (s: string) => (s.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !STOP.has(w)).map(stem);
+/** 换个说法不算新事：他说 send in，信里写 submitted（2026-12-24 六号轻测）。 */
+const SAME = ["send sent submit submitted", "reply replied respond responded response answer answered", "email emailed e-mailed", "approve approved approval", "request requested asked", "got received receive"].map((g) => g.split(" "));
+const canon = (w: string) => stem(SAME.find((g) => g.includes(w))?.[0] ?? w);
+const contentWords = (s: string) => (s.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !STOP.has(w)).map(canon);
+
+// 他说中文、信写英文时，词面对不上：重词和日期换成英文认（2026-12-24 六号轻测：中文摊派信三个空格）。
+const ZH_HEAVY: [RegExp, string][] = [
+  [/残疾|残障|轮椅/, "disability"], [/情感支持|服务犬/, "emotional support"], [/医生|医疗|诊断/, "doctor medical"], [/退伍/, "veteran"], [/怀孕|孕妇/, "pregnant"], [/老人|高龄|岁/, "elderly years old"],
+  [/通知/, "notice"], [/违规|违反/, "violation"], [/罚/, "fine penalty"], [/交|付|缴|款|费/, "paid payment pay"], [/留置|扣押权/, "lien"], [/听证/, "hearing"], [/投票|表决/, "vote voted"], [/批准|同意/, "approved"], [/拒绝|驳回/, "denied refused"], [/律师/, "lawyer attorney"], [/警察|报警/, "police"], [/投诉/, "complaint"], [/挂号|回执|收据/, "certified mail receipt"], [/照片|视频|录像/, "photo video record"], [/邮件/, "email emailed"], [/信|函/, "letter wrote written"], [/电话/, "called phone"], [/开会|会议|见面/, "meeting met with"], [/保险/, "insurance"], [/许可/, "permit"], [/漏|损坏|受伤|咬/, "leak damage injury"],
+];
+const EN_MONTHS = "January February March April May June July August September October November December".split(" ");
+const mostlyChinese = (s: string) => (s.match(/[\u4e00-\u9fff]/g)?.length ?? 0) > (s.match(/[A-Za-z]+/g)?.length ?? 0);
+function inEnglish(said: string): string {
+  if (!/[\u4e00-\u9fff]/.test(said)) return said;
+  const dates = [...said.matchAll(/(\d{1,2})\s*月\s*(\d{1,2})\s*[号日]/g)].map((m) => `${EN_MONTHS[Number(m[1]) - 1] ?? ""} ${Number(m[2])}`);
+  return [said, ...ZH_HEAVY.filter(([re]) => re.test(said)).map(([, en]) => en), ...dates].join("\n");
+}
+
+// “收到您的来信”“正在查”是回信的套话，不是编经历（2026-12-24 轻测：物业经理的回信主体被整句换成占位）。
+// 只放整句就是这句套话的：后面带了别的经过（and we removed…）或重词（罚款、照片）照样换掉。
+const INBOUND = "(?:concern|question|e-?mail|message|letter|note|request|complaint)s?";
+const ACK = new RegExp(`^\\W*(?:I|We|The (?:board|association))(?:['’]ve| have| has)? (?:received|read) your ${INBOUND}\\b`, "i");
+const REVIEWING = new RegExp(`^\\W*(?:I am|I['’]m|We are|We['’]re|The (?:board|association) is) (?:now |currently )?(?:reviewing|looking into|checking)\\b(?: your ${INBOUND}\\b)?`, "i");
+/** 他说过对方来过话，才能写“收到了”。 */
+const WROTE_IN = /\b(?:e-?mail(?:ed|s)?|wrote|written|letter|sent|texted|message[ds]?|complain\w*)\b/i;
+const MORE_EVENTS = /[;:]|\b(?:we|I)\b|\b(?:and|but) (?:(?:already|also|then|\w+ly) )?(?:have|has|found|\w+ed)\b/i;
+
+function routine(sentence: string, said: string): boolean {
+  const head = (WROTE_IN.test(said) && ACK.exec(sentence)) || REVIEWING.exec(sentence);
+  if (!head) return false;
+  const rest = sentence.slice(head[0].length);
+  return !MORE_EVENTS.test(rest) && !HEAVY.some((r) => r.test(rest) && !r.test(said));
+}
 
 function unsaidEvent(sentence: string, said: string, theirs: Set<string>): boolean {
   const heavy = (list: RegExp[]) => list.some((r) => r.test(sentence) && !r.test(said));
   if (MINE.test(sentence) && heavy(IDENTITY)) return true;
+  if (routine(sentence, said)) return false;
   if (ASKING.test(sentence.trim()) && !PAST_PAPER.test(sentence)) return false;
   if (PAST_PAPER.test(sentence) && heavy(HEAVY)) return true;
   // “我依法享有的权利”是主张，不是经过。
   if (!CLAIMS.test(sentence) || /\brights? (?:that )?(?:I|we) (?:have|may have)\b|\b(?:I|we) have (?:a|the) right\b/i.test(sentence)) return false;
   if (heavy(HEAVY)) return true;
+  // 中文说的事没法按英文词面比，只靠上面的重词。
+  if (mostlyChinese(said)) return false;
   const words = contentWords(sentence);
-  return words.length > 0 && words.filter((w) => !theirs.has(w)).length / words.length > 1 / 3;
+  // 句子里带着他说过的日期或钱数：认得出是他那件事，容得下一半换过的说法。
+  const anchored = [...sentence.matchAll(DATE), ...sentence.matchAll(MONEY), ...sentence.matchAll(/\b(?:19|20)\d\d\b/g)].some((m) => said.includes(m[0]));
+  return words.length > 0 && words.filter((w) => !theirs.has(w)).length / words.length > (anchored ? 1 / 2 : 1 / 3);
 }
 
 const digits = (s: string) => s.replace(/[^\d]/g, "");
 
+/** 讲规矩的金额（法定上限之类）：这一轮读到的材料里有这个数就留（2026-12-24 轻测：佛州“每次最多 $100”被挖掉）。 */
+const CAP = /\b(?:(?:may|shall|can|must) ?not exceed|cannot exceed|not to exceed|no more than|not more than|up to|maximum|capped)\b/i;
+
 /** 一段信：逐行逐句查。返回改过的文字和留空的处数。 */
-function gateText(text: string, said: string): { text: string; blanks: number } {
+function gateText(text: string, said: string, law: string): { text: string; blanks: number } {
   const low = said.toLowerCase();
   const theirs = new Set(contentWords(said));
   const theyWrote = (x: string) => low.includes(x.toLowerCase());
   const numbers = new Set((said.match(/\d[\d,]*/g) ?? []).map(digits));
+  const lawSums = new Set((law.match(MONEY) ?? []).map(digits));
+  const fromLaw = (s: string, m: string) => CAP.test(s) && !MINE.test(s) && lawSums.has(digits(m));
   let blanks = 0;
   const blank = (mark: string) => { blanks++; return mark; };
   const facts = (s: string) => s
     .replace(DATE, (m) => (theyWrote(m) || theyWrote(m.replace(/,? \d{4}$/, "")) ? m : blank("[date]")))
-    .replace(MONEY, (m) => (numbers.has(digits(m)) ? m : blank("[amount]")))
+    .replace(MONEY, (m) => (numbers.has(digits(m)) || fromLaw(s, m) ? m : blank("[amount]")))
     .replace(EMAIL, (m) => (theyWrote(m) ? m : blank("[email]")))
     .replace(PHONE, (m) => (digits(said).includes(digits(m)) ? m : blank("[phone]")))
     .replace(STREET, (m) => (theyWrote(m.replace(/\.$/, "")) ? m : blank("[address]")))
@@ -93,16 +135,25 @@ function gateText(text: string, said: string): { text: string; blanks: number } 
 const UNSIGNED = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|dear\b|hello\b[^\n]{0,40},|hi [^\n]{0,40},)/im;
 
 /** 回话里自己写的每封信过一遍；信外面的话不动。said 只放他自己说过的话。 */
-export function gateLetters(reply: string, said: string): { text: string; blanks: number } {
+export function gateLetters(reply: string, words: string, law = ""): { text: string; blanks: number } {
+  const said = inEnglish(words);
   const at = letterSpan(reply);
   if (!at) {
     // 认不出落款的信也照查，从称呼一直查到末尾。
     const start = UNSIGNED.exec(reply)?.index;
     if (start === undefined) return { text: reply, blanks: 0 };
-    const got = gateText(reply.slice(start), said);
+    const got = gateText(reply.slice(start), said, law);
     return { text: reply.slice(0, start) + got.text, blanks: got.blanks };
   }
-  const before = gateLetters(reply.slice(0, at.start), said);
-  const got = gateText(reply.slice(at.start, at.end), said);
+  const before = gateLetters(reply.slice(0, at.start), words, law);
+  const got = gateText(reply.slice(at.start, at.end), said, law);
   return { text: before.text + got.text + reply.slice(at.end), blanks: before.blanks + got.blanks };
+}
+
+/** 信从哪儿到哪儿；没落款的信认信头，到末尾为止。给别的出口代码用，别改到信里去。 */
+export function letterOrHead(text: string): { start: number; end: number } | undefined {
+  const at = letterSpan(text);
+  if (at) return at;
+  const start = UNSIGNED.exec(text)?.index;
+  return start === undefined ? undefined : { start, end: text.length };
 }

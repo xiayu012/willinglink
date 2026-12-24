@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { honest } from "./claimed";
 import { gateLetters, HAPPENED } from "./letter-gate";
 import { ownLetter } from "./own-letter";
 
@@ -25,5 +26,27 @@ assert.ok(law.text.includes("§720.303(4)") && law.text.includes("Section [numbe
 const quoted = gateLetters("I sent nothing yet.\n\n> Dear Board,\n> I was told the board voted to fine me.\n> Thank you,", "My fob is off.");
 assert.ok(quoted.text.startsWith("I sent nothing yet.\n\n> Dear Board,\n> " + HAPPENED), quoted.text);
 assert.ok(ownLetter(quoted.text));
+// 回信套话照留（2026-12-24 轻测）；套话后面夹带经过、或没人来过话，照样换掉。
+const emailed = "A homeowner emailed that the board is singling her out on the trailer parking rule. How should I respond?";
+const ack = "We have received your concern about how the parking rule is being applied.\nWe are reviewing the rule and how it has been enforced.\nWe've read your email.";
+assert.deepEqual(run(ack, emailed), { text: wrap(ack), blanks: 0 });
+for (const bad of ["We have received your payment.", "We have received your email and removed the boat.", "We have received your concern about the fine you paid.", "We are reviewing your photos.", "We are checking it and already warned the owner."]) {
+  assert.ok(run(bad, emailed).text.includes(HAPPENED), bad);
+}
+assert.ok(run("We have received your complaint.", "My neighbor's boat is in the driveway.").text.includes(HAPPENED));
+// 法定上限：读到的材料里有这个数才留。
+const cap = "Also, a fine may not exceed $100 per violation.";
+assert.deepEqual(gateLetters(wrap(cap), "My HOA fined me $250.", "A fine may not exceed $100 per violation."), { text: wrap(cap), blanks: 0 });
+assert.ok(run(cap, "My HOA fined me $250.").text.includes("[amount]"));
+assert.ok(gateLetters(wrap("I already paid up to $100."), "I got a fine.", "may not exceed $100").text.includes(HAPPENED));
+const tenant = "I rent the unit at [address], and I received your email imposing a $250 fine for a bike on my balcony, increasing $50 a day.";
+assert.equal(run(tenant, "I rent a condo and the HOA emailed me a $250 fine for my bike on the balcony, it goes up $50 a day.").blanks, 0);
+// 六号轻测那几封：他说过的事换了说法不能挖掉。
+const fence = "I got served with a lawsuit from my HOA. They say I owe $6,800 in fines for a fence they claim was never approved. I did send in the architectural request in 2023 and the old manager emailed me back saying it looked fine.";
+assert.equal(run("I submitted the architectural request in 2023, and the manager replied by email saying it looked fine.", fence).blanks, 0);
+const zh = "我在加州，住公寓。通知是 12 月 15 号邮寄的，要交 12000 美元，只写了金额和交钱日期，没附决议也没附预算。";
+assert.equal(run("The notice was mailed on December 15 and states a $12,000 assessment with no resolution or budget attached.", zh).blanks, 0);
+assert.ok(run("I have a disability and my doctor wrote a letter.", zh).text.includes(HAPPENED));
+assert.ok(honest("Send this:\n\nSubject: Roof leak\n\nI emailed you twice. I have sent photos before.", [], [], false, true).includes("I have sent photos before."));
 console.log("ok: letter-gate");
 process.exit(0);

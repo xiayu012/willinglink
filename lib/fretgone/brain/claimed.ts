@@ -1,7 +1,7 @@
 // “已经放了一封信”必须真有那封信（2026-12-24 二十帖第 57 条：997zis、1j4a6df、1nhrp7g、1n5voi1
 // 回话说“I've put a letter in your cart / put in a request”，车里只有功能卡，信一个字没写）。
 // 用代码认这种句子：没有对应草稿就换成实话，不靠提示词劝。
-import { letterSpan } from "./own-letter";
+import { letterOrHead } from "./letter-gate";
 
 export type Card = { id: string; title: string; zh?: { title: string } };
 export type Written = { id: string; body?: string; missing: string[] };
@@ -57,7 +57,7 @@ export function unbacked(reply: string, cards: Card[], drafts: Written[], passed
 export function honest(reply: string, cards: Card[], drafts: Written[], passedOn = false, keepLetter = false): string {
   // keepLetter 只在瘦身测试里开，真用户照旧。
   // 回话里自己写的信原样留着：信里“我发过邮件”是业主在说话（2026-12-24 二号笔记）。只查信外面的。
-  const at = keepLetter ? letterSpan(reply) : undefined;
+  const at = keepLetter ? letterOrHead(reply) : undefined;
   if (at) {
     const outside = (t: string) => (t.trim() ? honest(t, cards, drafts, passedOn) : "");
     return [outside(reply.slice(0, at.start)), reply.slice(at.start, at.end).trim(), outside(reply.slice(at.end))].filter(Boolean).join("\n\n");

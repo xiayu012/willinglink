@@ -29,10 +29,10 @@ export function maySelfstep(before: BrainState | undefined, words: string, spent
 export const hisWords = (state: BrainState) => state.messages.filter((m) => m.role === "user" && m.content !== SELF_LINE && !String(m.content ?? "").startsWith("[Notice")).map((m) => String(m.content ?? "")).join("\n");
 
 /** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。 */
-export function gateReply<R extends { text: string; state: BrainState; steps: string[] }>(reply: R, from: number): { reply: R; blanks: number } {
+export function gateReply<R extends { text: string; state: BrainState; steps: string[]; law?: string }>(reply: R, from: number): { reply: R; blanks: number } {
   const said = hisWords(reply.state);
-  const { text, blanks } = gateLetters(reply.text, said);
+  const { text, blanks } = gateLetters(reply.text, said, reply.law);
   if (!blanks) return { reply, blanks };
-  reply.state.messages = reply.state.messages.map((m, i) => (i >= from && m.role === "assistant" && m.content ? { ...m, content: gateLetters(m.content, said).text } : m));
+  reply.state.messages = reply.state.messages.map((m, i) => (i >= from && m.role === "assistant" && m.content ? { ...m, content: gateLetters(m.content, said, reply.law).text } : m));
   return { reply: { ...reply, text, steps: [...reply.steps, `letter-gate:${blanks}`] }, blanks };
 }
