@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { after } from "next/server";
 import { preload } from "react-dom";
 import { LATENT_FACTORY } from "@/lib/stream/latent/genome";
+import { screenImports } from "@/lib/stream/produce/screened";
 import { hostedUrl } from "@/lib/stream/recipe/image-host";
+import { importCards } from "@/lib/stream/recipe/imports";
 import { openingCards } from "@/lib/stream/recipe/store";
 import { StreamFeed } from "./stream-feed";
 
@@ -32,12 +35,19 @@ export const dynamic = "force-dynamic";
 
 export default async function StreamPage() {
   const cards = await openingCards(LATENT_FACTORY, 4).catch(() => []);
-  const initial = cards.map((c) => ({
-    id: c.artifactId,
-    factory: LATENT_FACTORY,
-    genome: c.genome,
-    src: hostedUrl(c.artifactId) ?? `/api/stream/img/${c.artifactId}`,
-  }));
+  const imported = await importCards("", 4).catch(() => []);
+  const initial = [
+    ...imported,
+    ...cards.map((c) => ({
+      id: c.artifactId,
+      factory: LATENT_FACTORY,
+      genome: c.genome,
+      src: hostedUrl(c.artifactId) ?? `/api/stream/img/${c.artifactId}`,
+    })),
+  ].slice(0, 4);
+  after(() =>
+    screenImports().catch((error) => console.error("[stream/screened]", error))
+  );
   if (initial[0]) {
     preload(initial[0].src, { as: "image", fetchPriority: "high" });
   }

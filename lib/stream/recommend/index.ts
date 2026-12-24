@@ -17,6 +17,7 @@ import {
 } from "../latent/genome";
 import { closeness, makeIdf, type Trace, traceOf } from "../latent/similar";
 import { hostedUrl } from "../recipe/image-host";
+import { importCards } from "../recipe/imports";
 import {
   type ArtifactStats,
   artifactStats,
@@ -61,7 +62,8 @@ const EXPLORE = 0.1;
 export type Card = {
   id: string;
   factory: string;
-  genome: LatentGenome;
+  /** 批量导入的图不带（提示词不外传） */
+  genome: LatentGenome | null;
   src: string;
 };
 
@@ -82,6 +84,23 @@ function shuffled<T>(list: T[]): T[] {
 }
 
 export async function recommend(
+  visitor: string,
+  want: number
+): Promise<Card[]> {
+  if (want <= 0) {
+    return [];
+  }
+  // 批量导入的图先发，不够的用原来的池子补。
+  const imported = await importCards(visitor, want);
+  await markServed(
+    visitor,
+    imported.map((c) => ({ artifactId: c.id, arm: "control" as const })),
+    null
+  );
+  return [...imported, ...(await fromPool(visitor, want - imported.length))];
+}
+
+async function fromPool(
   visitor: string,
   want: number
 ): Promise<Card[]> {
