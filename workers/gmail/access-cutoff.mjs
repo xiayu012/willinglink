@@ -59,7 +59,8 @@ export function accessCutoffLetter({ what = /** @type {string[]} */ ([]), cutOn 
     '',
     `My access to ${cut.length ? cut.join(', ') : 'parts of the community'} has been shut off${onWhen(cutOn)}${reason ? `, which I understand is because ${t(reason)}` : ''}.`,
     '',
-    ...(essential ? [`I ask you to restore the access I need to get into my home, by ${human(due)} at the latest, while we sort out the rest.`, ''] : []),
+    // 进楼门被停就进不了家，一周的期限太长（2026-12-23 读帖 1y32fsf：周四停卡，周末还进不去）：楼门要求当天恢复。
+    ...(essential ? [has('door') ? 'I cannot get into my home without this. Please restore that access today, while we sort out the rest.' : `I ask you to restore the access I need to get into my home, by ${human(due)} at the latest, while we sort out the rest.`, ''] : []),
     `Please send me, by ${human(due)}:`,
     '1. The rule or the section of the governing documents that allows the association to turn this access off.',
     '2. The notice I was given before it was turned off, and the date I was offered a hearing.',
