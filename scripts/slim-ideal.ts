@@ -1,6 +1,6 @@
 // 实验（2026-12-24 电脑串派）：“瘦到底”。一帖先全由代码备好一小页，小模型只在这一页上回答，不给任何工具。不接线上。
 // 一页里的东西都由代码得到，没有人手挑、没有按帖子写的提示：
-//   1 情况卡：线上现有的填卡那一步（card/fill.ts，它用的小模型照旧）。
+//   1 情况卡：线上现有的填卡那一步（card/fill.ts，它用的小模型照旧）。再按卡上的事由填第二张小表（下面的 TABLES），同一个小模型，只给格子名和选项。
 //   2 功能：线上 talk() 原样跑一遍（引擎换成空壳），拿它的购物车，再并上卡和路点名的（cardcart）。
 //     每样只给名字、一句简介、这封信要对方做的几条（从 draftLetter 实际拼出的信里摘，摘不出两条就给全信，哪个短给哪个）、内行卡的 avoid。
 //   3 法条：上面那些信里实际写进去的带条号的句子，每样最多两句。帖子问到法律而这些里未必答得上的，固定加一行“没读过条文”。
@@ -16,6 +16,7 @@ import { ALL_FEATURES } from "@/lib/fretgone/features/registry";
 import { draftLetter, talk, type BrainState } from "@/lib/fretgone/brain/brain";
 import { fillCard } from "@/lib/fretgone/card/fill";
 import { pickFeatures } from "@/lib/fretgone/brain/picker";
+import { gateway } from "@/lib/fretgone/brain/gateway";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { stateNamed } from "@/lib/fretgone/brain/states";
 import { isRenter } from "@/lib/fretgone/features/home-kind";
@@ -28,6 +29,54 @@ const MODEL = "anthropic/claude-haiku-5.5";
 export const INSTRUCTION = `You help the person who wrote the post, and you are on their side. Use only the sheet and the post. Do not state law, deadlines or amounts that are not in them.
 Reply with JSON only: {"answer": "what to tell them, in their language, short", "recommend": ["feature ids from the sheet, best first"], "ask": "at most one question about their situation or wishes, or empty"}`;
 
+// 第二层小表：格子和选项照抄帖子库 post_fact.facts 里实际在用的（2026-12-24 查的），只要有固定选项的格子。
+// 库里只有漏水那一类有专门的栏位，其它事由用各堆通用的那几格；表里没有的事由只用第一层的卡。
+const YES_NO = ["yes", "no", "unknown"];
+const HOA = ["accepted", "partially_accepts", "denies", "slow_or_ignores", "no_contact_yet", "unknown"];
+const COMMON = { hoa_position: HOA, written_notice_given: YES_NO, process_defect_alleged: ["no_notice", "no_hearing", "no_evidence", "no_written_response", "none", "unknown"] };
+const REPAIR = {
+  water_source: ["common_pipe_or_roof", "exterior_envelope", "ground_drainage", "hoa_contractor_work", "neighbor_unit", "own_unit_pipe_or_appliance", "sewer_shared", "unknown"],
+  repair_status: ["not_started", "in_progress_stalled", "stopped_leak", "done_cost_dispute", "unknown"],
+  insurance: ["hoa_claim", "neighbor_claim", "own_claim_open", "own_claim_denied", "no_claim", "unknown"],
+  damage_location: ["own_unit", "neighbor_unit", "common_area", "exterior_property", "vehicle", "none_yet", "unknown"],
+  blamed: ["hoa", "manager", "contractor", "neighbor", "self", "nobody", "unknown"],
+  poster_being_charged: YES_NO,
+  mold_or_health_risk: YES_NO,
+  written_notice_given: YES_NO,
+  hoa_position: HOA,
+};
+const RECORDS = ["financial_records", "governing_documents", "meeting_minutes", "contracts", "insurance_policy", "membership_list", "other", "unknown"];
+export const TABLES: Record<string, Record<string, string[]>> = {
+  repair_or_maintenance_responsibility: REPAIR,
+  insurance: REPAIR,
+  rules_fines_or_selective_enforcement: { ...COMMON, poster_being_charged: YES_NO },
+  dues_billing_or_late_fees: { ...COMMON, poster_being_charged: YES_NO },
+  special_assessment_or_reserves: { ...COMMON, poster_being_charged: YES_NO },
+  records_or_financial_transparency: { ...COMMON, records_involved: RECORDS },
+  architectural_fence_landscape: COMMON,
+  governing_documents_or_amendment: COMMON,
+  board_meetings_elections_or_votes: COMMON,
+  parking_or_towing: COMMON,
+  management_company: COMMON,
+  legal_action_or_lawyer: COMMON,
+  board_misconduct_or_conflict_of_interest: COMMON,
+  noise_or_neighbor_conduct: COMMON,
+};
+
+export async function fillDetail(post: string, matters: string[], { call = gateway } = {}): Promise<{ detail: Record<string, string> | null; usd: number }> {
+  const cells: Record<string, string[]> = Object.assign({}, ...matters.map((m) => TABLES[m] ?? {}));
+  if (!Object.keys(cells).length) return { detail: {}, usd: 0 };
+  const tool = { type: "function", function: { name: "fill_form", description: "Fill this form.", parameters: { type: "object", properties: Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, { type: "string", enum: v }])), required: Object.keys(cells) } } };
+  const got = await call({ system: "", note: "", messages: [{ role: "user", content: post.slice(-6000) }], tools: [tool], toolChoice: "fill_form", timeout: 20_000, maxTokens: 1500 });
+  try {
+    const raw = JSON.parse(got?.message.tool_calls?.[0]?.function.arguments ?? "null");
+    // 不在选项里的、认不出的不上页。
+    return { detail: Object.fromEntries(Object.entries(cells).filter(([k, v]) => v.includes(raw[k]) && raw[k] !== "unknown").map(([k]) => [k, raw[k]])), usd: got?.usd ?? 0 };
+  } catch {
+    return { detail: null, usd: got?.usd ?? 0 };
+  }
+}
+
 /** 一封信里要对方做事的句子。 */
 const ASKS = /^\s*(?:\d+[.)]|[-•])\s+|\bplease\b|\bI (?:ask|request|am asking|demand)\b|^\s*(?:Send|Give|Tell|Show|Provide|Confirm|Correct|Remove|Repair|Stop|Put)\b/i;
 const CITES = /§|\bsection \d|\b(?:MCL|NRS|ORS|RCW|HRS|A\.R\.S\.|C\.R\.S\.)\s?\d/i;
@@ -35,8 +84,8 @@ const CITES = /§|\bsection \d|\b(?:MCL|NRS|ORS|RCW|HRS|A\.R\.S\.|C\.R\.S\.)\s?\
 const sentences = (line: string) => line.split(/(?<!\b(?:Stat|Ann|Rev|Gen|Civ|Fla|Tex|Cal|Colo|Ariz|Nev|Wash|Code|No|vs?|[A-Z]))\.\s+(?=[A-Z(])/).map((s, i, all) => (i < all.length - 1 ? `${s}.` : s).trim()).filter(Boolean);
 const LEGAL_QUESTION = /\b(?:legal|illegal|lawful|law|statute|rights?|allowed to|can (?:they|the (?:hoa|board|association)))\b[^.!?]*\?/i;
 
-type Hooks = { pick?: typeof pickFeatures; fill?: typeof fillCard };
-export async function buildPage(post: string, { pick = pickFeatures, fill = fillCard }: Hooks = {}) {
+type Hooks = { pick?: typeof pickFeatures; fill?: typeof fillCard; detail?: typeof fillDetail };
+export async function buildPage(post: string, { pick = pickFeatures, fill = fillCard, detail = fillDetail }: Hooks = {}) {
   let card: Awaited<ReturnType<typeof fillCard>> | undefined;
   const reply = await talk(undefined, post, {
     channel: "web",
@@ -45,7 +94,7 @@ export async function buildPage(post: string, { pick = pickFeatures, fill = fill
     engine: async () => ({ text: "ok", usd: 0, timing: {} }) as never,
   });
   if (!reply) throw new Error("talk() gave nothing");
-  const ids = [...new Set([...reply.offers.map((o) => o.id), ...(card?.now ?? [])])];
+  const ids = [...new Set([...(reply.offers ?? []).map((o) => o.id), ...(card?.now ?? [])])];
   const named = stateNamed(post);
   const state = named.length === 1 ? MEETING_STATES.find((s) => s.toLowerCase() === named[0]) : undefined;
 
@@ -77,15 +126,18 @@ export async function buildPage(post: string, { pick = pickFeatures, fill = fill
     blocks.push([`### ${id}: ${f.title}`, sentences(f.what)[0] ?? "", letter, avoid ? `Not for: ${avoid}` : ""].filter(Boolean).join("\n"));
   }
 
+  const second = await detail(post, (card?.cards ?? []).map((c) => c.matter));
+  const detailText = Object.entries(second.detail ?? {}).map(([k, v]) => `${k}=${v}`).join("; ");
+
   const know = [isRenter(post) ? RENTER.who : "", ...[paidSaid, closingSaid, reachedSaid, approvalSaid, askedSaid, evidenceSaid, collectorSaid].map((f) => f(post))].filter(Boolean);
   const cardText = (card?.cards ?? []).map((c) => Object.entries(c).map(([k, v]) => [k, Array.isArray(v) ? v.join(",") : v]).filter(([, v]) => v && v !== "unknown" && v !== "none").map(([k, v]) => `${k}=${v}`).join("; ")).join("\n");
   const page = [
-    `## Situation card\n${cardText || "(none)"}`,
+    `## Situation card\n${cardText || "(none)"}${detailText ? `\n${detailText}` : ""}`,
     `## What we can do (recommend only from these)\n${blocks.join("\n\n") || "(none)"}`,
     `## Law in those letters\n${[...new Set(law)].join("\n") || "(none)"}${LEGAL_QUESTION.test(post) ? "\nOn any other legal point they ask about: we have not read the provision." : ""}`,
     know.length ? `## Facts they said\n${know.join("\n")}` : "",
   ].filter(Boolean).join("\n\n");
-  return { page, used, skipped, state: state ?? "", steps: reply.steps.filter((s) => !s.startsWith("card:")), usd: reply.usd, whole: reply.whole };
+  return { page, used, skipped, state: state ?? "", steps: reply.steps.filter((s) => !s.startsWith("card:")), card: card?.cards ?? [], detail: second.detail ?? {}, usd: reply.usd + second.usd, whole: reply.whole && second.detail !== null };
 }
 
 export const request = (page: string, post: string) => ({ model: MODEL, max_tokens: 1500, messages: [{ role: "system", content: INSTRUCTION }, { role: "user", content: `${page}\n\n## The post\n${post}` }] });
@@ -177,10 +229,12 @@ async function main() {
       inputTokens,
       pageTokens,
       cart: x.used,
-      recommend: said.recommend.filter((id) => x.used.some((u) => u.id === id)),
-      offSheet: said.recommend.filter((id) => !x.used.some((u) => u.id === id)),
+      recommend: said.recommend.filter((id: string) => x.used.some((u) => u.id === id)),
+      offSheet: said.recommend.filter((id: string) => !x.used.some((u) => u.id === id)),
       reply: said.answer,
       ask: said.ask,
+      card: x.card,
+      detail: x.detail,
       page: x.page,
       skipped: x.skipped,
       steps: x.steps,
