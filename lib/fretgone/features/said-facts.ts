@@ -34,3 +34,12 @@ export function reachedSaid(said: string): string {
   const how = (by?.[1] || by?.[2] || "").toLowerCase();
   return how.startsWith("text") ? "by text message" : how.startsWith("email") ? "by email" : "";
 }
+
+// 他手里有批准：要他本人说拿到了书面批准，或说董事会、委员会、开发商批过他这件事。比挑功能用的 holdsApproval 严，因为这句话会写“附上一份”。
+const HELD = /\b(?:i|we)(?: have| got|'ve got| received| was given| were given) (?:a |the |our |my )?(?:written approval|approval letter|approval in writing|certificate of compliance)\b|\b(?:the )?(?:board|arc|acc|architectural committee|committee|developer|association) (?:had |has |already )?approved (?:it|this|them|my|our)\b/i;
+const NOT = /\b(?:never|not|no|without|n't)\b[^.!?\n]{0,30}\bapprov/i;
+
+export function approvalSaid(said: string): string {
+  const s = said.replace(/\u2019/g, "'");
+  return HELD.test(s) && !NOT.test(s) ? "yes" : "";
+}
