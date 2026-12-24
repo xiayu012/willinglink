@@ -183,6 +183,8 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   // 漏水、谁修：带上扫描时读过的原文（2026-12-21）
   assert.match(ourLaw("Arizona", "water is leaking from the roof, who has to repair it?"), /33-1247[^|]*association is responsible/);
   assert.doesNotMatch(ourLaw("Arizona", "they fined me for my trash bin"), /33-1247/);
+  // 德州 §81.204 只管 1994 年以前设立的公寓，带出来时必须连这一句。
+  assert.match(ourLaw("Texas", "the main water pipe broke, who pays for the repair?"), /before January 1, 1994[^|]*81\.204/);
   assert.equal(unsaid("I can write to the board.\n\nWhen did it start?", "I can write to the board."), "When did it start?");
   assert.equal(unsaid("A new point.", "I can write to the board."), "A new point.");
   assert.match(ourLaw("North Carolina", "they added a late fee, is that allowed?"), /twenty dollars/);
