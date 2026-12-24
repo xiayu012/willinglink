@@ -153,7 +153,7 @@ const PLAN_LAW = {
 const planAsk = (/** @type {string} */ state, /** @type {boolean} */ condo) => (state === 'Minnesota' || state === 'Oregon') && ((/** @type {number} */ n) => [`${n}. ${PLAN_LAW[state](condo)}`]);
 
 // 加州 §4775(a)(4)（2026-12-24 读帖 15285z1，原句读自法条库里的 Davis-Stirling Act）：专用公共部分（阳台、露台），除非声明另有规定，业主做保养，协会负责修理和更换。
-export const caExclusiveUseLaw = (/** @type {string} */ state, /** @type {string} */ said) => (state === 'California' && /balcon|\bdecks?\b|\bpatios?\b|exclusive[- ]use|阳台|露台/i.test(said)
+export const caExclusiveUseLaw = (/** @type {string} */ state, /** @type {string} */ said) => (state === 'California' && /balcon|\bdecks?\b|\bpatios?\b|exclusive[- ]use|阳台|露台/i.test(said.replace(/\b(balcony|deck|patio)([- ](sliding|glass))?[- ](door|window)s?\b/gi, ''))
   ? 'Under California Civil Code §4775(a), unless the declaration provides otherwise, the owner maintains an exclusive use common area that belongs with their home, such as a balcony or patio, but the association is responsible for repairing and replacing it.'
   : '');
 
