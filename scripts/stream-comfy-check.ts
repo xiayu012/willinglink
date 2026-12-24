@@ -268,6 +268,7 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
             "@out": {
               class_type: "Paint",
               inputs: {
+                negative: "@others text",
                 image: "@image",
                 x: "@left",
                 y: "@top",
@@ -287,6 +288,7 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   const [w, h] = plan.size;
   const box = roomy(area.box);
   assert.deepEqual(flow["spot1-out"].inputs, {
+    negative: " text",
     image: ["spot0-paste", 0],
     x: near(box[0], w),
     y: near(box[1], h),
